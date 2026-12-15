@@ -216,8 +216,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The <code>celltype</code> keyword specifies shape function order:</p>
 <ul>
 <li><code>:Linear</code> — bilinear (2D) or trilinear (3D) elements</li>
-<li><code>:Quadratic</code> — biquadratic (2D) or triquadratic (3D) elements</li>
+<li><code>:Quadratic</code> — biquadratic (2D) elements</li>
 </ul>
+<p>Quadratic elements are not supported for the generated 3D rectilinear grids.</p>
 <p>For 3D problems:</p>
 <div id="6" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>nels_3d <span class="op">=</span> (<span class="fl">160</span>, <span class="fl">40</span>, <span class="fl">40</span>)     <span class="co"># 3D: 160×40×40 elements</span></span>
