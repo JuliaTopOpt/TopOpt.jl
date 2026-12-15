@@ -545,6 +545,15 @@ end
     @test_throws ArgumentError HeatConductionProblem(
         (4, 4), (1.0, 1.0), 1.0; Tfix=Dict(10^6 => 0.0)
     )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4),
+        (1.0, 1.0),
+        1.0;
+        Tleft=nothing,
+        Tright=nothing,
+        Ttop=nothing,
+        Tbottom=nothing,
+    )
     @test_throws ArgumentError HeatTree((4, 4), (1.0, 1.0), 1.0; q=NaN)
 end
 

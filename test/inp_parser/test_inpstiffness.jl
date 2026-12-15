@@ -106,6 +106,22 @@ using Ferrite, Test
         @test dloads["DLOAD_SET_1"] == 1
     end
 
+    @testset "c3d20cube.inp - 3D C3D20 elements" begin
+        inp_file = joinpath(@__DIR__, "c3d20cube.inp")
+        problem = InpStiffness(inp_file)
+
+        @test problem isa InpStiffness
+        @test problem isa StiffnessTopOptProblem{3,Float64}
+        @test getgeomorder(problem) == 2
+        @test nnodespercell(problem) == 20
+        @test getncells(problem.ch.dh.grid) == 1
+
+        solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
+        solver.vars .= 1.0
+        solver()
+        @test all(isfinite, solver.u)
+    end
+
     @testset "get_load_cells functionality" begin
         inp_file = joinpath(@__DIR__, "MBB.inp")
         problem = InpStiffness(inp_file)

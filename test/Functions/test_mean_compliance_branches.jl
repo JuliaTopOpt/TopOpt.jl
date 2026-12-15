@@ -291,3 +291,18 @@ Random.seed!(42)
         @test size(mc_trace4.method.V, 2) == size(mc_svd4.method.V, 2) == 4
     end
 end
+
+@testset "MeanComplianceFun invalid configuration" begin
+    nels = (4, 4)
+    base_problem = PointLoadCantilever(nels, (1.0, 1.0), 1.0, 0.3, 1.0)
+    F = spzeros(Ferrite.ndofs(base_problem.ch.dh), 1)
+    F[end, 1] = 1.0
+    problem = MultiLoad(base_problem, F)
+    solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
+
+    @test_throws ArgumentError MeanComplianceFun(problem, solver; method=:not_a_method)
+    @test_throws ArgumentError MeanComplianceFun(
+        problem, solver; method=:trace, sample_method=:not_a_sampler
+    )
+    @test_throws MethodError MeanComplianceFun(problem, solver; unknown_keyword=1)
+end

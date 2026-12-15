@@ -1,9 +1,10 @@
 """
-    BlockComplianceFun(problem::MultiLoad, solver::AbstractFEASolver; method=:exact, kwargs...)
+    BlockComplianceFun(problem::MultiLoad, solver::AbstractFEASolver; method=:exact)
 
 Per-load-case compliance vector for a `MultiLoad` problem. Returns a vector of
 compliance values, one per load case. The `method` keyword selects the
-estimator, for example `:exact`, `:exact_svd`, or `:approx`.
+estimator. Supported values are `:exact`, `:exact_svd`, and `:approx`;
+`:trace`, `:approx_svd`, and `:svd_trace` are accepted as approximate aliases.
 """
 mutable struct BlockComplianceFun{
     T,TC<:ComplianceFun{T},TM,TS,Tr<:AbstractVector{T},Tv<:AbstractVector{T}
@@ -33,14 +34,12 @@ function BlockComplianceFun(
         ),
     )
     comp = ComplianceFun(solver)
+    sample_method = _resolve_sample_method(sample_method)
     if method == :exact
         method = ExactDiagonal(problem.F, length(comp.grad))
     elseif method == :exact_svd
         method = ExactSVDDiagonal(problem.F, length(comp.grad))
-    else
-        if sample_method isa Symbol
-            sample_method = sample_method == :hadamard ? hadamard! : hutch_rand!
-        end
+    elseif method in (:trace, :approx, :approx_svd, :svd_trace)
         if V === nothing
             nv = nv === nothing ? 1 : nv
             method = DiagonalEstimation(
@@ -52,6 +51,12 @@ function BlockComplianceFun(
                 problem.F, view(V, :, 1:nv), length(comp.grad), sample_once, sample_method
             )
         end
+    else
+        throw(
+            ArgumentError(
+                "Unsupported BlockComplianceFun method $(repr(method)); supported methods are :exact, :exact_svd, :approx, :trace, :approx_svd, and :svd_trace.",
+            ),
+        )
     end
     val = similar(comp.grad, size(problem.F, 2))
     val .= 0

@@ -115,6 +115,9 @@ mutable struct GenericFEASolver{
     preconditioner::Tp2
     preconditioner_initialized::Base.RefValue{Bool}
     K_assembled::Bool
+    K_assembled_vars::Vector{T}
+    K_assembled_xmin::T
+    K_assembled_penalty::TP1
     conv::Tc3
     # Matrix-free specific fields
     meandiag::T
@@ -347,6 +350,31 @@ function _reset_preconditioner!(solver::GenericFEASolver)
     return nothing
 end
 
+function _same_penalty_state(a, b)
+    typeof(a) === typeof(b) || return false
+    a === b && return true
+    if a isa Number ||
+        a isa Symbol ||
+        a isa AbstractString ||
+        a isa AbstractArray ||
+        a isa AbstractDict ||
+        a === nothing
+        return a == b
+    end
+    for field in fieldnames(typeof(a))
+        _same_penalty_state(getfield(a, field), getfield(b, field)) || return false
+    end
+    return true
+end
+
+function _record_assembly!(solver::GenericFEASolver)
+    copyto!(solver.K_assembled_vars, solver.vars)
+    solver.K_assembled_xmin = solver.xmin
+    solver.K_assembled_penalty = deepcopy(solver.penalty)
+    solver.K_assembled = true
+    return nothing
+end
+
 """
     (s::GenericFEASolver)(reuse_fact::Bool=false, Val{safe}=Val(false);
         assemble_K=true, assemble_f=true, rhs=..., lhs=..., kwargs...)
@@ -365,12 +393,23 @@ function (s::GenericFEASolver{T,Physics,Solver})(
     lhs=assemble_f ? s.u : s.lhs,
     kwargs...,
 ) where {T,Physics,Solver,safe}
-    if !assemble_K && !s.K_assembled
-        throw(
-            ArgumentError(
-                "assemble_K=false requires a prior solve with assemble_K=true; the stiffness matrix has not been assembled yet.",
-            ),
-        )
+    if !assemble_K
+        if !s.K_assembled
+            throw(
+                ArgumentError(
+                    "assemble_K=false requires a prior solve with assemble_K=true; the stiffness matrix has not been assembled yet.",
+                ),
+            )
+        end
+        if s.vars != s.K_assembled_vars ||
+            s.xmin != s.K_assembled_xmin ||
+            !_same_penalty_state(s.penalty, s.K_assembled_penalty)
+            throw(
+                ArgumentError(
+                    "assemble_K=false requires the design variables, xmin, and penalty to be unchanged since the last assembly. Call with assemble_K=true to reassemble.",
+                ),
+            )
+        end
     end
 
     # Handle matrix RHS by solving for each column. A single-column matrix is
@@ -389,7 +428,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
                 assemble_f=assemble_f,
             )
             _reset_preconditioner!(s)
-            s.K_assembled = true
+            _record_assembly!(s)
         end
 
         # Solve for each column of the matrix RHS
@@ -443,7 +482,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
             assemble_f=assemble_f,
         )
         _reset_preconditioner!(s)
-        s.K_assembled = true
+        _record_assembly!(s)
     end
 
     # Apply boundary conditions to rhs if needed (only for vectors)
@@ -511,6 +550,7 @@ function Utilities.setpenalty!(solver::AbstractFEASolver, p)
     else
         throw(ArgumentError("Unsupported penalty value $p."))
     end
+    solver.K_assembled = false
     return solver
 end
 Utilities.getprevpenalty(solver::AbstractFEASolver) = solver.prev_penalty
@@ -643,6 +683,9 @@ function FEASolver(
         preconditioner,
         Ref(false),
         false,
+        copy(vars),
+        _xmin,
+        deepcopy(_penalty),
         conv,
         meandiag,
         fixed_dofs,

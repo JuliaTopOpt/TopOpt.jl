@@ -677,3 +677,17 @@ end
         @test all(isfinite.(result))
     end
 end
+
+@testset "BlockComplianceFun invalid configuration" begin
+    nels = (4, 4)
+    base_problem = PointLoadCantilever(nels, (1.0, 1.0), 1.0, 0.3, 1.0)
+    F = spzeros(Ferrite.ndofs(base_problem.ch.dh), 1)
+    F[end, 1] = 1.0
+    problem = MultiLoad(base_problem, F)
+    solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+
+    @test_throws ArgumentError BlockComplianceFun(problem, solver; method=:not_a_method)
+    @test_throws ArgumentError BlockComplianceFun(
+        problem, solver; method=:approx, sample_method=:not_a_sampler
+    )
+end

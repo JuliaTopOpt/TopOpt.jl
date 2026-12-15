@@ -80,7 +80,7 @@ Every differentiable callable struct type uses a `Fun` suffix in its name (e.g. 
 ## Element-wise microscopic von Mises stress
   - **Function name**: `von_mises_stress_function`
   - **Description**: A function which applies the penalty and interpolation, solves the finite element analysis and computes the microscopic von Mises stress value for each element. The microscopic von Mises stress uses the base Young's modulus to compute the stiffness tensor and calculate the stress tensor from the strain tensor. With the keyword `stress_exponent = q > 0` (e.g. `q = 0.5`), the relaxed stress `σ̃_e = ρ_e^q σ_e` is returned instead, which vanishes at zero density and thereby removes the stress-singularity problem (Le et al., 2010; Bruggi, 2008).
-  - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real`
+  - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real}`
   - **Output**: Element-wise von Mises stress values `σv::Vector{<:Real}`
   - **Constructor example**: `σvf = von_mises_stress_function(solver; stress_exponent=0.5)`
   - **Usage example**: `σv = σvf(x)`
@@ -159,7 +159,7 @@ end-to-end demonstration.
 
 ## Neural network re-parameterization
   - **Function name**: `NeuralNetworkFun`
-  - **Description**: A function which re-parameterizes the design in terms of a neural network's weights and biases. The input to the neural network model is the coordinates of the centroid of an element. The output is the design variable associated with this element (from 0 to 1). The model is called once for each element in "prediction mode". When using the model in training however, the inputs to the training function will be the parameters of the model (to be optimized) and the elements' centroids' coordinates will be conditioned upon. The output of the training function will be the vector of element-wise design variables which can be passed on to any of the above functions, e.g. `VolumeFun`, `DensityFilterFun`, etc. In the constructor example below, `nn` can be an almost arbitrary [`Flux.jl`](https://github.com/FluxML/Flux.jl) neural network model, `train_func` is what needs to be used to define the objective or constraints in the re-parameterized topology optimization formulation and `p0` is a vector of the neural network's initial weights and biases which can be used to initialize the optimization. The neural netowrk `nn` used must be one that can take 2 (or 3) input coordinates in the first layer for 2D (or 3D) problems and returns a scalar between 0 and 1 from the last layer. In prediction mode, this model will be called on each element using the centroid's coordinates as the input to neural network's first layer to compute the element's design variable. 
+  - **Description**: A function which re-parameterizes the design in terms of a neural network's weights and biases. The input to the neural network model is the coordinates of the centroid of an element. The output is the design variable associated with this element (from 0 to 1). The model is called once for each element in "prediction mode". When using the model in training however, the inputs to the training function will be the parameters of the model (to be optimized) and the elements' centroids' coordinates will be conditioned upon. The output of the training function will be the vector of element-wise design variables which can be passed on to any of the above functions, e.g. `VolumeFun`, `DensityFilterFun`, etc. In the constructor example below, `nn` can be an almost arbitrary [`Flux.jl`](https://github.com/FluxML/Flux.jl) neural network model, `train_func` is what needs to be used to define the objective or constraints in the re-parameterized topology optimization formulation and `p0` is a vector of the neural network's initial weights and biases which can be used to initialize the optimization. The neural network `nn` used must be one that can take 2 (or 3) input coordinates in the first layer for 2D (or 3D) problems and returns a scalar between 0 and 1 from the last layer. In prediction mode, this model will be called on each element using the centroid's coordinates as the input to neural network's first layer to compute the element's design variable.
   - **Input(s)**: `train_func` below takes the vector of neural network weights and biases, `p::Vector{<:Real}`, as input.
   - **Output**: `train_func` below returns the vector of element-wise design variables, `x::Vector{<:Real}`, as outputs.
   - **Constructor example**:
@@ -180,7 +180,7 @@ end-to-end demonstration.
 
 ## Multi-load mean compliance
   - **Function name**: `MeanComplianceFun`
-  - **Description**: Mean compliance over multiple load cases. Wraps `ComplianceFun` for each load case and returns the average. Useful when a structure must be optimized against several load scenarios.
+  - **Description**: Mean compliance over multiple load cases. Wraps `ComplianceFun` for each load case and returns the average. Useful when a structure must be optimized against several load scenarios. Supported `method` values are `:exact`, `:exact_svd`, `:trace`/`:approx`, and `:approx_svd`/`:svd_trace`.
   - **Input(s)**: Filtered and optionally projected design `x::PseudoDensities`
   - **Output**: Mean compliance value `::Real`
   - **Constructor example**: `meancomp = MeanComplianceFun(problem, solver; method=:exact_svd)` where `problem` is a `MultiLoad`
@@ -188,7 +188,7 @@ end-to-end demonstration.
 
 ## Block compliance
   - **Function name**: `BlockComplianceFun`
-  - **Description**: Per-load-case compliance vector for multi-load problems. Returns a vector of compliance values, one per load case, instead of the scalar mean. Useful when each load case has its own constraint.
+  - **Description**: Per-load-case compliance vector for multi-load problems. Returns a vector of compliance values, one per load case, instead of the scalar mean. Useful when each load case has its own constraint. Supported `method` values are `:exact`, `:exact_svd`, and `:approx`; `:trace`, `:approx_svd`, and `:svd_trace` are approximate aliases.
   - **Input(s)**: Filtered and optionally projected design `x::PseudoDensities`
   - **Output**: Vector of compliance values `::Vector{<:Real}`
   - **Constructor example**: `blockcomp = BlockComplianceFun(problem, solver; method=:exact)` where `problem` is a `MultiLoad`

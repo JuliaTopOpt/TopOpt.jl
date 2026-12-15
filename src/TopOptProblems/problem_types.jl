@@ -1004,6 +1004,17 @@ function _validate_heat_inputs(
         value === nothing && continue
         isfinite(value) || throw(ArgumentError("$name must be finite; got $value."))
     end
+    has_dirichlet =
+        Tleft !== nothing ||
+        Tright !== nothing ||
+        Ttop !== nothing ||
+        Tbottom !== nothing ||
+        !isempty(Tfix)
+    has_dirichlet || throw(
+        ArgumentError(
+            "At least one temperature constraint is required; set one of Tleft, Tright, Ttop, Tbottom, or Tfix.",
+        ),
+    )
     for (name, dict) in (("heatflux", heatflux), ("cload", cload), ("Tfix", Tfix))
         for (key, value) in dict
             isfinite(value) || throw(

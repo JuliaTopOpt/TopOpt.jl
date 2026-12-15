@@ -696,4 +696,26 @@ end
     solver()
     @test solver(true; assemble_K=false) === nothing
     @test all(isfinite, solver.u)
+
+    solver.vars[1] = 0.9
+    @test_throws ArgumentError solver(true; assemble_K=false)
+    solver()
+
+    solver.xmin = 0.02
+    @test_throws ArgumentError solver(true; assemble_K=false)
+    solver()
+
+    setpenalty!(solver, 2.0)
+    @test_throws ArgumentError solver(true; assemble_K=false)
+    solver()
+
+    solver.penalty.p = 4.0
+    @test_throws ArgumentError solver(true; assemble_K=false)
+
+    projected_solver = FEASolver(
+        DirectSolver, problem; penalty=ProjectedPenaltyFun(PowerPenaltyFun(3.0))
+    )
+    projected_solver()
+    projected_solver.penalty.penalty.p = 4.0
+    @test_throws ArgumentError projected_solver(true; assemble_K=false)
 end

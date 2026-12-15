@@ -30,50 +30,34 @@ function inp_to_ferrite(problem::InpContent)
     if _celltype == "CPS3"
         # Linear triangle
         celltype = Triangle
-        geom_order = 1
-        refshape = RefTriangle
         dim = 2
     elseif _celltype == "CPS6"
         # Quadratic triangle
         celltype = QuadraticTriangle
-        geom_order = 2
-        refshape = RefTriangle
         dim = 2
     elseif _celltype == "C3D4"
         # Linear tetrahedron
         celltype = Tetrahedron
-        geom_order = 1
-        refshape = RefTetrahedron
         dim = 3
     elseif _celltype == "C3D10"
         # Quadratic tetrahedron
         celltype = QuadraticTetrahedron
-        geom_order = 2
-        refshape = RefTetrahedron
         dim = 3
     elseif _celltype == "CPS4"
         # Linear quadrilateral
         celltype = Quadrilateral
-        geom_order = 1
-        refshape = RefQuadrilateral
         dim = 2
     elseif _celltype == "CPS8" || _celltype == "CPS8R"
         # Quadratic quadrilateral
         celltype = QuadraticQuadrilateral
-        geom_order = 2
-        refshape = RefQuadrilateral
         dim = 2
     elseif _celltype == "C3D8" || _celltype == "C3D8R"
         # Linear hexahedron
         celltype = Hexahedron
-        geom_order = 1
-        refshape = RefHexahedron
         dim = 3
     elseif _celltype == "C3D20" || _celltype == "C3D20R"
         # Quadratic hexahedron (20-node serendipity)
         celltype = SerendipityQuadraticHexahedron
-        geom_order = 2
-        refshape = RefHexahedron
         dim = 3
         #elseif _celltype == "C3D6"
         # Linear wedge
@@ -98,7 +82,7 @@ function inp_to_ferrite(problem::InpContent)
 
     dh = DofHandler(grid)
     # Isoparametric
-    field_interpolation = Lagrange{refshape,geom_order}()
+    field_interpolation = Ferrite.geometric_interpolation(celltype)
     add!(dh, :u, field_interpolation^dim)
     close!(dh)
 
