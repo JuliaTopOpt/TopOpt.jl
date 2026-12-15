@@ -160,3 +160,27 @@ The visualization reveals the tree-like structure — high-conductivity
 material forms branching paths similar to how structural members carry
 loads in compliance minimization. This analogy between heat conduction
 and structural mechanics is a fundamental insight in topology optimization.
+
+## Related preset: SideHeatFluxRectangle
+
+For the side-heated rectangle benchmark, TopOpt.jl provides the
+`SideHeatFluxRectangle` convenience constructor. It returns a
+`HeatConductionProblem` with heat flux on the right edge, `T = 0` on the left
+edge, and insulated top/bottom edges:
+
+```{julia}
+#| output: true
+side_problem = SideHeatFluxRectangle((40, 20), (1.0, 1.0), k; flux=1.0)
+side_solver = FEASolver(
+    DirectSolver, side_problem; xmin=1e-3, penalty=PowerPenaltyFun(3.0)
+)
+side_comp = ThermalComplianceFun(side_solver)
+side_solver.vars .= 0.5
+println(
+    "SideHeatFluxRectangle compliance: ",
+    side_comp(PseudoDensities(side_solver.vars)),
+)
+```
+
+The optimization setup is otherwise identical to the workflow above: filter
+the design, constrain its volume, and minimize `ThermalComplianceFun`.

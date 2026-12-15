@@ -27,7 +27,7 @@ problems in this repository.
   In those cases, run julia directly from the shell.
 - Use `Pkg.test()` for a final run only when ready to submit a pull request.
   During debugging, run the specific test group:
-  `julia --project=. -e "ENV[\"GROUP\"]=\"Core_Tests\"; using Pkg; Pkg.test()"`.
+  `julia --project=. -e "ENV[\"GROUP\"]=\"Core_Tests_1\"; using Pkg; Pkg.test()"`.
 - Find the source for session-loaded packages with `Pkg.pkgdir(M::Module)`.
   For packages not loaded into the session, check the active project's
   `Manifest.toml` for the path before searching the hard drive.

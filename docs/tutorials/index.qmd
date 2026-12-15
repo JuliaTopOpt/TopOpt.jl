@@ -80,7 +80,7 @@ Boundary-based optimization with a signed-distance level set: compliance minimiz
 ::: {.tutorial-card}
 [**Heat Conduction: Conductivity Tree**](heat_tree.html)
 
-Thermal compliance minimization with the classic branching tree benchmark — heat flux on top, fixed temperature at bottom.
+Thermal compliance minimization with the classic branching tree benchmark and the `SideHeatFluxRectangle` preset — heat flux on top or side, fixed temperature at bottom or left.
 :::
 
 ::: {.tutorial-card}
@@ -128,7 +128,7 @@ Mean and standard-deviation compliance objectives over random load scenarios, ex
 ::: {.tutorial-card}
 [**Multi-Material Optimization**](multimaterial.html)
 
-Softmax parametrization for distributing 3+ candidate materials with mass constraints and MaterialInterpolation.
+Softmax parametrization for distributing 3+ candidate materials with mass constraints and `MaterialInterpolationFun`.
 :::
 
 ::: {.tutorial-card}

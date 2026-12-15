@@ -186,7 +186,7 @@ function _PointLoadCantilever(
     )
 
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
-    if CellType === :Linear || dim === 3
+    if CellType === :Linear
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Linear)
     else
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Quadratic)
@@ -208,7 +208,7 @@ function _PointLoadCantilever(
     # Create displacement field u
     dh = DofHandler(rect_grid.grid)
     refshape = Ferrite.getrefshape(eltype(rect_grid.grid.cells))
-    if CellType === :Linear || dim === 3
+    if CellType === :Linear
         ip = Lagrange{refshape,1}()
         add!(dh, :u, ip^dim) # Add a displacement field
     else
@@ -352,7 +352,7 @@ function _HalfMBB(
             ),
         )
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
-    if CellType === :Linear || dim === 3
+    if CellType === :Linear
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Linear)
     else
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Quadratic)
@@ -379,7 +379,7 @@ function _HalfMBB(
     # Create displacement field u
     dh = DofHandler(rect_grid.grid)
     refshape = Ferrite.getrefshape(eltype(rect_grid.grid.cells))
-    if CellType === :Linear || dim === 3
+    if CellType === :Linear
         ip = Lagrange{refshape,1}()
         add!(dh, :u, ip^dim)
     else
@@ -600,27 +600,63 @@ function boundingbox(grid::Ferrite.Grid{dim}) where {dim}
     return boundingbox(grid.nodes)
 end
 
+function _cluster_coordinates(values)
+    vals = sort!(collect(values))
+    isempty(vals) && return vals
+    tol = 100 * eps(eltype(vals)) * max(one(eltype(vals)), maximum(abs, vals))
+    clusters = similar(vals, 0)
+    for value in vals
+        if isempty(clusters) || abs(value - last(clusters)) > tol
+            push!(clusters, value)
+        end
+    end
+    return clusters
+end
+
+"""
+    RectilinearTopology(problem, topology=ones(getncells(problem)))
+
+Reshape a cell topology vector from a 2D rectilinear problem into a matrix
+indexed as `(y, x)`. Linear and quadratic rectilinear grids are supported,
+including grids with non-unit element sizes. Only 2D problems are supported.
+"""
 function RectilinearTopology(b, topology=ones(getncells(getdh(b).grid)))
-    bb = boundingbox(getdh(b).grid)
+    dim = getdim(b)
+    dim == 2 || throw(
+        ArgumentError(
+            "RectilinearTopology only supports 2D problems; got a $(dim)D problem."
+        ),
+    )
     go = getgeomorder(b)
-    nels = Int.(round.(bb[2] .- bb[1]))
-    dim = length(nels)
-    if go === 1
-        rectgrid = generate_grid(Quadrilateral, nels, Vec{dim}(bb[1]), Vec{dim}(bb[2]))
-    elseif go === 2
-        rectgrid = generate_grid(
-            QuadraticQuadrilateral, nels, Vec{dim}(bb[1]), Vec{dim}(bb[2])
-        )
-    else
-        throw(ArgumentError("Unsupported geometry."))
+    go in (1, 2) || throw(ArgumentError("Unsupported geometry order $go."))
+
+    grid = getdh(b).grid
+    xcoords = _cluster_coordinates(node.x[1] for node in grid.nodes)
+    ycoords = _cluster_coordinates(node.x[2] for node in grid.nodes)
+    (length(xcoords) - 1) % go == 0 && (length(ycoords) - 1) % go == 0 ||
+        throw(ArgumentError("Grid coordinates are not compatible with geometry order $go."))
+    nels_x = (length(xcoords) - 1) ÷ go
+    nels_y = (length(ycoords) - 1) ÷ go
+    prod((nels_x, nels_y)) == getncells(grid) || throw(
+        ArgumentError(
+            "RectilinearTopology requires a rectilinear grid with uniform cells."
+        ),
+    )
+    length(topology) == getncells(grid) || throw(
+        ArgumentError(
+            "topology has length $(length(topology)); expected $(getncells(grid))."
+        ),
+    )
+
+    new_topology = zeros(prod((nels_x, nels_y)))
+    for (i, cell) in enumerate(CellIterator(grid))
+        x = minimum(c[1] for c in cell.coords)
+        y = minimum(c[2] for c in cell.coords)
+        ix = (argmin(abs.(xcoords .- x)) - 1) ÷ go + 1
+        iy = (argmin(abs.(ycoords .- y)) - 1) ÷ go + 1
+        new_topology[ix + (iy - 1) * nels_x] = topology[i]
     end
-    new_topology = zeros(prod(nels))
-    for (i, cell) in enumerate(CellIterator(getdh(b)))
-        sub = Int.(round.((cell.coords[1]...,))) .+ (1, 1)
-        ind = LinearIndices(nels)[sub...]
-        new_topology[ind] = topology[i]
-    end
-    return copy(reshape(new_topology, nels)')
+    return copy(reshape(new_topology, (nels_x, nels_y))')
 end
 
 nnodespercell(p::LBeam{T,N}) where {T,N} = N
@@ -942,6 +978,42 @@ function HeatConductionProblem(
         Tfix=Tfix,
     )
 end
+
+function _validate_heat_inputs(
+    nels::NTuple{dim,Int},
+    sizes::NTuple{dim},
+    k;
+    Tleft,
+    Tright,
+    Ttop,
+    Tbottom,
+    heatflux,
+    cload,
+    Tfix,
+) where {dim}
+    all(>(0), nels) ||
+        throw(ArgumentError("nels must contain positive element counts; got $nels."))
+    all(s -> isfinite(s) && s > 0, sizes) || throw(
+        ArgumentError("sizes must contain positive finite element sizes; got $sizes.")
+    )
+    isfinite(k) && k > 0 ||
+        throw(ArgumentError("Thermal conductivity k must be positive and finite; got $k."))
+
+    for (name, value) in
+        (("Tleft", Tleft), ("Tright", Tright), ("Ttop", Ttop), ("Tbottom", Tbottom))
+        value === nothing && continue
+        isfinite(value) || throw(ArgumentError("$name must be finite; got $value."))
+    end
+    for (name, dict) in (("heatflux", heatflux), ("cload", cload), ("Tfix", Tfix))
+        for (key, value) in dict
+            isfinite(value) || throw(
+                ArgumentError("$name value for $(repr(key)) must be finite; got $value."),
+            )
+        end
+    end
+    return nothing
+end
+
 function _HeatConductionProblem(
     ::Val{CellType},
     nels::NTuple{dim,Int},
@@ -955,6 +1027,10 @@ function _HeatConductionProblem(
     cload=Dict{Int,Float64}(),
     Tfix=Dict{Int,Float64}(),
 ) where {dim,CellType}
+    _validate_heat_inputs(
+        nels, sizes, k; Tleft, Tright, Ttop, Tbottom, heatflux, cload, Tfix
+    )
+
     # Promote the numeric BC values (skipping `nothing`) to pick the element
     # type, defaulting to Float64 when all BCs are `nothing`.
     bc_vals = [v for v in (Tleft, Tright, Ttop, Tbottom) if v !== nothing]
@@ -963,6 +1039,7 @@ function _HeatConductionProblem(
             eltype(sizes),
             typeof(k),
             map(typeof, bc_vals)...,
+            map(typeof, values(heatflux))...,
             map(typeof, values(cload))...,
             map(typeof, values(Tfix))...,
             Float64,
@@ -973,6 +1050,29 @@ function _HeatConductionProblem(
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Linear)
     else
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Quadratic)
+    end
+
+    for face in keys(heatflux)
+        haskey(rect_grid.grid.facetsets, face) || throw(
+            ArgumentError(
+                "Unknown faceset $(repr(face)) in heatflux. Available facesets: $(collect(keys(rect_grid.grid.facetsets))).",
+            ),
+        )
+    end
+    n_nodes = Ferrite.getnnodes(rect_grid.grid)
+    for node in keys(cload)
+        node in 1:n_nodes || throw(
+            ArgumentError(
+                "cload node index $node is outside the grid node range 1:$n_nodes."
+            ),
+        )
+    end
+    for node in keys(Tfix)
+        node in 1:n_nodes || throw(
+            ArgumentError(
+                "Tfix node index $node is outside the grid node range 1:$n_nodes."
+            ),
+        )
     end
 
     # Add boundary node sets
@@ -1130,15 +1230,6 @@ Pass the desired fraction to the optimization's `VolumeFun` constraint.
 function SideHeatFluxRectangle(
     nels::NTuple{dim,Int}, sizes::NTuple{dim}, k=1.0; celltype::Symbol=:Linear, flux=1.0
 ) where {dim}
-    all(>(0), nels) ||
-        throw(ArgumentError("nels must contain positive element counts; got $nels."))
-    all(s -> isfinite(s) && s > 0, sizes) || throw(
-        ArgumentError("sizes must contain positive finite element sizes; got $sizes.")
-    )
-    isfinite(k) && k > 0 ||
-        throw(ArgumentError("Thermal conductivity k must be positive and finite; got $k."))
-    isfinite(flux) || throw(ArgumentError("Heat flux must be finite; got $flux."))
-
     return HeatConductionProblem(
         nels,
         sizes,

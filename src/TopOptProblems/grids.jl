@@ -97,7 +97,7 @@ function _RectilinearGrid_Quadratic(
     dim === 2 || throw(
         ArgumentError("Quadratic grids are only supported in 2D; got a $(dim)D grid.")
     )
-    geoshape = dim === 2 ? QuadraticQuadrilateral : Hexahedron
+    geoshape = QuadraticQuadrilateral
     corner1 = Vec{dim}(fill(T(0), dim))
     corner2 = Vec{dim}((nels .* sizes))
     grid = generate_grid(geoshape, nels, corner1, corner2)

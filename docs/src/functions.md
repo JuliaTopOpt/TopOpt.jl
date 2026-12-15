@@ -40,11 +40,11 @@ Every differentiable callable struct type uses a `Fun` suffix in its name (e.g. 
 
 ## VolumeFun
   - **Function name**: `VolumeFun`
-  - **Description**: VolumeFun or volume fraction function depending on the value of the parameter `fraction` (default is `true`)
+  - **Description**: Volume or volume fraction function depending on the value of the parameter `fraction` (default is `true`)
   - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real}`
-  - **Output**: VolumeFun or volume fracton `vol::Real`
-  - **Constructor example**: `compf = ComplianceFun(solver)`
-  - **Usage example**: `comp = compf(x)`
+  - **Output**: Volume or volume fraction `vol::Real`
+  - **Constructor example**: `volf = VolumeFun(solver)`
+  - **Usage example**: `vol = volf(x)`
 
 ## Nodal displacements
   - **Function name**: `DisplacementFun`
@@ -183,7 +183,7 @@ end-to-end demonstration.
   - **Description**: Mean compliance over multiple load cases. Wraps `ComplianceFun` for each load case and returns the average. Useful when a structure must be optimized against several load scenarios.
   - **Input(s)**: Filtered and optionally projected design `x::PseudoDensities`
   - **Output**: Mean compliance value `::Real`
-  - **Constructor example**: `meancomp = MeanComplianceFun(solver, scenarios)`
+  - **Constructor example**: `meancomp = MeanComplianceFun(problem, solver; method=:exact_svd)` where `problem` is a `MultiLoad`
   - **Usage example**: `J = meancomp(PseudoDensities(x))`
 
 ## Block compliance
@@ -191,7 +191,7 @@ end-to-end demonstration.
   - **Description**: Per-load-case compliance vector for multi-load problems. Returns a vector of compliance values, one per load case, instead of the scalar mean. Useful when each load case has its own constraint.
   - **Input(s)**: Filtered and optionally projected design `x::PseudoDensities`
   - **Output**: Vector of compliance values `::Vector{<:Real}`
-  - **Constructor example**: `blockcomp = BlockComplianceFun(solver, scenarios)`
+  - **Constructor example**: `blockcomp = BlockComplianceFun(problem, solver; method=:exact)` where `problem` is a `MultiLoad`
   - **Usage example**: `J = blockcomp(PseudoDensities(x))`
 
 ## Truss macroscopic stress

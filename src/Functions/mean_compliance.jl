@@ -1,9 +1,9 @@
 """
-    MeanComplianceFun(solver, scenarios)
+    MeanComplianceFun(problem::MultiLoad, solver::AbstractFEASolver; method=:exact_svd, kwargs...)
 
-Mean compliance over multiple load cases. Returns the average of the
-per-scenario compliance values. `scenarios` is typically produced by
-`generate_scenarios`.
+Mean compliance over the load cases of a `MultiLoad` problem. Returns the
+average compliance across all load cases. The `method` keyword selects the
+estimator, for example `:exact`, `:exact_svd`, or `:trace`.
 """
 mutable struct MeanComplianceFun{T,TC<:ComplianceFun{T},TM,TS,Tg<:AbstractVector{T}} <:
                AbstractFunction{T}

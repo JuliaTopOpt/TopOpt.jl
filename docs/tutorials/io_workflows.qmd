@@ -37,9 +37,8 @@ display_app(app) = display(app)
 ## Importing an INP file
 
 `InpStiffness("file.inp")` parses the mesh and returns a fully-formed problem.
-The bundled `MBB.inp` is a 2D MBB beam of 400 linear `CPS4` elements with
-`E = 42000`, `ν = 0.2`, a concentrated load, and displacement boundary
-conditions.
+The bundled `triangle.inp` is a 2D cantilever mesh of linear `CPS3` triangular
+elements with a concentrated load and displacement boundary conditions.
 
 ```{julia}
 #| output: true

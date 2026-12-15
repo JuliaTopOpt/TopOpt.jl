@@ -171,8 +171,11 @@ function solve_adjoint! end
 function solve_adjoint!(
     solver::GenericFEASolver{T,Physics,DirectSolver}, lhs, rhs
 ) where {T,Physics}
-    K = solver.globalinfo.K
-    lhs .= K \ rhs
+    if solver.qr
+        lhs .= solver.globalinfo.qrK \ rhs
+    else
+        lhs .= solver.globalinfo.cholK \ rhs
+    end
     return nothing
 end
 
