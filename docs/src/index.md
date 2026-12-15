@@ -58,7 +58,8 @@ algorithms drive the optimization. Every feature links to its reference page.
 - **Truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`, with
   stress and buckling constraints
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
-- **Heat transfer** (2D/3D): `HeatConductionProblem` and `HeatTree`
+- **Heat transfer** (2D/3D): `HeatConductionProblem`, `HeatTree`, and
+  `SideHeatFluxRectangle`
   ([`TopOptProblems`](reference/TopOptProblems.md))
 - Linear and quadratic triangle, quadrilateral, tetrahedron and hexahedron
   elements

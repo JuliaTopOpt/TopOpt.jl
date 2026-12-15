@@ -12,7 +12,10 @@ export save_mesh
 Save the design topology as a VTK (.vtu) mesh file for visualization in
 ParaView or similar. `topology` is the density vector.
 """
-function save_mesh(filename::AbstractString, problem::StiffnessTopOptProblem)
+function save_mesh(
+    filename::AbstractString,
+    problem::Union{StiffnessTopOptProblem,HeatTransferTopOptProblem},
+)
     topology = ones(Ferrite.getncells(TopOptProblems.getdh(problem).grid))
     vtkfile = WriteVTK.vtk_grid(filename, problem, topology)
     return outfiles = WriteVTK.vtk_save(vtkfile)
@@ -35,57 +38,8 @@ function save_mesh(filename::AbstractString, problem, vars::AbstractVector)
     return outfiles = WriteVTK.vtk_save(vtkfile)
 end
 function WriteVTK.vtk_grid(
-    filename::AbstractString, problem::StiffnessTopOptProblem{dim,T}, ρ::AbstractVector{T}
-) where {dim,T}
-    grid = problem.ch.dh.grid
-    nel = length(TopOptProblems.getdh(problem).grid.cells)
-
-    # ρ should be a full density vector (length = nel)
-    if length(ρ) != nel
-        throw(
-            ArgumentError(
-                "Density vector ρ must have length equal to number of cells ($nel)"
-            ),
-        )
-    end
-
-    celltype = Ferrite.cell_to_vtkcell(Ferrite.getcelltype(grid))
-    cls = WriteVTK.MeshCell[]
-    for (i, cell) in enumerate(Ferrite.CellIterator(grid))
-        if ρ[i] >= 0.5
-            push!(cls, WriteVTK.MeshCell(celltype, copy(Ferrite.getnodes(cell))))
-        end
-    end
-    coords = reshape(reinterpret(T, Ferrite.getnodes(grid)), (dim, Ferrite.getnnodes(grid)))
-    return vtk_grid(filename, coords, cls)
-end
-
-# Support for HeatTransferTopOptProblem
-function save_mesh(filename::AbstractString, problem::HeatTransferTopOptProblem)
-    topology = ones(Ferrite.getncells(TopOptProblems.getdh(problem).grid))
-    vtkfile = WriteVTK.vtk_grid(filename, problem, topology)
-    return outfiles = WriteVTK.vtk_save(vtkfile)
-end
-
-"""
-    save_mesh(filename, problem::HeatTransferTopOptProblem, vars, temperature)
-
-Save the design topology and the nodal `temperature` field (e.g. from
-`TemperatureFun`) as a VTK (.vtu) mesh file.
-"""
-function save_mesh(
     filename::AbstractString,
-    problem::HeatTransferTopOptProblem,
-    vars::AbstractVector,
-    temperature::AbstractVector,
-)
-    vtkfile = WriteVTK.vtk_grid(filename, problem, vars, temperature)
-    return outfiles = WriteVTK.vtk_save(vtkfile)
-end
-
-function WriteVTK.vtk_grid(
-    filename::AbstractString,
-    problem::HeatTransferTopOptProblem{dim,T},
+    problem::Union{StiffnessTopOptProblem{dim,T},HeatTransferTopOptProblem{dim,T}},
     ρ::AbstractVector{T},
 ) where {dim,T}
     grid = problem.ch.dh.grid
@@ -109,6 +63,22 @@ function WriteVTK.vtk_grid(
     end
     coords = reshape(reinterpret(T, Ferrite.getnodes(grid)), (dim, Ferrite.getnnodes(grid)))
     return vtk_grid(filename, coords, cls)
+end
+
+"""
+    save_mesh(filename, problem::HeatTransferTopOptProblem, vars, temperature)
+
+Save the design topology and the nodal `temperature` field (e.g. from
+`TemperatureFun`) as a VTK (.vtu) mesh file.
+"""
+function save_mesh(
+    filename::AbstractString,
+    problem::HeatTransferTopOptProblem,
+    vars::AbstractVector,
+    temperature::AbstractVector,
+)
+    vtkfile = WriteVTK.vtk_grid(filename, problem, vars, temperature)
+    return outfiles = WriteVTK.vtk_save(vtkfile)
 end
 
 function WriteVTK.vtk_grid(

@@ -241,7 +241,7 @@ function _make_dloads(
     T = floattype(problem)
     dloads = deepcopy(fes)
     eltype(dloads) <: StaticArray ||
-        throw("Expected dloads to be StaticArrays for stiffness problems.")
+        throw(ArgumentError("Expected dloads to be StaticArrays for stiffness problems."))
     for i in eachindex(dloads)
         if eltype(dloads) <: SArray
             dloads[i] = zero(eltype(dloads))
@@ -463,8 +463,11 @@ function _make_Kes_and_weights_heat(
     quadrature_rule,
     cellvalues::CellValues,
 ) where {dim,T,MatrixType<:StaticArray,VectorType,n_basefuncs,Kesize}
-    MatrixType <: SizedMatrix &&
-        throw("SizedMatrix not supported for heat transfer problems with StaticArrays.")
+    MatrixType <: SizedMatrix && throw(
+        ArgumentError(
+            "SizedMatrix not supported for heat transfer problems with StaticArrays."
+        ),
+    )
     nel = getncells(dh.grid)
     Kes = Symmetric{T,MatrixType}[]
     sizehint!(Kes, nel)

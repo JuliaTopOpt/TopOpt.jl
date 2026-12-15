@@ -49,8 +49,9 @@ InpStiffness
 ### Heat transfer problems
 
 `HeatTransferTopOptProblem` is an abstract type for heat-conduction topology
-optimization. Its concrete subtypes are `HeatConductionProblem` (rectilinear
-grid) and `HeatTree` (tree-shaped grid).
+optimization. Its concrete subtype is `HeatConductionProblem` (rectilinear
+grid). `HeatTree` and `SideHeatFluxRectangle` are convenience constructors
+that return a `HeatConductionProblem` with standard boundary conditions.
 
 ```@docs
 HeatTransferTopOptProblem
@@ -62,6 +63,10 @@ HeatConductionProblem
 
 ```@docs
 HeatTree
+```
+
+```@docs
+SideHeatFluxRectangle
 ```
 
 ## Multi-load problems

@@ -172,8 +172,18 @@ end
 function _PointLoadCantilever(
     ::Val{CellType}, nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0
 ) where {dim,CellType}
-    iseven(nels[2]) && (length(nels) < 3 || iseven(nels[3])) ||
-        throw("Grid does not have an even number of elements along the y and/or z axes.")
+    CellType === :Quadratic &&
+        dim !== 2 &&
+        throw(
+            ArgumentError(
+                "Quadratic elements are only supported in 2D; got a $(dim)D problem."
+            ),
+        )
+    iseven(nels[2]) && (length(nels) < 3 || iseven(nels[3])) || throw(
+        ArgumentError(
+            "Grid does not have an even number of elements along the y and/or z axes."
+        ),
+    )
 
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
     if CellType === :Linear || dim === 3
@@ -334,6 +344,13 @@ end
 function _HalfMBB(
     ::Val{CellType}, nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0
 ) where {dim,CellType}
+    CellType === :Quadratic &&
+        dim !== 2 &&
+        throw(
+            ArgumentError(
+                "Quadratic elements are only supported in 2D; got a $(dim)D problem."
+            ),
+        )
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
     if CellType === :Linear || dim === 3
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Linear)
@@ -595,7 +612,7 @@ function RectilinearTopology(b, topology=ones(getncells(getdh(b).grid)))
             QuadraticQuadrilateral, nels, Vec{dim}(bb[1]), Vec{dim}(bb[2])
         )
     else
-        throw("Unsupported geometry.")
+        throw(ArgumentError("Unsupported geometry."))
     end
     new_topology = zeros(prod(nels))
     for (i, cell) in enumerate(CellIterator(getdh(b)))
@@ -778,6 +795,7 @@ end
 getgeomorder(p::HeatTransferTopOptProblem) = nnodespercell(p) in (9, 27) ? 2 : 1
 getdensity(::HeatTransferTopOptProblem{dim,T}) where {dim,T} = T(0)
 getcloaddict(p::HeatTransferTopOptProblem{dim,T}) where {dim,T} = Dict{Int,Vector{T}}()
+Ferrite.getnnodes(problem::AbstractTopOptProblem) = Ferrite.getnnodes(getdh(problem).grid)
 
 """
     struct HeatConductionProblem{dim, T, N, M} <: HeatTransferTopOptProblem{dim, T}
@@ -870,7 +888,8 @@ Heat flux BCs can be applied on any faceset via the `heatflux` argument.
 Point heat sources can be applied at nodes via the `cload` argument.
 
 `celltype` is either `:Linear` or `:Quadratic` to determine the order of the
-geometric and field basis functions and element type.
+geometric and field basis functions and element type. Quadratic elements are
+supported for 2D grids only.
 
 Example:
 ```julia
@@ -1069,7 +1088,8 @@ Arguments:
 - `sizes`: tuple of element sizes
 - `k`: thermal conductivity
 - `q`: heat flux on the top boundary (W/m², positive = into the domain)
-- `celltype`: either `:Linear` or `:Quadratic`
+- `celltype`: either `:Linear` or `:Quadratic` (quadratic is supported for 2D
+  grids only)
 """
 function HeatTree(
     nels::NTuple{dim,Int}, sizes::NTuple{dim}, k=1.0; celltype::Symbol=:Linear, q=1.0
@@ -1084,5 +1104,48 @@ function HeatTree(
         Ttop=nothing,
         Tbottom=0.0,
         heatflux=Dict("top" => q),
+    )
+end
+
+"""
+    SideHeatFluxRectangle(nels, sizes, k=1.0; celltype=:Linear, flux=1.0)
+
+Convenience constructor for the side-heated rectangle benchmark
+([BendsoeSigmund2003](@cite) §1.5.2). Heat enters through the right edge with
+flux `flux`, the left edge is held at `T = 0`, and the remaining edges are
+insulated. Minimizing thermal compliance with this setup produces branching
+conductivity paths from the heat input to the cold edge.
+
+Arguments:
+- `nels`: tuple of number of elements per dimension
+- `sizes`: tuple of element sizes
+- `k`: thermal conductivity
+- `celltype`: either `:Linear` or `:Quadratic` (quadratic is supported for 2D
+  grids only)
+- `flux`: heat flux on the right boundary (W/m², positive = into the domain)
+
+The returned `HeatConductionProblem` does not store a target volume fraction.
+Pass the desired fraction to the optimization's `VolumeFun` constraint.
+"""
+function SideHeatFluxRectangle(
+    nels::NTuple{dim,Int}, sizes::NTuple{dim}, k=1.0; celltype::Symbol=:Linear, flux=1.0
+) where {dim}
+    all(>(0), nels) ||
+        throw(ArgumentError("nels must contain positive element counts; got $nels."))
+    all(s -> isfinite(s) && s > 0, sizes) || throw(
+        ArgumentError("sizes must contain positive finite element sizes; got $sizes.")
+    )
+    isfinite(k) && k > 0 ||
+        throw(ArgumentError("Thermal conductivity k must be positive and finite; got $k."))
+    isfinite(flux) || throw(ArgumentError("Heat flux must be finite; got $flux."))
+
+    return HeatConductionProblem(
+        nels,
+        sizes,
+        k;
+        celltype=celltype,
+        Tleft=0.0,
+        Tright=nothing,
+        heatflux=Dict("right" => flux),
     )
 end

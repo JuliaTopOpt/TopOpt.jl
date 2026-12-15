@@ -339,10 +339,18 @@ function solve_system!(
     return cg_solve!(solver, operator, f, lhs, _K; initially_zero=initially_zero)
 end
 
+function _reset_preconditioner!(solver::GenericFEASolver)
+    if !(solver.preconditioner === identity)
+        solver.preconditioner_initialized[] = false
+    end
+    return nothing
+end
+
 # Unified solver call operator
 function (s::GenericFEASolver{T,Physics,Solver})(
     reuse_fact::Bool=false,
     (::Type{Val{safe}})=Val{false};
+    assemble_K=true,
     assemble_f=true,
     rhs=assemble_f ? s.globalinfo.f : s.rhs,
     lhs=assemble_f ? s.u : s.lhs,
@@ -353,15 +361,18 @@ function (s::GenericFEASolver{T,Physics,Solver})(
     if ndims(rhs) == 2 && size(rhs, 2) >= 1
         # Multiple RHS columns - solve each one
         # Assemble stiffness matrix (and force vector if assemble_f=true)
-        assemble!(
-            s.globalinfo,
-            s.problem,
-            s.elementinfo,
-            s.vars,
-            getpenalty(s),
-            s.xmin;
-            assemble_f=assemble_f,
-        )
+        if assemble_K
+            assemble!(
+                s.globalinfo,
+                s.problem,
+                s.elementinfo,
+                s.vars,
+                getpenalty(s),
+                s.xmin;
+                assemble_f=assemble_f,
+            )
+            _reset_preconditioner!(s)
+        end
 
         # Solve for each column of the matrix RHS
         for j in axes(rhs, 2)
@@ -403,15 +414,18 @@ function (s::GenericFEASolver{T,Physics,Solver})(
     end
 
     # Single RHS case (original behavior)
-    assemble!(
-        s.globalinfo,
-        s.problem,
-        s.elementinfo,
-        s.vars,
-        getpenalty(s),
-        s.xmin;
-        assemble_f=assemble_f,
-    )
+    if assemble_K
+        assemble!(
+            s.globalinfo,
+            s.problem,
+            s.elementinfo,
+            s.vars,
+            getpenalty(s),
+            s.xmin;
+            assemble_f=assemble_f,
+        )
+        _reset_preconditioner!(s)
+    end
 
     # Apply boundary conditions to rhs if needed (only for vectors)
     if !assemble_f && rhs !== s.globalinfo.f && ndims(rhs) == 1

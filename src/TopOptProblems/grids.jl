@@ -55,7 +55,7 @@ Constructs an instance of [`RectilinearGrid`](@ref).
 - `sizes`: dimensions of each rectilinear cell
 - `celltype`: either `:Linear` or `:Quadratic` to determine the order of the
   geometric and field basis functions and element type. Only isoparametric
-  elements are supported for now.
+  elements are supported for now. Quadratic grids are supported in 2D only.
 
 Example:
 
@@ -94,6 +94,9 @@ end
 function _RectilinearGrid_Quadratic(
     ::Val{dim}, ::Type{T}, nels::NTuple{dim,Int}, sizes::NTuple{dim,T}
 ) where {dim,T}
+    dim === 2 || throw(
+        ArgumentError("Quadratic grids are only supported in 2D; got a $(dim)D grid.")
+    )
     geoshape = dim === 2 ? QuadraticQuadrilateral : Hexahedron
     corner1 = Vec{dim}(fill(T(0), dim))
     corner2 = Vec{dim}((nels .* sizes))
