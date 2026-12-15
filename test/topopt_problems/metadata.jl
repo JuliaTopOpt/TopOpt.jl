@@ -130,4 +130,6 @@
     @test problem.metadata.node_cells[8] == [(3, 3), (4, 4)]
     # Ninth node is the fourth cell's third node.
     @test problem.metadata.node_cells[9] == [(4, 3)]
+    @test length(problem.metadata.node_cells.offsets) ==
+        Ferrite.getnnodes(problem.ch.dh.grid) + 1
 end

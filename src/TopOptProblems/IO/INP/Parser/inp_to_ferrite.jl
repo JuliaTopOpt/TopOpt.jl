@@ -80,7 +80,7 @@ function inp_to_ferrite(problem::InpContent)
         #elseif _celltype == "C3D15"
         # Quadratic wedge
     else
-        throw("Unsupported cell type $_celltype.")
+        throw(ArgumentError("Unsupported cell type $_celltype."))
     end
     cells = celltype.(problem.cells)
     nodes = Node.(problem.node_coords)

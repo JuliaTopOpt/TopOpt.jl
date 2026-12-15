@@ -97,7 +97,7 @@ Returns
         dof_cells_matrix[nodeidx] = [(cellidx, cell's local nodal idx), ...]
 """
 function get_node_cells(dh)
-    node_cells_vecofvecs = [Vector{Tuple{Int,Int}}() for i in 1:ndofs(dh)]
+    node_cells_vecofvecs = [Vector{Tuple{Int,Int}}() for i in 1:getnnodes(dh.grid)]
     l = 0
     for (cellidx, cell) in enumerate(CellIterator(dh))
         for (localidx, nodeidx) in enumerate(cell.nodes)

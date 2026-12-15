@@ -69,6 +69,10 @@ end
     grid_3d = RectilinearGrid((4, 3, 2), (1.0, 1.0, 1.0))
     @test nnodespercell(grid_3d) == 8  # Hexahedron
     @test nfacespercell(grid_3d) == 6
+
+    @test_throws ArgumentError RectilinearGrid(
+        (4, 3, 2), (1.0, 1.0, 1.0); celltype=:Quadratic
+    )
 end
 
 @testset "RectilinearGrid Position Methods" begin

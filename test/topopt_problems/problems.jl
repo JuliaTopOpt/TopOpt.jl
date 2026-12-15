@@ -470,6 +470,85 @@ end
     @test maximum(solver.u) > 0
 end
 
+@testset "SideHeatFluxRectangle convenience constructor" begin
+    @testset "2D linear problem" begin
+        nels = (8, 4)
+        problem = SideHeatFluxRectangle(nels, (1.0, 1.0), 1.0; flux=2.0)
+
+        @test problem isa HeatConductionProblem
+        @test TopOptProblems.getheatfluxdict(problem) == Dict("right" => 2.0)
+        @test TopOptProblems.getcloaddict(problem) == Dict{Int,Vector{Float64}}()
+        @test Ferrite.getnnodes(problem) == (nels[1] + 1) * (nels[2] + 1)
+        # Only the left boundary is held at T = 0.
+        @test length(problem.ch.prescribed_dofs) == nels[2] + 1
+        @test all(==(0), problem.ch.inhomogeneities)
+
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        solver.vars .= 1.0
+        solver()
+        @test all(isfinite, solver.u)
+        @test maximum(solver.u) > 0
+    end
+
+    @testset "3D linear problem" begin
+        nels = (4, 3, 2)
+        problem = SideHeatFluxRectangle(nels, (1.0, 1.0, 1.0), 1.0; flux=1.0)
+        @test TopOptProblems.getdim(problem) == 3
+        @test TopOptProblems.nnodespercell(problem) == 8
+        # Nodes on the left boundary plane x = 0.
+        @test length(problem.ch.prescribed_dofs) == (nels[2] + 1) * (nels[3] + 1)
+
+        solver = FEASolver(DirectSolver, problem; xmin=0.01)
+        solver()
+        @test all(isfinite, solver.u)
+    end
+
+    @testset "2D quadratic problem" begin
+        nels = (5, 3)
+        problem = SideHeatFluxRectangle(
+            nels, (1.0, 1.0), 2.5; celltype=:Quadratic, flux=10.0
+        )
+        @test TopOptProblems.nnodespercell(problem) == 9
+        @test Ferrite.getorder(problem.ch.dh.subdofhandlers[1].field_interpolations[1]) == 2
+
+        solver = FEASolver(DirectSolver, problem)
+        @test size(solver.elementinfo.Kes[1], 1) == 9
+        solver()
+        @test all(isfinite, solver.u)
+    end
+
+    @testset "Input validation" begin
+        @test_throws ArgumentError SideHeatFluxRectangle((0, 4), (1.0, 1.0))
+        @test_throws ArgumentError SideHeatFluxRectangle((4, 4), (0.0, 1.0))
+        @test_throws ArgumentError SideHeatFluxRectangle((4, 4), (1.0, 1.0), 0.0)
+        @test_throws ArgumentError SideHeatFluxRectangle((4, 4), (1.0, 1.0); flux=NaN)
+        @test_throws ArgumentError SideHeatFluxRectangle(
+            (4, 4), (1.0, 1.0); celltype=:Cubic
+        )
+        @test_throws ArgumentError SideHeatFluxRectangle(
+            (4, 4, 4), (1.0, 1.0, 1.0); celltype=:Quadratic
+        )
+    end
+end
+
+@testset "Unsupported 3D quadratic generated problems" begin
+    @test_throws ArgumentError PointLoadCantilever(
+        (4, 4, 4), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0; celltype=:Quadratic
+    )
+    @test_throws ArgumentError HalfMBB(
+        (4, 4, 4), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0; celltype=:Quadratic
+    )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4, 4),
+        (1.0, 1.0, 1.0),
+        1.0;
+        celltype=:Quadratic,
+        Tleft=0.0,
+        Tright=nothing,
+        heatflux=Dict("right" => 1.0),
+    )
+end
+
 @testset "Heat conduction problem with quadratic elements" begin
     # Create a 2D heat conduction problem with quadratic elements
     nels = (5, 3)

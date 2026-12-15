@@ -42,8 +42,6 @@ getFerritegrid(sp::TrussProblem) = sp.truss_grid.grid
 TopOpt.TopOptProblems.getE(sp::TrussProblem) = [m.E for m in sp.materials]
 TopOpt.TopOptProblems.getν(sp::TrussProblem) = [m.ν for m in sp.materials]
 getA(sp::TrussProblem) = [cs.A for cs in sp.truss_grid.crosssecs]
-Ferrite.getnnodes(problem::StiffnessTopOptProblem) = Ferrite.getnnodes(getdh(problem).grid)
-
 function TrussProblem(
     node_points::Dict{iT,SVector{xdim,T}},
     elements::Dict{iT,Tuple{iT,iT}},
@@ -217,8 +215,11 @@ problem = PointLoadCantileverTruss(nels, sizes, E, ν, force, k_connect=2)
 function PointLoadCantileverTruss(
     nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0; k_connect=1
 ) where {dim}
-    iseven(nels[2]) && (length(nels) < 3 || iseven(nels[3])) ||
-        throw("Grid does not have an even number of elements along the y and/or z axes.")
+    iseven(nels[2]) && (length(nels) < 3 || iseven(nels[3])) || throw(
+        ArgumentError(
+            "Grid does not have an even number of elements along the y and/or z axes."
+        ),
+    )
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
     # only for the convience of getting all the node points
     rect_grid = RectilinearGrid(nels, T.(sizes))

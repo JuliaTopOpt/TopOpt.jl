@@ -28,14 +28,15 @@ function _extract_cells!(
         m = match(cell_idx_pattern, line)
         if m != nothing
             cell_idx = parse(TI, something(m[1]))
-            cell_idx == prev_cell_idx + TI(1) || throw("Cell indices are not consecutive.")
+            cell_idx == prev_cell_idx + TI(1) ||
+                throw(ArgumentError("Cell indices are not consecutive."))
 
             nodes .= zero(TI)
             for (i, m) in enumerate(eachmatch(node_idx_pattern, line))
                 nodes[i] = parse(TI, something(m[1]))
             end
             all(nodes .!= zero(TI)) ||
-                throw("Cell $cell_idx has fewer nodes than it should.")
+                throw(ArgumentError("Cell $cell_idx has fewer nodes than it should."))
             push!(cells, Tuple(nodes))
 
             prev_cell_idx = cell_idx

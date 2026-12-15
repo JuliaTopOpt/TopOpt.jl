@@ -25,6 +25,9 @@ end
 # Note: ρ should be a full density vector (length = nel) with values already accounting for 
 # black (density=1) and white (density=xmin) elements. Use FixedElementProjectorFun to map 
 # free variables to full densities.
+_penalize_element_load(::StiffnessTopOptProblem) = true
+_penalize_element_load(::HeatTransferTopOptProblem) = false
+
 function assemble!(
     globalinfo::GlobalFEAInfo,
     problem::AbstractTopOptProblem,
@@ -74,7 +77,9 @@ function assemble!(
         end
         Ke = px * Ke
         if assemble_f
-            fe = px * fe
+            if _penalize_element_load(problem)
+                fe = px * fe
+            end
             Ferrite.assemble!(assembler, global_dofs, Ke, fe)
         else
             Ferrite.assemble!(assembler, global_dofs, Ke)

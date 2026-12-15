@@ -37,7 +37,9 @@ problem_2d = PointLoadCantilever(nels, elsizes, E, ν, f; celltype=:Linear)
 The `celltype` keyword specifies shape function order:
 
 - `:Linear` — bilinear (2D) or trilinear (3D) elements
-- `:Quadratic` — biquadratic (2D) or triquadratic (3D) elements
+- `:Quadratic` — biquadratic (2D) elements
+
+Quadratic elements are not supported for the generated 3D rectilinear grids.
 
 For 3D problems:
 
