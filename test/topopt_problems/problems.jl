@@ -531,6 +531,23 @@ end
     end
 end
 
+@testset "Heat problem input validation" begin
+    @test_throws ArgumentError HeatConductionProblem((0, 4), (1.0, 1.0), 1.0)
+    @test_throws ArgumentError HeatConductionProblem((4, 4), (0.0, 1.0), 1.0)
+    @test_throws ArgumentError HeatConductionProblem((4, 4), (1.0, 1.0), 0.0)
+    @test_throws ArgumentError HeatConductionProblem((4, 4), (1.0, 1.0), 1.0; Tleft=NaN)
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4), (1.0, 1.0), 1.0; heatflux=Dict("unknown" => 1.0)
+    )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4), (1.0, 1.0), 1.0; cload=Dict(10^6 => 1.0)
+    )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4), (1.0, 1.0), 1.0; Tfix=Dict(10^6 => 0.0)
+    )
+    @test_throws ArgumentError HeatTree((4, 4), (1.0, 1.0), 1.0; q=NaN)
+end
+
 @testset "Unsupported 3D quadratic generated problems" begin
     @test_throws ArgumentError PointLoadCantilever(
         (4, 4, 4), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0; celltype=:Quadratic

@@ -306,4 +306,17 @@ end
     @test topology3 isa AbstractMatrix
     @test any(topology3 .== 0.5)
     @test any(topology3 .== 1.0)
+
+    # Non-unit element sizes
+    nonunit_problem = PointLoadCantilever((4, 4), (2.0, 0.5), E, ν, force)
+    @test size(RectilinearTopology(nonunit_problem)) == (4, 4)
+    @test all(RectilinearTopology(nonunit_problem) .== 1.0)
+
+    # Quadratic 2D grids with non-unit element sizes
+    quadratic_problem = HalfMBB((4, 4), (2.0, 0.5), E, ν, force; celltype=:Quadratic)
+    @test size(RectilinearTopology(quadratic_problem)) == (4, 4)
+
+    # 3D problems are rejected with a clear error
+    problem_3d = PointLoadCantilever((4, 4, 2), (1.0, 1.0, 1.0), E, ν, force)
+    @test_throws ArgumentError RectilinearTopology(problem_3d)
 end

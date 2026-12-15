@@ -1,8 +1,9 @@
 """
-    BlockComplianceFun(solver, scenarios)
+    BlockComplianceFun(problem::MultiLoad, solver::AbstractFEASolver; method=:exact, kwargs...)
 
-Per-load-case compliance vector for multi-load problems. Returns a vector of
-compliance values, one per load case.
+Per-load-case compliance vector for a `MultiLoad` problem. Returns a vector of
+compliance values, one per load case. The `method` keyword selects the
+estimator, for example `:exact`, `:exact_svd`, or `:approx`.
 """
 mutable struct BlockComplianceFun{
     T,TC<:ComplianceFun{T},TM,TS,Tr<:AbstractVector{T},Tv<:AbstractVector{T}

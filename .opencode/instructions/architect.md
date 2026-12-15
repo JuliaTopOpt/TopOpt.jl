@@ -7,11 +7,12 @@ this repository.
 
 TopOpt.jl is a topology optimization framework for Julia, built on finite
 element analysis (FEA) with automatic differentiation support. It targets
-continuum and truss problems, heat transfer, and supports SIMP/BESO/GESO
-optimization algorithms via the Nonconvex.jl ecosystem.
+continuum and truss problems and heat transfer. Density-based (SIMP-style)
+formulations use the Nonconvex.jl ecosystem; `BESO` and `GESO` are implemented
+in `TopOpt.Algorithms`.
 
-- **Language**: Julia (≥ 1.9). The LTS release is currently 1.10; prefer lower
-  bounds in `[compat]` compatible with the LTS where possible.
+- **Language**: Julia (≥ 1.10, the current LTS); prefer lower bounds in
+  `[compat]` compatible with the LTS where possible.
 - See `memory-bank/systemPatterns.md` for the full architecture reference:
   module structure, key design patterns, common problem API, dependencies, and
   usage examples. `memory-bank/` is git-ignored and kept up to date as the
@@ -35,8 +36,8 @@ optimization algorithms via the Nonconvex.jl ecosystem.
   material density — this is a physics requirement, not a convention.
 - **Nonconvex.jl integration**: objectives and constraints are
   `AbstractFunction` instances composable via Nonconvex. Includes MMA variants
-  (`MMA87`, `MMA02`), `Optimizer`, `SIMP`, `ContinuationSIMP`, and continuation
-  methods.
+  (`MMA87`, `MMA02`) and the algorithm wrappers provided by the Nonconvex
+  ecosystem.
 - **Package extensions**: Makie visualization is a weak-dependency extension
   (`ext/TopOptMakieExt/`), loaded only when Makie is imported.
 

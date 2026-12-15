@@ -7,9 +7,10 @@ toc: true
 
 This tutorial demonstrates heat conduction topology optimization with
 multiple temperature boundary conditions. A distributed heat flux enters
-the top edge, while the left edge is held at T = 100 and the right edge
-at T = 0 (acting as heat-sink fins). The optimizer redistributes a fixed
-volume of high-conductivity material to dissipate heat most efficiently.
+the top edge, the left edge is held at T = 100 (hot boundary), and the right
+edge is held at T = 0 (cold boundary/heat sink). The optimizer redistributes
+a fixed volume of high-conductivity material to conduct heat from the top
+flux and the hot left boundary toward the cold right boundary.
 
 Unlike the simpler `HeatTree` benchmark, this problem has asymmetric
 temperature BCs on both sides, creating complex heat flow patterns that
@@ -43,8 +44,8 @@ k = 1.0                 # thermal conductivity
 heatflux = Dict("top" => 100.0)  # heat flux on top boundary (W/m²)
 V = 0.5                 # volume fraction constraint
 
-# Tleft=100 and Tright=0 fix temperatures at left and right edges
-# (heat-sink fins), while flux enters from the top
+# Tleft=100 (hot boundary) and Tright=0 (cold boundary) fix temperatures at
+# the left and right edges, while flux enters from the top
 problem = HeatConductionProblem(
     nels, sizes, k;
     Tleft=100.0, Tright=0.0, heatflux=heatflux
@@ -56,8 +57,8 @@ println("Created heat conduction problem with $(getncells(problem)) elements")
 The boundary conditions:
 
 - **Top edge**: Distributed heat flux (100 W/m²)
-- **Left edge**: Fixed temperature T = 100 (hot fin)
-- **Right edge**: Fixed temperature T = 0 (cold fin)
+- **Left edge**: Fixed temperature T = 100 (hot boundary)
+- **Right edge**: Fixed temperature T = 0 (cold boundary/heat sink)
 - **Bottom edge**: Insulated
 
 ## FEA Solver and Objective
@@ -73,9 +74,10 @@ f = x -> comp(filter(PseudoDensities(x)))
 g = x -> [vol(filter(PseudoDensities(x))) - V]
 ```
 
-Thermal compliance `J = QᵀT` measures work done by boundary heat flux
-against the temperature field. Minimizing it drives heat toward both
-temperature boundaries efficiently.
+Thermal compliance `J = QᵀT` measures the work done by the external heat
+flux against the temperature field. Minimizing it drives material into
+paths that conduct heat from the top flux and hot left boundary toward the
+cold right boundary.
 
 ## Run Optimization
 
@@ -122,12 +124,11 @@ println("  Mean density: $(sum(x_opt) / length(x_opt))")
 
 ```{julia}
 #| label: fig-heat-sink
-#| fig-cap: "Heat sink optimization: conduction paths from top flux to left/right temperature fins"
+#| fig-cap: "Heat sink optimization: conduction paths from the top flux and hot left boundary to the cold right boundary"
 fig = visualize(problem; static=true, topology=result.minimizer)
 display_app(fig)
 
 ```
 
-The optimal design shows branching conduction paths that efficiently
-distribute heat from the top flux to both the hot (left) and cold (right)
-temperature boundaries.
+The optimal design shows branching conduction paths that conduct heat from
+the top flux and the hot left boundary toward the cold right boundary.

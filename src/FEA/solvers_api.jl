@@ -114,6 +114,7 @@ mutable struct GenericFEASolver{
     cg_statevars::Tc2
     preconditioner::Tp2
     preconditioner_initialized::Base.RefValue{Bool}
+    K_assembled::Bool
     conv::Tc3
     # Matrix-free specific fields
     meandiag::T
@@ -346,7 +347,15 @@ function _reset_preconditioner!(solver::GenericFEASolver)
     return nothing
 end
 
-# Unified solver call operator
+"""
+    (s::GenericFEASolver)(reuse_fact::Bool=false, Val{safe}=Val(false);
+        assemble_K=true, assemble_f=true, rhs=..., lhs=..., kwargs...)
+
+Solve the FEA system for the current design variables `s.vars`. `reuse_fact=true`
+reuses the existing factorization or preconditioner. `assemble_K=false` skips
+stiffness assembly and requires a prior solve with `assemble_K=true` and an
+unchanged design; it is intended for internal multi-RHS loops.
+"""
 function (s::GenericFEASolver{T,Physics,Solver})(
     reuse_fact::Bool=false,
     (::Type{Val{safe}})=Val{false};
@@ -356,6 +365,14 @@ function (s::GenericFEASolver{T,Physics,Solver})(
     lhs=assemble_f ? s.u : s.lhs,
     kwargs...,
 ) where {T,Physics,Solver,safe}
+    if !assemble_K && !s.K_assembled
+        throw(
+            ArgumentError(
+                "assemble_K=false requires a prior solve with assemble_K=true; the stiffness matrix has not been assembled yet.",
+            ),
+        )
+    end
+
     # Handle matrix RHS by solving for each column. A single-column matrix is
     # solved column-wise too; only genuine vectors take the vector path below.
     if ndims(rhs) == 2 && size(rhs, 2) >= 1
@@ -372,6 +389,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
                 assemble_f=assemble_f,
             )
             _reset_preconditioner!(s)
+            s.K_assembled = true
         end
 
         # Solve for each column of the matrix RHS
@@ -425,6 +443,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
             assemble_f=assemble_f,
         )
         _reset_preconditioner!(s)
+        s.K_assembled = true
     end
 
     # Apply boundary conditions to rhs if needed (only for vectors)
@@ -623,6 +642,7 @@ function FEASolver(
         cg_statevars,
         preconditioner,
         Ref(false),
+        false,
         conv,
         meandiag,
         fixed_dofs,

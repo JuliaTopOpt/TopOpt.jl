@@ -688,3 +688,12 @@ end
         @test isapprox(comp_assembly, comp_matrixfree; rtol=1e-3)
     end
 end
+
+@testset "assemble_K=false requires a prior assembly" begin
+    problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, problem)
+    @test_throws ArgumentError solver(; assemble_K=false)
+    solver()
+    @test solver(true; assemble_K=false) === nothing
+    @test all(isfinite, solver.u)
+end

@@ -37,8 +37,10 @@ questions about this repository.
   material density.
 - **Differentiable functions**: all objectives/constraints extend
   `AbstractFunction` from Nonconvex.jl and support AD via Zygote.
-- **Optimization**: Nonconvex.jl framework with MMA variants, `SIMP`,
-  `ContinuationSIMP`, and continuation methods.
+- **Optimization**: density-based (SIMP-style) formulations use the
+  Nonconvex.jl framework with MMA variants and related algorithm wrappers.
+  `BESO` and `GESO` are TopOpt's own heuristic algorithms in
+  `TopOpt.Algorithms`.
 
 ## Julia development context
 
@@ -49,8 +51,9 @@ questions about this repository.
 - Use `Revise` to amortize compilation cost. The MCP server runs
   `Revise.revise()` automatically before every eval.
 - Use `Pkg.test()` for a final run only when ready to submit a pull request.
-  Test groups are selected via the `GROUP` env var (`Core_Tests`,
-  `Examples_1`–`Examples_4`, `WCSMO14_1`, `WCSMO14_2`).
+  Test groups are selected via the `GROUP` env var (`Core_Tests_1`,
+  `Core_Tests_2`, `Aqua_Tests`, `WCSMO14_1`, `WCSMO14_2`, `OpenLSTO_Tests`,
+  `JET_Tests`; `All` runs all groups).
 
 ## Memory Bank
 

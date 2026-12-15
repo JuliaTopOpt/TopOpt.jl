@@ -61,8 +61,9 @@ algorithms drive the optimization. Every feature links to its reference page.
 - **Heat transfer** (2D/3D): `HeatConductionProblem`, `HeatTree`, and
   `SideHeatFluxRectangle`
   ([`TopOptProblems`](reference/TopOptProblems.md))
-- Linear and quadratic triangle, quadrilateral, tetrahedron and hexahedron
-  elements
+- Linear 2D/3D and quadratic 2D quadrilateral elements for generated grids;
+  imported `.inp` meshes support linear and quadratic triangles,
+  quadrilaterals, tetrahedra, and hexahedra
 - Concentrated and distributed loads, multi-load cases (`MultiLoad`), and
   fixed/non-design regions ([`FixedElementProjectorFun`](reference/Functions.md))
 
