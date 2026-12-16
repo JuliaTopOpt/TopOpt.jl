@@ -104,26 +104,33 @@ Open `optimized_inp.vtu` in ParaView to inspect, re-mesh, or render the design.
 
 ```{julia}
 #| output: false
-save_mesh("optimized_mbb_from_solver", problem, solver)   # uses solver.vars
+solver.vars .= topo
+save_mesh("optimized_triangle_from_solver", problem, solver)   # uses solver.vars
 ```
 
 ## Exporting a heat-conduction design with its temperature field
 
 For heat problems `save_mesh` can also write the nodal temperature field
-alongside the design, which is convenient for post-processing in ParaView:
+alongside the design, which is convenient for post-processing in ParaView.
+The example uses a top heat flux and a nonuniform conductivity design so the
+exported temperature field reflects the conductivity layout:
 
 ```{julia}
 #| output: false
-heat = HeatConductionProblem((60, 20), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0)
+heat = HeatConductionProblem(
+    (60, 20), (1.0, 1.0), 1.0;
+    Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 100.0),
+)
 heat_solver = FEASolver(DirectSolver, heat; xmin=0.001)
-heat_solver.vars .= 1.0
 temp = TemperatureFun(heat_solver)
-T = temp(PseudoDensities(ones(getncells(heat))))
+heat_design = fill(0.5, getncells(heat))
+heat_design[1:div(end, 2)] .= 1.0
+T = temp(PseudoDensities(heat_design))
 ```
 
 ```{julia}
 #| output: true
-heat_out = save_mesh("heat_design", heat, heat_solver.vars, T.data)
+heat_out = save_mesh("heat_design", heat, heat_design, T.data)
 println("wrote: ", heat_out)
 ```
 

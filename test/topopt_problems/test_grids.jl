@@ -312,6 +312,18 @@ end
     @test size(RectilinearTopology(nonunit_problem)) == (4, 4)
     @test all(RectilinearTopology(nonunit_problem) .== 1.0)
 
+    # Cell mapping on an asymmetric grid
+    asymmetric_problem = PointLoadCantilever((3, 4), (2.0, 0.5), E, ν, force)
+    asymmetric_topology = zeros(Float64, Ferrite.getncells(asymmetric_problem))
+    asymmetric_topology[1] = 1.0
+    asymmetric_topology[3] = 2.0
+    asymmetric_topology[4] = 3.0
+    mapped = RectilinearTopology(asymmetric_problem, asymmetric_topology)
+    @test size(mapped) == (4, 3)
+    @test mapped[1, 1] == 1.0
+    @test mapped[1, 3] == 2.0
+    @test mapped[2, 1] == 3.0
+
     # Quadratic 2D grids with non-unit element sizes
     quadratic_problem = HalfMBB((4, 4), (2.0, 0.5), E, ν, force; celltype=:Quadratic)
     @test size(RectilinearTopology(quadratic_problem)) == (4, 4)

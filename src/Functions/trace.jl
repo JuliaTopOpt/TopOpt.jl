@@ -24,6 +24,21 @@ function _check_hadamard_nv(sample_method, nrows::Int, nv::Int)
     return nothing
 end
 
+function _resolve_sample_method(sample_method)
+    sample_method isa Symbol || return sample_method
+    if sample_method === :hutch
+        return hutch_rand!
+    elseif sample_method === :hadamard
+        return hadamard!
+    else
+        throw(
+            ArgumentError(
+                "Unsupported sample_method $(repr(sample_method)); expected :hutch, :hadamard, or a callable.",
+            ),
+        )
+    end
+end
+
 struct ExactMean{TF} <: AbstractExactMeanMethod
     F::TF
 end

@@ -1,9 +1,10 @@
 """
-    MeanComplianceFun(problem::MultiLoad, solver::AbstractFEASolver; method=:exact_svd, kwargs...)
+    MeanComplianceFun(problem::MultiLoad, solver::AbstractFEASolver; method=:exact_svd)
 
 Mean compliance over the load cases of a `MultiLoad` problem. Returns the
 average compliance across all load cases. The `method` keyword selects the
-estimator, for example `:exact`, `:exact_svd`, or `:trace`.
+estimator. Supported values are `:exact`, `:exact_svd`, `:trace`/`:approx`, and
+`:approx_svd`/`:svd_trace`.
 """
 mutable struct MeanComplianceFun{T,TC<:ComplianceFun{T},TM,TS,Tg<:AbstractVector{T}} <:
                AbstractFunction{T}
@@ -20,7 +21,6 @@ function MeanComplianceFun(
     nv=nothing,
     V=nothing,
     sample_method=:hutch,
-    kwargs...,
 )
     # MeanComplianceFun is only valid for structural (LinearElasticity) problems
     solver.problem isa StiffnessTopOptProblem || throw(
@@ -28,14 +28,12 @@ function MeanComplianceFun(
             "MeanComplianceFun can only be used with StiffnessTopOptProblem (structural mechanics). Got $(typeof(solver.problem))",
         ),
     )
+    sample_method = _resolve_sample_method(sample_method)
     if method == :exact
         method = ExactMean(problem.F)
     elseif method == :exact_svd
         method = ExactSVDMean(problem.F)
     elseif method == :trace || method == :approx
-        if sample_method isa Symbol
-            sample_method = sample_method == :hadamard ? hadamard! : hutch_rand!
-        end
         if V === nothing
             nv = nv === nothing ? 1 : nv
             method = TraceEstimationMean(problem.F, nv, sample_once, sample_method)
@@ -45,10 +43,7 @@ function MeanComplianceFun(
                 problem.F, view(V, :, 1:nv), sample_once, sample_method
             )
         end
-    else
-        if sample_method isa Symbol
-            sample_method = sample_method == :hadamard ? hadamard! : hutch_rand!
-        end
+    elseif method in (:approx_svd, :svd_trace)
         if V === nothing
             nv = nv === nothing ? 1 : nv
             method = TraceEstimationSVDMean(problem.F, nv, sample_once, sample_method)
@@ -58,6 +53,12 @@ function MeanComplianceFun(
                 problem.F, view(V, :, 1:nv), sample_once, sample_method
             )
         end
+    else
+        throw(
+            ArgumentError(
+                "Unsupported MeanComplianceFun method $(repr(method)); supported methods are :exact, :exact_svd, :trace, :approx, :approx_svd, and :svd_trace.",
+            ),
+        )
     end
     comp = ComplianceFun(solver)
     return MeanComplianceFun(comp, method, problem.F, similar(comp.grad))

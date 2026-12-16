@@ -70,15 +70,13 @@ function make_Kes_and_fes(
 ) where {mat_type}
     T = floattype(problem)
     dim = getdim(problem)
-    geom_order = getgeomorder(problem)
     dh = getdh(problem)
     E = getE(problem)
     ν = getν(problem)
     ρ = getdensity(problem)
 
-    refshape = Ferrite.getrefshape(
-        _base_interpolation(dh.subdofhandlers[1].field_interpolations[1])
-    )
+    interpolation_space = _base_interpolation(dh.subdofhandlers[1].field_interpolations[1])
+    refshape = Ferrite.getrefshape(interpolation_space)
 
     λ = E * ν / ((1 + ν) * (1 - 2 * ν))
     μ = E / (2 * (1 + ν))
@@ -87,12 +85,10 @@ function make_Kes_and_fes(
     C = SymmetricTensor{4,dim}(g)
 
     # Shape functions and quadrature rule.
-    # Ferrite 1.x's `CellValues`/`FacetValues` default the geometric mapping
-    # interpolation to a *linear* Lagrange even for quadratic function spaces,
-    # which mismatches the number of cell nodes for quadratic elements. Since
-    # TopOpt uses isoparametric elements, pass the same interpolation for both
-    # the function and geometric mappings explicitly.
-    interpolation_space = Lagrange{refshape,geom_order}()
+    # Use the field interpolation stored on the DofHandler. This preserves
+    # non-Lagrange spaces such as the 20-node serendipity hexahedron and passes
+    # the same interpolation as the geometric mapping for isoparametric
+    # elements.
     quadrature_rule = QuadratureRule{refshape}(quad_order)
     cellvalues = CellValues(quadrature_rule, interpolation_space, interpolation_space)
     facevalues = FacetValues(
