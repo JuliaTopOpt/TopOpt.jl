@@ -12,11 +12,12 @@ The returned tensor is 3×3 for 2D problems and 3×3 for 3D problems. See
 [Bathe1996](@cite) §4.2 for the plane-strain formulation and
 [DuysinxBendsøe1998](@cite) for stress-constrained topology optimization.
 """
-struct StressTensorFun{T,Tp,Ts,Tc1,Tc2} <: AbstractFunction{T}
+struct StressTensorFun{T,Tp,Ts,Tc1,Tcc,Tc2} <: AbstractFunction{T}
     problem::Tp
     solver::Ts
     global_dofs::Vector{Int}
     cellvalues::Tc1
+    cellcache::Tcc
     cells::Tc2
     _::T
 end
@@ -31,19 +32,27 @@ function StressTensorFun(solver)
     dh = problem.ch.dh
     n = ndofs_per_cell(dh)
     global_dofs = zeros(Int, n)
-    cellvalues = solver.elementinfo.cellvalues
+    # Use an independent cell-values/cache pair: the solver's cellvalues is
+    # shared mutable state used by other FEA routines.
+    cellvalues = deepcopy(solver.elementinfo.cellvalues)
+    cellcache = Ferrite.CellCache(dh)
+    cells = [getcells(dh.grid, i) for i in 1:getncells(dh.grid)]
+    T = eltype(solver.u)
     return StressTensorFun(
-        problem, solver, global_dofs, cellvalues, collect(CellIterator(dh)), 0.0
+        problem, solver, global_dofs, cellvalues, cellcache, cells, zero(T)
     )
 end
 
 function Ferrite.reinit!(s::StressTensorFun, cellidx)
-    reinit!(s.cellvalues, s.cells[cellidx])
+    Ferrite.reinit!(s.cellcache, cellidx)
+    reinit!(s.cellvalues, s.cellcache)
     celldofs!(s.global_dofs, s.problem.ch.dh, cellidx)
     return s
 end
 function ChainRulesCore.rrule(::typeof(reinit!), st::StressTensorFun, cellidx)
-    return reinit!(st, cellidx), _ -> (NoTangent(), NoTangent(), NoTangent())
+    return reinit!(st, cellidx), _ -> begin
+        (NoTangent(), NoTangent(), NoTangent())
+    end
 end
 
 function (f::StressTensorFun)(dofs::DisplacementResult)
@@ -59,7 +68,8 @@ end
 Element stress tensor operator that also stores per-element metadata for use
 in stress-constrained optimization and ML applications.
 """
-struct ElementStressTensorFun{T,Ts<:StressTensorFun{T},Tc1,Tc2} <: AbstractFunction{T}
+mutable struct ElementStressTensorFun{T,Ts<:StressTensorFun{T},Tc1,Tc2} <:
+               AbstractFunction{T}
     stress_tensor::Ts
     cell::Tc1
     cellidx::Tc2
@@ -71,10 +81,14 @@ end
 
 function Ferrite.reinit!(s::ElementStressTensorFun, cellidx)
     reinit!(s.stress_tensor, cellidx)
+    s.cellidx = cellidx
+    s.cell = s.stress_tensor.cells[cellidx]
     return s
 end
 function ChainRulesCore.rrule(::typeof(reinit!), st::ElementStressTensorFun, cellidx)
-    return reinit!(st, cellidx), _ -> (NoTangent(), NoTangent(), NoTangent())
+    return reinit!(st, cellidx), _ -> begin
+        (NoTangent(), NoTangent(), NoTangent())
+    end
 end
 
 function (f::ElementStressTensorFun)(u::DisplacementResult; element_dofs=false)
@@ -110,13 +124,16 @@ end
 function ChainRulesCore.rrule(
     ::typeof(_element_stress_tensor), f::ElementStressTensorFun, u::DisplacementResult
 )
+    y = _element_stress_tensor(f, u)
     J = ForwardDiff.jacobian(
         vec ∘ (u -> _element_stress_tensor(f, DisplacementResult(u))), u.u
     )
-    return _element_stress_tensor(f, u),
+    return y,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
-        NoTangent(), NoTangent(), Tangent{typeof(u)}(; u=J' * vec(Δ))
+        Δ isa ChainRulesCore.AbstractZero &&
+            return (NoTangent(), NoTangent(), ZeroTangent())
+        return NoTangent(), NoTangent(), Tangent{typeof(u)}(; u=J' * vec(Δ))
     end
 end
 
@@ -158,13 +175,17 @@ function ChainRulesCore.rrule(f::ElementStressTensorKernelFun, u::DisplacementRe
     )
     out_dim = f.dim == 2 ? 3 : f.dim
     return reshape(v, out_dim, out_dim),
-    Δ -> (NoTangent(), Tangent{typeof(u)}(; u=∇' * vec(ChainRulesCore.unthunk(Δ))))
+    Δ -> begin
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
+        return NoTangent(), Tangent{typeof(u)}(; u=∇' * vec(Δ))
+    end
 end
 
 function tensor_kernel(f::StressTensorFun, quad, basef)
     return ElementStressTensorKernelFun(
-        f.problem.E,
-        f.problem.ν,
+        TopOptProblems.getE(f.problem),
+        TopOptProblems.getν(f.problem),
         quad,
         basef,
         f.cellvalues,
@@ -194,13 +215,13 @@ von Mises stress by up to ~33% for typical Poisson's ratios. See
 [Bathe1996](@cite) §4.2 and [DuysinxBendsøe1998](@cite).
 """
 function von_mises(σ::AbstractMatrix)
-    if size(σ, 1) == 3
+    if size(σ) == (3, 3)
         t1 = ((σ[1, 1] - σ[2, 2])^2 + (σ[2, 2] - σ[3, 3])^2 + (σ[3, 3] - σ[1, 1])^2) / 2
         t2 = 3 * (σ[1, 2]^2 + σ[2, 3]^2 + σ[3, 1]^2)
     else
         throw(
             ArgumentError(
-                "Unsupported stress tensor type. Expected 3×3 (plane strain 2D or full 3D)."
+                "Unsupported stress tensor size $(size(σ)). Expected 3×3 (plane strain 2D or full 3D).",
             ),
         )
     end

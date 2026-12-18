@@ -59,8 +59,8 @@ in `TopOpt.Algorithms`.
 
 ## Memory Bank
 
-This project uses a **Memory Bank** (`memory-bank/`, git-ignored) to preserve
-context across agent sessions. The agent MUST read ALL memory bank files at
-the start of EVERY task. When designing, update `systemPatterns.md` and
-`activeContext.md` to reflect architectural decisions. See the root `AGENTS.md`
-for the full Memory Bank structure.
+This project may use a local, git-ignored **Memory Bank** (`memory-bank/`) to
+preserve context across agent sessions. When `memory-bank/` exists, read ALL
+memory bank files at the start of every task and update `systemPatterns.md`
+and `activeContext.md` to reflect architectural decisions; fresh clones and
+worktrees may not contain it. See the root `AGENTS.md` for the full structure.

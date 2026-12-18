@@ -256,7 +256,7 @@ function assemble_hex_f!(
 end
 
 function solve_hex!(study::HexStudy)
-    study.u = cg_solve(study.K, study.f)
+    study.u = cg_solve(study.K, study.f; throw_on_nonconvergence=false)
     return study.u
 end
 

@@ -34,10 +34,21 @@ end
 function solve_with_newton_raphson!(optimise::LevelSetOptimizer)
     boundaryPoints = optimise.boundaryPoints
     bpointsize = length(boundaryPoints)
+    bpointsize > 0 || throw(
+        ArgumentError(
+            "solve_with_newton_raphson!: boundaryPoints must contain at least one point"
+        ),
+    )
     optimise.timeStep = 1.0
 
     # Normalise the objective sensitivities.
     abssens = maximum(abs(bp.sensitivities[1]) for bp in boundaryPoints)
+    (isfinite(abssens) && abssens > 0.0) || throw(
+        ArgumentError(
+            "solve_with_newton_raphson!: objective sensitivities must have a finite, " *
+            "nonzero maximum absolute value; got $abssens",
+        ),
+    )
     for bp in boundaryPoints
         bp.sensitivities[1] /= abssens
     end
@@ -70,38 +81,55 @@ function solve_with_newton_raphson!(optimise::LevelSetOptimizer)
         domain_distance[i] = domdist
     end
 
-    lambda_0 = 0.0
-    delta_lambda = 0.1
-    for _ in 1:50
-        new_area0 = optimise.boundary_area
-        new_area2 = optimise.boundary_area
-        new_area1 = optimise.boundary_area
+    function new_area(lambda_cur)
+        area = optimise.boundary_area
         for i in 1:bpointsize
             bp = boundaryPoints[i]
-            d = domain_distance[i]
-            new_area0 +=
+            area +=
                 bp.length * min(
-                    d,
+                    domain_distance[i],
                     optimise.lambda_g * bp.sensitivities[2] +
-                    lambda_0 * bp.sensitivities[1],
-                )
-            new_area2 +=
-                bp.length * min(
-                    d,
-                    optimise.lambda_g * bp.sensitivities[2] +
-                    (lambda_0 + delta_lambda) * bp.sensitivities[1],
-                )
-            new_area1 +=
-                bp.length * min(
-                    d,
-                    optimise.lambda_g * bp.sensitivities[2] +
-                    (lambda_0 - delta_lambda) * bp.sensitivities[1],
+                    lambda_cur * bp.sensitivities[1],
                 )
         end
-        slope = (new_area2 - new_area1) / 2 / delta_lambda
-        lambda_0 -= (new_area0 - target_area) / slope
-        abs(new_area0 - target_area) < 1e-3 && break
+        return area
     end
+
+    lambda_0 = 0.0
+    delta_lambda = 0.1
+    converged = false
+    for _ in 1:50
+        new_area0 = new_area(lambda_0)
+        if abs(new_area0 - target_area) < 1e-3
+            converged = true
+            break
+        end
+        new_area2 = new_area(lambda_0 + delta_lambda)
+        new_area1 = new_area(lambda_0 - delta_lambda)
+        slope = (new_area2 - new_area1) / 2 / delta_lambda
+        (isfinite(slope) && abs(slope) > eps(Float64)) || throw(
+            ArgumentError(
+                "solve_with_newton_raphson!: zero or non-finite area slope ($slope); " *
+                "the volume Lagrange multiplier cannot be updated",
+            ),
+        )
+        lambda_0 -= (new_area0 - target_area) / slope
+        isfinite(lambda_0) || throw(
+            ArgumentError(
+                "solve_with_newton_raphson!: volume Lagrange multiplier became non-finite",
+            ),
+        )
+        if abs(new_area(lambda_0) - target_area) < 1e-3
+            converged = true
+            break
+        end
+    end
+    converged || throw(
+        ErrorException(
+            "solve_with_newton_raphson!: Newton-Raphson volume solve did not converge " *
+            "within 50 iterations (area residual $(abs(new_area(lambda_0) - target_area)))",
+        ),
+    )
     optimise.lambda_f = lambda_0
 
     for i in 1:bpointsize
@@ -114,8 +142,8 @@ function solve_with_newton_raphson!(optimise::LevelSetOptimizer)
             )
     end
 
-    # CFL: scale the velocities when the largest exceeds the move limit.
-    absvel = maximum(bp.velocity for bp in boundaryPoints)
+    # CFL: scale the velocities when the largest magnitude exceeds the move limit.
+    absvel = maximum(abs(bp.velocity) for bp in boundaryPoints)
     if absvel > optimise.moveLimit
         for bp in boundaryPoints
             bp.velocity *= optimise.moveLimit / absvel
@@ -133,9 +161,20 @@ function solve_lbeam_stress_with_newton_raphson!(
 )
     boundaryPoints = optimise.boundaryPoints
     bpointsize = length(boundaryPoints)
+    bpointsize > 0 || throw(
+        ArgumentError(
+            "solve_lbeam_stress_with_newton_raphson!: boundaryPoints must contain at least one point",
+        ),
+    )
     optimise.timeStep = 1.0
 
     abssens = maximum(abs(bp.sensitivities[1]) for bp in boundaryPoints)
+    (isfinite(abssens) && abssens > 0.0) || throw(
+        ArgumentError(
+            "solve_lbeam_stress_with_newton_raphson!: objective sensitivities must have a " *
+            "finite, nonzero maximum absolute value; got $abssens",
+        ),
+    )
     for bp in boundaryPoints
         bp.sensitivities[1] /= abssens
     end
@@ -185,14 +224,63 @@ function solve_lbeam_stress_with_newton_raphson!(
 
     lambda_0 = 0.0
     delta_lambda = 0.1
+    converged = false
+    saturated = false
     for _ in 1:250
         new_area0 = new_area(lambda_0)
+        old_small = abs(new_area0 - target_area) / optimise.mesh_area < 1e-3
         new_area2 = new_area(lambda_0 + delta_lambda)
         new_area1 = new_area(lambda_0 - delta_lambda)
         slope = (new_area2 - new_area1) / 2 / delta_lambda
+        isfinite(slope) || throw(
+            ArgumentError(
+                "solve_lbeam_stress_with_newton_raphson!: non-finite area slope " *
+                "($slope); the volume Lagrange multiplier cannot be updated",
+            ),
+        )
+        if abs(slope) <= eps(Float64)
+            # If every boundary velocity is clamped at its box bound across
+            # the finite-difference stencil, the zero slope is the flat
+            # saturated response of an unreachable target area (upstream
+            # OpenLSTO lets lambda diverge and uses the saturated velocities).
+            all_clamped = all(1:bpointsize) do i
+                bp = boundaryPoints[i]
+                function clamped_at(lam)
+                    z = optimise.lambda_g * bp.sensitivities[2] + lam * bp.sensitivities[1]
+                    return z >= upper_bound[i] - 1.0e-9 || z <= lower_bound[i] + 1.0e-9
+                end
+                return clamped_at(lambda_0 - delta_lambda) &&
+                       clamped_at(lambda_0 + delta_lambda)
+            end
+            all_clamped || throw(
+                ArgumentError(
+                    "solve_lbeam_stress_with_newton_raphson!: zero area slope ($slope) " *
+                    "without saturated box bounds; the volume Lagrange multiplier " *
+                    "cannot be updated",
+                ),
+            )
+            saturated = true
+            break
+        end
         lambda_0 -= (new_area0 - target_area) / slope
-        abs(new_area0 - target_area) / optimise.mesh_area < 1e-3 && break
+        isfinite(lambda_0) || throw(
+            ArgumentError(
+                "solve_lbeam_stress_with_newton_raphson!: volume Lagrange multiplier became non-finite",
+            ),
+        )
+        new_small = abs(new_area(lambda_0) - target_area) / optimise.mesh_area < 1e-3
+        if old_small && new_small
+            converged = true
+            break
+        end
     end
+    (converged || saturated) || throw(
+        ErrorException(
+            "solve_lbeam_stress_with_newton_raphson!: Newton-Raphson volume solve did not " *
+            "converge within 250 iterations (relative area residual " *
+            "$(abs(new_area(lambda_0) - target_area) / optimise.mesh_area))",
+        ),
+    )
     optimise.lambda_f = lambda_0
 
     for i in 1:bpointsize

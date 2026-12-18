@@ -8,14 +8,15 @@ toc: true
 TOBS (Topological Optimization of Binary Structures) is a heuristic algorithm
 for binary topology optimization. Unlike SIMP which uses continuous densities,
 TOBS directly optimizes 0/1 (void/solid) designs by linearizing the objective
-and constraints, then solving a binary nonlinear program. The default solver
-is Cbc.jl (COIN-OR Branch and Cut), which determines which binary variables
-must be flipped in each iteration.
+and constraints, then solving a binary linear program. The default solver is
+HiGHS (through JuMP in `NonconvexTOBS`), which solves each mixed-integer
+linear subproblem and determines which binary variables must be flipped in each
+iteration.
 
 This tutorial demonstrates TOBS on a 2D cantilever beam with 80×50 elements
-(4,000 design variables). The algorithm efficiently handles the combinatorial
-challenge of binary optimization through sequential linearization and branch-
-and-cut solving.
+(4,000 design variables). The algorithm handles the combinatorial challenge of
+binary optimization through sequential linearization and HiGHS branch-and-cut
+solving.
 
 ## Setup
 
@@ -108,10 +109,10 @@ exponent p=3.0 penalizes intermediate densities in the FEA solution.
 
 The TOBS algorithm iterates:
 
-1. Linearize objective and constraints around current design
-2. Solve binary subproblem with Cbc.jl
-3. Determine which variables to flip (0→1 or 1→0)
-4. Update design and repeat
+1. Linearize objective and constraints around the current binary design
+2. Solve the binary linear subproblem with HiGHS (via JuMP)
+3. Determine which variables to flip (0→1 or 1→0), subject to the move limit
+4. Update the design and repeat, restoring feasibility if a subproblem is infeasible
 
 ## Results
 
@@ -130,11 +131,13 @@ designs without intermediate densities.
 ```{julia}
 #| label: fig-tobs
 #| fig-cap: "TOBS optimization result showing binary (0/1) material distribution"
-topology = r.minimizer
+topology = cheqfilter(PseudoDensities(r.minimizer)).x  # filtered physical density
 fig = visualize(problem; static=true, topology=topology)
 display_app(fig)
 
 ```
 
-The visualization shows the final binary structure — TOBS naturally produces
-clean 0/1 designs without the gray regions common in SIMP results.
+The objective and volume constraint analyze the filtered physical density, so
+the figure shows `topology` rather than the raw binary design vector. The
+result is a clean 0/1 structure without the gray regions common in SIMP
+results.

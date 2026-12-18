@@ -108,24 +108,29 @@ println("Iteration budget exhausted: $(result.maxiter_reached)")
 ```{julia}
 #| output: true
 x_opt = result.minimizer
+x_phys = filter(PseudoDensities(x_opt)).x  # filtered physical density used by obj
 
-solver.vars .= x_opt
+solver.vars .= x_phys
 solver()
 T_max = maximum(solver.u)
 println("Maximum temperature: $T_max")
 
-println("\nDesign statistics:")
-println("  Maximum density: $(maximum(x_opt))")
-println("  Minimum density: $(minimum(x_opt))")
-println("  Mean density: $(sum(x_opt) / length(x_opt))")
+println("\nPhysical (filtered) design statistics:")
+println("  Maximum density: $(maximum(x_phys))")
+println("  Minimum density: $(minimum(x_phys))")
+println("  Mean density: $(sum(x_phys) / length(x_phys))")
 ```
+
+The objective and volume constraint analyze the filtered physical density
+`x_phys`, so the solve and statistics above evaluate that same field rather
+than the raw design variables.
 
 ## Visualization
 
 ```{julia}
 #| label: fig-heat-sink
 #| fig-cap: "Heat sink optimization: conduction paths from the top flux and hot left boundary to the cold right boundary"
-fig = visualize(problem; static=true, topology=result.minimizer)
+fig = visualize(problem; static=true, topology=x_phys)
 display_app(fig)
 
 ```

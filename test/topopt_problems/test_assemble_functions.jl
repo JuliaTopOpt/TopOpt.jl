@@ -161,25 +161,19 @@ using Ferrite
         end
 
         @testset "Output type" begin
-            # Note: Float32 tests are skipped due to Ferrite grid generation limitations
-            # The problem type supports Float32 but Ferrite's generate_grid doesn't convert properly
-            @test_skip begin
-                problem_f32 = PointLoadCantilever(
-                    (4, 2), (1.0f0, 1.0f0), 1.0f0, 0.3f0, 1.0f0
-                )
-                elementinfo_f32 = ElementFEAInfo(problem_f32, 2, Val{:Static})
-                ncells_f32 = getncells(problem_f32.ch.dh.grid)
+            problem_f32 = PointLoadCantilever((4, 2), (1.0f0, 1.0f0), 1.0f0, 0.3f0, 1.0f0)
+            elementinfo_f32 = ElementFEAInfo(problem_f32, 2, Val{:Static})
+            ncells_f32 = getncells(problem_f32.ch.dh.grid)
 
-                vars_f32 = ones(Float32, ncells_f32)
-                penalty_f32 = PowerPenaltyFun(Float32(3.0))
-                xmin_f32 = Float32(0.001)
+            vars_f32 = ones(Float32, ncells_f32)
+            penalty_f32 = PowerPenaltyFun(Float32(3.0))
+            xmin_f32 = Float32(0.001)
 
-                f_f32 = assemble_f(
-                    problem_f32, elementinfo_f32, vars_f32, penalty_f32, xmin_f32
-                )
-                @test eltype(f_f32) == Float32
-                @test length(f_f32) == ndofs(problem_f32.ch.dh)
-            end
+            f_f32 = assemble_f(
+                problem_f32, elementinfo_f32, vars_f32, penalty_f32, xmin_f32
+            )
+            @test eltype(f_f32) == Float32
+            @test length(f_f32) == ndofs(problem_f32.ch.dh)
         end
     end
 

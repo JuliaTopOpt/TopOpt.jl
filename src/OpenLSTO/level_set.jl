@@ -125,19 +125,42 @@ function is_left_of_line(v1::Coord, v2::Coord, p::Coord)
     return (v2.x - v1.x) * (p.y - v1.y) - (p.x - v1.x) * (v2.y - v1.y)
 end
 
-# Winding-number point-in-polygon test (vertices closed and ordered).
+# Number of polygon edges, treating an explicit closing vertex as redundant and
+# wrapping an open vertex list from its last vertex back to its first. Requires
+# at least three distinct vertices.
+function _polygon_edge_count(vertices::Vector{Coord})
+    n = length(vertices)
+    n >= 3 || throw(
+        ArgumentError("closed polygon interface requires at least 3 vertices; got $n")
+    )
+    first = vertices[1]
+    last = vertices[n]
+    m = (first.x == last.x && first.y == last.y) ? n - 1 : n
+    m >= 3 || throw(
+        ArgumentError(
+            "closed polygon interface requires at least 3 distinct vertices; got $m"
+        ),
+    )
+    return m
+end
+
+# Winding-number point-in-polygon test (vertices ordered; may be closed or
+# open, in which case the last vertex wraps to the first).
 function is_inside_polygon(p::Coord, vertices::Vector{Coord})
+    m = _polygon_edge_count(vertices)
     windingNumber = 0
-    for i in 1:(length(vertices) - 1)
-        if vertices[i].y <= p.y
-            if vertices[i + 1].y > p.y
-                if is_left_of_line(vertices[i], vertices[i + 1], p) > 0
+    for i in 1:m
+        v1 = vertices[i]
+        v2 = vertices[i == m ? 1 : i + 1]
+        if v1.y <= p.y
+            if v2.y > p.y
+                if is_left_of_line(v1, v2, p) > 0
                     windingNumber += 1
                 end
             end
         else
-            if vertices[i + 1].y <= p.y
-                if is_left_of_line(vertices[i], vertices[i + 1], p) < 0
+            if v2.y <= p.y
+                if is_left_of_line(v1, v2, p) < 0
                     windingNumber -= 1
                 end
             end
@@ -146,19 +169,23 @@ function is_inside_polygon(p::Coord, vertices::Vector{Coord})
     return windingNumber != 0
 end
 
-# Initialise the signed distance from a closed piecewise-linear interface.
+# Initialise the signed distance from a closed piecewise-linear interface
+# (positive inside, negative outside).
 function initialise!(ls::LevelSet, points::Vector{Coord})
     mesh = ls.mesh
+    m = _polygon_edge_count(points)
     closest_domain_boundary!(ls)
     for i in eachindex(mesh.nodes)
         coord = mesh.nodes[i].coord
-        for j in 1:(length(points) - 1)
-            dist = point_to_line_distance(points[j], points[j + 1], coord)
+        for j in 1:m
+            v1 = points[j]
+            v2 = points[j == m ? 1 : j + 1]
+            dist = point_to_line_distance(v1, v2, coord)
             if dist < ls.signedDistance[i]
                 ls.signedDistance[i] = dist
             end
         end
-        if is_inside_polygon(coord, points)
+        if !is_inside_polygon(coord, points)
             ls.signedDistance[i] *= -1
         end
     end

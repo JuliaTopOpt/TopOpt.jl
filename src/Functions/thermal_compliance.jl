@@ -67,6 +67,11 @@ function ThermalComplianceFun(solver::AbstractFEASolver)
             "ThermalComplianceFun can only be used with HeatTransferTopOptProblem. Got $(typeof(solver.problem))",
         ),
     )
+    solver isa GenericFEASolver{<:Any,HeatTransfer} || throw(
+        ArgumentError(
+            "ThermalComplianceFun requires a HeatTransfer solver, got $(typeof(solver)).",
+        ),
+    )
     T = eltype(solver.vars)
     nel = getncells(solver.problem.ch.dh.grid)
     cell_comp = zeros(T, nel)
@@ -92,7 +97,12 @@ end
 function ChainRulesCore.rrule(tc::ThermalComplianceFun, x::PseudoDensities)
     out = tc(x)
     out_grad = copy(tc.grad)
-    return out, Δ -> (nothing, Tangent{typeof(x)}(; x=out_grad * ChainRulesCore.unthunk(Δ)))
+    return out,
+    Δ -> begin
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
+        return (NoTangent(), Tangent{typeof(x)}(; x=out_grad * Δ))
+    end
 end
 
 """
@@ -171,11 +181,8 @@ function solve_adjoint! end
 function solve_adjoint!(
     solver::GenericFEASolver{T,Physics,DirectSolver}, lhs, rhs
 ) where {T,Physics}
-    if solver.qr
-        lhs .= solver.globalinfo.qrK \ rhs
-    else
-        lhs .= solver.globalinfo.cholK \ rhs
-    end
+    fact = TopOpt.FEA._ensure_direct_factorization!(solver, solver.globalinfo.K)
+    lhs .= fact \ rhs
     return nothing
 end
 
@@ -210,6 +217,14 @@ function solve_adjoint!(
     _K = _K isa Symmetric ? _K.data : _K
     cg_solve!(solver, operator, rhs, lhs, _K; initially_zero=true)
     return nothing
+end
+
+function solve_adjoint!(solver::AbstractFEASolver, lhs, rhs)
+    return throw(
+        ArgumentError(
+            "ThermalComplianceFun: solve_adjoint! is not implemented for solver type $(typeof(solver)); supported solvers are DirectSolver, CGAssemblySolver, and CGMatrixFreeSolver.",
+        ),
+    )
 end
 
 export ThermalComplianceFun

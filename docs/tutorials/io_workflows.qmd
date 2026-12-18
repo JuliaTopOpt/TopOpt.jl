@@ -100,18 +100,34 @@ println("wrote: ", outfiles)
 ```
 
 Open `optimized_inp.vtu` in ParaView to inspect, re-mesh, or render the design.
-`save_mesh` also accepts a solver or an optimization result directly:
+
+The supported `save_mesh` call forms are:
+
+- `save_mesh(filename, problem)` writes all mesh cells at unit density.
+- `save_mesh(filename, problem, topology)` writes elements with density ≥ 0.5
+  and stores the kept densities as cell data.
+- `save_mesh(filename, problem, solver_or_result)` accepts a density vector, a
+  solver (uses `solver.vars`), or an optimization result (uses its
+  `minimizer`/`topology` vector).
+- `save_mesh(filename, algorithm)` accepts a BESO/GESO algorithm object and
+  uses its attached solver problem and `result.topology`.
+- `save_mesh(filename, problem, topology, temperature)` writes a heat-conduction
+  design together with its nodal temperature field.
+
+For example, pass a solver or an optimization result directly:
 
 ```{julia}
 #| output: false
 solver.vars .= topo
 save_mesh("optimized_triangle_from_solver", problem, solver)   # uses solver.vars
+save_mesh("optimized_triangle_from_result", problem, r)         # uses r.minimizer
 ```
 
 ## Exporting a heat-conduction design with its temperature field
 
-For heat problems `save_mesh` can also write the nodal temperature field
-alongside the design, which is convenient for post-processing in ParaView.
+For heat problems the four-argument `save_mesh` method also writes the nodal
+temperature field alongside the design, which is convenient for post-processing
+in ParaView.
 The example uses a top heat flux and a nonuniform conductivity design so the
 exported temperature field reflects the conductivity layout:
 

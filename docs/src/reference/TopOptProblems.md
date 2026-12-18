@@ -20,7 +20,9 @@ AbstractTopOptProblem
 StiffnessTopOptProblem
 ```
 
-The following types are all concrete subtypes of `StiffnessTopOptProblem`. `PointLoadCantilever` is a cantilever beam problem with a point load as shown below. `HalfMBB` is the half Messerschmitt-Bölkow-Blohm (MBB) beam problem commonly used in topology optimization literature. `LBeam` and `TieBeam` are the common L-beam and tie-beam test problem used in topology optimization literature. The `PointLoadCantilever` and `HalfMBB` problems can be either 2D or 3D depending on the type of the inputs to the constructor. If the number of elements and sizes of elements are 2-tuples, the problem constructed will be 2D. And if they are 3-tuples, the problem constructed will be 3D. For the 3D versions, the point loads are applied at approximately the mid-depth point. The `TieBeam` and `LBeam` problems are always 2D.
+The following types are all concrete subtypes of `StiffnessTopOptProblem`. `PointLoadCantilever` is a cantilever beam problem with a point load as shown below. `HalfMBB` is the half Messerschmitt-Bölkow-Blohm (MBB) beam problem commonly used in topology optimization literature. `LBeam` and `TieBeam` are the common L-beam and tie-beam test problem used in topology optimization literature. The `PointLoadCantilever` and `HalfMBB` problems can be either 2D or 3D depending on the type of the inputs to the constructor. If the number of elements and sizes of elements are 2-tuples, the problem constructed will be 2D. And if they are 3-tuples, the problem constructed will be 3D. For the 3D versions, the point loads are applied at mid-depth: at the midpoint of the right face for `PointLoadCantilever` and at the midpoint of the top-left edge for `HalfMBB`. The `TieBeam` and `LBeam` problems are always 2D.
+
+For `HalfMBB`, the left edge has its horizontal displacement component fixed (symmetry), the bottom-right node has its vertical displacement component fixed (roller), and the downward point load is applied at the top-left corner. For `TieBeam`, only the left edge is fixed in both displacement components; distributed face pressures are applied on the `rightload` and `bottomload` facesets.
 
 ```@docs
 PointLoadCantilever
@@ -101,10 +103,15 @@ heat transfer):
 getdim
 floattype
 getdh
-getk
 getcloaddict
 getfacesets
 getpressuredict
+```
+
+The following accessors apply to heat-transfer problems only:
+
+```@docs
+getk
 getheatfluxdict
 ```
 
@@ -113,6 +120,21 @@ getheatfluxdict
 ```@docs
 YoungsModulus
 PoissonRatio
+```
+
+## Buckling analysis
+
+```@docs
+buckling
+get_Kσs
+```
+
+## Element matrices
+
+```@docs
+ElementMatrix
+rawmatrix
+bcmatrix
 ```
 
 ## Mesh output

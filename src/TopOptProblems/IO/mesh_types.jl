@@ -10,7 +10,8 @@ const ferrite_to_vtk = Dict(
     Triangle => 5,
     QuadraticTriangle => 22,
     Quadrilateral => 9,
-    QuadraticQuadrilateral => 23,
+    QuadraticQuadrilateral => 28,  # VTK_BIQUADRATIC_QUAD (9 nodes)
+    SerendipityQuadraticQuadrilateral => 23,  # VTK_QUADRATIC_QUAD (8 nodes)
     Tetrahedron => 10,
     QuadraticTetrahedron => 24,
     Hexahedron => 12,
@@ -21,13 +22,23 @@ const ferrite_to_vtk = Dict(
 Converting a Ferrite grid to a VTKUnstructuredData from [VTKDataTypes](https://github.com/mohdibntarek/VTKDataTypes.jl).
 """
 function VTKDataTypes.VTKUnstructuredData(grid::Ferrite.Grid{dim,C,T}) where {dim,C,T}
-    celltype = ferrite_to_vtk[eltype(grid.cells)]
+    celltype = get(ferrite_to_vtk, eltype(grid.cells), nothing)
+    celltype === nothing && throw(
+        ArgumentError(
+            "Ferrite cell type $(eltype(grid.cells)) has no VTK cell type mapping."
+        ),
+    )
     celltypes = [celltype for _ in eachindex(grid.cells)]
     # Ferrite 1.x: `nnodes` is only defined for cell instances, not for the
     # cell Type, so call it on the first cell instead of `eltype(grid.cells)`.
     N = Ferrite.nnodes(first(grid.cells))
     connectivity = copy(reinterpret(NTuple{N,Int}, grid.cells))
-    node_coords = copy(reshape(reinterpret(Float64, grid.nodes), dim, length(grid.nodes)))
+    node_coords = Matrix{T}(undef, dim, length(grid.nodes))
+    for (nodeidx, node) in enumerate(grid.nodes)
+        for d in 1:dim
+            node_coords[d, nodeidx] = node.x[d]
+        end
+    end
     return VTKUnstructuredData(node_coords, celltypes, connectivity)
 end
 function VTKDataTypes.VTKUnstructuredData(problem::AbstractTopOptProblem)
@@ -61,15 +72,21 @@ end
 Get mesh of the topopt problem with a given topology indicator vector
 """
 function GeometryBasics.Mesh(
-    problem::AbstractTopOptProblem, topology::Array{T,1}; kwargs...
-) where {T}
+    problem::AbstractTopOptProblem, topology::AbstractVector; kwargs...
+)
     mesh = VTKUnstructuredData(problem)
-    topology = round.(topology)
-    inds = findall(isequal(0), topology)
+    ncells = length(mesh.cell_types)
+    length(topology) == ncells || throw(
+        DimensionMismatch(
+            "topology has length $(length(topology)); expected $(ncells) cells."
+        ),
+    )
+    mask = topology .>= 0.5
+    inds = findall(!, mask)
     deleteat!(mesh.cell_connectivity, inds)
     deleteat!(mesh.cell_types, inds)
-    topology = topology[setdiff(eachindex(topology), inds)]
-    mesh.cell_data["topology"] = topology
+    kept_topology = collect(topology[mask])
+    mesh.cell_data["topology"] = kept_topology
     glmesh = GLMesh(mesh; color="topology", kwargs...)
     return GeometryBasics.Mesh(glmesh)
 end

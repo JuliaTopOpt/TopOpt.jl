@@ -349,33 +349,79 @@ function cut_area(boundary::LevelSetBoundary, element::Element)
     return area
 end
 
-# Whether `point1` is clockwise of `point2` about `centre`.
+# Whether `point1` is clockwise of `point2` about `centre`. Collinear points
+# are ordered by distance and then lexicographically so the comparator is a
+# strict weak ordering.
 function is_clockwise(point1::Coord, point2::Coord, centre::Coord)
-    if (point1.x - centre.x) >= 0 && (point2.x - centre.x) < 0
+    dx1 = point1.x - centre.x
+    dy1 = point1.y - centre.y
+    dx2 = point2.x - centre.x
+    dy2 = point2.y - centre.y
+    if dx1 >= 0 && dx2 < 0
         return false
     end
-    if (point1.x - centre.x) < 0 && (point2.x - centre.x) >= 0
+    if dx1 < 0 && dx2 >= 0
         return true
     end
-    if (point1.x - centre.x) == 0 && (point2.x - centre.x) == 0
-        if (point1.y - centre.y) >= 0 || (point2.y - centre.y) >= 0
-            return point1.y > point2.y ? false : true
+    if dx1 == 0 && dx2 == 0
+        if dy1 >= 0 && dy2 >= 0
+            return if dy1 > dy2
+                false
+            else
+                (dy1 < dy2 ? true : (point1.x, point1.y) < (point2.x, point2.y))
+            end
+        elseif dy1 < 0 && dy2 < 0
+            return if dy1 < dy2
+                false
+            else
+                (dy1 > dy2 ? true : (point1.x, point1.y) < (point2.x, point2.y))
+            end
         end
-        return point2.y > point1.y ? false : true
+        return dy1 >= 0
     end
-    det =
-        (point1.x - centre.x) * (point2.y - centre.y) -
-        (point2.x - centre.x) * (point1.y - centre.y)
-    return det >= 0
+    det = dx1 * dy2 - dx2 * dy1
+    if det != 0
+        return det > 0
+    end
+    d1 = dx1 * dx1 + dy1 * dy1
+    d2 = dx2 * dx2 + dy2 * dy2
+    d1 != d2 && return d1 < d2
+    return (point1.x, point1.y) < (point2.x, point2.y)
 end
 
 function polygon_area(vertices::Vector{Coord}, centre::Coord)
     n = length(vertices)
     n == 0 && return 0.0
-    vs = sort(vertices; lt=(a, b) -> is_clockwise(a, b, centre))
+    # Cut elements can contribute a vertex twice (e.g. a boundary node that
+    # is also a segment endpoint); collapse near-duplicate coordinates first.
+    unique_vertices = Coord[]
+    tol2 = 1.0e-18
+    for v in vertices
+        duplicate = false
+        for u in unique_vertices
+            if (v.x - u.x)^2 + (v.y - u.y)^2 <= tol2
+                duplicate = true
+                break
+            end
+        end
+        duplicate || push!(unique_vertices, v)
+    end
+    m = length(unique_vertices)
+    m < 3 && return 0.0
+    vs = sort(
+        unique_vertices; lt=(a, b) -> begin
+            angle_a = atan(a.y - centre.y, a.x - centre.x)
+            angle_b = atan(b.y - centre.y, b.x - centre.x)
+            angle_a != angle_b && return angle_a < angle_b
+            radius_a = (a.x - centre.x)^2 + (a.y - centre.y)^2
+            radius_b = (b.x - centre.x)^2 + (b.y - centre.y)^2
+            radius_a != radius_b && return radius_a < radius_b
+            return (a.x, a.y) < (b.x, b.y)
+        end
+    )
     area = 0.0
-    for i in 1:n
-        j = i == n ? 1 : i + 1
+    for i in 1:m
+        j = i == m ? 1 : i + 1
         area += vs[i].x * vs[j].y
         area -= vs[j].x * vs[i].y
     end

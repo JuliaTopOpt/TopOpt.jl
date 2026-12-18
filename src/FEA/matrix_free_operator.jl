@@ -66,7 +66,6 @@ end
 function mul!(y::TV, A::MatrixFreeOperator, x::TV) where {TV<:AbstractVector}
     T = eltype(y)
     nels = length(A.elementinfo.Kes)
-    ndofs = length(A.elementinfo.fixedload)
     dofspercell = size(A.elementinfo.Kes[1], 1)
     meandiag = A.meandiag
 

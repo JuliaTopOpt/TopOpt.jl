@@ -23,13 +23,17 @@ Nonconvex.NonconvexCore.getdim(f::DensityFilterFun) = size(f.jacobian, 1)
 
 DensityFilterFun(solver; rmin) = DensityFilterFun(solver, rmin)
 function DensityFilterFun(
-    solver::TS, rmin::T, (::Type{TI})=Int
-) where {T,TI<:Integer,TS<:AbstractFEASolver}
-    metadata = FilterMetadata(solver, rmin, TI)
+    solver::TS, rmin::Real, (::Type{TI})=Int
+) where {TI<:Integer,TS<:AbstractFEASolver}
+    T = eltype(solver.elementinfo.cellvolumes)
+    rmin_t = convert(T, rmin)
+    rmin_t > 0 ||
+        throw(ArgumentError("DensityFilterFun: rmin must be positive, got $rmin."))
+    metadata = FilterMetadata(solver, rmin_t, TI)
     TM = typeof(metadata)
 
     jacobian = getJacobian(solver, metadata)
-    return DensityFilterFun(metadata, rmin, jacobian)
+    return DensityFilterFun(metadata, rmin_t, jacobian)
 end
 
 function (cf::DensityFilterFun)(x::PseudoDensities{I,P}) where {I,P}
@@ -39,10 +43,13 @@ function (cf::DensityFilterFun)(x::PseudoDensities{I,P}) where {I,P}
     return PseudoDensities{I,P,true}(out)
 end
 function ChainRulesCore.rrule(f::DensityFilterFun, x::PseudoDensities)
-    return f(x), Δ -> begin
+    y = f(x)
+    return y,
+    Δ -> begin
         _Δ = ChainRulesCore.unthunk(Δ)
+        _Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
         _Δ = hasproperty(_Δ, :x) ? _Δ.x : _Δ
-        (nothing, Tangent{typeof(x)}(; x=f.jacobian' * _Δ))
+        return (NoTangent(), Tangent{typeof(x)}(; x=f.jacobian' * _Δ))
     end
 end
 

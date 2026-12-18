@@ -6,7 +6,8 @@ using Ferrite: cellid, getcoordinates, CellIterator
 using TopOpt
 using TopOpt.TopOptProblems:
     boundingbox, nnodespercell, getgeomorder, getmetadata, getdh, getE, getdim
-using TopOpt.TrussTopOptProblems: getA, default_quad_order, compute_local_axes
+using TopOpt.TrussTopOptProblems: getA, compute_local_axes
+using TopOpt.FEA: default_quad_order
 using Makie
 using CairoMakie
 # using GLMakie

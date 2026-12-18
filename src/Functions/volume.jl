@@ -25,6 +25,11 @@ end
 Nonconvex.NonconvexCore.getdim(::VolumeFun) = 1
 
 function project(f::VolumeFun, V, x)
+    isfinite(V) ||
+        throw(ArgumentError("VolumeFun project: target volume must be finite, got $V."))
+    all(isfinite, x) || throw(
+        ArgumentError("VolumeFun project: design vector must contain only finite values."),
+    )
     cellvolumes = f.cellvolumes
     if f.fraction
         V = V * f.total_volume
@@ -62,16 +67,33 @@ end
 
 function (v::VolumeFun{T})(x::PseudoDensities) where {T}
     vol = compute_volume(v.cellvolumes, x.x)
+    if v.fraction
+        v.total_volume > zero(v.total_volume) || throw(
+            ArgumentError(
+                "VolumeFun: total_volume must be positive for volume fraction, got $(v.total_volume).",
+            ),
+        )
+        w = v.cellvolumes ./ v.total_volume
+    else
+        w = v.cellvolumes
+    end
+    copyto!(v.grad, w)
     return v.fraction ? vol / v.total_volume : vol
 end
 
 function ChainRulesCore.rrule(vol::VolumeFun, x::PseudoDensities)
-    return vol(x),
-    Δ -> (nothing, Tangent{typeof(x)}(; x=ChainRulesCore.unthunk(Δ) * vol.grad))
+    y = vol(x)
+    grad = copy(vol.grad)
+    return y,
+    Δ -> begin
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
+        return (NoTangent(), Tangent{typeof(x)}(; x=Δ * grad))
+    end
 end
 
 """
-    compute_volume(cellvolumes::Vector, x)
+    compute_volume(cellvolumes::AbstractVector, x::AbstractVector)
 
 Compute volume: V = Σ x_e * V_e where x_e is density and V_e is element volume.
 
@@ -79,6 +101,16 @@ Note: x is the full density vector (after projection if using FixedElementProjec
 Black/white elements are handled by the projector - this function receives the
 already-projected densities.
 """
-function compute_volume(cellvolumes::Vector, x)
-    return dot(x, cellvolumes)
+function compute_volume(cellvolumes::AbstractVector, x::AbstractVector)
+    length(cellvolumes) == length(x) || throw(
+        DimensionMismatch(
+            "compute_volume: cellvolumes has length $(length(cellvolumes)), x has length $(length(x)).",
+        ),
+    )
+    T = promote_type(eltype(cellvolumes), eltype(x))
+    total = zero(T)
+    for (xi, vi) in zip(x, cellvolumes)
+        total += xi * vi
+    end
+    return total
 end

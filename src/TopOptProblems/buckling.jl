@@ -83,10 +83,11 @@ function get_Kσs(
     xmin=TT(1//1000),
 ) where {xdim,TT}
     dh = sp.ch.dh
+    T = promote_type(TT, eltype(u_dofs))
     # usually ndof_pc = xdim * n_basefuncs
     ndof_pc = ndofs_per_cell(dh)
     global_dofs = zeros(Int, ndof_pc)
-    Kσs = [zeros(TT, ndof_pc, ndof_pc) for i in 1:getncells(dh.grid)]
+    Kσs = [zeros(T, ndof_pc, ndof_pc) for i in 1:getncells(dh.grid)]
     for (cellidx, cell) in enumerate(CellIterator(dh))
         reinit!(cellvalues, cell)
         # get cell's dof's global dof indices, i.e. CC_a^e
@@ -101,13 +102,15 @@ function get_Kσs(
 end
 
 """
-    buckling(problem, ginfo, einfo, [vars, penalty, xmin])
+    buckling(problem, ginfo, einfo, [vars, penalty, xmin]; u=nothing)
 
 Assemble the global geometric stiffness matrix `Kσ` for a stiffness topology
 optimization `problem` from the global FEA info `ginfo` and element FEA info
 `einfo`. Returns `(K, Kσ)`, the elastic and geometric stiffness matrices. Each
 element's geometric stiffness is scaled by the penalized density `ρ(vars[e])`,
-consistent with the stiffness assembly in `assemble!`.
+consistent with the stiffness assembly in `assemble!`. Pass `u` to reuse a
+precomputed displacement field; otherwise the solver solves `ginfo.K \\ ginfo.f`
+using the cached Cholesky factor when available.
 
 See [Bathe1996](@cite) §9.3 for linearized buckling analysis and
 [CookMalkusPlesha1989](@cite) §13 for the geometric stiffness assembly.
@@ -118,35 +121,29 @@ function buckling(
     einfo,
     vars=ones(T, getncells(problem.ch.dh.grid)),
     penalty=PowerPenaltyFun{T}(1),
-    xmin=T(1) / 1000,
+    xmin=T(1) / 1000;
+    u=nothing,
 ) where {xdim,T}
     dh = problem.ch.dh
 
-    u = ginfo.K \ ginfo.f
+    if u === nothing
+        u = ginfo.cholK !== nothing ? ginfo.cholK \ ginfo.f : ginfo.K \ ginfo.f
+    end
     Kσs = get_Kσs(problem, u, einfo.cellvalues, vars, penalty, xmin)
     Kσ = deepcopy(ginfo.K)
-
-    if Kσ isa Symmetric
-        Kσ.data.nzval .= 0
-        # Kσ is zeroed explicitly above; disable fillzero to preserve that.
-        assembler = Ferrite.start_assemble(Kσ.data; fillzero=false)
+    _Kσ = Kσ isa Symmetric ? Kσ.data : Kσ
+    if _Kσ isa SparseMatrixCSC
+        _Kσ.nzval .= 0
     else
-        Kσ.nzval .= 0
-        assembler = Ferrite.start_assemble(Kσ; fillzero=false)
+        fill!(_Kσ, zero(eltype(_Kσ)))
     end
+    assembler = Ferrite.start_assemble(_Kσ; fillzero=false)
 
     # * assemble global geometric stiffness matrix
     global_dofs = zeros(Int, ndofs_per_cell(dh))
-    Kσ_e = zeros(T, size(Kσs[1]))
-    _celliterator = CellIterator(dh)
-    TK = eltype(Kσs)
-    for (i, cell) in enumerate(_celliterator)
+    for (i, cell) in enumerate(CellIterator(dh))
         celldofs!(global_dofs, dh, i)
-        if TK <: Symmetric
-            Ferrite.assemble!(assembler, global_dofs, Kσs[i].data)
-        else
-            Ferrite.assemble!(assembler, global_dofs, Kσs[i])
-        end
+        Ferrite.assemble!(assembler, global_dofs, Kσs[i])
     end
 
     # `ginfo.K` is condensed by `apply!(K, f, ch)` during assembly; apply the

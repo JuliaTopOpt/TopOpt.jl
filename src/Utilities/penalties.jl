@@ -102,29 +102,41 @@ copy(p::SigmoidProjectionFun) = SigmoidProjectionFun(p.β)
 copy(p::ProjectedPenaltyFun) = ProjectedPenaltyFun(copy(p.penalty), copy(p.proj))
 
 function Utilities.setpenalty!(P::AbstractPenalty, p)
+    p isa Number || throw(ArgumentError("Unsupported penalty value $p; expected a number."))
     P.p = p
     return P
 end
 function Utilities.setpenalty!(P::ProjectedPenaltyFun, p)
-    P.penalty.p = p
+    p isa Number || throw(ArgumentError("Unsupported penalty value $p; expected a number."))
+    Utilities.setpenalty!(P.penalty, p)
     return P
 end
 
-function get_ρ(x_e::T, penalty::AbstractPenalty{T}, xmin::T) where {T<:Real}
+_penalty_scalar_type(::AbstractPenalty{T}) where {T} = T
+
+function get_ρ(x_e::Real, penalty::AbstractPenalty, xmin::Real)
+    T = promote_type(typeof(float(x_e)), typeof(float(xmin)), _penalty_scalar_type(penalty))
+    xe = convert(T, x_e)
+    xm = convert(T, xmin)
     if PENALTY_BEFORE_INTERPOLATION
-        return density(penalty(x_e), xmin)
+        return density(penalty(xe), xm)
     else
-        return penalty(density(x_e, xmin))
+        return penalty(density(xe, xm))
     end
 end
 
-function get_ρ_dρ(x_e::T, penalty::AbstractPenalty{T}, xmin::T) where {T<:Real}
-    d = ForwardDiff.Dual{T}(x_e, one(T))
-    if PENALTY_BEFORE_INTERPOLATION
-        p = density(penalty(d), xmin)
+function get_ρ_dρ(x_e::Real, penalty::AbstractPenalty, xmin::Real)
+    T = promote_type(typeof(float(x_e)), typeof(float(xmin)), _penalty_scalar_type(penalty))
+    xe = convert(T, x_e)
+    xm = convert(T, xmin)
+    d = ForwardDiff.Dual{T}(xe, one(T))
+    p = if PENALTY_BEFORE_INTERPOLATION
+        density(penalty(d), xm)
     else
-        p = penalty(density(d, xmin))
+        penalty(density(d, xm))
     end
-    g = p.partials[1]
-    return p.value, g
+    if p isa ForwardDiff.Dual
+        return p.value, p.partials[1]
+    end
+    return p, zero(T)
 end

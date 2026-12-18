@@ -12,13 +12,8 @@ computes `du/dx_e = -dρ_e/dx_e · u_eᵀ K_e λ`. See [BendsoeSigmund2003](@cit
 §2.1 for the adjoint method in topology optimization.
 """
 mutable struct DisplacementFun{
-    T,
-    Tu<:AbstractVector{T},
-    Td<:AbstractVector,
-    Ts<:AbstractFEASolver,
-    Tg<:AbstractVector{<:Integer},
+    T,Td<:AbstractVector{T},Ts<:AbstractFEASolver,Tg<:AbstractVector{<:Integer}
 } <: AbstractFunction{T}
-    u::Tu # displacement vector
     dudx_tmp::Td # directional derivative
     solver::Ts
     global_dofs::Tg
@@ -56,10 +51,8 @@ function DisplacementFun(solver::AbstractFEASolver; maxfevals=10^8)
     dh = solver.problem.ch.dh
     k = ndofs_per_cell(dh)
     global_dofs = zeros(Int, k)
-    total_ndof = ndofs(dh)
-    u = zeros(T, total_ndof)
     dudx_tmp = zeros(T, length(solver.vars))
-    return DisplacementFun(u, dudx_tmp, solver, global_dofs, 0, maxfevals)
+    return DisplacementFun(dudx_tmp, solver, global_dofs, 0, maxfevals)
 end
 
 """
@@ -72,6 +65,11 @@ displacement vector `u`
 function (dp::DisplacementFun{T})(x::PseudoDensities) where {T}
     @unpack solver, global_dofs = dp
     @unpack penalty, problem, xmin = solver
+    dp.fevals >= dp.maxfevals && throw(
+        ArgumentError(
+            "DisplacementFun: maximum number of function evaluations ($(dp.maxfevals)) exceeded.",
+        ),
+    )
     dp.fevals += 1
     length(global_dofs) == ndofs_per_cell(solver.problem.ch.dh) || throw(
         DimensionMismatch(
@@ -104,30 +102,35 @@ function ChainRulesCore.rrule(dp::DisplacementFun, x::PseudoDensities)
     u = dp(x)
     design = copy(x.x)
     penalty = copy(penalty)
-    return u, Δ -> begin # v
+    return u,
+    Δ -> begin # v
         # Each pullback belongs to its forward design, even after another solve.
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
         solver.vars .= design
         solver.penalty = copy(penalty)
         solver.xmin = xmin
-        Δ = ChainRulesCore.unthunk(Δ)
         if hasproperty(Δ, :u)
             solver.rhs .= Δ.u
         else
             solver.rhs .= Δ
         end
-        solver(false; assemble_f=false)
+        solver(false; assemble_f=false, rhs=solver.rhs, apply_inhomogeneous=false)
         dudx_tmp .= 0
-        for e in eachindex(x.x)
+        fes = solver.elementinfo.fes
+        for e in eachindex(design)
             _, dρe = get_ρ_dρ(design[e], penalty, xmin)
             celldofs!(global_dofs, dh, e)
             # Use the full element stiffness matrix (not the BC-zeroed
             # `bcmatrix`) so the lift term K_fp·u_p enters the gradient when
             # the prescribed displacements are nonzero (see TemperatureFun).
+            λ_e = solver.lhs[global_dofs]
             Keu = rawmatrix(Kes[e]) * u.u[global_dofs]
-            dudx_tmp[e] = -dρe * dot(Keu, solver.lhs[global_dofs])
+            # Penalized body forces contribute through dF/dx_e = dρ_e f_e.
+            dudx_tmp[e] = dρe * (dot(fes[e], λ_e) - dot(Keu, λ_e))
         end
         # Copy: `dudx_tmp` is a reusable workspace buffer of `dp` and is
         # overwritten by the next evaluation/pullback.
-        return nothing, Tangent{typeof(x)}(; x=copy(dudx_tmp)) # J1' * v, J2' * v
+        return NoTangent(), Tangent{typeof(x)}(; x=copy(dudx_tmp)) # J1' * v, J2' * v
     end
 end

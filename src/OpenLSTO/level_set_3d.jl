@@ -91,8 +91,8 @@ function make_box!(lsm::LevelSet3D)
                 i = _idx3(lsm, x, y, z)
                 val = min(x, lsm.nx - x, y, lsm.ny - y, z, lsm.nz - z)
                 for hole in lsm.holes
-                    dist2 = (hole[1] - x)^2 + (hole[2] - y)^2 + (hole[3] - z)^2 - hole[4]^2
-                    dist = dist2 >= 0 ? sqrt(dist2) : -sqrt(-dist2)
+                    dist =
+                        sqrt((hole[1] - x)^2 + (hole[2] - y)^2 + (hole[3] - z)^2) - hole[4]
                     val = min(val, dist)
                 end
                 lsm.phi[i] = val
@@ -181,13 +181,7 @@ function calculate_volume_fractions!(lsm::LevelSet3D)
                             lsm.phi[idx[6]] * xl * (1 - yl) * zl +
                             lsm.phi[idx[7]] * (1 - xl) * yl * zl +
                             lsm.phi[idx[8]] * xl * yl * zl
-                        u = 0.0
-                        if up > 0.0
-                            u = 1.0
-                        end
-                        if up <= 1.0 / ng && up >= 0.0
-                            u = (1.0 * ng + 1.0) * up
-                        end
+                        u = clamp((1.0 * ng + 1.0) * up, 0.0, 1.0)
                         vf += weights[gi] * weights[gj] * weights[gk] * u
                     end
                     lsm.volumefraction_vector[counter_cell] = vf
@@ -304,120 +298,381 @@ function extrapolate_velocities!(lsm::LevelSet3D)
     return lsm
 end
 
-# Solve the Eikonal equation at a grid point (fast marching update).
+# Six face neighbors of grid point (x, y, z), with 0 marking out-of-domain
+# directions. Order: -x, +x, -y, +y, -z, +z.
+function _grid_neighbors_3d(lsm::LevelSet3D, x::Int, y::Int, z::Int)
+    return (
+        x > 0 ? _idx3(lsm, x - 1, y, z) : 0,
+        x < lsm.nx ? _idx3(lsm, x + 1, y, z) : 0,
+        y > 0 ? _idx3(lsm, x, y - 1, z) : 0,
+        y < lsm.ny ? _idx3(lsm, x, y + 1, z) : 0,
+        z > 0 ? _idx3(lsm, x, y, z - 1) : 0,
+        z < lsm.nz ? _idx3(lsm, x, y, z + 1) : 0,
+    )
+end
+
+# Solve the monotone upwind Eikonal equation for the arrival time T given the
+# smallest known arrival time along each grid axis (Inf when an axis has no
+# known neighbor): sum_i max(T - a_i, 0)^2 = 1.
+function _solve_eikonal_axes(a::Float64, b::Float64, c::Float64)
+    # Sort the three axis values (Inf marks an absent axis).
+    if a > b
+        a, b = b, a
+    end
+    if b > c
+        b, c = c, b
+    end
+    if a > b
+        a, b = b, a
+    end
+    isfinite(a) || return Inf
+    vals = (a, b, c)
+    for k in 1:3
+        vk = vals[k]
+        isfinite(vk) || break
+        s1 = 0.0
+        s2 = 0.0
+        for i in 1:k
+            v = vals[i]
+            s1 += v
+            s2 += v * v
+        end
+        disc = s1 * s1 - k * (s2 - 1.0)
+        disc < 0 && continue
+        t = (s1 + sqrt(disc)) / k
+        next_val = k < 3 ? vals[k + 1] : Inf
+        if t >= vk - 1.0e-12 && t <= next_val + 1.0e-12
+            return t
+        end
+    end
+    return a + 1.0
+end
+
+# Monotone upwind update of a target node's distance magnitude from frozen
+# nodes. Only frozen neighbors with the same sign (or zero) contribute, so
+# the two sides of the interface never leak into one another.
+function _eikonal_update_3d(
+    lsm::LevelSet3D,
+    idx::Int,
+    frozen::AbstractVector{Bool},
+    mag::Vector{Float64},
+    signs::Vector{Float64},
+)
+    target_sign = signs[idx]
+    x, y, z = _grid_pt(lsm, idx)
+    nbs = _grid_neighbors_3d(lsm, x, y, z)
+    axis_mins = (Inf, Inf, Inf)
+    for axis in 1:3
+        n1 = nbs[2 * axis - 1]
+        n2 = nbs[2 * axis]
+        best = Inf
+        for nb in (n1, n2)
+            nb == 0 && continue
+            frozen[nb] || continue
+            sn = signs[nb]
+            (sn == 0.0 || target_sign == 0.0 || sn == target_sign) || continue
+            best = min(best, mag[nb])
+        end
+        if axis == 1
+            axis_mins = (best, axis_mins[2], axis_mins[3])
+        elseif axis == 2
+            axis_mins = (axis_mins[1], best, axis_mins[3])
+        else
+            axis_mins = (axis_mins[1], axis_mins[2], best)
+        end
+    end
+    return _solve_eikonal_axes(axis_mins...)
+end
+
+# Solve the Eikonal equation at a single grid point from its current neighbors
+# (a monotone Gauss-Seidel update preserving the field's sign).
 function solve_eikonal!(lsm::LevelSet3D, x::Int, y::Int, z::Int)
-    phix = if x == 0
-        lsm.phi_temp[_idx3(lsm, x + 1, y, z)]
-    elseif x == lsm.nx
-        lsm.phi_temp[_idx3(lsm, x - 1, y, z)]
-    else
-        min(lsm.phi_temp[_idx3(lsm, x + 1, y, z)], lsm.phi_temp[_idx3(lsm, x - 1, y, z)])
+    idx = _idx3(lsm, x, y, z)
+    value = lsm.phi_temp[idx]
+    value == 0.0 && return lsm
+    target_sign = sign(value)
+    nbs = _grid_neighbors_3d(lsm, x, y, z)
+    axis_mins = (Inf, Inf, Inf)
+    for axis in 1:3
+        n1 = nbs[2 * axis - 1]
+        n2 = nbs[2 * axis]
+        best = Inf
+        for nb in (n1, n2)
+            nb == 0 && continue
+            v = lsm.phi_temp[nb]
+            (sign(v) == 0.0 || sign(v) == target_sign) || continue
+            best = min(best, abs(v))
+        end
+        if axis == 1
+            axis_mins = (best, axis_mins[2], axis_mins[3])
+        elseif axis == 2
+            axis_mins = (axis_mins[1], best, axis_mins[3])
+        else
+            axis_mins = (axis_mins[1], axis_mins[2], best)
+        end
     end
-    phiy = if y == 0
-        lsm.phi_temp[_idx3(lsm, x, y + 1, z)]
-    elseif y == lsm.ny
-        lsm.phi_temp[_idx3(lsm, x, y - 1, z)]
-    else
-        min(lsm.phi_temp[_idx3(lsm, x, y + 1, z)], lsm.phi_temp[_idx3(lsm, x, y - 1, z)])
+    t = _solve_eikonal_axes(axis_mins...)
+    isfinite(t) && (lsm.phi_temp[idx] = target_sign * t)
+    return lsm
+end
+
+# Update the velocity at a frozen grid point from its already-frozen neighbors
+# (inverse-distance-like weighting over the nearest accepted neighbor per
+# axis), clamped to the move-limit range.
+function _update_velocity_from_frozen!(
+    lsm::LevelSet3D,
+    idx::Int,
+    frozen::AbstractVector{Bool},
+    mag::Vector{Float64},
+    signs::Vector{Float64},
+)
+    x, y, z = _grid_pt(lsm, idx)
+    nbs = _grid_neighbors_3d(lsm, x, y, z)
+    target_sign = signs[idx]
+    total_weight = 0.0
+    weighted_vel = 0.0
+    for axis in 1:3
+        n1 = nbs[2 * axis - 1]
+        n2 = nbs[2 * axis]
+        best_nb = 0
+        best_mag = Inf
+        for nb in (n1, n2)
+            nb == 0 && continue
+            frozen[nb] || continue
+            sn = signs[nb]
+            (sn == 0.0 || target_sign == 0.0 || sn == target_sign) || continue
+            if mag[nb] < best_mag
+                best_mag = mag[nb]
+                best_nb = nb
+            end
+        end
+        if best_nb != 0
+            weight = max(mag[idx] - mag[best_nb], 1.0e-6)
+            total_weight += weight
+            weighted_vel += weight * lsm.grid_vel[best_nb]
+        end
     end
-    phiz = if z == 0
-        lsm.phi_temp[_idx3(lsm, x, y, z + 1)]
-    elseif z == lsm.nz
-        lsm.phi_temp[_idx3(lsm, x, y, z - 1)]
-    else
-        min(lsm.phi_temp[_idx3(lsm, x, y, z + 1)], lsm.phi_temp[_idx3(lsm, x, y, z - 1)])
-    end
-    a_quad = 3.0
-    b_quad = -2.0 * (phix + phiy + phiz)
-    c_quad = phix * phix + phiy * phiy + phiz * phiz - 1.0
-    if b_quad * b_quad >= 4 * a_quad * c_quad
-        lsm.phi_temp[_idx3(lsm, x, y, z)] =
-            0.5 * (-b_quad + sqrt(b_quad * b_quad - 4 * a_quad * c_quad)) / a_quad
-    else
-        lsm.phi_temp[_idx3(lsm, x, y, z)] = min(phix, phiy, phiz) + 0.75
+    if total_weight > 0.0
+        lsm.grid_vel[idx] = clamp(weighted_vel / total_weight, -1.0, 1.0)
     end
     return lsm
 end
 
-# Update the velocity at a grid point from its nearest accepted neighbors.
+# Legacy single-node entry point: recompute the velocity at (x, y, z) from
+# neighboring grid points that are closer to the interface.
 function update_velocity!(lsm::LevelSet3D, x::Int, y::Int, z::Int)
-    # x direction
-    if x == 0
-        ext_weight_x =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x + 1, y, z)]
-        ext_vel_x = lsm.grid_vel[_idx3(lsm, x + 1, y, z)]
-    elseif x == lsm.nx
-        ext_weight_x =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x - 1, y, z)]
-        ext_vel_x = lsm.grid_vel[_idx3(lsm, x - 1, y, z)]
-    elseif lsm.phi_temp[_idx3(lsm, x - 1, y, z)] < lsm.phi_temp[_idx3(lsm, x + 1, y, z)]
-        ext_weight_x =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x - 1, y, z)]
-        ext_vel_x = lsm.grid_vel[_idx3(lsm, x - 1, y, z)]
-    else
-        ext_weight_x =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x + 1, y, z)]
-        ext_vel_x = lsm.grid_vel[_idx3(lsm, x + 1, y, z)]
+    idx = _idx3(lsm, x, y, z)
+    phi = lsm.phi_temp
+    target_sign = sign(phi[idx])
+    nbs = _grid_neighbors_3d(lsm, x, y, z)
+    total_weight = 0.0
+    weighted_vel = 0.0
+    for axis in 1:3
+        n1 = nbs[2 * axis - 1]
+        n2 = nbs[2 * axis]
+        best_nb = 0
+        best_abs = abs(phi[idx])
+        for nb in (n1, n2)
+            nb == 0 && continue
+            v = phi[nb]
+            (sign(v) == 0.0 || sign(v) == target_sign) || continue
+            if abs(v) < best_abs
+                best_abs = abs(v)
+                best_nb = nb
+            end
+        end
+        if best_nb != 0
+            weight = max(abs(phi[idx]) - abs(phi[best_nb]), 1.0e-6)
+            total_weight += weight
+            weighted_vel += weight * lsm.grid_vel[best_nb]
+        end
     end
-    # y direction
-    if y == 0
-        ext_weight_y =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y + 1, z)]
-        ext_vel_y = lsm.grid_vel[_idx3(lsm, x, y + 1, z)]
-    elseif y == lsm.ny
-        ext_weight_y =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y - 1, z)]
-        ext_vel_y = lsm.grid_vel[_idx3(lsm, x, y - 1, z)]
-    elseif lsm.phi_temp[_idx3(lsm, x, y - 1, z)] < lsm.phi_temp[_idx3(lsm, x, y + 1, z)]
-        ext_weight_y =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y - 1, z)]
-        ext_vel_y = lsm.grid_vel[_idx3(lsm, x, y - 1, z)]
-    else
-        ext_weight_y =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y + 1, z)]
-        ext_vel_y = lsm.grid_vel[_idx3(lsm, x, y + 1, z)]
+    if total_weight > 0.0
+        lsm.grid_vel[idx] = clamp(weighted_vel / total_weight, -1.0, 1.0)
     end
-    # z direction
-    if z == 0
-        ext_weight_z =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y, z + 1)]
-        ext_vel_z = lsm.grid_vel[_idx3(lsm, x, y, z + 1)]
-    elseif z == lsm.nz
-        ext_weight_z =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y, z - 1)]
-        ext_vel_z = lsm.grid_vel[_idx3(lsm, x, y, z - 1)]
-    elseif lsm.phi_temp[_idx3(lsm, x, y, z - 1)] < lsm.phi_temp[_idx3(lsm, x, y, z + 1)]
-        ext_weight_z =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y, z - 1)]
-        ext_vel_z = lsm.grid_vel[_idx3(lsm, x, y, z - 1)]
-    else
-        ext_weight_z =
-            lsm.phi_temp[_idx3(lsm, x, y, z)] - lsm.phi_temp[_idx3(lsm, x, y, z + 1)]
-        ext_vel_z = lsm.grid_vel[_idx3(lsm, x, y, z + 1)]
-    end
-    ext_weight_x = max(1.0e-6, ext_weight_x)
-    ext_weight_y = max(1.0e-6, ext_weight_y)
-    ext_weight_z = max(1.0e-6, ext_weight_z)
-    gridvel =
-        (ext_vel_x * ext_weight_x + ext_vel_y * ext_weight_y + ext_vel_z * ext_weight_z) /
-        (ext_weight_x + ext_weight_y + ext_weight_z)
-    gridvel = clamp(gridvel, -1.0, 1.0)
-    lsm.grid_vel[_idx3(lsm, x, y, z)] = gridvel
     return lsm
 end
 
-# Fast marching: solve the Eikonal equation for the considered points and
-# extend the velocities through the narrow band.
-function fast_marching_method!(lsm::LevelSet3D, considered::Vector{Int})
-    for idx in considered
-        x, y, z = _grid_pt(lsm, idx)
-        solve_eikonal!(lsm, x, y, z)
+# Run a monotone upwind fast-marching solve over all non-frozen nodes. The
+# initial frozen mask and magnitudes define the known/frozen set; every other
+# node's magnitude is computed in increasing arrival-time order.
+function _run_fmm_magnitude_3d!(
+    lsm::LevelSet3D,
+    frozen::AbstractVector{Bool},
+    mag::Vector{Float64},
+    signs::Vector{Float64};
+    update_velocity::Bool=false,
+)
+    n = lsm.num_grid_pts
+    trial = falses(n)
+    heap = Heap(n)
+    heap_ptr = zeros(Int, n)
+
+    # Seed trial nodes adjacent to the known set.
+    for idx in 1:n
+        frozen[idx] && continue
+        signs[idx] == 0.0 && continue
+        t = _eikonal_update_3d(lsm, idx, frozen, mag, signs)
+        if isfinite(t)
+            mag[idx] = t
+            trial[idx] = true
+            heap_ptr[idx] = push!(heap, idx, t)
+        end
     end
-    perm = sortperm(considered; by=idx -> lsm.phi_temp[idx])
-    for idx in considered[perm]
+
+    while !isempty(heap)
+        addr, _ = pop!(heap)
+        frozen[addr] = true
+        update_velocity && _update_velocity_from_frozen!(lsm, addr, frozen, mag, signs)
+        x, y, z = _grid_pt(lsm, addr)
+        for nb in _grid_neighbors_3d(lsm, x, y, z)
+            nb == 0 && continue
+            frozen[nb] && continue
+            signs[nb] == 0.0 && continue
+            t = _eikonal_update_3d(lsm, nb, frozen, mag, signs)
+            isfinite(t) || continue
+            mag[nb] = t
+            if trial[nb]
+                set_distance!(heap, heap_ptr[nb], t)
+            else
+                trial[nb] = true
+                heap_ptr[nb] = push!(heap, nb, t)
+            end
+        end
+    end
+
+    all(frozen) || throw(
+        ArgumentError(
+            "3D fast marching could not reach all nodes: the signed-distance field " *
+            "has no zero crossing connecting the remaining region",
+        ),
+    )
+    return nothing
+end
+
+# Freeze grid points on (or straddling) the zero interface: exact-zero nodes
+# and nodes with an opposite-sign face neighbor, whose distance to the
+# interface is estimated by linear interpolation along each crossing axis.
+function _freeze_interface_3d!(
+    lsm::LevelSet3D,
+    old_phi::Vector{Float64},
+    frozen::AbstractVector{Bool},
+    mag::Vector{Float64},
+)
+    n = lsm.num_grid_pts
+    nfrozen = 0
+    for idx in 1:n
+        p = old_phi[idx]
+        if p == 0.0
+            frozen[idx] = true
+            mag[idx] = 0.0
+            nfrozen += 1
+            continue
+        end
         x, y, z = _grid_pt(lsm, idx)
-        solve_eikonal!(lsm, x, y, z)
-        update_velocity!(lsm, x, y, z)
+        nbs = _grid_neighbors_3d(lsm, x, y, z)
+        axis_dists = (Inf, Inf, Inf)
+        for axis in 1:3
+            best = Inf
+            for nb in (nbs[2 * axis - 1], nbs[2 * axis])
+                nb == 0 && continue
+                q = old_phi[nb]
+                if p * q < 0.0
+                    best = min(best, abs(p) / (abs(p) + abs(q)))
+                end
+            end
+            if axis == 1
+                axis_dists = (best, axis_dists[2], axis_dists[3])
+            elseif axis == 2
+                axis_dists = (axis_dists[1], best, axis_dists[3])
+            else
+                axis_dists = (axis_dists[1], axis_dists[2], best)
+            end
+        end
+        inv_sum = 0.0
+        for d in axis_dists
+            if isfinite(d) && d > 0.0
+                inv_sum += 1.0 / (d * d)
+            end
+        end
+        if inv_sum > 0.0
+            frozen[idx] = true
+            mag[idx] = sqrt(1.0 / inv_sum)
+            nfrozen += 1
+        end
+    end
+    nfrozen > 0 || throw(
+        ArgumentError(
+            "LevelSet3D reinitialization requires at least one zero crossing or " *
+            "zero-valued grid point; the field is constant or does not change sign",
+        ),
+    )
+    return nothing
+end
+
+"""
+    reinitialise!(level_set::LevelSet3D)
+
+Reinitialize `level_set.phi` to a signed distance function by solving the
+Eikonal equation with a monotone upwind fast-marching method. Grid points on
+the zero interface (or adjacent to it, with linearly interpolated crossing
+distances) are frozen, and the remaining points are marched outward in
+increasing distance order while preserving the sign of `phi`.
+"""
+function reinitialise!(lsm::LevelSet3D)
+    old_phi = copy(lsm.phi)
+    frozen = falses(lsm.num_grid_pts)
+    mag = fill(Inf, lsm.num_grid_pts)
+    _freeze_interface_3d!(lsm, old_phi, frozen, mag)
+    signs = sign.(old_phi)
+    _run_fmm_magnitude_3d!(lsm, frozen, mag, signs)
+    for idx in eachindex(lsm.phi)
+        lsm.phi[idx] = signs[idx] * mag[idx]
+    end
+    lsm.phi_temp .= lsm.phi
+
+    # Refresh the narrow-band status after the field has changed.
+    nb = lsm.narrow_band_width
+    fill!(lsm.phi_status, -1)
+    empty!(lsm.indices_considered_inside)
+    empty!(lsm.indices_considered_outside)
+    for idx in eachindex(lsm.phi)
+        if abs(lsm.phi[idx]) <= nb
+            lsm.phi_status[idx] = 1
+        end
+    end
+    return lsm
+end
+
+# Fast marching: solve the Eikonal equation for the considered points using
+# all non-considered points as the frozen/known set, and extend the velocities
+# through the narrow band.
+function fast_marching_method!(lsm::LevelSet3D, considered::Vector{Int})
+    n = lsm.num_grid_pts
+    seen = falses(n)
+    for idx in considered
+        1 <= idx <= n || throw(
+            ArgumentError("fast_marching_method!: considered index $idx is outside 1:$n"),
+        )
+        seen[idx] = true
+    end
+    signs = sign.(lsm.phi_temp)
+    mag = abs.(lsm.phi_temp)
+    frozen = .!seen
+    for idx in considered
+        if signs[idx] == 0.0
+            frozen[idx] = true
+            mag[idx] = 0.0
+        end
+    end
+    any(frozen) || throw(
+        ArgumentError(
+            "fast_marching_method!: at least one known (non-considered) node is required",
+        ),
+    )
+    _run_fmm_magnitude_3d!(lsm, frozen, mag, signs; update_velocity=true)
+    for idx in eachindex(lsm.phi_temp)
+        lsm.phi_temp[idx] = signs[idx] * mag[idx]
     end
     return lsm
 end
@@ -582,12 +837,12 @@ function fix_solid_face!(lsm::LevelSet3D, axis::Symbol, coord::Int)
 end
 
 """
-    write_stl(level_set, filename; box_smooth=1)
+    write_stl(level_set, filename)
 
 Write the discretized zero surface of a [`LevelSet3D`](@ref) as an ASCII STL
 file.
 """
-function write_stl(lsm::LevelSet3D, filename::AbstractString; box_smooth::Integer=1)
+function write_stl(lsm::LevelSet3D, filename::AbstractString)
     lsm.triangles = marching_cubes_3d(lsm.nx, lsm.ny, lsm.nz, lsm.phi)
     lsm.num_triangles = length(lsm.triangles)
     open(filename, "w") do io

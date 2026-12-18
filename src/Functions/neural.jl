@@ -64,8 +64,25 @@ to produce the design variable. Used for evaluating a trained model.
 struct PredictFunctionFun{Tm<:AbstractMLModel} <: Function
     model::Tm
 end
+# Model outputs may be a scalar or a one-element array/tuple depending on the
+# network's final layer; extract the scalar density consistently.
+_nn_output_scalar(y::Real) = y
+_nn_output_scalar(y::AbstractArray) = y[1]
+_nn_output_scalar(y::Tuple) = y[1]
+_nn_output_scalar(y) = y
+
 function (pf::PredictFunctionFun)(in::AbstractVector{<:Real})
-    return PseudoDensities(pf.model.in_to_out(in))
+    out = pf.model.in_to_out(in)
+    vals = if out isa Real
+        [out]
+    elseif out isa AbstractArray
+        vec(out)
+    elseif out isa Tuple
+        collect(out)
+    else
+        [out]
+    end
+    return PseudoDensities(vals)
 end
 
 """
@@ -83,7 +100,9 @@ function (tf::TrainFunctionFun)(p::AbstractVector{<:Real})
 end
 
 function (ml::NeuralNetworkFun)(x::AbstractVector{<:Coordinates})
-    return PredictFunctionFun(ml).(getfield.(x, :coords))
+    coords = getfield.(x, :coords)
+    vals = map(c -> _nn_output_scalar(ml.in_to_out(c)), coords)
+    return PseudoDensities(vals)
 end
 (ml::NeuralNetworkFun)(x::Coordinates) = PredictFunctionFun(ml)(x.coords)
 (ml::NeuralNetworkFun)(x::NNParams) = TrainFunctionFun(ml)(x.p)

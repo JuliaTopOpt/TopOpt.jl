@@ -62,14 +62,18 @@ function ElementKFun(solver::AbstractFEASolver)
     return ElementKFun(solver, Kes, Kes_0, penalty, xmin)
 end
 
-function (ek::ElementKFun)(xe::Number, ci::Integer)
-    @unpack xmin, Kes_0, penalty = ek
+function _element_k(ek::ElementKFun, xe::Number, ci::Integer, penalty, xmin)
     if PENALTY_BEFORE_INTERPOLATION
         px = density(penalty(xe), xmin)
     else
         px = penalty(density(xe, xmin))
     end
-    return px * Kes_0[ci]
+    return px * ek.Kes_0[ci]
+end
+
+function (ek::ElementKFun)(xe::Number, ci::Integer)
+    solver = ek.solver
+    return _element_k(ek, xe, ci, getpenalty(solver), solver.xmin)
 end
 
 function (ek::ElementKFun{T})(x::PseudoDensities) where {T}
@@ -77,8 +81,10 @@ function (ek::ElementKFun{T})(x::PseudoDensities) where {T}
     ncells = getncells(solver.problem.ch.dh.grid)
     ncells == length(x) ||
         throw(DimensionMismatch("ElementKFun: expected $(ncells) cells, got $(length(x))"))
+    penalty = getpenalty(solver)
+    xmin = solver.xmin
     for ci in eachindex(x)
-        Kes[ci] = ek(x.x[ci], ci)
+        Kes[ci] = _element_k(ek, x.x[ci], ci, penalty, xmin)
     end
     return copy(Kes)
 end
@@ -91,6 +97,9 @@ function ChainRulesCore.rrule(ek::ElementKFun, x::PseudoDensities)
             "ElementKFun rrule: expected $(ncells) cells, got $(length(x.x))"
         ),
     )
+    design = copy(x.x)
+    penalty = copy(getpenalty(solver))
+    xmin = solver.xmin
     Kes = ek(x)
 
     """
@@ -103,20 +112,14 @@ function ChainRulesCore.rrule(ek::ElementKFun, x::PseudoDensities)
     """
     function pullback_fn(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
-        Δx = similar(x.x)
-        for ci in eachindex(x.x)
-            ek_cell_fn = xe -> vec(ek(xe, ci))
-            jac_cell = ForwardDiff.derivative(ek_cell_fn, x.x[ci])
+        Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
+        Δx = similar(design)
+        for ci in eachindex(design)
+            ek_cell_fn = xe -> vec(_element_k(ek, xe, ci, penalty, xmin))
+            jac_cell = ForwardDiff.derivative(ek_cell_fn, design[ci])
             Δx[ci] = jac_cell' * vec(Δ[ci])
         end
-        return Tangent{typeof(ek)}(;
-            solver=NoTangent(),
-            Kes=Δ,
-            Kes_0=NoTangent(),
-            penalty=NoTangent(),
-            xmin=NoTangent(),
-        ),
-        Tangent{typeof(x)}(; x=Δx)
+        return NoTangent(), Tangent{typeof(x)}(; x=Δx)
     end
     return Kes, pullback_fn
 end

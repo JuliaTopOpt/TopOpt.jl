@@ -200,15 +200,15 @@ end
 
     @testset "getcloaddict default implementation" begin
         # Test with TieBeam which uses the default StiffnessTopOptProblem fallback:
-        # getcloaddict(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{String,Vector{T}}()
+        # getcloaddict(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{Int,Vector{T}}()
         problem = TieBeam(Float64; refine=1, force=1.0, E=1.0, ν=0.3)
 
         cload_dict = getcloaddict(problem)
 
-        # The default implementation returns an empty Dict{String,Vector{T}}
+        # The default implementation returns an empty Dict{Int,Vector{T}}
         @test cload_dict isa Dict
         @test isempty(cload_dict)
-        @test eltype(keys(cload_dict)) == String
+        @test eltype(keys(cload_dict)) == Int
         @test eltype(values(cload_dict)) == Vector{Float64}
     end
 
@@ -233,10 +233,8 @@ end
 
         # Test getfacesets
         facesets = getfacesets(problem)
-        @test facesets isa Dict{String,Tuple{Int,Float64}}
-
-        # May be empty depending on implementation
-        @test true  # Just verify it runs without error
+        @test facesets isa Dict{String,Set{Ferrite.FacetIndex}}
+        @test isempty(facesets)
     end
 
     @testset "MultiLoad type" begin
@@ -275,11 +273,10 @@ end
         # This should work correctly now (bug has been fixed)
         F = generate_random_loads(problem, nloads, dist)
 
-        # Verify the result is a sparse matrix with correct dimensions
+        # Verify the result is a sparse matrix with full DOF rows (no truncation)
         @test F isa SparseMatrixCSC
-        @test size(F, 2) == nloads
-        # generate_random_loads creates loads only on surface DOFs, not all DOFs
-        @test size(F, 1) <= Ferrite.ndofs(problem.ch.dh)
+        @test size(F) == (Ferrite.ndofs(problem.ch.dh), nloads)
+        @test size(F, 1) == Ferrite.ndofs(problem.ch.dh)
 
         # Each column should have some non-zero entries (loads applied)
         for i in 1:nloads
@@ -290,7 +287,43 @@ end
         dist2 = Uniform(-1.0, 1.0)
         F2 = generate_random_loads(problem, 3, dist2)
         @test F2 isa SparseMatrixCSC
-        @test size(F2, 2) == 3
+        @test size(F2) == (Ferrite.ndofs(problem.ch.dh), 3)
+
+        # 3D loads also have full DOF rows and 3-component directions.
+        problem3d = PointLoadCantilever((4, 2, 2), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0)
+        F3 = generate_random_loads(problem3d, 4, dist2)
+        @test size(F3) == (Ferrite.ndofs(problem3d.ch.dh), 4)
+        for j in 1:4
+            @test count(!iszero, F3[:, j]) == 3
+        end
+        dir3 = random_direction(3)
+        @test length(dir3) == 3
+        @test norm(dir3) ≈ 1.0 atol = 1e-10
+        @test_throws ArgumentError random_direction(1)
+    end
+
+    @testset "find_nearest_dofs avoids constrained DOFs" begin
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
+        prescribed = Set(problem.ch.prescribed_dofs)
+        # The constrained left edge is skipped in favor of the nearest
+        # unconstrained node.
+        dofs = find_nearest_dofs(problem, (0.0, 0.0))
+        @test length(dofs) == 2
+        @test all(d -> d ∉ prescribed, dofs)
+        @test all(d -> 1 <= d <= Ferrite.ndofs(problem.ch.dh), dofs)
+        @test_throws DimensionMismatch find_nearest_dofs(problem, (0.0,))
+    end
+
+    @testset "RandomMagnitudeFun and MultiLoad validation" begin
+        @test_throws ArgumentError RandomMagnitudeFun("bad", Normal(0.0, 1.0))
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
+        scalar_sampler = RandomMagnitudeFun(1.0, Normal(0.0, 1.0))
+        @test_throws ArgumentError MultiLoad(problem, 2, [(5.0, 3.0) => scalar_sampler])
+        bad_len_sampler = RandomMagnitudeFun([0.0, -1.0, 0.0], Normal(0.0, 1.0))
+        @test_throws DimensionMismatch MultiLoad(
+            problem, 2, [(5.0, 3.0) => bad_len_sampler]
+        )
+        @test_throws ArgumentError MultiLoad(problem, 0)
     end
 
     @testset "Integration test: Full multiload workflow" begin

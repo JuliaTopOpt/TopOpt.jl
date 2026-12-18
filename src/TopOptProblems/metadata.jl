@@ -114,31 +114,39 @@ Returns
 - A `ndofspernode x nnodes` Matrix that maps `[localdofidx, node_idx]` into dof indices
 """
 function get_node_dofs(dh::DofHandler)
+    length(dh.subdofhandlers) == 1 || throw(
+        ArgumentError(
+            "get_node_dofs supports a DofHandler with exactly one SubDofHandler; got $(length(dh.subdofhandlers)).",
+        ),
+    )
     nnodes = getnnodes(dh.grid)
     sdh = dh.subdofhandlers[1]
-    ndofspernode = sum(Ferrite.n_components(interp) for interp in sdh.field_interpolations)
     nfields = length(sdh.field_names)
-    n_dpc = ndofs_per_cell(dh)
+    field_dims = [Ferrite.n_components(interp) for interp in sdh.field_interpolations]
+    ndofspernode = sum(field_dims)
+    n_dpc = Ferrite.ndofs_per_cell(sdh)
     _celldofs = zeros(Int, n_dpc)
     node_dofs = zeros(Int, ndofspernode, nnodes)
-    visited = falses(nnodes)
+    visited = falses(nnodes, nfields)
     for (cellidx, cell) in enumerate(dh.grid.cells)
         celldofs!(_celldofs, dh, cellidx)
         local_dof = 1
+        row_offset = 0
         for field_idx in 1:nfields
             interp = sdh.field_interpolations[field_idx]
-            field_dim = Ferrite.n_components(interp)
+            field_dim = field_dims[field_idx]
             n_basefuncs = div(Ferrite.getnbasefunctions(interp), field_dim)
             for basefunc in 1:n_basefuncs
                 node = cell.nodes[basefunc]
-                if !visited[node]
+                if !visited[node, field_idx]
                     for comp in 1:field_dim
-                        node_dofs[comp, node] = _celldofs[local_dof + (comp - 1)]
+                        node_dofs[row_offset + comp, node] = _celldofs[local_dof + (comp - 1)]
                     end
-                    visited[node] = true
+                    visited[node, field_idx] = true
                 end
                 local_dof += field_dim
             end
+            row_offset += field_dim
         end
     end
     return node_dofs

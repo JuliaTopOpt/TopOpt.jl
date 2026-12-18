@@ -84,8 +84,9 @@ using TopOpt, Test, LinearAlgebra
         @test length(ginfo.f) == n
         @test eltype(ginfo.K) == eltype(K)
         @test eltype(ginfo.f) == eltype(f)
-        # Verify cholK and qrK fields are initialized
-        @test ginfo.cholK isa Cholesky
-        @test ginfo.qrK isa Factorization
+        # Factorizations are computed lazily on the first direct solve.
+        @test ginfo.cholK === nothing
+        @test ginfo.qrK === nothing
+        @test eltype(ginfo.K) == Float64
     end
 end

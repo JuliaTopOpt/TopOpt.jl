@@ -12,13 +12,8 @@ computes `dT/dx_e = -dρ_e/dx_e · T_eᵀ K_e λ`, where `K_e` is the element
 conductivity matrix.
 """
 mutable struct TemperatureFun{
-    T,
-    Tt<:AbstractVector{T},
-    Td<:AbstractVector,
-    Ts<:AbstractFEASolver,
-    Tg<:AbstractVector{<:Integer},
+    T,Td<:AbstractVector{T},Ts<:AbstractFEASolver,Tg<:AbstractVector{<:Integer}
 } <: AbstractFunction{T}
-    temperature::Tt # temperature vector
     dTdx_tmp::Td # directional derivative
     solver::Ts
     global_dofs::Tg
@@ -56,10 +51,8 @@ function TemperatureFun(solver::AbstractFEASolver; maxfevals=10^8)
     dh = solver.problem.ch.dh
     k = ndofs_per_cell(dh)
     global_dofs = zeros(Int, k)
-    total_ndof = ndofs(dh)
-    u = zeros(T, total_ndof)
     dTdx_tmp = zeros(T, length(solver.vars))
-    return TemperatureFun(u, dTdx_tmp, solver, global_dofs, 0, maxfevals)
+    return TemperatureFun(dTdx_tmp, solver, global_dofs, 0, maxfevals)
 end
 
 """
@@ -71,6 +64,11 @@ temperature vector `T`
 """
 function (tf::TemperatureFun{T})(x::PseudoDensities) where {T}
     @unpack solver, global_dofs = tf
+    tf.fevals >= tf.maxfevals && throw(
+        ArgumentError(
+            "TemperatureFun: maximum number of function evaluations ($(tf.maxfevals)) exceeded.",
+        ),
+    )
     tf.fevals += 1
     length(global_dofs) == ndofs_per_cell(solver.problem.ch.dh) || throw(
         DimensionMismatch(
@@ -98,20 +96,22 @@ function ChainRulesCore.rrule(tf::TemperatureFun, x::PseudoDensities)
     u = tf(x)
     design = copy(x.x)
     penalty = copy(penalty)
-    return u, Δ -> begin
+    return u,
+    Δ -> begin
         # Each pullback belongs to its forward design, even after another solve.
         solver.vars .= design
         solver.penalty = copy(penalty)
         solver.xmin = xmin
         Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
         if hasproperty(Δ, :data)
             solver.rhs .= Δ.data
         else
             solver.rhs .= Δ
         end
-        solver(false; assemble_f=false)
+        solver(false; assemble_f=false, rhs=solver.rhs, apply_inhomogeneous=false)
         dTdx_tmp .= 0
-        for e in eachindex(x.x)
+        for e in eachindex(design)
             _, dρe = get_ρ_dρ(design[e], penalty, xmin)
             celldofs!(global_dofs, dh, e)
             # Use the full element conductivity matrix (not the BC-zeroed
@@ -122,7 +122,7 @@ function ChainRulesCore.rrule(tf::TemperatureFun, x::PseudoDensities)
         end
         # Copy: `dTdx_tmp` is a reusable workspace buffer of `tp` and is
         # overwritten by the next evaluation/pullback.
-        return nothing, Tangent{typeof(x)}(; x=copy(dTdx_tmp))
+        return NoTangent(), Tangent{typeof(x)}(; x=copy(dTdx_tmp))
     end
 end
 

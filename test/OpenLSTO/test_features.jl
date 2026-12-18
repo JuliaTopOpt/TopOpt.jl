@@ -193,3 +193,149 @@ end
         end
     end
 end
+
+@testset "OpenLSTO hole area fractions" begin
+    mesh = L.LevelSetMesh(4, 4)
+    sd_linear = [node.coord.x + node.coord.y - 4.0 for node in mesh.nodes]
+    sd_shifted = [node.coord.x + node.coord.y - 3.7 for node in mesh.nodes]
+    @test L.hole_area_fractions(mesh, sd_linear) ≈ 8.0 atol = 1e-12
+    @test L.hole_area_fractions(mesh, sd_shifted) ≈ 9.155 atol = 1e-12
+    @test L.polygon_area(
+        L.Coord[
+            L.Coord(0.0, 0.0),
+            L.Coord(1.0, 0.0),
+            L.Coord(1.0, 0.0),
+            L.Coord(1.0, 1.0),
+            L.Coord(0.0, 1.0),
+        ],
+        L.Coord(0.5, 0.5),
+    ) ≈ 1.0 atol = 1e-12
+end
+
+@testset "OpenLSTO stress minimization non-square L-beam" begin
+    holes = L._default_lbeam_holes(20, 10)
+    @test length(holes) == 5
+    @test all(h -> h.r ≈ 1.0, holes)
+    @test holes[1].coord.x ≈ 4.0 && holes[1].coord.y ≈ 2.0
+    @test holes[4].coord.x ≈ 10.0 && holes[4].coord.y ≈ 2.0
+    result = L.stress_minimization(; nelx=20, nely=10, max_iterations=1, verbose=false)
+    @test 0.0 < result.areas[1] <= 1.0
+    @test_throws ArgumentError L.stress_minimization(; nelx=0, nely=10, max_iterations=1)
+end
+
+@testset "OpenLSTO Newton-Raphson and pin_support guards" begin
+    empty_optimizer = L.LevelSetOptimizer(L.LevelSetBoundaryPoint[], 0.5)
+    @test_throws "boundaryPoints must contain at least one point" L.solve_with_newton_raphson!(
+        empty_optimizer
+    )
+    point = L.LevelSetBoundaryPoint(
+        L.Coord(5.0, 5.0),
+        L.Coord(1.0, 0.0),
+        1.0,
+        0.0,
+        -0.5,
+        0.5,
+        false,
+        false,
+        Int[],
+        Int[],
+        [0.0, -1.0],
+    )
+    zero_sens_optimizer = L.LevelSetOptimizer([point], 0.5)
+    zero_sens_optimizer.length_x = 10.0
+    zero_sens_optimizer.length_y = 10.0
+    zero_sens_optimizer.boundary_area = 10.0
+    zero_sens_optimizer.mesh_area = 100.0
+    zero_sens_optimizer.max_area = 0.5
+    @test_throws "finite, nonzero maximum absolute value" L.solve_with_newton_raphson!(
+        zero_sens_optimizer
+    )
+    boundary_point = L.LevelSetBoundaryPoint(
+        L.Coord(1.0, 5.0),
+        L.Coord(1.0, 0.0),
+        1.0,
+        0.0,
+        0.0,
+        0.5,
+        false,
+        false,
+        Int[],
+        Int[],
+        [1.0, 5.0],
+    )
+    zero_slope_optimizer = L.LevelSetOptimizer([boundary_point], 0.5)
+    zero_slope_optimizer.length_x = 10.0
+    zero_slope_optimizer.length_y = 10.0
+    zero_slope_optimizer.boundary_area = 10.0
+    zero_slope_optimizer.mesh_area = 100.0
+    zero_slope_optimizer.max_area = 0.5
+    @test_throws "zero or non-finite area slope" L.solve_with_newton_raphson!(
+        zero_slope_optimizer
+    )
+    @test_throws ArgumentError L.perform_optimization_3d(
+        Float64[], Float64[], Float64[], Float64[], 0.4, 0.25, 4.0, 4.0, 4.0, ones(64)
+    )
+    @test_throws "pin_support must be" L.compliance_minimization_3d(;
+        nelx=4, nely=2, nelz=2, max_iterations=1, pin_support=:invalid, verbose=false
+    )
+end
+
+@testset "OpenLSTO hole insertion updates narrow band" begin
+    holes = L.LevelSetHole[
+        L.LevelSetHole(8, 4, 2),
+        L.LevelSetHole(16, 4, 2),
+        L.LevelSetHole(24, 4, 2),
+        L.LevelSetHole(12, 8, 2),
+        L.LevelSetHole(20, 8, 2),
+        L.LevelSetHole(28, 8, 2),
+        L.LevelSetHole(8, 12, 2),
+        L.LevelSetHole(16, 12, 2),
+        L.LevelSetHole(24, 12, 2),
+    ]
+    result = L.compliance_minimization(;
+        nelx=40,
+        nely=20,
+        holes=holes,
+        max_iterations=8,
+        max_area=0.4,
+        hole_nucleation=true,
+        verbose=false,
+    )
+    ls = result.level_set
+    for (i, node) in enumerate(ls.mesh.nodes)
+        expected_active =
+            !node.isFixed &&
+            (!node.isDomain || !ls.isFixed) &&
+            abs(ls.signedDistance[i]) < ls.bandWidth
+        @test node.isActive == expected_active
+    end
+end
+
+@testset "OpenLSTO boundary VTK dimension and history validation" begin
+    mktempdir() do dir
+        pts3d = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        sens = [[0.1, 0.2, 0.3], [-1.0, -1.0, -1.0]]
+        neighbors = [[1, 2], [2, 3]]
+        path = joinpath(dir, "boundary3d.vtk")
+        @test L.boundary_vtk(path, pts3d, sens, neighbors)
+        content = read(path, String)
+        @test occursin("0.0\t0.0\t0.0", content)
+        @test occursin("1.0\t0.0\t0.0", content)
+        @test !occursin("0.0\t0.0\t0.0\t0", content)
+        @test_throws ArgumentError L.boundary_vtk(
+            joinpath(dir, "empty.vtk"), Vector{Vector{Float64}}(), sens, neighbors
+        )
+        @test_throws DimensionMismatch L.boundary_vtk(
+            joinpath(dir, "bad_sens.vtk"), pts3d, [[0.1, 0.2]], neighbors
+        )
+        @test_throws "outside 1:3" L.boundary_vtk(
+            joinpath(dir, "bad_idx.vtk"), pts3d, sens, [[1, 4]]
+        )
+        @test_throws ArgumentError L.boundary_vtk(
+            joinpath(dir, "bad_dim.vtk"), [[0.0, 0.0, 0.0, 0.0]], [[1.0]], [[1, 1]]
+        )
+    end
+    @test_throws DimensionMismatch L.write_optimisation_history_txt([1.0], [Float64[]])
+    @test_throws DimensionMismatch L.write_optimisation_history_txt([1.0, 2.0], [[0.5]])
+    @test_throws ArgumentError L.write_optimisation_history_txt([1.0], Vector{Float64}[])
+end

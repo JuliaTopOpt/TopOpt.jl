@@ -246,12 +246,12 @@ Random.seed!(42)
     end
 
     @testset "DiagonalEstimation with custom V matrix" begin
-        n = 6
-        m = 3
+        n = 8
+        m = 4
         nE = 4
 
         F = sprandn(n, m, 0.8)
-        # Keep nv == m so the default hadamard! sampler is valid.
+        # The default hadamard! sampler requires a square power-of-two probe matrix.
         V_custom = randn(m, m)
 
         de = DiagonalEstimation(F, V_custom, nE)

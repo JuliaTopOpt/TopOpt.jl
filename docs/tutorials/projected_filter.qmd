@@ -35,8 +35,19 @@ display_app(app) = display(app)
 
 ## The projection functions
 
-`HeavisideProjectionFun(β)` and `SigmoidProjectionFun(β)` both map `[0, 1]`
-toward `{0, 1}`, with larger `β` giving a sharper transition:
+The two projections use different formulas:
+
+$$
+H_\beta(x) = 1 - e^{-\beta x} + x e^{-\beta}, \qquad
+S_\beta(x) = \frac{1}{1 + \exp\!\big((\beta + 1)(-x + 0.5)\big)}.
+$$
+
+`HeavisideProjectionFun(β)` is one-sided: it fixes `H_β(0) = 0` and
+`H_β(1) = 1`, and for large `β` it maps most interior values toward 1 (for
+example, `H_10(0.5) ≈ 0.993`). `SigmoidProjectionFun(β)` is symmetric about
+`0.5` (`S_β(0.5) = 0.5` and `S_β(1 - x) = 1 - S_β(x)`) and sharpens the
+transition on both sides of the midpoint as `β` increases. Both map `[0, 1]`
+toward `{0, 1}`:
 
 ```{julia}
 #| output: true
@@ -98,6 +109,9 @@ display_app(fig_plain)
 
 `ProjectedDensityFilterFun(solver; rmin, projection=...)` applies the filter
 then the projection. The default projection is `HeavisideProjectionFun(10.0)`.
+Because the Heaviside formula is one-sided, it shifts the threshold below 0.5
+and pushes most intermediate filtered densities toward solid (1); the Sigmoid
+projection below thresholds symmetrically around 0.5.
 
 ```{julia}
 #| output: true
@@ -114,8 +128,9 @@ display_app(fig_h)
 
 ## Sigmoid projection
 
-A sigmoid projection is a smoother alternative; for the same `β` it produces a
-less aggressive threshold around the midpoint.
+A sigmoid projection is a symmetric alternative: for the same `β`, its
+transition is centered at `x = 0.5`, whereas the one-sided Heaviside projection
+already maps `x = 0.5` close to 1.
 
 ```{julia}
 #| output: true

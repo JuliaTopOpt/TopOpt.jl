@@ -2,8 +2,8 @@
 
 This sub-module of `TopOpt` defines the differentiable building blocks used in
 topology optimization formulations. The narrative descriptions and constructor
-examples live in the [Functions](@ref) page; the entries below render the full
-docstrings.
+examples live on the [Differentiable functions](../functions.md) page; the
+entries below render the full docstrings.
 
 ```@meta
 CurrentModule = TopOpt.Functions
@@ -59,6 +59,8 @@ AssembleKFun
 apply_boundary_with_zerodiag!
 apply_boundary_with_meandiag!
 TrussElementKσFun
+ContinuumElementKσFun
+compute_element_energy
 ```
 
 ## Neural-network parametrization

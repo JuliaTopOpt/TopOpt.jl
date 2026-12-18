@@ -301,27 +301,60 @@ function cg_solve(
     b::Vector{Float64};
     tol::Float64=1e-6,
     maxiter::Int=10000,
+    throw_on_nonconvergence::Bool=true,
 )
+    length(b) == size(K, 1) || throw(
+        DimensionMismatch(
+            "cg_solve: right-hand side has length $(length(b)); expected $(size(K, 1))"
+        ),
+    )
+    tol > 0.0 || throw(ArgumentError("cg_solve: tol must be positive; got $tol"))
+    maxiter > 0 || throw(ArgumentError("cg_solve: maxiter must be positive; got $maxiter"))
+    all(isfinite, b) ||
+        throw(ArgumentError("cg_solve: right-hand side contains non-finite values"))
     x = zeros(length(b))
+    norm_b = sqrt(dot(b, b))
+    norm_b == 0.0 && return x
     r = copy(b)
     p = copy(r)
     rsold = dot(r, r)
-    stop_tol = tol * sqrt(dot(b, b))
-    for _ in 1:maxiter
+    stop_tol = tol * norm_b
+    converged = false
+    for iter in 1:maxiter
         Ap = K * p
-        alpha = rsold / dot(p, Ap)
+        denom = dot(p, Ap)
+        (isfinite(denom) && denom > 0.0) || throw(
+            ArgumentError(
+                "cg_solve: search direction denominator is non-positive or non-finite " *
+                "($denom) at iteration $iter; K must be symmetric positive definite",
+            ),
+        )
+        alpha = rsold / denom
         x .+= alpha .* p
         r .-= alpha .* Ap
         rsnew = dot(r, r)
-        sqrt(rsnew) < stop_tol && break
+        if sqrt(rsnew) < stop_tol
+            converged = true
+            break
+        end
         p .= r .+ (rsnew / rsold) .* p
         rsold = rsnew
+    end
+    if !converged && throw_on_nonconvergence
+        throw(
+            ErrorException(
+                "cg_solve did not converge within $maxiter iterations; relative residual " *
+                "$(sqrt(dot(r, r)) / norm_b) (tol = $tol)",
+            ),
+        )
     end
     return x
 end
 
 function solve!(study::StationaryStudy)
-    study.u = cg_solve(study.K, study.f)
+    # OpenLSTO's Eigen CG returns its best iterate at maxiter; retain that
+    # behavior in the solver wrappers while direct callers fail fast.
+    study.u = cg_solve(study.K, study.f; throw_on_nonconvergence=false)
     return study.u
 end
 
@@ -342,7 +375,7 @@ end
 # Solve the adjoint system with the same stiffness matrix (a port of
 # `StationaryStudy::SolveWithCG_f_i`).
 function solve_adjoint!(study::StationaryStudy)
-    study.u_i = cg_solve(study.K, study.f_i)
+    study.u_i = cg_solve(study.K, study.f_i; throw_on_nonconvergence=false)
     return study.u_i
 end
 

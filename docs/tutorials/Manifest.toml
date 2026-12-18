@@ -2,7 +2,7 @@
 
 julia_version = "1.12.6"
 manifest_format = "2.0"
-project_hash = "b2e8c20d410ab4370e445b094a95dbea85c22061"
+project_hash = "082a749a64e6c3d351bec4f7c55443c80ede5fc4"
 
 [[deps.ADNLPModels]]
 deps = ["ADTypes", "ForwardDiff", "LinearAlgebra", "NLPModels", "Requires", "ReverseDiff", "SparseArrays", "SparseConnectivityTracer", "SparseMatrixColorings"]
@@ -2623,9 +2623,9 @@ version = "0.5.29"
 
 [[deps.TopOpt]]
 deps = ["ChainRulesCore", "DifferentiationInterface", "Distributions", "Einsum", "Ferrite", "FileIO", "ForwardDiff", "GeometryBasics", "GeometryTypes", "IterativeSolvers", "JSON", "LinearAlgebra", "MacroTools", "NearestNeighbors", "Nonconvex", "NonconvexMMA", "NonconvexPercival", "NonconvexSemidefinite", "Parameters", "Pkg", "Preconditioners", "Preferences", "Random", "Reexport", "Setfield", "SparseArrays", "StaticArrays", "Statistics", "StatsFuns", "Tensors", "Test", "TimerOutputs", "VTKDataTypes", "WriteVTK", "Zygote"]
-git-tree-sha1 = "25faa06ad3e902420259c25320fe651726683227"
+git-tree-sha1 = "a7b52fd0f62cc3021838c3eba500e549d8fda62a"
 uuid = "53a1e1a5-51bb-58a9-8a02-02056cc81109"
-version = "0.16.5"
+version = "0.16.8"
 
     [deps.TopOpt.extensions]
     TopOptFluxExt = "Flux"

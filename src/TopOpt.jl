@@ -31,7 +31,8 @@ struct PseudoDensities{I,P,F,T,N,A<:AbstractArray{T,N}} <: AbstractArray{T,N}
     x::A
 end
 function Base.setindex!(A::PseudoDensities, x, inds...)
-    return A.x[inds...] = x
+    A.x[inds...] = x
+    return A
 end
 function PseudoDensities(x::A) where {T,N,A<:AbstractArray{T,N}}
     return PseudoDensities{false,false,false,T,N,A}(x)
@@ -49,19 +50,58 @@ function ChainRulesCore.rrule(
 end
 
 Base.BroadcastStyle(::Type{T}) where {T<:PseudoDensities} = Broadcast.ArrayStyle{T}()
+function _find_pseudo(x)
+    x isa PseudoDensities && return x
+    if x isa Broadcast.Broadcasted
+        return _find_pseudo(x.args)
+    elseif x isa Tuple
+        for arg in x
+            found = _find_pseudo(arg)
+            found === nothing || return found
+        end
+    end
+    return nothing
+end
+function _similar_pseudo_storage(::Type{A}, dims::Tuple) where {A<:AbstractArray}
+    try
+        return similar(A, dims)
+    catch err
+        err isa MethodError || rethrow()
+        return Array{eltype(A),ndims(A)}(undef, dims)
+    end
+end
 function Base.similar(
-    bc::Broadcast.Broadcasted{Broadcast.ArrayStyle{T}}, ::Type{ElType}
-) where {T<:PseudoDensities,ElType}
-    return similar(T, axes(bc))
+    bc::Broadcast.Broadcasted{Broadcast.ArrayStyle{TV}}, ::Type{ElType}
+) where {I,P,F,T,N,A,TV<:PseudoDensities{I,P,F,T,N,A},ElType}
+    p = _find_pseudo(bc.args)
+    p === nothing &&
+        throw(ArgumentError("PseudoDensities broadcast has no PseudoDensities argument."))
+    bc_axes = axes(bc)
+    storage = try
+        similar(p.x, ElType, bc_axes)
+    catch err
+        err isa MethodError || rethrow()
+        dims = map(a -> a isa Integer ? Int(a) : length(a), bc_axes)
+        Array{ElType,length(dims)}(undef, dims)
+    end
+    return PseudoDensities{I,P,F}(storage)
 end
 function Base.similar(
     ::Type{<:TV}, axes::Tuple{Union{Integer,Base.OneTo},Vararg{Union{Integer,Base.OneTo}}}
 ) where {I,P,F,T,N,A,TV<:PseudoDensities{I,P,F,T,N,A}}
-    return PseudoDensities{I,P,F}(similar(A, axes))
+    return PseudoDensities{I,P,F}(_similar_pseudo_storage(A, axes))
+end
+function Base.similar(
+    ::Type{TV}, ::Type{ElType}, dims::Tuple{Int,Vararg{Int}}
+) where {I,P,F,T,N,A,TV<:PseudoDensities{I,P,F,T,N,A},ElType}
+    tmp = _similar_pseudo_storage(A, dims)
+    return PseudoDensities{I,P,F}(similar(tmp, ElType))
 end
 
 Base.length(x::PseudoDensities) = length(x.x)
 Base.size(x::PseudoDensities, i...) = size(x.x, i...)
+Base.axes(x::PseudoDensities) = axes(x.x)
+Base.axes(x::PseudoDensities, d::Integer) = axes(x.x, d)
 Base.getindex(x::PseudoDensities, i::Integer...) = x.x[i...]
 Base.getindex(x::PseudoDensities, i::CartesianIndex) = x.x[i]
 Base.sum(x::PseudoDensities) = sum(x.x)
@@ -168,9 +208,17 @@ export TopOpt,
     TemperatureFun,
     cell_temperature,
     FEASolver,
+    GenericFEASolver,
+    AbstractFEASolver,
+    AbstractLinearSolver,
+    AbstractPhysics,
+    LinearElasticity,
+    HeatTransfer,
     DirectSolver,
     CGAssemblySolver,
     CGMatrixFreeSolver,
+    ConvergenceCriteria,
+    SolverResult,
     MatrixFreeOperator,
     MatrixOperator,
     BESO,

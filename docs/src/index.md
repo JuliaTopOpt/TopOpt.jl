@@ -3,9 +3,9 @@
 ## Introduction
 
 `TopOpt` is a topology optimization package written in [Julia](https://github.com/JuliaLang/julia).
-It supports both **structural mechanics** (linear elasticity) and **heat
-transfer** (heat conduction) problems, on either continuum or truss ground
-meshes, in 2D and 3D. Optimization is carried out through
+It supports **structural mechanics** (linear elasticity) problems on continuum
+and truss ground meshes, and **heat transfer** (heat conduction) problems on
+continuum meshes, in 2D and 3D. Optimization is carried out through
 [`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl), which provides
 MMA, IPOPT, TOBS, Juniper, and other solvers.
 
@@ -24,7 +24,9 @@ using Pkg
 pkg"add TopOpt"
 ```
 
-To additionally load the visualization submodule of `TopOpt`, you will need to install `Makie.jl` using:
+Visualization is provided by the `TopOptMakieExt` package extension, which
+loads when `TopOpt` and `Makie` (or a Makie backend) are loaded in the same
+session. Install `Makie.jl` and a backend (for example `GLMakie`) using:
 
 ```julia
 pkg"add Makie, GLMakie"
@@ -36,7 +38,7 @@ To load the package, use:
 using TopOpt
 ```
 
-and to optionally load the visualization sub-module as part of `TopOpt`, use:
+and to load the visualization extension together with a Makie backend, use:
 
 ```julia
 using TopOpt, Makie, GLMakie
@@ -55,11 +57,11 @@ algorithms drive the optimization. Every feature links to its reference page.
   `HalfMBB`, `LBeam`, `TieBeam`, and arbitrary meshes imported from
   Abaqus/FreeCAD `.inp` files via `InpStiffness`
   ([`TopOptProblems`](reference/TopOptProblems.md))
-- **Truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`, with
-  stress and buckling constraints
+- **Structural truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`,
+  with stress and buckling constraints
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
-- **Heat transfer** (2D/3D): `HeatConductionProblem`, `HeatTree`, and
-  `SideHeatFluxRectangle`
+- **Heat conduction on continuum meshes** (2D/3D): `HeatConductionProblem`,
+  `HeatTree`, and `SideHeatFluxRectangle`
   ([`TopOptProblems`](reference/TopOptProblems.md))
 - Linear 2D/3D and quadratic 2D quadrilateral elements for generated grids;
   imported `.inp` meshes support linear and quadratic triangles,
@@ -89,7 +91,8 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
   `MeanComplianceFun`, `BlockComplianceFun`
 - **Responses**: `DisplacementFun`, `TemperatureFun`, `StressTensorFun`,
   `von_mises_stress_function`, `epsilon_relaxed`, `TrussStressFun`
-- **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`
+- **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`,
+  `ContinuumElementKσFun`
 - **Parametrization**: `NeuralNetworkFun`, `MaterialInterpolationFun`,
   `MultiMaterialVariablesFun`, `FixedElementProjectorFun`
 
@@ -109,8 +112,8 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 
 ### Visualization and input/output
 
-- Interactive and static (browser, camera-control) visualization with
-  [Makie.jl](https://makie.juliaplots.org/stable/)
+- Interactive and static (browser, camera-control) visualization through the
+  `TopOptMakieExt` extension with [Makie.jl](https://makie.juliaplots.org/stable/)
 - VTK export (`save_mesh`) and Abaqus/FreeCAD `.inp` import (`InpStiffness`)
 - STL export of 3D level-set designs (`write_stl`)
 
@@ -149,16 +152,19 @@ addvar!(model, zeros(length(x0)), ones(length(x0)))
 add_ineq_constraint!(model, constr)
 result = optimize(model, MMA87(), x0)
 
-# Visualize the result (requires Makie)
+# The analysis uses the filtered physical density, so display it as well
+topo = filter(PseudoDensities(result.minimizer)).x
+
+# Visualize the result (requires Makie; the extension loads after TopOpt)
 using Makie, GLMakie
-fig = visualize(problem; topology=result.minimizer)
+fig = visualize(problem; topology=topo)
 Makie.display(fig)
 ```
 
 For an interactive camera-control app suitable for static HTML export, use
-`visualize(problem; static=true, topology=result.minimizer)` with WGLMakie and
-initialize Bonito with `Bonito.Page(exportable=true, offline=true)` first. This
-returns a `Bonito.App`.
+`visualize(problem; static=true, topology=topo)` with WGLMakie and initialize
+Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
+`Bonito.App`.
 
 ## Where to go next
 

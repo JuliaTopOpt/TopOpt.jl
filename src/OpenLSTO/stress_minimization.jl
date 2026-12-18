@@ -3,6 +3,20 @@
 # stress subject to a volume constraint, using the adjoint-based stress
 # sensitivity and the L-beam-specific velocity bounds.
 
+# Five-hole L-beam seeding scaled from the 100x100 upstream default: holes lie
+# at 20%, 50%, and 80% of the domain dimensions with radius 10% of the shorter
+# side (radius 10 on the reference 100x100 mesh).
+function _default_lbeam_holes(nelx::Int, nely::Int)
+    r = min(nelx, nely) / 10.0
+    return LevelSetHole[
+        LevelSetHole(0.2 * nelx, 0.2 * nely, r),
+        LevelSetHole(0.2 * nelx, 0.5 * nely, r),
+        LevelSetHole(0.2 * nelx, 0.8 * nely, r),
+        LevelSetHole(0.5 * nelx, 0.2 * nely, r),
+        LevelSetHole(0.8 * nelx, 0.2 * nely, r),
+    ]
+end
+
 """
     stress_minimization(; nelx, nely, ...)
 
@@ -40,6 +54,11 @@ function stress_minimization(;
 )
     nelx = Int(nelx)
     nely = Int(nely)
+    (nelx > 0 && nely > 0) || throw(
+        ArgumentError(
+            "stress_minimization: nelx and nely must be positive; got $nelx x $nely"
+        ),
+    )
 
     # Finite element setup: top edge fixed, point load on the right edge.
     fea_mesh = FEMesh(nelx, nely)
@@ -69,40 +88,26 @@ function stress_minimization(;
         _supports_from_fixed_dofs(fixed_dofs, 2),
     )
 
-    # Level-set setup: L-beam domain with an inner corner at 2/5 width.
+    # Level-set setup: L-beam domain with an inner corner at 2/5 width and
+    # 2/5 height.
     lsm_mesh = LevelSetMesh(nelx, nely)
-    inner_corner = 2 / 5 * nelx
+    inner_x = 2 / 5 * nelx
+    inner_y = 2 / 5 * nely
     vertical_edge = [
-        Coord(inner_corner - 0.01, inner_corner - 0.01),
-        Coord(inner_corner + 0.01, nely + 0.01),
+        Coord(inner_x - 0.01, inner_y - 0.01), Coord(inner_x + 0.01, nely + 0.01)
     ]
     horizontal_edge = [
-        Coord(inner_corner - 0.01, inner_corner - 0.01),
-        Coord(nelx + 0.01, inner_corner + 0.01),
+        Coord(inner_x - 0.01, inner_y - 0.01), Coord(nelx + 0.01, inner_y + 0.01)
     ]
     create_mesh_boundary!(lsm_mesh, vertical_edge)
     create_mesh_boundary!(lsm_mesh, horizontal_edge)
 
     level_set = if holes === nothing
-        LevelSet(
-            lsm_mesh,
-            LevelSetHole[
-                LevelSetHole(20, 20, 10),
-                LevelSetHole(20, 50, 10),
-                LevelSetHole(20, 80, 10),
-                LevelSetHole(50, 20, 10),
-                LevelSetHole(80, 20, 10),
-            ],
-            move_limit,
-            band_width,
-            false,
-        )
+        LevelSet(lsm_mesh, _default_lbeam_holes(nelx, nely), move_limit, band_width, false)
     else
         LevelSet(lsm_mesh, holes, move_limit, band_width, false)
     end
-    kill_region = [
-        Coord(inner_corner + 0.01, inner_corner + 0.01), Coord(nelx + 0.01, nely + 0.01)
-    ]
+    kill_region = [Coord(inner_x + 0.01, inner_y + 0.01), Coord(nelx + 0.01, nely + 0.01)]
     kill_nodes!(level_set, kill_region)
     create_level_set_boundary!(level_set, vertical_edge)
     create_level_set_boundary!(level_set, horizontal_edge)
@@ -113,11 +118,12 @@ function stress_minimization(;
     reinitialise!(level_set)
     boundary = LevelSetBoundary(level_set)
 
-    mesh_area = lsm_mesh.width * lsm_mesh.height - (3 / 5 * lsm_mesh.width)^2
+    mesh_area =
+        Float64(lsm_mesh.width) * Float64(lsm_mesh.height) -
+        (Float64(lsm_mesh.width) - inner_x) * (Float64(lsm_mesh.height) - inner_y)
 
     n_reinit = 0
     n_iterations = 0
-    objective_values = Float64[]
     stresses = Float64[]
     areas = Float64[]
     relative_difference = 1.0
@@ -179,13 +185,12 @@ function stress_minimization(;
         area = boundary.area / mesh_area
         push!(stresses, sens.objective)
         push!(areas, area)
-        push!(objective_values, sens.objective)
 
         if n_iterations > 5
             objective_value_k = sens.objective
             relative_difference = 0.0
             for i in 1:5
-                objective_value_m = objective_values[n_iterations - i]
+                objective_value_m = stresses[n_iterations - i]
                 relative_difference = max(
                     relative_difference,
                     abs((objective_value_k - objective_value_m) / objective_value_k),

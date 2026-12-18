@@ -30,8 +30,6 @@ struct GESO{T<:Real,K,TF<:AbstractCheqFilter} <: TopOptAlgorithm
     var_black::BitVector
     maxiter::Int
     penalty::AbstractPenalty{T}
-    sens::AbstractVector{T}
-    old_sens::AbstractVector{T}
     obj_trace::MVector{K,T}
     tol::T
     sens_tol::T
@@ -58,6 +56,11 @@ function GESO(
     string_length=4,
     k=10,
 )
+    comp.solver === vol.solver || throw(
+        ArgumentError(
+            "GESO: comp and vol must be constructed from the same solver, got $(typeof(comp.solver)) and $(typeof(vol.solver)).",
+        ),
+    )
     penalty = comp.solver.penalty
     setpenalty!(penalty, p)
     solver = comp.solver
@@ -78,8 +81,6 @@ function GESO(
 
     topology = zeros(T, nel)
     result = GESOResult(topology, T(NaN), T(NaN), false, 0)
-    sens = zeros(T, nvars)
-    old_sens = zeros(T, nvars)
     obj_trace = zeros(MVector{k,T})
     var_volumes = vol.cellvolumes
     cum_var_volumes = zeros(T, nvars)
@@ -109,8 +110,6 @@ function GESO(
         var_black,
         maxiter,
         penalty,
-        sens,
-        old_sens,
         obj_trace,
         T(tol),
         T(sens_tol),
@@ -162,30 +161,28 @@ end
 function crossover_class!(
     children, genotypes, self_class, other1, other2, Pc, black, white; single_threshold
 )
-    for i in self_class
-        if !isempty(black) && black[i]
-            continue
-        end
-        if !isempty(white) && white[i]
-            continue
-        end
+    isfixed(i) = (!isempty(black) && black[i]) || (!isempty(white) && white[i])
+    self_free = [i for i in self_class if !isfixed(i)]
+    other1_free = [i for i in other1 if !isfixed(i)]
+    other2_free = [i for i in other2 if !isfixed(i)]
+    for i in self_free
         r = rand()
         j = i
-        if length(self_class) > 1
+        if length(self_free) > 1
             if r < Pc
                 while i == j
-                    j = rand(self_class)
+                    j = rand(self_free)
                 end
             elseif r < 0.5 + 0.5 * Pc
-                isempty(other1) || (j = rand(other1))
+                isempty(other1_free) || (j = rand(other1_free))
             else
-                isempty(other2) || (j = rand(other2))
+                isempty(other2_free) || (j = rand(other2_free))
             end
         else
             if r < single_threshold
-                isempty(other1) || (j = rand(other1))
+                isempty(other1_free) || (j = rand(other1_free))
             else
-                isempty(other2) || (j = rand(other2))
+                isempty(other2_free) || (j = rand(other2_free))
             end
         end
         crossover!(children, genotypes, i, j)
@@ -243,6 +240,19 @@ function update!(
     )
     any_free || return var_black
 
+    # Fixed elements must never be sampled as crossover partners; remove
+    # them from the class lists while keeping the classification slices.
+    isfixed(i) = (!isempty(black) && black[i]) || (!isempty(white) && white[i])
+    high_free = [i for i in high_class if !isfixed(i)]
+    mid_free = [i for i in mid_class if !isfixed(i)]
+    low_free = [i for i in low_class if !isfixed(i)]
+    # Keep fixed-element offspring columns equal to the fixed parent genotype.
+    for i in 1:nel
+        if isfixed(i)
+            @views children[:, i] .= genotypes[:, i]
+        end
+    end
+
     topology_changed = false
     # The crossover/mutation pass is stochastic, but at extreme probabilities
     # (Pc = Pm ≈ 1, which happens when the volume fraction reaches its target)
@@ -259,9 +269,9 @@ function update!(
         crossover_class!(
             children,
             genotypes,
-            high_class,
-            mid_class,
-            low_class,
+            high_free,
+            mid_free,
+            low_free,
             Pc,
             black,
             white;
@@ -270,9 +280,9 @@ function update!(
         crossover_class!(
             children,
             genotypes,
-            mid_class,
-            high_class,
-            low_class,
+            mid_free,
+            high_free,
+            low_free,
             Pc,
             black,
             white;
@@ -281,25 +291,29 @@ function update!(
         crossover_class!(
             children,
             genotypes,
-            low_class,
-            mid_class,
-            high_class,
+            low_free,
+            mid_free,
+            high_free,
             Pc,
             black,
             white;
             single_threshold=0.5,
         )
-        genotypes .= children
+        # Copy only free columns: fixed genotypes stay immutable.
+        for i in 1:nel
+            isfixed(i) && continue
+            @views genotypes[:, i] .= children[:, i]
+        end
 
         # Mutation for all classes
         c1 = mutate_class!(
-            genotypes, var_black, high_class, Pm, black, white; flip_from_zero=true
+            genotypes, var_black, high_free, Pm, black, white; flip_from_zero=true
         )
         c2 = mutate_class!(
-            genotypes, var_black, mid_class, Pm, black, white; flip_from_zero=false
+            genotypes, var_black, mid_free, Pm, black, white; flip_from_zero=false
         )
         c3 = mutate_class!(
-            genotypes, var_black, low_class, Pm, black, white; flip_from_zero=false
+            genotypes, var_black, low_free, Pm, black, white; flip_from_zero=false
         )
         topology_changed = c1 | c2 | c3
     end
@@ -310,7 +324,7 @@ end
 function (b::GESO)(
     x0=copy(b.comp.solver.vars); seed=NaN, black=BitVector(), white=BitVector()
 )
-    @unpack sens, old_sens, tol, maxiter = b
+    @unpack tol, maxiter = b
     @unpack obj_trace, topology, sens_tol, vars = b
     @unpack Pcmin, Pcmax, Pmmin, Pmmax, Pen = b
     @unpack string_length, genotypes, children, var_black = b
@@ -320,8 +334,22 @@ function (b::GESO)(
     V = b.vol_limit
     design_volume = V * total_volume
 
-    nel = length(x0)
+    nel = length(topology)
     nvars = length(vars)
+    sens = zeros(T, nvars)
+    old_sens = similar(sens)
+    length(x0) == nel ||
+        throw(DimensionMismatch("GESO: x0 must have length $nel (got $(length(x0)))"))
+    nvars == nel || throw(
+        DimensionMismatch("GESO: internal design vector has length $nvars, expected $nel"),
+    )
+    solver = b.comp.solver
+    typeof(solver.penalty) === typeof(b.penalty) || throw(
+        ArgumentError(
+            "GESO: solver penalty type $(typeof(solver.penalty)) must match algorithm penalty type $(typeof(b.penalty))",
+        ),
+    )
+    setpenalty!(solver, b.penalty.p)
 
     # Validate black and white vectors
     if !isempty(black)
@@ -368,6 +396,7 @@ function (b::GESO)(
             end
         end
     end
+    children .= genotypes
 
     check(x) = x > design_volume
     current_volume = dot(vars, var_volumes)
@@ -438,7 +467,10 @@ function (b::GESO)(
         topology[i] = vars[i]
     end
 
-    b.result.objval = obj_trace[k]
+    # Evaluate the returned topology: `obj_trace[k]` belongs to the design
+    # from before the last update.
+    objval = f(topology)
+    b.result.objval = objval
     b.result.change = change
     b.result.converged = change <= tol
     b.result.fevals = iter

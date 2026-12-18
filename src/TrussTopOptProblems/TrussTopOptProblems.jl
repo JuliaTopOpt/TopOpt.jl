@@ -37,15 +37,26 @@ Base.:+(a::TrussFEACrossSec, b::Number) = TrussFEACrossSec(a.A + b)
 Base.:+(a::Number, b::TrussFEACrossSec) = TrussFEACrossSec(a + b.A)
 Base.:+(a::TrussFEACrossSec, b::TrussFEACrossSec) = TrussFEACrossSec(a.A + b.A)
 Base.:-(a::TrussFEACrossSec, b::Number) = TrussFEACrossSec(a.A - b)
+Base.:-(a::Number, b::TrussFEACrossSec) = TrussFEACrossSec(a - b.A)
 Base.:-(a::TrussFEACrossSec) = TrussFEACrossSec(-a.A)
 Base.:-(a::TrussFEACrossSec, b::TrussFEACrossSec) = TrussFEACrossSec(a.A - b.A)
 Base.:*(a::TrussFEACrossSec, b::Number) = TrussFEACrossSec(a.A * b)
 Base.:*(a::Number, b::TrussFEACrossSec) = TrussFEACrossSec(a * b.A)
 Base.:/(a::TrussFEACrossSec, b::Number) = TrussFEACrossSec(a.A / b)
+Base.:/(a::Number, b::TrussFEACrossSec) = TrussFEACrossSec(a / b.A)
 Base.zero(::TrussFEACrossSec{T}) where {T} = TrussFEACrossSec(zero(T))
 Base.one(::TrussFEACrossSec{T}) where {T} = TrussFEACrossSec(one(T))
 Base.eltype(::Type{<:TrussFEACrossSec{T}}) where {T} = T
 Base.eltype(::TrussFEACrossSec{T}) where {T} = T
+function Base.promote_rule(::Type{TrussFEACrossSec{T}}, ::Type{S}) where {T,S<:Number}
+    return TrussFEACrossSec{promote_type(T, S)}
+end
+function Base.convert(::Type{TrussFEACrossSec{T}}, x::Number) where {T}
+    return TrussFEACrossSec(convert(T, x))
+end
+function Base.convert(::Type{TrussFEACrossSec{T}}, x::TrussFEACrossSec) where {T}
+    return TrussFEACrossSec(convert(T, x.A))
+end
 
 include("grids.jl")
 include("problem_types.jl")

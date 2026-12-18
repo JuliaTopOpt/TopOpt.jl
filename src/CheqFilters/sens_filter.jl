@@ -16,43 +16,43 @@ struct SensFilterFun{T,TV<:AbstractVector{T},TE<:ElementFEAInfo,TM<:FilterMetada
     metadata::TM
     rmin::T
     nodal_grad::TV
-    last_grad::TV
     cell_weights::TV
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::SensFilterFun)
     return println(io, "TopOpt sensitivity filter")
 end
+Nonconvex.NonconvexCore.getdim(cf::SensFilterFun) = length(cf.elementinfo.cellvolumes)
 
 function SensFilterFun(solver::AbstractFEASolver; rmin)
     return SensFilterFun(solver, rmin)
 end
 function SensFilterFun(
-    solver::TS, rmin::T, (::Type{TI})=Int
-) where {T,TI<:Integer,TS<:AbstractFEASolver}
-    metadata = FilterMetadata(solver, rmin, TI)
+    solver::TS, rmin::Real, (::Type{TI})=Int
+) where {TI<:Integer,TS<:AbstractFEASolver}
+    T = eltype(solver.elementinfo.cellvolumes)
+    rmin_t = convert(T, rmin)
+    rmin_t > 0 || throw(ArgumentError("SensFilterFun: rmin must be positive, got $rmin."))
+    metadata = FilterMetadata(solver, rmin_t, TI)
     TM = typeof(metadata)
     problem = solver.problem
     elementinfo = solver.elementinfo
     grid = problem.ch.dh.grid
     nnodes = getnnodes(grid)
     nodal_grad = zeros(T, nnodes)
-
-    nel = getncells(grid)
-    # last_grad stores filtered sensitivities (same length as design variables)
-    last_grad = zeros(T, nel)
-
     cell_weights = zeros(T, nnodes)
 
-    return SensFilterFun(elementinfo, metadata, rmin, nodal_grad, last_grad, cell_weights)
+    return SensFilterFun(elementinfo, metadata, rmin_t, nodal_grad, cell_weights)
 end
 
 function (cf::SensFilterFun)(x::PseudoDensities{I,P}) where {I,P}
     return PseudoDensities{I,P,true}(x.x)
 end
 function ChainRulesCore.rrule(cf::SensFilterFun, x::PseudoDensities)
-    return x,
+    y = cf(x)
+    return y,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
         if hasproperty(Δ, :x)
             newΔ = copy(Δ.x)
         else

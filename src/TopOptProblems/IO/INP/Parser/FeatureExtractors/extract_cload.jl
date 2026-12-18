@@ -1,24 +1,26 @@
 function extract_cload!(
     cloads::Dict{TI,Vector{TF}}, file, ::Type{Val{dim}}
 ) where {TI,TF,dim}
-    pattern = r"\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*,\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*,\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*"
     return consume_section(file) do line
-        m = match(pattern, line)
-        if m != nothing
-            nodeidx = parse(TI, something(m[1]))
-            dof = parse(Int, something(m[2]))
-            load = parse(TF, something(m[3]))
-            dof <= dim || throw(
-                ArgumentError(
-                    "*CLOAD dof $dof exceeds the problem dimension $dim (rotational and other dofs are not supported).",
-                ),
-            )
-            if haskey(cloads, nodeidx)
-                cloads[nodeidx][dof] += load
-            else
-                cloads[nodeidx] = zeros(TF, dim)
-                cloads[nodeidx][dof] = load
-            end
+        fields = filter(f -> !isempty(f), _split_fields(line))
+        length(fields) == 3 || throw(
+            ArgumentError(
+                "Malformed *CLOAD row $(repr(line)): expected `<node>, <dof>, <load>` (node-set references are not supported).",
+            ),
+        )
+        nodeidx = parse_index(TI, fields[1], "node index in *CLOAD section")
+        dof = parse_index(Int, fields[2], "dof in *CLOAD section")
+        1 <= dof <= dim ||
+            throw(ArgumentError("*CLOAD dof $dof is outside the problem dimension 1:$dim."))
+        load = parse_number(TF, fields[3])
+        nodeidx > zero(TI) ||
+            throw(ArgumentError("*CLOAD node index must be positive; got $nodeidx."))
+        if haskey(cloads, nodeidx)
+            cloads[nodeidx][dof] += load
+        else
+            cloads[nodeidx] = zeros(TF, dim)
+            cloads[nodeidx][dof] = load
         end
+        return nothing
     end
 end
