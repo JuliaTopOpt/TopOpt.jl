@@ -1,0 +1,30 @@
+module TopOptPETScExt
+
+using TopOpt
+using TopOpt: PseudoDensities
+using TopOpt.FEA
+using TopOpt.FEA:
+    AbstractLinearSolver,
+    GenericFEASolver,
+    MatrixFreeOperator,
+    _build_matrix_free_cache,
+    _can_skip_global_K_assembly,
+    _ensure_operator_cache!,
+    _matrix_free_cache_matches,
+    _repair_zero_diagonal!,
+    _update_matrix_free_cache!,
+    solve_system!
+using TopOpt.TopOptProblems
+using TopOpt.Utilities: getpenalty, get_ρ, get_ρ_dρ
+using PETSc
+using SparseArrays, LinearAlgebra, StaticArrays
+
+const MPI = PETSc.MPI
+
+include("petsc_solvers.jl")
+include("dmda_poc.jl")
+
+export PETScSolver, PETScMatrixFreeSolver
+export PETScDMDAProblem, petsc_dmda_cantilever, petsc_dmda_optimize!
+
+end
