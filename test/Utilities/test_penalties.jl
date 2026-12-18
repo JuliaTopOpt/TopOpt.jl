@@ -795,3 +795,191 @@ end
         @test getpenalty(solver_heat).p == 2.0
     end
 end
+
+struct _AuditPenaltyFun <: TopOpt.Utilities.AbstractPenalty{Float64} end
+(::_AuditPenaltyFun)(x::Real) = x^2
+struct _AuditProjectionFun <: TopOpt.Utilities.AbstractProjection end
+(::_AuditProjectionFun)(x::Real) = x + x^2
+struct _AuditImmutablePenalty{T} <: TopOpt.Utilities.AbstractPenalty{T}
+    p::T
+end
+
+@testset "Penalty and projection branch coverage" begin
+    using TopOpt.Utilities:
+        get_ρ,
+        get_ρ_dρ,
+        density,
+        _penalty_value_and_derivative,
+        _projection_value_and_derivative,
+        _restore_fields!,
+        _restore_penalty!
+
+    @testset "Mutable property setters and copy" begin
+        sp = SinhPenaltyFun(2.0)
+        @test sp.p == 2.0
+        @test sp(0.5) ≈ sinh(1.0) / sinh(2.0)
+        sp.p = 3.0
+        @test sp.p == 3.0
+        @test sp.inv_sinh_p ≈ inv(sinh(3.0))
+        @test sp(0.5) ≈ sinh(1.5) / sinh(3.0)
+        sp.inv_sinh_p = 0.25
+        @test sp.inv_sinh_p == 0.25
+        @test sp(0.0) == 0.0
+        sp.p = 2.5
+        @test sp.p == 2.5 && sp.inv_sinh_p ≈ inv(sinh(2.5))
+        sp.inv_sinh_p = 0.25
+        @test sp.inv_sinh_p == 0.25
+        @test_throws ArgumentError setproperty!(sp, :unknown, 1.0)
+        sp_copy = copy(sp)
+        @test sp_copy isa SinhPenaltyFun
+        @test sp_copy.p == 2.5
+        @test sp_copy !== sp
+        @test_throws ArgumentError SinhPenaltyFun{Float64}(0.0)
+        @test_throws ArgumentError SinhPenaltyFun(0.0)
+
+        hp = HeavisideProjectionFun(5.0)
+        @test hp.e ≈ exp(-5.0)
+        hp.β = 2.0
+        @test hp.β == 2.0
+        @test hp.e ≈ exp(-2.0)
+        hp.e = 0.1
+        @test hp.e == 0.1
+        @test_throws ArgumentError setproperty!(hp, :unknown, 1.0)
+        hp_copy = copy(hp)
+        @test hp_copy isa HeavisideProjectionFun
+        @test hp_copy.β == 2.0 && hp_copy !== hp
+
+        sg = SigmoidProjectionFun(4.0)
+        @test sg.slope == 5.0
+        sg.β = 1.0
+        @test sg.β == 1.0
+        @test sg.slope == 2.0
+        sg.slope = 3.0
+        @test sg.slope == 3.0
+        @test_throws ArgumentError setproperty!(sg, :unknown, 1.0)
+        sg_copy = copy(sg)
+        @test sg_copy isa SigmoidProjectionFun
+        @test sg_copy.β == 1.0 && sg_copy !== sg
+
+        pp = ProjectedPenaltyFun(PowerPenaltyFun(2.0), HeavisideProjectionFun(4.0))
+        pp_copy = copy(pp)
+        @test pp_copy isa ProjectedPenaltyFun
+        @test pp_copy.penalty !== pp.penalty
+        @test pp_copy.proj !== pp.proj
+        @test pp_copy.penalty.p == 2.0
+        @test pp_copy.proj.β == 4.0
+    end
+
+    @testset "Analytic penalty and projection derivatives" begin
+        x = 0.37
+        for p in (
+            PowerPenaltyFun(3.0),
+            RationalPenaltyFun(2.0),
+            SinhPenaltyFun(3.0),
+            ProjectedPenaltyFun(PowerPenaltyFun(2.0), HeavisideProjectionFun(4.0)),
+            ProjectedPenaltyFun(SinhPenaltyFun(2.0), SigmoidProjectionFun(4.0)),
+        )
+            val, dv = _penalty_value_and_derivative(p, x)
+            @test val ≈ p(x)
+            @test dv ≈ ForwardDiff.derivative(p, x) rtol = 1e-10
+            # Mixed Float32/Float64 inputs promote to Float64.
+            val32, dv32 = _penalty_value_and_derivative(p, 0.37f0)
+            @test val32 isa Float64
+            @test dv32 isa Float64
+            @test isfinite(val32) && isfinite(dv32)
+        end
+        p32 = PowerPenaltyFun{Float32}(3.0f0)
+        v32, d32 = _penalty_value_and_derivative(p32, 0.37f0)
+        @test v32 isa Float32 && d32 isa Float32
+        for proj in (HeavisideProjectionFun(4.0), SigmoidProjectionFun(4.0))
+            val, dv = _projection_value_and_derivative(proj, x)
+            @test val ≈ proj(x)
+            @test dv ≈ ForwardDiff.derivative(proj, x) rtol = 1e-10
+        end
+        # Fallback methods use ForwardDiff on custom penalty/projection types.
+        val, dv = _penalty_value_and_derivative(_AuditPenaltyFun(), x)
+        @test val ≈ x^2
+        @test dv ≈ 2x
+        val, dv = _projection_value_and_derivative(_AuditProjectionFun(), x)
+        @test val ≈ x + x^2
+        @test dv ≈ 1 + 2x
+    end
+
+    @testset "get_ρ and get_ρ_dρ consistency" begin
+        xmin = 0.05
+        for p in (
+            PowerPenaltyFun(3.0),
+            RationalPenaltyFun(2.0),
+            SinhPenaltyFun(3.0),
+            ProjectedPenaltyFun(PowerPenaltyFun(2.0), HeavisideProjectionFun(4.0)),
+            ProjectedPenaltyFun(PowerPenaltyFun(2.0), SigmoidProjectionFun(4.0)),
+        )
+            for x in (0.2, 0.5, 0.85)
+                rho, drho = get_ρ_dρ(x, p, xmin)
+                @test rho ≈ get_ρ(x, p, xmin)
+                h = 1e-6
+                fd = (get_ρ(x + h, p, xmin) - get_ρ(x - h, p, xmin)) / (2h)
+                @test drho ≈ fd rtol = 1e-5 atol = 1e-8
+            end
+        end
+        # Mixed precision inputs promote consistently.
+        rho32, drho32 = get_ρ_dρ(0.5f0, PowerPenaltyFun(3.0), 0.05f0)
+        @test rho32 isa Float64 || rho32 isa Float32
+        @test isfinite(rho32) && isfinite(drho32)
+        @test get_ρ(0.5, PowerPenaltyFun(3.0), 0.05) ≈ (
+            if TopOpt.PENALTY_BEFORE_INTERPOLATION
+                density(PowerPenaltyFun(3.0)(0.5), 0.05)
+            else
+                PowerPenaltyFun(3.0)(density(0.5, 0.05))
+            end
+        )
+    end
+
+    @testset "_restore_penalty! and _restore_fields!" begin
+        dst = PowerPenaltyFun(1.0)
+        src = PowerPenaltyFun(4.0)
+        @test _restore_penalty!(dst, src) === dst
+        @test dst.p == 4.0
+        @test dst !== src
+
+        dst_s = SinhPenaltyFun(1.0)
+        src_s = SinhPenaltyFun(3.0)
+        @test _restore_fields!(dst_s, src_s) === dst_s
+        @test dst_s.p == 3.0
+        @test dst_s.inv_sinh_p ≈ inv(sinh(3.0))
+
+        dst_h = HeavisideProjectionFun(1.0)
+        src_h = HeavisideProjectionFun(5.0)
+        @test _restore_fields!(dst_h, src_h) === dst_h
+        @test dst_h.β == 5.0
+        @test dst_h.e ≈ exp(-5.0)
+
+        dst_sg = SigmoidProjectionFun(1.0)
+        src_sg = SigmoidProjectionFun(5.0)
+        @test _restore_fields!(dst_sg, src_sg) === dst_sg
+        @test dst_sg.β == 5.0 && dst_sg.slope == 6.0
+
+        dst_p = ProjectedPenaltyFun(PowerPenaltyFun(1.0), HeavisideProjectionFun(2.0))
+        src_p = ProjectedPenaltyFun(PowerPenaltyFun(3.0), HeavisideProjectionFun(4.0))
+        @test _restore_fields!(dst_p, src_p) === dst_p
+        @test dst_p.penalty.p == 3.0
+        @test dst_p.proj.β == 4.0 && dst_p.proj.e ≈ exp(-4.0)
+        dst_p2 = ProjectedPenaltyFun(PowerPenaltyFun(1.0), HeavisideProjectionFun(2.0))
+        src_p2 = ProjectedPenaltyFun(PowerPenaltyFun(3.0), SigmoidProjectionFun(4.0))
+        @test_throws ArgumentError _restore_fields!(dst_p2, src_p2)
+
+        @test_throws ArgumentError _restore_fields!(
+            PowerPenaltyFun(1.0), RationalPenaltyFun(1.0)
+        )
+        imm = _AuditImmutablePenalty(2.0)
+        @test _restore_fields!(imm, _AuditImmutablePenalty(2.0)) === imm
+        @test_throws ArgumentError _restore_fields!(imm, _AuditImmutablePenalty(3.0))
+    end
+end
+
+@testset "SinhPenaltyFun p=0 property guard" begin
+    sp = SinhPenaltyFun(2.0)
+    @test_throws ArgumentError (sp.p = 0.0)
+    @test sp.p == 2.0
+    @test sp.inv_sinh_p ≈ inv(sinh(2.0))
+end

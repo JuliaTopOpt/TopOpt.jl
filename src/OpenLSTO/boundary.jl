@@ -17,31 +17,59 @@ mutable struct LevelSetBoundary
     segments::Vector{LevelSetBoundarySegment}
     length::Float64
     area::Float64
+    cut_vertices::Vector{Coord}
+    polygon_workspace::Vector{NTuple{4,Float64}}
 end
 function LevelSetBoundary(ls::LevelSet)
     return LevelSetBoundary(
-        ls, LevelSetBoundaryPoint[], LevelSetBoundarySegment[], 0.0, 0.0
+        ls,
+        LevelSetBoundaryPoint[],
+        LevelSetBoundarySegment[],
+        0.0,
+        0.0,
+        Coord[],
+        NTuple{4,Float64}[],
     )
 end
 
-function initialise_point(boundary::LevelSetBoundary, coord::Coord, size_lambdas::Int)
+function LevelSetBoundary(
+    levelSet::LevelSet,
+    points::Vector{LevelSetBoundaryPoint},
+    segments::Vector{LevelSetBoundarySegment},
+    length::Real,
+    area::Real,
+)
+    return LevelSetBoundary(
+        levelSet,
+        points,
+        segments,
+        Float64(length),
+        Float64(area),
+        Coord[],
+        NTuple{4,Float64}[],
+    )
+end
+
+function _reset_point!(
+    point::LevelSetBoundaryPoint,
+    boundary::LevelSetBoundary,
+    coord::Coord,
+    size_lambdas::Int,
+)
     ls = boundary.levelSet
     mesh = ls.mesh
-    point = LevelSetBoundaryPoint(
-        coord,
-        Coord(0.0, 0.0),
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        false,
-        false,
-        Int[],
-        Int[],
-        zeros(size_lambdas),
-    )
+    point.coord = coord
+    point.normal = Coord(0.0, 0.0)
+    point.length = 0.0
+    point.velocity = 0.0
     point.negativeLimit = -ls.moveLimit
     point.positiveLimit = ls.moveLimit
+    point.isDomain = false
+    point.isFixed = false
+    empty!(point.segments)
+    empty!(point.neighbours)
+    resize!(point.sensitivities, size_lambdas)
+    fill!(point.sensitivities, 0.0)
 
     min_x = min(coord.x, mesh.width - coord.x)
     min_y = min(coord.y, mesh.height - coord.y)
@@ -70,9 +98,38 @@ function initialise_point(boundary::LevelSetBoundary, coord::Coord, size_lambdas
     return point
 end
 
+function initialise_point(boundary::LevelSetBoundary, coord::Coord, size_lambdas::Int)
+    point = LevelSetBoundaryPoint(
+        coord,
+        Coord(0.0, 0.0),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        false,
+        false,
+        Int[],
+        Int[],
+        zeros(size_lambdas),
+    )
+    return _reset_point!(point, boundary, coord, size_lambdas)
+end
+
 function add_point!(boundary::LevelSetBoundary, coord::Coord, size_lambdas::Int)
     push!(boundary.points, initialise_point(boundary, coord, size_lambdas))
     return length(boundary.points)
+end
+
+function _add_point_reusing!(
+    boundary::LevelSetBoundary, coord::Coord, size_lambdas::Int, npoints::Int, old_len::Int
+)
+    npoints += 1
+    if npoints <= old_len
+        _reset_point!(boundary.points[npoints], boundary, coord, size_lambdas)
+    else
+        push!(boundary.points, initialise_point(boundary, coord, size_lambdas))
+    end
+    return npoints
 end
 
 # Determine the node and element status flags from the signed distance.
@@ -143,8 +200,10 @@ segments with marching squares.
 function discretise!(boundary::LevelSetBoundary, size_lambdas::Int)
     ls = boundary.levelSet
     mesh = ls.mesh
+    nodes = mesh.nodes
     sd = ls.signedDistance
-    empty!(boundary.points)
+    old_len = length(boundary.points)
+    npoints = 0
     empty!(boundary.segments)
     boundary.length = 0.0
 
@@ -157,34 +216,54 @@ function discretise!(boundary::LevelSetBoundary, size_lambdas::Int)
         end
 
         nCut = 0
-        bp_indices = zeros(Int, 4)
+        bp1 = 0
+        bp2 = 0
+        bp3 = 0
+        bp4 = 0
 
         for j in 0:3
             n1 = element.nodes[j + 1]
             n2 = element.nodes[(j == 3 ? 0 : j + 1) + 1]
-            if mesh.nodes[n1].isActive || mesh.nodes[n2].isActive
-                if (mesh.nodes[n1].status | mesh.nodes[n2].status) == NODE_CUT
+            if nodes[n1].isActive || nodes[n2].isActive
+                if (nodes[n1].status | nodes[n2].status) == NODE_CUT
                     d = sd[n1] / (sd[n1] - sd[n2])
                     index, coord = is_added(boundary, n1, j, d)
                     if index < 0
-                        index = add_point!(boundary, coord, size_lambdas)
-                        push!(mesh.nodes[n1].boundaryPoints, index)
-                        push!(mesh.nodes[n2].boundaryPoints, index)
+                        npoints = _add_point_reusing!(
+                            boundary, coord, size_lambdas, npoints, old_len
+                        )
+                        index = npoints
+                        push!(nodes[n1].boundaryPoints, index)
+                        push!(nodes[n2].boundaryPoints, index)
                     end
                     nCut += 1
-                    bp_indices[nCut] = index
-                elseif (mesh.nodes[n1].status & NODE_BOUNDARY) != 0 &&
-                    (mesh.nodes[n2].status & NODE_BOUNDARY) != 0
+                    if nCut == 1
+                        bp1 = index
+                    elseif nCut == 2
+                        bp2 = index
+                    elseif nCut == 3
+                        bp3 = index
+                    else
+                        bp4 = index
+                    end
+                elseif (nodes[n1].status & NODE_BOUNDARY) != 0 &&
+                    (nodes[n2].status & NODE_BOUNDARY) != 0
                     index, coord = is_added(boundary, n1, 0, 0.0)
                     if index < 0
-                        index = add_point!(boundary, coord, size_lambdas)
-                        push!(mesh.nodes[n1].boundaryPoints, index)
+                        npoints = _add_point_reusing!(
+                            boundary, coord, size_lambdas, npoints, old_len
+                        )
+                        index = npoints
+                        push!(nodes[n1].boundaryPoints, index)
                     end
                     start = index
                     index, coord = is_added(boundary, n2, 0, 0.0)
                     if index < 0
-                        index = add_point!(boundary, coord, size_lambdas)
-                        push!(mesh.nodes[n2].boundaryPoints, index)
+                        npoints = _add_point_reusing!(
+                            boundary, coord, size_lambdas, npoints, old_len
+                        )
+                        index = npoints
+                        push!(nodes[n2].boundaryPoints, index)
                     end
                     segment = LevelSetBoundarySegment(start, index, i, 0.0, 0.0)
                     segment.length = segment_length(boundary, segment)
@@ -196,7 +275,7 @@ function discretise!(boundary::LevelSetBoundary, size_lambdas::Int)
         end
 
         if nCut == 2
-            segment = LevelSetBoundarySegment(bp_indices[1], bp_indices[2], i, 0.0, 0.0)
+            segment = LevelSetBoundarySegment(bp1, bp2, i, 0.0, 0.0)
             segment.length = segment_length(boundary, segment)
             boundary.length += segment.length
             push!(element.boundarySegments, length(boundary.segments) + 1)
@@ -204,17 +283,20 @@ function discretise!(boundary::LevelSetBoundary, size_lambdas::Int)
         elseif nCut == 1
             for j in 0:3
                 node = element.nodes[j + 1]
-                if (mesh.nodes[node].status & NODE_BOUNDARY) != 0
+                if (nodes[node].status & NODE_BOUNDARY) != 0
                     nAfter = element.nodes[(j == 3 ? 0 : j + 1) + 1]
                     nBefore = element.nodes[(j == 0 ? 3 : j - 1) + 1]
-                    if (mesh.nodes[nAfter].status & NODE_OUTSIDE) != 0 ||
-                        (mesh.nodes[nBefore].status & NODE_OUTSIDE) != 0
+                    if (nodes[nAfter].status & NODE_OUTSIDE) != 0 ||
+                        (nodes[nBefore].status & NODE_OUTSIDE) != 0
                         index, coord = is_added(boundary, node, 0, 0.0)
                         if index < 0
-                            index = add_point!(boundary, coord, size_lambdas)
-                            push!(mesh.nodes[node].boundaryPoints, index)
+                            npoints = _add_point_reusing!(
+                                boundary, coord, size_lambdas, npoints, old_len
+                            )
+                            index = npoints
+                            push!(nodes[node].boundaryPoints, index)
                         end
-                        segment = LevelSetBoundarySegment(bp_indices[1], index, i, 0.0, 0.0)
+                        segment = LevelSetBoundarySegment(bp1, index, i, 0.0, 0.0)
                         segment.length = segment_length(boundary, segment)
                         boundary.length += segment.length
                         push!(element.boundarySegments, length(boundary.segments) + 1)
@@ -227,14 +309,14 @@ function discretise!(boundary::LevelSetBoundary, size_lambdas::Int)
             for j in 1:4
                 lsfSum += sd[element.nodes[j]]
             end
-            status = mesh.nodes[element.nodes[1]].status
+            status = nodes[element.nodes[1]].status
             if ((status & NODE_INSIDE) != 0 && lsfSum > 0) ||
                 ((status & NODE_OUTSIDE) != 0 && lsfSum < 0)
-                seg1 = LevelSetBoundarySegment(bp_indices[1], bp_indices[2], i, 0.0, 0.0)
-                seg2 = LevelSetBoundarySegment(bp_indices[3], bp_indices[4], i, 0.0, 0.0)
+                seg1 = LevelSetBoundarySegment(bp1, bp2, i, 0.0, 0.0)
+                seg2 = LevelSetBoundarySegment(bp3, bp4, i, 0.0, 0.0)
             else
-                seg1 = LevelSetBoundarySegment(bp_indices[1], bp_indices[4], i, 0.0, 0.0)
-                seg2 = LevelSetBoundarySegment(bp_indices[2], bp_indices[3], i, 0.0, 0.0)
+                seg1 = LevelSetBoundarySegment(bp1, bp4, i, 0.0, 0.0)
+                seg2 = LevelSetBoundarySegment(bp2, bp3, i, 0.0, 0.0)
             end
             for segment in (seg1, seg2)
                 segment.length = segment_length(boundary, segment)
@@ -244,27 +326,41 @@ function discretise!(boundary::LevelSetBoundary, size_lambdas::Int)
             end
             element.status = lsfSum > 0 ? ELEMENT_CENTRE_INSIDE : ELEMENT_CENTRE_OUTSIDE
         elseif nCut == 0 && element.status != ELEMENT_INSIDE
-            boundary_nodes = Int[]
+            bn1 = 0
+            bn2 = 0
+            nBoundary = 0
             for j in 1:4
-                if (mesh.nodes[element.nodes[j]].status & NODE_BOUNDARY) != 0
-                    push!(boundary_nodes, element.nodes[j])
+                node = element.nodes[j]
+                if (nodes[node].status & NODE_BOUNDARY) != 0
+                    nBoundary += 1
+                    if nBoundary == 1
+                        bn1 = node
+                    elseif nBoundary == 2
+                        bn2 = node
+                    end
                 end
             end
             # Degenerate elements can end up with fewer than two boundary
             # nodes (e.g. right after advection near the band edge); upstream
             # reads uninitialized memory here. Skip such elements instead of
             # crashing with a BoundsError.
-            length(boundary_nodes) >= 2 || continue
-            index, coord = is_added(boundary, boundary_nodes[1], 0, 0.0)
+            nBoundary >= 2 || continue
+            index, coord = is_added(boundary, bn1, 0, 0.0)
             if index < 0
-                index = add_point!(boundary, coord, size_lambdas)
-                push!(mesh.nodes[boundary_nodes[1]].boundaryPoints, index)
+                npoints = _add_point_reusing!(
+                    boundary, coord, size_lambdas, npoints, old_len
+                )
+                index = npoints
+                push!(nodes[bn1].boundaryPoints, index)
             end
             start = index
-            index, coord = is_added(boundary, boundary_nodes[2], 0, 0.0)
+            index, coord = is_added(boundary, bn2, 0, 0.0)
             if index < 0
-                index = add_point!(boundary, coord, size_lambdas)
-                push!(mesh.nodes[boundary_nodes[2]].boundaryPoints, index)
+                npoints = _add_point_reusing!(
+                    boundary, coord, size_lambdas, npoints, old_len
+                )
+                index = npoints
+                push!(nodes[bn2].boundaryPoints, index)
             end
             segment = LevelSetBoundarySegment(start, index, i, 0.0, 0.0)
             segment.length = segment_length(boundary, segment)
@@ -274,6 +370,7 @@ function discretise!(boundary::LevelSetBoundary, size_lambdas::Int)
         end
     end
 
+    resize!(boundary.points, npoints)
     compute_point_lengths!(boundary)
     return boundary
 end
@@ -323,7 +420,8 @@ end
 function cut_area(boundary::LevelSetBoundary, element::Element)
     mesh = boundary.levelSet.mesh
     status = (element.status & ELEMENT_CENTRE_OUTSIDE) != 0 ? NODE_OUTSIDE : NODE_INSIDE
-    vertices = Coord[]
+    vertices = boundary.cut_vertices
+    empty!(vertices)
     for i in 1:4
         node = element.nodes[i]
         if (mesh.nodes[node].status & status) != 0
@@ -342,88 +440,73 @@ function cut_area(boundary::LevelSetBoundary, element::Element)
         push!(vertices, boundary.points[segment.start].coord)
         push!(vertices, boundary.points[segment.stop].coord)
     end
-    area = polygon_area(vertices, element.coord)
+    area = _polygon_area!(vertices, element.coord, boundary.polygon_workspace)
     if (element.status & ELEMENT_CENTRE_OUTSIDE) != 0
         return 1.0 - area
     end
     return area
 end
 
-# Whether `point1` is clockwise of `point2` about `centre`. Collinear points
-# are ordered by distance and then lexicographically so the comparator is a
-# strict weak ordering.
-function is_clockwise(point1::Coord, point2::Coord, centre::Coord)
-    dx1 = point1.x - centre.x
-    dy1 = point1.y - centre.y
-    dx2 = point2.x - centre.x
-    dy2 = point2.y - centre.y
-    if dx1 >= 0 && dx2 < 0
-        return false
-    end
-    if dx1 < 0 && dx2 >= 0
-        return true
-    end
-    if dx1 == 0 && dx2 == 0
-        if dy1 >= 0 && dy2 >= 0
-            return if dy1 > dy2
-                false
-            else
-                (dy1 < dy2 ? true : (point1.x, point1.y) < (point2.x, point2.y))
-            end
-        elseif dy1 < 0 && dy2 < 0
-            return if dy1 < dy2
-                false
-            else
-                (dy1 > dy2 ? true : (point1.x, point1.y) < (point2.x, point2.y))
-            end
-        end
-        return dy1 >= 0
-    end
-    det = dx1 * dy2 - dx2 * dy1
-    if det != 0
-        return det > 0
-    end
-    d1 = dx1 * dx1 + dy1 * dy1
-    d2 = dx2 * dx2 + dy2 * dy2
-    d1 != d2 && return d1 < d2
-    return (point1.x, point1.y) < (point2.x, point2.y)
+# Strict weak ordering for polygon vertices keyed by (angle, radius², x, y).
+function _polygon_entry_less(a::NTuple{4,Float64}, b::NTuple{4,Float64})
+    a[4] != b[4] && return a[4] < b[4]
+    a[3] != b[3] && return a[3] < b[3]
+    a[1] != b[1] && return a[1] < b[1]
+    return a[2] < b[2]
 end
 
-function polygon_area(vertices::Vector{Coord}, centre::Coord)
+function _polygon_area!(
+    vertices::Vector{Coord}, centre::Coord, work::Vector{NTuple{4,Float64}}
+)
     n = length(vertices)
     n == 0 && return 0.0
     # Cut elements can contribute a vertex twice (e.g. a boundary node that
-    # is also a segment endpoint); collapse near-duplicate coordinates first.
-    unique_vertices = Coord[]
+    # is also a segment endpoint); collapse near-duplicate coordinates first
+    # and cache each vertex's angle and squared radius for sorting.
     tol2 = 1.0e-18
+    count = 0
     for v in vertices
         duplicate = false
-        for u in unique_vertices
-            if (v.x - u.x)^2 + (v.y - u.y)^2 <= tol2
+        for k in 1:count
+            u = work[k]
+            dx = v.x - u[1]
+            dy = v.y - u[2]
+            if dx * dx + dy * dy <= tol2
                 duplicate = true
                 break
             end
         end
-        duplicate || push!(unique_vertices, v)
-    end
-    m = length(unique_vertices)
-    m < 3 && return 0.0
-    vs = sort(
-        unique_vertices; lt=(a, b) -> begin
-            angle_a = atan(a.y - centre.y, a.x - centre.x)
-            angle_b = atan(b.y - centre.y, b.x - centre.x)
-            angle_a != angle_b && return angle_a < angle_b
-            radius_a = (a.x - centre.x)^2 + (a.y - centre.y)^2
-            radius_b = (b.x - centre.x)^2 + (b.y - centre.y)^2
-            radius_a != radius_b && return radius_a < radius_b
-            return (a.x, a.y) < (b.x, b.y)
+        duplicate && continue
+        dx = v.x - centre.x
+        dy = v.y - centre.y
+        angle = atan(dy, dx)
+        count += 1
+        entry = (v.x, v.y, dx * dx + dy * dy, angle)
+        if count <= length(work)
+            work[count] = entry
+        else
+            push!(work, entry)
         end
-    )
+    end
+    count < 3 && return 0.0
+    for i in 2:count
+        item = work[i]
+        j = i - 1
+        while j >= 1 && _polygon_entry_less(item, work[j])
+            work[j + 1] = work[j]
+            j -= 1
+        end
+        work[j + 1] = item
+    end
     area = 0.0
-    for i in 1:m
-        j = i == m ? 1 : i + 1
-        area += vs[i].x * vs[j].y
-        area -= vs[j].x * vs[i].y
+    for i in 1:count
+        j = i == count ? 1 : i + 1
+        area += work[i][1] * work[j][2]
+        area -= work[j][1] * work[i][2]
     end
     return abs(0.5 * area)
+end
+
+function polygon_area(vertices::Vector{Coord}, centre::Coord)
+    return _polygon_area!(vertices, centre, NTuple{4,Float64}[])
 end

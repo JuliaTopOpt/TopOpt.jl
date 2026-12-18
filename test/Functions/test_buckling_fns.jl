@@ -354,3 +354,33 @@ end
         @test norm(grad_z - grad_fd) <= 1e-5 * max(1.0, norm(grad_fd))
     end
 end
+
+@testset "ElementKFun and AssembleKFun audit follow-ups" begin
+    T = Float64
+    problem = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
+    solver.vars .= 0.37
+    vars_before = copy(solver.vars)
+    ek = ElementKFun(solver)
+    @test solver.vars == vars_before
+    x1 = fill(0.2, length(solver.vars))
+    x2 = fill(0.8, length(solver.vars))
+    K1 = ek(PseudoDensities(x1))
+    K2 = ek(PseudoDensities(x2))
+    @test K1[1] ≈ TopOpt.Utilities.get_ρ(0.2, getpenalty(solver), solver.xmin) * ek.Kes_0[1]
+    @test K2[1] ≈ TopOpt.Utilities.get_ρ(0.8, getpenalty(solver), solver.xmin) * ek.Kes_0[1]
+
+    ak = AssembleKFun(problem)
+    dh = problem.ch.dh
+    N = getncells(dh.grid)
+    k = ndofs_per_cell(dh)
+    Kes = [rand(T, k, k) for _ in 1:N]
+    Kes = Kes .+ transpose.(Kes)
+    v = rand(T, ndofs(dh))
+    f = Ks -> sum(ak(Ks) * v)
+    grad_z = Zygote.gradient(f, Kes)[1]
+    grad_fd = FDM.grad(central_fdm(5, 1), f, Kes)[1]
+    for (gz, gfd) in zip(grad_z, grad_fd)
+        @test gz ≈ (gfd + gfd') / 2 rtol = 1e-4 atol = 1e-6
+    end
+end

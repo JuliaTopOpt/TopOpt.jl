@@ -8,6 +8,9 @@ within `rmin`, using the BESO filter weighting scheme
 differentiable linear operator (sparse Jacobian). Call as
 `y = flt(PseudoDensities(x))`.
 
+Pass `metadata=FilterMetadata(solver, rmin, TI)` to reuse filter metadata (and
+its cached sparse operator) with a [`SensFilterFun`](@ref) on the same solver.
+
 See also [BendsoeSigmund2003](@cite) §3.4 for general background on density
 filtering.
 """
@@ -21,19 +24,27 @@ function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::DensityFilterFun)
 end
 Nonconvex.NonconvexCore.getdim(f::DensityFilterFun) = size(f.jacobian, 1)
 
-DensityFilterFun(solver; rmin) = DensityFilterFun(solver, rmin)
+function DensityFilterFun(solver; rmin, metadata=nothing)
+    return DensityFilterFun(solver, rmin; metadata)
+end
 function DensityFilterFun(
-    solver::TS, rmin::Real, (::Type{TI})=Int
+    solver::TS, rmin::Real, (::Type{TI})=Int; metadata=nothing
 ) where {TI<:Integer,TS<:AbstractFEASolver}
     T = eltype(solver.elementinfo.cellvolumes)
     rmin_t = convert(T, rmin)
     rmin_t > 0 ||
         throw(ArgumentError("DensityFilterFun: rmin must be positive, got $rmin."))
-    metadata = FilterMetadata(solver, rmin_t, TI)
-    TM = typeof(metadata)
-
-    jacobian = getJacobian(solver, metadata)
-    return DensityFilterFun(metadata, rmin_t, jacobian)
+    metadata_t = if metadata === nothing
+        FilterMetadata(solver, rmin_t, TI)
+    else
+        _validate_filter_metadata(solver, metadata, rmin_t)
+    end
+    jacobian = if metadata_t.operator === nothing
+        _build_filter_matrix(solver.elementinfo, metadata_t)
+    else
+        metadata_t.operator
+    end
+    return DensityFilterFun(metadata_t, rmin_t, jacobian)
 end
 
 function (cf::DensityFilterFun)(x::PseudoDensities{I,P}) where {I,P}
@@ -42,6 +53,34 @@ function (cf::DensityFilterFun)(x::PseudoDensities{I,P}) where {I,P}
     mul!(out, jacobian, x.x)
     return PseudoDensities{I,P,true}(out)
 end
+
+function gradient!(out::AbstractVecOrMat, f::DensityFilterFun, dy::AbstractVecOrMat)
+    ndims(out) == ndims(dy) || throw(
+        DimensionMismatch(
+            "DensityFilterFun gradient!: out and dy must have the same number of dimensions.",
+        ),
+    )
+    size(out, 1) == size(f.jacobian, 2) || throw(
+        DimensionMismatch(
+            "DensityFilterFun gradient!: out has first dimension $(size(out, 1)), expected $(size(f.jacobian, 2)).",
+        ),
+    )
+    size(dy, 1) == size(f.jacobian, 1) || throw(
+        DimensionMismatch(
+            "DensityFilterFun gradient!: dy has first dimension $(size(dy, 1)), expected $(size(f.jacobian, 1)).",
+        ),
+    )
+    for d in 2:ndims(out)
+        size(out, d) == size(dy, d) || throw(
+            DimensionMismatch(
+                "DensityFilterFun gradient!: trailing dimensions of out $(size(out)[2:end]) and dy $(size(dy)[2:end]) must match.",
+            ),
+        )
+    end
+    mul!(out, adjoint(f.jacobian), dy)
+    return out
+end
+
 function ChainRulesCore.rrule(f::DensityFilterFun, x::PseudoDensities)
     y = f(x)
     return y,
@@ -49,87 +88,36 @@ function ChainRulesCore.rrule(f::DensityFilterFun, x::PseudoDensities)
         _Δ = ChainRulesCore.unthunk(Δ)
         _Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
         _Δ = hasproperty(_Δ, :x) ? _Δ.x : _Δ
-        return (NoTangent(), Tangent{typeof(x)}(; x=f.jacobian' * _Δ))
+        Tout = promote_type(eltype(x.x), eltype(_Δ), eltype(f.jacobian))
+        out = similar(x.x, Tout)
+        gradient!(out, f, _Δ)
+        return (NoTangent(), Tangent{typeof(x)}(; x=out))
     end
 end
 
 function getJacobian(solver, metadata::FilterMetadata)
-    @unpack elementinfo, problem = solver
-    @unpack cellvolumes = elementinfo
-    @unpack cell_neighbouring_nodes, cell_node_weights = metadata
-    node_cells = elementinfo.metadata.node_cells
-
-    T = eltype(cellvolumes)
-    grid = problem.ch.dh.grid
-    nnodes = getnnodes(grid)
-    nel = length(cellvolumes)
-    I = Int[]
-    J = Int[]
-    V = T[]
-    for n in 1:nnodes
-        r = node_cells.offsets[n]:(node_cells.offsets[n + 1] - 1)
-        for i in r
-            c = node_cells.values[i][1]
-            w = cellvolumes[c]
-            push!(I, n)
-            push!(J, c)
-            push!(V, w)
-        end
+    if metadata.operator !== nothing &&
+        size(metadata.operator, 1) == length(solver.elementinfo.cellvolumes)
+        return metadata.operator
     end
-    mat1_transpose = sparse(J, I, V, nel, nnodes)
-    scalecols!(mat1_transpose)
-    norm(V) == 0 && throw(
-        ArgumentError(
-            "DensityFilterFun: the node→cell adjacency is empty, so no filter " *
-            "can be built. This indicates a problem with the mesh connectivity.",
-        ),
-    )
-
-    I = Int[]
-    J = Int[]
-    V = T[]
-    for i in 1:nel
-        nodes = cell_neighbouring_nodes[i]
-        if length(nodes) == 0
-            continue
-        end
-        weights = cell_node_weights[i]
-        weights_sum = sum(weights)
-        for (j, n) in enumerate(nodes)
-            push!(I, i)
-            push!(J, n)
-            push!(V, weights[j] / weights_sum)
-        end
-    end
-    mat2_transpose = sparse(J, I, V, nnodes, nel)
-    norm(V) == 0 && throw(
-        ArgumentError(
-            "DensityFilterFun: no neighbouring nodes were found within the " *
-            "filter radius `rmin` for any element. `rmin` is likely smaller " *
-            "than the mesh element size; increase `rmin` (it must be expressed " *
-            "in the same units as the mesh coordinates).",
-        ),
-    )
-    mat_transpose = mat1_transpose * mat2_transpose
-    # Elements with no neighbouring nodes within `rmin` have an all-zero
-    # (empty) row above, which would force their filtered density to zero.
-    # Patch such rows with an identity mapping so the raw density is kept.
-    for i in 1:nel
-        if length(cell_neighbouring_nodes[i]) == 0
-            mat_transpose[i, i] = T(1)
-        end
-    end
-    return mat_transpose'
+    return _build_filter_matrix(solver.elementinfo, metadata)
 end
 
 function scalecols!(A::SparseMatrixCSC)
     @unpack colptr, nzval = A
     T = eltype(A)
     for col in 1:(length(colptr) - 1)
-        inds = colptr[col]:(colptr[col + 1] - 1)
-        s = sum(nzval[inds])
-        if s != 0
-            nzval[inds] .= nzval[inds] ./ s
+        start = colptr[col]
+        stop = colptr[col + 1] - 1
+        s = zero(T)
+        for idx in start:stop
+            s += nzval[idx]
+        end
+        if s != zero(T)
+            inv_s = inv(s)
+            for idx in start:stop
+                nzval[idx] *= inv_s
+            end
         end
     end
     return A

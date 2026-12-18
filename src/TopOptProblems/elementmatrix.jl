@@ -5,7 +5,7 @@
         meandiag::T
     end
 
-An element stiffness matrix. `matrix` is the unconstrained element stiffness matrix. `mask` is a `BitVector` where `mask[i]` is 1 iff the local degree of freedom `i` is not constrained by a Dirichlet boundary condition. `meandiag` is the sum of the diagonal of the unconstrained element stiffness matrix.
+An element stiffness matrix. `matrix` is the unconstrained element stiffness matrix. `mask` is an indexable collection of booleans (`SVector` for static storage or `BitVector` for dynamic storage) where `mask[i]` is `true` iff the local degree of freedom `i` is not constrained by a Dirichlet boundary condition. `meandiag` is the sum of the diagonal of the unconstrained element stiffness matrix.
 """
 struct ElementMatrix{T,Tm1<:AbstractMatrix{T},Tm2} <: AbstractMatrix{T}
     matrix::Tm1
@@ -51,10 +51,32 @@ end
     end
     return :($(Expr(:meta, :inline)); Symmetric($TM($expr)))
 end
+function bcmatrix(m::ElementMatrix{T,TM}) where {T,TM<:AbstractMatrix{T}}
+    out = similar(m.matrix)
+    for j in axes(out, 2), i in axes(out, 1)
+        out[i, j] = (m.mask[i] && m.mask[j]) ? m.matrix[i, j] : zero(T)
+    end
+    return out
+end
+function bcmatrix(m::Symmetric{T,<:ElementMatrix{T}}) where {T}
+    return Symmetric(bcmatrix(m.data))
+end
 
 Base.size(m::ElementMatrix) = size(m.matrix)
 Base.getindex(m::ElementMatrix, i::Integer...) = m.matrix[i...]
 Base.getindex(m::ElementMatrix, i::CartesianIndex) = m.matrix[i]
+
+function _element_mask_matrix(N::Int, n_cells::Int, bc_dofs, dof_cells)
+    masks = trues(N, n_cells)
+    for dof in bc_dofs
+        for (cellid, localdof) in dof_cells[dof]
+            1 <= cellid <= n_cells || throw(BoundsError(masks, (localdof, cellid)))
+            1 <= localdof <= N || throw(BoundsError(masks, (localdof, cellid)))
+            masks[localdof, cellid] = false
+        end
+    end
+    return masks
+end
 
 """
     convert(::Type{Vector{<:ElementMatrix}}, Kes::Vector{<:AbstractMatrix})
@@ -64,82 +86,53 @@ Converts the element stiffness matrices `Kes` from an abstract vector of matrice
 function Base.convert(
     ::Type{Vector{<:ElementMatrix}}, Kes::Vector{TM}; bc_dofs, dof_cells
 ) where {N,T,TM<:StaticMatrix{N,N,T}}
-    fill_matrix = zero(TM)
-    fill_mask = ones(SVector{N,Bool})
-    element_Kes = fill(ElementMatrix(fill_matrix, fill_mask), length(Kes))
-    for i in bc_dofs
-        d_cells = dof_cells[i]
-        for c in d_cells
-            (cellid, localdof) = c
-            Ke = element_Kes[cellid]
-            new_Ke = @set Ke.mask[localdof] = false
-            element_Kes[cellid] = new_Ke
-        end
-    end
-    for e in eachindex(element_Kes)
-        Ke = element_Kes[e]
-        matrix = Kes[e]
-        Ke = @set Ke.matrix = matrix
-        element_Kes[e] = @set Ke.meandiag = sumdiag(Ke.matrix)
+    masks = _element_mask_matrix(N, length(Kes), bc_dofs, dof_cells)
+    element_Kes = Vector{ElementMatrix{T,TM,SVector{N,Bool}}}(undef, length(Kes))
+    for e in eachindex(Kes)
+        mask = SVector{N,Bool}(ntuple(j -> masks[j, e], Val(N)))
+        element_Kes[e] = ElementMatrix(Kes[e], mask)
     end
     return element_Kes
 end
 function Base.convert(
     ::Type{Vector{<:ElementMatrix}}, Kes::Vector{Symmetric{T,TM}}; bc_dofs, dof_cells
 ) where {N,T,TM<:StaticMatrix{N,N,T}}
-    fill_matrix = zero(TM)
-    fill_mask = ones(SVector{N,Bool})
-    element_Kes = fill(Symmetric(ElementMatrix(fill_matrix, fill_mask)), length(Kes))
-    for i in bc_dofs
-        d_cells = dof_cells[i]
-        for c in d_cells
-            (cellid, localdof) = c
-            Ke = element_Kes[cellid].data
-            new_Ke = @set Ke.mask[localdof] = false
-            element_Kes[cellid] = Symmetric(new_Ke)
-        end
-    end
-    for e in eachindex(element_Kes)
-        Ke = element_Kes[e].data
-        matrix = Kes[e].data
-        Ke = @set Ke.matrix = matrix
-        element_Kes[e] = Symmetric(@set Ke.meandiag = sumdiag(Ke.matrix))
+    masks = _element_mask_matrix(N, length(Kes), bc_dofs, dof_cells)
+    EM = ElementMatrix{T,TM,SVector{N,Bool}}
+    element_Kes = Vector{Symmetric{T,EM}}(undef, length(Kes))
+    for e in eachindex(Kes)
+        mask = SVector{N,Bool}(ntuple(j -> masks[j, e], Val(N)))
+        element_Kes[e] = Symmetric(ElementMatrix(Kes[e].data, mask))
     end
     return element_Kes
 end
-# function Base.convert(
-#     ::Type{Vector{<:ElementMatrix}}, Kes::Vector{TM}; bc_dofs, dof_cells
-# ) where {T,TM<:AbstractMatrix{T}}
-#     N = size(Kes[1], 1)
-#     fill_matrix = zero(TM)
-#     fill_mask = ones(Bool, N)
-#     element_Kes = [deepcopy(ElementMatrix(fill_matrix, fill_mask)) for i in 1:length(Kes)]
-#     for i in bc_dofs
-#         d_cells = dof_cells[i]
-#         for c in d_cells
-#             (cellid, localdof) = c
-#             Ke = element_Kes[cellid]
-#             Ke.mask[localdof] = false
-#         end
-#     end
-#     return element_Kes
-# end
-# function Base.convert(
-#     ::Type{Vector{<:ElementMatrix}}, Kes::Vector{Symmetric{T,TM}}; bc_dofs, dof_cells
-# ) where {T,TM<:AbstractMatrix{T}}
-#     N = size(Kes[1], 1)
-#     fill_matrix = zero(TM)
-#     fill_mask = ones(Bool, N)
-#     element_Kes = [
-#         Symmetric(deepcopy(ElementMatrix(fill_matrix, fill_mask))) for i in 1:length(Kes)
-#     ]
-#     for i in bc_dofs
-#         d_cells = dof_cells[i]
-#         for c in d_cells
-#             (cellid, localdof) = c
-#             Ke = element_Kes[cellid].data
-#             Ke.mask[localdof] = false
-#         end
-#     end
-#     return element_Kes
-# end
+function Base.convert(
+    ::Type{Vector{<:ElementMatrix}}, Kes::Vector{Matrix{T}}; bc_dofs, dof_cells
+) where {T}
+    isempty(Kes) && return ElementMatrix{T,Matrix{T},BitVector}[]
+    N = size(first(Kes), 1)
+    size(first(Kes), 2) == N || throw(
+        DimensionMismatch(
+            "Element stiffness matrices must be square; got $(size(first(Kes)))."
+        ),
+    )
+    masks = _element_mask_matrix(N, length(Kes), bc_dofs, dof_cells)
+    element_Kes = Vector{ElementMatrix{T,Matrix{T},BitVector}}(undef, length(Kes))
+    for e in eachindex(Kes)
+        element_Kes[e] = ElementMatrix(Kes[e], masks[:, e])
+    end
+    return element_Kes
+end
+function Base.convert(
+    ::Type{Vector{<:ElementMatrix}}, Kes::Vector{Symmetric{T,Matrix{T}}}; bc_dofs, dof_cells
+) where {T}
+    isempty(Kes) && return Symmetric{ElementMatrix{T,Matrix{T},BitVector}}[]
+    N = size(first(Kes), 1)
+    masks = _element_mask_matrix(N, length(Kes), bc_dofs, dof_cells)
+    EM = ElementMatrix{T,Matrix{T},BitVector}
+    element_Kes = Vector{Symmetric{T,EM}}(undef, length(Kes))
+    for e in eachindex(Kes)
+        element_Kes[e] = Symmetric(ElementMatrix(Kes[e].data, masks[:, e]))
+    end
+    return element_Kes
+end

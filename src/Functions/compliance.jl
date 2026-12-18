@@ -19,11 +19,22 @@ mutable struct ComplianceFun{
     solver::TS
     cell_comp::TC
     grad::TG
+    has_body_force::Bool
 end
 Utilities.getpenalty(c::ComplianceFun) = getpenalty(getsolver(c))
 Utilities.setpenalty!(c::ComplianceFun, p) = setpenalty!(getsolver(c), p)
 Nonconvex.NonconvexCore.getdim(::ComplianceFun) = 1
 getsolver(c::ComplianceFun) = c.solver
+
+function _has_body_force(fes)
+    fes === nothing && return false
+    for fe in fes
+        for value in fe
+            iszero(value) || return true
+        end
+    end
+    return false
+end
 
 function ComplianceFun(solver::AbstractFEASolver)
     solver.problem isa StiffnessTopOptProblem || throw(
@@ -48,7 +59,8 @@ function ComplianceFun(solver::AbstractFEASolver)
     T = eltype(solver.vars)
     cell_comp = zeros(T, getncells(solver.problem.ch.dh.grid))
     grad = copy(cell_comp)
-    return ComplianceFun(solver, cell_comp, grad)
+    has_body_force = _has_body_force(solver.elementinfo.fes)
+    return ComplianceFun(solver, cell_comp, grad, has_body_force)
 end
 
 function (o::ComplianceFun)(x::AbstractVector)
@@ -56,7 +68,7 @@ function (o::ComplianceFun)(x::AbstractVector)
     return o(PseudoDensities(x))
 end
 function (o::ComplianceFun{T})(x::PseudoDensities) where {T}
-    @unpack cell_comp, solver, grad = o
+    @unpack cell_comp, solver, grad, has_body_force = o
     @unpack elementinfo, u, xmin = solver
     @unpack metadata, Kes, fes = elementinfo
     @unpack cell_dofs = metadata
@@ -64,8 +76,9 @@ function (o::ComplianceFun{T})(x::PseudoDensities) where {T}
     penalty = getpenalty(o)
     solver.vars .= x.x
     solver()
+    element_loads = (has_body_force || _has_body_force(fes)) ? fes : nothing
     return compute_compliance(
-        cell_comp, grad, cell_dofs, Kes, u, solver.vars, penalty, xmin, fes
+        cell_comp, grad, cell_dofs, Kes, u, solver.vars, penalty, xmin, element_loads
     )
 end
 
@@ -93,7 +106,7 @@ Note: x is the full density vector (after projection if using FixedElementProjec
 Uses the shared compute_element_energy kernel.
 """
 function compute_compliance(
-    cell_comp::Vector{T}, grad, cell_dofs, Kes, u, x, penalty, xmin, fes=nothing
+    cell_comp::AbstractVector{T}, grad, cell_dofs, Kes, u, x, penalty, xmin, fes=nothing
 ) where {T}
     return compute_element_energy(cell_comp, grad, cell_dofs, Kes, u, x, penalty, xmin, fes)
 end
@@ -108,16 +121,9 @@ end
 function compute_inner(
     inner::AbstractVector{T}, u1, u2, cell_dofs, Kes, x, penalty, xmin
 ) where {T}
-    obj = zero(T)
-    @inbounds for i in axes(cell_dofs, 2)
-        inner[i] = zero(T)
-        cell_comp = zero(T)
+    for i in axes(cell_dofs, 2)
         Ke = rawmatrix(Kes[i])
-        for w in axes(Ke, 2)
-            for v in axes(Ke, 1)
-                cell_comp += u1[cell_dofs[v, i]] * Ke[v, w] * u2[cell_dofs[w, i]]
-            end
-        end
+        cell_comp = _element_bilinear_energy(Ke, cell_dofs, i, u1, u2)
         ρe, dρe = get_ρ_dρ(x[i], penalty, xmin)
         inner[i] = -dρe * cell_comp
     end

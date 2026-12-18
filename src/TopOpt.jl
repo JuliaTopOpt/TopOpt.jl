@@ -62,12 +62,27 @@ function _find_pseudo(x)
     end
     return nothing
 end
+_similar_dims_to_ints(dims::Tuple) = map(a -> a isa Integer ? Int(a) : length(a), dims)
 function _similar_pseudo_storage(::Type{A}, dims::Tuple) where {A<:AbstractArray}
+    int_dims = _similar_dims_to_ints(dims)
+    A <: Array && return Array{eltype(A),length(int_dims)}(undef, int_dims)
     try
-        return similar(A, dims)
+        return similar(A, int_dims)
     catch err
         err isa MethodError || rethrow()
-        return Array{eltype(A),ndims(A)}(undef, dims)
+        return Array{eltype(A),length(int_dims)}(undef, int_dims)
+    end
+end
+function _similar_pseudo_storage(
+    ::Type{A}, ::Type{ElType}, dims::Tuple
+) where {A<:AbstractArray,ElType}
+    int_dims = _similar_dims_to_ints(dims)
+    A <: Array && return Array{ElType,length(int_dims)}(undef, int_dims)
+    try
+        return similar(A, ElType, int_dims)
+    catch err
+        err isa MethodError || rethrow()
+        return Array{ElType,length(int_dims)}(undef, int_dims)
     end
 end
 function Base.similar(
@@ -94,10 +109,12 @@ end
 function Base.similar(
     ::Type{TV}, ::Type{ElType}, dims::Tuple{Int,Vararg{Int}}
 ) where {I,P,F,T,N,A,TV<:PseudoDensities{I,P,F,T,N,A},ElType}
-    tmp = _similar_pseudo_storage(A, dims)
-    return PseudoDensities{I,P,F}(similar(tmp, ElType))
+    return PseudoDensities{I,P,F}(_similar_pseudo_storage(A, ElType, dims))
 end
 
+function Base.IndexStyle(::Type{<:PseudoDensities{I,P,F,T,N,A}}) where {I,P,F,T,N,A}
+    return Base.IndexStyle(A)
+end
 Base.length(x::PseudoDensities) = length(x.x)
 Base.size(x::PseudoDensities, i...) = size(x.x, i...)
 Base.axes(x::PseudoDensities) = axes(x.x)
@@ -110,7 +127,7 @@ Base.sum(x::PseudoDensities) = sum(x.x)
 function Base.similar(
     ::Type{TV}, dims::Tuple{Int,Vararg{Int}}
 ) where {I,P,F,T,N,A,TV<:PseudoDensities{I,P,F,T,N,A}}
-    return PseudoDensities{I,P,F}(similar(A, dims))
+    return PseudoDensities{I,P,F}(_similar_pseudo_storage(A, dims))
 end
 
 export PseudoDensities

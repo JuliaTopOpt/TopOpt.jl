@@ -21,6 +21,7 @@ mutable struct EnergyCriteria{T} <: ConvergenceCriteria
     energy::T
 end
 EnergyCriteria() = EnergyCriteria{Float64}(0.0)
+EnergyCriteria{T}() where {T} = EnergyCriteria{T}(zero(T))
 
 const Iterable{Tmat} = Union{CGIterable{Tmat},PCGIterable{<:Any,Tmat}}
 

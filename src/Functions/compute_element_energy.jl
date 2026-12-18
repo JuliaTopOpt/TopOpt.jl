@@ -1,4 +1,27 @@
 """
+    _element_bilinear_energy(Ke, cell_dofs, i, u1, u2)
+
+Local scalar bilinear form `u1_eᵀ Ke u2_e` for cell `i`, accumulating only the
+upper triangle and using symmetry of the element stiffness matrix.
+"""
+function _element_bilinear_energy(Ke, cell_dofs, i, u1, u2)
+    T = promote_type(eltype(Ke), eltype(u1), eltype(u2))
+    s = zero(T)
+    for w in axes(Ke, 2)
+        dw = cell_dofs[w, i]
+        u2w = u2[dw]
+        u1w = u1[dw]
+        s += Ke[w, w] * u1w * u2w
+        for v in axes(Ke, 1)
+            v < w || continue
+            dv = cell_dofs[v, i]
+            s += Ke[v, w] * (u1[dv] * u2w + u1w * u2[dv])
+        end
+    end
+    return s
+end
+
+"""
     compute_element_energy(cell_energy, grad, cell_dofs, Kes, u, x, penalty, xmin, fes=nothing)
 
 Shared kernel for computing element energy (compliance/thermal compliance).
@@ -19,29 +42,24 @@ Black/white elements are handled by the projector - this function receives the
 already-projected densities.
 """
 function compute_element_energy(
-    cell_energy::Vector{T}, grad, cell_dofs, Kes, u, x, penalty, xmin, fes=nothing
+    cell_energy::AbstractVector{T}, grad, cell_dofs, Kes, u, x, penalty, xmin, fes=nothing
 ) where {T}
     obj = zero(T)
-    grad .= 0
-    @inbounds for i in axes(cell_dofs, 2)
-        cell_energy[i] = zero(T)
+    has_body_force = fes !== nothing
+    for i in axes(cell_dofs, 2)
         Ke = rawmatrix(Kes[i])
-        for w in axes(Ke, 2)
-            for v in axes(Ke, 1)
-                cell_energy[i] += u[cell_dofs[v, i]] * Ke[v, w] * u[cell_dofs[w, i]]
-            end
-        end
-
+        energy = convert(T, _element_bilinear_energy(Ke, cell_dofs, i, u, u))
         load_energy = zero(T)
-        if fes !== nothing
+        if has_body_force
             fe = fes[i]
             for a in axes(fe, 1)
                 load_energy += fe[a] * u[cell_dofs[a, i]]
             end
         end
         ρe, dρe = get_ρ_dρ(x[i], penalty, xmin)
-        grad[i] = dρe * (2 * load_energy - cell_energy[i])
-        obj += ρe * cell_energy[i]
+        cell_energy[i] = energy
+        grad[i] = dρe * (2 * load_energy - energy)
+        obj += ρe * energy
     end
 
     return obj

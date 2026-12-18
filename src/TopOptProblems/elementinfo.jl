@@ -63,9 +63,9 @@ function Base.show(io::Base.IO, ::MIME"text/plain", efeainfo::ElementFEAInfo)
 end
 
 """
-    ElementFEAInfo(sp, quad_order=2, ::Type{Val{mat_type}}=Val{:Static}) where {mat_type}
+    ElementFEAInfo(sp, quad_order=default_quad_order(sp), ::Type{Val{mat_type}}=Val{:Static}) where {mat_type}
 
-Constructs an instance of `ElementFEAInfo` from a topology optimization problem `sp` using a Gaussian quadrature order of `quad_order`. The element matrix and vector types will be:
+Constructs an instance of `ElementFEAInfo` from a topology optimization problem `sp` using a Gaussian quadrature order of `quad_order`. When omitted, `quad_order` is the exact default order for the element order: 2 for linear elements and 3 for quadratic elements. The element matrix and vector types will be:
 1. `SMatrix` and `SVector` if `mat_type` is `:SMatrix` or `:Static`, the default,
 2. `MMatrix` and `MVector` if `mat_type` is `:MMatrix`, or
 3. `Matrix` and `Vector` otherwise.
@@ -73,10 +73,13 @@ Constructs an instance of `ElementFEAInfo` from a topology optimization problem 
 The static matrices and vectors are more performant and GPU-compatible therefore they are used by default.
 """
 function ElementFEAInfo(
-    sp::AbstractTopOptProblem, quad_order=2, (::Type{Val{mat_type}})=Val{:Static}
+    sp::AbstractTopOptProblem,
+    quad_order=_default_quad_order(sp),
+    (::Type{Val{mat_type}})=Val{:Static},
 ) where {mat_type}
+    cellvolumes = zeros(floattype(sp), getncells(getdh(sp).grid))
     Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(
-        sp, quad_order, Val{mat_type}
+        sp, quad_order, Val{mat_type}; cellvolumes=cellvolumes
     )
     element_Kes = convert(
         Vector{<:ElementMatrix},
@@ -85,7 +88,6 @@ function ElementFEAInfo(
         dof_cells=sp.metadata.dof_cells,
     )
     fixedload = _compute_fixedload(sp, dloads, floattype(sp))
-    cellvolumes = get_cell_volumes(sp, cellvalues)
     cells = sp.ch.dh.grid.cells
     return ElementFEAInfo{getdim(sp),floattype(sp)}(
         element_Kes,
@@ -102,8 +104,9 @@ end
 # Default fixed load computation for stiffness problems
 # Body forces (self-weight) are in weights and get penalized during assembly
 # Concentrated loads from make_cload and distributed loads from dloads are NOT penalized
-function _compute_fixedload(sp::AbstractTopOptProblem, dloads, _)
-    fixedload = Vector(make_cload(sp))
+function _compute_fixedload(sp::AbstractTopOptProblem, dloads, ::Type{T}) where {T}
+    fixedload = zeros(T, ndofs(sp.ch.dh))
+    _add_cload!(fixedload, sp)
     assemble_f!(fixedload, sp, dloads)
     return fixedload
 end
@@ -124,8 +127,8 @@ particular `assemble!`) invalidates both factorizations.
 mutable struct GlobalFEAInfo{T,TK<:AbstractMatrix{T},Tf<:AbstractVector{T}}
     K::TK
     f::Tf
-    cholK::Any
-    qrK::Any
+    cholK::Union{Nothing,Factorization{T}}
+    qrK::Union{Nothing,Factorization{T}}
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::GlobalFEAInfo)
     return println(io, "TopOpt global FEA information")
@@ -173,8 +176,10 @@ function get_cell_volumes(sp::AbstractTopOptProblem, cellvalues::Ferrite.CellVal
     dh = sp.ch.dh
     T = floattype(sp)
     cellvolumes = zeros(T, getncells(dh.grid))
-    for (i, cell) in enumerate(CellIterator(dh))
-        reinit!(cellvalues, cell)
+    cell_cache = CellCache(dh, UpdateFlags(; dofs=false))
+    for i in 1:getncells(dh.grid)
+        reinit!(cell_cache, i)
+        reinit!(cellvalues, cell_cache)
         cellvolumes[i] = sum(
             Ferrite.getdetJdV(cellvalues, q_point) for
             q_point in 1:Ferrite.getnquadpoints(cellvalues)

@@ -1,5 +1,5 @@
 using Base: @propagate_inbounds
-using ..TopOpt.TopOptProblems: getdh, getE, getν, getdensity, gettypes
+using ..TopOpt.TopOptProblems: getdh, getE, getν, getdensity, gettypes, _allocate_weights
 using LinearAlgebra: norm
 using Ferrite: getdim, getrefshape, reference_shape_value
 using ChainRulesCore
@@ -7,16 +7,18 @@ using ChainRulesCore
 """
 Generate element stiffness matrices
 """
-function make_Kes_and_fes(problem::TrussProblem, quad_order=1)
-    return make_Kes_and_fes(problem, quad_order, Val{:Static})
-end
-
-function make_Kes_and_fes(problem::TrussProblem, ::Type{Val{mat_type}}) where {mat_type}
-    return make_Kes_and_fes(problem, 1, Val{mat_type})
+function make_Kes_and_fes(problem::TrussProblem, quad_order=1; cellvolumes=nothing)
+    return make_Kes_and_fes(problem, quad_order, Val{:Static}; cellvolumes=cellvolumes)
 end
 
 function make_Kes_and_fes(
-    problem::TrussProblem{xdim,T}, quad_order, ::Type{Val{mat_type}}
+    problem::TrussProblem, ::Type{Val{mat_type}}; cellvolumes=nothing
+) where {mat_type}
+    return make_Kes_and_fes(problem, 1, Val{mat_type}; cellvolumes=cellvolumes)
+end
+
+function make_Kes_and_fes(
+    problem::TrussProblem{xdim,T}, quad_order, ::Type{Val{mat_type}}; cellvolumes=nothing
 ) where {xdim,T,mat_type}
     dh = getdh(problem)
     Es = getE(problem)
@@ -50,7 +52,8 @@ function make_Kes_and_fes(
         Es,
         As,
         quadrature_rule,
-        cellvalues,
+        cellvalues;
+        cellvolumes=cellvolumes,
     )
 
     # ! distributed load, not used in a truss problem
@@ -193,47 +196,67 @@ function _make_Kes_and_weights(
     ::Type{Tuple{MatrixType,VectorType}},
     ::Type{Val{n_basefuncs}},
     ::Type{Val{Kesize}},
-    Es::Vector{T},
-    As::Vector{T},
+    Es,
+    As,
     quadrature_rule,
-    cellvalues::GenericCellScalarValues{ξdim,xdim,T,refshape},
-) where {ξdim,xdim,T,refshape,MatrixType<:StaticArray,VectorType,n_basefuncs,Kesize}
-    nel = getncells(dh.grid)
+    cellvalues::GenericCellScalarValues{ξdim,xdim,T,refshape};
+    cellvolumes=nothing,
+) where {ξdim,xdim,T,refshape,MatrixType<:AbstractMatrix{T},VectorType,n_basefuncs,Kesize}
+    n_basefuncs == 2 || throw(
+        ArgumentError(
+            "truss element assembly supports two-node linear bars only; got $n_basefuncs basis functions.",
+        ),
+    )
+    grid = dh.grid
+    cells = grid.cells
+    nel = length(cells)
+    cellvolumes !== nothing && length(cellvolumes) == nel ||
+        cellvolumes === nothing ||
+        throw(
+            DimensionMismatch(
+                "truss assembly: expected $nel cell volume entries, got $(length(cellvolumes)).",
+            ),
+        )
     Kes = Symmetric{T,MatrixType}[]
     sizehint!(Kes, nel)
-    # body_force = ρ .* g # Force per unit volume
-    weights = [zeros(VectorType) for i in 1:nel]
-    Ke_e = zeros(T, xdim, xdim)
-    fe = zeros(T, Kesize)
+    weights = _allocate_weights(VectorType, T, nel, Kesize)
     Ke_0 = Matrix{T}(undef, Kesize, Kesize)
-
-    celliterator = CellIterator(dh)
-    for (k, cell) in enumerate(celliterator)
-        Ke_0 .= 0
-        truss_reinit!(cellvalues, cell, As[k])
-        # fe = weights[k]
-        for q_point in 1:getnquadpoints(cellvalues)
-            dΩ = getdetJdV(cellvalues, q_point)
-            for b in 1:n_basefuncs
-                ∇ϕb = shape_gradient(cellvalues, q_point, b)
-                # ϕb = shape_value(cellvalues, q_point, b)
-                for d2 in 1:xdim
-                    # self weight force calculation
-                    # fe = @set fe[(b-1)*dim + d2] += ϕb * body_force[d2] * dΩ
-                    for a in 1:n_basefuncs
-                        ∇ϕa = shape_gradient(cellvalues, q_point, a)
-                        # TODO specialized KroneckerDelta struct to make dotdot more efficient
-                        Ke_e .= Es[k] * ∇ϕa ⊗ ∇ϕb * dΩ
-                        for d1 in 1:xdim
-                            #if dim*(b-1) + d2 >= dim*(a-1) + d1
-                            Ke_0[xdim * (a - 1) + d1, xdim * (b - 1) + d2] += Ke_e[d1, d2]
-                            #end
-                        end
-                    end
-                end
-            end
+    dx = Vector{T}(undef, xdim)
+    for k in 1:nel
+        cell = cells[k]
+        nodes = cell.nodes
+        length(nodes) == 2 || throw(
+            ArgumentError(
+                "truss assembly: expected 2 nodes per cell, got $(length(nodes))."
+            ),
+        )
+        x1 = grid.nodes[nodes[1]].x
+        x2 = grid.nodes[nodes[2]].x
+        length_sq = zero(T)
+        for d in 1:xdim
+            dx[d] = x2[d] - x1[d]
+            length_sq += abs2(dx[d])
         end
-        # weights[k] = fe
+        L = sqrt(length_sq)
+        isfinite(L) && L > zero(T) || throw(
+            ArgumentError(
+                "truss assembly: element $k has zero or non-finite length (L=$L)."
+            ),
+        )
+        A = As[k]
+        E = Es[k]
+        EA_L = E * A / L
+        fill!(Ke_0, zero(T))
+        for j in 1:xdim, i in 1:xdim
+            val = EA_L * (dx[i] / L) * (dx[j] / L)
+            Ke_0[i, j] += val
+            Ke_0[xdim + i, xdim + j] += val
+            Ke_0[i, xdim + j] -= val
+            Ke_0[xdim + i, j] -= val
+        end
+        if cellvolumes !== nothing
+            cellvolumes[k] = L * A
+        end
         if MatrixType <: SizedMatrix # Work around because full constructor errors
             push!(Kes, Symmetric(SizedMatrix{Kesize,Kesize,T}(Ke_0)))
         else
@@ -262,9 +285,7 @@ function truss_reinit!(
             "truss_reinit!: expected $(n_geom_basefuncs) nodal coordinates, got $(length(x))",
         ),
     )
-    isa(cv, CellVectorValues) && (n_func_basefuncs *= xdim)
-
-    @inbounds for i in eachindex(cv.qr_weights)
+    for i in eachindex(cv.qr_weights)
         w = cv.qr_weights[i]
         dxdξ = zero(Tensor{1,xdim})
         for j in 1:n_geom_basefuncs

@@ -221,6 +221,8 @@ rel_error < 1e-6 || error("JacobiSolver did not reproduce the direct solution (r
 - **`CGAssemblySolver`** for larger problems that still fit an assembled sparse
   matrix; add a `DiagonalPreconditioner` (or your own) to cut iteration counts.
 - **`CGMatrixFreeSolver`** when assembling the global matrix is the bottleneck;
-  it supports both homogeneous and inhomogeneous Dirichlet boundary conditions.
+  it skips global assembly for the identity and `DiagonalPreconditioner` (other
+  matrix-based preconditioners assemble on demand for setup) and supports both
+  homogeneous and inhomogeneous Dirichlet boundary conditions.
 - **`EnergyCriteria`** when the residual norm misjudges convergence on stiff
   systems.

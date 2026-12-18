@@ -7,16 +7,12 @@ the thermal FEA system and returns the nodal temperature vector, analogous to
 
 Construct with `TemperatureFun(solver)`. Call as `T = tf(PseudoDensities(x))`.
 
-The adjoint-based gradient solves `K λ = Δ` (reusing the factorization) and
-computes `dT/dx_e = -dρ_e/dx_e · T_eᵀ K_e λ`, where `K_e` is the element
-conductivity matrix.
+The adjoint-based gradient solves `K λ = Δ` (reusing the forward
+factorization) and computes `dT/dx_e = -dρ_e/dx_e · T_eᵀ K_e λ`, where `K_e`
+is the element conductivity matrix.
 """
-mutable struct TemperatureFun{
-    T,Td<:AbstractVector{T},Ts<:AbstractFEASolver,Tg<:AbstractVector{<:Integer}
-} <: AbstractFunction{T}
-    dTdx_tmp::Td # directional derivative
+mutable struct TemperatureFun{T,Ts<:AbstractFEASolver} <: AbstractFunction{T}
     solver::Ts
-    global_dofs::Tg
     fevals::Int
     maxfevals::Int
 end
@@ -48,11 +44,7 @@ function TemperatureFun(solver::AbstractFEASolver; maxfevals=10^8)
         ),
     )
     T = eltype(solver.u)
-    dh = solver.problem.ch.dh
-    k = ndofs_per_cell(dh)
-    global_dofs = zeros(Int, k)
-    dTdx_tmp = zeros(T, length(solver.vars))
-    return TemperatureFun(dTdx_tmp, solver, global_dofs, 0, maxfevals)
+    return TemperatureFun{T,typeof(solver)}(solver, 0, maxfevals)
 end
 
 """
@@ -63,16 +55,17 @@ end
 temperature vector `T`
 """
 function (tf::TemperatureFun{T})(x::PseudoDensities) where {T}
-    @unpack solver, global_dofs = tf
+    @unpack solver = tf
     tf.fevals >= tf.maxfevals && throw(
         ArgumentError(
             "TemperatureFun: maximum number of function evaluations ($(tf.maxfevals)) exceeded.",
         ),
     )
     tf.fevals += 1
-    length(global_dofs) == ndofs_per_cell(solver.problem.ch.dh) || throw(
+    ncells = length(solver.vars)
+    length(x.x) == ncells || throw(
         DimensionMismatch(
-            "TemperatureFun: global_dofs length $(length(global_dofs)) != ndofs_per_cell $(ndofs_per_cell(solver.problem.ch.dh))",
+            "TemperatureFun: expected $ncells design variables, got $(length(x.x))."
         ),
     )
     solver.vars .= x.x
@@ -87,42 +80,49 @@ dT/dx_e = -K⁻¹ * dK/dx_e * T
         = -K⁻¹ * [d(ρ_e)/d(x_e) * K_e * T]
 dT/dx_e' * Δ = -d(ρ_e)/d(x_e) * T_e' * K_e * (K⁻¹ * Δ)
 """
-function ChainRulesCore.rrule(tf::TemperatureFun, x::PseudoDensities)
-    @unpack dTdx_tmp, solver, global_dofs = tf
-    @unpack penalty, problem, u, xmin = solver
-    dh = getdh(problem)
-    @unpack Kes = solver.elementinfo
-    # Forward pass
+function ChainRulesCore.rrule(tf::TemperatureFun{T}, x::PseudoDensities) where {T}
+    solver = tf.solver
     u = tf(x)
-    design = copy(x.x)
-    penalty = copy(penalty)
+    state = _snapshot_solver_state(solver)
+    design = state.design
+    penalty = state.penalty
+    xmin = state.xmin
+    problem = solver.problem
+    cell_dofs = problem.metadata.cell_dofs
+    Kes = solver.elementinfo.Kes
     return u,
     Δ -> begin
-        # Each pullback belongs to its forward design, even after another solve.
-        solver.vars .= design
-        solver.penalty = copy(penalty)
-        solver.xmin = xmin
+        # Check the cotangent before touching solver state.
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
-        if hasproperty(Δ, :data)
-            solver.rhs .= Δ.data
-        else
-            solver.rhs .= Δ
-        end
-        solver(false; assemble_f=false, rhs=solver.rhs, apply_inhomogeneous=false)
-        dTdx_tmp .= 0
-        for e in eachindex(design)
+        rhs = hasproperty(Δ, :data) ? Δ.data : Δ
+        rhs isa AbstractVector || throw(
+            ArgumentError(
+                "TemperatureFun rrule: expected an AbstractVector cotangent, got $(typeof(rhs)).",
+            ),
+        )
+        _restore_solver_state!(solver, state)
+        _solve_restored_state!(solver, rhs)
+        λ = solver.lhs
+        dTdx = similar(design)
+        for e in axes(cell_dofs, 2)
             _, dρe = get_ρ_dρ(design[e], penalty, xmin)
-            celldofs!(global_dofs, dh, e)
+            Ke = rawmatrix(Kes[e])
+            energy = zero(T)
+            for v in axes(Ke, 1)
+                λv = λ[cell_dofs[v, e]]
+                row = zero(T)
+                for w in axes(Ke, 2)
+                    row += Ke[v, w] * u.data[cell_dofs[w, e]]
+                end
+                energy += λv * row
+            end
             # Use the full element conductivity matrix (not the BC-zeroed
             # `bcmatrix`) so the prescribed-temperature lift K_fp·T_p enters
             # the gradient when the Dirichlet values are nonzero.
-            KeT = rawmatrix(Kes[e]) * u.data[global_dofs]
-            dTdx_tmp[e] = -dρe * dot(KeT, solver.lhs[global_dofs])
+            dTdx[e] = -dρe * energy
         end
-        # Copy: `dTdx_tmp` is a reusable workspace buffer of `tp` and is
-        # overwritten by the next evaluation/pullback.
-        return NoTangent(), Tangent{typeof(x)}(; x=copy(dTdx_tmp))
+        return NoTangent(), Tangent{typeof(x)}(; x=dTdx)
     end
 end
 
@@ -135,7 +135,23 @@ over each cell's nodes, returning a per-cell temperature vector suitable for
 """
 function cell_temperature(T, problem::HeatTransferTopOptProblem)
     Tvec = T isa TemperatureResult ? T.data : T
-    return [mean(Tvec[node] for node in cell.nodes) for cell in getdh(problem).grid.cells]
+    cell_dofs = problem.metadata.cell_dofs
+    nloc = size(cell_dofs, 1)
+    nloc > 0 || throw(
+        DimensionMismatch("cell_temperature: problem metadata has no local DOFs per cell."),
+    )
+    result = Vector{eltype(Tvec)}(undef, size(cell_dofs, 2))
+    nloc != 0 || throw(
+        DimensionMismatch("cell_temperature: problem metadata has no local DOFs per cell."),
+    )
+    for i in axes(cell_dofs, 2)
+        s = zero(eltype(Tvec))
+        for v in axes(cell_dofs, 1)
+            s += Tvec[cell_dofs[v, i]]
+        end
+        result[i] = s / nloc
+    end
+    return result
 end
 
 export TemperatureFun, cell_temperature

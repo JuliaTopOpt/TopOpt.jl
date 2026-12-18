@@ -64,11 +64,15 @@ function _resolve_sample_method(sample_method)
 end
 
 function _svd_load_factorization(F::AbstractMatrix; rtol=nothing)
-    rows = F isa SparseMatrixCSC ? unique(F.rowval) : collect(axes(F, 1))
+    rows = if F isa SparseMatrixCSC
+        sort!(unique(F.rowval))
+    else
+        collect(axes(F, 1))
+    end
     isempty(rows) && throw(
         ArgumentError("SVD load decomposition requires a matrix with at least one row.")
     )
-    Fc = Matrix(F[rows, :])
+    Fc = F isa SparseMatrixCSC ? Matrix(F[rows, :]) : Matrix(F)
     isempty(Fc) &&
         throw(ArgumentError("SVD load decomposition requires a nonempty load matrix."))
     svdfact = svd(Fc)
@@ -102,6 +106,33 @@ function _svd_load_factorization(F::AbstractMatrix; rtol=nothing)
     return rows, US_dense, V, inds
 end
 
+function _sparse_basis(
+    rows::AbstractVector, US_dense::AbstractMatrix, inds::AbstractVector, nrows::Int
+)
+    T = eltype(US_dense)
+    nr = length(rows)
+    nk = length(inds)
+    I = Vector{Int}(undef, nr * nk)
+    J = Vector{Int}(undef, nr * nk)
+    V = Vector{T}(undef, nr * nk)
+    p = 0
+    for j in eachindex(inds)
+        for i in eachindex(rows)
+            p += 1
+            I[p] = rows[i]
+            J[p] = inds[j]
+            V[p] = US_dense[i, j]
+        end
+    end
+    return sparse(I, J, V, nrows, nk)
+end
+
+function _svd_basis(F::AbstractMatrix; rtol=nothing)
+    rows, US_dense, V, inds = _svd_load_factorization(F; rtol)
+    US = _sparse_basis(rows, US_dense, inds, size(F, 1))
+    return rows, US, V, inds
+end
+
 struct ExactMean{TF} <: AbstractExactMeanMethod
     F::TF
 end
@@ -113,18 +144,7 @@ struct ExactSVDMean{TUS} <: AbstractExactMeanMethod
 end
 ExactSVDMean() = ExactSVDMean(nothing, 0)
 function ExactSVDMean(F::AbstractMatrix; rtol=nothing)
-    rows, US_dense, _, inds = _svd_load_factorization(F; rtol)
-    I = Int[]
-    J = Int[]
-    V = eltype(US_dense)[]
-    for j in eachindex(inds)
-        for i in eachindex(rows)
-            push!(I, rows[i])
-            push!(J, inds[j])
-            push!(V, US_dense[i, j])
-        end
-    end
-    US = sparse(I, J, V, size(F, 1), length(inds))
+    _, US, _, _ = _svd_basis(F; rtol)
     return ExactSVDMean(US, size(F, 2))
 end
 
@@ -133,16 +153,39 @@ struct TraceEstimationMean{TF,TV,TM} <: AbstractTraceEstimationMeanMethod
     V::TV
     sample_once::Bool
     sample_method::TM
+    function TraceEstimationMean(
+        F::AbstractMatrix, V::AbstractMatrix, sample_once::Bool, sample_method
+    )
+        _check_nv(size(V, 2))
+        size(V, 1) == size(F, 2) || throw(
+            DimensionMismatch(
+                "TraceEstimationMean: V has $(size(V, 1)) rows, expected $(size(F, 2)) (the number of load scenarios).",
+            ),
+        )
+        _check_hadamard_nv(sample_method, size(F, 2), size(V, 2))
+        sample_once = _is_hadamard_sampler(sample_method) || sample_once
+        Vstored = copy(V)
+        return new{typeof(F),typeof(Vstored),typeof(sample_method)}(
+            F, Vstored, sample_once, sample_method
+        )
+    end
 end
 function TraceEstimationMean(
     F::AbstractMatrix, nv::Int, sample_once::Bool=true, sample_method=(hutch_rand!)
 )
     _check_nv(nv)
     _check_hadamard_nv(sample_method, size(F, 2), nv)
+    sample_once = _is_hadamard_sampler(sample_method) || sample_once
     V = zeros(eltype(F), size(F, 2), nv)
-    sample_method(V)
+    if sample_once
+        sample_method(V)
+    end
     return TraceEstimationMean(F, V, sample_once, sample_method)
 end
+function TraceEstimationMean(F::AbstractMatrix, V::AbstractMatrix, sample_once::Bool=true)
+    return TraceEstimationMean(F, V, sample_once, hutch_rand!)
+end
+
 struct TraceEstimationSVDMean{TUS,TV,TM} <: AbstractTraceEstimationMeanMethod
     US::TUS
     n::Int
@@ -158,11 +201,13 @@ function TraceEstimationSVDMean(
     rtol=nothing,
 )
     _check_nv(nv)
-    US = ExactSVDMean(F; rtol).US
+    _, US, _, _ = _svd_basis(F; rtol)
     _check_hadamard_nv(sample_method, size(US, 2), nv)
-    V = zeros(eltype(F), size(US, 2), nv)
-    sample_method(V)
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
+    V = zeros(eltype(F), size(US, 2), nv)
+    if sample_once
+        sample_method(V)
+    end
     return TraceEstimationSVDMean(US, size(F, 2), V, sample_once, sample_method)
 end
 function TraceEstimationSVDMean(
@@ -173,7 +218,7 @@ function TraceEstimationSVDMean(
     rtol=nothing,
 )
     _check_nv(size(V, 2))
-    US = ExactSVDMean(F; rtol).US
+    _, US, _, _ = _svd_basis(F; rtol)
     size(V, 1) == size(US, 2) || throw(
         DimensionMismatch(
             "TraceEstimationSVDMean: V has $(size(V, 1)) rows, but the load SVD basis has $(size(US, 2)) retained modes.",
@@ -181,57 +226,45 @@ function TraceEstimationSVDMean(
     )
     _check_hadamard_nv(sample_method, size(US, 2), size(V, 2))
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
-    return TraceEstimationSVDMean(US, size(F, 2), V, sample_once, sample_method)
+    Vstored = copy(V)
+    return TraceEstimationSVDMean(US, size(F, 2), Vstored, sample_once, sample_method)
 end
 
 abstract type AbstractDiagonalMethod end
 abstract type AbstractExactDiagonalMethod <: AbstractDiagonalMethod end
 abstract type AbstractDiagonalEstimationMethod <: AbstractDiagonalMethod end
 
-struct ExactDiagonal{TF,TY,Ttemp} <: AbstractExactDiagonalMethod
+struct ExactDiagonal{TF,TY} <: AbstractExactDiagonalMethod
     F::TF
     Y::TY # K^-1 F
-    temp::Ttemp # f' K^-1 dK/d(filtered x_e) K^-1 f for all e and any one f
 end
 function ExactDiagonal(F::AbstractMatrix, nE::Int)
+    nE >= 0 || throw(ArgumentError("ExactDiagonal: nE must be non-negative, got $nE."))
     T = float(eltype(F))
-    return ExactDiagonal(F, zeros(T, size(F)...), zeros(T, nE))
+    return ExactDiagonal(F, zeros(T, size(F)...))
 end
 
-struct ExactSVDDiagonal{TF,TUS,TV,TQ,TY,Ttemp} <: AbstractExactDiagonalMethod
+struct ExactSVDDiagonal{TF,TUS,TV,TQ} <: AbstractExactDiagonalMethod
     F::TF
     US::TUS
     V::TV
     Q::TQ # K^-1 US
-    Y::TY # Q' dK/d(filtered x_e) Q without the filter
-    temp::Ttemp
 end
 function ExactSVDDiagonal(F::AbstractMatrix, nE::Int; rtol=nothing)
-    rows, US_dense, V, inds = _svd_load_factorization(F; rtol)
-    I = Int[]
-    J = Int[]
-    vals = eltype(US_dense)[]
-    for j in eachindex(inds)
-        for i in eachindex(rows)
-            push!(I, rows[i])
-            push!(J, inds[j])
-            push!(vals, US_dense[i, j])
-        end
-    end
-    US = sparse(I, J, vals, size(F, 1), length(inds))
+    nE >= 0 || throw(ArgumentError("ExactSVDDiagonal: nE must be non-negative, got $nE."))
+    _, US, V, _ = _svd_basis(F; rtol)
     T = eltype(US)
     Q = zeros(T, size(US))
-    Y = zeros(T, length(inds), length(inds))
-    temp = zeros(T, nE)
-    return ExactSVDDiagonal(F, US, V, Q, Y, temp)
+    return ExactSVDDiagonal(F, US, V, Q)
 end
 
-struct DiagonalEstimation{TF,TY,TQ,TV,Ttemp,TM} <: AbstractDiagonalEstimationMethod
+struct DiagonalEstimation{TF,TV,TY,TQ,TR,TVw,TM} <: AbstractDiagonalEstimationMethod
     F::TF
     V::TV # all v_i
     Y::TY # K^-1 F v_i for all i
     Q::TQ # K^-1 F * (w .* v_i) for all i
-    temp::Ttemp # (w .* v_i)' F' K^-1 dK/d(filtered x_e) K^-1 F v_i for all e and any one v_i
+    rhs_work::TR
+    Vw::TVw
     sample_once::Bool
     sample_method::TM
 end
@@ -240,13 +273,17 @@ function DiagonalEstimation(
 )
     _check_nv(nv)
     _check_hadamard_nv(sample_method, size(F, 2), nv)
-    V = zeros(eltype(F), size(F, 2), nv)
-    sample_method(V)
-    Y = zeros(eltype(F), size(F, 1), nv)
-    Q = similar(Y)
-    temp = zeros(eltype(F), nE)
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
-    return DiagonalEstimation(F, V, Y, Q, temp, sample_once, sample_method)
+    T = float(eltype(F))
+    V = zeros(T, size(F, 2), nv)
+    if sample_once
+        sample_method(V)
+    end
+    Y = zeros(T, size(F, 1), nv)
+    Q = similar(Y)
+    rhs_work = similar(Y)
+    Vw = zeros(T, size(F, 2), nv)
+    return DiagonalEstimation(F, V, Y, Q, rhs_work, Vw, sample_once, sample_method)
 end
 function DiagonalEstimation(
     F::AbstractMatrix,
@@ -262,9 +299,12 @@ function DiagonalEstimation(
         ),
     )
     _check_hadamard_nv(sample_method, size(F, 2), size(V, 2))
-    Y = zeros(eltype(F), size(F, 1), size(V, 2))
-    Q = similar(Y)
-    temp = zeros(eltype(F), nE)
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
-    return DiagonalEstimation(F, V, Y, Q, temp, sample_once, sample_method)
+    T = float(eltype(F))
+    Vstored = copy(V)
+    Y = zeros(T, size(F, 1), size(V, 2))
+    Q = similar(Y)
+    rhs_work = similar(Y)
+    Vw = zeros(T, size(F, 2), size(V, 2))
+    return DiagonalEstimation(F, Vstored, Y, Q, rhs_work, Vw, sample_once, sample_method)
 end

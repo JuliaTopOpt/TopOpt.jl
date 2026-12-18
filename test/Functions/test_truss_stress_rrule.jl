@@ -64,7 +64,8 @@ end
     problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
     ncells = length(elements)
 
-    # Use p=3 penalty to test that the rrule correctly chains through penalty
+    # Use p=3 penalty to test that the rrule correctly chains through the
+    # penalized stiffness (the stress itself is unpenalized).
     solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
     ts = TrussStressFun(solver)
 

@@ -41,6 +41,9 @@ function TopOpt._static_visualization(
     draw_legend=true,
     kw...,
 )
+    # Drop any previous figure so a stale viewer never remains cached when a
+    # new static viewer is constructed (or fails before building its figure).
+    _last_static_fig[] = nothing
     backend = current_backend()
     occursin("WGL", string(backend)) || throw(
         ArgumentError(
@@ -53,8 +56,6 @@ function TopOpt._static_visualization(
     # The js"..." macro resolves its module at parse time, which is impossible
     # here (Bonito is only reachable at runtime through the backend module),
     # so the JS is built as raw JSCode with values inlined as JS literals.
-    jsvec(v) = "[" * join(Float64.(v), ",") * "]"
-
     app_ref = Ref{Any}(nothing)
     app = Bonito.App() do session
         fig = TopOpt.visualize(
@@ -313,7 +314,6 @@ function TopOpt._static_visualization(
         scene_id = WGLMakie.js_uuid(ax1.scene)
 
         cam = ax1.scene.camera_controls
-        lookat = Float64.(cam.lookat[])
         persp_fov = Float64(cam.fov[])
 
         # Two fixed control rows fit the inline Quarto viewer without wrapping.
@@ -522,7 +522,7 @@ function TopOpt._static_visualization(
         # Build the viewer script as plain text with values inlined as JS
         # literals so it works in a static export without a live Julia session.
         # All camera controls operate directly on `c` (Three.js OrbitControls).
-        jsvec_inline(v) = "[" * join(Float64.(v), ",") * "]"
+        jsvec_inline(v) = "[" * join((string(Float64(x)) for x in v), ",") * "]"
         eye0_js = jsvec_inline(eye0)
         la0_js = jsvec_inline(lookat)
         fov_js = string(persp_fov)

@@ -651,7 +651,18 @@ Reshape a cell topology vector from a 2D rectilinear problem into a matrix
 indexed as `(y, x)`. Linear and quadratic rectilinear grids are supported,
 including grids with non-unit element sizes. Only 2D problems are supported.
 """
-function RectilinearTopology(b, topology=ones(getncells(getdh(b).grid)))
+function RectilinearTopology(b)
+    return RectilinearTopology(b, ones(floattype(b), getncells(getdh(b).grid)))
+end
+
+function _nearest_coord_index(coords, value)
+    pos = searchsortedlast(coords, value)
+    pos == 0 && return 1
+    pos >= length(coords) && return length(coords)
+    return abs(coords[pos] - value) <= abs(coords[pos + 1] - value) ? pos : pos + 1
+end
+
+function RectilinearTopology(b, topology)
     dim = getdim(b)
     dim == 2 || throw(
         ArgumentError(
@@ -679,12 +690,12 @@ function RectilinearTopology(b, topology=ones(getncells(getdh(b).grid)))
         ),
     )
 
-    new_topology = zeros(prod((nels_x, nels_y)))
-    for (i, cell) in enumerate(CellIterator(grid))
-        x = minimum(c[1] for c in cell.coords)
-        y = minimum(c[2] for c in cell.coords)
-        ix = (argmin(abs.(xcoords .- x)) - 1) ÷ go + 1
-        iy = (argmin(abs.(ycoords .- y)) - 1) ÷ go + 1
+    new_topology = zeros(eltype(topology), prod((nels_x, nels_y)))
+    for (i, cell) in enumerate(grid.cells)
+        x = minimum(grid.nodes[node].x[1] for node in cell.nodes)
+        y = minimum(grid.nodes[node].x[2] for node in cell.nodes)
+        ix = (_nearest_coord_index(xcoords, x) - 1) ÷ go + 1
+        iy = (_nearest_coord_index(ycoords, y) - 1) ÷ go + 1
         new_topology[ix + (iy - 1) * nels_x] = topology[i]
     end
     return copy(reshape(new_topology, (nels_x, nels_y))')

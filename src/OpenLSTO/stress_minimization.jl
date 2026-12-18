@@ -83,6 +83,7 @@ function stress_minimization(;
         push!(load_dofs, 2node - 1, 2node)
     end
     load_values = [0.0, -1.5, 0.0, -1.5]
+    assemble_f!(study, load_dofs, load_values)
     boundary_conditions = LevelSetBoundaryConditions(
         [(node, [0.0, -1.5]) for node in load_nodes],
         _supports_from_fixed_dofs(fixed_dofs, 2),
@@ -127,6 +128,12 @@ function stress_minimization(;
     stresses = Float64[]
     areas = Float64[]
     relative_difference = 1.0
+    area_fractions = Vector{Float64}(undef, lsm_mesh.nElements)
+    optimise = LevelSetOptimizer(boundary.points, move_limit)
+    optimise.length_x = Float64(lsm_mesh.width)
+    optimise.length_y = Float64(lsm_mesh.height)
+    optimise.mesh_area = mesh_area
+    optimise.max_area = Float64(max_area)
 
     verbose && println("---------------------------------------------")
     verbose &&
@@ -139,32 +146,25 @@ function stress_minimization(;
         discretise!(boundary, 2)
         compute_area_fractions!(boundary)
 
-        area_fractions = Float64[]
-        for element in lsm_mesh.elements
-            push!(area_fractions, element.area < 1e-6 ? 1e-6 : element.area)
+        for e in 1:(lsm_mesh.nElements)
+            a = lsm_mesh.elements[e].area
+            area_fractions[e] = a < 1e-6 ? 1e-6 : a
         end
 
         set_area_fractions!(study, area_fractions)
         assemble_K_with_area_fractions!(study)
-        assemble_f!(study, load_dofs, load_values)
         solve!(study)
         compute_stress_sensitivities!(sens, p_norm)
 
         for i in eachindex(boundary.points)
-            point = [boundary.points[i].coord.x, boundary.points[i].coord.y]
             bsens = compute_boundary_sensitivity(
-                sens, point; radius=least_sq_radius, indicator=1, p_norm
+                sens, boundary.points[i].coord; radius=least_sq_radius, indicator=1, p_norm
             )
             boundary.points[i].sensitivities[1] = -bsens
             boundary.points[i].sensitivities[2] = -1.0
         end
 
-        optimise = LevelSetOptimizer(boundary.points, move_limit)
-        optimise.length_x = Float64(lsm_mesh.width)
-        optimise.length_y = Float64(lsm_mesh.height)
         optimise.boundary_area = boundary.area
-        optimise.mesh_area = mesh_area
-        optimise.max_area = Float64(max_area)
         solve_lbeam_stress_with_newton_raphson!(optimise, reduced_move_limit)
         time_step = optimise.timeStep
 

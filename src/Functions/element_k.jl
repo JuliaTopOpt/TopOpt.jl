@@ -11,24 +11,20 @@ Base.:*(x::ElementStiffnessMatrix, y::Number) = ElementStiffnessMatrix(x.Ke * y)
     ElementKFun(solver::AbstractFEASolver)
 
 Element-wise stiffness matrices from the input design variables. Applies the
-penalty and interpolation, then computes each element stiffness matrix via
-quadrature. Useful in buckling-constrained optimization.
+penalty and interpolation to the unpenalized base element matrices stored in
+`solver.elementinfo.Kes`.
 
-Call as `Kes = kesf(PseudoDensities(x))`. Returns a vector of symmetric
-matrices, one per element.
+Call as `Kes = kesf(PseudoDensities(x))`. Returns a fresh vector of element
+matrices, one per element. The current solver penalty and `xmin` are read on
+every call; the constructor does not modify the solver design variables or
+solve the FEA system.
 """
 mutable struct ElementKFun{
-    T,
-    Ts<:AbstractFEASolver,
-    TK1<:AbstractVector{<:AbstractMatrix{T}},
-    TK2<:AbstractVector{<:AbstractMatrix{T}},
-    Tp<:AbstractPenalty{T},
+    T,Ts<:AbstractFEASolver,TK<:AbstractVector{<:AbstractMatrix{T}}
 } <: AbstractFunction{T}
     solver::Ts
-    Kes::TK1
-    Kes_0::TK2 # un-interpolated
-    penalty::Tp
-    xmin::T
+    Kes::TK # reusable workspace buffers; calls return fresh copies
+    Kes_0::TK # un-interpolated base element matrices
 end
 
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::ElementKFun)
@@ -36,66 +32,84 @@ function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::ElementKFun)
 end
 
 function ElementKFun(solver::AbstractFEASolver)
-    @unpack elementinfo = solver
     dh = solver.problem.ch.dh
-    penalty = getpenalty(solver)
-    xmin = solver.xmin
-    # Fill (rather than replace) `solver.vars` so the element type matches and
-    # any external references to the array stay valid.
-    fill!(solver.vars, one(eltype(solver.vars)))
-    # trigger Ke construction
-    solver()
+    ncells = getncells(dh.grid)
     Kes_solver = solver.elementinfo.Kes
-
-    _Ke1 = rawmatrix(Kes_solver[1])
-    mat_type = _Ke1 isa Symmetric ? typeof(_Ke1.data) : typeof(_Ke1)
-    Kes = mat_type[]
-    Kes_0 = mat_type[]
-    for (cellidx, _) in enumerate(CellIterator(dh))
-        _Ke = rawmatrix(Kes_solver[cellidx])
-        Ke0 = _Ke isa Symmetric ? _Ke.data : _Ke
-        Ke = similar(Ke0)
-        push!(Kes_0, Ke0)
-        push!(Kes, Ke)
+    length(Kes_solver) == ncells || throw(
+        DimensionMismatch(
+            "ElementKFun: solver elementinfo has $(length(Kes_solver)) element matrices, expected $ncells.",
+        ),
+    )
+    ncells > 0 || throw(ArgumentError("ElementKFun: solver problem has no elements."))
+    raw0 = rawmatrix(Kes_solver[1])
+    Ke0 = raw0 isa Symmetric ? raw0.data : raw0
+    T = float(eltype(Ke0))
+    if eltype(Ke0) != T
+        throw(
+            ArgumentError(
+                "ElementKFun: element matrices must have a floating-point eltype, got $(eltype(Ke0)).",
+            ),
+        )
     end
+    mat_type = typeof(copy(Ke0))
+    Kes_0 = Vector{mat_type}(undef, ncells)
+    Kes = Vector{mat_type}(undef, ncells)
+    for cellidx in 1:ncells
+        _Ke = rawmatrix(Kes_solver[cellidx])
+        base = _Ke isa Symmetric ? _Ke.data : _Ke
+        k0 = copy(base)
+        Kes_0[cellidx] = k0
+        Kes[cellidx] = copy(k0)
+    end
+    return ElementKFun{T,typeof(solver),typeof(Kes_0)}(solver, Kes, Kes_0)
+end
 
-    return ElementKFun(solver, Kes, Kes_0, penalty, xmin)
+function _element_k_scalar(ek::ElementKFun, xe::Number, ci::Integer, penalty, xmin)
+    px = get_ρ(xe, penalty, xmin)
+    return px * ek.Kes_0[ci]
 end
 
 function _element_k(ek::ElementKFun, xe::Number, ci::Integer, penalty, xmin)
-    if PENALTY_BEFORE_INTERPOLATION
-        px = density(penalty(xe), xmin)
-    else
-        px = penalty(density(xe, xmin))
-    end
-    return px * ek.Kes_0[ci]
+    return _element_k_scalar(ek, xe, ci, penalty, xmin)
 end
 
 function (ek::ElementKFun)(xe::Number, ci::Integer)
     solver = ek.solver
+    1 <= ci <= length(ek.Kes_0) || throw(BoundsError(ek.Kes_0, ci))
     return _element_k(ek, xe, ci, getpenalty(solver), solver.xmin)
 end
 
 function (ek::ElementKFun{T})(x::PseudoDensities) where {T}
-    @unpack solver, Kes = ek
-    ncells = getncells(solver.problem.ch.dh.grid)
-    ncells == length(x) ||
-        throw(DimensionMismatch("ElementKFun: expected $(ncells) cells, got $(length(x))"))
+    solver = ek.solver
+    ncells = length(ek.Kes_0)
+    ncells == length(x.x) ||
+        throw(DimensionMismatch("ElementKFun: expected $ncells cells, got $(length(x.x))"))
     penalty = getpenalty(solver)
     xmin = solver.xmin
-    for ci in eachindex(x)
-        Kes[ci] = _element_k(ek, x.x[ci], ci, penalty, xmin)
+    out = Vector{eltype(ek.Kes)}(undef, ncells)
+    for ci in eachindex(ek.Kes_0)
+        px = get_ρ(x.x[ci], penalty, xmin)
+        src = ek.Kes_0[ci]
+        dst = ek.Kes[ci]
+        if dst isa Matrix || dst isa MMatrix
+            for idx in eachindex(dst, src)
+                dst[idx] = px * src[idx]
+            end
+            out[ci] = copy(dst)
+        else
+            val = px * src
+            ek.Kes[ci] = val
+            out[ci] = val
+        end
     end
-    return copy(Kes)
+    return out
 end
 
-function ChainRulesCore.rrule(ek::ElementKFun, x::PseudoDensities)
-    @unpack solver, Kes = ek
-    ncells = getncells(solver.problem.ch.dh.grid)
+function ChainRulesCore.rrule(ek::ElementKFun{T}, x::PseudoDensities) where {T}
+    solver = ek.solver
+    ncells = length(ek.Kes_0)
     ncells == length(x.x) || throw(
-        DimensionMismatch(
-            "ElementKFun rrule: expected $(ncells) cells, got $(length(x.x))"
-        ),
+        DimensionMismatch("ElementKFun rrule: expected $ncells cells, got $(length(x.x))"),
     )
     design = copy(x.x)
     penalty = copy(getpenalty(solver))
@@ -115,9 +129,29 @@ function ChainRulesCore.rrule(ek::ElementKFun, x::PseudoDensities)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
         Δx = similar(design)
         for ci in eachindex(design)
-            ek_cell_fn = xe -> vec(_element_k(ek, xe, ci, penalty, xmin))
-            jac_cell = ForwardDiff.derivative(ek_cell_fn, design[ci])
-            Δx[ci] = jac_cell' * vec(Δ[ci])
+            Δci = Δ[ci]
+            acc = if Δci isa ChainRulesCore.AbstractZero
+                zero(T)
+            else
+                Δci isa AbstractMatrix || throw(
+                    ArgumentError(
+                        "ElementKFun rrule: expected matrix cotangents, got $(typeof(Δci)).",
+                    ),
+                )
+                K0 = ek.Kes_0[ci]
+                size(Δci) == size(K0) || throw(
+                    DimensionMismatch(
+                        "ElementKFun rrule: cotangent size $(size(Δci)) does not match element matrix size $(size(K0)).",
+                    ),
+                )
+                s = zero(promote_type(T, eltype(Δci)))
+                for idx in eachindex(K0)
+                    s += Δci[idx] * K0[idx]
+                end
+                s
+            end
+            _, dρ_dx = get_ρ_dρ(design[ci], penalty, xmin)
+            Δx[ci] = dρ_dx * acc
         end
         return NoTangent(), Tangent{typeof(x)}(; x=Δx)
     end

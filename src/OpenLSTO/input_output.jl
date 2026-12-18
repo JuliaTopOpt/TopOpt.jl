@@ -20,6 +20,12 @@ function _txt_output_path(
     return isempty(directory) ? name : joinpath(directory, name)
 end
 
+function _write_lines(io::IO, values)
+    text = join(values, "\n")
+    isempty(text) || write(io, text, "\n")
+    return nothing
+end
+
 # Rectilinear-grid VTK preamble shared by the level-set and area-fraction
 # writers: a (width + 1) x (height + 1) grid of unit cells in the z = 0 plane.
 function _write_rectilinear_grid_header(io::IO, mesh::LevelSetMesh)
@@ -31,15 +37,9 @@ function _write_rectilinear_grid_header(io::IO, mesh::LevelSetMesh)
     println(io, "DATASET RECTILINEAR_GRID")
     println(io, "DIMENSIONS $(w + 1) $(h + 1) 1")
     println(io, "X_COORDINATES $(w + 1) int")
-    for i in 0:w
-        print(io, i, " ")
-    end
-    println(io)
+    write(io, join(0:w, " "), " \n")
     println(io, "Y_COORDINATES $(h + 1) int")
-    for i in 0:h
-        print(io, i, " ")
-    end
-    println(io)
+    write(io, join(0:h, " "), " \n")
     println(io, "Z_COORDINATES 1 int")
     println(io, "0")
     println(io)
@@ -76,22 +76,16 @@ function save_level_set_vtk(
         println(io, "POINT_DATA $(level_set.mesh.nNodes)")
         println(io, "SCALARS distance float 1")
         println(io, "LOOKUP_TABLE default")
-        for value in level_set.signedDistance
-            println(io, value)
-        end
+        _write_lines(io, level_set.signedDistance)
         if is_velocity
             println(io, "SCALARS velocity float 1")
             println(io, "LOOKUP_TABLE default")
-            for value in level_set.velocity
-                println(io, value)
-            end
+            _write_lines(io, level_set.velocity)
         end
         if is_gradient
             println(io, "SCALARS gradient float 1")
             println(io, "LOOKUP_TABLE default")
-            for value in level_set.gradient
-                println(io, value)
-            end
+            _write_lines(io, level_set.gradient)
         end
     end
     return filename
@@ -113,20 +107,22 @@ function save_level_set_txt(
 end
 
 function save_level_set_txt(level_set::LevelSet, filename::AbstractString; is_xy=false)
+    sd = level_set.signedDistance
+    isempty(sd) && return filename
     open(filename, "w") do io
-        for i in eachindex(level_set.signedDistance)
-            if is_xy
-                node = level_set.mesh.nodes[i]
-                print(io, node.coord.x, " ", node.coord.y, " ")
-            end
-            println(
-                io,
-                level_set.signedDistance[i],
-                " ",
-                level_set.velocity[i],
-                " ",
-                level_set.gradient[i],
+        if is_xy
+            nodes = level_set.mesh.nodes
+            rows = (
+                "$(nodes[i].coord.x) $(nodes[i].coord.y) $(sd[i]) " *
+                "$(level_set.velocity[i]) $(level_set.gradient[i])" for i in eachindex(sd)
             )
+            write(io, join(rows, "\n"), "\n")
+        else
+            rows = (
+                "$(sd[i]) $(level_set.velocity[i]) $(level_set.gradient[i])" for
+                i in eachindex(sd)
+            )
+            write(io, join(rows, "\n"), "\n")
         end
     end
     return filename
@@ -148,10 +144,12 @@ function save_boundary_points_txt(
 end
 
 function save_boundary_points_txt(boundary::LevelSetBoundary, filename::AbstractString)
+    isempty(boundary.points) && return filename
     open(filename, "w") do io
-        for point in boundary.points
-            println(io, point.coord.x, " ", point.coord.y, " ", point.length)
-        end
+        rows = (
+            "$(point.coord.x) $(point.coord.y) $(point.length)" for point in boundary.points
+        )
+        return write(io, join(rows, "\n"), "\n")
     end
     return filename
 end
@@ -172,13 +170,16 @@ function save_boundary_segments_txt(
 end
 
 function save_boundary_segments_txt(boundary::LevelSetBoundary, filename::AbstractString)
+    isempty(boundary.segments) && return filename
     open(filename, "w") do io
         for segment in boundary.segments
             start = boundary.points[segment.start]
             stop = boundary.points[segment.stop]
-            println(io, start.coord.x, " ", start.coord.y)
-            println(io, stop.coord.x, " ", stop.coord.y)
-            println(io)
+            write(
+                io,
+                "$(start.coord.x) $(start.coord.y)\n" *
+                "$(stop.coord.x) $(stop.coord.y)\n\n",
+            )
         end
     end
     return filename
@@ -205,9 +206,7 @@ function save_area_fractions_vtk(mesh::LevelSetMesh, filename::AbstractString)
         println(io, "CELL_DATA $(mesh.nElements)")
         println(io, "SCALARS area float 1")
         println(io, "LOOKUP_TABLE default")
-        for element in mesh.elements
-            println(io, element.area)
-        end
+        return _write_lines(io, (element.area for element in mesh.elements))
     end
     return filename
 end
@@ -228,12 +227,17 @@ function save_area_fractions_txt(
 end
 
 function save_area_fractions_txt(mesh::LevelSetMesh, filename::AbstractString; is_xy=false)
+    isempty(mesh.elements) && return filename
     open(filename, "w") do io
-        for element in mesh.elements
-            if is_xy
-                print(io, element.coord.x, " ", element.coord.y, " ")
-            end
-            println(io, element.area)
+        if is_xy
+            rows = (
+                "$(element.coord.x) $(element.coord.y) $(element.area)" for
+                element in mesh.elements
+            )
+            write(io, join(rows, "\n"), "\n")
+        else
+            rows = ("$(element.area)" for element in mesh.elements)
+            write(io, join(rows, "\n"), "\n")
         end
     end
     return filename
@@ -282,6 +286,9 @@ function boundary_vtk(
                 "expected $npoints",
             ),
         )
+        all(isfinite, sensitivities[i]) || throw(
+            ArgumentError("boundary_vtk: sensitivities[$i] contains non-finite values")
+        )
     end
     nsegments = length(neighbors)
     for i in 1:nsegments
@@ -304,29 +311,28 @@ function boundary_vtk(
         println(io, "ASCII")
         println(io, "DATASET UNSTRUCTURED_GRID")
         println(io, "POINTS\t$(npoints)\tdouble")
-        for i in 1:npoints
-            point = boundary_points[i]
-            if dim == 2
-                println(io, point[1], "\t", point[2], "\t0")
-            else
-                println(io, point[1], "\t", point[2], "\t", point[3])
-            end
+        if dim == 2
+            rows = ("$(point[1])\t$(point[2])\t0" for point in boundary_points)
+        else
+            rows = ("$(point[1])\t$(point[2])\t$(point[3])" for point in boundary_points)
         end
+        write(io, join(rows, "\n"), "\n")
         println(io, "CELLS\t$(nsegments)\t$(3 * nsegments)")
-        for i in 1:nsegments
-            println(io, "2\t", neighbors[i][1] - 1, "\t", neighbors[i][2] - 1)
+        if nsegments > 0
+            rows = (
+                "2\t$(neighbors[i][1] - 1)\t$(neighbors[i][2] - 1)" for i in 1:nsegments
+            )
+            write(io, join(rows, "\n"), "\n")
         end
         println(io, "CELL_TYPES\t$(nsegments)")
-        for _ in 1:nsegments
-            println(io, "3")
+        if nsegments > 0
+            write(io, repeat("3\n", nsegments))
         end
         println(io, "POINT_DATA\t$(npoints)")
         for i in eachindex(sensitivities)
             println(io, "SCALARS\tSensitivity$(i)\tdouble\t1")
             println(io, "LOOKUP_TABLE DEFAULT")
-            for j in 1:npoints
-                println(io, sensitivities[i][j])
-            end
+            write(io, join(sensitivities[i], "\n"), "\n")
             println(io)
         end
     end
@@ -334,14 +340,16 @@ function boundary_vtk(
 end
 
 """
-    write_optimisation_history_txt(objectives, constraints)
+    write_optimisation_history_txt(objectives, constraints; output_directory="Output")
 
-Write the optimisation history (`Output/optimisation_history.txt`): the
-objective and constraint values, one row per iteration.
+Write the optimisation history (`optimisation_history.txt` in
+`output_directory`): the objective and constraint values, one row per
+iteration.
 """
 function write_optimisation_history_txt(
     objectives::AbstractVector{<:Real},
-    constraints::AbstractVector{<:AbstractVector{<:Real}},
+    constraints::AbstractVector{<:AbstractVector{<:Real}};
+    output_directory::AbstractString="Output",
 )
     isempty(constraints) && throw(
         ArgumentError(
@@ -356,15 +364,15 @@ function write_optimisation_history_txt(
             ),
         )
     end
-    path = joinpath("Output", "optimisation_history.txt")
+    path = joinpath(output_directory, "optimisation_history.txt")
     mkpath(dirname(path))
     open(path, "w") do io
         for i in eachindex(objectives)
-            print(io, objectives[i], " \t ", constraints[1][i])
+            row = "$(objectives[i]) \t $(constraints[1][i])"
             for j in 2:length(constraints)
-                print(io, constraints[j][i], "\t")
+                row *= "\t$(constraints[j][i])"
             end
-            println(io)
+            write(io, row, "\n")
         end
     end
     return path

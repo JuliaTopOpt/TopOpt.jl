@@ -114,13 +114,21 @@ function _LinearTrussGrid(node_points::Matrix{T}, elements::Matrix{iT}) where {T
     CellType = Line
     cells = Vector{CellType}(undef, n_elems)
     for e_ind in 1:n_elems
-        cells[e_ind] = CellType((elements[:, e_ind]...,))
+        cells[e_ind] = CellType((elements[1, e_ind], elements[2, e_ind]))
     end
 
     # * Generate nodes
     nodes = Vector{Node{xdim,T}}(undef, n_nodes)
-    for n_id in 1:n_nodes
-        nodes[n_id] = Node((node_points[:, n_id]...,))
+    if xdim == 2
+        for n_id in 1:n_nodes
+            nodes[n_id] = Node((node_points[1, n_id], node_points[2, n_id]))
+        end
+    else
+        for n_id in 1:n_nodes
+            nodes[n_id] = Node((
+                node_points[1, n_id], node_points[2, n_id], node_points[3, n_id]
+            ))
+        end
     end
 
     return Grid(cells, nodes)

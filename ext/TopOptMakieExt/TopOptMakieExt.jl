@@ -28,7 +28,9 @@ using Ferrite
 # https://github.com/JuliaPlots/AbstractPlotting.jl/blob/f16321dee2c77ac9c753fed9b1074a2df7b10db8/src/utilities/utilities.jl#L188
 # https://github.com/JuliaPlots/AbstractPlotting.jl/blob/444813136a506eba8b5b03e2125c7a5f24e825cb/src/conversions.jl#L522
 function Makie.to_vertices(nodes::Vector{<:Ferrite.Node})
-    return Point3f.([n.x for n in nodes])
+    return Point3f[
+        Point3f(n.x[1], n.x[2], length(n.x) >= 3 ? n.x[3] : zero(n.x[1])) for n in nodes
+    ]
 end
 
 function Makie.to_triangles(cells::AbstractVector{<:Ferrite.AbstractCell})
@@ -96,30 +98,39 @@ Inspired by: https://discourse.julialang.org/t/makie-triangle-face-colour-mesh/1
 function _explode_nodes_and_cells(
     grid::Ferrite.Grid{xdim,cell_type,T}
 ) where {xdim,cell_type,T}
-    new_nodes = Vector{Ferrite.Node}()
-    new_cells = similar(grid.cells, 0)
-    new_node_id_from_old = Dict{Int,Vector{Int}}(i => [] for i in 1:length(grid.nodes))
-    old_node_id_from_new = Vector{Int}()
+    xdim in (2, 3) || error("Unsupported xdim $xdim !")
+    n_cells = length(grid.cells)
+    total_nodes = 0
+    for cell in grid.cells
+        total_nodes += length(cell.nodes)
+    end
+    NodeT = if xdim == 3
+        eltype(grid.nodes)
+    else
+        typeof(Ferrite.Node((zero(T), zero(T), zero(T))))
+    end
+    new_nodes = Vector{NodeT}(undef, total_nodes)
+    new_cells = Vector{eltype(grid.cells)}(undef, n_cells)
+    old_node_id_from_new = Vector{Int}(undef, total_nodes)
     node_count = 0
-    for (_, cell) in enumerate(grid.cells)
-        for (local_id, nid) in enumerate(cell.nodes)
+    for (cell_index, cell) in enumerate(grid.cells)
+        cell_nodes = cell.nodes
+        for (local_id, nid) in enumerate(cell_nodes)
+            new_index = node_count + local_id
             if xdim == 3
-                push!(new_nodes, grid.nodes[nid])
-            elseif xdim == 2
-                node = grid.nodes[nid]
-                push!(new_nodes, Ferrite.Node((node.x[1], node.x[2], zero(T))))
+                new_nodes[new_index] = grid.nodes[nid]
             else
-                error("Unsupported xdim $xdim !")
+                node = grid.nodes[nid]
+                new_nodes[new_index] = Ferrite.Node((node.x[1], node.x[2], zero(T)))
             end
-            push!(new_node_id_from_old[nid], node_count + local_id)
-            push!(old_node_id_from_new, nid)
+            old_node_id_from_new[new_index] = nid
         end
-        num_cnodes = length(cell.nodes)
-        push!(new_cells, cell_type(Tuple((node_count + 1):(node_count + num_cnodes))))
+        num_cnodes = length(cell_nodes)
+        new_cells[cell_index] = cell_type(Tuple((node_count + 1):(node_count + num_cnodes)))
         node_count += num_cnodes
     end
-    @assert length(grid.cells) == length(new_cells)
-    return new_nodes, new_cells, new_node_id_from_old, old_node_id_from_new
+    @assert n_cells == length(new_cells)
+    return new_nodes, new_cells, nothing, old_node_id_from_new
 end
 
 function _validate_cell_values(values, ncells, name::AbstractString)
@@ -295,7 +306,7 @@ end
 # callers don't need to gate on the symbol themselves.
 function _apply_surface_texture!(
     colors::Vector{RGBAf},
-    nodes::Vector{Ferrite.Node},
+    nodes::AbstractVector{<:Ferrite.Node},
     pattern::Symbol,
     period::Real,
     angle_deg::Real,
@@ -305,6 +316,20 @@ function _apply_surface_texture!(
     bbox_hi::NTuple{3,T},
 ) where {T<:Real}
     pattern === :none && return nothing
+    mode = if pattern === :stripes
+        1
+    elseif pattern === :hatch
+        2
+    elseif pattern === :crosshatch
+        3
+    else
+        throw(
+            ArgumentError(
+                "unsupported surface_texture pattern $(repr(pattern)); " *
+                "valid: :none, :stripes, :hatch, :crosshatch",
+            ),
+        )
+    end
     (isfinite(period) && period > 0.0) || throw(
         ArgumentError("visualize: texture_period must be positive and finite; got $period"),
     )
@@ -314,37 +339,51 @@ function _apply_surface_texture!(
         throw(ArgumentError("visualize: texture_strength must be finite; got $strength"))
     span = (bbox_hi[1] - bbox_lo[1], bbox_hi[2] - bbox_lo[2], bbox_hi[3] - bbox_lo[3])
     plane_axes = _dominant_plane_axes(span)
+    a1, a2 = plane_axes
     center = (
         T(0.5) * (bbox_lo[1] + bbox_hi[1]),
         T(0.5) * (bbox_lo[2] + bbox_hi[2]),
         T(0.5) * (bbox_lo[3] + bbox_hi[3]),
     )
     sr = clamp(Float64(strength), 0.0, 1.0)
+    cang = cosd(angle_deg)
+    sang = sind(angle_deg)
+    half_period = period / 2
+    one_minus_sr = 1.0 - sr
+    tr = texture_color.r
+    tg = texture_color.g
+    tb = texture_color.b
     for i in eachindex(colors, nodes)
         # Cells below the density threshold are fully transparent (alpha=0);
         # skipping them keeps the marker from drawing solid black on void
         # space, which otherwise makes the texture look like surface dust
         # rather than a contour band.
         colors[i].alpha < 1e-3 && continue
-        nx = T(nodes[i].x[1])
-        ny = T(dim_xyz(nodes[i])[2])
-        nz = T(dim_xyz(nodes[i])[3])
-        mod_on = _texture_modulation(
-            Vec3f(nx - center[1], ny - center[2], nz - center[3]),
-            pattern,
-            plane_axes,
-            period,
-            angle_deg,
+        node_x = nodes[i].x
+        p = Vec3f(
+            T(node_x[1]) - center[1], T(node_x[2]) - center[2], T(node_x[3]) - center[3]
         )
+        pa = dot(p, a1)
+        pb = dot(p, a2)
+        mod_on = if mode == 1
+            mod(pa, period) < half_period ? 0.0 : 1.0
+        elseif mode == 2
+            mod(pa * cang + pb * sang, period) < half_period ? 0.0 : 1.0
+        else
+            max(
+                mod(pa * cang + pb * sang, period) < half_period ? 0.0 : 1.0,
+                mod(-pa * sang + pb * cang, period) < half_period ? 0.0 : 1.0,
+            )
+        end
         mod_on < 0.5 || continue
         c = colors[i]
         # Modulating toward texture_color while preserving alpha keeps the
         # resulting band readable on both opaque solid voxels and partially
         # translucent boundary voxels.
         colors[i] = RGBAf(
-            (1 - sr) * c.r + sr * texture_color.r,
-            (1 - sr) * c.g + sr * texture_color.g,
-            (1 - sr) * c.b + sr * texture_color.b,
+            one_minus_sr * c.r + sr * tr,
+            one_minus_sr * c.g + sr * tg,
+            one_minus_sr * c.b + sr * tb,
             c.alpha,
         )
     end
@@ -425,20 +464,29 @@ nodes. Used to auto-scale arrow sizes, linewidths, and slider defaults
 so visualizations look reasonable regardless of problem size.
 """
 function _mesh_scale(nodes, dim)
-    if dim == 2
-        xs = [n.x[1] for n in nodes]
-        ys = [n.x[2] for n in nodes]
-        return sqrt((maximum(xs) - minimum(xs))^2 + (maximum(ys) - minimum(ys))^2)
-    else
-        xs = [n.x[1] for n in nodes]
-        ys = [n.x[2] for n in nodes]
-        zs = [n.x[3] for n in nodes]
-        return sqrt(
-            (maximum(xs) - minimum(xs))^2 +
-            (maximum(ys) - minimum(ys))^2 +
-            (maximum(zs) - minimum(zs))^2,
-        )
+    isempty(nodes) && return 0.0
+    first_x = nodes[firstindex(nodes)].x
+    xmin = xmax = Float64(first_x[1])
+    ymin = ymax = Float64(first_x[2])
+    zmin = zmax = dim == 3 ? Float64(first_x[3]) : 0.0
+    for i in eachindex(nodes)
+        x = nodes[i].x
+        xv = Float64(x[1])
+        yv = Float64(x[2])
+        xmin = min(xmin, xv)
+        xmax = max(xmax, xv)
+        ymin = min(ymin, yv)
+        ymax = max(ymax, yv)
+        if dim == 3
+            zv = Float64(x[3])
+            zmin = min(zmin, zv)
+            zmax = max(zmax, zv)
+        end
     end
+    dx = xmax - xmin
+    dy = ymax - ymin
+    dz = zmax - zmin
+    return sqrt(dx * dx + dy * dy + dz * dz)
 end
 
 """
@@ -481,22 +529,44 @@ function _plot_voxel_edges!(ax, nodes, cells, colors)
         (3, 7),
         (4, 8),
     )
-    segments = Point3f[]
+    visible = 0
     for cell in cells
         ids = cell.nodes
         length(ids) == 8 || continue
-        maximum(colors[id].alpha for id in ids) < 1e-3 && continue
+        maxalpha = 0.0
+        for id in ids
+            a = colors[id].alpha
+            if a > maxalpha
+                maxalpha = a
+            end
+        end
+        maxalpha < 1e-3 || (visible += 1)
+    end
+    visible == 0 && return nothing
+    segments = Vector{Point3f}(undef, 24 * visible)
+    pos = 0
+    for cell in cells
+        ids = cell.nodes
+        length(ids) == 8 || continue
+        maxalpha = 0.0
+        for id in ids
+            a = colors[id].alpha
+            if a > maxalpha
+                maxalpha = a
+            end
+        end
+        maxalpha < 1e-3 && continue
         for (i, j) in edges
-            push!(segments, Point3f(nodes[ids[i]].x...))
-            push!(segments, Point3f(nodes[ids[j]].x...))
+            p1 = nodes[ids[i]].x
+            p2 = nodes[ids[j]].x
+            pos += 1
+            segments[pos] = Point3f(p1[1], p1[2], p1[3])
+            pos += 1
+            segments[pos] = Point3f(p2[1], p2[2], p2[3])
         end
     end
-    isempty(segments) || Makie.linesegments!(
-        ax,
-        segments;
-        color=RGBAf(0.08, 0.14, 0.24, 0.5),
-        linewidth=0.8,
-        transparency=true,
+    Makie.linesegments!(
+        ax, segments; color=RGBAf(0.08, 0.14, 0.24, 0.5), linewidth=0.8, transparency=true
     )
     return nothing
 end
@@ -950,35 +1020,44 @@ function TopOpt.visualize(
 
     # * deformed mesh
     if given_u
+        u3 = zeros(T, 3, nnodes)
         if u !== undef
-            u = reshape(u[node_dofs], dim, nnodes)
-            if dim == 2
-                u = [u; zeros(T, 1, nnodes)]
+            u_reshaped = reshape(u[node_dofs], dim, nnodes)
+            for j in axes(u_reshaped, 2)
+                for i in axes(u_reshaped, 1)
+                    u3[i, j] = u_reshaped[i, j]
+                end
             end
         end
         dup_u = Matrix{T}(undef, 3, length(dup_nodes))
         for new_nid in axes(dup_u, 2)
-            dup_u[:, new_nid] = u[:, old_node_id_from_new[new_nid]]
+            src_nid = old_node_id_from_new[new_nid]
+            dup_u[1, new_nid] = u3[1, src_nid]
+            dup_u[2, new_nid] = u3[2, src_nid]
+            dup_u[3, new_nid] = u3[3, src_nid]
         end
 
         deformation_scale =
             interactive ? deform_lsgrid.sliders[1].value : Observable(default_exagg_scale)
         exagg_deformed_nodes = lift(
-            s -> [
-                Ferrite.Node(
-                    Tuple([new_node.x[ax_id] + s * dup_u[ax_id, nid] for ax_id in 1:3])
-                ) for (nid, new_node) in enumerate(dup_nodes)
+            s -> Ferrite.Node[
+                Ferrite.Node((
+                    new_node.x[1] + s * dup_u[1, nid],
+                    new_node.x[2] + s * dup_u[2, nid],
+                    new_node.x[3] + s * dup_u[3, nid],
+                ),) for (nid, new_node) in enumerate(dup_nodes)
             ],
             deformation_scale,
         )
-        deformed_mesh_colors = [
-            RGBAf(
+        deformed_mesh_colors = Vector{RGBAf}(undef, length(undeformed_mesh_colors))
+        for i in eachindex(deformed_mesh_colors, undeformed_mesh_colors)
+            deformed_mesh_colors[i] = RGBAf(
                 deformed_mesh_color.r,
                 deformed_mesh_color.g,
                 deformed_mesh_color.b,
-                ccolor.alpha,
-            ) for ccolor in undeformed_mesh_colors
-        ]
+                undeformed_mesh_colors[i].alpha,
+            )
+        end
         Makie.mesh!(
             ax1,
             exagg_deformed_nodes,
@@ -1322,8 +1401,10 @@ function TopOpt.visualize(
         if cell_colors !== undef
             ccolor = ColorSchemes.get(colormap, scaled_cell_colors[i])
         end
-        topology_linewidth[(2 * i - 1):(2 * i)] .= topology[i]
-        undeformed_mesh_colors[(2 * i - 1):(2 * i)] .= ccolor
+        topology_linewidth[2i - 1] = topology[i]
+        topology_linewidth[2i] = topology[i]
+        undeformed_mesh_colors[2i - 1] = ccolor
+        undeformed_mesh_colors[2i] = ccolor
     end
     element_linewidth = lift(s -> topology_linewidth .* s, linewidth_value)
     linesegments!(
@@ -1333,14 +1414,34 @@ function TopOpt.visualize(
     # # * deformed truss elements
     if given_u
         node_dofs = problem.metadata.node_dofs
-        exagg_edge_pts = lift(
-            s -> [
-                PtT(nodes[cell.nodes[1]].x) + PtT(u[node_dofs[:, cell.nodes[1]]] * s) =>
-                    PtT(nodes[cell.nodes[2]].x) + PtT(u[node_dofs[:, cell.nodes[2]]] * s) for
-                cell in problem.truss_grid.grid.cells
-            ],
-            exagg_scale_value,
-        )
+        cells = problem.truss_grid.grid.cells
+        if ndim == 2
+            exagg_edge_pts = lift(exagg_scale_value) do s
+                return [
+                    Point2f(
+                        nodes[cell.nodes[1]].x[1] + s * u[node_dofs[1, cell.nodes[1]]],
+                        nodes[cell.nodes[1]].x[2] + s * u[node_dofs[2, cell.nodes[1]]],
+                    ) => Point2f(
+                        nodes[cell.nodes[2]].x[1] + s * u[node_dofs[1, cell.nodes[2]]],
+                        nodes[cell.nodes[2]].x[2] + s * u[node_dofs[2, cell.nodes[2]]],
+                    ) for cell in cells
+                ]
+            end
+        else
+            exagg_edge_pts = lift(exagg_scale_value) do s
+                return [
+                    Point3f(
+                        nodes[cell.nodes[1]].x[1] + s * u[node_dofs[1, cell.nodes[1]]],
+                        nodes[cell.nodes[1]].x[2] + s * u[node_dofs[2, cell.nodes[1]]],
+                        nodes[cell.nodes[1]].x[3] + s * u[node_dofs[3, cell.nodes[1]]],
+                    ) => Point3f(
+                        nodes[cell.nodes[2]].x[1] + s * u[node_dofs[1, cell.nodes[2]]],
+                        nodes[cell.nodes[2]].x[2] + s * u[node_dofs[2, cell.nodes[2]]],
+                        nodes[cell.nodes[2]].x[3] + s * u[node_dofs[3, cell.nodes[2]]],
+                    ) for cell in cells
+                ]
+            end
+        end
         linesegments!(
             ax1,
             exagg_edge_pts;

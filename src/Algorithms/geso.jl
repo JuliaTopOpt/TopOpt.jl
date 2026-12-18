@@ -9,27 +9,37 @@ end
 """
 The GESO algorithm, see [LiuYiLiShen2008](@cite).
 """
-struct GESO{T<:Real,K,TF<:AbstractCheqFilter} <: TopOptAlgorithm
-    comp::ComplianceFun
-    vol::VolumeFun
+struct GESO{
+    T<:Real,
+    K,
+    Tc<:ComplianceFun{T},
+    Tv<:VolumeFun{T},
+    TF<:AbstractCheqFilter,
+    Tvars<:AbstractVector{T},
+    Tvols<:AbstractVector{T},
+    Tord<:AbstractVector{Int},
+    Tpen<:AbstractPenalty{T},
+} <: TopOptAlgorithm
+    comp::Tc
+    vol::Tv
     vol_limit::T
     filter::TF
-    vars::AbstractVector{T}
-    topology::AbstractVector{T}
+    vars::Tvars
+    topology::Tvars
     Pcmin::T
     Pcmax::T
     Pmmin::T
     Pmmax::T
     Pen::T
     string_length::Int
-    var_volumes::AbstractVector{T}
-    cum_var_volumes::AbstractVector{T}
-    order::AbstractVector{Int}
-    genotypes::BitArray{2}
-    children::BitArray{2}
+    var_volumes::Tvols
+    cum_var_volumes::Tvars
+    order::Tord
+    genotypes::BitMatrix
+    children::BitMatrix
     var_black::BitVector
     maxiter::Int
-    penalty::AbstractPenalty{T}
+    penalty::Tpen
     obj_trace::MVector{K,T}
     tol::T
     sens_tol::T
@@ -89,7 +99,17 @@ function GESO(
     children = trues(string_length, nvars)
     var_black = trues(nvars)
 
-    return GESO{T,k,typeof(filter)}(
+    return GESO{
+        T,
+        k,
+        typeof(comp),
+        typeof(vol),
+        typeof(filter),
+        typeof(vars),
+        typeof(var_volumes),
+        typeof(order),
+        typeof(penalty),
+    }(
         comp,
         vol,
         T(vol_limit),
@@ -151,6 +171,39 @@ function crossover!(children, genotypes, i, j)
     return nothing
 end
 
+# Crossover over one sensitivity class where all entries in `self_free`,
+# `other1_free`, and `other2_free` are already free (non-fixed) indices.
+function _crossover_class_free!(
+    children, genotypes, self_free, other1_free, other2_free, Pc; single_threshold
+)
+    len_self = length(self_free)
+    len_other1 = length(other1_free)
+    len_other2 = length(other2_free)
+    for i in self_free
+        r = rand()
+        j = i
+        if len_self > 1
+            if r < Pc
+                while i == j
+                    j = self_free[rand(1:len_self)]
+                end
+            elseif r < 0.5 + 0.5 * Pc
+                len_other1 > 0 && (j = other1_free[rand(1:len_other1)])
+            else
+                len_other2 > 0 && (j = other2_free[rand(1:len_other2)])
+            end
+        else
+            if r < single_threshold
+                len_other1 > 0 && (j = other1_free[rand(1:len_other1)])
+            else
+                len_other2 > 0 && (j = other2_free[rand(1:len_other2)])
+            end
+        end
+        crossover!(children, genotypes, i, j)
+    end
+    return nothing
+end
+
 # Crossover over one sensitivity class: for each element in `self_class`, pick
 # a partner from `self_class` (with probability `Pc`), `other1`, or `other2`
 # and mix their genotypes. Black/white elements are skipped. When
@@ -165,29 +218,27 @@ function crossover_class!(
     self_free = [i for i in self_class if !isfixed(i)]
     other1_free = [i for i in other1 if !isfixed(i)]
     other2_free = [i for i in other2 if !isfixed(i)]
-    for i in self_free
-        r = rand()
-        j = i
-        if length(self_free) > 1
-            if r < Pc
-                while i == j
-                    j = rand(self_free)
-                end
-            elseif r < 0.5 + 0.5 * Pc
-                isempty(other1_free) || (j = rand(other1_free))
-            else
-                isempty(other2_free) || (j = rand(other2_free))
-            end
-        else
-            if r < single_threshold
-                isempty(other1_free) || (j = rand(other1_free))
-            else
-                isempty(other2_free) || (j = rand(other2_free))
+    return _crossover_class_free!(
+        children, genotypes, self_free, other1_free, other2_free, Pc; single_threshold
+    )
+end
+
+function _mutate_class_free!(genotypes, var_black, self_class, Pm; flip_from_zero::Bool)
+    topology_changed = false
+    for i in self_class
+        col = view(genotypes, :, i)
+        for j in axes(genotypes, 1)
+            r = rand()
+            if r < Pm && (flip_from_zero ? !genotypes[j, i] : genotypes[j, i])
+                genotypes[j, i] = !genotypes[j, i]
             end
         end
-        crossover!(children, genotypes, i, j)
+        if any(col) != var_black[i]
+            var_black[i] = !var_black[i]
+            topology_changed = true
+        end
     end
-    return nothing
+    return topology_changed
 end
 
 # Mutation over one sensitivity class: each genotype bit flips with probability
@@ -229,20 +280,29 @@ function update!(
     mid_class,
     low_class,
     black=BitVector(),
-    white=BitVector(),
+    white=BitVector();
+    fixed_mask=nothing,
 )
     # If every element is fixed black/white, crossover and mutation can never
     # change the topology and the `while !topology_changed` loop below would
     # spin forever. Return early in that case.
     nel = length(var_black)
-    any_free = any(
-        i -> (isempty(black) || !black[i]) && (isempty(white) || !white[i]), 1:nel
-    )
+    isfixed = if fixed_mask === nothing
+        i -> (!isempty(black) && black[i]) || (!isempty(white) && white[i])
+    else
+        i -> fixed_mask[i]
+    end
+    any_free = false
+    for i in 1:nel
+        if !isfixed(i)
+            any_free = true
+            break
+        end
+    end
     any_free || return var_black
 
     # Fixed elements must never be sampled as crossover partners; remove
     # them from the class lists while keeping the classification slices.
-    isfixed(i) = (!isempty(black) && black[i]) || (!isempty(white) && white[i])
     high_free = [i for i in high_class if !isfixed(i)]
     mid_free = [i for i in mid_class if !isfixed(i)]
     low_free = [i for i in low_class if !isfixed(i)]
@@ -266,38 +326,20 @@ function update!(
         attempts += 1
         attempts >= 100 && break
         # Crossover for all classes
-        crossover_class!(
-            children,
-            genotypes,
-            high_free,
-            mid_free,
-            low_free,
-            Pc,
-            black,
-            white;
-            single_threshold=0.5,
+        _crossover_class_free!(
+            children, genotypes, high_free, mid_free, low_free, Pc; single_threshold=0.5
         )
-        crossover_class!(
+        _crossover_class_free!(
             children,
             genotypes,
             mid_free,
             high_free,
             low_free,
-            Pc,
-            black,
-            white;
+            Pc;
             single_threshold=0.5 + 0.5 * Pc,
         )
-        crossover_class!(
-            children,
-            genotypes,
-            low_free,
-            mid_free,
-            high_free,
-            Pc,
-            black,
-            white;
-            single_threshold=0.5,
+        _crossover_class_free!(
+            children, genotypes, low_free, mid_free, high_free, Pc; single_threshold=0.5
         )
         # Copy only free columns: fixed genotypes stay immutable.
         for i in 1:nel
@@ -306,15 +348,9 @@ function update!(
         end
 
         # Mutation for all classes
-        c1 = mutate_class!(
-            genotypes, var_black, high_free, Pm, black, white; flip_from_zero=true
-        )
-        c2 = mutate_class!(
-            genotypes, var_black, mid_free, Pm, black, white; flip_from_zero=false
-        )
-        c3 = mutate_class!(
-            genotypes, var_black, low_free, Pm, black, white; flip_from_zero=false
-        )
+        c1 = _mutate_class_free!(genotypes, var_black, high_free, Pm; flip_from_zero=true)
+        c2 = _mutate_class_free!(genotypes, var_black, mid_free, Pm; flip_from_zero=false)
+        c3 = _mutate_class_free!(genotypes, var_black, low_free, Pm; flip_from_zero=false)
         topology_changed = c1 | c2 | c3
     end
 
@@ -360,9 +396,12 @@ function (b::GESO)(
         length(white) == nel ||
             throw(DimensionMismatch("white must have length $nel (got $(length(white)))"))
     end
-    if !isempty(black) && !isempty(white)
-        any(black .& white) &&
-            throw(ArgumentError("elements cannot be both black and white"))
+    fixed_mask = falses(nel)
+    for i in 1:nel
+        isb = !isempty(black) && black[i]
+        isw = !isempty(white) && white[i]
+        (isb && isw) && throw(ArgumentError("elements cannot be both black and white"))
+        fixed_mask[i] = isb || isw
     end
 
     # Set seed
@@ -371,8 +410,8 @@ function (b::GESO)(
     # Initialize the topology (work with full design variables)
     for i in eachindex(topology)
         topology[i] = round(x0[i])
-        vars[i] = topology[i]
     end
+    copyto!(vars, topology)
 
     # Initialize black elements to 1 (solid) and white elements to 0 (void)
     initialize_black_white!(topology, vars, black, white)
@@ -398,13 +437,12 @@ function (b::GESO)(
     end
     children .= genotypes
 
-    check(x) = x > design_volume
+    check = x -> x > design_volume
     current_volume = dot(vars, var_volumes)
     vol = current_volume / total_volume
     # Main loop
     change = T(1)
     iter = 0
-    f = x -> b.comp(b.filter(PseudoDensities(x)))
     k = length(b.obj_trace)
     while (change > tol || vol > V) && iter < maxiter
         iter += 1
@@ -414,8 +452,7 @@ function (b::GESO)(
         for j in max(2, k - iter + 2):k
             obj_trace[j - 1] = obj_trace[j]
         end
-        obj_trace[k], pb = Zygote.pullback(f, vars)
-        sens = pb(1.0)[1]
+        obj_trace[k] = _filtered_compliance_sensitivity!(sens, b.comp, b.filter, vars)
         rmul!(sens, -1)
         if iter > 1
             @. sens = (sens + old_sens) / 2
@@ -449,7 +486,8 @@ function (b::GESO)(
             mid_class,
             low_class,
             black,
-            white,
+            white;
+            fixed_mask,
         )
 
         # Update crossover and mutation probabilities
@@ -463,17 +501,15 @@ function (b::GESO)(
         end
     end
 
-    for i in eachindex(topology)
-        topology[i] = vars[i]
-    end
+    copyto!(topology, vars)
 
     # Evaluate the returned topology: `obj_trace[k]` belongs to the design
     # from before the last update.
-    objval = f(topology)
+    objval = b.comp(b.filter(PseudoDensities(topology)))
     b.result.objval = objval
     b.result.change = change
     b.result.converged = change <= tol
-    b.result.fevals = iter
+    b.result.fevals = iter + 1
 
     return b.result
 end

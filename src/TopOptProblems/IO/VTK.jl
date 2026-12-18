@@ -110,11 +110,13 @@ function WriteVTK.vtk_grid(
 
     celltype = Ferrite.cell_to_vtkcell(Ferrite.getcelltype(grid))
     cls = WriteVTK.MeshCell[]
-    kept_density = Float64[]
+    sizehint!(cls, nel)
+    kept_density = T[]
+    sizehint!(kept_density, nel)
     for (i, cell) in enumerate(Ferrite.CellIterator(grid))
         if ρ[i] >= 0.5
             push!(cls, WriteVTK.MeshCell(celltype, copy(Ferrite.getnodes(cell))))
-            push!(kept_density, Float64(ρ[i]))
+            push!(kept_density, convert(T, ρ[i]))
         end
     end
     nnodes = Ferrite.getnnodes(grid)

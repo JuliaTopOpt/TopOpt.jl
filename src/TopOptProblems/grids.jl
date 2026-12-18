@@ -252,20 +252,22 @@ function _load_nodes!(nodeset, node_array, midpointindy, load_width)
 end
 
 function _generate_2d_nodes!(nodes, nx, ny, LL, LR, UR, UL)
+    T = eltype(LL)
+    oneT = one(T)
     for j in 1:ny, i in 1:nx
-        s = (i - 1) / (nx - 1)
-        t = (j - 1) / (ny - 1)
+        s = T(i - 1) / T(nx - 1)
+        t = T(j - 1) / T(ny - 1)
         x =
-            (1 - s) * (1 - t) * LL[1] +
-            s * (1 - t) * LR[1] +
+            (oneT - s) * (oneT - t) * LL[1] +
+            s * (oneT - t) * LR[1] +
             s * t * UR[1] +
-            (1 - s) * t * UL[1]
+            (oneT - s) * t * UL[1]
         y =
-            (1 - s) * (1 - t) * LL[2] +
-            s * (1 - t) * LR[2] +
+            (oneT - s) * (oneT - t) * LL[2] +
+            s * (oneT - t) * LR[2] +
             s * t * UR[2] +
-            (1 - s) * t * UL[2]
-        push!(nodes, Node(Vec{2,typeof(x)}((x, y))))
+            (oneT - s) * t * UL[2]
+        push!(nodes, Node(Vec{2,T}((x, y))))
     end
     return nodes
 end
@@ -709,9 +711,9 @@ function _LinearTieBeamGrid((::Type{T})=Float64, refine=1) where {T}
     n_nodes1 = n_nodes_x1 * n_nodes_y1
 
     LL = Vec{2,T}((0, 0))
-    LR = Vec{2,T}((T(nel_x1 / refine), T(0)))
-    UR = Vec{2,T}((T(nel_x1 / refine), T(nel_y1 / refine)))
-    UL = Vec{2,T}((T(0), T(nel_y1 / refine)))
+    LR = Vec{2,T}((T(nel_x1) / T(refine), T(0)))
+    UR = Vec{2,T}((T(nel_x1) / T(refine), T(nel_y1) / T(refine)))
+    UL = Vec{2,T}((T(0), T(nel_y1) / T(refine)))
     _generate_2d_nodes!(nodes, n_nodes_x1, n_nodes_y1, LL, LR, UR, UL)
 
     node_array1 = reshape(collect(1:n_nodes1), (n_nodes_x1, n_nodes_y1))
@@ -756,10 +758,10 @@ function _LinearTieBeamGrid((::Type{T})=Float64, refine=1) where {T}
     n_nodes_y2 = nel_y2 + 1
     n_nodes2 = n_nodes_x2 * n_nodes_y2
     indexoffset = length(nodes)
-    LL = Vec{2,T}((T(30), (nel_y1 + T(1)) / refine))
-    LR = Vec{2,T}((T(31), (nel_y1 + T(1)) / refine))
-    UR = Vec{2,T}((T(31), nel_y1 / refine + T(4)))
-    UL = Vec{2,T}((T(30), nel_y1 / refine + T(4)))
+    LL = Vec{2,T}((T(30), (T(nel_y1) + T(1)) / T(refine)))
+    LR = Vec{2,T}((T(31), (T(nel_y1) + T(1)) / T(refine)))
+    UR = Vec{2,T}((T(31), T(nel_y1) / T(refine) + T(4)))
+    UL = Vec{2,T}((T(30), T(nel_y1) / T(refine) + T(4)))
 
     _generate_2d_nodes!(nodes, n_nodes_x2, n_nodes_y2, LL, LR, UR, UL)
     node_array2 = reshape(
@@ -836,9 +838,9 @@ function _QuadraticTieBeamGrid((::Type{T})=Float64, refine=1) where {T}
     n_nodes1 = n_nodes_x1 * n_nodes_y1
 
     LL = Vec{2,T}((0, 0))
-    LR = Vec{2,T}((T(nel_x1 / refine), T(0)))
-    UR = Vec{2,T}((T(nel_x1 / refine), T(nel_y1 / refine)))
-    UL = Vec{2,T}((T(0), T(nel_y1 / refine)))
+    LR = Vec{2,T}((T(nel_x1) / T(refine), T(0)))
+    UR = Vec{2,T}((T(nel_x1) / T(refine), T(nel_y1) / T(refine)))
+    UL = Vec{2,T}((T(0), T(nel_y1) / T(refine)))
     _generate_2d_nodes!(nodes, n_nodes_x1, n_nodes_y1, LL, LR, UR, UL)
 
     node_array1 = reshape(collect(1:n_nodes1), (n_nodes_x1, n_nodes_y1))
@@ -888,10 +890,10 @@ function _QuadraticTieBeamGrid((::Type{T})=Float64, refine=1) where {T}
     n_nodes_y2 = 2 * nel_y2 + 2
     n_nodes2 = n_nodes_x2 * n_nodes_y2
     indexoffset = length(nodes)
-    LL = Vec{2,T}((T(30), (nel_y1 + T(0.5)) / refine))
-    LR = Vec{2,T}((T(31), (nel_y1 + T(0.5)) / refine))
-    UR = Vec{2,T}((T(31), nel_y1 / refine + T(4)))
-    UL = Vec{2,T}((T(30), nel_y1 / refine + T(4)))
+    LL = Vec{2,T}((T(30), (T(nel_y1) + T(0.5)) / T(refine)))
+    LR = Vec{2,T}((T(31), (T(nel_y1) + T(0.5)) / T(refine)))
+    UR = Vec{2,T}((T(31), T(nel_y1) / T(refine) + T(4)))
+    UL = Vec{2,T}((T(30), T(nel_y1) / T(refine) + T(4)))
 
     _generate_2d_nodes!(nodes, n_nodes_x2, n_nodes_y2, LL, LR, UR, UL)
     node_array2 = reshape(

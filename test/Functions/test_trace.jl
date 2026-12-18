@@ -183,8 +183,6 @@ Random.seed!(42)
         # Structure validation
         @test ed.F === F
         @test size(ed.Y) == (n, m)
-        @test length(ed.temp) == nE
-        @test all(iszero, ed.temp)
 
         # Y should be initialized to zeros (will be filled during solve)
         @test all(iszero, ed.Y)
@@ -211,8 +209,6 @@ Random.seed!(42)
         @test esvd.US isa SparseMatrixCSC
         @test size(esvd.V, 1) == m
         @test size(esvd.Q) == size(esvd.US)
-        @test size(esvd.Y) == (size(esvd.V, 2), size(esvd.V, 2))
-        @test length(esvd.temp) == nE
 
         # V from SVD should be orthonormal
         V = esvd.V
@@ -239,7 +235,6 @@ Random.seed!(42)
         @test size(de.V) == (m, nv)
         @test size(de.Y) == (n, nv)
         @test size(de.Q) == (n, nv)
-        @test length(de.temp) == nE
 
         # Hadamard sampling sets sample_once=true
         @test de.sample_once == true
@@ -256,7 +251,8 @@ Random.seed!(42)
 
         de = DiagonalEstimation(F, V_custom, nE)
 
-        @test de.V === V_custom
+        @test de.V == V_custom
+        @test de.V !== V_custom
         @test size(de.Y) == (n, m)
         @test size(de.Q) == (n, m)
     end
@@ -270,7 +266,8 @@ Random.seed!(42)
 
         tesm = TraceEstimationSVDMean(F, V_custom)
 
-        @test tesm.V === V_custom
+        @test tesm.V == V_custom
+        @test tesm.V !== V_custom
         @test tesm.n == m
     end
 
