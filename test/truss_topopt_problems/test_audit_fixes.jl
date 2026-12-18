@@ -210,3 +210,58 @@ end
     @test !(νs isa Vector)
     @test !(As isa Vector)
 end
+
+@testset "Truss assembly validation and show branches" begin
+    problem = PointLoadCantileverTruss((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, problem)
+    dh = problem.ch.dh
+    cv = solver.elementinfo.cellvalues
+    Es = TopOpt.TopOptProblems.getE(problem)
+    As = TopOpt.TrussTopOptProblems.getA(problem)
+    qt = Tuple{SMatrix{4,4,Float64},SVector{4,Float64}}
+    @test_throws ArgumentError TopOpt.TrussTopOptProblems._make_Kes_and_weights(
+        dh, qt, Val{3}, Val{4}, Es, As, nothing, cv
+    )
+    @test_throws DimensionMismatch TopOpt.TrussTopOptProblems._make_Kes_and_weights(
+        dh, qt, Val{2}, Val{4}, Es, As, nothing, cv; cellvolumes=zeros(1)
+    )
+    vols = zeros(getncells(problem))
+    Kes, weights = TopOpt.TrussTopOptProblems._make_Kes_and_weights(
+        dh, qt, Val{2}, Val{4}, Es, As, nothing, cv; cellvolumes=vols
+    )
+    @test length(Kes) == getncells(problem)
+    @test all(>(0), vols)
+    @test length(weights) == getncells(problem)
+    # Matrix-type branch (non-SizedMatrix) is hit through dynamic assembly.
+    Kot, _ = TopOpt.TrussTopOptProblems._make_Kes_and_weights(
+        dh,
+        Tuple{Matrix{Float64},Vector{Float64}},
+        Val{2},
+        Val{4},
+        Es,
+        As,
+        nothing,
+        cv;
+        cellvolumes=nothing,
+    )
+    @test first(Kot) isa Symmetric
+
+    # truss_reinit! guards.
+    coords = [Ferrite.Vec{2,Float64}((0.0, 0.0)), Ferrite.Vec{2,Float64}((1.0, 0.0))]
+    @test_throws DimensionMismatch TopOpt.TrussTopOptProblems.truss_reinit!(
+        cv, [Ferrite.Vec{2,Float64}((0.0, 0.0))], 1.0
+    )
+    @test_throws ArgumentError TopOpt.TrussTopOptProblems.truss_reinit!(
+        cv, [Ferrite.Vec{2,Float64}((0.0, 0.0)), Ferrite.Vec{2,Float64}((0.0, 0.0))], 1.0
+    )
+
+    # ElementFEAInfo / GlobalFEAInfo show methods.
+    for (label, obj) in (
+        ("ElementFEAInfo", solver.elementinfo),
+        ("global FEA information", solver.globalinfo),
+    )
+        io = IOBuffer()
+        show(io, MIME"text/plain"(), obj)
+        @test occursin(label, String(take!(io)))
+    end
+end

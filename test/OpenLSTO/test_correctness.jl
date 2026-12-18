@@ -357,3 +357,70 @@ end
     @test length(x_unconverged) == 2
     @test all(isfinite, x_unconverged)
 end
+
+@testset "OpenLSTO small helper branches" begin
+    # Heap reset and empty peek error.
+    heap = L.Heap(4)
+    idx = push!(heap, 7, 1.0)
+    @test idx == 1
+    @test L.peek(heap) == 1.0
+    L.reset!(heap)
+    @test isempty(heap)
+    @test_throws "peek: Heap is empty" L.peek(heap)
+
+    # Triangle clipping with 0, 1, 2, and 3 positive vertices.
+    p1, p2, p3 = L.Coord(0.0, 0.0), L.Coord(2.0, 0.0), L.Coord(0.0, 2.0)
+    @test L._clip_triangle_positive_area(p1, -1.0, p2, -1.0, p3, -1.0) == 0.0
+    @test L._clip_triangle_positive_area(p1, 1.0, p2, 1.0, p3, 1.0) ≈ 2.0
+    @test L._clip_triangle_positive_area(p1, 1.0, p2, -1.0, p3, -1.0) > 0.0
+    @test L._clip_triangle_positive_area(p1, 1.0, p2, 1.0, p3, -1.0) > 0.0
+    @test L._clip_triangle_positive_area(p1, 1.0, p2, 0.0, p3, -1.0) > 0.0
+
+    # Hole index length validation.
+    mesh = L.LevelSetMesh(4, 4)
+    ls = L.LevelSet(mesh, L.LevelSetHole[], 0.5, 6, false)
+    @test_throws DimensionMismatch L._fill_hole_index!(fill(false, 3), mesh, ls, 1, 1.0)
+
+    # Marching cubes through the immutable wrapper and iso value path.
+    lsm = L.LevelSet3D(3, 3, 3)
+    tris = L.marching_cubes_3d(3, 3, 3, lsm.phi; iso_value=0.5)
+    @test tris isa Vector
+    buf = NTuple{3,NTuple{3,Float64}}[]
+    @test L._marching_cubes_3d!(buf, 3, 3, 3, lsm.phi, 0.5) === buf
+
+    # 3D Newton volume helper.
+    @test L._newton_volume_3d(0.0, 10.0, [1.0], [5.0], 0.5, [-1.0], [1.0], 1) ≈ 10.5
+
+    # 3D optimization with a provided output buffer.
+    out = zeros(1)
+    res = L.perform_optimization_3d(
+        [1.0, 2.0, 3.0],
+        [1.0],
+        [1.0],
+        [-1.0],
+        0.5,
+        0.5,
+        3.0,
+        3.0,
+        3.0,
+        [0.5, 0.5, 0.5];
+        out=out,
+    )
+    @test res === out
+    @test all(isfinite, res)
+    @test res[1] <= 0.5 + 1e-12 && res[1] >= -0.5 - 1e-12
+
+    # Fast marching with grid points on the interface (frozen zeros).
+    fmm = L.FastMarchingMethod(L.LevelSetMesh(5, 5))
+    sd = zeros(36)
+    for i in eachindex(sd)
+        x = (i - 1) % 6
+        y = (i - 1) ÷ 6
+        sd[i] = x - 2.5
+    end
+    L.march!(fmm, sd)
+    @test all(isfinite, sd)
+    vel = zeros(36)
+    L.march!(fmm, copy(sd), vel)
+    @test all(isfinite, vel)
+end

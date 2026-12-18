@@ -67,17 +67,29 @@ function (cf::SensFilterFun)(x::PseudoDensities{I,P}) where {I,P}
     return PseudoDensities{I,P,true}(x.x)
 end
 
-function gradient!(out::AbstractVector, cf::SensFilterFun, dy::AbstractVector)
-    length(out) == size(cf.operator, 1) || throw(
+function gradient!(out::AbstractVecOrMat, cf::SensFilterFun, dy::AbstractVecOrMat)
+    ndims(out) == ndims(dy) || throw(
         DimensionMismatch(
-            "SensFilterFun gradient!: out has length $(length(out)), expected $(size(cf.operator, 1)).",
+            "SensFilterFun gradient!: out and dy must have the same number of dimensions.",
         ),
     )
-    length(dy) == size(cf.operator, 2) || throw(
+    size(out, 1) == size(cf.operator, 1) || throw(
         DimensionMismatch(
-            "SensFilterFun gradient!: dy has length $(length(dy)), expected $(size(cf.operator, 2)).",
+            "SensFilterFun gradient!: out has first dimension $(size(out, 1)), expected $(size(cf.operator, 1)).",
         ),
     )
+    size(dy, 1) == size(cf.operator, 2) || throw(
+        DimensionMismatch(
+            "SensFilterFun gradient!: dy has first dimension $(size(dy, 1)), expected $(size(cf.operator, 2)).",
+        ),
+    )
+    for d in 2:ndims(out)
+        size(out, d) == size(dy, d) || throw(
+            DimensionMismatch(
+                "SensFilterFun gradient!: trailing dimensions of out $(size(out)[2:end]) and dy $(size(dy)[2:end]) must match.",
+            ),
+        )
+    end
     mul!(out, cf.operator, dy)
     return out
 end

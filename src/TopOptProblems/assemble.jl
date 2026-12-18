@@ -62,11 +62,12 @@ function assemble!(
     )
 
     _K = K isa Symmetric ? K.data : K
-    if _K isa SparseMatrixCSC
-        _K.nzval .= 0
-    else
-        fill!(_K, zero(eltype(_K)))
-    end
+    _K isa SparseMatrixCSC || throw(
+        ArgumentError(
+            "assemble!: GlobalFEAInfo.K must be a SparseMatrixCSC (optionally wrapped in Symmetric); dense global matrices are not supported.",
+        ),
+    )
+    _K.nzval .= 0
     # Ferrite 1.x's `start_assemble(K, f)` zeroes both `K` and `f` by default
     # (`fillzero=true`). `K` is zeroed explicitly above, and `f` is seeded with
     # the non-penalized fixed load (concentrated/distributed loads) below, so we

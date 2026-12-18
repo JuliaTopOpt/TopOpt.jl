@@ -429,3 +429,565 @@ end
     @test cots[2] isa ChainRulesCore.AbstractZero
     @test solver.vars == vars_before
 end
+
+@testset "Function audit branch coverage: errors and pullbacks" begin
+    p = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, p; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+    nel = length(solver.vars)
+    x = fill(0.6, nel)
+    xv = PseudoDensities(x)
+    u = DisplacementFun(solver)(xv)
+
+    @testset "StressTensorFun branches and pullback guards" begin
+        st = StressTensorFun(solver)
+        @test_throws DimensionMismatch TopOpt.Functions._element_stress_map!(
+            zeros(2, 2), st.cellvalues, 1.0, 1.0, 2
+        )
+        @test_throws ArgumentError StressTensorFun(
+            FEASolver(
+                DirectSolver,
+                HeatConductionProblem((2, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0),
+            ),
+        )
+        map1 = st.stress_maps[1]
+        @test_throws DimensionMismatch TopOpt.Functions._stress_from_map_local(
+            map1, zeros(size(map1, 2) + 1)
+        )
+        @test TopOpt.Functions._stress_from_map_local(map1, zeros(size(map1, 2))) ==
+            zeros(3, 3)
+
+        y, pb = ChainRulesCore.rrule(st, u)
+        @test length(y) == nel
+        @test pb(ChainRulesCore.ZeroTangent()) ==
+            (ChainRulesCore.NoTangent(), ChainRulesCore.ZeroTangent())
+        @test_throws DimensionMismatch pb(fill(1.0, nel + 1))
+        @test_throws ArgumentError pb(fill(1.0, nel))
+        Δz = fill(ChainRulesCore.ZeroTangent(), nel)
+        cots = pb(Δz)
+        @test cots[2] isa Tangent{typeof(u)}
+        @test all(iszero, cots[2].u)
+
+        est = st[1]
+        local_u = DisplacementResult(copy(u.u[p.metadata.cell_dofs[:, 1]]))
+        @test_throws DimensionMismatch TopOpt.Functions._element_stress_tensor(
+            est, DisplacementResult(zeros(2))
+        )
+        @test_throws DimensionMismatch TopOpt.Functions._element_stress_tensor_global(
+            est, DisplacementResult(zeros(2))
+        )
+        @test_throws DimensionMismatch est(DisplacementResult(zeros(2)); element_dofs=true)
+        @test_throws DimensionMismatch est(DisplacementResult(zeros(2)); element_dofs=false)
+        _, pbe = ChainRulesCore.rrule(TopOpt.Functions._element_stress_tensor, est, local_u)
+        @test pbe(ChainRulesCore.ZeroTangent())[3] isa ChainRulesCore.AbstractZero
+        @test_throws ArgumentError pbe(1.0)
+        _, pbg = ChainRulesCore.rrule(
+            TopOpt.Functions._element_stress_tensor_global, est, u
+        )
+        @test pbg(ChainRulesCore.ZeroTangent())[3] isa ChainRulesCore.AbstractZero
+        @test_throws ArgumentError pbg(1.0)
+        @test_throws DimensionMismatch TopOpt.Functions._element_stress_tensor_global(
+            est, DisplacementResult(zeros(length(u) + 1))
+        )
+
+        kernel = TopOpt.Functions.ElementStressTensorKernelFun(
+            TopOpt.TopOptProblems.getE(p),
+            TopOpt.TopOptProblems.getν(p),
+            1,
+            1,
+            st.cellvalues,
+            2,
+        )
+        ue = DisplacementResult(copy(solver.u[1:2]))
+        @test_throws ArgumentError TopOpt.Functions.ElementStressTensorKernelFun(
+            TopOpt.TopOptProblems.getE(p),
+            TopOpt.TopOptProblems.getν(p),
+            1,
+            1,
+            st.cellvalues,
+            4,
+        )(
+            ue
+        )
+        @test_throws DimensionMismatch kernel(DisplacementResult(zeros(3)))
+        yk, pbk = ChainRulesCore.rrule(kernel, ue)
+        @test size(yk) == (3, 3)
+        @test_throws ArgumentError pbk(1.0)
+        @test all(isfinite, pbk(ones(3, 3))[2].u)
+
+        # von Mises pullback on non-zero and zero displacement fields.
+        uc = copy(u.u)
+        ym, pbm = ChainRulesCore.rrule(
+            TopOpt.Functions._von_mises_from_map_global, st, uc, 1
+        )
+        @test ym > 0
+        @test pbm(ChainRulesCore.ZeroTangent())[3] isa ChainRulesCore.AbstractZero
+        @test all(isfinite, pbm(1.0)[3])
+        uz = zeros(length(uc))
+        yz, pbz = ChainRulesCore.rrule(
+            TopOpt.Functions._von_mises_from_map_global, st, uz, 1
+        )
+        @test yz == 0.0
+        @test all(iszero, pbz(1.0)[3])
+    end
+
+    @testset "DisplacementFun state restore and solver paths" begin
+        dp = DisplacementFun(solver)
+        io = IOBuffer()
+        show(io, MIME"text/plain"(), dp)
+        @test occursin("displacement", lowercase(String(take!(io))))
+        @test_throws DimensionMismatch dp(PseudoDensities(ones(nel + 1)))
+        @test_throws ArgumentError DisplacementFun(
+            FEASolver(
+                DirectSolver,
+                HeatConductionProblem((2, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0),
+            ),
+        )
+        dp(PseudoDensities(x))
+        state = TopOpt.Functions._snapshot_solver_state(solver)
+        @test state.K_assembled
+        @test_throws ArgumentError TopOpt.Functions._restore_solver_state!(
+            solver, merge(state, (; K_assembled=false))
+        )
+        @test_throws DimensionMismatch TopOpt.Functions._restore_solver_state!(
+            solver, merge(state, (; design=zeros(nel + 1)))
+        )
+        @test_throws ArgumentError TopOpt.Functions._restore_solver_state!(
+            solver, merge(state, (; cholK=nothing))
+        )
+        @test_throws DimensionMismatch TopOpt.Functions._restore_solver_state!(
+            solver, merge(state, (; K_assembled_vars=zeros(nel + 1)))
+        )
+        @test_throws ArgumentError TopOpt.Functions._restore_solver_state!(
+            solver, merge(state, (; K_assembled_vars=fill(0.2, nel)))
+        )
+        @test TopOpt.Functions._restore_solver_state!(solver, state) === solver
+        @test TopOpt.Functions._solve_restored_state!(solver, copy(solver.globalinfo.f)) ===
+            solver.lhs
+
+        solver_qr = FEASolver(DirectSolver, p; xmin=0.01, qr=true)
+        solver_qr.vars .= x
+        solver_qr()
+        qr_state = TopOpt.Functions._snapshot_solver_state(solver_qr)
+        @test_throws ArgumentError TopOpt.Functions._restore_solver_state!(
+            solver_qr, merge(qr_state, (; qrK=nothing))
+        )
+        @test TopOpt.Functions._restore_solver_state!(solver_qr, qr_state) === solver_qr
+
+        # CGAssembly solver snapshot includes matrix values and restores
+        # preconditioner initialization state.
+        cg = FEASolver(
+            CGAssemblySolver,
+            p;
+            xmin=0.01,
+            abstol=1e-8,
+            preconditioner=TopOpt.FEA.Preconditioners.DiagonalPreconditioner(
+                ones(length(solver.u))
+            ),
+        )
+        cg.vars .= x
+        cg()
+        cg_state = TopOpt.Functions._snapshot_solver_state(cg)
+        @test cg_state.K_nzval !== nothing
+        @test_throws ArgumentError TopOpt.Functions._restore_solver_state!(
+            cg, merge(cg_state, (; K_nzval=nothing))
+        )
+        @test_throws DimensionMismatch TopOpt.Functions._restore_solver_state!(
+            cg, merge(cg_state, (; K_nzval=zeros(1)))
+        )
+        cg.preconditioner_initialized[] = true
+        @test TopOpt.Functions._restore_solver_state!(cg, cg_state) === cg
+        @test !cg.preconditioner_initialized[]
+        @test TopOpt.Functions._solve_restored_state!(cg, copy(cg.globalinfo.f)) === cg.lhs
+        @test all(isfinite, cg.lhs)
+
+        # rrule guard branches and CGMatrixFree gradient path.
+        _, pb = ChainRulesCore.rrule(dp, PseudoDensities(x))
+        @test pb(ChainRulesCore.ZeroTangent()) ==
+            (ChainRulesCore.NoTangent(), ChainRulesCore.ZeroTangent())
+        @test_throws ArgumentError pb(:bad)
+        mf = FEASolver(CGMatrixFreeSolver, p; xmin=0.01, abstol=1e-9)
+        dp_mf = DisplacementFun(mf)
+        f_mf = z -> sum(dp_mf(PseudoDensities(z)))
+        g_mf = Zygote.gradient(f_mf, x)[1]
+        g_fd = FDM_AUDIT.grad(FDM_AUDIT.central_fdm(5, 1), f_mf, x)[1]
+        @test g_mf ≈ g_fd rtol = 1e-3 atol = 1e-6
+    end
+
+    @testset "Element stiffness and geometric stiffness branches" begin
+        ek = ElementKFun(solver)
+        io = IOBuffer()
+        show(io, MIME"text/plain"(), ek)
+        @test occursin("element stiffness", lowercase(String(take!(io))))
+        @test_throws DimensionMismatch ek(PseudoDensities(ones(nel + 1)))
+        @test_throws BoundsError ek(0.5, nel + 1)
+        @test_throws BoundsError ek(0.5, 0)
+        @test ek(0.5, 1) ≈ TopOpt.Functions._element_k_scalar(
+            ek, 0.5, 1, TopOpt.Utilities.getpenalty(solver), solver.xmin
+        )
+        yk, pbk = ChainRulesCore.rrule(ek, xv)
+        @test length(yk) == nel
+        @test pbk(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        @test_throws ArgumentError pbk(fill(1.0, nel))
+        @test_throws DimensionMismatch pbk(
+            vcat([zeros(size(yk[1])) for _ in 1:(nel - 1)], [zeros(size(yk[1]) .+ 1)])
+        )
+        @test_throws DimensionMismatch ChainRulesCore.rrule(
+            ek, PseudoDensities(ones(nel + 1))
+        )
+
+        ak = AssembleKFun(p)
+        io = IOBuffer()
+        show(io, MIME"text/plain"(), ak)
+        @test occursin("assembly", lowercase(String(take!(io))))
+        @test_throws DimensionMismatch ak(yk[1:(end - 1)])
+        bad_kes = [zeros(2, 2) for _ in 1:nel]
+        @test_throws DimensionMismatch ak(
+            AbstractMatrix{Float64}[yk...][1:end] |> K -> (K[1]=zeros(2, 2); K)
+        )
+        yA, pbA = ChainRulesCore.rrule(ak, yk)
+        @test yA isa SparseMatrixCSC || yA isa Symmetric
+        @test pbA(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        @test length(pbA(Matrix(1.0I, size(yA)))[2]) == nel
+
+        # Truss geometric stiffness fun branches.
+        truss = TopOpt.TrussTopOptProblems.PointLoadCantileverTruss(
+            (4, 2), (1.0, 1.0), 1.0, 0.3, 1.0
+        )
+        tsolver = FEASolver(DirectSolver, truss)
+        tsolver()
+        tk = TopOpt.Functions.TrussElementKσFun(truss, tsolver)
+        io = IOBuffer()
+        show(io, MIME"text/plain"(), tk)
+        @test occursin("stress stiffness", lowercase(String(take!(io))))
+        tu = DisplacementResult(copy(tsolver.u))
+        tx = PseudoDensities(fill(0.7, length(tsolver.vars)))
+        tK = tk(tu, tx)
+        @test length(tK) == length(tsolver.vars)
+        @test_throws DimensionMismatch tk(tu, PseudoDensities(ones(length(tK) + 1)))
+        @test_throws DimensionMismatch tk(DisplacementResult(zeros(2)), tx)
+        tlocal = DisplacementResult(copy(tsolver.u[truss.metadata.cell_dofs[:, 1]]))
+        @test size(tk(tlocal, 0.5, 1)) == size(tK[1])
+        @test_throws DimensionMismatch tk(zeros(2), 0.6, 1)
+        ty, tpb = ChainRulesCore.rrule(tk, tu, tx)
+        @test tpb(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        @test_throws ArgumentError tpb(fill(1.0, length(tK)))
+        Δmixed = Vector{Any}(fill(ChainRulesCore.ZeroTangent(), length(tK)))
+        Δmixed[1] = zeros(size(tK[1]))
+        @test tpb(Δmixed)[2] isa Tangent
+
+        # Continuum geometric stiffness fun branches.
+        eksig = ContinuumElementKσFun(p, solver)
+        io = IOBuffer()
+        show(io, MIME"text/plain"(), eksig)
+        @test occursin("kσ", lowercase(String(take!(io))))
+        @test_throws DimensionMismatch eksig(u, PseudoDensities(ones(nel + 1)))
+        @test_throws DimensionMismatch eksig(DisplacementResult(zeros(length(u) + 1)), xv)
+        uloc = copy(u.u[p.metadata.cell_dofs[:, 1]])
+        @test size(eksig(uloc, 0.5, 1)) == size(eksig(u, xv)[1])
+        @test_throws DimensionMismatch eksig(zeros(2), 0.5, 1)
+        Ferrite.reinit!(eksig.cellcache, 1)
+        Ferrite.reinit!(eksig.cellvalues, eksig.cellcache)
+        @test_throws DimensionMismatch TopOpt.Functions._continuum_kσ_unpenalized!(
+            zeros(2, 2),
+            p,
+            eksig.cellvalues,
+            uloc,
+            nothing,
+            1,
+            eksig.λ,
+            eksig.two_mu,
+            1.0,
+            eksig.Vgrad,
+        )
+        @test_throws DimensionMismatch TopOpt.Functions._continuum_kσ_unpenalized!(
+            zeros(size(eksig.Kσes[1])),
+            p,
+            eksig.cellvalues,
+            uloc,
+            nothing,
+            1,
+            eksig.λ,
+            eksig.two_mu,
+            1.0,
+            zeros(2, 2),
+        )
+        ey, epb = ChainRulesCore.rrule(eksig, u, xv)
+        @test epb(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        @test_throws ArgumentError epb(fill(1.0, nel))
+        Δe = Vector{Any}(fill(ChainRulesCore.ZeroTangent(), nel))
+        Δe[1] = zeros(size(ey[1]))
+        @test epb(Δe)[2] isa Tangent
+        # Zero-density pullback skips the displacement contribution.
+        solver0 = FEASolver(DirectSolver, p; xmin=0.0, penalty=PowerPenaltyFun(3.0))
+        eksig0 = ContinuumElementKσFun(p, solver0)
+        u0 = DisplacementResult(copy(solver.u))
+        x0 = PseudoDensities(zeros(nel))
+        _, epb0 = ChainRulesCore.rrule(eksig0, u0, x0)
+        Δ0 = [zeros(size(eksig0.Kσes[i])) for i in 1:nel]
+        c0 = epb0(Δ0)
+        @test all(iszero, c0[2].u)
+    end
+
+    @testset "Boundary helper branches and pullbacks" begin
+        ch = p.ch
+        solver()
+        Kbase = copy(solver.globalinfo.K.data)
+        K = copy(Kbase)
+        TopOpt.Functions.apply_boundary_with_zerodiag!(K, ch)
+        for d in ch.prescribed_dofs
+            @test K[d, d] == 0.0
+        end
+        @test TopOpt.Functions._zero_sparse_diagonal_entry!(spzeros(2, 2), 1) == false
+        Kdense = Matrix(Kbase)
+        TopOpt.Functions._zero_diagonal!(Kdense, ch)
+        for d in ch.prescribed_dofs
+            @test Kdense[d, d] == 0.0
+        end
+        _, pbz = ChainRulesCore.rrule(
+            TopOpt.Functions.apply_boundary_with_zerodiag!, copy(Kbase), ch
+        )
+        @test pbz(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        ΔK = randn(size(Kbase))
+        pbd = pbz(ΔK)[2]
+        for d in ch.prescribed_dofs
+            @test pbd[d, d] == 0.0
+        end
+
+        Km = copy(Kbase)
+        @test TopOpt.Functions.apply_boundary_with_meandiag!(Km, ch) === Km
+        _, pbm = ChainRulesCore.rrule(
+            TopOpt.Functions.apply_boundary_with_meandiag!, copy(Kbase), ch
+        )
+        @test pbm(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        Δm = randn(size(Kbase))
+        for d in ch.prescribed_dofs
+            Δm[d, d] += 2.0
+        end
+        ΔKm = pbm(Δm)[2]
+        @test any(!iszero, ΔKm[ch.prescribed_dofs[1], ch.prescribed_dofs[1]])
+
+        Kmiss = spzeros(2, 2)
+        @test TopOpt.Functions._add_scaled_diagonal!(Kmiss, [1.0, 2.0], 3.0) === Kmiss
+        @test Kmiss[1, 1] == 3.0 && Kmiss[2, 2] == 6.0
+        Kdense2 = zeros(2, 2)
+        TopOpt.Functions._add_scaled_diagonal!(Kdense2, [1.0, 2.0], 2.0)
+        @test Kdense2[1, 1] == 2.0 && Kdense2[2, 2] == 4.0
+        Kost = sparse([0.0 1.0; 1.0 0.0])
+        TopOpt.Functions._add_sparse_diagonal_entry!(Kost, 1, 5.0)
+        @test Kost[1, 1] == 5.0
+        TopOpt.Functions._add_sparse_diagonal_entry!(Kost, 1, 2.0)
+        @test Kost[1, 1] == 7.0
+    end
+
+    @testset "Volume, thermal, mean compliance, and trace guards" begin
+        vol = VolumeFun(solver)
+        io = IOBuffer()
+        show(io, MIME"text/plain"(), vol)
+        @test occursin("volume", lowercase(String(take!(io))))
+        volf = VolumeFun(solver; fraction=false)
+        @test volf(PseudoDensities(x)) ≈ dot(x, volf.cellvolumes)
+        _, pbv = ChainRulesCore.rrule(volf, xv)
+        @test pbv(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        @test pbv(2.0)[2].x ≈ 2.0 .* volf.cellvolumes
+        vol.total_volume = 0.0
+        vol.grad_total = -1.0
+        @test_throws ArgumentError TopOpt.Functions._refresh_volume_grad!(vol)
+        @test_throws ArgumentError vol(PseudoDensities(x))
+
+        # Thermal compliance guards, homogeneous/inhomogeneous gradients.
+        heat_h = HeatConductionProblem(
+            (2, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+        )
+        hs = FEASolver(DirectSolver, heat_h; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        tc = ThermalComplianceFun(hs)
+        @test_throws DimensionMismatch tc(PseudoDensities(ones(length(hs.vars) + 1)))
+        th_x = fill(0.6, length(hs.vars))
+        _, pbt = ChainRulesCore.rrule(tc, PseudoDensities(th_x))
+        @test pbt(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        g1 = pbt(1.0)[2].x
+        g2 = pbt(2.0)[2].x
+        @test g2 ≈ 2 .* g1
+        @test all(isfinite, g1)
+        @test TopOpt.Functions._thermal_has_homogeneous_dirichlet(heat_h.ch)
+
+        heat_i = HeatConductionProblem(
+            (2, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+        )
+        his = FEASolver(DirectSolver, heat_i; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        tci = ThermalComplianceFun(his)
+        @test !TopOpt.Functions._thermal_has_homogeneous_dirichlet(heat_i.ch)
+        fi = z -> tci(PseudoDensities(z))
+        xi = fill(0.6, length(his.vars))
+        gi = Zygote.gradient(fi, xi)[1]
+        gifd = FDM_AUDIT.grad(FDM_AUDIT.central_fdm(5, 1), fi, xi)[1]
+        @test gi ≈ gifd rtol = 1e-4 atol = 1e-6
+        # CGAssembly and CGMatrixFree adjoint solver paths.
+        for Solver in (CGAssemblySolver, CGMatrixFreeSolver)
+            s_alt = FEASolver(
+                Solver, heat_i; xmin=0.01, abstol=1e-9, penalty=PowerPenaltyFun(3.0)
+            )
+            tc_alt = ThermalComplianceFun(s_alt)
+            f_alt = z -> tc_alt(PseudoDensities(z))
+            g_alt = Zygote.gradient(f_alt, xi)[1]
+            @test g_alt ≈ gi rtol = 1e-3 atol = 1e-5
+        end
+
+        # MeanComplianceFun: non-matrix F defer branch, dense/sparse assignment,
+        # approximate errors, and body-force gradient.
+        base = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+        dofs = vec(TopOpt.TopOptProblems.get_surface_dofs(base))
+        F_load = spzeros(ndofs(base.ch.dh), 2)
+        F_load[dofs[1], 1] = 1.0
+        F_load[dofs[end], 2] = 0.5
+        ml = MultiLoad(base, F_load)
+        ms = FEASolver(DirectSolver, ml; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        dest = zeros(4, 2)
+        src = [1.0 2.0; 3.0 4.0; 5.0 6.0; 7.0 8.0]
+        @test TopOpt.Functions._assign_dense!(dest, src) === dest
+        @test dest == src
+        TopOpt.Functions._assign_dense!(dest, sparse(src))
+        @test dest == src
+        @test_throws DimensionMismatch TopOpt.Functions.compute_exact_ec(
+            MeanComplianceFun(ml, ms; method=:exact),
+            fill(0.5, length(ms.vars) + 1),
+            zeros(length(ms.vars)),
+            F_load,
+            2,
+        )
+        mc_approx = MeanComplianceFun(ml, ms; method=:trace, nv=2)
+        mx = fill(0.5, length(ms.vars))
+        mgrad = zeros(length(ms.vars))
+        @test_throws ArgumentError TopOpt.Functions.compute_approx_ec(
+            mc_approx, mx, mgrad, mc_approx.method.F, zeros(2, 0), 2
+        )
+        @test_throws DimensionMismatch TopOpt.Functions.compute_approx_ec(
+            mc_approx,
+            fill(0.5, length(mx) + 1),
+            mgrad,
+            mc_approx.method.F,
+            mc_approx.method.V,
+            2,
+        )
+        @test_throws DimensionMismatch TopOpt.Functions.compute_approx_ec(
+            mc_approx,
+            mx,
+            mgrad,
+            zeros(size(mc_approx.method.F, 1) + 1, 2),
+            mc_approx.method.V,
+            2,
+        )
+        @test_throws DimensionMismatch TopOpt.Functions.compute_approx_ec(
+            mc_approx, mx, mgrad, mc_approx.method.F, zeros(3, 2), 2
+        )
+        bad_ml = MultiLoad(base, nothing)
+        bad_solver = FEASolver(DirectSolver, bad_ml; xmin=0.01)
+        mc_bad = MeanComplianceFun(bad_ml, bad_solver; method=:exact)
+        @test mc_bad.rhs_work isa AbstractMatrix
+        @test_throws ArgumentError mc_bad(
+            PseudoDensities(fill(0.5, length(bad_solver.vars)))
+        )
+        @test_throws DimensionMismatch mc_approx(
+            PseudoDensities(fill(0.5, length(ms.vars) + 1))
+        )
+
+        # Nonzero body-force element loads enter the mean-compliance gradient.
+        ml_bf = MultiLoad(base, F_load)
+        ms_bf = FEASolver(DirectSolver, ml_bf; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        for i in eachindex(ms_bf.elementinfo.fes)
+            fe = copy(ms_bf.elementinfo.fes[i])
+            vals = zeros(length(fe))
+            vals[2:2:end] .= -0.4
+            ms_bf.elementinfo.fes[i] = typeof(fe)(vals)
+        end
+        mc_bf = MeanComplianceFun(ml_bf, ms_bf; method=:exact)
+        f_bf = z -> mc_bf(PseudoDensities(z))
+        x_bf = clamp.(rand(length(ms_bf.vars)), 0.2, 0.9)
+        g_bf = Zygote.gradient(f_bf, x_bf)[1]
+        @test all(isfinite, g_bf)
+        @test any(!iszero, g_bf)
+
+        # Trace estimator constructor validation and dense/SVD paths.
+        Fd = sprandn(6, 4, 0.8)
+        @test_throws ArgumentError TopOpt.Functions.ExactSVDMean(Fd; rtol=0.0)
+        @test_throws ArgumentError TopOpt.Functions.ExactSVDMean(Fd; rtol=NaN)
+        @test_throws ArgumentError TopOpt.Functions.ExactSVDMean(zeros(0, 0))
+        @test_throws ArgumentError TopOpt.Functions.ExactSVDMean(zeros(4, 3))
+        @test_throws DimensionMismatch TopOpt.Functions.TraceEstimationMean(
+            Fd, Fd, true, TopOpt.Functions.hutch_rand!
+        )
+        @test_throws DimensionMismatch TopOpt.Functions.TraceEstimationMean(
+            Fd, zeros(3, 2), true, TopOpt.Functions.hutch_rand!
+        )
+        @test_throws DimensionMismatch TopOpt.Functions.TraceEstimationSVDMean(
+            Fd, zeros(1, 2), true, TopOpt.Functions.hutch_rand!
+        )
+        @test_throws DimensionMismatch TopOpt.Functions.DiagonalEstimation(
+            Fd, zeros(3, 4), 2, true, TopOpt.Functions.hutch_rand!
+        )
+        @test_throws ArgumentError TopOpt.Functions.ExactDiagonal(Fd, -1)
+        @test_throws ArgumentError TopOpt.Functions.ExactSVDDiagonal(Fd, -1)
+        de_dense = TopOpt.Functions.DiagonalEstimation(
+            Matrix(Fd), Matrix(ones(4, 4)), 2, false, TopOpt.Functions.hutch_rand!
+        )
+        @test size(de_dense.V) == (4, 4)
+        @test !de_dense.sample_once
+
+        # ComplianceFun body force helper branches.
+        @test TopOpt.Functions._has_body_force(nothing) == false
+        @test TopOpt.Functions._has_body_force([[0.0, 0.0], [0.0, 0.0]]) == false
+        @test TopOpt.Functions._has_body_force([[0.0, 0.0], [0.0, 1.0]]) == true
+    end
+
+    @testset "Fixed element projector and trace pullback branches" begin
+        black = falses(4)
+        black[1] = true
+        white = falses(4)
+        white[4] = true
+        proj = FixedElementProjectorFun(4, black, white)
+        xfree = [0.2, 0.8]
+        @test proj(xfree) == [1.0, 0.2, 0.8, 0.0]
+        y, pb = ChainRulesCore.rrule(proj, xfree)
+        @test pb(ChainRulesCore.ZeroTangent())[2] isa ChainRulesCore.AbstractZero
+        # Plain vector cotangent and wrapper / property cotangent branches.
+        @test pb(ones(4))[2] == [1.0, 1.0]
+        @test pb(PseudoDensities(ones(4)))[2] == [1.0, 1.0]
+        @test pb((; x=ones(4)))[2] == [1.0, 1.0]
+        @test_throws DimensionMismatch pb(ones(3))
+        xp = PseudoDensities(xfree)
+        _, pbp = ChainRulesCore.rrule(proj, xp)
+        @test pbp(PseudoDensities(ones(4)))[2].x == [1.0, 1.0]
+        @test pbp(ones(4))[2].x == [1.0, 1.0]
+        @test_throws DimensionMismatch TopOpt.Functions._copy_vector_like(
+            [1.0, 2.0], [1.0, 2.0, 3.0]
+        )
+        @test_throws ArgumentError proj([0.5])
+    end
+end
+
+@testset "MeanComplianceFun nonzero element-load consistency" begin
+    problem = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    dofs = vec(TopOpt.TopOptProblems.get_surface_dofs(problem))
+    F = spzeros(Ferrite.ndofs(problem.ch.dh), 2)
+    F[dofs[1], 1] = 1.0
+    F[dofs[end], 2] = 0.5
+    ml = MultiLoad(problem, F)
+    solver = FEASolver(DirectSolver, ml; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+    for i in eachindex(solver.elementinfo.fes)
+        fe = copy(solver.elementinfo.fes[i])
+        vals = zeros(length(fe))
+        vals[2:2:end] .= -0.4
+        solver.elementinfo.fes[i] = typeof(fe)(vals)
+    end
+    mc = MeanComplianceFun(ml, solver; method=:exact)
+    f = z -> mc(PseudoDensities(z))
+    x = clamp.(collect(range(0.2, 0.8; length=length(solver.vars))), 0.2, 0.9)
+    grad = Zygote.gradient(f, x)[1]
+    grad_fd = FiniteDifferences.grad(FiniteDifferences.central_fdm(5, 1), f, x)[1]
+    @test grad ≈ grad_fd rtol = 1e-4 atol = 1e-6
+    @test_throws ArgumentError MeanComplianceFun(ml, solver; method=:exact_svd)(
+        PseudoDensities(x)
+    )
+    @test_throws ArgumentError MeanComplianceFun(ml, solver; method=:trace, nv=1)(
+        PseudoDensities(x)
+    )
+end

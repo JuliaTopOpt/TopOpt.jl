@@ -110,10 +110,10 @@ function _convert_penalty(::Type{T}, p::ProjectedPenaltyFun) where {T}
     return ProjectedPenaltyFun{T,typeof(penalty),typeof(proj)}(penalty, proj)
 end
 function _convert_penalty(::Type{T}, p::AbstractPenalty) where {T}
-    _penalty_scalar_type(p) === T && return p
+    Utilities._penalty_scalar_type(p) === T && return p
     return throw(
         ArgumentError(
-            "FEASolver: cannot convert penalty of type $(typeof(p)) from scalar type $(_penalty_scalar_type(p)) to $T; construct the penalty with scalar type $T.",
+            "FEASolver: cannot convert penalty of type $(typeof(p)) from scalar type $(Utilities._penalty_scalar_type(p)) to $T; construct the penalty with scalar type $T.",
         ),
     )
 end
@@ -199,10 +199,10 @@ function _update_matrix_free_cache!(
         px_i = convert(T, TopOptProblems._element_density(vars[i], penalty, xmin))
         cache.px[i] = px_i
         Ke_bc = bcmatrix(Ke).data
-        if cache.abar[i] isa StaticArray
+        if TMat <: StaticArray
             cache.abar[i] = px_i * Ke_bc
         else
-            cache.abar[i] .= px_i .* Ke_bc
+            copyto!(cache.abar[i], px_i .* Ke_bc)
         end
         for j in 1:m
             dof = cell_dofs[j, i]
@@ -236,7 +236,11 @@ function _build_matrix_free_cache(
     A0 = bcmatrix(first(Kes)).data
     TMat = typeof(A0)
     penalty_t = _convert_penalty(T, penalty)
-    abar = Vector{TMat}(undef, nel)
+    abar = if TMat <: StaticArray
+        Vector{TMat}(undef, nel)
+    else
+        [Matrix{T}(undef, m, m) for _ in 1:nel]
+    end
     px = Vector{T}(undef, nel)
     diag = zeros(T, n)
     vars_t = Vector{T}(undef, length(vars))

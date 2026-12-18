@@ -6,7 +6,8 @@ using TopOpt,
     FiniteDifferences,
     Zygote,
     Statistics,
-    ChainRulesCore
+    ChainRulesCore,
+    Ferrite
 using Nonconvex: Nonconvex
 
 const FDM = FiniteDifferences
@@ -675,4 +676,199 @@ end
     @test_throws ArgumentError BlockComplianceFun(
         problem, solver; method=:approx, sample_method=:not_a_sampler
     )
+end
+
+@testset "BlockComplianceFun branch coverage: dense paths, snapshots, guards" begin
+    nels = (2, 2)
+    base_problem = PointLoadCantilever(nels, (1.0, 1.0), 1.0, 0.3, 1.0)
+    nsc = 2
+    F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nsc)
+    free = TopOpt.TopOptProblems.get_surface_dofs(base_problem)
+    F[free[1], 1] = 1.0
+    F[free[end], 2] = 0.5
+    problem = MultiLoad(base_problem, F)
+    nel = prod(nels)
+    x = fill(0.6, nel)
+
+    @testset "Constructor validation and dense V branch" begin
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        # User-supplied V takes the matrix-validation branch.
+        V = ones(nsc, 2)
+        bc_v = BlockComplianceFun(problem, solver; method=:approx, V=V, nv=2)
+        @test size(bc_v.method.V) == (nsc, 2)
+        @test bc_v.method.V !== V
+        @test all(isfinite, bc_v(PseudoDensities(x)))
+
+        nonmatrix_V = [1.0, 2.0]
+        @test_throws ArgumentError BlockComplianceFun(
+            problem, solver; method=:approx, V=nonmatrix_V
+        )
+        @test_throws DimensionMismatch BlockComplianceFun(
+            problem, solver; method=:approx, V=ones(nsc + 1, 2)
+        )
+        @test_throws DimensionMismatch BlockComplianceFun(
+            problem, solver; method=:approx, V=ones(nsc, 2), nv=3
+        )
+
+        heat = HeatConductionProblem((2, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0)
+        heat_solver = FEASolver(DirectSolver, heat; xmin=0.01)
+        @test_throws ArgumentError BlockComplianceFun(
+            MultiLoad(PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0), F),
+            FEASolver(
+                DirectSolver,
+                HeatConductionProblem((2, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0);
+                xmin=0.01,
+            ),
+        )
+
+        # Evaluation guards and copy semantics.
+        bc = BlockComplianceFun(problem, solver; method=:exact)
+        @test_throws DimensionMismatch bc(PseudoDensities(ones(nel + 1)))
+        out = bc(PseudoDensities(x))
+        out .= -123.0
+        @test bc.val[1] != -123.0
+        @test all(bc.val .> 0)
+        @test !any(iszero, bc.val)
+    end
+
+    @testset "Non-sparse compute branches" begin
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        bc = BlockComplianceFun(problem, solver; method=:exact)
+        ref = bc(PseudoDensities(x))
+        denseF = Matrix(F)
+        Y = zeros(size(F))
+        val = TopOpt.Functions.compute_exact_bc!(bc, denseF, Y)
+        @test val ≈ ref rtol = 1e-10
+        @test val === bc.val
+        @test Y ≈ bc.method.Y
+
+        bc_svd = BlockComplianceFun(problem, solver; method=:exact_svd)
+        ref_svd = bc_svd(PseudoDensities(x))
+        m = bc_svd.method
+        Q = zeros(size(m.US))
+        val_svd = TopOpt.Functions.compute_exact_svd_bc!(
+            bc_svd, Matrix(m.F), Matrix(m.US), m.V, Q
+        )
+        @test val_svd ≈ ref_svd rtol = 1e-8
+
+        bc_approx = BlockComplianceFun(
+            problem, solver; method=:approx, nv=2, sample_method=:hutch
+        )
+        ref_approx = bc_approx(PseudoDensities(x))
+        m = bc_approx.method
+        Y_approx = zeros(size(m.Y))
+        rhs_work = zeros(size(m.Y))
+        val_approx = TopOpt.Functions.compute_approx_bc(
+            bc_approx, Matrix(m.F), m.V, Y_approx, rhs_work
+        )
+        @test length(val_approx) == nsc
+        @test all(isfinite, val_approx)
+
+        # Approximate computation rejects an empty probe matrix.
+        @test_throws ArgumentError TopOpt.Functions.compute_approx_bc(
+            bc_approx, m.F, zeros(nsc, 0), zeros(size(m.F, 1), 0), zeros(size(m.F, 1), 0)
+        )
+    end
+
+    @testset "Snapshot methods copy mutable buffers" begin
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        bc_exact = BlockComplianceFun(problem, solver; method=:exact)
+        bc_exact(PseudoDensities(x))
+        snap = TopOpt.Functions.snapshot_compliance_method(bc_exact.method)
+        @test snap isa TopOpt.Functions.ExactDiagonal
+        original_Y = copy(bc_exact.method.Y)
+        @test snap.Y == original_Y
+        @test snap.Y !== bc_exact.method.Y
+        bc_exact.method.Y .= -9.0
+        @test snap.Y == original_Y
+
+        bc_svd = BlockComplianceFun(problem, solver; method=:exact_svd)
+        bc_svd(PseudoDensities(x))
+        snap_svd = TopOpt.Functions.snapshot_compliance_method(bc_svd.method)
+        @test snap_svd isa TopOpt.Functions.ExactSVDDiagonal
+        @test snap_svd.Q == bc_svd.method.Q
+        @test snap_svd.Q !== bc_svd.method.Q
+        bc_svd.method.Q .= -9.0
+        @test !any(==(-9.0), snap_svd.Q)
+
+        bc_approx = BlockComplianceFun(problem, solver; method=:approx, nv=2)
+        bc_approx(PseudoDensities(x))
+        snap_approx = TopOpt.Functions.snapshot_compliance_method(bc_approx.method)
+        @test snap_approx isa TopOpt.Functions.DiagonalEstimation
+        @test snap_approx.V == bc_approx.method.V
+        @test snap_approx.V !== bc_approx.method.V
+        @test snap_approx.Y == bc_approx.method.Y
+        @test snap_approx.Y !== bc_approx.method.Y
+        bc_approx.method.V .= -9.0
+        bc_approx.method.Y .= -9.0
+        @test !any(==(-9.0), snap_approx.V)
+        @test !any(==(-9.0), snap_approx.Y)
+    end
+
+    @testset "Wrapper dispatch and zero-weight / guard branches" begin
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        bc = BlockComplianceFun(problem, solver; method=:exact)
+        ref = bc(PseudoDensities(x))
+        @test TopOpt.Functions.compute_block_compliance(bc, bc.method) == ref
+        @test TopOpt.Functions.compute_exact_bc(bc, bc.method.F, bc.method.Y) == ref
+
+        # Direct rrule guard branches.
+        pd = PseudoDensities(x)
+        val, pb = ChainRulesCore.rrule(bc, pd)
+        @test pb(ChainRulesCore.ZeroTangent()) ==
+            (ChainRulesCore.NoTangent(), ChainRulesCore.ZeroTangent())
+        @test_throws DimensionMismatch pb([1.0])
+        # Zero weights skip element energy terms in ExactDiagonal jtvp.
+        tangent_zero = pb([0.0, 0.0])[2]
+        @test all(iszero, tangent_zero.x)
+        # Four-argument compute_jtvp! wrapper uses the solver state.
+        out = zeros(nel)
+        Δw = [0.3, -0.2]
+        TopOpt.Functions.compute_jtvp!_bc(out, bc, bc.method, Δw)
+        @test out ≈ pb(Δw)[2].x rtol = 1e-8
+
+        bc_svd = BlockComplianceFun(problem, solver; method=:exact_svd)
+        val_svd, pb_svd = ChainRulesCore.rrule(bc_svd, pd)
+        tangent_svd = pb_svd([0.0, 1.0])[2]
+        @test all(isfinite, tangent_svd.x)
+        @test all(iszero, pb_svd([0.0, 0.0])[2].x)
+
+        # Empty probe matrix pullback guard for DiagonalEstimation.
+        bc_approx = BlockComplianceFun(problem, solver; method=:approx, nv=2)
+        m = bc_approx.method
+        empty_method = TopOpt.Functions.DiagonalEstimation(
+            m.F,
+            zeros(nsc, 0),
+            zeros(size(m.F, 1), 0),
+            zeros(size(m.F, 1), 0),
+            zeros(size(m.F, 1), 0),
+            zeros(nsc, 0),
+            true,
+            TopOpt.Functions.hutch_rand!,
+        )
+        @test_throws ArgumentError TopOpt.Functions.compute_jtvp!_bc(
+            zeros(nel), bc_approx, empty_method, ones(nsc)
+        )
+    end
+
+    @testset "Approximate pullback through CGAssembly solver" begin
+        solver_cg = FEASolver(
+            CGAssemblySolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0), abstol=1e-9
+        )
+        bc_cg = BlockComplianceFun(problem, solver_cg; method=:approx, nv=2)
+        pd = PseudoDensities(x)
+        val, pb = ChainRulesCore.rrule(bc_cg, pd)
+        @test length(val) == nsc
+        tangent = pb([0.4, 0.7])[2]
+        @test length(tangent.x) == nel
+        @test all(isfinite, tangent.x)
+        # Compare the explicit jtvp to finite differences of the weighted sum.
+        h = 1e-6
+        w = [0.4, 0.7]
+        f = z -> sum(w .* bc_cg(PseudoDensities(z)))
+        fd = [
+            (f(x .+ h .* (1:nel .== i)) - f(x .- h .* (1:nel .== i))) / (2h) for i in 1:nel
+        ]
+        @test tangent.x ≈ fd rtol = 1e-4 atol = 1e-6
+    end
 end

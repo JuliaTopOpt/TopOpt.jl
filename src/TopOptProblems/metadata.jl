@@ -223,6 +223,11 @@ Returns
 - A `ndofspernode x nnodes` Matrix that maps `[localdofidx, node_idx]` into dof indices
 """
 function get_node_dofs(dh::DofHandler)
+    length(dh.subdofhandlers) == 1 || throw(
+        ArgumentError(
+            "get_node_dofs supports a DofHandler with exactly one SubDofHandler; got $(length(dh.subdofhandlers)).",
+        ),
+    )
     return get_node_dofs(dh, get_cell_dofs_matrix(dh))
 end
 

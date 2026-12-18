@@ -62,6 +62,7 @@ SinhPenaltyFun(p::Real) = SinhPenaltyFun{typeof(float(p))}(p)
 function Base.setproperty!(R::SinhPenaltyFun{T}, f::Symbol, v) where {T}
     if f === :p
         pt = convert(T, v)
+        iszero(pt) && throw(ArgumentError("SinhPenaltyFun: p must be nonzero, got $v."))
         setfield!(R, :p, pt)
         setfield!(R, :inv_sinh_p, inv(sinh(pt)))
     elseif f === :inv_sinh_p

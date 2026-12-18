@@ -54,17 +54,29 @@ function (cf::DensityFilterFun)(x::PseudoDensities{I,P}) where {I,P}
     return PseudoDensities{I,P,true}(out)
 end
 
-function gradient!(out::AbstractVector, f::DensityFilterFun, dy::AbstractVector)
-    length(out) == size(f.jacobian, 2) || throw(
+function gradient!(out::AbstractVecOrMat, f::DensityFilterFun, dy::AbstractVecOrMat)
+    ndims(out) == ndims(dy) || throw(
         DimensionMismatch(
-            "DensityFilterFun gradient!: out has length $(length(out)), expected $(size(f.jacobian, 2)).",
+            "DensityFilterFun gradient!: out and dy must have the same number of dimensions.",
         ),
     )
-    length(dy) == size(f.jacobian, 1) || throw(
+    size(out, 1) == size(f.jacobian, 2) || throw(
         DimensionMismatch(
-            "DensityFilterFun gradient!: dy has length $(length(dy)), expected $(size(f.jacobian, 1)).",
+            "DensityFilterFun gradient!: out has first dimension $(size(out, 1)), expected $(size(f.jacobian, 2)).",
         ),
     )
+    size(dy, 1) == size(f.jacobian, 1) || throw(
+        DimensionMismatch(
+            "DensityFilterFun gradient!: dy has first dimension $(size(dy, 1)), expected $(size(f.jacobian, 1)).",
+        ),
+    )
+    for d in 2:ndims(out)
+        size(out, d) == size(dy, d) || throw(
+            DimensionMismatch(
+                "DensityFilterFun gradient!: trailing dimensions of out $(size(out)[2:end]) and dy $(size(dy)[2:end]) must match.",
+            ),
+        )
+    end
     mul!(out, adjoint(f.jacobian), dy)
     return out
 end

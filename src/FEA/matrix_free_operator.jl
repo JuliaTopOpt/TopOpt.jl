@@ -105,19 +105,16 @@ function _make_matrix_free_operator(
     penalty,
     conv,
 ) where {dim,T}
+    penalty isa AbstractPenalty || throw(
+        ArgumentError(
+            "MatrixFreeOperator: penalty must be an AbstractPenalty, got $(typeof(penalty)).",
+        ),
+    )
+    penalty_t = _convert_penalty(T, penalty)
     cache = if xes isa MatrixFreeElementCache
-        _ensure_operator_cache!(xes, elementinfo, vars, penalty, xmin, fixed_dofs)
+        _ensure_operator_cache!(xes, elementinfo, vars, penalty_t, xmin, fixed_dofs)
     else
-        _build_matrix_free_cache(elementinfo, vars, penalty, xmin, fixed_dofs)
-    end
-    penalty_t = if penalty isa AbstractPenalty
-        _convert_penalty(T, penalty)
-    else
-        throw(
-            ArgumentError(
-                "MatrixFreeOperator: penalty must be an AbstractPenalty, got $(typeof(penalty)).",
-            ),
-        )
+        _build_matrix_free_cache(elementinfo, vars, penalty_t, xmin, fixed_dofs)
     end
     return MatrixFreeOperator{
         typeof(conv),

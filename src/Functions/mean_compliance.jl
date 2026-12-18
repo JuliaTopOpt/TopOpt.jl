@@ -187,6 +187,25 @@ function compute_mean_compliance(ec::MeanComplianceFun, ax::TraceEstimationSVDMe
     return compute_approx_ec(ec, x, grad, ax.US, ax.V, ax.n)
 end
 
+function _body_load_vector(solver, x_vec)
+    elementinfo = solver.elementinfo
+    fes = elementinfo.fes
+    T = eltype(solver.u)
+    body = zeros(T, length(solver.u))
+    _has_body_force(fes) || return body
+    cell_dofs = elementinfo.metadata.cell_dofs
+    penalty = getpenalty(solver)
+    xmin = solver.xmin
+    for i in axes(cell_dofs, 2)
+        ρe, _ = get_ρ_dρ(x_vec[i], penalty, xmin)
+        fe = fes[i]
+        for a in axes(fe, 1)
+            body[cell_dofs[a, i]] += ρe * fe[a]
+        end
+    end
+    return body
+end
+
 function compute_exact_ec(ec, x, grad, F, n)
     F isa AbstractMatrix || throw(
         ArgumentError(
@@ -208,15 +227,35 @@ function compute_exact_ec(ec, x, grad, F, n)
             "compute_exact_ec: load matrix has $(size(F, 1)) rows, expected $(size(rhs_work, 1)) DOFs.",
         ),
     )
-    prepared = if ec.method isa ExactMean
-        F === ec.method.F
-    elseif ec.method isa ExactSVDMean
-        F === ec.method.US
-    else
-        false
+    has_body_force = ec.compliance.has_body_force || _has_body_force(solver.elementinfo.fes)
+    if has_body_force && ec.method isa ExactSVDMean
+        throw(
+            ArgumentError(
+                "ExactSVDMean does not support nonzero element loads; use method=:exact or zero the element loads.",
+            ),
+        )
     end
-    prepared || _assign_dense!(rhs_work, F)
-    solver(; rhs=rhs_work, lhs=Y, assemble_f=false)
+    if has_body_force
+        _assign_dense!(rhs_work, F)
+        body = _body_load_vector(solver, x_vec)
+        rhs_solve = similar(rhs_work)
+        for col in axes(rhs_solve, 2)
+            for row in axes(rhs_solve, 1)
+                rhs_solve[row, col] = rhs_work[row, col] + body[row]
+            end
+        end
+        solver(; rhs=rhs_solve, lhs=Y, assemble_f=false)
+    else
+        prepared = if ec.method isa ExactMean
+            F === ec.method.F
+        elseif ec.method isa ExactSVDMean
+            F === ec.method.US
+        else
+            false
+        end
+        prepared || _assign_dense!(rhs_work, F)
+        solver(; rhs=rhs_work, lhs=Y, assemble_f=false)
+    end
     return _mean_from_solutions!(ec, Y, n, x_vec, grad)
 end
 
@@ -234,6 +273,13 @@ function compute_approx_ec(ec, x, grad, F, V, n)
             "compute_approx_ec: expected $(length(solver.vars)) design variables, got $(length(x_vec)).",
         ),
     )
+    if ec.compliance.has_body_force || _has_body_force(solver.elementinfo.fes)
+        throw(
+            ArgumentError(
+                "Approximate mean-compliance estimators do not support nonzero element loads; use method=:exact or zero the element loads.",
+            ),
+        )
+    end
     copyto!(solver.vars, x_vec)
     ec.method.sample_once || ec.method.sample_method(V)
     rhs_work, Y = _mean_workspaces(ec, nv)

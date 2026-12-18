@@ -1,12 +1,3 @@
-"""
-    apply_boundary_with_zerodiag!(Kσ, ch)
-
-Apply boundary condition to a matrix. Zero-out the corresponding [i,:] and [:,j] with
-i, j ∈ ch.prescribed_dofs.
-
-This function is typically used with the stress stiffness matrix `Kσ`. More info about this can be found at: 
-https://github.com/JuliaTopOpt/TopOpt.jl/wiki/Applying-boundary-conditions-to-the-stress-stiffness-matrix
-"""
 function _base_matrix(K::Symmetric)
     return K.data
 end
@@ -47,6 +38,15 @@ function _zero_diagonal!(K, ch)
     return K
 end
 
+"""
+    apply_boundary_with_zerodiag!(Kσ, ch)
+
+Apply boundary condition to a matrix. Zero-out the corresponding [i,:] and [:,j] with
+i, j ∈ ch.prescribed_dofs.
+
+This function is typically used with the stress stiffness matrix `Kσ`. More info about this can be found at:
+https://github.com/JuliaTopOpt/TopOpt.jl/wiki/Applying-boundary-conditions-to-the-stress-stiffness-matrix
+"""
 function apply_boundary_with_zerodiag!(Kσ, ch)
     Ferrite.apply!(Kσ, ch)
     return _zero_diagonal!(Kσ, ch)
