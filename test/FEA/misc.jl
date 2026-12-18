@@ -621,7 +621,7 @@ end
         solver_mf()
 
         # Get free DOF values
-        free_dofs = solver_asm.free_dofs
+        free_dofs = solver_mf.free_dofs
         u = solver_asm.u
 
         # Extract K for free DOFs
@@ -656,7 +656,7 @@ end
         mul!(y_mf, operator, u)
 
         # Results should be approximately equal
-        @test_broken isapprox(y_mf, y_expected; rtol=1e-3)
+        @test isapprox(y_mf, y_expected; rtol=1e-3)
     end
 end
 

@@ -6,7 +6,8 @@ function matrix_free_apply2f!(
     problem::AbstractTopOptProblem,
     penalty,
     xmin,
-    applyzero::Bool=false,
+    applyzero::Bool=false;
+    px=nothing,
 ) where {dim,T}
     @unpack Kes, metadata = elementinfo
     @unpack dof_cells, cell_dofs = metadata
@@ -27,7 +28,8 @@ function matrix_free_apply2f!(
         xmin,
         penalty,
         vars,
-        M,
+        M;
+        px=px,
     )
 
     return nothing
@@ -44,36 +46,88 @@ function update_f!(
     xmin,
     penalty,
     vars,
-    M,
+    M;
+    px=nothing,
 ) where {T}
+    Base.require_one_based_indexing(f)
     length(values) == length(prescribed_dofs) || throw(
         DimensionMismatch(
             "update_f!: values has length $(length(values)) but prescribed_dofs has length $(length(prescribed_dofs)).",
         ),
     )
-    # `values` is indexed per prescribed DOF while `Kes` is indexed per cell;
-    # all cells share the same number of local DOFs, so the local size comes
-    # from the first cell's matrix.
-    m = size(first(Kes), 1)
-    # Accumulate the inhomogeneous lift into all rows first, then overwrite the
-    # prescribed rows; this matches Ferrite's `apply!` even when several
-    # prescribed DOFs share a cell.
-    if !applyzero
+    length(dof_cells.offsets) == length(f) + 1 || throw(
+        DimensionMismatch(
+            "update_f!: dof_cells describes $(length(dof_cells.offsets) - 1) DOFs but f has length $(length(f)).",
+        ),
+    )
+    dof_cells.offsets[1] == 1 || throw(
+        ArgumentError(
+            "update_f!: dof_cells.offsets must be one-based (got first offset $(dof_cells.offsets[1])).",
+        ),
+    )
+    for d in prescribed_dofs
+        1 <= d <= length(f) || throw(BoundsError(f, d))
+    end
+    if isempty(Kes)
+        if !applyzero && any(x -> !iszero(x), values)
+            throw(
+                ArgumentError(
+                    "update_f!: cannot apply an inhomogeneous boundary lift with no element matrices.",
+                ),
+            )
+        end
         for ind in eachindex(values)
             d = prescribed_dofs[ind]
-            v = values[ind]
-            v == 0 && continue
-            r = dof_cells.offsets[d]:(dof_cells.offsets[d + 1] - 1)
-            for idx in r
-                (i, j) = dof_cells.values[idx]
-                if PENALTY_BEFORE_INTERPOLATION
-                    px = density(penalty(vars[i]), xmin)
-                else
-                    px = penalty(density(vars[i], xmin))
-                end
-                Ke = rawmatrix(Kes[i])
+            f[d] = applyzero ? zero(T) : M * values[ind]
+        end
+        return nothing
+    end
+    m = size(first(Kes), 1)
+    size(cell_dofs) == (m, length(Kes)) || throw(
+        DimensionMismatch(
+            "update_f!: cell_dofs has size $(size(cell_dofs)); expected ($m, $(length(Kes))).",
+        ),
+    )
+    px_values = if px === nothing
+        values_px = Vector{T}(undef, length(Kes))
+        for i in eachindex(Kes)
+            values_px[i] = convert(T, TopOptProblems._element_density(vars[i], penalty, xmin))
+        end
+        values_px
+    else
+        length(px) == length(Kes) || throw(
+            DimensionMismatch(
+                "update_f!: px has length $(length(px)); expected $(length(Kes))."
+            ),
+        )
+        px
+    end
+
+    # Accumulate the inhomogeneous lift into all free rows first, then overwrite
+    # prescribed rows; this matches Ferrite's `apply!` even when several
+    # prescribed DOFs share a cell.
+    if !applyzero && any(x -> !iszero(x), values)
+        bc_values = zeros(T, length(f))
+        for ind in eachindex(values)
+            bc_values[prescribed_dofs[ind]] = convert(T, values[ind])
+        end
+        for cellidx in eachindex(Kes)
+            Ke = rawmatrix(Kes[cellidx])
+            size(Ke, 1) == m && size(Ke, 2) == m || throw(
+                DimensionMismatch(
+                    "update_f!: element $cellidx has matrix size $(size(Ke)); expected ($m, $m).",
+                ),
+            )
+            p = convert(T, px_values[cellidx])
+            for j in 1:m
+                dof_j = cell_dofs[j, cellidx]
+                1 <= dof_j <= length(f) || throw(BoundsError(f, dof_j))
+                v = bc_values[dof_j]
+                iszero(v) && continue
                 for row in 1:m
-                    f[cell_dofs[row, i]] -= px * v * Ke[row, j]
+                    dof_row = cell_dofs[row, cellidx]
+                    1 <= dof_row <= length(f) || throw(BoundsError(f, dof_row))
+                    f[dof_row] -= p * v * Ke[row, j]
                 end
             end
         end

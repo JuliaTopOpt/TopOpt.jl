@@ -244,8 +244,6 @@ using Ferrite
     @testset "Different element matrix types" begin
         problem = create_simple_problem()
 
-        # Only test :Static and :MMatrix which are fully supported
-        # :Matrix type requires special handling in ElementFEAInfo
         for mat_type in [:Static, :MMatrix]
             elementinfo = ElementFEAInfo(problem, 2, Val{mat_type})
             ncells = getncells(problem.ch.dh.grid)
@@ -255,14 +253,11 @@ using Ferrite
             @test globalinfo isa GlobalFEAInfo
         end
 
-        # Skip :Matrix test as it's not fully supported
-        @test_skip begin
-            elementinfo = ElementFEAInfo(problem, 2, Val{:Matrix})
-            ncells = getncells(problem.ch.dh.grid)
-            vars = ones(Float64, ncells)
-            globalinfo = assemble(problem, elementinfo, vars, PowerPenaltyFun(3.0), 0.001)
-            @test globalinfo isa GlobalFEAInfo
-        end
+        elementinfo = ElementFEAInfo(problem, 2, Val{:Matrix})
+        ncells = getncells(problem.ch.dh.grid)
+        vars = ones(Float64, ncells)
+        globalinfo = assemble(problem, elementinfo, vars, PowerPenaltyFun(3.0), 0.001)
+        @test globalinfo isa GlobalFEAInfo
     end
 
     # ============================================

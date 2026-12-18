@@ -1,6 +1,6 @@
 using TopOpt, Test, LinearAlgebra, StaticArrays, SparseArrays, Ferrite
 using TopOpt.FEA: default_quad_order
-using TopOpt.TopOptProblems: getcloaddict
+using TopOpt.TopOptProblems: getcloaddict, rawmatrix
 using TopOpt.TrussTopOptProblems:
     PointLoadCantileverTruss,
     TrussGrid,
@@ -152,4 +152,61 @@ end
     bad_dim = replace(geo3d, "1 0 0 0\n2 0 0 1.0d0" => "1 0 0\n2 0 1.0d0")
     @test_throws DimensionMismatch load_truss_geo(IOBuffer(bad_dim))
     @test_throws ArgumentError load_truss_geo(IOBuffer("name\n"))
+end
+
+@testset "Truss closed-form element matrices and volumes" begin
+    problem = PointLoadCantileverTruss((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, problem)
+    ei = solver.elementinfo
+    grid = problem.truss_grid.grid
+    @test length(ei.cellvolumes) == length(grid.cells)
+    for e in eachindex(grid.cells)
+        nodes = grid.cells[e].nodes
+        x1 = grid.nodes[nodes[1]].x
+        x2 = grid.nodes[nodes[2]].x
+        L = norm(x2 - x1)
+        A = problem.truss_grid.crosssecs[e].A
+        E = problem.materials[e].E
+        @test ei.cellvolumes[e] ≈ L * A
+        d = (x2 - x1) / L
+        Ke_ref = zeros(4, 4)
+        c = E * A / L
+        for j in 1:2, i in 1:2
+            q = c * d[i] * d[j]
+            Ke_ref[i, j] += q
+            Ke_ref[i + 2, j + 2] += q
+            Ke_ref[i, j + 2] -= q
+            Ke_ref[i + 2, j] -= q
+        end
+        @test rawmatrix(ei.Kes[e]) ≈ Ke_ref
+    end
+    solver.vars .= 1.0
+    solver()
+    @test all(isfinite, solver.u)
+end
+
+@testset "Truss material/cross-section views avoid fresh copies" begin
+    nodes = Matrix{Float64}([0.0 1.0; 0.0 0.0])
+    elems = Matrix{Int}([1 1; 2 2])
+    A = [TrussFEACrossSec(1.0), TrussFEACrossSec(2.0)]
+    g = TrussGrid(nodes, elems; crosssecs=A)
+    loads = Dict(2 => SVector(0.0, -1.0))
+    fixities = Dict(1 => SVector(true, true))
+    prob = TrussProblem(
+        Dict(1 => SVector(0.0, 0.0), 2 => SVector(1.0, 0.0)),
+        Dict(1 => (1, 2), 2 => (1, 2)),
+        loads,
+        fixities,
+        [TrussFEAMaterial(2.0, 0.3), TrussFEAMaterial(3.0, 0.3)],
+        A,
+    )
+    Es = TopOpt.TopOptProblems.getE(prob)
+    νs = TopOpt.TopOptProblems.getν(prob)
+    As = TopOpt.TrussTopOptProblems.getA(prob)
+    @test Es == [2.0, 3.0]
+    @test νs == [0.3, 0.3]
+    @test As == [1.0, 2.0]
+    @test !(Es isa Vector)
+    @test !(νs isa Vector)
+    @test !(As isa Vector)
 end

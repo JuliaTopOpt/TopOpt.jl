@@ -43,31 +43,42 @@ end
 function MultiLoad(problem::StiffnessTopOptProblem, N::Int, load_rules::Vector{<:Pair})
     N >= 1 || throw(ArgumentError("MultiLoad: N must be a positive integer, got $N."))
     T = floattype(problem)
-    I = Int[]
-    J = Int[]
-    V = T[]
-    for (pos, f) in load_rules
+    rule_dofs = Vector{Vector{Int}}(undef, length(load_rules))
+    total = 0
+    for (idx, (pos, _)) in enumerate(load_rules)
         dofs = find_nearest_dofs(problem, pos)
+        rule_dofs[idx] = dofs
+        total += N * length(dofs)
+    end
+    I = Vector{Int}(undef, total)
+    J = Vector{Int}(undef, total)
+    V = Vector{T}(undef, total)
+    pos = 0
+    for (idx, (rule_pos, f)) in enumerate(load_rules)
+        dofs = rule_dofs[idx]
         for i in 1:N
             load = f()
             load isa AbstractVector || throw(
                 ArgumentError(
-                    "MultiLoad: load sampler for position $pos must return a vector with one entry per DOF (got $(typeof(load))).",
+                    "MultiLoad: load sampler for position $rule_pos must return a vector with one entry per DOF (got $(typeof(load))).",
                 ),
             )
             length(load) == length(dofs) || throw(
                 DimensionMismatch(
-                    "MultiLoad: load sampler for position $pos returned length $(length(load)); expected $(length(dofs)).",
+                    "MultiLoad: load sampler for position $rule_pos returned length $(length(load)); expected $(length(dofs)).",
                 ),
             )
             all(isfinite, load) || throw(
                 ArgumentError(
-                    "MultiLoad: load sampler for position $pos returned a non-finite value.",
+                    "MultiLoad: load sampler for position $rule_pos returned a non-finite value.",
                 ),
             )
-            append!(I, dofs)
-            push!(J, fill(i, length(dofs))...)
-            append!(V, load)
+            for j in eachindex(dofs)
+                pos += 1
+                I[pos] = dofs[j]
+                J[pos] = i
+                V[pos] = load[j]
+            end
         end
     end
     F = sparse(I, J, V, ndofs(problem.ch.dh), N)
@@ -95,9 +106,12 @@ function find_nearest_dofs(problem::StiffnessTopOptProblem, p)
     for (i, n) in enumerate(grid.nodes)
         dofs = @view node_dofs[:, i]
         all(d -> d ∉ prescribed, dofs) || continue
-        dist = norm(collect(n.x) .- collect(p))
-        if dist < shortest
-            shortest = dist
+        dist2 = zero(Float64)
+        for d in 1:dim
+            dist2 += abs2(Float64(n.x[d]) - Float64(p[d]))
+        end
+        if dist2 < shortest
+            shortest = dist2
             closest = i
         end
     end
@@ -161,7 +175,7 @@ function get_surface_dofs(problem::StiffnessTopOptProblem)
         for (cellind, faceind) in facets
             cell = getcells(grid, cellind)
             face = Ferrite.facets(cell)[faceind]
-            append!(surface_node_inds, collect(face))
+            append!(surface_node_inds, face)
         end
     end
     unique!(surface_node_inds)
@@ -211,10 +225,6 @@ function generate_random_loads(
         ),
     )
 
-    node_indices = [
-        (n_dofs_per_node * (i - 1) + 1):(n_dofs_per_node * i) for i in 1:n_surface_nodes
-    ]
-
     sample_direction = if direction === random_direction
         () -> random_direction(dim)
     else
@@ -228,32 +238,29 @@ function generate_random_loads(
             v
         end
     end
-    loadrule =
-        () -> begin
-            load = sample_direction() .* rand(scalar)
-            length(load) == n_dofs_per_node || throw(
-                DimensionMismatch(
-                    "generate_random_loads: sampled load has length $(length(load)); expected $n_dofs_per_node.",
-                ),
-            )
-            all(isfinite, load) || throw(
-                ArgumentError("generate_random_loads: sampled a non-finite load value."),
-            )
-            load
-        end
-
     T = floattype(problem)
-    FI = Int[]
-    FJ = Int[]
-    FV = T[]
+    total = N * n_dofs_per_node
+    FI = Vector{Int}(undef, total)
+    FJ = Vector{Int}(undef, total)
+    FV = Vector{T}(undef, total)
     selected_nodes = rand(1:n_surface_nodes, N)
+    pos = 0
     for i in 1:N
-        load = loadrule()
-        idx_range = node_indices[selected_nodes[i]]
-        dofs = surface_dofs[idx_range]
-        append!(FI, dofs)
-        append!(FJ, fill(i, length(dofs)))
-        append!(FV, load)
+        load = sample_direction() .* rand(scalar)
+        length(load) == n_dofs_per_node || throw(
+            DimensionMismatch(
+                "generate_random_loads: sampled load has length $(length(load)); expected $n_dofs_per_node.",
+            ),
+        )
+        all(isfinite, load) ||
+            throw(ArgumentError("generate_random_loads: sampled a non-finite load value."))
+        base = (selected_nodes[i] - 1) * n_dofs_per_node
+        for j in 1:n_dofs_per_node
+            pos += 1
+            FI[pos] = surface_dofs[base + j]
+            FJ[pos] = i
+            FV[pos] = load[j]
+        end
     end
     return sparse(FI, FJ, FV, ndofs(problem.ch.dh), N)
 end

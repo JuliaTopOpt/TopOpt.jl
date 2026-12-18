@@ -1,9 +1,9 @@
 using ..TopOpt: ElementMatrix
-using ..TopOpt.TopOptProblems: make_cload, convert
+using ..TopOpt.TopOptProblems: make_cload, convert, _add_cload!
 import ..TopOpt: ElementFEAInfo
 
 """
-    ElementFEAInfo(sp, quad_order=2, ::Type{Val{mat_type}}=Val{:Static}) where {mat_type}
+    ElementFEAInfo(sp, quad_order=1, ::Type{Val{mat_type}}=Val{:Static}) where {mat_type}
 
 Constructs an instance of `ElementFEAInfo` from a stiffness **truss** problem `sp` using a Gaussian quadrature order of `quad_order`. The element matrix and vector types will be:
 1. `SMatrix` and `SVector` if `mat_type` is `:SMatrix` or `:Static`, the default,
@@ -15,8 +15,12 @@ The static matrices and vectors are more performant and GPU-compatible therefore
 function ElementFEAInfo(
     sp::TrussProblem, quad_order=1, (::Type{Val{mat_type}})=Val{:Static}
 ) where {mat_type}
+    T = TopOpt.TopOptProblems.floattype(sp)
+    cellvolumes = Vector{T}(undef, getncells(sp.ch.dh.grid))
     # weights: self-weight element load vectors, all zeros now
-    Kes, weights, cellvalues, facevalues = make_Kes_and_fes(sp, quad_order, Val{mat_type})
+    Kes, weights, cellvalues, facevalues = make_Kes_and_fes(
+        sp, quad_order, Val{mat_type}; cellvolumes=cellvolumes
+    )
     element_Kes = convert(
         Vector{<:ElementMatrix},
         Kes;
@@ -24,13 +28,8 @@ function ElementFEAInfo(
         dof_cells=sp.metadata.dof_cells,
     )
 
-    # * concentrated load
-    # ? why convert a sparse vector back to a Vector?
-    fixedload = Vector(make_cload(sp))
-    # * distributed load (if any)
-    # assemble_f!(fixedload, sp, dloads)
-
-    cellvolumes = get_cell_volumes(sp, cellvalues)
+    fixedload = zeros(T, ndofs(sp.ch.dh))
+    _add_cload!(fixedload, sp)
     cells = sp.ch.dh.grid.cells
     return ElementFEAInfo{
         TopOpt.TopOptProblems.getdim(sp),TopOpt.TopOptProblems.floattype(sp)

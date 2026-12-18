@@ -1,6 +1,17 @@
 using TopOpt, Test, LinearAlgebra, Ferrite
 using TopOpt.TopOptProblems:
-    LGrid, get_node_dofs, getcloaddict, make_cload, getdim, floattype
+    LGrid,
+    TieBeamGrid,
+    RectilinearTopology,
+    ElementFEAInfo,
+    assemble,
+    buckling,
+    get_node_dofs,
+    getcloaddict,
+    make_cload,
+    getdim,
+    floattype
+using TopOpt.FEA: default_quad_order, _matrix_free_operator
 
 @testset "PseudoDensities broadcasting and indexing" begin
     x = PseudoDensities([1, 2, 3])
@@ -142,4 +153,88 @@ end
         problem, Float32.(u), elementinfo.cellvalues, vars, PowerPenaltyFun(1.0), 1e-3
     )
     @test eltype(first(Kσs32)) == Float64
+end
+
+@testset "PseudoDensities IndexStyle and single-allocation similar" begin
+    p = PseudoDensities(ones(2, 3))
+    @test Base.IndexStyle(typeof(p)) === Base.IndexStyle(Matrix{Float64})
+    @test Base.IndexStyle(typeof(PseudoDensities(view(ones(4), 1:2)))) ===
+        Base.IndexStyle(typeof(view(ones(4), 1:2)))
+    s = similar(typeof(p), Float32, (3, 4))
+    @test s isa PseudoDensities{false,false,false,Float32,2}
+    @test size(s) == (3, 4)
+    @test eltype(s) == Float32
+end
+
+@testset "RectilinearTopology preserves Float32 eltype" begin
+    p32 = PointLoadCantilever((4, 2), (1.0f0, 1.0f0), 1.0f0, 0.3f0, 1.0f0)
+    topo = RectilinearTopology(p32)
+    @test eltype(topo) == Float32
+    @test size(topo) == (2, 4)
+    custom = Float32.(collect(1:getncells(p32)))
+    mapped = RectilinearTopology(p32, custom)
+    @test eltype(mapped) == Float32
+    p64 = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    @test mapped == RectilinearTopology(p64, Float64.(custom))
+end
+
+@testset "Default quadrature orders" begin
+    @test default_quad_order(PointLoadCantilever((2, 2), (1.0, 1.0))) == 2
+    @test default_quad_order(PointLoadCantilever((2, 2, 2), (1.0, 1.0, 1.0))) == 2
+    @test default_quad_order(
+        PointLoadCantilever((2, 2), (1.0, 1.0); celltype=:Quadratic)
+    ) == 3
+end
+
+@testset "Element matrix dynamic fallback and BigFloat support" begin
+    problem = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    ei = ElementFEAInfo(problem, 2, Val{:Matrix})
+    @test ei.Kes[1].data.matrix isa Matrix{Float64}
+    gi = assemble(problem, ei, ones(4), PowerPenaltyFun(3.0), 0.001)
+    @test all(isfinite, gi.f)
+
+    heat = HeatConductionProblem((2, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0)
+    eih = ElementFEAInfo(heat, 2, Val{:Matrix})
+    @test eih.Kes[1].data.matrix isa Matrix{Float64}
+
+    hb = HeatConductionProblem(
+        (2, 2),
+        (BigFloat(1), BigFloat(1)),
+        BigFloat(1);
+        Tleft=BigFloat(0),
+        Tright=BigFloat(0),
+    )
+    eib = ElementFEAInfo(hb, 2, Val{:Static})
+    @test eltype(eib.Kes[1].data.matrix) == BigFloat
+    @test eltype(eib.cellvolumes) == BigFloat
+
+    pb = PointLoadCantilever(
+        (2, 2), (BigFloat(1), BigFloat(1)), BigFloat(1), BigFloat(0.3), BigFloat(1)
+    )
+    eip = ElementFEAInfo(pb, 2, Val{:Static})
+    @test eltype(eip.Kes[1].data.matrix) == BigFloat
+end
+
+@testset "Buckling uses cached QR factorization" begin
+    problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
+    solver = FEASolver(DirectSolver, problem; qr=true)
+    solver.vars .= 1.0
+    solver()
+    @test solver.globalinfo.qrK !== nothing
+    @test solver.globalinfo.cholK === nothing
+    vars = ones(getncells(problem))
+    K, Kσ = buckling(problem, solver.globalinfo, elementinfo, vars)
+    K2, Kσ2 = buckling(problem, solver.globalinfo, elementinfo, vars; u=solver.u)
+    @test K === solver.globalinfo.K
+    @test K2 === K
+    @test Kσ ≈ Kσ2
+end
+
+@testset "Grid arithmetic preserves Float32" begin
+    grid = LGrid(Float32; upperslab=4, lowerslab=4, length=8, height=8)
+    @test eltype(grid.nodes[1].x) == Float32
+    @test all(node -> eltype(node.x) == Float32, grid.nodes)
+    tb = TieBeamGrid(Float32)
+    @test all(node -> eltype(node.x) == Float32, tb.nodes)
 end

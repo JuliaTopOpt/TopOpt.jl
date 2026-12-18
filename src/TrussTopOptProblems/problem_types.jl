@@ -39,9 +39,25 @@ end
 gettrussgrid(sp::TrussProblem) = sp.truss_grid
 getFerritegrid(sp::TrussProblem) = sp.truss_grid.grid
 
-TopOpt.TopOptProblems.getE(sp::TrussProblem) = [m.E for m in sp.materials]
-TopOpt.TopOptProblems.getν(sp::TrussProblem) = [m.ν for m in sp.materials]
-getA(sp::TrussProblem) = [cs.A for cs in sp.truss_grid.crosssecs]
+struct _TrussFieldVector{T,V<:AbstractVector,F} <: AbstractVector{T}
+    source::V
+end
+Base.IndexStyle(::Type{<:_TrussFieldVector}) = IndexLinear()
+Base.size(v::_TrussFieldVector) = size(v.source)
+function Base.getindex(v::_TrussFieldVector{T,V,F}, i::Integer) where {T,V,F}
+    return getfield(v.source[i], F)
+end
+
+function TopOpt.TopOptProblems.getE(sp::TrussProblem{<:Any,T}) where {T}
+    return _TrussFieldVector{T,typeof(sp.materials),:E}(sp.materials)
+end
+function TopOpt.TopOptProblems.getν(sp::TrussProblem{<:Any,T}) where {T}
+    return _TrussFieldVector{T,typeof(sp.materials),:ν}(sp.materials)
+end
+function getA(sp::TrussProblem{<:Any,T}) where {T}
+    crosssecs = sp.truss_grid.crosssecs
+    return _TrussFieldVector{T,typeof(crosssecs),:A}(crosssecs)
+end
 function TrussProblem(
     node_points::Dict{iT,SVector{xdim,T}},
     elements::Dict{iT,Tuple{iT,iT}},
@@ -233,8 +249,14 @@ function PointLoadCantileverTruss(
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
     # only for the convience of getting all the node points
     rect_grid = RectilinearGrid(nels, T.(sizes))
-    node_mat = hcat(map(x -> Vector(x.x), rect_grid.grid.nodes)...)
-    nnodes_grid = size(node_mat, 2)
+    grid_nodes = rect_grid.grid.nodes
+    nnodes_grid = length(grid_nodes)
+    node_mat = Matrix{T}(undef, dim, nnodes_grid)
+    for (nodeidx, node) in enumerate(grid_nodes)
+        for d in 1:dim
+            node_mat[d, nodeidx] = node.x[d]
+        end
+    end
     neighbor_count = (2 * k_connect + 1)^dim - 1
     neighbor_count + 1 <= nnodes_grid || throw(
         ArgumentError(

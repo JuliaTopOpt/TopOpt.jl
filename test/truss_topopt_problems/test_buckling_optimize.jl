@@ -179,7 +179,8 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
     @test_throws PosDefException cholesky(S1)
 
     @test isfinite(logdet(cholesky(S2)))
-    @test 0 < minimum(ev2) < 0.02
+    # The SDP constraint is active at the optimum; allow roundoff around zero.
+    @test -1e-8 < minimum(ev2) < 0.02
     @test maximum(ev2) ≈ 3250 rtol = 0.001
 
     fig = visualize(problem; topology=x0)

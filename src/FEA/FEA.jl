@@ -42,8 +42,8 @@ getcompliance(solver) = solver.u' * solver.globalinfo.K * solver.u
 function getcompliance(
     solver::GenericFEASolver{T,Physics,CGMatrixFreeSolver}
 ) where {T,Physics}
-    meandiag = _matrix_free_meandiag(solver)
-    op = _matrix_free_operator(solver, solver.globalinfo.f, meandiag)
+    cache = _matrix_free_cache(solver)
+    op = _matrix_free_operator(solver, solver.globalinfo.f, cache.meandiag)
     y = similar(solver.u)
     mul!(y, op, solver.u)
     return dot(solver.u, y)

@@ -7,6 +7,7 @@ using TopOpt.FEA:
     _matrix_free_meandiag,
     getcompliance
 using TopOpt.TopOptProblems: assemble!, GlobalFEAInfo, ElementFEAInfo, make_cload
+using TopOpt.FEA: _repair_zero_diagonal!, _matrix_free_operator
 using TopOpt.Utilities: getpenalty, meandiag
 
 mutable struct FullMatrixPreconditioner
@@ -304,4 +305,191 @@ end
     solver()
     @test all(isfinite, solver.u)
     @test solver isa GenericFEASolver{<:Any,HeatTransfer,DirectSolver}
+end
+
+@testset "Homogeneous assembled and matrix-free solve agreement" begin
+    heat = HeatConductionProblem(
+        (4, 4), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+    )
+    direct = FEASolver(DirectSolver, heat; xmin=0.01)
+    cg_asm = FEASolver(CGAssemblySolver, heat; xmin=0.01, abstol=1e-10)
+    mf = FEASolver(CGMatrixFreeSolver, heat; xmin=0.01, abstol=1e-10)
+    x = fill(0.6, length(direct.vars))
+    for s in (direct, cg_asm, mf)
+        s.vars .= x
+        s(; apply_inhomogeneous=false)
+    end
+    pdofs = heat.ch.prescribed_dofs
+    @test all(iszero, direct.u[pdofs])
+    @test all(iszero, cg_asm.u[pdofs])
+    @test all(iszero, mf.u[pdofs])
+    @test direct.u ≈ cg_asm.u atol = 1e-6 rtol = 1e-6
+    @test direct.u ≈ mf.u atol = 1e-5 rtol = 1e-5
+    @test any(x -> !iszero(x), direct.u)
+end
+
+@testset "FEASolver penalty conversion, replacement, and validation" begin
+    p32 = PointLoadCantilever((4, 2), (1.0f0, 1.0f0), 1.0f0, 0.3f0, 1.0f0)
+    solver = FEASolver(DirectSolver, p32; penalty=RationalPenaltyFun{Float64}(2.0))
+    @test solver.penalty isa RationalPenaltyFun{Float32}
+    @test solver.prev_penalty isa RationalPenaltyFun{Float32}
+    setpenalty!(solver, PowerPenaltyFun(3.0))
+    @test solver.penalty isa PowerPenaltyFun{Float32}
+    @test solver.prev_penalty isa RationalPenaltyFun{Float32}
+    solver.vars .= 0.5f0
+    solver()
+    @test eltype(solver.u) == Float32
+    @test all(isfinite, solver.u)
+    setpenalty!(solver, 2)
+    @test solver.penalty isa PowerPenaltyFun{Float32}
+    @test solver.penalty.p == 2.0f0
+    @test_throws ArgumentError setpenalty!(solver, "invalid")
+    @test_throws ArgumentError FEASolver(DirectSolver, p32; penalty="invalid")
+    @test_throws ArgumentError FEASolver(DirectSolver, p32; prev_penalty="invalid")
+end
+
+@testset "Matrix-free solver fails fast on stale BCs" begin
+    problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(CGMatrixFreeSolver, problem; xmin=0.01)
+    old_dofs = copy(problem.ch.prescribed_dofs)
+    free_dof = first(setdiff(1:length(solver.u), old_dofs))
+    push!(problem.ch.prescribed_dofs, free_dof)
+    try
+        @test_throws ArgumentError solver()
+    finally
+        resize!(problem.ch.prescribed_dofs, length(old_dofs))
+        copyto!(problem.ch.prescribed_dofs, old_dofs)
+    end
+    solver()
+    @test all(isfinite, solver.u)
+end
+
+@testset "MatrixFreeOperator cached matvec, generic mul!, and allocations" begin
+    problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    direct = FEASolver(DirectSolver, problem; xmin=0.01)
+    mf = FEASolver(CGMatrixFreeSolver, problem; xmin=0.01, abstol=1e-10)
+    x = fill(0.45, length(direct.vars))
+    direct.vars .= x
+    mf.vars .= x
+    direct()
+    mf()
+    @test mf.u ≈ direct.u rtol = 1e-6
+    op = _matrix_free_operator(mf, mf.globalinfo.f, mf.meandiag)
+    v = randn(length(direct.u))
+    y = similar(v)
+    mul!(y, op, v)
+    @test y ≈ direct.globalinfo.K * v atol = 1e-10 rtol = 1e-10
+
+    y_view = similar(y)
+    mul!(view(y_view, :), op, view(v, :))
+    @test y_view ≈ y
+
+    y2 = zeros(length(v))
+    mul!(y2, op, v, 2.0, 0.0)
+    @test y2 ≈ 2 .* y
+    y2 .= y
+    mul!(y2, op, v, 2.0, 3.0)
+    @test y2 ≈ 5 .* y
+
+    mul!(y, op, v)
+    alloc = let y = y, op = op, v = v
+        @allocated mul!(y, op, v)
+    end
+    @test alloc <= 64
+
+    direct.vars .= 0.3
+    mf.vars .= 0.3
+    direct()
+    mul!(y, op, v)
+    @test y ≈ direct.globalinfo.K * v atol = 1e-10 rtol = 1e-10
+end
+
+@testset "EnergyCriteria follows solver scalar type" begin
+    p32 = PointLoadCantilever((4, 2), (1.0f0, 1.0f0), 1.0f0, 0.3f0, 1.0f0)
+    ec = EnergyCriteria()
+    solver = FEASolver(CGAssemblySolver, p32; conv=ec, abstol=Float32(1e-5))
+    @test solver.conv isa EnergyCriteria{Float32}
+    solver.vars .= 0.7f0
+    solver()
+    @test eltype(solver.u) == Float32
+    @test all(isfinite, solver.u)
+    mf = FEASolver(CGMatrixFreeSolver, p32; conv=EnergyCriteria(), abstol=Float32(1e-5))
+    @test mf.conv isa EnergyCriteria{Float32}
+    mf.vars .= 0.7f0
+    mf()
+    @test all(isfinite, mf.u)
+end
+
+@testset "Safe diagonal repair uses exact zeros once" begin
+    K = sparse([1.0 0.5; 0.5 1.0])
+    @test !TopOpt.FEA._repair_zero_diagonal!(K, Float64)
+    K_small = sparse([1e-16 0.5; 0.5 2.0])
+    @test !TopOpt.FEA._repair_zero_diagonal!(K_small, Float64)
+    K_zero = sparse([0.0 0.5; 0.5 2.0])
+    @test TopOpt.FEA._repair_zero_diagonal!(K_zero, Float64)
+    @test K_zero[1, 1] ≈ 1.0
+
+    problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, problem)
+    solver.vars .= 0.8
+    rhs = randn(length(solver.u), 3)
+    Y_safe = zeros(size(rhs))
+    Y_plain = zeros(size(rhs))
+    solver(false, Val{true}; rhs=rhs, lhs=Y_safe, assemble_f=false)
+    solver(false, Val{false}; rhs=rhs, lhs=Y_plain, assemble_f=false)
+    @test Y_safe ≈ Y_plain atol = 1e-8
+end
+
+@testset "update_f! input validation guards" begin
+    problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(CGMatrixFreeSolver, problem; xmin=0.01)
+    info = solver.elementinfo
+    meta = info.metadata
+    f = zeros(length(solver.u))
+    empty_Kes = empty(info.Kes)
+    TopOpt.FEA.update_f!(
+        f,
+        Float64[],
+        Int[],
+        false,
+        meta.dof_cells,
+        meta.cell_dofs,
+        empty_Kes,
+        solver.xmin,
+        getpenalty(solver),
+        solver.vars,
+        1.0,
+    )
+    @test all(iszero, f)
+    @test_throws ArgumentError TopOpt.FEA.update_f!(
+        f,
+        [1.0],
+        [1],
+        false,
+        meta.dof_cells,
+        meta.cell_dofs,
+        empty_Kes,
+        solver.xmin,
+        getpenalty(solver),
+        solver.vars,
+        1.0,
+    )
+    bad_offsets = vcat(0, copy(meta.dof_cells.offsets[2:end]))
+    bad_dof_cells = TopOpt.TopOptProblems.RaggedArray(bad_offsets, meta.dof_cells.values)
+    @test_throws ArgumentError TopOpt.FEA.update_f!(
+        f,
+        Float64[],
+        Int[],
+        false,
+        bad_dof_cells,
+        meta.cell_dofs,
+        info.Kes,
+        solver.xmin,
+        getpenalty(solver),
+        solver.vars,
+        1.0,
+    )
+    bad_offsets2 = vcat(0, copy(meta.dof_cells.offsets[2:end]))
+    bad_dof_cells2 = TopOpt.TopOptProblems.RaggedArray(bad_offsets2, meta.dof_cells.values)
+    @test_throws ArgumentError TopOpt.TopOptProblems.update_f!(f, bad_dof_cells2, info.fes)
 end
