@@ -40,6 +40,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("topopt_problems/test_multiload.jl")
         include("topopt_problems/test_pressure.jl")
         include("topopt_problems/test_visualize.jl")
+        include("topopt_problems/test_audit_fixes.jl")
     end
     @safetestset "Functions" begin
         include("Functions/test_common_fns.jl")
@@ -66,6 +67,10 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("Functions/test_truss_stress_rrule.jl")
         include("Functions/test_correctness_regressions.jl")
         include("Functions/test_pullback_state.jl")
+        include("Functions/test_master_audit.jl")
+    end
+    @safetestset "Extension audit regressions" begin
+        include("ext_audit_regressions.jl")
     end
 end
 
@@ -80,14 +85,17 @@ if ACTUAL_GROUP in ("All", "Core_Tests_2")
         include("FEA/test_cg_assembly_safe.jl")
         include("FEA/test_preconditioner.jl")
         include("FEA/test_regressions.jl")
+        include("FEA/test_audit_fixes.jl")
     end
     @safetestset "Utilities" begin
         include("Utilities/test_utils.jl")
         include("Utilities/test_penalties.jl")
         include("Utilities/test_show.jl")
+        include("Utilities/test_utilities_audit.jl")
     end
     @safetestset "CheqFilters" begin
         include("CheqFilters/test_filters.jl")
+        include("CheqFilters/test_filter_audit.jl")
     end
     @safetestset "Truss Problem" begin
         include("truss_topopt_problems/test_problem.jl")
@@ -96,10 +104,12 @@ if ACTUAL_GROUP in ("All", "Core_Tests_2")
         include("truss_topopt_problems/test_buckling_optimize.jl")
         include("truss_topopt_problems/test_simulate_truss.jl")
         include("truss_topopt_problems/utils.jl")
+        include("truss_topopt_problems/test_audit_fixes.jl")
     end
     @safetestset "BESO" begin
         include("Algorithms/test_beso.jl")
         include("Algorithms/test_geso.jl")
+        include("Algorithms/test_algorithms_audit.jl")
     end
     @safetestset "Integration" begin
         include("integration/test_end_to_end.jl")
