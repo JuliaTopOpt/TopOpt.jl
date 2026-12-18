@@ -36,6 +36,20 @@ mutable struct LevelSet3D
     num_boundary_pts::Int
     num_triangles::Int
     triangles::Vector{NTuple{3,NTuple{3,Float64}}}
+    mc_int_verts::Vector{NTuple{3,Float64}}
+    phi_status_touched::Vector{Int}
+    old_phi::Vector{Float64}
+    fm_frozen::Vector{Bool}
+    fm_mag::Vector{Float64}
+    fm_signs::Vector{Float64}
+    fm_trial::Vector{Bool}
+    fm_seen::Vector{Bool}
+    fm_heap_ptr::Vector{Int}
+    fm_heap::Heap
+    extrap_weight::Vector{Float64}
+    extrap_weightedvel::Vector{Float64}
+    gauss_points_1d::Vector{Float64}
+    gauss_weights_1d::Vector{Float64}
 end
 
 function LevelSet3D(
@@ -51,6 +65,9 @@ function LevelSet3D(
     nz = Int(nz)
     num_grid_pts = (nx + 1) * (ny + 1) * (nz + 1)
     num_cells = nx * ny * nz
+    ng = Int(num_gauss_pts)
+    gauss_points_1d = [1.0 * (i + 1) / (1.0 + ng) for i in 0:(ng - 1)]
+    gauss_weights_1d = fill(1.0 / ng, ng)
     lsm = LevelSet3D(
         nx,
         ny,
@@ -58,7 +75,7 @@ function LevelSet3D(
         num_grid_pts,
         num_cells,
         Int(narrow_band_width),
-        Int(num_gauss_pts),
+        ng,
         zeros(num_grid_pts),
         zeros(num_grid_pts),
         fill(-1, num_grid_pts),
@@ -77,9 +94,39 @@ function LevelSet3D(
         0,
         0,
         NTuple{3,NTuple{3,Float64}}[],
+        Vector{NTuple{3,Float64}}(undef, 12),
+        Int[],
+        zeros(num_grid_pts),
+        fill(false, num_grid_pts),
+        zeros(num_grid_pts),
+        zeros(num_grid_pts),
+        fill(false, num_grid_pts),
+        fill(false, num_grid_pts),
+        zeros(Int, num_grid_pts),
+        Heap(num_grid_pts),
+        zeros(num_grid_pts),
+        zeros(num_grid_pts),
+        gauss_points_1d,
+        gauss_weights_1d,
     )
     make_box!(lsm)
     return lsm
+end
+
+function _refresh_phi_status!(lsm::LevelSet3D)
+    for idx in lsm.phi_status_touched
+        lsm.phi_status[idx] = -1
+    end
+    empty!(lsm.phi_status_touched)
+    touched = lsm.phi_status_touched
+    nb = lsm.narrow_band_width
+    for idx in eachindex(lsm.phi)
+        if abs(lsm.phi[idx]) <= nb
+            lsm.phi_status[idx] = 1
+            push!(touched, idx)
+        end
+    end
+    return nothing
 end
 
 # Initialize the signed distance to a box (minimum distance to the domain
@@ -91,14 +138,20 @@ function make_box!(lsm::LevelSet3D)
                 i = _idx3(lsm, x, y, z)
                 val = min(x, lsm.nx - x, y, lsm.ny - y, z, lsm.nz - z)
                 for hole in lsm.holes
-                    dist =
-                        sqrt((hole[1] - x)^2 + (hole[2] - y)^2 + (hole[3] - z)^2) - hole[4]
+                    dx = hole[1] - x
+                    dy = hole[2] - y
+                    dz = hole[3] - z
+                    dist = sqrt(dx * dx + dy * dy + dz * dz) - hole[4]
                     val = min(val, dist)
                 end
                 lsm.phi[i] = val
             end
         end
     end
+    copyto!(lsm.phi_temp, lsm.phi)
+    _refresh_phi_status!(lsm)
+    empty!(lsm.indices_considered_inside)
+    empty!(lsm.indices_considered_outside)
     return lsm
 end
 
@@ -119,25 +172,38 @@ end
 # Discretize the zero surface with marching cubes, then store the triangle
 # centroids (as boundary points) and areas (Heron's formula).
 function marching_cubes_wrapper!(lsm::LevelSet3D)
-    lsm.triangles = marching_cubes_3d(lsm.nx, lsm.ny, lsm.nz, lsm.phi)
+    _marching_cubes_3d!(lsm.triangles, lsm.mc_int_verts, lsm.nx, lsm.ny, lsm.nz, lsm.phi)
     lsm.num_triangles = length(lsm.triangles)
-    empty!(lsm.boundary_pts)
-    empty!(lsm.boundary_pts_one_vector)
-    empty!(lsm.boundary_areas)
-    for tri in lsm.triangles
+    n = lsm.num_triangles
+    old_len = length(lsm.boundary_pts)
+    resize!(lsm.boundary_pts_one_vector, 3 * n)
+    resize!(lsm.boundary_areas, n)
+    for idx in 1:n
+        tri = lsm.triangles[idx]
         p1, p2, p3 = tri
         cx = (p1[1] + p2[1] + p3[1]) / 3.0
         cy = (p1[2] + p2[2] + p3[2]) / 3.0
         cz = (p1[3] + p2[3] + p3[3]) / 3.0
-        push!(lsm.boundary_pts, [cx, cy, cz])
-        append!(lsm.boundary_pts_one_vector, cx, cy, cz)
+        if idx <= old_len
+            bp = lsm.boundary_pts[idx]
+            bp[1] = cx
+            bp[2] = cy
+            bp[3] = cz
+        else
+            push!(lsm.boundary_pts, [cx, cy, cz])
+        end
+        pos = 3 * (idx - 1)
+        lsm.boundary_pts_one_vector[pos + 1] = cx
+        lsm.boundary_pts_one_vector[pos + 2] = cy
+        lsm.boundary_pts_one_vector[pos + 3] = cz
         a = sqrt((p1[1] - p2[1])^2 + (p1[2] - p2[2])^2 + (p1[3] - p2[3])^2)
         b = sqrt((p1[1] - p3[1])^2 + (p1[2] - p3[2])^2 + (p1[3] - p3[3])^2)
         c = sqrt((p3[1] - p2[1])^2 + (p3[2] - p2[2])^2 + (p3[3] - p2[3])^2)
         s = 0.5 * (a + b + c)
-        push!(lsm.boundary_areas, sqrt(max(s * (s - a) * (s - b) * (s - c), 0.0)))
+        lsm.boundary_areas[idx] = sqrt(max(s * (s - a) * (s - b) * (s - c), 0.0))
     end
-    lsm.num_boundary_pts = length(lsm.boundary_pts)
+    resize!(lsm.boundary_pts, n)
+    lsm.num_boundary_pts = n
     return lsm
 end
 
@@ -146,25 +212,56 @@ end
 function calculate_volume_fractions!(lsm::LevelSet3D)
     resize!(lsm.volumefraction_vector, lsm.num_cells)
     ng = lsm.num_gauss_pts
-    weights = fill(1.0 / ng, ng)
-    gauss_points = [1.0 * (i + 1) / (1.0 + ng) for i in 0:(ng - 1)]
+    if length(lsm.gauss_points_1d) != ng
+        resize!(lsm.gauss_points_1d, ng)
+        resize!(lsm.gauss_weights_1d, ng)
+        for i in 1:ng
+            lsm.gauss_points_1d[i] = 1.0 * i / (1.0 + ng)
+            lsm.gauss_weights_1d[i] = 1.0 / ng
+        end
+    end
+    weights = lsm.gauss_weights_1d
+    gauss_points = lsm.gauss_points_1d
+    sx = (lsm.nz + 1) * (lsm.ny + 1)
+    sy = lsm.nz + 1
+    phi = lsm.phi
     for k in 0:(lsm.nz - 1)
         for j in 0:(lsm.ny - 1)
             for i in 0:(lsm.nx - 1)
                 counter_cell = i + lsm.nx * j + lsm.nx * lsm.ny * k + 1
-                idx = [
-                    _idx3(lsm, i, j, k),
-                    _idx3(lsm, i + 1, j, k),
-                    _idx3(lsm, i, j + 1, k),
-                    _idx3(lsm, i + 1, j + 1, k),
-                    _idx3(lsm, i, j, k + 1),
-                    _idx3(lsm, i + 1, j, k + 1),
-                    _idx3(lsm, i, j + 1, k + 1),
-                    _idx3(lsm, i + 1, j + 1, k + 1),
-                ]
-                if all(lsm.phi[idx[t]] >= 0 for t in 1:8)
+                idx1 = _idx3(lsm, i, j, k)
+                idx2 = idx1 + sx
+                idx3 = idx1 + sy
+                idx4 = idx1 + sx + sy
+                idx5 = idx1 + 1
+                idx6 = idx1 + sx + 1
+                idx7 = idx1 + sy + 1
+                idx8 = idx1 + sx + sy + 1
+                p1 = phi[idx1]
+                p2 = phi[idx2]
+                p3 = phi[idx3]
+                p4 = phi[idx4]
+                p5 = phi[idx5]
+                p6 = phi[idx6]
+                p7 = phi[idx7]
+                p8 = phi[idx8]
+                if p1 >= 0 &&
+                    p2 >= 0 &&
+                    p3 >= 0 &&
+                    p4 >= 0 &&
+                    p5 >= 0 &&
+                    p6 >= 0 &&
+                    p7 >= 0 &&
+                    p8 >= 0
                     lsm.volumefraction_vector[counter_cell] = 1.0
-                elseif all(lsm.phi[idx[t]] < 0 for t in 1:8)
+                elseif p1 < 0 &&
+                    p2 < 0 &&
+                    p3 < 0 &&
+                    p4 < 0 &&
+                    p5 < 0 &&
+                    p6 < 0 &&
+                    p7 < 0 &&
+                    p8 < 0
                     lsm.volumefraction_vector[counter_cell] = 0.0
                 else
                     vf = 0.0
@@ -173,14 +270,14 @@ function calculate_volume_fractions!(lsm::LevelSet3D)
                         yl = gauss_points[gj]
                         zl = gauss_points[gk]
                         up =
-                            lsm.phi[idx[1]] * (1 - xl) * (1 - yl) * (1 - zl) +
-                            lsm.phi[idx[2]] * xl * (1 - yl) * (1 - zl) +
-                            lsm.phi[idx[3]] * (1 - xl) * yl * (1 - zl) +
-                            lsm.phi[idx[4]] * xl * yl * (1 - zl) +
-                            lsm.phi[idx[5]] * (1 - xl) * (1 - yl) * zl +
-                            lsm.phi[idx[6]] * xl * (1 - yl) * zl +
-                            lsm.phi[idx[7]] * (1 - xl) * yl * zl +
-                            lsm.phi[idx[8]] * xl * yl * zl
+                            p1 * (1 - xl) * (1 - yl) * (1 - zl) +
+                            p2 * xl * (1 - yl) * (1 - zl) +
+                            p3 * (1 - xl) * yl * (1 - zl) +
+                            p4 * xl * yl * (1 - zl) +
+                            p5 * (1 - xl) * (1 - yl) * zl +
+                            p6 * xl * (1 - yl) * zl +
+                            p7 * (1 - xl) * yl * zl +
+                            p8 * xl * yl * zl
                         u = clamp((1.0 * ng + 1.0) * up, 0.0, 1.0)
                         vf += weights[gi] * weights[gj] * weights[gk] * u
                     end
@@ -195,16 +292,32 @@ end
 # Mark grid points in the narrow band and collect the "considered" points
 # (inside and outside) for the fast marching reinitialization.
 function setup_narrow_band!(lsm::LevelSet3D)
-    fill!(lsm.phi_status, -1)
-    lsm.phi_temp .= lsm.phi
+    for idx in lsm.phi_status_touched
+        lsm.phi_status[idx] = -1
+    end
+    empty!(lsm.phi_status_touched)
+    touched = lsm.phi_status_touched
+    copyto!(lsm.phi_temp, lsm.phi)
     nb = lsm.narrow_band_width
+    sx = (lsm.nz + 1) * (lsm.ny + 1)
+    sy = lsm.nz + 1
 
     for i1 in 1:(lsm.num_boundary_pts)
         cp = lsm.boundary_pts[i1]
-        for i in (1 - nb):(1 + nb), j in (1 - nb):(1 + nb), k in (1 - nb):(1 + nb)
-            x_index = floor(Int, cp[1] + 0.5) + i
-            y_index = floor(Int, cp[2] + 0.5) + j
-            z_index = floor(Int, cp[3] + 0.5) + k
+        bx = floor(Int, cp[1] + 0.5)
+        by = floor(Int, cp[2] + 0.5)
+        bz = floor(Int, cp[3] + 0.5)
+        cx = cp[1]
+        cy = cp[2]
+        cz = cp[3]
+        # The < 1.0001 Chebyshev condition can only select offsets 0, 1, 2
+        # relative to the nearest grid point; clip by nb for narrow bands.
+        imin = max(1 - nb, 0)
+        imax = min(1 + nb, 2)
+        for i in imin:imax, j in imin:imax, k in imin:imax
+            x_index = bx + i
+            y_index = by + j
+            z_index = bz + k
             if x_index > 0 &&
                 y_index > 0 &&
                 z_index > 0 &&
@@ -212,11 +325,13 @@ function setup_narrow_band!(lsm::LevelSet3D)
                 y_index < lsm.ny + 2 &&
                 z_index < lsm.nz + 2
                 if max(
-                    abs(x_index - 1 - cp[1]),
-                    abs(y_index - 1 - cp[2]),
-                    abs(z_index - 1 - cp[3]),
+                    abs(x_index - 1 - cx), abs(y_index - 1 - cy), abs(z_index - 1 - cz)
                 ) < 1.0001
-                    lsm.phi_status[_idx3(lsm, x_index - 1, y_index - 1, z_index - 1)] = 1
+                    gi = (z_index - 1) + (y_index - 1) * sy + (x_index - 1) * sx + 1
+                    if lsm.phi_status[gi] != 1
+                        lsm.phi_status[gi] = 1
+                        push!(touched, gi)
+                    end
                 end
             end
         end
@@ -226,22 +341,28 @@ function setup_narrow_band!(lsm::LevelSet3D)
     empty!(lsm.indices_considered_outside)
     for i1 in 1:(lsm.num_boundary_pts)
         cp = lsm.boundary_pts[i1]
+        bx = floor(Int, cp[1] + 0.5)
+        by = floor(Int, cp[2] + 0.5)
+        bz = floor(Int, cp[3] + 0.5)
+        cx = cp[1]
+        cy = cp[2]
+        cz = cp[3]
         for i in (1 - nb):(1 + nb), j in (1 - nb):(1 + nb), k in (1 - nb):(1 + nb)
-            x_index = floor(Int, cp[1] + 0.5) + i
-            y_index = floor(Int, cp[2] + 0.5) + j
-            z_index = floor(Int, cp[3] + 0.5) + k
-            if max(
-                abs(x_index - 1 - cp[1]), abs(y_index - 1 - cp[2]), abs(z_index - 1 - cp[3])
-            ) <= nb
+            x_index = bx + i
+            y_index = by + j
+            z_index = bz + k
+            if max(abs(x_index - 1 - cx), abs(y_index - 1 - cy), abs(z_index - 1 - cz)) <=
+                nb
                 if x_index > 0 &&
                     y_index > 0 &&
                     z_index > 0 &&
                     x_index < lsm.nx + 2 &&
                     y_index < lsm.ny + 2 &&
                     z_index < lsm.nz + 2
-                    gi = _idx3(lsm, x_index - 1, y_index - 1, z_index - 1)
+                    gi = (z_index - 1) + (y_index - 1) * sy + (x_index - 1) * sx + 1
                     if lsm.phi_status[gi] < 1
                         lsm.phi_status[gi] = 2
+                        push!(touched, gi)
                         if lsm.phi[gi] >= 0
                             push!(lsm.indices_considered_inside, gi)
                         else
@@ -258,33 +379,42 @@ end
 # Extrapolate boundary-point velocities to the grid by inverse-square
 # distance weighting.
 function extrapolate_velocities!(lsm::LevelSet3D)
-    weight = zeros(lsm.num_grid_pts)
-    weightedvel = zeros(lsm.num_grid_pts)
+    weight = lsm.extrap_weight
+    weightedvel = lsm.extrap_weightedvel
+    fill!(weight, 0.0)
+    fill!(weightedvel, 0.0)
     fill!(lsm.grid_vel, 0.0)
     vel_band_width = 2
+    sx = (lsm.nz + 1) * (lsm.ny + 1)
+    sy = lsm.nz + 1
     for i1 in 1:(lsm.num_boundary_pts)
         cp = lsm.boundary_pts[i1]
+        bx = floor(Int, cp[1] + 0.5)
+        by = floor(Int, cp[2] + 0.5)
+        bz = floor(Int, cp[3] + 0.5)
+        cx = cp[1]
+        cy = cp[2]
+        cz = cp[3]
         for i in (1 - vel_band_width):(1 + vel_band_width),
             j in (1 - vel_band_width):(1 + vel_band_width),
             k in (1 - vel_band_width):(1 + vel_band_width)
 
-            x_index = floor(Int, cp[1] + 0.5) + i
-            y_index = floor(Int, cp[2] + 0.5) + j
-            z_index = floor(Int, cp[3] + 0.5) + k
+            x_index = bx + i
+            y_index = by + j
+            z_index = bz + k
             if x_index > 0 &&
                 y_index > 0 &&
                 z_index > 0 &&
                 x_index < lsm.nx + 2 &&
                 y_index < lsm.ny + 2 &&
                 z_index < lsm.nz + 2
-                dist = sqrt(
-                    (x_index - 1 - cp[1])^2 +
-                    (y_index - 1 - cp[2])^2 +
-                    (z_index - 1 - cp[3])^2,
-                )
+                dx = x_index - 1 - cx
+                dy = y_index - 1 - cy
+                dz = z_index - 1 - cz
+                dist = sqrt(dx * dx + dy * dy + dz * dz)
                 weight_temp = 1.0 / max(dist, 1.0e-6)
                 weight_temp *= weight_temp
-                idx = _idx3(lsm, x_index - 1, y_index - 1, z_index - 1)
+                idx = (z_index - 1) + (y_index - 1) * sy + (x_index - 1) * sx + 1
                 weightedvel[idx] += weight_temp * lsm.opt_vel[i1]
                 weight[idx] += weight_temp
             end
@@ -504,9 +634,12 @@ function _run_fmm_magnitude_3d!(
     update_velocity::Bool=false,
 )
     n = lsm.num_grid_pts
-    trial = falses(n)
-    heap = Heap(n)
-    heap_ptr = zeros(Int, n)
+    trial = lsm.fm_trial
+    fill!(trial, false)
+    heap = lsm.fm_heap
+    reset!(heap)
+    heap_ptr = lsm.fm_heap_ptr
+    fill!(heap_ptr, 0)
 
     # Seed trial nodes adjacent to the known set.
     for idx in 1:n
@@ -620,27 +753,28 @@ distances) are frozen, and the remaining points are marched outward in
 increasing distance order while preserving the sign of `phi`.
 """
 function reinitialise!(lsm::LevelSet3D)
-    old_phi = copy(lsm.phi)
-    frozen = falses(lsm.num_grid_pts)
-    mag = fill(Inf, lsm.num_grid_pts)
+    n = lsm.num_grid_pts
+    old_phi = lsm.old_phi
+    copyto!(old_phi, lsm.phi)
+    frozen = lsm.fm_frozen
+    fill!(frozen, false)
+    mag = lsm.fm_mag
+    fill!(mag, Inf)
     _freeze_interface_3d!(lsm, old_phi, frozen, mag)
-    signs = sign.(old_phi)
+    signs = lsm.fm_signs
+    for idx in 1:n
+        signs[idx] = sign(old_phi[idx])
+    end
     _run_fmm_magnitude_3d!(lsm, frozen, mag, signs)
     for idx in eachindex(lsm.phi)
         lsm.phi[idx] = signs[idx] * mag[idx]
     end
-    lsm.phi_temp .= lsm.phi
+    copyto!(lsm.phi_temp, lsm.phi)
 
     # Refresh the narrow-band status after the field has changed.
-    nb = lsm.narrow_band_width
-    fill!(lsm.phi_status, -1)
     empty!(lsm.indices_considered_inside)
     empty!(lsm.indices_considered_outside)
-    for idx in eachindex(lsm.phi)
-        if abs(lsm.phi[idx]) <= nb
-            lsm.phi_status[idx] = 1
-        end
-    end
+    _refresh_phi_status!(lsm)
     return lsm
 end
 
@@ -649,23 +783,35 @@ end
 # through the narrow band.
 function fast_marching_method!(lsm::LevelSet3D, considered::Vector{Int})
     n = lsm.num_grid_pts
-    seen = falses(n)
+    seen = lsm.fm_seen
+    fill!(seen, false)
     for idx in considered
         1 <= idx <= n || throw(
             ArgumentError("fast_marching_method!: considered index $idx is outside 1:$n"),
         )
         seen[idx] = true
     end
-    signs = sign.(lsm.phi_temp)
-    mag = abs.(lsm.phi_temp)
-    frozen = .!seen
+    signs = lsm.fm_signs
+    mag = lsm.fm_mag
+    frozen = lsm.fm_frozen
+    for idx in 1:n
+        v = lsm.phi_temp[idx]
+        signs[idx] = sign(v)
+        mag[idx] = abs(v)
+        frozen[idx] = !seen[idx]
+    end
+    nfrozen = 0
+    for idx in 1:n
+        frozen[idx] && (nfrozen += 1)
+    end
     for idx in considered
         if signs[idx] == 0.0
             frozen[idx] = true
             mag[idx] = 0.0
+            nfrozen += 1
         end
     end
-    any(frozen) || throw(
+    nfrozen > 0 || throw(
         ArgumentError(
             "fast_marching_method!: at least one known (non-considered) node is required",
         ),
@@ -677,76 +823,81 @@ function fast_marching_method!(lsm::LevelSet3D, considered::Vector{Int})
     return lsm
 end
 
-# 5th-order Hamilton-Jacobi WENO minus/plus stencils along an axis.
-function _weno_minus(ph::Function, p::Int, n::Int)
+# 5th-order Hamilton-Jacobi WENO minus/plus stencils along an axis. The
+# field is indexed by a base offset and stride so no per-point closure or
+# dynamic dispatch is needed.
+@inline _axis_phi(phi::Vector{Float64}, base::Int, q::Int, stride::Int) =
+    phi[base + q * stride]
+
+function _weno_minus(phi::Vector{Float64}, base::Int, p::Int, n::Int, stride::Int)
     if p == 0
-        v5 = ph(p + 2) - ph(p + 1)
-        v4 = ph(p + 1) - ph(p)
+        v5 = _axis_phi(phi, base, 2, stride) - _axis_phi(phi, base, 1, stride)
+        v4 = _axis_phi(phi, base, 1, stride) - _axis_phi(phi, base, 0, stride)
         v3 = v2 = v1 = v4
     elseif p == 1
-        v5 = ph(p + 2) - ph(p + 1)
-        v4 = ph(p + 1) - ph(p)
-        v3 = ph(p) - ph(p - 1)
+        v5 = _axis_phi(phi, base, 3, stride) - _axis_phi(phi, base, 2, stride)
+        v4 = _axis_phi(phi, base, 2, stride) - _axis_phi(phi, base, 1, stride)
+        v3 = _axis_phi(phi, base, 1, stride) - _axis_phi(phi, base, 0, stride)
         v2 = v1 = v3
     elseif p == 2
-        v5 = ph(p + 2) - ph(p + 1)
-        v4 = ph(p + 1) - ph(p)
-        v3 = ph(p) - ph(p - 1)
-        v2 = ph(p - 1) - ph(p - 2)
+        v5 = _axis_phi(phi, base, 4, stride) - _axis_phi(phi, base, 3, stride)
+        v4 = _axis_phi(phi, base, 3, stride) - _axis_phi(phi, base, 2, stride)
+        v3 = _axis_phi(phi, base, 2, stride) - _axis_phi(phi, base, 1, stride)
+        v2 = _axis_phi(phi, base, 1, stride) - _axis_phi(phi, base, 0, stride)
         v1 = v2
     elseif p <= n - 2
-        v5 = ph(p + 2) - ph(p + 1)
-        v4 = ph(p + 1) - ph(p)
-        v3 = ph(p) - ph(p - 1)
-        v2 = ph(p - 1) - ph(p - 2)
-        v1 = ph(p - 2) - ph(p - 3)
+        v5 = _axis_phi(phi, base, p + 2, stride) - _axis_phi(phi, base, p + 1, stride)
+        v4 = _axis_phi(phi, base, p + 1, stride) - _axis_phi(phi, base, p, stride)
+        v3 = _axis_phi(phi, base, p, stride) - _axis_phi(phi, base, p - 1, stride)
+        v2 = _axis_phi(phi, base, p - 1, stride) - _axis_phi(phi, base, p - 2, stride)
+        v1 = _axis_phi(phi, base, p - 2, stride) - _axis_phi(phi, base, p - 3, stride)
     elseif p == n - 1
-        v4 = ph(p + 1) - ph(p)
-        v3 = ph(p) - ph(p - 1)
-        v2 = ph(p - 1) - ph(p - 2)
-        v1 = ph(p - 2) - ph(p - 3)
+        v4 = _axis_phi(phi, base, p + 1, stride) - _axis_phi(phi, base, p, stride)
+        v3 = _axis_phi(phi, base, p, stride) - _axis_phi(phi, base, p - 1, stride)
+        v2 = _axis_phi(phi, base, p - 1, stride) - _axis_phi(phi, base, p - 2, stride)
+        v1 = _axis_phi(phi, base, p - 2, stride) - _axis_phi(phi, base, p - 3, stride)
         v5 = v4
     else
-        v3 = ph(p) - ph(p - 1)
-        v2 = ph(p - 1) - ph(p - 2)
-        v1 = ph(p - 2) - ph(p - 3)
+        v3 = _axis_phi(phi, base, p, stride) - _axis_phi(phi, base, p - 1, stride)
+        v2 = _axis_phi(phi, base, p - 1, stride) - _axis_phi(phi, base, p - 2, stride)
+        v1 = _axis_phi(phi, base, p - 2, stride) - _axis_phi(phi, base, p - 3, stride)
         v5 = v4 = v3
     end
     return grad_HJ_WENO(v1, v2, v3, v4, v5)
 end
 
-function _weno_plus(ph::Function, p::Int, n::Int)
+function _weno_plus(phi::Vector{Float64}, base::Int, p::Int, n::Int, stride::Int)
     if p == 0
-        v1 = ph(p + 3) - ph(p + 2)
-        v2 = ph(p + 2) - ph(p + 1)
-        v3 = ph(p + 1) - ph(p)
+        v1 = _axis_phi(phi, base, 3, stride) - _axis_phi(phi, base, 2, stride)
+        v2 = _axis_phi(phi, base, 2, stride) - _axis_phi(phi, base, 1, stride)
+        v3 = _axis_phi(phi, base, 1, stride) - _axis_phi(phi, base, 0, stride)
         v4 = v5 = v3
     elseif p == 1
-        v1 = ph(p + 3) - ph(p + 2)
-        v2 = ph(p + 2) - ph(p + 1)
-        v3 = ph(p + 1) - ph(p)
-        v4 = ph(p) - ph(p - 1)
+        v1 = _axis_phi(phi, base, 4, stride) - _axis_phi(phi, base, 3, stride)
+        v2 = _axis_phi(phi, base, 3, stride) - _axis_phi(phi, base, 2, stride)
+        v3 = _axis_phi(phi, base, 2, stride) - _axis_phi(phi, base, 1, stride)
+        v4 = _axis_phi(phi, base, 1, stride) - _axis_phi(phi, base, 0, stride)
         v5 = v4
     elseif p <= n - 3
-        v1 = ph(p + 3) - ph(p + 2)
-        v2 = ph(p + 2) - ph(p + 1)
-        v3 = ph(p + 1) - ph(p)
-        v4 = ph(p) - ph(p - 1)
-        v5 = ph(p - 1) - ph(p - 2)
+        v1 = _axis_phi(phi, base, p + 3, stride) - _axis_phi(phi, base, p + 2, stride)
+        v2 = _axis_phi(phi, base, p + 2, stride) - _axis_phi(phi, base, p + 1, stride)
+        v3 = _axis_phi(phi, base, p + 1, stride) - _axis_phi(phi, base, p, stride)
+        v4 = _axis_phi(phi, base, p, stride) - _axis_phi(phi, base, p - 1, stride)
+        v5 = _axis_phi(phi, base, p - 1, stride) - _axis_phi(phi, base, p - 2, stride)
     elseif p == n - 2
-        v2 = ph(p + 2) - ph(p + 1)
-        v3 = ph(p + 1) - ph(p)
-        v4 = ph(p) - ph(p - 1)
-        v5 = ph(p - 1) - ph(p - 2)
+        v2 = _axis_phi(phi, base, p + 2, stride) - _axis_phi(phi, base, p + 1, stride)
+        v3 = _axis_phi(phi, base, p + 1, stride) - _axis_phi(phi, base, p, stride)
+        v4 = _axis_phi(phi, base, p, stride) - _axis_phi(phi, base, p - 1, stride)
+        v5 = _axis_phi(phi, base, p - 1, stride) - _axis_phi(phi, base, p - 2, stride)
         v1 = v2
     elseif p == n - 1
-        v3 = ph(p + 1) - ph(p)
-        v4 = ph(p) - ph(p - 1)
-        v5 = ph(p - 1) - ph(p - 2)
+        v3 = _axis_phi(phi, base, p + 1, stride) - _axis_phi(phi, base, p, stride)
+        v4 = _axis_phi(phi, base, p, stride) - _axis_phi(phi, base, p - 1, stride)
+        v5 = _axis_phi(phi, base, p - 1, stride) - _axis_phi(phi, base, p - 2, stride)
         v1 = v2 = v3
     else
-        v4 = ph(p) - ph(p - 1)
-        v5 = ph(p - 1) - ph(p - 2)
+        v4 = _axis_phi(phi, base, p, stride) - _axis_phi(phi, base, p - 1, stride)
+        v5 = _axis_phi(phi, base, p - 1, stride) - _axis_phi(phi, base, p - 2, stride)
         v1 = v2 = v3 = v4
     end
     return grad_HJ_WENO(v1, v2, v3, v4, v5)
@@ -755,29 +906,42 @@ end
 # Compute the WENO gradient of the signed distance within the narrow band.
 function compute_gradients!(lsm::LevelSet3D)
     fill!(lsm.grid_gradient, 1.0)
-    for i1 in 1:(lsm.num_grid_pts)
-        lsm.phi_status[i1] == 1 || continue
-        sign = lsm.grid_vel[i1] < 0 ? -1.0 : 1.0
-        x, y, z = _grid_pt(lsm, i1)
-        ph_x = (p) -> lsm.phi_temp[_idx3(lsm, p, y, z)]
-        ph_y = (p) -> lsm.phi_temp[_idx3(lsm, x, p, z)]
-        ph_z = (p) -> lsm.phi_temp[_idx3(lsm, x, y, p)]
-        grad_x_minus = sign * _weno_minus(ph_x, x, lsm.nx)
-        grad_x_plus = sign * _weno_plus(ph_x, x, lsm.nx)
-        grad_y_minus = sign * _weno_minus(ph_y, y, lsm.ny)
-        grad_y_plus = sign * _weno_plus(ph_y, y, lsm.ny)
-        grad_z_minus = sign * _weno_minus(ph_z, z, lsm.nz)
-        grad_z_plus = sign * _weno_plus(ph_z, z, lsm.nz)
-        grad = 0.0
-        grad_x_minus < 0 && (grad += grad_x_minus * grad_x_minus)
-        grad_y_minus < 0 && (grad += grad_y_minus * grad_y_minus)
-        grad_z_minus < 0 && (grad += grad_z_minus * grad_z_minus)
-        grad_x_plus > 0 && (grad += grad_x_plus * grad_x_plus)
-        grad_y_plus > 0 && (grad += grad_y_plus * grad_y_plus)
-        grad_z_plus > 0 && (grad += grad_z_plus * grad_z_plus)
-        grad = sqrt(grad)
-        grad < 0.001 && (grad = 1.0)
-        lsm.grid_gradient[i1] = grad
+    phi_temp = lsm.phi_temp
+    status = lsm.phi_status
+    grid_vel = lsm.grid_vel
+    grid_gradient = lsm.grid_gradient
+    sy = lsm.nz + 1
+    sx = (lsm.nz + 1) * (lsm.ny + 1)
+    nx = lsm.nx
+    ny = lsm.ny
+    nz = lsm.nz
+    for x in 0:nx
+        for y in 0:ny
+            for z in 0:nz
+                idx = z + y * sy + x * sx + 1
+                status[idx] == 1 || continue
+                sgn = grid_vel[idx] < 0 ? -1.0 : 1.0
+                base_x = z + y * sy + 1
+                base_y = z + x * sx + 1
+                base_z = y * sy + x * sx + 1
+                grad_x_minus = sgn * _weno_minus(phi_temp, base_x, x, nx, sx)
+                grad_x_plus = sgn * _weno_plus(phi_temp, base_x, x, nx, sx)
+                grad_y_minus = sgn * _weno_minus(phi_temp, base_y, y, ny, sy)
+                grad_y_plus = sgn * _weno_plus(phi_temp, base_y, y, ny, sy)
+                grad_z_minus = sgn * _weno_minus(phi_temp, base_z, z, nz, 1)
+                grad_z_plus = sgn * _weno_plus(phi_temp, base_z, z, nz, 1)
+                grad = 0.0
+                grad_x_minus < 0 && (grad += grad_x_minus * grad_x_minus)
+                grad_y_minus < 0 && (grad += grad_y_minus * grad_y_minus)
+                grad_z_minus < 0 && (grad += grad_z_minus * grad_z_minus)
+                grad_x_plus > 0 && (grad += grad_x_plus * grad_x_plus)
+                grad_y_plus > 0 && (grad += grad_y_plus * grad_y_plus)
+                grad_z_plus > 0 && (grad += grad_z_plus * grad_z_plus)
+                grad = sqrt(grad)
+                grad < 0.001 && (grad = 1.0)
+                grid_gradient[idx] = grad
+            end
+        end
     end
     return lsm
 end
@@ -843,18 +1007,20 @@ Write the discretized zero surface of a [`LevelSet3D`](@ref) as an ASCII STL
 file.
 """
 function write_stl(lsm::LevelSet3D, filename::AbstractString)
-    lsm.triangles = marching_cubes_3d(lsm.nx, lsm.ny, lsm.nz, lsm.phi)
+    _marching_cubes_3d!(lsm.triangles, lsm.mc_int_verts, lsm.nx, lsm.ny, lsm.nz, lsm.phi)
     lsm.num_triangles = length(lsm.triangles)
     open(filename, "w") do io
         println(io, "solid mysolid")
         for tri in lsm.triangles
-            println(io, "facet normal 0 0 0")
-            println(io, "  outer loop")
-            for p in tri
-                println(io, "    vertex ", p[1], " ", p[2], " ", p[3], " ")
-            end
-            println(io, "  end loop")
-            println(io, "endfacet")
+            p1, p2, p3 = tri
+            write(
+                io,
+                "facet normal 0 0 0\n  outer loop\n",
+                "    vertex $(p1[1]) $(p1[2]) $(p1[3]) \n",
+                "    vertex $(p2[1]) $(p2[2]) $(p2[3]) \n",
+                "    vertex $(p3[1]) $(p3[2]) $(p3[3]) \n",
+                "  end loop\nendfacet\n",
+            )
         end
         return println(io, "endsolid mysolid")
     end

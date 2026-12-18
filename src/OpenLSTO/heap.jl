@@ -34,6 +34,13 @@ end
 Base.isempty(heap::Heap) = heap.heapLength == 0
 Base.size(heap::Heap) = heap.heapLength
 
+# Clear the queue for reuse without releasing its backing arrays.
+function reset!(heap::Heap)
+    heap.heapLength = 0
+    heap.listLength = 0
+    return heap
+end
+
 function Base.peek(heap::Heap)
     heap.heapLength != 0 || error("peek: Heap is empty!")
     return heap.distance[heap.heap[1]]

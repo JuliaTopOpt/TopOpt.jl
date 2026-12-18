@@ -149,6 +149,193 @@ end
     @test_throws ArgumentError L.initialise!(ls, points[1:2])
 end
 
+@testset "OpenLSTO boundary sensitivity reference equivalence" begin
+    mesh = L.FEMesh(12, 8)
+    material = L.SolidMaterial(1.0, 0.3, 1.0)
+    w = 13
+    fixed_dofs = Int[]
+    for y in 0:8
+        node = y * w + 1
+        push!(fixed_dofs, 2node - 1, 2node)
+    end
+    study = L.StationaryStudy(mesh, material, fixed_dofs)
+    sens = L.SensitivityAnalysis(study)
+    load_node = 4 * w + 12 + 1
+    L.assemble_f!(study, [2load_node - 1, 2load_node], [0.0, -0.5])
+    L.set_area_fractions!(study, fill(0.7, mesh.n_elements))
+    L.assemble_K_with_area_fractions!(study)
+    L.solve!(study)
+    L.compute_compliance_sensitivities!(sens)
+
+    # Brute-force old weighted least-squares reference for one point.
+    function reference_compliance_boundary(sens, bp, radius)
+        r2 = radius * radius
+        rows = Vector{Vector{Float64}}()
+        b = Float64[]
+        for e in eachindex(sens.study.mesh.elements)
+            element = sens.study.mesh.elements[e]
+            centroid = element.centroid
+            if abs(centroid[1] - bp[1]) > 1.5 * radius ||
+                abs(centroid[2] - bp[2]) > 1.5 * radius
+                continue
+            end
+            for j in 1:4
+                gp = sens.gauss_coords[e][j]
+                xb = gp[1] - bp[1]
+                yb = gp[2] - bp[2]
+                d2 = xb * xb + yb * yb
+                if d2 < r2
+                    distance = sqrt(d2)
+                    wgt = element.area_fraction / distance
+                    push!(
+                        rows,
+                        [
+                            wgt,
+                            xb * wgt,
+                            yb * wgt,
+                            xb * yb * wgt,
+                            xb * xb * wgt,
+                            yb * yb * wgt,
+                        ],
+                    )
+                    push!(b, sens.sensitivities[e][j] * wgt)
+                end
+            end
+        end
+        length(b) < 10 && return 0.0
+        return (permutedims(hcat(rows...)) \ b)[1]
+    end
+
+    for bp in ([3.4, 4.2], [8.7, 2.1], [6.2, 6.6])
+        ref = reference_compliance_boundary(sens, bp, 2.0)
+        @test L.compute_boundary_sensitivity(sens, bp) ≈ ref rtol = 1e-10 atol = 1e-12
+        @test L.compute_boundary_sensitivity(sens, bp...) ≈ ref rtol = 1e-10 atol = 1e-12
+        @test L.compute_boundary_sensitivity(sens, L.Coord(bp[1], bp[2])) ≈ ref rtol = 1e-10 atol =
+            1e-12
+    end
+
+    # Stress sensitivities combine both fields in one scan; compare to a
+    # brute-force two-field fit.
+    L.compute_stress_sensitivities!(sens, 6.0)
+    function reference_stress_boundary(sens, bp, radius, p)
+        function fit(field)
+            r2 = radius * radius
+            rows = Vector{Vector{Float64}}()
+            b = Float64[]
+            for e in eachindex(sens.study.mesh.elements)
+                element = sens.study.mesh.elements[e]
+                centroid = element.centroid
+                if abs(centroid[1] - bp[1]) > 1.5 * radius ||
+                    abs(centroid[2] - bp[2]) > 1.5 * radius
+                    continue
+                end
+                for j in 1:4
+                    gp = sens.gauss_coords[e][j]
+                    xb = gp[1] - bp[1]
+                    yb = gp[2] - bp[2]
+                    d2 = xb * xb + yb * yb
+                    if d2 < r2
+                        distance = sqrt(d2)
+                        wgt = element.area_fraction / distance
+                        push!(
+                            rows,
+                            [
+                                wgt,
+                                xb * wgt,
+                                yb * wgt,
+                                xb * yb * wgt,
+                                xb * xb * wgt,
+                                yb * yb * wgt,
+                            ],
+                        )
+                        push!(b, field[e][j] * wgt)
+                    end
+                end
+            end
+            length(b) < 10 && return 0.0
+            return (permutedims(hcat(rows...)) \ b)[1]
+        end
+        b1 = fit(sens.sensitivity_component1)
+        b2 = fit(sens.sensitivity_component2)
+        return sens.objective^(1 - p) * (b1^p + b2) / p
+    end
+    for bp in ([4.1, 5.2], [7.8, 3.4])
+        ref = reference_stress_boundary(sens, bp, 2.0, 6.0)
+        @test L.compute_boundary_sensitivity(sens, bp...; indicator=1, p_norm=6.0) ≈ ref rtol =
+            1e-10 atol = 1e-12
+    end
+
+    # 3D boundary sensitivity against a brute-force scan.
+    hex_mesh = L.HexStudy(5, 3, 3, L.HexMaterial(1.0, 0.3, 1.0), Int[])
+    hex_mesh.area_fractions .= 0.6
+    for e in axes(hex_mesh.sensitivities, 1), g in axes(hex_mesh.sensitivities, 2)
+        hex_mesh.sensitivities[e, g] = -0.1 * e - 0.01 * g
+    end
+    function reference_hex_boundary(study, bp, radius)
+        r2 = radius * radius
+        rows = Vector{Vector{Float64}}()
+        b = Float64[]
+        n_gauss = length(L._HEX_GAUSS_PTS)
+        for e in eachindex(study.area_fractions)
+            base = (e - 1) * n_gauss * 3
+            for g in 1:n_gauss
+                off = base + (g - 1) * 3
+                xb = study.gauss_coords[off + 1] - bp[1]
+                yb = study.gauss_coords[off + 2] - bp[2]
+                zb = study.gauss_coords[off + 3] - bp[3]
+                if abs(xb) > 1.5 * radius ||
+                    abs(yb) > 1.5 * radius ||
+                    abs(zb) > 1.5 * radius
+                    continue
+                end
+                d2 = xb * xb + yb * yb + zb * zb
+                if d2 < r2
+                    distance = sqrt(d2)
+                    wgt = study.area_fractions[e] / distance
+                    push!(
+                        rows,
+                        [
+                            wgt,
+                            xb * wgt,
+                            yb * wgt,
+                            zb * wgt,
+                            xb * yb * wgt,
+                            xb * zb * wgt,
+                            yb * zb * wgt,
+                            xb * xb * wgt,
+                            yb * yb * wgt,
+                            zb * zb * wgt,
+                        ],
+                    )
+                    push!(b, study.sensitivities[e, g] * wgt)
+                end
+            end
+        end
+        length(b) < 10 && return 0.0
+        return (permutedims(hcat(rows...)) \ b)[1]
+    end
+    for bp in ([1.3, 1.4, 1.2], [3.5, 2.1, 1.7])
+        ref = reference_hex_boundary(hex_mesh, bp, 2.0)
+        @test L.hex_boundary_sensitivity(hex_mesh, bp) ≈ ref rtol = 1e-10 atol = 1e-12
+        @test L.hex_boundary_sensitivity(hex_mesh, bp...) ≈ ref rtol = 1e-10 atol = 1e-12
+    end
+end
+
+@testset "OpenLSTO 3D make_box coherence and FMM restore" begin
+    lsm = L.LevelSet3D(4, 4, 4; holes=[[2.0, 2.0, 2.0, 1.0]])
+    @test lsm.phi_temp == lsm.phi
+    for i in eachindex(lsm.phi)
+        @test (lsm.phi_status[i] == 1) == (abs(lsm.phi[i]) <= lsm.narrow_band_width)
+    end
+
+    fmm = L.FastMarchingMethod(L.LevelSetMesh(5, 5))
+    sd = ones(36)
+    vel = zeros(36)
+    before = copy(sd)
+    @test_throws "There are no frozen nodes" L.march!(fmm, sd, vel)
+    @test sd == before
+end
+
 @testset "OpenLSTO CG solver guards" begin
     K = sparse([4.0 -1.0 0.0; -1.0 4.0 -1.0; 0.0 -1.0 4.0])
     b = [1.0, 2.0, 3.0]

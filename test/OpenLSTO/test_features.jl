@@ -192,6 +192,13 @@ end
             @test isfile(joinpath("Output", "optimisation_history.txt"))
         end
     end
+    mktempdir() do dir
+        path = L.write_optimisation_history_txt(
+            [1.0, 2.0], [[0.5, 0.4]]; output_directory=dir
+        )
+        @test path == joinpath(dir, "optimisation_history.txt")
+        @test isfile(path)
+    end
 end
 
 @testset "OpenLSTO hole area fractions" begin

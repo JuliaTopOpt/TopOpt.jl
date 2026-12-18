@@ -23,11 +23,20 @@ mutable struct FastMarchingMethod
     sd::Vector{Float64}
     vel::Vector{Float64}
     isVelocity::Bool
+    toFreeze::Vector{Int}
 
     function FastMarchingMethod(mesh::LevelSetMesh)
         n = mesh.nNodes
         return new(
-            mesh, Heap(0), zeros(Int, n), zeros(Int, n), zeros(n), zeros(n), zeros(n), false
+            mesh,
+            Heap(n),
+            zeros(Int, n),
+            zeros(Int, n),
+            zeros(n),
+            zeros(n),
+            zeros(n),
+            false,
+            Vector{Int}(undef, n),
         )
     end
 end
@@ -43,10 +52,16 @@ the narrow band without changing the signed distance.
 function march!(fmm::FastMarchingMethod, signedDistance::Vector{Float64})
     fmm.sd = signedDistance
     fmm.isVelocity = false
-    initialise_frozen!(fmm)
-    initialise_heap!(fmm)
-    initialise_trial!(fmm)
-    solve!(fmm)
+    copyto!(fmm.signedDistanceCopy, signedDistance)
+    try
+        initialise_frozen!(fmm)
+        initialise_heap!(fmm)
+        initialise_trial!(fmm)
+        solve!(fmm)
+    catch
+        copyto!(signedDistance, fmm.signedDistanceCopy)
+        rethrow()
+    end
     return signedDistance
 end
 
@@ -58,11 +73,15 @@ function march!(
     fmm.sd = signedDistance
     fmm.vel = velocity
     fmm.isVelocity = true
-    initialise_frozen!(fmm)
-    initialise_heap!(fmm)
-    initialise_trial!(fmm)
-    solve!(fmm)
-    signedDistance .= fmm.signedDistanceCopy
+    copyto!(fmm.signedDistanceCopy, signedDistance)
+    try
+        initialise_frozen!(fmm)
+        initialise_heap!(fmm)
+        initialise_trial!(fmm)
+        solve!(fmm)
+    finally
+        copyto!(signedDistance, fmm.signedDistanceCopy)
+    end
     return velocity
 end
 
@@ -72,35 +91,50 @@ function initialise_frozen!(fmm::FastMarchingMethod)
     sdcopy = fmm.signedDistanceCopy
     fill!(fmm.nodeStatus, FMM_NONE)
     copyto!(sdcopy, sd)
-    for i in eachindex(mesh.nodes)
+    nodes = mesh.nodes
+    for i in eachindex(nodes)
         if sd[i] == 0
             fmm.nodeStatus[i] = FMM_FROZEN
         end
     end
-    for i in eachindex(mesh.nodes)
+    nfrozen = 0
+    for i in eachindex(nodes)
+        if fmm.nodeStatus[i] == FMM_FROZEN
+            nfrozen += 1
+            continue
+        end
         if fmm.nodeStatus[i] == FMM_NONE
-            dist = zeros(2)
+            dist_x = 0.0
+            dist_y = 0.0
             isBorder = false
+            nbs = nodes[i].neighbours
             for j in 1:4
-                neighbour = mesh.nodes[i].neighbours[j]
+                neighbour = nbs[j]
                 if neighbour != 0 && sdcopy[i] * sdcopy[neighbour] < 0
                     isBorder = true
                     d = sdcopy[i] / (sdcopy[i] - sdcopy[neighbour])
-                    dim = j < 3 ? 1 : 2
-                    if dist[dim] == 0 || dist[dim] > d
-                        dist[dim] = d
+                    if j < 3
+                        if dist_x == 0.0 || dist_x > d
+                            dist_x = d
+                        end
+                    else
+                        if dist_y == 0.0 || dist_y > d
+                            dist_y = d
+                        end
                     end
                 end
             end
             if isBorder
                 distSum = 0.0
-                for j in 1:2
-                    if dist[j] > 0
-                        distSum += 1.0 / (dist[j] * dist[j])
-                    end
+                if dist_x > 0.0
+                    distSum += 1.0 / (dist_x * dist_x)
+                end
+                if dist_y > 0.0
+                    distSum += 1.0 / (dist_y * dist_y)
                 end
                 sd[i] = sdcopy[i] < 0 ? -sqrt(1.0 / distSum) : sqrt(1.0 / distSum)
                 fmm.nodeStatus[i] = FMM_FROZEN
+                nfrozen += 1
             end
         end
     end
@@ -108,13 +142,12 @@ function initialise_frozen!(fmm::FastMarchingMethod)
     # crossings (`lsm_check(nFrozen > 0, "There are no frozen nodes!")`).
     # Without this check a degenerate input (e.g. all-inside or all-outside)
     # silently skips reinitialisation and returns the input unchanged.
-    count(==(FMM_FROZEN), fmm.nodeStatus) > 0 || error("There are no frozen nodes!")
+    nfrozen > 0 || error("There are no frozen nodes!")
     return nothing
 end
 
 function initialise_heap!(fmm::FastMarchingMethod)
-    nFar = count(==(FMM_NONE), fmm.nodeStatus)
-    fmm.heap = Heap(nFar)
+    reset!(fmm.heap)
     return nothing
 end
 
@@ -147,7 +180,7 @@ end
 
 function solve!(fmm::FastMarchingMethod)
     mesh = fmm.mesh
-    toFreeze = Vector{Int}(undef, mesh.nNodes)
+    toFreeze = fmm.toFreeze
     while !isempty(fmm.heap)
         addr, value = pop!(fmm.heap)
         fmm.nodeStatus[addr] = FMM_FROZEN
@@ -194,22 +227,24 @@ end
 function update_node(fmm::FastMarchingMethod, node::Int)
     mesh = fmm.mesh
     sd = fmm.sd
+    nodes = mesh.nodes
     aa = 9.0 / 4.0
     oneThird = 1.0 / 3.0
     a = 0.0
     b = 0.0
     c = 0.0
+    node_neighbours = nodes[node].neighbours
 
     for i in 0:1
         dist1 = maxDouble
         dist2 = maxDouble
         for j in 0:1
             index = 2 * i + j + 1
-            n1 = mesh.nodes[node].neighbours[index]
+            n1 = node_neighbours[index]
             if n1 != 0 && (fmm.nodeStatus[n1] & FMM_FROZEN) != 0
                 if abs(sd[n1]) < abs(dist1)
                     dist1 = sd[n1]
-                    n2 = mesh.nodes[n1].neighbours[index]
+                    n2 = nodes[n1].neighbours[index]
                     if n2 != 0 && (fmm.nodeStatus[n2] & FMM_FROZEN) != 0
                         if abs(sd[n2]) <= abs(dist1)
                             dist2 = sd[n2]
@@ -237,28 +272,34 @@ function finalise_velocity!(fmm::FastMarchingMethod, node::Int)
     mesh = fmm.mesh
     sd = fmm.sd
     vel = fmm.vel
-    dist = zeros(2)
-    frontDist = zeros(2)
-    veld = zeros(2)
+    frontDist_x = 0.0
+    frontDist_y = 0.0
+    dist_x = 0.0
+    dist_y = 0.0
+    veld_x = 0.0
+    veld_y = 0.0
+    nbs = mesh.nodes[node].neighbours
     for i in 1:4
-        dim = i < 3 ? 1 : 2
-        neighbour = mesh.nodes[node].neighbours[i]
+        neighbour = nbs[i]
         if neighbour != 0 && (fmm.nodeStatus[neighbour] & FMM_FROZEN) != 0
             d = abs(sd[neighbour])
-            if frontDist[dim] == 0 || frontDist[dim] > d
-                frontDist[dim] = d
-                d = sd[node] - sd[neighbour]
-                dist[dim] = abs(d)
-                veld[dim] = vel[neighbour]
+            if i < 3
+                if frontDist_x == 0.0 || frontDist_x > d
+                    frontDist_x = d
+                    dist_x = abs(sd[node] - sd[neighbour])
+                    veld_x = vel[neighbour]
+                end
+            else
+                if frontDist_y == 0.0 || frontDist_y > d
+                    frontDist_y = d
+                    dist_y = abs(sd[node] - sd[neighbour])
+                    veld_y = vel[neighbour]
+                end
             end
         end
     end
-    numerator = 0.0
-    denominator = 0.0
-    for i in 1:2
-        numerator += dist[i] * veld[i]
-        denominator += dist[i]
-    end
+    numerator = dist_x * veld_x + dist_y * veld_y
+    denominator = dist_x + dist_y
     denominator != 0 || error("Divide by zero error.")
     vel[node] = numerator / denominator
     return nothing

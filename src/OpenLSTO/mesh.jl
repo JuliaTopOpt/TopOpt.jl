@@ -7,7 +7,7 @@
 
 mutable struct Node
     coord::Coord
-    neighbours::Vector{Int}      # left, right, down, up
+    neighbours::NTuple{4,Int}    # left, right, down, up
     elements::Vector{Int}        # elements the node is connected to
     boundaryPoints::Vector{Int}  # boundary points associated with the node
     isActive::Bool
@@ -21,7 +21,7 @@ end
 mutable struct Element
     coord::Coord                 # element centre
     area::Float64                # material area fraction
-    nodes::Vector{Int}           # four node indices (bl, br, tr, tl)
+    nodes::NTuple{4,Int}         # four node indices (bl, br, tr, tl)
     boundarySegments::Vector{Int}
     status::Int                  # ELEMENT_* flag
 end
@@ -48,7 +48,7 @@ mutable struct LevelSetMesh
         nodes = [
             Node(
                 Coord(0.0, 0.0),
-                zeros(Int, 4),
+                (0, 0, 0, 0),
                 Int[],
                 Int[],
                 false,
@@ -60,7 +60,7 @@ mutable struct LevelSetMesh
             ) for _ in 1:((w + 1) * (h + 1))
         ]
         elements = [
-            Element(Coord(0.0, 0.0), 0.0, zeros(Int, 4), Int[], ELEMENT_NONE) for
+            Element(Coord(0.0, 0.0), 0.0, (0, 0, 0, 0), Int[], ELEMENT_NONE) for
             _ in 1:(w * h)
         ]
         mesh = new(w, h, w * h, (w + 1) * (h + 1), nodes, elements)
@@ -96,10 +96,12 @@ function initialise_nodes!(mesh::LevelSetMesh)
         end
         node.coord = Coord(Float64(x), Float64(y))
 
-        node.neighbours[1] = x > 0 ? xy_to_index(mesh, x - 1, y) : 0
-        node.neighbours[2] = x < mesh.width ? xy_to_index(mesh, x + 1, y) : 0
-        node.neighbours[3] = y > 0 ? xy_to_index(mesh, x, y - 1) : 0
-        node.neighbours[4] = y < mesh.height ? xy_to_index(mesh, x, y + 1) : 0
+        node.neighbours = (
+            x > 0 ? xy_to_index(mesh, x - 1, y) : 0,
+            x < mesh.width ? xy_to_index(mesh, x + 1, y) : 0,
+            y > 0 ? xy_to_index(mesh, x, y - 1) : 0,
+            y < mesh.height ? xy_to_index(mesh, x, y + 1) : 0,
+        )
     end
 end
 
@@ -114,10 +116,9 @@ function initialise_elements!(mesh::LevelSetMesh)
         element.area = 0.0
         element.status = ELEMENT_NONE
 
-        element.nodes[1] = x + y * w + 1          # bottom left
-        element.nodes[2] = x + 1 + y * w + 1      # bottom right
-        element.nodes[3] = x + 1 + (y + 1) * w + 1  # top right
-        element.nodes[4] = x + (y + 1) * w + 1    # top left
+        element.nodes = (
+            x + y * w + 1, x + 1 + y * w + 1, x + 1 + (y + 1) * w + 1, x + (y + 1) * w + 1
+        )
 
         for j in 1:4
             push!(mesh.nodes[element.nodes[j]].elements, i)

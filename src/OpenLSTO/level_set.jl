@@ -25,14 +25,17 @@ mutable struct LevelSet
     gradient::Vector{Float64}
     narrowBand::Vector{Int}
     mines::Vector{Int}
+    fmm::FastMarchingMethod
+    velocityIsSet::Vector{Bool}
+    velocityWeight::Vector{Float64}
 end
 
-function LevelSet(
-    mesh::LevelSetMesh, moveLimit::Real=0.5, bandWidth::Integer=6, isFixed::Bool=false
+function _empty_level_set(
+    mesh::LevelSetMesh, moveLimit::Real, bandWidth::Integer, isFixed::Bool
 )
     bandWidth > 2 || error("Width of the narrow band must be greater than 2.")
     0 < moveLimit <= 1 || error("Move limit must be between 0 and 1.")
-    ls = LevelSet(
+    return LevelSet(
         mesh,
         Float64(moveLimit),
         Int(bandWidth),
@@ -42,7 +45,16 @@ function LevelSet(
         zeros(mesh.nNodes),
         Int[],
         Int[],
+        FastMarchingMethod(mesh),
+        fill(false, mesh.nNodes),
+        zeros(mesh.nNodes),
     )
+end
+
+function LevelSet(
+    mesh::LevelSetMesh, moveLimit::Real=0.5, bandWidth::Integer=6, isFixed::Bool=false
+)
+    ls = _empty_level_set(mesh, moveLimit, bandWidth, isFixed)
     initialise!(ls, swiss_cheese_holes(mesh.width, mesh.height))
     initialise_narrow_band!(ls)
     return ls
@@ -55,19 +67,7 @@ function LevelSet(
     bandWidth::Integer=6,
     isFixed::Bool=false,
 )
-    bandWidth > 2 || error("Width of the narrow band must be greater than 2.")
-    0 < moveLimit <= 1 || error("Move limit must be between 0 and 1.")
-    ls = LevelSet(
-        mesh,
-        Float64(moveLimit),
-        Int(bandWidth),
-        isFixed,
-        zeros(mesh.nNodes),
-        zeros(mesh.nNodes),
-        zeros(mesh.nNodes),
-        Int[],
-        Int[],
-    )
+    ls = _empty_level_set(mesh, moveLimit, bandWidth, isFixed)
     initialise!(ls, holes)
     initialise_narrow_band!(ls)
     return ls
@@ -218,13 +218,16 @@ end
 # distance interpolation.
 function initialise_velocities!(ls::LevelSet, boundaryPoints::Vector{LevelSetBoundaryPoint})
     mesh = ls.mesh
-    isSet = falses(mesh.nNodes)
-    weight = zeros(mesh.nNodes)
+    isSet = ls.velocityIsSet
+    weight = ls.velocityWeight
+    fill!(isSet, false)
+    fill!(weight, 0.0)
     fill!(ls.velocity, 0.0)
+    nodes = mesh.nodes
     for bp in boundaryPoints
         node = get_closest_node(mesh, bp.coord)
-        dx = mesh.nodes[node].coord.x - bp.coord.x
-        dy = mesh.nodes[node].coord.y - bp.coord.y
+        dx = nodes[node].coord.x - bp.coord.x
+        dy = nodes[node].coord.y - bp.coord.y
         rSqd = dx * dx + dy * dy
         if rSqd < 1e-6
             ls.velocity[node] = bp.velocity
@@ -234,11 +237,12 @@ function initialise_velocities!(ls::LevelSet, boundaryPoints::Vector{LevelSetBou
             ls.velocity[node] += bp.velocity / rSqd
             weight[node] += 1.0 / rSqd
         end
+        nbs = nodes[node].neighbours
         for j in 1:4
-            neighbour = mesh.nodes[node].neighbours[j]
+            neighbour = nbs[j]
             if neighbour != 0
-                dx = mesh.nodes[neighbour].coord.x - bp.coord.x
-                dy = mesh.nodes[neighbour].coord.y - bp.coord.y
+                dx = nodes[neighbour].coord.x - bp.coord.x
+                dy = nodes[neighbour].coord.y - bp.coord.y
                 rSqd = dx * dx + dy * dy
                 if rSqd < 1e-6
                     ls.velocity[neighbour] = bp.velocity
@@ -259,8 +263,7 @@ function initialise_velocities!(ls::LevelSet, boundaryPoints::Vector{LevelSetBou
 end
 
 function reinitialise!(ls::LevelSet)
-    fmm = FastMarchingMethod(ls.mesh)
-    march!(fmm, ls.signedDistance)
+    march!(ls.fmm, ls.signedDistance)
     initialise_narrow_band!(ls)
     return nothing
 end
@@ -268,8 +271,7 @@ end
 # Extend boundary-point velocities to every narrow-band node.
 function compute_velocities!(ls::LevelSet, boundaryPoints::Vector{LevelSetBoundaryPoint})
     initialise_velocities!(ls, boundaryPoints)
-    fmm = FastMarchingMethod(ls.mesh)
-    march!(fmm, ls.signedDistance, ls.velocity)
+    march!(ls.fmm, ls.signedDistance, ls.velocity)
     return nothing
 end
 
@@ -388,36 +390,34 @@ function compute_gradient(ls::LevelSet, node::Int)
     mesh = ls.mesh
     x = node_x(mesh, node)
     y = node_y(mesh, node)
-    lsf = ls.signedDistance[node]
+    sd = ls.signedDistance
+    stride = mesh.width + 1
+    lsf = sd[node]
     isGradient = false
     grad = 0.0
 
     # Corner cases where the zero contour runs diagonally through the node.
     if x == 0
         if y == 0
-            if abs(signed_distance_at(ls, x + 1, y) - lsf) < 1e-6 &&
-                abs(signed_distance_at(ls, x, y + 1) - lsf) < 1e-6
-                grad = abs(lsf - signed_distance_at(ls, x + 1, y + 1)) * sqrt(2.0)
+            if abs(sd[node + 1] - lsf) < 1e-6 && abs(sd[node + stride] - lsf) < 1e-6
+                grad = abs(lsf - sd[node + 1 + stride]) * sqrt(2.0)
                 isGradient = true
             end
         elseif y == mesh.height
-            if abs(signed_distance_at(ls, x + 1, y) - lsf) < 1e-6 &&
-                abs(signed_distance_at(ls, x, y - 1) - lsf) < 1e-6
-                grad = abs(lsf - signed_distance_at(ls, x + 1, y - 1)) * sqrt(2.0)
+            if abs(sd[node + 1] - lsf) < 1e-6 && abs(sd[node - stride] - lsf) < 1e-6
+                grad = abs(lsf - sd[node + 1 - stride]) * sqrt(2.0)
                 isGradient = true
             end
         end
     elseif x == mesh.width
         if y == 0
-            if abs(signed_distance_at(ls, x - 1, y) - lsf) < 1e-6 &&
-                abs(signed_distance_at(ls, x, y + 1) - lsf) < 1e-6
-                grad = abs(lsf - signed_distance_at(ls, x - 1, y + 1)) * sqrt(2.0)
+            if abs(sd[node - 1] - lsf) < 1e-6 && abs(sd[node + stride] - lsf) < 1e-6
+                grad = abs(lsf - sd[node - 1 + stride]) * sqrt(2.0)
                 isGradient = true
             end
         elseif y == mesh.height
-            if abs(signed_distance_at(ls, x - 1, y) - lsf) < 1e-6 &&
-                abs(signed_distance_at(ls, x, y - 1) - lsf) < 1e-6
-                grad = abs(lsf - signed_distance_at(ls, x - 1, y - 1)) * sqrt(2.0)
+            if abs(sd[node - 1] - lsf) < 1e-6 && abs(sd[node - stride] - lsf) < 1e-6
+                grad = abs(lsf - sd[node - 1 - stride]) * sqrt(2.0)
                 isGradient = true
             end
         end
@@ -429,161 +429,161 @@ function compute_gradient(ls::LevelSet, node::Int)
 
         # Derivatives to the right.
         if x == 0
-            v1 = signed_distance_at(ls, 3, y) - signed_distance_at(ls, 2, y)
-            v2 = signed_distance_at(ls, 2, y) - signed_distance_at(ls, 1, y)
-            v3 = signed_distance_at(ls, 1, y) - signed_distance_at(ls, 0, y)
+            v1 = sd[node + 3] - sd[node + 2]
+            v2 = sd[node + 2] - sd[node + 1]
+            v3 = sd[node + 1] - sd[node]
             v4 = v3
             v5 = v3
         elseif x == 1
-            v1 = signed_distance_at(ls, 4, y) - signed_distance_at(ls, 3, y)
-            v2 = signed_distance_at(ls, 3, y) - signed_distance_at(ls, 2, y)
-            v3 = signed_distance_at(ls, 2, y) - signed_distance_at(ls, 1, y)
-            v4 = signed_distance_at(ls, 1, y) - signed_distance_at(ls, 0, y)
+            v1 = sd[node + 3] - sd[node + 2]
+            v2 = sd[node + 2] - sd[node + 1]
+            v3 = sd[node + 1] - sd[node]
+            v4 = sd[node] - sd[node - 1]
             v5 = v4
         elseif x == mesh.width
-            v5 = signed_distance_at(ls, x - 1, y) - signed_distance_at(ls, x - 2, y)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x - 1, y)
+            v5 = sd[node - 1] - sd[node - 2]
+            v4 = sd[node] - sd[node - 1]
             v3 = v4
             v2 = v4
             v1 = v4
         elseif x == mesh.width - 1
-            v5 = signed_distance_at(ls, x - 1, y) - signed_distance_at(ls, x - 2, y)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x - 1, y)
-            v3 = signed_distance_at(ls, x + 1, y) - signed_distance_at(ls, x, y)
+            v5 = sd[node - 1] - sd[node - 2]
+            v4 = sd[node] - sd[node - 1]
+            v3 = sd[node + 1] - sd[node]
             v2 = v3
             v1 = v3
         elseif x == mesh.width - 2
-            v5 = signed_distance_at(ls, x - 1, y) - signed_distance_at(ls, x - 2, y)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x - 1, y)
-            v3 = signed_distance_at(ls, x + 1, y) - signed_distance_at(ls, x, y)
-            v2 = signed_distance_at(ls, x + 2, y) - signed_distance_at(ls, x + 1, y)
+            v5 = sd[node - 1] - sd[node - 2]
+            v4 = sd[node] - sd[node - 1]
+            v3 = sd[node + 1] - sd[node]
+            v2 = sd[node + 2] - sd[node + 1]
             v1 = v2
         else
-            v1 = signed_distance_at(ls, x + 3, y) - signed_distance_at(ls, x + 2, y)
-            v2 = signed_distance_at(ls, x + 2, y) - signed_distance_at(ls, x + 1, y)
-            v3 = signed_distance_at(ls, x + 1, y) - signed_distance_at(ls, x, y)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x - 1, y)
-            v5 = signed_distance_at(ls, x - 1, y) - signed_distance_at(ls, x - 2, y)
+            v1 = sd[node + 3] - sd[node + 2]
+            v2 = sd[node + 2] - sd[node + 1]
+            v3 = sd[node + 1] - sd[node]
+            v4 = sd[node] - sd[node - 1]
+            v5 = sd[node - 1] - sd[node - 2]
         end
         gradRight = sign * grad_HJ_WENO(v1, v2, v3, v4, v5)
 
         # Derivatives to the left.
         if x == mesh.width
-            v1 = signed_distance_at(ls, x - 2, y) - signed_distance_at(ls, x - 3, y)
-            v2 = signed_distance_at(ls, x - 1, y) - signed_distance_at(ls, x - 2, y)
-            v3 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x - 1, y)
+            v1 = sd[node - 2] - sd[node - 3]
+            v2 = sd[node - 1] - sd[node - 2]
+            v3 = sd[node] - sd[node - 1]
             v4 = v3
             v5 = v3
         elseif x == mesh.width - 1
-            v1 = signed_distance_at(ls, x - 2, y) - signed_distance_at(ls, x - 3, y)
-            v2 = signed_distance_at(ls, x - 1, y) - signed_distance_at(ls, x - 2, y)
-            v3 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x - 1, y)
-            v4 = signed_distance_at(ls, x + 1, y) - signed_distance_at(ls, x, y)
+            v1 = sd[node - 2] - sd[node - 3]
+            v2 = sd[node - 1] - sd[node - 2]
+            v3 = sd[node] - sd[node - 1]
+            v4 = sd[node + 1] - sd[node]
             v5 = v4
         elseif x == 0
-            v5 = signed_distance_at(ls, 2, y) - signed_distance_at(ls, 1, y)
-            v4 = signed_distance_at(ls, 1, y) - signed_distance_at(ls, 0, y)
+            v5 = sd[node + 2] - sd[node + 1]
+            v4 = sd[node + 1] - sd[node]
             v3 = v4
             v2 = v4
             v1 = v4
         elseif x == 1
-            v5 = signed_distance_at(ls, 3, y) - signed_distance_at(ls, 2, y)
-            v4 = signed_distance_at(ls, 2, y) - signed_distance_at(ls, 1, y)
-            v3 = signed_distance_at(ls, 1, y) - signed_distance_at(ls, 0, y)
+            v5 = sd[node + 2] - sd[node + 1]
+            v4 = sd[node + 1] - sd[node]
+            v3 = sd[node] - sd[node - 1]
             v2 = v3
             v1 = v3
         elseif x == 2
-            v5 = signed_distance_at(ls, 4, y) - signed_distance_at(ls, 3, y)
-            v4 = signed_distance_at(ls, 3, y) - signed_distance_at(ls, 2, y)
-            v3 = signed_distance_at(ls, 2, y) - signed_distance_at(ls, 1, y)
-            v2 = signed_distance_at(ls, 1, y) - signed_distance_at(ls, 0, y)
+            v5 = sd[node + 2] - sd[node + 1]
+            v4 = sd[node + 1] - sd[node]
+            v3 = sd[node] - sd[node - 1]
+            v2 = sd[node - 1] - sd[node - 2]
             v1 = v2
         else
-            v1 = signed_distance_at(ls, x - 2, y) - signed_distance_at(ls, x - 3, y)
-            v2 = signed_distance_at(ls, x - 1, y) - signed_distance_at(ls, x - 2, y)
-            v3 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x - 1, y)
-            v4 = signed_distance_at(ls, x + 1, y) - signed_distance_at(ls, x, y)
-            v5 = signed_distance_at(ls, x + 2, y) - signed_distance_at(ls, x + 1, y)
+            v1 = sd[node - 2] - sd[node - 3]
+            v2 = sd[node - 1] - sd[node - 2]
+            v3 = sd[node] - sd[node - 1]
+            v4 = sd[node + 1] - sd[node]
+            v5 = sd[node + 2] - sd[node + 1]
         end
         gradLeft = sign * grad_HJ_WENO(v1, v2, v3, v4, v5)
 
         # Upward derivatives.
         if y == 0
-            v1 = signed_distance_at(ls, x, 3) - signed_distance_at(ls, x, 2)
-            v2 = signed_distance_at(ls, x, 2) - signed_distance_at(ls, x, 1)
-            v3 = signed_distance_at(ls, x, 1) - signed_distance_at(ls, x, 0)
+            v1 = sd[node + 3 * stride] - sd[node + 2 * stride]
+            v2 = sd[node + 2 * stride] - sd[node + stride]
+            v3 = sd[node + stride] - sd[node]
             v4 = v3
             v5 = v3
         elseif y == 1
-            v1 = signed_distance_at(ls, x, 4) - signed_distance_at(ls, x, 3)
-            v2 = signed_distance_at(ls, x, 3) - signed_distance_at(ls, x, 2)
-            v3 = signed_distance_at(ls, x, 2) - signed_distance_at(ls, x, 1)
-            v4 = signed_distance_at(ls, x, 1) - signed_distance_at(ls, x, 0)
+            v1 = sd[node + 3 * stride] - sd[node + 2 * stride]
+            v2 = sd[node + 2 * stride] - sd[node + stride]
+            v3 = sd[node + stride] - sd[node]
+            v4 = sd[node] - sd[node - stride]
             v5 = v4
         elseif y == mesh.height
-            v5 = signed_distance_at(ls, x, y - 1) - signed_distance_at(ls, x, y - 2)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x, y - 1)
+            v5 = sd[node - stride] - sd[node - 2 * stride]
+            v4 = sd[node] - sd[node - stride]
             v3 = v4
             v2 = v4
             v1 = v4
         elseif y == mesh.height - 1
-            v5 = signed_distance_at(ls, x, y - 1) - signed_distance_at(ls, x, y - 2)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x, y - 1)
-            v3 = signed_distance_at(ls, x, y + 1) - signed_distance_at(ls, x, y)
+            v5 = sd[node - stride] - sd[node - 2 * stride]
+            v4 = sd[node] - sd[node - stride]
+            v3 = sd[node + stride] - sd[node]
             v2 = v3
             v1 = v3
         elseif y == mesh.height - 2
-            v5 = signed_distance_at(ls, x, y - 1) - signed_distance_at(ls, x, y - 2)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x, y - 1)
-            v3 = signed_distance_at(ls, x, y + 1) - signed_distance_at(ls, x, y)
-            v2 = signed_distance_at(ls, x, y + 2) - signed_distance_at(ls, x, y + 1)
+            v5 = sd[node - stride] - sd[node - 2 * stride]
+            v4 = sd[node] - sd[node - stride]
+            v3 = sd[node + stride] - sd[node]
+            v2 = sd[node + 2 * stride] - sd[node + stride]
             v1 = v2
         else
-            v1 = signed_distance_at(ls, x, y + 3) - signed_distance_at(ls, x, y + 2)
-            v2 = signed_distance_at(ls, x, y + 2) - signed_distance_at(ls, x, y + 1)
-            v3 = signed_distance_at(ls, x, y + 1) - signed_distance_at(ls, x, y)
-            v4 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x, y - 1)
-            v5 = signed_distance_at(ls, x, y - 1) - signed_distance_at(ls, x, y - 2)
+            v1 = sd[node + 3 * stride] - sd[node + 2 * stride]
+            v2 = sd[node + 2 * stride] - sd[node + stride]
+            v3 = sd[node + stride] - sd[node]
+            v4 = sd[node] - sd[node - stride]
+            v5 = sd[node - stride] - sd[node - 2 * stride]
         end
         gradUp = sign * grad_HJ_WENO(v1, v2, v3, v4, v5)
 
         # Downward derivatives.
         if y == mesh.height
-            v1 = signed_distance_at(ls, x, y - 2) - signed_distance_at(ls, x, y - 3)
-            v2 = signed_distance_at(ls, x, y - 1) - signed_distance_at(ls, x, y - 2)
-            v3 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x, y - 1)
+            v1 = sd[node - 2 * stride] - sd[node - 3 * stride]
+            v2 = sd[node - stride] - sd[node - 2 * stride]
+            v3 = sd[node] - sd[node - stride]
             v4 = v3
             v5 = v3
         elseif y == mesh.height - 1
-            v1 = signed_distance_at(ls, x, y - 2) - signed_distance_at(ls, x, y - 3)
-            v2 = signed_distance_at(ls, x, y - 1) - signed_distance_at(ls, x, y - 2)
-            v3 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x, y - 1)
-            v4 = signed_distance_at(ls, x, y + 1) - signed_distance_at(ls, x, y)
+            v1 = sd[node - 2 * stride] - sd[node - 3 * stride]
+            v2 = sd[node - stride] - sd[node - 2 * stride]
+            v3 = sd[node] - sd[node - stride]
+            v4 = sd[node + stride] - sd[node]
             v5 = v4
         elseif y == 0
-            v5 = signed_distance_at(ls, x, 2) - signed_distance_at(ls, x, 1)
-            v4 = signed_distance_at(ls, x, 1) - signed_distance_at(ls, x, 0)
+            v5 = sd[node + 2 * stride] - sd[node + stride]
+            v4 = sd[node + stride] - sd[node]
             v3 = v4
             v2 = v4
             v1 = v4
         elseif y == 1
-            v5 = signed_distance_at(ls, x, 3) - signed_distance_at(ls, x, 2)
-            v4 = signed_distance_at(ls, x, 2) - signed_distance_at(ls, x, 1)
-            v3 = signed_distance_at(ls, x, 1) - signed_distance_at(ls, x, 0)
+            v5 = sd[node + 2 * stride] - sd[node + stride]
+            v4 = sd[node + stride] - sd[node]
+            v3 = sd[node] - sd[node - stride]
             v2 = v3
             v1 = v3
         elseif y == 2
-            v5 = signed_distance_at(ls, x, 4) - signed_distance_at(ls, x, 3)
-            v4 = signed_distance_at(ls, x, 3) - signed_distance_at(ls, x, 2)
-            v3 = signed_distance_at(ls, x, 2) - signed_distance_at(ls, x, 1)
-            v2 = signed_distance_at(ls, x, 1) - signed_distance_at(ls, x, 0)
+            v5 = sd[node + 2 * stride] - sd[node + stride]
+            v4 = sd[node + stride] - sd[node]
+            v3 = sd[node] - sd[node - stride]
+            v2 = sd[node - stride] - sd[node - 2 * stride]
             v1 = v2
         else
-            v1 = signed_distance_at(ls, x, y - 2) - signed_distance_at(ls, x, y - 3)
-            v2 = signed_distance_at(ls, x, y - 1) - signed_distance_at(ls, x, y - 2)
-            v3 = signed_distance_at(ls, x, y) - signed_distance_at(ls, x, y - 1)
-            v4 = signed_distance_at(ls, x, y + 1) - signed_distance_at(ls, x, y)
-            v5 = signed_distance_at(ls, x, y + 2) - signed_distance_at(ls, x, y + 1)
+            v1 = sd[node - 2 * stride] - sd[node - 3 * stride]
+            v2 = sd[node - stride] - sd[node - 2 * stride]
+            v3 = sd[node] - sd[node - stride]
+            v4 = sd[node + stride] - sd[node]
+            v5 = sd[node + 2 * stride] - sd[node + stride]
         end
         gradDown = sign * grad_HJ_WENO(v1, v2, v3, v4, v5)
 

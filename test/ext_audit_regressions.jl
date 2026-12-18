@@ -16,6 +16,8 @@ using TopOpt.TrussTopOptProblems
 const TopOptMakie = Base.get_extension(TopOpt, :TopOptMakieExt)
 @test TopOptMakie !== nothing
 
+const _flux_batch_calls = Ref(0)
+
 @testset "Makie hexahedron triangulation includes all faces" begin
     tris = TriangleFace{Int}[]
     cell = Ferrite.Hexahedron((1, 2, 3, 4, 5, 6, 7, 8))
@@ -207,4 +209,59 @@ end
     @test_throws ArgumentError PredictFunctionFun(ml)([NaN, 0.0])
     bad_model = Flux.Chain(Flux.Dense(2, 1), x -> x .+ 2.0)
     @test_throws ArgumentError NeuralNetworkFun(bad_model, coords)
+end
+
+@testset "Flux NeuralNetworkFun scalar/tuple outputs and batched path" begin
+    coords = [[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]]
+    scalar_model = x -> Flux.sigmoid(sum(x))
+    ml_scalar = NeuralNetworkFun(scalar_model, coords)
+    train_scalar = TrainFunctionFun(ml_scalar)(ml_scalar.init_params)
+    @test length(train_scalar) == length(coords)
+    @test PredictFunctionFun(ml_scalar)(coords[1])[1] ≈ train_scalar[1] rtol = 1e-6
+
+    tuple_model = x -> (Flux.sigmoid(sum(x)),)
+    ml_tuple = NeuralNetworkFun(tuple_model, coords)
+    train_tuple = TrainFunctionFun(ml_tuple)(ml_tuple.init_params)
+    @test length(train_tuple) == length(coords)
+    @test PredictFunctionFun(ml_tuple)(coords[1])[1] ≈ train_tuple[1] rtol = 1e-6
+
+    nn = Flux.Chain(Flux.Dense(2, 3, relu), Flux.Dense(3, 1, sigmoid))
+    ml = NeuralNetworkFun(nn, coords)
+    X = hcat(coords...)
+    batched = ml.in_to_out(X)
+    @test batched isa AbstractMatrix
+    @test vec(batched) ≈ TrainFunctionFun(ml)(ml.init_params) rtol = 1e-6
+
+    # Training must evaluate the model once on the stacked centroid matrix
+    # when the model supports matrix inputs.
+    dense1 = Flux.Dense(randn(Float64, 3, 2), randn(Float64, 3), relu)
+    dense2 = Flux.Dense(randn(Float64, 1, 3), randn(Float64, 1), sigmoid)
+    counting_layer = x -> (_flux_batch_calls[] += 1; dense1(x))
+    ml_count = NeuralNetworkFun(Flux.Chain(counting_layer, dense2), coords)
+    _flux_batch_calls[] = 0
+    TrainFunctionFun(ml_count)(ml_count.init_params)
+    @test _flux_batch_calls[] == 1
+
+    p_test = ml.init_params .+ 0.01
+    _, re = Flux.destructure(ml.model)
+    g_train = ForwardDiff.gradient(p -> sum(TrainFunctionFun(ml)(p)), p_test)
+    g_ref = ForwardDiff.gradient(p -> sum(re(p)(c)[1] for c in coords), p_test)
+    @test g_train ≈ g_ref rtol = 1e-6
+
+    # Parameter-aware prediction must use the supplied optimized parameters.
+    p_opt = ml.init_params .+ 0.02
+    train_opt = TrainFunctionFun(ml)(p_opt)
+    for (i, c) in enumerate(coords)
+        @test PredictFunctionFun(ml, p_opt)(c)[1] ≈ train_opt[i] rtol = 1e-6
+        @test PredictFunctionFun(ml, TopOpt.Functions.NNParams(p_opt))(c)[1] ≈ train_opt[i] rtol =
+            1e-6
+    end
+    problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    nn_scaled = Flux.Chain(Flux.Dense(2, 3, relu), Flux.Dense(3, 1, sigmoid))
+    ml_scaled = NeuralNetworkFun(nn_scaled, problem; scale=true)
+    p_scaled = ml_scaled.init_params .+ 0.03
+    train_scaled = TrainFunctionFun(ml_scaled)(p_scaled)
+    for (i, c) in enumerate(getcentroids(problem))
+        @test PredictFunctionFun(ml_scaled, p_scaled)(c)[1] ≈ train_scaled[i] rtol = 1e-6
+    end
 end

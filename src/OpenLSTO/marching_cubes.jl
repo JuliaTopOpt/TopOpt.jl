@@ -42,60 +42,72 @@ triangle is a tuple of three `(x, y, z)` vertices.
 function marching_cubes_3d(
     nx::Integer, ny::Integer, nz::Integer, phi::Vector{Float64}; iso_value::Float64=0.0
 )
+    triangles = NTuple{3,NTuple{3,Float64}}[]
+    _marching_cubes_3d!(triangles, nx, ny, nz, phi, iso_value)
+    return triangles
+end
+
+function _marching_cubes_3d!(
+    triangles::Vector{NTuple{3,NTuple{3,Float64}}},
+    nx::Integer,
+    ny::Integer,
+    nz::Integer,
+    phi::Vector{Float64},
+    iso_value::Float64=0.0,
+)
+    return _marching_cubes_3d!(
+        triangles, Vector{NTuple{3,Float64}}(undef, 12), nx, ny, nz, phi, iso_value
+    )
+end
+
+function _marching_cubes_3d!(
+    triangles::Vector{NTuple{3,NTuple{3,Float64}}},
+    int_verts::Vector{NTuple{3,Float64}},
+    nx::Integer,
+    ny::Integer,
+    nz::Integer,
+    phi::Vector{Float64},
+    iso_value::Float64=0.0,
+)
     nx = Int(nx)
     ny = Int(ny)
     nz = Int(nz)
     yz = (ny + 1) * (nz + 1)
-    triangles = NTuple{3,NTuple{3,Float64}}[]
-
+    empty!(triangles)
     for i in 0:(nx - 1)
+        fi = Float64(i)
+        fi1 = Float64(i + 1)
         for j in 0:(ny - 1)
+            fj = Float64(j)
+            fj1 = Float64(j + 1)
             for k in 0:(nz - 1)
+                fk = Float64(k)
+                fk1 = Float64(k + 1)
                 ind = k + j * (nz + 1) + i * yz
-                verts = NTuple{4,Float64}[
-                    (Float64(i), Float64(j), Float64(k), phi[ind + 1]),
-                    (Float64(i + 1), Float64(j), Float64(k), phi[ind + yz + 1]),
-                    (Float64(i + 1), Float64(j), Float64(k + 1), phi[ind + yz + 1 + 1]),
-                    (Float64(i), Float64(j), Float64(k + 1), phi[ind + 1 + 1]),
-                    (Float64(i), Float64(j + 1), Float64(k), phi[ind + (nz + 1) + 1]),
-                    (
-                        Float64(i + 1),
-                        Float64(j + 1),
-                        Float64(k),
-                        phi[ind + yz + (nz + 1) + 1],
-                    ),
-                    (
-                        Float64(i + 1),
-                        Float64(j + 1),
-                        Float64(k + 1),
-                        phi[ind + yz + (nz + 1) + 1 + 1],
-                    ),
-                    (
-                        Float64(i),
-                        Float64(j + 1),
-                        Float64(k + 1),
-                        phi[ind + (nz + 1) + 1 + 1],
-                    ),
-                ]
-
+                verts = (
+                    (fi, fj, fk, phi[ind + 1]),
+                    (fi1, fj, fk, phi[ind + yz + 1]),
+                    (fi1, fj, fk1, phi[ind + yz + 1 + 1]),
+                    (fi, fj, fk1, phi[ind + 1 + 1]),
+                    (fi, fj1, fk, phi[ind + (nz + 1) + 1]),
+                    (fi1, fj1, fk, phi[ind + yz + (nz + 1) + 1]),
+                    (fi1, fj1, fk1, phi[ind + yz + (nz + 1) + 1 + 1]),
+                    (fi, fj1, fk1, phi[ind + (nz + 1) + 1 + 1]),
+                )
                 cube_index = 0
                 for n in 1:8
                     if verts[n][4] <= iso_value
                         cube_index |= (1 << (n - 1))
                     end
                 end
-
                 edge_table = MC_EDGE_TABLE[cube_index + 1]
                 edge_table == 0 && continue
-
-                int_verts = Vector{NTuple{3,Float64}}(undef, 12)
                 for e in 1:12
                     if edge_table & (1 << (e - 1)) != 0
                         a, b = _MC_EDGES[e]
                         int_verts[e] = _linear_interp(verts[a + 1], verts[b + 1], iso_value)
                     end
                 end
-
                 tri = MC_TRI_TABLE[cube_index + 1]
                 n = 1
                 while n <= 16 && tri[n] != -1

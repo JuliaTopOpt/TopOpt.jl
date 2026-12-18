@@ -163,6 +163,23 @@ function compliance_minimization(;
     h_bar = h
     h_flag = false
     h_lsf = zeros(lsm_mesh.nNodes)
+    h_index = hole_nucleation ? fill(false, lsm_mesh.nNodes) : Bool[]
+    h_nsens_temp = hole_nucleation ? zeros(lsm_mesh.nNodes, 2) : zeros(0, 0)
+    h_esens = hole_nucleation ? zeros(lsm_mesh.nElements, 2) : zeros(0, 0)
+    h_nsens = hole_nucleation ? zeros(lsm_mesh.nNodes, 2) : zeros(0, 0)
+    lambdas = zeros(2)
+    if hole_nucleation
+        for inode in 1:(lsm_mesh.nNodes)
+            h_nsens_temp[inode, 2] = -1.0
+        end
+    end
+
+    area_fractions = Vector{Float64}(undef, lsm_mesh.nElements)
+    optimise = LevelSetOptimizer(boundary.points, move_limit)
+    optimise.length_x = Float64(lsm_mesh.width)
+    optimise.length_y = Float64(lsm_mesh.height)
+    optimise.mesh_area = mesh_area
+    optimise.max_area = Float64(max_area)
 
     n_reinit = 0
     n_iterations = 0
@@ -180,9 +197,9 @@ function compliance_minimization(;
         discretise!(boundary, 2)
         compute_area_fractions!(boundary)
 
-        area_fractions = Float64[]
-        for element in lsm_mesh.elements
-            push!(area_fractions, element.area < 1e-3 ? 1e-3 : element.area)
+        for e in 1:(lsm_mesh.nElements)
+            a = lsm_mesh.elements[e].area
+            area_fractions[e] = a < 1e-3 ? 1e-3 : a
         end
 
         set_area_fractions!(study, area_fractions)
@@ -191,55 +208,52 @@ function compliance_minimization(;
         compute_compliance_sensitivities!(sens)
 
         for i in eachindex(boundary.points)
-            boundary_point = [boundary.points[i].coord.x, boundary.points[i].coord.y]
-            bsens = compute_boundary_sensitivity(sens, boundary_point)
+            bsens = compute_boundary_sensitivity(sens, boundary.points[i].coord)
             boundary.points[i].sensitivities[1] = -bsens
             boundary.points[i].sensitivities[2] = -1.0
         end
 
-        optimise = LevelSetOptimizer(boundary.points, move_limit)
-        optimise.length_x = Float64(lsm_mesh.width)
-        optimise.length_y = Float64(lsm_mesh.height)
         optimise.boundary_area = boundary.area
-        optimise.mesh_area = mesh_area
-        optimise.max_area = Float64(max_area)
         solve_with_newton_raphson!(optimise)
         time_step = optimise.timeStep
 
         if hole_nucleation &&
             n_iterations > 5 &&
             (boundary.area / mesh_area) > 1.05 * max_area
-            h_count, h_index, h_elem = hole_map(lsm_mesh, level_set, h, hole_l_band)
+            h_count = hole_map!(h_index, lsm_mesh, level_set, h, hole_l_band)
 
-            if h_count > 0 && any(h_index)
+            if h_count > 0
                 # Only candidate nodes need the expensive boundary-sensitivity
                 # fit; the volume sensitivity is -1 everywhere.
-                h_nsens_temp = [[0.0, -1.0] for _ in 1:(lsm_mesh.nNodes)]
+                for inode in 1:(lsm_mesh.nNodes)
+                    h_nsens_temp[inode, 1] = 0.0
+                end
                 for inode in eachindex(h_index)
                     h_index[inode] || continue
-                    n_point = [lsm_mesh.nodes[inode].coord.x, lsm_mesh.nodes[inode].coord.y]
-                    h_nsens_temp[inode][1] = -compute_boundary_sensitivity(sens, n_point)
+                    h_nsens_temp[inode, 1] =
+                        -compute_boundary_sensitivity(sens, lsm_mesh.nodes[inode].coord)
                 end
 
-                h_esens = [zeros(2) for _ in 1:(lsm_mesh.nElements)]
+                fill!(h_esens, 0.0)
                 for iel in 1:(lsm_mesh.nElements)
                     for ind in 1:4
                         inode = lsm_mesh.elements[iel].nodes[ind]
-                        h_esens[iel][1] += 0.25 * h_nsens_temp[inode][1]
-                        h_esens[iel][2] += 0.25 * h_nsens_temp[inode][2]
+                        h_esens[iel, 1] += 0.25 * h_nsens_temp[inode, 1]
+                        h_esens[iel, 2] += 0.25 * h_nsens_temp[inode, 2]
                     end
                 end
 
-                h_nsens = [zeros(2) for _ in 1:(lsm_mesh.nNodes)]
+                fill!(h_nsens, 0.0)
                 for iel in 1:(lsm_mesh.nElements)
                     for ind in 1:4
                         inode = lsm_mesh.elements[iel].nodes[ind]
-                        h_nsens[inode][1] += 0.25 * h_esens[iel][1]
-                        h_nsens[inode][2] += 0.25 * h_esens[iel][2]
+                        h_nsens[inode, 1] += 0.25 * h_esens[iel, 1]
+                        h_nsens[inode, 2] += 0.25 * h_esens[iel, 2]
                     end
                 end
 
-                lambdas = [-optimise.lambda_f, -optimise.lambda_g]
+                lambdas[1] = -optimise.lambda_f
+                lambdas[2] = -optimise.lambda_g
 
                 if h_flag
                     fill!(h_lsf, h_bar)

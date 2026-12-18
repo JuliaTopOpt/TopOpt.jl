@@ -3,6 +3,23 @@
 # constraint on a cantilever (left face fixed, downward line load on the
 # bottom edge of the right face).
 
+function _newton_volume_3d(
+    lambda_cur::Float64,
+    vol::Float64,
+    cg::Vector{Float64},
+    domain_distance::Vector{Float64},
+    lambda_g::Float64,
+    sg::Vector{Float64},
+    sf::Vector{Float64},
+    n::Int,
+)
+    v = vol
+    for i in 1:n
+        v -= cg[i] * min(domain_distance[i], lambda_g * sg[i] + lambda_cur * sf[i])
+    end
+    return v
+end
+
 # Optimum boundary-point velocities (a port of `PerformOptimization` in
 # `M2DO_3D_LSM/lsm_opti_3d.cpp`, `algo == 0` Newton-Raphson branch).
 function perform_optimization_3d(
@@ -15,7 +32,8 @@ function perform_optimization_3d(
     nx::Real,
     ny::Real,
     nz::Real,
-    volume_fractions::Vector{Float64},
+    volume_fractions::Vector{Float64};
+    out::Union{Nothing,Vector{Float64}}=nothing,
 )
     bpointsize = length(bsens)
     bpointsize > 0 || throw(
@@ -81,25 +99,23 @@ function perform_optimization_3d(
         domain_distance[i] = min(domdist, move_limit)
     end
 
-    function new_vol(lambda_cur)
-        v = vol
-        for i in 1:bpointsize
-            v -= cg[i] * min(domain_distance[i], lambda_g * sg[i] + lambda_cur * sf[i])
-        end
-        return v
-    end
-
     lambda_0 = 0.0
     delta_lambda = 0.01
     converged = false
+    new_vol0 = _newton_volume_3d(
+        lambda_0, vol, cg, domain_distance, lambda_g, sg, sf, bpointsize
+    )
     for _ in 1:50
-        new_vol0 = new_vol(lambda_0)
         if abs(new_vol0 - target_vol) / target_vol < 1.0e-3
             converged = true
             break
         end
-        new_vol2 = new_vol(lambda_0 + delta_lambda)
-        new_vol1 = new_vol(lambda_0 - delta_lambda)
+        new_vol2 = _newton_volume_3d(
+            lambda_0 + delta_lambda, vol, cg, domain_distance, lambda_g, sg, sf, bpointsize
+        )
+        new_vol1 = _newton_volume_3d(
+            lambda_0 - delta_lambda, vol, cg, domain_distance, lambda_g, sg, sf, bpointsize
+        )
         slope = (new_vol2 - new_vol1) / 2 / delta_lambda
         (isfinite(slope) && abs(slope) > eps(Float64)) || throw(
             ArgumentError(
@@ -113,7 +129,10 @@ function perform_optimization_3d(
                 "perform_optimization_3d: volume Lagrange multiplier became non-finite"
             ),
         )
-        if abs(new_vol(lambda_0) - target_vol) / target_vol < 1.0e-3
+        new_vol0 = _newton_volume_3d(
+            lambda_0, vol, cg, domain_distance, lambda_g, sg, sf, bpointsize
+        )
+        if abs(new_vol0 - target_vol) / target_vol < 1.0e-3
             converged = true
             break
         end
@@ -122,22 +141,20 @@ function perform_optimization_3d(
         ErrorException(
             "perform_optimization_3d: Newton-Raphson volume solve did not converge " *
             "within 50 iterations (relative volume residual " *
-            "$(abs(new_vol(lambda_0) - target_vol) / target_vol))",
+            "$(abs(new_vol0 - target_vol) / target_vol))",
         ),
     )
     lambda_f = lambda_0
 
-    opt_vel = zeros(bpointsize)
-    abs_vel = 0.0
+    if out === nothing
+        opt_vel = zeros(bpointsize)
+    else
+        resize!(out, bpointsize)
+        opt_vel = out
+    end
     for i in 1:bpointsize
         opt_vel[i] = min(lambda_f * sf[i] + lambda_g * sg[i], domain_distance[i])
         opt_vel[i] = clamp(opt_vel[i], -move_limit, move_limit)
-        abs_vel = max(abs_vel, abs(opt_vel[i]))
-    end
-    if abs_vel > move_limit
-        for i in 1:bpointsize
-            opt_vel[i] = move_limit * opt_vel[i] / abs_vel
-        end
     end
     return opt_vel
 end
@@ -214,41 +231,45 @@ function compliance_minimization_3d(;
 
     compliances = Float64[]
     areas = Float64[]
+    bsens = Float64[]
+    vsens = Float64[]
 
     for iteration in 1:max_iterations
         marching_cubes_wrapper!(lsm)
         setup_narrow_band!(lsm)
         calculate_volume_fractions!(lsm)
 
-        study.area_fractions .= max.(lsm.volumefraction_vector, 1e-3)
+        for e in eachindex(study.area_fractions)
+            v = lsm.volumefraction_vector[e]
+            study.area_fractions[e] = v < 1e-3 ? 1e-3 : v
+        end
         assemble_hex_K!(study)
         solve_hex!(study)
         compliance = compute_hex_compliance_sensitivities!(study)
         push!(compliances, compliance)
         push!(areas, sum(lsm.volumefraction_vector) / (nelx * nely * nelz))
 
-        bsens = Float64[]
-        vsens = Float64[]
-        for i in 1:(lsm.num_boundary_pts)
-            bp = [
-                lsm.boundary_pts_one_vector[3i - 2],
-                lsm.boundary_pts_one_vector[3i - 1],
-                lsm.boundary_pts_one_vector[3i],
-            ]
-            s = hex_boundary_sensitivity(study, bp)
+        npts = lsm.num_boundary_pts
+        resize!(bsens, npts)
+        resize!(vsens, npts)
+        for i in 1:npts
+            x = lsm.boundary_pts_one_vector[3i - 2]
+            y = lsm.boundary_pts_one_vector[3i - 1]
+            z = lsm.boundary_pts_one_vector[3i]
+            s = hex_boundary_sensitivity(study, x, y, z)
             bs = -s
             # Pin the load (bottom edge of the right face) so the boundary
             # does not erode material from it.
-            if bp[1] >= nelx - 2 && bp[3] <= 2
+            if x >= nelx - 2 && z <= 2
                 bs = 1.0e5
-            elseif pin_support == :soft && bp[1] <= 2
+            elseif pin_support == :soft && x <= 2
                 bs = 1.0e5
             end
-            push!(bsens, bs)
-            push!(vsens, -1.0)
+            bsens[i] = bs
+            vsens[i] = -1.0
         end
 
-        opt_vel = perform_optimization_3d(
+        perform_optimization_3d(
             lsm.boundary_pts_one_vector,
             lsm.boundary_areas,
             bsens,
@@ -258,9 +279,9 @@ function compliance_minimization_3d(;
             nelx,
             nely,
             nelz,
-            lsm.volumefraction_vector,
+            lsm.volumefraction_vector;
+            out=lsm.opt_vel,
         )
-        lsm.opt_vel = opt_vel
 
         extrapolate_velocities!(lsm)
         reinitialise!(lsm)
