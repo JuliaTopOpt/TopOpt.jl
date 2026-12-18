@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-71acb1824fb52201466f499bea3ce7e1.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -204,7 +204,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="d-and-3d-point-load-cantilever" class="level2">
 <h2 class="anchored" data-anchor-id="d-and-3d-point-load-cantilever">2D and 3D Point Load Cantilever</h2>
-<p>The point load cantilever is a standard benchmark: a beam fixed at one end with a point load at the free end.</p>
+<p>The point load cantilever is a standard benchmark: a beam fixed at one end with a point load at the midpoint of the free end (mid-depth in 3D).</p>
 <div id="4" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>E <span class="op">=</span> <span class="fl">1.0</span>     <span class="co"># Young's modulus in MPa</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>ν <span class="op">=</span> <span class="fl">0.3</span>     <span class="co"># Poisson's ratio</span></span>
@@ -228,7 +228,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="d-and-3d-half-mbb-beam" class="level2">
 <h2 class="anchored" data-anchor-id="d-and-3d-half-mbb-beam">2D and 3D Half MBB Beam</h2>
-<p>The Half MBB (Messerschmitt–Bölkow–Blohm) beam is a simply-supported beam with a central point load. Only half the beam is modeled (symmetry):</p>
+<p>The Half MBB (Messerschmitt–Bölkow–Blohm) beam is a half beam with a symmetry boundary on the left edge and a point load at the top-left corner:</p>
 <div id="8" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>nels <span class="op">=</span> (<span class="fl">60</span>, <span class="fl">20</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>elsizes <span class="op">=</span> (<span class="fl">1.0</span>, <span class="fl">1.0</span>)</span>
@@ -236,11 +236,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <p>Boundary conditions:</p>
 <ul>
-<li><strong>Left edge</strong>: roller support (vertical displacement fixed)</li>
-<li><strong>Bottom right</strong>: pin support (both DOFs fixed)</li>
-<li><strong>Top center</strong>: downward point load</li>
+<li><strong>Left edge</strong>: horizontal displacement component fixed (symmetry)</li>
+<li><strong>Bottom-right node</strong>: vertical displacement component fixed (roller)</li>
+<li><strong>Top-left corner</strong>: downward point load</li>
 </ul>
-<p>The 3D variant uses 3-tuples for <code>nels</code> and <code>elsizes</code>.</p>
+<p>The 3D variant uses 3-tuples for <code>nels</code> and <code>elsizes</code>; its point load is applied at mid-depth of the top-left edge.</p>
 </section>
 <section id="d-l-beam-problem" class="level2">
 <h2 class="anchored" data-anchor-id="d-l-beam-problem">2D L-Beam Problem</h2>
@@ -279,16 +279,16 @@ height .          .
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">TieBeam</span>(; celltype<span class="op">=:</span>Quadratic)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <ul>
-<li>Fixed supports at both ends</li>
-<li>Distributed downward load on specified elements</li>
+<li>Fixed support (both displacement components) on the left edge only (<code>leftfixed</code>)</li>
+<li>Distributed face pressures on the <code>rightload</code> and <code>bottomload</code> facesets</li>
 <li>2D only</li>
 </ul>
 </section>
 <section id="reading-inp-abaqus-files" class="level2">
 <h2 class="anchored" data-anchor-id="reading-inp-abaqus-files">Reading INP (Abaqus) Files</h2>
-<p>For complex geometries, import from <code>.inp</code> (Abaqus) files:</p>
-<div id="14" class="cell" data-execution_count="0">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>filename <span class="op">=</span> <span class="fu">joinpath</span>(<span class="pp">@__DIR__</span>, <span class="st">"problem.inp"</span>)</span>
+<p>For complex geometries, import from <code>.inp</code> (Abaqus) files. The bundled <code>triangle.inp</code> is a 2D cantilever mesh of linear <code>CPS3</code> triangular elements:</p>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>filename <span class="op">=</span> <span class="fu">joinpath</span>(<span class="pp">@__DIR__</span>, <span class="st">"triangle.inp"</span>)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">InpStiffness</span>(filename)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Workflow:</p>
