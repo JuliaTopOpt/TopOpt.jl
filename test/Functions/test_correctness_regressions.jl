@@ -75,8 +75,8 @@ end
     @test all(TopOpt.Functions.project(volf, -0.5, x) .== 0)
 end
 
-@testset "Hadamard sampling requires complete basis" begin
-    n, m = 6, 3
+@testset "Hadamard sampling requires complete power-of-two basis" begin
+    n, m = 6, 4
     F = sprandn(n, m, 0.8)
 
     # nv < number of probe-matrix rows is silently biased for Hadamard
@@ -85,7 +85,21 @@ end
         F, 1, true, TopOpt.Functions.hadamard!
     )
     @test_throws ArgumentError TopOpt.Functions.DiagonalEstimation(F, 1, n)
-    # nv == m is fine
+    # Non-power-of-two nrows is not orthogonal; fail fast for n=3,5,6.
+    for m_bad in (3, 5, 6)
+        F_bad = sprandn(n, m_bad, 0.8)
+        @test_throws ArgumentError TopOpt.Functions.TraceEstimationMean(
+            F_bad, m_bad, true, TopOpt.Functions.hadamard!
+        )
+        @test_throws ArgumentError TopOpt.Functions.DiagonalEstimation(F_bad, m_bad, n)
+        @test_throws ArgumentError TopOpt.Functions.TraceEstimationMean(
+            F_bad, m_bad, true, TopOpt.Functions.hadamard2!
+        )
+        @test_throws ArgumentError TopOpt.Functions.TraceEstimationMean(
+            F_bad, m_bad, true, TopOpt.Functions.hadamard3!
+        )
+    end
+    # nv == m == 4 is fine
     tem = TopOpt.Functions.TraceEstimationMean(F, m, true, TopOpt.Functions.hadamard!)
     @test size(tem.V) == (m, m)
     de = TopOpt.Functions.DiagonalEstimation(F, m, n)

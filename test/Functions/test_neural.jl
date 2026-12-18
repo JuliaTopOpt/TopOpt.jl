@@ -102,11 +102,13 @@ using TopOpt:
         result = ml(coord)
         @test typeof(result) <: PseudoDensities
 
-        # Test calling with vector of Coordinates
+        # Test calling with vector of Coordinates: one PseudoDensities over
+        # all elements, matching the training function's output shape.
         coords_vec = [Coordinates([0.0, 0.0]), Coordinates([0.5, 0.5])]
         results = ml(coords_vec)
+        @test results isa PseudoDensities
         @test length(results) == 2
-        @test all(r -> typeof(r) <: PseudoDensities, results)
+        @test all(0 .<= results.x .<= 1)
 
         # Test calling with NNParams
         params = NNParams(ml.init_params)

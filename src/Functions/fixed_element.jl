@@ -16,13 +16,19 @@ struct FixedElementProjectorFun
     white::BitVector
     free::BitVector
 
-    function FixedElementProjectorFun(nel::Int, black::BitVector, white::BitVector)
+    function FixedElementProjectorFun(
+        nel::Int, black::AbstractVector{Bool}, white::AbstractVector{Bool}
+    )
         length(black) == nel || throw(ArgumentError("black must have length $nel"))
         length(white) == nel || throw(ArgumentError("white must have length $nel"))
         any(black .& white) &&
             throw(ArgumentError("an element cannot be both black and white"))
-        free = .!black .& .!white
-        return new(nel, black, white, free)
+        # Copy mutable inputs so later external mutation cannot invalidate the
+        # cached free mask or projection.
+        b = BitVector(black)
+        w = BitVector(white)
+        free = .!b .& .!w
+        return new(nel, b, w, free)
     end
 end
 
@@ -41,7 +47,7 @@ Project free design variables to full density vector by direct copying.
 # Returns
 - `ρ::Vector{T}`: Full density vector of length p.nel
 """
-function (p::FixedElementProjectorFun)(x_free::AbstractVector{T}) where {T}
+function _project_fixed(p::FixedElementProjectorFun, x_free::AbstractVector{T}) where {T}
     nfree = count(p.free)
     length(x_free) == nfree || throw(
         ArgumentError(
@@ -52,9 +58,16 @@ function (p::FixedElementProjectorFun)(x_free::AbstractVector{T}) where {T}
     ρ = Vector{T}(undef, p.nel)
     ρ[p.black] .= T(1.0)
     ρ[p.white] .= T(0.0)
-    ρ[p.free] .= x_free
-
+    for (idx, val) in zip(findall(p.free), x_free)
+        ρ[idx] = val
+    end
     return ρ
+end
+function (p::FixedElementProjectorFun)(x_free::PseudoDensities{I,P,F}) where {I,P,F}
+    return PseudoDensities{I,P,F}(_project_fixed(p, x_free.x))
+end
+function (p::FixedElementProjectorFun)(x_free::AbstractVector{T}) where {T}
+    return _project_fixed(p, x_free)
 end
 
 """
@@ -65,6 +78,21 @@ Reverse-mode AD rule for `FixedElementProjectorFun`.
 The pullback propagates gradients only through free elements, with zero
 gradient through fixed (black/white) elements.
 """
+function _copy_vector_like(template::AbstractVector, values)
+    out = similar(template, eltype(values))
+    if length(out) != length(values)
+        throw(
+            DimensionMismatch(
+                "Cannot copy $(length(values)) values into vector of length $(length(out))."
+            ),
+        )
+    end
+    for (i, v) in zip(eachindex(out), values)
+        out[i] = v
+    end
+    return out
+end
+
 function ChainRulesCore.rrule(
     p::FixedElementProjectorFun, x_free::AbstractVector{T}
 ) where {T}
@@ -72,8 +100,16 @@ function ChainRulesCore.rrule(
 
     function projector_pullback(Δy)
         Δy = ChainRulesCore.unthunk(Δy)
+        Δy isa ChainRulesCore.AbstractZero &&
+            return (ChainRulesCore.NoTangent(), ChainRulesCore.ZeroTangent())
+        vals = Δy isa PseudoDensities ? Δy.x : Δy
         # Only free elements contribute to gradient
-        ∂x_free = Δy[p.free]
+        ∂x_free = vals[p.free]
+        if x_free isa PseudoDensities
+            ∂raw = _copy_vector_like(x_free.x, ∂x_free)
+            return (ChainRulesCore.NoTangent(), Tangent{typeof(x_free)}(; x=∂raw))
+        end
+        ∂x_free = _copy_vector_like(x_free, ∂x_free)
         return (ChainRulesCore.NoTangent(), ∂x_free)
     end
 
@@ -83,9 +119,10 @@ end
 """
     get_free_variables(p::FixedElementProjectorFun) -> BitVector
 
-Return a BitVector indicating which elements are free design variables.
+Return a copy of the BitVector indicating which elements are free design
+variables.
 """
-get_free_variables(p::FixedElementProjectorFun) = p.free
+get_free_variables(p::FixedElementProjectorFun) = copy(p.free)
 
 """
     get_free_variable_count(p::FixedElementProjectorFun) -> Int

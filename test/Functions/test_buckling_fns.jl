@@ -191,12 +191,12 @@ end
         end
 
         x = rand(total_ndof)
-        for f in [f2] #f1, 
+        for f in [f1, f2]
             val1, grad1 = NonconvexCore.value_gradient(f, x)
             val2, grad2 = f(x), Zygote.gradient(f, x)[1]
             grad3 = FDM.grad(central_fdm(5, 1), f, x)[1]
-            # @test val1 == val2
-            # @test norm(grad1 - grad2) == 0
+            @test val1 == val2
+            @test norm(grad1 - grad2) == 0
             @test norm(grad1 - grad3) <= 1e-5
         end
     end

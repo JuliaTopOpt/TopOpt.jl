@@ -15,7 +15,6 @@ mutable struct BlockComplianceFun{
     raw_val::Tr
     val::Tv
     fevals::Int
-    decay::T
 end
 function BlockComplianceFun(
     problem::MultiLoad,
@@ -25,7 +24,7 @@ function BlockComplianceFun(
     nv=nothing,
     V=nothing,
     sample_method=:hutch,
-    decay=1.0,
+    rtol=nothing,
 )
     # BlockComplianceFun is only valid for structural (LinearElasticity) problems
     solver.problem isa StiffnessTopOptProblem || throw(
@@ -38,7 +37,7 @@ function BlockComplianceFun(
     if method == :exact
         method = ExactDiagonal(problem.F, length(comp.grad))
     elseif method == :exact_svd
-        method = ExactSVDDiagonal(problem.F, length(comp.grad))
+        method = ExactSVDDiagonal(problem.F, length(comp.grad); rtol)
     elseif method in (:trace, :approx, :approx_svd, :svd_trace)
         if V === nothing
             nv = nv === nothing ? 1 : nv
@@ -46,9 +45,28 @@ function BlockComplianceFun(
                 problem.F, nv, length(comp.grad), sample_once, sample_method
             )
         else
+            V isa AbstractMatrix || throw(
+                ArgumentError(
+                    "BlockComplianceFun: V must be an AbstractMatrix, got $(typeof(V))."
+                ),
+            )
+            size(V, 1) == size(problem.F, 2) || throw(
+                DimensionMismatch(
+                    "BlockComplianceFun: V has $(size(V, 1)) rows, expected $(size(problem.F, 2)) (load scenarios).",
+                ),
+            )
             nv = nv === nothing ? size(V, 2) : nv
+            _check_nv(nv)
+            nv <= size(V, 2) || throw(
+                DimensionMismatch(
+                    "BlockComplianceFun: requested nv=$nv exceeds V's $(size(V, 2)) columns.",
+                ),
+            )
+            Vslice = view(V, :, 1:nv)
+            Vstored =
+                (_is_hadamard_sampler(sample_method) || sample_once) ? copy(Vslice) : Vslice
             method = DiagonalEstimation(
-                problem.F, view(V, :, 1:nv), length(comp.grad), sample_once, sample_method
+                problem.F, Vstored, length(comp.grad), sample_once, sample_method
             )
         end
     else
@@ -61,17 +79,15 @@ function BlockComplianceFun(
     val = similar(comp.grad, size(problem.F, 2))
     val .= 0
     raw_val = copy(val)
-    return BlockComplianceFun(comp, method, problem.F, raw_val, val, 0, decay)
+    return BlockComplianceFun(comp, method, problem.F, raw_val, val, 0)
 end
 @forward_property BlockComplianceFun compliance
 
 function (bc::BlockComplianceFun{T})(x::PseudoDensities) where {T}
-    @unpack compliance, method, raw_val, val, decay = bc
+    @unpack compliance, method, raw_val, val = bc
     @unpack solver = compliance
-    solver.vars .= x.x
-    penalty = getpenalty(bc)
+    copyto!(solver.vars, x.x)
     bc.fevals += 1
-    setpenalty!(solver, penalty.p)
     compute_block_compliance(bc, method) # Modifies raw_val
     val .= raw_val
     return copy(val) # do not leak the internal buffer
@@ -86,6 +102,7 @@ function ChainRulesCore.rrule(bc::BlockComplianceFun, x::PseudoDensities)
     return out,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
         Nonconvex.NonconvexCore.getdim(bc) == length(Δ) || throw(
             DimensionMismatch(
                 "BlockComplianceFun rrule: expected dim $(Nonconvex.NonconvexCore.getdim(bc)), got $(length(Δ))",
@@ -95,31 +112,25 @@ function ChainRulesCore.rrule(bc::BlockComplianceFun, x::PseudoDensities)
         newΔ .= 0
         @unpack compliance = bc
         @unpack solver = compliance
-        solver.vars .= design
+        copyto!(solver.vars, design)
         solver.penalty = copy(penalty)
         solver.xmin = xmin
         @unpack elementinfo = solver
         w = Δ
         compute_jtvp!_bc(newΔ, bc, method, w)
-        return (nothing, Tangent{typeof(x)}(; x=newΔ))
+        return (NoTangent(), Tangent{typeof(x)}(; x=newΔ))
     end
 end
 
 function snapshot_compliance_method(m::ExactDiagonal)
-    return ExactDiagonal(m.F, copy(m.Y), similar(m.temp))
+    return ExactDiagonal(m.F, copy(m.Y), copy(m.temp))
 end
 function snapshot_compliance_method(m::ExactSVDDiagonal)
-    return ExactSVDDiagonal(m.F, m.US, m.V, copy(m.Q), similar(m.Y), similar(m.temp))
+    return ExactSVDDiagonal(m.F, m.US, copy(m.V), copy(m.Q), copy(m.Y), copy(m.temp))
 end
 function snapshot_compliance_method(m::DiagonalEstimation)
     return DiagonalEstimation(
-        m.F,
-        copy(m.V),
-        copy(m.Y),
-        similar(m.Q),
-        similar(m.temp),
-        m.sample_once,
-        m.sample_method,
+        m.F, copy(m.V), copy(m.Y), copy(m.Q), copy(m.temp), m.sample_once, m.sample_method
     )
 end
 
@@ -190,11 +201,16 @@ function compute_approx_bc(bc, F, V, Y)
     @unpack compliance, raw_val = bc
     @unpack solver = compliance
     nv = size(V, 2)
+    nv > 0 || throw(
+        ArgumentError(
+            "BlockComplianceFun: approximate compliance requires at least one probe column, got nv=0.",
+        ),
+    )
     raw_val .= 0
     bc.method.sample_once || bc.method.sample_method(V)
     for i in 1:nv
         @views mul!(solver.rhs, F, V[:, i])
-        solver(i > 1; assemble_f=false, assemble_K=(i == 1))
+        solver(i > 1; assemble_f=false, assemble_K=(i == 1), rhs=solver.rhs)
         invKFv = solver.lhs
         Y[:, i] .= invKFv
         temp = F' * invKFv
@@ -207,12 +223,17 @@ function compute_jtvp!_bc(out, bc, method::DiagonalEstimation, w)
     @unpack solver = bc.compliance
     @unpack F, V, Y, Q, temp = method
     nv = size(V, 2)
+    nv > 0 || throw(
+        ArgumentError(
+            "BlockComplianceFun: approximate compliance pullback requires at least one probe column, got nv=0.",
+        ),
+    )
     out .= 0
     for i in 1:nv
         temp .= 0
         #q_i = K^-1 F (w .* v_i)
         @views mul!(solver.rhs, F, w .* V[:, i])
-        solver(i > 1; assemble_f=false, assemble_K=(i == 1))
+        solver(i > 1; assemble_f=false, assemble_K=(i == 1), rhs=solver.rhs)
         Q[:, i] = solver.lhs
         #<q_i, dK/dx_e, y_i>
         @views compute_inner(temp, Q[:, i], Y[:, i], solver)

@@ -55,7 +55,7 @@ function FilterMetadata(::Type{T}, ::Type{TI}) where {T,TI}
     return FilterMetadata(cell_neighbouring_nodes, cell_node_weights)
 end
 
-function FilterMetadata(solver, rmin::T, ::Type{TI}) where {T,TI}
+function FilterMetadata(solver, rmin::Real, ::Type{TI}) where {TI}
     problem = solver.problem
     cell_neighbouring_nodes, cell_node_weights = get_neighbour_info(problem, rmin)
     return FilterMetadata(
@@ -63,11 +63,14 @@ function FilterMetadata(solver, rmin::T, ::Type{TI}) where {T,TI}
     )
 end
 
-function get_neighbour_info(problem, rmin::T) where {T}
+function get_neighbour_info(problem, rmin::Real)
     dh = problem.ch.dh
     grid = dh.grid
     @unpack node_cells = problem.metadata
     TI = eltype(node_cells.offsets)
+    T = promote_type(typeof(float(rmin)), eltype(first(grid.nodes).x))
+    rmin_t = convert(T, rmin)
+    rmin_t > 0 || throw(ArgumentError("Filter radius rmin must be positive, got $rmin."))
 
     all_neighbouring_nodes = Vector{TI}[]
     all_node_weights = Vector{T}[]
@@ -100,13 +103,13 @@ function get_neighbour_info(problem, rmin::T) where {T}
             for n in grid.cells[cell_id].nodes
                 node = getnodes(grid, n)
                 dist = norm(node.x - center.x)
-                if dist < rmin && !(n in visited_nodes)
+                if dist < rmin_t && !(n in visited_nodes)
                     # A node shared by several cells would otherwise be added
                     # once per visited cell, inflating its weight in the
                     # density/sensitivity filters relative to corner nodes.
                     push!(visited_nodes, n)
                     push!(neighbouring_nodes, n)
-                    push!(node_weights, max(rmin - dist, zero(T)))
+                    push!(node_weights, max(rmin_t - dist, zero(T)))
                     n_cells = node_cells[n]
                     for c in n_cells
                         next_cell_id = c[1]

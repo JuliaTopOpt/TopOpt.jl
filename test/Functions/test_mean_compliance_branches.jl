@@ -17,7 +17,7 @@ Random.seed!(42)
 
     base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
-    nloads = 3
+    nloads = 4
     F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
     dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
     for i in 1:nloads
@@ -155,7 +155,7 @@ Random.seed!(42)
 
         # Test hadamard symbol conversion for TraceEstimationMean
         mc = MeanComplianceFun(
-            problem, solver; method=:trace, nv=3, sample_method=:hadamard
+            problem, solver; method=:trace, nv=nloads, sample_method=:hadamard
         )
         @test mc.method.sample_method === TopOpt.Functions.hadamard!
 
@@ -164,8 +164,9 @@ Random.seed!(42)
         @test mc.method.sample_method === TopOpt.Functions.hutch_rand!
 
         # Test hadamard symbol conversion for TraceEstimationSVDMean
+        nsv = size(TopOpt.Functions.ExactSVDMean(F).US, 2)
         mc = MeanComplianceFun(
-            problem, solver; method=:svd_trace, nv=3, sample_method=:hadamard
+            problem, solver; method=:svd_trace, nv=nsv, sample_method=:hadamard
         )
         @test mc.method.sample_method === TopOpt.Functions.hadamard!
 
@@ -196,11 +197,12 @@ Random.seed!(42)
         @test mc.method.sample_once == false
 
         # Test that hadamard forces sample_once=true for TraceEstimationSVDMean
+        nsv = size(TopOpt.Functions.ExactSVDMean(F).US, 2)
         mc = MeanComplianceFun(
             problem,
             solver;
             method=:svd_trace,
-            nv=3,
+            nv=nsv,
             sample_method=:hadamard,
             sample_once=false,
         )

@@ -16,6 +16,7 @@ penalized/interpolated design. Returns a vector of symmetric matrices.
 mutable struct TrussElementKσFun{
     T,
     Tp<:TrussProblem,
+    Ts<:AbstractFEASolver,
     TK<:AbstractVector{<:AbstractMatrix{T}},
     TE<:AbstractVector{<:AbstractVector{T}},
     Td<:AbstractVector{<:AbstractMatrix{T}},
@@ -24,6 +25,7 @@ mutable struct TrussElementKσFun{
     Tpen<:AbstractPenalty{T},
 } <: AbstractFunction{T}
     problem::Tp
+    solver::Ts
     Kσes::TK
     EALγ_s::TE
     δmat_s::Td
@@ -92,7 +94,9 @@ function TrussElementKσFun(
     end
     penalty = getpenalty(solver)
     xmin = solver.xmin
-    return TrussElementKσFun(problem, Kσes, EALγ_s, δmat_s, L_s, global_dofs, penalty, xmin)
+    return TrussElementKσFun(
+        problem, solver, Kσes, EALγ_s, δmat_s, L_s, global_dofs, penalty, xmin
+    )
 end
 
 """
@@ -118,7 +122,9 @@ function (eksig::TrussElementKσFun)(u_e::AbstractVector, x_e::Number, ci::Integ
 end
 
 function (eksig::TrussElementKσFun)(u::DisplacementResult, x::PseudoDensities)
-    @unpack problem, Kσes, global_dofs, penalty, xmin = eksig
+    @unpack problem, solver, Kσes, global_dofs = eksig
+    penalty = getpenalty(solver)
+    xmin = solver.xmin
     dh = problem.ch.dh
     ncells = getncells(dh.grid)
     ncells == length(x.x) || throw(
@@ -143,14 +149,21 @@ end
 function ChainRulesCore.rrule(
     eksig::TrussElementKσFun{T}, u::DisplacementResult, x::PseudoDensities
 ) where {T}
-    @unpack problem, Kσes, global_dofs, penalty, xmin = eksig
+    @unpack problem, solver, Kσes, global_dofs = eksig
     dh = problem.ch.dh
     Kσes = eksig(u, x)
+    design = copy(x.x)
+    u_vec = copy(u.u)
+    penalty = copy(getpenalty(solver))
+    xmin = solver.xmin
+
     function pullback_fn(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
-        Δu = zeros(T, size(u.u))
-        Δx = zeros(T, size(x.x))
-        for ci in eachindex(x.x)
+        Δ isa ChainRulesCore.AbstractZero &&
+            return NoTangent(), ZeroTangent(), ZeroTangent()
+        Δu = zeros(T, size(u_vec))
+        Δx = zeros(T, size(design))
+        for ci in eachindex(design)
             celldofs!(global_dofs, dh, ci)
             # Jacobian with respect to (u_e, ρ_e)
             function vec_eksig_fn(uρ_vec)
@@ -158,25 +171,14 @@ function ChainRulesCore.rrule(
                 ρ_e = uρ_vec[end]
                 return vec(eksig(u_e, ρ_e, ci))
             end
-            ρ_e, dρ_dx = get_ρ_dρ(x.x[ci], penalty, xmin)
-            jac_cell = ForwardDiff.jacobian(vec_eksig_fn, [u.u[global_dofs]; ρ_e])
+            ρ_e, dρ_dx = get_ρ_dρ(design[ci], penalty, xmin)
+            jac_cell = ForwardDiff.jacobian(vec_eksig_fn, [u_vec[global_dofs]; ρ_e])
             jtv = jac_cell' * vec(Δ[ci])
             Δu[global_dofs] += jtv[1:(end - 1)]
             # Chain rule: d(Kσ)/d(x) = d(Kσ)/d(ρ) * d(ρ)/d(x)
             Δx[ci] = jtv[end] * dρ_dx
         end
-        return Tangent{typeof(eksig)}(;
-            problem=NoTangent(),
-            Kσes=Δ,
-            EALγ_s=NoTangent(),
-            δmat_s=NoTangent(),
-            L_s=NoTangent(),
-            global_dofs=NoTangent(),
-            penalty=NoTangent(),
-            xmin=NoTangent(),
-        ),
-        Tangent{typeof(u)}(; u=Δu),
-        Tangent{typeof(x)}(; x=Δx)
+        return NoTangent(), Tangent{typeof(u)}(; u=Δu), Tangent{typeof(x)}(; x=Δx)
     end
     return Kσes, pullback_fn
 end
@@ -201,6 +203,7 @@ stiffness assembly and [`TopOptProblems.buckling`](@ref).
 mutable struct ContinuumElementKσFun{
     T,
     Tp<:StiffnessTopOptProblem,
+    Ts<:AbstractFEASolver,
     TK<:AbstractVector{<:AbstractMatrix{T}},
     Tcv,
     Tcc,
@@ -208,6 +211,7 @@ mutable struct ContinuumElementKσFun{
     Tpen<:AbstractPenalty{T},
 } <: AbstractFunction{T}
     problem::Tp
+    solver::Ts
     Kσes::TK
     cellvalues::Tcv
     cellcache::Tcc
@@ -226,7 +230,7 @@ function ContinuumElementKσFun(
     problem::StiffnessTopOptProblem{xdim,T}, solver::AbstractFEASolver
 ) where {xdim,T}
     dh = problem.ch.dh
-    cellvalues = solver.elementinfo.cellvalues
+    cellvalues = deepcopy(solver.elementinfo.cellvalues)
     ndof_pc = ndofs_per_cell(dh)
     n_basefuncs = getnbasefunctions(cellvalues)
     ndof_pc == xdim * n_basefuncs || throw(
@@ -240,7 +244,7 @@ function ContinuumElementKσFun(
     penalty = getpenalty(solver)
     xmin = solver.xmin
     return ContinuumElementKσFun(
-        problem, Kσes, cellvalues, cellcache, global_dofs, penalty, xmin
+        problem, solver, Kσes, cellvalues, cellcache, global_dofs, penalty, xmin
     )
 end
 
@@ -257,7 +261,9 @@ function (eksig::ContinuumElementKσFun)(u_e::AbstractVector, x_e::Number, ci::I
 end
 
 function (eksig::ContinuumElementKσFun)(u::DisplacementResult, x::PseudoDensities)
-    @unpack problem, Kσes, global_dofs, penalty, xmin = eksig
+    @unpack problem, solver, Kσes, global_dofs = eksig
+    penalty = getpenalty(solver)
+    xmin = solver.xmin
     dh = problem.ch.dh
     ncells = getncells(dh.grid)
     ncells == length(x.x) || throw(
@@ -282,14 +288,21 @@ end
 function ChainRulesCore.rrule(
     eksig::ContinuumElementKσFun{T}, u::DisplacementResult, x::PseudoDensities
 ) where {T}
-    @unpack problem, Kσes, global_dofs, penalty, xmin = eksig
+    @unpack problem, solver, Kσes, global_dofs = eksig
     dh = problem.ch.dh
     Kσes = eksig(u, x)
+    design = copy(x.x)
+    u_vec = copy(u.u)
+    penalty = copy(getpenalty(solver))
+    xmin = solver.xmin
+
     function pullback_fn(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
-        Δu = zeros(T, size(u.u))
-        Δx = zeros(T, size(x.x))
-        for ci in eachindex(x.x)
+        Δ isa ChainRulesCore.AbstractZero &&
+            return NoTangent(), ZeroTangent(), ZeroTangent()
+        Δu = zeros(T, size(u_vec))
+        Δx = zeros(T, size(design))
+        for ci in eachindex(design)
             celldofs!(global_dofs, dh, ci)
             # Jacobian with respect to (u_e, ρ_e)
             function vec_eksig_fn(uρ_vec)
@@ -297,24 +310,14 @@ function ChainRulesCore.rrule(
                 ρ_e = uρ_vec[end]
                 return vec(eksig(u_e, ρ_e, ci))
             end
-            ρ_e, dρ_dx = get_ρ_dρ(x.x[ci], penalty, xmin)
-            jac_cell = ForwardDiff.jacobian(vec_eksig_fn, [u.u[global_dofs]; ρ_e])
+            ρ_e, dρ_dx = get_ρ_dρ(design[ci], penalty, xmin)
+            jac_cell = ForwardDiff.jacobian(vec_eksig_fn, [u_vec[global_dofs]; ρ_e])
             jtv = jac_cell' * vec(Δ[ci])
             Δu[global_dofs] += jtv[1:(end - 1)]
             # Chain rule: d(Kσ)/d(x) = d(Kσ)/d(ρ) * d(ρ)/d(x)
             Δx[ci] = jtv[end] * dρ_dx
         end
-        return Tangent{typeof(eksig)}(;
-            problem=NoTangent(),
-            Kσes=Δ,
-            cellvalues=NoTangent(),
-            cellcache=NoTangent(),
-            global_dofs=NoTangent(),
-            penalty=NoTangent(),
-            xmin=NoTangent(),
-        ),
-        Tangent{typeof(u)}(; u=Δu),
-        Tangent{typeof(x)}(; x=Δx)
+        return NoTangent(), Tangent{typeof(u)}(; u=Δu), Tangent{typeof(x)}(; x=Δx)
     end
     return Kσes, pullback_fn
 end

@@ -283,12 +283,13 @@ Random.seed!(42)
 
         base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
-        nloads = 3
+        nloads = 4
         F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
-            dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
-            F[dofs, i] .= randn(2)
+            # Distinct load directions keep the 4-mode SVD basis full rank.
+            dofs = dense_load_inds[((i - 1) * 2 + 1):((i - 1) * 2 + 2)]
+            F[dofs, i] .= [1.0, 1.0]
         end
 
         problem = MultiLoad(base_problem, F)
@@ -297,8 +298,8 @@ Random.seed!(42)
         x = fill(0.5, length(solver.vars))
 
         for sample_method in [:hutch, :hadamard]
-            # Hadamard sampling requires nv == number of rows of the probe
-            # matrix (the number of retained SVD directions for :approx_svd).
+            # Hadamard sampling requires a square power-of-two probe matrix;
+            # :approx_svd uses the retained SVD modes as probe rows.
             nv = sample_method == :hadamard ? nloads : 5
             mc = MeanComplianceFun(
                 problem, solver; method=:approx_svd, nv=nv, sample_method=sample_method

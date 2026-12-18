@@ -21,7 +21,10 @@ function ChainRulesCore.rrule(::typeof(apply_boundary_with_zerodiag!), Kσ, ch)
     project_to = ChainRulesCore.ProjectTo(Kσ)
     function pullback_fn(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
-        return NoTangent(), apply_boundary_with_zerodiag!(project_to(Δ), ch), NoTangent()
+        Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent(), NoTangent()
+        ΔK = copy(project_to(Δ))
+        apply_boundary_with_zerodiag!(ΔK, ch)
+        return NoTangent(), ΔK, NoTangent()
     end
     return apply_boundary_with_zerodiag!(Kσ, ch), pullback_fn
 end
@@ -106,12 +109,13 @@ function ChainRulesCore.rrule(::typeof(apply_boundary_with_meandiag!), K, ch)
     jac_meandiag = sign.(diagK) / length(diagK)
     function pullback_fn(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent(), NoTangent()
         Δ_ch_diagsum = zero(eltype(K))
         for i in eachindex(ch.prescribed_dofs)
             d = ch.prescribed_dofs[i]
             Δ_ch_diagsum += Δ[d, d]
         end
-        ΔK = project_to(Δ)
+        ΔK = copy(project_to(Δ))
         apply_boundary_with_zerodiag!(ΔK, ch)
         for i in axes(K, 1)
             ΔK[i, i] += Δ_ch_diagsum * jac_meandiag[i]

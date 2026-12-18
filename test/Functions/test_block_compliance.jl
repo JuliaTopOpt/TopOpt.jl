@@ -600,30 +600,15 @@ end
     end
 end
 
-@testset "BlockComplianceFun Decay Parameter" begin
-    @testset "Decay affects result" begin
-        nels = (4, 4)
-        base_problem = PointLoadCantilever(nels, (1.0, 1.0), 1.0, 0.3, 1.0)
-
-        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), 1)
-        F[end, 1] = 1.0
-        problem = MultiLoad(base_problem, F)
-
-        solver1 = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
-        bc1 = BlockComplianceFun(problem, solver1; method=:exact, decay=1.0)
-
-        solver2 = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
-        bc2 = BlockComplianceFun(problem, solver2; method=:exact, decay=0.5)
-
-        x = fill(0.5, prod(nels))
-
-        result1 = bc1(PseudoDensities(x))
-        result2 = bc2(PseudoDensities(x))
-
-        # Results should be finite
-        @test isfinite(result1[1])
-        @test isfinite(result2[1])
-    end
+@testset "BlockComplianceFun removed decay keyword" begin
+    nels = (4, 4)
+    base_problem = PointLoadCantilever(nels, (1.0, 1.0), 1.0, 0.3, 1.0)
+    F = spzeros(Ferrite.ndofs(base_problem.ch.dh), 1)
+    F[end, 1] = 1.0
+    problem = MultiLoad(base_problem, F)
+    solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+    # `decay` is not a supported keyword; reject it explicitly.
+    @test_throws MethodError BlockComplianceFun(problem, solver; method=:exact, decay=0.5)
 end
 
 @testset "BlockComplianceFun fevals tracking" begin

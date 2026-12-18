@@ -465,7 +465,7 @@ end
 
         base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
-        nloads = 3
+        nloads = 4
         F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
@@ -634,24 +634,26 @@ end
     end
 
     @testset "hadamard! produces valid Hadamard vectors" begin
-        # Hadamard vectors are deterministic ±1 patterns
-        for n in [8, 16, 32]
-            for m in [2, 4, 6]
-                V = zeros(n, m)
-                TopOpt.Functions.hadamard!(V)
+        # Hadamard vectors are deterministic ±1 patterns; the sampler requires
+        # a square power-of-two probe matrix.
+        for n in [1, 2, 4, 8, 16]
+            V = zeros(n, n)
+            TopOpt.Functions.hadamard!(V)
 
-                # All entries should be ±1
-                @test all(abs.(V) .== 1.0)
-                @test size(V) == (n, m)
+            # All entries should be ±1
+            @test all(abs.(V) .== 1.0)
+            @test size(V) == (n, n)
 
-                # Columns should be orthogonal
-                for i in 1:m
-                    for j in (i + 1):m
-                        dot_prod = dot(V[:, i], V[:, j])
-                        @test abs(dot_prod) < 1e-10
-                    end
+            # Columns should be orthogonal
+            for i in 1:n
+                for j in (i + 1):n
+                    dot_prod = dot(V[:, i], V[:, j])
+                    @test abs(dot_prod) < 1e-10
                 end
             end
+        end
+        for n in (3, 5, 6)
+            @test_throws ArgumentError TopOpt.Functions.hadamard!(zeros(n, n))
         end
     end
 end

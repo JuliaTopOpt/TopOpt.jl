@@ -45,10 +45,19 @@ end
 Compute the local compliance `uᵀ Ke u` over the degrees of freedom `dofs`.
 """
 function compliance(Ke, u, dofs)
+    size(Ke, 1) == length(dofs) && size(Ke, 2) == length(dofs) || throw(
+        DimensionMismatch(
+            "compliance: Ke has size $(size(Ke)), expected ($(length(dofs)), $(length(dofs))) to match dofs.",
+        ),
+    )
     comp = zero(eltype(u))
-    for i in eachindex(dofs)
-        for j in eachindex(dofs)
-            comp += u[dofs[i]] * Ke[i, j] * u[dofs[j]]
+    row_axes = axes(Ke, 1)
+    col_axes = axes(Ke, 2)
+    dof_axes = axes(dofs, 1)
+    for (i, di) in zip(row_axes, dof_axes)
+        ui = u[dofs[di]]
+        for (j, dj) in zip(col_axes, dof_axes)
+            comp += ui * Ke[i, j] * u[dofs[dj]]
         end
     end
     return comp
@@ -76,6 +85,8 @@ Map a design variable `var` ∈ [0, 1] to a physical density in `[xmin, 1]`:
 """
 density(var, xmin) = var * (1 - xmin) + xmin
 
+_debug_enabled() = getfield(parentmodule(@__MODULE__), :DEBUG)[]
+
 """
     @debug expr
 
@@ -83,7 +94,7 @@ Evaluate `expr` only when the package-level `DEBUG` flag is enabled.
 """
 macro debug(expr)
     return quote
-        if DEBUG[]
+        if _debug_enabled()
             $(esc(expr))
         end
     end
@@ -121,8 +132,15 @@ for TM in (:(StaticMatrix{m,m,T}), :(Symmetric{T,<:StaticMatrix{m,m,T}}))
         end
     end
 end
+function sumdiag(K::AbstractMatrix)
+    s = zero(eltype(K))
+    for i in axes(K, 1)
+        s += K[i, i]
+    end
+    return s
+end
 @doc """
-sumdiag(K::Union{StaticMatrix, Symmetric{<:Any, <:StaticMatrix}})
+sumdiag(K::AbstractMatrix)
 
-Computes the sum of the diagonal of the static matrix `K`.
+Computes the sum of the diagonal of the matrix `K` (static or dynamic).
 """ sumdiag

@@ -10,15 +10,7 @@ end
 The BESO algorithm, see [HuangXie2010](@cite).
 """
 struct BESO{
-    T,
-    Tc<:ComplianceFun,
-    Tv1<:VolumeFun,
-    Tv2,
-    Tf,
-    Ts<:AbstractVector{T},
-    To1<:AbstractVector{T},
-    To2<:MVector{<:Any,T},
-    Tr<:BESOResult{T},
+    T,Tc<:ComplianceFun,Tv1<:VolumeFun,Tv2,Tf,To2<:MVector{<:Any,T},Tr<:BESOResult{T}
 } <: TopOptAlgorithm
     comp::Tc
     vol::Tv1
@@ -29,8 +21,6 @@ struct BESO{
     er::T
     maxiter::Int
     penalty::AbstractPenalty{T}
-    sens::Ts
-    old_sens::To1
     obj_trace::To2
     tol::T
     sens_tol::T
@@ -52,32 +42,38 @@ function BESO(
     sens_tol=tol / 100,
     k=10,
 )
+    comp.solver === vol.solver || throw(
+        ArgumentError(
+            "BESO: comp and vol must be constructed from the same solver, got $(typeof(comp.solver)) and $(typeof(vol.solver)).",
+        ),
+    )
+    T = eltype(comp.solver.vars)
+    0 < vol_limit < 1 || throw(
+        ArgumentError(
+            "BESO: vol_limit must be strictly between 0 and 1 (exclusive), got $vol_limit",
+        ),
+    )
     penalty = comp.solver.penalty
     setpenalty!(penalty, p)
     solver = comp.solver
-    T = eltype(solver.vars)
     nel = Ferrite.getncells(solver.problem.ch.dh.grid)
     topology = zeros(T, nel)
     result = BESOResult(topology, T(NaN), T(NaN), false, 0)
     # BESO now works with full design variables
     nvars = nel
     vars = zeros(T, nvars)
-    sens = zeros(T, nvars)
-    old_sens = zeros(T, nvars)
     obj_trace = zeros(MVector{k,T})
 
     return BESO(
         comp,
         vol,
-        vol_limit,
+        T(vol_limit),
         filter,
         vars,
         topology,
         er,
         maxiter,
         penalty,
-        sens,
-        old_sens,
         obj_trace,
         tol,
         sens_tol,
@@ -92,14 +88,23 @@ end
 
 function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVector())
     T = eltype(x0)
-    @unpack sens, old_sens, er, tol, maxiter = b
+    @unpack er, tol, maxiter = b
     @unpack obj_trace, topology, sens_tol, vars = b
     @unpack solver = b.comp
     @unpack total_volume, cellvolumes = b.vol
     V = b.vol_limit
     k = length(obj_trace)
+    sens = zeros(T, length(vars))
+    old_sens = similar(sens)
 
-    nel = length(x0)
+    nel = length(topology)
+    length(x0) == nel ||
+        throw(DimensionMismatch("BESO: x0 must have length $nel (got $(length(x0)))"))
+    length(vars) == nel || throw(
+        DimensionMismatch(
+            "BESO: internal design vector has length $(length(vars)), expected $nel"
+        ),
+    )
 
     # Validate black and white vectors
     if !isempty(black)
@@ -179,7 +184,9 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         end
     end
 
-    objval = obj_trace[k]
+    # Evaluate the returned topology: `obj_trace[k]` belongs to the design
+    # from before the last update.
+    objval = f(topology)
     converged = change <= tol
     fevals = iter
     @pack! b.result = change, objval, converged, fevals

@@ -58,38 +58,44 @@ end
 function (o::ComplianceFun{T})(x::PseudoDensities) where {T}
     @unpack cell_comp, solver, grad = o
     @unpack elementinfo, u, xmin = solver
-    @unpack metadata, Kes = elementinfo
+    @unpack metadata, Kes, fes = elementinfo
     @unpack cell_dofs = metadata
 
     penalty = getpenalty(o)
     solver.vars .= x.x
     solver()
     return compute_compliance(
-        cell_comp, grad, cell_dofs, Kes, u, solver.vars, penalty, xmin
+        cell_comp, grad, cell_dofs, Kes, u, solver.vars, penalty, xmin, fes
     )
 end
 
 function ChainRulesCore.rrule(comp::ComplianceFun, x::PseudoDensities)
     out = comp(x)
     out_grad = copy(comp.grad)
-    return out, Δ -> (nothing, Tangent{typeof(x)}(; x=out_grad * ChainRulesCore.unthunk(Δ)))
+    return out,
+    Δ -> begin
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
+        return (NoTangent(), Tangent{typeof(x)}(; x=out_grad * Δ))
+    end
 end
 
 """
-    compute_compliance(cell_comp, grad, cell_dofs, Kes, u, x, penalty, xmin)
+    compute_compliance(cell_comp, grad, cell_dofs, Kes, u, x, penalty, xmin, fes=nothing)
 
 Computes structural compliance: J = F^T U = Σ ρ_e * u_e^T Ke u_e
 where ρ_e is the penalized density (material stiffness).
 
-Gradient: dJ/dx_e = -u_e^T Ke u_e * dρ_e/dx_e
+Gradient including penalized body-force loads `fes`:
+`dJ/dx_e = dρ_e/dx_e * (2 f_eᵀ u_e - u_eᵀ Ke u_e)`
 
 Note: x is the full density vector (after projection if using FixedElementProjectorFun).
 Uses the shared compute_element_energy kernel.
 """
 function compute_compliance(
-    cell_comp::Vector{T}, grad, cell_dofs, Kes, u, x, penalty, xmin
+    cell_comp::Vector{T}, grad, cell_dofs, Kes, u, x, penalty, xmin, fes=nothing
 ) where {T}
-    return compute_element_energy(cell_comp, grad, cell_dofs, Kes, u, x, penalty, xmin)
+    return compute_element_energy(cell_comp, grad, cell_dofs, Kes, u, x, penalty, xmin, fes)
 end
 
 function compute_inner(inner, u1, u2, solver)

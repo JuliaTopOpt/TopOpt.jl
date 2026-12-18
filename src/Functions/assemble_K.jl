@@ -88,13 +88,13 @@ function ChainRulesCore.rrule(
     n_dofs = length(global_dofs)
     function assembleK_pullback(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
         ΔKes = [zeros(T, n_dofs, n_dofs) for _ in 1:getncells(dh.grid)]
         for (ci, _) in enumerate(CellIterator(dh))
             celldofs!(global_dofs, dh, ci)
             ΔKes[ci] = Δ[global_dofs, global_dofs]
         end
-        return Tangent{typeof(ak)}(; problem=NoTangent(), K=Δ, global_dofs=NoTangent()),
-        ΔKes
+        return NoTangent(), ΔKes
     end
     return K, assembleK_pullback
 end
