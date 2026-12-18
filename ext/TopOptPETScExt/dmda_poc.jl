@@ -99,6 +99,7 @@ struct PETScDMDAProblem{T,D}
     petsclib::Any
     comm::Any
     dm::Any
+    dm_cells::Any
     nodes::NTuple{D,Int}
     owned_cells::Vector{CartesianIndex{D}}
     cell_dofs::Vector{Vector{Int}}
@@ -141,12 +142,20 @@ function PETScDMDAProblem(
         stencil_width=1,
         stencil_type=:box,
     )
+    da_cells = PETSc.DMDA(
+        pc,
+        comm,
+        ntuple(_ -> PETSc.DM_BOUNDARY_NONE, Val(D)),
+        nels_t,
+        1;
+        stencil_width=1,
+        stencil_type=:star,
+    )
     own = PETSc.corners(da)
-    lo = own.lower
-    hi_coords = ntuple(d -> min(own.upper[d], nels_t[d]), Val(D))
+    cell_own = PETSc.corners(da_cells)
     owned_cells = CartesianIndex{D}[]
-    if all(d -> lo[d] <= hi_coords[d], 1:D)
-        ranges = ntuple(d -> lo[d]:hi_coords[d], Val(D))
+    if all(d -> cell_own.lower[d] <= cell_own.upper[d], 1:D)
+        ranges = ntuple(d -> cell_own.lower[d]:cell_own.upper[d], Val(D))
         for cell in CartesianIndices(ranges)
             push!(owned_cells, cell)
         end
@@ -208,6 +217,7 @@ function PETScDMDAProblem(
         pc,
         comm,
         da,
+        da_cells,
         nodes,
         owned_cells,
         cell_dofs,
@@ -368,7 +378,101 @@ function petsc_dmda_cantilever(
         return _dmda_forward(prob; density=prob.density, penalty, xmin, ksp_opts)
     finally
         PETSc.destroy!(prob.dm)
+        PETSc.destroy!(prob.dm_cells)
     end
+end
+
+"""
+    PETScDMDAFilter(prob; rmin, ksp_opts=...)
+
+Distributed Helmholtz/PDE density filter on the cell DMDA of `prob`:
+`(1 - rmin² ∇²) ρ_filtered = ρ` with natural Neumann boundary conditions.
+The operator is symmetric positive definite, so the same solve applies the
+transpose filter to sensitivities. Call `apply!(out, filter, x)` to filter a
+local owned-cell vector, and `PETSc.destroy!(filter)` to release PETSc objects.
+"""
+mutable struct PETScDMDAFilter{T}
+    prob::Any
+    rmin::T
+    A::Any
+    ksp::Any
+    rhs::Any
+    sol::Any
+    owned::Bool
+end
+
+function _cell_stencil(cell::CartesianIndex{D}) where {D}
+    if D == 2
+        return PETSc.MatStencil(0, cell[2] - 1, cell[1] - 1, 0)
+    else
+        return PETSc.MatStencil(cell[3] - 1, cell[2] - 1, cell[1] - 1, 0)
+    end
+end
+
+function PETScDMDAFilter(
+    prob::PETScDMDAProblem{T,D};
+    rmin::Real,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10),
+) where {T,D}
+    rmin_t = convert(T, rmin)
+    rmin_t > zero(T) ||
+        throw(ArgumentError("PETScDMDAFilter: rmin must be positive, got $rmin."))
+    dm = prob.dm_cells
+    A = PETSc.PetscMat(dm)
+    PETSc.fill!(A, zero(T))
+    γ = ntuple(
+        d -> (rmin_t * convert(T, prob.nels[d]) / convert(T, prob.sizes[d]))^2, Val(D)
+    )
+    for cell in prob.owned_cells
+        st = _cell_stencil(cell)
+        diag = one(T)
+        nbs = PETSc.MatStencil[]
+        weights = T[]
+        for d in 1:D, sign in (-1, 1)
+            nc = ntuple(q -> q == d ? cell[q] + sign : cell[q], Val(D))
+            all(q -> 1 <= nc[q] <= prob.nels[q], 1:D) || continue
+            w = convert(T, γ[d])
+            diag += w
+            push!(nbs, _cell_stencil(CartesianIndex(nc)))
+            push!(weights, w)
+        end
+        PETSc.set_values!(A, [st], [st], fill(diag, 1, 1); mode=PETSc.ADD_VALUES)
+        for (nst, w) in zip(nbs, weights)
+            PETSc.set_values!(A, [st], [nst], fill(-w, 1, 1); mode=PETSc.ADD_VALUES)
+        end
+    end
+    PETSc.assemble!(A)
+    ksp = PETSc.KSP(A; ksp_opts...)
+    rhs = PETSc.global_vec(dm)
+    sol = similar(rhs)
+    return PETScDMDAFilter{T}(prob, rmin_t, A, ksp, rhs, sol, true)
+end
+
+function apply!(out::AbstractVector, filter::PETScDMDAFilter, x::AbstractVector)
+    n = length(filter.prob.density)
+    length(x) == n && length(out) == n || throw(
+        DimensionMismatch(
+            "PETScDMDAFilter: expected local vectors of length $n, got $(length(x)) and $(length(out)).",
+        ),
+    )
+    PETSc.with_local_array!(filter.rhs; read=false) do arr
+        return copyto!(arr, x)
+    end
+    PETSc.solve!(filter.sol, filter.ksp, filter.rhs)
+    PETSc.with_local_array!(filter.sol; read=false) do arr
+        return copyto!(out, arr)
+    end
+    return out
+end
+
+function PETSc.destroy!(filter::PETScDMDAFilter)
+    filter.owned || return nothing
+    PETSc.destroy!(filter.ksp)
+    PETSc.destroy!(filter.A)
+    PETSc.destroy!(filter.rhs)
+    PETSc.destroy!(filter.sol)
+    filter.owned = false
+    return nothing
 end
 
 """
@@ -388,34 +492,60 @@ function petsc_dmda_optimize!(
     move_limit::Real=0.2,
     tol::Real=1.0e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+    filter::Union{Nothing,PETScDMDAFilter}=nothing,
+    filter_rmin::Union{Nothing,Real}=nothing,
+    filter_ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10),
 ) where {T,D}
     total_cells = prod(prob.nels)
     vf = convert(T, volume_fraction)
     xm = convert(T, xmin)
     move = convert(T, move_limit)
     p = convert(T, penalty)
+    if filter !== nothing && filter_rmin !== nothing
+        throw(
+            ArgumentError(
+                "petsc_dmda_optimize!: pass either filter or filter_rmin, not both."
+            ),
+        )
+    end
+    own_filter = false
+    if filter === nothing && filter_rmin !== nothing
+        filter = PETScDMDAFilter(prob; rmin=filter_rmin, ksp_opts=filter_ksp_opts)
+        own_filter = true
+    end
     fill!(prob.density, vf)
     history = T[]
     compliance = zero(T)
     changed = zero(T)
     b = _dmda_build_rhs(prob)
     A = PETSc.PetscMat(prob.dm)
+    filtered_density = similar(prob.density)
+    filtered_grad = similar(prob.density)
     try
         for iter in 1:max_iter
             u = similar(b)
             ksp = nothing
             local_obj = zero(T)
+            forward_density = if filter === nothing
+                prob.density
+            else
+                apply!(filtered_density, filter, prob.density)
+            end
             grad = zeros(T, length(prob.density))
             try
-                _dmda_assemble_matrix!(prob, A; density=prob.density, penalty=p, xmin=xm)
+                _dmda_assemble_matrix!(prob, A; density=forward_density, penalty=p, xmin=xm)
                 ksp = PETSc.KSP(A; ksp_opts...)
                 PETSc.solve!(u, ksp, b)
                 local_obj, grad = _dmda_compliance_sensitivity!(
-                    prob, u; density=prob.density, penalty=p, xmin=xm
+                    prob, u; density=forward_density, penalty=p, xmin=xm
                 )
             finally
                 PETSc.destroy!(u)
                 ksp === nothing || PETSc.destroy!(ksp)
+            end
+            if filter !== nothing
+                apply!(filtered_grad, filter, grad)
+                grad = filtered_grad
             end
             compliance = MPI.Allreduce(local_obj, +, prob.comm)
             push!(history, compliance)
@@ -451,6 +581,7 @@ function petsc_dmda_optimize!(
     finally
         PETSc.destroy!(b)
         PETSc.destroy!(A)
+        own_filter && filter !== nothing && PETSc.destroy!(filter)
     end
     vol = MPI.Allreduce(sum(prob.density), +, prob.comm) / total_cells
     return (;
