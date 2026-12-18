@@ -24,7 +24,7 @@ const MPI = PETSc.MPI
 include("petsc_solvers.jl")
 include("dmda_poc.jl")
 
-export PETScSolver, PETScMatrixFreeSolver
-export PETScDMDAProblem, petsc_dmda_cantilever, petsc_dmda_optimize!
+export PETScSolver, PETScMatrixFreeSolver, destroy_petsc_state!, petsc_ksp
+export PETScDMDAProblem, PETScDMDAFilter, petsc_dmda_cantilever, petsc_dmda_optimize!
 
 end
