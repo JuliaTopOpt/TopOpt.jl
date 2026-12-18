@@ -18,8 +18,36 @@ function perform_optimization_3d(
     volume_fractions::Vector{Float64},
 )
     bpointsize = length(bsens)
+    bpointsize > 0 || throw(
+        ArgumentError(
+            "perform_optimization_3d: no boundary-point sensitivities were provided"
+        ),
+    )
+    length(boundary_pts_one_vector) == 3 * bpointsize || throw(
+        DimensionMismatch(
+            "perform_optimization_3d: boundary_pts_one_vector has length " *
+            "$(length(boundary_pts_one_vector)); expected $(3 * bpointsize)",
+        ),
+    )
+    length(boundary_areas) == bpointsize || throw(
+        DimensionMismatch(
+            "perform_optimization_3d: boundary_areas has length $(length(boundary_areas)); " *
+            "expected $bpointsize",
+        ),
+    )
+    length(vsens) == bpointsize || throw(
+        DimensionMismatch(
+            "perform_optimization_3d: vsens has length $(length(vsens)); expected $bpointsize",
+        ),
+    )
     vol = sum(volume_fractions)
     abssens = maximum(abs, bsens)
+    (isfinite(abssens) && abssens > 0.0) || throw(
+        ArgumentError(
+            "perform_optimization_3d: objective sensitivities must have a finite, nonzero " *
+            "maximum absolute value; got $abssens",
+        ),
+    )
     sf = -bsens ./ abssens
     sg = vsens
     cg = sg .* boundary_areas
@@ -28,6 +56,11 @@ function perform_optimization_3d(
     percent_vol = 0.5
     target_vol = vol + percent_vol * lambda_g * sum(cg)
     target_vol = max(max_vol * nx * ny * nz / 100.0, target_vol)
+    (isfinite(target_vol) && target_vol > 0.0) || throw(
+        ArgumentError(
+            "perform_optimization_3d: target volume must be finite and positive; got $target_vol",
+        ),
+    )
 
     domain_distance = zeros(bpointsize)
     for i in 1:bpointsize
@@ -58,14 +91,40 @@ function perform_optimization_3d(
 
     lambda_0 = 0.0
     delta_lambda = 0.01
+    converged = false
     for _ in 1:50
         new_vol0 = new_vol(lambda_0)
+        if abs(new_vol0 - target_vol) / target_vol < 1.0e-3
+            converged = true
+            break
+        end
         new_vol2 = new_vol(lambda_0 + delta_lambda)
         new_vol1 = new_vol(lambda_0 - delta_lambda)
         slope = (new_vol2 - new_vol1) / 2 / delta_lambda
+        (isfinite(slope) && abs(slope) > eps(Float64)) || throw(
+            ArgumentError(
+                "perform_optimization_3d: zero or non-finite volume slope ($slope); " *
+                "the volume Lagrange multiplier cannot be updated",
+            ),
+        )
         lambda_0 -= (new_vol0 - target_vol) / slope
-        abs(new_vol0 - target_vol) / target_vol < 1.0e-3 && break
+        isfinite(lambda_0) || throw(
+            ArgumentError(
+                "perform_optimization_3d: volume Lagrange multiplier became non-finite"
+            ),
+        )
+        if abs(new_vol(lambda_0) - target_vol) / target_vol < 1.0e-3
+            converged = true
+            break
+        end
     end
+    converged || throw(
+        ErrorException(
+            "perform_optimization_3d: Newton-Raphson volume solve did not converge " *
+            "within 50 iterations (relative volume residual " *
+            "$(abs(new_vol(lambda_0) - target_vol) / target_vol))",
+        ),
+    )
     lambda_f = lambda_0
 
     opt_vel = zeros(bpointsize)
@@ -116,6 +175,12 @@ function compliance_minimization_3d(;
     nelx = Int(nelx)
     nely = Int(nely)
     nelz = Int(nelz)
+    pin_support in (:none, :soft, :hard) || throw(
+        ArgumentError(
+            "compliance_minimization_3d: pin_support must be :none, :soft, or :hard; " *
+            "got $(repr(pin_support))",
+        ),
+    )
 
     material = HexMaterial(E, nu, rho)
     fixed_dofs = Int[]
@@ -198,6 +263,8 @@ function compliance_minimization_3d(;
         lsm.opt_vel = opt_vel
 
         extrapolate_velocities!(lsm)
+        reinitialise!(lsm)
+        setup_narrow_band!(lsm)
 
         fast_marching_method!(lsm, lsm.indices_considered_inside)
         lsm.phi_temp .= -lsm.phi_temp

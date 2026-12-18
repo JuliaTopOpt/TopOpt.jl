@@ -93,3 +93,80 @@ end
     K8 = L._hex_element_stiffness(material, Bs8, ones(8))
     @test K27 ≈ K8 atol = 1e-13
 end
+
+@testset "OpenLSTO 3D Eikonal reinitialization" begin
+    lsm = L.LevelSet3D(4, 4, 4)
+    for i in eachindex(lsm.phi)
+        _, _, z = L._grid_pt(lsm, i)
+        lsm.phi[i] = 0.5 * (z - 2)
+    end
+    L.reinitialise!(lsm)
+    for i in eachindex(lsm.phi)
+        _, _, z = L._grid_pt(lsm, i)
+        @test lsm.phi[i] ≈ z - 2 atol = 1e-10
+    end
+    L.compute_gradients!(lsm)
+    narrow = lsm.phi_status .== 1
+    @test any(narrow)
+    @test all(g -> isapprox(g, 1.0; atol=1e-8), lsm.grid_gradient[narrow])
+end
+
+@testset "OpenLSTO 3D volume fraction clamp" begin
+    lsm = L.LevelSet3D(4, 4, 4)
+    for i in eachindex(lsm.phi)
+        _, _, z = L._grid_pt(lsm, i)
+        lsm.phi[i] = z - 2.0
+    end
+    L.calculate_volume_fractions!(lsm)
+    @test all(0.0 .<= lsm.volumefraction_vector .<= 1.0)
+    @test sum(lsm.volumefraction_vector) ≈ 32.0 atol = 1e-10
+end
+
+@testset "OpenLSTO 3D circular hole signed distance" begin
+    lsm = L.LevelSet3D(6, 6, 6; holes=[[2.0, 2.0, 2.0, 1.0]])
+    # Point (4, 2, 2) is two units from the hole centre (radius 1), so the
+    # distance to the circle is 1, not sqrt(2^2 - 1^2).
+    @test lsm.phi[L._idx3(lsm, 4, 2, 2)] ≈ 1.0 atol = 1e-12
+    @test lsm.phi[L._idx3(lsm, 2, 2, 2)] ≈ -1.0 atol = 1e-12
+end
+
+@testset "OpenLSTO polygon interface sign" begin
+    mesh = L.LevelSetMesh(10, 10)
+    ls = L.LevelSet(mesh, L.LevelSetHole[L.LevelSetHole(5, 5, 1)], 0.5, 6, false)
+    points = L.Coord[
+        L.Coord(3.0, 3.0), L.Coord(7.0, 3.0), L.Coord(7.0, 7.0), L.Coord(3.0, 7.0)
+    ]
+    L.initialise!(ls, points)
+    @test ls.signedDistance[L.xy_to_index(mesh, 5, 5)] > 0.0
+    @test ls.signedDistance[L.xy_to_index(mesh, 1, 5)] < 0.0
+    # An explicitly closed vertex list gives the same field.
+    closed = vcat(points, points[1:1])
+    closed_ls = L.LevelSet(
+        L.LevelSetMesh(10, 10), L.LevelSetHole[L.LevelSetHole(5, 5, 1)], 0.5, 6, false
+    )
+    L.initialise!(closed_ls, closed)
+    @test closed_ls.signedDistance ≈ ls.signedDistance atol = 1e-12
+    @test_throws ArgumentError L.initialise!(ls, points[1:2])
+end
+
+@testset "OpenLSTO CG solver guards" begin
+    K = sparse([4.0 -1.0 0.0; -1.0 4.0 -1.0; 0.0 -1.0 4.0])
+    b = [1.0, 2.0, 3.0]
+    x = L.cg_solve(K, b)
+    @test K * x ≈ b rtol = 1e-8
+    @test L.cg_solve(K, zeros(3)) == zeros(3)
+    @test_throws DimensionMismatch L.cg_solve(K, [1.0, 2.0])
+    @test_throws ArgumentError L.cg_solve(sparse([0.0 0.0; 0.0 -1.0]), [1.0, 0.0])
+    @test_throws "cg_solve did not converge" L.cg_solve(
+        sparse([2.0 -1.0; -1.0 2.0]), [1.0, 0.0]; tol=1e-12, maxiter=1
+    )
+    x_unconverged = L.cg_solve(
+        sparse([2.0 -1.0; -1.0 2.0]),
+        [1.0, 0.0];
+        tol=1e-12,
+        maxiter=1,
+        throw_on_nonconvergence=false,
+    )
+    @test length(x_unconverged) == 2
+    @test all(isfinite, x_unconverged)
+end

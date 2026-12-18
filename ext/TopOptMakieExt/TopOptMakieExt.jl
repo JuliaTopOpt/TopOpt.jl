@@ -58,7 +58,10 @@ function to_triangle(tris, cell::Union{Ferrite.Hexahedron,QuadraticHexahedron})
     push!(tris, TriangleFace{Int}(nodes[5], nodes[4], nodes[1]))
 
     push!(tris, TriangleFace{Int}(nodes[1], nodes[2], nodes[3]))
-    return push!(tris, TriangleFace{Int}(nodes[3], nodes[1], nodes[4]))
+    push!(tris, TriangleFace{Int}(nodes[3], nodes[1], nodes[4]))
+
+    push!(tris, TriangleFace{Int}(nodes[5], nodes[6], nodes[7]))
+    return push!(tris, TriangleFace{Int}(nodes[7], nodes[8], nodes[5]))
 end
 
 function to_triangle(tris, cell::Union{Ferrite.Tetrahedron,Ferrite.QuadraticTetrahedron})
@@ -119,15 +122,99 @@ function _explode_nodes_and_cells(
     return new_nodes, new_cells, new_node_id_from_old, old_node_id_from_new
 end
 
+function _validate_cell_values(values, ncells, name::AbstractString)
+    length(values) == ncells || throw(
+        ArgumentError(
+            "visualize: $name has length $(length(values)); expected $ncells (one per cell)",
+        ),
+    )
+    all(isfinite, values) || throw(
+        ArgumentError(
+            "visualize: $name contains non-finite values " *
+            "($(count(!isfinite, values)) of $(length(values)))",
+        ),
+    )
+    return values
+end
+
+# Normalize per-cell values to [0, 1] for a colormap; a constant field maps to
+# the midpoint of the colormap instead of dividing by zero.
+function _scaled_cell_colors(cell_colors, ncells)
+    _validate_cell_values(cell_colors, ncells, "cell_colors")
+    lo, hi = extrema(cell_colors)
+    val_range = hi - lo
+    if !(isfinite(val_range) && val_range > 0.0)
+        return fill(0.5, length(cell_colors))
+    end
+    return (cell_colors .- lo) ./ val_range
+end
+
+function _normalized_cloaddict(loads)
+    dict = Dict{Int,Vector{Float64}}()
+    for (node, loadvec) in loads
+        all(isfinite, loadvec) || throw(
+            ArgumentError(
+                "visualize: boundary load at node $node contains non-finite values"
+            ),
+        )
+        load_norm = norm(loadvec)
+        (isfinite(load_norm) && load_norm > 0.0) || throw(
+            ArgumentError(
+                "visualize: boundary load at node $node has zero or non-finite norm; " *
+                "cannot normalize it for display",
+            ),
+        )
+        dict[node] = loadvec ./ load_norm
+    end
+    return dict
+end
+
+function _validate_cloaddict(cloaddict, nnodes::Int, dim::Int)
+    for (node, loadvec) in cloaddict
+        (node isa Integer && 1 <= node <= nnodes) || throw(
+            ArgumentError("visualize: load node index $(repr(node)) is outside 1:$nnodes"),
+        )
+        length(loadvec) == dim || throw(
+            ArgumentError(
+                "visualize: load vector at node $node has $(length(loadvec)) components; " *
+                "expected $dim",
+            ),
+        )
+        all(isfinite, loadvec) || throw(
+            ArgumentError(
+                "visualize: load vector at node $node contains non-finite values"
+            ),
+        )
+    end
+    return nothing
+end
+
 function _create_colorbar(fig, colormap, cell_colors)
-    val_range = maximum(cell_colors) - minimum(cell_colors)
+    isempty(cell_colors) &&
+        throw(ArgumentError("visualize: cannot create a colorbar for empty cell_colors"))
+    all(isfinite, cell_colors) ||
+        throw(ArgumentError("visualize: cell_colors contains non-finite values"))
+    lo, hi = extrema(cell_colors)
+    val_range = hi - lo
+    if !(isfinite(val_range) && val_range > 0.0)
+        # Keep a non-degenerate limits range so the constant value maps to the
+        # center of the colormap and the single tick is within limits.
+        return Makie.Colorbar(
+            fig;
+            colormap=colormap,
+            highclip=:black,
+            lowclip=:white,
+            ticks=[lo],
+            limits=(lo - 1.0, lo + 1.0),
+        )
+    end
     return Makie.Colorbar(
         fig;
         colormap=colormap,
         highclip=:black,
         lowclip=:white,
-        ticks=minimum(cell_colors):(val_range / 10):maximum(cell_colors),
-        limits=(minimum(cell_colors), maximum(cell_colors)),
+        ticks=lo:(val_range / 10):hi,
+        limits=(lo, hi),
     )
 end
 
@@ -218,6 +305,13 @@ function _apply_surface_texture!(
     bbox_hi::NTuple{3,T},
 ) where {T<:Real}
     pattern === :none && return nothing
+    (isfinite(period) && period > 0.0) || throw(
+        ArgumentError("visualize: texture_period must be positive and finite; got $period"),
+    )
+    isfinite(angle_deg) ||
+        throw(ArgumentError("visualize: texture_angle must be finite; got $angle_deg"))
+    isfinite(strength) ||
+        throw(ArgumentError("visualize: texture_strength must be finite; got $strength"))
     span = (bbox_hi[1] - bbox_lo[1], bbox_hi[2] - bbox_lo[2], bbox_hi[3] - bbox_lo[3])
     plane_axes = _dominant_plane_axes(span)
     center = (
@@ -267,11 +361,12 @@ NOT valid CSS — `string(::RGBAf)` would emit `RGBAf{Float32}(0.6, …)`
 and the swatch paints blank. This helper emits the 8-bit `rgb(r, g, b)` /
 `rgba(r, g, b, a)` form browsers actually accept.
 """
-function css_color(c::Makie.RGBAf)
-    r8 = round(Int, clamp(c.r, 0.0, 1.0) * 255)
-    g8 = round(Int, clamp(c.g, 0.0, 1.0) * 255)
-    b8 = round(Int, clamp(c.b, 0.0, 1.0) * 255)
-    a = clamp(Float64(c.alpha), 0.0, 1.0)
+function css_color(c)
+    cc = Makie.to_color(c)
+    r8 = round(Int, clamp(Float64(cc.r), 0.0, 1.0) * 255)
+    g8 = round(Int, clamp(Float64(cc.g), 0.0, 1.0) * 255)
+    b8 = round(Int, clamp(Float64(cc.b), 0.0, 1.0) * 255)
+    a = hasproperty(cc, :alpha) ? clamp(Float64(cc.alpha), 0.0, 1.0) : 1.0
     return a >= 1.0 ? "rgb($r8, $g8, $b8)" : "rgba($r8, $g8, $b8, $(round(a; digits=3)))"
 end
 
@@ -696,14 +791,17 @@ function TopOpt.visualize(
 
     # Cairo crashes cryptically on NaN linewidths/coordinates; fail fast with
     # the actual cause (e.g. a failed optimization returning a NaN minimizer)
-    if topology !== undef
-        all(isfinite, topology) || throw(
+    ncells = Ferrite.getncells(mesh)
+    _validate_cell_values(topology, ncells, "topology")
+    cell_colors !== undef && _validate_cell_values(cell_colors, ncells, "cell_colors")
+    _validate_cloaddict(cloaddict, nnodes, dim)
+    if given_u
+        expected_u = length(node_dofs)
+        length(u) == expected_u || throw(
             ArgumentError(
-                "visualize: topology contains non-finite values ($(count(!isfinite, topology)) of $(length(topology))) — the optimization likely failed",
+                "visualize: u has length $(length(u)); expected $expected_u (one per displacement DOF)",
             ),
         )
-    end
-    if given_u
         all(isfinite, u) || throw(
             ArgumentError(
                 "visualize: u contains non-finite values ($(count(!isfinite, u)) of $(length(u))) — the FEA solve likely failed (e.g. singular stiffness matrix)",
@@ -712,7 +810,6 @@ function TopOpt.visualize(
     end
 
     mesh_cells = mesh.cells
-    topology = topology == undef ? ones(T, length(mesh_cells)) : topology
     nodes = Vector{Ferrite.Node}(undef, nnodes)
     if dim == 2
         for (i, node) in enumerate(mesh.nodes)
@@ -780,9 +877,7 @@ function TopOpt.visualize(
     scaled_cell_colors = similar(topology)
     scaled_cell_colors .= 0.0
     if cell_colors !== undef
-        @assert length(cell_colors) == length(topology)
-        val_range = maximum(cell_colors) - minimum(cell_colors)
-        scaled_cell_colors = (cell_colors .- minimum(cell_colors)) / val_range
+        scaled_cell_colors = _scaled_cell_colors(cell_colors, length(topology))
     end
     for i in eachindex(dup_cells)
         cell_xvar = topology[i]
@@ -900,7 +995,6 @@ function TopOpt.visualize(
         # * load vectors
         if cloaddict !== undef
             if length(cloaddict) > 0
-                loaded_nodes = Point3f.(nodes[node_ind].x for (node_ind, _) in cloaddict)
                 load_items = collect(cloaddict)
                 loaded_nodes = Point3f.(nodes[node_ind].x for (node_ind, _) in load_items)
 
@@ -1073,12 +1167,15 @@ as arrows, and the element line width and color can encode the design density.
 - `deformed_mesh_color`: color used for displaying the deformed mesh if `u` is specified.
 - `display_supports=true`: draw the support (Dirichlet BC) markers and arrows.
 - `vector_arrowsize=Auto`: arrow size used for displaying loads and supports vectors.
+- `load_arrow_color`, `support_arrow_color`: colors of the load and support arrows.
+- `load_arrow_linewidth=Auto`, `support_arrow_linewidth=Auto`: line widths of the load and support arrows.
+- `arrow_quality=Auto`: 3D arrow quality setting.
 - `default_support_scale=Auto`, `default_load_scale=Auto`: default support/load arrow scale.
 - `scale_range=1.0`: upper limit of the sliders controlling the support and load scale sliders.
 - `default_exagg_scale=1.0`: default deformation exaggeration scale.
 - `exagg_range=10.0`: upper limit of the slider controlling the deformation exaggeration slider.
 - `default_element_linewidth_scale=6.0`, `element_linewidth_range=10.0`: default and range of the element line-width slider.
-- `kw...`: optional keyword argument passed to Makie.mesh! function.
+- `kw...`: optional keyword arguments passed to the `Makie.linesegments!` calls.
 
 # Returns
 - `Makie.Figure` handle
@@ -1096,6 +1193,12 @@ function TopOpt.visualize(
     deformed_mesh_color=RGBAf(0, 1, 1, 0.4),
     display_supports=true,
     vector_arrowsize=Auto,
+    load_arrow_color=RGBAf(0.72, 0.12, 0.1, 1.0),
+    support_arrow_color=RGBAf(0.72, 0.5, 0.02, 1.0),
+    load_arrow_linewidth=Auto,
+    support_arrow_linewidth=Auto,
+    arrow_quality=Auto,
+    interactive=true,
     default_support_scale=Auto,
     default_load_scale=Auto,
     scale_range=1.0,
@@ -1103,6 +1206,7 @@ function TopOpt.visualize(
     exagg_range=10.0,
     default_element_linewidth_scale=6.0,
     element_linewidth_range=10.0,
+    lighting=:none,
     kw...,
 ) where {xdim,T}
     if static
@@ -1111,6 +1215,9 @@ function TopOpt.visualize(
             u,
             topology,
             undeformed_mesh_color,
+            load_arrow_color,
+            support_arrow_color,
+            lighting,
             cell_colors,
             draw_legend=true,
             colormap,
@@ -1135,12 +1242,15 @@ function TopOpt.visualize(
 
     # Cairo crashes cryptically on NaN linewidths; fail fast with the cause
     # (e.g. a failed optimization returning a NaN minimizer)
-    all(isfinite, topology) || throw(
-        ArgumentError(
-            "visualize: topology contains non-finite values ($(count(!isfinite, topology)) of $(length(topology))) — the optimization likely failed",
-        ),
-    )
+    _validate_cell_values(topology, ncells, "topology")
+    cell_colors !== undef && _validate_cell_values(cell_colors, ncells, "cell_colors")
     if given_u
+        expected_u = ndim * nnodes
+        length(u) == expected_u || throw(
+            ArgumentError(
+                "visualize: u has length $(length(u)); expected $expected_u for a $(ndim)D truss with $nnodes nodes",
+            ),
+        )
         all(isfinite, u) || throw(
             ArgumentError(
                 "visualize: u contains non-finite values ($(count(!isfinite, u)) of $(length(u))) — the FEA solve likely failed",
@@ -1154,6 +1264,18 @@ function TopOpt.visualize(
     _L = _mesh_scale(nodes, ndim)
     vector_arrowsize =
         vector_arrowsize === Auto ? clamp(0.08 * _L, 0.01, 100.0) : vector_arrowsize
+    _arrow_defaults = _auto_arrow_params(_L, ndim)
+    load_arrow_linewidth = if load_arrow_linewidth === Auto
+        _arrow_defaults.arrow_linewidth
+    else
+        load_arrow_linewidth
+    end
+    support_arrow_linewidth = if support_arrow_linewidth === Auto
+        _arrow_defaults.arrow_linewidth
+    else
+        support_arrow_linewidth
+    end
+    arrow_quality = arrow_quality === Auto ? _arrow_defaults.arrow_quality : arrow_quality
     default_support_scale = default_support_scale === Auto ? 1.0 : default_support_scale
     default_load_scale = default_load_scale === Auto ? 1.0 : default_load_scale
 
@@ -1186,9 +1308,7 @@ function TopOpt.visualize(
     scaled_cell_colors = similar(topology)
     scaled_cell_colors .= 0.0
     if cell_colors !== undef
-        @assert length(cell_colors) == length(topology) "$(length(cell_colors)) , $(length(topology))"
-        val_range = maximum(cell_colors) - minimum(cell_colors)
-        scaled_cell_colors = (cell_colors .- minimum(cell_colors)) / val_range
+        scaled_cell_colors = _scaled_cell_colors(cell_colors, length(topology))
     end
     if cell_colors !== undef && draw_legend
         _create_colorbar(fig[1, 2], colormap, cell_colors)
@@ -1206,12 +1326,13 @@ function TopOpt.visualize(
         undeformed_mesh_colors[(2 * i - 1):(2 * i)] .= ccolor
     end
     element_linewidth = lift(s -> topology_linewidth .* s, linewidth_value)
-    linesegments!(ax1, edges_pts; linewidth=element_linewidth, color=undeformed_mesh_colors)
+    linesegments!(
+        ax1, edges_pts; linewidth=element_linewidth, color=undeformed_mesh_colors, kw...
+    )
 
     # # * deformed truss elements
     if given_u
         node_dofs = problem.metadata.node_dofs
-        @assert length(u) == ndim * nnodes
         exagg_edge_pts = lift(
             s -> [
                 PtT(nodes[cell.nodes[1]].x) + PtT(u[node_dofs[:, cell.nodes[1]]] * s) =>
@@ -1221,24 +1342,65 @@ function TopOpt.visualize(
             exagg_scale_value,
         )
         linesegments!(
-            ax1, exagg_edge_pts; linewidth=element_linewidth, color=deformed_mesh_color
+            ax1,
+            exagg_edge_pts;
+            linewidth=element_linewidth,
+            color=deformed_mesh_color,
+            kw...,
         )
     end
 
     if display_supports
         # * load vectors
-        loaded_nodes = [PtT(nodes[node_id].x) for node_id in keys(problem.force)]
-        load_dirs = [PtT(force / norm(force)) for force in values(problem.force)]
+        loaded_nodes = PtT[]
+        load_dirs = PtT[]
+        for (node_id, force) in problem.force
+            1 <= node_id <= nnodes || throw(
+                ArgumentError(
+                    "visualize: truss load node index $node_id is outside 1:$nnodes"
+                ),
+            )
+            length(force) == ndim || throw(
+                ArgumentError(
+                    "visualize: truss load at node $node_id has $(length(force)) components; " *
+                    "expected $ndim",
+                ),
+            )
+            all(isfinite, force) || throw(
+                ArgumentError(
+                    "visualize: truss load at node $node_id contains non-finite values"
+                ),
+            )
+            force_norm = norm(force)
+            force_norm > 0.0 || throw(
+                ArgumentError(
+                    "visualize: truss load at node $node_id has zero norm; cannot normalize it for display",
+                ),
+            )
+            push!(loaded_nodes, PtT(nodes[node_id].x))
+            push!(load_dirs, PtT(force / force_norm))
+        end
         scaled_load_dirs = lift(s -> [dir * s for dir in load_dirs], load_scale_value)
         if ndim == 2
             dirs_obs = lift(dirs -> Vec2f.(dirs), scaled_load_dirs)
             Makie.arrows2d!(
-                ax1, loaded_nodes, dirs_obs; color=:purple, lengthscale=vector_arrowsize
+                ax1,
+                loaded_nodes,
+                dirs_obs;
+                color=load_arrow_color,
+                shaftwidth=load_arrow_linewidth,
+                lengthscale=vector_arrowsize,
             )
         else
             dirs_obs = lift(dirs -> Vec3f.(dirs), scaled_load_dirs)
             Makie.arrows3d!(
-                ax1, loaded_nodes, dirs_obs; color=:purple, lengthscale=vector_arrowsize
+                ax1,
+                loaded_nodes,
+                dirs_obs;
+                color=load_arrow_color,
+                quality=arrow_quality,
+                shaftradius=load_arrow_linewidth,
+                lengthscale=vector_arrowsize,
             )
         end
 
@@ -1258,9 +1420,9 @@ function TopOpt.visualize(
             if 3 in dbc.components
                 push!(support_vectors, [0.0, 0.0, 1.0])
             end
+            isempty(node_ids) && continue
             fixed_nodes = PtT.(nodes[node_ind].x for node_ind in node_ids)
             for v in support_vectors
-                support_dir = [PtT(v) for _ in node_ids]
                 if ndim == 2
                     Makie.arrows2d!(
                         ax1,
@@ -1268,7 +1430,8 @@ function TopOpt.visualize(
                         lift(support_scale_value) do s
                             return [Vec2f(s * v[1], s * v[2]) for _ in node_ids]
                         end;
-                        color=:orange,
+                        color=support_arrow_color,
+                        shaftwidth=support_arrow_linewidth,
                         lengthscale=vector_arrowsize,
                     )
                 else
@@ -1278,7 +1441,9 @@ function TopOpt.visualize(
                         lift(support_scale_value) do s
                             return [Vec3f(s * v[1], s * v[2], s * v[3]) for _ in node_ids]
                         end;
-                        color=:orange,
+                        color=support_arrow_color,
+                        quality=arrow_quality,
+                        shaftradius=support_arrow_linewidth,
                         lengthscale=vector_arrowsize,
                     )
                 end
@@ -1376,11 +1541,14 @@ function TopOpt.visualize(
     end
     mesh = problem.ch.dh.grid
     nnodes = Ferrite.getnnodes(mesh)
+    ncells = Ferrite.getncells(mesh)
 
     # Resolution guarantees the per-cell alpha loop below sees a Vector.
     if topology === undef
-        topology = ones(T, Ferrite.getncells(mesh))
+        topology = ones(T, ncells)
     end
+    _validate_cell_values(topology, ncells, "topology")
+    cell_colors !== undef && _validate_cell_values(cell_colors, ncells, "cell_colors")
 
     # Convert 2D nodes to 3D for visualization
     nodes = Vector{Ferrite.Node}(undef, nnodes)
@@ -1410,9 +1578,7 @@ function TopOpt.visualize(
     scaled_cell_colors = similar(topology)
     scaled_cell_colors .= 0.0
     if cell_colors !== undef
-        @assert length(cell_colors) == length(topology)
-        val_range = maximum(cell_colors) - minimum(cell_colors)
-        scaled_cell_colors = (cell_colors .- minimum(cell_colors)) / val_range
+        scaled_cell_colors = _scaled_cell_colors(cell_colors, length(topology))
     end
     for i in eachindex(dup_cells)
         cell_xvar = topology[i]
@@ -1470,14 +1636,15 @@ function TopOpt.visualize(
     # ambient + directional lights to the scene and switches shading to
     # FastShading with Phong-style specular/shininess.
     _setup_lighting!(ax1, lighting)
+    mesh_kwargs = (; shading=_shading_for(lighting), kw...)
     Makie.mesh!(
         ax1,
         dup_nodes,
         dup_cells;
         color=undeformed_mesh_colors,
-        shading=_shading_for(lighting),
         specular=0.4f0,
         shininess=32.0f0,
+        mesh_kwargs...,
     )
     dim == 3 && _plot_voxel_edges!(ax1, dup_nodes, dup_cells, undeformed_mesh_colors)
     return fig
@@ -1512,10 +1679,23 @@ function TopOpt.visualize(
     kw...,
 )
     mesh = result.study.mesh
+    (mesh.nelx > 0 && mesh.nely > 0) || throw(
+        ArgumentError(
+            "visualize(::LevelSetResult) requires positive mesh dimensions; got " *
+            "$(mesh.nelx) x $(mesh.nely)",
+        ),
+    )
+    iseven(mesh.nely) || throw(
+        ArgumentError(
+            "visualize(::LevelSetResult) requires an even number of y-elements for the " *
+            "equivalent PointLoadCantilever grid; got nely=$(mesh.nely). Pass an odd " *
+            "grid only through a custom problem/grid.",
+        ),
+    )
     problem = PointLoadCantilever((mesh.nelx, mesh.nely), (1.0, 1.0), E, ν, force)
     topology = topology === nothing ? TopOpt.OpenLSTO.area_fractions(result) : topology
     bc = result.boundary_conditions
-    cloaddict = Dict(node => v ./ norm(v) for (node, v) in bc.loads)
+    cloaddict = _normalized_cloaddict(bc.loads)
     return TopOpt.visualize(
         problem;
         static=static,
@@ -1553,6 +1733,18 @@ function TopOpt.visualize(
     force=1.0,
     kw...,
 )
+    (level_set.nx > 0 && level_set.ny > 0 && level_set.nz > 0) || throw(
+        ArgumentError(
+            "visualize(::LevelSet3D) requires positive grid dimensions; got " *
+            "$(level_set.nx) x $(level_set.ny) x $(level_set.nz)",
+        ),
+    )
+    (iseven(level_set.ny) && iseven(level_set.nz)) || throw(
+        ArgumentError(
+            "visualize(::LevelSet3D) requires even ny and nz for the equivalent " *
+            "PointLoadCantilever grid; got ny=$(level_set.ny), nz=$(level_set.nz)",
+        ),
+    )
     if length(level_set.volumefraction_vector) != level_set.num_cells
         TopOpt.OpenLSTO.calculate_volume_fractions!(level_set)
     end
@@ -1564,7 +1756,7 @@ function TopOpt.visualize(
     if bc === nothing
         return TopOpt.visualize(problem; static=static, topology=topology, kw...)
     end
-    cloaddict = Dict(node => v ./ norm(v) for (node, v) in bc.loads)
+    cloaddict = _normalized_cloaddict(bc.loads)
     return TopOpt.visualize(
         problem;
         static=static,

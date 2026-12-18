@@ -256,19 +256,61 @@ function boundary_vtk(
     neighbors::AbstractVector{<:AbstractVector{<:Integer}},
 )
     npoints = length(boundary_points)
+    npoints > 0 || throw(
+        ArgumentError("boundary_vtk: boundary_points must contain at least one point")
+    )
+    dim = length(first(boundary_points))
+    dim in (2, 3) || throw(
+        ArgumentError(
+            "boundary_vtk: boundary point coordinates must have 2 or 3 components; got $dim",
+        ),
+    )
+    for (i, point) in enumerate(boundary_points)
+        length(point) == dim || throw(
+            DimensionMismatch(
+                "boundary_vtk: boundary_points[$i] has $(length(point)) components; expected $dim",
+            ),
+        )
+        all(isfinite, point) || throw(
+            ArgumentError("boundary_vtk: boundary_points[$i] contains non-finite values"),
+        )
+    end
+    for i in eachindex(sensitivities)
+        length(sensitivities[i]) == npoints || throw(
+            DimensionMismatch(
+                "boundary_vtk: sensitivities[$i] has length $(length(sensitivities[i])); " *
+                "expected $npoints",
+            ),
+        )
+    end
     nsegments = length(neighbors)
+    for i in 1:nsegments
+        length(neighbors[i]) == 2 || throw(
+            DimensionMismatch(
+                "boundary_vtk: neighbors[$i] must have 2 point indices; got $(length(neighbors[i]))",
+            ),
+        )
+        for node in neighbors[i]
+            (1 <= node <= npoints) || throw(
+                ArgumentError(
+                    "boundary_vtk: neighbors[$i] index $node is outside 1:$npoints"
+                ),
+            )
+        end
+    end
     open(filename, "w") do io
         println(io, "# vtk DataFile Version 3.0")
         println(io, "Para0")
         println(io, "ASCII")
         println(io, "DATASET UNSTRUCTURED_GRID")
         println(io, "POINTS\t$(npoints)\tdouble")
-        dim = length(first(boundary_points))
         for i in 1:npoints
-            for j in 1:dim
-                print(io, boundary_points[i][j], "\t")
+            point = boundary_points[i]
+            if dim == 2
+                println(io, point[1], "\t", point[2], "\t0")
+            else
+                println(io, point[1], "\t", point[2], "\t", point[3])
             end
-            println(io, "0")
         end
         println(io, "CELLS\t$(nsegments)\t$(3 * nsegments)")
         for i in 1:nsegments
@@ -301,6 +343,19 @@ function write_optimisation_history_txt(
     objectives::AbstractVector{<:Real},
     constraints::AbstractVector{<:AbstractVector{<:Real}},
 )
+    isempty(constraints) && throw(
+        ArgumentError(
+            "write_optimisation_history_txt: constraints must contain at least one vector",
+        ),
+    )
+    for j in eachindex(constraints)
+        length(constraints[j]) == length(objectives) || throw(
+            DimensionMismatch(
+                "write_optimisation_history_txt: constraints[$j] has length " *
+                "$(length(constraints[j])); expected $(length(objectives))",
+            ),
+        )
+    end
     path = joinpath("Output", "optimisation_history.txt")
     mkpath(dirname(path))
     open(path, "w") do io

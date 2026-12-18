@@ -73,14 +73,6 @@ function TopOpt._static_visualization(
         # cross, so the two stay aligned as the window resizes. The
         # Makie-internal Legend is disabled above because its grid column
         # width varies with the canvas size and would drift from the overlay.
-        css_color(c) = begin
-            cc = Makie.to_color(c)
-            r = round(Int, 255 * Float64(cc.r))
-            g = round(Int, 255 * Float64(cc.g))
-            b = round(Int, 255 * Float64(cc.b))
-            a = hasproperty(cc, :a) ? Float64(cc.a) : 1.0
-            "rgba($r,$g,$b,$a)"
-        end
         swatch = "width:12px;height:12px;flex:0 0 auto;border-radius:50%;"
         legend_row = "display:flex;align-items:center;gap:5px;font-size:11px;color:#333;"
         legend_rows = (
@@ -291,12 +283,20 @@ function TopOpt._static_visualization(
                             a.href = out.toDataURL('image/png');
                             a.click();
                         };
+                        let poll_attempts = 0;
                         const poll = setInterval(() => {
+                            poll_attempts += 1;
                             const save_el = container.querySelector('.tv-save');
                             const canvas = container.querySelector('canvas');
-                            if (!save_el || !canvas) return;
-                            clearInterval(poll);
-                            save_el.addEventListener('click', save);
+                            if (save_el && canvas) {
+                                clearInterval(poll);
+                                save_el.addEventListener('click', save);
+                                return;
+                            }
+                            if (poll_attempts >= 100) {
+                                clearInterval(poll);
+                                console.warn('TopOpt static viewer (2D): timed out waiting for canvas/save control');
+                            }
                         }, 100);
                     }
                     const self = [...document.scripts].find(s =>
@@ -519,325 +519,9 @@ function TopOpt._static_visualization(
             ]),
         )
 
-        # --- live/offline camera bridge -----------------------------------
-        # In a static export the JS THREE.OrbitControls is the camera
-        # authority. In a *live* session (VSCode/Quarto inline, browser with
-        # a running Julia process) WGLMakie disables the JS OrbitControls
-        # (its update() no-ops while `Bonito.can_send_to_julia()`), and
-        # Julia's Camera3D is the authority instead. Every control therefore
-        # branches: offline → drive OrbitControls; live → send a command
-        # through `cam_cmd`, applied here via `update_cam!`. `cam_state`
-        # mirrors the Julia camera back to JS so the readout fields track
-        # mouse motion and so JS computes new poses from fresh state.
-        #
-        # cam_cmd:  [1, eye..., target..., up...]  set pose (up=0,0,0 keeps up)
-        #           [2, flag]                      orthographic on/off
-        # cam_state: [eye..., target..., up..., fov, ortho_flag]
-        function state_vec()
-            return Float64[
-                cam.eyeposition[]...,
-                cam.lookat[]...,
-                cam.upvector[]...,
-                cam.fov[],
-                cam.settings.projectiontype[] == Makie.Orthographic ? 1.0 : 0.0,
-            ]
-        end
-        cam_cmd = Bonito.Observable(Float64[])
-        cam_state = Bonito.Observable(state_vec())
-        sync_state!(_...) = (cam_state[]=state_vec(); nothing)
-        on(cam_cmd) do v
-            isempty(v) && return nothing
-            op = Int(v[1])
-            if op == 1
-                length(v) == 10 || throw(
-                    ArgumentError("camera pose command needs 10 values, got $(length(v))"),
-                )
-                eye = Vec3f(v[2], v[3], v[4])
-                tgt = Vec3f(v[5], v[6], v[7])
-                up = Vec3f(v[8], v[9], v[10])
-                if norm(up) < 0.5
-                    update_cam!(ax1.scene, cam, eye, tgt)
-                else
-                    update_cam!(ax1.scene, cam, eye, tgt, up)
-                end
-            elseif op == 2
-                checked = v[2] > 0.5
-                is_ortho = cam.settings.projectiontype[] == Makie.Orthographic
-                if checked != is_ortho
-                    # Same distance rescale as the live UI toggle: ortho's
-                    # visible half-height at distance d is d itself,
-                    # perspective's is d*tand(fov/2).
-                    fov_scale = tand(0.5 * cam.fov[])
-                    eyev = Vec3f(cam.eyeposition[])
-                    lav = Vec3f(cam.lookat[])
-                    dirv = eyev - lav
-                    d = norm(dirv)
-                    nd = checked ? d * fov_scale : d / fov_scale
-                    cam.eyeposition[] = lav + (dirv / d) * nd
-                    cam.settings.projectiontype[] =
-                        checked ? Makie.Orthographic : Makie.Perspective
-                end
-            else
-                throw(ArgumentError("unknown camera command opcode $op"))
-            end
-            sync_state!()
-            return nothing
-        end
-        # Mirror mouse-driven camera motion (throttled: each sync rewrites
-        # five textboxes in JS).
-        on(sync_state!, throttle(0.3, cam.eyeposition))
-        on(sync_state!, throttle(0.3, cam.lookat))
-
-        # All behavior is wired in one onload script: query controls by
-        # class, poll until WGLMakie has registered the scene (the WebGL
-        # canvas initializes asynchronously), then attach listeners.
-        setup_js = """
-            const q = (cls) => container.querySelector('.' + cls);
-            const perspFov = $(persp_fov);
-            const la0 = $(jsvec(lookat));
-            const eye0 = $(jsvec(eye0));
-            const deg = Math.PI / 180;
-            // Offline orthographic approximation: WGLMakie's JS camera sync
-            // is a closure over a PerspectiveCamera, so a true
-            // OrthographicCamera cannot be swapped in; a 1° telephoto is
-            // visually indistinguishable from parallel projection. Live
-            // sessions use Makie's real Orthographic instead (op 2).
-            const ORTHO_FOV = 1.0;
-            const live = () => Bonito.can_send_to_julia && Bonito.can_send_to_julia();
-
-            const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-            const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-            const scl = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
-            const len = (a) => Math.hypot(a[0], a[1], a[2]);
-            const cross = (a, b) => [
-                a[1] * b[2] - a[2] * b[1],
-                a[2] * b[0] - a[0] * b[2],
-                a[0] * b[1] - a[1] * b[0],
-            ];
-            const normv = (a) => scl(a, 1 / len(a));
-
-            const poll = setInterval(() => {
-                const scene = window.WGL.find_scene('$(scene_id)');
-                if (!scene || !scene.orbitcontrols) return;
-                clearInterval(poll);
-                const c = scene.orbitcontrols;
-
-                // Current camera state, from Julia in live sessions (the JS
-                // OrbitControls is stale there) or from OrbitControls offline.
-                const cur = () => {
-                    if (live()) {
-                        const s = camState.value;
-                        return {
-                            eye: s.slice(0, 3), tgt: s.slice(3, 6), up: s.slice(6, 9),
-                            fov: s[9], ortho: s[10] > 0.5,
-                        };
-                    }
-                    const p = c.object.position, t = c.target, u = c.object.up;
-                    return {
-                        eye: [p.x, p.y, p.z], tgt: [t.x, t.y, t.z], up: [u.x, u.y, u.z],
-                        fov: c.object.fov, ortho: c.object.fov < perspFov - 1e-3,
-                    };
-                };
-                // Visible half-height at the lookat plane; pan steps scale
-                // with it so one click moves ~10% of the view in either mode.
-                const halfH = () => {
-                    const s = cur();
-                    const d = len(sub(s.eye, s.tgt));
-                    return (live() && s.ortho) ? d : d * Math.tan(s.fov * deg / 2);
-                };
-                const setPose = (eye, tgt, up) => {  // up = null keeps it
-                    if (live()) {
-                        camCmd.notify([1, ...eye, ...tgt, ...(up || [0, 0, 0])]);
-                        return;
-                    }
-                    if (up) c.object.up.set(up[0], up[1], up[2]);
-                    c.object.position.set(eye[0], eye[1], eye[2]);
-                    c.target.set(tgt[0], tgt[1], tgt[2]);
-                    c.update();
-                };
-
-                // --- camera fields ---------------------------------------
-                const fields = ['phi', 'theta', 'x', 'y', 'z'].map(n => q('tv-' + n));
-                // Sync Julia's camera state to BOTH OrbitControls' actual
-                // position/target AND the readout boxes. Without driving
-                // `c.object.position` and `c.target` here, OrbitControls'
-                // initial pose (whatever Three.js baked in at load) would
-                // override whatever Julia set before exporting, and the
-                // first visualised frame wouldn't be the canonical view
-                // the user asked for.
-                const driveCamera = (s, withUp) => {
-                    c.object.position.set(s.eye[0], s.eye[1], s.eye[2]);
-                    c.target.set(s.tgt[0], s.tgt[1], s.tgt[2]);
-                    if (withUp) c.object.up.set(s.up[0], s.up[1], s.up[2]);
-                    c.update();
-                };
-                const syncFields = () => {
-                    const s = cur();
-                    const d = sub(s.eye, s.tgt), r = len(d);
-                    const phi = Math.atan2(d[1], d[0]) / deg;
-                    const th = Math.asin(Math.max(-1, Math.min(1, d[2] / r))) / deg;
-                    const vals = [phi, th, s.eye[0], s.eye[1], s.eye[2]];
-                    fields.forEach((f, i) => {
-                        if (document.activeElement !== f) f.value = vals[i].toFixed(1);
-                    });
-                    q('tv-ortho').checked = s.ortho;
-                };
-                let pending = false;
-                const queueSync = () => {
-                    if (pending) return;
-                    pending = true;
-                    setTimeout(() => { pending = false; syncFields(); }, 150);
-                };
-                c.addEventListener('change', queueSync);  // offline mouse motion
-                camState.on(queueSync);                   // live mouse motion
-                // Force OrbitControls' first frame to Julia's canonical
-                // eye0/la0 (the Reset target). Without this, the exported
-                // Three.js scene would draw whatever baked pose its first
-                // load cycle gave it, which is usually a near-front-on
-                // view of the bounding-box center rather than the
-                // isometric point Julia positioned for. After this snap, any
-                // user-driven or `Reset`-driven change keeps the camera
-                // and the readout boxes consistent.
-                driveCamera(camState.value, true);
-                syncFields();
-
-                // Typed values bypass the min/max attributes; clamp here.
-                const clampToInput = (v, el) => Math.min(
-                    parseFloat(el.max), Math.max(parseFloat(el.min), v));
-                const setAngles = (phi, th) => {
-                    const s = cur();
-                    const r = len(sub(s.eye, s.tgt));
-                    th = Math.max(-89.9, Math.min(89.9, th));
-                    const ct = Math.cos(th * deg);
-                    setPose([
-                        s.tgt[0] + r * ct * Math.cos(phi * deg),
-                        s.tgt[1] + r * ct * Math.sin(phi * deg),
-                        s.tgt[2] + r * Math.sin(th * deg),
-                    ], s.tgt, null);
-                };
-                q('tv-phi').addEventListener('change', (e) => {
-                    setAngles(clampToInput(parseFloat(e.target.value), e.target),
-                              parseFloat(q('tv-theta').value));
-                });
-                q('tv-theta').addEventListener('change', (e) => {
-                    setAngles(parseFloat(q('tv-phi').value),
-                              clampToInput(parseFloat(e.target.value), e.target));
-                });
-                ['x', 'y', 'z'].forEach((n, i) => {
-                    q('tv-' + n).addEventListener('change', (e) => {
-                        const s = cur();
-                        const eye = s.eye.slice();
-                        eye[i] = clampToInput(parseFloat(e.target.value), e.target);
-                        setPose(eye, s.tgt, null);
-                    });
-                });
-
-                // --- orthographic toggle ----------------------------------
-                const setOrtho = (flag) => {
-                    if (live()) { camCmd.notify([2, flag ? 1 : 0]); return; }
-                    const fov = flag ? ORTHO_FOV : perspFov;
-                    const oldTan = Math.tan(c.object.fov * deg / 2);
-                    const newTan = Math.tan(fov * deg / 2);
-                    c.object.fov = fov;
-                    c.object.position.lerpVectors(
-                        c.target, c.object.position, oldTan / newTan);
-                    c.object.updateProjectionMatrix();
-                    c.update();
-                };
-                q('tv-ortho').addEventListener('change', (e) => setOrtho(e.target.checked));
-
-                // --- zoom-to-cursor toggle --------------------------------
-                // OrbitControls.zoomToCursor=true anchors wheel/pinch zoom to
-                // the pointer; buttons always target the lookat and ignore
-                // this flag (setPose() reads from cur().tgt directly).
-                const applyZoomCursor = () => {
-                    c.zoomToCursor = q('tv-zoomcursor').checked;
-                };
-                applyZoomCursor();
-                q('tv-zoomcursor').addEventListener('change', applyZoomCursor);
-
-                // --- reset / recenter -------------------------------------
-                q('tv-reset').addEventListener('click', () => {
-                    q('tv-ortho').checked = false;
-                    if (live()) {
-                        camCmd.notify([2, 0]);
-                        camCmd.notify([1, ...eye0, ...la0, 0, 0, 1]);
-                        return;
-                    }
-                    // reset() restores position/target/zoom but not fov; the
-                    // saved position only frames correctly at the original fov.
-                    c.object.fov = perspFov;
-                    c.object.updateProjectionMatrix();
-                    c.reset();
-                });
-                q('tv-recenter').addEventListener('click', () => {
-                    const s = cur();
-                    const offset = sub(la0, s.tgt);
-                    setPose(add(s.eye, offset), la0, null);
-                });
-
-                // --- view presets (keep current distance) -----------------
-                const isq = 1 / Math.sqrt(3);
-                const presets = {
-                    Iso: [[isq, isq, isq], [0, 0, 1]],
-                    Front: [[0, -1, 0], [0, 0, 1]],
-                    Back: [[0, 1, 0], [0, 0, 1]],
-                    Left: [[-1, 0, 0], [0, 0, 1]],
-                    Right: [[1, 0, 0], [0, 0, 1]],
-                    Top: [[0, 0, 1], [0, 1, 0]],
-                    Bottom: [[0, 0, -1], [0, 1, 0]],
-                };
-                for (const [name, [dir, up]] of Object.entries(presets)) {
-                    q('tv-preset-' + name).addEventListener('click', () => {
-                        const s = cur();
-                        const d = len(sub(s.eye, s.tgt));
-                        setPose(add(s.tgt, scl(dir, d)), s.tgt, up);
-                    });
-                }
-
-                // --- zoom / pan cross -------------------------------------
-                const zoom = (f) => {
-                    const s = cur();
-                    setPose(add(s.tgt, scl(sub(s.eye, s.tgt), f)), s.tgt, null);
-                };
-                q('tv-zoomin').addEventListener('click', () => zoom(0.9));
-                q('tv-zoomout').addEventListener('click', () => zoom(1.125));
-                const pan = (dx, dy) => {
-                    const s = cur();
-                    const view = sub(s.tgt, s.eye);
-                    const right = normv(cross(view, s.up));
-                    const up2 = normv(cross(right, view));
-                    const st = halfH() * 0.1;
-                    const off = add(scl(right, dx * st), scl(up2, dy * st));
-                    setPose(add(s.eye, off), add(s.tgt, off), null);
-                };
-                q('tv-panleft').addEventListener('click', () => pan(-1, 0));
-                q('tv-panright').addEventListener('click', () => pan(1, 0));
-                q('tv-panup').addEventListener('click', () => pan(0, 1));
-                q('tv-pandown').addEventListener('click', () => pan(0, -1));
-
-                // --- save -------------------------------------------------
-                // The WebGL canvas is created with preserveDrawingBuffer, so
-                // toDataURL captures the last rendered frame (figure +
-                // legend; the HTML controls are outside the canvas).
-                q('tv-save').addEventListener('click', () => {
-                    const canvas = scene.screen.canvas ||
-                        scene.screen.renderer.domElement;
-                    const a = document.createElement('a');
-                    a.download = q('tv-savename').value || 'topopt_view.png';
-                    a.href = canvas.toDataURL('image/png');
-                    a.click();
-                });
-            }, 200);
-        """
-        # The observables must be interpolated as session objects (not
-        # literals) so JS `.notify`/`.on`/`.value` connect to Julia; build
-        # the JSCode source vector by hand since js"..." is unavailable here.
-        # For static export we want a self-contained script that doesn't rely on
-        # `Bonito.init_session` registering `cam_cmd`/`cam_state` (those
-        # `__lookup_interpolated` keys fail without the live session). All
-        # controls operate directly on `c` (Three.js OrbitControls) in
-        # offline mode; the live-session push is best-effort.
+        # Build the viewer script as plain text with values inlined as JS
+        # literals so it works in a static export without a live Julia session.
+        # All camera controls operate directly on `c` (Three.js OrbitControls).
         jsvec_inline(v) = "[" * join(Float64.(v), ",") * "]"
         eye0_js = jsvec_inline(eye0)
         la0_js = jsvec_inline(lookat)
@@ -884,19 +568,47 @@ function TopOpt._static_visualization(
                     ];
                     const normv = (a) => scl(a, 1 / len(a));
 
+                    let poll_attempts = 0;
                     const poll = setInterval(() => {
-                        if (!window.WGL || typeof window.WGL.find_scene !== 'function') return;
+                        poll_attempts += 1;
+                        if (!window.WGL || typeof window.WGL.find_scene !== 'function') {
+                            if (poll_attempts >= 100) {
+                                clearInterval(poll);
+                                console.warn('TopOpt static viewer: timed out waiting for WGL scene ' + scene_id);
+                            }
+                            return;
+                        }
                         const scene = window.WGL.find_scene(scene_id);
-                        if (!scene || !scene.orbitcontrols) return;
+                        if (!scene || !scene.orbitcontrols) {
+                            if (poll_attempts >= 100) {
+                                clearInterval(poll);
+                                console.warn('TopOpt static viewer: timed out waiting for orbit controls for scene ' + scene_id);
+                            }
+                            return;
+                        }
                         clearInterval(poll);
                         const c = scene.orbitcontrols;
 
                         // This app owns its camera in the browser. WGLMakie's
                         // live-session guard otherwise disables OrbitControls
                         // and can restore Julia's initial pose after rotation.
-                        if (typeof Bonito !== 'undefined' && Bonito.can_send_to_julia) {
-                            Bonito.can_send_to_julia = () => false;
-                        }
+                        // Scope a temporary false value to this scene's update
+                        // calls instead of replacing the global function, so
+                        // other live scenes and the Browser button keep working.
+                        const baseUpdate = c.update.bind(c);
+                        c.update = function (...args) {
+                            const hasFlag = typeof Bonito !== 'undefined' &&
+                                typeof Bonito.can_send_to_julia === 'function';
+                            const previous = hasFlag ? Bonito.can_send_to_julia : undefined;
+                            let result;
+                            try {
+                                if (hasFlag) Bonito.can_send_to_julia = () => false;
+                                result = baseUpdate(...args);
+                            } finally {
+                                if (hasFlag) Bonito.can_send_to_julia = previous;
+                            }
+                            return result;
+                        };
 
                         const refreshCamera = (notify = true) => {
                             c.object.lookAt(c.target);

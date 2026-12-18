@@ -166,7 +166,6 @@ function compliance_minimization(;
 
     n_reinit = 0
     n_iterations = 0
-    objective_values = Float64[]
     objectives = Float64[]
     areas = Float64[]
     relative_difference = 1.0
@@ -212,78 +211,81 @@ function compliance_minimization(;
             (boundary.area / mesh_area) > 1.05 * max_area
             h_count, h_index, h_elem = hole_map(lsm_mesh, level_set, h, hole_l_band)
 
-            h_nsens_temp = [zeros(2) for _ in 1:(lsm_mesh.nNodes)]
-            for inode in 1:(lsm_mesh.nNodes)
-                n_point = [lsm_mesh.nodes[inode].coord.x, lsm_mesh.nodes[inode].coord.y]
-                h_nsens_temp[inode][1] = -compute_boundary_sensitivity(sens, n_point)
-                h_nsens_temp[inode][2] = -1.0
-            end
-
-            h_esens = [zeros(2) for _ in 1:(lsm_mesh.nElements)]
-            for iel in 1:(lsm_mesh.nElements)
-                for ind in 1:4
-                    inode = lsm_mesh.elements[iel].nodes[ind]
-                    h_esens[iel][1] += 0.25 * h_nsens_temp[inode][1]
-                    h_esens[iel][2] += 0.25 * h_nsens_temp[inode][2]
+            if h_count > 0 && any(h_index)
+                # Only candidate nodes need the expensive boundary-sensitivity
+                # fit; the volume sensitivity is -1 everywhere.
+                h_nsens_temp = [[0.0, -1.0] for _ in 1:(lsm_mesh.nNodes)]
+                for inode in eachindex(h_index)
+                    h_index[inode] || continue
+                    n_point = [lsm_mesh.nodes[inode].coord.x, lsm_mesh.nodes[inode].coord.y]
+                    h_nsens_temp[inode][1] = -compute_boundary_sensitivity(sens, n_point)
                 end
-            end
 
-            h_nsens = [zeros(2) for _ in 1:(lsm_mesh.nNodes)]
-            for iel in 1:(lsm_mesh.nElements)
-                for ind in 1:4
-                    inode = lsm_mesh.elements[iel].nodes[ind]
-                    h_nsens[inode][1] += 0.25 * h_esens[iel][1]
-                    h_nsens[inode][2] += 0.25 * h_esens[iel][2]
-                end
-            end
-
-            lambdas = [-optimise.lambda_f, -optimise.lambda_g]
-
-            if h_flag
-                fill!(h_lsf, h_bar)
-                get_h_lsf!(h_index, h_nsens, lambdas, h_lsf)
-                h_flag = false
-            else
-                get_h_lsf!(h_index, h_nsens, lambdas, h_lsf)
-
-                for inode in 1:(lsm_mesh.nNodes)
-                    if h_index[inode] && h_lsf[inode] < 0
-                        h_flag = true
+                h_esens = [zeros(2) for _ in 1:(lsm_mesh.nElements)]
+                for iel in 1:(lsm_mesh.nElements)
+                    for ind in 1:4
+                        inode = lsm_mesh.elements[iel].nodes[ind]
+                        h_esens[iel][1] += 0.25 * h_nsens_temp[inode][1]
+                        h_esens[iel][2] += 0.25 * h_nsens_temp[inode][2]
                     end
                 end
 
-                area_h_lsf = hole_area_fractions(lsm_mesh, h_lsf)
-                area_lsf = hole_area_fractions(lsm_mesh, level_set.signedDistance)
+                h_nsens = [zeros(2) for _ in 1:(lsm_mesh.nNodes)]
+                for iel in 1:(lsm_mesh.nElements)
+                    for ind in 1:4
+                        inode = lsm_mesh.elements[iel].nodes[ind]
+                        h_nsens[inode][1] += 0.25 * h_esens[iel][1]
+                        h_nsens[inode][2] += 0.25 * h_esens[iel][2]
+                    end
+                end
+
+                lambdas = [-optimise.lambda_f, -optimise.lambda_g]
 
                 if h_flag
-                    hole_area_fraction = (mesh_area - area_h_lsf) / area_lsf
-                    temp_min_h_lsf = 1.0
-                    if hole_area_fraction > new_hole_area_limit
-                        for inode in 1:(lsm_mesh.nNodes)
-                            temp_min_h_lsf = min(temp_min_h_lsf, h_lsf[inode])
-                        end
-                    end
-                    while hole_area_fraction > new_hole_area_limit
-                        for inode in 1:(lsm_mesh.nNodes)
-                            h_lsf[inode] -= 0.005 * temp_min_h_lsf
-                        end
-                        area_h_lsf = hole_area_fractions(lsm_mesh, h_lsf)
-                        hole_area_fraction = (mesh_area - area_h_lsf) / area_lsf
-                    end
+                    fill!(h_lsf, h_bar)
+                    get_h_lsf!(h_index, h_nsens, lambdas, h_lsf)
+                    h_flag = false
+                else
+                    get_h_lsf!(h_index, h_nsens, lambdas, h_lsf)
 
                     for inode in 1:(lsm_mesh.nNodes)
-                        if h_index[inode] && hole_area_fraction > 1e-3
-                            if h_lsf[inode] <= h_bar &&
-                                h_lsf[inode] < level_set.signedDistance[inode]
-                                level_set.signedDistance[inode] = h_lsf[inode]
+                        if h_index[inode] && h_lsf[inode] < 0
+                            h_flag = true
+                        end
+                    end
+
+                    area_h_lsf = hole_area_fractions(lsm_mesh, h_lsf)
+                    area_lsf = hole_area_fractions(lsm_mesh, level_set.signedDistance)
+
+                    if h_flag
+                        hole_area_fraction = (mesh_area - area_h_lsf) / area_lsf
+                        temp_min_h_lsf = 1.0
+                        if hole_area_fraction > new_hole_area_limit
+                            for inode in 1:(lsm_mesh.nNodes)
+                                temp_min_h_lsf = min(temp_min_h_lsf, h_lsf[inode])
+                            end
+                        end
+                        while hole_area_fraction > new_hole_area_limit
+                            for inode in 1:(lsm_mesh.nNodes)
+                                h_lsf[inode] -= 0.005 * temp_min_h_lsf
+                            end
+                            area_h_lsf = hole_area_fractions(lsm_mesh, h_lsf)
+                            hole_area_fraction = (mesh_area - area_h_lsf) / area_lsf
+                        end
+
+                        for inode in 1:(lsm_mesh.nNodes)
+                            if h_index[inode] && hole_area_fraction > 1e-3
+                                if h_lsf[inode] <= h_bar &&
+                                    h_lsf[inode] < level_set.signedDistance[inode]
+                                    level_set.signedDistance[inode] = h_lsf[inode]
+                                end
                             end
                         end
                     end
-                end
 
-                if h_flag
-                    fmm = FastMarchingMethod(lsm_mesh)
-                    march!(fmm, level_set.signedDistance)
+                    if h_flag
+                        reinitialise!(level_set)
+                    end
                 end
             end
         end
@@ -305,13 +307,12 @@ function compliance_minimization(;
         area = boundary.area / mesh_area
         push!(objectives, sens.objective)
         push!(areas, area)
-        push!(objective_values, sens.objective)
 
         if n_iterations > 5
             objective_value_k = sens.objective
             relative_difference = 0.0
             for i in 1:5
-                objective_value_m = objective_values[n_iterations - i]
+                objective_value_m = objectives[n_iterations - i]
                 relative_difference = max(
                     relative_difference,
                     abs((objective_value_k - objective_value_m) / objective_value_k),

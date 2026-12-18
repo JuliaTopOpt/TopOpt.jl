@@ -6,76 +6,88 @@
 # the primary level-set function and the result is reinitialized by the fast
 # marching method.
 
-# Material area enclosed by an arbitrary signed-distance field, computed on a
-# copy of the node/element status flags so the mesh is left untouched (a port
-# of `Boundary_hole::computeAreaFractions`).
+# Material area enclosed by an arbitrary signed-distance field. The mesh is
+# left untouched: each element is split into four triangles around its centre
+# and clipped against the zero contour with linear edge interpolation, which
+# resolves ambiguous saddle cells using the interpolated centre value.
 function hole_area_fractions(mesh::LevelSetMesh, signed_distance::Vector{Float64})
-    node_status = zeros(Int, mesh.nNodes)
-    for i in eachindex(mesh.nodes)
-        sd = signed_distance[i]
-        node_status[i] = if abs(sd) < 1e-6
-            NODE_BOUNDARY
-        elseif sd < 0
-            NODE_OUTSIDE
-        else
-            NODE_INSIDE
-        end
-    end
-
-    element_status = zeros(Int, mesh.nElements)
-    for i in eachindex(mesh.elements)
-        inside = 0
-        outside = 0
-        for j in 1:4
-            s = node_status[mesh.elements[i].nodes[j]]
-            if (s & NODE_INSIDE) != 0
-                inside += 1
-            elseif (s & NODE_OUTSIDE) != 0
-                outside += 1
-            end
-        end
-        element_status[i] = if outside == 0
-            ELEMENT_INSIDE
-        elseif inside == 0
-            ELEMENT_OUTSIDE
-        else
-            ELEMENT_NONE
-        end
-    end
-
+    length(signed_distance) == mesh.nNodes || throw(
+        DimensionMismatch(
+            "hole_area_fractions: signed_distance has length $(length(signed_distance)); " *
+            "expected $(mesh.nNodes)",
+        ),
+    )
+    all(isfinite, signed_distance) || throw(
+        ArgumentError("hole_area_fractions: signed_distance contains non-finite values")
+    )
     area = 0.0
-    for i in eachindex(mesh.elements)
-        if (element_status[i] & ELEMENT_INSIDE) != 0
-            area += 1.0
-        elseif (element_status[i] & ELEMENT_OUTSIDE) != 0
-            area += 0.0
-        else
-            area += hole_cut_area(mesh, mesh.elements[i], node_status, element_status[i])
-        end
+    for element in mesh.elements
+        area += hole_cut_area(mesh, element, signed_distance)
     end
     return area
 end
 
-# Polygon area of the inside region of a cut element, using only the node
-# status flags (no boundary segments; a port of `Boundary_hole::cutArea`).
-function hole_cut_area(
-    mesh::LevelSetMesh, element, node_status::Vector{Int}, element_status::Int
+# Clip a triangle with vertex scalar values against the s >= 0 half-plane
+# using linear interpolation along the edges, and return the clipped area.
+function _clip_triangle_positive_area(
+    p1::Coord, s1::Float64, p2::Coord, s2::Float64, p3::Coord, s3::Float64
 )
-    status = (element_status & ELEMENT_CENTRE_OUTSIDE) != 0 ? NODE_OUTSIDE : NODE_INSIDE
-    vertices = Coord[]
-    for i in 1:4
-        node = element.nodes[i]
-        if (node_status[node] & status) != 0
-            push!(vertices, mesh.nodes[node].coord)
-        elseif (node_status[node] & NODE_BOUNDARY) != 0
-            n1 = element.nodes[i == 4 ? 1 : i + 1]
-            n2 = element.nodes[i == 1 ? 4 : i - 1]
-            if (node_status[n1] & NODE_INSIDE) != 0 && (node_status[n2] & NODE_INSIDE) != 0
-                push!(vertices, mesh.nodes[node].coord)
-            end
+    points = ((p1.x, p1.y), (p2.x, p2.y), (p3.x, p3.y))
+    values = (s1, s2, s3)
+    clipped = Tuple{Float64,Float64}[]
+    for i in 1:3
+        j = i == 3 ? 1 : i + 1
+        ax, ay = points[i]
+        bx, by = points[j]
+        sa = values[i]
+        sb = values[j]
+        in_a = sa >= 0.0
+        in_b = sb >= 0.0
+        in_a && push!(clipped, (ax, ay))
+        if in_a != in_b
+            t = sa / (sa - sb)
+            push!(clipped, (ax + t * (bx - ax), ay + t * (by - ay)))
         end
     end
-    return polygon_area(vertices, element.coord)
+    length(clipped) < 3 && return 0.0
+    doubled_area = 0.0
+    for i in eachindex(clipped)
+        ax, ay = clipped[i]
+        bx, by = clipped[i == length(clipped) ? 1 : i + 1]
+        doubled_area += ax * by - bx * ay
+    end
+    return 0.5 * abs(doubled_area)
+end
+
+# Material area fraction of one element from its nodal signed distances.
+function hole_cut_area(
+    mesh::LevelSetMesh, element::Element, signed_distance::AbstractVector{<:Real}
+)
+    n1, n2, n3, n4 = element.nodes
+    p1 = mesh.nodes[n1].coord
+    p2 = mesh.nodes[n2].coord
+    p3 = mesh.nodes[n3].coord
+    p4 = mesh.nodes[n4].coord
+    s1 = Float64(signed_distance[n1])
+    s2 = Float64(signed_distance[n2])
+    s3 = Float64(signed_distance[n3])
+    s4 = Float64(signed_distance[n4])
+    all(s -> s >= 0.0, (s1, s2, s3, s4)) && return 1.0
+    all(s -> s < 0.0, (s1, s2, s3, s4)) && return 0.0
+    centre = Coord((p1.x + p2.x + p3.x + p4.x) / 4, (p1.y + p2.y + p3.y + p4.y) / 4)
+    sc = (s1 + s2 + s3 + s4) / 4
+    clipped =
+        _clip_triangle_positive_area(p1, s1, p2, s2, centre, sc) +
+        _clip_triangle_positive_area(p2, s2, p3, s3, centre, sc) +
+        _clip_triangle_positive_area(p3, s3, p4, s4, centre, sc) +
+        _clip_triangle_positive_area(p4, s4, p1, s1, centre, sc)
+    doubled =
+        (p1.x * p2.y - p2.x * p1.y) +
+        (p2.x * p3.y - p3.x * p2.y) +
+        (p3.x * p4.y - p4.x * p3.y) +
+        (p4.x * p1.y - p1.x * p4.y)
+    element_area = 0.5 * abs(doubled)
+    return clamp(clipped / element_area, 0.0, 1.0)
 end
 
 # Identify the nodes and elements available for hole insertion (a port of
