@@ -1,5 +1,53 @@
 # Release notes
 
+## 0.16.10
+
+### Added
+
+- `CGMatrixFreeSolver` now skips global stiffness assembly for the default
+  identity and `DiagonalPreconditioner` paths, assembling only loads and
+  matrix-free boundary conditions. Matrix-free element operators are cached
+  and `mul!` is allocation-free after setup (#365).
+- `MeanComplianceFun` supports nonzero penalized element body loads for exact
+  mean compliance and rejects unsupported body-load estimator combinations
+  instead of returning inconsistent gradients (#365).
+- Added extensive regression and branch coverage tests across FEA, functions,
+  filters, algorithms, OpenLSTO, and extensions (#365).
+
+### Fixed
+
+- Fixed direct-solver safe-mode diagonal repair, matrix-free cache handling
+  for non-static element matrices, custom penalty conversion, dense
+  `GlobalFEAInfo` assembly guards, stale boundary-condition snapshots, and
+  `apply_inhomogeneous=false` consistency across assembled/matrix-free solvers
+  (#365).
+- Corrected `TrussStressFun` documentation/rrule convention, `ElementKFun`
+  constructor side effects, probe-matrix validation and mutation, filter
+  `gradient!` support for matrix cotangents, and parameter-aware neural
+  predictions (#365).
+- Fixed `SinhPenaltyFun` zero-exponent handling, multiple-SubDofHandler
+  metadata errors, `RectilinearTopology` Float32 output, and `PseudoDensities`
+  broadcasting/type behavior (#365).
+- Optimized OpenLSTO FEA reassembly, boundary-sensitivity scans, fast marching,
+  level-set/marching-cubes workspaces, hole clipping, and optimizer loops
+  (#365).
+- Reduced Flux neural-network evaluation overhead via batched centroid calls,
+  corrected Makie geometry/color/keyword handling, and fixed Flux
+  train/predict scaling consistency (#365).
+
+### Changed
+
+- Element assembly now uses exact default quadrature orders, cached
+  `metadata.cell_dofs`, single-pass volume accumulation, zero-load fast paths,
+  and closed-form two-node truss stiffness (#365).
+- Mean/block compliance, stress tensor/Kσ pullbacks, thermal compliance,
+  filters, BESO/GESO, and solver pullbacks use cached/batched/analytic paths
+  and avoid redundant factorizations or allocations (#365).
+- Removed the unused `Einsum` dependency (#365).
+- Documentation and tutorials now pass the Documenter build and all Quarto
+  tutorial execution jobs after fixing matrix filter gradients and docstrings
+  (#365).
+
 ## 0.16.9
 
 ### Added
