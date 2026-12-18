@@ -239,8 +239,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly  vs Direct  rel. error: </span><span class="sc">$</span>(<span class="fu">norm</span>(cg.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))<span class="st">"</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGMatrixFree vs Direct rel. error: </span><span class="sc">$</span>(<span class="fu">norm</span>(mf.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>CGAssembly  vs Direct  rel. error: 7.309773540794595e-10
-CGMatrixFree vs Direct rel. error: 7.265522507791141e-10</code></pre>
+<pre><code>CGAssembly  vs Direct  rel. error: 7.320238619999932e-10
+CGMatrixFree vs Direct rel. error: 7.305466958358016e-10</code></pre>
 </div>
 </div>
 <p>The iterative solvers converge to the same displacement field as the direct factorization (to the requested tolerance). All three support homogeneous and inhomogeneous Dirichlet boundary conditions: the matrix-free solver uses the same mean-diagonal value for prescribed DOFs as the assembled path, so prescribed DOFs solve to their prescribed values.</p>
@@ -361,7 +361,7 @@ CGMatrixFree vs Direct rel. error: 7.265522507791141e-10</code></pre>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"custom JacobiSolver matches direct (rel. error): </span><span class="sc">$</span>rel_error<span class="st">"</span>)</span>
 <span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>rel_error <span class="op">&lt;</span> <span class="fl">1e-6</span> <span class="op">||</span> <span class="fu">error</span>(<span class="st">"JacobiSolver did not reproduce the direct solution (rel. error </span><span class="sc">$</span>rel_error<span class="st">)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>custom JacobiSolver matches direct (rel. error): 2.9803846196054245e-11</code></pre>
+<pre><code>custom JacobiSolver matches direct (rel. error): 2.957464406352414e-11</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <pre><code>true</code></pre>
@@ -373,7 +373,7 @@ CGMatrixFree vs Direct rel. error: 7.265522507791141e-10</code></pre>
 <ul>
 <li><strong><code>DirectSolver</code></strong> for small-to-medium problems and when robustness matters more than speed.</li>
 <li><strong><code>CGAssemblySolver</code></strong> for larger problems that still fit an assembled sparse matrix; add a <code>DiagonalPreconditioner</code> (or your own) to cut iteration counts.</li>
-<li><strong><code>CGMatrixFreeSolver</code></strong> when assembling the global matrix is the bottleneck; it supports both homogeneous and inhomogeneous Dirichlet boundary conditions.</li>
+<li><strong><code>CGMatrixFreeSolver</code></strong> when assembling the global matrix is the bottleneck; it skips global assembly for the identity and <code>DiagonalPreconditioner</code> (other matrix-based preconditioners assemble on demand for setup) and supports both homogeneous and inhomogeneous Dirichlet boundary conditions.</li>
 <li><strong><code>EnergyCriteria</code></strong> when the residual norm misjudges convergence on stiff systems.</li>
 </ul>
 
