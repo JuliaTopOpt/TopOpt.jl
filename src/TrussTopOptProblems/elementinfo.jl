@@ -91,28 +91,51 @@ function compute_local_axes(end_vert_u, end_vert_v)
                 "compute_local_axes: expected 2D or 3D truss, got $xdim dimensions"
             ),
         )
+    T = float(promote_type(eltype(end_vert_u), eltype(end_vert_v)))
+    tol = sqrt(eps(real(T)))
+    all(isfinite, end_vert_u) && all(isfinite, end_vert_v) || throw(
+        ArgumentError(
+            "compute_local_axes: node coordinates must be finite; got $end_vert_u and $end_vert_v.",
+        ),
+    )
     L = norm(end_vert_u - end_vert_v)
-    L > eps() || throw(
-        ArgumentError("compute_local_axes: element length is zero (coincident nodes)")
+    scale = max(norm(end_vert_u), norm(end_vert_v), one(real(T)))
+    L > tol * scale || throw(
+        ArgumentError(
+            "compute_local_axes: element length is zero or below tolerance (L=$L, tolerance=$(tol * scale)); check for coincident nodes.",
+        ),
     )
     # by convention, the new x axis is along the element's direction
     # directional cosine of the new x axis in the global world frame
-    c_x = (end_vert_v[1] - end_vert_u[1]) / L
-    c_y = (end_vert_v[2] - end_vert_u[2]) / L
-    R = zeros(xdim, xdim)
+    c_x = T((end_vert_v[1] - end_vert_u[1]) / L)
+    c_y = T((end_vert_v[2] - end_vert_u[2]) / L)
+    R = zeros(T, xdim, xdim)
     if 3 == xdim
-        c_z = (end_vert_v[3] - end_vert_u[3]) / L
-        if abs(abs(c_z) - 1.0) < eps()
+        c_z = T((end_vert_v[3] - end_vert_u[3]) / L)
+        new_x = [c_x, c_y, c_z]
+        # local y axis = cross product with global z axis
+        new_y = -cross(new_x, T[0, 0, 1])
+        ny = norm(new_y)
+        if ny <= tol
+            # Element is (numerically) aligned with the global z axis.
+            abs(abs(c_z) - 1) <= tol || throw(
+                ArgumentError(
+                    "compute_local_axes: degenerate cross product for element direction $(new_x); |cross(new_x, ez)| = $ny.",
+                ),
+            )
             R[1, 3] = -c_z
-            R[2, 2] = 1
+            R[2, 2] = one(T)
             R[3, 1] = c_z
         else
-            # local x_axis = element's vector
-            new_x = [c_x, c_y, c_z]
-            # local y axis = cross product with global z axis
-            new_y = -cross(new_x, [0, 0, 1.0])
-            new_y /= norm(new_y)
+            new_y ./= ny
             new_z = cross(new_x, new_y)
+            nz = norm(new_z)
+            nz > tol || throw(
+                ArgumentError(
+                    "compute_local_axes: degenerate cross product for element direction $(new_x); |new_z| = $nz.",
+                ),
+            )
+            new_z ./= nz
             R[:, 1] = new_x
             R[:, 2] = new_y
             R[:, 3] = new_z

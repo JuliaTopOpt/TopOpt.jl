@@ -11,40 +11,59 @@ collected.
 function extract_set!(
     sets::Dict{String,TV}, setname::AbstractString, file, offset=0; generated::Bool=false
 ) where {TI,TV<:AbstractVector{TI}}
-    sets[setname] = Int[]
-    vector = sets[setname]
+    sets[setname] = TI[]
 
     if generated
-        # A generated set has exactly one data row: <first>, <last>[, <inc>].
-        line = eof(file) ? nothing : readline(file)
-        if line !== nothing && match(stopping_pattern, line) === nothing
-            nums = [parse(Int, m.match) for m in eachmatch(r"(\d+)", line)]
-            if length(nums) >= 2
-                first, last = nums[1], nums[2]
-                inc = length(nums) >= 3 ? nums[3] : 1
-                append!(vector, (first:inc:last) .- offset)
-            end
+        line = next_data_line(file)
+        if line === nothing || _is_heading(line)
+            return line
         end
+        fields = filter(f -> !isempty(f), _split_fields(line))
+        length(fields) in (2, 3) || throw(
+            ArgumentError(
+                "Malformed generated set row $(repr(line)): expected `<first>, <last>[, <increment>]`.",
+            ),
+        )
+        first = parse_index(TI, fields[1], "set start index")
+        last = parse_index(TI, fields[2], "set end index")
+        inc = length(fields) == 3 ? parse_index(TI, fields[3], "set increment") : one(TI)
+        first <= last || throw(
+            ArgumentError(
+                "Generated set $(repr(setname)) has start index $first greater than end index $last.",
+            ),
+        )
+        inc > zero(TI) || throw(
+            ArgumentError(
+                "Generated set $(repr(setname)) must have a positive increment; got $inc.",
+            ),
+        )
+        values = collect(first:inc:last) .- offset
+        all(>(zero(TI)), values) || throw(
+            ArgumentError(
+                "Generated set $(repr(setname)) contains non-positive index after offset conversion: $values.",
+            ),
+        )
+        append!(sets[setname], values)
         # Return the following section heading (or nothing at EOF).
-        return eof(file) ? nothing : readline(file)
+        return eof(file) ? nothing : _normalize_line(readline(file))
     end
 
-    pattern_single = r"^(\d+)"
-    pattern_subset = r"^([^,]+)"
-    return consume_section(file) do line
-        # Ignore comment lines (`**...`) and separator lines (`****...`).
-        occursin(r"^\s*\*", line) && return nothing
-        if match(pattern_single, line) !== nothing
-            m = eachmatch(r"(\d+)", line)
-            for _m in m
-                push!(vector, parse(TI, _m.match) - offset)
-            end
-        else
-            m = match(pattern_subset, line)
-            if m !== nothing
-                subsetname = String(something(m[1]))
+    nextline = consume_section(file) do line
+        fields = filter(f -> !isempty(f), _split_fields(line))
+        isempty(fields) && return nothing
+        for field in fields
+            if occursin(r"^[-+]?\d+$", field)
+                value = parse(TI, field) - offset
+                value > zero(TI) || throw(
+                    ArgumentError(
+                        "Set $(repr(setname)) contains non-positive index $value after offset conversion.",
+                    ),
+                )
+                push!(sets[setname], value)
+            else
+                subsetname = field
                 if haskey(sets, subsetname)
-                    append!(vector, sets[subsetname])
+                    append!(sets[setname], sets[subsetname])
                 else
                     throw(
                         ArgumentError(
@@ -55,5 +74,7 @@ function extract_set!(
                 end
             end
         end
+        return nothing
     end
+    return nextline
 end

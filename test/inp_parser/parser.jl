@@ -90,7 +90,7 @@ grid = dh.grid
 @test INP.Parser.inpcelltype(Ferrite.Tetrahedron) == "C3D4"
 @test INP.Parser.inpcelltype(Ferrite.QuadraticTetrahedron) == "C3D10"
 @test INP.Parser.inpcelltype(Ferrite.Quadrilateral) == "CPS4"
-@test INP.Parser.inpcelltype(Ferrite.QuadraticQuadrilateral) == "CPS8"
+@test INP.Parser.inpcelltype(Ferrite.SerendipityQuadraticQuadrilateral) == "CPS8"
 @test INP.Parser.inpcelltype(Ferrite.Hexahedron) == "C3D8"
 @test INP.Parser.inpcelltype(Ferrite.SerendipityQuadraticHexahedron) == "C3D20"
 @test INP.Parser.inpcelltype(Int) == ""  # Unknown type returns empty string
@@ -213,4 +213,146 @@ ref_grid = Ferrite.generate_grid(Ferrite.SerendipityQuadraticHexahedron, (1, 1, 
         write(path, inp3)
         @test_throws ArgumentError INP.Parser.extract_inp(path)
     end
+end
+
+@testset "INP parser robustness and block accumulation" begin
+    # Case-insensitive headings, optional NSET/ELSET, CRLF endings, leading-dot
+    # and D-exponent numbers, comments/blank lines, density before *ELASTIC,
+    # and block/nset names with surrounding whitespace.
+    inp = join([
+        "** leading comment\r\n",
+        "\r\n",
+        "*node, nset= Nodes \r\n",
+        "1, 0, 0\r\n",
+        "2, 1.0d0, 0\r\n",
+        "3, .5, 1.\r\n",
+        "4, 1, 1\r\n",
+        "*element, type = cps4\r\n",
+        "1, 1, 2, 4, 3\r\n",
+        "*element, type=CPS4, elset = Esecond\r\n",
+        "2, 2, 1, 3, 4\r\n",
+        "*MATERIAL, name = Mat\r\n",
+        "*DENSITY\r\n",
+        "7850.0d0\r\n",
+        "*ELASTIC, TYPE=ISO\r\n",
+        "2.1d5, .3\r\n",
+        "*NSET, nset = Nfix\r\n",
+        "1, 2,\r\n",
+        "*BOUNDARY\r\n",
+        "Nfix, 1, 1, .0\r\n",
+        "*CLOAD\r\n",
+        "4, 2, -.25d0\r\n",
+        "*DLOAD\r\n",
+        "1, p2, -3.5d0\r\n",
+    ],)
+    raw = INP.Parser.extract_inp(IOBuffer(inp))
+    @test raw.celltype == "CPS4"
+    @test raw.node_coords == [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0), (1.0, 1.0)]
+    @test raw.cells == [(1, 2, 4, 3), (2, 1, 3, 4)]
+    @test raw.cellsets["Esecond"] == [2]
+    @test raw.density == 7850.0
+    @test raw.E == 2.1e5
+    @test raw.ν == 0.3
+    @test raw.nodesets["Nfix"] == [1, 2]
+    @test raw.nodesets["Nodes"] == [1, 2, 3, 4]
+    @test raw.nodedbcs["Nfix"] == [(1, 0.0)]
+    @test raw.cloads[4] == [0.0, -0.25]
+    @test raw.dloads["DLOAD_SET_1"] == -3.5
+    @test raw.facesets["DLOAD_SET_1"] == [(1, 2)]
+
+    # A path-based parse closes the file even on error; the same content also
+    # parses from an IOBuffer.
+    mktempdir() do dir
+        path = joinpath(dir, "robust.inp")
+        write(path, inp)
+        raw_path = INP.Parser.extract_inp(path)
+        @test raw_path.cells == raw.cells
+        @test raw_path.density == raw.density
+    end
+
+    # Multiple *Element blocks with different cell types fail fast.
+    mixed = """
+    *Node
+    1, 0, 0
+    2, 1, 0
+    3, 0, 1
+    4, 1, 1
+    *Element, TYPE=CPS4
+    1, 1, 2, 4, 3
+    *Element, TYPE=CPS3
+    2, 1, 2, 3
+    *MATERIAL, NAME=M
+    *ELASTIC
+    1, 0.3
+    """
+    @test_throws ArgumentError INP.Parser.extract_inp(IOBuffer(mixed))
+
+    # Element-set references in *DLOAD rows are unsupported and report a clear
+    # error instead of being ignored.
+    bad_dload = """
+    *Node, NSET=Nall
+    1, 0, 0
+    2, 1, 0
+    3, 0, 1
+    4, 1, 1
+    *Element, TYPE=CPS4, ELSET=Eall
+    1, 1, 2, 4, 3
+    *MATERIAL, NAME=M
+    *ELASTIC
+    1, 0.3
+    *DLOAD
+    Eall, P2, 1.0
+    """
+    @test_throws ArgumentError INP.Parser.extract_inp(IOBuffer(bad_dload))
+
+    # Non-consecutive indices produce descriptive errors.
+    gap_nodes = """
+    *Node
+    1, 0, 0
+    3, 1, 0
+    *Element, TYPE=CPS3
+    1, 1, 2, 3
+    *MATERIAL, NAME=M
+    *ELASTIC
+    1, 0.3
+    """
+    @test_throws ArgumentError INP.Parser.extract_inp(IOBuffer(gap_nodes))
+
+    gap_cells = """
+    *Node
+    1, 0, 0
+    2, 1, 0
+    3, 0, 1
+    *Element, TYPE=CPS3
+    1, 1, 2, 3
+    3, 1, 2, 3
+    *MATERIAL, NAME=M
+    *ELASTIC
+    1, 0.3
+    """
+    @test_throws ArgumentError INP.Parser.extract_inp(IOBuffer(gap_cells))
+
+    # CPS8/CPS8R map to the 8-node serendipity quadrilateral.
+    cps8 = """
+    *Node, NSET=Nall
+    1, 0, 0
+    2, 1, 0
+    3, 1, 1
+    4, 0, 1
+    5, .5, 0
+    6, 1, .5
+    7, .5, 1
+    8, 0, .5
+    *Element, TYPE=CPS8, ELSET=Eall
+    1, 1, 2, 3, 4, 5, 6, 7, 8
+    *MATERIAL, NAME=M
+    *ELASTIC
+    1, 0.3
+    """
+    raw8 = INP.Parser.extract_inp(IOBuffer(cps8))
+    @test raw8.celltype == "CPS8"
+    parsed8 = INP.Parser.inp_to_ferrite(raw8)
+    @test eltype(parsed8.dh.grid.cells) === Ferrite.SerendipityQuadraticQuadrilateral
+    @test Ferrite.nnodes(first(parsed8.dh.grid.cells)) == 8
+    @test INP.Parser.inpcelltype(Ferrite.SerendipityQuadraticQuadrilateral) == "CPS8"
 end

@@ -11,8 +11,6 @@ function assemble(
     penalty=PowerPenaltyFun(floattype(problem)(3.0)),
     xmin=floattype(problem)(0.001),
 )
-    T = floattype(problem)
-    dim = getdim(problem)
     globalinfo = GlobalFEAInfo(problem)
     assemble!(globalinfo, problem, elementinfo, vars, penalty, xmin)
     return globalinfo
@@ -37,12 +35,15 @@ function assemble!(
     xmin=floattype(problem)(0.001);
     assemble_f=true,
 )
-    T = floattype(problem)
-    dim = getdim(problem)
     ch = problem.ch
     dh = ch.dh
     K, f = globalinfo.K, globalinfo.f
     Kes, fes = elementinfo.Kes, elementinfo.fes
+    length(ρ) == length(Kes) || throw(
+        DimensionMismatch(
+            "assemble!: expected $(length(Kes)) design variables, got $(length(ρ))."
+        ),
+    )
 
     _K = K isa Symmetric ? K.data : K
     _K.nzval .= 0
@@ -58,8 +59,6 @@ function assemble!(
     assembler = Ferrite.start_assemble(_K, f; fillzero=false)
 
     global_dofs = zeros(Int, ndofs_per_cell(dh))
-    fe = zeros(typeof(fes[1]))
-    Ke = zeros(T, size(rawmatrix(Kes[1])))
 
     celliterator = CellIterator(dh)
     for (i, cell) in enumerate(celliterator)
@@ -87,25 +86,31 @@ function assemble!(
     end
 
     #* apply boundary condition
-    TK = eltype(K)
-    _K = TK <: Symmetric ? K.data : K
     apply!(_K, f, ch)
+    _invalidate_factorization!(globalinfo)
 
     return nothing
 end
 
 function assemble_f(
-    problem::StiffnessTopOptProblem{dim,T},
-    elementinfo::ElementFEAInfo{dim,T},
-    vars::AbstractVector{T},
+    problem::AbstractTopOptProblem,
+    elementinfo::ElementFEAInfo,
+    vars::AbstractVector,
     penalty,
-    xmin=T(1) / 1000,
-) where {dim,T}
+    xmin=floattype(problem)(1) / 1000,
+)
     f = get_f(problem, vars)
     assemble_f!(f, problem, elementinfo, vars, penalty, xmin)
     return f
 end
-get_f(problem, vars::Array) = zeros(floattype(problem), ndofs(problem.ch.dh))
+function get_f(problem::AbstractTopOptProblem, vars::AbstractVector)
+    length(vars) == getncells(problem) || throw(
+        DimensionMismatch(
+            "get_f: expected $(getncells(problem)) design variables, got $(length(vars)).",
+        ),
+    )
+    return zeros(floattype(problem), ndofs(problem.ch.dh))
+end
 
 """
     assemble_f!(f, problem, elementinfo, ρ, penalty, xmin)
@@ -115,13 +120,23 @@ concentrated/distributed loads.
 """
 function assemble_f!(
     f::AbstractVector,
-    problem::StiffnessTopOptProblem,
+    problem::AbstractTopOptProblem,
     elementinfo::ElementFEAInfo,
     ρ::AbstractVector,
     penalty,
     xmin,
 )
     fes = elementinfo.fes
+    length(f) == length(elementinfo.fixedload) || throw(
+        DimensionMismatch(
+            "assemble_f!: expected a load vector of length $(length(elementinfo.fixedload)), got $(length(f)).",
+        ),
+    )
+    length(ρ) == length(fes) || throw(
+        DimensionMismatch(
+            "assemble_f!: expected $(length(fes)) design variables, got $(length(ρ))."
+        ),
+    )
 
     dof_cells = elementinfo.metadata.dof_cells
 
@@ -129,8 +144,20 @@ function assemble_f!(
     return f
 end
 
-function update_f!(f::Vector, fes, fixedload, dof_cells, ρ, penalty, xmin)
-    @inbounds for dofidx in eachindex(f)
+function update_f!(
+    f::AbstractVector, fes, fixedload, dof_cells, ρ::AbstractVector, penalty, xmin
+)
+    length(f) == length(fixedload) || throw(
+        DimensionMismatch(
+            "update_f!: expected a load vector of length $(length(fixedload)), got $(length(f)).",
+        ),
+    )
+    length(ρ) == length(fes) || throw(
+        DimensionMismatch(
+            "update_f!: expected $(length(fes)) design variables, got $(length(ρ))."
+        ),
+    )
+    for dofidx in eachindex(f)
         f[dofidx] = fixedload[dofidx]
         r = dof_cells.offsets[dofidx]:(dof_cells.offsets[dofidx + 1] - 1)
         for i in r
@@ -148,13 +175,23 @@ function update_f!(f::Vector, fes, fixedload, dof_cells, ρ, penalty, xmin)
 end
 
 function assemble_f!(f::AbstractVector, problem, dloads)
+    length(f) == ndofs(getdh(problem)) || throw(
+        DimensionMismatch(
+            "assemble_f!: expected a load vector of length $(ndofs(getdh(problem))), got $(length(f)).",
+        ),
+    )
     metadata = problem.metadata
     dof_cells = metadata.dof_cells
     update_f!(f, dof_cells, dloads)
     return f
 end
 
-function update_f!(f::Vector, dof_cells, dloads)
+function update_f!(f::AbstractVector, dof_cells, dloads)
+    length(dof_cells.offsets) == length(f) + 1 || throw(
+        DimensionMismatch(
+            "update_f!: dof_cells describes $(length(dof_cells.offsets) - 1) DOFs but f has length $(length(f)).",
+        ),
+    )
     for dofidx in eachindex(f)
         r = dof_cells.offsets[dofidx]:(dof_cells.offsets[dofidx + 1] - 1)
         for i in r

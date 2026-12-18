@@ -9,7 +9,7 @@ function inpcelltype(::Type{CT}) where {CT}
         return "C3D10"
     elseif CT === Quadrilateral
         return "CPS4"
-    elseif CT === QuadraticQuadrilateral
+    elseif CT === SerendipityQuadraticQuadrilateral
         return "CPS8"
     elseif CT === Hexahedron
         return "C3D8"
@@ -48,8 +48,8 @@ function inp_to_ferrite(problem::InpContent)
         celltype = Quadrilateral
         dim = 2
     elseif _celltype == "CPS8" || _celltype == "CPS8R"
-        # Quadratic quadrilateral
-        celltype = QuadraticQuadrilateral
+        # Quadratic quadrilateral (8-node serendipity)
+        celltype = SerendipityQuadraticQuadrilateral
         dim = 2
     elseif _celltype == "C3D8" || _celltype == "C3D8R"
         # Linear hexahedron
@@ -86,7 +86,8 @@ function inp_to_ferrite(problem::InpContent)
     add!(dh, :u, field_interpolation^dim)
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    T = eltype(first(problem.node_coords))
+    ch = ConstraintHandler(T, dh)
     for k in keys(problem.nodedbcs)
         vec = problem.nodedbcs[k]
         f(x, t) = [vec[i][2] for i in eachindex(vec)]
@@ -95,26 +96,7 @@ function inp_to_ferrite(problem::InpContent)
         add!(ch, dbc)
     end
     close!(ch)
-    update!(ch, 0.0)
+    update!(ch, zero(T))
 
     return ch
-end
-
-function extract_boundary_matrix(grid::Grid{dim}) where {dim}
-    nfaces = length(Ferrite.faces(grid.cells[1]))
-    ncells = length(grid.cells)
-    countedbefore = Dict{NTuple{dim,Int},Bool}()
-    boundary_matrix = ones(Bool, nfaces, ncells) # Assume all are boundary faces
-    for (ci, cell) in enumerate(getcells(grid))
-        for (fi, face) in enumerate(Ferrite.faces(cell))
-            sface = Ferrite.sortface(face) # TODO: faces(cell) may as well just return the sorted list
-            token = Base.ht_keyindex2!(countedbefore, sface)
-            if token > 0 # haskey(countedbefore, sface)
-                boundary_matrix[fi, ci] = 0
-            else # distribute new dofs
-                Base._setindex!(countedbefore, true, sface, -token)# countedbefore[sface] = true,  mark the face as counted
-            end
-        end
-    end
-    return sparse(boundary_matrix)
 end

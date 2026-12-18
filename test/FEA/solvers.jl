@@ -347,11 +347,9 @@ end
     end
 
     @testset "Heat Transfer - Solver Consistency (inhomogeneous Dirichlet)" begin
-        # Cross-check the solver types that support inhomogeneous Dirichlet
-        # against the Direct reference. CGMatrixFreeSolver is excluded: its
-        # matrix-free meandiag does not match Ferrite's apply! meandiag, so
-        # prescribed DOFs are solved to wrong values with nonzero BCs; the
-        # constructor fails fast on that combination (tested separately).
+        # Cross-check the assembled solver types that support inhomogeneous
+        # Dirichlet against the Direct reference. CGMatrixFreeSolver is
+        # covered separately below with its penalized meandiag.
         nels = (4, 4)
         problem = HeatConductionProblem(
             nels, (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)

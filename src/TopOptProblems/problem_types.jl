@@ -55,7 +55,7 @@ getdh(p::StiffnessTopOptProblem) = p.ch.dh
 
 Return the concentrated-load dictionary (node index => load vector).
 """
-getcloaddict(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{String,Vector{T}}()
+getcloaddict(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{Int,Vector{T}}()
 
 """
     getpressuredict(problem::StiffnessTopOptProblem)
@@ -69,7 +69,9 @@ getpressuredict(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{String,T}
 
 Return the face sets of the problem's grid.
 """
-getfacesets(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{String,Tuple{Int,T}}()
+function getfacesets(p::StiffnessTopOptProblem{dim,T}) where {dim,T}
+    return Dict{String,Set{Ferrite.FacetIndex}}()
+end
 Ferrite.getncells(problem::StiffnessTopOptProblem) = Ferrite.getncells(getdh(problem).grid)
 
 """
@@ -169,6 +171,16 @@ function PointLoadCantilever(
 ) where {dim}
     return _PointLoadCantilever(_celltype_tag(celltype), nels, sizes, E, ν, force)
 end
+function _single_nodeset_node(grid, setname::AbstractString)
+    nodes = getnodeset(grid, setname)
+    length(nodes) == 1 || throw(
+        ArgumentError(
+            "Expected exactly one node in nodeset $(repr(setname)), found $(length(nodes)). Check that the mesh supports a unique load node at the geometric midpoint.",
+        ),
+    )
+    return only(nodes)
+end
+
 function _PointLoadCantilever(
     ::Val{CellType}, nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0
 ) where {dim,CellType}
@@ -201,9 +213,17 @@ function _PointLoadCantilever(
     if haskey(rect_grid.grid.nodesets, "down_force")
         pop!(rect_grid.grid.nodesets, "down_force")
     end
-    addnodeset!(
-        rect_grid.grid, "down_force", x -> right(rect_grid, x) && middley(rect_grid, x)
-    )
+    if dim == 2
+        addnodeset!(
+            rect_grid.grid, "down_force", x -> right(rect_grid, x) && middley(rect_grid, x)
+        )
+    else
+        addnodeset!(
+            rect_grid.grid,
+            "down_force",
+            x -> right(rect_grid, x) && middley(rect_grid, x) && middlez(rect_grid, x),
+        )
+    end
 
     # Create displacement field u
     dh = DofHandler(rect_grid.grid)
@@ -217,7 +237,7 @@ function _PointLoadCantilever(
     end
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
 
     #dbc = Dirichlet(:u, getfacetset(rect_grid.grid, "fixed_all"), (x,t) -> zeros(T, dim), collect(1:dim))
     dbc = Dirichlet(
@@ -230,7 +250,7 @@ function _PointLoadCantilever(
 
     metadata = Metadata(dh)
 
-    fnode = Tuple(getnodeset(rect_grid.grid, "down_force"))[1]
+    fnode = _single_nodeset_node(rect_grid.grid, "down_force")
     node_dofs = metadata.node_dofs
     force_dof = node_dofs[2, fnode]
 
@@ -374,7 +394,17 @@ function _HalfMBB(
     if haskey(rect_grid.grid.nodesets, "down_force")
         pop!(rect_grid.grid.nodesets, "down_force")
     end
-    addnodeset!(rect_grid.grid, "down_force", x -> top(rect_grid, x) && left(rect_grid, x))
+    if dim == 2
+        addnodeset!(
+            rect_grid.grid, "down_force", x -> top(rect_grid, x) && left(rect_grid, x)
+        )
+    else
+        addnodeset!(
+            rect_grid.grid,
+            "down_force",
+            x -> top(rect_grid, x) && left(rect_grid, x) && middlez(rect_grid, x),
+        )
+    end
 
     # Create displacement field u
     dh = DofHandler(rect_grid.grid)
@@ -388,7 +418,7 @@ function _HalfMBB(
     end
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     #dbc1 = Dirichlet(:u, getfacetset(rect_grid.grid, "fixed_u1"), (x,t)->T[0], [1])
     dbc1 = Dirichlet(:u, getnodeset(rect_grid.grid, "fixed_u1"), (x, t) -> T[0], [1])
     add!(ch, dbc1)
@@ -401,7 +431,7 @@ function _HalfMBB(
 
     metadata = Metadata(dh)
 
-    fnode = Tuple(getnodeset(rect_grid.grid, "down_force"))[1]
+    fnode = _single_nodeset_node(rect_grid.grid, "down_force")
     node_dofs = metadata.node_dofs
     force_dof = node_dofs[2, fnode]
 
@@ -413,8 +443,9 @@ end
 
 nnodespercell(p::Union{PointLoadCantilever,HalfMBB}) = nnodespercell(p.rect_grid)
 function getcloaddict(p::Union{PointLoadCantilever{dim,T},HalfMBB{dim,T}}) where {dim,T}
-    f = T[0, -p.force, 0]
-    fnode = Tuple(getnodeset(p.rect_grid.grid, "down_force"))[1]
+    f = zeros(T, dim)
+    f[2] = -p.force
+    fnode = _single_nodeset_node(p.rect_grid.grid, "down_force")
     return Dict{Int,Vector{T}}(fnode => f)
 end
 
@@ -561,7 +592,7 @@ function _LBeam(
     end
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     dbc = Dirichlet(:u, getfacetset(grid, "top"), (x, t) -> T[0, 0], [1, 2])
     add!(ch, dbc)
     close!(ch)
@@ -751,7 +782,7 @@ function _TieBeam(
     end
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     dbc = Dirichlet(:u, getfacetset(grid, "leftfixed"), (x, t) -> T[0, 0], [1, 2])
     add!(ch, dbc)
     close!(ch)
@@ -956,8 +987,8 @@ function HeatConductionProblem(
     sizes::NTuple{dim},
     k=1.0;
     celltype::Symbol=:Linear,
-    Tleft=0.0,
-    Tright=0.0,
+    Tleft=0,
+    Tright=0,
     Ttop=nothing,
     Tbottom=nothing,
     heatflux=Dict{String,Float64}(),
@@ -1030,8 +1061,8 @@ function _HeatConductionProblem(
     nels::NTuple{dim,Int},
     sizes::NTuple{dim},
     k=1.0;
-    Tleft=0.0,
-    Tright=0.0,
+    Tleft=0,
+    Tright=0,
     Ttop=nothing,
     Tbottom=nothing,
     heatflux=Dict{String,Float64}(),
@@ -1042,20 +1073,15 @@ function _HeatConductionProblem(
         nels, sizes, k; Tleft, Tright, Ttop, Tbottom, heatflux, cload, Tfix
     )
 
-    # Promote the numeric BC values (skipping `nothing`) to pick the element
-    # type, defaulting to Float64 when all BCs are `nothing`.
+    # Promote the numeric inputs without forcing Float64; `float` turns
+    # all-integer inputs into Float64 while preserving Float32 inputs.
     bc_vals = [v for v in (Tleft, Tright, Ttop, Tbottom) if v !== nothing]
-    T = float(
-        promote_type(
-            eltype(sizes),
-            typeof(k),
-            map(typeof, bc_vals)...,
-            map(typeof, values(heatflux))...,
-            map(typeof, values(cload))...,
-            map(typeof, values(Tfix))...,
-            Float64,
-        ),
-    )
+    input_types = Any[eltype(sizes), typeof(k)]
+    append!(input_types, map(typeof, bc_vals))
+    append!(input_types, map(typeof, values(heatflux)))
+    append!(input_types, map(typeof, values(cload)))
+    append!(input_types, map(typeof, values(Tfix)))
+    T = float(promote_type(input_types...))
 
     if CellType === :Linear
         rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Linear)
@@ -1121,7 +1147,7 @@ function _HeatConductionProblem(
 
     # Apply temperature boundary conditions. A side left at `nothing` has no
     # Dirichlet BC (free boundary); a numeric value fixes the temperature there.
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     if Tleft !== nothing
         add!(
             ch,
@@ -1213,7 +1239,7 @@ function HeatTree(
         Tleft=nothing,
         Tright=nothing,
         Ttop=nothing,
-        Tbottom=0.0,
+        Tbottom=0,
         heatflux=Dict("top" => q),
     )
 end
@@ -1246,7 +1272,7 @@ function SideHeatFluxRectangle(
         sizes,
         k;
         celltype=celltype,
-        Tleft=0.0,
+        Tleft=0,
         Tright=nothing,
         heatflux=Dict("right" => flux),
     )

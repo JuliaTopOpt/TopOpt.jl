@@ -2,6 +2,7 @@ module FEA
 
 using ..TopOpt: TopOpt, PENALTY_BEFORE_INTERPOLATION
 using ..TopOptProblems, ..Utilities
+using ..TrussTopOptProblems: TrussProblem
 using Ferrite, Setfield, Preconditioners
 using IterativeSolvers, StaticArrays, SparseArrays
 using LinearAlgebra

@@ -64,18 +64,14 @@ function _TrussProblem(
     mats=TrussFEAMaterial{T}(1.0, 0.3),
     crosssecs=TrussFEACrossSec{T}(1.0),
 ) where {xdim,T,iT,fT,CellType}
-    if CellType === :Linear
-        truss_grid = TrussGrid(node_points, elements; crosssecs)
-        geom_order = 1
-    else
+    if CellType !== :Linear
         throw(
             ArgumentError(
                 "TrussProblem: cell type :$CellType not implemented (only :Linear supported)",
             ),
         )
     end
-    # reference domain dimension for a line element
-    ξdim = 1
+    truss_grid = TrussGrid(node_points, elements; crosssecs)
     ncells = getncells(truss_grid)
 
     if mats isa Vector
@@ -88,7 +84,32 @@ function _TrussProblem(
     elseif mats isa TrussFEAMaterial
         mats = [convert(TrussFEAMaterial{T}, mats) for i in 1:ncells]
     else
-        error("Invalid mats: $(mats)")
+        throw(
+            ArgumentError(
+                "TrussProblem: mats must be a TrussFEAMaterial or a Vector of TrussFEAMaterial, got $(typeof(mats)).",
+            ),
+        )
+    end
+
+    n_nodes = getnnodes(truss_grid.grid)
+    for (nodeidx, load) in loads
+        1 <= nodeidx <= n_nodes || throw(
+            ArgumentError(
+                "TrussProblem: load node index $nodeidx is outside the grid node range 1:$n_nodes.",
+            ),
+        )
+        all(isfinite, load) || throw(
+            ArgumentError(
+                "TrussProblem: load at node $nodeidx contains a non-finite component: $load.",
+            ),
+        )
+    end
+    for (nodeidx, condition) in supports
+        1 <= nodeidx <= n_nodes || throw(
+            ArgumentError(
+                "TrussProblem: support node index $nodeidx is outside the grid node range 1:$n_nodes.",
+            ),
+        )
     end
 
     # * load nodeset
@@ -118,24 +139,11 @@ function _TrussProblem(
 
     # Create displacement field u
     dh = DofHandler(truss_grid.grid)
-    if CellType === :Linear
-        # truss linear
-        # interpolation_space
-        ip = Lagrange{RefLine,geom_order}()
-        add!(dh, :u, ip^xdim)
-    else
-        # TODO truss 2-order
-        throw(
-            ArgumentError(
-                "TrussProblem: quadratic elements not implemented for truss problems"
-            ),
-        )
-        # ip = Lagrange{2, RefCube, 2}()
-        # add!(dh, :u, ip^xdim)
-    end
+    ip = Lagrange{RefLine,1}()
+    add!(dh, :u, ip^xdim)
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     for i in 1:xdim
         dbc = Dirichlet(
             :u,
@@ -152,10 +160,6 @@ function _TrussProblem(
     update!(ch, t)
 
     metadata = Metadata(dh)
-
-    # fnode = Tuple(getnodeset(truss_grid.grid, "load"))[1]
-    # node_dofs = metadata.node_dofs
-    # force_dof = node_dofs[2, fnode]
 
     return TrussProblem(truss_grid, mats, ch, loads, metadata)
 end
@@ -181,10 +185,6 @@ function TopOpt.TopOptProblems.getcloaddict(p::TrussProblem{xdim,T}) where {xdim
     return p.force
 end
 
-function default_quad_order(::TrussProblem)
-    return 1
-end
-
 #########################################
 
 """
@@ -197,7 +197,7 @@ end
 - `E`: Young's modulus
 - `ν`: Poisson's ration
 - `force`: force at the center right of the cantilever beam (positive is downward)
-- `k_connect`: k-ring of a node to connect to form the ground mesh. Defaults to 1. For example, for a 2D domain, a node will be connected to `8` neighboring nodes if `k_connect=1`, and `8+16=24` neighboring nodes if `k_connect=2`.
+- `k_connect`: k-ring of a node to connect to form the ground mesh. Defaults to 1. In `dim` dimensions a node is connected to at most `(2k_connect + 1)^dim - 1` neighboring nodes (within the domain boundary).
 
 # Returns
 - `TrussProblem`
@@ -209,12 +209,22 @@ sizes = (1.0,1.0);
 E = 1.0;
 ν = 0.3;
 force = 1.0;
-problem = PointLoadCantileverTruss(nels, sizes, E, ν, force, k_connect=2)
+problem = PointLoadCantileverTruss(nels, sizes, E, ν, force; k_connect=2)
 ```
 """
 function PointLoadCantileverTruss(
     nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0; k_connect=1
 ) where {dim}
+    (dim == 2 || dim == 3) || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: only 2D and 3D ground meshes are supported; got $dim dimensions.",
+        ),
+    )
+    k_connect isa Integer && k_connect >= 1 || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: k_connect must be a positive integer; got $k_connect.",
+        ),
+    )
     iseven(nels[2]) && (length(nels) < 3 || iseven(nels[3])) || throw(
         ArgumentError(
             "Grid does not have an even number of elements along the y and/or z axes."
@@ -224,13 +234,15 @@ function PointLoadCantileverTruss(
     # only for the convience of getting all the node points
     rect_grid = RectilinearGrid(nels, T.(sizes))
     node_mat = hcat(map(x -> Vector(x.x), rect_grid.grid.nodes)...)
+    nnodes_grid = size(node_mat, 2)
+    neighbor_count = (2 * k_connect + 1)^dim - 1
+    neighbor_count + 1 <= nnodes_grid || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: k_connect=$k_connect requires $neighbor_count neighbors plus the node itself, but the mesh has only $nnodes_grid nodes.",
+        ),
+    )
     kdtree = KDTree(node_mat)
-    if dim == 2
-        # 4+1*4 -> 4+3*4 -> 4+5*4
-        k_ = 4 * k_connect + 4 * sum(1:2:(2 * k_connect - 1))
-    else
-        k_ = 8 * k_connect + 6 * sum(1:9:(9 * k_connect - 1))
-    end
+    k_ = neighbor_count
     idxs, _ = knn(kdtree, node_mat, k_ + 1, true)
     # The kNN neighborhood is symmetric, so (i, j) and (j, i) both appear in
     # the raw result. Build the ground structure from *unordered* member pairs
@@ -250,8 +262,6 @@ function PointLoadCantileverTruss(
     end
     truss_grid = TrussGrid(node_mat, connect_mat)
 
-    # reference domain dimension for a line element
-    ξdim = 1
     ncells = getncells(truss_grid)
     mats = [TrussFEAMaterial{T}(E, ν) for i in 1:ncells]
 
@@ -274,13 +284,12 @@ function PointLoadCantileverTruss(
     end
 
     # * Create displacement field u
-    geom_order = 1
     dh = DofHandler(truss_grid.grid)
-    ip = Lagrange{RefLine,geom_order}()
+    ip = Lagrange{RefLine,1}()
     add!(dh, :u, ip^dim)
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     for i in 1:dim
         dbc = Dirichlet(
             :u,
@@ -298,11 +307,18 @@ function PointLoadCantileverTruss(
     metadata = Metadata(dh)
 
     loadset = getnodeset(truss_grid.grid, "force")
+    length(loadset) == 1 || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: expected exactly one midpoint load node, found $(length(loadset)).",
+        ),
+    )
     ploads = Dict{Int,SVector{dim,T}}()
     for node_id in loadset
-        # Positive `force` points downward (negative y/z), matching the
-        # docstring and the continuum `PointLoadCantilever`.
-        ploads[node_id] = SVector{dim,T}(dim == 2 ? [0.0, -force] : [0.0, 0.0, -force])
+        # Positive `force` points downward along -y, matching the docstring
+        # and the continuum `PointLoadCantilever` convention.
+        f = zeros(T, dim)
+        f[2] = -T(force)
+        ploads[node_id] = SVector{dim,T}(f)
     end
 
     return TrussProblem(truss_grid, mats, ch, ploads, metadata)

@@ -109,27 +109,30 @@ function _compute_fixedload(sp::AbstractTopOptProblem, dloads, _)
 end
 
 """
-    struct GlobalFEAInfo{T, TK<:AbstractMatrix{T}, Tf<:AbstractVector{T}, Tchol, Tqr}
+    struct GlobalFEAInfo{T, TK<:AbstractMatrix{T}, Tf<:AbstractVector{T}}
         K::TK
         f::Tf
-        cholK::Tchol
-        qrK::Tqr
+        cholK
+        qrK
     end
 
-An instance of `GlobalFEAInfo` hosts the global stiffness matrix `K`, the load vector `f` and the cholesky decomposition of the `K`, `cholK`.
+An instance of `GlobalFEAInfo` hosts the global stiffness matrix `K`, the load
+vector `f`, and lazily computed factorizations of `K`. `cholK` and `qrK` are
+`nothing` until a direct solver factors the matrix. Any change to `K` (in
+particular `assemble!`) invalidates both factorizations.
 """
-mutable struct GlobalFEAInfo{T,TK<:AbstractMatrix{T},Tf<:AbstractVector{T},Tchol,Tqr}
+mutable struct GlobalFEAInfo{T,TK<:AbstractMatrix{T},Tf<:AbstractVector{T}}
     K::TK
     f::Tf
-    cholK::Tchol
-    qrK::Tqr
+    cholK::Any
+    qrK::Any
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::GlobalFEAInfo)
     return println(io, "TopOpt global FEA information")
 end
 
 """
-    GlobalFEAInfo(sp::StiffnessTopOptProblem)
+    GlobalFEAInfo(sp::AbstractTopOptProblem)
 
 Constructs an instance of `GlobalFEAInfo` where the field `K` is a sparse matrix with the correct size and sparsity pattern for the problem instance `sp`. The field `f` is a dense vector of the appropriate size. The values in `K` and `f` are meaningless though and require calling the function `assemble!` to update.
 """
@@ -144,32 +147,21 @@ function GlobalFEAInfo(sp::HeatTransferTopOptProblem)
     f = initialize_f(sp)
     return GlobalFEAInfo(K, f)
 end
-function GlobalFEAInfo(
-    K::Union{AbstractSparseMatrix,Symmetric{<:Any,<:AbstractSparseMatrix}}, f
-)
-    n = _sparse_size1(K)
-    chol = cholesky(spdiagm(0 => ones(n)))
-    qrfact = qr(spdiagm(0 => ones(n)))
-    return GlobalFEAInfo{eltype(K),typeof(K),typeof(f),typeof(chol),typeof(qrfact)}(
-        K, f, chol, qrfact
-    )
-end
-
-# `size(K, 1)` on a `Symmetric` wrapper infers through StaticArrays' `Size`
-# trait as possibly `Dynamic`; dispatch on the wrapper form so the size of the
-# parent sparse matrix is a plain `Int`.
-_sparse_size1(K::Symmetric{<:Any,<:AbstractSparseMatrix}) = size(K.data, 1)
-_sparse_size1(K::AbstractSparseMatrix) = size(K, 1)
 
 """
     GlobalFEAInfo(K, f)
 
 Constructs an instance of `GlobalFEAInfo` with global stiffness matrix `K` and load vector `f`.
+The factorizations start out empty (`nothing`) and are populated on demand by a direct solver.
 """
-function GlobalFEAInfo(K, f)
-    chol = cholesky(Matrix{eltype(K)}(I, size(K)...))
-    qrfact = qr(Matrix{eltype(K)}(I, size(K)...))
-    return GlobalFEAInfo(K, f, chol, qrfact)
+function GlobalFEAInfo(K::AbstractMatrix, f::AbstractVector)
+    return GlobalFEAInfo{eltype(K),typeof(K),typeof(f)}(K, f, nothing, nothing)
+end
+
+function _invalidate_factorization!(info::GlobalFEAInfo)
+    info.cholK = nothing
+    info.qrK = nothing
+    return info
 end
 
 """

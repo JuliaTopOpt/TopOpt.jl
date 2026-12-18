@@ -54,7 +54,10 @@ function gettypes(
 end
 
 # Common fallbacks for all problem types
-initialize_K(sp::AbstractTopOptProblem) = Symmetric(allocate_matrix(sp.ch.dh))
+function initialize_K(sp::AbstractTopOptProblem)
+    T = floattype(sp)
+    return Symmetric(allocate_matrix(SparseMatrixCSC{T,Int}, sp.ch.dh))
+end
 initialize_f(sp::AbstractTopOptProblem) = zeros(floattype(sp), ndofs(sp.ch.dh))
 
 function make_Kes_and_fes(problem::StiffnessTopOptProblem, quad_order=2)
@@ -115,7 +118,7 @@ function make_Kes_and_fes(
     return Kes, weights, dloads, cellvalues, facevalues
 end
 
-const g = [0.0, 9.81, 0.0] # N/kg or m/s^2
+const g = [0.0, -9.81, 0.0] # N/kg or m/s^2; y is upward, so gravity points down
 
 # Element stiffness matrices are StaticArrays
 # `weights` : a vector of `xdim` vectors, element_id => self-weight load vector
@@ -346,12 +349,35 @@ function make_cload(problem::StiffnessTopOptProblem)
     dh = getdh(problem)
     metadata = getmetadata(problem)
     node_dofs = metadata.node_dofs
+    nnodes = size(node_dofs, 2)
+    size(node_dofs, 1) >= dim || throw(
+        ArgumentError(
+            "make_cload: node_dofs has $(size(node_dofs, 1)) rows per node; expected at least $dim.",
+        ),
+    )
     inds = Int[]
     vals = T[]
     for nodeidx in keys(cloads)
-        for (dofidx, force) in enumerate(cloads[nodeidx])
+        1 <= nodeidx <= nnodes || throw(
+            ArgumentError(
+                "make_cload: node index $nodeidx is outside the grid node range 1:$nnodes.",
+            ),
+        )
+        load = cloads[nodeidx]
+        length(load) == dim || throw(
+            DimensionMismatch(
+                "make_cload: expected a $dim-component load vector for node $nodeidx, got length $(length(load)).",
+            ),
+        )
+        for dofidx in 1:dim
+            force = load[dofidx]
             if force != 0
-                dof = node_dofs[(nodeidx - 1) * dim + dofidx]
+                dof = node_dofs[dofidx, nodeidx]
+                dof != 0 || throw(
+                    ArgumentError(
+                        "make_cload: DOF $dofidx of node $nodeidx is not present in node_dofs.",
+                    ),
+                )
                 push!(inds, dof)
                 push!(vals, force)
             end
@@ -370,16 +396,32 @@ function make_cload(problem::HeatTransferTopOptProblem)
     dh = getdh(problem)
     metadata = getmetadata(problem)
     node_dofs = metadata.node_dofs
+    nnodes = size(node_dofs, 2)
     cloads = getcloaddict(problem)
     inds = Int[]
     vals = T[]
     for nodeidx in keys(cloads)
-        for (_, value) in enumerate(cloads[nodeidx])
-            if value != 0
-                dof = node_dofs[1, nodeidx]
-                push!(inds, dof)
-                push!(vals, value)
-            end
+        1 <= nodeidx <= nnodes || throw(
+            ArgumentError(
+                "make_cload: node index $nodeidx is outside the grid node range 1:$nnodes.",
+            ),
+        )
+        load = cloads[nodeidx]
+        length(load) == 1 || throw(
+            DimensionMismatch(
+                "make_cload: expected a scalar heat source (wrapped in a 1-element vector) for node $nodeidx, got length $(length(load)).",
+            ),
+        )
+        value = only(load)
+        if value != 0
+            dof = node_dofs[1, nodeidx]
+            dof != 0 || throw(
+                ArgumentError(
+                    "make_cload: temperature DOF of node $nodeidx is not present in node_dofs.",
+                ),
+            )
+            push!(inds, dof)
+            push!(vals, value)
         end
     end
     return sparsevec(inds, vals, ndofs(dh))

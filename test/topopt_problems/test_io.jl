@@ -58,6 +58,94 @@ end
     end
 end
 
+@testset "save_mesh dispatch, Float32, and VTK cell mapping" begin
+    mktempdir() do tmpdir
+        problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+        ncells = getncells(problem.ch.dh.grid)
+        density = fill(0.6, ncells)
+
+        # Solver, optimization-result-like, and algorithm-like dispatch.
+        solver = FEASolver(DirectSolver, problem)
+        solver.vars .= density
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "solver"), problem, solver
+        )
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "minimizer"), problem, (minimizer=density,)
+        )
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "topology"), problem, (topology=density,)
+        )
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "alg2arg"), (problem=problem, vars=density)
+        )
+        alg_like = (
+            comp=(solver=(problem=problem, vars=density),), result=(topology=density,)
+        )
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "alg_beso"), alg_like
+        )
+        @test_throws ArgumentError TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "bad_alg"), (:not_an_algorithm,)
+        )
+        @test_throws ArgumentError TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "bad_problem_alg"), (comp=(solver=(problem=problem,),),)
+        )
+
+        # AbstractVector densities are accepted, including views/PseudoDensities.
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "view"), problem, view(density, :)
+        )
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "pseudo"), problem, PseudoDensities(density)
+        )
+        @test_throws ArgumentError TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "bad_len"), problem, zeros(ncells - 1)
+        )
+
+        # Density >= 0.5 keeps all cells; all-zero density writes no cells.
+        path_half = joinpath(tmpdir, "half")
+        path_zero = joinpath(tmpdir, "zero")
+        TopOpt.TopOptProblems.InputOutput.save_mesh(path_half, problem, fill(0.5, ncells))
+        TopOpt.TopOptProblems.InputOutput.save_mesh(path_zero, problem, zeros(ncells))
+        @test filesize(path_half * ".vtu") > filesize(path_zero * ".vtu")
+
+        # Float32 problem uses Float32 default topology and coordinates.
+        p32 = PointLoadCantilever((4, 2), (1.0f0, 1.0f0), 1.0f0, 0.3f0, 1.0f0)
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "f32"), p32
+        )
+        @test_nowarn TopOpt.TopOptProblems.InputOutput.save_mesh(
+            joinpath(tmpdir, "f32_custom"), p32, ones(Float32, ncells)
+        )
+    end
+
+    # Ferrite quadratic cell mappings use the matching VTK ids: 9-node
+    # biquadratic quad = 28, 8-node serendipity quad = 23.
+    quad9 = TopOpt.TopOptProblems.RectilinearGrid((2, 2), (1.0, 1.0); celltype=:Quadratic)
+    @test TopOpt.VTKUnstructuredData(quad9.grid).cell_types[1] == 28
+
+    cps8 = """
+    *Node, NSET=Nall
+    1, 0, 0
+    2, 1, 0
+    3, 1, 1
+    4, 0, 1
+    5, .5, 0
+    6, 1, .5
+    7, .5, 1
+    8, 0, .5
+    *Element, TYPE=CPS8, ELSET=Eall
+    1, 1, 2, 3, 4, 5, 6, 7, 8
+    *MATERIAL, NAME=M
+    *ELASTIC
+    1, 0.3
+    """
+    raw = TopOpt.TopOptProblems.InputOutput.INP.Parser.extract_inp(IOBuffer(cps8))
+    ch = TopOpt.TopOptProblems.InputOutput.INP.Parser.inp_to_ferrite(raw)
+    @test TopOpt.VTKUnstructuredData(ch.dh.grid).cell_types[1] == 23
+end
+
 @testset "save_mesh comprehensive" begin
     mktempdir() do tmpdir
         @testset "Standard problem VTK export" begin

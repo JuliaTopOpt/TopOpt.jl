@@ -278,9 +278,29 @@ function _LinearLGrid(
     MR::Vec{2,T};
     load_width=nothing,
 ) where {T}
+    all(>(0), nel1) || throw(
+        ArgumentError(
+            "_LinearLGrid: nel1 must contain positive element counts; got $nel1."
+        ),
+    )
+    all(>(0), nel2) || throw(
+        ArgumentError(
+            "_LinearLGrid: nel2 must contain positive element counts; got $nel2."
+        ),
+    )
     nel1[2] > nel2[2] || throw(
         ArgumentError(
             "_LinearLGrid: nel1[2] ($(nel1[2])) must be greater than nel2[2] ($(nel2[2]))",
+        ),
+    )
+    nel2[1] >= 2 || throw(
+        ArgumentError(
+            "_LinearLGrid: nel2[1] must be at least 2; single-column lower-right blocks are not supported (got nel2=$nel2).",
+        ),
+    )
+    nel1[2] - nel2[2] >= 2 || throw(
+        ArgumentError(
+            "_LinearLGrid: nel1[2] - nel2[2] must be at least 2; single-row upper-left blocks are not supported (got nel1=$nel1, nel2=$nel2).",
         ),
     )
 
@@ -355,7 +375,7 @@ function _LinearLGrid(
         )
         j == 1 && push!(boundary, (length(cells), 1))
         j == nel_y2 && push!(boundary, (length(cells), 3))
-        if nel_x2 == 1
+        if nel_x2 == 0
             push!(boundary, (length(cells), 2))
             push!(facesets["right"], Ferrite.FacetIndex(length(cells), 2))
         end
@@ -445,9 +465,29 @@ function _QuadraticLGrid(
     MR::Vec{2,T};
     load_width=nothing,
 ) where {T}
+    all(>(0), nel1) || throw(
+        ArgumentError(
+            "_QuadraticLGrid: nel1 must contain positive element counts; got $nel1."
+        ),
+    )
+    all(>(0), nel2) || throw(
+        ArgumentError(
+            "_QuadraticLGrid: nel2 must contain positive element counts; got $nel2."
+        ),
+    )
     nel1[2] > nel2[2] || throw(
         ArgumentError(
             "_QuadraticLGrid: nel1[2] ($(nel1[2])) must be greater than nel2[2] ($(nel2[2]))",
+        ),
+    )
+    nel2[1] >= 2 || throw(
+        ArgumentError(
+            "_QuadraticLGrid: nel2[1] must be at least 2; single-column lower-right blocks are not supported (got nel2=$nel2).",
+        ),
+    )
+    nel1[2] - nel2[2] >= 2 || throw(
+        ArgumentError(
+            "_QuadraticLGrid: nel1[2] - nel2[2] must be at least 2; single-row upper-left blocks are not supported (got nel1=$nel1, nel2=$nel2).",
         ),
     )
 
@@ -534,7 +574,7 @@ function _QuadraticLGrid(
         )
         j == 1 && push!(boundary, (length(cells), 1))
         j == nel_y2 && push!(boundary, (length(cells), 3))
-        if nel_x2 == 1
+        if nel_x2 == 0
             push!(boundary, (length(cells), 2))
             push!(facesets["right"], Ferrite.FacetIndex(length(cells), 2))
         end

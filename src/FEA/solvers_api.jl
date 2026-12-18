@@ -59,9 +59,9 @@ struct CGAssemblySolver <: AbstractLinearSolver end       # CG with assembled ma
 """
     CGMatrixFreeSolver
 
-Matrix-free conjugate-gradient solver. Avoids assembling the global stiffness
-matrix entirely, applying element matrices on the fly. Does not yet support
-inhomogeneous Dirichlet BCs.
+Matrix-free conjugate-gradient solver. Applies element matrices on the fly and
+supports homogeneous and inhomogeneous Dirichlet BCs with penalized mean
+diagonal scaling.
 """
 struct CGMatrixFreeSolver <: AbstractLinearSolver end     # Matrix-free CG
 
@@ -131,6 +131,68 @@ export GenericFEASolver, cg_solve!
 # Linear solver algorithm dispatch
 # These functions dispatch on the linear solver type to solve the system
 
+function _direct_factorization!(
+    solver::GenericFEASolver{T,Physics,DirectSolver}, K; reuse_fact::Bool
+) where {T,Physics}
+    _K = K isa Symmetric ? K.data : K
+    if solver.qr
+        if reuse_fact
+            fact = solver.globalinfo.qrK
+            fact === nothing && throw(
+                ArgumentError(
+                    "reuse_fact=true requested but no valid QR factorization exists; solve once without reuse_fact after assembly, or use assemble_K=false to reuse the previous factorization.",
+                ),
+            )
+            return fact
+        end
+        fact = qr(_K)
+        solver.globalinfo.qrK = fact
+        return fact
+    else
+        if reuse_fact
+            fact = solver.globalinfo.cholK
+            fact === nothing && throw(
+                ArgumentError(
+                    "reuse_fact=true requested but no valid Cholesky factorization exists; solve once without reuse_fact after assembly, or use assemble_K=false to reuse the previous factorization.",
+                ),
+            )
+            return fact
+        end
+        cholK = cholesky(Symmetric(K); check=false)
+        if issuccess(cholK)
+            solver.globalinfo.cholK = cholK
+            return cholK
+        else
+            @warn "The global matrix is not positive definite. Please check your boundary conditions."
+            solver.globalinfo.cholK = nothing
+            return nothing
+        end
+    end
+end
+
+function _ensure_direct_factorization!(
+    solver::GenericFEASolver{T,Physics,DirectSolver}, K
+) where {T,Physics}
+    if solver.qr
+        if solver.globalinfo.qrK === nothing
+            _K = K isa Symmetric ? K.data : K
+            solver.globalinfo.qrK = qr(_K)
+        end
+        return solver.globalinfo.qrK
+    else
+        if solver.globalinfo.cholK === nothing
+            _direct_factorization!(solver, K; reuse_fact=false)
+        end
+        fact = solver.globalinfo.cholK
+        fact === nothing && throw(
+            ArgumentError(
+                "solve_adjoint!: Cholesky factorization failed; the matrix is not positive definite.",
+            ),
+        )
+        return fact
+    end
+end
+
 # Direct solver (factorization-based)
 function solve_system!(
     ::Type{DirectSolver},
@@ -143,27 +205,20 @@ function solve_system!(
 ) where {T,Physics}
     if safe
         m = meandiag(K)
+        modified = false
         for i in axes(K, 1)
             if K[i, i] ≈ zero(T)
                 K[i, i] = m
+                modified = true
             end
         end
+        modified && TopOptProblems._invalidate_factorization!(solver.globalinfo)
     end
-    if !reuse_fact
-        if solver.qr
-            solver.globalinfo.qrK = qr(K.data)
-        else
-            cholK = cholesky(Symmetric(K); check=false)
-            if issuccess(cholK)
-                solver.globalinfo.cholK = cholK
-            else
-                @warn "The global matrix is not positive definite. Please check your boundary conditions."
-                lhs .= T(NaN)
-                return true
-            end
-        end
+    fact = _direct_factorization!(solver, K; reuse_fact=reuse_fact)
+    if fact === nothing
+        lhs .= T(NaN)
+        return true
     end
-    fact = solver.qr ? solver.globalinfo.qrK : solver.globalinfo.cholK
     lhs .= fact \ f
     return false
 end
@@ -198,6 +253,7 @@ function cg_solve!(
         fill!(lhs, zero(T))
     end
     if conv isa EnergyCriteria
+        conv.energy = zero(conv.energy)
         return _cg_solve_with_energy_criterion!(
             solver,
             op,
@@ -236,47 +292,76 @@ function cg_solve!(
     end
 end
 
-# IterativeSolvers 0.9's `cg!`/`cg_iterator!` stop on the built-in residual
-# criterion only (`done(it, i) = i ≥ maxiter || it.residual ≤ it.tol`); the
-# `isconverged` hook that `EnergyCriteria` extends is never consulted. Drive
-# the iteration manually and test the energy-based stopping test after every
-# iteration so that `conv=EnergyCriteria()` has an actual effect.
+# IterativeSolvers 0.9's `cg_iterator!` terminates as soon as its built-in
+# residual criterion holds, so an energy test layered on top of that iterator
+# can never delay termination (and thus cannot affect stopping). Run the
+# preconditioned conjugate-gradient recurrence directly and stop only when
+# both the residual criterion and the energy test hold.
 function _cg_solve_with_energy_criterion!(
     solver, op, rhs, lhs, preconditioner; cg_max_iter, abstol, cg_statevars, initially_zero
 )
-    if preconditioner === identity
-        iterable = IterativeSolvers.cg_iterator!(
-            lhs,
-            op,
-            rhs;
-            abstol=abstol,
-            maxiter=cg_max_iter,
-            statevars=cg_statevars,
-            initially_zero=initially_zero,
-        )
-    else
-        iterable = IterativeSolvers.cg_iterator!(
-            lhs,
-            op,
-            rhs,
-            preconditioner;
-            abstol=abstol,
-            maxiter=cg_max_iter,
-            statevars=cg_statevars,
-            initially_zero=initially_zero,
-        )
+    T = eltype(lhs)
+    conv = solver.conv
+    x = lhs
+    r = cg_statevars.r
+    p = cg_statevars.u
+    Ap = cg_statevars.c
+    if initially_zero
+        fill!(x, zero(T))
     end
-    for (iteration, residual) in enumerate(iterable)
-        # Consult the energy-based test (which also updates `conv.energy`).
-        # Break early only when *both* the energy test and the built-in
-        # residual test hold: the energy change per CG iteration scales like
-        # ‖r‖², so the energy test alone can fire far earlier than a
-        # residual-based stopping rule and would degrade the solution. With
-        # the conjunction the energy criterion can only tighten convergence,
-        # never loosen it relative to the default criterion.
-        IterativeSolvers.isconverged(iterable) &&
-            IterativeSolvers.converged(iterable) &&
+    copyto!(r, rhs)
+    if !initially_zero
+        mul!(Ap, op, x)
+        r .-= Ap
+    end
+    residual = norm(r)
+    tol = max(sqrt(eps(real(T))) * residual, abstol)
+    residual == zero(residual) && return nothing
+
+    fill!(p, zero(T))
+    has_preconditioner = !(preconditioner === identity)
+    prev_residual = residual
+    rho_prev = zero(real(T))
+    iteration = 0
+    while iteration < cg_max_iter
+        if has_preconditioner
+            ldiv!(Ap, preconditioner, r)
+            rho = dot(Ap, r)
+            beta = iteration == 0 ? zero(T) : rho / rho_prev
+            p .= Ap .+ beta .* p
+            mul!(Ap, op, p)
+            denom = dot(p, Ap)
+            isfinite(denom) && !iszero(denom) || throw(
+                ArgumentError(
+                    "EnergyCriteria CG breakdown: p'Ap = $denom is zero or non-finite."
+                ),
+            )
+            alpha = rho / denom
+            x .+= alpha .* p
+            r .-= alpha .* Ap
+            rho_prev = rho
+        else
+            beta = iteration == 0 ? zero(T) : (residual / prev_residual)^2
+            p .= r .+ beta .* p
+            mul!(Ap, op, p)
+            denom = dot(p, Ap)
+            isfinite(denom) && !iszero(denom) || throw(
+                ArgumentError(
+                    "EnergyCriteria CG breakdown: p'Ap = $denom is zero or non-finite."
+                ),
+            )
+            alpha = residual^2 / denom
+            x .+= alpha .* p
+            r .-= alpha .* Ap
+        end
+        iteration += 1
+        prev_residual = residual
+        residual = norm(r)
+        energy_ok = _energy_criterion_converged(op, x, r, tol, conv)
+        residual_ok = residual ≤ tol
+        if energy_ok && residual_ok
             break
+        end
     end
     return nothing
 end
@@ -311,7 +396,30 @@ function solve_system!(
     return cg_solve!(solver, op, f, lhs, _K; initially_zero=initially_zero)
 end
 
-# Matrix-free CG
+# Mean diagonal of the penalized assembled stiffness matrix (the value
+# Ferrite's `apply!` uses on prescribed rows).
+function _penalized_meandiag(solver::GenericFEASolver{T,Physics}) where {T,Physics}
+    elementinfo = solver.elementinfo
+    vars = solver.vars
+    penalty = getpenalty(solver)
+    xmin = solver.xmin
+    total = zero(T)
+    for i in eachindex(elementinfo.Kes)
+        px = if PENALTY_BEFORE_INTERPOLATION
+            density(penalty(vars[i]), xmin)
+        else
+            penalty(density(vars[i], xmin))
+        end
+        total += px * sumdiag(rawmatrix(elementinfo.Kes[i]))
+    end
+    return abs(total) / length(solver.u)
+end
+function _matrix_free_meandiag(
+    solver::GenericFEASolver{T,Physics,CGMatrixFreeSolver}
+) where {T,Physics}
+    return _penalized_meandiag(solver)
+end
+
 function solve_system!(
     ::Type{CGMatrixFreeSolver},
     solver::GenericFEASolver{T,Physics,CGMatrixFreeSolver},
@@ -321,9 +429,11 @@ function solve_system!(
     initially_zero=true,
     kwargs...,
 ) where {T,Physics}
-    @unpack elementinfo, meandiag, vars, xmin, fixed_dofs, free_dofs, xes = solver
+    @unpack elementinfo, vars, xmin, fixed_dofs, free_dofs, xes = solver
 
     _K = K isa Symmetric ? K.data : K
+    meandiag = _matrix_free_meandiag(solver)
+    solver.meandiag = meandiag
 
     # Build matrix-free operator
     penalty = getpenalty(solver)
@@ -375,22 +485,45 @@ function _record_assembly!(solver::GenericFEASolver)
     return nothing
 end
 
+function _apply_custom_rhs_bcs!(rhs::AbstractVector, s, apply_inhomogeneous::Bool)
+    ch = s.problem.ch
+    if apply_inhomogeneous && any(x -> !iszero(x), ch.inhomogeneities)
+        rhs_dense = Vector{eltype(rhs)}(rhs)
+        M = _penalized_meandiag(s)
+        matrix_free_apply2f!(
+            rhs_dense, s.elementinfo, M, s.vars, s.problem, getpenalty(s), s.xmin, false
+        )
+        return rhs_dense
+    end
+    rhs_copy = copy(rhs)
+    apply_zero!(rhs_copy, ch)
+    return rhs_copy
+end
+
 """
     (s::GenericFEASolver)(reuse_fact::Bool=false, Val{safe}=Val(false);
-        assemble_K=true, assemble_f=true, rhs=..., lhs=..., kwargs...)
+        assemble_K=true, assemble_f=true, rhs=nothing, lhs=nothing,
+        apply_inhomogeneous=true, kwargs...)
 
 Solve the FEA system for the current design variables `s.vars`. `reuse_fact=true`
-reuses the existing factorization or preconditioner. `assemble_K=false` skips
-stiffness assembly and requires a prior solve with `assemble_K=true` and an
-unchanged design; it is intended for internal multi-RHS loops.
+reuses the existing factorization or preconditioner and fails fast when no valid
+factorization exists. `assemble_K=false` skips stiffness assembly and requires a
+prior solve with `assemble_K=true` and an unchanged design. When
+`assemble_f=false`, an explicit `rhs` keyword (for example `solver.rhs`) must be
+supplied so that no stale right-hand side is solved silently. Custom right-hand
+sides enforce the problem's boundary conditions; with `apply_inhomogeneous=true`
+(nonzero Dirichlet values) the inhomogeneous lift is applied consistently, while
+`apply_inhomogeneous=false` solves with homogeneous (zero) prescribed values
+(the tangent/adjoint convention).
 """
 function (s::GenericFEASolver{T,Physics,Solver})(
     reuse_fact::Bool=false,
     (::Type{Val{safe}})=Val{false};
     assemble_K=true,
     assemble_f=true,
-    rhs=assemble_f ? s.globalinfo.f : s.rhs,
-    lhs=assemble_f ? s.u : s.lhs,
+    rhs=nothing,
+    lhs=nothing,
+    apply_inhomogeneous::Bool=true,
     kwargs...,
 ) where {T,Physics,Solver,safe}
     if !assemble_K
@@ -412,11 +545,56 @@ function (s::GenericFEASolver{T,Physics,Solver})(
         end
     end
 
-    # Handle matrix RHS by solving for each column. A single-column matrix is
-    # solved column-wise too; only genuine vectors take the vector path below.
-    if ndims(rhs) == 2 && size(rhs, 2) >= 1
-        # Multiple RHS columns - solve each one
-        # Assemble stiffness matrix (and force vector if assemble_f=true)
+    if rhs === nothing
+        if assemble_f
+            rhs = s.globalinfo.f
+        else
+            throw(
+                ArgumentError(
+                    "assemble_f=false requires an explicit rhs keyword (for example rhs=solver.rhs); refusing to solve a potentially stale right-hand side.",
+                ),
+            )
+        end
+    end
+    n = length(s.u)
+
+    if ndims(rhs) == 2
+        size(rhs, 1) == n || throw(
+            DimensionMismatch(
+                "rhs has $(size(rhs, 1)) rows; expected $n (number of DOFs)."
+            ),
+        )
+        size(rhs, 2) >= 1 ||
+            throw(DimensionMismatch("rhs must have at least one column; got $(size(rhs))."))
+        if lhs === nothing
+            lhs = assemble_f ? s.u : s.lhs
+        end
+        if lhs isa AbstractMatrix
+            size(lhs) == size(rhs) || throw(
+                DimensionMismatch(
+                    "lhs has size $(size(lhs)); expected $(size(rhs)) to match rhs."
+                ),
+            )
+        elseif lhs isa AbstractVector
+            size(rhs, 2) == 1 || throw(
+                ArgumentError(
+                    "Matrix rhs with $(size(rhs, 2)) columns requires a matrix lhs of size ($n, $(size(rhs, 2))); got a vector lhs of length $(length(lhs)).",
+                ),
+            )
+            length(lhs) == n || throw(
+                DimensionMismatch(
+                    "lhs has length $(length(lhs)); expected $n (number of DOFs)."
+                ),
+            )
+        else
+            throw(
+                ArgumentError(
+                    "lhs must be an AbstractVector or AbstractMatrix, got $(typeof(lhs))."
+                ),
+            )
+        end
+        custom_rhs = rhs !== s.globalinfo.f
+
         if assemble_K
             assemble!(
                 s.globalinfo,
@@ -431,17 +609,14 @@ function (s::GenericFEASolver{T,Physics,Solver})(
             _record_assembly!(s)
         end
 
-        # Solve for each column of the matrix RHS
+        first_col = first(axes(rhs, 2))
         for j in axes(rhs, 2)
-            # Get the RHS for this column - use the provided matrix columns
-            # Apply boundary conditions to the column
-            rhs_j = copy(rhs[:, j])
-            apply_zero!(rhs_j, s.problem.ch)
-
-            # Get the view of lhs for this column using @view macro
-            lhs_j = @view lhs[:, j]
-
-            # Pass initially_zero only for CG solvers
+            rhs_j = if custom_rhs
+                _apply_custom_rhs_bcs!(rhs[:, j], s, apply_inhomogeneous)
+            else
+                copy(rhs[:, j])
+            end
+            lhs_j = lhs isa AbstractMatrix ? @view(lhs[:, j]) : lhs
             if Solver === DirectSolver
                 solve_system!(
                     Solver,
@@ -449,53 +624,91 @@ function (s::GenericFEASolver{T,Physics,Solver})(
                     s.globalinfo.K,
                     rhs_j,
                     lhs_j;
-                    reuse_fact=(j > 1 || reuse_fact),
+                    reuse_fact=(j > first_col || reuse_fact),
                     safe=safe,
                 )
             else
-                # For CG solvers, start from zero initial guess for each column
-                lhs_j .= zero(T)
+                fill!(lhs_j, zero(T))
                 solve_system!(
                     Solver,
                     s,
                     s.globalinfo.K,
                     rhs_j,
                     lhs_j;
-                    reuse_fact=(j > 1 || reuse_fact),
+                    reuse_fact=(j > first_col || reuse_fact),
                     safe=safe,
                     kwargs...,
                 )
             end
         end
         return nothing
-    end
-
-    # Single RHS case (original behavior)
-    if assemble_K
-        assemble!(
-            s.globalinfo,
-            s.problem,
-            s.elementinfo,
-            s.vars,
-            getpenalty(s),
-            s.xmin;
-            assemble_f=assemble_f,
+    elseif ndims(rhs) == 1
+        length(rhs) == n || throw(
+            DimensionMismatch(
+                "rhs has length $(length(rhs)); expected $n (number of DOFs)."
+            ),
         )
-        _reset_preconditioner!(s)
-        _record_assembly!(s)
-    end
+        if lhs === nothing
+            lhs = assemble_f ? s.u : s.lhs
+        end
+        if lhs isa AbstractVector
+            length(lhs) == n || throw(
+                DimensionMismatch(
+                    "lhs has length $(length(lhs)); expected $n (number of DOFs)."
+                ),
+            )
+            lhs_vec = lhs
+        elseif lhs isa AbstractMatrix
+            size(lhs) == (n, 1) || throw(
+                DimensionMismatch(
+                    "lhs has size $(size(lhs)); expected ($n, 1) for a vector rhs."
+                ),
+            )
+            lhs_vec = @view lhs[:, 1]
+        else
+            throw(
+                ArgumentError(
+                    "lhs must be an AbstractVector or AbstractMatrix, got $(typeof(lhs))."
+                ),
+            )
+        end
+        custom_rhs = rhs !== s.globalinfo.f
+        if custom_rhs
+            rhs = _apply_custom_rhs_bcs!(rhs, s, apply_inhomogeneous)
+        end
 
-    # Apply boundary conditions to rhs if needed (only for vectors)
-    if !assemble_f && rhs !== s.globalinfo.f && ndims(rhs) == 1
-        rhs = copy(rhs)
-        apply_zero!(rhs, s.problem.ch)
-    end
+        if assemble_K
+            assemble!(
+                s.globalinfo,
+                s.problem,
+                s.elementinfo,
+                s.vars,
+                getpenalty(s),
+                s.xmin;
+                assemble_f=assemble_f,
+            )
+            _reset_preconditioner!(s)
+            _record_assembly!(s)
+        end
 
-    # Solve system (physics-independent, solver-algorithm dependent)
-    solve_system!(
-        Solver, s, s.globalinfo.K, rhs, lhs; reuse_fact=reuse_fact, safe=safe, kwargs...
-    )
-    return nothing
+        solve_system!(
+            Solver,
+            s,
+            s.globalinfo.K,
+            rhs,
+            lhs_vec;
+            reuse_fact=reuse_fact,
+            safe=safe,
+            kwargs...,
+        )
+        return nothing
+    else
+        throw(
+            ArgumentError(
+                "rhs must be an AbstractVector or AbstractMatrix, got an array with $(ndims(rhs)) dimensions.",
+            ),
+        )
+    end
 end
 
 # Show methods
@@ -554,6 +767,8 @@ function Utilities.setpenalty!(solver::AbstractFEASolver, p)
     return solver
 end
 Utilities.getprevpenalty(solver::AbstractFEASolver) = solver.prev_penalty
+
+default_quad_order(::TrussProblem) = 1
 
 function default_quad_order(problem)
     if TopOptProblems.getdim(problem) == 2 &&
@@ -629,19 +844,11 @@ function FEASolver(
     # Build CG state variables for CG-based solvers
     cg_statevars = CGStateVariables{T,typeof(u)}(copy(u), similar(u), similar(u))
 
-    # Compute meandiag and xes for matrix-free solvers
+    # Matrix-free solvers recompute `meandiag` from the penalized element
+    # matrices on every solve (see `_matrix_free_meandiag`), matching the mean
+    # diagonal Ferrite's `apply!` uses for prescribed rows.
     if Solver === CGMatrixFreeSolver
-        # The matrix-free operator approximates each prescribed-DOF row with
-        # `meandiag * x[dof]`, so `meandiag` must equal the value Ferrite's
-        # `apply!` places on the prescribed diagonal: the mean of the absolute
-        # diagonal of the fully assembled K (`meandiag(K) = sum|diag(K)| / n`).
-        # The element-diagonal sum equals the exact assembled diagonal, and
-        # the SPD element stiffness matrices have positive diagonals, so the
-        # absolute value is a no-op. With the mean in place, prescribed DOFs
-        # solve to their inhomogeneous values exactly as in the assembled
-        # path (`f_p = inhom * meandiag` from `apply!`).
-        f = x -> sumdiag(rawmatrix(x).data)
-        meandiag = mapreduce(f, +, elementinfo.Kes; init=zero(T)) / length(u)
+        meandiag = zero(T)
         xes = deepcopy(elementinfo.fes)
         fixed_dofs = problem.ch.prescribed_dofs
         free_dofs = setdiff(eachindex(u), fixed_dofs)
