@@ -195,7 +195,7 @@ continuum optimization, e.g. as a differentiable penalty on the lowest
 buckling eigenvalue.
 
 Call as `Kσs = Kσsf(u, x)` where `u` is the displacement vector (a
-[`DisplacementResult`](@ref)) and `x` is the penalized/interpolated design.
+`DisplacementResult`) and `x` is the penalized/interpolated design.
 Returns a vector of symmetric matrices, one per element, each scaled by the
 penalized density `ρ_e = penalty(density(x_e, xmin))`, consistent with the
 stiffness assembly and [`TopOptProblems.buckling`](@ref).
