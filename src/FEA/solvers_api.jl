@@ -61,7 +61,9 @@ struct CGAssemblySolver <: AbstractLinearSolver end       # CG with assembled ma
 
 Matrix-free conjugate-gradient solver. Applies element matrices on the fly and
 supports homogeneous and inhomogeneous Dirichlet BCs with penalized mean
-diagonal scaling.
+diagonal scaling. The global stiffness matrix is not assembled for the default
+identity preconditioner or a `DiagonalPreconditioner`; other matrix-based
+preconditioners assemble it on demand for their setup.
 """
 struct CGMatrixFreeSolver <: AbstractLinearSolver end     # Matrix-free CG
 
@@ -420,6 +422,49 @@ function _matrix_free_meandiag(
     return _penalized_meandiag(solver)
 end
 
+function _matrix_free_condensed_diagonal(
+    solver::GenericFEASolver{T,Physics,CGMatrixFreeSolver}
+) where {T,Physics}
+    @unpack elementinfo, vars, xmin, fixed_dofs = solver
+    cell_dofs = elementinfo.metadata.cell_dofs
+    penalty = getpenalty(solver)
+    diag = zeros(T, length(solver.u))
+    for i in eachindex(elementinfo.Kes)
+        px = if PENALTY_BEFORE_INTERPOLATION
+            density(penalty(vars[i]), xmin)
+        else
+            penalty(density(vars[i], xmin))
+        end
+        Ke = bcmatrix(elementinfo.Kes[i])
+        for local_dof in axes(Ke, 1)
+            diag[cell_dofs[local_dof, i]] += px * Ke[local_dof, local_dof]
+        end
+    end
+    M = _penalized_meandiag(solver)
+    for dof in fixed_dofs
+        diag[dof] = M
+    end
+    return diag
+end
+
+function _matrix_free_operator(
+    solver::GenericFEASolver{T,Physics,CGMatrixFreeSolver}, f, meandiag
+) where {T,Physics}
+    @unpack elementinfo, vars, xmin, fixed_dofs, free_dofs, xes = solver
+    return MatrixFreeOperator(
+        f,
+        elementinfo,
+        meandiag,
+        vars,
+        xes,
+        fixed_dofs,
+        free_dofs,
+        xmin,
+        getpenalty(solver),
+        solver.conv,
+    )
+end
+
 function solve_system!(
     ::Type{CGMatrixFreeSolver},
     solver::GenericFEASolver{T,Physics,CGMatrixFreeSolver},
@@ -429,27 +474,18 @@ function solve_system!(
     initially_zero=true,
     kwargs...,
 ) where {T,Physics}
-    @unpack elementinfo, vars, xmin, fixed_dofs, free_dofs, xes = solver
-
     _K = K isa Symmetric ? K.data : K
     meandiag = _matrix_free_meandiag(solver)
     solver.meandiag = meandiag
 
-    # Build matrix-free operator
-    penalty = getpenalty(solver)
-    operator = MatrixFreeOperator(
-        f,
-        elementinfo,
-        meandiag,
-        vars,
-        xes,
-        fixed_dofs,
-        free_dofs,
-        xmin,
-        penalty,
-        solver.conv,
-    )
+    if solver.preconditioner isa Preconditioners.DiagonalPreconditioner &&
+        !solver.preconditioner_initialized[]
+        diagonal = Diagonal(_matrix_free_condensed_diagonal(solver))
+        UpdatePreconditioner!(solver.preconditioner, diagonal)
+        solver.preconditioner_initialized[] = true
+    end
 
+    operator = _matrix_free_operator(solver, f, meandiag)
     return cg_solve!(solver, operator, f, lhs, _K; initially_zero=initially_zero)
 end
 
@@ -485,19 +521,70 @@ function _record_assembly!(solver::GenericFEASolver)
     return nothing
 end
 
-function _apply_custom_rhs_bcs!(rhs::AbstractVector, s, apply_inhomogeneous::Bool)
+function _can_skip_global_K_assembly(
+    solver::GenericFEASolver{T,Physics,Solver}
+) where {T,Physics,Solver}
+    Solver === CGMatrixFreeSolver || return false
+    preconditioner = solver.preconditioner
+    return preconditioner === identity ||
+           preconditioner isa Preconditioners.DiagonalPreconditioner
+end
+
+function _ensure_global_matrix_pattern!(
+    solver::GenericFEASolver{T,Physics,Solver}
+) where {T,Physics,Solver}
+    Solver === CGMatrixFreeSolver || return nothing
+    K = solver.globalinfo.K
+    Kdata = K isa Symmetric ? K.data : K
+    if nnz(Kdata) == 0
+        solver.globalinfo.K = TopOptProblems.initialize_K(solver.problem)
+    end
+    return nothing
+end
+
+function _apply_matrix_free_bcs!(f::AbstractVector, s, apply_inhomogeneous::Bool)
     ch = s.problem.ch
     if apply_inhomogeneous && any(x -> !iszero(x), ch.inhomogeneities)
-        rhs_dense = Vector{eltype(rhs)}(rhs)
         M = _penalized_meandiag(s)
         matrix_free_apply2f!(
-            rhs_dense, s.elementinfo, M, s.vars, s.problem, getpenalty(s), s.xmin, false
+            f, s.elementinfo, M, s.vars, s.problem, getpenalty(s), s.xmin, false
         )
-        return rhs_dense
+    else
+        apply_zero!(f, ch)
     end
-    rhs_copy = copy(rhs)
-    apply_zero!(rhs_copy, ch)
-    return rhs_copy
+    return f
+end
+
+function _apply_custom_rhs_bcs!(rhs::AbstractVector, s, apply_inhomogeneous::Bool)
+    return _apply_matrix_free_bcs!(copy(rhs), s, apply_inhomogeneous)
+end
+
+function _assemble_step!(
+    s::GenericFEASolver, assemble_K::Bool, assemble_f::Bool, apply_inhomogeneous::Bool
+)
+    assemble_K || return nothing
+    if _can_skip_global_K_assembly(s)
+        if assemble_f
+            assemble_f!(
+                s.globalinfo.f, s.problem, s.elementinfo, s.vars, getpenalty(s), s.xmin
+            )
+            _apply_matrix_free_bcs!(s.globalinfo.f, s, apply_inhomogeneous)
+        end
+    else
+        _ensure_global_matrix_pattern!(s)
+        assemble!(
+            s.globalinfo,
+            s.problem,
+            s.elementinfo,
+            s.vars,
+            getpenalty(s),
+            s.xmin;
+            assemble_f=assemble_f,
+        )
+    end
+    _reset_preconditioner!(s)
+    _record_assembly!(s)
+    return nothing
 end
 
 """
@@ -514,7 +601,9 @@ supplied so that no stale right-hand side is solved silently. Custom right-hand
 sides enforce the problem's boundary conditions; with `apply_inhomogeneous=true`
 (nonzero Dirichlet values) the inhomogeneous lift is applied consistently, while
 `apply_inhomogeneous=false` solves with homogeneous (zero) prescribed values
-(the tangent/adjoint convention).
+(the tangent/adjoint convention). For `CGMatrixFreeSolver` with the identity or
+a diagonal preconditioner, `assemble_K=true` assembles only the load vector and
+boundary conditions; the global stiffness matrix is not assembled.
 """
 function (s::GenericFEASolver{T,Physics,Solver})(
     reuse_fact::Bool=false,
@@ -530,7 +619,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
         if !s.K_assembled
             throw(
                 ArgumentError(
-                    "assemble_K=false requires a prior solve with assemble_K=true; the stiffness matrix has not been assembled yet.",
+                    "assemble_K=false requires a prior solve with assemble_K=true; the system has not been set up yet.",
                 ),
             )
         end
@@ -594,20 +683,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
             )
         end
         custom_rhs = rhs !== s.globalinfo.f
-
-        if assemble_K
-            assemble!(
-                s.globalinfo,
-                s.problem,
-                s.elementinfo,
-                s.vars,
-                getpenalty(s),
-                s.xmin;
-                assemble_f=assemble_f,
-            )
-            _reset_preconditioner!(s)
-            _record_assembly!(s)
-        end
+        _assemble_step!(s, assemble_K, assemble_f, apply_inhomogeneous)
 
         first_col = first(axes(rhs, 2))
         for j in axes(rhs, 2)
@@ -676,20 +752,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
         if custom_rhs
             rhs = _apply_custom_rhs_bcs!(rhs, s, apply_inhomogeneous)
         end
-
-        if assemble_K
-            assemble!(
-                s.globalinfo,
-                s.problem,
-                s.elementinfo,
-                s.vars,
-                getpenalty(s),
-                s.xmin;
-                assemble_f=assemble_f,
-            )
-            _reset_preconditioner!(s)
-            _record_assembly!(s)
-        end
+        _assemble_step!(s, assemble_K, assemble_f, apply_inhomogeneous)
 
         solve_system!(
             Solver,
@@ -832,7 +895,12 @@ function FEASolver(
     # Build element matrices based on physics type
     elementinfo = ElementFEAInfo(problem, quad_order, Val{:Static})
 
-    globalinfo = GlobalFEAInfo(problem)
+    if Solver === CGMatrixFreeSolver
+        n = ndofs(problem.ch.dh)
+        globalinfo = GlobalFEAInfo(Symmetric(spzeros(T, n, n)), zeros(T, n))
+    else
+        globalinfo = GlobalFEAInfo(problem)
+    end
 
     u = zeros(T, ndofs(problem.ch.dh))
     lhs = similar(u)

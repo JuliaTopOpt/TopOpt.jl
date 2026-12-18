@@ -140,12 +140,28 @@ function assemble_f!(
 
     dof_cells = elementinfo.metadata.dof_cells
 
-    update_f!(f, fes, elementinfo.fixedload, dof_cells, ρ, penalty, xmin)
+    update_f!(
+        f,
+        fes,
+        elementinfo.fixedload,
+        dof_cells,
+        ρ,
+        penalty,
+        xmin;
+        penalize=_penalize_element_load(problem),
+    )
     return f
 end
 
 function update_f!(
-    f::AbstractVector, fes, fixedload, dof_cells, ρ::AbstractVector, penalty, xmin
+    f::AbstractVector,
+    fes,
+    fixedload,
+    dof_cells,
+    ρ::AbstractVector,
+    penalty,
+    xmin;
+    penalize::Bool=true,
 )
     length(f) == length(fixedload) || throw(
         DimensionMismatch(
@@ -162,12 +178,16 @@ function update_f!(
         r = dof_cells.offsets[dofidx]:(dof_cells.offsets[dofidx + 1] - 1)
         for i in r
             cellidx, localidx = dof_cells.values[i]
-            if PENALTY_BEFORE_INTERPOLATION
-                px = density(penalty(ρ[cellidx]), xmin)
+            if penalize
+                px = if PENALTY_BEFORE_INTERPOLATION
+                    density(penalty(ρ[cellidx]), xmin)
+                else
+                    penalty(density(ρ[cellidx], xmin))
+                end
+                f[dofidx] += px * fes[cellidx][localidx]
             else
-                px = penalty(density(ρ[cellidx], xmin))
+                f[dofidx] += fes[cellidx][localidx]
             end
-            f[dofidx] += px * fes[cellidx][localidx]
         end
     end
 

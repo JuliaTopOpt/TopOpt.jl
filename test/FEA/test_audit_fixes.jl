@@ -4,9 +4,26 @@ using TopOpt.FEA:
     DefaultCriteria,
     matrix_free_apply2f!,
     _energy_criterion_converged,
-    _matrix_free_meandiag
+    _matrix_free_meandiag,
+    getcompliance
 using TopOpt.TopOptProblems: assemble!, GlobalFEAInfo, ElementFEAInfo, make_cload
 using TopOpt.Utilities: getpenalty, meandiag
+
+mutable struct FullMatrixPreconditioner
+    diag::Vector{Float64}
+end
+Base.size(p::FullMatrixPreconditioner) = (length(p.diag), length(p.diag))
+function TopOpt.FEA.Preconditioners.UpdatePreconditioner!(
+    p::FullMatrixPreconditioner, K::AbstractMatrix
+)
+    Kd = K isa Symmetric ? K.data : K
+    p.diag .= diag(Kd)
+    return p
+end
+function LinearAlgebra.ldiv!(y, p::FullMatrixPreconditioner, b)
+    y .= b ./ p.diag
+    return y
+end
 
 @testset "DirectSolver factorization lifecycle" begin
     problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
@@ -124,6 +141,56 @@ end
     for i in eachindex(f)
         i in ch.prescribed_dofs || @test f[i] == 1.0
     end
+end
+
+@testset "Matrix-free solver skips global stiffness assembly" begin
+    problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    direct = FEASolver(DirectSolver, problem; xmin=0.01)
+    mf = FEASolver(CGMatrixFreeSolver, problem; xmin=0.01, abstol=1e-9)
+    @test nnz(mf.globalinfo.K.data) == 0
+    @test length(mf.globalinfo.K.data.nzval) == 0
+
+    x = fill(0.7, length(direct.vars))
+    x[1] = 1.0
+    x[end] = 0.3
+    direct.vars .= x
+    mf.vars .= x
+    direct()
+    mf()
+    @test mf.u ≈ direct.u rtol = 1e-5
+    @test nnz(mf.globalinfo.K.data) == 0
+    @test length(mf.globalinfo.K.data.nzval) == 0
+    @test getcompliance(mf) ≈ getcompliance(direct) rtol = 1e-5
+
+    # assemble_K=false reuses the load/BC setup for an unchanged design.
+    u_ref = copy(mf.u)
+    mf(; assemble_K=false)
+    @test mf.u ≈ u_ref rtol = 1e-8
+    mf.vars[1] = 0.6
+    @test_throws ArgumentError mf(; assemble_K=false)
+
+    # Diagonal preconditioners are updated from element matrices without
+    # assembling the global stiffness matrix.
+    diag_prec = TopOpt.FEA.Preconditioners.DiagonalPreconditioner(ones(length(direct.u)))
+    mf_diag = FEASolver(
+        CGMatrixFreeSolver, problem; xmin=0.01, abstol=1e-9, preconditioner=diag_prec
+    )
+    mf_diag.vars .= x
+    mf_diag()
+    @test nnz(mf_diag.globalinfo.K.data) == 0
+    @test mf_diag.preconditioner_initialized[]
+    @test mf_diag.u ≈ direct.u rtol = 1e-5
+
+    # A preconditioner that needs the full matrix triggers assembly on demand.
+    full_prec = FullMatrixPreconditioner(ones(length(direct.u)))
+    mf_full = FEASolver(
+        CGMatrixFreeSolver, problem; xmin=0.01, abstol=1e-9, preconditioner=full_prec
+    )
+    mf_full.vars .= x
+    mf_full()
+    @test nnz(mf_full.globalinfo.K.data) > 0
+    @test mf_full.preconditioner_initialized[]
+    @test mf_full.u ≈ direct.u rtol = 1e-5
 end
 
 @testset "EnergyCriteria stopping contract and reset" begin
