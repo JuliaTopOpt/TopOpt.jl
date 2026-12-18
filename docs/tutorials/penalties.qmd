@@ -155,7 +155,7 @@ display_app(fig_p)
 
 ```{julia}
 #| label: fig-penalties-projected
-#| fig-cap: "ProjectedPenaltyFun: near-binary design"
+#| fig-cap: "Heaviside projection of the filtered density (β = 10): near-binary design"
 fig_proj = visualize(problem; static=true, topology=results["projected"])
 display_app(fig_proj)
 ```
@@ -180,8 +180,9 @@ end
 
 ## Guidance
 
-- **Power law** is the default and the most widely reported; `p = 3` is the
-  standard choice for 2D continuum problems.
+- **Power law** with `p = 3` is the most widely reported choice for 2D
+  continuum problems. `FEASolver` defaults to `PowerPenaltyFun(1)` (linear,
+  unpenalized `x^1`), so set the exponent explicitly.
 - **Rational / sinh** penalties transition more smoothly, which can help
   continuation strategies converge from a uniform start.
 - **Heaviside projection** is the go-to when a crisp 0/1 design matters more

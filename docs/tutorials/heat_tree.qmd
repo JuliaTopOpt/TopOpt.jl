@@ -151,15 +151,18 @@ that efficiently conducts heat from the top to the bottom boundary.
 ```{julia}
 #| label: fig-heat-tree
 #| fig-cap: "Conductivity tree: optimal heat conduction paths from top flux to bottom sink"
-fig = visualize(problem; static=true, topology=res.minimizer)
+topo_tree = filter(PseudoDensities(res.minimizer)).x  # filtered physical density
+fig = visualize(problem; static=true, topology=topo_tree)
 display_app(fig)
 
 ```
 
-The visualization reveals the tree-like structure — high-conductivity
-material forms branching paths similar to how structural members carry
-loads in compliance minimization. This analogy between heat conduction
-and structural mechanics is a fundamental insight in topology optimization.
+The objective and volume constraint analyze the filtered physical density, so
+the figure shows `topo_tree` rather than the raw design variables. The
+visualization reveals the tree-like structure — high-conductivity material
+forms branching paths similar to how structural members carry loads in
+compliance minimization. This analogy between heat conduction and structural
+mechanics is a fundamental insight in topology optimization.
 
 ## Related preset: SideHeatFluxRectangle
 

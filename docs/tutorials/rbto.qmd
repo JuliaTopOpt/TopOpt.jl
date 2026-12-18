@@ -8,7 +8,7 @@ toc: true
 [Reliability-based topology optimization](https://link.springer.com/article/10.1007/s00158-010-0518-6)
 (RBTO) searches for an optimal design while accounting for uncertainty in the
 problem, such as random material properties. This tutorial follows the classic
-RBTO benchmark structure (see [ValdebenitoSchueller2010](@cite) for a survey,
+RBTO benchmark structure (see [@ValdebenitoSchueller2010] for a survey,
 and the compliance-limit-state cantilever benchmark from the RBTO literature):
 the Young's modulus of the solid material is treated as a log-normally
 distributed random variable (10% coefficient of variation), and the design must
@@ -21,8 +21,9 @@ estimated with the first-order reliability method (FORM, reliability index
 approach, RIA) and verified against a Monte Carlo simulation.
 
 The design is parametrized with two materials — void ($E = 10^{-6}$) and solid
-($E \sim \mathrm{Lognormal}(\mu, \sigma)$) — through a softmax over
-per-cell variables, interpolated with `MaterialInterpolationFun`.
+($E \sim \mathrm{Lognormal}(\mu, \sigma)$) — through a stick-breaking logistic
+map over per-cell variables (`tounit`), interpolated with
+`MaterialInterpolationFun`.
 
 ## Setup
 

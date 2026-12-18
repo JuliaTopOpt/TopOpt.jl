@@ -11,9 +11,10 @@ and adding material where it's most effective. Unlike SIMP which uses continuous
 densities, BESO works with discrete 0/1 (void/solid) elements, making it
 intuitive and computationally efficient.
 
-This tutorial solves the classic HalfMBB beam problem: a simply-supported beam
-with a central point load. The goal is to minimize compliance (maximize
-stiffness) subject to a 50% volume constraint.
+This tutorial solves the classic HalfMBB beam problem: a half beam with a
+symmetry boundary on the left edge and a point load at the top-left corner.
+The goal is to minimize compliance (maximize stiffness) subject to a 50%
+volume constraint.
 
 ## Setup
 
@@ -42,9 +43,9 @@ We set up a 2D HalfMBB (half Messerschmitt-Bölkow-Blohm) beam — a standard
 benchmark in topology optimization. The problem is defined on a rectilinear grid
 with 160×40 elements. Due to symmetry, we only model half the beam with:
 
-- A roller support on the left edge (vertical displacement fixed)
-- A pin support on the bottom right corner
-- A downward point load at the top center
+- Horizontal displacement fixed on the left edge (symmetry)
+- Vertical displacement fixed at the bottom-right node (roller)
+- A downward point load at the top-left corner
 
 ```{julia}
 #| output: false
@@ -107,7 +108,9 @@ The BESO algorithm iterates:
 3. Filter sensitivities
 4. Remove elements with lowest sensitivity (inefficient material)
 5. Add elements with highest sensitivity (efficient locations)
-6. Check convergence: volume change < tolerance
+6. Check convergence: relative change between the older and newer halves of
+   the internal moving-average objective window (`obj_trace`, length `k = 10`
+   by default) is below `tol` and the target volume is met
 
 ```{julia}
 #| output: true
@@ -115,8 +118,10 @@ x0 = ones(length(solver.vars))  # start from fully solid design
 result = beso(x0)
 ```
 
-The result contains the final topology (0/1 vector), objective value, and
-convergence history. BESO typically converges in 50-100 iterations for this
+The returned `BESOResult` has fields `topology`, `objval`, `change`,
+`converged`, and `fevals` (no full history array). The algorithm stores only a
+short sliding window of recent objective values internally (`obj_trace`) to
+compute `change`. BESO typically converges in 50-100 iterations for this
 problem size.
 
 ## Visualize the result

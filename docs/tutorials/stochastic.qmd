@@ -150,9 +150,11 @@ gradient consistent during an optimization.
 
 Passing `sample_method=:hadamard` replaces the random probes with deterministic
 orthogonal Hadamard columns. The estimator is exact only when `nv` equals the
-number of load scenarios (the Hadamard columns then form a complete orthogonal
-basis); with fewer columns the estimate is biased toward the column span, so
-the constructor rejects `nv < n_scenarios`.
+number of load scenarios and that number is a power of two (the Hadamard
+columns then form a complete square orthogonal basis). Any mismatch, including
+`nv < n_scenarios`, `nv > n_scenarios`, or a non-power-of-two scenario count, is
+rejected by the constructor with an `ArgumentError`; use the default `:hutch`
+sampler for other sizes or probe counts.
 
 ```{julia}
 #| output: true
@@ -353,8 +355,9 @@ display_app(fig3)
 - **Hutchinson** (`:trace`): use for large ensembles where solving every
   scenario is prohibitive. Accuracy improves with `nv`, but so does cost.
 - **Hadamard** (`:trace` with `sample_method=:hadamard`): deterministic and
-  smoother than Hutchinson; `nv` must equal the number of scenarios for an
-  unbiased estimate.
+  smoother than Hutchinson; the constructor requires `nv` to equal the number
+  of load scenarios and that number to be a power of two (and throws an
+  `ArgumentError` otherwise).
 - `BlockComplianceFun` exposes the per-scenario values, so it is the tool for
   statistics beyond the mean (standard deviation, CVaR-style combinations) and
   for the maximum-compliance constraint handled by the augmented Lagrangian

@@ -66,10 +66,10 @@ println("CGMatrixFree vs Direct rel. error: $(norm(mf.u - direct.u) / norm(direc
 ```
 
 The iterative solvers converge to the same displacement field as the direct
-factorization (to the requested tolerance). `CGMatrixFreeSolver` requires
-homogeneous Dirichlet boundary conditions (it throws a descriptive
-`ArgumentError` otherwise) because its matrix-free diagonal does not match
-Ferrite's inhomogeneous-BC diagonal.
+factorization (to the requested tolerance). All three support homogeneous and
+inhomogeneous Dirichlet boundary conditions: the matrix-free solver uses the
+same mean-diagonal value for prescribed DOFs as the assembled path, so
+prescribed DOFs solve to their prescribed values.
 
 ## Preconditioning
 
@@ -132,9 +132,11 @@ println("CGAssembly + custom Jacobi preconditioner matches direct: $(isapprox(cg
 ## Convergence criteria
 
 By default CG uses `DefaultCriteria` (relative residual norm). For stiff
-systems the residual norm can be a poor indicator; `EnergyCriteria` checks the
-relative energy norm instead, and throws a `DomainError` if it encounters a
-non-finite or negative energy (fail-fast).
+systems the residual norm can be a poor indicator; `EnergyCriteria` adds an
+energy-norm stopping test. The solver stops when both the energy test and the
+built-in residual test hold. It throws a `DomainError` if it encounters a
+non-finite or negative energy (fail-fast); an exact zero-energy state returns
+`false`, leaving termination to the residual criterion or `maxiter`.
 
 ```{julia}
 #| output: true
@@ -218,7 +220,7 @@ rel_error < 1e-6 || error("JacobiSolver did not reproduce the direct solution (r
   more than speed.
 - **`CGAssemblySolver`** for larger problems that still fit an assembled sparse
   matrix; add a `DiagonalPreconditioner` (or your own) to cut iteration counts.
-- **`CGMatrixFreeSolver`** when assembling the global matrix is the bottleneck
-  — at the cost of homogeneous-Dirichlet-only support.
+- **`CGMatrixFreeSolver`** when assembling the global matrix is the bottleneck;
+  it supports both homogeneous and inhomogeneous Dirichlet boundary conditions.
 - **`EnergyCriteria`** when the residual norm misjudges convergence on stiff
   systems.

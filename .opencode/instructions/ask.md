@@ -57,6 +57,8 @@ questions about this repository.
 
 ## Memory Bank
 
-This project uses a **Memory Bank** (`memory-bank/`, git-ignored) to preserve
-context across agent sessions. The agent MUST read ALL memory bank files at
-the start of EVERY task. See the root `AGENTS.md` for the full structure.
+This project may use a local, git-ignored **Memory Bank** (`memory-bank/`) to
+preserve context across agent sessions. When `memory-bank/` exists, read ALL
+memory bank files at the start of every task; in fresh clones and worktrees it
+may be absent, in which case rely on the committed instructions and docs. See
+the root `AGENTS.md` for the full structure.

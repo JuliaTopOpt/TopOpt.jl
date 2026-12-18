@@ -7,6 +7,8 @@ project:
 execute:
   freeze: false
 
+bibliography: ../biblio/ref.bib
+
 website:
   title: "TopOpt.jl Tutorials"
   navbar:

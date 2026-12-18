@@ -8,6 +8,9 @@ on:
       - master
     tags: '*'
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -211,7 +214,7 @@ jobs:
           JULIA_PROJECT: ${{ github.workspace }}/docs/tutorials
         run: |
           set -o pipefail
-          quarto render ${{ matrix.tutorial }}.qmd --execute 2>&1 | tee render-${{ matrix.tutorial }}.log
+          quarto render "${{ matrix.tutorial }}.qmd" --execute 2>&1 | tee "render-${{ matrix.tutorial }}.log"
       - name: Upload rendered tutorial
         if: always()
         uses: actions/upload-artifact@v4
@@ -258,11 +261,12 @@ jobs:
           path: docs/build/
           retention-days: 1
 
-  # Assemble final site from docs and tutorials artifacts
+  # Assemble final site only when the docs build and every tutorial succeeded,
+  # so a partial site is never deployed.
   assemble-site:
     name: "assemble: Final site"
     needs: [tutorials, docs-build]
-    if: always() && !cancelled()
+    if: ${{ !cancelled() && needs.docs-build.result == 'success' && needs.tutorials.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -340,6 +344,11 @@ jobs:
     needs: assemble-site
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
       - name: Download final site
@@ -353,6 +362,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: docs/build/
           destination_dir: dev
+          keep_files: true
 
   # Deploy stable docs to GitHub Pages (on tag push)
   deploy-stable:
@@ -360,6 +370,11 @@ jobs:
     needs: assemble-site
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
       - name: Download final site
@@ -373,13 +388,20 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: docs/build/
           destination_dir: stable
+          keep_files: true
 
-  # Deploy PR preview docs to GitHub Pages (on pull_request)
+  # Deploy PR preview docs to GitHub Pages (same-repository pull requests only)
   deploy-preview:
     name: "deploy: PR preview docs"
     needs: assemble-site
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
       - name: Download final site

@@ -17,7 +17,7 @@ This tutorial solves a 3D cantilever beam problem: a beam fixed at one end with 
 
 ## Setup
 
-Load WGLMakie before TopOpt so the Makie extension is available to the tutorial:
+Load TopOpt and then WGLMakie so the Makie-backed extension is available to the tutorial:
 
 ```{julia}
 #| output: false
@@ -137,21 +137,28 @@ println("recorded ", length(history), " designs (one per iteration)")
 println("objective decreased: ", obj(history[1]), " -> ", obj(history[end]))
 ```
 
-The design at any recorded iteration can be visualized or saved with the
-regular tools, e.g. `visualize(problem; topology=history[10])` or
-`save_mesh("step_10", problem, history[10], solver.vars)`.
+The objective and constraint analyze the filtered physical density, so display
+and export that field rather than the raw design variables:
+`topo10 = filter(PseudoDensities(history[10])).x`,
+`visualize(problem; topology=topo10)`, and
+`save_mesh("step_10", problem, topo10)`.
 
 ## Visualize the result
 
 ```{julia}
 #| label: fig-simp
 #| fig-cap: "SIMP optimization result: 3D cantilever with 30% volume fraction"
+topo_opt = filter(PseudoDensities(r.minimizer)).x
 app = visualize(
     problem;
     static=true,
-    topology=r.minimizer,
+    topology=topo_opt,
 )
 display_app(app)
 ```
 
-The visualization shows the optimized 3D structure — typically an L-shaped or curved truss-like form that efficiently transfers the load from the free end to the fixed support while using only 30% of the material volume. Passing `static=true` to `visualize` returns a `Bonito.App` with a top-right load/support legend and client-side camera controls (Reset, view presets, orthographic toggle, zoom-to-cursor, and the cross-button zoom/pan) — so they keep working in the exported HTML alongside mouse rotate and zoom.
+The visualization shows the filtered physical density used by the objective and
+volume constraint (not the raw design variables): the optimized 3D structure —
+typically an L-shaped or curved truss-like form that efficiently transfers the
+load from the free end to the fixed support while using only 30% of the material
+volume. Passing `static=true` to `visualize` returns a `Bonito.App` with a top-right load/support legend and client-side camera controls (Reset, view presets, orthographic toggle, zoom-to-cursor, and the cross-button zoom/pan) — so they keep working in the exported HTML alongside mouse rotate and zoom.

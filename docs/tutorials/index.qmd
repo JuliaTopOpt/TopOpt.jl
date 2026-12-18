@@ -42,7 +42,7 @@ Penalty ramp (1.0 → 5.0) for improved convergence on cantilever, Half MBB, L-b
 ::: {.tutorial-card}
 [**TOBS: Topological Optimization of Binary Structures**](tobs.html)
 
-Binary (0/1) topology optimization with sequential linearization and Cbc.jl branch-and-cut for 16,000+ variables.
+Binary (0/1) topology optimization with sequential linearization and HiGHS branch-and-cut on a 4,000-variable cantilever.
 :::
 
 ::: {.tutorial-card}
@@ -120,6 +120,12 @@ Semidefinite programming (SDP) constraints for stability via NonconvexSemidefini
 
 Mean and standard-deviation compliance objectives over random load scenarios, exact and randomized (Hutchinson/Hadamard/SVD) trace estimators, and a maximum-compliance-constrained problem solved with the augmented Lagrangian method.
 :::
+
+::: {.tutorial-card}
+[**Reliability-based Topology Optimization (RBTO)**](rbto.html)
+
+First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a compliance limit state, with a reliability-constrained minimum-volume design.
+:::
 :::
 
 ## Advanced parametrization
@@ -128,7 +134,7 @@ Mean and standard-deviation compliance objectives over random load scenarios, ex
 ::: {.tutorial-card}
 [**Multi-Material Optimization**](multimaterial.html)
 
-Softmax parametrization for distributing 3+ candidate materials with mass constraints and `MaterialInterpolationFun`.
+Stick-breaking logistic parametrization for distributing 3+ candidate materials with mass constraints and `MaterialInterpolationFun`.
 :::
 
 ::: {.tutorial-card}
@@ -176,27 +182,15 @@ Axial stress computation with `TrussStressFun` and a fully-stressed design on th
 
 ::: {.tutorial-grid}
 ::: {.tutorial-card}
-[**Iterative and Matrix-Free Solvers**](iterative_solvers.html)
+[**Iterative, Matrix-Free, and Custom Solvers**](iterative_solvers.html)
 
-DirectSolver vs CGAssemblySolver vs CGMatrixFreeSolver on a 3D problem, with preconditioning and convergence criteria.
+DirectSolver vs CGAssemblySolver vs CGMatrixFreeSolver on a 3D problem, with preconditioning, convergence criteria, a custom linear solver, and a from-scratch Jacobi preconditioner.
 :::
 
 ::: {.tutorial-card}
-[**Custom Linear Solver and Preconditioner**](iterative_solvers.html)
+[**Importing INP Files and Exporting VTK Meshes**](io_workflows.html)
 
-Define your own linear solver (subtyping AbstractLinearSolver) and a from-scratch Jacobi preconditioner that plugs into the FEASolver interface.
-:::
-
-::: {.tutorial-card}
-[**Importing Abaqus INP Files**](io_workflows.html)
-
-Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness and optimize it directly.
-:::
-
-::: {.tutorial-card}
-[**Exporting VTK Meshes**](io_workflows.html)
-
-Write optimized designs (and heat-conduction temperature fields) as .vtu files for ParaView and other post-processors.
+Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, and export designs (and heat-conduction temperature fields) as .vtu files for ParaView.
 :::
 :::
 

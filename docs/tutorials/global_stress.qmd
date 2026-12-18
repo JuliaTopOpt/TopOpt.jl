@@ -403,7 +403,7 @@ display_app(fig)
 - **Point loads and supports** are singular stress sources; distribute them
   (`load_width` here) or exclude their vicinity from the aggregation.
 - Deeper discussion of the theory and the failure modes of the naive
-  formulation: see `STRESS_CONSTRAINED_TO.md` in the repository root.
+  formulation: see [`STRESS_CONSTRAINED_TO.md`](https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/STRESS_CONSTRAINED_TO.md).
 
 ## Hyper-parameter guide
 

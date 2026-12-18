@@ -22,7 +22,7 @@ using TopOpt
 ## 2D and 3D Point Load Cantilever
 
 The point load cantilever is a standard benchmark: a beam fixed at one end
-with a point load at the free end.
+with a point load at the midpoint of the free end (mid-depth in 3D).
 
 ```{julia}
 #| output: false
@@ -52,8 +52,8 @@ problem_3d = PointLoadCantilever(nels_3d, elsizes_3d, E, ν, f; celltype=:Linear
 
 ## 2D and 3D Half MBB Beam
 
-The Half MBB (Messerschmitt–Bölkow–Blohm) beam is a simply-supported beam
-with a central point load. Only half the beam is modeled (symmetry):
+The Half MBB (Messerschmitt–Bölkow–Blohm) beam is a half beam with a symmetry
+boundary on the left edge and a point load at the top-left corner:
 
 ```{julia}
 #| output: false
@@ -64,11 +64,12 @@ problem = HalfMBB(nels, elsizes, E, ν, f; celltype=:Quadratic)
 
 Boundary conditions:
 
-- **Left edge**: roller support (vertical displacement fixed)
-- **Bottom right**: pin support (both DOFs fixed)
-- **Top center**: downward point load
+- **Left edge**: horizontal displacement component fixed (symmetry)
+- **Bottom-right node**: vertical displacement component fixed (roller)
+- **Top-left corner**: downward point load
 
-The 3D variant uses 3-tuples for `nels` and `elsizes`.
+The 3D variant uses 3-tuples for `nels` and `elsizes`; its point load is
+applied at mid-depth of the top-left edge.
 
 ## 2D L-Beam Problem
 
@@ -116,17 +117,19 @@ The tie-beam has distributed loading on specified elements:
 problem = TieBeam(; celltype=:Quadratic)
 ```
 
-- Fixed supports at both ends
-- Distributed downward load on specified elements
+- Fixed support (both displacement components) on the left edge only
+  (`leftfixed`)
+- Distributed face pressures on the `rightload` and `bottomload` facesets
 - 2D only
 
 ## Reading INP (Abaqus) Files
 
-For complex geometries, import from `.inp` (Abaqus) files:
+For complex geometries, import from `.inp` (Abaqus) files. The bundled
+`triangle.inp` is a 2D cantilever mesh of linear `CPS3` triangular elements:
 
 ```{julia}
-#| eval: false
-filename = joinpath(@__DIR__, "problem.inp")
+#| output: false
+filename = joinpath(@__DIR__, "triangle.inp")
 problem = InpStiffness(filename)
 ```
 

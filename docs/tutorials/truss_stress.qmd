@@ -7,7 +7,7 @@ toc: true
 
 This tutorial demonstrates stress-constrained truss optimization on the classic
 10-bar truss benchmark (Haftka & Gürdal). We first compute the axial stress in
-every member with [`TrussStressFun`](../reference/), then optimize twice:
+every member with [`TrussStressFun`](../reference/Functions.html), then optimize twice:
 
 - **Compliance-only**: minimize compliance under a volume-fraction constraint.
 - **Fully-stressed design (FSD)**: minimize the volume subject to a limit on
@@ -45,9 +45,10 @@ display_app(app) = display(app)
 
 ## Define the 10-bar truss
 
-The 10-bar truss has 6 nodes and 10 members: two bottom-edge nodes loaded
-downward, the bottom-left corner pinned, and the bottom-right corner on a
-roller. Each member's design variable scales its cross-sectional area.
+The 10-bar truss has 6 nodes and 10 members arranged in two cross-braced bays.
+Both left-edge nodes (1 and 6) are pinned, and downward unit loads are applied
+at the two bottom-edge nodes 2 and 3. Each member's design variable scales its
+cross-sectional area.
 
 ```{julia}
 #| output: false
@@ -56,22 +57,23 @@ node_points = Dict(
     4 => SVector(720.0, 360.0), 5 => SVector(360.0, 360.0), 6 => SVector(0.0, 360.0),
 )
 elements = Dict(
-    1 => (5, 3), 2 => (1, 3), 3 => (4, 1), 4 => (5, 4), 5 => (3, 2),
-    6 => (1, 2), 7 => (4, 2), 8 => (3, 4), 9 => (2, 5), 10 => (1, 5),
+    1 => (6, 5), 2 => (4, 5), 3 => (1, 2), 4 => (2, 3), 5 => (2, 5),
+    6 => (3, 4), 7 => (1, 5), 8 => (6, 2), 9 => (2, 4), 10 => (5, 3),
 )
 mats = TrussFEAMaterial(1.0, 0.3)
 crosssecs = TrussFEACrossSec(1.0)
-fixities = Dict(1 => SVector(true, true), 3 => SVector(false, true))
-loads = Dict(2 => SVector(0.0, -1.0), 4 => SVector(0.0, -1.0))
+fixities = Dict(1 => SVector(true, true), 6 => SVector(true, true))
+loads = Dict(2 => SVector(0.0, -1.0), 3 => SVector(0.0, -1.0))
 problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 ncells = length(elements)
 ```
 
 ## Compute the member stresses
 
-[`TrussStressFun`](../reference/) computes the axial stress in each member from
-the nodal displacements and the penalized design. Compressive stress is
-negative, tensile stress is positive. We solve the full design first:
+[`TrussStressFun`](../reference/Functions.html) computes the axial stress in each
+member from the solved nodal displacements and member stiffness for the current
+design. Compressive stress is negative, tensile stress is positive. We solve the
+full design first:
 
 ```{julia}
 #| output: false

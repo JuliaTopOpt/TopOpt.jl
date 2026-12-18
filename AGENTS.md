@@ -1,10 +1,12 @@
 # AGENTS.md
 
 This file provides general meta instructions for agents working with code in
-this repository. Detailed project description (architecture, module structure,
-build/test commands, dependencies, usage examples) lives in the **Memory Bank**
-(`memory-bank/`, git-ignored) — read those files for project specifics and keep
-them up to date as the project evolves.
+this repository. A detailed project description (architecture, module structure,
+build/test commands, dependencies, usage examples) may live in a local,
+git-ignored **Memory Bank** (`memory-bank/`); when that directory exists, read
+those files for project specifics and keep them up to date as the project
+evolves. Fresh clones and worktrees may not contain `memory-bank/`; in that case
+rely on `AGENTS.md`, `.opencode/instructions/`, and the repository docs.
 
 ## Topic-specific guidance
 
@@ -44,11 +46,14 @@ action is trivial (e.g., reading a single file, a quick grep).
 
 ## Memory Bank
 
-This project uses a **Memory Bank** to preserve context across agent sessions,
-because an agent's memory resets completely between sessions. After each reset,
-the agent relies ENTIRELY on the Memory Bank to understand the project and
-continue work effectively. The agent MUST read ALL memory bank files at the
-start of EVERY task — this is not optional.
+This project may use a local **Memory Bank** to preserve context across agent
+sessions, because an agent's memory resets completely between sessions. The
+`memory-bank/` directory is git-ignored and local-only: it is present in some
+checkouts but absent in fresh clones and worktrees. When `memory-bank/` exists,
+read ALL memory bank files at the start of every task. When it does not exist,
+proceed using the committed instructions and repository documentation rather
+than blocking; create a local `memory-bank/` only if you need to record
+session context. Do not commit `memory-bank/`.
 
 ### Memory Bank Structure
 
@@ -74,15 +79,15 @@ or deployment procedures.
 
 ### Memory Bank Updates
 
-Memory Bank updates occur when:
+When a local `memory-bank/` directory is in use, update it when:
 1. Discovering new project patterns.
 2. After implementing significant changes.
 3. When the user requests with **update memory bank** (MUST review ALL files).
 4. When context needs clarification.
 
-After every memory reset, the agent begins completely fresh. The Memory Bank
-is the only link to previous work. It must be maintained with precision and
-clarity, because the agent's effectiveness depends entirely on its accuracy.
+After every memory reset, the agent begins completely fresh; a local Memory
+Bank is the link to previous work in that checkout. Keep it accurate when it is
+present.
 
 ## Julia development
 

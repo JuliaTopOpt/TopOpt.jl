@@ -15,7 +15,8 @@ code in this repository.
     — architecture guidance
   - [`.opencode/instructions/ask.md`](.opencode/instructions/ask.md) —
     explanation guidance
-- **Project description**: the detailed project specifics (architecture, module
-  structure, build/test commands, dependencies, usage examples) live in the
-  **Memory Bank** at [`memory-bank/`](memory-bank/) (git-ignored, kept up to
-  date). Read those files for project context.
+- **Project description**: detailed project specifics (architecture, module
+  structure, build/test commands, dependencies, usage examples) may live in a
+  local, git-ignored **Memory Bank** at `memory-bank/`. Read those files when
+  the directory exists; fresh clones and worktrees may not contain it, so fall
+  back to the committed instructions and repository documentation in that case.
