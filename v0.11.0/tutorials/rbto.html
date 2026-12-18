@@ -61,7 +61,26 @@ div.sourceCode
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
-</style>
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
 
 
 <script src="site_libs/quarto-nav/quarto-nav.js"></script>
@@ -80,7 +99,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-71acb1824fb52201466f499bea3ce7e1.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -222,10 +241,10 @@ window.Quarto = {
 
 <section id="description" class="level2">
 <h2 class="anchored" data-anchor-id="description">Description</h2>
-<p><a href="https://link.springer.com/article/10.1007/s00158-010-0518-6">Reliability-based topology optimization</a> (RBTO) searches for an optimal design while accounting for uncertainty in the problem, such as random material properties. This tutorial follows the classic RBTO benchmark structure (see <a href="@cite">ValdebenitoSchueller2010</a> for a survey, and the compliance-limit-state cantilever benchmark from the RBTO literature): the Young’s modulus of the solid material is treated as a log-normally distributed random variable (10% coefficient of variation), and the design must satisfy a <strong>reliability constraint</strong> on the compliance</p>
+<p><a href="https://link.springer.com/article/10.1007/s00158-010-0518-6">Reliability-based topology optimization</a> (RBTO) searches for an optimal design while accounting for uncertainty in the problem, such as random material properties. This tutorial follows the classic RBTO benchmark structure (see <span class="citation" data-cites="ValdebenitoSchueller2010">(<a href="#ref-ValdebenitoSchueller2010" role="doc-biblioref">Valdebenito and Schuëller 2010</a>)</span> for a survey, and the compliance-limit-state cantilever benchmark from the RBTO literature): the Young’s modulus of the solid material is treated as a log-normally distributed random variable (10% coefficient of variation), and the design must satisfy a <strong>reliability constraint</strong> on the compliance</p>
 <p><span class="math display">\[P\left(C(\rho, E) \ge C_{\rm lim}\right) \le \Phi(-\beta_t),\]</span></p>
 <p>with target reliability index <span class="math inline">\(\beta_t = 3\)</span>. The failure probability is estimated with the first-order reliability method (FORM, reliability index approach, RIA) and verified against a Monte Carlo simulation.</p>
-<p>The design is parametrized with two materials — void (<span class="math inline">\(E = 10^{-6}\)</span>) and solid (<span class="math inline">\(E \sim \mathrm{Lognormal}(\mu, \sigma)\)</span>) — through a softmax over per-cell variables, interpolated with <code>MaterialInterpolationFun</code>.</p>
+<p>The design is parametrized with two materials — void (<span class="math inline">\(E = 10^{-6}\)</span>) and solid (<span class="math inline">\(E \sim \mathrm{Lognormal}(\mu, \sigma)\)</span>) — through a stick-breaking logistic map over per-cell variables (<code>tounit</code>), interpolated with <code>MaterialInterpolationFun</code>.</p>
 </section>
 <section id="setup" class="level2">
 <h2 class="anchored" data-anchor-id="setup">Setup</h2>
@@ -1209,9 +1228,14 @@ FORM beta = 3.015  (difference 0.01)</code></pre>
 </ul>
 
 
+
 </section>
 
-</main> <!-- /main -->
+<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-ValdebenitoSchueller2010" class="csl-entry" role="listitem">
+Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches for Reliability-Based Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 42 (5): 645–63. <a href="https://doi.org/10.1007/s00158-010-0518-6">https://doi.org/10.1007/s00158-010-0518-6</a>.
+</div>
+</div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     const icon = "";
