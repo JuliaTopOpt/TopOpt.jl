@@ -18,6 +18,8 @@ mutable struct VolumeFun{
     grad::Tg
     total_volume::T
     fraction::Bool
+    grad_fraction::Bool
+    grad_total::T
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::VolumeFun)
     return println(io, "TopOpt volume (fraction) function")
@@ -56,13 +58,35 @@ end
 function VolumeFun(solver::AbstractFEASolver; fraction=true)
     T = eltype(solver.vars)
     cellvolumes = solver.elementinfo.cellvolumes
-    # Gradient for all elements (full density vector)
     grad = copy(cellvolumes)
     total_volume = sum(cellvolumes)
     if fraction
         grad ./= total_volume
     end
-    return VolumeFun(solver, cellvolumes, grad, total_volume, fraction)
+    return VolumeFun(
+        solver, cellvolumes, grad, total_volume, fraction, fraction, total_volume
+    )
+end
+
+function _refresh_volume_grad!(v::VolumeFun)
+    if v.grad_fraction != v.fraction || v.grad_total != v.total_volume
+        if v.fraction
+            v.total_volume > zero(v.total_volume) || throw(
+                ArgumentError(
+                    "VolumeFun: total_volume must be positive for volume fraction, got $(v.total_volume).",
+                ),
+            )
+            inv_total = inv(v.total_volume)
+            for i in eachindex(v.grad, v.cellvolumes)
+                v.grad[i] = v.cellvolumes[i] * inv_total
+            end
+        else
+            copyto!(v.grad, v.cellvolumes)
+        end
+        v.grad_fraction = v.fraction
+        v.grad_total = v.total_volume
+    end
+    return v.grad
 end
 
 function (v::VolumeFun{T})(x::PseudoDensities) where {T}
@@ -73,22 +97,35 @@ function (v::VolumeFun{T})(x::PseudoDensities) where {T}
                 "VolumeFun: total_volume must be positive for volume fraction, got $(v.total_volume).",
             ),
         )
-        w = v.cellvolumes ./ v.total_volume
+        _refresh_volume_grad!(v)
+        return vol / v.total_volume
     else
-        w = v.cellvolumes
+        _refresh_volume_grad!(v)
+        return vol
     end
-    copyto!(v.grad, w)
-    return v.fraction ? vol / v.total_volume : vol
 end
 
 function ChainRulesCore.rrule(vol::VolumeFun, x::PseudoDensities)
     y = vol(x)
-    grad = copy(vol.grad)
+    cellvolumes = vol.cellvolumes
+    total_volume = vol.total_volume
+    fraction = vol.fraction
     return y,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
-        return (NoTangent(), Tangent{typeof(x)}(; x=Δ * grad))
+        if fraction
+            total_volume > zero(total_volume) || throw(
+                ArgumentError(
+                    "VolumeFun: total_volume must be positive for volume fraction, got $(total_volume).",
+                ),
+            )
+            scale = Δ / total_volume
+            grad = scale .* cellvolumes
+        else
+            grad = Δ .* cellvolumes
+        end
+        return (NoTangent(), Tangent{typeof(x)}(; x=grad))
     end
 end
 

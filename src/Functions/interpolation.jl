@@ -62,8 +62,10 @@ struct MaterialInterpolationFun{T,P}
 end
 function (f::MaterialInterpolationFun)(x::PseudoDensities)
     assert_eq(size(x.x, 2), length(f.Es))
-    y = map(f.penalty, x.x) * f.Es
-    return PseudoDensities(y)
+    vals = map(axes(x.x, 1)) do i
+        return sum(f.penalty(x.x[i, j]) * f.Es[j] for j in axes(x.x, 2))
+    end
+    return PseudoDensities(vals)
 end
 function (f::MaterialInterpolationFun)(x::MultiMaterialVariablesFun)
     assert_eq(size(x.x, 2), length(f.Es) - 1)
@@ -83,50 +85,123 @@ can be passed to `MaterialInterpolationFun`.
 """
 tounit(x::MultiMaterialVariablesFun) = PseudoDensities(tounit(x.x))
 
+function _tounit_row!(y, yrow, x, xrow, n::Int, ::Type{T}) where {T}
+    stick = one(T)
+    col_axes = axes(x, 2)
+    for (j, col) in enumerate(col_axes)
+        z = logistic(x[xrow, col] - log(convert(T, n - j)))
+        y[yrow, j] = convert(T, z * stick)
+        stick *= one(T) - z
+    end
+    y[yrow, n] = convert(T, stick)
+    return y
+end
+
 function tounit(x::AbstractVector)
     n = length(x) + 1
-    T = eltype(x)
+    T = float(eltype(x))
     stick = one(T)
     y = Vector{T}(undef, n)
     for (i, xi) in enumerate(x)
-        z = logistic(xi - log(n - i))
-        y[i] = z * stick
-        stick *= 1 - z
+        z = logistic(xi - log(convert(T, n - i)))
+        y[i] = convert(T, z * stick)
+        stick *= one(T) - z
     end
-    y[end] = stick
+    y[end] = convert(T, stick)
     return y
 end
 function tounit(x::AbstractMatrix)
     m, r = size(x)
-    T = eltype(x)
-    y = Matrix{T}(undef, m, r + 1)
-    for (row, i) in enumerate(axes(x, 1))
-        y[row, :] .= tounit(view(x, i, :))
+    T = float(eltype(x))
+    n = r + 1
+    y = similar(x, T, (axes(x, 1), Base.OneTo(n)))
+    for row in axes(x, 1)
+        _tounit_row!(y, row, x, row, n, T)
     end
     return y
 end
+
+function _tounit_cached!(x, z, s, n::Int, ::Type{T}) where {T}
+    m = n - 1
+    stick = one(T)
+    s[1] = stick
+    for i in 1:m
+        zi = logistic(x[i] - log(convert(T, n - i)))
+        z[i] = convert(T, zi)
+        stick *= one(T) - zi
+        s[i + 1] = convert(T, stick)
+    end
+    return z, s
+end
+
+function _tounit_backward!(g, Δ, z, s)
+    m = length(z)
+    T = promote_type(eltype(g), eltype(Δ), eltype(z), eltype(s))
+    λ_s_next = convert(T, Δ[m + 1])
+    for i in m:-1:1
+        zi = convert(T, z[i])
+        Δi = convert(T, Δ[i])
+        λ_s_i = Δi * zi + λ_s_next * (one(T) - zi)
+        λ_z_i = convert(T, s[i]) * (Δi - λ_s_next)
+        q = zi * (one(T) - zi)
+        g[i] = q * λ_z_i
+        λ_s_next = λ_s_i
+    end
+    return g
+end
+
 function ChainRulesCore.rrule(::typeof(tounit), x::AbstractVector)
     y = tounit(x)
+    n = length(y)
+    T = eltype(y)
+    m = n - 1
     return y,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
-        xv = collect(x)
-        return (NoTangent(), ForwardDiff.jacobian(tounit, xv)' * collect(Δ))
+        z = Vector{T}(undef, m)
+        s = Vector{T}(undef, m + 1)
+        _tounit_cached!(x, z, s, n, T)
+        Tout = promote_type(T, eltype(Δ))
+        g = Vector{Tout}(undef, m)
+        _tounit_backward!(g, Δ, z, s)
+        return (NoTangent(), g)
     end
 end
 function ChainRulesCore.rrule(::typeof(tounit), x::AbstractMatrix)
     y = tounit(x)
+    m, r = size(x)
+    n = r + 1
+    T = eltype(y)
     return y,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
-        T = promote_type(eltype(x), eltype(Δ))
-        grad = Matrix{T}(undef, size(x))
-        for (row, i) in enumerate(axes(x, 1))
-            xrow = collect(view(x, i, :))
-            J = ForwardDiff.jacobian(tounit, xrow)
-            grad[row, :] .= J' * collect(view(Δ, i, :))
+        Tout = promote_type(T, eltype(Δ))
+        grad = similar(x, Tout)
+        z = Vector{T}(undef, r)
+        s = Vector{T}(undef, n)
+        x_cols = axes(x, 2)
+        Δ_cols = axes(Δ, 2)
+        for row in axes(x, 1)
+            stick = one(T)
+            s[1] = stick
+            for (i, col) in enumerate(x_cols)
+                zi = logistic(x[row, col] - log(convert(T, n - i)))
+                z[i] = convert(T, zi)
+                stick *= one(T) - zi
+                s[i + 1] = convert(T, stick)
+            end
+            λ_s_next = convert(Tout, Δ[row, Δ_cols[n]])
+            for i in r:-1:1
+                zi = convert(Tout, z[i])
+                Δi = convert(Tout, Δ[row, Δ_cols[i]])
+                λ_s_i = Δi * zi + λ_s_next * (one(Tout) - zi)
+                λ_z_i = convert(Tout, s[i]) * (Δi - λ_s_next)
+                q = zi * (one(Tout) - zi)
+                grad[row, x_cols[i]] = q * λ_z_i
+                λ_s_next = λ_s_i
+            end
         end
         return (NoTangent(), grad)
     end

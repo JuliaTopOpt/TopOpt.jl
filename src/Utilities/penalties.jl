@@ -47,11 +47,31 @@ end
     SinhPenaltyFun(p)
 
 Hyperbolic-sine penalty: `sinh(p*x) / sinh(p)`. An alternative smooth penalty.
+The constant `1 / sinh(p)` is cached and updated whenever `p` is assigned.
 """
 mutable struct SinhPenaltyFun{T} <: AbstractCPUPenalty{T}
     p::T
+    inv_sinh_p::T
+    function SinhPenaltyFun{T}(p) where {T}
+        pt = convert(T, p)
+        iszero(pt) && throw(ArgumentError("SinhPenaltyFun: p must be nonzero, got $p."))
+        return new{T}(pt, inv(sinh(pt)))
+    end
 end
-(R::SinhPenaltyFun)(x::Real) = sinh(R.p * x) / sinh(R.p)
+SinhPenaltyFun(p::Real) = SinhPenaltyFun{typeof(float(p))}(p)
+function Base.setproperty!(R::SinhPenaltyFun{T}, f::Symbol, v) where {T}
+    if f === :p
+        pt = convert(T, v)
+        setfield!(R, :p, pt)
+        setfield!(R, :inv_sinh_p, inv(sinh(pt)))
+    elseif f === :inv_sinh_p
+        setfield!(R, :inv_sinh_p, convert(T, v))
+    else
+        throw(ArgumentError("SinhPenaltyFun has no settable field $f."))
+    end
+    return v
+end
+(R::SinhPenaltyFun)(x::Real) = sinh(R.p * x) * R.inv_sinh_p
 
 """
     ProjectedPenaltyFun(penalty, proj)
@@ -78,22 +98,60 @@ end
     HeavisideProjectionFun(β)
 
 Heaviside projection with steepness `β`. Larger `β` produces sharper 0/1
-transitions. `y = 1 - exp(-β*x) + x*exp(-β)`.
+transitions. `y = 1 - exp(-β*x) + x*exp(-β)`. The constant `exp(-β)` is cached
+and updated whenever `β` is assigned.
 """
 mutable struct HeavisideProjectionFun{T} <: AbstractProjection
     β::T
+    e::T
+    function HeavisideProjectionFun{T}(β) where {T}
+        bt = convert(T, β)
+        return new{T}(bt, exp(-bt))
+    end
 end
-@inline (P::HeavisideProjectionFun)(x::Real) = 1 - exp(-P.β * x) + x * exp(-P.β)
+HeavisideProjectionFun(β::Real) = HeavisideProjectionFun{typeof(float(β))}(β)
+function Base.setproperty!(P::HeavisideProjectionFun{T}, f::Symbol, v) where {T}
+    if f === :β
+        bt = convert(T, v)
+        setfield!(P, :β, bt)
+        setfield!(P, :e, exp(-bt))
+    elseif f === :e
+        setfield!(P, :e, convert(T, v))
+    else
+        throw(ArgumentError("HeavisideProjectionFun has no settable field $f."))
+    end
+    return v
+end
+@inline (P::HeavisideProjectionFun)(x::Real) = 1 - exp(-P.β * x) + x * P.e
 
 """
     SigmoidProjectionFun(β)
 
 Sigmoid projection with steepness `β`. `y = 1 / (1 + exp((β+1)*(-x+0.5)))`.
+The slope `β + 1` is cached and updated whenever `β` is assigned.
 """
 mutable struct SigmoidProjectionFun{T} <: AbstractProjection
     β::T
+    slope::T
+    function SigmoidProjectionFun{T}(β) where {T}
+        bt = convert(T, β)
+        return new{T}(bt, bt + one(T))
+    end
 end
-@inline (P::SigmoidProjectionFun)(x::Real) = 1 / (1 + exp((P.β + 1) * (-x + 0.5)))
+SigmoidProjectionFun(β::Real) = SigmoidProjectionFun{typeof(float(β))}(β)
+function Base.setproperty!(P::SigmoidProjectionFun{T}, f::Symbol, v) where {T}
+    if f === :β
+        bt = convert(T, v)
+        setfield!(P, :β, bt)
+        setfield!(P, :slope, bt + one(T))
+    elseif f === :slope
+        setfield!(P, :slope, convert(T, v))
+    else
+        throw(ArgumentError("SigmoidProjectionFun has no settable field $f."))
+    end
+    return v
+end
+@inline (P::SigmoidProjectionFun)(x::Real) = 1 / (1 + exp(P.slope * (-x + 0.5)))
 
 import Base: copy
 copy(p::TP) where {TP<:AbstractPenalty} = TP(p.p)
@@ -114,29 +172,135 @@ end
 
 _penalty_scalar_type(::AbstractPenalty{T}) where {T} = T
 
+function _penalty_value_and_derivative(P::PowerPenaltyFun, x::Real)
+    T = promote_type(typeof(float(x)), _penalty_scalar_type(P))
+    xt = convert(T, x)
+    pt = convert(T, P.p)
+    val = xt^pt
+    deriv = pt * xt^(pt - one(T))
+    return val, deriv
+end
+
+function _penalty_value_and_derivative(P::RationalPenaltyFun, x::Real)
+    T = promote_type(typeof(float(x)), _penalty_scalar_type(P))
+    xt = convert(T, x)
+    pt = convert(T, P.p)
+    d = one(T) + pt * (one(T) - xt)
+    return xt / d, (one(T) + pt) / (d * d)
+end
+
+function _penalty_value_and_derivative(P::SinhPenaltyFun, x::Real)
+    T = promote_type(typeof(float(x)), _penalty_scalar_type(P))
+    xt = convert(T, x)
+    pt = convert(T, P.p)
+    inv_sinh = convert(T, P.inv_sinh_p)
+    return sinh(pt * xt) * inv_sinh, pt * cosh(pt * xt) * inv_sinh
+end
+
+function _projection_value_and_derivative(P::HeavisideProjectionFun, x::Real)
+    T = promote_type(typeof(float(x)), typeof(P.β), typeof(P.e))
+    xt = convert(T, x)
+    bt = convert(T, P.β)
+    e = convert(T, P.e)
+    emx = exp(-bt * xt)
+    return one(T) - emx + xt * e, bt * emx + e
+end
+
+function _projection_value_and_derivative(P::SigmoidProjectionFun, x::Real)
+    T = promote_type(typeof(float(x)), typeof(P.β), typeof(P.slope))
+    xt = convert(T, x)
+    s = convert(T, P.slope)
+    z = one(T) / (one(T) + exp(s * (convert(T, 0.5) - xt)))
+    return z, s * z * (one(T) - z)
+end
+
+function _penalty_value_and_derivative(P::ProjectedPenaltyFun, x::Real)
+    y, dy = _projection_value_and_derivative(P.proj, x)
+    v, dv = _penalty_value_and_derivative(P.penalty, y)
+    return v, dv * dy
+end
+
+function _penalty_value_and_derivative(P::AbstractPenalty, x::Real)
+    T = promote_type(typeof(float(x)), _penalty_scalar_type(P))
+    xt = convert(T, x)
+    d = ForwardDiff.Dual{T}(xt, one(T))
+    y = P(d)
+    if y isa ForwardDiff.Dual
+        return y.value, y.partials[1]
+    end
+    return convert(T, y), zero(T)
+end
+
+function _projection_value_and_derivative(P::AbstractProjection, x::Real)
+    T = typeof(float(x))
+    xt = convert(T, x)
+    d = ForwardDiff.Dual{T}(xt, one(T))
+    y = P(d)
+    if y isa ForwardDiff.Dual
+        return y.value, y.partials[1]
+    end
+    return convert(T, y), zero(T)
+end
+
 function get_ρ(x_e::Real, penalty::AbstractPenalty, xmin::Real)
     T = promote_type(typeof(float(x_e)), typeof(float(xmin)), _penalty_scalar_type(penalty))
     xe = convert(T, x_e)
     xm = convert(T, xmin)
-    if PENALTY_BEFORE_INTERPOLATION
-        return density(penalty(xe), xm)
+    val = if PENALTY_BEFORE_INTERPOLATION
+        density(penalty(xe), xm)
     else
-        return penalty(density(xe, xm))
+        penalty(density(xe, xm))
     end
+    return convert(T, val)
 end
 
 function get_ρ_dρ(x_e::Real, penalty::AbstractPenalty, xmin::Real)
     T = promote_type(typeof(float(x_e)), typeof(float(xmin)), _penalty_scalar_type(penalty))
     xe = convert(T, x_e)
     xm = convert(T, xmin)
-    d = ForwardDiff.Dual{T}(xe, one(T))
-    p = if PENALTY_BEFORE_INTERPOLATION
-        density(penalty(d), xm)
+    if PENALTY_BEFORE_INTERPOLATION
+        val, dval = _penalty_value_and_derivative(penalty, xe)
+        ρ = density(val, xm)
+        dρ = (one(T) - xm) * dval
+        return convert(T, ρ), convert(T, dρ)
     else
-        penalty(density(d, xm))
+        d = density(xe, xm)
+        val, dval = _penalty_value_and_derivative(penalty, d)
+        dρ = (one(T) - xm) * dval
+        return convert(T, val), convert(T, dρ)
     end
-    if p isa ForwardDiff.Dual
-        return p.value, p.partials[1]
+end
+
+"""
+    _restore_penalty!(dst, src)
+
+Restore `dst` to the state of `src` in place. Used by pullbacks that must
+return the solver to a forward evaluation's penalty state without replacing the
+solver's penalty object identity.
+"""
+function _restore_fields!(dst, src)
+    typeof(dst) === typeof(src) || throw(
+        ArgumentError(
+            "Cannot restore penalty state of type $(typeof(dst)) from $(typeof(src))."
+        ),
+    )
+    if dst isa ProjectedPenaltyFun
+        _restore_fields!(dst.penalty, src.penalty)
+        _restore_fields!(dst.proj, src.proj)
+    elseif ismutabletype(typeof(dst))
+        for f in fieldnames(typeof(dst))
+            setfield!(dst, f, getfield(src, f))
+        end
+    elseif !isequal(dst, src)
+        throw(
+            ArgumentError(
+                "Cannot restore immutable $(typeof(dst)) state from a different value."
+            ),
+        )
     end
-    return p, zero(T)
+    return dst
+end
+
+function _restore_penalty!(dst::AbstractPenalty, src::AbstractPenalty)
+    return _restore_fields!(dst, src)
 end

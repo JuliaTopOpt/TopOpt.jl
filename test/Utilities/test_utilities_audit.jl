@@ -72,3 +72,41 @@ end
         @test_throws ArgumentError setpenalty!(PowerPenaltyFun(2.0), "bad")
     end
 end
+
+@testset "Utilities audit fixes: cached constants and restore" begin
+    SinhPenaltyFun = TopOpt.SinhPenaltyFun
+    HeavisideProjectionFun = TopOpt.HeavisideProjectionFun
+    SigmoidProjectionFun = TopOpt.SigmoidProjectionFun
+    _restore_penalty! = TopOpt.Utilities._restore_penalty!
+    s = SinhPenaltyFun(3.0)
+    @test s.inv_sinh_p ≈ inv(sinh(3.0))
+    @test s(0.4) ≈ sinh(3.0 * 0.4) / sinh(3.0)
+    s.p = 2.0
+    @test s.inv_sinh_p ≈ inv(sinh(2.0))
+    @test s(0.4) ≈ sinh(2.0 * 0.4) / sinh(2.0)
+    h = HeavisideProjectionFun(5.0)
+    @test h.e ≈ exp(-5.0)
+    @test h(0.3) ≈ 1 - exp(-5.0 * 0.3) + 0.3 * exp(-5.0)
+    h.β = 2.0
+    @test h.e ≈ exp(-2.0)
+    @test h(0.3) ≈ 1 - exp(-2.0 * 0.3) + 0.3 * exp(-2.0)
+    sg = SigmoidProjectionFun(4.0)
+    @test sg.slope == 5.0
+    sg.β = 1.0
+    @test sg.slope == 2.0
+    @test sg(0.25) ≈ 1 / (1 + exp(2.0 * (-0.25 + 0.5)))
+
+    p = PowerPenaltyFun(3.0)
+    snap = copy(p)
+    p.p = 7.0
+    @test _restore_penalty!(p, snap) === p
+    @test p.p == 3.0
+    pp = ProjectedPenaltyFun(PowerPenaltyFun(2.0), HeavisideProjectionFun(5.0))
+    snap_pp = copy(pp)
+    pp.p = 4.0
+    pp.proj.β = 9.0
+    _restore_penalty!(pp, snap_pp)
+    @test pp.p == 2.0
+    @test pp.proj.β == 5.0
+    @test pp.proj.e ≈ exp(-5.0)
+end

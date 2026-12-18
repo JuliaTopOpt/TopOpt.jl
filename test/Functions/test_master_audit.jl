@@ -171,7 +171,8 @@ end
     solver.vars .= 0.8
     solver()
     u_full = DisplacementResult(copy(solver.u))
-    _, pbe = ChainRulesCore.rrule(_element_stress_tensor, est, u_full)
+    ue_local = DisplacementResult(u_full.u[p.metadata.cell_dofs[:, est.cellidx]])
+    _, pbe = ChainRulesCore.rrule(_element_stress_tensor, est, ue_local)
     @test pbe(ChainRulesCore.ZeroTangent())[3] isa ChainRulesCore.AbstractZero
 end
 
@@ -345,4 +346,86 @@ end
     tf = TemperatureFun(ts; maxfevals=1)
     tf(PseudoDensities(ts.vars))
     @test_throws ArgumentError tf(PseudoDensities(ts.vars))
+end
+
+@testset "Master audit follow-up: estimator validation and mutation" begin
+    base = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    F = spzeros(ndofs(base.ch.dh), 3)
+    dofs = vec(TopOpt.TopOptProblems.get_surface_dofs(base))
+    for i in 1:3
+        F[dofs[i], i] = 1.0
+    end
+    ml = MultiLoad(base, F)
+    solver = FEASolver(DirectSolver, ml; xmin=0.01, penalty=PowerPenaltyFun(2.0))
+
+    # User V for :trace is validated by the TraceEstimationMean constructor.
+    @test_throws DimensionMismatch TraceEstimationMean(F, ones(2, 2), true, hadamard!)
+    @test_throws ArgumentError TraceEstimationMean(F, ones(3, 3), true, hadamard!)
+    @test_throws DimensionMismatch MeanComplianceFun(
+        ml, solver; method=:trace, V=ones(2, 2)
+    )
+
+    # Caller V is copied even when resampling is allowed.
+    V = randn(3, 4)
+    mc = MeanComplianceFun(ml, solver; method=:trace, V=V, sample_once=false)
+    V .= -99.0
+    @test !any(==(-99.0), mc.method.V)
+    V2 = randn(3, 4)
+    bc = BlockComplianceFun(ml, solver; method=:approx, V=V2, sample_once=false)
+    V2 .= -99.0
+    @test !any(==(-99.0), bc.method.V)
+
+    # sample_once=false skips the initial probe sample.
+    tem = TraceEstimationMean(F, 4, false, hutch_rand!)
+    @test tem.sample_once == false
+    @test all(iszero, tem.V)
+    de = DiagonalEstimation(F, 4, 2, false, hutch_rand!)
+    @test de.sample_once == false
+    @test all(iszero, de.V)
+end
+
+@testset "Master audit follow-up: TrussStressFun convention" begin
+    nodes, elements, mats, areas, fixities, cases = load_truss_json(
+        joinpath(@__DIR__, "testfile2_compact.json")
+    )
+    ncells = length(elements)
+    truss = TrussProblem(nodes, elements, cases["0"], fixities, mats, areas)
+    solver = FEASolver(DirectSolver, truss; xmin=0.001, penalty=PowerPenaltyFun(3.0))
+    ts = TrussStressFun(solver)
+    # Uniform and nonuniform designs satisfy the finite-difference gradient,
+    # with no direct density term on the unpenalized microscopic stress.
+    fdm = FiniteDifferences
+    for x in (fill(0.8, ncells), [0.3, 0.7, 0.5])
+        w = collect(1.0:ncells)
+        f = z -> sum(ts(PseudoDensities(z)) .* w)
+        @test Zygote.gradient(f, x)[1] ≈ fdm.grad(fdm.central_fdm(5, 1), f, x)[1] rtol =
+            1e-5
+    end
+    # The base stress map is unpenalized: removing the SIMP penalty from the
+    # displacement solve changes only u, not a direct stress factor.
+    u = DisplacementFun(solver)(PseudoDensities(fill(0.8, ncells)))
+    As = TopOpt.TrussTopOptProblems.getA(truss)
+    σ_ref = zeros(ncells)
+    for e in 1:ncells
+        dofs_e = truss.metadata.cell_dofs[:, e]
+        Ke = TopOpt.TopOptProblems.rawmatrix(solver.elementinfo.Kes[e])
+        σ_ref[e] = -(ts.transf_matrices[e] * Ke * u.u[dofs_e])[1] / As[e]
+    end
+    @test ts(PseudoDensities(fill(0.8, ncells))) ≈ σ_ref atol = 1e-12
+end
+
+@testset "Master audit follow-up: TemperatureFun zero cotangent" begin
+    problem = HeatConductionProblem(
+        (4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+    )
+    solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
+    tf = TemperatureFun(solver)
+    x = PseudoDensities(fill(0.6, length(solver.vars)))
+    _, pb = ChainRulesCore.rrule(tf, x)
+    solver.vars .= 0.9
+    vars_before = copy(solver.vars)
+    cots = pb(ChainRulesCore.ZeroTangent())
+    @test cots[1] isa ChainRulesCore.NoTangent
+    @test cots[2] isa ChainRulesCore.AbstractZero
+    @test solver.vars == vars_before
 end

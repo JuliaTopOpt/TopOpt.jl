@@ -11,11 +11,19 @@ struct RaggedArray{TO,TV}
 end
 
 function RaggedArray(vv::Vector{Vector{T}}) where {T}
-    offsets = [1; 1 .+ accumulate(+, collect(length(v) for v in vv))]
+    nrows = length(vv)
+    offsets = Vector{Int}(undef, nrows + 1)
+    offsets[1] = 1
+    for i in 1:nrows
+        offsets[i + 1] = offsets[i] + length(vv[i])
+    end
     values = Vector{T}(undef, offsets[end] - 1)
-    for (i, v) in enumerate(vv)
-        r = offsets[i]:(offsets[i + 1] - 1)
-        values[r] .= v
+    for i in 1:nrows
+        src = vv[i]
+        base = offsets[i] - 1
+        for (k, v) in enumerate(src)
+            values[base + k] = v
+        end
     end
     return RaggedArray(offsets, values)
 end
@@ -69,11 +77,21 @@ end
 Compute the mean of the absolute diagonal entries of `K`.
 """
 function meandiag(K::AbstractMatrix)
+    stored = _stored_meandiag(K)
+    stored === nothing || return convert(eltype(K), abs(stored)) / size(K, 1)
     z = zero(eltype(K))
     for i in axes(K, 1)
         z += abs(K[i, i])
     end
     return z / size(K, 1)
+end
+
+_stored_meandiag(K::Symmetric) = _stored_meandiag(parent(K))
+function _stored_meandiag(K::AbstractMatrix)
+    if hasfield(typeof(K), :meandiag)
+        return getfield(K, :meandiag)
+    end
+    return nothing
 end
 
 """
@@ -133,6 +151,8 @@ for TM in (:(StaticMatrix{m,m,T}), :(Symmetric{T,<:StaticMatrix{m,m,T}}))
     end
 end
 function sumdiag(K::AbstractMatrix)
+    stored = _stored_meandiag(K)
+    stored === nothing || return convert(eltype(K), stored)
     s = zero(eltype(K))
     for i in axes(K, 1)
         s += K[i, i]

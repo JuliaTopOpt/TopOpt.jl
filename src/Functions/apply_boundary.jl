@@ -7,14 +7,49 @@ i, j ∈ ch.prescribed_dofs.
 This function is typically used with the stress stiffness matrix `Kσ`. More info about this can be found at: 
 https://github.com/JuliaTopOpt/TopOpt.jl/wiki/Applying-boundary-conditions-to-the-stress-stiffness-matrix
 """
-function apply_boundary_with_zerodiag!(Kσ, ch)
-    T = eltype(Kσ)
-    Ferrite.apply!(Kσ, T[], ch, true)
-    for i in eachindex(ch.prescribed_dofs)
-        d = ch.prescribed_dofs[i]
-        Kσ[d, d] = zero(T)
+function _base_matrix(K::Symmetric)
+    return K.data
+end
+_base_matrix(K) = K
+
+function _zero_sparse_diagonal_entry!(K::SparseMatrixCSC, d::Integer)
+    col_start = K.colptr[d]
+    col_stop = K.colptr[d + 1] - 1
+    lo = col_start
+    hi = col_stop
+    while lo <= hi
+        mid = (lo + hi) >>> 1
+        r = K.rowval[mid]
+        if r == d
+            K.nzval[mid] = zero(eltype(K))
+            return true
+        elseif r < d
+            lo = mid + 1
+        else
+            hi = mid - 1
+        end
     end
-    return Kσ
+    return false
+end
+
+function _zero_diagonal!(K, ch)
+    base = _base_matrix(K)
+    T = eltype(base)
+    if base isa SparseMatrixCSC
+        for d in ch.prescribed_dofs
+            _zero_sparse_diagonal_entry!(base, d)
+        end
+    else
+        for d in ch.prescribed_dofs
+            base[d, d] = zero(T)
+        end
+    end
+    return K
+end
+
+function apply_boundary_with_zerodiag!(Kσ, ch)
+    Ferrite.apply!(Kσ, ch)
+    return _zero_diagonal!(Kσ, ch)
 end
 
 function ChainRulesCore.rrule(::typeof(apply_boundary_with_zerodiag!), Kσ, ch)
@@ -56,9 +91,9 @@ mean diagonal of the original matrix.
 function apply_boundary_with_meandiag!(
     K::Union{SparseMatrixCSC,Symmetric}, ch::ConstraintHandler
 )
-    # applyzero=true skips add_inhomogeneities! on the empty f vector; Ferrite
-    # 1.x otherwise indexes f in add_inhomogeneities_csc! -> BoundsError.
-    Ferrite.apply!(K, eltype(K)[], ch, true)
+    # Ferrite.apply!(K, ch) is equivalent to the four-argument form with an
+    # empty vector and `applyzero=true`, without allocating the empty vector.
+    Ferrite.apply!(K, ch)
     return K
 end
 
@@ -103,22 +138,60 @@ If i == j and !(i in prescribed_dofs)
     dg/dK1_ii = Delta[i, i] + 
         sum_{i' in prescribed_dofs} Delta[i',i'] * d(meandiag(K1))/dK1_ii
 =#
+function _add_sparse_diagonal_entry!(K::SparseMatrixCSC, d::Integer, val)
+    col_start = K.colptr[d]
+    col_stop = K.colptr[d + 1] - 1
+    lo = col_start
+    hi = col_stop
+    while lo <= hi
+        mid = (lo + hi) >>> 1
+        r = K.rowval[mid]
+        if r == d
+            K.nzval[mid] += val
+            return nothing
+        elseif r < d
+            lo = mid + 1
+        else
+            hi = mid - 1
+        end
+    end
+    K[d, d] = val
+    return nothing
+end
+
+function _add_scaled_diagonal!(K, jac_diag, c)
+    base = _base_matrix(K)
+    if base isa SparseMatrixCSC
+        for i in axes(base, 1)
+            val = c * jac_diag[i]
+            iszero(val) || _add_sparse_diagonal_entry!(base, i, val)
+        end
+    else
+        for i in axes(base, 1)
+            base[i, i] += c * jac_diag[i]
+        end
+    end
+    return K
+end
+
 function ChainRulesCore.rrule(::typeof(apply_boundary_with_meandiag!), K, ch)
     project_to = ChainRulesCore.ProjectTo(K)
-    diagK = diag(K)
-    jac_meandiag = sign.(diagK) / length(diagK)
+    n = size(K, 1)
+    diag_signs = Vector{eltype(K)}(undef, n)
+    for i in 1:n
+        diag_signs[i] = sign(K[i, i]) / n
+    end
     function pullback_fn(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent(), NoTangent()
         Δ_ch_diagsum = zero(eltype(K))
-        for i in eachindex(ch.prescribed_dofs)
-            d = ch.prescribed_dofs[i]
+        for d in ch.prescribed_dofs
             Δ_ch_diagsum += Δ[d, d]
         end
         ΔK = copy(project_to(Δ))
         apply_boundary_with_zerodiag!(ΔK, ch)
-        for i in axes(K, 1)
-            ΔK[i, i] += Δ_ch_diagsum * jac_meandiag[i]
+        if !iszero(Δ_ch_diagsum)
+            _add_scaled_diagonal!(ΔK, diag_signs, Δ_ch_diagsum)
         end
         return NoTangent(), ΔK, NoTangent()
     end

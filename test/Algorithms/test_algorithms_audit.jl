@@ -1,4 +1,4 @@
-using TopOpt, Test, LinearAlgebra, Random
+using TopOpt, Test, LinearAlgebra, Random, Zygote
 
 @testset "Algorithm audit regressions" begin
     Random.seed!(2026)
@@ -80,4 +80,34 @@ using TopOpt, Test, LinearAlgebra, Random
         @test_throws DimensionMismatch beso(bad_x0)
         @test_throws DimensionMismatch geso(bad_x0; seed=1)
     end
+end
+
+@testset "Algorithm audit fixes: explicit gradient and fevals" begin
+    Random.seed!(2027)
+    problem = PointLoadCantilever((6, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, problem; xmin=0.001)
+    comp = ComplianceFun(solver)
+    vol = VolumeFun(solver)
+    df = DensityFilterFun(solver; rmin=1.5)
+    sf = SensFilterFun(solver; rmin=1.5)
+    nel = length(solver.vars)
+    vars = fill(0.5, nel)
+
+    # Explicit sensitivity path matches the Zygote pullback for both filters.
+    for filter in (df, sf)
+        sens = zeros(nel)
+        val = TopOpt.Algorithms._filtered_compliance_sensitivity!(sens, comp, filter, vars)
+        f = z -> comp(filter(PseudoDensities(z)))
+        fval, pb = Zygote.pullback(f, vars)
+        @test val ≈ fval
+        @test sens ≈ pb(1.0)[1] rtol = 1e-10
+    end
+
+    beso = BESO(comp, vol, 0.5, df; maxiter=3, tol=0.1, p=1.0)
+    rb = beso(vars)
+    # Three loop evaluations plus the final objective evaluation.
+    @test rb.fevals == 4
+    geso = GESO(comp, vol, 0.5, df; maxiter=3, tol=0.1, p=1.0)
+    rg = geso(vars; seed=11)
+    @test rg.fevals == 4
 end

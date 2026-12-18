@@ -10,7 +10,14 @@ end
 The BESO algorithm, see [HuangXie2010](@cite).
 """
 struct BESO{
-    T,Tc<:ComplianceFun,Tv1<:VolumeFun,Tv2,Tf,To2<:MVector{<:Any,T},Tr<:BESOResult{T}
+    T,
+    Tc<:ComplianceFun{T},
+    Tv1<:VolumeFun{T},
+    Tv2,
+    Tf,
+    To2<:MVector{<:Any,T},
+    Tr<:BESOResult{T},
+    Tp<:AbstractPenalty{T},
 } <: TopOptAlgorithm
     comp::Tc
     vol::Tv1
@@ -20,7 +27,7 @@ struct BESO{
     topology::Vector{T}
     er::T
     maxiter::Int
-    penalty::AbstractPenalty{T}
+    penalty::Tp
     obj_trace::To2
     tol::T
     sens_tol::T
@@ -64,19 +71,28 @@ function BESO(
     vars = zeros(T, nvars)
     obj_trace = zeros(MVector{k,T})
 
-    return BESO(
+    return BESO{
+        T,
+        typeof(comp),
+        typeof(vol),
+        typeof(T(vol_limit)),
+        typeof(filter),
+        typeof(obj_trace),
+        typeof(result),
+        typeof(penalty),
+    }(
         comp,
         vol,
         T(vol_limit),
         filter,
         vars,
         topology,
-        er,
+        T(er),
         maxiter,
         penalty,
         obj_trace,
-        tol,
-        sens_tol,
+        T(tol),
+        T(sens_tol),
         result,
     )
 end
@@ -115,16 +131,20 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         length(white) == nel ||
             throw(DimensionMismatch("white must have length $nel (got $(length(white)))"))
     end
-    if !isempty(black) && !isempty(white)
-        any(black .& white) &&
-            throw(ArgumentError("elements cannot be both black and white"))
+    free_indices = Int[]
+    sizehint!(free_indices, nel)
+    for i in 1:nel
+        isb = !isempty(black) && black[i]
+        isw = !isempty(white) && white[i]
+        (isb && isw) && throw(ArgumentError("elements cannot be both black and white"))
+        (!isb && !isw) && push!(free_indices, i)
     end
 
     # Initialize the topology (work with full design variables)
     for i in eachindex(topology)
         topology[i] = round(x0[i])
-        vars[i] = topology[i]
     end
+    copyto!(vars, topology)
 
     # Initialize black elements to 1 (solid) and white elements to 0 (void)
     initialize_black_white!(topology, vars, black, white)
@@ -140,7 +160,6 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         ),
     )
     setpenalty!(solver, b.penalty.p)
-    f = x -> b.comp(b.filter(PseudoDensities(x)))
     while (change > tol || true_vol > V) && iter < maxiter
         iter += 1
         if iter > 1
@@ -150,8 +169,7 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         for j in max(2, k - iter + 2):k
             obj_trace[j - 1] = obj_trace[j]
         end
-        obj_trace[k], pb = Zygote.pullback(f, vars)
-        sens = pb(1.0)[1]
+        obj_trace[k] = _filtered_compliance_sensitivity!(sens, b.comp, b.filter, vars)
         rmul!(sens, -1)
         if iter > 1
             @. sens = (sens + old_sens) / 2
@@ -159,16 +177,8 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         l1, l2 = minimum(sens), maximum(sens)
         while (l2 - l1) / l2 > sens_tol
             th = (l1 + l2) / 2
-            for i in eachindex(topology)
-                # Skip updating black and white elements
-                if !isempty(black) && black[i]
-                    continue
-                end
-                if !isempty(white) && white[i]
-                    continue
-                end
+            for i in free_indices
                 topology[i] = T(sign(sens[i] - th) > 0)
-                vars[i] = topology[i]
             end
             if dot(topology, cellvolumes) - vol * total_volume > 0
                 l1 = th
@@ -176,6 +186,7 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
                 l2 = th
             end
         end
+        copyto!(vars, topology)
         true_vol = dot(topology, cellvolumes) / total_volume
         if iter >= k
             l = sum(@view obj_trace[1:(k ÷ 2)])
@@ -186,9 +197,9 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
 
     # Evaluate the returned topology: `obj_trace[k]` belongs to the design
     # from before the last update.
-    objval = f(topology)
+    objval = b.comp(b.filter(PseudoDensities(topology)))
     converged = change <= tol
-    fevals = iter
+    fevals = iter + 1
     @pack! b.result = change, objval, converged, fevals
 
     return b.result

@@ -116,3 +116,21 @@ using TopOpt:
         @test typeof(result_params) <: PseudoDensities
     end
 end
+
+@testset "Neural network parameter-aware prediction API" begin
+    nn = Flux.Chain(Flux.Dense(2, 3, relu), Flux.Dense(3, 1, sigmoid))
+    coords = [[0.0, 0.0], [0.5, 0.5]]
+    ml = NeuralNetworkFun(nn, coords)
+    @test ml.params_to_single_out isa Function
+    coeff = [0.0, 0.0]
+    # Prediction without optimized parameters still uses the initial network.
+    pred0 = PredictFunctionFun(ml)(coeff)
+    @test pred0 isa PseudoDensities
+    # Prediction with optimized parameters uses the parameter-aware hook.
+    p_opt = ml.init_params .+ 0.1
+    pred1 = PredictFunctionFun(ml, p_opt)(coeff)
+    @test pred1 isa PseudoDensities
+    @test all(isfinite, pred1.x)
+    @test pred1.x != pred0.x
+    @test all(isfinite, TrainFunctionFun(ml)(p_opt).x)
+end

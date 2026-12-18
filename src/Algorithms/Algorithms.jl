@@ -2,10 +2,10 @@ module Algorithms
 
 using Nonconvex, ..Functions, Parameters
 using ..TopOpt: PseudoDensities
-using ..CheqFilters: AbstractCheqFilter
+using ..CheqFilters: AbstractCheqFilter, DensityFilterFun, SensFilterFun, gradient!
 using Parameters: @unpack, @pack!
 using ..Utilities
-using LinearAlgebra: dot
+using LinearAlgebra: dot, rmul!
 using Random: rand, seed!
 using Zygote: pullback
 using Ferrite: getncells
@@ -24,6 +24,24 @@ Abstract base type for topology-optimization-specific algorithms
 provided through `Nonconvex.jl` and are not subtypes of this abstract type.
 """
 abstract type TopOptAlgorithm end
+
+# Evaluate compliance on the filtered design and fill `sens` with the gradient
+# with respect to the unfiltered design variables. Linear density/sensitivity
+# filters propagate the gradient through their cached operators directly; the
+# Zygote pullback remains a fallback for general nonlinear filters.
+function _filtered_compliance_sensitivity!(sens, comp::ComplianceFun, filter, x)
+    if filter isa DensityFilterFun || filter isa SensFilterFun
+        filtered = filter(PseudoDensities(x))
+        val = comp(filtered)
+        gradient!(sens, filter, comp.grad)
+        return val
+    end
+    f = z -> comp(filter(PseudoDensities(z)))
+    val, pb = Zygote.pullback(f, x)
+    g = pb(one(val))[1]
+    copyto!(sens, g)
+    return val
+end
 
 # Set black elements to solid (`1`) and white elements to void (`0`) in both
 # the design vector `vars` and its rounded `topology`, leaving all other

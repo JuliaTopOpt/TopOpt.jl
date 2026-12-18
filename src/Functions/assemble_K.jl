@@ -7,12 +7,10 @@ buckling-constrained optimization.
 Call as `K = assemble(Kes)` where `Kes` is a vector of element matrices.
 Returns a `SparseMatrixCSC`.
 """
-mutable struct AssembleKFun{
-    T,Tp<:StiffnessTopOptProblem,TK<:AbstractMatrix{T},Tg<:AbstractVector{<:Integer}
-} <: AbstractFunction{T}
+mutable struct AssembleKFun{T,Tp<:StiffnessTopOptProblem,TK<:AbstractMatrix{T}} <:
+               AbstractFunction{T}
     problem::Tp
     K::TK
-    global_dofs::Tg # preallocated dof vector for a cell
 end
 
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::AssembleKFun)
@@ -20,10 +18,8 @@ function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::AssembleKFun)
 end
 
 function AssembleKFun(problem::StiffnessTopOptProblem)
-    dh = problem.ch.dh
-    k = ndofs_per_cell(dh)
-    global_dofs = zeros(Int, k)
-    return AssembleKFun(problem, initialize_K(problem), global_dofs)
+    K = initialize_K(problem)
+    return AssembleKFun{eltype(K),typeof(problem),typeof(K)}(problem, K)
 end
 
 """
@@ -32,21 +28,31 @@ end
 Forward-pass function call.
 """
 function (ak::AssembleKFun{T})(Kes::AbstractVector{<:AbstractMatrix{T}}) where {T}
-    @unpack problem, K, global_dofs = ak
+    @unpack problem, K = ak
     dh = problem.ch.dh
-    if K isa Symmetric
-        K.data.nzval .= 0
-        assembler = Ferrite.start_assemble(K.data)
+    cell_dofs = problem.metadata.cell_dofs
+    ncells = size(cell_dofs, 2)
+    length(Kes) == ncells || throw(
+        DimensionMismatch(
+            "AssembleKFun: expected $ncells element matrices, got $(length(Kes))."
+        ),
+    )
+    _K = K isa Symmetric ? K.data : K
+    if _K isa SparseMatrixCSC
+        _K.nzval .= 0
     else
-        K.nzval .= 0
-        assembler = Ferrite.start_assemble(K)
+        fill!(_K, zero(T))
     end
-    Ke = zeros(T, size(Kes[1]))
-    TK = eltype(Kes)
-    for (i, _) in enumerate(CellIterator(dh))
-        celldofs!(global_dofs, dh, i)
-        Ke = TK isa Symmetric ? Kes[i].data : Kes[i]
-        Ferrite.assemble!(assembler, global_dofs, Ke)
+    assembler = Ferrite.start_assemble(_K; fillzero=false)
+    for ci in 1:ncells
+        Ke_i = Kes[ci]
+        Ke = Ke_i isa Symmetric ? Ke_i.data : Ke_i
+        size(Ke) == (size(cell_dofs, 1), size(cell_dofs, 1)) || throw(
+            DimensionMismatch(
+                "AssembleKFun: element matrix $ci has size $(size(Ke)), expected ($(size(cell_dofs, 1)), $(size(cell_dofs, 1))).",
+            ),
+        )
+        Ferrite.assemble!(assembler, @view(cell_dofs[:, ci]), Ke)
     end
     return copy(K)
 end
@@ -81,20 +87,35 @@ which can be shortened as:
 function ChainRulesCore.rrule(
     ak::AssembleKFun{T}, Kes::AbstractVector{<:AbstractMatrix{T}}
 ) where {T}
-    @unpack problem, K, global_dofs = ak
-    dh = problem.ch.dh
+    @unpack problem, K = ak
+    cell_dofs = problem.metadata.cell_dofs
+    ncells = size(cell_dofs, 2)
+    length(Kes) == ncells || throw(
+        DimensionMismatch(
+            "AssembleKFun rrule: expected $ncells element matrices, got $(length(Kes))."
+        ),
+    )
     # * forward-pass
-    K = ak(Kes)
-    n_dofs = length(global_dofs)
+    Kval = ak(Kes)
+    nloc = size(cell_dofs, 1)
+    local_axes = axes(cell_dofs, 1)
     function assembleK_pullback(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
-        ΔKes = [zeros(T, n_dofs, n_dofs) for _ in 1:getncells(dh.grid)]
-        for (ci, _) in enumerate(CellIterator(dh))
-            celldofs!(global_dofs, dh, ci)
-            ΔKes[ci] = Δ[global_dofs, global_dofs]
+        Tout = promote_type(T, eltype(Δ))
+        ΔKes = Vector{Matrix{Tout}}(undef, ncells)
+        for ci in 1:ncells
+            M = Matrix{Tout}(undef, nloc, nloc)
+            for (lj, col) in enumerate(local_axes)
+                gj = cell_dofs[col, ci]
+                for (li, row) in enumerate(local_axes)
+                    gi = cell_dofs[row, ci]
+                    M[li, lj] = convert(Tout, Δ[gi, gj])
+                end
+            end
+            ΔKes[ci] = M
         end
         return NoTangent(), ΔKes
     end
-    return K, assembleK_pullback
+    return Kval, assembleK_pullback
 end

@@ -53,7 +53,7 @@ using Ferrite: getncells
             all(result.topology .== 0) ||
             all(result.topology .== 1)
         @test result.fevals > 0
-        @test result.fevals <= 5  # Should not exceed maxiter
+        @test result.fevals <= 6  # maxiter loop evaluations plus the final objective evaluation
     end
 
     @testset "GESO Convergence" begin

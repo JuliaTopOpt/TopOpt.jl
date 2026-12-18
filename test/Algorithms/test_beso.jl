@@ -47,7 +47,7 @@ using Ferrite: getncells
             all(result.topology .== 0) ||
             all(result.topology .== 1)
         @test result.fevals > 0
-        @test result.fevals <= 5  # Should not exceed maxiter
+        @test result.fevals <= 6  # maxiter loop evaluations plus the final objective evaluation
     end
 
     @testset "BESO Convergence" begin
@@ -253,7 +253,7 @@ using Ferrite: getncells
         result_strict = beso_strict(x0)
 
         # Should stop at maxiter without converging
-        @test result_strict.fevals <= 3
+        @test result_strict.fevals <= 4  # maxiter plus the final objective evaluation
         # Either converged is false OR it converged very quickly
         @test typeof(result_strict.converged) == Bool
 

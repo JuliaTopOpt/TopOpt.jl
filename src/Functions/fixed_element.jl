@@ -15,20 +15,26 @@ struct FixedElementProjectorFun
     black::BitVector
     white::BitVector
     free::BitVector
+    black_indices::Vector{Int}
+    white_indices::Vector{Int}
+    free_indices::Vector{Int}
 
     function FixedElementProjectorFun(
         nel::Int, black::AbstractVector{Bool}, white::AbstractVector{Bool}
     )
         length(black) == nel || throw(ArgumentError("black must have length $nel"))
         length(white) == nel || throw(ArgumentError("white must have length $nel"))
-        any(black .& white) &&
-            throw(ArgumentError("an element cannot be both black and white"))
-        # Copy mutable inputs so later external mutation cannot invalidate the
-        # cached free mask or projection.
         b = BitVector(black)
         w = BitVector(white)
+        any(i -> b[i] && w[i], 1:nel) &&
+            throw(ArgumentError("an element cannot be both black and white"))
+        # Copy mutable inputs so later external mutation cannot invalidate the
+        # cached masks or index lists.
         free = .!b .& .!w
-        return new(nel, b, w, free)
+        black_indices = findall(b)
+        white_indices = findall(w)
+        free_indices = findall(free)
+        return new(nel, b, w, free, black_indices, white_indices, free_indices)
     end
 end
 
@@ -48,7 +54,7 @@ Project free design variables to full density vector by direct copying.
 - `ρ::Vector{T}`: Full density vector of length p.nel
 """
 function _project_fixed(p::FixedElementProjectorFun, x_free::AbstractVector{T}) where {T}
-    nfree = count(p.free)
+    nfree = length(p.free_indices)
     length(x_free) == nfree || throw(
         ArgumentError(
             "x_free length ($(length(x_free))) must match number of free elements ($nfree)",
@@ -56,9 +62,13 @@ function _project_fixed(p::FixedElementProjectorFun, x_free::AbstractVector{T}) 
     )
 
     ρ = Vector{T}(undef, p.nel)
-    ρ[p.black] .= T(1.0)
-    ρ[p.white] .= T(0.0)
-    for (idx, val) in zip(findall(p.free), x_free)
+    for idx in p.black_indices
+        ρ[idx] = one(T)
+    end
+    for idx in p.white_indices
+        ρ[idx] = zero(T)
+    end
+    for (idx, val) in zip(p.free_indices, x_free)
         ρ[idx] = val
     end
     return ρ
@@ -102,15 +112,34 @@ function ChainRulesCore.rrule(
         Δy = ChainRulesCore.unthunk(Δy)
         Δy isa ChainRulesCore.AbstractZero &&
             return (ChainRulesCore.NoTangent(), ChainRulesCore.ZeroTangent())
-        vals = Δy isa PseudoDensities ? Δy.x : Δy
-        # Only free elements contribute to gradient
-        ∂x_free = vals[p.free]
-        if x_free isa PseudoDensities
-            ∂raw = _copy_vector_like(x_free.x, ∂x_free)
-            return (ChainRulesCore.NoTangent(), Tangent{typeof(x_free)}(; x=∂raw))
+        vals = if Δy isa PseudoDensities
+            Δy.x
+        elseif hasproperty(Δy, :x)
+            Δy.x
+        else
+            Δy
         end
-        ∂x_free = _copy_vector_like(x_free, ∂x_free)
-        return (ChainRulesCore.NoTangent(), ∂x_free)
+        length(vals) == p.nel || throw(
+            DimensionMismatch(
+                "FixedElementProjectorFun pullback: cotangent length $(length(vals)) does not match nel=$(p.nel).",
+            ),
+        )
+        template = x_free isa PseudoDensities ? x_free.x : x_free
+        Tout = promote_type(eltype(template), eltype(vals))
+        out = similar(template, Tout, axes(template))
+        out_axes = axes(out, 1)
+        length(out_axes) == length(p.free_indices) || throw(
+            DimensionMismatch(
+                "FixedElementProjectorFun pullback: free variable count mismatch."
+            ),
+        )
+        for (out_idx, elem_idx) in zip(out_axes, p.free_indices)
+            out[out_idx] = vals[elem_idx]
+        end
+        if x_free isa PseudoDensities
+            return (ChainRulesCore.NoTangent(), Tangent{typeof(x_free)}(; x=out))
+        end
+        return (ChainRulesCore.NoTangent(), out)
     end
 
     return y, projector_pullback
@@ -129,7 +158,7 @@ get_free_variables(p::FixedElementProjectorFun) = copy(p.free)
 
 Return the number of free design variables.
 """
-get_free_variable_count(p::FixedElementProjectorFun) = count(p.free)
+get_free_variable_count(p::FixedElementProjectorFun) = length(p.free_indices)
 
 """
     get_fixed_element_projector(problem, black_cells, white_cells) -> FixedElementProjectorFun

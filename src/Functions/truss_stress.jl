@@ -1,16 +1,19 @@
 """
     TrussStressFun(solver; maxfevals=10^8)
 
-Element-wise macroscopic axial stress for truss problems. Computes the axial
-stress in each truss member from the solved nodal displacements and the
-penalized design. Call as `ts(PseudoDensities(x))`; the function returns the
-axial stress vector and differentiates with respect to the design.
+Element-wise axial stress for truss problems. Computes the microscopic axial
+stress in each truss member from the solved nodal displacements using the
+unpenalized base axial element stiffness `E_e A_e / L_e`. Call as
+`ts(PseudoDensities(x))`; the function returns the axial stress vector and
+differentiates with respect to the design.
 
-The axial stress is computed as `σ_e = -(R_e · Ke_e · u_e)[1] / A_e`, where
-`R_e` is the local-to-global transformation matrix, `Ke_e` is the element
-stiffness matrix, and `A_e` is the cross-sectional area. Compressive stress
-is negative, tensile stress is positive. See [Gavin2014](@cite) for the
-truss finite element formulation.
+The axial stress is computed as `σ_e = -(R_e · Ke_0_e · u_e)[1] / A_e`, where
+`R_e` is the local-to-global transformation matrix, `Ke_0_e` is the
+unpenalized element stiffness matrix, and `A_e` is the cross-sectional area.
+The design enters through the penalized global stiffness matrix and the
+resulting displacement `u`, not through a direct density factor on the stress.
+Compressive stress is negative, tensile stress is positive. See
+[Gavin2014](@cite) for the truss finite element formulation.
 """
 mutable struct TrussStressFun{
     T,Ts<:AbstractVector{T},Tu<:DisplacementFun,Tt<:AbstractVector{<:AbstractMatrix{T}}
@@ -62,24 +65,35 @@ end
 `x` = design variables
 
 # Returns
-displacement vector `σ`, compressive stress < 0, tensile stress > 0
+element axial stress vector `σ`, compressive stress < 0, tensile stress > 0
 """
 function _truss_stress!(ts::TrussStressFun, u::DisplacementResult, x::PseudoDensities)
     @unpack σ, transf_matrices, u_fn = ts
-    @unpack global_dofs, solver = u_fn
+    @unpack solver = u_fn
     @unpack problem = solver
     dh = getdh(problem)
     As = getA(problem)
     @unpack Kes = solver.elementinfo
+    cell_dofs = problem.metadata.cell_dofs
     ncells = getncells(dh.grid)
     ncells == length(x.x) || throw(
         DimensionMismatch("TrussStressFun: expected $(ncells) cells, got $(length(x.x))"),
     )
-    for e in eachindex(x.x)
-        # Ke = R' * K_local * R
-        # F = R * (R' * K_local * R) * u
-        celldofs!(global_dofs, dh, e)
-        σ[e] = -(transf_matrices[e] * Kes[e] * u.u[global_dofs])[1] / As[e]
+    for e in axes(cell_dofs, 2)
+        # Ke_0 is the unpenalized global element stiffness matrix.
+        Ke = rawmatrix(Kes[e])
+        R = transf_matrices[e]
+        axial_force = zero(eltype(σ))
+        for v in axes(Ke, 1)
+            rv = R[1, v]
+            iszero(rv) && continue
+            row = zero(eltype(σ))
+            for w in axes(Ke, 2)
+                row += Ke[v, w] * u.u[cell_dofs[w, e]]
+            end
+            axial_force += rv * row
+        end
+        σ[e] = -axial_force / As[e]
     end
     return copy(σ)
 end
@@ -98,17 +112,20 @@ end
 """
     rrule for TrussStressFun
 
-Adjoint-based differentiation. The stress σ_e = -(R_e · Ke_e · u_e)[1] / A_e
-depends on x through both the penalized stiffness Ke_e = ρ(x)_e · Ke_0_e and the
-displacement u = K⁻¹f. The pullback solves one adjoint system per evaluation.
+Adjoint-based differentiation. The microscopic stress
+`σ_e = -(R_e · Ke_0_e · u_e)[1] / A_e` depends on the design only through the
+displacement `u = K(ρ(x))⁻¹ f`; the element stiffness `Ke_0_e` is unpenalized
+and there is no direct `dσ/dx` term. The pullback solves one adjoint system per
+evaluation using the forward factorization.
 """
 function ChainRulesCore.rrule(ts::TrussStressFun{T}, x::PseudoDensities) where {T}
     @unpack σ, transf_matrices, u_fn = ts
-    @unpack global_dofs, solver = u_fn
+    @unpack solver = u_fn
     @unpack penalty, problem, xmin = solver
     dh = getdh(problem)
     As = getA(problem)
     @unpack Kes = solver.elementinfo
+    cell_dofs = problem.metadata.cell_dofs
 
     # Forward pass: solve once, then evaluate the stress from that displacement.
     ts.fevals >= ts.maxfevals && throw(
@@ -119,48 +136,54 @@ function ChainRulesCore.rrule(ts::TrussStressFun{T}, x::PseudoDensities) where {
     ts.fevals += 1
     u = u_fn(x)
     σ_val = _truss_stress!(ts, u, x)
-    design = copy(x.x)
-    u_vec = copy(u.u)
-    penalty = copy(penalty)
+    state = _snapshot_solver_state(solver)
+    design = state.design
+    penalty_snapshot = state.penalty
+    xmin_snapshot = state.xmin
 
     function pullback_fn(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
-        solver.vars .= design
-        solver.penalty = copy(penalty)
-        solver.xmin = xmin
-        Δx = zeros(T, length(design))
+        Δ isa AbstractVector || throw(
+            ArgumentError(
+                "TrussStressFun rrule: expected an AbstractVector cotangent, got $(typeof(Δ)).",
+            ),
+        )
+        _restore_solver_state!(solver, state)
+        fill!(solver.rhs, zero(T))
 
         # Build the adjoint RHS from dσ_e/du for all elements.
-        # σ_e = -(R_e · Ke_e · u_e)[1] / A_e
-        # dσ_e/du[global_dofs] = -(R_e · Ke_e)[1, :] / A_e
-        adj_rhs = zeros(T, length(u_vec))
-        for e in eachindex(design)
-            celldofs!(global_dofs, dh, e)
+        # σ_e = -(R_e · Ke_0_e · u_e)[1] / A_e
+        # dσ_e/du = -(R_e · Ke_0_e)[1, :] / A_e
+        for e in axes(cell_dofs, 2)
             Ke = rawmatrix(Kes[e])
-            grad_u = (transf_matrices[e] * Ke)[1, :] / As[e]
-            adj_rhs[global_dofs] .-= Δ[e] .* grad_u
+            R = transf_matrices[e]
+            for v in axes(Ke, 2)
+                row = zero(T)
+                for w in axes(Ke, 1)
+                    row += R[1, w] * Ke[w, v]
+                end
+                solver.rhs[cell_dofs[v, e]] -= Δ[e] * row / As[e]
+            end
         end
 
-        # Factor the stiffness at this forward call's design for the adjoint.
-        solver.rhs .= adj_rhs
-        solver(false; assemble_f=false, rhs=solver.rhs, apply_inhomogeneous=false)
+        _solve_restored_state!(solver, solver.rhs)
         λ = solver.lhs
 
-        # Gradient assembly:
-        # dσ_e/dx_j has two parts:
-        #   1. Direct (only for e=j): -(R_e · Ke_0_e · u_e)[1] / A_e * dρ/dx
-        #   2. Through u: Σ_e Δ_e * (dσ_e/du · du/dx_j)
-        #      du/dx_j = -K⁻¹ · dρ/dx · Ke_0_j · u
-        #      => adjoint term = -dρ/dx * dot(Ke_0_j · u_j, λ_j)
+        Δx = similar(design)
         for j in eachindex(design)
-            _, dρ_dx = get_ρ_dρ(design[j], penalty, xmin)
-            celldofs!(global_dofs, dh, j)
-            Ke_0_u = rawmatrix(Kes[j]) * u_vec[global_dofs]
-            adjoint = -dρ_dx * dot(Ke_0_u, λ[global_dofs])
-            Δx[j] = adjoint
+            _, dρ_dx = get_ρ_dρ(design[j], penalty_snapshot, xmin_snapshot)
+            Ke = rawmatrix(Kes[j])
+            energy = zero(T)
+            for v in axes(Ke, 1)
+                row = zero(T)
+                for w in axes(Ke, 2)
+                    row += Ke[v, w] * u.u[cell_dofs[w, j]]
+                end
+                energy += row * λ[cell_dofs[v, j]]
+            end
+            Δx[j] = -dρ_dx * energy
         end
-
         return NoTangent(), Tangent{typeof(x)}(; x=Δx)
     end
 

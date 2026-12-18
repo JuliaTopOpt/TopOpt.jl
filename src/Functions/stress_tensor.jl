@@ -8,19 +8,69 @@ Call as `σ = σf(u)` where `u` is the displacement vector (e.g. from
 
 For 2D problems the stress is computed with the plane-strain constitutive
 law (σzz = λ·(εxx + εyy) ≠ 0), consistent with the stiffness matrix assembly.
-The returned tensor is 3×3 for 2D problems and 3×3 for 3D problems. See
-[Bathe1996](@cite) §4.2 for the plane-strain formulation and
+The returned tensor is 3×3 for 2D and 3D problems. The per-cell stress maps are
+linear in the element nodal displacements and are precomputed from the mesh
+geometry and constitutive constants in the constructor; evaluation is
+`S_e * u_e`. See [Bathe1996](@cite) §4.2 for the plane-strain formulation and
 [DuysinxBendsøe1998](@cite) for stress-constrained topology optimization.
 """
-struct StressTensorFun{T,Tp,Ts,Tc1,Tcc,Tc2} <: AbstractFunction{T}
+struct StressTensorFun{T,Tp,Ts,Tc1,Tcc,Tc2,Tm} <: AbstractFunction{T}
     problem::Tp
     solver::Ts
     global_dofs::Vector{Int}
     cellvalues::Tc1
     cellcache::Tcc
     cells::Tc2
+    stress_maps::Tm
+    λ::T
+    two_mu::T
     _::T
 end
+
+function _element_stress_map!(
+    S::AbstractMatrix{T}, cellvalues, λ::T, two_mu::T, dim::Int
+) where {T}
+    nbasefuncs = getnbasefunctions(cellvalues)
+    nquad = getnquadpoints(cellvalues)
+    ndof = dim * nbasefuncs
+    size(S) == (9, ndof) || throw(
+        DimensionMismatch(
+            "StressTensorFun: stress map has size $(size(S)), expected (9, $ndof)."
+        ),
+    )
+    fill!(S, zero(T))
+    V = zero(T)
+    for q in 1:nquad
+        dΩ = convert(T, getdetJdV(cellvalues, q))
+        V += dΩ
+        for a in 1:nbasefuncs
+            ∇ϕ = shape_gradient(cellvalues, q, a)
+            for c in 1:dim
+                localdof = dim * (a - 1) + c
+                tr = ∇ϕ[c]
+                for j in 1:3, i in 1:3
+                    σij = i == j ? λ * tr : zero(T)
+                    if i <= dim && j <= dim
+                        εij = (i == c ? ∇ϕ[j] : zero(T)) + (j == c ? ∇ϕ[i] : zero(T))
+                        σij += two_mu * (εij / 2)
+                    end
+                    S[i + 3 * (j - 1), localdof] += dΩ * σij
+                end
+            end
+        end
+    end
+    V > zero(V) || throw(
+        ArgumentError(
+            "StressTensorFun: element volume is non-positive ($V); cannot normalize the stress map.",
+        ),
+    )
+    invV = inv(V)
+    for idx in eachindex(S)
+        S[idx] *= invV
+    end
+    return S
+end
+
 function StressTensorFun(solver)
     problem = solver.problem
     # StressTensorFun is only valid for structural (LinearElasticity) problems
@@ -30,16 +80,44 @@ function StressTensorFun(solver)
         ),
     )
     dh = problem.ch.dh
+    T = float(promote_type(TopOptProblems.floattype(problem), eltype(solver.u)))
+    dim = TopOptProblems.getdim(problem)
     n = ndofs_per_cell(dh)
+    n == dim * getnbasefunctions(solver.elementinfo.cellvalues) || throw(
+        DimensionMismatch(
+            "StressTensorFun: ndofs_per_cell=$(n) does not match dim*getnbasefunctions=$(dim * getnbasefunctions(solver.elementinfo.cellvalues)).",
+        ),
+    )
     global_dofs = zeros(Int, n)
     # Use an independent cell-values/cache pair: the solver's cellvalues is
     # shared mutable state used by other FEA routines.
     cellvalues = deepcopy(solver.elementinfo.cellvalues)
     cellcache = Ferrite.CellCache(dh)
-    cells = [getcells(dh.grid, i) for i in 1:getncells(dh.grid)]
-    T = eltype(solver.u)
+    ncells = getncells(dh.grid)
+    cells = [getcells(dh.grid, i) for i in 1:ncells]
+    E = TopOptProblems.getE(problem)
+    ν = TopOptProblems.getν(problem)
+    λ = convert(T, E * ν / ((1 + ν) * (1 - 2 * ν)))
+    two_mu = convert(T, E / (1 + ν))
+    stress_maps = Vector{Matrix{T}}(undef, ncells)
+    for cellidx in 1:ncells
+        Ferrite.reinit!(cellcache, cellidx)
+        reinit!(cellvalues, cellcache)
+        S = zeros(T, 9, n)
+        _element_stress_map!(S, cellvalues, λ, two_mu, dim)
+        stress_maps[cellidx] = S
+    end
     return StressTensorFun(
-        problem, solver, global_dofs, cellvalues, cellcache, cells, zero(T)
+        problem,
+        solver,
+        global_dofs,
+        cellvalues,
+        cellcache,
+        cells,
+        stress_maps,
+        λ,
+        two_mu,
+        zero(T),
     )
 end
 
@@ -55,10 +133,97 @@ function ChainRulesCore.rrule(::typeof(reinit!), st::StressTensorFun, cellidx)
     end
 end
 
+function _stress_from_map_local(S::AbstractMatrix, u_local::AbstractVector)
+    ndof = size(S, 2)
+    length(u_local) == ndof || throw(
+        DimensionMismatch(
+            "StressTensorFun: expected $ndof local displacement entries, got $(length(u_local)).",
+        ),
+    )
+    Tout = promote_type(eltype(S), eltype(u_local))
+    σ = zeros(Tout, 3, 3)
+    for col in axes(S, 2)
+        uj = u_local[col]
+        iszero(uj) && continue
+        for row in axes(S, 1)
+            i = (row - 1) % 3 + 1
+            j = (row - 1) ÷ 3 + 1
+            σ[i, j] += S[row, col] * uj
+        end
+    end
+    return σ
+end
+
+function _stress_from_map_global(
+    S::AbstractMatrix, u_global::AbstractVector, cell_dofs, cellidx::Integer
+)
+    Tout = promote_type(eltype(S), eltype(u_global))
+    σ = zeros(Tout, 3, 3)
+    for col in axes(S, 2)
+        uj = u_global[cell_dofs[col, cellidx]]
+        iszero(uj) && continue
+        for row in axes(S, 1)
+            i = (row - 1) % 3 + 1
+            j = (row - 1) ÷ 3 + 1
+            σ[i, j] += S[row, col] * uj
+        end
+    end
+    return σ
+end
+
 function (f::StressTensorFun)(dofs::DisplacementResult)
-    return map(eachindex(f.cells)) do cellidx
-        cf = f[cellidx]
-        return cf(dofs)
+    cell_dofs = f.problem.metadata.cell_dofs
+    n = length(f.stress_maps)
+    T = promote_type(eltype(f.stress_maps[1]), eltype(dofs.u))
+    out = Vector{Matrix{T}}(undef, n)
+    for cellidx in 1:n
+        out[cellidx] = _stress_from_map_global(
+            f.stress_maps[cellidx], dofs.u, cell_dofs, cellidx
+        )
+    end
+    return out
+end
+
+function ChainRulesCore.rrule(f::StressTensorFun, dofs::DisplacementResult)
+    y = f(dofs)
+    cell_dofs = f.problem.metadata.cell_dofs
+    maps = f.stress_maps
+    return y,
+    Δ -> begin
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
+        length(Δ) == length(maps) || throw(
+            DimensionMismatch(
+                "StressTensorFun rrule: expected $(length(maps)) stress cotangents, got $(length(Δ)).",
+            ),
+        )
+        T = promote_type(eltype(dofs.u), eltype(maps[1]))
+        for cellidx in eachindex(maps)
+            Δcell = Δ[cellidx]
+            Δcell isa ChainRulesCore.AbstractZero ||
+                (T = promote_type(T, eltype(Δcell)))
+        end
+        Δu = zeros(T, length(dofs.u))
+        for cellidx in eachindex(maps)
+            Δcell = Δ[cellidx]
+            Δcell isa ChainRulesCore.AbstractZero && continue
+            Δcell isa AbstractMatrix || throw(
+                ArgumentError(
+                    "StressTensorFun rrule: expected matrix stress cotangents, got $(typeof(Δcell)).",
+                ),
+            )
+            S = maps[cellidx]
+            for col in axes(S, 2)
+                acc = zero(T)
+                for row in axes(S, 1)
+                    j = (row - 1) ÷ 3 + 1
+                    i = (row - 1) % 3 + 1
+                    acc += S[row, col] * Δcell[i, j]
+                end
+                Δu[cell_dofs[col, cellidx]] += acc
+            end
+        end
+        return NoTangent(), Tangent{typeof(dofs)}(; u=Δu)
     end
 end
 
@@ -75,7 +240,6 @@ mutable struct ElementStressTensorFun{T,Ts<:StressTensorFun{T},Tc1,Tc2} <:
     cellidx::Tc2
 end
 function Base.getindex(f::StressTensorFun, cellidx)
-    reinit!(f, cellidx)
     return ElementStressTensorFun(f, f.cells[cellidx], cellidx)
 end
 
@@ -91,94 +255,170 @@ function ChainRulesCore.rrule(::typeof(reinit!), st::ElementStressTensorFun, cel
     end
 end
 
-function (f::ElementStressTensorFun)(u::DisplacementResult; element_dofs=false)
-    st = f.stress_tensor
-    reinit!(f, f.cellidx)
-    if element_dofs
-        return _element_stress_tensor(f, u)
-    else
-        return _element_stress_tensor(f, DisplacementResult(u.u[copy(st.global_dofs)]))
-    end
-end
-
 function _element_stress_tensor(f::ElementStressTensorFun, u::DisplacementResult)
     st = f.stress_tensor
-    cellu = u.u
-    n_basefuncs = getnbasefunctions(st.cellvalues)
-    n_quad = getnquadpoints(st.cellvalues)
-    dim = TopOptProblems.getdim(st.problem)
-    V = sum(st.cellvalues.detJdV)
-    return sum(
-        map(1:n_quad) do q_point
-            dΩ = getdetJdV(st.cellvalues, q_point)
-            sum(
-                map(1:n_basefuncs) do a
-                    _u = cellu[dim * (a - 1) .+ (1:dim)]
-                    return tensor_kernel(f, q_point, a)(DisplacementResult(_u))
-                end,
-            ) * dΩ
-        end,
-    ) ./ V
+    S = st.stress_maps[f.cellidx]
+    ndof = size(S, 2)
+    length(u.u) == ndof || throw(
+        DimensionMismatch(
+            "ElementStressTensorFun: expected $ndof local element displacements, got $(length(u.u)).",
+        ),
+    )
+    return _stress_from_map_local(S, u.u)
+end
+
+function _element_stress_tensor_global(f::ElementStressTensorFun, u::DisplacementResult)
+    st = f.stress_tensor
+    ndofs_total = ndofs(st.problem.ch.dh)
+    length(u.u) == ndofs_total || throw(
+        DimensionMismatch(
+            "ElementStressTensorFun: expected a global displacement vector of length $ndofs_total, got $(length(u.u)).",
+        ),
+    )
+    return _stress_from_map_global(
+        st.stress_maps[f.cellidx], u.u, st.problem.metadata.cell_dofs, f.cellidx
+    )
+end
+
+function (f::ElementStressTensorFun)(u::DisplacementResult; element_dofs=false)
+    return element_dofs ? _element_stress_tensor(f, u) : _element_stress_tensor_global(f, u)
 end
 
 function ChainRulesCore.rrule(
     ::typeof(_element_stress_tensor), f::ElementStressTensorFun, u::DisplacementResult
 )
     y = _element_stress_tensor(f, u)
-    J = ForwardDiff.jacobian(
-        vec ∘ (u -> _element_stress_tensor(f, DisplacementResult(u))), u.u
-    )
+    S = f.stress_tensor.stress_maps[f.cellidx]
+    ndof = size(S, 2)
     return y,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero &&
             return (NoTangent(), NoTangent(), ZeroTangent())
-        return NoTangent(), NoTangent(), Tangent{typeof(u)}(; u=J' * vec(Δ))
+        Δ isa AbstractMatrix || throw(
+            ArgumentError(
+                "_element_stress_tensor rrule: expected a matrix cotangent, got $(typeof(Δ)).",
+            ),
+        )
+        Tout = promote_type(eltype(S), eltype(u.u), eltype(Δ))
+        Δu = Vector{Tout}(undef, ndof)
+        for col in axes(S, 2)
+            acc = zero(Tout)
+            for row in axes(S, 1)
+                i = (row - 1) % 3 + 1
+                j = (row - 1) ÷ 3 + 1
+                acc += S[row, col] * Δ[i, j]
+            end
+            Δu[col] = acc
+        end
+        return NoTangent(), NoTangent(), Tangent{typeof(u)}(; u=Δu)
+    end
+end
+
+function ChainRulesCore.rrule(
+    ::typeof(_element_stress_tensor_global),
+    f::ElementStressTensorFun,
+    u::DisplacementResult,
+)
+    y = _element_stress_tensor_global(f, u)
+    st = f.stress_tensor
+    S = st.stress_maps[f.cellidx]
+    cell_dofs = st.problem.metadata.cell_dofs
+    return y,
+    Δ -> begin
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero &&
+            return (NoTangent(), NoTangent(), ZeroTangent())
+        Δ isa AbstractMatrix || throw(
+            ArgumentError(
+                "_element_stress_tensor_global rrule: expected a matrix cotangent, got $(typeof(Δ)).",
+            ),
+        )
+        Tout = promote_type(eltype(S), eltype(u.u), eltype(Δ))
+        Δu = zeros(Tout, length(u.u))
+        for col in axes(S, 2)
+            acc = zero(Tout)
+            for row in axes(S, 1)
+                i = (row - 1) % 3 + 1
+                j = (row - 1) ÷ 3 + 1
+                acc += S[row, col] * Δ[i, j]
+            end
+            Δu[cell_dofs[col, f.cellidx]] += acc
+        end
+        return NoTangent(), NoTangent(), Tangent{typeof(u)}(; u=Δu)
     end
 end
 
 struct ElementStressTensorKernelFun{T,Tc} <: AbstractFunction{T}
     E::T
     ν::T
+    λ::T
+    two_mu::T
     q_point::Int
     a::Int
     cellvalues::Tc
     dim::Int
 end
-function (f::ElementStressTensorKernelFun)(u::DisplacementResult)
-    @unpack E, ν, q_point, a, cellvalues, dim = f
-    ∇ϕ = Vector(shape_gradient(cellvalues, q_point, a))
-    ϵ = (u.u .* ∇ϕ' .+ ∇ϕ .* u.u') ./ 2
-    # 3D isotropic (plane strain) constitutive law, consistent with the
-    # stiffness matrix assembly:
-    #   σ_ij = λ * ε_kk * δ_ij + 2μ * ε_ij
-    #   λ = E*ν/((1+ν)*(1-2ν)),  2μ = E/(1+ν)
-    λ = E * ν / ((1 + ν) * (1 - 2 * ν))
-    two_mu = E / (1 + ν)
-    if dim == 2
-        # Plane strain: σzz = λ*(εxx + εyy) ≠ 0, so we must return the full
-        # 3×3 tensor for the von Mises formula to be correct.
-        tr_ϵ = ϵ[1, 1] + ϵ[2, 2]
-        σ = zeros(eltype(u.u), 3, 3)
-        σ[1, 1] = λ * tr_ϵ + two_mu * ϵ[1, 1]
-        σ[2, 2] = λ * tr_ϵ + two_mu * ϵ[2, 2]
-        σ[3, 3] = λ * tr_ϵ
-        σ[1, 2] = σ[2, 1] = two_mu * ϵ[1, 2]
-        return σ
-    else
-        return λ * sum(diag(ϵ)) * I + two_mu * ϵ
-    end
-end
-function ChainRulesCore.rrule(f::ElementStressTensorKernelFun, u::DisplacementResult)
-    v, ∇ = DI.value_and_jacobian(
-        u -> vec(f(DisplacementResult(u))), DI.AutoForwardDiff(), u.u
+function ElementStressTensorKernelFun(E, ν, q_point, a, cellvalues, dim)
+    T = promote_type(typeof(float(E)), typeof(float(ν)))
+    Et = convert(T, E)
+    νt = convert(T, ν)
+    λ = Et * νt / ((one(T) + νt) * (one(T) - 2 * νt))
+    two_mu = Et / (one(T) + νt)
+    return ElementStressTensorKernelFun{T,typeof(cellvalues)}(
+        Et, νt, λ, two_mu, q_point, a, cellvalues, dim
     )
-    out_dim = f.dim == 2 ? 3 : f.dim
-    return reshape(v, out_dim, out_dim),
+end
+
+function (f::ElementStressTensorKernelFun)(u::DisplacementResult)
+    @unpack λ, two_mu, q_point, a, cellvalues, dim = f
+    dim in (2, 3) ||
+        throw(ArgumentError("ElementStressTensorKernelFun: expected dim 2 or 3, got $dim."))
+    u_vec = u.u
+    length(u_vec) == dim || throw(
+        DimensionMismatch(
+            "ElementStressTensorKernelFun: expected $dim nodal displacement components, got $(length(u_vec)).",
+        ),
+    )
+    ∇ϕ = shape_gradient(cellvalues, q_point, a)
+    T = promote_type(eltype(u_vec), typeof(λ), typeof(two_mu))
+    σ = zeros(T, 3, 3)
+    tr = zero(T)
+    for i in 1:dim
+        tr += u_vec[i] * ∇ϕ[i]
+    end
+    for j in 1:dim, i in 1:dim
+        εij = (u_vec[i] * ∇ϕ[j] + ∇ϕ[i] * u_vec[j]) / 2
+        σ[i, j] = (i == j ? convert(T, λ) * tr : zero(T)) + convert(T, two_mu) * εij
+    end
+    dim == 2 && (σ[3, 3] = convert(T, λ) * tr)
+    return σ
+end
+
+function ChainRulesCore.rrule(f::ElementStressTensorKernelFun, u::DisplacementResult)
+    y = f(u)
+    ∇ϕ = shape_gradient(f.cellvalues, f.q_point, f.a)
+    return y,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return (NoTangent(), ZeroTangent())
-        return NoTangent(), Tangent{typeof(u)}(; u=∇' * vec(Δ))
+        Δ isa AbstractMatrix || throw(
+            ArgumentError(
+                "ElementStressTensorKernelFun rrule: expected a matrix cotangent, got $(typeof(Δ)).",
+            ),
+        )
+        dim = f.dim
+        T = promote_type(eltype(Δ), eltype(u.u), typeof(f.λ), typeof(f.two_mu))
+        trΔ = Δ[1, 1] + Δ[2, 2] + Δ[3, 3]
+        Δu = zeros(T, dim)
+        for k in 1:dim
+            s = zero(T)
+            for j in 1:dim
+                s += (Δ[k, j] + Δ[j, k]) * ∇ϕ[j]
+            end
+            Δu[k] = convert(T, f.λ) * ∇ϕ[k] * trΔ + (convert(T, f.two_mu) / 2) * s
+        end
+        return NoTangent(), Tangent{typeof(u)}(; u=Δu)
     end
 end
 
@@ -228,6 +468,83 @@ function von_mises(σ::AbstractMatrix)
     return sqrt(t1 + t2)
 end
 
+function _stress_components_from_map(
+    S::AbstractMatrix, u_global::AbstractVector, cell_dofs, cellidx::Integer
+)
+    Tout = promote_type(eltype(S), eltype(u_global))
+    s11 = zero(Tout)
+    s22 = zero(Tout)
+    s33 = zero(Tout)
+    s12 = zero(Tout)
+    s23 = zero(Tout)
+    s31 = zero(Tout)
+    for col in axes(S, 2)
+        uj = u_global[cell_dofs[col, cellidx]]
+        iszero(uj) && continue
+        s11 += S[1, col] * uj
+        s22 += S[5, col] * uj
+        s33 += S[9, col] * uj
+        s12 += S[4, col] * uj
+        s23 += S[8, col] * uj
+        s31 += S[3, col] * uj
+    end
+    return s11, s22, s33, s12, s23, s31
+end
+
+function _von_mises_from_map_global(
+    f::StressTensorFun, u_global::AbstractVector, cellidx::Integer
+)
+    S = f.stress_maps[cellidx]
+    s11, s22, s33, s12, s23, s31 = _stress_components_from_map(
+        S, u_global, f.problem.metadata.cell_dofs, cellidx
+    )
+    t1 = ((s11 - s22)^2 + (s22 - s33)^2 + (s33 - s11)^2) / 2
+    t2 = 3 * (s12^2 + s23^2 + s31^2)
+    return sqrt(t1 + t2)
+end
+
+function ChainRulesCore.rrule(
+    ::typeof(_von_mises_from_map_global),
+    f::StressTensorFun,
+    u_global::AbstractVector,
+    cellidx::Integer,
+)
+    y = _von_mises_from_map_global(f, u_global, cellidx)
+    S = f.stress_maps[cellidx]
+    cell_dofs = f.problem.metadata.cell_dofs
+    return y,
+    Δ -> begin
+        Δ = ChainRulesCore.unthunk(Δ)
+        Δ isa ChainRulesCore.AbstractZero &&
+            return (NoTangent(), NoTangent(), ZeroTangent(), NoTangent())
+        s11, s22, s33, s12, s23, s31 = _stress_components_from_map(
+            S, u_global, cell_dofs, cellidx
+        )
+        T = promote_type(eltype(S), eltype(u_global), typeof(y), typeof(Δ))
+        Δu = zeros(T, length(u_global))
+        if !iszero(y)
+            inv2y = inv(convert(T, 2) * convert(T, y))
+            g11 = inv2y * (2 * s11 - s22 - s33)
+            g22 = inv2y * (2 * s22 - s11 - s33)
+            g33 = inv2y * (2 * s33 - s11 - s22)
+            g12 = inv2y * (6 * s12)
+            g23 = inv2y * (6 * s23)
+            g31 = inv2y * (6 * s31)
+            for col in axes(S, 2)
+                coeff =
+                    S[1, col] * g11 +
+                    S[5, col] * g22 +
+                    S[9, col] * g33 +
+                    S[4, col] * g12 +
+                    S[8, col] * g23 +
+                    S[3, col] * g31
+                Δu[cell_dofs[col, cellidx]] += Δ * coeff
+            end
+        end
+        return NoTangent(), NoTangent(), Δu, NoTangent()
+    end
+end
+
 """
     von_mises_stress_function(solver::AbstractFEASolver; stress_exponent=0)
 
@@ -258,13 +575,19 @@ of [Bruggi2008](@cite) with relaxation `ε_qp = p - q`. See also
 function von_mises_stress_function(solver::AbstractFEASolver; stress_exponent=0)
     st = StressTensorFun(solver)
     dp = DisplacementFun(solver)
+    ncells = length(st.stress_maps)
     if iszero(stress_exponent)
-        return x -> von_mises.(st(dp(x)))
+        return x -> begin
+            u = dp(x)
+            return map(ci -> _von_mises_from_map_global(st, u.u, ci), 1:ncells)
+        end
     end
     xmin = solver.xmin
     return x -> begin
-        σv = von_mises.(st(dp(x)))
+        u = dp(x)
         ρ = density.(x.x, xmin)
-        return ρ .^ stress_exponent .* σv
+        return map(1:ncells) do ci
+            return ρ[ci]^stress_exponent * _von_mises_from_map_global(st, u.u, ci)
+        end
     end
 end

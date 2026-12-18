@@ -4,7 +4,7 @@ using ..TopOpt: TopOpt, PENALTY_BEFORE_INTERPOLATION, PseudoDensities
 using ..TopOptProblems, ..TrussTopOptProblems
 using ..TopOptProblems: initialize_K, getdh
 using ..FEA, ..CheqFilters
-using ..Utilities, ForwardDiff, LinearAlgebra
+using ..Utilities, LinearAlgebra
 using ..Utilities: get_ρ, get_ρ_dρ
 using ..TrussTopOptProblems: getA, compute_local_axes
 using IterativeSolvers: cg!
@@ -13,8 +13,6 @@ using Preconditioners: UpdatePreconditioner!
 using Parameters: @unpack
 using Ferrite, StaticArrays, SparseArrays, Statistics, ChainRulesCore
 using Nonconvex: Nonconvex
-using DifferentiationInterface
-const DI = DifferentiationInterface
 
 export VolumeFun,
     ComplianceFun,
@@ -83,7 +81,6 @@ include("assemble_K.jl")
 include("element_ksigma.jl")
 include("element_k.jl")
 
-# TODO no rrules yet
 include("truss_stress.jl")
 
 include("neural.jl")
