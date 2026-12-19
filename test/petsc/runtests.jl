@@ -748,6 +748,120 @@ end
     @test_throws ArgumentError PETScDMPlexProblem(bad; comm)
 end
 
+@testset "TopOptPETScExt: DMPlex multi-load and regional optimization" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.5
+    penalty = 1.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+    nels = (4, 2)
+    sizes = (1.0, 1.0)
+    E = 1.0
+    nu = 0.3
+    base = PointLoadCantilever(nels, sizes, E, nu, 1.0)
+    ndofs = TopOpt.TopOptProblems.ndofs(base.ch.dh)
+    node, force = first(TopOpt.TopOptProblems.getcloaddict(base))
+    dofs = base.metadata.node_dofs[:, node]
+    F = spzeros(ndofs, 2)
+    F[dofs, 1] .= force
+    F[dofs[1], 2] = 1.0
+    weights = [0.7, 0.3]
+    multi_problem = MultiLoad(base, F)
+    dprob = PETScDMPlexProblem(multi_problem; comm)
+    @test dprob.load_matrix === F
+    @test PETScExt._dmplex_load_case_count(dprob) == 2
+
+    fwd = petsc_dmplex_forward(
+        dprob;
+        density=fill(rho, length(dprob.density)),
+        penalty=penalty,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+        load_weights=weights,
+    )
+    solver = FEASolver(
+        DirectSolver, multi_problem; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+    )
+    block = TopOpt.BlockComplianceFun(multi_problem, solver; method=:exact)
+    x = PseudoDensities(fill(rho, TopOpt.TopOptProblems.getncells(base)))
+    _, pullback = TopOpt.ChainRulesCore.rrule(block, x)
+    ref_cases = block(x)
+    ref_grad = pullback(weights)[2].x
+    @test fwd.compliance_by_case ≈ ref_cases rtol = 1e-8 atol = 1e-10
+    @test fwd.compliance ≈ dot(weights, ref_cases) rtol = 1e-8 atol = 1e-10
+    @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-8 atol = 1e-9
+    @test fwd.volume_fraction ≈ rho atol = 1e-12
+    @test fwd.load_weights == weights
+
+    @test_throws DimensionMismatch petsc_dmplex_forward(
+        dprob; density=fill(rho, length(dprob.density)), load_weights=[1.0], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmplex_forward(
+        dprob; density=fill(rho, length(dprob.density)), load_weights=[1.0, -0.1], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmplex_forward(
+        dprob; density=fill(rho, length(dprob.density)), load_weights=[0.0, 0.0], ksp_opts
+    )
+    bad_f = spzeros(ndofs, 1)
+    bad_f[first(dofs), 1] = Inf
+    @test_throws ArgumentError PETScDMPlexProblem(MultiLoad(base, bad_f); comm)
+    @test_throws ArgumentError PETScDMPlexProblem(MultiLoad(base, spzeros(ndofs, 0)); comm)
+    @test_throws DimensionMismatch PETScDMPlexProblem(
+        MultiLoad(base, spzeros(ndofs + 1, 1)); comm
+    )
+
+    region_mask = cellid -> cellid <= 4
+    results = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+        load_weights=weights,
+        constraints=[(mask=region_mask, volume_fraction=0.4)],
+    )
+    @test results.iterations <= 5
+    @test results.volume_fraction ≈ 0.5 atol = 1e-3
+    @test results.region_volume_fractions[1] ≈ 0.4 atol = 1e-3
+    @test length(results.case_compliances) == 2
+    @test all(isfinite, results.case_compliances)
+    @test all(isfinite, results.history)
+    @test results.history[2] >= results.history[end]
+    feasible = [cellid <= 4 ? 0.4 : 0.6 for cellid in dprob.local_cell_ids]
+    baseline = petsc_dmplex_forward(
+        dprob;
+        density=feasible,
+        penalty=3.0,
+        xmin=xmin,
+        load_weights=weights,
+        ksp_opts=ksp_opts,
+    )
+    @test results.compliance < baseline.compliance
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob;
+        max_iter=1,
+        constraints=[(cellid -> cellid <= 2, 0.4), (cellid -> cellid >= 2, 0.4)],
+    )
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob; max_iter=1, constraints=[(cellid -> false, 0.4)]
+    )
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob; max_iter=1, constraints=[(cellid -> 1, 0.4)]
+    )
+    PETSc.destroy!(dprob)
+
+    # Non-MultiLoad DMPlex problems still expose a single load case.
+    single_problem = PETScExt.PETScDMPlexProblem(base; comm)
+    single_fwd = petsc_dmplex_forward(
+        single_problem; density=single_problem.density, penalty=penalty, xmin=xmin, ksp_opts
+    )
+    @test length(single_fwd.compliance_by_case) == 1
+    @test single_fwd.compliance_by_case[1] ≈ single_fwd.compliance
+    @test single_fwd.load_weights == [1.0]
+    PETSc.destroy!(single_problem)
+end
+
 if NPROCS == 1
     @testset "TopOptPETScExt: DMDA filter physical length scaling" begin
         prob = PETScDMDAProblem((2, 1), (4.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD)

@@ -436,9 +436,11 @@ result = PETScExt.petsc_dmplex_forward(
     xmin=1e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
 )
-result.compliance
-result.gradient              # local owned-cell sensitivities
+result.compliance              # weighted compliance
+result.compliance_by_case      # one compliance per load case
+result.gradient                # local owned-cell sensitivities
 result.volume_fraction
+result.load_weights
 PETSc.destroy!(dprob)
 ```
 
@@ -456,6 +458,37 @@ cells. Explicit TopOpt loads (concentrated loads, boundary heat flux, and
 element body forces) are distributed to the PETSc right-hand side, and
 homogeneous fixed DOFs are eliminated with distributed diagonal entries. Use
 `PETSc.destroy!(dprob)` to release the PETSc DMPlex and section.
+
+For structural multi-load problems, pass a TopOpt `MultiLoad` wrapper whose
+`F` matrix has one column per load case:
+
+```julia
+base = PointLoadCantilever((20, 10), (1.0, 1.0), 1.0, 0.3, 1.0)
+ndofs = TopOpt.TopOptProblems.ndofs(base.ch.dh)
+node, force = first(TopOpt.TopOptProblems.getcloaddict(base))
+dofs = base.metadata.node_dofs[:, node]
+F = zeros(ndofs, 2)
+F[dofs, 1] .= force
+F[dofs[1], 2] = 1.0
+problem = MultiLoad(base, F)
+
+dprob = PETScExt.PETScDMPlexProblem(problem; comm=MPI.COMM_WORLD)
+result = PETScExt.petsc_dmplex_forward(
+    dprob;
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.compliance              # weighted sum of case compliances
+result.compliance_by_case      # per-case compliance
+result.load_weights
+```
+
+A single-load DMPlex problem has one load case with weight one. Multiple load
+cases use uniform average weights by default; explicit weights must match the
+number of cases, be finite and nonnegative, and contain at least one positive
+weight. The `MultiLoad.F` matrix must have one row per serial DOF, at least one
+column, and only finite values; invalid shapes or values fail fast when the
+DMPlex problem is constructed.
 
 Current DMPlex limits: 2D/3D linear Q1 cells only, homogeneous Dirichlet BCs
 only (nonzero prescribed values and affine constraints fail fast), serial
@@ -492,19 +525,45 @@ result = PETScExt.petsc_dmplex_optimize!(
     penalty=3.0,
     xmin=1e-3,
     filter_rmin=0.5,
+    load_weights=[0.7, 0.3],
+    constraints=[
+        (mask=cellid -> cellid <= 100, volume_fraction=0.4),
+    ],
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
 )
+result.compliance
+result.case_compliances
+result.load_weights
 result.history
 result.volume_fraction
+result.region_volume_fractions
 result.iterations
 result.density
 ```
 
 `petsc_dmplex_optimize!` is a distributed optimality-criteria proof of concept
-for compliance or thermal compliance with a global volume constraint and an
-optional filter (`filter_rmin` or an existing `filter`). It returns the same
-optimizer-style fields as `petsc_dmda_optimize!` except multi-load/regional
-extensions, which are currently implemented only on the DMDA path.
+for compliance or thermal compliance with a global volume constraint, optional
+load weighting for structural `MultiLoad` problems, optional filtering
+(`filter_rmin` or an existing `filter`), and optional disjoint regional volume
+constraints. It returns the same optimizer-style fields as
+`petsc_dmda_optimize!`.
+
+#### DMPlex regional constraints
+
+Each entry in `constraints` is a `(mask, volume_fraction)` tuple or a named
+tuple with `mask` and `volume_fraction` fields. Because DMPlex cells are
+unstructured, a mask is either a predicate on the original one-based Ferrite
+cell id (`cellid -> Bool`) or a collection of integer cell ids. Region masks
+must be disjoint, nonempty, and return Booleans; their volume fractions are
+relative to the number of cells they select. The global volume constraint
+remains active. As on DMDA, regional constraints are enforced on the first
+design update and infeasible move limits fail fast.
+
+The DMPlex optimizer creates its PETSc matrix, KSP, right-hand side vectors,
+global/local solution vectors, and optional filter once and reuses them across
+iterations, updating matrix and vector values in place. DMPlex multi-load
+support currently covers structural `MultiLoad` problems; heat-transfer
+multi-load is not wrapped yet.
 
 ## Running with MPI
 
@@ -540,17 +599,19 @@ multi-rank runs.
 | PETSc `ConvergenceError` | KSP/SNES did not converge; enable `ksp_converged_reason`/`snes_converged_reason`, increase `ksp_max_it`/`snes_max_it`, or change `pc_type`/`ksp_type`. |
 | Nonzero prescribed Dirichlet BC or affine constraints | Rejected by `PETScDMPlexProblem` and accepted only as homogeneous fixed DOFs by DMDA; use the appropriate TopOpt problem or remove nonzero values. |
 | Load on fixed DOF | Rejected by DMDA constructors; remove the load or move the constraint. |
-| Overlapping/empty/non-Boolean regional masks | Rejected by `petsc_dmda_optimize!`; use disjoint masks and `cell -> Bool` predicates. |
+| Overlapping/empty/non-Boolean regional masks | Rejected by `petsc_dmda_optimize!` and `petsc_dmplex_optimize!`; use disjoint masks and `Bool`-returning predicates. |
 | `region volume constraint ... infeasible with the current density bounds` | The move limit cannot reach the requested regional fraction in one update; increase `move_limit` or relax the constraint. |
 | Stale/wrong solver options after changing global PETSc options | Set `options_at=:each_solve` or use a new solver/destroy cached state; global PETSc options take precedence over constructor options. |
 | Memory or MPI resource warnings | Destroy problems/filters with `PETSc.destroy!`, release serial solver caches with `destroy_petsc_state!`, and make sure all `PETSc.destroy!` calls are collective on the problem communicator. |
 
-`petsc_dmda_optimize!` and `petsc_dmplex_optimize!` rebuild their KSP/matrix
-work each iteration in this proof of concept; the serial PETSc backends cache
-their KSP/SNES state across repeated objective/constraint solves. DMDA/DMPlex
-optimizers return their final local density vector in `result.density` and
-`result.local_density`; the density vector length is the number of locally owned
-cells, not the global element count.
+`petsc_dmda_optimize!` and `petsc_dmplex_optimize!` create their PETSc matrix,
+KSP, right-hand side vectors, and solution vectors once and update them in place
+across iterations; when a filter is created internally, that filter is also
+reused. The serial PETSc backends cache their KSP/SNES state across repeated
+objective/constraint solves. DMDA/DMPlex optimizers return their final local
+density vector in `result.density` and `result.local_density`; the density
+vector length is the number of locally owned cells, not the global element
+count.
 
 ## API summary
 
@@ -583,9 +644,10 @@ This extension is a proof of concept built incrementally:
   forces and arbitrary multi-constraint or multi-material optimization are not
   implemented on DMDA.
 - DMPlex supports linear Q1 continuum elasticity/heat, homogeneous Dirichlet
-  BCs, distributed forward/gradient solves, a cell-graph filter, and OC with a
-  global volume constraint. Element setup is duplicated per rank, and
-  multi-load/regional work is not yet implemented there.
+  BCs, distributed forward/gradient solves, structural `MultiLoad` weighted
+  compliance, a cell-graph filter, and OC with global and disjoint regional
+  volume constraints. Element setup is duplicated per rank; heat-transfer
+  multi-load is not wrapped yet.
 - Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
   adapters, GPU/device arrays, parallel HDF5/VTK checkpointing, and a TAO
   optimization backend are future milestones.
