@@ -1256,6 +1256,133 @@ end
     end
 end
 
+@testset "TopOptPETScExt: TAO optimization backend" begin
+    res = PETScExt.petsc_tao_minimize(
+        (x, g) -> begin
+            g .= 2 .* (x .- 1)
+            sum(abs2, x .- 1)
+        end,
+        [0.0, 0.0, 0.0];
+        lower=[0.0, 0.0, 0.0],
+        upper=[2.0, 2.0, 2.0],
+        tao_type="blmvm",
+        gatol=1e-8,
+        grtol=1e-8,
+        gttol=1e-8,
+        max_iter=100,
+        set_from_options=false,
+    )
+    @test res.x ≈ [1.0, 1.0, 1.0] atol = 1e-5
+    @test res.minimum < 1e-8
+    @test res.gradient_norm < 1e-6
+    @test res.iterations >= 1
+    @test res.function_evaluations >= 2
+
+    res2 = PETScExt.petsc_tao_minimize(
+        x -> sum(abs2, x .- 1),
+        x -> 2 .* (x .- 1),
+        [0.0, 0.0];
+        lower=0.0,
+        upper=2.0,
+        tao_type="blmvm",
+        gatol=1e-8,
+        grtol=1e-8,
+        gttol=1e-8,
+        max_iter=100,
+        set_from_options=false,
+    )
+    @test res2.x ≈ [1.0, 1.0] atol = 1e-5
+    @test res2.minimum < 1e-8
+
+    res3 = PETScExt.petsc_tao_minimize(
+        x -> sum(abs2, x .- 2),
+        x -> 2 .* (x .- 2),
+        [0.0, 0.0];
+        tao_type="lmvm",
+        gatol=1e-8,
+        grtol=1e-8,
+        gttol=1e-8,
+        max_iter=100,
+        set_from_options=false,
+    )
+    @test res3.x ≈ [2.0, 2.0] atol = 1e-4
+    @test res3.minimum < 1e-6
+
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), Float64[]; set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [NaN]; set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [0.0]; lower=[NaN], set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [0.0]; lower=[2.0], upper=[1.0], set_from_options=false
+    )
+    @test_throws DimensionMismatch PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [0.0]; lower=[0.0, 1.0], set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [0.0]; max_iter=-1, set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [0.0]; max_funcs=0, set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [0.0]; gatol=-1.0, set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=x; x[1]), [0.0]; tao_type="", set_from_options=false
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=zero(x); NaN),
+        [1.0];
+        tao_type="lmvm",
+        max_iter=1,
+        set_from_options=false,
+    )
+    @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        (x, g) -> (g.=NaN; 1.0), [1.0]; tao_type="lmvm", max_iter=1, set_from_options=false
+    )
+
+    problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+    comp = ComplianceFun(solver)
+    vol = VolumeFun(solver)
+    N = length(solver.vars)
+    penalty_weight = 1.0e3
+    vfrac = 0.5
+    fg = (x, g) -> begin
+        c = comp(PseudoDensities(x))
+        v = vol(PseudoDensities(x))
+        g .= comp.grad
+        if v > vfrac
+            g .+= 2 * penalty_weight * (v - vfrac) .* vol.grad
+        end
+        return c + penalty_weight * max(zero(v), v - vfrac)^2
+    end
+    x0 = fill(0.5, N)
+    f0 = fg(x0, zeros(N))
+    tao = PETScExt.petsc_tao_minimize(
+        fg,
+        x0;
+        lower=0.01,
+        upper=1.0,
+        tao_type="blmvm",
+        gatol=1e-2,
+        grtol=1e-3,
+        gttol=1e-3,
+        max_iter=8,
+        max_funcs=100,
+        set_from_options=false,
+    )
+    @test all(isfinite, tao.x)
+    @test all(x -> 0.01 - 1e-12 <= x <= 1.0 + 1e-12, tao.x)
+    @test tao.minimum < f0
+    @test tao.iterations >= 1
+end
+
 if NPROCS == 1
     @testset "TopOptPETScExt: DMDA filter physical length scaling" begin
         prob = PETScDMDAProblem((2, 1), (4.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD)

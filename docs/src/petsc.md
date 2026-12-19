@@ -236,6 +236,68 @@ matrix/SNES/residual vector across design updates, and throws PETSc's
 linear-system proof of concept; nonlinear TopOpt problem physics is not yet
 implemented.
 
+## TAO optimization backend
+
+`PETScExt.petsc_tao_minimize` exposes a serial bound-constrained optimization
+proof of concept on PETSc's low-level TAO interface (`MPI.COMM_SELF`). Pass an
+objective/gradient callback `fg(x, g)`: `x` is a Julia copy of the current
+iterate, `g` must be filled with the gradient of the same length, and the
+callback returns the finite scalar objective. A convenience form takes separate
+`objective` and `gradient` functions.
+
+```julia
+PETScExt.petsc_tao_minimize(
+    (x, g) -> begin
+        g .= 2 .* (x .- 1)
+        sum(abs2, x .- 1)
+    end,
+    [0.0, 0.0, 0.0];
+    lower=[0.0, 0.0, 0.0],
+    upper=[2.0, 2.0, 2.0],
+    tao_type="blmvm",
+    gatol=1e-8,
+    grtol=1e-8,
+    gttol=1e-8,
+    max_iter=100,
+)
+```
+
+Bounds may be scalars, vectors, or omitted for an unconstrained solve; the
+default TAO algorithm is `"blmvm"` with bounds and `"lmvm"` without bounds.
+The returned named tuple contains `x`, `minimum`, `gradient_norm`,
+`constraint_norm`, `x_diff`, `iterations`, `reason`, and
+`function_evaluations`. Invalid bounds, nonfinite iterates or gradients, empty
+inputs, and callback errors fail fast.
+
+TopOpt differentiable functions expose analytic gradients in `.grad`, so they
+can be combined in a callback. For example, this minimizes compliance with a
+quadratic volume penalty:
+
+```julia
+problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+weight, target = 1.0e3, 0.5
+fg = (x, g) -> begin
+    c = comp(PseudoDensities(x))
+    v = vol(PseudoDensities(x))
+    g .= comp.grad
+    if v > target
+        g .+= 2 * weight * (v - target) .* vol.grad
+    end
+    return c + weight * max(0.0, v - target)^2
+end
+result = PETScExt.petsc_tao_minimize(
+    fg, fill(0.5, length(solver.vars));
+    lower=0.01, upper=1.0, tao_type="blmvm", max_iter=10,
+)
+```
+
+The penalty is a smooth approximation, not an exact volume constraint; TAO's
+constraint callbacks and a distributed topology optimization driver are not yet
+wrapped.
+
 ## Distributed structured DMDA backend
 
 `PETScDMDAProblem` implements 2D/3D Q1 structured-grid problems on a PETSc
@@ -776,6 +838,7 @@ Exported by `TopOptPETScExt`:
 
 - `PETScSolver`, `PETScMatrixFreeSolver`, `PETScSNESSolver`
 - `petsc_ksp`, `petsc_snes`, `destroy_petsc_state!`
+- `petsc_tao_minimize`
 - `petsc_save_checkpoint`, `petsc_load_checkpoint`
 - `PETScDMDAProblem`, `PETScDMDAHeatProblem`, `PETScDMDAFilter`
 - `petsc_dmda_forward`, `petsc_dmda_cantilever`, `petsc_dmda_optimize!`
@@ -809,6 +872,8 @@ This extension is a proof of concept built incrementally:
   forward/gradient solves, structural `MultiLoad` and generic `load_matrix`
   weighted compliance, a cell-graph filter, and OC with global and disjoint
   regional volume constraints. Element setup is duplicated per rank.
+- TAO currently covers serial bound-constrained/unconstrained minimization on
+  `MPI.COMM_SELF` with user objective/gradient callbacks; exact constraint
+  callbacks and a distributed TopOpt optimization driver are future work.
 - Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
-  adapters, GPU/device arrays, and a TAO optimization backend are future
-  milestones.
+  adapters, and GPU/device arrays are future milestones.

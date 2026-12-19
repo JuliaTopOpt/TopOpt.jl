@@ -32,7 +32,8 @@ We will cover, in order:
    constraints.
 5. Converting an existing TopOpt continuum problem to a distributed PETSc
    `DMPlex` and solving/optimizing it.
-6. Running MPI jobs and handling common lifecycle issues.
+6. Using the serial PETSc TAO backend for bound-constrained minimization.
+7. Running MPI jobs and handling common lifecycle issues.
 
 The extension uses PETSc-owned memory and MPI objects. You do not need to
 write PETSc C-style loops: TopOpt problems, objectives, and design densities
@@ -586,7 +587,61 @@ PETSc.destroy!(multi_dprob)
 PETSc.destroy!(heat_multi_dprob)
 ```
 
-## Part 4: Running the distributed examples with MPI
+## Part 4: TAO optimization backend
+
+`PETScExt.petsc_tao_minimize` calls PETSc's TAO optimizers through a serial
+bound-constrained wrapper. The callback receives the current design copy `x`,
+fills its gradient `g`, and returns the objective. Here we minimize compliance
+with a quadratic penalty on exceeding a target volume fraction:
+
+```{julia}
+#| output: false
+problem_tao = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver_tao = FEASolver(
+    DirectSolver, problem_tao; xmin=0.01, penalty=PowerPenaltyFun(3.0)
+)
+comp_tao = ComplianceFun(solver_tao)
+vol_tao = VolumeFun(solver_tao)
+N_tao = length(solver_tao.vars)
+tao_weight = 1.0e3
+tao_vfrac = 0.5
+tao_fg = (x, g) -> begin
+    c = comp_tao(PseudoDensities(x))
+    v = vol_tao(PseudoDensities(x))
+    g .= comp_tao.grad
+    if v > tao_vfrac
+        g .+= 2 * tao_weight * (v - tao_vfrac) .* vol_tao.grad
+    end
+    return c + tao_weight * max(zero(v), v - tao_vfrac)^2
+end
+x0_tao = fill(0.5, N_tao)
+tao_f0 = tao_fg(x0_tao, zeros(N_tao))
+tao_result = PETScExt.petsc_tao_minimize(
+    tao_fg,
+    x0_tao;
+    lower=0.01,
+    upper=1.0,
+    tao_type="blmvm",
+    gatol=1e-2,
+    grtol=1e-3,
+    gttol=1e-3,
+    max_iter=8,
+    max_funcs=100,
+    set_from_options=false,
+)
+```
+
+```{julia}
+println("TAO objective: ", round(tao_f0; digits=2), " -> ", round(tao_result.minimum; digits=2))
+println("TAO iterations: ", tao_result.iterations)
+println("TAO volume fraction: ", round(vol_tao(PseudoDensities(tao_result.x)); digits=3))
+```
+
+The penalty is a smooth approximation to the volume constraint and this TAO
+path is a serial proof of concept; use the distributed OC optimizers for exact
+volume and regional constraints.
+
+## Part 5: Running the distributed examples with MPI
 
 The DMDA and DMPlex examples above use `MPI.COMM_WORLD`, so they can also run
 with multiple MPI ranks. Save a script (for example `petsc_dmda.jl`) that calls
