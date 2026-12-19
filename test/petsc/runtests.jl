@@ -553,3 +553,140 @@ end
     PETSc.destroy!(heat_opt.dm)
     PETSc.destroy!(heat_opt.dm_cells)
 end
+
+@testset "TopOptPETScExt: multi-load and regional constraints" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.5
+    nels = (4, 2)
+    sizes = (1.0, 1.0)
+    E = 1.0
+    nu = 0.3
+    fixed = (node, comp) -> node[1] == 1
+    loads1 = [((5, 2), 2, -1.0)]
+    loads2 = [((5, 2), 1, 0.5)]
+    weights = [0.7, 0.3]
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+
+    prob1 = PETScDMDAProblem(nels, sizes, E, nu; fixed, loads=loads1, comm)
+    prob2 = PETScDMDAProblem(nels, sizes, E, nu; fixed, loads=loads2, comm)
+    prob_multi = PETScDMDAProblem(
+        nels, sizes, E, nu; fixed, load_cases=[loads1, loads2], comm
+    )
+    @test length(prob_multi.load_cases) == 2
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels, sizes, E, nu; fixed, loads=loads1, load_cases=[loads1, loads2], comm
+    )
+    res1 = petsc_dmda_forward(
+        prob1;
+        density=fill(rho, length(prob1.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+    )
+    res2 = petsc_dmda_forward(
+        prob2;
+        density=fill(rho, length(prob2.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+    )
+    res_multi = petsc_dmda_forward(
+        prob_multi;
+        density=fill(rho, length(prob_multi.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+        load_weights=weights,
+    )
+    @test res_multi.compliance_by_case[1] ≈ res1.compliance rtol = 1e-10
+    @test res_multi.compliance_by_case[2] ≈ res2.compliance rtol = 1e-10
+    @test res_multi.compliance ≈ weights[1] * res1.compliance + weights[2] * res2.compliance rtol =
+        1e-10
+    @test res_multi.gradient ≈ weights[1] .* res1.gradient .+ weights[2] .* res2.gradient rtol =
+        1e-9
+    @test res_multi.load_weights == weights
+    @test_throws DimensionMismatch petsc_dmda_forward(
+        prob_multi; load_weights=[1.0], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmda_forward(
+        prob_multi; load_weights=[1.0, -0.1], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmda_forward(
+        prob_multi; load_weights=[0.0, 0.0], ksp_opts
+    )
+    for p in (prob1, prob2, prob_multi)
+        PETSc.destroy!(p.dm)
+        PETSc.destroy!(p.dm_cells)
+    end
+
+    # Multi-load optimization with a disjoint regional volume cap.
+    prob = PETScDMDAProblem(nels, sizes, E, nu; fixed, load_cases=[loads1, loads2], comm)
+    region_mask = cell -> cell[1] <= 2
+    results = petsc_dmda_optimize!(
+        prob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        load_weights=weights,
+        constraints=[(mask=region_mask, volume_fraction=0.4)],
+    )
+    @test results.iterations <= 5
+    @test results.volume_fraction ≈ 0.5 atol = 1e-3
+    @test results.region_volume_fractions[1] ≈ 0.4 atol = 1e-3
+    @test length(results.case_compliances) == 2
+    @test all(isfinite, results.case_compliances)
+    @test all(isfinite, results.history)
+    @test results.history[2] >= results.history[end]
+    feasible = [cell[1] <= 2 ? 0.4 : 0.6 for cell in prob.owned_cells]
+    baseline = petsc_dmda_forward(
+        prob;
+        density=feasible,
+        penalty=3.0,
+        xmin=xmin,
+        load_weights=weights,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    )
+    @test results.compliance < baseline.compliance
+    @test_throws ArgumentError petsc_dmda_optimize!(
+        prob;
+        max_iter=1,
+        constraints=[(cell -> cell[1] <= 2, 0.4), (cell -> cell[2] <= 1, 0.4)],
+    )
+    @test_throws ArgumentError petsc_dmda_optimize!(
+        prob; max_iter=1, constraints=[(cell -> false, 0.4)]
+    )
+    @test_throws ArgumentError petsc_dmda_optimize!(
+        prob; max_iter=1, constraints=[(cell -> 1, 0.4)]
+    )
+    PETSc.destroy!(prob.dm)
+    PETSc.destroy!(prob.dm_cells)
+
+    # Multi-load heat forward matches separate heat solves.
+    heat_fixed = (node, comp) -> node[1] == 1 || node[1] == 5
+    heat_loads1 = [((3, 2), 1, 1.0)]
+    heat_loads2 = [((2, 1), 1, 0.5)]
+    heat1 = PETScDMDAHeatProblem(
+        (4, 2), sizes, 1.0; fixed=heat_fixed, loads=heat_loads1, comm
+    )
+    heat2 = PETScDMDAHeatProblem(
+        (4, 2), sizes, 1.0; fixed=heat_fixed, loads=heat_loads2, comm
+    )
+    heat_multi = PETScDMDAHeatProblem(
+        (4, 2), sizes, 1.0; fixed=heat_fixed, load_cases=[heat_loads1, heat_loads2], comm
+    )
+    h1 = petsc_dmda_forward(heat1; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts)
+    h2 = petsc_dmda_forward(heat2; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts)
+    hm = petsc_dmda_forward(
+        heat_multi; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts, load_weights=[2.0, 1.0]
+    )
+    @test hm.compliance ≈ 2.0 * h1.compliance + h2.compliance rtol = 1e-10
+    @test hm.compliance_by_case[1] ≈ h1.compliance rtol = 1e-10
+    @test hm.compliance_by_case[2] ≈ h2.compliance rtol = 1e-10
+    for p in (heat1, heat2, heat_multi)
+        PETSc.destroy!(p.dm)
+        PETSc.destroy!(p.dm_cells)
+    end
+end
