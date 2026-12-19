@@ -243,6 +243,14 @@ jobs:
             Pkg.develop(PackageSpec(path="."))
             Pkg.instantiate()
             Pkg.precompile()'
+      - name: Install PETSc tutorial dependencies
+        if: matrix.tutorial == 'petsc'
+        run: |
+          julia --project=test/petsc -e '
+            using Pkg
+            Pkg.develop(PackageSpec(path="."))
+            Pkg.instantiate()
+            Pkg.precompile()'
       - name: Render tutorial with Quarto
         working-directory: docs/tutorials
         env:

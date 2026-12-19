@@ -192,6 +192,12 @@ DirectSolver vs CGAssemblySolver vs CGMatrixFreeSolver on a 3D problem, with pre
 
 Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, and export designs (and heat-conduction temperature fields) as .vtu files for ParaView.
 :::
+
+::: {.tutorial-card}
+[**PETSc Integration: Solvers, Distributed Grids, and Filters**](petsc.html)
+
+Use PETSc KSP, matrix-free MatShell, and SNES backends with existing TopOpt problems, then build distributed DMDA and DMPlex models with filters, multi-load optimization, and regional constraints.
+:::
 :::
 
 ## Problem types

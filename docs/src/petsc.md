@@ -1,42 +1,96 @@
-# PETSc extension (proof of concept)
+# PETSc integration (proof of concept)
 
-The optional `TopOptPETScExt` package extension provides PETSc linear algebra
-backends while keeping the standard TopOpt problem/function API. It is loaded
-when both `TopOpt` and `PETSc` are available:
+This page describes everything currently wrapped by `TopOptPETScExt`, the
+optional TopOpt.jl package extension for [PETSc.jl](https://github.com/JuliaParallel/PETSc.jl).
+It starts with the minimum needed to load and use the extension, then documents
+the serial solvers, distributed structured (`DMDA`) and unstructured (`DMPlex`)
+backends, filters, optimizers, options, lifecycle, and current limitations.
+
+For a step-by-step worked example, see the
+[PETSc integration tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc.html).
+
+## What is PETSc, and why an extension?
+
+PETSc (Portable, Extensible Toolkit for Scientific Computation) is a library for
+parallel linear and nonlinear algebra: distributed vectors and matrices,
+Krylov solvers, preconditioners, nonlinear solvers (`SNES`), time integrators
+(`TS`), optimization (`TAO`), and mesh managers such as `DMDA` and `DMPlex`.
+
+`TopOptPETScExt` is a **package extension**, not a standalone package. It is
+loaded automatically when both `TopOpt` and `PETSc` are loaded in the same Julia
+session. TopOpt.jl does not need PETSc to be installed or initialized unless you
+use this extension.
+
+The extension keeps TopOpt's high-level problem/function/solver API intact:
+
+- existing continuum problems and `FEASolver` objects can switch to PETSc
+  linear or nonlinear state solvers;
+- distributed structured and unstructured backends expose TopOpt-style
+  compliance and sensitivity evaluations;
+- all PETSc/MPI-specific objects remain inside the extension and are released
+  with explicit cleanup calls.
+
+## Installation and loading
+
+Install PETSc.jl in your project:
+
+```julia
+using Pkg
+Pkg.add("PETSc")
+```
+
+Then load both packages and retrieve the extension module:
 
 ```julia
 using TopOpt
 using PETSc
 
 PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+const MPI = PETSc.MPI
 ```
 
-## PETSc KSP for existing problems
+The extension is not a normal package, so `using TopOptPETScExt` does **not**
+work; always access it through `Base.get_extension`.
 
-`PETScSolver` and `PETScMatrixFreeSolver` are `AbstractLinearSolver` backends
-for existing serial `TopOpt` problems. Solver options passed to `FEASolver`
-are stored and reused by all objective/constraint solves:
+The extension initializes PETSc lazily when a solver or distributed problem is
+constructed, using the PETSc library matching the problem scalar type
+(`Float64` by default). You may initialize explicitly if your workflow also
+uses PETSc objects directly:
 
 ```julia
-problem = PointLoadCantilever((40, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
-solver = FEASolver(
-    PETScExt.PETScSolver,
-    problem;
-    xmin=0.01,
-    ksp_type="cg",
-    pc_type="jacobi",
-    ksp_rtol=1e-8,
-)
-solver.vars .= 0.5
-solver()
+PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
 ```
 
-`TopOptPETScExt.PETScMatrixFreeSolver` wraps TopOpt's cached matrix-free
-element operator in a PETSc `MatShell`, including a diagonal callback for
-Jacobi preconditioning.
+Use `const MPI = PETSc.MPI` (or `PETScExt.MPI`) for communicators. The serial
+`FEASolver` backends require one MPI rank; use the distributed DMDA/DMPlex
+problem types for multi-rank runs.
 
-PETSc option prefixes and lifecycle controls are passed through the same solver
-options:
+## Choosing an API
+
+| Goal | API | MPI support |
+|---|---|---|
+| Solve an existing TopOpt continuum problem with a PETSc KSP solver | `FEASolver(PETScExt.PETScSolver, problem; ...)` | Single rank only |
+| Solve the same problem matrix-free through a PETSc `MatShell` | `FEASolver(PETScExt.PETScMatrixFreeSolver, problem; ...)` | Single rank only |
+| Solve a linear system through PETSc `SNES` callbacks | `FEASolver(PETScExt.PETScSNESSolver, problem; ...)` | Single rank only |
+| Build a distributed elastic/heat problem on a structured grid | `PETScDMDAProblem`, `PETScDMDAHeatProblem` | `MPI.COMM_WORLD` |
+| Build a distributed unstructured problem from a continuum TopOpt problem | `PETScDMPlexProblem` | `MPI.COMM_WORLD` |
+| Distributed Helmholtz/cell-graph density filter | `PETScDMDAFilter`, `PETScDMPlexFilter` | Same communicator as the problem |
+| Distributed compliance/thermal-compliance OC optimization | `petsc_dmda_optimize!`, `petsc_dmplex_optimize!` | Problem communicator |
+
+## Solver options, prefixes, nullspaces, and caching
+
+All PETSc solver keyword arguments are passed through the normal TopOpt
+`FEASolver` keyword list and stored on the solver, so objective and constraint
+evaluations reuse the same settings. Common options include:
+
+- KSP: `ksp_type`, `ksp_rtol`, `ksp_atol`, `ksp_max_it`, `ksp_gmres_restart`
+- preconditioner: `pc_type`, `pc_factor_mat_solver_type`
+- SNES: `snes_type`, `snes_rtol`, `snes_atol`, `snes_max_it`
+- nested options such as `fieldsplit_0_ksp_type` (use a prefix if needed)
+
+### Option prefixes
 
 ```julia
 solver = FEASolver(
@@ -51,66 +105,171 @@ solver = FEASolver(
 )
 ```
 
-When `petsc_prefix` is set, `TopOptPETScExt` prefixes option keys that are not
-already prefixed, so the solver reads `-topopt_ksp_type`, `-topopt_pc_type`,
-and so on. Options in PETSc's global options database under the same prefix
-take precedence, as in PETSc itself. Use `options_at=:each_solve` to reapply
-options through the PETSc options database on every solve instead of only at
-construction or first solve.
+When `petsc_prefix` is set, keys that are not already prefixed are prefixed
+automatically, so this solver reads `-topopt_ksp_type`, `-topopt_pc_type`, etc.
+Options in PETSc's global options database under the same prefix take precedence
+over constructor defaults. `options_at` controls when options are applied:
 
-The backend caches its PETSc `KSP`, preconditioner, and operator on the TopOpt
-solver. Repeated solves reuse the same objects while the option and nullspace
-configuration is unchanged: `PETScSolver` updates the distributed PETSc matrix
-values in place, and `PETScMatrixFreeSolver` refreshes the matrix-free operator
-used by the `MatShell` callbacks. The cached solver is exposed for diagnostics
-with `PETScExt.petsc_ksp(solver)`, and can be released explicitly with
-`PETScExt.destroy_petsc_state!(solver)` before discarding the TopOpt solver.
+- `:construction`: in the solver constructor;
+- `:first_solve` (default): at the first setup/solve;
+- `:each_solve`: on every solve.
 
-For singular systems (for example pure Neumann heat transfer or floating
-elasticity), pass `nullspace_constant=true` to remove the constant mode, or
-`nullspace_vectors` with one or more vectors spanning the nullspace. Vectors are
-orthonormalized before being attached to the PETSc matrix.
+`TopOptPETScExt` reserved keywords are `petsc_prefix`, `options_at`,
+`nullspace_constant`, and `nullspace_vectors`. Specifying both a prefixed and an
+unprefixed spelling of the same option fails fast rather than guessing.
 
-These serial-problem backends currently require a single MPI rank and fail
-fast with a descriptive error on multi-rank communicators.
+### Nullspaces
 
-## Distributed structured DMDA backend (proof of concept)
-
-`PETScDMDAProblem` implements 2D/3D Q1 structured-grid problems on a PETSc
-`DMDA`, with optional linear elasticity (`D` displacement components per node)
-or scalar heat conduction (one temperature component per node). Each rank owns
-a block of cells, stores local design densities, assembles a distributed PETSc
-matrix, solves with KSP, and computes compliance and element sensitivities via
-local kernels plus MPI reductions.
-
-The existing cantilever constructor remains available:
+For singular systems (for example pure Neumann heat conduction or floating
+elasticity), remove the constant mode with:
 
 ```julia
-using PETSc, TopOpt
-const MPI = PETSc.MPI
-const PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+solver = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    nullspace_constant=true,
+)
+```
 
+Alternatively, pass one or more vectors spanning the nullspace with
+`nullspace_vectors` (a matrix or a vector of vectors). The extension checks the
+dimension, rejects linearly dependent or zero vectors, and orthonormalizes the
+basis before attaching it to the PETSc matrix. Specifying both
+`nullspace_constant=true` and `nullspace_vectors` throws an `ArgumentError`.
+
+### Cached KSP/SNES state and cleanup
+
+The serial PETSc backends cache their `KSP` or `SNES`, operator matrix or
+`MatShell`, preconditioner, and nullspace on the TopOpt solver. Repeated solves
+reuse these objects while the options and sparsity pattern are unchanged:
+assembled matrices are updated in place with COO preallocation, while the
+matrix-free operator updates its cached element data.
+
+Inspect or release the cached state with:
+
+```julia
+PETScExt.petsc_ksp(solver)    # KSP for KSP/MatShell backends, or nothing
+PETScExt.petsc_snes(solver)   # SNES for PETScSNESSolver, or nothing
+PETScExt.destroy_petsc_state!(solver)  # release cached state
+```
+
+Cleanup is optional (a later solve recreates the state), but explicit cleanup is
+recommended before discarding a solver. If options, nullspace settings, matrix
+size, or sparsity pattern change, the cached state is rebuilt safely.
+
+## Serial PETSc solvers for existing TopOpt problems
+
+### Assembled PETSc KSP: `PETScSolver`
+
+`PETScSolver` implements TopOpt's `AbstractLinearSolver` interface by assembling
+the current TopOpt stiffness/conductivity matrix into a PETSc matrix and solving
+with PETSc KSP:
+
+```julia
+problem = PointLoadCantilever((40, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-8,
+)
+solver.vars .= 0.5
+solver()                    # solves the current TopOpt FEA system
+PETScExt.petsc_ksp(solver)  # inspect the PETSc KSP
+PETScExt.destroy_petsc_state!(solver)
+```
+
+`PETScSolver` accepts sparse `SparseMatrixCSC` (or `Symmetric` of one) stiffness
+matrices. It checks matrix/rhs dimensions and fails fast on a multi-rank
+communicator.
+
+### Matrix-free PETSc `MatShell`: `PETScMatrixFreeSolver`
+
+`PETScMatrixFreeSolver` wraps TopOpt's cached matrix-free element operator in a
+PETSc `MatShell` with a diagonal callback for Jacobi preconditioning. It follows
+the same `FEASolver` API:
+
+```julia
+mf = FEASolver(
+    PETScExt.PETScMatrixFreeSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-8,
+)
+mf.vars .= 0.5
+mf()
+```
+
+The matrix-free path skips global stiffness assembly using the same TopOpt
+matrix-free hooks as `CGMatrixFreeSolver`.
+
+### PETSc SNES: `PETScSNESSolver`
+
+`PETScSNESSolver` solves the current linear system as `K u = f` with PETSc SNES
+and a residual callback `F(u) = K u` (Newton solves `F(u) = f`). It provides the
+callback integration pattern needed for future nonlinear residues/Jacobians:
+
+```julia
+snes_solver = FEASolver(
+    PETScExt.PETScSNESSolver,
+    problem;
+    xmin=0.01,
+    snes_type="newtonls",
+    snes_rtol=1e-10,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+snes_solver.vars .= 0.5
+snes_solver()
+PETScExt.petsc_snes(snes_solver)
+```
+
+The SNES backend supports the same prefix, `options_at`, and nullspace options
+as the KSP backends, validates the sparse matrix and dimensions, caches its
+matrix/SNES/residual vector across design updates, and throws PETSc's
+`ConvergenceError` when SNES fails to converge. Current SNES support is the
+linear-system proof of concept; nonlinear TopOpt problem physics is not yet
+implemented.
+
+## Distributed structured DMDA backend
+
+`PETScDMDAProblem` implements 2D/3D Q1 structured-grid problems on a PETSc
+`DMDA`. It supports linear elasticity (`D` displacement components per node) and
+scalar heat conduction (one temperature component per node). Each rank owns a
+block of cells, stores one local design density per owned cell, assembles a
+distributed PETSc matrix, solves with KSP, and computes compliance and element
+sensitivities through local kernels and MPI reductions.
+
+### Existing cantilever convenience constructor
+
+```julia
 prob = PETScExt.PETScDMDAProblem(
     (8, 4), (1.0, 1.0), 1.0, 0.3;
     comm=MPI.COMM_WORLD,
 )
-result = PETScExt.petsc_dmda_optimize!(
-    prob;
-    volume_fraction=0.5,
-    max_iter=10,
-    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
-)
 ```
 
-For custom elasticity or heat problems, pass homogeneous fixed DOFs and point
-loads. Nodes are grid coordinates `NTuple{D,Int}` in `1:nels[d]+1`, and
-components are `1:D` for elasticity or `1` for heat:
+With no `fixed`, `loads`, or `load_cases` keywords this constructs the standard
+linear-elasticity cantilever: all displacement components are fixed on the left
+face and a downward point force `force` (default `1.0`) is applied at the
+right-face midpoint. `sizes` are element sizes, not domain extents.
+
+### Custom elasticity and heat problems
+
+Nodes are grid coordinates `NTuple{D,Int}` in `1:nels[d]+1`; components are
+`1:D` for elasticity and `1` for heat. Provide homogeneous fixed DOFs and point
+loads with keyword arguments:
 
 ```julia
 elastic = PETScExt.PETScDMDAProblem(
     (8, 4), (1.0, 1.0), 1.0, 0.3;
-    fixed=(node, comp) -> node[1] == 1,        # or a collection/Dict of pairs
-    loads=[((9, 2), 2, -1.0)],                # named tuples and Dict also work
+    fixed=(node, comp) -> node[1] == 1,
+    loads=[((9, 2), 2, -1.0)],
     comm=MPI.COMM_WORLD,
 )
 
@@ -120,23 +279,50 @@ heat = PETScExt.PETScDMDAHeatProblem(
     loads=[((5, 5), 1, 1.0)],                 # point heat source
     comm=MPI.COMM_WORLD,
 )
-heat_result = PETScExt.petsc_dmda_forward(
-    heat;
-    density=heat.density,
-    penalty=1.0,                              # linear conductivity interpolation
-    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
-)
 ```
 
-`fixed` may be a predicate `(node, comp) -> Bool`, a collection of
-`(node, comp)` pairs, or a dictionary mapping `(node, comp)` pairs to zero.
-Point loads may be `(node, comp, value)` tuples, named tuples with `node`,
-`comp`, and `value` fields, or a dictionary mapping `(node, comp)` pairs to
-values. Fixed DOFs are homogeneous; loads applied to fixed DOFs fail fast.
+`fixed` accepts:
 
-Multiple load cases are passed with `load_cases`, and compliance is combined
-using `load_weights` (`weights[c] * compliance[c]`). If weights are omitted,
-multiple cases use uniform average weights; a single case uses weight one.
+- a predicate `(node, comp) -> Bool`;
+- a collection of `(node, comp)` pairs;
+- a dictionary mapping `(node, comp)` pairs to zero (homogeneous Dirichlet
+  BCs only).
+
+Call `PETSc.destroy!(prob)` when finished with a DMDA problem to release its
+PETSc DMDA objects. Cleanup is idempotent and must be called collectively on the
+problem communicator.
+
+`loads` accepts `(node, comp, value)` tuples, named tuples with `node`, `comp`,
+and `value` fields, or a dictionary mapping `(node, comp)` pairs to values. A
+load applied to a fixed DOF is rejected. Invalid node/component indices,
+nonfinite values, non-Boolean fixed predicates, and nonzero fixed values fail
+fast with descriptive errors.
+
+### Forward solve and returned values
+
+```julia
+result = PETScExt.petsc_dmda_forward(
+    heat;
+    density=heat.density,
+    penalty=1.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.compliance
+result.compliance_by_case
+result.gradient              # local owned-cell sensitivities
+result.volume_fraction
+result.load_weights
+```
+
+`petsc_dmda_cantilever(nels, sizes, E, nu; density, penalty, xmin, force,
+comm, petsclib, ksp_opts)` is a one-shot convenience wrapper around the
+cantilever constructor; it destroys its temporary problem before returning the
+same result fields.
+
+### Multiple load cases
+
+Pass `load_cases` instead of `loads` to define several load vectors:
 
 ```julia
 multi = PETScExt.PETScDMDAProblem(
@@ -153,40 +339,42 @@ result = PETScExt.petsc_dmda_forward(
     load_weights=[0.7, 0.3],
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
 )
-result.compliance              # weighted objective
-result.compliance_by_case      # per-load-case compliance
+result.compliance              # weighted compliance
+result.compliance_by_case      # per-case compliance
 ```
 
-### Distributed Helmholtz density filter
+A single load case uses weight one by default; multiple load cases use uniform
+average weights by default. Explicit weights must match the number of cases, be
+finite and nonnegative, and contain at least one positive weight. Supplying both
+`loads` and `load_cases` fails fast.
 
-`PETScDMDAFilter` solves the distributed PDE density filter
+### Distributed Helmholtz/cell-graph filter
+
+`PETScDMDAFilter` solves the cell-based Helmholtz filter
 
 ```math
 (1 - r_{\min}^2 \nabla^2) \tilde\rho = \rho
 ```
 
-on the cell DMDA of an elasticity or heat `PETScDMDAProblem`, with natural
-Neumann boundary conditions. The operator is symmetric positive definite, so
-the same filter application also provides the transpose filter used for
-sensitivities.
+on the cell DMDA with natural Neumann boundary conditions. `r_min` is a physical
+length in the coordinate units of the problem (for example, with element sizes
+`1.0`, `rmin=0.5` is half an element). The discrete neighbor coefficient is
+`(rmin / element_size)^2`. The operator is symmetric positive definite, so the
+same application also provides the transpose filter used for sensitivities.
 
 ```julia
-filter = PETScExt.PETScDMDAFilter(prob; rmin=0.25)
+filter = PETScExt.PETScDMDAFilter(prob; rmin=0.5)
 filtered_design = similar(prob.density)
 PETScExt.apply!(filtered_design, filter, prob.density)
 PETSc.destroy!(filter)
 ```
 
-Pass `filter_rmin=rmin` to `petsc_dmda_optimize!` to create and own a filter for
-a filtered optimization run, or pass an existing `filter` object. With a
-filter, the design variables and volume constraint remain unfiltered while the
-compliance evaluation and its sensitivity chain rule use the filtered design.
+### Distributed OC optimizer
 
-The optimizer is a compact optimality-criteria proof of concept for compliance
-or thermal-compliance minimization: design updates are element-local, while the
-objective, volume constraint, and bisection multipliers use `Allreduce`. It
-supports weighted multi-load objectives and additional disjoint regional volume
-constraints:
+`petsc_dmda_optimize!` is a compact optimality-criteria proof of concept for
+compliance or thermal-compliance minimization with a global volume constraint,
+optional load weighting, optional filtering, and optional disjoint regional
+volume constraints:
 
 ```julia
 result = PETScExt.petsc_dmda_optimize!(
@@ -196,37 +384,48 @@ result = PETScExt.petsc_dmda_optimize!(
     constraints=[
         (mask=cell -> cell[1] <= 4, volume_fraction=0.35),
     ],
-    filter_rmin=0.25,
+    filter_rmin=0.5,
     max_iter=10,
+    penalty=3.0,
+    xmin=1e-3,
+    move_limit=0.2,
+    tol=1e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    filter_ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
 )
-result.volume_fraction
-result.region_volume_fractions
-result.case_compliances
 ```
 
-Each entry in `constraints` is a `(mask, volume_fraction)` tuple or a named
-tuple with `mask` and `volume_fraction` fields. A mask is a predicate taking a
-cell `CartesianIndex{D}`, or a collection of cell indices. Region masks must be
+Returned fields are `compliance` (weighted), `case_compliances`,
+`load_weights`, `volume_fraction`, `region_volume_fractions`, `iterations`,
+`history`, `density` (local owned cells), and `local_density` (alias of the
+problem's local density vector).
+
+#### Regional constraints
+
+Each entry in `constraints` is a `(mask, volume_fraction)` tuple or a named tuple
+with `mask` and `volume_fraction` fields. A mask is a predicate taking a cell
+`CartesianIndex{D}` or a collection of cell indices. Region masks must be
 disjoint; their fractions are relative to the number of cells in the region.
-The global volume constraint remains active. Regional constraints are enforced
-on the first design update, and an update that cannot satisfy them within the
-move bounds fails fast.
+The global volume constraint remains active. The optimizer starts from the
+uniform global volume fraction; regional constraints are enforced on the first
+design update. Overlapping, empty, non-Boolean, or move-limit-infeasible
+constraints fail fast. With regional constraints, the initial history value may
+correspond to an infeasible uniform design; compare later iterations or a
+feasible baseline when judging progress.
 
-It demonstrates the distributed
-layout/assembly/solve/sensitivity/filter/reduction path for both elasticity and
-heat; it is not a full replacement for the serial `Nonconvex` workflows or the
-complete distributed optimizer roadmap.
+Pass either `filter_rmin` (the optimizer creates and owns the filter) or an
+existing `filter` object, never both. With a filter, design variables and the
+volume constraint remain unfiltered while compliance evaluation and its
+sensitivity chain rule use the filtered design.
 
-## Distributed DMPlex adapter (proof of concept)
+DMDA limitations: structured rectangular Q1 grids only, homogeneous fixed DOFs,
+point loads only (no surface tractions or body forces), and an OC proof-of-concept
+optimizer rather than a general multi-constraint or multi-material optimizer.
 
-`PETScDMPlexProblem` converts an existing continuum TopOpt problem on a linear
-Q1 Ferrite grid into a distributed PETSc `DMPlex`. Cells and coordinates are
-read from the Ferrite grid, distributed with PETSc's DMPlex partitioning, and
-paired with a vertex-based `PetscSection` carrying the displacement or
-temperature DOFs. Cell and vertex numberings map DMPlex cells back to the
-original Ferrite elements and design variables, so each rank owns a block of
-cells and a local density vector.
+## Distributed unstructured DMPlex backend
+
+`PETScDMPlexProblem` adapts an existing continuum TopOpt problem on a linear Q1
+Ferrite grid into a distributed PETSc `DMPlex`:
 
 ```julia
 problem = PointLoadCantilever((20, 10), (1.0, 1.0), 1.0, 0.3, 1.0)
@@ -238,48 +437,155 @@ result = PETScExt.petsc_dmplex_forward(
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
 )
 result.compliance
-result.gradient                  # local owned-cell sensitivities
+result.gradient              # local owned-cell sensitivities
 result.volume_fraction
 PETSc.destroy!(dprob)
 ```
 
-The same adapter works for `HeatConductionProblem` and other continuum
-`StiffnessTopOptProblem`/`HeatTransferTopOptProblem` models with linear Q1 cells.
-Explicit loads and element body forces from TopOpt are distributed to the PETSc
-right-hand side, and fixed DOFs are eliminated with distributed diagonal entries.
+Cells and coordinates are read from the Ferrite grid on rank 0, distributed by
+PETSc's DMPlex partitioning, and paired with a vertex-based `PetscSection`
+carrying displacement or temperature DOFs. Cell and vertex numberings map
+DMPlex cells back to original Ferrite elements and design variables. Each rank
+owns a block of cells and a local density vector; `dprob.local_cell_ids[k]`
+gives the original 1-based TopOpt cell ID for `dprob.density[k]` and
+`result.gradient[k]`.
 
-### DMPlex cell-graph filter and OC optimizer
+The adapter works for `HeatConductionProblem` and other continuum
+`StiffnessTopOptProblem`/`HeatTransferTopOptProblem` problems with linear Q1
+cells. Explicit TopOpt loads (concentrated loads, boundary heat flux, and
+element body forces) are distributed to the PETSc right-hand side, and
+homogeneous fixed DOFs are eliminated with distributed diagonal entries. Use
+`PETSc.destroy!(dprob)` to release the PETSc DMPlex and section.
 
-`PETScDMPlexFilter` builds a distributed cell-graph Helmholtz filter using
-Ferrite facet adjacency and cell-center distances. It solves `(I + r_min² L)ρ̃
-= ρ`, where neighbor weights are `(r_min / dist)^2` and `r_min` is in the
-coordinate units of the mesh. The cell operator lives on a cloned DMPlex cell
-section, is symmetric positive definite, and its transpose is the same
-application for sensitivities.
+Current DMPlex limits: 2D/3D linear Q1 cells only, homogeneous Dirichlet BCs
+only (nonzero prescribed values and affine constraints fail fast), serial
+TopOpt element setup is duplicated on each rank, and the element/vertex mapping
+assumes single-field TopOpt problems.
+
+### DMPlex cell-graph filter
+
+`PETScDMPlexFilter` builds a distributed cell-graph Helmholtz filter from
+Ferrite facet adjacency and cell-center distances:
 
 ```julia
 filter = PETScExt.PETScDMPlexFilter(dprob; rmin=0.5)
 filtered_design = similar(dprob.density)
 PETScExt.apply!(filtered_design, filter, dprob.density)
 PETSc.destroy!(filter)
+```
 
+It solves `(I + r_min² L)ρ̃ = ρ`, where `L` is the weighted facet-neighbor graph
+Laplacian with weights `(r_min / dist)^2` between cell centers (`r_min` is a
+physical length in mesh coordinate units). The operator lives on a cloned DMPlex
+cell section, is symmetric positive definite, and the same application provides
+the transpose filter for sensitivities. The filter is a cell-graph
+approximation rather than a finite-element Helmholtz solve, and the serial
+Ferrite topology is currently built on each rank.
+
+### DMPlex OC optimizer
+
+```julia
 result = PETScExt.petsc_dmplex_optimize!(
     dprob;
     volume_fraction=0.5,
     max_iter=10,
+    penalty=3.0,
+    xmin=1e-3,
     filter_rmin=0.5,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
 )
 result.history
 result.volume_fraction
+result.iterations
+result.density
 ```
 
 `petsc_dmplex_optimize!` is a distributed optimality-criteria proof of concept
 for compliance or thermal compliance with a global volume constraint and an
-optional filter (`filter_rmin` or an existing `filter`). Multi-load and regional
-constraints are currently implemented on the DMDA path, not yet on the DMPlex
-path.
+optional filter (`filter_rmin` or an existing `filter`). It returns the same
+optimizer-style fields as `petsc_dmda_optimize!` except multi-load/regional
+extensions, which are currently implemented only on the DMDA path.
 
-Current proof-of-concept limits: 2D/3D linear Q1 cells, homogeneous Dirichlet
-BCs (nonzero prescribed values and affine constraints fail fast), and serial
-TopOpt element setup on each rank.
+## Running with MPI
+
+Distributed DMDA/DMPlex backends use `MPI.COMM_WORLD` by default and require all
+ranks to execute the same constructor, solve, and cleanup collectives. Launch a
+script with PETSc's MPI wrapper, for example:
+
+```julia
+using PETSc
+cmd = `$(PETSc.MPI.mpiexec()) -n 4 $(Base.julia_cmd()) --project=. script.jl`
+run(cmd)
+```
+
+or from a shell with your MPI launcher. Constructors and solvers must receive
+the same communicator on every rank. `PETScDMDAProblem`, `PETScDMDAFilter`, and
+`PETScDMPlexProblem`/`PETScDMPlexFilter` own collective PETSc objects: call
+`PETSc.destroy!` on problems and filters on every rank. `petsc_dmda_optimize!`
+and `petsc_dmplex_optimize!` use `Allreduce` for volume, objectives, and dual
+updates.
+
+The serial `FEASolver` PETSc backends (`PETScSolver`, `PETScMatrixFreeSolver`,
+`PETScSNESSolver`) are deliberately single-rank and throw an `ArgumentError`
+when launched on more than one MPI rank; use the distributed problem types for
+multi-rank runs.
+
+## Lifecycle, errors, and troubleshooting
+
+| Symptom or condition | Behavior / fix |
+|---|---|
+| `Base.get_extension(TopOpt, :TopOptPETScExt)` returns `nothing` | Make sure `using PETSc` was executed in the same session and PETSc is installed in the active environment. |
+| `using TopOptPETScExt` fails | Extensions cannot be imported as packages; use `Base.get_extension` or `PETScExt = Base.get_extension(...)`. |
+| Serial PETSc backend on 2+ ranks | Fails fast with `ArgumentError`; use `PETScDMDAProblem`/`PETScDMPlexProblem` with `MPI.COMM_WORLD` or run one rank. |
+| PETSc `ConvergenceError` | KSP/SNES did not converge; enable `ksp_converged_reason`/`snes_converged_reason`, increase `ksp_max_it`/`snes_max_it`, or change `pc_type`/`ksp_type`. |
+| Nonzero prescribed Dirichlet BC or affine constraints | Rejected by `PETScDMPlexProblem` and accepted only as homogeneous fixed DOFs by DMDA; use the appropriate TopOpt problem or remove nonzero values. |
+| Load on fixed DOF | Rejected by DMDA constructors; remove the load or move the constraint. |
+| Overlapping/empty/non-Boolean regional masks | Rejected by `petsc_dmda_optimize!`; use disjoint masks and `cell -> Bool` predicates. |
+| `region volume constraint ... infeasible with the current density bounds` | The move limit cannot reach the requested regional fraction in one update; increase `move_limit` or relax the constraint. |
+| Stale/wrong solver options after changing global PETSc options | Set `options_at=:each_solve` or use a new solver/destroy cached state; global PETSc options take precedence over constructor options. |
+| Memory or MPI resource warnings | Destroy problems/filters with `PETSc.destroy!`, release serial solver caches with `destroy_petsc_state!`, and make sure all `PETSc.destroy!` calls are collective on the problem communicator. |
+
+`petsc_dmda_optimize!` and `petsc_dmplex_optimize!` rebuild their KSP/matrix
+work each iteration in this proof of concept; the serial PETSc backends cache
+their KSP/SNES state across repeated objective/constraint solves. DMDA/DMPlex
+optimizers return their final local density vector in `result.density` and
+`result.local_density`; the density vector length is the number of locally owned
+cells, not the global element count.
+
+## API summary
+
+Exported by `TopOptPETScExt`:
+
+- `PETScSolver`, `PETScMatrixFreeSolver`, `PETScSNESSolver`
+- `petsc_ksp`, `petsc_snes`, `destroy_petsc_state!`
+- `PETScDMDAProblem`, `PETScDMDAHeatProblem`, `PETScDMDAFilter`
+- `petsc_dmda_forward`, `petsc_dmda_cantilever`, `petsc_dmda_optimize!`
+- `PETScDMPlexProblem`, `PETScDMPlexFilter`
+- `petsc_dmplex_forward`, `petsc_dmplex_optimize!`
+
+Additional methods extend existing PETSc/TopOpt functions:
+
+- `PETScExt.apply!(out, filter, x)` for `PETScDMDAFilter` and
+  `PETScDMPlexFilter`
+- `PETSc.destroy!(filter_or_problem)` for filters and distributed problems
+- `TopOpt.FEA.solve_system!` methods for the three serial PETSc solver types
+
+## Current limitations and roadmap
+
+This extension is a proof of concept built incrementally:
+
+- Serial PETSc backends are single-rank and currently solve TopOpt's existing
+  linear elasticity/heat systems; `PETScSNESSolver` uses a linear SNES residual
+  as the integration point for future nonlinear physics.
+- DMDA supports linear elasticity and scalar heat on 2D/3D Q1 structured grids,
+  homogeneous fixed DOFs, point loads, multi-load weighted compliance, filters,
+  and OC with disjoint regional volume constraints. Surface tractions/body
+  forces and arbitrary multi-constraint or multi-material optimization are not
+  implemented on DMDA.
+- DMPlex supports linear Q1 continuum elasticity/heat, homogeneous Dirichlet
+  BCs, distributed forward/gradient solves, a cell-graph filter, and OC with a
+  global volume constraint. Element setup is duplicated per rank, and
+  multi-load/regional work is not yet implemented there.
+- Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
+  adapters, GPU/device arrays, parallel HDF5/VTK checkpointing, and a TAO
+  optimization backend are future milestones.
