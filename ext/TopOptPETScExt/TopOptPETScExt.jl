@@ -26,6 +26,7 @@ include("dmda_poc.jl")
 include("dmplex_adapter.jl")
 include("dmplex_filter.jl")
 include("snes_solver.jl")
+include("distributed_io.jl")
 
 export PETScSolver,
     PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes

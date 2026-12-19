@@ -649,6 +649,28 @@ The serial `FEASolver` PETSc backends (`PETScSolver`, `PETScMatrixFreeSolver`,
 when launched on more than one MPI rank; use the distributed problem types for
 multi-rank runs.
 
+## Distributed VTK export
+
+`save_mesh` has methods for both distributed problem types. They gather the
+locally owned density values into original cell order and write a VTK
+unstructured grid on rank 0; cells with density below `0.5` are omitted, and
+the kept densities are stored as cell data named `density`.
+
+```julia
+save_mesh("dmda_design", dmda_prob)
+save_mesh("dmda_design", dmda_prob, dmda_result)       # result.density or a local vector
+save_mesh("dmplex_design", dprob, dplex_result.density)
+```
+
+For `PETScDMDAProblem`, the extension writes the structured grid directly. For
+`PETScDMPlexProblem`, it gathers local densities into the original Ferrite cell
+order and delegates to TopOpt's `save_mesh` on the underlying problem. The input
+density vector is always local to each rank (the default is the problem's
+current local density). `save_mesh` is collective on the problem communicator;
+it returns the written file path list on rank 0 and an empty `String[]` on
+other ranks. Only density export is currently supported; temperature or
+displacement field export is not yet exposed.
+
 ## Lifecycle, errors, and troubleshooting
 
 | Symptom or condition | Behavior / fix |
@@ -689,6 +711,8 @@ Additional methods extend existing PETSc/TopOpt functions:
 - `PETScExt.apply!(out, filter, x)` for `PETScDMDAFilter` and
   `PETScDMPlexFilter`
 - `PETSc.destroy!(filter_or_problem)` for filters and distributed problems
+- `TopOpt.save_mesh(filename, problem, density_or_result)` for
+  `PETScDMDAProblem` and `PETScDMPlexProblem`
 - `TopOpt.FEA.solve_system!` methods for the three serial PETSc solver types
 
 ## Current limitations and roadmap
@@ -709,5 +733,5 @@ This extension is a proof of concept built incrementally:
   weighted compliance, a cell-graph filter, and OC with global and disjoint
   regional volume constraints. Element setup is duplicated per rank.
 - Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
-  adapters, GPU/device arrays, parallel HDF5/VTK checkpointing, and a TAO
-  optimization backend are future milestones.
+  adapters, GPU/device arrays, distributed VTK/HDF5 field checkpointing, and a
+  TAO optimization backend are future milestones.

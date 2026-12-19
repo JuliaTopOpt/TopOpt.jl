@@ -505,6 +505,20 @@ println("DMPlex heat per-case compliance: ", round.(heat_multi_forward.complianc
 println("DMPlex heat optimization history: ", round.(heat_multi_opt.history; digits=2))
 ```
 
+Distributed density fields can be exported to VTK with `save_mesh`. Both DMDA
+and DMPlex methods gather owned-cell densities in original cell order and write
+the file on rank 0; in this serial tutorial they write temporary files:
+
+```{julia}
+#| output: true
+mktempdir() do tmpdir
+    dmda_vtk = save_mesh(joinpath(tmpdir, "dmda_design"), dmda_prob, dmda_opt.density)
+    dmplex_vtk = save_mesh(joinpath(tmpdir, "dmplex_design"), dprob, dmplex_opt.density)
+    println("DMDA VTK file: ", basename.(dmda_vtk))
+    println("DMPlex VTK file: ", basename.(dmplex_vtk))
+end
+```
+
 The DMPlex adapter currently supports linear Q1 continuum elasticity and heat
 problems. Homogeneous structural Dirichlet BCs and homogeneous or nonzero
 heat-transfer Dirichlet BCs are supported; affine constraints and structural
