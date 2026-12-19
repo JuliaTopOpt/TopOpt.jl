@@ -74,13 +74,16 @@ orthonormalized before being attached to the PETSc matrix.
 These serial-problem backends currently require a single MPI rank and fail
 fast with a descriptive error on multi-rank communicators.
 
-## Distributed DMDA cantilever POC
+## Distributed structured DMDA backend (proof of concept)
 
-`PETScDMDAProblem` implements a structured 2D/3D Q1 linear-elasticity
-cantilever on a PETSc `DMDA`. Each rank owns a block of cells, stores local
-design densities, assembles a distributed PETSc matrix, solves with KSP, and
-computes compliance and element sensitivities via local kernels plus MPI
-reductions.
+`PETScDMDAProblem` implements 2D/3D Q1 structured-grid problems on a PETSc
+`DMDA`, with optional linear elasticity (`D` displacement components per node)
+or scalar heat conduction (one temperature component per node). Each rank owns
+a block of cells, stores local design densities, assembles a distributed PETSc
+matrix, solves with KSP, and computes compliance and element sensitivities via
+local kernels plus MPI reductions.
+
+The existing cantilever constructor remains available:
 
 ```julia
 using PETSc, TopOpt
@@ -99,6 +102,38 @@ result = PETScExt.petsc_dmda_optimize!(
 )
 ```
 
+For custom elasticity or heat problems, pass homogeneous fixed DOFs and point
+loads. Nodes are grid coordinates `NTuple{D,Int}` in `1:nels[d]+1`, and
+components are `1:D` for elasticity or `1` for heat:
+
+```julia
+elastic = PETScExt.PETScDMDAProblem(
+    (8, 4), (1.0, 1.0), 1.0, 0.3;
+    fixed=(node, comp) -> node[1] == 1,        # or a collection/Dict of pairs
+    loads=[((9, 2), 2, -1.0)],                # named tuples and Dict also work
+    comm=MPI.COMM_WORLD,
+)
+
+heat = PETScExt.PETScDMDAHeatProblem(
+    (8, 4), (1.0, 1.0), 1.0;
+    fixed=(node, comp) -> node[2] == 1,        # cold bottom edge
+    loads=[((5, 5), 1, 1.0)],                 # point heat source
+    comm=MPI.COMM_WORLD,
+)
+heat_result = PETScExt.petsc_dmda_forward(
+    heat;
+    density=heat.density,
+    penalty=1.0,                              # linear conductivity interpolation
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+`fixed` may be a predicate `(node, comp) -> Bool`, a collection of
+`(node, comp)` pairs, or a dictionary mapping `(node, comp)` pairs to zero.
+Point loads may be `(node, comp, value)` tuples, named tuples with `node`,
+`comp`, and `value` fields, or a dictionary mapping `(node, comp)` pairs to
+values. Fixed DOFs are homogeneous; loads applied to fixed DOFs fail fast.
+
 ### Distributed Helmholtz density filter
 
 `PETScDMDAFilter` solves the distributed PDE density filter
@@ -107,9 +142,10 @@ result = PETScExt.petsc_dmda_optimize!(
 (1 - r_{\min}^2 \nabla^2) \tilde\rho = \rho
 ```
 
-on the cell DMDA of a `PETScDMDAProblem`, with natural Neumann boundary
-conditions. The operator is symmetric positive definite, so the same filter
-application also provides the transpose filter used for sensitivities.
+on the cell DMDA of an elasticity or heat `PETScDMDAProblem`, with natural
+Neumann boundary conditions. The operator is symmetric positive definite, so
+the same filter application also provides the transpose filter used for
+sensitivities.
 
 ```julia
 filter = PETScExt.PETScDMDAFilter(prob; rmin=0.25)
@@ -123,9 +159,10 @@ a filtered optimization run, or pass an existing `filter` object. With a
 filter, the design variables and volume constraint remain unfiltered while the
 compliance evaluation and its sensitivity chain rule use the filtered design.
 
-The optimizer is a compact optimality-criteria proof of concept: design
-updates are element-local, while the objective, volume constraint, and
-bisection multiplier use `Allreduce`. It demonstrates the distributed
-layout/assembly/solve/sensitivity/filter/reduction path; it is not a full
-replacement for the serial `Nonconvex` workflows or the complete distributed
-optimizer roadmap.
+The optimizer is a compact optimality-criteria proof of concept for compliance
+or thermal-compliance minimization: design updates are element-local, while the
+objective, volume constraint, and bisection multiplier use `Allreduce`. It
+demonstrates the distributed
+layout/assembly/solve/sensitivity/filter/reduction path for both elasticity and
+heat; it is not a full replacement for the serial `Nonconvex` workflows or the
+complete distributed optimizer roadmap.

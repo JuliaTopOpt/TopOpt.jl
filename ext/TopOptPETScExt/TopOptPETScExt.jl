@@ -25,6 +25,11 @@ include("petsc_solvers.jl")
 include("dmda_poc.jl")
 
 export PETScSolver, PETScMatrixFreeSolver, destroy_petsc_state!, petsc_ksp
-export PETScDMDAProblem, PETScDMDAFilter, petsc_dmda_cantilever, petsc_dmda_optimize!
+export PETScDMDAProblem,
+    PETScDMDAHeatProblem,
+    PETScDMDAFilter,
+    petsc_dmda_forward,
+    petsc_dmda_cantilever,
+    petsc_dmda_optimize!
 
 end
