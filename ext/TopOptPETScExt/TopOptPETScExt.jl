@@ -1,7 +1,7 @@
 module TopOptPETScExt
 
 using TopOpt
-using TopOpt: PseudoDensities
+using TopOpt: PseudoDensities, Ferrite
 using TopOpt.FEA
 using TopOpt.FEA:
     AbstractLinearSolver,
@@ -23,8 +23,10 @@ const MPI = PETSc.MPI
 
 include("petsc_solvers.jl")
 include("dmda_poc.jl")
+include("dmplex_adapter.jl")
 
 export PETScSolver, PETScMatrixFreeSolver, destroy_petsc_state!, petsc_ksp
+export PETScDMPlexProblem, petsc_dmplex_forward
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,
     PETScDMDAFilter,

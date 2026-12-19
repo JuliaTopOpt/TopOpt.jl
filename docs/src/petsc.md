@@ -217,3 +217,38 @@ It demonstrates the distributed
 layout/assembly/solve/sensitivity/filter/reduction path for both elasticity and
 heat; it is not a full replacement for the serial `Nonconvex` workflows or the
 complete distributed optimizer roadmap.
+
+## Distributed DMPlex adapter (proof of concept)
+
+`PETScDMPlexProblem` converts an existing continuum TopOpt problem on a linear
+Q1 Ferrite grid into a distributed PETSc `DMPlex`. Cells and coordinates are
+read from the Ferrite grid, distributed with PETSc's DMPlex partitioning, and
+paired with a vertex-based `PetscSection` carrying the displacement or
+temperature DOFs. Cell and vertex numberings map DMPlex cells back to the
+original Ferrite elements and design variables, so each rank owns a block of
+cells and a local density vector.
+
+```julia
+problem = PointLoadCantilever((20, 10), (1.0, 1.0), 1.0, 0.3, 1.0)
+dprob = PETScExt.PETScDMPlexProblem(problem; comm=MPI.COMM_WORLD)
+result = PETScExt.petsc_dmplex_forward(
+    dprob;
+    penalty=3.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.compliance
+result.gradient                  # local owned-cell sensitivities
+result.volume_fraction
+PETSc.destroy!(dprob)
+```
+
+The same adapter works for `HeatConductionProblem` and other continuum
+`StiffnessTopOptProblem`/`HeatTransferTopOptProblem` models with linear Q1 cells.
+Explicit loads and element body forces from TopOpt are distributed to the PETSc
+right-hand side, and fixed DOFs are eliminated with distributed diagonal entries.
+
+Current proof-of-concept limits: 2D/3D linear Q1 cells, homogeneous Dirichlet
+BCs (nonzero prescribed values and affine constraints fail fast), and serial
+TopOpt element setup on each rank. The distributed forward/gradient path is
+implemented; a distributed DMPlex optimizer and filter are future work.

@@ -15,6 +15,8 @@ const PETScMatrixFreeSolver = PETScExt.PETScMatrixFreeSolver
 const PETScDMDAProblem = PETScExt.PETScDMDAProblem
 const PETScDMDAHeatProblem = PETScExt.PETScDMDAHeatProblem
 const petsc_dmda_forward = PETScExt.petsc_dmda_forward
+const PETScDMPlexProblem = PETScExt.PETScDMPlexProblem
+const petsc_dmplex_forward = PETScExt.petsc_dmplex_forward
 const PETScDMDAFilter = PETScExt.PETScDMDAFilter
 const petsc_dmda_cantilever = PETScExt.petsc_dmda_cantilever
 const petsc_dmda_optimize! = PETScExt.petsc_dmda_optimize!
@@ -689,4 +691,69 @@ end
         PETSc.destroy!(p.dm)
         PETSc.destroy!(p.dm_cells)
     end
+end
+
+@testset "TopOptPETScExt: distributed DMPlex adapter" begin
+    comm = MPI.COMM_WORLD
+    rho = 0.5
+    xmin = 1.0e-3
+    penalty = 1.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+
+    for nels in ((4, 2), (2, 2, 2))
+        sizes = ntuple(_ -> 1.0, length(nels))
+        E = 1.0
+        nu = 0.3
+        force = 1.0
+        problem = PointLoadCantilever(nels, sizes, E, nu, force)
+        solver = FEASolver(
+            DirectSolver, problem; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        comp_fun = TopOpt.ComplianceFun(solver)
+        ref_comp = comp_fun(PseudoDensities(copy(solver.vars)))
+        ref_grad = copy(comp_fun.grad)
+
+        dprob = PETScDMPlexProblem(problem; comm)
+        @test MPI.Allreduce(length(dprob.density), +, comm) ==
+            TopOpt.TopOptProblems.getncells(problem)
+        @test length(dprob.local_cell_ids) == length(dprob.density)
+        fwd = petsc_dmplex_forward(
+            dprob; density=dprob.density, penalty=penalty, xmin=xmin, ksp_opts=ksp_opts
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-8 atol = 1e-10
+        @test fwd.volume_fraction ≈ rho atol = 1e-12
+        PETSc.destroy!(dprob)
+        @test_throws ArgumentError petsc_dmplex_forward(dprob)
+    end
+
+    for (nels, load_nodeidx) in (((4, 2), 8), ((2, 2, 2), 8))
+        sizes = ntuple(_ -> 1.0, length(nels))
+        heat = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=0.0, Tright=0.0, cload=Dict(load_nodeidx => 1.0)
+        )
+        solver = FEASolver(
+            DirectSolver, heat; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        tcf = TopOpt.ThermalComplianceFun(solver)
+        x = PseudoDensities(copy(solver.vars))
+        ref_comp, pullback = TopOpt.ChainRulesCore.rrule(tcf, x)
+        ref_grad = pullback(1.0)[2].x
+
+        dprob = PETScDMPlexProblem(heat; comm)
+        fwd = petsc_dmplex_forward(
+            dprob; density=dprob.density, penalty=penalty, xmin=xmin, ksp_opts=ksp_opts
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-8 atol = 1e-10
+        @test fwd.volume_fraction ≈ rho atol = 1e-12
+        PETSc.destroy!(dprob)
+    end
+
+    bad = HeatConductionProblem((4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0)
+    @test_throws ArgumentError PETScDMPlexProblem(bad; comm)
 end
