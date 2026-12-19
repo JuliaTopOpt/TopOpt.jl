@@ -328,15 +328,24 @@ function petsc_dmplex_optimize!(
     case_compliances = zeros(T, ncases)
     filtered_density = similar(prob.density)
     filtered_grad = similar(prob.density)
+    inhomogeneous = _dmplex_has_inhomogeneous(prob)
     A = nothing
     ksp = nothing
     u = nothing
     u_local = nothing
+    adjoint_rhs = nothing
+    adjoint_solution = nothing
+    adjoint_local = nothing
     b_cases = PETSc.PetscVec[]
     try
         A = PETSc.PetscMat(prob.dm)
         u = PETSc.global_vec(prob.dm)
         u_local = PETSc.local_vec(prob.dm)
+        if inhomogeneous
+            adjoint_rhs = PETSc.global_vec(prob.dm)
+            adjoint_solution = PETSc.global_vec(prob.dm)
+            adjoint_local = PETSc.local_vec(prob.dm)
+        end
         for c in 1:ncases
             push!(
                 b_cases,
@@ -360,10 +369,20 @@ function petsc_dmplex_optimize!(
                 _dmplex_fill_rhs!(
                     b, prob; case_index=c, density=forward_density, penalty=p, xmin=xm
                 )
-                PETSc.solve!(u, ksp, b)
-                PETSc.global_to_local!(u_local, prob.dm, u)
-                case_obj, case_grad = _dmplex_compliance_sensitivity!(
-                    prob, u_local; density=forward_density, penalty=p, xmin=xm
+                case_obj, case_grad = _dmplex_case_sensitivity!(
+                    prob,
+                    b,
+                    u,
+                    u_local,
+                    ksp,
+                    adjoint_rhs,
+                    adjoint_solution,
+                    adjoint_local;
+                    case_index=c,
+                    density=forward_density,
+                    penalty=p,
+                    xmin=xm,
+                    inhomogeneous,
                 )
                 local_cases[c] = case_obj
                 local_obj += weights[c] * case_obj
@@ -415,6 +434,9 @@ function petsc_dmplex_optimize!(
         for b in b_cases
             PETSc.destroy!(b)
         end
+        adjoint_local === nothing || PETSc.destroy!(adjoint_local)
+        adjoint_solution === nothing || PETSc.destroy!(adjoint_solution)
+        adjoint_rhs === nothing || PETSc.destroy!(adjoint_rhs)
         u_local === nothing || PETSc.destroy!(u_local)
         ksp === nothing || PETSc.destroy!(ksp)
         u === nothing || PETSc.destroy!(u)

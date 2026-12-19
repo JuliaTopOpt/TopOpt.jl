@@ -455,9 +455,13 @@ gives the original 1-based TopOpt cell ID for `dprob.density[k]` and
 The adapter works for `HeatConductionProblem` and other continuum
 `StiffnessTopOptProblem`/`HeatTransferTopOptProblem` problems with linear Q1
 cells. Explicit TopOpt loads (concentrated loads, boundary heat flux, and
-element body forces) are distributed to the PETSc right-hand side, and
-homogeneous fixed DOFs are eliminated with distributed diagonal entries. Use
-`PETSc.destroy!(dprob)` to release the PETSc DMPlex and section.
+element body forces) are distributed to the PETSc right-hand side, and fixed
+DOFs are eliminated with distributed diagonal entries. Homogeneous Dirichlet
+BCs are supported for structural and heat problems; nonzero Dirichlet values are
+supported for heat-transfer problems. Structural inhomogeneous Dirichlet BCs
+fail fast because the closed-form structural compliance gradient assumes
+homogeneous prescribed displacements. Use `PETSc.destroy!(dprob)` to release
+the PETSc DMPlex and section.
 
 For structural multi-load problems, pass a TopOpt `MultiLoad` wrapper whose
 `F` matrix has one column per load case:
@@ -490,9 +494,65 @@ weight. The `MultiLoad.F` matrix must have one row per serial DOF, at least one
 column, and only finite values; invalid shapes or values fail fast when the
 DMPlex problem is constructed.
 
-Current DMPlex limits: 2D/3D linear Q1 cells only, homogeneous Dirichlet BCs
-only (nonzero prescribed values and affine constraints fail fast), serial
-TopOpt element setup is duplicated on each rank, and the element/vertex mapping
+For heat-transfer multi-load problems, or to supply global right-hand-side
+columns directly for any DMPlex problem, pass the `load_matrix` keyword to
+`PETScDMPlexProblem`. Each column is a global serial right-hand-side vector;
+when `load_matrix` is supplied it replaces the problem's assembled loads, while
+the prescribed Dirichlet values are still enforced on each case:
+
+```julia
+heat_a = HeatConductionProblem(
+    (8, 4), (1.0, 1.0), 1.0;
+    Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0),
+)
+heat_b = HeatConductionProblem(
+    (8, 4), (1.0, 1.0), 1.0;
+    Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 2.0),
+)
+Q1 = TopOpt.TopOptProblems.ElementFEAInfo(heat_a).fixedload
+Q2 = TopOpt.TopOptProblems.ElementFEAInfo(heat_b).fixedload
+F = hcat(Q1, Q2)
+dprob = PETScExt.PETScDMPlexProblem(heat_a; comm=MPI.COMM_WORLD, load_matrix=F)
+result = PETScExt.petsc_dmplex_forward(
+    dprob;
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.compliance_by_case
+```
+
+Supplying both `MultiLoad.F` and `load_matrix` fails fast. Invalid dimensions,
+empty column sets, or nonfinite entries in `load_matrix` fail fast as well.
+
+### Nonzero Dirichlet BCs for heat transfer
+
+`PETScDMPlexProblem` accepts inhomogeneous Dirichlet temperatures on heat
+problems. For example, this creates a heat problem with a hot left edge and a
+cold right edge:
+
+```julia
+heat = HeatConductionProblem(
+    (20, 10), (1.0, 1.0), 1.0;
+    Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0),
+)
+dprob = PETScExt.PETScDMPlexProblem(heat; comm=MPI.COMM_WORLD)
+result = PETScExt.petsc_dmplex_forward(
+    dprob;
+    penalty=3.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+For inhomogeneous heat problems, the objective is the thermal compliance
+`QᵀT` (not `TᵀKT`, which would include the prescribed-temperature energy), and
+the gradient uses the adjoint solve `K_cond λ = -Q_cond` before forming
+`dJ/dρ_e = (dρ_e/dx) λ_eᵀ K_e T_e`. The DMPlex forward solve and optimizer use
+this adjoint path automatically when nonzero Dirichlet values are present.
+
+Current DMPlex limits: 2D/3D linear Q1 cells only, affine constraints fail
+fast, structural inhomogeneous Dirichlet values fail fast, serial TopOpt
+element setup is duplicated on each rank, and the element/vertex mapping
 assumes single-field TopOpt problems.
 
 ### DMPlex cell-graph filter
@@ -560,10 +620,10 @@ remains active. As on DMDA, regional constraints are enforced on the first
 design update and infeasible move limits fail fast.
 
 The DMPlex optimizer creates its PETSc matrix, KSP, right-hand side vectors,
-global/local solution vectors, and optional filter once and reuses them across
-iterations, updating matrix and vector values in place. DMPlex multi-load
-support currently covers structural `MultiLoad` problems; heat-transfer
-multi-load is not wrapped yet.
+global/local solution vectors, optional adjoint buffers, and optional filter
+once and reuses them across iterations, updating matrix and vector values in
+place. DMPlex multi-load support covers structural `MultiLoad` problems and
+generic `load_matrix` columns for heat-transfer or structural problems.
 
 ## Running with MPI
 
@@ -643,11 +703,11 @@ This extension is a proof of concept built incrementally:
   and OC with disjoint regional volume constraints. Surface tractions/body
   forces and arbitrary multi-constraint or multi-material optimization are not
   implemented on DMDA.
-- DMPlex supports linear Q1 continuum elasticity/heat, homogeneous Dirichlet
-  BCs, distributed forward/gradient solves, structural `MultiLoad` weighted
-  compliance, a cell-graph filter, and OC with global and disjoint regional
-  volume constraints. Element setup is duplicated per rank; heat-transfer
-  multi-load is not wrapped yet.
+- DMPlex supports linear Q1 continuum elasticity/heat, homogeneous structural
+  Dirichlet BCs, homogeneous or nonzero heat-transfer Dirichlet BCs, distributed
+  forward/gradient solves, structural `MultiLoad` and generic `load_matrix`
+  weighted compliance, a cell-graph filter, and OC with global and disjoint
+  regional volume constraints. Element setup is duplicated per rank.
 - Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
   adapters, GPU/device arrays, parallel HDF5/VTK checkpointing, and a TAO
   optimization backend are future milestones.
