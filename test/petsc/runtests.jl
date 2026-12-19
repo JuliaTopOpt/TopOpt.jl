@@ -13,6 +13,8 @@ const NPROCS = MPI.Comm_size(MPI.COMM_WORLD)
 const PETScSolver = PETScExt.PETScSolver
 const PETScMatrixFreeSolver = PETScExt.PETScMatrixFreeSolver
 const PETScDMDAProblem = PETScExt.PETScDMDAProblem
+const PETScDMDAHeatProblem = PETScExt.PETScDMDAHeatProblem
+const petsc_dmda_forward = PETScExt.petsc_dmda_forward
 const PETScDMDAFilter = PETScExt.PETScDMDAFilter
 const petsc_dmda_cantilever = PETScExt.petsc_dmda_cantilever
 const petsc_dmda_optimize! = PETScExt.petsc_dmda_optimize!
@@ -354,4 +356,200 @@ end # NPROCS == 1
     ref3.vars .= rho
     ref3()
     @test fwd3.compliance ≈ dot(ref3.u, ref3.globalinfo.f) rtol = 1e-7 atol = 1e-9
+end
+
+@testset "TopOptPETScExt: generalized DMDA elasticity and heat" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.5
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+
+    # Generic elasticity keyword form matches the serial cantilever reference.
+    nels = (4, 2)
+    sizes = (1.0, 1.0)
+    E = 2.0
+    nu = 0.3
+    force = 1.5
+    nodes = ntuple(d -> nels[d] + 1, Val(2))
+    load_node = (nodes[1], nels[2] ÷ 2 + 1)
+    generic = PETScDMDAProblem(
+        nels,
+        sizes,
+        E,
+        nu;
+        fixed=(node, comp) -> node[1] == 1,
+        loads=[(load_node, 2, -force)],
+        comm,
+    )
+    @test generic.dofs_per_node == 2
+    reference = FEASolver(
+        DirectSolver,
+        PointLoadCantilever(nels, sizes, E, nu, force);
+        xmin=xmin,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    reference.vars .= rho
+    reference()
+    generic_result = petsc_dmda_forward(
+        generic;
+        density=fill(rho, length(generic.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+    )
+    @test generic_result.compliance ≈ dot(reference.u, reference.globalinfo.f) rtol = 1e-8 atol =
+        1e-10
+    @test all(isfinite, generic_result.gradient)
+    PETSc.destroy!(generic.dm)
+    PETSc.destroy!(generic.dm_cells)
+
+    # Fixed-DOF collections and load dictionaries yield the same solve.
+    nels2 = (2, 2)
+    fixed_pairs = [((1, y), comp) for y in 1:(nels2[2] + 1) for comp in 1:2]
+    fixed_pred = (node, comp) -> node[1] == 1
+    load_dict = Dict(((3, 2), 2) => -1.0)
+    prob_pred = PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pred, loads=load_dict, comm
+    )
+    prob_collection = PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pairs, loads=[((3, 2), 2, -1.0)], comm
+    )
+    res_pred = petsc_dmda_forward(prob_pred; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts)
+    res_collection = petsc_dmda_forward(
+        prob_collection; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts
+    )
+    @test res_collection.compliance ≈ res_pred.compliance rtol = 1e-10
+    @test res_collection.gradient ≈ res_pred.gradient rtol = 1e-10
+    PETSc.destroy!(prob_pred.dm)
+    PETSc.destroy!(prob_pred.dm_cells)
+    PETSc.destroy!(prob_collection.dm)
+    PETSc.destroy!(prob_collection.dm_cells)
+
+    # Validation failures.
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=(node, comp) -> 1, loads=load_dict, comm
+    )
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pred, loads=[((3, 2), 3, -1.0)], comm
+    )
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pred, loads=[((9, 2), 2, -1.0)], comm
+    )
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; force=2.0, fixed=fixed_pred, loads=load_dict, comm
+    )
+
+    # Scalar 2D heat conduction matches serial TopOpt.
+    k = 2.0
+    heat_nels = (4, 2)
+    heat_sizes = (1.0, 1.0)
+    heat_fixed = (node, comp) -> node[1] == 1 || node[1] == heat_nels[1] + 1
+    load_xy = (3, 2)
+    load_nodeidx = (load_xy[1] - 1) + (load_xy[2] - 1) * (heat_nels[1] + 1) + 1
+    heat = PETScDMDAHeatProblem(
+        heat_nels,
+        heat_sizes,
+        k;
+        fixed=heat_fixed,
+        loads=[(node=load_xy, comp=1, value=2.5)],
+        comm,
+    )
+    @test heat.dofs_per_node == 1
+    heat_reference = FEASolver(
+        DirectSolver,
+        HeatConductionProblem(
+            heat_nels, heat_sizes, k; Tleft=0.0, Tright=0.0, cload=Dict(load_nodeidx => 2.5)
+        );
+        xmin=0.01,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    heat_reference.vars .= rho
+    heat_reference()
+    heat_result = petsc_dmda_forward(
+        heat;
+        density=fill(rho, length(heat.density)),
+        penalty=1.0,
+        xmin=0.01,
+        ksp_opts=ksp_opts,
+    )
+    @test heat_result.compliance ≈ dot(heat_reference.u, heat_reference.globalinfo.f) rtol =
+        1e-8 atol = 1e-10
+    @test all(isfinite, heat_result.gradient)
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        heat_nels, heat_sizes, k; fixed=heat_fixed, loads=[((1, 1), 1, 1.0)], comm
+    )
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        heat_nels, heat_sizes, k; fixed=heat_fixed, loads=[((9, 1), 1, 1.0)], comm
+    )
+    PETSc.destroy!(heat.dm)
+    PETSc.destroy!(heat.dm_cells)
+
+    # Scalar 3D heat conduction matches serial TopOpt.
+    heat_nels3 = (2, 2, 2)
+    heat_sizes3 = (1.0, 1.0, 1.0)
+    load_xyz = (2, 2, 2)
+    load_nodeidx3 =
+        (load_xyz[1] - 1) +
+        (load_xyz[2] - 1) * (heat_nels3[1] + 1) +
+        (load_xyz[3] - 1) * (heat_nels3[1] + 1) * (heat_nels3[2] + 1) +
+        1
+    heat3 = PETScDMDAHeatProblem(
+        heat_nels3,
+        heat_sizes3,
+        1.0;
+        fixed=(node, comp) -> node[1] == 1 || node[1] == heat_nels3[1] + 1,
+        loads=[(load_xyz, 1, 1.0)],
+        comm,
+    )
+    heat3_reference = FEASolver(
+        DirectSolver,
+        HeatConductionProblem(
+            heat_nels3,
+            heat_sizes3,
+            1.0;
+            Tleft=0.0,
+            Tright=0.0,
+            cload=Dict(load_nodeidx3 => 1.0),
+        );
+        xmin=0.01,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    heat3_reference.vars .= rho
+    heat3_reference()
+    heat3_result = petsc_dmda_forward(
+        heat3;
+        density=fill(rho, length(heat3.density)),
+        penalty=1.0,
+        xmin=0.01,
+        ksp_opts=ksp_opts,
+    )
+    @test heat3_result.compliance ≈ dot(heat3_reference.u, heat3_reference.globalinfo.f) rtol =
+        1e-8 atol = 1e-10
+    PETSc.destroy!(heat3.dm)
+    PETSc.destroy!(heat3.dm_cells)
+
+    # Distributed filtered heat optimization reduces thermal compliance.
+    heat_opt = PETScDMDAHeatProblem(
+        (4, 4),
+        (1.0, 1.0),
+        1.0;
+        fixed=(node, comp) -> node[2] == 1,
+        loads=[((3, 5), 1, 1.0)],
+        comm,
+    )
+    heat_opt_result = petsc_dmda_optimize!(
+        heat_opt;
+        volume_fraction=0.5,
+        max_iter=4,
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        filter_rmin=1.0,
+    )
+    @test heat_opt_result.iterations == 4
+    @test heat_opt_result.history[1] > heat_opt_result.history[end]
+    @test heat_opt_result.volume_fraction ≈ 0.5 atol = 1e-3
+    @test all(isfinite, heat_opt_result.history)
+    PETSc.destroy!(heat_opt.dm)
+    PETSc.destroy!(heat_opt.dm_cells)
 end
