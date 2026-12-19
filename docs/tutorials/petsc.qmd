@@ -280,6 +280,23 @@ heat_forward = PETScExt.petsc_dmda_forward(
     xmin=1e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
 )
+heat_inhomogeneous = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    fixed=merge(
+        Dict(((1, y), 1) => 100.0 for y in 1:3),
+        Dict(((5, y), 1) => 0.0 for y in 1:3),
+    ),
+    loads=[((3, 2), 1, 1.0)],
+    comm=MPI.COMM_WORLD,
+)
+heat_inhomogeneous_forward = PETScExt.petsc_dmda_forward(
+    heat_inhomogeneous;
+    penalty=3.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
 ```
 
 The density filter solves `(1 - rmin² ∇²) ρ̃ = ρ` with natural Neumann
@@ -296,6 +313,7 @@ PETScExt.apply!(filtered_design, dmda_filter, dmda_prob.density)
 
 ```{julia}
 println("heat compliance: ", heat_forward.compliance)
+println("inhomogeneous heat compliance: ", heat_inhomogeneous_forward.compliance)
 println("filtered local density length: ", length(filtered_design))
 println("filter preserves constant local density: ",
     begin
@@ -359,6 +377,7 @@ satisfy the constraints within the move limits fails fast with an error.
 #| output: false
 PETSc.destroy!(dmda_filter)
 PETSc.destroy!(heat_problem)
+PETSc.destroy!(heat_inhomogeneous)
 PETSc.destroy!(dmda_prob)
 PETSc.destroy!(custom_elastic)
 PETSc.destroy!(multi_problem)

@@ -262,8 +262,8 @@ right-face midpoint. `sizes` are element sizes, not domain extents.
 ### Custom elasticity and heat problems
 
 Nodes are grid coordinates `NTuple{D,Int}` in `1:nels[d]+1`; components are
-`1:D` for elasticity and `1` for heat. Provide homogeneous fixed DOFs and point
-loads with keyword arguments:
+`1:D` for elasticity and `1` for heat. Provide fixed DOFs and point loads with
+keyword arguments:
 
 ```julia
 elastic = PETScExt.PETScDMDAProblem(
@@ -285,8 +285,25 @@ heat = PETScExt.PETScDMDAHeatProblem(
 
 - a predicate `(node, comp) -> Bool`;
 - a collection of `(node, comp)` pairs;
-- a dictionary mapping `(node, comp)` pairs to zero (homogeneous Dirichlet
-  BCs only).
+- a dictionary mapping `(node, comp)` pairs to prescribed values. Structural
+  problems require homogeneous values (zero); heat-transfer problems accept
+  nonzero prescribed temperatures.
+
+```julia
+hot_cold = PETScExt.PETScDMDAHeatProblem(
+    (8, 4), (1.0, 1.0), 1.0;
+    fixed=merge(
+        Dict(((1, y), 1) => 100.0 for y in 1:5),
+        Dict(((9, y), 1) => 0.0 for y in 1:5),
+    ),
+    loads=[((5, 5), 1, 1.0)],
+    comm=MPI.COMM_WORLD,
+)
+```
+
+For nonzero heat Dirichlet values, `petsc_dmda_forward` evaluates the thermal
+compliance `QᵀT` and the adjoint gradient; `petsc_dmda_optimize!` uses the same
+objective and gradient.
 
 Call `PETSc.destroy!(prob)` when finished with a DMDA problem to release its
 PETSc DMDA objects. Cleanup is idempotent and must be called collectively on the
@@ -295,8 +312,8 @@ problem communicator.
 `loads` accepts `(node, comp, value)` tuples, named tuples with `node`, `comp`,
 and `value` fields, or a dictionary mapping `(node, comp)` pairs to values. A
 load applied to a fixed DOF is rejected. Invalid node/component indices,
-nonfinite values, non-Boolean fixed predicates, and nonzero fixed values fail
-fast with descriptive errors.
+nonfinite values, non-Boolean fixed predicates, and structural nonzero fixed
+values fail fast with descriptive errors.
 
 ### Forward solve and returned values
 
@@ -418,9 +435,10 @@ existing `filter` object, never both. With a filter, design variables and the
 volume constraint remain unfiltered while compliance evaluation and its
 sensitivity chain rule use the filtered design.
 
-DMDA limitations: structured rectangular Q1 grids only, homogeneous fixed DOFs,
-point loads only (no surface tractions or body forces), and an OC proof-of-concept
-optimizer rather than a general multi-constraint or multi-material optimizer.
+DMDA limitations: structured rectangular Q1 grids only, homogeneous structural
+fixed DOFs (nonzero heat-transfer temperatures are supported), point loads only
+(no surface tractions or body forces), and an OC proof-of-concept optimizer
+rather than a general multi-constraint or multi-material optimizer.
 
 ## Distributed unstructured DMPlex backend
 
@@ -679,7 +697,7 @@ displacement field export is not yet exposed.
 | `using TopOptPETScExt` fails | Extensions cannot be imported as packages; use `Base.get_extension` or `PETScExt = Base.get_extension(...)`. |
 | Serial PETSc backend on 2+ ranks | Fails fast with `ArgumentError`; use `PETScDMDAProblem`/`PETScDMPlexProblem` with `MPI.COMM_WORLD` or run one rank. |
 | PETSc `ConvergenceError` | KSP/SNES did not converge; enable `ksp_converged_reason`/`snes_converged_reason`, increase `ksp_max_it`/`snes_max_it`, or change `pc_type`/`ksp_type`. |
-| Nonzero prescribed Dirichlet BC or affine constraints | Rejected by `PETScDMPlexProblem` and accepted only as homogeneous fixed DOFs by DMDA; use the appropriate TopOpt problem or remove nonzero values. |
+| Nonzero prescribed structural Dirichlet BC or affine constraints | Structural nonzero Dirichlet values are rejected by both DMDA and DMPlex; heat transfer supports nonzero prescribed temperatures. Affine constraints are rejected. |
 | Load on fixed DOF | Rejected by DMDA constructors; remove the load or move the constraint. |
 | Overlapping/empty/non-Boolean regional masks | Rejected by `petsc_dmda_optimize!` and `petsc_dmplex_optimize!`; use disjoint masks and `Bool`-returning predicates. |
 | `region volume constraint ... infeasible with the current density bounds` | The move limit cannot reach the requested regional fraction in one update; increase `move_limit` or relax the constraint. |
@@ -723,7 +741,8 @@ This extension is a proof of concept built incrementally:
   linear elasticity/heat systems; `PETScSNESSolver` uses a linear SNES residual
   as the integration point for future nonlinear physics.
 - DMDA supports linear elasticity and scalar heat on 2D/3D Q1 structured grids,
-  homogeneous fixed DOFs, point loads, multi-load weighted compliance, filters,
+  homogeneous structural fixed DOFs, homogeneous or nonzero heat-transfer
+  Dirichlet temperatures, point loads, multi-load weighted compliance, filters,
   and OC with disjoint regional volume constraints. Surface tractions/body
   forces and arbitrary multi-constraint or multi-material optimization are not
   implemented on DMDA.

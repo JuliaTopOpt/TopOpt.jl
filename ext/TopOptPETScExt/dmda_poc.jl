@@ -118,22 +118,27 @@ function _dmda_grid_dims(nels::NTuple{D,<:Integer}, sizes::NTuple{D,Real}) where
     return nels_t, sizes_f
 end
 
-function _dmda_fixed_predicate(fixed, ndof::Int, nodes::NTuple{D,Int}) where {D}
+function _dmda_fixed_spec(
+    fixed, ndof::Int, nodes::NTuple{D,Int}, ::Type{T}; allow_nonzero::Bool=false
+) where {D,T}
     if fixed === nothing
-        return (node, comp) -> false
+        return ((node, comp) -> false), Dict{Tuple{NTuple{D,Int},Int},T}()
     elseif fixed isa Function
-        return (node, comp) -> begin
-            value = fixed(node, comp)
-            value isa Bool || throw(
-                ArgumentError(
-                    "fixed predicate must return Bool for node=$node comp=$comp, got $(typeof(value)).",
-                ),
-            )
-            return value
-        end
+        predicate =
+            (node, comp) -> begin
+                value = fixed(node, comp)
+                value isa Bool || throw(
+                    ArgumentError(
+                        "fixed predicate must return Bool for node=$node comp=$comp, got $(typeof(value)).",
+                    ),
+                )
+                return value
+            end
+        return predicate, Dict{Tuple{NTuple{D,Int},Int},T}()
     end
     allowed = Set{Tuple{NTuple{D,Int},Int}}()
-    function register_fixed(entry)
+    values = Dict{Tuple{NTuple{D,Int},Int},T}()
+    function parse_fixed_key(entry)
         entry isa Tuple && length(entry) == 2 || throw(
             ArgumentError("fixed entries must be (node, comp) pairs, got $(repr(entry))."),
         )
@@ -150,24 +155,33 @@ function _dmda_fixed_predicate(fixed, ndof::Int, nodes::NTuple{D,Int}) where {D}
         1 <= comp_t <= ndof || throw(
             ArgumentError("fixed component $comp_t is outside 1:$ndof for node $node_t."),
         )
-        push!(allowed, (node_t, comp_t))
-        return nothing
+        return (node_t, comp_t)
     end
     if fixed isa AbstractDict
         for (key, value) in fixed
-            value isa Real && iszero(value) || throw(
+            pair = parse_fixed_key(key)
+            value isa Real && isfinite(value) || throw(
                 ArgumentError(
-                    "PETScDMDAProblem supports only homogeneous fixed DOFs (value 0), got $value for $(repr(key)).",
+                    "fixed value must be finite, got $(repr(value)) for $(repr(key))."
                 ),
             )
-            register_fixed(key)
+            val = convert(T, value)
+            if !iszero(val) && !allow_nonzero
+                throw(
+                    ArgumentError(
+                        "PETScDMDAProblem supports only homogeneous fixed DOFs (value 0) for structural problems, got $value for $(repr(key)).",
+                    ),
+                )
+            end
+            push!(allowed, pair)
+            values[pair] = val
         end
     else
         for entry in fixed
-            register_fixed(entry)
+            push!(allowed, parse_fixed_key(entry))
         end
     end
-    return (node, comp) -> (node, comp) in allowed
+    return ((node, comp) -> (node, comp) in allowed), values
 end
 
 function _dmda_is_single_load_tuple(loads::Tuple, D::Int)
@@ -302,8 +316,9 @@ displacement components are fixed on the left face and a downward point force
 
 Pass `fixed` and/or `loads` to define a general elasticity problem. `fixed`
 is either a predicate `(node, comp) -> Bool`, a collection of `(node, comp)`
-pairs, or a dictionary mapping `(node, comp)` pairs to zero (homogeneous
-Dirichlet BCs). `loads` is a collection of `(node, comp, value)` tuples, named
+pairs, or a dictionary mapping `(node, comp)` pairs to prescribed values.
+Structural problems require homogeneous Dirichlet values (zero); nonzero values
+fail fast. `loads` is a collection of `(node, comp, value)` tuples, named
 tuples with `node`, `comp`, and `value` fields, or a dictionary mapping
 `(node, comp)` pairs to values. Nodes are grid coordinates `NTuple{D,Int}` in
 `1:nels[d]+1`, and components are `1:D` for elasticity or `1` for heat.
@@ -312,6 +327,8 @@ tuples with `node`, `comp`, and `value` fields, or a dictionary mapping
                          petsclib=nothing, fixed=nothing, loads=())
 
 Distributed scalar heat-conduction problem on the same structured Q1 grid.
+`fixed` dictionaries may contain nonzero prescribed temperatures for heat
+problems; thermal compliance uses `Q^T T` and the adjoint gradient path.
 """
 mutable struct PETScDMDAProblem{T,D,P}
     nels::NTuple{D,Int}
@@ -326,6 +343,7 @@ mutable struct PETScDMDAProblem{T,D,P}
     cell_dofs::Vector{Vector{Int}}
     cell_stencils::Vector{Vector{PETSc.MatStencil}}
     cell_masks::Vector{BitVector}
+    fixed_values::Any
     fixed_dofs_owned::Vector{Int}
     fixed_stencils::Vector{PETSc.MatStencil}
     load_cases::Vector{Vector{Tuple{NTuple{D,Int},Int,T}}}
@@ -341,6 +359,7 @@ function _build_petsc_dmda_problem(
     Ke0::Matrix{T},
     load_cases::Vector{Vector{Tuple{NTuple{D,Int},Int,T}}},
     fixed_pred,
+    fixed_values,
     comm,
     petsclib,
 ) where {P,D,T}
@@ -431,6 +450,7 @@ function _build_petsc_dmda_problem(
             cell_dofs,
             cell_stencils,
             cell_masks,
+            fixed_values,
             fixed_dofs_owned,
             fixed_stencils,
             load_cases,
@@ -471,18 +491,26 @@ function PETScDMDAProblem(
     load_types = _dmda_load_types(raw_cases)
     T = promote_type(typeof(E), typeof(nu), eltype(sizes_f), load_types..., Float64)
     sizes_tt = ntuple(d -> convert(T, sizes_f[d]), Val(D))
-    fixed_pred = _dmda_fixed_predicate(fixed, D, nodes)
+    fixed_pred, fixed_values = _dmda_fixed_spec(fixed, D, nodes, T; allow_nonzero=false)
     point_cases = _dmda_convert_load_cases(T, raw_cases)
     for load_case in point_cases, (node, comp, _) in load_case
         fixed_pred(node, comp) && throw(
             ArgumentError(
-                "point load at fixed DOF node=$node comp=$comp; fixed DOFs are homogeneous.",
+                "point load at fixed DOF node=$node comp=$comp; remove the load or move the constraint.",
             ),
         )
     end
     Ke0 = _q1_elasticity_stiffness(T, Val(D), sizes_tt, convert(T, E), convert(T, nu))
     return _build_petsc_dmda_problem(
-        LinearElasticity, nels_t, sizes_tt, Ke0, point_cases, fixed_pred, comm, petsclib
+        LinearElasticity,
+        nels_t,
+        sizes_tt,
+        Ke0,
+        point_cases,
+        fixed_pred,
+        fixed_values,
+        comm,
+        petsclib,
     )
 end
 
@@ -503,7 +531,7 @@ function PETScDMDAProblem(
     load_types = _dmda_load_types(raw_cases)
     T = promote_type(typeof(k), eltype(sizes_f), load_types..., Float64)
     sizes_tt = ntuple(d -> convert(T, sizes_f[d]), Val(D))
-    fixed_pred = _dmda_fixed_predicate(fixed, 1, nodes)
+    fixed_pred, fixed_values = _dmda_fixed_spec(fixed, 1, nodes, T; allow_nonzero=true)
     point_cases = [
         Tuple{NTuple{D,Int},Int,T}[
             (node, 1, convert(T, value)) for (node, _, value) in case
@@ -512,13 +540,21 @@ function PETScDMDAProblem(
     for load_case in point_cases, (node, comp, _) in load_case
         fixed_pred(node, comp) && throw(
             ArgumentError(
-                "point heat source at fixed temperature node=$node; fixed DOFs are homogeneous.",
+                "point heat source at fixed temperature node=$node; remove the source or move the constraint.",
             ),
         )
     end
     Ke0 = _q1_heat_stiffness(T, Val(D), sizes_tt, convert(T, k))
     return _build_petsc_dmda_problem(
-        HeatTransfer, nels_t, sizes_tt, Ke0, point_cases, fixed_pred, comm, petsclib
+        HeatTransfer,
+        nels_t,
+        sizes_tt,
+        Ke0,
+        point_cases,
+        fixed_pred,
+        fixed_values,
+        comm,
+        petsclib,
     )
 end
 
@@ -587,26 +623,95 @@ function _dmda_owned_node(own, coords::NTuple{D,Int}) where {D}
     return all(d -> own.lower[d] <= coords[d] <= own.upper[d], 1:D)
 end
 
-function _dmda_build_rhs(prob::PETScDMDAProblem{T,D,P}, case_index::Int=1) where {T,D,P}
+_dmda_has_inhomogeneous(prob::PETScDMDAProblem) = any(!iszero, values(prob.fixed_values))
+
+function _dmda_fill_rhs!(
+    b,
+    prob::PETScDMDAProblem{T,D,P},
+    case_index::Int=1;
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+) where {T,D,P}
     1 <= case_index <= length(prob.load_cases) || throw(
         ArgumentError(
             "load case index $case_index is outside 1:$(length(prob.load_cases))."
         ),
     )
-    b = PETSc.global_vec(prob.dm)
+    fill!(b, zero(T))
     own = PETSc.corners(prob.dm)
     ndof = prob.dofs_per_node
     load_case = prob.load_cases[case_index]
-    PETSc.with_local_array!(b; read=false) do barr
-        fill!(barr, zero(T))
-        arr = PETSc.reshape_local_array(barr, prob.dm, ndof)
-        for (node, comp, value) in load_case
-            if _dmda_owned_node(own, node)
-                arr[comp, node...] += value
+    if !_dmda_has_inhomogeneous(prob)
+        PETSc.with_local_array!(b; read=false) do barr
+            arr = PETSc.reshape_local_array(barr, prob.dm, ndof)
+            for (node, comp, value) in load_case
+                if _dmda_owned_node(own, node)
+                    arr[comp, node...] += value
+                end
             end
         end
+        return b
     end
-    return b
+    lvec = PETSc.local_vec(prob.dm)
+    try
+        p = convert(T, penalty)
+        xm = convert(T, xmin)
+        corners = _corner_offsets(Val(D))
+        PETSc.with_local_array!(lvec; read=false) do barr
+            fill!(barr, zero(T))
+            arr = PETSc.reshape_local_array(barr, prob.dm, ndof)
+            for (node, comp, value) in load_case
+                if _dmda_owned_node(own, node)
+                    arr[comp, node...] += value
+                end
+            end
+            for (e, cell) in enumerate(prob.owned_cells)
+                rho = convert(T, density[e])
+                px = xm + (one(T) - xm) * rho^p
+                mask = prob.cell_masks[e]
+                for a in eachindex(corners), comp in 1:ndof
+                    idx = (a - 1) * ndof + comp
+                    mask[idx] || continue
+                    node = ntuple(d -> cell[d] + corners[a][d], Val(D))
+                    v = get(prob.fixed_values, (node, comp), zero(T))
+                    iszero(v) && continue
+                    for bnode in eachindex(corners), comp2 in 1:ndof
+                        idx2 = (bnode - 1) * ndof + comp2
+                        mask[idx2] && continue
+                        node2 = ntuple(d -> cell[d] + corners[bnode][d], Val(D))
+                        arr[comp2, node2...] -= px * prob.Ke0[idx2, idx] * v
+                    end
+                end
+            end
+            for ((node, comp), v) in prob.fixed_values
+                iszero(v) && continue
+                _dmda_owned_node(own, node) || continue
+                arr[comp, node...] = v
+            end
+        end
+        PETSc.local_to_global!(b, prob.dm, lvec; mode=PETSc.ADD_VALUES)
+        return b
+    finally
+        PETSc.destroy!(lvec)
+    end
+end
+
+function _dmda_build_rhs(
+    prob::PETScDMDAProblem{T,D,P},
+    case_index::Int=1;
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+) where {T,D,P}
+    b = PETSc.global_vec(prob.dm)
+    try
+        _dmda_fill_rhs!(b, prob, case_index; density, penalty, xmin)
+        return b
+    catch
+        PETSc.destroy!(b)
+        rethrow()
+    end
 end
 
 function _dmda_assemble_matrix!(
@@ -679,6 +784,109 @@ function _dmda_compliance_sensitivity!(
     return local_obj, grad
 end
 
+function _dmda_heat_objective(
+    prob::PETScDMDAProblem{T,D,P}, u_local, case_index::Int
+) where {T,D,P}
+    own = PETSc.corners(prob.dm)
+    ndof = prob.dofs_per_node
+    local_obj = zero(T)
+    PETSc.with_local_array!(u_local; read=true) do uarr
+        arr = PETSc.reshape_local_array(uarr, prob.dm, ndof)
+        for (node, comp, value) in prob.load_cases[case_index]
+            _dmda_owned_node(own, node) || continue
+            local_obj += value * arr[comp, node...]
+        end
+    end
+    return local_obj
+end
+
+function _dmda_fill_adjoint_rhs!(
+    f, prob::PETScDMDAProblem{T,D,P}, case_index::Int
+) where {T,D,P}
+    fill!(f, zero(T))
+    own = PETSc.corners(prob.dm)
+    ndof = prob.dofs_per_node
+    PETSc.with_local_array!(f; read=false) do barr
+        arr = PETSc.reshape_local_array(barr, prob.dm, ndof)
+        for (node, comp, value) in prob.load_cases[case_index]
+            if _dmda_owned_node(own, node)
+                arr[comp, node...] -= value
+            end
+        end
+    end
+    return f
+end
+
+function _dmda_heat_inhomogeneous_gradient!(
+    prob::PETScDMDAProblem{T,D,P},
+    u_local,
+    λ_local;
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+) where {T,D,P}
+    p = convert(T, penalty)
+    xm = convert(T, xmin)
+    corners = _corner_offsets(Val(D))
+    ndof_per_node = prob.dofs_per_node
+    ndof = length(corners) * ndof_per_node
+    grad = zeros(T, length(prob.owned_cells))
+    PETSc.with_local_array!(u_local; read=true) do uarr
+        PETSc.with_local_array!(λ_local; read=true) do λarr
+            u_ghost = PETSc.reshape_local_array(uarr, prob.dm, ndof_per_node)
+            λ_ghost = PETSc.reshape_local_array(λarr, prob.dm, ndof_per_node)
+            for (e, cell) in enumerate(prob.owned_cells)
+                ue = Vector{T}(undef, ndof)
+                λe = Vector{T}(undef, ndof)
+                for (a, off) in enumerate(corners)
+                    node = ntuple(d -> cell[d] + off[d], Val(D))
+                    for comp in 1:ndof_per_node
+                        idx = (a - 1) * ndof_per_node + comp
+                        ue[idx] = u_ghost[comp, node...]
+                        λe[idx] = λ_ghost[comp, node...]
+                    end
+                end
+                energy = dot(λe, prob.Ke0 * ue)
+                rho = convert(T, density[e])
+                rho_safe = max(rho, xm)
+                dpx = p * (one(T) - xm) * rho_safe^(p - one(T))
+                grad[e] = dpx * energy
+            end
+        end
+    end
+    return grad
+end
+
+function _dmda_case_sensitivity!(
+    prob::PETScDMDAProblem{T,D,P},
+    b,
+    u,
+    u_local,
+    ksp,
+    adjoint_rhs,
+    adjoint_solution,
+    adjoint_local;
+    case_index::Int=1,
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+    inhomogeneous::Bool=false,
+) where {T,D,P}
+    PETSc.solve!(u, ksp, b)
+    if !inhomogeneous
+        return _dmda_compliance_sensitivity!(prob, u; density, penalty, xmin)
+    end
+    PETSc.global_to_local!(u_local, prob.dm, u)
+    obj = _dmda_heat_objective(prob, u_local, case_index)
+    _dmda_fill_adjoint_rhs!(adjoint_rhs, prob, case_index)
+    PETSc.solve!(adjoint_solution, ksp, adjoint_rhs)
+    PETSc.global_to_local!(adjoint_local, prob.dm, adjoint_solution)
+    grad = _dmda_heat_inhomogeneous_gradient!(
+        prob, u_local, adjoint_local; density, penalty, xmin
+    )
+    return obj, grad
+end
+
 function _dmda_forward(
     prob::PETScDMDAProblem{T,D,P};
     density=prob.density,
@@ -688,20 +896,44 @@ function _dmda_forward(
     load_weights=nothing,
 ) where {T,D,P}
     weights = _petsc_load_weights(T, length(prob.load_cases), load_weights)
+    inhomogeneous = _dmda_has_inhomogeneous(prob)
     A = PETSc.PetscMat(prob.dm)
-    b_cases = [_dmda_build_rhs(prob, c) for c in eachindex(prob.load_cases)]
+    b_cases = [
+        _dmda_build_rhs(prob, c; density, penalty, xmin) for c in eachindex(prob.load_cases)
+    ]
     u = similar(b_cases[1])
+    u_local = nothing
+    adjoint_rhs = nothing
+    adjoint_solution = nothing
+    adjoint_local = nothing
     ksp = nothing
     try
         _dmda_assemble_matrix!(prob, A; density, penalty, xmin)
         ksp = PETSc.KSP(A; ksp_opts...)
+        if inhomogeneous
+            u_local = PETSc.local_vec(prob.dm)
+            adjoint_rhs = similar(b_cases[1])
+            adjoint_solution = similar(b_cases[1])
+            adjoint_local = PETSc.local_vec(prob.dm)
+        end
         local_obj = zero(T)
         local_cases = zeros(T, length(b_cases))
         grad = zeros(T, length(prob.density))
         for (c, b) in enumerate(b_cases)
-            PETSc.solve!(u, ksp, b)
-            case_obj, case_grad = _dmda_compliance_sensitivity!(
-                prob, u; density, penalty, xmin
+            case_obj, case_grad = _dmda_case_sensitivity!(
+                prob,
+                b,
+                u,
+                u_local,
+                ksp,
+                adjoint_rhs,
+                adjoint_solution,
+                adjoint_local;
+                case_index=c,
+                density,
+                penalty,
+                xmin,
+                inhomogeneous,
             )
             local_cases[c] = case_obj
             local_obj += weights[c] * case_obj
@@ -718,6 +950,10 @@ function _dmda_forward(
             load_weights=weights,
         )
     finally
+        adjoint_local === nothing || PETSc.destroy!(adjoint_local)
+        adjoint_solution === nothing || PETSc.destroy!(adjoint_solution)
+        adjoint_rhs === nothing || PETSc.destroy!(adjoint_rhs)
+        u_local === nothing || PETSc.destroy!(u_local)
         PETSc.destroy!(u)
         ksp === nothing || PETSc.destroy!(ksp)
         for b in b_cases
@@ -1149,13 +1385,27 @@ function petsc_dmda_optimize!(
     compliance = zero(T)
     case_compliances = zeros(T, length(prob.load_cases))
     changed = zero(T)
-    b_cases = [_dmda_build_rhs(prob, c) for c in eachindex(prob.load_cases)]
+    inhomogeneous = _dmda_has_inhomogeneous(prob)
+    b_cases = [
+        _dmda_build_rhs(prob, c; density=prob.density, penalty=p, xmin=xm) for
+        c in eachindex(prob.load_cases)
+    ]
     A = PETSc.PetscMat(prob.dm)
     u = similar(b_cases[1])
+    u_local = nothing
+    adjoint_rhs = nothing
+    adjoint_solution = nothing
+    adjoint_local = nothing
     ksp = nothing
     filtered_density = similar(prob.density)
     filtered_grad = similar(prob.density)
     try
+        if inhomogeneous
+            u_local = PETSc.local_vec(prob.dm)
+            adjoint_rhs = similar(b_cases[1])
+            adjoint_solution = similar(b_cases[1])
+            adjoint_local = PETSc.local_vec(prob.dm)
+        end
         for iter in 1:max_iter
             local_obj = zero(T)
             local_cases = zeros(T, length(b_cases))
@@ -1168,9 +1418,21 @@ function petsc_dmda_optimize!(
             _dmda_assemble_matrix!(prob, A; density=forward_density, penalty=p, xmin=xm)
             ksp === nothing && (ksp = PETSc.KSP(A; ksp_opts...))
             for (c, b) in enumerate(b_cases)
-                PETSc.solve!(u, ksp, b)
-                case_obj, case_grad = _dmda_compliance_sensitivity!(
-                    prob, u; density=forward_density, penalty=p, xmin=xm
+                _dmda_fill_rhs!(b, prob, c; density=forward_density, penalty=p, xmin=xm)
+                case_obj, case_grad = _dmda_case_sensitivity!(
+                    prob,
+                    b,
+                    u,
+                    u_local,
+                    ksp,
+                    adjoint_rhs,
+                    adjoint_solution,
+                    adjoint_local;
+                    case_index=c,
+                    density=forward_density,
+                    penalty=p,
+                    xmin=xm,
+                    inhomogeneous,
                 )
                 local_cases[c] = case_obj
                 local_obj += weights[c] * case_obj
@@ -1219,6 +1481,10 @@ function petsc_dmda_optimize!(
             changed < tol && break
         end
     finally
+        adjoint_local === nothing || PETSc.destroy!(adjoint_local)
+        adjoint_solution === nothing || PETSc.destroy!(adjoint_solution)
+        adjoint_rhs === nothing || PETSc.destroy!(adjoint_rhs)
+        u_local === nothing || PETSc.destroy!(u_local)
         ksp === nothing || PETSc.destroy!(ksp)
         PETSc.destroy!(u)
         for b in b_cases
