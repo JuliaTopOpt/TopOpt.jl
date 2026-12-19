@@ -504,6 +504,54 @@ fixed DOFs (nonzero heat-transfer temperatures are supported), point loads only
 (no surface tractions or body forces), and an OC proof-of-concept optimizer
 rather than a general multi-constraint or multi-material optimizer.
 
+### Transient heat conduction with TS
+
+`PETScExt.petsc_dmda_transient_heat` solves a transient heat-conduction
+problem on `PETScDMDAHeatProblem` with PETSc's `TS` time integrator. The
+spatial residual is
+
+```math
+M(ρ)\,\dot T + K(ρ) T = f,
+```
+
+where conductivity and consistent heat capacity use the same SIMP
+interpolation `xmin + (1 - xmin) ρ^p` and `capacity` scales the mass matrix.
+Only implicit `ts_type=:beuler` (default) and `:cn` (Crank-Nicolson) are
+accepted. `final_time` must be an integer multiple of `dt`; prescribed
+temperatures are held constant in time, and loads come from
+`prob.load_cases[load_case]`.
+
+```julia
+heat = PETScExt.PETScDMDAHeatProblem(
+    (4, 2), (1.0, 1.0), 1.0;
+    fixed=(node, comp) -> node[1] == 1 || node[1] == 5,
+    comm=MPI.COMM_WORLD,
+)
+fill!(heat.density, 1.0)
+result = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    capacity=1.0,
+    penalty=1.0,
+    xmin=1e-3,
+    ts_type=:beuler,
+)
+result.solution          # local owned-node temperatures
+result.final_time
+result.steps
+result.snes_iterations
+result.ksp_iterations
+result.converged_reason
+```
+
+The returned `solution` uses the same local owned-node layout as forward
+results and can be passed to `save_mesh` to write the temperature field.
+This is a transient heat proof of concept on DMDA; structural transient
+problems, general nonlinear TS physics, and time-dependent Dirichlet values
+are not yet implemented.
+
 ## Distributed unstructured DMPlex backend
 
 `PETScDMPlexProblem` adapts an existing continuum TopOpt problem on a linear Q1
@@ -839,6 +887,7 @@ Exported by `TopOptPETScExt`:
 - `PETScSolver`, `PETScMatrixFreeSolver`, `PETScSNESSolver`
 - `petsc_ksp`, `petsc_snes`, `destroy_petsc_state!`
 - `petsc_tao_minimize`
+- `petsc_dmda_transient_heat`
 - `petsc_save_checkpoint`, `petsc_load_checkpoint`
 - `PETScDMDAProblem`, `PETScDMDAHeatProblem`, `PETScDMDAFilter`
 - `petsc_dmda_forward`, `petsc_dmda_cantilever`, `petsc_dmda_optimize!`
@@ -875,5 +924,8 @@ This extension is a proof of concept built incrementally:
 - TAO currently covers serial bound-constrained/unconstrained minimization on
   `MPI.COMM_SELF` with user objective/gradient callbacks; exact constraint
   callbacks and a distributed TopOpt optimization driver are future work.
-- Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
-  adapters, and GPU/device arrays are future milestones.
+- Transient heat is a DMDA `TS` proof of concept with implicit backward Euler
+  and Crank-Nicolson; structural transient problems, time-dependent Dirichlet
+  values, and general nonlinear TS physics are future work.
+- Multiphysics field splits, nonlinear `SNES` physics adapters, and GPU/device
+  arrays are future milestones.

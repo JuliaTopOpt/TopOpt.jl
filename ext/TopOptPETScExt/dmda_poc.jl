@@ -344,6 +344,7 @@ mutable struct PETScDMDAProblem{T,D,P}
     cell_stencils::Vector{Vector{PETSc.MatStencil}}
     cell_masks::Vector{BitVector}
     fixed_values::Any
+    fixed_pred::Any
     fixed_dofs_owned::Vector{Int}
     fixed_stencils::Vector{PETSc.MatStencil}
     load_cases::Vector{Vector{Tuple{NTuple{D,Int},Int,T}}}
@@ -451,6 +452,7 @@ function _build_petsc_dmda_problem(
             cell_stencils,
             cell_masks,
             fixed_values,
+            fixed_pred,
             fixed_dofs_owned,
             fixed_stencils,
             load_cases,

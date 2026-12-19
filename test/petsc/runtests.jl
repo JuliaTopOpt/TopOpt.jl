@@ -1383,6 +1383,100 @@ end
     @test tao.iterations >= 1
 end
 
+@testset "TopOptPETScExt: DMDA transient heat TS" begin
+    comm = MPI.COMM_WORLD
+    heat_decay = PETScDMDAHeatProblem(
+        (4, 2), (1.0, 1.0), 1.0; fixed=(node, comp) -> node[1] == 1 || node[1] == 5, comm
+    )
+    fill!(heat_decay.density, 1.0)
+    res = PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.1, initial_temperature=1.0, penalty=1.0, xmin=1e-3
+    )
+    @test res.steps == 10
+    @test res.final_time ≈ 1.0 atol = 1e-12
+    @test all(isfinite, res.solution)
+    @test maximum(res.solution) < 1.0
+    @test minimum(res.solution) >= -1e-12
+    @test res.snes_iterations >= 1
+    @test res.ksp_iterations >= 1
+
+    res_cn = PETScExt.petsc_dmda_transient_heat(
+        heat_decay;
+        final_time=1.0,
+        dt=0.1,
+        initial_temperature=1.0,
+        penalty=1.0,
+        xmin=1e-3,
+        ts_type=:cn,
+    )
+    @test res_cn.steps == 10
+    @test res_cn.final_time ≈ 1.0 atol = 1e-12
+    @test all(isfinite, res_cn.solution)
+    @test maximum(res_cn.solution) < 1.0
+
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.3
+    )
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=0.0, dt=0.1
+    )
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.0
+    )
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.1, capacity=0.0
+    )
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.1, initial_temperature=NaN
+    )
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.1, ts_type=:euler
+    )
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.1, load_case=2
+    )
+    @test_throws DimensionMismatch PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.1, density=zeros(length(heat_decay.density) + 1)
+    )
+    PETSc.destroy!(heat_decay)
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat_decay; final_time=1.0, dt=0.1
+    )
+
+    heat = PETScDMDAHeatProblem(
+        (4, 2),
+        (1.0, 1.0),
+        1.0;
+        fixed=merge(
+            Dict(((1, y), 1) => 100.0 for y in 1:3), Dict(((5, y), 1) => 0.0 for y in 1:3)
+        ),
+        loads=[((3, 2), 1, 1.0)],
+        comm,
+    )
+    fill!(heat.density, 0.7)
+    steady = petsc_dmda_forward(heat; density=heat.density, penalty=3.0, xmin=1e-3)
+    transient = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=20.0,
+        dt=0.2,
+        initial_temperature=0.0,
+        penalty=3.0,
+        xmin=1e-3,
+        ts_type=:beuler,
+    )
+    @test transient.steps == 100
+    @test norm(transient.solution - steady.solution) / norm(steady.solution) < 1e-2
+    @test maximum(transient.solution) <= 100.0 + 1e-8
+    @test minimum(transient.solution) >= -1e-8
+    PETSc.destroy!(heat)
+
+    structural = PETScDMDAProblem((2, 2), (1.0, 1.0), 1.0, 0.3; comm)
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        structural; final_time=1.0, dt=0.1
+    )
+    PETSc.destroy!(structural)
+end
+
 if NPROCS == 1
     @testset "TopOptPETScExt: DMDA filter physical length scaling" begin
         prob = PETScDMDAProblem((2, 1), (4.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD)

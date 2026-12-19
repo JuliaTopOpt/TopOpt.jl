@@ -29,11 +29,13 @@ include("snes_solver.jl")
 include("distributed_io.jl")
 include("checkpoint.jl")
 include("tao_solver.jl")
+include("transient_heat.jl")
 
 export PETScSolver,
     PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes
 export petsc_save_checkpoint, petsc_load_checkpoint
 export petsc_tao_minimize
+export petsc_dmda_transient_heat
 export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,

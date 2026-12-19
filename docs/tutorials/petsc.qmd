@@ -33,7 +33,8 @@ We will cover, in order:
 5. Converting an existing TopOpt continuum problem to a distributed PETSc
    `DMPlex` and solving/optimizing it.
 6. Using the serial PETSc TAO backend for bound-constrained minimization.
-7. Running MPI jobs and handling common lifecycle issues.
+7. Solving transient heat conduction with PETSc `TS`.
+8. Running MPI jobs and handling common lifecycle issues.
 
 The extension uses PETSc-owned memory and MPI objects. You do not need to
 write PETSc C-style loops: TopOpt problems, objectives, and design densities
@@ -641,7 +642,41 @@ The penalty is a smooth approximation to the volume constraint and this TAO
 path is a serial proof of concept; use the distributed OC optimizers for exact
 volume and regional constraints.
 
-## Part 5: Running the distributed examples with MPI
+## Part 5: Transient heat with PETSc TS
+
+PETSc's `TS` package integrates the transient heat equation on a
+`PETScDMDAHeatProblem`. Here a 4×2 strip with cold left and right edges starts
+at uniform temperature 1 and cools down under implicit backward Euler:
+
+```{julia}
+#| output: false
+transient_problem = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    fixed=(node, comp) -> node[1] == 1 || node[1] == 5,
+    comm=MPI.COMM_WORLD,
+)
+fill!(transient_problem.density, 1.0)
+transient_result = PETScExt.petsc_dmda_transient_heat(
+    transient_problem;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    capacity=1.0,
+    penalty=1.0,
+    xmin=1e-3,
+    ts_type=:beuler,
+)
+```
+
+```{julia}
+println("TS steps: ", transient_result.steps, ", final time: ", transient_result.final_time)
+println("maximum temperature after cooling: ", round(maximum(transient_result.solution); digits=3))
+PETSc.destroy!(transient_problem)
+```
+
+## Part 6: Running the distributed examples with MPI
 
 The DMDA and DMPlex examples above use `MPI.COMM_WORLD`, so they can also run
 with multiple MPI ranks. Save a script (for example `petsc_dmda.jl`) that calls
