@@ -24,9 +24,10 @@ const MPI = PETSc.MPI
 include("petsc_solvers.jl")
 include("dmda_poc.jl")
 include("dmplex_adapter.jl")
+include("dmplex_filter.jl")
 
 export PETScSolver, PETScMatrixFreeSolver, destroy_petsc_state!, petsc_ksp
-export PETScDMPlexProblem, petsc_dmplex_forward
+export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,
     PETScDMDAFilter,

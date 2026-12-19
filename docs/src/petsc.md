@@ -248,7 +248,38 @@ The same adapter works for `HeatConductionProblem` and other continuum
 Explicit loads and element body forces from TopOpt are distributed to the PETSc
 right-hand side, and fixed DOFs are eliminated with distributed diagonal entries.
 
+### DMPlex cell-graph filter and OC optimizer
+
+`PETScDMPlexFilter` builds a distributed cell-graph Helmholtz filter using
+Ferrite facet adjacency and cell-center distances. It solves `(I + r_min² L)ρ̃
+= ρ`, where neighbor weights are `(r_min / dist)^2` and `r_min` is in the
+coordinate units of the mesh. The cell operator lives on a cloned DMPlex cell
+section, is symmetric positive definite, and its transpose is the same
+application for sensitivities.
+
+```julia
+filter = PETScExt.PETScDMPlexFilter(dprob; rmin=0.5)
+filtered_design = similar(dprob.density)
+PETScExt.apply!(filtered_design, filter, dprob.density)
+PETSc.destroy!(filter)
+
+result = PETScExt.petsc_dmplex_optimize!(
+    dprob;
+    volume_fraction=0.5,
+    max_iter=10,
+    filter_rmin=0.5,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.history
+result.volume_fraction
+```
+
+`petsc_dmplex_optimize!` is a distributed optimality-criteria proof of concept
+for compliance or thermal compliance with a global volume constraint and an
+optional filter (`filter_rmin` or an existing `filter`). Multi-load and regional
+constraints are currently implemented on the DMDA path, not yet on the DMPlex
+path.
+
 Current proof-of-concept limits: 2D/3D linear Q1 cells, homogeneous Dirichlet
 BCs (nonzero prescribed values and affine constraints fail fast), and serial
-TopOpt element setup on each rank. The distributed forward/gradient path is
-implemented; a distributed DMPlex optimizer and filter are future work.
+TopOpt element setup on each rank.
