@@ -971,6 +971,69 @@ end
     @test_throws ArgumentError PETScDMPlexProblem(multi_zero; comm, load_matrix=F_zero)
 end
 
+@testset "TopOptPETScExt: distributed VTK export" begin
+    comm = MPI.COMM_WORLD
+    rank = MPI.Comm_rank(comm)
+    tmpdir = MPI.bcast(rank == 0 ? mktempdir() : "", 0, comm)
+    try
+        dmda = PETScDMDAProblem((4, 2), (1.0, 1.0), 1.0, 0.3; comm)
+        fill!(dmda.density, 0.75)
+        dmda_files = save_mesh(joinpath(tmpdir, "dmda_design"), dmda)
+        if rank == 0
+            @test length(dmda_files) == 1
+            @test all(isfile, dmda_files)
+            @test all(filesize(f) > 0 for f in dmda_files)
+        else
+            @test isempty(dmda_files)
+        end
+        @test_throws DimensionMismatch save_mesh(
+            joinpath(tmpdir, "dmda_bad"), dmda, zeros(length(dmda.density) + 1)
+        )
+        @test_throws ArgumentError save_mesh(
+            joinpath(tmpdir, "dmda_bad_obj"), dmda, (foo=1.0,)
+        )
+        dmda_result_files = save_mesh(
+            joinpath(tmpdir, "dmda_result"), dmda, (density=copy(dmda.density),)
+        )
+        rank == 0 && @test length(dmda_result_files) == 1
+        PETSc.destroy!(dmda)
+
+        dmda3 = PETScDMDAProblem((2, 2, 2), (1.0, 1.0, 1.0), 1.0, 0.3; comm)
+        fill!(dmda3.density, 0.5)
+        dmda3_files = save_mesh(joinpath(tmpdir, "dmda3d_design"), dmda3)
+        rank == 0 && @test length(dmda3_files) == 1
+        rank == 0 && @test all(isfile, dmda3_files)
+        PETSc.destroy!(dmda3)
+
+        problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+        dprob = PETScDMPlexProblem(problem; comm)
+        fill!(dprob.density, 0.7)
+        dplex_files = save_mesh(joinpath(tmpdir, "dmplex_design"), dprob)
+        if rank == 0
+            @test length(dplex_files) == 1
+            @test all(isfile, dplex_files)
+            @test all(filesize(f) > 0 for f in dplex_files)
+        else
+            @test isempty(dplex_files)
+        end
+        @test_throws DimensionMismatch save_mesh(
+            joinpath(tmpdir, "dmplex_bad"), dprob, zeros(length(dprob.density) + 1)
+        )
+        dplex_result_files = save_mesh(
+            joinpath(tmpdir, "dmplex_result"), dprob, (local_density=dprob.density,)
+        )
+        rank == 0 && @test length(dplex_result_files) == 1
+        PETSc.destroy!(dprob)
+        @test_throws ArgumentError save_mesh(joinpath(tmpdir, "dmplex_dead"), dprob)
+    finally
+        MPI.Barrier(comm)
+        if rank == 0
+            rm(tmpdir; recursive=true, force=true)
+        end
+        MPI.Barrier(comm)
+    end
+end
+
 if NPROCS == 1
     @testset "TopOptPETScExt: DMDA filter physical length scaling" begin
         prob = PETScDMDAProblem((2, 1), (4.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD)
