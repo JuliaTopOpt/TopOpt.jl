@@ -17,6 +17,8 @@ const PETScDMDAHeatProblem = PETScExt.PETScDMDAHeatProblem
 const petsc_dmda_forward = PETScExt.petsc_dmda_forward
 const PETScDMPlexProblem = PETScExt.PETScDMPlexProblem
 const petsc_dmplex_forward = PETScExt.petsc_dmplex_forward
+const PETScDMPlexFilter = PETScExt.PETScDMPlexFilter
+const petsc_dmplex_optimize! = PETScExt.petsc_dmplex_optimize!
 const PETScDMDAFilter = PETScExt.PETScDMDAFilter
 const petsc_dmda_cantilever = PETScExt.petsc_dmda_cantilever
 const petsc_dmda_optimize! = PETScExt.petsc_dmda_optimize!
@@ -756,4 +758,69 @@ end
 
     bad = HeatConductionProblem((4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0)
     @test_throws ArgumentError PETScDMPlexProblem(bad; comm)
+end
+
+@testset "TopOptPETScExt: DMPlex filter and optimization" begin
+    comm = MPI.COMM_WORLD
+    problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    dprob = PETScDMPlexProblem(problem; comm)
+    n = length(dprob.density)
+    filter = PETScDMPlexFilter(dprob; rmin=1.0)
+    ones_local = ones(n)
+    ones_filtered = similar(ones_local)
+    PETScExt.apply!(ones_filtered, filter, ones_local)
+    @test ones_filtered ≈ ones_local atol = 1e-10
+    x = [0.2 + 0.05 * k for k in 1:n]
+    y = [0.8 - 0.03 * k for k in 1:n]
+    fx = similar(x)
+    fy = similar(y)
+    PETScExt.apply!(fx, filter, x)
+    PETScExt.apply!(fy, filter, y)
+    @test all(isfinite, fx)
+    @test MPI.Allreduce(dot(x, fy), +, comm) ≈ MPI.Allreduce(dot(y, fx), +, comm) rtol =
+        1e-9
+    PETSc.destroy!(filter)
+
+    unfiltered = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=1.0e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    )
+    @test unfiltered.history[1] > unfiltered.history[end]
+    @test unfiltered.volume_fraction ≈ 0.5 atol = 1e-3
+    @test 1 <= unfiltered.iterations <= 5
+
+    filtered = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=1.0e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        filter_rmin=1.0,
+    )
+    @test filtered.history[1] > filtered.history[end]
+    @test filtered.volume_fraction ≈ 0.5 atol = 1e-3
+    @test all(x -> 1.0e-3 - 1e-12 <= x <= 1.0 + 1e-12, filtered.density)
+
+    external = PETScDMPlexFilter(dprob; rmin=0.75)
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob; max_iter=1, filter=external, filter_rmin=0.75
+    )
+    filtered_external = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=3,
+        penalty=3.0,
+        xmin=1.0e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        filter=external,
+    )
+    @test filtered_external.history[1] > filtered_external.history[end]
+    @test filtered_external.volume_fraction ≈ 0.5 atol = 1e-3
+    PETSc.destroy!(external)
+    PETSc.destroy!(dprob)
 end
