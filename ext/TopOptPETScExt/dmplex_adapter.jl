@@ -14,6 +14,7 @@ mutable struct PETScDMPlexProblem{T,D}
     serial_to_local::Vector{Int}
     serial_owned::BitVector
     fixed_mask::BitVector
+    prescribed_values::Vector{T}
     owned_fixed_rows::Vector{Int}
     penalize_load::Bool
     load_matrix::Any
@@ -48,46 +49,89 @@ function _dmplex_build_dm(pc, comm, cells, coords, dim::Int, nnodes::Int, num_co
     end
 end
 
-function _dmplex_load_matrix(problem, full_ndofs::Int)
-    problem isa TopOpt.TopOptProblems.MultiLoad || return nothing
-    F = problem.F
+function _dmplex_validate_load_matrix(F, full_ndofs::Int; source::String)
     F isa AbstractMatrix || throw(
         ArgumentError(
-            "PETScDMPlexProblem: MultiLoad.F must be an AbstractMatrix, got $(typeof(F)).",
+            "PETScDMPlexProblem: $source must be an AbstractMatrix, got $(typeof(F))."
         ),
     )
     size(F, 1) == full_ndofs || throw(
         DimensionMismatch(
-            "PETScDMPlexProblem: MultiLoad.F has $(size(F, 1)) rows; expected $full_ndofs.",
+            "PETScDMPlexProblem: $source has $(size(F, 1)) rows; expected $full_ndofs."
         ),
     )
     size(F, 2) >= 1 || throw(
-        ArgumentError(
-            "PETScDMPlexProblem: MultiLoad.F must have at least one load column."
-        ),
+        ArgumentError("PETScDMPlexProblem: $source must have at least one load column.")
     )
     values = F isa SparseMatrixCSC ? nonzeros(F) : F
     all(x -> x isa Real && isfinite(x), values) || throw(
-        ArgumentError(
-            "PETScDMPlexProblem: MultiLoad.F must contain only finite real values."
-        ),
+        ArgumentError("PETScDMPlexProblem: $source must contain only finite real values."),
     )
     return F
+end
+
+function _dmplex_load_matrix(problem, full_ndofs::Int, override)
+    if override !== nothing
+        problem isa TopOpt.TopOptProblems.MultiLoad && throw(
+            ArgumentError(
+                "PETScDMPlexProblem: supply load cases either through MultiLoad.F or the load_matrix keyword, not both.",
+            ),
+        )
+        return _dmplex_validate_load_matrix(
+            override, full_ndofs; source="load_matrix keyword"
+        )
+    end
+    problem isa TopOpt.TopOptProblems.MultiLoad || return nothing
+    return _dmplex_validate_load_matrix(problem.F, full_ndofs; source="MultiLoad.F")
+end
+
+function _dmplex_prescribed_values(problem, ch, ::Type{T}, full_ndofs::Int) where {T}
+    length(ch.inhomogeneities) == length(ch.prescribed_dofs) || throw(
+        DimensionMismatch(
+            "PETScDMPlexProblem: constraint handler has $(length(ch.inhomogeneities)) inhomogeneities for $(length(ch.prescribed_dofs)) prescribed DOFs.",
+        ),
+    )
+    values = zeros(T, full_ndofs)
+    for (dof, value) in zip(ch.prescribed_dofs, ch.inhomogeneities)
+        1 <= dof <= full_ndofs || throw(BoundsError(values, dof))
+        val = convert(T, value)
+        isfinite(val) || throw(
+            ArgumentError(
+                "PETScDMPlexProblem: prescribed value at DOF $dof must be finite, got $value.",
+            ),
+        )
+        values[dof] = val
+    end
+    if any(!iszero, values) &&
+        !(problem isa TopOpt.TopOptProblems.HeatTransferTopOptProblem)
+        throw(
+            ArgumentError(
+                "PETScDMPlexProblem currently supports nonzero Dirichlet values only for heat-transfer problems; structural inhomogeneous Dirichlet BCs are not implemented.",
+            ),
+        )
+    end
+    return values
 end
 
 function _dmplex_load_case_count(prob::PETScDMPlexProblem)
     return prob.load_matrix === nothing ? 1 : size(prob.load_matrix, 2)
 end
 
+_dmplex_has_inhomogeneous(prob::PETScDMPlexProblem) = any(!iszero, prob.prescribed_values)
+
 """
-    PETScDMPlexProblem(problem; comm=MPI.COMM_WORLD, petsclib=nothing)
+    PETScDMPlexProblem(problem; comm=MPI.COMM_WORLD, petsclib=nothing,
+                         load_matrix=nothing)
 
 Build a distributed PETSc `DMPlex` from an existing continuum TopOpt problem
 (`PointLoadCantilever`, `HeatConductionProblem`, or any other problem with a
 single Ferrite DofHandler on a linear Q1 grid). Cells are created from the
 Ferrite grid connectivity on rank 0 and distributed with PETSc's DMPlex
-partitioning. The adapter currently supports homogeneous Dirichlet BCs; a
-problem with nonzero prescribed values fails fast.
+partitioning. Homogeneous Dirichlet BCs are supported for elasticity and heat;
+nonzero Dirichlet values are supported for heat-transfer problems, while
+structural inhomogeneous Dirichlet BCs fail fast. Pass `load_matrix` to provide
+global serial right-hand-side columns explicitly; this is an alternative to
+`MultiLoad.F` for structural problems and enables multi-load heat problems.
 
 Each rank owns a subset of cells and stores one local design density per owned
 cell. Use [`petsc_dmplex_forward`](@ref) for a distributed solve and
@@ -97,6 +141,7 @@ function PETScDMPlexProblem(
     problem::TopOpt.TopOptProblems.AbstractTopOptProblem;
     comm=MPI.COMM_WORLD,
     petsclib=nothing,
+    load_matrix=nothing,
 )
     problem isa Union{
         TopOpt.TopOptProblems.StiffnessTopOptProblem,
@@ -111,11 +156,6 @@ function PETScDMPlexProblem(
     dim in (2, 3) ||
         throw(ArgumentError("PETScDMPlexProblem supports 2D and 3D grids, got dim=$dim."))
     ch = problem.ch
-    all(iszero, ch.inhomogeneities) || throw(
-        ArgumentError(
-            "PETScDMPlexProblem currently supports homogeneous Dirichlet BCs only; nonzero prescribed values were supplied.",
-        ),
-    )
     all(isnothing, ch.affine_inhomogeneities) ||
         throw(ArgumentError("PETScDMPlexProblem does not support affine constraints yet."))
     grid = ch.dh.grid
@@ -159,7 +199,8 @@ function PETScDMPlexProblem(
     _ensure_petsc_initialized!(pc)
     PetscInt = PETSc.inttype(pc)
     full_ndofs = TopOpt.TopOptProblems.ndofs(ch.dh)
-    load_matrix = _dmplex_load_matrix(problem, full_ndofs)
+    prescribed_values = _dmplex_prescribed_values(problem, ch, T, full_ndofs)
+    load_data = _dmplex_load_matrix(problem, full_ndofs, load_matrix)
     dm = _dmplex_build_dm(pc, comm, cells, coords, dim, nnodes, num_corners)
     section = nothing
     try
@@ -296,9 +337,10 @@ function PETScDMPlexProblem(
             serial_to_local,
             serial_owned,
             fixed_mask,
+            prescribed_values,
             owned_fixed_rows,
             penalize_load,
-            load_matrix,
+            load_data,
             ncells,
             density,
             true,
@@ -365,38 +407,83 @@ function _dmplex_assemble_matrix!(
     return A
 end
 
-function _dmplex_add_load_matrix_rhs!(
-    f, prob::PETScDMPlexProblem{T,D}, F, case_index::Int
+function _dmplex_push_matrix_entry!(
+    rows, vals, prob::PETScDMPlexProblem{T,D}, sdof::Int, value
 ) where {T,D}
-    pc = prob.petsclib
-    PetscInt = PETSc.inttype(pc)
-    rows = PetscInt[]
-    vals = T[]
-    function add_entry(dof::Int, value)
-        1 <= dof <= length(prob.serial_owned) || throw(BoundsError(prob.serial_owned, dof))
-        prob.serial_owned[dof] || return nothing
-        prob.fixed_mask[dof] && return nothing
-        val = convert(T, value)
-        iszero(val) && return nothing
-        row = prob.serial_to_global[dof]
-        row >= 0 || throw(ArgumentError("Missing PETSc row for load DOF $dof."))
-        push!(rows, PetscInt(row))
-        push!(vals, val)
-        return nothing
-    end
+    1 <= sdof <= length(prob.serial_owned) || throw(BoundsError(prob.serial_owned, sdof))
+    prob.serial_owned[sdof] || return nothing
+    prob.fixed_mask[sdof] && return nothing
+    val = convert(T, value)
+    iszero(val) && return nothing
+    row = prob.serial_to_global[sdof]
+    row >= 0 || throw(ArgumentError("Missing PETSc row for load DOF $sdof."))
+    push!(rows, PETSc.inttype(prob.petsclib)(row))
+    push!(vals, val)
+    return nothing
+end
+
+function _dmplex_collect_load_matrix_rhs!(
+    rows, vals, prob::PETScDMPlexProblem{T,D}, F, case_index::Int
+) where {T,D}
     if F isa SparseMatrixCSC
         for idx in nzrange(F, case_index)
-            add_entry(F.rowval[idx], F.nzval[idx])
+            _dmplex_push_matrix_entry!(rows, vals, prob, F.rowval[idx], F.nzval[idx])
         end
     else
         for dof in axes(F, 1)
-            add_entry(Int(dof), F[dof, case_index])
+            _dmplex_push_matrix_entry!(rows, vals, prob, Int(dof), F[dof, case_index])
         end
     end
-    if !isempty(rows)
-        _DMPLEX_LIB.VecSetValues(
-            pc, f, PetscInt(length(rows)), rows, vals, _DMPLEX_LIB.ADD_VALUES
-        )
+    return nothing
+end
+
+function _dmplex_add_inhomogeneous_rhs!(
+    rows, vals, prob::PETScDMPlexProblem{T,D}; density, penalty::Real, xmin::Real
+) where {T,D}
+    _dmplex_has_inhomogeneous(prob) || return nothing
+    p = convert(T, penalty)
+    xm = convert(T, xmin)
+    ei = prob.elementinfo
+    cell_dofs = ei.metadata.cell_dofs
+    for (k, cellid) in enumerate(prob.local_cell_ids)
+        sdofs = cell_dofs[:, cellid]
+        any_fixed = false
+        for sdof in sdofs
+            if prob.fixed_mask[sdof] && !iszero(prob.prescribed_values[sdof])
+                any_fixed = true
+                break
+            end
+        end
+        any_fixed || continue
+        rho = convert(T, density[k])
+        px = xm + (one(T) - xm) * rho^p
+        Ke = TopOpt.TopOptProblems.rawmatrix(ei.Kes[cellid])
+        Ke_data = Ke isa Symmetric ? Ke.data : Ke
+        for j in eachindex(sdofs)
+            dj = sdofs[j]
+            (prob.fixed_mask[dj] && !iszero(prob.prescribed_values[dj])) || continue
+            v = prob.prescribed_values[dj]
+            for i in eachindex(sdofs)
+                di = sdofs[i]
+                prob.fixed_mask[di] && continue
+                val = -px * Ke_data[i, j] * v
+                iszero(val) && continue
+                row = prob.serial_to_global[di]
+                row >= 0 || throw(ArgumentError("Missing PETSc row for lift DOF $di."))
+                push!(rows, PETSc.inttype(prob.petsclib)(row))
+                push!(vals, val)
+            end
+        end
+    end
+    for sdof in eachindex(prob.fixed_mask)
+        prob.serial_owned[sdof] || continue
+        prob.fixed_mask[sdof] || continue
+        v = prob.prescribed_values[sdof]
+        iszero(v) && continue
+        row = prob.serial_to_global[sdof]
+        row >= 0 || throw(ArgumentError("Missing PETSc row for fixed DOF $sdof."))
+        push!(rows, PETSc.inttype(prob.petsclib)(row))
+        push!(vals, v)
     end
     return nothing
 end
@@ -413,48 +500,49 @@ function _dmplex_fill_rhs!(
     1 <= case_index <= ncases ||
         throw(ArgumentError("load case index $case_index is outside 1:$ncases."))
     fill!(f, zero(T))
-    if prob.load_matrix !== nothing
-        _dmplex_add_load_matrix_rhs!(f, prob, prob.load_matrix, case_index)
-        PETSc.assemble!(f)
-        return f
-    end
-    p = convert(T, penalty)
-    xm = convert(T, xmin)
     pc = prob.petsclib
     PetscInt = PETSc.inttype(pc)
     rows = PetscInt[]
     vals = T[]
-    ei = prob.elementinfo
-    fixedload = ei.fixedload
-    for sdof in eachindex(fixedload)
-        prob.serial_owned[sdof] || continue
-        prob.fixed_mask[sdof] && continue
-        value = convert(T, fixedload[sdof])
-        iszero(value) && continue
-        row = prob.serial_to_global[sdof]
-        row >= 0 || throw(ArgumentError("Missing PETSc row for load DOF $sdof."))
-        push!(rows, PetscInt(row))
-        push!(vals, value)
-    end
-    cell_dofs = ei.metadata.cell_dofs
-    for (k, cellid) in enumerate(prob.local_cell_ids)
-        fe = ei.fes[cellid]
-        any(x -> !iszero(x), fe) || continue
-        rho = convert(T, density[k])
-        px = xm + (one(T) - xm) * rho^p
-        scale = prob.penalize_load ? px : one(T)
-        sdofs = cell_dofs[:, cellid]
-        for a in eachindex(fe)
-            value0 = convert(T, fe[a])
-            iszero(value0) && continue
-            sdof = sdofs[a]
+    if prob.load_matrix !== nothing
+        _dmplex_collect_load_matrix_rhs!(rows, vals, prob, prob.load_matrix, case_index)
+    else
+        p = convert(T, penalty)
+        xm = convert(T, xmin)
+        ei = prob.elementinfo
+        fixedload = ei.fixedload
+        for sdof in eachindex(fixedload)
+            prob.serial_owned[sdof] || continue
             prob.fixed_mask[sdof] && continue
+            value = convert(T, fixedload[sdof])
+            iszero(value) && continue
             row = prob.serial_to_global[sdof]
-            row >= 0 || throw(ArgumentError("Missing PETSc row for cell load DOF $sdof."))
+            row >= 0 || throw(ArgumentError("Missing PETSc row for load DOF $sdof."))
             push!(rows, PetscInt(row))
-            push!(vals, scale * value0)
+            push!(vals, value)
+        end
+        cell_dofs = ei.metadata.cell_dofs
+        for (k, cellid) in enumerate(prob.local_cell_ids)
+            fe = ei.fes[cellid]
+            any(x -> !iszero(x), fe) || continue
+            rho = convert(T, density[k])
+            px = xm + (one(T) - xm) * rho^p
+            scale = prob.penalize_load ? px : one(T)
+            sdofs = cell_dofs[:, cellid]
+            for a in eachindex(fe)
+                value0 = convert(T, fe[a])
+                iszero(value0) && continue
+                sdof = sdofs[a]
+                prob.fixed_mask[sdof] && continue
+                row = prob.serial_to_global[sdof]
+                row >= 0 ||
+                    throw(ArgumentError("Missing PETSc row for cell load DOF $sdof."))
+                push!(rows, PetscInt(row))
+                push!(vals, scale * value0)
+            end
         end
     end
+    _dmplex_add_inhomogeneous_rhs!(rows, vals, prob; density, penalty, xmin)
     if !isempty(rows)
         _DMPLEX_LIB.VecSetValues(
             pc, f, PetscInt(length(rows)), rows, vals, _DMPLEX_LIB.ADD_VALUES
@@ -527,6 +615,173 @@ function _dmplex_compliance_sensitivity!(
     return local_obj, grad
 end
 
+function _dmplex_heat_objective(
+    prob::PETScDMPlexProblem{T,D}, u_local, case_index::Int
+) where {T,D}
+    local_obj = zero(T)
+    PETSc.with_local_array!(u_local; read=true) do uarr
+        if prob.load_matrix !== nothing
+            F = prob.load_matrix
+            if F isa SparseMatrixCSC
+                for idx in nzrange(F, case_index)
+                    sdof = F.rowval[idx]
+                    prob.serial_owned[sdof] || continue
+                    val = convert(T, F.nzval[idx])
+                    iszero(val) && continue
+                    lidx = prob.serial_to_local[sdof]
+                    lidx >= 0 || throw(
+                        ArgumentError(
+                            "Serial DOF $sdof is not mapped to the DMPlex local section.",
+                        ),
+                    )
+                    local_obj += val * uarr[lidx + 1]
+                end
+            else
+                for dof in axes(F, 1)
+                    dof_int = Int(dof)
+                    prob.serial_owned[dof_int] || continue
+                    val = convert(T, F[dof_int, case_index])
+                    iszero(val) && continue
+                    lidx = prob.serial_to_local[dof_int]
+                    lidx >= 0 || throw(
+                        ArgumentError(
+                            "Serial DOF $dof_int is not mapped to the DMPlex local section.",
+                        ),
+                    )
+                    local_obj += val * uarr[lidx + 1]
+                end
+            end
+        else
+            fixedload = prob.elementinfo.fixedload
+            for sdof in eachindex(fixedload)
+                prob.serial_owned[sdof] || continue
+                val = convert(T, fixedload[sdof])
+                iszero(val) && continue
+                lidx = prob.serial_to_local[sdof]
+                lidx >= 0 || throw(
+                    ArgumentError(
+                        "Serial DOF $sdof is not mapped to the DMPlex local section."
+                    ),
+                )
+                local_obj += val * uarr[lidx + 1]
+            end
+        end
+    end
+    return local_obj
+end
+
+function _dmplex_fill_adjoint_rhs!(
+    f, prob::PETScDMPlexProblem{T,D}, case_index::Int
+) where {T,D}
+    fill!(f, zero(T))
+    pc = prob.petsclib
+    PetscInt = PETSc.inttype(pc)
+    rows = PetscInt[]
+    vals = T[]
+    if prob.load_matrix !== nothing
+        F = prob.load_matrix
+        if F isa SparseMatrixCSC
+            for idx in nzrange(F, case_index)
+                _dmplex_push_matrix_entry!(rows, vals, prob, F.rowval[idx], -F.nzval[idx])
+            end
+        else
+            for dof in axes(F, 1)
+                _dmplex_push_matrix_entry!(rows, vals, prob, Int(dof), -F[dof, case_index])
+            end
+        end
+    else
+        fixedload = prob.elementinfo.fixedload
+        for sdof in eachindex(fixedload)
+            prob.serial_owned[sdof] || continue
+            prob.fixed_mask[sdof] && continue
+            value = -convert(T, fixedload[sdof])
+            iszero(value) && continue
+            row = prob.serial_to_global[sdof]
+            row >= 0 || throw(ArgumentError("Missing PETSc row for adjoint DOF $sdof."))
+            push!(rows, PetscInt(row))
+            push!(vals, value)
+        end
+    end
+    if !isempty(rows)
+        _DMPLEX_LIB.VecSetValues(
+            pc, f, PetscInt(length(rows)), rows, vals, _DMPLEX_LIB.ADD_VALUES
+        )
+    end
+    PETSc.assemble!(f)
+    return f
+end
+
+function _dmplex_heat_inhomogeneous_gradient!(
+    prob::PETScDMPlexProblem{T,D},
+    u_local,
+    λ_local;
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+) where {T,D}
+    p = convert(T, penalty)
+    xm = convert(T, xmin)
+    ei = prob.elementinfo
+    cell_dofs = ei.metadata.cell_dofs
+    grad = zeros(T, length(prob.local_cell_ids))
+    PETSc.with_local_array!(u_local; read=true) do uarr
+        PETSc.with_local_array!(λ_local; read=true) do larr
+            for (k, cellid) in enumerate(prob.local_cell_ids)
+                sdofs = cell_dofs[:, cellid]
+                ue = Vector{T}(undef, length(sdofs))
+                λe = Vector{T}(undef, length(sdofs))
+                for (a, sdof) in enumerate(sdofs)
+                    lidx = prob.serial_to_local[sdof]
+                    lidx >= 0 || throw(
+                        ArgumentError(
+                            "Serial DOF $sdof of cell $cellid is not mapped to the DMPlex local section.",
+                        ),
+                    )
+                    ue[a] = uarr[lidx + 1]
+                    λe[a] = larr[lidx + 1]
+                end
+                Ke = TopOpt.TopOptProblems.rawmatrix(ei.Kes[cellid])
+                Ke_data = Ke isa Symmetric ? Ke.data : Ke
+                energy = dot(λe, Ke_data * ue)
+                rho = convert(T, density[k])
+                dpx = p * (one(T) - xm) * rho^(p - one(T))
+                grad[k] = dpx * energy
+            end
+        end
+    end
+    return grad
+end
+
+function _dmplex_case_sensitivity!(
+    prob::PETScDMPlexProblem{T,D},
+    b,
+    u,
+    u_local,
+    ksp,
+    adjoint_rhs,
+    adjoint_solution,
+    adjoint_local;
+    case_index::Int=1,
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+    inhomogeneous::Bool=false,
+) where {T,D}
+    PETSc.solve!(u, ksp, b)
+    PETSc.global_to_local!(u_local, prob.dm, u)
+    if !inhomogeneous
+        return _dmplex_compliance_sensitivity!(prob, u_local; density, penalty, xmin)
+    end
+    obj = _dmplex_heat_objective(prob, u_local, case_index)
+    _dmplex_fill_adjoint_rhs!(adjoint_rhs, prob, case_index)
+    PETSc.solve!(adjoint_solution, ksp, adjoint_rhs)
+    PETSc.global_to_local!(adjoint_local, prob.dm, adjoint_solution)
+    grad = _dmplex_heat_inhomogeneous_gradient!(
+        prob, u_local, adjoint_local; density, penalty, xmin
+    )
+    return obj, grad
+end
+
 """
     petsc_dmplex_forward(prob; density=prob.density, penalty=3.0, xmin=1e-3)
 
@@ -554,11 +809,15 @@ function _dmplex_forward(
     )
     ncases = _dmplex_load_case_count(prob)
     weights = _petsc_load_weights(T, ncases, load_weights)
+    inhomogeneous = _dmplex_has_inhomogeneous(prob)
     A = PETSc.PetscMat(prob.dm)
     b_cases = PETSc.PetscVec[]
     u = PETSc.global_vec(prob.dm)
     u_local = nothing
     ksp = nothing
+    adjoint_rhs = nothing
+    adjoint_solution = nothing
+    adjoint_local = nothing
     try
         _dmplex_assemble_matrix!(prob, A; density, penalty, xmin)
         ksp = PETSc.KSP(A; ksp_opts...)
@@ -566,14 +825,29 @@ function _dmplex_forward(
             push!(b_cases, _dmplex_build_rhs(prob; case_index=c, density, penalty, xmin))
         end
         u_local = PETSc.local_vec(prob.dm)
+        if inhomogeneous
+            adjoint_rhs = PETSc.global_vec(prob.dm)
+            adjoint_solution = PETSc.global_vec(prob.dm)
+            adjoint_local = PETSc.local_vec(prob.dm)
+        end
         local_obj = zero(T)
         local_cases = zeros(T, ncases)
         grad = zeros(T, length(prob.density))
         for (c, b) in enumerate(b_cases)
-            PETSc.solve!(u, ksp, b)
-            PETSc.global_to_local!(u_local, prob.dm, u)
-            case_obj, case_grad = _dmplex_compliance_sensitivity!(
-                prob, u_local; density, penalty, xmin
+            case_obj, case_grad = _dmplex_case_sensitivity!(
+                prob,
+                b,
+                u,
+                u_local,
+                ksp,
+                adjoint_rhs,
+                adjoint_solution,
+                adjoint_local;
+                case_index=c,
+                density,
+                penalty,
+                xmin,
+                inhomogeneous,
             )
             local_cases[c] = case_obj
             local_obj += weights[c] * case_obj
@@ -590,6 +864,9 @@ function _dmplex_forward(
             load_weights=weights,
         )
     finally
+        adjoint_local === nothing || PETSc.destroy!(adjoint_local)
+        adjoint_solution === nothing || PETSc.destroy!(adjoint_solution)
+        adjoint_rhs === nothing || PETSc.destroy!(adjoint_rhs)
         u_local === nothing || PETSc.destroy!(u_local)
         ksp === nothing || PETSc.destroy!(ksp)
         for b in b_cases

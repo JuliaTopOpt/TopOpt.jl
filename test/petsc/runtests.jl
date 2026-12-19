@@ -743,9 +743,6 @@ end
         @test fwd.volume_fraction ≈ rho atol = 1e-12
         PETSc.destroy!(dprob)
     end
-
-    bad = HeatConductionProblem((4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0)
-    @test_throws ArgumentError PETScDMPlexProblem(bad; comm)
 end
 
 @testset "TopOptPETScExt: DMPlex multi-load and regional optimization" begin
@@ -860,6 +857,118 @@ end
     @test single_fwd.compliance_by_case[1] ≈ single_fwd.compliance
     @test single_fwd.load_weights == [1.0]
     PETSc.destroy!(single_problem)
+end
+
+@testset "TopOptPETScExt: DMPlex inhomogeneous heat and load_matrix" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.6
+    penalty = 3.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-12)
+
+    for nels in ((4, 2), (2, 2, 2))
+        sizes = ntuple(_ -> 1.0, length(nels))
+        heat = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+        )
+        solver = FEASolver(
+            DirectSolver, heat; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        tcf = TopOpt.ThermalComplianceFun(solver)
+        x = PseudoDensities(fill(rho, TopOpt.TopOptProblems.getncells(heat)))
+        ref_comp, pullback = TopOpt.ChainRulesCore.rrule(tcf, x)
+        ref_grad = pullback(1.0)[2].x
+
+        dprob = PETScDMPlexProblem(heat; comm)
+        fwd = petsc_dmplex_forward(
+            dprob;
+            density=fill(rho, length(dprob.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-7 atol = 1e-9
+
+        heat2 = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 2.0)
+        )
+        Q1 = TopOpt.TopOptProblems.ElementFEAInfo(heat).fixedload
+        Q2 = TopOpt.TopOptProblems.ElementFEAInfo(heat2).fixedload
+        F = hcat(Q1, Q2)
+        multi = PETScDMPlexProblem(heat; comm, load_matrix=F)
+        mfwd = petsc_dmplex_forward(
+            multi;
+            density=fill(rho, length(multi.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+            load_weights=[0.7, 0.3],
+        )
+        dprob2 = PETScDMPlexProblem(heat2; comm)
+        fwd2 = petsc_dmplex_forward(
+            dprob2;
+            density=fill(rho, length(dprob2.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+        )
+        @test mfwd.compliance_by_case[1] ≈ fwd.compliance rtol = 1e-8 atol = 1e-10
+        @test mfwd.compliance_by_case[2] ≈ fwd2.compliance rtol = 1e-8 atol = 1e-10
+        @test mfwd.compliance ≈ dot([0.7, 0.3], mfwd.compliance_by_case) rtol = 1e-8
+        second_index = Dict(cellid => k for (k, cellid) in enumerate(dprob2.local_cell_ids))
+        second_grad = [
+            fwd2.gradient[second_index[cellid]] for cellid in dprob.local_cell_ids
+        ]
+        @test mfwd.gradient ≈ 0.7 .* fwd.gradient .+ 0.3 .* second_grad rtol = 1e-7 atol =
+            1e-9
+        @test mfwd.load_weights == [0.7, 0.3]
+        PETSc.destroy!(multi)
+        PETSc.destroy!(dprob2)
+        PETSc.destroy!(dprob)
+    end
+
+    heat_opt = HeatConductionProblem(
+        (4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+    )
+    dprob_opt = PETScDMPlexProblem(heat_opt; comm)
+    opt = petsc_dmplex_optimize!(
+        dprob_opt;
+        volume_fraction=0.5,
+        max_iter=4,
+        penalty=3.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+    )
+    @test 1 <= opt.iterations <= 4
+    @test opt.history[2] < opt.history[1]
+    @test all(isfinite, opt.history)
+    @test opt.volume_fraction ≈ 0.5 atol = 1e-3
+    PETSc.destroy!(dprob_opt)
+
+    ndofs = TopOpt.TopOptProblems.ndofs(heat_opt.ch.dh)
+    @test_throws DimensionMismatch PETScDMPlexProblem(
+        heat_opt; comm, load_matrix=zeros(ndofs + 1, 1)
+    )
+    @test_throws ArgumentError PETScDMPlexProblem(
+        heat_opt; comm, load_matrix=zeros(ndofs, 0)
+    )
+    badmat = zeros(ndofs, 1)
+    badmat[1, 1] = Inf
+    @test_throws ArgumentError PETScDMPlexProblem(heat_opt; comm, load_matrix=badmat)
+
+    base = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    @test !isempty(base.ch.prescribed_dofs)
+    fill!(base.ch.inhomogeneities, 1.0)
+    @test_throws ArgumentError PETScDMPlexProblem(base; comm)
+
+    base_zero = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    ndofs_base = TopOpt.TopOptProblems.ndofs(base_zero.ch.dh)
+    F_zero = spzeros(ndofs_base, 1)
+    multi_zero = MultiLoad(base_zero, F_zero)
+    @test_throws ArgumentError PETScDMPlexProblem(multi_zero; comm, load_matrix=F_zero)
 end
 
 if NPROCS == 1

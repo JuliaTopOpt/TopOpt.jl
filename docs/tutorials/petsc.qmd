@@ -461,15 +461,62 @@ println("DMPlex per-case compliance: ", round.(multi_forward.compliance_by_case;
 println("DMPlex regional volume fraction: ", multi_opt.region_volume_fractions)
 ```
 
+Heat-transfer problems support nonzero Dirichlet temperatures and multi-load
+columns through the `load_matrix` keyword. Here the columns are the assembled
+heat-load vectors for two heat-flux magnitudes, and the DMPlex optimizer uses
+the thermal-compliance adjoint gradient automatically:
+
+```{julia}
+#| output: false
+heat_unstructured = HeatConductionProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    Tleft=100.0,
+    Tright=0.0,
+    heatflux=Dict("top" => 1.0),
+)
+Q_heat = TopOpt.TopOptProblems.ElementFEAInfo(heat_unstructured).fixedload
+heat_multi_dprob = PETScExt.PETScDMPlexProblem(
+    heat_unstructured;
+    comm=MPI.COMM_WORLD,
+    load_matrix=hcat(Q_heat, 2 .* Q_heat),
+)
+heat_multi_forward = PETScExt.petsc_dmplex_forward(
+    heat_multi_dprob;
+    penalty=3.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+heat_multi_opt = PETScExt.petsc_dmplex_optimize!(
+    heat_multi_dprob;
+    volume_fraction=0.5,
+    max_iter=3,
+    penalty=3.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("DMPlex heat per-case compliance: ", round.(heat_multi_forward.compliance_by_case; digits=2))
+println("DMPlex heat optimization history: ", round.(heat_multi_opt.history; digits=2))
+```
+
 The DMPlex adapter currently supports linear Q1 continuum elasticity and heat
-problems with homogeneous Dirichlet BCs. Nonzero prescribed values and affine
-constraints fail fast. Destroy the filter and problems when finished:
+problems. Homogeneous structural Dirichlet BCs and homogeneous or nonzero
+heat-transfer Dirichlet BCs are supported; affine constraints and structural
+nonzero Dirichlet values fail fast. Destroy the filter and problems when
+finished:
 
 ```{julia}
 #| output: false
 PETSc.destroy!(dmplex_filter)
 PETSc.destroy!(dprob)
 PETSc.destroy!(multi_dprob)
+PETSc.destroy!(heat_multi_dprob)
 ```
 
 ## Part 4: Running the distributed examples with MPI
