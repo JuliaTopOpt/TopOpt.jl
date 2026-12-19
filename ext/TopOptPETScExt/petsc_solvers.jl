@@ -219,7 +219,7 @@ function PETScSolverState(
     )
 end
 
-const _PETSC_SOLVER_STATES = Base.WeakKeyDict{Any,PETScSolverState}()
+const _PETSC_SOLVER_STATES = Base.WeakKeyDict{Any,Any}()
 
 function _destroy_petsc_state!(state::PETScSolverState)
     state.owned || return nothing
@@ -249,9 +249,9 @@ end
 """
     destroy_petsc_state!(solver)
 
-Release the cached PETSc KSP, matrix or `MatShell`, nullspace, and preconditioner
-objects associated with a TopOpt solver. Calling it is optional; a subsequent
-solve recreates the state.
+Release the cached PETSc solver state (KSP or SNES, matrix or `MatShell`,
+nullspace, and preconditioner objects) associated with a TopOpt solver.
+Calling it is optional; a subsequent solve recreates the state.
 """
 function destroy_petsc_state!(solver::GenericFEASolver)
     return _drop_petsc_state!(solver)
@@ -265,7 +265,7 @@ yet or its state was destroyed.
 """
 function petsc_ksp(solver::GenericFEASolver)
     state = get(_PETSC_SOLVER_STATES, solver, nothing)
-    return state === nothing ? nothing : state.ksp
+    return state isa PETScSolverState ? state.ksp : nothing
 end
 
 function _petsc_state_matches(state, solver_type, signature, nrows, ncols)
