@@ -392,7 +392,7 @@ println("finite local DMPlex gradient: ", all(isfinite, dmplex_forward.gradient)
 ```
 
 The adapter also builds a distributed cell-graph Helmholtz filter from Ferrite
-facet adjacency and cell centers, and a single-global-volume OC optimizer:
+facet adjacency and cell centers, and a distributed OC optimizer:
 
 ```{julia}
 #| output: false
@@ -417,14 +417,59 @@ println("DMPlex optimization history: ", round.(dmplex_opt.history; digits=2))
 println("DMPlex final volume fraction: ", dmplex_opt.volume_fraction)
 ```
 
+For structural multi-load problems, wrap the TopOpt problem in `MultiLoad` with
+one column of the global load matrix `F` per load case. The DMPlex forward solve
+then returns per-case compliances and their weighted sum, and the optimizer
+accepts the same `load_weights` plus regional constraints keyed by original
+Ferrite cell ids:
+
+```{julia}
+#| output: false
+ndofs = TopOpt.TopOptProblems.ndofs(unstructured_problem.ch.dh)
+load_node, load_force = first(
+    TopOpt.TopOptProblems.getcloaddict(unstructured_problem)
+)
+load_dofs = unstructured_problem.metadata.node_dofs[:, load_node]
+F = zeros(ndofs, 2)
+F[load_dofs, 1] .= load_force
+F[load_dofs[1], 2] = 1.0
+multi_unstructured = MultiLoad(unstructured_problem, F)
+multi_dprob = PETScExt.PETScDMPlexProblem(multi_unstructured; comm=MPI.COMM_WORLD)
+
+multi_forward = PETScExt.petsc_dmplex_forward(
+    multi_dprob;
+    penalty=1.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+multi_opt = PETScExt.petsc_dmplex_optimize!(
+    multi_dprob;
+    volume_fraction=0.5,
+    max_iter=4,
+    penalty=3.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    constraints=[(mask=cellid -> cellid <= 4, volume_fraction=0.4)],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("DMPlex weighted compliance: ", round(multi_forward.compliance; digits=2))
+println("DMPlex per-case compliance: ", round.(multi_forward.compliance_by_case; digits=2))
+println("DMPlex regional volume fraction: ", multi_opt.region_volume_fractions)
+```
+
 The DMPlex adapter currently supports linear Q1 continuum elasticity and heat
 problems with homogeneous Dirichlet BCs. Nonzero prescribed values and affine
-constraints fail fast. Destroy the filter and problem when finished:
+constraints fail fast. Destroy the filter and problems when finished:
 
 ```{julia}
 #| output: false
 PETSc.destroy!(dmplex_filter)
 PETSc.destroy!(dprob)
+PETSc.destroy!(multi_dprob)
 ```
 
 ## Part 4: Running the distributed examples with MPI

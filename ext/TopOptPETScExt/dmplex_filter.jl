@@ -229,14 +229,52 @@ function PETSc.destroy!(filter::PETScDMPlexFilter)
     return nothing
 end
 
+function _dmplex_region_mask(prob::PETScDMPlexProblem, spec)
+    mask = falses(length(prob.local_cell_ids))
+    if spec isa Function
+        for (e, cellid) in enumerate(prob.local_cell_ids)
+            value = spec(cellid)
+            value isa Bool || throw(
+                ArgumentError(
+                    "constraint mask predicate must return Bool for cell $cellid, got $(typeof(value)).",
+                ),
+            )
+            mask[e] = value
+        end
+        return mask
+    end
+    allowed = Set{Int}()
+    for entry in spec
+        entry isa Integer || throw(
+            ArgumentError(
+                "constraint mask must be a predicate on original cell ids or a collection of integer cell ids, got $(repr(entry)).",
+            ),
+        )
+        cellid = Int(entry)
+        1 <= cellid <= prob.total_cells || throw(
+            ArgumentError("constraint cell $cellid is outside 1:$(prob.total_cells).")
+        )
+        push!(allowed, cellid)
+    end
+    for (e, cellid) in enumerate(prob.local_cell_ids)
+        mask[e] = cellid in allowed
+    end
+    return mask
+end
+
 """
     petsc_dmplex_optimize!(prob; volume_fraction=0.5, max_iter=30, ...)
 
 Small distributed optimality-criteria (OC) optimizer for a
 `PETScDMPlexProblem`, minimizing compliance or thermal compliance subject to a
-global volume constraint. Local design updates use owned-cell sensitivities and
-`Allreduce` for volume and scalar dual updates. Optional `filter_rmin` builds a
-[`PETScDMPlexFilter`](@ref); sensitivities use the transpose filter.
+global volume constraint. For a `MultiLoad` problem, load cases are the columns
+of `problem.F` and can be weighted with `load_weights`. Optional `constraints`
+adds disjoint regional volume constraints whose masks are predicates on original
+one-based Ferrite cell ids or collections of such cell ids. Local design updates
+use owned-cell sensitivities and `Allreduce` for volume and scalar dual updates.
+Optional `filter_rmin` builds a [`PETScDMPlexFilter`](@ref); sensitivities use
+the transpose filter. The matrix, KSP, right-hand side vectors, local/global
+solution vectors, and filter are reused across iterations.
 """
 function petsc_dmplex_optimize!(
     prob::PETScDMPlexProblem{T,D};
@@ -250,6 +288,8 @@ function petsc_dmplex_optimize!(
     filter::Union{Nothing,PETScDMPlexFilter}=nothing,
     filter_rmin::Union{Nothing,Real}=nothing,
     filter_ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10),
+    load_weights=nothing,
+    constraints=(),
 ) where {T,D}
     prob.active || throw(
         ArgumentError(
@@ -277,51 +317,93 @@ function petsc_dmplex_optimize!(
         filter = PETScDMPlexFilter(prob; rmin=filter_rmin, ksp_opts=filter_ksp_opts)
         own_filter = true
     end
+    ncases = _dmplex_load_case_count(prob)
+    weights = _petsc_load_weights(T, ncases, load_weights)
+    regions, region_index = _petsc_region_constraints(
+        prob, constraints, _dmplex_region_mask
+    )
     fill!(prob.density, vf)
     history = T[]
     compliance = zero(T)
-    changed = zero(T)
+    case_compliances = zeros(T, ncases)
     filtered_density = similar(prob.density)
     filtered_grad = similar(prob.density)
+    A = nothing
+    ksp = nothing
+    u = nothing
+    u_local = nothing
+    b_cases = PETSc.PetscVec[]
     try
+        A = PETSc.PetscMat(prob.dm)
+        u = PETSc.global_vec(prob.dm)
+        u_local = PETSc.local_vec(prob.dm)
+        for c in 1:ncases
+            push!(
+                b_cases,
+                _dmplex_build_rhs(
+                    prob; case_index=c, density=prob.density, penalty=p, xmin=xm
+                ),
+            )
+        end
         for iter in 1:max_iter
             forward_density = if filter === nothing
                 prob.density
             else
                 apply!(filtered_density, filter, prob.density)
             end
-            fwd = _dmplex_forward(
-                prob; density=forward_density, penalty=p, xmin=xm, ksp_opts=ksp_opts
-            )
-            grad = if filter === nothing
-                fwd.gradient
-            else
-                apply!(filtered_grad, filter, fwd.gradient)
+            _dmplex_assemble_matrix!(prob, A; density=forward_density, penalty=p, xmin=xm)
+            ksp === nothing && (ksp = PETSc.KSP(A; ksp_opts...))
+            local_obj = zero(T)
+            local_cases = zeros(T, ncases)
+            grad = zeros(T, length(prob.density))
+            for (c, b) in enumerate(b_cases)
+                _dmplex_fill_rhs!(
+                    b, prob; case_index=c, density=forward_density, penalty=p, xmin=xm
+                )
+                PETSc.solve!(u, ksp, b)
+                PETSc.global_to_local!(u_local, prob.dm, u)
+                case_obj, case_grad = _dmplex_compliance_sensitivity!(
+                    prob, u_local; density=forward_density, penalty=p, xmin=xm
+                )
+                local_cases[c] = case_obj
+                local_obj += weights[c] * case_obj
+                grad .+= weights[c] .* case_grad
             end
-            compliance = fwd.compliance
+            if filter !== nothing
+                apply!(filtered_grad, filter, grad)
+                grad = filtered_grad
+            end
+            compliance = MPI.Allreduce(local_obj, +, prob.comm)
+            case_compliances .= [MPI.Allreduce(v, +, prob.comm) for v in local_cases]
             push!(history, compliance)
             iter == max_iter && break
             new_density = similar(prob.density)
-            lo = -20.0
-            hi = 20.0
-            for _ in 1:80
-                mid = (lo + hi) / 2
-                lam = exp(mid)
-                local_sum = zero(T)
-                for k in eachindex(prob.density)
-                    rho = prob.density[k]
-                    sens = max(-grad[k], zero(T))
-                    cand = rho * sqrt(sens / lam)
-                    cand = clamp(cand, max(xm, rho - move), min(one(T), rho + move))
-                    new_density[k] = cand
-                    local_sum += cand
-                end
-                global_sum = MPI.Allreduce(local_sum, +, prob.comm)
-                if global_sum > vf * convert(T, prob.total_cells)
-                    lo = mid
-                else
-                    hi = mid
-                end
+            lower = similar(prob.density)
+            upper = similar(prob.density)
+            sens = similar(prob.density)
+            for e in eachindex(prob.density)
+                rho = prob.density[e]
+                lower[e] = max(xm, rho - move)
+                upper[e] = min(one(T), rho + move)
+                sens[e] = max(-grad[e], zero(T))
+            end
+            global_lambda, region_lambdas = _petsc_solve_global_lambda(
+                prob.comm,
+                prob.total_cells,
+                prob.density,
+                sens,
+                lower,
+                upper,
+                regions,
+                region_index,
+                vf,
+            )
+            for e in eachindex(prob.density)
+                ridx = region_index[e]
+                lam = global_lambda + (ridx == 0 ? zero(T) : region_lambdas[ridx])
+                new_density[e] = _petsc_oc_candidate(
+                    prob.density[e], sens[e], lower[e], upper[e], lam
+                )
             end
             local_change =
                 isempty(new_density) ? zero(T) : maximum(abs.(new_density .- prob.density))
@@ -330,12 +412,30 @@ function petsc_dmplex_optimize!(
             changed < tol && break
         end
     finally
+        for b in b_cases
+            PETSc.destroy!(b)
+        end
+        u_local === nothing || PETSc.destroy!(u_local)
+        ksp === nothing || PETSc.destroy!(ksp)
+        u === nothing || PETSc.destroy!(u)
+        A === nothing || PETSc.destroy!(A)
         own_filter && filter !== nothing && PETSc.destroy!(filter)
     end
     vol = MPI.Allreduce(sum(prob.density), +, prob.comm) / convert(T, prob.total_cells)
+    region_volumes = T[]
+    for region in regions
+        local_sum = zero(T)
+        for e in eachindex(prob.density)
+            region.mask[e] && (local_sum += prob.density[e])
+        end
+        push!(region_volumes, MPI.Allreduce(local_sum, +, prob.comm) / T(region.cell_count))
+    end
     return (;
         compliance,
+        case_compliances,
+        load_weights=weights,
         volume_fraction=vol,
+        region_volume_fractions=region_volumes,
         iterations=length(history),
         history,
         density=copy(prob.density),

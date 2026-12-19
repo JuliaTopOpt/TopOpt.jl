@@ -16,6 +16,7 @@ mutable struct PETScDMPlexProblem{T,D}
     fixed_mask::BitVector
     owned_fixed_rows::Vector{Int}
     penalize_load::Bool
+    load_matrix::Any
     total_cells::Int
     density::Vector{T}
     active::Bool
@@ -45,6 +46,37 @@ function _dmplex_build_dm(pc, comm, cells, coords, dim::Int, nnodes::Int, num_co
     finally
         PETSc.destroy!(serial_dm)
     end
+end
+
+function _dmplex_load_matrix(problem, full_ndofs::Int)
+    problem isa TopOpt.TopOptProblems.MultiLoad || return nothing
+    F = problem.F
+    F isa AbstractMatrix || throw(
+        ArgumentError(
+            "PETScDMPlexProblem: MultiLoad.F must be an AbstractMatrix, got $(typeof(F)).",
+        ),
+    )
+    size(F, 1) == full_ndofs || throw(
+        DimensionMismatch(
+            "PETScDMPlexProblem: MultiLoad.F has $(size(F, 1)) rows; expected $full_ndofs.",
+        ),
+    )
+    size(F, 2) >= 1 || throw(
+        ArgumentError(
+            "PETScDMPlexProblem: MultiLoad.F must have at least one load column."
+        ),
+    )
+    values = F isa SparseMatrixCSC ? nonzeros(F) : F
+    all(x -> x isa Real && isfinite(x), values) || throw(
+        ArgumentError(
+            "PETScDMPlexProblem: MultiLoad.F must contain only finite real values."
+        ),
+    )
+    return F
+end
+
+function _dmplex_load_case_count(prob::PETScDMPlexProblem)
+    return prob.load_matrix === nothing ? 1 : size(prob.load_matrix, 2)
 end
 
 """
@@ -126,11 +158,12 @@ function PETScDMPlexProblem(
     )
     _ensure_petsc_initialized!(pc)
     PetscInt = PETSc.inttype(pc)
+    full_ndofs = TopOpt.TopOptProblems.ndofs(ch.dh)
+    load_matrix = _dmplex_load_matrix(problem, full_ndofs)
     dm = _dmplex_build_dm(pc, comm, cells, coords, dim, nnodes, num_corners)
     section = nothing
     try
         ndof_node = size(problem.metadata.node_dofs, 1)
-        full_ndofs = TopOpt.TopOptProblems.ndofs(ch.dh)
         chart = _DMPLEX_LIB.DMPlexGetChart(pc, dm)
         vstart, vend = _DMPLEX_LIB.DMPlexGetDepthStratum(pc, dm, 0)
         cstart, cend = _DMPLEX_LIB.DMPlexGetHeightStratum(pc, dm, 0)
@@ -265,6 +298,7 @@ function PETScDMPlexProblem(
             fixed_mask,
             owned_fixed_rows,
             penalize_load,
+            load_matrix,
             ncells,
             density,
             true,
@@ -293,6 +327,7 @@ function _dmplex_assemble_matrix!(
 ) where {T,D}
     p = convert(T, penalty)
     xm = convert(T, xmin)
+    PETSc.fill!(A, zero(T))
     ei = prob.elementinfo
     cell_dofs = ei.metadata.cell_dofs
     for (k, cellid) in enumerate(prob.local_cell_ids)
@@ -330,18 +365,63 @@ function _dmplex_assemble_matrix!(
     return A
 end
 
-function _dmplex_build_rhs(
+function _dmplex_add_load_matrix_rhs!(
+    f, prob::PETScDMPlexProblem{T,D}, F, case_index::Int
+) where {T,D}
+    pc = prob.petsclib
+    PetscInt = PETSc.inttype(pc)
+    rows = PetscInt[]
+    vals = T[]
+    function add_entry(dof::Int, value)
+        1 <= dof <= length(prob.serial_owned) || throw(BoundsError(prob.serial_owned, dof))
+        prob.serial_owned[dof] || return nothing
+        prob.fixed_mask[dof] && return nothing
+        val = convert(T, value)
+        iszero(val) && return nothing
+        row = prob.serial_to_global[dof]
+        row >= 0 || throw(ArgumentError("Missing PETSc row for load DOF $dof."))
+        push!(rows, PetscInt(row))
+        push!(vals, val)
+        return nothing
+    end
+    if F isa SparseMatrixCSC
+        for idx in nzrange(F, case_index)
+            add_entry(F.rowval[idx], F.nzval[idx])
+        end
+    else
+        for dof in axes(F, 1)
+            add_entry(Int(dof), F[dof, case_index])
+        end
+    end
+    if !isempty(rows)
+        _DMPLEX_LIB.VecSetValues(
+            pc, f, PetscInt(length(rows)), rows, vals, _DMPLEX_LIB.ADD_VALUES
+        )
+    end
+    return nothing
+end
+
+function _dmplex_fill_rhs!(
+    f,
     prob::PETScDMPlexProblem{T,D};
+    case_index::Int=1,
     density=prob.density,
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
 ) where {T,D}
+    ncases = _dmplex_load_case_count(prob)
+    1 <= case_index <= ncases ||
+        throw(ArgumentError("load case index $case_index is outside 1:$ncases."))
+    fill!(f, zero(T))
+    if prob.load_matrix !== nothing
+        _dmplex_add_load_matrix_rhs!(f, prob, prob.load_matrix, case_index)
+        PETSc.assemble!(f)
+        return f
+    end
     p = convert(T, penalty)
     xm = convert(T, xmin)
     pc = prob.petsclib
     PetscInt = PETSc.inttype(pc)
-    f = PETSc.global_vec(prob.dm)
-    fill!(f, zero(T))
     rows = PetscInt[]
     vals = T[]
     ei = prob.elementinfo
@@ -382,6 +462,23 @@ function _dmplex_build_rhs(
     end
     PETSc.assemble!(f)
     return f
+end
+
+function _dmplex_build_rhs(
+    prob::PETScDMPlexProblem{T,D};
+    case_index::Int=1,
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+) where {T,D}
+    f = PETSc.global_vec(prob.dm)
+    try
+        _dmplex_fill_rhs!(f, prob; case_index, density, penalty, xmin)
+        return f
+    catch
+        PETSc.destroy!(f)
+        rethrow()
+    end
 end
 
 function _dmplex_compliance_sensitivity!(
@@ -434,8 +531,10 @@ end
     petsc_dmplex_forward(prob; density=prob.density, penalty=3.0, xmin=1e-3)
 
 Run one distributed PETSc DMPlex forward solve on a `PETScDMPlexProblem` and
-return `compliance`, local owned-cell `gradient`, and `volume_fraction`. The
-`density` argument contains one value per locally owned cell.
+return weighted `compliance`, `compliance_by_case`, local owned-cell `gradient`,
+`volume_fraction`, and `load_weights`. The `density` argument contains one value
+per locally owned cell. For a `MultiLoad` problem, load cases are the columns of
+`problem.F`; otherwise there is one load case built from the TopOpt loads.
 """
 function _dmplex_forward(
     prob::PETScDMPlexProblem{T,D};
@@ -443,6 +542,7 @@ function _dmplex_forward(
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+    load_weights=nothing,
 ) where {T,D}
     prob.active || throw(
         ArgumentError("PETScDMPlexProblem has been destroyed; rebuild it before solving."),
@@ -452,28 +552,50 @@ function _dmplex_forward(
             "density must have $(length(prob.density)) local entries on this rank, got $(length(density)).",
         ),
     )
+    ncases = _dmplex_load_case_count(prob)
+    weights = _petsc_load_weights(T, ncases, load_weights)
     A = PETSc.PetscMat(prob.dm)
-    f = _dmplex_build_rhs(prob; density, penalty, xmin)
+    b_cases = PETSc.PetscVec[]
     u = PETSc.global_vec(prob.dm)
-    ksp = nothing
     u_local = nothing
+    ksp = nothing
     try
         _dmplex_assemble_matrix!(prob, A; density, penalty, xmin)
         ksp = PETSc.KSP(A; ksp_opts...)
-        PETSc.solve!(u, ksp, f)
+        for c in 1:ncases
+            push!(b_cases, _dmplex_build_rhs(prob; case_index=c, density, penalty, xmin))
+        end
         u_local = PETSc.local_vec(prob.dm)
-        PETSc.global_to_local!(u_local, prob.dm, u)
-        local_obj, grad = _dmplex_compliance_sensitivity!(
-            prob, u_local; density, penalty, xmin
-        )
+        local_obj = zero(T)
+        local_cases = zeros(T, ncases)
+        grad = zeros(T, length(prob.density))
+        for (c, b) in enumerate(b_cases)
+            PETSc.solve!(u, ksp, b)
+            PETSc.global_to_local!(u_local, prob.dm, u)
+            case_obj, case_grad = _dmplex_compliance_sensitivity!(
+                prob, u_local; density, penalty, xmin
+            )
+            local_cases[c] = case_obj
+            local_obj += weights[c] * case_obj
+            grad .+= weights[c] .* case_grad
+        end
         g_obj = MPI.Allreduce(local_obj, +, prob.comm)
+        g_cases = [MPI.Allreduce(value, +, prob.comm) for value in local_cases]
         g_vol = MPI.Allreduce(sum(density), +, prob.comm) / convert(T, prob.total_cells)
-        return (; compliance=g_obj, gradient=grad, volume_fraction=g_vol)
+        return (;
+            compliance=g_obj,
+            compliance_by_case=g_cases,
+            gradient=grad,
+            volume_fraction=g_vol,
+            load_weights=weights,
+        )
     finally
         u_local === nothing || PETSc.destroy!(u_local)
         ksp === nothing || PETSc.destroy!(ksp)
+        for b in b_cases
+            PETSc.destroy!(b)
+        end
         PETSc.destroy!(u)
-        PETSc.destroy!(f)
         PETSc.destroy!(A)
     end
 end
