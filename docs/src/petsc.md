@@ -134,6 +134,29 @@ Point loads may be `(node, comp, value)` tuples, named tuples with `node`,
 `comp`, and `value` fields, or a dictionary mapping `(node, comp)` pairs to
 values. Fixed DOFs are homogeneous; loads applied to fixed DOFs fail fast.
 
+Multiple load cases are passed with `load_cases`, and compliance is combined
+using `load_weights` (`weights[c] * compliance[c]`). If weights are omitted,
+multiple cases use uniform average weights; a single case uses weight one.
+
+```julia
+multi = PETScExt.PETScDMDAProblem(
+    (8, 4), (1.0, 1.0), 1.0, 0.3;
+    fixed=(node, comp) -> node[1] == 1,
+    load_cases=[
+        [((9, 2), 2, -1.0)],   # downward tip load
+        [((9, 2), 1, 1.0)],    # horizontal tip load
+    ],
+    comm=MPI.COMM_WORLD,
+)
+result = PETScExt.petsc_dmda_forward(
+    multi;
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.compliance              # weighted objective
+result.compliance_by_case      # per-load-case compliance
+```
+
 ### Distributed Helmholtz density filter
 
 `PETScDMDAFilter` solves the distributed PDE density filter
@@ -161,8 +184,36 @@ compliance evaluation and its sensitivity chain rule use the filtered design.
 
 The optimizer is a compact optimality-criteria proof of concept for compliance
 or thermal-compliance minimization: design updates are element-local, while the
-objective, volume constraint, and bisection multiplier use `Allreduce`. It
-demonstrates the distributed
+objective, volume constraint, and bisection multipliers use `Allreduce`. It
+supports weighted multi-load objectives and additional disjoint regional volume
+constraints:
+
+```julia
+result = PETScExt.petsc_dmda_optimize!(
+    multi;
+    volume_fraction=0.5,
+    load_weights=[0.7, 0.3],
+    constraints=[
+        (mask=cell -> cell[1] <= 4, volume_fraction=0.35),
+    ],
+    filter_rmin=0.25,
+    max_iter=10,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.volume_fraction
+result.region_volume_fractions
+result.case_compliances
+```
+
+Each entry in `constraints` is a `(mask, volume_fraction)` tuple or a named
+tuple with `mask` and `volume_fraction` fields. A mask is a predicate taking a
+cell `CartesianIndex{D}`, or a collection of cell indices. Region masks must be
+disjoint; their fractions are relative to the number of cells in the region.
+The global volume constraint remains active. Regional constraints are enforced
+on the first design update, and an update that cannot satisfy them within the
+move bounds fails fast.
+
+It demonstrates the distributed
 layout/assembly/solve/sensitivity/filter/reduction path for both elasticity and
 heat; it is not a full replacement for the serial `Nonconvex` workflows or the
 complete distributed optimizer roadmap.

@@ -238,6 +238,59 @@ function _dmda_raw_loads(loads, ndof::Int, nodes::NTuple{D,Int}) where {D}
     return raw
 end
 
+function _dmda_raw_load_cases(loads, load_cases, ndof::Int, nodes::NTuple{D,Int}) where {D}
+    loads !== nothing &&
+        load_cases !== nothing &&
+        throw(ArgumentError("Provide either loads or load_cases, not both."))
+    if load_cases !== nothing
+        isempty(load_cases) &&
+            throw(ArgumentError("load_cases must contain at least one load case."))
+        return [_dmda_raw_loads(case, ndof, nodes) for case in load_cases]
+    elseif loads !== nothing
+        return [_dmda_raw_loads(loads, ndof, nodes)]
+    else
+        return [_dmda_raw_loads(nothing, ndof, nodes)]
+    end
+end
+
+function _dmda_convert_load_cases(
+    ::Type{T}, raw_cases::Vector{Vector{Tuple{NTuple{D,Int},Int,Any}}}
+) where {T,D}
+    return [
+        Tuple{NTuple{D,Int},Int,T}[
+            (node, comp, convert(T, value)) for (node, comp, value) in case
+        ] for case in raw_cases
+    ]
+end
+
+function _dmda_load_types(raw_cases)
+    types = Any[]
+    for case in raw_cases, entry in case
+        push!(types, typeof(entry[3]))
+    end
+    return types
+end
+
+function _dmda_load_weights(::Type{T}, ncases::Int, load_weights) where {T}
+    ncases >= 1 || throw(ArgumentError("At least one load case is required."))
+    if load_weights === nothing
+        return ncases == 1 ? T[one(T)] : fill(one(T) / T(ncases), ncases)
+    end
+    length(load_weights) == ncases || throw(
+        DimensionMismatch(
+            "load_weights has $(length(load_weights)) entries; expected $ncases."
+        ),
+    )
+    weights = T[convert(T, w) for w in load_weights]
+    all(isfinite, weights) ||
+        throw(ArgumentError("load_weights must be finite, got $load_weights."))
+    all(w -> w >= zero(T), weights) ||
+        throw(ArgumentError("load_weights must be nonnegative, got $load_weights."))
+    any(w -> w > zero(T), weights) ||
+        throw(ArgumentError("load_weights must contain at least one positive weight."))
+    return weights
+end
+
 """
     PETScDMDAProblem(nels, sizes, E, nu; comm=MPI.COMM_WORLD, petsclib=nothing,
                      force=1.0, fixed=nothing, loads=nothing)
@@ -275,7 +328,7 @@ struct PETScDMDAProblem{T,D,P}
     cell_masks::Vector{BitVector}
     fixed_dofs_owned::Vector{Int}
     fixed_stencils::Vector{PETSc.MatStencil}
-    point_loads::Vector{Tuple{NTuple{D,Int},Int,T}}
+    load_cases::Vector{Vector{Tuple{NTuple{D,Int},Int,T}}}
     Ke0::Matrix{T}
     density::Vector{T}
 end
@@ -285,7 +338,7 @@ function _build_petsc_dmda_problem(
     nels_t::NTuple{D,Int},
     sizes_tt::NTuple{D,T},
     Ke0::Matrix{T},
-    point_loads::Vector{Tuple{NTuple{D,Int},Int,T}},
+    load_cases::Vector{Vector{Tuple{NTuple{D,Int},Int,T}}},
     fixed_pred,
     comm,
     petsclib,
@@ -379,7 +432,7 @@ function _build_petsc_dmda_problem(
             cell_masks,
             fixed_dofs_owned,
             fixed_stencils,
-            point_loads,
+            load_cases,
             Ke0,
             density,
         )
@@ -397,21 +450,20 @@ function PETScDMDAProblem(
     E::Real,
     nu::Real;
     fixed=nothing,
-    loads=(),
+    loads=nothing,
+    load_cases=nothing,
     comm=MPI.COMM_WORLD,
     petsclib=nothing,
 ) where {D}
     nels_t, sizes_f = _dmda_grid_dims(nels, sizes)
     nodes = ntuple(d -> nels_t[d] + 1, Val(D))
-    raw_loads = _dmda_raw_loads(loads, D, nodes)
-    load_types = map(entry -> typeof(entry[3]), raw_loads)
+    raw_cases = _dmda_raw_load_cases(loads, load_cases, D, nodes)
+    load_types = _dmda_load_types(raw_cases)
     T = promote_type(typeof(E), typeof(nu), eltype(sizes_f), load_types..., Float64)
     sizes_tt = ntuple(d -> convert(T, sizes_f[d]), Val(D))
     fixed_pred = _dmda_fixed_predicate(fixed, D, nodes)
-    point_loads = Tuple{NTuple{D,Int},Int,T}[
-        (node, comp, convert(T, value)) for (node, comp, value) in raw_loads
-    ]
-    for (node, comp, _) in point_loads
+    point_cases = _dmda_convert_load_cases(T, raw_cases)
+    for load_case in point_cases, (node, comp, _) in load_case
         fixed_pred(node, comp) && throw(
             ArgumentError(
                 "point load at fixed DOF node=$node comp=$comp; fixed DOFs are homogeneous.",
@@ -420,7 +472,7 @@ function PETScDMDAProblem(
     end
     Ke0 = _q1_elasticity_stiffness(T, Val(D), sizes_tt, convert(T, E), convert(T, nu))
     return _build_petsc_dmda_problem(
-        LinearElasticity, nels_t, sizes_tt, Ke0, point_loads, fixed_pred, comm, petsclib
+        LinearElasticity, nels_t, sizes_tt, Ke0, point_cases, fixed_pred, comm, petsclib
     )
 end
 
@@ -430,21 +482,24 @@ function PETScDMDAProblem(
     sizes::NTuple{D,Real},
     k::Real;
     fixed=nothing,
-    loads=(),
+    loads=nothing,
+    load_cases=nothing,
     comm=MPI.COMM_WORLD,
     petsclib=nothing,
 ) where {D}
     nels_t, sizes_f = _dmda_grid_dims(nels, sizes)
     nodes = ntuple(d -> nels_t[d] + 1, Val(D))
-    raw_loads = _dmda_raw_loads(loads, 1, nodes)
-    load_types = map(entry -> typeof(entry[3]), raw_loads)
+    raw_cases = _dmda_raw_load_cases(loads, load_cases, 1, nodes)
+    load_types = _dmda_load_types(raw_cases)
     T = promote_type(typeof(k), eltype(sizes_f), load_types..., Float64)
     sizes_tt = ntuple(d -> convert(T, sizes_f[d]), Val(D))
     fixed_pred = _dmda_fixed_predicate(fixed, 1, nodes)
-    point_loads = Tuple{NTuple{D,Int},Int,T}[
-        (node, 1, convert(T, value)) for (node, _, value) in raw_loads
+    point_cases = [
+        Tuple{NTuple{D,Int},Int,T}[
+            (node, 1, convert(T, value)) for (node, _, value) in case
+        ] for case in raw_cases
     ]
-    for (node, comp, _) in point_loads
+    for load_case in point_cases, (node, comp, _) in load_case
         fixed_pred(node, comp) && throw(
             ArgumentError(
                 "point heat source at fixed temperature node=$node; fixed DOFs are homogeneous.",
@@ -453,7 +508,7 @@ function PETScDMDAProblem(
     end
     Ke0 = _q1_heat_stiffness(T, Val(D), sizes_tt, convert(T, k))
     return _build_petsc_dmda_problem(
-        HeatTransfer, nels_t, sizes_tt, Ke0, point_loads, fixed_pred, comm, petsclib
+        HeatTransfer, nels_t, sizes_tt, Ke0, point_cases, fixed_pred, comm, petsclib
     )
 end
 
@@ -467,8 +522,9 @@ function PETScDMDAProblem(
     force::Real=1.0,
     fixed=nothing,
     loads=nothing,
+    load_cases=nothing,
 ) where {D}
-    if fixed === nothing && loads === nothing
+    if fixed === nothing && loads === nothing && load_cases === nothing
         nels_t, sizes_f = _dmda_grid_dims(nels, sizes)
         nodes = ntuple(d -> nels_t[d] + 1, Val(D))
         load_node = ntuple(d -> if d == 1
@@ -494,19 +550,11 @@ function PETScDMDAProblem(
     end
     isone(force) || throw(
         ArgumentError(
-            "force keyword cannot be combined with fixed/loads; specify the load in loads.",
+            "force keyword cannot be combined with fixed/loads/load_cases; specify the load in loads or load_cases.",
         ),
     )
     return PETScDMDAProblem(
-        LinearElasticity,
-        nels,
-        sizes,
-        E,
-        nu;
-        fixed,
-        loads=loads === nothing ? () : loads,
-        comm,
-        petsclib,
+        LinearElasticity, nels, sizes, E, nu; fixed, loads, load_cases, comm, petsclib
     )
 end
 
@@ -515,25 +563,34 @@ function PETScDMDAHeatProblem(
     sizes::NTuple{D,Real},
     k::Real;
     fixed=nothing,
-    loads=(),
+    loads=nothing,
+    load_cases=nothing,
     comm=MPI.COMM_WORLD,
     petsclib=nothing,
 ) where {D}
-    return PETScDMDAProblem(HeatTransfer, nels, sizes, k; fixed, loads, comm, petsclib)
+    return PETScDMDAProblem(
+        HeatTransfer, nels, sizes, k; fixed, loads, load_cases, comm, petsclib
+    )
 end
 
 function _dmda_owned_node(own, coords::NTuple{D,Int}) where {D}
     return all(d -> own.lower[d] <= coords[d] <= own.upper[d], 1:D)
 end
 
-function _dmda_build_rhs(prob::PETScDMDAProblem{T,D,P}) where {T,D,P}
+function _dmda_build_rhs(prob::PETScDMDAProblem{T,D,P}, case_index::Int=1) where {T,D,P}
+    1 <= case_index <= length(prob.load_cases) || throw(
+        ArgumentError(
+            "load case index $case_index is outside 1:$(length(prob.load_cases))."
+        ),
+    )
     b = PETSc.global_vec(prob.dm)
     own = PETSc.corners(prob.dm)
     ndof = prob.dofs_per_node
+    load_case = prob.load_cases[case_index]
     PETSc.with_local_array!(b; read=false) do barr
         fill!(barr, zero(T))
         arr = PETSc.reshape_local_array(barr, prob.dm, ndof)
-        for (node, comp, value) in prob.point_loads
+        for (node, comp, value) in load_case
             if _dmda_owned_node(own, node)
                 arr[comp, node...] += value
             end
@@ -618,23 +675,44 @@ function _dmda_forward(
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+    load_weights=nothing,
 ) where {T,D,P}
+    weights = _dmda_load_weights(T, length(prob.load_cases), load_weights)
     A = PETSc.PetscMat(prob.dm)
-    b = _dmda_build_rhs(prob)
-    u = similar(b)
+    b_cases = [_dmda_build_rhs(prob, c) for c in eachindex(prob.load_cases)]
+    u = similar(b_cases[1])
     ksp = nothing
     try
         _dmda_assemble_matrix!(prob, A; density, penalty, xmin)
         ksp = PETSc.KSP(A; ksp_opts...)
-        PETSc.solve!(u, ksp, b)
-        local_obj, grad = _dmda_compliance_sensitivity!(prob, u; density, penalty, xmin)
+        local_obj = zero(T)
+        local_cases = zeros(T, length(b_cases))
+        grad = zeros(T, length(prob.density))
+        for (c, b) in enumerate(b_cases)
+            PETSc.solve!(u, ksp, b)
+            case_obj, case_grad = _dmda_compliance_sensitivity!(
+                prob, u; density, penalty, xmin
+            )
+            local_cases[c] = case_obj
+            local_obj += weights[c] * case_obj
+            grad .+= weights[c] .* case_grad
+        end
         g_obj = MPI.Allreduce(local_obj, +, prob.comm)
+        g_cases = [MPI.Allreduce(value, +, prob.comm) for value in local_cases]
         g_vol = MPI.Allreduce(sum(density), +, prob.comm) / prod(prob.nels)
-        return (; compliance=g_obj, gradient=grad, volume_fraction=g_vol)
+        return (;
+            compliance=g_obj,
+            compliance_by_case=g_cases,
+            gradient=grad,
+            volume_fraction=g_vol,
+            load_weights=weights,
+        )
     finally
         PETSc.destroy!(u)
         ksp === nothing || PETSc.destroy!(ksp)
-        PETSc.destroy!(b)
+        for b in b_cases
+            PETSc.destroy!(b)
+        end
         PETSc.destroy!(A)
     end
 end
@@ -778,6 +856,235 @@ function PETSc.destroy!(filter::PETScDMDAFilter)
     return nothing
 end
 
+struct _PETScDMDAVolumeRegion{T}
+    mask::BitVector
+    fraction::T
+    cell_count::Int
+end
+
+function _dmda_region_mask(prob::PETScDMDAProblem{T,D,P}, spec) where {T,D,P}
+    mask = falses(length(prob.owned_cells))
+    if spec isa Function
+        for (e, cell) in enumerate(prob.owned_cells)
+            value = spec(cell)
+            value isa Bool || throw(
+                ArgumentError(
+                    "constraint mask predicate must return Bool for cell $cell, got $(typeof(value)).",
+                ),
+            )
+            mask[e] = value
+        end
+        return mask
+    end
+    allowed = Set{CartesianIndex{D}}()
+    for entry in spec
+        if entry isa CartesianIndex{D}
+            push!(allowed, entry)
+        elseif entry isa Tuple && length(entry) == D && all(x -> x isa Integer, entry)
+            coords = ntuple(d -> Int(entry[d]), Val(D))
+            all(d -> 1 <= coords[d] <= prob.nels[d], 1:D) || throw(
+                ArgumentError(
+                    "constraint cell $coords is outside the grid 1:$(prob.nels)."
+                ),
+            )
+            push!(allowed, CartesianIndex(coords))
+        else
+            throw(
+                ArgumentError(
+                    "constraint mask must be a predicate or a collection of cell indices, got $(repr(entry)).",
+                ),
+            )
+        end
+    end
+    for (e, cell) in enumerate(prob.owned_cells)
+        mask[e] = cell in allowed
+    end
+    return mask
+end
+
+function _dmda_region_constraints(prob::PETScDMDAProblem{T,D,P}, constraints) where {T,D,P}
+    regions = _PETScDMDAVolumeRegion{T}[]
+    membership = zeros(Int, length(prob.density))
+    local_overlap = 0
+    for spec in constraints
+        if spec isa NamedTuple
+            haskey(spec, :mask) && haskey(spec, :volume_fraction) || throw(
+                ArgumentError(
+                    "region constraint named tuples require mask and volume_fraction fields.",
+                ),
+            )
+            mask_spec = spec.mask
+            fraction = spec.volume_fraction
+        elseif spec isa Tuple && length(spec) == 2
+            mask_spec, fraction = spec
+        else
+            throw(
+                ArgumentError(
+                    "region constraints must be (mask, volume_fraction) tuples or named tuples with mask and volume_fraction fields.",
+                ),
+            )
+        end
+        fraction isa Real &&
+        isfinite(fraction) &&
+        zero(fraction) < fraction <= one(fraction) || throw(
+            ArgumentError(
+                "region volume_fraction must be finite and in (0, 1], got $fraction."
+            ),
+        )
+        mask = _dmda_region_mask(prob, mask_spec)
+        cell_count = MPI.Allreduce(sum(mask), +, prob.comm)
+        cell_count > 0 || throw(
+            ArgumentError(
+                "region volume constraint $(length(regions) + 1) selected no cells."
+            ),
+        )
+        for e in eachindex(membership)
+            if mask[e]
+                membership[e] += 1
+                local_overlap = max(local_overlap, membership[e])
+            end
+        end
+        push!(regions, _PETScDMDAVolumeRegion{T}(mask, convert(T, fraction), cell_count))
+    end
+    global_overlap = MPI.Allreduce(local_overlap, max, prob.comm)
+    global_overlap <= 1 || throw(
+        ArgumentError(
+            "region volume constraints must select disjoint cells; some cells belong to $global_overlap constraints.",
+        ),
+    )
+    region_index = zeros(Int, length(prob.density))
+    for (k, region) in enumerate(regions)
+        for e in eachindex(region_index)
+            region.mask[e] && (region_index[e] = k)
+        end
+    end
+    return regions, region_index
+end
+
+@inline function _dmda_oc_candidate(rho::T, sens::T, lower::T, upper::T, lam::T) where {T}
+    cand = if sens > zero(T)
+        lam > zero(T) ? rho * sqrt(sens / lam) : T(Inf)
+    else
+        zero(T)
+    end
+    return clamp(cand, lower, upper)
+end
+
+function _dmda_region_sum(
+    prob, rho, sens, lower, upper, mask, global_lambda::T, trial_lambda::T
+) where {T}
+    local_sum = zero(T)
+    total_lambda = global_lambda + trial_lambda
+    for e in eachindex(rho)
+        mask[e] || continue
+        local_sum += _dmda_oc_candidate(rho[e], sens[e], lower[e], upper[e], total_lambda)
+    end
+    return MPI.Allreduce(local_sum, +, prob.comm)
+end
+
+function _dmda_solve_region_lambda(
+    prob,
+    rho,
+    sens,
+    lower,
+    upper,
+    region::_PETScDMDAVolumeRegion{T},
+    global_lambda::T,
+    sens_scale::T,
+) where {T}
+    target = region.fraction * T(region.cell_count)
+    fzero = _dmda_region_sum(
+        prob, rho, sens, lower, upper, region.mask, global_lambda, zero(T)
+    )
+    fzero <= target && return zero(T)
+    hi = max(one(T), sens_scale)
+    fhi = _dmda_region_sum(prob, rho, sens, lower, upper, region.mask, global_lambda, hi)
+    doublings = 0
+    while fhi > target
+        hi *= T(2)
+        doublings += 1
+        doublings > 120 && throw(
+            ArgumentError(
+                "region volume constraint with fraction $(region.fraction) is infeasible with the current density bounds.",
+            ),
+        )
+        fhi = _dmda_region_sum(
+            prob, rho, sens, lower, upper, region.mask, global_lambda, hi
+        )
+    end
+    lo = zero(T)
+    for _ in 1:50
+        mid = (lo + hi) / T(2)
+        fmid = _dmda_region_sum(
+            prob, rho, sens, lower, upper, region.mask, global_lambda, mid
+        )
+        if fmid > target
+            lo = mid
+        else
+            hi = mid
+        end
+    end
+    return hi
+end
+
+function _dmda_total_sum(
+    prob, rho, sens, lower, upper, region_index, region_lambdas, global_lambda::T
+) where {T}
+    local_sum = zero(T)
+    for e in eachindex(rho)
+        ridx = region_index[e]
+        lam = global_lambda + (ridx == 0 ? zero(T) : region_lambdas[ridx])
+        local_sum += _dmda_oc_candidate(rho[e], sens[e], lower[e], upper[e], lam)
+    end
+    return MPI.Allreduce(local_sum, +, prob.comm)
+end
+
+function _dmda_solve_global_lambda(
+    prob::PETScDMDAProblem{T,D,P}, rho, sens, lower, upper, regions, region_index, vf::T
+) where {T,D,P}
+    target = vf * T(prod(prob.nels))
+    sens_scale = MPI.Allreduce(maximum(sens; init=zero(T)), max, prob.comm)
+    function evaluate(lambda0::T)
+        region_lambdas = zeros(T, length(regions))
+        for (k, region) in enumerate(regions)
+            region_lambdas[k] = _dmda_solve_region_lambda(
+                prob, rho, sens, lower, upper, region, lambda0, sens_scale
+            )
+        end
+        total = _dmda_total_sum(
+            prob, rho, sens, lower, upper, region_index, region_lambdas, lambda0
+        )
+        return total, region_lambdas
+    end
+    total0, region_lambdas0 = evaluate(zero(T))
+    total0 <= target && return zero(T), region_lambdas0
+    hi = max(one(T), sens_scale)
+    total_hi, region_lambdas_hi = evaluate(hi)
+    doublings = 0
+    while total_hi > target
+        hi *= T(2)
+        doublings += 1
+        doublings > 120 && throw(
+            ArgumentError(
+                "volume_fraction=$vf is infeasible with the current density bounds and regional constraints.",
+            ),
+        )
+        total_hi, region_lambdas_hi = evaluate(hi)
+    end
+    lo = zero(T)
+    for _ in 1:50
+        mid = (lo + hi) / T(2)
+        total_mid, region_lambdas_mid = evaluate(mid)
+        if total_mid > target
+            lo = mid
+        else
+            hi = mid
+            region_lambdas_hi = region_lambdas_mid
+        end
+    end
+    return hi, region_lambdas_hi
+end
+
 """
     petsc_dmda_optimize!(prob; volume_fraction=0.5, max_iter=30, ...)
 
@@ -798,9 +1105,16 @@ function petsc_dmda_optimize!(
     filter::Union{Nothing,PETScDMDAFilter}=nothing,
     filter_rmin::Union{Nothing,Real}=nothing,
     filter_ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10),
+    load_weights=nothing,
+    constraints=(),
 ) where {T,D,P}
     total_cells = prod(prob.nels)
     vf = convert(T, volume_fraction)
+    (isfinite(vf) && zero(T) < vf <= one(T)) || throw(
+        ArgumentError(
+            "volume_fraction must be finite and in (0, 1], got $volume_fraction."
+        ),
+    )
     xm = convert(T, xmin)
     move = convert(T, move_limit)
     p = convert(T, penalty)
@@ -816,19 +1130,23 @@ function petsc_dmda_optimize!(
         filter = PETScDMDAFilter(prob; rmin=filter_rmin, ksp_opts=filter_ksp_opts)
         own_filter = true
     end
+    weights = _dmda_load_weights(T, length(prob.load_cases), load_weights)
+    regions, region_index = _dmda_region_constraints(prob, constraints)
     fill!(prob.density, vf)
     history = T[]
     compliance = zero(T)
+    case_compliances = zeros(T, length(prob.load_cases))
     changed = zero(T)
-    b = _dmda_build_rhs(prob)
+    b_cases = [_dmda_build_rhs(prob, c) for c in eachindex(prob.load_cases)]
     A = PETSc.PetscMat(prob.dm)
     filtered_density = similar(prob.density)
     filtered_grad = similar(prob.density)
     try
         for iter in 1:max_iter
-            u = similar(b)
+            u = similar(b_cases[1])
             ksp = nothing
             local_obj = zero(T)
+            local_cases = zeros(T, length(b_cases))
             forward_density = if filter === nothing
                 prob.density
             else
@@ -838,10 +1156,15 @@ function petsc_dmda_optimize!(
             try
                 _dmda_assemble_matrix!(prob, A; density=forward_density, penalty=p, xmin=xm)
                 ksp = PETSc.KSP(A; ksp_opts...)
-                PETSc.solve!(u, ksp, b)
-                local_obj, grad = _dmda_compliance_sensitivity!(
-                    prob, u; density=forward_density, penalty=p, xmin=xm
-                )
+                for (c, b) in enumerate(b_cases)
+                    PETSc.solve!(u, ksp, b)
+                    case_obj, case_grad = _dmda_compliance_sensitivity!(
+                        prob, u; density=forward_density, penalty=p, xmin=xm
+                    )
+                    local_cases[c] = case_obj
+                    local_obj += weights[c] * case_obj
+                    grad .+= weights[c] .* case_grad
+                end
             finally
                 PETSc.destroy!(u)
                 ksp === nothing || PETSc.destroy!(ksp)
@@ -851,29 +1174,28 @@ function petsc_dmda_optimize!(
                 grad = filtered_grad
             end
             compliance = MPI.Allreduce(local_obj, +, prob.comm)
+            case_compliances .= [MPI.Allreduce(v, +, prob.comm) for v in local_cases]
             push!(history, compliance)
             iter == max_iter && break
             new_density = similar(prob.density)
-            lo = -20.0
-            hi = 20.0
-            for _ in 1:80
-                mid = (lo + hi) / 2
-                lam = exp(mid)
-                local_sum = zero(T)
-                for e in eachindex(prob.density)
-                    rho = prob.density[e]
-                    sens = max(-grad[e], zero(T))
-                    cand = rho * sqrt(sens / lam)
-                    cand = clamp(cand, max(xm, rho - move), min(one(T), rho + move))
-                    new_density[e] = cand
-                    local_sum += cand
-                end
-                global_sum = MPI.Allreduce(local_sum, +, prob.comm)
-                if global_sum > vf * total_cells
-                    lo = mid
-                else
-                    hi = mid
-                end
+            lower = similar(prob.density)
+            upper = similar(prob.density)
+            sens = similar(prob.density)
+            for e in eachindex(prob.density)
+                rho = prob.density[e]
+                lower[e] = max(xm, rho - move)
+                upper[e] = min(one(T), rho + move)
+                sens[e] = max(-grad[e], zero(T))
+            end
+            global_lambda, region_lambdas = _dmda_solve_global_lambda(
+                prob, prob.density, sens, lower, upper, regions, region_index, vf
+            )
+            for e in eachindex(prob.density)
+                ridx = region_index[e]
+                lam = global_lambda + (ridx == 0 ? zero(T) : region_lambdas[ridx])
+                new_density[e] = _dmda_oc_candidate(
+                    prob.density[e], sens[e], lower[e], upper[e], lam
+                )
             end
             local_change =
                 isempty(new_density) ? zero(T) : maximum(abs.(new_density .- prob.density))
@@ -882,14 +1204,27 @@ function petsc_dmda_optimize!(
             changed < tol && break
         end
     finally
-        PETSc.destroy!(b)
+        for b in b_cases
+            PETSc.destroy!(b)
+        end
         PETSc.destroy!(A)
         own_filter && filter !== nothing && PETSc.destroy!(filter)
     end
     vol = MPI.Allreduce(sum(prob.density), +, prob.comm) / total_cells
+    region_volumes = T[]
+    for region in regions
+        local_sum = zero(T)
+        for e in eachindex(prob.density)
+            region.mask[e] && (local_sum += prob.density[e])
+        end
+        push!(region_volumes, MPI.Allreduce(local_sum, +, prob.comm) / T(region.cell_count))
+    end
     return (;
         compliance,
+        case_compliances,
+        load_weights=weights,
         volume_fraction=vol,
+        region_volume_fractions=region_volumes,
         iterations=length(history),
         history,
         density=copy(prob.density),
