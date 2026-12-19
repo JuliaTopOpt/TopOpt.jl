@@ -709,6 +709,43 @@ file path list on rank 0 and an empty `String[]` on other ranks. Structural
 displacements are written as 3-component point vectors (a zero z component for
 2D).
 
+## Distributed HDF5 checkpointing
+
+`PETScExt.petsc_save_checkpoint` and `PETScExt.petsc_load_checkpoint` write and read
+distributed PETSc HDF5 files collectively on the problem communicator. Density is stored as
+dataset `density`; an optional local nodal field from a forward result (or
+supplied with `field`) is stored under `temperature` or `displacement` by
+default, or under a custom `field_name`.
+
+```julia
+PETScExt.petsc_save_checkpoint("state.h5", dmda_prob, dmda_forward)
+loaded = PETScExt.petsc_load_checkpoint("state.h5", dmda_prob; field_name="displacement")
+loaded.density ≈ dmda_prob.density
+loaded.field ≈ dmda_forward.solution
+loaded.field_name
+
+PETScExt.petsc_save_checkpoint("density.h5", dprob, dprob.density)
+density_only = PETScExt.petsc_load_checkpoint("density.h5", dprob)  # field === nothing
+```
+
+The checkpoint stores each rank's local vector layout, so loading assumes the
+same communicator size and partitioning that were used when writing the file.
+`PETScExt.petsc_load_checkpoint` returns `(density, field, field_name)` with a local
+density vector, `field === nothing` when no `field_name` is requested, and the
+loaded field name otherwise. Saving a forward result with a custom field name
+works the same way:
+
+```julia
+PETScExt.petsc_save_checkpoint(
+    "custom.h5", dprob, forward_result; field=forward_result.solutions[2],
+    field_name="temperature_case2",
+)
+```
+
+Calling checkpoint functions on a destroyed problem fails fast. Missing files,
+empty or reserved `field_name` values (`"density"`), and local field-length
+mismatches also fail fast.
+
 ## Lifecycle, errors, and troubleshooting
 
 | Symptom or condition | Behavior / fix |
@@ -739,6 +776,7 @@ Exported by `TopOptPETScExt`:
 
 - `PETScSolver`, `PETScMatrixFreeSolver`, `PETScSNESSolver`
 - `petsc_ksp`, `petsc_snes`, `destroy_petsc_state!`
+- `petsc_save_checkpoint`, `petsc_load_checkpoint`
 - `PETScDMDAProblem`, `PETScDMDAHeatProblem`, `PETScDMDAFilter`
 - `petsc_dmda_forward`, `petsc_dmda_cantilever`, `petsc_dmda_optimize!`
 - `PETScDMPlexProblem`, `PETScDMPlexFilter`
@@ -772,5 +810,5 @@ This extension is a proof of concept built incrementally:
   weighted compliance, a cell-graph filter, and OC with global and disjoint
   regional volume constraints. Element setup is duplicated per rank.
 - Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
-  adapters, GPU/device arrays, parallel HDF5 checkpointing, and a TAO
-  optimization backend are future milestones.
+  adapters, GPU/device arrays, and a TAO optimization backend are future
+  milestones.

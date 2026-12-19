@@ -1175,6 +1175,87 @@ end
     end
 end
 
+@testset "TopOptPETScExt: parallel HDF5 checkpoints" begin
+    comm = MPI.COMM_WORLD
+    rank = MPI.Comm_rank(comm)
+    tmpdir = MPI.bcast(rank == 0 ? mktempdir() : "", 0, comm)
+    try
+        dmda = PETScDMDAProblem((4, 2), (1.0, 1.0), 1.0, 0.3; comm)
+        for (i, cell) in enumerate(dmda.owned_cells)
+            dmda.density[i] = 0.45 + 0.05 * cell[1] + 0.01 * cell[2]
+        end
+        density0 = copy(dmda.density)
+        fwd = petsc_dmda_forward(dmda; penalty=1.0, xmin=1e-3)
+        path = joinpath(tmpdir, "dmda.h5")
+        @test PETScExt.petsc_save_checkpoint(path, dmda, fwd) == path
+        if rank == 0
+            @test isfile(path)
+            @test filesize(path) > 0
+        end
+        fill!(dmda.density, 0.1)
+        loaded = PETScExt.petsc_load_checkpoint(path, dmda; field_name="displacement")
+        @test loaded.density ≈ density0
+        @test loaded.field ≈ fwd.solution
+        @test loaded.field_name == "displacement"
+        density_only = PETScExt.petsc_load_checkpoint(path, dmda)
+        @test density_only.density ≈ density0
+        @test density_only.field === nothing
+        @test density_only.field_name === nothing
+
+        custom_path = joinpath(tmpdir, "custom.h5")
+        @test PETScExt.petsc_save_checkpoint(
+            custom_path, dmda, density0; field=fwd.solution, field_name="u_custom"
+        ) == custom_path
+        custom_loaded = PETScExt.petsc_load_checkpoint(
+            custom_path, dmda; field_name="u_custom"
+        )
+        @test custom_loaded.density ≈ density0
+        @test custom_loaded.field ≈ fwd.solution
+        @test custom_loaded.field_name == "u_custom"
+
+        @test_throws ArgumentError PETScExt.petsc_save_checkpoint(
+            joinpath(tmpdir, "bad_name.h5"), dmda; field=fwd.solution, field_name="density"
+        )
+        @test_throws ArgumentError PETScExt.petsc_save_checkpoint(
+            joinpath(tmpdir, "empty_name.h5"), dmda; field=fwd.solution, field_name=""
+        )
+        @test_throws DimensionMismatch PETScExt.petsc_save_checkpoint(
+            joinpath(tmpdir, "bad_field.h5"), dmda, density0; field=zeros(1)
+        )
+        @test_throws ArgumentError PETScExt.petsc_load_checkpoint(
+            joinpath(tmpdir, "missing.h5"), dmda
+        )
+        PETSc.destroy!(dmda)
+        @test_throws ArgumentError PETScExt.petsc_save_checkpoint(
+            joinpath(tmpdir, "dead.h5"), dmda
+        )
+        @test_throws ArgumentError PETScExt.petsc_load_checkpoint(
+            joinpath(tmpdir, "dead_load.h5"), dmda
+        )
+
+        heat = HeatConductionProblem(
+            (4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, cload=Dict(8 => 1.0)
+        )
+        dprob = PETScDMPlexProblem(heat; comm)
+        fill!(dprob.density, 0.65)
+        hfwd = petsc_dmplex_forward(dprob; penalty=3.0, xmin=1e-3)
+        hpath = joinpath(tmpdir, "heat.h5")
+        @test PETScExt.petsc_save_checkpoint(hpath, dprob, hfwd) == hpath
+        fill!(dprob.density, 0.2)
+        hloaded = PETScExt.petsc_load_checkpoint(hpath, dprob; field_name="temperature")
+        @test hloaded.density ≈ fill(0.65, length(dprob.density))
+        @test hloaded.field ≈ hfwd.solution
+        @test hloaded.field_name == "temperature"
+        PETSc.destroy!(dprob)
+    finally
+        MPI.Barrier(comm)
+        if rank == 0
+            rm(tmpdir; recursive=true, force=true)
+        end
+        MPI.Barrier(comm)
+    end
+end
+
 if NPROCS == 1
     @testset "TopOptPETScExt: DMDA filter physical length scaling" begin
         prob = PETScDMDAProblem((2, 1), (4.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD)

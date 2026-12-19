@@ -27,9 +27,11 @@ include("dmplex_adapter.jl")
 include("dmplex_filter.jl")
 include("snes_solver.jl")
 include("distributed_io.jl")
+include("checkpoint.jl")
 
 export PETScSolver,
     PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes
+export petsc_save_checkpoint, petsc_load_checkpoint
 export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,

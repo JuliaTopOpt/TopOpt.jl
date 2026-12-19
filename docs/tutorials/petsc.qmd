@@ -524,9 +524,11 @@ println("DMPlex heat per-case compliance: ", round.(heat_multi_forward.complianc
 println("DMPlex heat optimization history: ", round.(heat_multi_opt.history; digits=2))
 ```
 
-Distributed density fields can be exported to VTK with `save_mesh`. Both DMDA
-and DMPlex methods gather owned-cell densities in original cell order and write
-the file on rank 0; in this serial tutorial they write temporary files:
+Distributed density fields and solution components can be exported to VTK with
+`save_mesh` or saved as distributed PETSc HDF5 checkpoints with
+`PETScExt.petsc_save_checkpoint`/`PETScExt.petsc_load_checkpoint`. Both VTK methods gather
+owned-cell densities in original cell order and write the file on rank 0; in
+this serial tutorial they write temporary files:
 
 ```{julia}
 #| output: true
@@ -557,6 +559,16 @@ mktempdir() do tmpdir
     )
     println("DMDA VTK file: ", basename.(dmda_vtk))
     println("DMPlex VTK file: ", basename.(dmplex_vtk))
+
+    checkpoint = joinpath(tmpdir, "heat_checkpoint.h5")
+    PETScExt.petsc_save_checkpoint(checkpoint, heat_multi_dprob, heat_final)
+    restored = PETScExt.petsc_load_checkpoint(
+        checkpoint, heat_multi_dprob; field_name="temperature"
+    )
+    println("checkpoint density matches: ",
+        restored.density ≈ heat_multi_dprob.density)
+    println("checkpoint temperature matches: ",
+        restored.field ≈ heat_final.solution)
 end
 ```
 
