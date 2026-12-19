@@ -1,0 +1,1272 @@
+using Test
+using LinearAlgebra
+using SparseArrays
+using TopOpt
+using PETSc
+
+const PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing "TopOptPETScExt did not load; is PETSc available?"
+const MPI = PETScExt.MPI
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const NPROCS = MPI.Comm_size(MPI.COMM_WORLD)
+const PETScSolver = PETScExt.PETScSolver
+const PETScMatrixFreeSolver = PETScExt.PETScMatrixFreeSolver
+const PETScDMDAProblem = PETScExt.PETScDMDAProblem
+const PETScDMDAHeatProblem = PETScExt.PETScDMDAHeatProblem
+const petsc_dmda_forward = PETScExt.petsc_dmda_forward
+const PETScDMPlexProblem = PETScExt.PETScDMPlexProblem
+const petsc_dmplex_forward = PETScExt.petsc_dmplex_forward
+const PETScDMPlexFilter = PETScExt.PETScDMPlexFilter
+const petsc_dmplex_optimize! = PETScExt.petsc_dmplex_optimize!
+const PETScDMDAFilter = PETScExt.PETScDMDAFilter
+const petsc_dmda_cantilever = PETScExt.petsc_dmda_cantilever
+const petsc_dmda_optimize! = PETScExt.petsc_dmda_optimize!
+
+if NPROCS == 1
+    @testset "TopOptPETScExt: serial PETSc linear solvers" begin
+        problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+        direct = FEASolver(DirectSolver, problem; xmin=0.01)
+        direct.vars .= 0.5
+        direct()
+        comp_direct = TopOpt.ComplianceFun(direct)
+        obj_direct = comp_direct(PseudoDensities(copy(direct.vars)))
+
+        @testset "assembled PETSc KSP" begin
+            solver = FEASolver(
+                PETScSolver,
+                problem;
+                xmin=0.01,
+                ksp_type="cg",
+                pc_type="jacobi",
+                ksp_rtol=1e-10,
+            )
+            solver.vars .= 0.5
+            solver()
+            @test solver.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+            comp = TopOpt.ComplianceFun(solver)
+            @test comp(PseudoDensities(copy(solver.vars))) ≈ obj_direct rtol = 1e-6
+
+            # Reuse KSP/PC across design updates; recreate when options change.
+            ksp1 = PETScExt.petsc_ksp(solver)
+            @test ksp1 !== nothing
+            solver.vars .= 0.6
+            solver()
+            @test PETScExt.petsc_ksp(solver) === ksp1
+            updated_direct = FEASolver(DirectSolver, problem; xmin=0.01)
+            updated_direct.vars .= 0.6
+            updated_direct()
+            @test solver.u ≈ updated_direct.u rtol = 1e-6 atol = 1e-8
+            solver(; ksp_type="gmres", ksp_rtol=1e-10)
+            @test PETScExt.petsc_ksp(solver) !== ksp1
+            @test solver.u ≈ updated_direct.u rtol = 1e-6 atol = 1e-8
+            PETScExt.destroy_petsc_state!(solver)
+            @test PETScExt.petsc_ksp(solver) === nothing
+            solver()
+            @test PETScExt.petsc_ksp(solver) !== nothing
+            @test solver.u ≈ updated_direct.u rtol = 1e-6 atol = 1e-8
+            PETScExt.destroy_petsc_state!(solver)
+
+            # Per-call options and inhomogeneous/homogeneous flag.
+            heat = HeatConductionProblem(
+                (4, 4),
+                (1.0, 1.0),
+                1.0;
+                Tleft=100.0,
+                Tright=0.0,
+                heatflux=Dict("top" => 1.0),
+            )
+            h_direct = FEASolver(DirectSolver, heat; xmin=0.01)
+            h_petsc = FEASolver(
+                PETScSolver,
+                heat;
+                xmin=0.01,
+                ksp_type="cg",
+                pc_type="jacobi",
+                ksp_rtol=1e-10,
+            )
+            for s in (h_direct, h_petsc)
+                s.vars .= 0.7
+            end
+            h_direct()
+            h_petsc()
+            @test h_petsc.u ≈ h_direct.u rtol = 1e-5 atol = 1e-6
+            h_direct(; apply_inhomogeneous=false)
+            h_petsc(; apply_inhomogeneous=false)
+            @test h_petsc.u ≈ h_direct.u rtol = 1e-5 atol = 1e-6
+        end
+
+        @testset "options prefixes and nullspaces" begin
+            prefixed = FEASolver(
+                PETScSolver,
+                problem;
+                xmin=0.01,
+                petsc_prefix="topopt_",
+                options_at=:construction,
+                ksp_type="cg",
+                pc_type="jacobi",
+                ksp_rtol=1e-10,
+            )
+            prefixed.vars .= 0.5
+            prefixed()
+            @test prefixed.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+            prefixed(; ksp_type="gmres", ksp_rtol=1e-10)
+            @test prefixed.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+
+            # A prefixed global option takes precedence over constructor defaults.
+            db = PETSc.global_options(PETSC_LIB)
+            db[:topopt_ksp_max_it] = 1
+            try
+                limited = FEASolver(
+                    PETScSolver,
+                    problem;
+                    xmin=0.01,
+                    petsc_prefix="topopt_",
+                    ksp_type="cg",
+                    pc_type="jacobi",
+                    ksp_rtol=1e-12,
+                )
+                limited.vars .= 0.5
+                @test_throws PETSc.ConvergenceError limited()
+            finally
+                db[:topopt_ksp_max_it] = false
+            end
+
+            opts, prefix, options_at, ns_const, ns_vec = PETScExt._split_petsc_options(
+                (; ksp_type="gmres", topopt_ksp_rtol=1e-9, petsc_prefix="topopt_"),
+                (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+            )
+            @test prefix == "topopt_"
+            @test options_at === :first_solve
+            @test ns_const == false
+            @test ns_vec === nothing
+            @test opts.topopt_ksp_type == "gmres"
+            @test opts.topopt_ksp_rtol == 1e-9
+            @test !haskey(opts, :petsc_prefix)
+            @test_throws ArgumentError PETScExt._split_petsc_options(
+                (; ksp_rtol=1e-8, topopt_ksp_rtol=1e-9, petsc_prefix="topopt_"),
+                (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+            )
+
+            # Singular Neumann Laplacian: the constant mode must be removed.
+            n = 5
+            K = spzeros(Float64, n, n)
+            for i in 1:n
+                K[i, i] = (i == 1 || i == n) ? 1.0 : 2.0
+                i > 1 && (K[i, i - 1] = -1.0)
+                i < n && (K[i, i + 1] = -1.0)
+            end
+            rhs = [1.0, -1.0, 0.0, 0.0, 0.0]
+            lhs = zeros(n)
+            TopOpt.FEA.solve_system!(
+                PETScSolver,
+                prefixed,
+                Symmetric(K),
+                rhs,
+                lhs;
+                ksp_type="cg",
+                pc_type="jacobi",
+                ksp_rtol=1e-12,
+                ksp_atol=0.0,
+                nullspace_constant=true,
+            )
+            @test norm(K * lhs - rhs) / norm(rhs) < 1e-8
+            lhs2 = zeros(n)
+            TopOpt.FEA.solve_system!(
+                PETScSolver,
+                prefixed,
+                Symmetric(K),
+                rhs,
+                lhs2;
+                ksp_type="cg",
+                pc_type="jacobi",
+                ksp_rtol=1e-12,
+                ksp_atol=0.0,
+                nullspace_vectors=fill(1.0 / sqrt(n), n, 1),
+            )
+            @test norm(K * lhs2 - rhs) / norm(rhs) < 1e-8
+            @test_throws ArgumentError PETScExt._make_petsc_nullspace(
+                PETSC_LIB, MPI.COMM_WORLD, n, true, ones(n, 1)
+            )
+            @test_throws ArgumentError PETScExt._make_petsc_nullspace(
+                PETSC_LIB, MPI.COMM_WORLD, n, false, ones(n, 2)
+            )
+            @test_throws DimensionMismatch PETScExt._make_petsc_nullspace(
+                PETSC_LIB, MPI.COMM_WORLD, n, false, ones(n + 1, 1)
+            )
+            PETScExt.destroy_petsc_state!(prefixed)
+        end
+
+        @testset "matrix-free PETSc MatShell" begin
+            solver = FEASolver(
+                PETScMatrixFreeSolver,
+                problem;
+                xmin=0.01,
+                ksp_type="cg",
+                pc_type="jacobi",
+                ksp_rtol=1e-10,
+            )
+            solver.vars .= 0.5
+            solver()
+            @test solver.u ≈ direct.u rtol = 1e-5 atol = 1e-7
+            comp = TopOpt.ComplianceFun(solver)
+            @test comp(PseudoDensities(copy(solver.vars))) ≈ obj_direct rtol = 1e-5
+            @test TopOpt.FEA.getcompliance(solver) ≈ TopOpt.FEA.getcompliance(direct) rtol =
+                1e-5
+
+            ksp1 = PETScExt.petsc_ksp(solver)
+            @test ksp1 !== nothing
+            solver.vars .= 0.6
+            solver()
+            @test PETScExt.petsc_ksp(solver) === ksp1
+            updated_direct = FEASolver(DirectSolver, problem; xmin=0.01)
+            updated_direct.vars .= 0.6
+            updated_direct()
+            @test solver.u ≈ updated_direct.u rtol = 1e-5 atol = 1e-7
+            PETScExt.destroy_petsc_state!(solver)
+            @test PETScExt.petsc_ksp(solver) === nothing
+            solver()
+            @test PETScExt.petsc_ksp(solver) !== nothing
+            @test solver.u ≈ updated_direct.u rtol = 1e-5 atol = 1e-7
+            PETScExt.destroy_petsc_state!(solver)
+
+            prefixed = FEASolver(
+                PETScMatrixFreeSolver,
+                problem;
+                xmin=0.01,
+                petsc_prefix="mf_",
+                ksp_type="cg",
+                pc_type="jacobi",
+                ksp_rtol=1e-10,
+            )
+            prefixed.vars .= 0.5
+            prefixed()
+            @test prefixed.u ≈ direct.u rtol = 1e-5 atol = 1e-7
+            PETScExt.destroy_petsc_state!(prefixed)
+        end
+    end
+end # NPROCS == 1
+
+@testset "TopOptPETScExt: distributed DMDA elastic compliance POC" begin
+    comm = MPI.COMM_WORLD
+
+    nels = (4, 2)
+    sizes = (1.0, 1.0)
+    E = 1.0
+    nu = 0.3
+    xmin = 1.0e-3
+    rho = 0.5
+
+    # One distributed forward solve.
+    prob = PETScDMDAProblem(nels, sizes, E, nu; comm)
+    @test sum(MPI.Allreduce(length(prob.owned_cells), +, comm)) == prod(nels)
+    reference = FEASolver(
+        DirectSolver,
+        PointLoadCantilever(nels, sizes, E, nu, 1.0);
+        xmin=xmin,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    reference.vars .= rho
+    reference()
+    reference_comp = dot(reference.u, reference.globalinfo.f)
+    local_rho = fill(rho, length(prob.density))
+    fwd = PETScExt._dmda_forward(
+        prob;
+        density=local_rho,
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+    )
+    @test fwd.compliance ≈ reference_comp rtol = 1e-6 atol = 1e-8
+    @test fwd.volume_fraction ≈ rho atol = 1e-12
+    @test all(isfinite, fwd.gradient)
+
+    # Distributed optimization POC: a few OC iterations reduce compliance.
+    res = petsc_dmda_optimize!(
+        prob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    )
+    @test 1 <= res.iterations <= 5
+    @test res.volume_fraction ≈ 0.5 atol = 1e-3
+    @test length(res.history) == res.iterations
+    @test all(isfinite, res.history)
+    @test all(x -> xmin - 1e-12 <= x <= 1.0 + 1e-12, res.density)
+    @test res.history[1] > res.history[end]
+
+    @testset "distributed Helmholtz filter" begin
+        filter = PETScDMDAFilter(prob; rmin=0.25)
+        local_x = collect(range(0.2, 0.9; length=length(prob.density)))
+        local_y = similar(local_x)
+        PETScExt.apply!(local_y, filter, local_x)
+        @test all(isfinite, local_y)
+        @test minimum(local_x) - 1e-12 <= minimum(local_y)
+        @test maximum(local_y) <= maximum(local_x) + 1e-12
+        ones_y = similar(local_x)
+        PETScExt.apply!(ones_y, filter, ones(length(local_x)))
+        @test ones_y ≈ ones(length(local_x)) atol = 1e-10
+        PETSc.destroy!(filter)
+
+        filtered = petsc_dmda_optimize!(
+            prob;
+            volume_fraction=0.5,
+            max_iter=5,
+            penalty=3.0,
+            xmin=xmin,
+            ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+            filter_rmin=0.5,
+        )
+        @test 1 <= filtered.iterations <= 5
+        @test filtered.history[1] >= filtered.history[end]
+        @test all(isfinite, filtered.history)
+        @test filtered.volume_fraction ≈ 0.5 atol = 1e-3
+        @test all(x -> xmin - 1e-12 <= x <= 1.0 + 1e-12, filtered.density)
+    end
+
+    prob3 = PETScDMDAProblem((2, 2, 2), (1.0, 1.0, 1.0), E, nu; comm)
+    filter3 = PETScDMDAFilter(prob3; rmin=0.25)
+    local3 = fill(0.5, length(prob3.density))
+    out3 = similar(local3)
+    PETScExt.apply!(out3, filter3, local3)
+    @test out3 ≈ local3 atol = 1e-10
+    PETSc.destroy!(filter3)
+    PETSc.destroy!(prob3)
+    PETSc.destroy!(prob)
+
+    # 3D one-shot helper.
+    nels3 = (2, 2, 2)
+    fwd3 = petsc_dmda_cantilever(
+        nels3,
+        (1.0, 1.0, 1.0),
+        E,
+        nu;
+        comm,
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+    )
+    ref3 = FEASolver(
+        DirectSolver,
+        PointLoadCantilever(nels3, (1.0, 1.0, 1.0), E, nu, 1.0);
+        xmin=xmin,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    ref3.vars .= rho
+    ref3()
+    @test fwd3.compliance ≈ dot(ref3.u, ref3.globalinfo.f) rtol = 1e-7 atol = 1e-9
+end
+
+@testset "TopOptPETScExt: generalized DMDA elasticity and heat" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.5
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+
+    # Generic elasticity keyword form matches the serial cantilever reference.
+    nels = (4, 2)
+    sizes = (1.0, 1.0)
+    E = 2.0
+    nu = 0.3
+    force = 1.5
+    nodes = ntuple(d -> nels[d] + 1, Val(2))
+    load_node = (nodes[1], nels[2] ÷ 2 + 1)
+    generic = PETScDMDAProblem(
+        nels,
+        sizes,
+        E,
+        nu;
+        fixed=(node, comp) -> node[1] == 1,
+        loads=[(load_node, 2, -force)],
+        comm,
+    )
+    @test generic.dofs_per_node == 2
+    reference = FEASolver(
+        DirectSolver,
+        PointLoadCantilever(nels, sizes, E, nu, force);
+        xmin=xmin,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    reference.vars .= rho
+    reference()
+    generic_result = petsc_dmda_forward(
+        generic;
+        density=fill(rho, length(generic.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+    )
+    @test generic_result.compliance ≈ dot(reference.u, reference.globalinfo.f) rtol = 1e-8 atol =
+        1e-10
+    @test all(isfinite, generic_result.gradient)
+    PETSc.destroy!(generic)
+
+    # Fixed-DOF collections and load dictionaries yield the same solve.
+    nels2 = (2, 2)
+    fixed_pairs = [((1, y), comp) for y in 1:(nels2[2] + 1) for comp in 1:2]
+    fixed_pred = (node, comp) -> node[1] == 1
+    load_dict = Dict(((3, 2), 2) => -1.0)
+    prob_pred = PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pred, loads=load_dict, comm
+    )
+    prob_collection = PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pairs, loads=[((3, 2), 2, -1.0)], comm
+    )
+    res_pred = petsc_dmda_forward(prob_pred; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts)
+    res_collection = petsc_dmda_forward(
+        prob_collection; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts
+    )
+    @test res_collection.compliance ≈ res_pred.compliance rtol = 1e-10
+    @test res_collection.gradient ≈ res_pred.gradient rtol = 1e-10
+    PETSc.destroy!(prob_pred)
+    PETSc.destroy!(prob_collection)
+
+    # Validation failures.
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=(node, comp) -> 1, loads=load_dict, comm
+    )
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pred, loads=[((3, 2), 3, -1.0)], comm
+    )
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; fixed=fixed_pred, loads=[((9, 2), 2, -1.0)], comm
+    )
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels2, sizes, 1.0, 0.3; force=2.0, fixed=fixed_pred, loads=load_dict, comm
+    )
+
+    # Scalar 2D heat conduction matches serial TopOpt.
+    k = 2.0
+    heat_nels = (4, 2)
+    heat_sizes = (1.0, 1.0)
+    heat_fixed = (node, comp) -> node[1] == 1 || node[1] == heat_nels[1] + 1
+    load_xy = (3, 2)
+    load_nodeidx = (load_xy[1] - 1) + (load_xy[2] - 1) * (heat_nels[1] + 1) + 1
+    heat = PETScDMDAHeatProblem(
+        heat_nels,
+        heat_sizes,
+        k;
+        fixed=heat_fixed,
+        loads=[(node=load_xy, comp=1, value=2.5)],
+        comm,
+    )
+    @test heat.dofs_per_node == 1
+    heat_reference = FEASolver(
+        DirectSolver,
+        HeatConductionProblem(
+            heat_nels, heat_sizes, k; Tleft=0.0, Tright=0.0, cload=Dict(load_nodeidx => 2.5)
+        );
+        xmin=0.01,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    heat_reference.vars .= rho
+    heat_reference()
+    heat_result = petsc_dmda_forward(
+        heat;
+        density=fill(rho, length(heat.density)),
+        penalty=1.0,
+        xmin=0.01,
+        ksp_opts=ksp_opts,
+    )
+    @test heat_result.compliance ≈ dot(heat_reference.u, heat_reference.globalinfo.f) rtol =
+        1e-8 atol = 1e-10
+    @test all(isfinite, heat_result.gradient)
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        heat_nels, heat_sizes, k; fixed=heat_fixed, loads=[((1, 1), 1, 1.0)], comm
+    )
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        heat_nels, heat_sizes, k; fixed=heat_fixed, loads=[((9, 1), 1, 1.0)], comm
+    )
+    PETSc.destroy!(heat)
+
+    # Scalar 3D heat conduction matches serial TopOpt.
+    heat_nels3 = (2, 2, 2)
+    heat_sizes3 = (1.0, 1.0, 1.0)
+    load_xyz = (2, 2, 2)
+    load_nodeidx3 =
+        (load_xyz[1] - 1) +
+        (load_xyz[2] - 1) * (heat_nels3[1] + 1) +
+        (load_xyz[3] - 1) * (heat_nels3[1] + 1) * (heat_nels3[2] + 1) +
+        1
+    heat3 = PETScDMDAHeatProblem(
+        heat_nels3,
+        heat_sizes3,
+        1.0;
+        fixed=(node, comp) -> node[1] == 1 || node[1] == heat_nels3[1] + 1,
+        loads=[(load_xyz, 1, 1.0)],
+        comm,
+    )
+    heat3_reference = FEASolver(
+        DirectSolver,
+        HeatConductionProblem(
+            heat_nels3,
+            heat_sizes3,
+            1.0;
+            Tleft=0.0,
+            Tright=0.0,
+            cload=Dict(load_nodeidx3 => 1.0),
+        );
+        xmin=0.01,
+        penalty=TopOpt.PowerPenaltyFun(1.0),
+    )
+    heat3_reference.vars .= rho
+    heat3_reference()
+    heat3_result = petsc_dmda_forward(
+        heat3;
+        density=fill(rho, length(heat3.density)),
+        penalty=1.0,
+        xmin=0.01,
+        ksp_opts=ksp_opts,
+    )
+    @test heat3_result.compliance ≈ dot(heat3_reference.u, heat3_reference.globalinfo.f) rtol =
+        1e-8 atol = 1e-10
+    PETSc.destroy!(heat3)
+
+    # Distributed filtered heat optimization reduces thermal compliance.
+    heat_opt = PETScDMDAHeatProblem(
+        (4, 4),
+        (1.0, 1.0),
+        1.0;
+        fixed=(node, comp) -> node[2] == 1,
+        loads=[((3, 5), 1, 1.0)],
+        comm,
+    )
+    heat_opt_result = petsc_dmda_optimize!(
+        heat_opt;
+        volume_fraction=0.5,
+        max_iter=4,
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        filter_rmin=1.0,
+    )
+    @test heat_opt_result.iterations == 4
+    @test heat_opt_result.history[1] > heat_opt_result.history[end]
+    @test heat_opt_result.volume_fraction ≈ 0.5 atol = 1e-3
+    @test all(isfinite, heat_opt_result.history)
+    PETSc.destroy!(heat_opt)
+end
+
+@testset "TopOptPETScExt: DMDA inhomogeneous heat Dirichlet" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.6
+    penalty = 3.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-12)
+
+    for nels in ((4, 2), (2, 2, 2))
+        D = length(nels)
+        sizes = ntuple(_ -> 1.0, D)
+        xy = D == 2 ? (3, 2) : (2, 2, 2)
+        nodeidx = 1
+        stride = 1
+        for d in 1:D
+            nodeidx += (xy[d] - 1) * stride
+            stride *= nels[d] + 1
+        end
+        load_val = 2.5
+        heat = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=100.0, Tright=0.0, cload=Dict(nodeidx => load_val)
+        )
+        solver = FEASolver(
+            DirectSolver, heat; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        tcf = TopOpt.ThermalComplianceFun(solver)
+        x = PseudoDensities(fill(rho, TopOpt.TopOptProblems.getncells(heat)))
+        ref_comp, pullback = TopOpt.ChainRulesCore.rrule(tcf, x)
+        ref_grad = pullback(1.0)[2].x
+
+        fixed = Dict{Tuple{NTuple{D,Int},Int},Float64}()
+        for node in CartesianIndices(ntuple(d -> nels[d] + 1, D))
+            if node[1] == 1
+                fixed[(Tuple(node), 1)] = 100.0
+            elseif node[1] == nels[1] + 1
+                fixed[(Tuple(node), 1)] = 0.0
+            end
+        end
+        dmda = PETScDMDAHeatProblem(
+            nels, sizes, 1.0; fixed, loads=[(xy, 1, load_val)], comm
+        )
+        fwd = petsc_dmda_forward(
+            dmda;
+            density=fill(rho, length(dmda.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        owned_cell_ids = [
+            PETScExt._global_point_index(Tuple(cell), dmda.nels) + 1 for
+            cell in dmda.owned_cells
+        ]
+        @test fwd.gradient ≈ ref_grad[owned_cell_ids] rtol = 1e-7 atol = 1e-9
+
+        opt = petsc_dmda_optimize!(
+            dmda;
+            volume_fraction=0.5,
+            max_iter=3,
+            penalty=3.0,
+            xmin=xmin,
+            tol=0.0,
+            ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+        )
+        @test opt.iterations == 3
+        @test opt.history[end] < opt.history[1]
+        @test all(isfinite, opt.history)
+        @test opt.volume_fraction ≈ 0.5 atol = 1e-3
+        PETSc.destroy!(dmda)
+    end
+
+    @test_throws ArgumentError PETScDMDAProblem(
+        (2, 2),
+        (1.0, 1.0),
+        1.0,
+        0.3;
+        fixed=Dict(((1, 1), 1) => 1.0),
+        loads=[((3, 2), 2, -1.0)],
+        comm,
+    )
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        (2, 2), (1.0, 1.0), 1.0; fixed=Dict(((1, 1), 1) => Inf), comm
+    )
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        (2, 2),
+        (1.0, 1.0),
+        1.0;
+        fixed=Dict(((1, 1), 1) => 100.0),
+        loads=[((1, 1), 1, 1.0)],
+        comm,
+    )
+end
+
+@testset "TopOptPETScExt: multi-load and regional constraints" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.5
+    nels = (4, 2)
+    sizes = (1.0, 1.0)
+    E = 1.0
+    nu = 0.3
+    fixed = (node, comp) -> node[1] == 1
+    loads1 = [((5, 2), 2, -1.0)]
+    loads2 = [((5, 2), 1, 0.5)]
+    weights = [0.7, 0.3]
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+
+    prob1 = PETScDMDAProblem(nels, sizes, E, nu; fixed, loads=loads1, comm)
+    prob2 = PETScDMDAProblem(nels, sizes, E, nu; fixed, loads=loads2, comm)
+    prob_multi = PETScDMDAProblem(
+        nels, sizes, E, nu; fixed, load_cases=[loads1, loads2], comm
+    )
+    @test length(prob_multi.load_cases) == 2
+    @test_throws ArgumentError PETScDMDAProblem(
+        nels, sizes, E, nu; fixed, loads=loads1, load_cases=[loads1, loads2], comm
+    )
+    res1 = petsc_dmda_forward(
+        prob1;
+        density=fill(rho, length(prob1.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+    )
+    res2 = petsc_dmda_forward(
+        prob2;
+        density=fill(rho, length(prob2.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+    )
+    res_multi = petsc_dmda_forward(
+        prob_multi;
+        density=fill(rho, length(prob_multi.density)),
+        penalty=1.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+        load_weights=weights,
+    )
+    @test res_multi.compliance_by_case[1] ≈ res1.compliance rtol = 1e-10
+    @test res_multi.compliance_by_case[2] ≈ res2.compliance rtol = 1e-10
+    @test res_multi.compliance ≈ weights[1] * res1.compliance + weights[2] * res2.compliance rtol =
+        1e-10
+    @test res_multi.gradient ≈ weights[1] .* res1.gradient .+ weights[2] .* res2.gradient rtol =
+        1e-9
+    @test res_multi.load_weights == weights
+    @test_throws DimensionMismatch petsc_dmda_forward(
+        prob_multi; load_weights=[1.0], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmda_forward(
+        prob_multi; load_weights=[1.0, -0.1], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmda_forward(
+        prob_multi; load_weights=[0.0, 0.0], ksp_opts
+    )
+    for p in (prob1, prob2, prob_multi)
+        PETSc.destroy!(p)
+    end
+
+    # Multi-load optimization with a disjoint regional volume cap.
+    prob = PETScDMDAProblem(nels, sizes, E, nu; fixed, load_cases=[loads1, loads2], comm)
+    region_mask = cell -> cell[1] <= 2
+    results = petsc_dmda_optimize!(
+        prob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        load_weights=weights,
+        constraints=[(mask=region_mask, volume_fraction=0.4)],
+    )
+    @test results.iterations <= 5
+    @test results.volume_fraction ≈ 0.5 atol = 1e-3
+    @test results.region_volume_fractions[1] ≈ 0.4 atol = 1e-3
+    @test length(results.case_compliances) == 2
+    @test all(isfinite, results.case_compliances)
+    @test all(isfinite, results.history)
+    @test results.history[2] >= results.history[end]
+    feasible = [cell[1] <= 2 ? 0.4 : 0.6 for cell in prob.owned_cells]
+    baseline = petsc_dmda_forward(
+        prob;
+        density=feasible,
+        penalty=3.0,
+        xmin=xmin,
+        load_weights=weights,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    )
+    @test results.compliance < baseline.compliance
+    @test_throws ArgumentError petsc_dmda_optimize!(
+        prob;
+        max_iter=1,
+        constraints=[(cell -> cell[1] <= 2, 0.4), (cell -> cell[2] <= 1, 0.4)],
+    )
+    @test_throws ArgumentError petsc_dmda_optimize!(
+        prob; max_iter=1, constraints=[(cell -> false, 0.4)]
+    )
+    @test_throws ArgumentError petsc_dmda_optimize!(
+        prob; max_iter=1, constraints=[(cell -> 1, 0.4)]
+    )
+    PETSc.destroy!(prob)
+
+    # Multi-load heat forward matches separate heat solves.
+    heat_fixed = (node, comp) -> node[1] == 1 || node[1] == 5
+    heat_loads1 = [((3, 2), 1, 1.0)]
+    heat_loads2 = [((2, 1), 1, 0.5)]
+    heat1 = PETScDMDAHeatProblem(
+        (4, 2), sizes, 1.0; fixed=heat_fixed, loads=heat_loads1, comm
+    )
+    heat2 = PETScDMDAHeatProblem(
+        (4, 2), sizes, 1.0; fixed=heat_fixed, loads=heat_loads2, comm
+    )
+    heat_multi = PETScDMDAHeatProblem(
+        (4, 2), sizes, 1.0; fixed=heat_fixed, load_cases=[heat_loads1, heat_loads2], comm
+    )
+    h1 = petsc_dmda_forward(heat1; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts)
+    h2 = petsc_dmda_forward(heat2; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts)
+    hm = petsc_dmda_forward(
+        heat_multi; penalty=1.0, xmin=xmin, ksp_opts=ksp_opts, load_weights=[2.0, 1.0]
+    )
+    @test hm.compliance ≈ 2.0 * h1.compliance + h2.compliance rtol = 1e-10
+    @test hm.compliance_by_case[1] ≈ h1.compliance rtol = 1e-10
+    @test hm.compliance_by_case[2] ≈ h2.compliance rtol = 1e-10
+    for p in (heat1, heat2, heat_multi)
+        PETSc.destroy!(p)
+    end
+end
+
+@testset "TopOptPETScExt: distributed DMPlex adapter" begin
+    comm = MPI.COMM_WORLD
+    rho = 0.5
+    xmin = 1.0e-3
+    penalty = 1.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+
+    for nels in ((4, 2), (2, 2, 2))
+        sizes = ntuple(_ -> 1.0, length(nels))
+        E = 1.0
+        nu = 0.3
+        force = 1.0
+        problem = PointLoadCantilever(nels, sizes, E, nu, force)
+        solver = FEASolver(
+            DirectSolver, problem; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        comp_fun = TopOpt.ComplianceFun(solver)
+        ref_comp = comp_fun(PseudoDensities(copy(solver.vars)))
+        ref_grad = copy(comp_fun.grad)
+
+        dprob = PETScDMPlexProblem(problem; comm)
+        @test MPI.Allreduce(length(dprob.density), +, comm) ==
+            TopOpt.TopOptProblems.getncells(problem)
+        @test length(dprob.local_cell_ids) == length(dprob.density)
+        fwd = petsc_dmplex_forward(
+            dprob; density=dprob.density, penalty=penalty, xmin=xmin, ksp_opts=ksp_opts
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-8 atol = 1e-10
+        @test fwd.volume_fraction ≈ rho atol = 1e-12
+        PETSc.destroy!(dprob)
+        @test_throws ArgumentError petsc_dmplex_forward(dprob)
+    end
+
+    for (nels, load_nodeidx) in (((4, 2), 8), ((2, 2, 2), 8))
+        sizes = ntuple(_ -> 1.0, length(nels))
+        heat = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=0.0, Tright=0.0, cload=Dict(load_nodeidx => 1.0)
+        )
+        solver = FEASolver(
+            DirectSolver, heat; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        tcf = TopOpt.ThermalComplianceFun(solver)
+        x = PseudoDensities(copy(solver.vars))
+        ref_comp, pullback = TopOpt.ChainRulesCore.rrule(tcf, x)
+        ref_grad = pullback(1.0)[2].x
+
+        dprob = PETScDMPlexProblem(heat; comm)
+        fwd = petsc_dmplex_forward(
+            dprob; density=dprob.density, penalty=penalty, xmin=xmin, ksp_opts=ksp_opts
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-8 atol = 1e-10
+        @test fwd.volume_fraction ≈ rho atol = 1e-12
+        PETSc.destroy!(dprob)
+    end
+end
+
+@testset "TopOptPETScExt: DMPlex multi-load and regional optimization" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.5
+    penalty = 1.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10)
+    nels = (4, 2)
+    sizes = (1.0, 1.0)
+    E = 1.0
+    nu = 0.3
+    base = PointLoadCantilever(nels, sizes, E, nu, 1.0)
+    ndofs = TopOpt.TopOptProblems.ndofs(base.ch.dh)
+    node, force = first(TopOpt.TopOptProblems.getcloaddict(base))
+    dofs = base.metadata.node_dofs[:, node]
+    F = spzeros(ndofs, 2)
+    F[dofs, 1] .= force
+    F[dofs[1], 2] = 1.0
+    weights = [0.7, 0.3]
+    multi_problem = MultiLoad(base, F)
+    dprob = PETScDMPlexProblem(multi_problem; comm)
+    @test dprob.load_matrix === F
+    @test PETScExt._dmplex_load_case_count(dprob) == 2
+
+    fwd = petsc_dmplex_forward(
+        dprob;
+        density=fill(rho, length(dprob.density)),
+        penalty=penalty,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+        load_weights=weights,
+    )
+    solver = FEASolver(
+        DirectSolver, multi_problem; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+    )
+    block = TopOpt.BlockComplianceFun(multi_problem, solver; method=:exact)
+    x = PseudoDensities(fill(rho, TopOpt.TopOptProblems.getncells(base)))
+    _, pullback = TopOpt.ChainRulesCore.rrule(block, x)
+    ref_cases = block(x)
+    ref_grad = pullback(weights)[2].x
+    @test fwd.compliance_by_case ≈ ref_cases rtol = 1e-8 atol = 1e-10
+    @test fwd.compliance ≈ dot(weights, ref_cases) rtol = 1e-8 atol = 1e-10
+    @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-8 atol = 1e-9
+    @test fwd.volume_fraction ≈ rho atol = 1e-12
+    @test fwd.load_weights == weights
+
+    @test_throws DimensionMismatch petsc_dmplex_forward(
+        dprob; density=fill(rho, length(dprob.density)), load_weights=[1.0], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmplex_forward(
+        dprob; density=fill(rho, length(dprob.density)), load_weights=[1.0, -0.1], ksp_opts
+    )
+    @test_throws ArgumentError petsc_dmplex_forward(
+        dprob; density=fill(rho, length(dprob.density)), load_weights=[0.0, 0.0], ksp_opts
+    )
+    bad_f = spzeros(ndofs, 1)
+    bad_f[first(dofs), 1] = Inf
+    @test_throws ArgumentError PETScDMPlexProblem(MultiLoad(base, bad_f); comm)
+    @test_throws ArgumentError PETScDMPlexProblem(MultiLoad(base, spzeros(ndofs, 0)); comm)
+    @test_throws DimensionMismatch PETScDMPlexProblem(
+        MultiLoad(base, spzeros(ndofs + 1, 1)); comm
+    )
+
+    region_mask = cellid -> cellid <= 4
+    results = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=xmin,
+        ksp_opts=ksp_opts,
+        load_weights=weights,
+        constraints=[(mask=region_mask, volume_fraction=0.4)],
+    )
+    @test results.iterations <= 5
+    @test results.volume_fraction ≈ 0.5 atol = 1e-3
+    @test results.region_volume_fractions[1] ≈ 0.4 atol = 1e-3
+    @test length(results.case_compliances) == 2
+    @test all(isfinite, results.case_compliances)
+    @test all(isfinite, results.history)
+    @test results.history[2] >= results.history[end]
+    feasible = [cellid <= 4 ? 0.4 : 0.6 for cellid in dprob.local_cell_ids]
+    baseline = petsc_dmplex_forward(
+        dprob;
+        density=feasible,
+        penalty=3.0,
+        xmin=xmin,
+        load_weights=weights,
+        ksp_opts=ksp_opts,
+    )
+    @test results.compliance < baseline.compliance
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob;
+        max_iter=1,
+        constraints=[(cellid -> cellid <= 2, 0.4), (cellid -> cellid >= 2, 0.4)],
+    )
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob; max_iter=1, constraints=[(cellid -> false, 0.4)]
+    )
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob; max_iter=1, constraints=[(cellid -> 1, 0.4)]
+    )
+    PETSc.destroy!(dprob)
+
+    # Non-MultiLoad DMPlex problems still expose a single load case.
+    single_problem = PETScExt.PETScDMPlexProblem(base; comm)
+    single_fwd = petsc_dmplex_forward(
+        single_problem; density=single_problem.density, penalty=penalty, xmin=xmin, ksp_opts
+    )
+    @test length(single_fwd.compliance_by_case) == 1
+    @test single_fwd.compliance_by_case[1] ≈ single_fwd.compliance
+    @test single_fwd.load_weights == [1.0]
+    PETSc.destroy!(single_problem)
+end
+
+@testset "TopOptPETScExt: DMPlex inhomogeneous heat and load_matrix" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.6
+    penalty = 3.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-12)
+
+    for nels in ((4, 2), (2, 2, 2))
+        sizes = ntuple(_ -> 1.0, length(nels))
+        heat = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+        )
+        solver = FEASolver(
+            DirectSolver, heat; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        tcf = TopOpt.ThermalComplianceFun(solver)
+        x = PseudoDensities(fill(rho, TopOpt.TopOptProblems.getncells(heat)))
+        ref_comp, pullback = TopOpt.ChainRulesCore.rrule(tcf, x)
+        ref_grad = pullback(1.0)[2].x
+
+        dprob = PETScDMPlexProblem(heat; comm)
+        fwd = petsc_dmplex_forward(
+            dprob;
+            density=fill(rho, length(dprob.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        @test fwd.gradient ≈ ref_grad[dprob.local_cell_ids] rtol = 1e-7 atol = 1e-9
+
+        heat2 = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 2.0)
+        )
+        Q1 = TopOpt.TopOptProblems.ElementFEAInfo(heat).fixedload
+        Q2 = TopOpt.TopOptProblems.ElementFEAInfo(heat2).fixedload
+        F = hcat(Q1, Q2)
+        multi = PETScDMPlexProblem(heat; comm, load_matrix=F)
+        mfwd = petsc_dmplex_forward(
+            multi;
+            density=fill(rho, length(multi.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+            load_weights=[0.7, 0.3],
+        )
+        dprob2 = PETScDMPlexProblem(heat2; comm)
+        fwd2 = petsc_dmplex_forward(
+            dprob2;
+            density=fill(rho, length(dprob2.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+        )
+        @test mfwd.compliance_by_case[1] ≈ fwd.compliance rtol = 1e-8 atol = 1e-10
+        @test mfwd.compliance_by_case[2] ≈ fwd2.compliance rtol = 1e-8 atol = 1e-10
+        @test mfwd.compliance ≈ dot([0.7, 0.3], mfwd.compliance_by_case) rtol = 1e-8
+        second_index = Dict(cellid => k for (k, cellid) in enumerate(dprob2.local_cell_ids))
+        second_grad = [
+            fwd2.gradient[second_index[cellid]] for cellid in dprob.local_cell_ids
+        ]
+        @test mfwd.gradient ≈ 0.7 .* fwd.gradient .+ 0.3 .* second_grad rtol = 1e-7 atol =
+            1e-9
+        @test mfwd.load_weights == [0.7, 0.3]
+        PETSc.destroy!(multi)
+        PETSc.destroy!(dprob2)
+        PETSc.destroy!(dprob)
+    end
+
+    heat_opt = HeatConductionProblem(
+        (4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 1.0)
+    )
+    dprob_opt = PETScDMPlexProblem(heat_opt; comm)
+    opt = petsc_dmplex_optimize!(
+        dprob_opt;
+        volume_fraction=0.5,
+        max_iter=4,
+        penalty=3.0,
+        xmin=xmin,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+    )
+    @test 1 <= opt.iterations <= 4
+    @test opt.history[2] < opt.history[1]
+    @test all(isfinite, opt.history)
+    @test opt.volume_fraction ≈ 0.5 atol = 1e-3
+    PETSc.destroy!(dprob_opt)
+
+    ndofs = TopOpt.TopOptProblems.ndofs(heat_opt.ch.dh)
+    @test_throws DimensionMismatch PETScDMPlexProblem(
+        heat_opt; comm, load_matrix=zeros(ndofs + 1, 1)
+    )
+    @test_throws ArgumentError PETScDMPlexProblem(
+        heat_opt; comm, load_matrix=zeros(ndofs, 0)
+    )
+    badmat = zeros(ndofs, 1)
+    badmat[1, 1] = Inf
+    @test_throws ArgumentError PETScDMPlexProblem(heat_opt; comm, load_matrix=badmat)
+
+    base = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    @test !isempty(base.ch.prescribed_dofs)
+    fill!(base.ch.inhomogeneities, 1.0)
+    @test_throws ArgumentError PETScDMPlexProblem(base; comm)
+
+    base_zero = PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    ndofs_base = TopOpt.TopOptProblems.ndofs(base_zero.ch.dh)
+    F_zero = spzeros(ndofs_base, 1)
+    multi_zero = MultiLoad(base_zero, F_zero)
+    @test_throws ArgumentError PETScDMPlexProblem(multi_zero; comm, load_matrix=F_zero)
+end
+
+@testset "TopOptPETScExt: distributed VTK export" begin
+    comm = MPI.COMM_WORLD
+    rank = MPI.Comm_rank(comm)
+    tmpdir = MPI.bcast(rank == 0 ? mktempdir() : "", 0, comm)
+    try
+        dmda = PETScDMDAProblem((4, 2), (1.0, 1.0), 1.0, 0.3; comm)
+        fill!(dmda.density, 0.75)
+        dmda_files = save_mesh(joinpath(tmpdir, "dmda_design"), dmda)
+        if rank == 0
+            @test length(dmda_files) == 1
+            @test all(isfile, dmda_files)
+            @test all(filesize(f) > 0 for f in dmda_files)
+        else
+            @test isempty(dmda_files)
+        end
+        @test_throws DimensionMismatch save_mesh(
+            joinpath(tmpdir, "dmda_bad"), dmda, zeros(length(dmda.density) + 1)
+        )
+        @test_throws ArgumentError save_mesh(
+            joinpath(tmpdir, "dmda_bad_obj"), dmda, (foo=1.0,)
+        )
+        dmda_result_files = save_mesh(
+            joinpath(tmpdir, "dmda_result"), dmda, (density=copy(dmda.density),)
+        )
+        rank == 0 && @test length(dmda_result_files) == 1
+        PETSc.destroy!(dmda)
+
+        dmda3 = PETScDMDAProblem((2, 2, 2), (1.0, 1.0, 1.0), 1.0, 0.3; comm)
+        fill!(dmda3.density, 0.5)
+        dmda3_files = save_mesh(joinpath(tmpdir, "dmda3d_design"), dmda3)
+        rank == 0 && @test length(dmda3_files) == 1
+        rank == 0 && @test all(isfile, dmda3_files)
+        PETSc.destroy!(dmda3)
+
+        problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+        dprob = PETScDMPlexProblem(problem; comm)
+        fill!(dprob.density, 0.7)
+        dplex_files = save_mesh(joinpath(tmpdir, "dmplex_design"), dprob)
+        if rank == 0
+            @test length(dplex_files) == 1
+            @test all(isfile, dplex_files)
+            @test all(filesize(f) > 0 for f in dplex_files)
+        else
+            @test isempty(dplex_files)
+        end
+        @test_throws DimensionMismatch save_mesh(
+            joinpath(tmpdir, "dmplex_bad"), dprob, zeros(length(dprob.density) + 1)
+        )
+        dplex_result_files = save_mesh(
+            joinpath(tmpdir, "dmplex_result"), dprob, (local_density=dprob.density,)
+        )
+        rank == 0 && @test length(dplex_result_files) == 1
+        PETSc.destroy!(dprob)
+        @test_throws ArgumentError save_mesh(joinpath(tmpdir, "dmplex_dead"), dprob)
+    finally
+        MPI.Barrier(comm)
+        if rank == 0
+            rm(tmpdir; recursive=true, force=true)
+        end
+        MPI.Barrier(comm)
+    end
+end
+
+if NPROCS == 1
+    @testset "TopOptPETScExt: DMDA filter physical length scaling" begin
+        prob = PETScDMDAProblem((2, 1), (4.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD)
+        filter = PETScDMDAFilter(prob; rmin=2.0)
+        out = similar(prob.density)
+        PETScExt.apply!(out, filter, [1.0, 0.0])
+        @test out ≈ [5 / 6, 1 / 6] atol = 1e-12
+        PETSc.destroy!(filter)
+        PETSc.destroy!(prob)
+    end
+
+    @testset "TopOptPETScExt: SNES solver backend" begin
+        problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+        direct = FEASolver(DirectSolver, problem; xmin=0.01)
+        direct.vars .= 0.5
+        direct()
+
+        solver = FEASolver(
+            PETScExt.PETScSNESSolver,
+            problem;
+            xmin=0.01,
+            snes_type="newtonls",
+            ksp_type="cg",
+            pc_type="jacobi",
+            ksp_rtol=1e-10,
+            snes_rtol=1e-10,
+            snes_atol=1e-10,
+        )
+        solver.vars .= 0.5
+        solver()
+        @test solver.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+        snes1 = PETScExt.petsc_snes(solver)
+        @test snes1 !== nothing
+        @test PETScExt.petsc_ksp(solver) === nothing
+
+        solver.vars .= 0.6
+        solver()
+        @test PETScExt.petsc_snes(solver) === snes1
+        direct.vars .= 0.6
+        direct()
+        @test solver.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+
+        solver(; ksp_type="gmres", ksp_rtol=1e-10, snes_rtol=1e-10)
+        @test PETScExt.petsc_snes(solver) !== snes1
+        @test solver.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+
+        n = 5
+        K = spzeros(Float64, n, n)
+        for i in 1:n
+            K[i, i] = (i == 1 || i == n) ? 1.0 : 2.0
+            i > 1 && (K[i, i - 1] = -1.0)
+            i < n && (K[i, i + 1] = -1.0)
+        end
+        rhs = [1.0, -1.0, 0.0, 0.0, 0.0]
+        lhs = zeros(n)
+        TopOpt.FEA.solve_system!(
+            PETScExt.PETScSNESSolver,
+            solver,
+            Symmetric(K),
+            rhs,
+            lhs;
+            snes_type="newtonls",
+            ksp_type="cg",
+            pc_type="jacobi",
+            ksp_rtol=1e-12,
+            snes_rtol=1e-12,
+            snes_atol=1e-12,
+            nullspace_constant=true,
+        )
+        @test norm(K * lhs - rhs) / norm(rhs) < 1e-8
+        PETScExt.destroy_petsc_state!(solver)
+        @test PETScExt.petsc_snes(solver) === nothing
+        solver()
+        @test PETScExt.petsc_snes(solver) !== nothing
+        PETScExt.destroy_petsc_state!(solver)
+    end
+end
+
+@testset "TopOptPETScExt: DMPlex filter and optimization" begin
+    comm = MPI.COMM_WORLD
+    problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    dprob = PETScDMPlexProblem(problem; comm)
+    n = length(dprob.density)
+    filter = PETScDMPlexFilter(dprob; rmin=1.0)
+    ones_local = ones(n)
+    ones_filtered = similar(ones_local)
+    PETScExt.apply!(ones_filtered, filter, ones_local)
+    @test ones_filtered ≈ ones_local atol = 1e-10
+    x = [0.2 + 0.05 * k for k in 1:n]
+    y = [0.8 - 0.03 * k for k in 1:n]
+    fx = similar(x)
+    fy = similar(y)
+    PETScExt.apply!(fx, filter, x)
+    PETScExt.apply!(fy, filter, y)
+    @test all(isfinite, fx)
+    @test MPI.Allreduce(dot(x, fy), +, comm) ≈ MPI.Allreduce(dot(y, fx), +, comm) rtol =
+        1e-9
+    PETSc.destroy!(filter)
+
+    unfiltered = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=1.0e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    )
+    @test unfiltered.history[1] > unfiltered.history[end]
+    @test unfiltered.volume_fraction ≈ 0.5 atol = 1e-3
+    @test 1 <= unfiltered.iterations <= 5
+
+    filtered = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=5,
+        penalty=3.0,
+        xmin=1.0e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        filter_rmin=1.0,
+    )
+    @test filtered.history[1] > filtered.history[end]
+    @test filtered.volume_fraction ≈ 0.5 atol = 1e-3
+    @test all(x -> 1.0e-3 - 1e-12 <= x <= 1.0 + 1e-12, filtered.density)
+
+    external = PETScDMPlexFilter(dprob; rmin=0.75)
+    @test_throws ArgumentError petsc_dmplex_optimize!(
+        dprob; max_iter=1, filter=external, filter_rmin=0.75
+    )
+    filtered_external = petsc_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=3,
+        penalty=3.0,
+        xmin=1.0e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+        filter=external,
+    )
+    @test filtered_external.history[1] > filtered_external.history[end]
+    @test filtered_external.volume_fraction ≈ 0.5 atol = 1e-3
+    PETSc.destroy!(external)
+    PETSc.destroy!(dprob)
+end

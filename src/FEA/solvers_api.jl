@@ -281,6 +281,7 @@ mutable struct GenericFEASolver{
     Tp2,
     Tc3,
     Tx,
+    Tsolver_opts,
 } <: AbstractFEASolver
     problem::TP2
     globalinfo::TG
@@ -310,6 +311,15 @@ mutable struct GenericFEASolver{
     free_dofs::Vector{Int}
     xes::Tx
     elementinfo_bc_dofs::Vector{Int}
+    solver_options::Tsolver_opts
+end
+
+_is_matrix_free_solver(::Type) = false
+_is_matrix_free_solver(::Type{CGMatrixFreeSolver}) = true
+function _is_matrix_free_solver(
+    ::GenericFEASolver{T,Physics,Solver}
+) where {T,Physics,Solver}
+    return _is_matrix_free_solver(Solver)
 end
 
 function _matrix_free_cache(
@@ -664,7 +674,7 @@ end
 # Mean diagonal of the penalized assembled stiffness matrix (the value
 # Ferrite's `apply!` uses on prescribed rows).
 function _penalized_meandiag(solver::GenericFEASolver{T,Physics}) where {T,Physics}
-    if solver isa GenericFEASolver{<:Any,<:Any,CGMatrixFreeSolver}
+    if _is_matrix_free_solver(solver)
         return _matrix_free_cache(solver).meandiag
     end
     elementinfo = solver.elementinfo
@@ -771,7 +781,7 @@ end
 function _can_skip_global_K_assembly(
     solver::GenericFEASolver{T,Physics,Solver}
 ) where {T,Physics,Solver}
-    Solver === CGMatrixFreeSolver || return false
+    _is_matrix_free_solver(Solver) || return false
     preconditioner = solver.preconditioner
     return preconditioner === identity ||
            preconditioner isa Preconditioners.DiagonalPreconditioner
@@ -780,7 +790,7 @@ end
 function _ensure_global_matrix_pattern!(
     solver::GenericFEASolver{T,Physics,Solver}
 ) where {T,Physics,Solver}
-    Solver === CGMatrixFreeSolver || return nothing
+    _is_matrix_free_solver(Solver) || return nothing
     K = solver.globalinfo.K
     Kdata = K isa Symmetric ? K.data : K
     if nnz(Kdata) == 0
@@ -790,7 +800,7 @@ function _ensure_global_matrix_pattern!(
 end
 
 function _matrix_free_bc_data(solver::GenericFEASolver)
-    if solver isa GenericFEASolver{<:Any,<:Any,CGMatrixFreeSolver}
+    if _is_matrix_free_solver(solver)
         cache = _matrix_free_cache(solver)
         return cache.meandiag, cache.px
     end
@@ -908,6 +918,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
         end
     end
     n = length(s.u)
+    solver_options = merge(s.solver_options, (; kwargs...))
 
     if ndims(rhs) == 2
         size(rhs, 1) == n || throw(
@@ -986,7 +997,7 @@ function (s::GenericFEASolver{T,Physics,Solver})(
                     lhs_j;
                     reuse_fact=(j > first_col || reuse_fact),
                     safe=column_safe,
-                    kwargs...,
+                    solver_options...,
                 )
             end
         end
@@ -1027,16 +1038,22 @@ function (s::GenericFEASolver{T,Physics,Solver})(
             rhs = _apply_custom_rhs_bcs!(rhs, s, apply_inhomogeneous)
         end
 
-        solve_system!(
-            Solver,
-            s,
-            s.globalinfo.K,
-            rhs,
-            lhs_vec;
-            reuse_fact=reuse_fact,
-            safe=safe,
-            kwargs...,
-        )
+        if Solver === DirectSolver
+            solve_system!(
+                Solver, s, s.globalinfo.K, rhs, lhs_vec; reuse_fact=reuse_fact, safe=safe
+            )
+        else
+            solve_system!(
+                Solver,
+                s,
+                s.globalinfo.K,
+                rhs,
+                lhs_vec;
+                reuse_fact=reuse_fact,
+                safe=safe,
+                solver_options...,
+            )
+        end
         return nothing
     else
         throw(
@@ -1185,10 +1202,11 @@ function FEASolver(
         conv = EnergyCriteria{T}(convert(T, conv.energy))
     end
 
+    _solver_options = (; kwargs...)
     # Build element matrices based on physics type
     elementinfo = ElementFEAInfo(problem, quad_order, Val{:Static})
 
-    if Solver === CGMatrixFreeSolver
+    if _is_matrix_free_solver(Solver)
         n = ndofs(problem.ch.dh)
         globalinfo = GlobalFEAInfo(Symmetric(spzeros(T, n, n)), zeros(T, n))
     else
@@ -1208,7 +1226,7 @@ function FEASolver(
     # Matrix-free solvers recompute `meandiag` from the penalized element
     # matrices on every solve (see `_matrix_free_meandiag`), matching the mean
     # diagonal Ferrite's `apply!` uses for prescribed rows.
-    if Solver === CGMatrixFreeSolver
+    if _is_matrix_free_solver(Solver)
         fixed_dofs = copy(problem.ch.prescribed_dofs)
         free_dofs = setdiff(eachindex(u), fixed_dofs)
         xes = _build_matrix_free_cache(elementinfo, vars, _penalty, _xmin, fixed_dofs)
@@ -1234,6 +1252,7 @@ function FEASolver(
         typeof(preconditioner),
         typeof(conv),
         typeof(xes),
+        typeof(_solver_options),
     }(
         problem,
         globalinfo,
@@ -1261,6 +1280,7 @@ function FEASolver(
         free_dofs,
         xes,
         copy(problem.ch.prescribed_dofs),
+        _solver_options,
     )
 end
 

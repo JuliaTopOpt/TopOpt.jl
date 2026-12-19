@@ -1,0 +1,10 @@
+[deps]
+PETSc = "ace2c81b-2b5f-4b1e-a30d-d662738edfe0"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+TopOpt = "53a1e1a5-51bb-58a9-8a02-02056cc81109"
+
+[compat]
+PETSc = "0.6"
+julia = "1.10"
