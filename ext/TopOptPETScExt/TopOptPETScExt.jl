@@ -25,8 +25,10 @@ include("petsc_solvers.jl")
 include("dmda_poc.jl")
 include("dmplex_adapter.jl")
 include("dmplex_filter.jl")
+include("snes_solver.jl")
 
-export PETScSolver, PETScMatrixFreeSolver, destroy_petsc_state!, petsc_ksp
+export PETScSolver,
+    PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes
 export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,

@@ -313,7 +313,7 @@ tuples with `node`, `comp`, and `value` fields, or a dictionary mapping
 
 Distributed scalar heat-conduction problem on the same structured Q1 grid.
 """
-struct PETScDMDAProblem{T,D,P}
+mutable struct PETScDMDAProblem{T,D,P}
     nels::NTuple{D,Int}
     sizes::NTuple{D,T}
     petsclib::Any
@@ -331,6 +331,7 @@ struct PETScDMDAProblem{T,D,P}
     load_cases::Vector{Vector{Tuple{NTuple{D,Int},Int,T}}}
     Ke0::Matrix{T}
     density::Vector{T}
+    active::Bool
 end
 
 function _build_petsc_dmda_problem(
@@ -435,12 +436,21 @@ function _build_petsc_dmda_problem(
             load_cases,
             Ke0,
             density,
+            true,
         )
     catch
         PETSc.destroy!(da)
         da_cells === nothing || PETSc.destroy!(da_cells)
         rethrow()
     end
+end
+
+function PETSc.destroy!(prob::PETScDMDAProblem)
+    prob.active || return nothing
+    PETSc.destroy!(prob.dm)
+    PETSc.destroy!(prob.dm_cells)
+    prob.active = false
+    return nothing
 end
 
 function PETScDMDAProblem(
@@ -758,8 +768,7 @@ function petsc_dmda_cantilever(
     try
         return _dmda_forward(prob; density=prob.density, penalty, xmin, ksp_opts)
     finally
-        PETSc.destroy!(prob.dm)
-        PETSc.destroy!(prob.dm_cells)
+        PETSc.destroy!(prob)
     end
 end
 
@@ -801,9 +810,7 @@ function PETScDMDAFilter(
     dm = prob.dm_cells
     A = PETSc.PetscMat(dm)
     PETSc.fill!(A, zero(T))
-    γ = ntuple(
-        d -> (rmin_t * convert(T, prob.nels[d]) / convert(T, prob.sizes[d]))^2, Val(D)
-    )
+    γ = ntuple(d -> (rmin_t / convert(T, prob.sizes[d]))^2, Val(D))
     for cell in prob.owned_cells
         st = _cell_stencil(cell)
         diag = one(T)
