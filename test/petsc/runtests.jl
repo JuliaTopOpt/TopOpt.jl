@@ -549,6 +549,100 @@ end
     PETSc.destroy!(heat_opt)
 end
 
+@testset "TopOptPETScExt: DMDA inhomogeneous heat Dirichlet" begin
+    comm = MPI.COMM_WORLD
+    xmin = 1.0e-3
+    rho = 0.6
+    penalty = 3.0
+    ksp_opts = (; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-12)
+
+    for nels in ((4, 2), (2, 2, 2))
+        D = length(nels)
+        sizes = ntuple(_ -> 1.0, D)
+        xy = D == 2 ? (3, 2) : (2, 2, 2)
+        nodeidx = 1
+        stride = 1
+        for d in 1:D
+            nodeidx += (xy[d] - 1) * stride
+            stride *= nels[d] + 1
+        end
+        load_val = 2.5
+        heat = HeatConductionProblem(
+            nels, sizes, 1.0; Tleft=100.0, Tright=0.0, cload=Dict(nodeidx => load_val)
+        )
+        solver = FEASolver(
+            DirectSolver, heat; xmin=xmin, penalty=TopOpt.PowerPenaltyFun(penalty)
+        )
+        solver.vars .= rho
+        solver()
+        tcf = TopOpt.ThermalComplianceFun(solver)
+        x = PseudoDensities(fill(rho, TopOpt.TopOptProblems.getncells(heat)))
+        ref_comp, pullback = TopOpt.ChainRulesCore.rrule(tcf, x)
+        ref_grad = pullback(1.0)[2].x
+
+        fixed = Dict{Tuple{NTuple{D,Int},Int},Float64}()
+        for node in CartesianIndices(ntuple(d -> nels[d] + 1, D))
+            if node[1] == 1
+                fixed[(Tuple(node), 1)] = 100.0
+            elseif node[1] == nels[1] + 1
+                fixed[(Tuple(node), 1)] = 0.0
+            end
+        end
+        dmda = PETScDMDAHeatProblem(
+            nels, sizes, 1.0; fixed, loads=[(xy, 1, load_val)], comm
+        )
+        fwd = petsc_dmda_forward(
+            dmda;
+            density=fill(rho, length(dmda.density)),
+            penalty=penalty,
+            xmin=xmin,
+            ksp_opts=ksp_opts,
+        )
+        @test fwd.compliance ≈ ref_comp rtol = 1e-8 atol = 1e-10
+        owned_cell_ids = [
+            PETScExt._global_point_index(Tuple(cell), dmda.nels) + 1 for
+            cell in dmda.owned_cells
+        ]
+        @test fwd.gradient ≈ ref_grad[owned_cell_ids] rtol = 1e-7 atol = 1e-9
+
+        opt = petsc_dmda_optimize!(
+            dmda;
+            volume_fraction=0.5,
+            max_iter=3,
+            penalty=3.0,
+            xmin=xmin,
+            tol=0.0,
+            ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+        )
+        @test opt.iterations == 3
+        @test opt.history[end] < opt.history[1]
+        @test all(isfinite, opt.history)
+        @test opt.volume_fraction ≈ 0.5 atol = 1e-3
+        PETSc.destroy!(dmda)
+    end
+
+    @test_throws ArgumentError PETScDMDAProblem(
+        (2, 2),
+        (1.0, 1.0),
+        1.0,
+        0.3;
+        fixed=Dict(((1, 1), 1) => 1.0),
+        loads=[((3, 2), 2, -1.0)],
+        comm,
+    )
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        (2, 2), (1.0, 1.0), 1.0; fixed=Dict(((1, 1), 1) => Inf), comm
+    )
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        (2, 2),
+        (1.0, 1.0),
+        1.0;
+        fixed=Dict(((1, 1), 1) => 100.0),
+        loads=[((1, 1), 1, 1.0)],
+        comm,
+    )
+end
+
 @testset "TopOptPETScExt: multi-load and regional constraints" begin
     comm = MPI.COMM_WORLD
     xmin = 1.0e-3
