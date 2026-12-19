@@ -1038,16 +1038,22 @@ function (s::GenericFEASolver{T,Physics,Solver})(
             rhs = _apply_custom_rhs_bcs!(rhs, s, apply_inhomogeneous)
         end
 
-        solve_system!(
-            Solver,
-            s,
-            s.globalinfo.K,
-            rhs,
-            lhs_vec;
-            reuse_fact=reuse_fact,
-            safe=safe,
-            solver_options...,
-        )
+        if Solver === DirectSolver
+            solve_system!(
+                Solver, s, s.globalinfo.K, rhs, lhs_vec; reuse_fact=reuse_fact, safe=safe
+            )
+        else
+            solve_system!(
+                Solver,
+                s,
+                s.globalinfo.K,
+                rhs,
+                lhs_vec;
+                reuse_fact=reuse_fact,
+                safe=safe,
+                solver_options...,
+            )
+        end
         return nothing
     else
         throw(
