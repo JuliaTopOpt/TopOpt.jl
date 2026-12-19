@@ -531,8 +531,30 @@ the file on rank 0; in this serial tutorial they write temporary files:
 ```{julia}
 #| output: true
 mktempdir() do tmpdir
-    dmda_vtk = save_mesh(joinpath(tmpdir, "dmda_design"), dmda_prob, dmda_opt.density)
-    dmplex_vtk = save_mesh(joinpath(tmpdir, "dmplex_design"), dprob, dmplex_opt.density)
+    dmda_export = PETScExt.PETScDMDAProblem(
+        (4, 2), (1.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD
+    )
+    dmda_final = PETScExt.petsc_dmda_forward(
+        dmda_export;
+        penalty=1.0,
+        xmin=1e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-9),
+    )
+    dmda_vtk = save_mesh(
+        joinpath(tmpdir, "dmda_design"), dmda_export, dmda_final
+    )
+    PETSc.destroy!(dmda_export)
+    heat_final = PETScExt.petsc_dmplex_forward(
+        heat_multi_dprob;
+        density=heat_multi_dprob.density,
+        penalty=3.0,
+        xmin=1e-3,
+        load_weights=[0.7, 0.3],
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-9),
+    )
+    dmplex_vtk = save_mesh(
+        joinpath(tmpdir, "dmplex_heat_design"), heat_multi_dprob, heat_final
+    )
     println("DMDA VTK file: ", basename.(dmda_vtk))
     println("DMPlex VTK file: ", basename.(dmplex_vtk))
 end

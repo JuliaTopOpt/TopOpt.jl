@@ -784,6 +784,34 @@ function _dmda_compliance_sensitivity!(
     return local_obj, grad
 end
 
+function _dmda_owned_nodes(prob::PETScDMDAProblem{T,D,P}) where {T,D,P}
+    own = PETSc.corners(prob.dm)
+    owned = NTuple{D,Int}[]
+    if all(d -> own.lower[d] <= own.upper[d], 1:D)
+        ranges = ntuple(d -> own.lower[d]:own.upper[d], Val(D))
+        for node in CartesianIndices(ranges)
+            push!(owned, ntuple(d -> Int(node[d]), Val(D)))
+        end
+    end
+    return owned
+end
+
+function _dmda_local_solution(prob::PETScDMDAProblem{T,D,P}, u, u_local) where {T,D,P}
+    PETSc.global_to_local!(u_local, prob.dm, u)
+    ndof = prob.dofs_per_node
+    owned = _dmda_owned_nodes(prob)
+    values = Vector{T}(undef, ndof * length(owned))
+    pos = 0
+    PETSc.with_local_array!(u_local; read=true) do uarr
+        u_ghost = PETSc.reshape_local_array(uarr, prob.dm, ndof)
+        for node in owned, comp in 1:ndof
+            pos += 1
+            values[pos] = u_ghost[comp, node...]
+        end
+    end
+    return values
+end
+
 function _dmda_heat_objective(
     prob::PETScDMDAProblem{T,D,P}, u_local, case_index::Int
 ) where {T,D,P}
@@ -895,6 +923,9 @@ function _dmda_forward(
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
     load_weights=nothing,
 ) where {T,D,P}
+    prob.active || throw(
+        ArgumentError("PETScDMDAProblem has been destroyed; rebuild it before solving.")
+    )
     weights = _petsc_load_weights(T, length(prob.load_cases), load_weights)
     inhomogeneous = _dmda_has_inhomogeneous(prob)
     A = PETSc.PetscMat(prob.dm)
@@ -902,7 +933,7 @@ function _dmda_forward(
         _dmda_build_rhs(prob, c; density, penalty, xmin) for c in eachindex(prob.load_cases)
     ]
     u = similar(b_cases[1])
-    u_local = nothing
+    u_local = PETSc.local_vec(prob.dm)
     adjoint_rhs = nothing
     adjoint_solution = nothing
     adjoint_local = nothing
@@ -911,7 +942,6 @@ function _dmda_forward(
         _dmda_assemble_matrix!(prob, A; density, penalty, xmin)
         ksp = PETSc.KSP(A; ksp_opts...)
         if inhomogeneous
-            u_local = PETSc.local_vec(prob.dm)
             adjoint_rhs = similar(b_cases[1])
             adjoint_solution = similar(b_cases[1])
             adjoint_local = PETSc.local_vec(prob.dm)
@@ -919,6 +949,7 @@ function _dmda_forward(
         local_obj = zero(T)
         local_cases = zeros(T, length(b_cases))
         grad = zeros(T, length(prob.density))
+        solutions = Vector{Vector{T}}()
         for (c, b) in enumerate(b_cases)
             case_obj, case_grad = _dmda_case_sensitivity!(
                 prob,
@@ -938,6 +969,7 @@ function _dmda_forward(
             local_cases[c] = case_obj
             local_obj += weights[c] * case_obj
             grad .+= weights[c] .* case_grad
+            push!(solutions, _dmda_local_solution(prob, u, u_local))
         end
         g_obj = MPI.Allreduce(local_obj, +, prob.comm)
         g_cases = [MPI.Allreduce(value, +, prob.comm) for value in local_cases]
@@ -948,12 +980,14 @@ function _dmda_forward(
             gradient=grad,
             volume_fraction=g_vol,
             load_weights=weights,
+            solution=solutions[1],
+            solutions=solutions,
         )
     finally
         adjoint_local === nothing || PETSc.destroy!(adjoint_local)
         adjoint_solution === nothing || PETSc.destroy!(adjoint_solution)
         adjoint_rhs === nothing || PETSc.destroy!(adjoint_rhs)
-        u_local === nothing || PETSc.destroy!(u_local)
+        PETSc.destroy!(u_local)
         PETSc.destroy!(u)
         ksp === nothing || PETSc.destroy!(ksp)
         for b in b_cases
@@ -1040,6 +1074,8 @@ function PETScDMDAFilter(
     rmin::Real,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10),
 ) where {T,D,P}
+    prob.active ||
+        throw(ArgumentError("PETScDMDAProblem has been destroyed; cannot build a filter."))
     rmin_t = convert(T, rmin)
     rmin_t > zero(T) ||
         throw(ArgumentError("PETScDMDAFilter: rmin must be positive, got $rmin."))
@@ -1356,6 +1392,9 @@ function petsc_dmda_optimize!(
     load_weights=nothing,
     constraints=(),
 ) where {T,D,P}
+    prob.active || throw(
+        ArgumentError("PETScDMDAProblem has been destroyed; rebuild it before optimizing."),
+    )
     total_cells = prod(prob.nels)
     vf = convert(T, volume_fraction)
     (isfinite(vf) && zero(T) < vf <= one(T)) || throw(

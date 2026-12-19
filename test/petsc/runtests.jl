@@ -1090,6 +1090,20 @@ end
             joinpath(tmpdir, "dmda_result"), dmda, (density=copy(dmda.density),)
         )
         rank == 0 && @test length(dmda_result_files) == 1
+        dmda_fwd = petsc_dmda_forward(dmda; density=dmda.density, penalty=1.0, xmin=1e-3)
+        @test length(dmda_fwd.solutions) == 1
+        @test length(dmda_fwd.solution) == length(dmda_fwd.solutions[1])
+        @test length(dmda_fwd.solution) % dmda.dofs_per_node == 0
+        dmda_field_files = save_mesh(joinpath(tmpdir, "dmda_field"), dmda, dmda_fwd)
+        if rank == 0
+            @test length(dmda_field_files) == 1
+            @test occursin("displacement", read(dmda_field_files[1], String))
+        else
+            @test isempty(dmda_field_files)
+        end
+        @test_throws DimensionMismatch save_mesh(
+            joinpath(tmpdir, "dmda_bad_field"), dmda, dmda.density; field=zeros(1)
+        )
         PETSc.destroy!(dmda)
 
         dmda3 = PETScDMDAProblem((2, 2, 2), (1.0, 1.0, 1.0), 1.0, 0.3; comm)
@@ -1117,8 +1131,41 @@ end
             joinpath(tmpdir, "dmplex_result"), dprob, (local_density=dprob.density,)
         )
         rank == 0 && @test length(dplex_result_files) == 1
+        dplex_fwd = petsc_dmplex_forward(
+            dprob; density=dprob.density, penalty=1.0, xmin=1e-3
+        )
+        @test length(dplex_fwd.solutions) == 1
+        @test length(dplex_fwd.solution) > 0
+        dplex_field_files = save_mesh(joinpath(tmpdir, "dmplex_field"), dprob, dplex_fwd)
+        if rank == 0
+            @test length(dplex_field_files) == 1
+            @test occursin("displacement", read(dplex_field_files[1], String))
+        else
+            @test isempty(dplex_field_files)
+        end
         PETSc.destroy!(dprob)
         @test_throws ArgumentError save_mesh(joinpath(tmpdir, "dmplex_dead"), dprob)
+
+        heat_problem = HeatConductionProblem(
+            (4, 2), (1.0, 1.0), 1.0; Tleft=100.0, Tright=0.0, cload=Dict(8 => 1.0)
+        )
+        heat_dprob = PETScDMPlexProblem(heat_problem; comm)
+        fill!(heat_dprob.density, 0.7)
+        heat_dplex_fwd = petsc_dmplex_forward(
+            heat_dprob; density=heat_dprob.density, penalty=3.0, xmin=1e-3
+        )
+        @test length(heat_dplex_fwd.solution) ==
+            length(PETScExt._dmplex_owned_node_ids(heat_dprob))
+        heat_field_files = save_mesh(
+            joinpath(tmpdir, "dmplex_heat_field"), heat_dprob, heat_dplex_fwd
+        )
+        if rank == 0
+            @test length(heat_field_files) == 1
+            @test occursin("temperature", read(heat_field_files[1], String))
+        else
+            @test isempty(heat_field_files)
+        end
+        PETSc.destroy!(heat_dprob)
     finally
         MPI.Barrier(comm)
         if rank == 0

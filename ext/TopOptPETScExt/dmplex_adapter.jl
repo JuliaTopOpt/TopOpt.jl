@@ -615,6 +615,36 @@ function _dmplex_compliance_sensitivity!(
     return local_obj, grad
 end
 
+function _dmplex_owned_node_ids(prob::PETScDMPlexProblem)
+    ids = Int[]
+    for (i, node) in enumerate(prob.local_vertex_nodes)
+        prob.local_vertex_owned[i] && push!(ids, node)
+    end
+    return ids
+end
+
+function _dmplex_local_solution(prob::PETScDMPlexProblem{T,D}, u_local) where {T,D}
+    metadata = prob.elementinfo.metadata
+    ndof_node = size(metadata.node_dofs, 1)
+    owned = _dmplex_owned_node_ids(prob)
+    values = Vector{T}(undef, ndof_node * length(owned))
+    pos = 0
+    PETSc.with_local_array!(u_local; read=true) do uarr
+        for node in owned, comp in 1:ndof_node
+            sdof = Int(metadata.node_dofs[comp, node])
+            lidx = prob.serial_to_local[sdof]
+            lidx >= 0 || throw(
+                ArgumentError(
+                    "Serial DOF $sdof of node $node is not mapped to the DMPlex local section.",
+                ),
+            )
+            pos += 1
+            values[pos] = uarr[lidx + 1]
+        end
+    end
+    return values
+end
+
 function _dmplex_heat_objective(
     prob::PETScDMPlexProblem{T,D}, u_local, case_index::Int
 ) where {T,D}
@@ -833,6 +863,7 @@ function _dmplex_forward(
         local_obj = zero(T)
         local_cases = zeros(T, ncases)
         grad = zeros(T, length(prob.density))
+        solutions = Vector{Vector{T}}()
         for (c, b) in enumerate(b_cases)
             case_obj, case_grad = _dmplex_case_sensitivity!(
                 prob,
@@ -852,6 +883,7 @@ function _dmplex_forward(
             local_cases[c] = case_obj
             local_obj += weights[c] * case_obj
             grad .+= weights[c] .* case_grad
+            push!(solutions, _dmplex_local_solution(prob, u_local))
         end
         g_obj = MPI.Allreduce(local_obj, +, prob.comm)
         g_cases = [MPI.Allreduce(value, +, prob.comm) for value in local_cases]
@@ -862,6 +894,8 @@ function _dmplex_forward(
             gradient=grad,
             volume_fraction=g_vol,
             load_weights=weights,
+            solution=solutions[1],
+            solutions=solutions,
         )
     finally
         adjoint_local === nothing || PETSc.destroy!(adjoint_local)

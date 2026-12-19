@@ -330,6 +330,8 @@ result.compliance_by_case
 result.gradient              # local owned-cell sensitivities
 result.volume_fraction
 result.load_weights
+result.solution              # local owned-node solution for the first load case
+result.solutions             # one local owned-node solution per load case
 ```
 
 `petsc_dmda_cantilever(nels, sizes, E, nu; density, penalty, xmin, force,
@@ -459,6 +461,8 @@ result.compliance_by_case      # one compliance per load case
 result.gradient                # local owned-cell sensitivities
 result.volume_fraction
 result.load_weights
+result.solution                # local owned-node solution for the first load case
+result.solutions               # one local owned-node solution per load case
 PETSc.destroy!(dprob)
 ```
 
@@ -680,14 +684,30 @@ save_mesh("dmda_design", dmda_prob, dmda_result)       # result.density or a loc
 save_mesh("dmplex_design", dprob, dplex_result.density)
 ```
 
-For `PETScDMDAProblem`, the extension writes the structured grid directly. For
-`PETScDMPlexProblem`, it gathers local densities into the original Ferrite cell
-order and delegates to TopOpt's `save_mesh` on the underlying problem. The input
-density vector is always local to each rank (the default is the problem's
-current local density). `save_mesh` is collective on the problem communicator;
-it returns the written file path list on rank 0 and an empty `String[]` on
-other ranks. Only density export is currently supported; temperature or
-displacement field export is not yet exposed.
+Forward results contain local owned-node `solution`/`solutions` vectors. Passing
+a forward result to `save_mesh` automatically includes its first load-case
+solution as VTK point data (`temperature` for heat, `displacement` for
+elasticity). You can also pass a local nodal vector explicitly with `field` and
+override the point-data name with `field_name`:
+
+```julia
+save_mesh("dmda_design", dmda_prob, dmda_forward)      # density + displacement
+save_mesh("heat_design", heat_dprob, heat_forward)     # density + temperature
+save_mesh(
+    "custom_field",
+    dprob,
+    forward_result;
+    field=forward_result.solutions[2],
+    field_name="temperature_case2",
+)
+```
+
+The input density and field vectors are always local to each rank (defaults are
+the problem's current local density and the forward result's first solution).
+`save_mesh` is collective on the problem communicator; it returns the written
+file path list on rank 0 and an empty `String[]` on other ranks. Structural
+displacements are written as 3-component point vectors (a zero z component for
+2D).
 
 ## Lifecycle, errors, and troubleshooting
 
@@ -752,5 +772,5 @@ This extension is a proof of concept built incrementally:
   weighted compliance, a cell-graph filter, and OC with global and disjoint
   regional volume constraints. Element setup is duplicated per rank.
 - Multiphysics field splits, nonlinear/transient (`SNES`/`TS`) physics
-  adapters, GPU/device arrays, distributed VTK/HDF5 field checkpointing, and a
-  TAO optimization backend are future milestones.
+  adapters, GPU/device arrays, parallel HDF5 checkpointing, and a TAO
+  optimization backend are future milestones.
