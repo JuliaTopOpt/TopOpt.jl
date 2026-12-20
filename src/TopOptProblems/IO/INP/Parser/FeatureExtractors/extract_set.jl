@@ -8,6 +8,37 @@ with element indices shifted by `offset` (1-based conversion). Without
 `generate`, plain indices and named references to previously defined sets are
 collected.
 """
+function _parse_set_line!(
+    sets::Dict{String,TV}, setname::AbstractString, line::AbstractString, ::Type{TI}, offset
+) where {TI,TV<:AbstractVector{TI}}
+    fields = filter(f -> !isempty(f), _split_fields(line))
+    isempty(fields) && return nothing
+    for field in fields
+        if occursin(r"^[-+]?\d+$", field)
+            value = parse(TI, field) - offset
+            value > zero(TI) || throw(
+                ArgumentError(
+                    "Set $(repr(setname)) contains non-positive index $value after offset conversion.",
+                ),
+            )
+            push!(sets[setname], value)
+        else
+            subsetname = field
+            if haskey(sets, subsetname)
+                append!(sets[setname], sets[subsetname])
+            else
+                throw(
+                    ArgumentError(
+                        "INP set \"$subsetname\" references a set that has not " *
+                        "been defined yet (forward references are not supported).",
+                    ),
+                )
+            end
+        end
+    end
+    return nothing
+end
+
 function extract_set!(
     sets::Dict{String,TV}, setname::AbstractString, file, offset=0; generated::Bool=false
 ) where {TI,TV<:AbstractVector{TI}}
@@ -49,32 +80,7 @@ function extract_set!(
     end
 
     nextline = consume_section(file) do line
-        fields = filter(f -> !isempty(f), _split_fields(line))
-        isempty(fields) && return nothing
-        for field in fields
-            if occursin(r"^[-+]?\d+$", field)
-                value = parse(TI, field) - offset
-                value > zero(TI) || throw(
-                    ArgumentError(
-                        "Set $(repr(setname)) contains non-positive index $value after offset conversion.",
-                    ),
-                )
-                push!(sets[setname], value)
-            else
-                subsetname = field
-                if haskey(sets, subsetname)
-                    append!(sets[setname], sets[subsetname])
-                else
-                    throw(
-                        ArgumentError(
-                            "INP set \"$subsetname\" references a set that has not " *
-                            "been defined yet (forward references are not supported).",
-                        ),
-                    )
-                end
-            end
-        end
-        return nothing
+        return _parse_set_line!(sets, setname, line, TI, offset)
     end
     return nextline
 end
