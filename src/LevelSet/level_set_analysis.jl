@@ -34,7 +34,7 @@ function _level_set_B_matrices(problem::StiffnessTopOptProblem)
             "level_set sensitivity analysis only supports 2D problems, got $dim."
         ),
     )
-    T = TopOptProblems.floattype(problem)
+    T = TopOptProblems.floattype(problem)::Type
     rect_grid = _require_rect_grid(problem)
     sx = T(rect_grid.sizes[1])
     sy = T(rect_grid.sizes[2])
