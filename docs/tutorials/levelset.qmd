@@ -22,6 +22,12 @@ A 3D level-set compliance solver
 ([`compliance_minimization_3d`](../reference/OpenLSTO.html)) with
 marching-cubes boundary discretization is also available.
 
+For level-set optimization as a design representation on shared TopOpt
+problems (with density-based methods, domain masks, canonical
+`ElasticityProblem` construction, and shared-FEA 2D/3D drivers compared with
+this faithful translation), see the [Level-Set as a Design
+Representation](levelset_representations.html) tutorial.
+
 [← Back to tutorials](index.html)
 
 ## Setup

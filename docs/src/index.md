@@ -54,10 +54,12 @@ algorithms drive the optimization. Every feature links to its reference page.
 ### Optimization domains
 
 - **Continuum structural** (2D/3D linear elasticity): canonical
-  `ElasticityProblem` construction with arbitrary supports/loads, plus the
-  `PointLoadCantilever`, `HalfMBB`, `LBeam`, `TieBeam` presets and
-  arbitrary meshes imported from Abaqus/FreeCAD `.inp` files via
-  `InpStiffness` ([`TopOptProblems`](reference/TopOptProblems.md))
+  `ElasticityProblem` construction with arbitrary supports/loads and optional
+  domain masks, plane stress or plane strain constitutive laws, plus the
+  `PointLoadCantilever`, `HalfMBB`, `LBeam` (conforming `LGrid` or
+  full-rectangle masked domain), `TieBeam` presets and arbitrary meshes
+  imported from Abaqus/FreeCAD `.inp` files via `InpStiffness`
+  ([`TopOptProblems`](reference/TopOptProblems.md))
 - **Structural truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`,
   with stress and buckling constraints
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
@@ -73,13 +75,16 @@ algorithms drive the optimization. Every feature links to its reference page.
 ### Optimization methods
 
 - **Density-based**: SIMP and RAMP, with continuation
-- **BESO** and **GESO** evolutionary algorithms ([`Algorithms`](reference/Algorithms.md))
+- **BESO** and **GESO** evolutionary algorithms, including optional
+  element-density design representations and excluded-domain masks
+  ([`Algorithms`](reference/Algorithms.md))
 - **TOBS**: binary topology optimization via sequential integer programming
 - **Level-set**: `LevelSetRepresentation` as a differentiable design
   representation on shared problems, plus the faithful OpenLSTO translation
   and shared-FEA reference drivers with hole nucleation, stress minimization,
   and marching-cubes geometry
-  ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md))
+  ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md),
+  [theory](levelset_theory.md))
 - Gradient-based optimization through
   [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl): MMA, Ipopt,
   NLopt, augmented Lagrangian, nonlinear SDP (buckling), and Juniper
@@ -93,7 +98,8 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 - **Objectives**: `ComplianceFun`, `ThermalComplianceFun`, `VolumeFun`,
   `MeanComplianceFun`, `BlockComplianceFun`
 - **Responses**: `DisplacementFun`, `TemperatureFun`, `StressTensorFun`,
-  `von_mises_stress_function`, `epsilon_relaxed`, `TrussStressFun`
+  `von_mises_stress_function`, `StressPNormFun`, `epsilon_relaxed`,
+  `TrussStressFun`
 - **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`,
   `ContinuumElementKσFun`
 - **Parametrization**: `AbstractDesignRepresentation`,
@@ -105,8 +111,8 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 
 - `DensityFilterFun`, `SensFilterFun`, `ProjectedDensityFilterFun`
   ([`CheqFilters`](reference/CheqFilters.md))
-- Power, rational and hyperbolic-sine penalties, and Heaviside/sigmoid
-  projections ([`Utilities`](reference/Utilities.md))
+- Power, rational, hyperbolic-sine, and linear penalties, and
+  Heaviside/sigmoid projections ([`Utilities`](reference/Utilities.md))
 
 ### Linear system solvers
 
@@ -177,4 +183,6 @@ The [Tutorials](tutorials/index.md) walk through complete, commented examples
 — compliance and volume minimization, stress-constrained and
 buckling-constrained optimization, heat sinks, multi-material
 parametrization, trusses, and level-set optimization. The
-sidebar lists the full API reference, grouped by module.
+[Level-set theory](levelset_theory.md) page explains how the Hamilton–Jacobi
+OpenLSTO formulation relates to the differentiable design parameterization.
+The sidebar lists the full API reference, grouped by module.

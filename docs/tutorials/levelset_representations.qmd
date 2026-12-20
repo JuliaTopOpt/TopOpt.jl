@@ -1,0 +1,359 @@
+---
+title: "Level-Set as a Design Representation"
+toc: true
+---
+
+## Description
+
+`TopOpt.LevelSet` treats level-set topology optimization as a **design
+representation** on the same structural problems, FEA solvers, objective and
+constraint functions, and optimizers used by density-based methods. Both
+representations map design variables to element densities (`PseudoDensities`):
+
+- `DensityRepresentation(problem)` — element densities are the design
+  variables directly, with optional domain masking.
+- `LevelSetRepresentation(problem; bandwidth)` — nodal signed-distance values
+  are the design variables and are mapped differentiably to element area
+  fractions.
+
+This tutorial also demonstrates the canonical `ElasticityProblem` problem
+definition, plane stress/strain, both ways of defining the `LBeam` domain,
+representation-aware BESO/GESO, and the shared-FEA 2D/3D level-set drivers
+compared against the faithful `TopOpt.OpenLSTO` translation.
+
+The theory behind the two level-set formulations — Hamilton–Jacobi boundary
+evolution in OpenLSTO and the differentiable nodal design parameterization —
+and how they relate in the sharp-interface limit is described in the
+[Level-set theory](../levelset_theory.html) page.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt, LinearAlgebra
+
+const LS = TopOpt.LevelSet
+const OL = TopOpt.OpenLSTO
+```
+
+## Canonical problem definition
+
+The canonical way to define a linear-elasticity problem is
+`ElasticityProblem(grid, E, ν; supports, loads, planestress)`. Supports are
+`(predicate, components)` pairs and loads are `(coordinate, force)` pairs.
+
+```{julia}
+problem = ElasticityProblem(
+    RectilinearGrid((40, 20), (1.0, 1.0)),
+    1.0,
+    0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((40.0, 10.0), (0.0, -0.5))],
+    planestress = true,
+)
+println("plane stress: ", getplanestress(problem))
+println("excluded-domain mask: ", getdomainmask(problem))
+```
+
+`planestress=false` selects plane strain; the plane-stress keyword is also
+available on `PointLoadCantilever`, `HalfMBB`, `LBeam`, and `TieBeam`.
+
+## Two design representations on one problem
+
+Both representations compose with the same `FEASolver`, `ComplianceFun`, and
+`VolumeFun`. `LinearPenaltyFun` is the linear material law (`ρ -> ρ`) used with
+area-fraction densities.
+
+```{julia}
+rep_density = DensityRepresentation(problem)
+rep_levelset = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+
+solver = FEASolver(
+    DirectSolver, problem; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
+)
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+
+x_density = fill(0.5, design_dimension(rep_density))
+sd = LS.initial_signed_distance(40, 20, [(10, 8, 3.0), (28, 10, 3.0)])
+
+println(
+    "density representation: compliance=",
+    round(comp(rep_density(x_density)); digits=4),
+    ", volume=",
+    round(vol(rep_density(x_density)); digits=4),
+)
+println(
+    "level-set representation: compliance=",
+    round(comp(rep_levelset(sd)); digits=4),
+    ", volume=",
+    round(vol(rep_levelset(sd)); digits=4),
+)
+```
+
+The standard drivers select the representation internally and share the same
+Nonconvex/MMA optimization loop:
+
+```{julia}
+#| output: false
+res_density = LS.ersatz_compliance_minimization(problem; maxiter=5, verbose=false)
+res_levelset = LS.level_set_compliance_minimization(
+    problem; holes=[(10, 8, 3.0), (28, 10, 3.0)], maxiter=5, verbose=false
+)
+```
+
+```{julia}
+println(
+    "element-density compliance: obj=",
+    round(res_density.objective; digits=4),
+    ", volume=",
+    round(res_density.volume; digits=4),
+)
+println(
+    "level-set compliance: obj=",
+    round(res_levelset.objective; digits=4),
+    ", volume=",
+    round(res_levelset.volume; digits=4),
+)
+```
+
+## L-beam domain masks and stress minimization
+
+`LBeam(mesh=:rectangle)` defines the L shape on a full rectangular grid and
+marks the missing corner in `getdomainmask(problem)`. The mask is respected by
+both representations and by `VolumeFun`.
+
+```{julia}
+#| output: false
+lbeam = LBeam(
+    Float64;
+    length=12,
+    height=12,
+    upperslab=5,
+    lowerslab=5,
+    force=1.0,
+    planestress=true,
+    mesh=:rectangle,
+)
+stress_density = LS.ersatz_stress_minimization(lbeam; maxiter=3, verbose=false)
+stress_levelset = LS.level_set_stress_minimization(
+    lbeam; holes=[(9, 3, 1.5)], maxiter=3, verbose=false
+)
+```
+
+```{julia}
+mask = getdomainmask(lbeam)
+println("active L-beam cells: ", count(mask), " / ", length(mask))
+println(
+    "element-density stress: obj=",
+    round(stress_density.objective; digits=4),
+    ", volume=",
+    round(stress_density.volume; digits=4),
+)
+println(
+    "level-set stress: obj=",
+    round(stress_levelset.objective; digits=4),
+    ", volume=",
+    round(stress_levelset.volume; digits=4),
+)
+```
+
+Both drivers use `StressPNormFun` for the p-norm of the von Mises stress and
+`VolumeFun` normalized over the active domain. The same function composes
+directly with any representation and optimizer, for example:
+
+```{julia}
+#| output: false
+stress_solver = FEASolver(
+    DirectSolver, lbeam; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
+)
+stress_objective = StressPNormFun(
+    stress_solver; p=6.0, weight_exponent=1.0, area_threshold=0.1
+)
+density_representation = DensityRepresentation(lbeam)
+x_design = fill(0.5, design_dimension(density_representation))
+pnorm_stress = stress_objective(density_representation(x_design))
+```
+
+```{julia}
+println("direct p-norm stress objective: ", round(pnorm_stress; digits=4))
+```
+
+## BESO and GESO with representations and masks
+
+BESO and GESO accept an optional `representation` keyword (default
+`DensityRepresentation(problem)`) and treat excluded domain cells as fixed
+void.
+
+```{julia}
+#| output: false
+small_grid = RectilinearGrid((8, 4), (1.0, 1.0))
+small_mask = trues(8 * 4)
+for e in eachindex(small_mask)
+    ix = (e - 1) % 8
+    iy = (e - 1) ÷ 8
+    if ix >= 6 && iy >= 2
+        small_mask[e] = false
+    end
+end
+small_problem = ElasticityProblem(
+    small_grid,
+    1.0,
+    0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((8.0, 2.0), (0.0, -1.0))],
+    domain_mask = small_mask,
+    planestress = true,
+)
+small_solver = FEASolver(
+    DirectSolver, small_problem; xmin=1e-3, penalty=PowerPenaltyFun(1.0)
+)
+small_comp = ComplianceFun(small_solver)
+small_vol = VolumeFun(small_solver)
+small_filter = DensityFilterFun(small_solver; rmin=1.5)
+beso = BESO(small_comp, small_vol, 0.5, small_filter; maxiter=2, tol=0.1, p=1.0)
+bres = beso(fill(0.5, getncells(small_problem)))
+geso = GESO(small_comp, small_vol, 0.5, small_filter; maxiter=2, tol=0.1, p=1.0)
+gres = geso(fill(0.5, getncells(small_problem)); seed=1)
+```
+
+```{julia}
+println("BESO masked cells void: ", all(iszero, bres.topology[.!small_mask]))
+println("GESO masked cells void: ", all(iszero, gres.topology[.!small_mask]))
+```
+
+## Shared-FEA level-set drivers compared with OpenLSTO
+
+The faithful translation in `TopOpt.OpenLSTO` remains available for
+verification. The `TopOpt.LevelSet` shared-FEA drivers accept the canonical
+problem object while reusing OpenLSTO's level-set geometry and evolution
+primitives. The compliance driver also supports optional hole nucleation
+(`hole_nucleation=true`), which adds holes when the volume constraint is far
+from being met; the faithful [OpenLSTO tutorial](levelset.html) demonstrates
+that workflow in detail.
+
+```{julia}
+#| output: false
+holes = [
+    OL.LevelSetHole(8, 4, 2), OL.LevelSetHole(16, 4, 2), OL.LevelSetHole(24, 4, 2),
+    OL.LevelSetHole(12, 8, 2), OL.LevelSetHole(20, 8, 2), OL.LevelSetHole(28, 8, 2),
+    OL.LevelSetHole(8, 12, 2), OL.LevelSetHole(16, 12, 2), OL.LevelSetHole(24, 12, 2),
+]
+old_2d = OL.compliance_minimization(;
+    nelx=40, nely=20, holes=holes, max_iterations=5, verbose=false
+)
+new_2d = LS.compliance_minimization(
+    problem; holes=holes, max_iterations=5, verbose=false
+)
+```
+
+```{julia}
+println(
+    "2D compliance: new=",
+    round(new_2d.objectives[end]; digits=4),
+    ", OpenLSTO=",
+    round(old_2d.objectives[end]; digits=4),
+)
+```
+
+With `hole_nucleation=true`, the shared-FEA driver can add holes when the
+volume constraint is far from being met:
+
+```{julia}
+#| output: false
+nucleated = LS.compliance_minimization(
+    problem;
+    holes=holes,
+    hole_nucleation=true,
+    max_iterations=8,
+    verbose=false,
+)
+```
+
+```{julia}
+println(
+    "hole nucleation compliance: ",
+    round(nucleated.objectives[end]; digits=4),
+)
+```
+
+For the L-beam stress benchmark, the shared-FEA stress driver uses the same
+problem setup as OpenLSTO and the shared `LevelSetSensitivityAnalysis3D` /
+`LevelSetSensitivityAnalysis` adjoint machinery.
+
+```{julia}
+#| output: false
+function openlsto_lbeam_problem(; nelx=20, nely=20, node_force=1.5)
+    grid = RectilinearGrid((nelx, nely), (1.0, 1.0))
+    load_y = round(Int, nely * 2 / 5)
+    return ElasticityProblem(
+        grid,
+        1.0,
+        0.3;
+        supports = [(x -> abs(x[2] - nely) <= 1e-9, 1:2)],
+        loads = [
+            ((Float64(nelx - 1), Float64(load_y)), (0.0, -node_force)),
+            ((Float64(nelx), Float64(load_y)), (0.0, -node_force)),
+        ],
+        planestress = true,
+    )
+end
+holes20 = [
+    OL.LevelSetHole(4, 4, 2), OL.LevelSetHole(4, 10, 2),
+    OL.LevelSetHole(4, 16, 2), OL.LevelSetHole(10, 4, 2),
+    OL.LevelSetHole(16, 4, 2),
+]
+old_stress = OL.stress_minimization(;
+    nelx=20, nely=20, holes=holes20, max_iterations=3, verbose=false
+)
+new_stress = LS.stress_minimization(
+    openlsto_lbeam_problem(); holes=holes20, max_iterations=3, verbose=false
+)
+```
+
+```{julia}
+println(
+    "stress: new=",
+    round(new_stress.objectives[end]; digits=4),
+    ", OpenLSTO=",
+    round(old_stress.objectives[end]; digits=4),
+)
+```
+
+The same shared-FEA approach covers 3D compliance minimization:
+
+```{julia}
+#| output: false
+function openlsto_cantilever_3d(; nelx=8, nely=4, nelz=4)
+    grid = RectilinearGrid((nelx, nely, nelz), (1.0, 1.0, 1.0))
+    loads = [
+        ((Float64(nelx), Float64(y), 0.0), (0.0, 0.0, -1.0)) for y in 0:nely
+    ]
+    return ElasticityProblem(
+        grid,
+        1.0,
+        0.3;
+        supports = [(x -> abs(x[1]) <= 1e-9, 1:3)],
+        loads = loads,
+        planestress = false,
+    )
+end
+old_3d = OL.compliance_minimization_3d(;
+    nelx=8, nely=4, nelz=4, max_iterations=2, verbose=false
+)
+new_3d = LS.compliance_minimization_3d(
+    openlsto_cantilever_3d(); max_iterations=2, verbose=false
+)
+```
+
+```{julia}
+println(
+    "3D compliance: new=",
+    round(new_3d.compliances[end]; digits=4),
+    ", OpenLSTO=",
+    round(old_3d.compliances[end]; digits=4),
+)
+```
+
+See the [faithful OpenLSTO tutorial](levelset.html) for the self-contained
+translation, hole nucleation, STL/VTK export, and visualization workflows.

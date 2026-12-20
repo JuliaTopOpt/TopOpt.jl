@@ -7,6 +7,14 @@ compliance-minimization workflow (with optional hole nucleation) and the 2D
 L-beam stress-minimization workflow, on its own mesh, fast marching, boundary
 discretization, and finite element solver.
 
+The faithful translation remains unchanged and is used as a reference. The
+[`TopOpt.LevelSet`](LevelSet.md) sub-module provides the same level-set
+workflows on TopOpt's shared problems and FEA solver, plus density-backed
+standard optimization drivers (`DensityRepresentation` and
+`LevelSetRepresentation`). See [Level-set theory](../levelset_theory.md) for
+how the Hamilton–Jacobi boundary method relates to the design
+parameterization.
+
 ```@meta
 CurrentModule = TopOpt.OpenLSTO
 ```

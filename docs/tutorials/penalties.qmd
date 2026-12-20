@@ -8,12 +8,17 @@ toc: true
 The SIMP penalty maps the design density `x` to the effective stiffness
 material used in the finite-element assembly. A steeper penalty suppresses
 intermediate ("gray") densities, but too steep a penalty makes the problem
-non-convex and hard to optimize. TopOpt.jl provides three penalty families:
+non-convex and hard to optimize. TopOpt.jl provides these material interpolation/penalty families:
 
 - `PowerPenaltyFun(p)` — the classic SIMP power law `x^p`.
 - `RationalPenaltyFun(p)` — `x / (1 + p(1 - x))`, smoother than the power law
   for the same exponent.
 - `SinhPenaltyFun(p)` — `sinh(p·x) / sinh(p)`, another smooth alternative.
+- `LinearPenaltyFun()` — the linear material law `x` with no penalization,
+  used for ersatz/area-fraction formulations such as the level-set design
+  representation. It has the same numerical behavior as `PowerPenaltyFun(1.0)`
+  but refuses `setpenalty!` so a linear material cannot silently become
+  nonlinear.
 
 Interpolation sharpness alone does not guarantee a binary optimized design,
 so we additionally demonstrate a **Heaviside projection** applied to the
@@ -51,6 +56,7 @@ curves = [
     ("power", PowerPenaltyFun(p)),
     ("rational", RationalPenaltyFun(p)),
     ("sinh", SinhPenaltyFun(p)),
+    ("linear", LinearPenaltyFun()),
     ("heaviside β=10", HeavisideProjectionFun(10.0)),
 ]
 for x in (0.1, 0.3, 0.5, 0.8, 1.0)

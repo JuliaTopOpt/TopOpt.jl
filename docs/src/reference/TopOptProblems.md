@@ -45,6 +45,31 @@ L-shaped domain, can be supplied with `domain_mask` and queried with
 `getdomainmask(problem)`. `getrectgrid(problem)` returns the underlying
 `RectilinearGrid` when the problem is defined on one.
 
+### Plane stress and plane strain
+
+All 2D continuum problem constructors accept `planestress::Bool` (default
+`false`, plane strain). `getplanestress(problem)` reports the selected law.
+Both share the same shear modulus `μ = E/(2(1 + ν))`; they differ in the Lamé
+constant `λ`:
+
+- plane strain: `λ = Eν / ((1 + ν)(1 - 2ν))`, with `σzz = λ(εxx + εyy) ≠ 0`
+  in the stress tensor;
+- plane stress: `λ = Eν / (1 - ν²)`, with `σzz = 0`; the same 3×3 von Mises
+  formula reduces to the plane-stress expression.
+
+```julia
+problem_ps = PointLoadCantilever(
+    (40, 20), (1.0, 1.0), 1.0, 0.3, 1.0; planestress=true
+)
+problem_pe = PointLoadCantilever((40, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
+getplanestress(problem_ps)   # true
+getplanestress(problem_pe)   # false
+```
+
+The constitutive choice is honored by stiffness assembly, `StressTensorFun`,
+buckling stiffness, and the level-set sensitivity analyses; `MultiLoad`
+forwards it to the underlying problem.
+
 ```@docs
 ElasticityProblem
 getrectgrid
