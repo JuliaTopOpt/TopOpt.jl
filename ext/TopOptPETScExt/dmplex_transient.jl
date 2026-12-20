@@ -112,8 +112,195 @@ function _dmplex_assemble_transient_jacobian!(
     return A
 end
 
+function _dmplex_prescribed_heat_value(
+    prob::PETScDMPlexProblem, prescribed_function, node::Int, comp::Int, t::T
+) where {T}
+    if prescribed_function === nothing
+        sdof = Int(prob.elementinfo.metadata.node_dofs[comp, node])
+        return convert(T, prob.prescribed_values[sdof])
+    end
+    value = prescribed_function(node, comp, t)
+    value isa Real || throw(
+        ArgumentError(
+            "prescribed_function must return a Real for node $node component $comp, got $(typeof(value)).",
+        ),
+    )
+    out = convert(T, value)
+    isfinite(out) ||
+        throw(ArgumentError("prescribed_function returned a non-finite value at time $t."))
+    return out
+end
+
+function _dmplex_prescribed_heat_derivative(
+    prob::PETScDMPlexProblem,
+    prescribed_function,
+    prescribed_derivative,
+    node::Int,
+    comp::Int,
+    t::T,
+    δ::T,
+) where {T}
+    prescribed_function === nothing && return zero(T)
+    if prescribed_derivative !== nothing
+        value = prescribed_derivative(node, comp, t)
+        value isa Real || throw(
+            ArgumentError(
+                "prescribed_derivative must return a Real for node $node component $comp, got $(typeof(value)).",
+            ),
+        )
+        out = convert(T, value)
+        isfinite(out) || throw(
+            ArgumentError("prescribed_derivative returned a non-finite value at time $t."),
+        )
+        return out
+    end
+    return (
+        _dmplex_prescribed_heat_value(prob, prescribed_function, node, comp, t + δ) -
+        _dmplex_prescribed_heat_value(prob, prescribed_function, node, comp, t - δ)
+    ) / (T(2) * δ)
+end
+
+function _dmplex_heat_bc_config(
+    prob::PETScDMPlexProblem{T,D}, capacity::T, prescribed_function, prescribed_derivative
+) where {T,D}
+    metadata = prob.elementinfo.metadata
+    ndof_node = size(metadata.node_dofs, 1)
+    full_ndofs = length(prob.serial_to_global)
+    sdof_node = zeros(Int, full_ndofs)
+    sdof_comp = zeros(Int, full_ndofs)
+    for node in 1:size(metadata.node_dofs, 2), comp in 1:ndof_node
+        sdof = Int(metadata.node_dofs[comp, node])
+        sdof_node[sdof] = node
+        sdof_comp[sdof] = comp
+    end
+    Me0 = _dmplex_scalar_mass_matrices(prob)
+    cell_K = Vector{Matrix{T}}(undef, length(prob.local_cell_ids))
+    cell_dofs = metadata.cell_dofs
+    for (k, cellid) in enumerate(prob.local_cell_ids)
+        Ke = TopOpt.TopOptProblems.rawmatrix(prob.elementinfo.Kes[cellid])
+        cell_K[k] = Matrix{T}(Ke isa Symmetric ? Ke.data : Ke)
+        size(cell_K[k]) == (length(cell_dofs[:, cellid]), length(cell_dofs[:, cellid])) ||
+            throw(
+                DimensionMismatch(
+                    "Cell stiffness size $(size(cell_K[k])) does not match cell dofs."
+                ),
+            )
+    end
+    fixed_entries = Tuple{Int,Int,Int,Int}[]
+    for (i, node) in enumerate(prob.local_vertex_nodes)
+        prob.local_vertex_owned[i] || continue
+        for comp in 1:ndof_node
+            sdof = Int(metadata.node_dofs[comp, node])
+            prob.fixed_mask[sdof] || continue
+            row = prob.serial_to_global[sdof]
+            lidx = prob.serial_to_local[sdof]
+            row >= 0 && lidx >= 0 ||
+                throw(ArgumentError("Missing PETSc mapping for fixed heat DOF $sdof."))
+            push!(fixed_entries, (row, lidx, node, comp))
+        end
+    end
+    return (;
+        Me0,
+        cell_K,
+        sdof_node,
+        sdof_comp,
+        fixed_entries,
+        capacity,
+        prescribed_function,
+        prescribed_derivative,
+    )
+end
+
+function _dmplex_apply_time_dependent_heat_bc!(
+    F,
+    prob::PETScDMPlexProblem{T,D},
+    x_local,
+    lift_local,
+    t::T,
+    density,
+    penalty::Real,
+    xmin::Real,
+    cfg,
+    δ::T,
+) where {T,D}
+    pc = prob.petsclib
+    PetscInt = PETSc.inttype(pc)
+    p = convert(T, penalty)
+    xm = convert(T, xmin)
+    cell_dofs = prob.elementinfo.metadata.cell_dofs
+    PETSc.with_local_array!(lift_local; read=false, write=true) do barr
+        return fill!(barr, zero(T))
+    end
+    for (k, cellid) in enumerate(prob.local_cell_ids)
+        sdofs = cell_dofs[:, cellid]
+        n = length(sdofs)
+        Ke = cfg.cell_K[k]
+        Me0 = cfg.Me0[k]
+        rho = convert(T, density[k])
+        px = xm + (one(T) - xm) * rho^p
+        for j in 1:n
+            dj = sdofs[j]
+            prob.fixed_mask[dj] || continue
+            node_j = cfg.sdof_node[dj]
+            comp_j = cfg.sdof_comp[dj]
+            g = _dmplex_prescribed_heat_value(
+                prob, cfg.prescribed_function, node_j, comp_j, t
+            )
+            gd = _dmplex_prescribed_heat_derivative(
+                prob,
+                cfg.prescribed_function,
+                cfg.prescribed_derivative,
+                node_j,
+                comp_j,
+                t,
+                δ,
+            )
+            (iszero(g) && iszero(gd)) && continue
+            for i in 1:n
+                di = sdofs[i]
+                prob.fixed_mask[di] && continue
+                value = px * (Ke[i, j] * g + cfg.capacity * Me0[i, j] * gd)
+                iszero(value) && continue
+                lidx = prob.serial_to_local[di]
+                lidx >= 0 ||
+                    throw(ArgumentError("Missing PETSc local index for heat lift DOF $di."))
+                PETSc.with_local_array!(lift_local; read=false, write=true) do barr
+                    barr[lidx + 1] += value
+                    return nothing
+                end
+            end
+        end
+    end
+    PETSc.local_to_global!(F, prob.dm, lift_local; mode=PETSc.ADD_VALUES)
+    PETSc.assemble!(F)
+    rows_fixed = PetscInt[]
+    vals_fixed = T[]
+    PETSc.with_local_array!(x_local; read=true, write=false) do xarr
+        for (row, lidx, node, comp) in cfg.fixed_entries
+            g = _dmplex_prescribed_heat_value(prob, cfg.prescribed_function, node, comp, t)
+            push!(rows_fixed, PetscInt(row))
+            push!(vals_fixed, convert(T, xarr[lidx + 1]) - g)
+        end
+    end
+    if !isempty(rows_fixed)
+        _DMPLEX_LIB.VecSetValues(
+            pc,
+            F,
+            PetscInt(length(rows_fixed)),
+            rows_fixed,
+            vals_fixed,
+            _DMPLEX_LIB.INSERT_VALUES,
+        )
+        PETSc.assemble!(F)
+    end
+    return F
+end
+
 function _dmplex_initialize_transient_field!(
-    prob::PETScDMPlexProblem{T,D}, initial_temperature::T
+    prob::PETScDMPlexProblem{T,D},
+    initial_temperature::T;
+    prescribed_function=nothing,
+    t0::T=zero(T),
 ) where {T,D}
     u = PETSc.global_vec(prob.dm)
     lvec = PETSc.local_vec(prob.dm)
@@ -123,16 +310,19 @@ function _dmplex_initialize_transient_field!(
         end
         metadata = prob.elementinfo.metadata
         ndof_node = size(metadata.node_dofs, 1)
-        for (i, node) in enumerate(prob.local_vertex_nodes)
-            for comp in 1:ndof_node
-                sdof = Int(metadata.node_dofs[comp, node])
-                prob.fixed_mask[sdof] || continue
-                lidx = prob.serial_to_local[sdof]
-                lidx >= 0 || continue
-                PETSc.with_local_array!(lvec; read=false, write=true) do arr
-                    return arr[lidx + 1] = prob.prescribed_values[sdof]
+        PETSc.with_local_array!(lvec; read=false, write=true) do arr
+            for (i, node) in enumerate(prob.local_vertex_nodes)
+                for comp in 1:ndof_node
+                    sdof = Int(metadata.node_dofs[comp, node])
+                    prob.fixed_mask[sdof] || continue
+                    lidx = prob.serial_to_local[sdof]
+                    lidx >= 0 || continue
+                    arr[lidx + 1] = _dmplex_prescribed_heat_value(
+                        prob, prescribed_function, node, comp, t0
+                    )
                 end
             end
+            return nothing
         end
         PETSc.local_to_global!(u, prob.dm, lvec; mode=PETSc.INSERT_VALUES)
         PETSc.assemble!(u)
@@ -150,12 +340,21 @@ end
         initial_temperature=0.0, load_case=1, density=prob.density,
         penalty=1.0, xmin=1e-3, ts_type=:beuler,
         ksp_opts=(ksp_type="preonly", pc_type="lu"),
-        start_time=0.0, initial_solution=nothing, monitor=nothing)
+        start_time=0.0, initial_solution=nothing, monitor=nothing,
+        adapt_type=:none, rtol=nothing, atol=nothing, dt_min=nothing,
+        dt_max=nothing, max_steps=nothing, prescribed_function=nothing,
+        prescribed_derivative=nothing, event_function=nothing,
+        event_nevents=1, event_direction=0, event_terminate=false,
+        event_postevent=nothing, event_tolerance=nothing)
 
 Solve transient heat conduction on a `PETScDMPlexProblem` with PETSc TS using
-backward Euler or Crank-Nicolson. Static Dirichlet values are represented by
-the assembled fixed-row equations. Returns local owned-vertex `solution` plus
-`final_time`, `dt`, `steps`, `snes_iterations`, `ksp_iterations`, and
+backward Euler or Crank-Nicolson. Static Dirichlet values are represented by the
+assembled fixed-row equations. `prescribed_function(node, comp, t)` supplies
+time-dependent Dirichlet values in Ferrite node-id/component layout, with
+optional `prescribed_derivative(node, comp, t)`; free rows receive the
+consistent stiffness and capacity lift terms. TS adaptivity, monitors, and TS
+events are supported. Returns local owned-vertex `solution` plus `final_time`,
+`dt`, `steps`, `rejected_steps`, `snes_iterations`, `ksp_iterations`, and
 `converged_reason`.
 """
 function petsc_dmplex_transient_heat(
@@ -173,6 +372,20 @@ function petsc_dmplex_transient_heat(
     start_time::Real=0.0,
     initial_solution=nothing,
     monitor=nothing,
+    adapt_type::Symbol=:none,
+    rtol::Union{Nothing,Real}=nothing,
+    atol::Union{Nothing,Real}=nothing,
+    dt_min::Union{Nothing,Real}=nothing,
+    dt_max::Union{Nothing,Real}=nothing,
+    max_steps::Union{Nothing,Integer}=nothing,
+    prescribed_function=nothing,
+    prescribed_derivative=nothing,
+    event_function=nothing,
+    event_nevents::Integer=1,
+    event_direction=0,
+    event_terminate::Bool=false,
+    event_postevent=nothing,
+    event_tolerance::Union{Nothing,Real}=nothing,
 ) where {T,D}
     prob.active ||
         throw(ArgumentError("PETScDMPlexProblem has been destroyed; rebuild it first."))
@@ -200,11 +413,52 @@ function petsc_dmplex_transient_heat(
         throw(ArgumentError("dt must be positive and finite."))
     isfinite(cap) && cap > zero(T) ||
         throw(ArgumentError("capacity must be positive and finite."))
+    adapt_type in (:none, :basic, :cfl, :dsp, :bdf, :grow, :trim, :size) ||
+        throw(ArgumentError("unsupported TS adapt_type $(repr(adapt_type))."))
+    for tol in (rtol, atol)
+        tol === nothing && continue
+        (isfinite(tol) && tol >= 0) ||
+            throw(ArgumentError("TS tolerances must be finite and nonnegative."))
+    end
+    dt_min === nothing ||
+        (isfinite(dt_min) && dt_min >= 0) ||
+        throw(ArgumentError("dt_min must be finite and nonnegative."))
+    dt_max === nothing ||
+        (isfinite(dt_max) && dt_max > 0) ||
+        throw(ArgumentError("dt_max must be finite and positive."))
+    monitor === nothing ||
+        monitor isa Function ||
+        throw(ArgumentError("monitor must be a function or nothing."))
+    event_function === nothing ||
+        event_function isa Function ||
+        throw(ArgumentError("event_function must be a function or nothing."))
+    event_postevent === nothing ||
+        event_postevent isa Function ||
+        throw(ArgumentError("event_postevent must be a function or nothing."))
+    event_nevents >= 1 || throw(ArgumentError("event_nevents must be positive."))
+    prescribed_function === nothing ||
+        prescribed_function isa Function ||
+        throw(ArgumentError("prescribed_function must be a function or nothing."))
+    if prescribed_derivative !== nothing
+        prescribed_function === nothing &&
+            throw(ArgumentError("prescribed_derivative requires prescribed_function."))
+        prescribed_derivative isa Function ||
+            throw(ArgumentError("prescribed_derivative must be a function or nothing."))
+    end
+    time_dep = prescribed_function !== nothing
     nsteps = round(Int, (tf - t0) / dtt)
     nsteps >= 1 ||
         throw(ArgumentError("(final_time - start_time)/dt must be at least one step."))
-    abs(T(nsteps) * dtt - (tf - t0)) <= T(1.0e-10) * max(one(T), abs(tf - t0)) ||
-        throw(ArgumentError("final_time - start_time must be an integer multiple of dt."))
+    step_cap = if adapt_type === :none
+        abs(T(nsteps) * dtt - (tf - t0)) <= T(1.0e-10) * max(one(T), abs(tf - t0)) ||
+            throw(
+                ArgumentError("final_time - start_time must be an integer multiple of dt."),
+            )
+        max_steps === nothing ? nsteps : Int(max_steps)
+    else
+        max_steps === nothing ? max(1000, 10 * nsteps) : Int(max_steps)
+    end
+    step_cap >= 1 || throw(ArgumentError("max_steps must be positive."))
     Me0 = _dmplex_scalar_mass_matrices(prob)
     Me_masked = _dmplex_mass_matrix_masks(prob, Me0)
     cell_dofs = prob.elementinfo.metadata.cell_dofs
@@ -217,10 +471,30 @@ function petsc_dmplex_transient_heat(
     u_local = nothing
     work = nothing
     ts = nothing
+    bc_cfg = nothing
+    x_bc_local = nothing
+    lift_local = nothing
+    bc_delta = sqrt(eps(T)) * max(one(T), abs(tf))
     try
-        load = _dmplex_build_rhs(prob; case_index=load_case, density, penalty, xmin)
+        if time_dep
+            bc_cfg = _dmplex_heat_bc_config(
+                prob, cap, prescribed_function, prescribed_derivative
+            )
+            x_bc_local = PETSc.local_vec(prob.dm)
+            lift_local = PETSc.local_vec(prob.dm)
+        end
+        load = _dmplex_build_rhs(
+            prob;
+            case_index=load_case,
+            density,
+            penalty,
+            xmin,
+            include_inhomogeneous=!time_dep,
+        )
         if initial_solution === nothing
-            u = _dmplex_initialize_transient_field!(prob, initial_t)
+            u = _dmplex_initialize_transient_field!(
+                prob, initial_t; prescribed_function, t0
+            )
         else
             u, u_local = _dmplex_solution_to_ghosted_vec(prob, initial_solution)
         end
@@ -233,11 +507,23 @@ function petsc_dmplex_transient_heat(
         ts = PETSc.TS(pc, prob.comm)
         PETSc.set_type!(ts, ts_type)
         PETSc.set_problem_type!(ts, PETSc.LibPETSc.TS_NONLINEAR)
+        PETSc.set_adapt_type!(ts, adapt_type)
+        if rtol !== nothing || atol !== nothing
+            PETSc.set_tolerances!(ts; atol, rtol)
+        end
+        if dt_min !== nothing || dt_max !== nothing
+            adapt = PETSc.LibPETSc.TSGetAdapt(pc, ts)
+            hmin = dt_min === nothing ? zero(T) : convert(T, dt_min)
+            hmax = dt_max === nothing ? convert(T, T(1.0e30)) : convert(T, dt_max)
+            PETSc.LibPETSc.TSAdaptSetStepLimits(pc, adapt, hmin, hmax)
+        end
         PETSc.set_time!(ts, t0)
         PETSc.set_timestep!(ts, dtt)
         PETSc.set_max_time!(ts, tf)
-        PETSc.set_max_steps!(ts, nsteps)
-        PETSc.set_exact_final_time!(ts, PETSc.LibPETSc.TS_EXACTFINALTIME_MATCHSTEP)
+        PETSc.set_max_steps!(ts, step_cap)
+        if adapt_type === :none
+            PETSc.set_exact_final_time!(ts, PETSc.LibPETSc.TS_EXACTFINALTIME_MATCHSTEP)
+        end
         if monitor !== nothing
             PETSc.set_monitor!(ts) do _ts_obj, step, t, uvec
                 vals = PETSc.with_local_array!(uvec; read=true, write=false) do arr
@@ -252,6 +538,21 @@ function petsc_dmplex_transient_heat(
             mul!(F, K, x)
             axpy!(one(T), work, F)
             axpy!(-one(T), load, F)
+            if time_dep
+                PETSc.global_to_local!(x_bc_local, prob.dm, x)
+                _dmplex_apply_time_dependent_heat_bc!(
+                    F,
+                    prob,
+                    x_bc_local,
+                    lift_local,
+                    convert(T, _t),
+                    density,
+                    penalty,
+                    xmin,
+                    bc_cfg,
+                    bc_delta,
+                )
+            end
             return 0
         end
         PETSc.set_ijacobian!(ts, J) do A, _P, _ts, _t, _x, _xdot, shift
@@ -268,6 +569,17 @@ function petsc_dmplex_transient_heat(
             )
             return 0
         end
+        if event_function !== nothing
+            petsc_ts_set_events!(
+                ts,
+                event_function;
+                nevents=event_nevents,
+                direction=event_direction,
+                terminate=event_terminate,
+                postevent=event_postevent,
+                tolerance=event_tolerance,
+            )
+        end
         PETSc.solve!(u, ts)
         PETSc.global_to_local!(u_local, prob.dm, u)
         solution = _dmplex_local_solution(prob, u_local)
@@ -282,8 +594,13 @@ function petsc_dmplex_transient_heat(
             converged_reason=PETSc.converged_reason(ts),
         )
     finally
-        ts === nothing || PETSc.destroy!(ts)
+        ts === nothing || begin
+            petsc_ts_clear_events!(ts)
+            PETSc.destroy!(ts)
+        end
         work === nothing || PETSc.destroy!(work)
+        lift_local === nothing || PETSc.destroy!(lift_local)
+        x_bc_local === nothing || PETSc.destroy!(x_bc_local)
         u_local === nothing || PETSc.destroy!(u_local)
         u === nothing || PETSc.destroy!(u)
         load === nothing || PETSc.destroy!(load)
@@ -305,6 +622,9 @@ mutable struct _PETScDMPlexHeatTSAdjointState{T}
     dpx_drho::Vector{T}
     Ke_masked::Vector{Matrix{T}}
     Me_masked::Vector{Matrix{T}}
+    bc_cfg::Any
+    bc_delta::T
+    current_t::T
     error::Any
 end
 
@@ -337,17 +657,32 @@ function _petsc_dmplex_tsadj_terms!(
     for i in eachindex(out)
         out[i] = Kv[i] + Mv[i]
     end
-    # Static inhomogeneous Dirichlet lift contributes to -load and is
-    # independent of the solution; include its density derivative on free rows.
+    # Dirichlet lift terms (stiffness and capacity) contribute to the density
+    # derivative of the free-row residual; fixed rows do not depend on density.
+    cfg = state.bc_cfg
     Ke0 = TopOpt.TopOptProblems.rawmatrix(prob.elementinfo.Kes[cellid])
     Ke_data = Ke0 isa Symmetric ? Ke0.data : Ke0
     for a in eachindex(sdofs)
         prob.fixed_mask[sdofs[a]] && continue
         for b in eachindex(sdofs)
-            prob.fixed_mask[sdofs[b]] || continue
-            v = prob.prescribed_values[sdofs[b]]
-            iszero(v) && continue
-            out[a] += Ke_data[a, b] * v
+            db = sdofs[b]
+            prob.fixed_mask[db] || continue
+            node_b = cfg.sdof_node[db]
+            comp_b = cfg.sdof_comp[db]
+            g = _dmplex_prescribed_heat_value(
+                prob, cfg.prescribed_function, node_b, comp_b, state.current_t
+            )
+            gd = _dmplex_prescribed_heat_derivative(
+                prob,
+                cfg.prescribed_function,
+                cfg.prescribed_derivative,
+                node_b,
+                comp_b,
+                state.current_t,
+                state.bc_delta,
+            )
+            (iszero(g) && iszero(gd)) && continue
+            out[a] += Ke_data[a, b] * g + cfg.capacity * cfg.Me0[k][a, b] * gd
         end
     end
     return out
@@ -426,7 +761,7 @@ end
 
 function _petsc_dmplex_heat_ijacobianp_callback(
     ::Ptr{Cvoid},
-    ::Cdouble,
+    time::Cdouble,
     u_ptr::Ptr{Cvoid},
     udot_ptr::Ptr{Cvoid},
     ::Cdouble,
@@ -435,6 +770,7 @@ function _petsc_dmplex_heat_ijacobianp_callback(
 )::Cint
     state = unsafe_pointer_to_objref(ctx_ptr)::_PETScDMPlexHeatTSAdjointState
     try
+        state.current_t = convert(typeof(state.current_t), time)
         uvec = PETSc.LibPETSc.PetscVec(state.pc, u_ptr; own=false)
         udotvec = PETSc.LibPETSc.PetscVec(state.pc, udot_ptr; own=false)
         PETSc.global_to_local!(state.u_local, state.prob.dm, uvec)
@@ -453,10 +789,11 @@ end
         penalty=1.0, xmin=1e-3, ksp_opts=...)
 
 Compute a terminal linear-functional transient heat sensitivity on a
-`PETScDMPlexProblem` using PETSc's native `TSAdjoint` with static Dirichlet
-values. `terminal_gradient` is either a local owned-node vector or a function
-of the final local solution. Returns `solution`, `objective`, `gradient`,
-`initial_gradient`, `steps`, and `times`.
+`PETScDMPlexProblem` using PETSc's native `TSAdjoint`. Static Dirichlet values
+and time-dependent `prescribed_function(node, comp, t)` (with optional
+`prescribed_derivative`) are supported. `terminal_gradient` is either a local
+owned-node vector or a function of the final local solution. Returns
+`solution`, `objective`, `gradient`, `initial_gradient`, `steps`, and `times`.
 """
 function petsc_dmplex_transient_heat_adjoint_ts(
     prob::PETScDMPlexProblem{T,D};
@@ -471,6 +808,8 @@ function petsc_dmplex_transient_heat_adjoint_ts(
     penalty::Real=1.0,
     xmin::Real=1.0e-3,
     ksp_opts=(; ksp_type="preonly", pc_type="lu"),
+    prescribed_function=nothing,
+    prescribed_derivative=nothing,
 ) where {T,D}
     prob.active ||
         throw(ArgumentError("PETScDMPlexProblem has been destroyed; rebuild it first."))
@@ -479,6 +818,16 @@ function petsc_dmplex_transient_heat_adjoint_ts(
             "petsc_dmplex_transient_heat_adjoint_ts requires a heat-transfer problem."
         ),
     )
+    prescribed_function === nothing ||
+        prescribed_function isa Function ||
+        throw(ArgumentError("prescribed_function must be a function or nothing."))
+    if prescribed_derivative !== nothing
+        prescribed_function === nothing &&
+            throw(ArgumentError("prescribed_derivative requires prescribed_function."))
+        prescribed_derivative isa Function ||
+            throw(ArgumentError("prescribed_derivative must be a function or nothing."))
+    end
+    time_dep = prescribed_function !== nothing
     ts_type in (:beuler, :cn) ||
         throw(ArgumentError("ts_type must be :beuler or :cn, got $(repr(ts_type))."))
     length(density) == length(prob.density) || throw(
@@ -512,6 +861,8 @@ function petsc_dmplex_transient_heat_adjoint_ts(
     end
     Me0 = _dmplex_scalar_mass_matrices(prob)
     Me_masked = _dmplex_mass_matrix_masks(prob, Me0)
+    bc_cfg = _dmplex_heat_bc_config(prob, cap, prescribed_function, prescribed_derivative)
+    bc_delta = sqrt(eps(T)) * max(one(T), abs(tf))
     cell_dofs = prob.elementinfo.metadata.cell_dofs
     Ke_masked = Vector{Matrix{T}}(undef, length(prob.local_cell_ids))
     for (k, cellid) in enumerate(prob.local_cell_ids)
@@ -550,9 +901,20 @@ function petsc_dmplex_transient_heat_adjoint_ts(
     ts = nothing
     pmat = nothing
     state = nothing
+    x_bc_local = time_dep ? PETSc.local_vec(prob.dm) : nothing
+    lift_local = time_dep ? PETSc.local_vec(prob.dm) : nothing
     try
-        load = _dmplex_build_rhs(prob; case_index=load_case, density, penalty, xmin)
-        u = _dmplex_initialize_transient_field!(prob, initial_t)
+        load = _dmplex_build_rhs(
+            prob;
+            case_index=load_case,
+            density,
+            penalty,
+            xmin,
+            include_inhomogeneous=!time_dep,
+        )
+        u = _dmplex_initialize_transient_field!(
+            prob, initial_t; prescribed_function, t0=zero(T)
+        )
         _dmplex_assemble_matrix!(prob, K; density, penalty, xmin)
         _dmplex_assemble_mass!(
             prob, M, Me_masked, cell_dofs; density, penalty, xmin, capacity
@@ -573,6 +935,21 @@ function petsc_dmplex_transient_heat_adjoint_ts(
             mul!(F, K, x)
             axpy!(one(T), work, F)
             axpy!(-one(T), load, F)
+            if time_dep
+                PETSc.global_to_local!(x_bc_local, prob.dm, x)
+                _dmplex_apply_time_dependent_heat_bc!(
+                    F,
+                    prob,
+                    x_bc_local,
+                    lift_local,
+                    convert(T, _t),
+                    density,
+                    penalty,
+                    xmin,
+                    bc_cfg,
+                    bc_delta,
+                )
+            end
             return 0
         end
         PETSc.set_ijacobian!(ts, J) do A, _P, _ts, _t, _x, _xdot, shift
@@ -639,6 +1016,9 @@ function petsc_dmplex_transient_heat_adjoint_ts(
             dpx_drho,
             Ke_masked,
             Me_masked,
+            bc_cfg,
+            bc_delta,
+            zero(T),
             nothing,
         )
         pmat = PETSc.MatShell(
@@ -679,6 +1059,8 @@ function petsc_dmplex_transient_heat_adjoint_ts(
         )
     finally
         state !== nothing && (state.error = nothing)
+        lift_local === nothing || PETSc.destroy!(lift_local)
+        x_bc_local === nothing || PETSc.destroy!(x_bc_local)
         pmat === nothing || PETSc.destroy!(pmat)
         y_scratch === nothing || PETSc.destroy!(y_scratch)
         out_local === nothing || PETSc.destroy!(out_local)

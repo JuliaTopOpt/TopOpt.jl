@@ -4,14 +4,17 @@
         snes_atol=1e-11, snes_max_it=30, petsc_prefix="", options...)
 
 Differentiable TopOpt/Nonconvex-compatible objective wrapper for
-[`petsc_dmda_nonlinear_elasticity`](@ref). Call it with a `PseudoDensities`
+[`petsc_dmda_nonlinear_elasticity`](@ref) or
+[`petsc_dmplex_nonlinear_elasticity`](@ref). Call it with a `PseudoDensities`
 vector containing local owned-cell densities; the returned scalar is the
 global compliance and the explicit `ChainRulesCore.rrule` supplies the local
 adjoint gradient from the nonlinear tangent solve. The last `compliance`,
 `gradient`, and SNES iteration count are available in
 `f.last_compliance`, `f.grad`, and `f.last_iterations`.
 """
-mutable struct PETScNonlinearComplianceFun{T,Prob<:PETScDMDAProblem}
+mutable struct PETScNonlinearComplianceFun{
+    T,Prob<:Union{PETScDMDAProblem,PETScDMPlexProblem}
+}
     prob::Prob
     penalty::T
     xmin::T
@@ -28,7 +31,7 @@ mutable struct PETScNonlinearComplianceFun{T,Prob<:PETScDMDAProblem}
 end
 
 function PETScNonlinearComplianceFun(
-    prob::PETScDMDAProblem{T};
+    prob::Union{PETScDMDAProblem{T},PETScDMPlexProblem{T}};
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
@@ -39,8 +42,7 @@ function PETScNonlinearComplianceFun(
     petsc_prefix::AbstractString="",
     options...,
 ) where {T}
-    prob.active ||
-        throw(ArgumentError("PETScDMDAProblem has been destroyed; rebuild it first."))
+    prob.active || throw(ArgumentError("$prob has been destroyed; rebuild it first."))
     return PETScNonlinearComplianceFun{T,typeof(prob)}(
         prob,
         convert(T, penalty),
@@ -71,19 +73,35 @@ function (f::PETScNonlinearComplianceFun)(x::TopOpt.PseudoDensities)
             "density vector has length $(length(x.x)); expected $(length(f.prob.density)) local entries.",
         ),
     )
-    r = petsc_dmda_nonlinear_elasticity(
-        f.prob;
-        density=x.x,
-        penalty=f.penalty,
-        xmin=f.xmin,
-        ksp_opts=f.ksp_opts,
-        snes_type=f.snes_type,
-        snes_rtol=f.snes_rtol,
-        snes_atol=f.snes_atol,
-        snes_max_it=f.snes_max_it,
-        petsc_prefix=f.petsc_prefix,
-        f.options...,
-    )
+    r = if f.prob isa PETScDMPlexProblem
+        petsc_dmplex_nonlinear_elasticity(
+            f.prob;
+            density=x.x,
+            penalty=f.penalty,
+            xmin=f.xmin,
+            ksp_opts=f.ksp_opts,
+            snes_type=f.snes_type,
+            snes_rtol=f.snes_rtol,
+            snes_atol=f.snes_atol,
+            snes_max_it=f.snes_max_it,
+            petsc_prefix=f.petsc_prefix,
+            f.options...,
+        )
+    else
+        petsc_dmda_nonlinear_elasticity(
+            f.prob;
+            density=x.x,
+            penalty=f.penalty,
+            xmin=f.xmin,
+            ksp_opts=f.ksp_opts,
+            snes_type=f.snes_type,
+            snes_rtol=f.snes_rtol,
+            snes_atol=f.snes_atol,
+            snes_max_it=f.snes_max_it,
+            petsc_prefix=f.petsc_prefix,
+            f.options...,
+        )
+    end
     f.last_compliance = convert(typeof(f.last_compliance), r.compliance)
     f.last_iterations = Int(r.iterations)
     copyto!(f.grad, r.gradient)

@@ -157,6 +157,38 @@ println("terminal functional: ", round(thermo_adjoint.objective; digits=4))
 println("adjoint gradient norm: ", round(norm(thermo_adjoint.gradient); digits=5))
 ```
 
+The monolithic DMPlex thermoelastic path supports forward solves, field splits,
+and mechanical/thermal/total/custom sensitivity objectives:
+
+```{julia}
+#| output: false
+dmplex_thermo = PETScExt.PETScDMPlexThermoElasticProblem(
+    PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0e-3);
+    k=1.0,
+    alpha=0.01,
+    Tref=0.0,
+    fixed_T=Dict(1 => 0.0, 5 => 10.0),
+    heat_loads=Dict(8 => 1.0),
+    comm,
+)
+fill!(dmplex_thermo.density, 0.5)
+dmplex_thermo_forward = PETScExt.petsc_dmplex_thermoelastic_forward(
+    dmplex_thermo; penalty=3.0, field_split=true
+)
+dmplex_thermo_sens = PETScExt.petsc_dmplex_thermoelastic_sensitivity(
+    dmplex_thermo; penalty=3.0, objective=:total
+)
+```
+
+```{julia}
+println("DMPlex thermo max displacement: ",
+    round(maximum(abs, dmplex_thermo_forward.displacement); digits=5))
+println("DMPlex thermo sensitivity objective: ",
+    round(dmplex_thermo_sens.objective; digits=4))
+println("DMPlex thermo gradient norm: ",
+    round(norm(dmplex_thermo_sens.gradient); digits=5))
+```
+
 ## 3. DMPlex transient heat with native TSAdjoint
 
 ```{julia}
@@ -190,6 +222,71 @@ heat_adjoint = PETScExt.petsc_dmplex_transient_heat_adjoint_ts(
 println("DMPlex heat steps: ", heat_transient.steps)
 println("DMPlex heat objective: ", round(heat_adjoint.objective; digits=4))
 println("DMPlex adjoint gradient: ", round.(heat_adjoint.gradient; digits=5))
+```
+
+DMPlex transient heat also supports time-dependent Dirichlet values, adaptive
+stepping, and TS events:
+
+```{julia}
+#| output: false
+g_dplex(node, comp, t) = node == 5 ? 0.5 * t : 0.0
+gd_dplex(node, comp, t) = node == 5 ? 0.5 : 0.0
+td_heat = PETScExt.petsc_dmplex_transient_heat(
+    heat_dplex;
+    final_time=0.3,
+    dt=0.1,
+    initial_temperature=0.0,
+    penalty=1.0,
+    prescribed_function=g_dplex,
+    prescribed_derivative=gd_dplex,
+)
+q_td = ones(length(td_heat.solution))
+td_heat_adjoint = PETScExt.petsc_dmplex_transient_heat_adjoint_ts(
+    heat_dplex;
+    final_time=0.3,
+    dt=0.1,
+    initial_temperature=0.0,
+    penalty=1.0,
+    terminal_gradient=q_td,
+    prescribed_function=g_dplex,
+    prescribed_derivative=gd_dplex,
+)
+event_heat_problem = HeatConductionProblem(
+    (4, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0
+)
+event_heat_dplex = PETScExt.PETScDMPlexProblem(event_heat_problem; comm)
+fill!(event_heat_dplex.density, 1.0)
+event_heat = PETScExt.petsc_dmplex_transient_heat(
+    event_heat_dplex;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    penalty=1.0,
+    event_function=(t, u) -> maximum(u) - 0.7,
+    event_direction=-1,
+    event_terminate=true,
+)
+adaptive_heat = PETScExt.petsc_dmplex_transient_heat(
+    heat_dplex;
+    final_time=0.3,
+    dt=0.1,
+    initial_temperature=1.0,
+    penalty=1.0,
+    adapt_type=:basic,
+    rtol=1.0e-3,
+    atol=1.0e-3,
+    max_steps=200,
+)
+```
+
+```{julia}
+println("time-dependent DMPlex heat steps: ", td_heat.steps)
+println("time-dependent adjoint objective: ",
+    round(td_heat_adjoint.objective; digits=4))
+println("event stopped at time: ", event_heat.final_time,
+    " after steps: ", event_heat.steps)
+println("adaptive DMPlex steps/rejected: ",
+    (adaptive_heat.steps, adaptive_heat.rejected_steps))
 ```
 
 ## 4. Distributed matrix-free TAO Hessian-vector products
@@ -417,11 +514,13 @@ println("event stopped at time: ", event_result.final_time,
 PETSc.destroy!(stress_prob)
 PETSc.destroy!(dstress)
 PETSc.destroy!(thermo_prob)
+PETSc.destroy!(dmplex_thermo)
 PETSc.destroy!(heat_dplex)
 PETSc.destroy!(nonlinear_prob)
 PETSc.destroy!(mm_prob)
 PETSc.destroy!(dmm_prob)
 PETSc.destroy!(struct_dmplex)
+PETSc.destroy!(event_heat_dplex)
 PETSc.destroy!(event_prob)
 ```
 
@@ -430,8 +529,9 @@ PETSc.destroy!(event_prob)
 - Distributed stress measures and adjoint gradients support p-norm and KS
   stress constraints.
 - Thermoelastic sensitivities and coupled transient thermomechanics have
-  verified adjoint gradients.
-- DMPlex transient heat supports PETSc TS and native TSAdjoint sensitivities.
+  verified adjoint gradients on DMDA, and monolithic DMPlex thermoelastic
+  forward/sensitivities support field splits and custom objectives.
+- DMPlex transient heat supports time-dependent Dirichlet values, adaptive stepping, TS events, and native TSAdjoint sensitivities.
 - Matrix-free TAO Hessian-vector products work on distributed local vectors.
 - Nonlinear compliance is available in a TopOpt/Nonconvex/ChainRules wrapper.
 - FE interpolation, adaptive indicator marking, and DMLabel facesets connect

@@ -380,6 +380,30 @@ sparse matrix with local rows and global columns (size `(length(x0), global_n)`
 on each rank, with one-based global column indices); `matvec!` and the
 finite-difference path remain available when a sparse tangent is inconvenient.
 
+### Generic nonlinear transient TS solves
+
+`petsc_ts_solve` is the transient analog of `petsc_snes_solve`: it integrates a
+general implicit system `F(t, x, xdot) = 0` on local distributed vectors.
+Supply `residual!(F, x, xdot, t)` plus either an explicit
+`jacobian(x, xdot, t, shift)` (local rows and global columns, fixed sparsity),
+a matrix-free `matvec!(y, v, x, xdot, t, shift)` (optionally with a
+`diagonal(...)` callback), or neither for finite-difference matrix-free
+Jacobians. TS adaptivity, monitors, and PETSc events are supported:
+
+```julia
+residual!(F, x, xdot, t) = (F .= xdot .+ x .^ 2)
+jacobian(x, xdot, t, shift) = sparse(Diagonal(shift .+ 2 .* x))
+ts_result = PETScExt.petsc_ts_solve(
+    residual!, ones(4);
+    final_time=0.5, dt=0.05, jacobian=jacobian, ts_type=:cn,
+)
+ts_result.solution
+```
+
+This callback interface covers application-defined nonlinear materials and
+coupled multiphysics systems, while the specialized DMDA/DMPlex solvers above
+provide ready-made TopOpt physics and adjoints.
+
 ## TAO optimization backend
 
 `PETScExt.petsc_tao_minimize` exposes a serial bound-constrained optimization
@@ -738,8 +762,7 @@ result.converged_reason
 
 The returned `solution` uses the same local owned-node layout as forward
 results and can be passed to `save_mesh` to write the temperature field.
-This is a transient heat proof of concept on DMDA; structural transient
-problems and general nonlinear TS physics are not yet implemented, while
+DMDA and DMPlex provide transient heat and structural elastodynamics solvers;
 adaptive stepping, time-dependent Dirichlet values, restart, and discrete
 adjoint gradients are described below.
 
@@ -1329,6 +1352,31 @@ res.displacement, res.temperature, res.solution
 displacement blocks. With `alpha=0`, the monolithic solution matches separate
 DMDA elasticity and heat solves.
 
+The DMPlex monolithic counterpart uses the same SIMP-scaled mixed system on an
+unstructured mesh:
+
+```julia
+dmplex_thermo = PETScExt.PETScDMPlexThermoElasticProblem(
+    structural_problem;
+    k=1.0, alpha=0.01, Tref=0.0,
+    fixed_T=Dict(1 => 0.0, 5 => 10.0),
+    heat_loads=Dict(8 => 1.0),
+    comm=MPI.COMM_WORLD,
+)
+fill!(dmplex_thermo.density, 0.5)
+dmplex_thermo_forward = PETScExt.petsc_dmplex_thermoelastic_forward(
+    dmplex_thermo; penalty=3.0, field_split=true,
+)
+dmplex_thermo_sens = PETScExt.petsc_dmplex_thermoelastic_sensitivity(
+    dmplex_thermo; penalty=3.0, objective=:total,
+)
+dmplex_thermo_sens.objective
+dmplex_thermo_sens.gradient
+```
+
+Mechanical, thermal, total, coupled, and custom objectives (`objective_vector` in
+local mixed `[u; T]` layout) are supported with adjoint sensitivities.
+
 ### DMPlex density/field migration and device capabilities
 
 `petsc_dmplex_transfer_density`, `petsc_dmplex_transfer_field`, and
@@ -1409,6 +1457,22 @@ nl.compliance
 nl.gradient
 ```
 
+DMPlex uses the same distributed SNES/adjoint formulation with per-cell Q1
+shape gradients:
+
+```julia
+dmplex_nl_prob = PETScExt.PETScDMPlexProblem(structural_problem; comm=MPI.COMM_WORLD)
+fill!(dmplex_nl_prob.density, 0.5)
+dmplex_nl = PETScExt.petsc_dmplex_nonlinear_elasticity(
+    dmplex_nl_prob; density=dmplex_nl_prob.density, penalty=3.0, snes_rtol=1e-9,
+)
+dmplex_nl.compliance
+dmplex_nl.gradient
+```
+
+`PETScNonlinearComplianceFun` wraps either DMDA or DMPlex finite-strain
+compliance as a TopOpt/Nonconvex objective with a `ChainRulesCore.rrule`.
+
 ### Native PETSc `TSAdjoint` sensitivities
 
 `petsc_dmda_transient_heat_adjoint_ts` computes the same terminal functional
@@ -1464,7 +1528,11 @@ thermomechanics is available through `petsc_dmda_transient_thermoelasticity`
 (state `[u; v; T]` per node) and its native `TSAdjoint` counterpart
 `petsc_dmda_transient_thermoelasticity_adjoint`. DMPlex transient heat supports
 `petsc_dmplex_transient_heat` and
-`petsc_dmplex_transient_heat_adjoint_ts`; DMPlex structural dynamics supports
+`petsc_dmplex_transient_heat_adjoint_ts` support static or time-dependent
+Dirichlet values via `prescribed_function(node, comp, t)` for global 1-based
+Ferrite node ids, optional `prescribed_derivative`, adaptive stepping, monitors,
+TS events, and native `TSAdjoint` sensitivities including the stiffness and
+capacity lift terms. DMPlex structural dynamics supports
 `petsc_dmplex_transient_elasticity` and
 `petsc_dmplex_transient_elasticity_adjoint_ts`.
 
@@ -1473,8 +1541,9 @@ thermomechanics is available through `petsc_dmda_transient_thermoelasticity`
 `petsc_tao_minimize` supports distributed local-row/global-column explicit
 `hessian(x)` matrices and distributed matrix-free `hessian_vector!` callbacks.
 Use `tao_type="ntr"` for trust-region second-order optimization.
-`PETScNonlinearComplianceFun` wraps `petsc_dmda_nonlinear_elasticity` as a
-TopOpt/Nonconvex `AbstractFunction` with an explicit `ChainRulesCore.rrule`.
+`PETScNonlinearComplianceFun` wraps DMDA or DMPlex finite-strain elasticity as
+a TopOpt/Nonconvex `AbstractFunction` with an explicit
+`ChainRulesCore.rrule`.
 
 `petsc_dmda_interpolate_field` and `petsc_dmplex_interpolate_field` evaluate Q1
 nodal fields at arbitrary physical query points. `petsc_dmplex_mark_indicator`
@@ -1525,7 +1594,7 @@ Exported by `TopOptPETScExt`:
 - `petsc_ksp`, `petsc_snes`, `destroy_petsc_state!`
 - `petsc_field_split!`, `petsc_pc`, `petsc_set_pc!`, `PetscFieldSplitConfig`
 - `petsc_available_direct_solvers`, `petsc_direct_solver_available`
-- `petsc_snes_solve`
+- `petsc_snes_solve`, `petsc_ts_solve`
 - `petsc_tao_minimize`, `petsc_tao_dmda_optimize!`, `petsc_tao_dmplex_optimize!`,
   `petsc_tao_volume_constraints`, `petsc_tao_dmda_multimaterial_optimize!`,
   `petsc_tao_dmplex_multimaterial_optimize!`
@@ -1540,11 +1609,14 @@ Exported by `TopOptPETScExt`:
   `petsc_dmda_transient_heat_nonlinear`, `petsc_dmda_transient_elasticity`,
   `petsc_dmplex_transient_elasticity`,
   `petsc_dmplex_transient_elasticity_adjoint_ts`
-- `petsc_dmda_nonlinear_elasticity`, `PETScNonlinearComplianceFun`
+- `petsc_dmda_nonlinear_elasticity`, `petsc_dmplex_nonlinear_elasticity`,
+  `PETScNonlinearComplianceFun`
 - `petsc_dmda_stress`, `petsc_dmplex_stress`, `petsc_stress_constraint`,
   `petsc_dmda_stress_constraint`, `petsc_dmplex_stress_constraint`
 - `petsc_dmda_thermoelastic_sensitivity`, `petsc_dmda_transient_thermoelasticity`,
   `petsc_dmda_transient_thermoelasticity_adjoint`
+- `PETScDMPlexThermoElasticProblem`, `petsc_dmplex_thermoelastic_forward`,
+  `petsc_dmplex_thermoelastic_sensitivity`
 - `petsc_dmplex_transient_heat`, `petsc_dmplex_transient_heat_adjoint_ts`
 - `PETScDMDAThermoElasticProblem`, `petsc_dmda_thermoelastic_forward`
 - `petsc_dmplex_transfer_density`, `petsc_dmplex_transfer_field`,
@@ -1589,8 +1661,11 @@ This extension is a proof of concept built incrementally:
 - Serial PETSc backends are single-rank and solve TopOpt's linear elasticity/heat
   systems; `PETScSNESSolver` uses a linear SNES residual while
   `petsc_snes_solve` accepts arbitrary nonlinear callbacks and
-  `petsc_dmda_nonlinear_elasticity` solves distributed finite-strain
-  St. Venant-Kirchhoff elasticity with an adjoint gradient. TopOpt continuum
+  `petsc_dmda_nonlinear_elasticity` and
+  `petsc_dmplex_nonlinear_elasticity` solve distributed finite-strain
+  St. Venant-Kirchhoff elasticity with adjoint gradients, while arbitrary
+  nonlinear materials and coupled multiphysics transients use the
+  `petsc_snes_solve` and `petsc_ts_solve` callback adapters. TopOpt continuum
   problem types themselves remain linear.
 - DMDA supports linear/nonlinear Q1 elasticity, scalar heat, homogeneous
   structural fixed DOFs, homogeneous or nonzero heat Dirichlet values, point
@@ -1598,9 +1673,10 @@ This extension is a proof of concept built incrementally:
   filters, exact volume/regional constraints, stress-constraint gradients,
   thermoelastic sensitivities, coupled transient thermomechanics, and filtered/
   projected multi-material optimization.
-- DMPlex supports linear Q1 elasticity/heat, explicit body forces and faceset or
-  predicate tractions, `MultiLoad`/`load_matrix` compliance, transient heat and
-  structural dynamics with native TSAdjoint, adaptive field transfer/rebuild and
+- DMPlex supports linear/nonlinear Q1 elasticity and heat, explicit body forces
+  and faceset or predicate tractions, `MultiLoad`/`load_matrix` compliance,
+  transient heat and structural dynamics with native TSAdjoint, monolithic
+  thermoelastic forward/sensitivity solves, adaptive field transfer/rebuild and
   label marking helpers, FE point interpolation, and OC/TAO with global and
   regional constraints. Multi-material optimization is available on both DMDA
   and DMPlex. Element setup is duplicated per rank.

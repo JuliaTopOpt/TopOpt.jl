@@ -47,11 +47,14 @@ include("stress_recovery.jl")
 include("stress_constraints.jl")
 include("dmplex_transient.jl")
 include("dmplex_transient_elasticity.jl")
+include("dmplex_thermoelastic.jl")
 include("multimaterial.jl")
 include("nonlinear_elasticity.jl")
+include("dmplex_nonlinear_elasticity.jl")
 include("nonlinear_function.jl")
 include("ts_adjoint.jl")
 include("ts_events.jl")
+include("ts_solver_generic.jl")
 include("adaptive_transfer.jl")
 include("geometry_utilities.jl")
 
@@ -104,9 +107,10 @@ export petsc_dmda_stress,
     petsc_dmplex_stress_constraint
 export petsc_tao_volume_constraints,
     petsc_tao_dmda_multimaterial_optimize!, petsc_tao_dmplex_multimaterial_optimize!
-export petsc_dmda_nonlinear_elasticity, PETScNonlinearComplianceFun
+export petsc_dmda_nonlinear_elasticity,
+    petsc_dmplex_nonlinear_elasticity, PETScNonlinearComplianceFun
 export petsc_dmda_transient_heat_adjoint_ts
-export petsc_ts_set_events!, petsc_ts_clear_events!
+export petsc_ts_set_events!, petsc_ts_clear_events!, petsc_ts_solve
 export petsc_dmplex_adapt_transfer,
     petsc_dmplex_rebuild_problem,
     petsc_dmda_interpolate_field,
@@ -117,6 +121,9 @@ export petsc_dmplex_adapt_transfer,
 export PETScDMDAThermoElasticProblem,
     petsc_dmda_thermoelastic_forward,
     petsc_dmda_thermoelastic_sensitivity,
+    PETScDMPlexThermoElasticProblem,
+    petsc_dmplex_thermoelastic_forward,
+    petsc_dmplex_thermoelastic_sensitivity,
     petsc_dmda_transient_thermoelasticity,
     petsc_dmda_transient_thermoelasticity_adjoint
 export petsc_dmda_transient_heat,

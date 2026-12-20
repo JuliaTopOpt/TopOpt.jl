@@ -192,6 +192,35 @@ println("SNES iterations:      ", nonlinear.iterations)
 println("gradient norm:        ", round(norm(nonlinear.gradient); digits=4))
 ```
 
+The same finite-strain SNES/adjoint formulation is available on unstructured
+DMPlex meshes and through the TopOpt/Nonconvex adapter:
+
+```{julia}
+#| output: false
+dnl_prob = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 1.0e-3); comm
+)
+fill!(dnl_prob.density, 0.5)
+dmplex_nonlinear = PETScExt.petsc_dmplex_nonlinear_elasticity(
+    dnl_prob;
+    density=dnl_prob.density,
+    penalty=3.0,
+    snes_rtol=1.0e-9,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-9),
+)
+dmplex_nl_fun = PETScExt.PETScNonlinearComplianceFun(dnl_prob; penalty=3.0)
+nl_value, nl_pullback = TopOpt.ChainRulesCore.rrule(
+    dmplex_nl_fun, TopOpt.PseudoDensities(copy(dnl_prob.density))
+)
+```
+
+```{julia}
+println("DMPlex nonlinear compliance: ",
+    round(dmplex_nonlinear.compliance; digits=6))
+println("DMPlex nonlinear iterations: ", dmplex_nonlinear.iterations)
+println("DMPlex Nonconvex value: ", round(nl_value; digits=6))
+```
+
 ## 5. Native PETSc `TSAdjoint` sensitivities
 
 The transient heat adjoint can use PETSc's native `TSAdjoint` implementation
@@ -328,6 +357,7 @@ PETSc.destroy!(loaded)
 PETSc.destroy!(pressure_prob)
 PETSc.destroy!(dmplex_loaded)
 PETSc.destroy!(nl_prob)
+PETSc.destroy!(dnl_prob)
 PETSc.destroy!(heat)
 PETSc.destroy!(mm_prob)
 PETSc.destroy!(refined_dm)
@@ -342,7 +372,7 @@ PETSc.destroy!(rebuilt.problem)
 - DMDA and DMPlex support distributed body forces, surface tractions, pressure,
   and thermal sources with consistent sensitivities.
 - Stress recovery returns local owned-cell stresses and von Mises values.
-- Nonlinear St. Venant-Kirchhoff elasticity works with SNES and adjoint gradients.
+- Nonlinear St. Venant-Kirchhoff elasticity works with SNES and adjoint gradients on DMDA and DMPlex meshes.
 - Native `TSAdjoint` matches the manual transient heat adjoint.
 - Multi-material optimization and reusable volume callbacks use distributed TAO.
 - Adaptive DMPlex field migration is available for refined and repartitioned

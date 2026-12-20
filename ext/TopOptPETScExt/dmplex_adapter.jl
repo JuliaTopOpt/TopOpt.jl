@@ -529,6 +529,7 @@ function _dmplex_fill_rhs!(
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
     stiffness_factors=nothing,
+    include_inhomogeneous::Bool=true,
 ) where {T,D}
     ncases = _dmplex_load_case_count(prob)
     1 <= case_index <= ncases ||
@@ -580,7 +581,7 @@ function _dmplex_fill_rhs!(
             end
         end
     end
-    _dmplex_add_inhomogeneous_rhs!(
+    include_inhomogeneous && _dmplex_add_inhomogeneous_rhs!(
         rows, vals, prob; density, penalty, xmin, stiffness_factors
     )
     if !isempty(rows)
@@ -657,10 +658,20 @@ function _dmplex_build_rhs(
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
     stiffness_factors=nothing,
+    include_inhomogeneous::Bool=true,
 ) where {T,D}
     f = PETSc.global_vec(prob.dm)
     try
-        _dmplex_fill_rhs!(f, prob; case_index, density, penalty, xmin, stiffness_factors)
+        _dmplex_fill_rhs!(
+            f,
+            prob;
+            case_index,
+            density,
+            penalty,
+            xmin,
+            stiffness_factors,
+            include_inhomogeneous,
+        )
         return f
     catch
         PETSc.destroy!(f)
