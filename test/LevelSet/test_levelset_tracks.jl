@@ -172,7 +172,7 @@ end
         @test rc.objective < ref_final
         @test rc.representation isa DensityRepresentation
 
-        rep_ls = LS.LevelSetRepresentation(problem)
+        rep_ls = LS.SignedDistanceDensityMap(problem)
         x0, lower, upper = levelset_initial_design(rep_ls, solver, HOLES_40x20_TUPLES, 0.5)
         rb = solve_representation(
             rep_ls, solver, comp, constraint, x0, lower, upper; maxiter=10
@@ -181,7 +181,7 @@ end
         @test rb.volume > 0.45
         @test isfinite(rb.objective) && rb.objective > 0
         @test rb.objective < ref_final
-        @test rb.representation isa LS.LevelSetRepresentation
+        @test rb.representation isa LS.SignedDistanceDensityMap
         @test abs(rb.objective - rc.objective) / rc.objective < 0.05
         @test length(LS.to_level_set_cells(problem, rb.densities.x)) == 40 * 20
     end
@@ -219,10 +219,10 @@ end
         @test sum(sum, values(getcloaddict(rect))) ≈ -1.0
 
         rep_d = DensityRepresentation(rect)
-        rep_ls = LS.LevelSetRepresentation(rect; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(rect; bandwidth=0.5)
         @test design_dimension(rep_d) == 400
         @test design_dimension(rep_ls) == 21 * 21
-        @test_throws ArgumentError LS.LevelSetRepresentation(lshape)
+        @test_throws ArgumentError LS.SignedDistanceDensityMap(lshape)
 
         x_d = fill(0.5, design_dimension(rep_d))
         α_d = rep_d(x_d)
@@ -234,6 +234,11 @@ end
         @test all(≈(1.0), g_d[mask])
 
         sd = LS.initial_signed_distance(20, 20, ((10, 10, 3),))
+        @test LS.initial_signed_distance(rect, ((10, 10, 3),)) == sd
+        @test LS.initial_signed_distance(rep_ls, ((10, 10, 3),)) == sd
+        @test_throws "requires a problem defined on a RectilinearGrid" LS.initial_signed_distance(
+            lshape, ((10, 10, 3),)
+        )
         α_ls = rep_ls(sd)
         @test α_ls isa PseudoDensities
         @test all(iszero, α_ls.x[.!mask])
@@ -342,13 +347,13 @@ end
             ones(n_d);
             maxiter=3,
         )
-        rep_ls = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
         x0, lower, upper = levelset_initial_design(rep_ls, solver, ((9, 3, 1.5),), 0.4)
         rl = solve_representation(
             rep_ls, solver, stress, constraint, x0, lower, upper; maxiter=3
         )
         @test rd.representation isa DensityRepresentation
-        @test rl.representation isa LS.LevelSetRepresentation
+        @test rl.representation isa LS.SignedDistanceDensityMap
         @test isfinite(rd.objective) && rd.objective > 0
         @test isfinite(rl.objective) && rl.objective > 0
         @test rd.volume <= 0.41

@@ -238,11 +238,15 @@ end
 
 """
     initial_signed_distance(nelx, nely, holes=(); sizes=(1.0, 1.0))
+    initial_signed_distance(problem::StiffnessTopOptProblem, holes=())
+    initial_signed_distance(rep::SignedDistanceDensityMap, holes=())
 
-Return nodal signed-distance values (positive inside) on the structured
-`nelx × nely` grid in level-set node order (x-fastest). The initial field is
-the distance to the domain boundary, reduced by each circular hole
-`(x, y, r)`. This matches the initialization used by `OpenLSTO.LevelSet`.
+Return nodal signed-distance values (positive inside) on the structured grid in
+level-set node order (x-fastest). The initial field is the distance to the
+domain boundary, reduced by each circular hole `(x, y, r)`. The problem and
+representation overloads derive the grid shape and cell sizes from the
+problem's `RectilinearGrid` and require a 2D problem. The low-level method
+matches the initialization used by `OpenLSTO.LevelSet`.
 """
 function initial_signed_distance(
     nelx::Integer, nely::Integer, holes=(); sizes::NTuple{2,<:Real}=(1.0, 1.0)
@@ -276,4 +280,15 @@ function initial_signed_distance(
         end
     end
     return sd
+end
+
+function initial_signed_distance(problem::StiffnessTopOptProblem, holes=())
+    rect_grid = _require_rect_grid(problem)
+    TopOptProblems.getdim(problem) == 2 || throw(
+        ArgumentError(
+            "initial_signed_distance: the problem overload only supports 2D problems, got dimension $(TopOptProblems.getdim(problem)).",
+        ),
+    )
+    nelx, nely = rect_grid.nels
+    return initial_signed_distance(nelx, nely, holes; sizes=rect_grid.sizes)
 end

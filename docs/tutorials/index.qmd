@@ -80,7 +80,7 @@ The dual of compliance minimization: least material for a required stiffness, on
 ::: {.tutorial-card}
 [**Level-Set as a Design Representation**](levelset_representations.html)
 
-Canonical `ElasticityProblem` construction, `DensityRepresentation` and `LevelSetRepresentation` on the same problem with explicit objective and constraint definitions, L-beam domain masks, representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with OpenLSTO.
+Canonical `ElasticityProblem` construction, `DensityRepresentation` and `SignedDistanceDensityMap` on the same problem with explicit objective and constraint definitions, L-beam domain masks, representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with OpenLSTO.
 :::
 
 ::: {.tutorial-card}

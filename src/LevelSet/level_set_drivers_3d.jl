@@ -50,9 +50,7 @@ function compliance_minimization_3d(
     boundary_conditions = _problem_boundary_conditions(problem)
 
     lsm = OpenLSTO.LevelSet3D(nelx, nely, nelz; holes)
-    lsm.boundary_conditions = OpenLSTO.LevelSetBoundaryConditions(
-        boundary_conditions.loads, boundary_conditions.supports
-    )
+    lsm.boundary_conditions = boundary_conditions
     if pin_support == :hard
         OpenLSTO.fix_solid_face!(lsm, :x, 0)
     end

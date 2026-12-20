@@ -47,6 +47,27 @@ function DensityRepresentation(
     return DensityRepresentation(problem, mask_t)
 end
 
+"""
+    DensityRepresentation(rep::AbstractDesignRepresentation)
+
+Return an element-density representation equivalent to `rep`. A
+`DensityRepresentation` is returned unchanged; other representations convert
+using their problem and mask so element-based algorithms can accept them without
+recomputing the underlying parameterization.
+
+```julia
+density_rep = DensityRepresentation(levelset_rep)
+```
+"""
+DensityRepresentation(rep::DensityRepresentation) = rep
+function DensityRepresentation(rep::AbstractDesignRepresentation)
+    return throw(
+        ArgumentError(
+            "DensityRepresentation: no element-density conversion is defined for $(typeof(rep)); define DensityRepresentation(rep).",
+        ),
+    )
+end
+
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::DensityRepresentation)
     return println(io, "TopOpt element-density design representation")
 end

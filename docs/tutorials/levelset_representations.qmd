@@ -14,7 +14,7 @@ representations map design variables to element densities (`PseudoDensities`):
 
 - `DensityRepresentation(problem)` — element densities are the design
   variables directly, with optional domain masking.
-- `LevelSetRepresentation(problem; bandwidth)` — nodal signed-distance values
+- `SignedDistanceDensityMap(problem; bandwidth)` — nodal signed-distance values
   are the design variables and are mapped differentiably to element area
   fractions.
 
@@ -63,7 +63,7 @@ area-fraction densities.
 
 ```{julia}
 rep_density = DensityRepresentation(problem)
-rep_levelset = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+rep_levelset = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
 
 solver = FEASolver(
     DirectSolver, problem; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
@@ -72,7 +72,7 @@ comp = ComplianceFun(solver)
 vol = VolumeFun(solver)
 
 x_density = fill(0.5, design_dimension(rep_density))
-sd = LS.initial_signed_distance(40, 20, [(10, 8, 3.0), (28, 10, 3.0)])
+sd = LS.initial_signed_distance(problem, [(10, 8, 3.0), (28, 10, 3.0)])
 
 println(
     "density representation: compliance=",
@@ -184,10 +184,10 @@ stress_objective(rho) = stress_comp(rho)
 stress_constraint(rho) = stress_vol(rho) - 0.4
 
 stress_rep_density = DensityRepresentation(lbeam)
-stress_rep_levelset = LS.LevelSetRepresentation(lbeam; bandwidth=0.5)
+stress_rep_levelset = LS.SignedDistanceDensityMap(lbeam; bandwidth=0.5)
 n_stress_density = design_dimension(stress_rep_density)
 n_stress_levelset = design_dimension(stress_rep_levelset)
-sd_stress = LS.initial_signed_distance(12, 12, [(9, 3, 1.5)])
+sd_stress = LS.initial_signed_distance(lbeam, [(9, 3, 1.5)])
 stress_bound = maximum(abs, sd_stress) + stress_rep_levelset.phi_bound
 
 stress_density = solve_mma(

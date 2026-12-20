@@ -1,23 +1,24 @@
 """
-    LevelSetRepresentation(problem::StiffnessTopOptProblem; bandwidth=nothing,
+    SignedDistanceDensityMap(problem::StiffnessTopOptProblem; bandwidth=nothing,
         mask=getdomainmask(problem), phi_bound=nothing)
 
-Level-set design representation for a problem on a `RectilinearGrid`. Design
-variables are nodal signed-distance values in level-set node order (x-fastest);
-the representation maps them to `PseudoDensities` of element area fractions in
-Ferrite cell order using [`LevelSetAreaFractionsFun`](@ref). If the problem has
-a domain mask, excluded cells are forced to zero density and receive zero
-gradient. `phi_bound` is the half-width of the signed-distance box used by
-optimization drivers; it defaults to four interface bandwidths.
+Differentiable map from nodal signed-distance design variables to
+`PseudoDensities` of element area fractions for a problem on a
+`RectilinearGrid`. Design variables are in level-set node order (x-fastest);
+outputs are in Ferrite cell order and are computed by
+[`LevelSetAreaFractionsFun`](@ref). If the problem has a domain mask, excluded
+cells are forced to zero density and receive zero gradient. `phi_bound` is the
+half-width of the signed-distance box used by optimization drivers; it defaults
+to four interface bandwidths.
 """
-struct LevelSetRepresentation{T,TProb,TAF,TM} <: AbstractDesignRepresentation
+struct SignedDistanceDensityMap{T,TProb,TAF,TM} <: AbstractDesignRepresentation
     problem::TProb
     area_fractions::TAF
     mask::TM
     phi_bound::T
 end
 
-function LevelSetRepresentation(
+function SignedDistanceDensityMap(
     problem::StiffnessTopOptProblem;
     bandwidth=nothing,
     mask=TopOptProblems.getdomainmask(problem),
@@ -31,7 +32,7 @@ function LevelSetRepresentation(
     else
         length(mask) == af.n_cells || throw(
             DimensionMismatch(
-                "LevelSetRepresentation: mask has length $(length(mask)); expected $(af.n_cells).",
+                "SignedDistanceDensityMap: mask has length $(length(mask)); expected $(af.n_cells).",
             ),
         )
         BitVector(mask)
@@ -39,27 +40,35 @@ function LevelSetRepresentation(
     phi_bound_t = T(phi_bound === nothing ? 4 * af.bandwidth : phi_bound)
     phi_bound_t > 0 || throw(
         ArgumentError(
-            "LevelSetRepresentation: phi_bound must be positive, got $phi_bound."
+            "SignedDistanceDensityMap: phi_bound must be positive, got $phi_bound."
         ),
     )
-    return LevelSetRepresentation{T,typeof(problem),typeof(af),typeof(mask_t)}(
+    return SignedDistanceDensityMap{T,typeof(problem),typeof(af),typeof(mask_t)}(
         problem, af, mask_t, phi_bound_t
     )
 end
 
-function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::LevelSetRepresentation)
-    return println(io, "TopOpt level-set design representation")
+function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::SignedDistanceDensityMap)
+    return println(io, "TopOpt signed-distance-to-density map")
 end
 
-function design_dimension(r::LevelSetRepresentation)
+function initial_signed_distance(rep::SignedDistanceDensityMap, holes=())
+    return initial_signed_distance(rep.problem, holes)
+end
+
+function DensityRepresentation(rep::SignedDistanceDensityMap)
+    return DensityRepresentation(rep.problem; mask=rep.mask)
+end
+
+function design_dimension(r::SignedDistanceDensityMap)
     return r.area_fractions.n_nodes
 end
 
-function (r::LevelSetRepresentation)(x::AbstractVector)
+function (r::SignedDistanceDensityMap)(x::AbstractVector)
     n = design_dimension(r)
     length(x) == n || throw(
         DimensionMismatch(
-            "LevelSetRepresentation: expected $n design variables, got $(length(x))."
+            "SignedDistanceDensityMap: expected $n design variables, got $(length(x))."
         ),
     )
     α = r.area_fractions(x)
@@ -67,11 +76,11 @@ function (r::LevelSetRepresentation)(x::AbstractVector)
     return PseudoDensities(α.x .* r.mask)
 end
 
-function ChainRulesCore.rrule(r::LevelSetRepresentation, x::AbstractVector)
+function ChainRulesCore.rrule(r::SignedDistanceDensityMap, x::AbstractVector)
     n = design_dimension(r)
     length(x) == n || throw(
         DimensionMismatch(
-            "LevelSetRepresentation rrule: expected $n design variables, got $(length(x)).",
+            "SignedDistanceDensityMap rrule: expected $n design variables, got $(length(x)).",
         ),
     )
     α, area_pullback = ChainRulesCore.rrule(r.area_fractions, x)

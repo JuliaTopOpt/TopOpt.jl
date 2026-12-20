@@ -79,7 +79,7 @@ algorithms drive the optimization. Every feature links to its reference page.
   element-density design representations and excluded-domain masks
   ([`Algorithms`](reference/Algorithms.md))
 - **TOBS**: binary topology optimization via sequential integer programming
-- **Level-set**: `LevelSetRepresentation` as a differentiable design
+- **Level-set**: `SignedDistanceDensityMap` as a differentiable design
   representation on shared problems, plus the faithful OpenLSTO translation
   and shared-FEA reference drivers with hole nucleation, stress minimization,
   and marching-cubes geometry
@@ -103,7 +103,7 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 - **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`,
   `ContinuumElementKσFun`
 - **Parametrization**: `AbstractDesignRepresentation`,
-  `DensityRepresentation`, `LevelSetRepresentation`, `NeuralNetworkFun`,
+  `DensityRepresentation`, `SignedDistanceDensityMap`, `NeuralNetworkFun`,
   `MaterialInterpolationFun`, `MultiMaterialVariablesFun`,
   `FixedElementProjectorFun`
 

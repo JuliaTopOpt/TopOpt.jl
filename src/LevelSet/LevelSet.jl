@@ -10,7 +10,7 @@ level-set-based formulations that use the rest of TopOpt:
 
 - [`LevelSetAreaFractionsFun`](@ref): a differentiable mapping from nodal
   signed-distance values to element area fractions.
-- [`LevelSetRepresentation`](@ref): the level-set design representation that
+- [`SignedDistanceDensityMap`](@ref): the level-set design representation that
   maps design variables to `PseudoDensities`, like `DensityRepresentation`.
 - [`initial_signed_distance`](@ref): initializes a nodal signed-distance field
   from circular holes.
@@ -39,11 +39,11 @@ using ..TopOptProblems
 using ..FEA
 using ..CheqFilters
 using ..Functions
-import ..Functions: design_dimension
+import ..Functions: design_dimension, DensityRepresentation
 import ..OpenLSTO
 
 export LevelSetAreaFractionsFun,
-    LevelSetRepresentation,
+    SignedDistanceDensityMap,
     initial_signed_distance,
     level_set_cell_permutation,
     level_set_node_permutation,
@@ -53,7 +53,6 @@ export LevelSetAreaFractionsFun,
     stress_minimization,
     compliance_minimization_3d,
     LevelSetResult,
-    LevelSetBoundaryConditions,
     area_fractions
 
 include("mapping.jl")

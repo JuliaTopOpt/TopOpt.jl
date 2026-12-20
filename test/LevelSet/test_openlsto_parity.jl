@@ -82,7 +82,7 @@ end
     @testset "compliance representations match OpenLSTO FEA" begin
         problem = canonical_cantilever(; nelx=20, nely=10, force=0.5)
         rep_d = DensityRepresentation(problem)
-        rep_ls = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
         n = design_dimension(rep_d)
         x_d = [0.2 + 0.6 * sin(i)^2 for i in 1:n]
         sd = LS.initial_signed_distance(20, 10, ((7, 5, 2.0), (14, 5, 2.0)))
@@ -114,7 +114,7 @@ end
             ones(n_d);
             maxiter=2,
         )
-        rep_ls = LS.LevelSetRepresentation(small; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(small; bandwidth=0.5)
         x0, lower, upper = levelset_initial_design(rep_ls, solver, ((4, 3, 1.5),), 0.5)
         rl = solve_representation(
             rep_ls, solver, comp, constraint, x0, lower, upper; maxiter=2
@@ -139,7 +139,7 @@ end
         )
         mask = getdomainmask(problem)
         rep_d = DensityRepresentation(problem)
-        rep_ls = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
         x_d = [0.3 + 0.5 * sin(i)^2 for i in 1:design_dimension(rep_d)]
         sd = LS.initial_signed_distance(20, 20, ((10, 10, 3.0),))
         for densities in (rep_d(x_d).x, rep_ls(sd).x)
@@ -191,7 +191,7 @@ end
             ones(n_d);
             maxiter=3,
         )
-        rep_ls = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
         x0, lower, upper = levelset_initial_design(rep_ls, solver, ((9, 3, 1.5),), 0.4)
         rl = solve_representation(
             rep_ls, solver, stress, constraint, x0, lower, upper; maxiter=3

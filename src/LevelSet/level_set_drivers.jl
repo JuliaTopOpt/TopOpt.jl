@@ -6,21 +6,6 @@
 # sensitivities use the shared StiffnessTopOptProblem/FEASolver and
 # LevelSetSensitivityAnalysis in this module.
 
-"""
-    LevelSetBoundaryConditions
-
-The load and support specification of a level-set problem in problem node
-indices, carried by [`LevelSetResult`](@ref).
-
-Fields:
-- `loads`: `(node, load vector)` pairs.
-- `supports`: `(component, node indices)` pairs.
-"""
-struct LevelSetBoundaryConditions
-    loads::Vector{Tuple{Int,Vector{Float64}}}
-    supports::Vector{Tuple{Int,Vector{Int}}}
-end
-
 function _problem_boundary_conditions(problem::StiffnessTopOptProblem)
     loads = [
         (Int(node), Vector{Float64}(f)) for
@@ -35,7 +20,7 @@ function _problem_boundary_conditions(problem::StiffnessTopOptProblem)
         nodes = Int[node for node in 1:nnodes if node_dofs[comp, node] in prescribed]
         isempty(nodes) || push!(supports, (comp, nodes))
     end
-    return LevelSetBoundaryConditions(loads, supports)
+    return OpenLSTO.LevelSetBoundaryConditions(loads, supports)
 end
 
 """

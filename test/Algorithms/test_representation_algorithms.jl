@@ -44,10 +44,16 @@ using LinearAlgebra
     beso_rep = BESO(comp, vol, 0.5, filter; maxiter=1, tol=0.1, p=1.0, representation=rep)
     @test beso_rep.representation === rep
 
-    # Level-set variables are not element-density variables.
-    lsrep = TopOpt.LevelSet.LevelSetRepresentation(problem)
+    # Level-set variables are not element-density variables; convert explicitly
+    # if an element-density representation is needed.
+    lsrep = TopOpt.LevelSet.SignedDistanceDensityMap(problem)
     @test_throws ArgumentError BESO(comp, vol, 0.5, filter; representation=lsrep)
     @test_throws ArgumentError GESO(comp, vol, 0.5, filter; representation=lsrep)
+    converted = DensityRepresentation(lsrep)
+    @test converted isa DensityRepresentation
+    @test converted.problem === problem
+    @test converted.mask == mask
+    @test DensityRepresentation(rep) === rep
 
     black = falses(getncells(problem))
     black[end] = true

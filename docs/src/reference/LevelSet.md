@@ -10,7 +10,7 @@ the differentiable design parameterization.
 The module supports two equivalent design representations over the same
 problem:
 
-- `LevelSetRepresentation`: design variables are nodal signed-distance values;
+- `SignedDistanceDensityMap`: design variables are nodal signed-distance values;
   [`TopOpt.LevelSet.LevelSetAreaFractionsFun`](@ref) maps them differentiably
   to element area fractions.
 - `DensityRepresentation`: element area fractions are the design variables
@@ -49,8 +49,8 @@ objective(rho) = comp(rho)
 constraint(rho) = vol(rho) - 0.5
 
 # Map design variables through any representation.
-rep = TopOpt.LevelSet.LevelSetRepresentation(problem; bandwidth = 0.5)
-x0 = TopOpt.LevelSet.initial_signed_distance(40, 20, [(8, 4, 2), (16, 4, 2)])
+rep = TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth = 0.5)
+x0 = TopOpt.LevelSet.initial_signed_distance(problem, [(8, 4, 2), (16, 4, 2)])
 n = design_dimension(rep)
 bound = maximum(abs, x0) + rep.phi_bound
 
@@ -93,7 +93,7 @@ to_level_set_cells
 ## Level-set representation
 
 ```@docs
-LevelSetRepresentation
+SignedDistanceDensityMap
 initial_signed_distance
 LevelSetAreaFractionsFun
 ```
@@ -105,6 +105,5 @@ compliance_minimization
 stress_minimization
 compliance_minimization_3d
 LevelSetResult
-LevelSetBoundaryConditions
 area_fractions
 ```

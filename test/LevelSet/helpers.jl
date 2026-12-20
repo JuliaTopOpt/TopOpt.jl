@@ -6,12 +6,12 @@ function linear_representation_solver(problem)
 end
 
 function levelset_initial_design(
-    rep::TopOpt.LevelSet.LevelSetRepresentation, solver, holes, target::Real
+    rep::TopOpt.LevelSet.SignedDistanceDensityMap, solver, holes, target::Real
 )
     T = TopOpt.TopOptProblems.floattype(rep.problem)
     rect_grid = getrectgrid(rep.problem)
     nelx, nely = rect_grid.nels
-    sd = TopOpt.LevelSet.initial_signed_distance(nelx, nely, holes; sizes=rect_grid.sizes)
+    sd = TopOpt.LevelSet.initial_signed_distance(rep.problem, holes)
     sd = T.(sd)
     sd = clamp.(sd, -rep.phi_bound, rep.phi_bound)
     vol = VolumeFun(solver)

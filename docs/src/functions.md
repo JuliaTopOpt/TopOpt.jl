@@ -24,13 +24,16 @@ and optimizer machinery work for element-density and level-set formulations:
 - `DensityRepresentation(problem)` — element densities are the design
   variables; excluded cells from `getdomainmask(problem)` are held at zero
   density with zero gradient.
-- `TopOpt.LevelSet.LevelSetRepresentation(problem; bandwidth)` — nodal
+- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth)` — nodal
   signed-distance values are the design variables and map differentiably to
   element area fractions, with the same domain-mask behavior.
 
 `design_dimension(rep)` returns the number of design variables. Compose a
 representation with any `AbstractFunction` by calling it on a design vector:
 `obj = x -> comp(rep(x))`, `constr = x -> vol(rep(x)) - V_max`.
+`DensityRepresentation(rep)` converts any representation to an equivalent
+element-density representation preserving its problem and domain mask; a
+`DensityRepresentation` is returned unchanged.
 
 ## Density filter
   - **Function name**: `DensityFilterFun`
