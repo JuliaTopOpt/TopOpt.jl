@@ -28,7 +28,7 @@ function ElementFEAInfo(
         dof_cells=sp.metadata.dof_cells,
     )
 
-    fixedload = zeros(T, ndofs(sp.ch.dh))
+    fixedload = zeros(T::Type, ndofs(sp.ch.dh)::Int)
     _add_cload!(fixedload, sp)
     cells = sp.ch.dh.grid.cells
     return ElementFEAInfo{

@@ -829,7 +829,7 @@ function RectilinearTopology(b)
     return RectilinearTopology(b, ones(floattype(b), getncells(getdh(b).grid)))
 end
 
-function _nearest_coord_index(coords, value)
+function _nearest_coord_index(coords::AbstractVector{<:Real}, value::Real)
     pos = searchsortedlast(coords, value)
     pos == 0 && return 1
     pos >= length(coords) && return length(coords)

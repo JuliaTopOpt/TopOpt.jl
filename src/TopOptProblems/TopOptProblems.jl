@@ -5,6 +5,7 @@ using SparseArrays, Setfield
 using ..TopOpt.Utilities
 using ..TopOpt: PENALTY_BEFORE_INTERPOLATION
 using ..Utilities: @forward_property
+import ..Utilities: _stored_meandiag
 using Distributions: Distributions, Uniform
 
 using VTKDataTypes

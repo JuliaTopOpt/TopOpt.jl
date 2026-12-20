@@ -8,15 +8,20 @@ toc: true
 TOBS (Topological Optimization of Binary Structures) is a heuristic algorithm
 for binary topology optimization. Unlike SIMP which uses continuous densities,
 TOBS directly optimizes 0/1 (void/solid) designs by linearizing the objective
-and constraints, then solving a binary linear program. The default solver is
-HiGHS (through JuMP in `NonconvexTOBS`), which solves each mixed-integer
-linear subproblem and determines which binary variables must be flipped in each
-iteration.
+and constraints, then solving a binary linear program. The subproblem is solved
+by HiGHS (`HiGHS.Optimizer`) by default, which determines which binary variables
+must be flipped in each iteration.
+
+NonconvexTOBS provides two algorithms. `TOBSAlg` is the original method of
+Sivapuram and Picelli (2018) and is used here. It requires every inequality
+constraint to be written with a nonzero bound (the right-hand side) and a
+positive constraint value. `GTOBSAlg` is a generalization for other binary
+nonlinear programs and is not covered in this tutorial.
 
 This tutorial demonstrates TOBS on a 2D cantilever beam with 80×50 elements
-(4,000 design variables). The algorithm handles the combinatorial challenge of
-binary optimization through sequential linearization and HiGHS branch-and-cut
-solving.
+(4,000 design variables). The algorithm efficiently handles the combinatorial
+challenge of binary optimization through sequential linearization and branch-
+and-cut solving.
 
 ## Setup
 
@@ -76,11 +81,12 @@ instability.
 ```{julia}
 #| output: false
 obj(x) = comp(cheqfilter(PseudoDensities(x)))  # compliance objective
-constr(x) = sum(cheqfilter(PseudoDensities(x))) / length(x) - V  # volume constraint
+vol(x) = sum(cheqfilter(PseudoDensities(x))) / length(x)  # volume fraction, positive
 ```
 
-The objective minimizes compliance (strain energy) while the constraint limits
-material usage to 50% of the domain volume.
+The objective minimizes compliance (strain energy) while the volume fraction
+is limited to `V`. The bound `V` is passed as the right-hand side of the
+constraint below, which is how `TOBSAlg` reads it.
 
 ## Optimization Setup
 
@@ -88,12 +94,13 @@ material usage to 50% of the domain volume.
 #| output: false
 m = Model(obj)
 addvar!(m, zeros(length(x0)), ones(length(x0)))  # bounds: 0 ≤ xᵢ ≤ 1
-Nonconvex.add_ineq_constraint!(m, constr)
-# TOBS starts from the provided x0 and flips at most
-# `movelimit * numVars` variables per iteration, so reaching the 50%
-# volume target from 100% solid needs enough iterations to remove half
-# the material.
-options = TOBSOptions(; maxiter=100, movelimit=0.05)
+setinteger!(m, 1:length(x0), trues(length(x0)))  # binary design variables
+add_ineq_constraint!(m, vol, V)  # vol(x) ≤ V, bound V is the rhs
+# betaAdd and betaRemove cap the fraction of elements that may be added and
+# removed per iteration. Removing the initial 50% excess from the fully solid
+# start needs about 2,000 removals, so betaRemove = 0.1 (400 per iteration)
+# reaches the target in a few iterations.
+options = TOBSOptions(; maxiter=100, betaAdd=0.1, betaRemove=0.1)
 setpenalty!(solver, p)
 ```
 
@@ -104,22 +111,22 @@ exponent p=3.0 penalizes intermediate densities in the FEA solution.
 
 ```{julia}
 #| output: true
-@time r = Nonconvex.optimize(m, TOBSAlg(), x0; options=options)
+@time r = optimize(m, TOBSAlg(), x0; options=options)
 ```
 
 The TOBS algorithm iterates:
 
-1. Linearize objective and constraints around the current binary design
-2. Solve the binary linear subproblem with HiGHS (via JuMP)
-3. Determine which variables to flip (0→1 or 1→0), subject to the move limit
-4. Update the design and repeat, restoring feasibility if a subproblem is infeasible
+1. Linearize objective and constraints around current design
+2. Solve the binary subproblem with HiGHS
+3. Determine which variables to flip (0→1 or 1→0)
+4. Update design and repeat
 
 ## Results
 
 ```{julia}
 #| output: true
 @show obj(r.minimizer)
-@show constr(r.minimizer)
+@show vol(r.minimizer)
 ```
 
 The final design should be nearly binary (values close to 0 or 1) with
@@ -131,13 +138,11 @@ designs without intermediate densities.
 ```{julia}
 #| label: fig-tobs
 #| fig-cap: "TOBS optimization result showing binary (0/1) material distribution"
-topology = cheqfilter(PseudoDensities(r.minimizer)).x  # filtered physical density
+topology = r.minimizer
 fig = visualize(problem; static=true, topology=topology)
 display_app(fig)
 
 ```
 
-The objective and volume constraint analyze the filtered physical density, so
-the figure shows `topology` rather than the raw binary design vector. The
-result is a clean 0/1 structure without the gray regions common in SIMP
-results.
+The visualization shows the final binary structure — TOBS naturally produces
+clean 0/1 designs without the gray regions common in SIMP results.

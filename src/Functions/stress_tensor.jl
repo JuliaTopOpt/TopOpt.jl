@@ -88,7 +88,7 @@ function StressTensorFun(solver)
         ),
     )
     dh = problem.ch.dh
-    T = float(promote_type(TopOptProblems.floattype(problem), eltype(solver.u)))
+    T = float(promote_type(TopOptProblems.floattype(problem), eltype(solver.u)))::Type
     dim = TopOptProblems.getdim(problem)
     n = ndofs_per_cell(dh)
     n == dim * getnbasefunctions(solver.elementinfo.cellvalues) || throw(
