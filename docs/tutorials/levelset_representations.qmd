@@ -88,29 +88,70 @@ println(
 )
 ```
 
-The standard drivers select the representation internally and share the same
-Nonconvex/MMA optimization loop:
+## Define the objective and constraint
+
+As in density-based optimization, the objective and constraints are defined on
+element densities. The representation only maps design variables to the
+densities passed to those functions.
 
 ```{julia}
 #| output: false
-res_density = LS.ersatz_compliance_minimization(problem; maxiter=5, verbose=false)
-res_levelset = LS.level_set_compliance_minimization(
-    problem; holes=[(10, 8, 3.0), (28, 10, 3.0)], maxiter=5, verbose=false
+volume_limit = 0.5
+objective(rho) = comp(rho)
+constraint(rho) = vol(rho) - volume_limit
+
+# The same Nonconvex/MMA workflow as density-based optimization.
+function solve_mma(representation, objective, constraint, x0, lower, upper; maxiter=5)
+    obj = x -> objective(representation(x))
+    con = x -> constraint(representation(x))
+    model = Model(obj)
+    addvar!(model, lower, upper)
+    add_ineq_constraint!(model, con)
+    options = MMAOptions(; maxiter, tol=Nonconvex.Tolerance(; kkt=1e-3), verbose=false)
+    result = optimize(model, MMA87(), x0; options)
+    return (
+        minimizer=result.minimizer,
+        densities=representation(result.minimizer),
+        result=result,
+    )
+end
+```
+
+```{julia}
+#| output: false
+n_density = design_dimension(rep_density)
+res_density = solve_mma(
+    rep_density,
+    objective,
+    constraint,
+    fill(0.5, n_density),
+    zeros(n_density),
+    ones(n_density),
+)
+n_levelset = design_dimension(rep_levelset)
+bound = maximum(abs, sd) + rep_levelset.phi_bound
+res_levelset = solve_mma(
+    rep_levelset,
+    objective,
+    constraint,
+    sd,
+    fill(-bound, n_levelset),
+    fill(bound, n_levelset),
 )
 ```
 
 ```{julia}
 println(
     "element-density compliance: obj=",
-    round(res_density.objective; digits=4),
+    round(objective(res_density.densities); digits=4),
     ", volume=",
-    round(res_density.volume; digits=4),
+    round(vol(res_density.densities); digits=4),
 )
 println(
     "level-set compliance: obj=",
-    round(res_levelset.objective; digits=4),
+    round(objective(res_levelset.densities); digits=4),
     ", volume=",
-    round(res_levelset.volume; digits=4),
+    round(vol(res_levelset.densities); digits=4),
 )
 ```
 
@@ -132,9 +173,40 @@ lbeam = LBeam(
     planestress=true,
     mesh=:rectangle,
 )
-stress_density = LS.ersatz_stress_minimization(lbeam; maxiter=3, verbose=false)
-stress_levelset = LS.level_set_stress_minimization(
-    lbeam; holes=[(9, 3, 1.5)], maxiter=3, verbose=false
+stress_solver = FEASolver(
+    DirectSolver, lbeam; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
+)
+stress_comp = StressPNormFun(
+    stress_solver; p=6.0, weight_exponent=1.0, area_threshold=0.1
+)
+stress_vol = VolumeFun(stress_solver)
+stress_objective(rho) = stress_comp(rho)
+stress_constraint(rho) = stress_vol(rho) - 0.4
+
+stress_rep_density = DensityRepresentation(lbeam)
+stress_rep_levelset = LS.LevelSetRepresentation(lbeam; bandwidth=0.5)
+n_stress_density = design_dimension(stress_rep_density)
+n_stress_levelset = design_dimension(stress_rep_levelset)
+sd_stress = LS.initial_signed_distance(12, 12, [(9, 3, 1.5)])
+stress_bound = maximum(abs, sd_stress) + stress_rep_levelset.phi_bound
+
+stress_density = solve_mma(
+    stress_rep_density,
+    stress_objective,
+    stress_constraint,
+    fill(0.4, n_stress_density),
+    zeros(n_stress_density),
+    ones(n_stress_density);
+    maxiter=3,
+)
+stress_levelset = solve_mma(
+    stress_rep_levelset,
+    stress_objective,
+    stress_constraint,
+    sd_stress,
+    fill(-stress_bound, n_stress_levelset),
+    fill(stress_bound, n_stress_levelset);
+    maxiter=3,
 )
 ```
 
@@ -143,38 +215,22 @@ mask = getdomainmask(lbeam)
 println("active L-beam cells: ", count(mask), " / ", length(mask))
 println(
     "element-density stress: obj=",
-    round(stress_density.objective; digits=4),
+    round(stress_objective(stress_density.densities); digits=4),
     ", volume=",
-    round(stress_density.volume; digits=4),
+    round(stress_vol(stress_density.densities); digits=4),
 )
 println(
     "level-set stress: obj=",
-    round(stress_levelset.objective; digits=4),
+    round(stress_objective(stress_levelset.densities); digits=4),
     ", volume=",
-    round(stress_levelset.volume; digits=4),
+    round(stress_vol(stress_levelset.densities); digits=4),
 )
 ```
 
-Both drivers use `StressPNormFun` for the p-norm of the von Mises stress and
-`VolumeFun` normalized over the active domain. The same function composes
-directly with any representation and optimizer, for example:
-
-```{julia}
-#| output: false
-stress_solver = FEASolver(
-    DirectSolver, lbeam; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
-)
-stress_objective = StressPNormFun(
-    stress_solver; p=6.0, weight_exponent=1.0, area_threshold=0.1
-)
-density_representation = DensityRepresentation(lbeam)
-x_design = fill(0.5, design_dimension(density_representation))
-pnorm_stress = stress_objective(density_representation(x_design))
-```
-
-```{julia}
-println("direct p-norm stress objective: ", round(pnorm_stress; digits=4))
-```
+The p-norm objective is `StressPNormFun` and `VolumeFun` is normalized over
+the active domain. Both are ordinary TopOpt functions and can be replaced by
+any differentiable objective or constraint, just as in density-based
+optimization.
 
 ## BESO and GESO with representations and masks
 

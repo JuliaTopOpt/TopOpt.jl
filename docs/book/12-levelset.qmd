@@ -209,8 +209,9 @@ $$
 where $\partial J / \partial \alpha$ comes from the shared adjoint sensitivity
 of the structural function and $\partial \alpha / \partial \phi$ is the
 derivative of the quadrature/Heaviside map. TopOpt then solves the constrained
-problem with its standard optimizer stack (MMA for the `ersatz_*` and
-`level_set_*` drivers @Svanberg1987). No Hamilton–Jacobi time step, fast
+problem with its standard optimizer stack, for example `Nonconvex.optimize`
+with MMA (`MMA87`) @Svanberg1987, using the same objective and constraint
+functions as density-based optimization. No Hamilton–Jacobi time step, fast
 marching, or explicit reinitialization appears: the nodal values are optimized
 directly, and the volume constraint is a smooth equality/inequality in $\phi$.
 

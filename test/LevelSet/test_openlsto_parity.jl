@@ -2,6 +2,8 @@ using Test
 using TopOpt
 using LinearAlgebra
 
+include(joinpath(@__DIR__, "helpers.jl"))
+
 const L = TopOpt.OpenLSTO
 const LS = TopOpt.LevelSet
 
@@ -96,9 +98,26 @@ end
         end
 
         small = canonical_cantilever(; nelx=12, nely=6, force=0.5)
-        rd = LS.ersatz_compliance_minimization(small; maxiter=2, verbose=false)
-        rl = LS.level_set_compliance_minimization(
-            small; holes=((4, 3, 1.5),), maxiter=2, verbose=false
+        solver = linear_representation_solver(small)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        constraint = rho -> vol(rho) - 0.5
+        rep_d = DensityRepresentation(small)
+        n_d = design_dimension(rep_d)
+        rd = solve_representation(
+            rep_d,
+            solver,
+            comp,
+            constraint,
+            fill(0.5, n_d),
+            zeros(n_d),
+            ones(n_d);
+            maxiter=2,
+        )
+        rep_ls = LS.LevelSetRepresentation(small; bandwidth=0.5)
+        x0, lower, upper = levelset_initial_design(rep_ls, solver, ((4, 3, 1.5),), 0.5)
+        rl = solve_representation(
+            rep_ls, solver, comp, constraint, x0, lower, upper; maxiter=2
         )
         for result in (rd, rl)
             physical = result.densities.x .* (1 - 1e-3) .+ 1e-3
@@ -145,7 +164,7 @@ end
         end
     end
 
-    @testset "stress minimization drivers evaluated with OpenLSTO FEA" begin
+    @testset "stress minimization results evaluated with OpenLSTO FEA" begin
         problem = LBeam(
             Float64;
             length=12,
@@ -156,9 +175,26 @@ end
             planestress=true,
             mesh=:rectangle,
         )
-        rd = LS.ersatz_stress_minimization(problem; maxiter=3, verbose=false)
-        rl = LS.level_set_stress_minimization(
-            problem; holes=((9, 3, 1.5),), maxiter=3, verbose=false
+        solver = linear_representation_solver(problem)
+        stress = StressPNormFun(solver; p=6.0, weight_exponent=1.0, area_threshold=0.0)
+        vol = VolumeFun(solver)
+        constraint = rho -> vol(rho) - 0.4
+        rep_d = DensityRepresentation(problem)
+        n_d = design_dimension(rep_d)
+        rd = solve_representation(
+            rep_d,
+            solver,
+            stress,
+            constraint,
+            fill(0.4, n_d),
+            zeros(n_d),
+            ones(n_d);
+            maxiter=3,
+        )
+        rep_ls = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+        x0, lower, upper = levelset_initial_design(rep_ls, solver, ((9, 3, 1.5),), 0.4)
+        rl = solve_representation(
+            rep_ls, solver, stress, constraint, x0, lower, upper; maxiter=3
         )
         for result in (rd, rl)
             physical = result.densities.x .* (1 - 1e-3) .+ 1e-3

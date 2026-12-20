@@ -20,8 +20,10 @@ Both produce `PseudoDensities` and compose with `FEASolver`, `ComplianceFun`,
 `VolumeFun`, and `StressPNormFun` on the same [`ElasticityProblem`](@ref) or
 benchmark problem.
 
-For example, the same canonical problem can be optimized with either
-representation:
+There is no separate level-set optimization driver: define the objective and
+constraint with the standard density-based functions and compose them with the
+representation. The same `Nonconvex.Model`/`MMA87` workflow used for
+density-based optimization applies to both representations:
 
 ```julia
 using TopOpt
@@ -36,25 +38,44 @@ problem = ElasticityProblem(
     planestress = true,
 )
 
-# Element-density representation
-density_result = TopOpt.LevelSet.ersatz_compliance_minimization(problem)
-
-# Level-set representation
-levelset_result = TopOpt.LevelSet.level_set_compliance_minimization(
-    problem; holes = [(8, 4, 2), (16, 4, 2)]
+solver = FEASolver(
+    DirectSolver, problem; xmin = 1e-3, penalty = LinearPenaltyFun{Float64}()
 )
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+
+# Objective and constraint are defined on element densities.
+objective(rho) = comp(rho)
+constraint(rho) = vol(rho) - 0.5
+
+# Map design variables through any representation.
+rep = TopOpt.LevelSet.LevelSetRepresentation(problem; bandwidth = 0.5)
+x0 = TopOpt.LevelSet.initial_signed_distance(40, 20, [(8, 4, 2), (16, 4, 2)])
+n = design_dimension(rep)
+bound = maximum(abs, x0) + rep.phi_bound
+
+model = Model(x -> objective(rep(x)))
+addvar!(model, fill(-bound, n), fill(bound, n))
+add_ineq_constraint!(model, x -> constraint(rep(x)))
+result = optimize(
+    model,
+    MMA87(),
+    x0;
+    options = MMAOptions(;
+        maxiter = 20, tol = Nonconvex.Tolerance(; kkt = 1e-3), verbose = false
+    ),
+)
+densities = rep(result.minimizer)
 ```
 
 A full-rectangle L-beam problem with the excluded corner represented in
 `domain_mask` works with both representations; the conforming `LBeam` mesh
-works directly with the density representation. Stress minimization is
-available through the corresponding `ersatz_stress_minimization` and
-`level_set_stress_minimization` drivers.
-
-The shared-FEA `compliance_minimization`, `stress_minimization`, and
-`compliance_minimization_3d` drivers accept the same canonical problem object
-and use the shared `FEASolver`/sensitivity analysis while keeping the faithful
-`TopOpt.OpenLSTO` translation unchanged.
+works directly with the density representation. Stress minimization uses the
+same API with `StressPNormFun` as the objective. The faithful
+`TopOpt.OpenLSTO` translation and its shared-FEA-compatible boundary drivers
+(`compliance_minimization`, `stress_minimization`, and
+`compliance_minimization_3d`) remain available for the classical OpenLSTO
+boundary formulation.
 
 ```@meta
 CurrentModule = TopOpt.LevelSet
@@ -75,15 +96,6 @@ to_level_set_cells
 LevelSetRepresentation
 initial_signed_distance
 LevelSetAreaFractionsFun
-```
-
-## Standard optimization drivers
-
-```@docs
-ersatz_compliance_minimization
-level_set_compliance_minimization
-ersatz_stress_minimization
-level_set_stress_minimization
 ```
 
 ## Shared-FEA level-set drivers

@@ -4,6 +4,8 @@ using LinearAlgebra
 using SparseArrays
 using Zygote
 
+include(joinpath(@__DIR__, "helpers.jl"))
+
 const L = TopOpt.OpenLSTO
 const LS = TopOpt.LevelSet
 
@@ -147,15 +149,33 @@ end
         @test res_ref.areas[end] <= 0.51
 
         problem = cantilever_problem(; nelx=40, nely=20)
-        rc = LS.ersatz_compliance_minimization(problem; maxiter=10, verbose=false)
+        solver = linear_representation_solver(problem)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        constraint = rho -> vol(rho) - 0.5
+
+        rep_d = DensityRepresentation(problem)
+        n_d = design_dimension(rep_d)
+        rc = solve_representation(
+            rep_d,
+            solver,
+            comp,
+            constraint,
+            fill(0.5, n_d),
+            zeros(n_d),
+            ones(n_d);
+            maxiter=10,
+        )
         @test rc.volume <= 0.51
         @test rc.volume > 0.45
         @test isfinite(rc.objective) && rc.objective > 0
         @test rc.objective < ref_final
         @test rc.representation isa DensityRepresentation
 
-        rb = LS.level_set_compliance_minimization(
-            problem; holes=HOLES_40x20_TUPLES, maxiter=10, verbose=false
+        rep_ls = LS.LevelSetRepresentation(problem)
+        x0, lower, upper = levelset_initial_design(rep_ls, solver, HOLES_40x20_TUPLES, 0.5)
+        rb = solve_representation(
+            rep_ls, solver, comp, constraint, x0, lower, upper; maxiter=10
         )
         @test rb.volume <= 0.51
         @test rb.volume > 0.45
@@ -163,7 +183,7 @@ end
         @test rb.objective < ref_final
         @test rb.representation isa LS.LevelSetRepresentation
         @test abs(rb.objective - rc.objective) / rc.objective < 0.05
-        @test length(rb.area_fractions) == 40 * 20
+        @test length(LS.to_level_set_cells(problem, rb.densities.x)) == 40 * 20
     end
 
     @testset "design representations and both LBeam meshes" begin
@@ -294,7 +314,7 @@ end
         @test g_sd[i] ≈ fd_sd rtol = 1e-4 atol = 1e-7
     end
 
-    @testset "stress minimization representation drivers" begin
+    @testset "stress minimization representation comparison" begin
         problem = LBeam(
             Float64;
             length=12,
@@ -305,9 +325,27 @@ end
             planestress=true,
             mesh=:rectangle,
         )
-        rd = LS.ersatz_stress_minimization(problem; maxiter=3, verbose=false)
-        rl = LS.level_set_stress_minimization(
-            problem; holes=((9, 3, 1.5),), maxiter=3, verbose=false
+        solver = linear_representation_solver(problem)
+        stress = StressPNormFun(solver; p=6.0, weight_exponent=1.0, area_threshold=0.0)
+        vol = VolumeFun(solver)
+        constraint = rho -> vol(rho) - 0.4
+
+        rep_d = DensityRepresentation(problem)
+        n_d = design_dimension(rep_d)
+        rd = solve_representation(
+            rep_d,
+            solver,
+            stress,
+            constraint,
+            fill(0.4, n_d),
+            zeros(n_d),
+            ones(n_d);
+            maxiter=3,
+        )
+        rep_ls = LS.LevelSetRepresentation(problem; bandwidth=0.5)
+        x0, lower, upper = levelset_initial_design(rep_ls, solver, ((9, 3, 1.5),), 0.4)
+        rl = solve_representation(
+            rep_ls, solver, stress, constraint, x0, lower, upper; maxiter=3
         )
         @test rd.representation isa DensityRepresentation
         @test rl.representation isa LS.LevelSetRepresentation
@@ -316,6 +354,6 @@ end
         @test rd.volume <= 0.41
         @test rl.volume <= 0.41
         @test length(rd.history) >= 2
-        @test length(rl.area_fractions) == 12 * 12
+        @test length(LS.to_level_set_cells(problem, rl.densities.x)) == 12 * 12
     end
 end
