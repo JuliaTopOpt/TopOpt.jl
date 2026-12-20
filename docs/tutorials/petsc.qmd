@@ -819,9 +819,9 @@ println("distributed TAO minimizer: ", round.(tao_distributed.x; digits=4))
 ```
 
 The penalty is a smooth approximation to the volume constraint; exact
-constraints currently use serial Jacobian callbacks, while distributed TAO
-supports local vectors with variable bounds. Hessian callbacks are available via
-`hessian` or `hessian_vector!`.
+callbacks use local rows with global design columns on distributed
+communicators, and Hessian callbacks are available via explicit `hessian`
+matrices or matrix-free `hessian_vector!` products.
 
 ## Part 5: Transient heat with PETSc TS
 

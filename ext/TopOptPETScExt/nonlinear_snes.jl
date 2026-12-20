@@ -18,6 +18,7 @@ mutable struct _PETScNonlinearSNESState{T}
     matrix::Any
     colptr::Vector{Int}
     rowval::Vector{Int}
+    row_offset::Int
 end
 
 function _nl_validated_vector!(out::AbstractVector, x::AbstractVector, name::String)
@@ -43,9 +44,10 @@ reductions its physics requires.
 
 Three Jacobian paths are supported:
 
-- `jacobian(x)` returns a sparse matrix (serial only) whose sparsity pattern is
-  fixed across evaluations; the matrix is inspected at `x0` and updated in
-  place.
+- `jacobian(x)` returns a sparse local-row matrix with fixed sparsity pattern.
+  On a distributed communicator it has size `(length(x0), global_n)` with
+  one-based **global** column indices; the matrix is inspected at `x0` and
+  updated in place.
 - `matvec!(y, v, x)` fills `y = J(x) v` in a matrix-free PETSc `MatShell`.
 - neither supplied: a matrix-free finite-difference Jacobian is built from
   `residual!`.
@@ -84,13 +86,7 @@ function petsc_snes_solve(
             ArgumentError("petsc_snes_solve: specify either jacobian or matvec!, not both.")
         )
     end
-    if jacobian !== nothing && MPI.Comm_size(comm) != 1
-        throw(
-            ArgumentError(
-                "petsc_snes_solve: explicit jacobian matrices are currently serial only; use matvec! or the finite-difference matrix-free path for distributed problems.",
-            ),
-        )
-    end
+
     T0 = float(eltype(x0))
     pc = try
         _petsc_lib(T0)
@@ -124,6 +120,7 @@ function petsc_snes_solve(
         nothing,
         Int[],
         Int[],
+        0,
     )
 
     matrix = nothing
@@ -138,19 +135,52 @@ function petsc_snes_solve(
                     "petsc_snes_solve: jacobian(x) must return an AbstractMatrix, got $(typeof(S0)).",
                 ),
             )
-            size(S0) == (n_local, n_local) || throw(
+            size(S0) == (n_local, global_n) || throw(
                 DimensionMismatch(
-                    "petsc_snes_solve: jacobian has size $(size(S0)); expected ($n_local, $n_local).",
+                    "petsc_snes_solve: jacobian has size $(size(S0)); expected ($n_local, $global_n).",
                 ),
             )
             S = SparseMatrixCSC(S0)
             state.colptr = Vector{Int}(S.colptr)
             state.rowval = Vector{Int}(S.rowval)
+            counts_local = vec(MPI.Allgather(Int[n_local], comm))
+            rank_local = MPI.Comm_rank(comm)
+            row_start = rank_local == 0 ? 0 : sum(view(counts_local, 1:rank_local))
+            state.row_offset = row_start
             rows, cols = _csc_coo(S)
-            matrix = PETSc.PetscMat(pc, n_local, n_local; type=:seqaij)
-            PETSc.set_preallocation_coo!(matrix, rows, cols)
-            PETSc.set_values_coo!(matrix, _petsc_values(pc, S.nzval))
-            PETSc.assemble!(matrix)
+            if MPI.Comm_size(comm) == 1
+                matrix = PETSc.PetscMat(pc, n_local, n_local; type=:seqaij)
+                PETSc.set_preallocation_coo!(matrix, rows, cols)
+                _petsc_set_mat_coo_entries!(pc, matrix, rows, cols, S.nzval)
+            else
+                d_nnz = zeros(Int, n_local)
+                o_nnz = zeros(Int, n_local)
+                local_block = (row_start + 1):(row_start + n_local)
+                for j in axes(S, 2), idx in S.colptr[j]:(S.colptr[j + 1] - 1)
+                    i = Int(S.rowval[idx])
+                    if j in local_block
+                        d_nnz[i] += 1
+                    else
+                        o_nnz[i] += 1
+                    end
+                end
+                PetscInt = PETSc.inttype(pc)
+                matrix = _DMPLEX_LIB.MatCreateAIJ(
+                    pc,
+                    comm,
+                    PetscInt(n_local),
+                    PetscInt(n_local),
+                    PetscInt(global_n),
+                    PetscInt(global_n),
+                    PetscInt(0),
+                    PetscInt.(d_nnz),
+                    PetscInt(0),
+                    PetscInt.(o_nnz),
+                )
+                _petsc_set_mat_coo_entries!(
+                    pc, matrix, rows, cols, S.nzval; row_offset=row_start
+                )
+            end
             state.matrix = matrix
         else
             function mult!(y, x)
@@ -238,9 +268,9 @@ function petsc_snes_solve(
                     "petsc_snes_solve: jacobian(x) must return an AbstractMatrix, got $(typeof(Sraw)).",
                 ),
             )
-            size(Sraw) == (n_local, n_local) || throw(
+            size(Sraw) == (n_local, global_n) || throw(
                 DimensionMismatch(
-                    "petsc_snes_solve: jacobian has size $(size(Sraw)); expected ($n_local, $n_local).",
+                    "petsc_snes_solve: jacobian has size $(size(Sraw)); expected ($n_local, $global_n).",
                 ),
             )
             S = SparseMatrixCSC(Sraw)
@@ -253,8 +283,9 @@ function petsc_snes_solve(
                 ArgumentError("petsc_snes_solve: jacobian produced non-finite values.")
             )
             rows, cols = _csc_coo(S)
-            PETSc.set_values_coo!(J, _petsc_values(pc, S.nzval))
-            PETSc.assemble!(J)
+            _petsc_set_mat_coo_entries!(
+                pc, J, rows, cols, S.nzval; row_offset=state.row_offset
+            )
             return nothing
         end
 

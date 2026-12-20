@@ -3067,6 +3067,23 @@ end
     # FE interpolation parity, adaptive marking, and DMLabel faceset mapping.
     dprob = PETScDMPlexProblem(PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
     fill!(dprob.density, 0.5)
+    dmm = PETScExt.petsc_tao_dmplex_multimaterial_optimize!(
+        dprob;
+        Es=[1.0e-3, 1.0, 2.0],
+        densities=[0.0, 0.6, 1.0],
+        volume_fraction=0.4,
+        max_iter=1,
+        penalty=3.0,
+        filter_rmin=1.5,
+        projection_beta=4.0,
+        projection_eta=0.5,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+    )
+    @test size(dmm.material_fractions) == (length(dprob.density), 3)
+    @test all(x -> abs(x - 1) < 1e-12, sum(dmm.material_fractions; dims=2))
+    @test dmm.volume_fraction > 0
+    @test dmm.projection_beta == 4.0
+    @test dmm.filter_rmin == 1.5
     dforward = petsc_dmplex_forward(dprob; penalty=1.0)
     pts = [(1.0, 0.5), (0.5, 0.5)]
     dmplex_vals = PETScExt.petsc_dmplex_interpolate_field(dprob, dforward.solution, pts)
@@ -3108,6 +3125,142 @@ end
 
     PETSc.destroy!(p)
     PETSc.destroy!(dprob)
+end
+
+@testset "TopOptPETScExt: DMPlex transient structural elasticity and adjoint" begin
+    comm = MPI.COMM_WORLD
+    sprob = PETScDMPlexProblem(PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
+    fill!(sprob.density, 1.0)
+    forward = PETScExt.petsc_dmplex_transient_elasticity(
+        sprob; final_time=0.2, dt=0.1, penalty=1.0, density_mass=1.0, damping_stiffness=0.01
+    )
+    @test forward.steps == 2
+    @test forward.final_time ≈ 0.2 atol = 1e-12
+    @test all(isfinite, forward.state)
+    @test all(isfinite, forward.displacement)
+    @test all(isfinite, forward.velocity)
+    @test length(forward.state) == length(forward.displacement) + length(forward.velocity)
+    @test maximum(abs, forward.displacement) > 0
+    cn = PETScExt.petsc_dmplex_transient_elasticity(
+        sprob; final_time=0.2, dt=0.1, penalty=1.0, ts_type=:cn
+    )
+    @test cn.steps == 2
+    @test all(isfinite, cn.displacement)
+    q = collect(1.0:length(forward.state))
+    adj = PETScExt.petsc_dmplex_transient_elasticity_adjoint_ts(
+        sprob;
+        final_time=0.2,
+        dt=0.1,
+        penalty=1.0,
+        density_mass=1.0,
+        damping_stiffness=0.01,
+        terminal_gradient=q,
+    )
+    eps_fd = 1.0e-6
+    dplus = copy(sprob.density)
+    dminus = copy(sprob.density)
+    dplus[1] += eps_fd
+    dminus[1] -= eps_fd
+    fp = PETScExt.petsc_dmplex_transient_elasticity(
+        sprob;
+        final_time=0.2,
+        dt=0.1,
+        penalty=1.0,
+        density_mass=1.0,
+        damping_stiffness=0.01,
+        density=dplus,
+    )
+    fm = PETScExt.petsc_dmplex_transient_elasticity(
+        sprob;
+        final_time=0.2,
+        dt=0.1,
+        penalty=1.0,
+        density_mass=1.0,
+        damping_stiffness=0.01,
+        density=dminus,
+    )
+    fd =
+        (
+            MPI.Allreduce(dot(q, fp.state), +, comm) -
+            MPI.Allreduce(dot(q, fm.state), +, comm)
+        ) / (2eps_fd)
+    @test MPI.Allreduce(adj.gradient[1], +, comm) ≈ fd atol = 1.0e-4 rtol = 1.0e-4
+    @test adj.objective ≈ MPI.Allreduce(dot(q, forward.state), +, comm) atol = 1.0e-8
+    @test all(isfinite, adj.initial_gradient)
+    @test_throws ArgumentError PETScExt.petsc_dmplex_transient_elasticity(
+        sprob; final_time=0.2, dt=0.1, ts_type=:rk
+    )
+    heat = PETScDMPlexProblem(
+        HeatConductionProblem(
+            (3, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, cload=Dict(8 => 1.0)
+        );
+        comm,
+    )
+    @test_throws ArgumentError PETScExt.petsc_dmplex_transient_elasticity(
+        heat; final_time=0.2, dt=0.1
+    )
+    PETSc.destroy!(heat)
+    PETSc.destroy!(sprob)
+end
+
+@testset "TopOptPETScExt: distributed explicit SNES Jacobian and TAO Hessian" begin
+    comm = MPI.COMM_WORLD
+    rank = MPI.Comm_rank(comm)
+    nlocal = 3
+    counts = vec(MPI.Allgather(Int[nlocal], comm))
+    offset = rank == 0 ? 0 : sum(view(counts, 1:rank))
+    global_n = sum(counts)
+    function residual!(F, x)
+        F .= 2 .* x .+ x .^ 3
+        return nothing
+    end
+    function jacobian(x)
+        rows = collect(1:nlocal)
+        cols = offset .+ rows
+        return sparse(rows, cols, 2 .+ 3 .* x .^ 2, nlocal, global_n)
+    end
+    snes = PETScExt.petsc_snes_solve(
+        residual!,
+        ones(nlocal);
+        jacobian=jacobian,
+        comm,
+        snes_rtol=1.0e-12,
+        snes_atol=1.0e-12,
+        ksp_type="cg",
+        pc_type="jacobi",
+    )
+    @test all(x -> abs(x) < 1.0e-8, snes.x)
+    @test_throws DimensionMismatch PETScExt.petsc_snes_solve(
+        residual!, ones(nlocal); jacobian=x -> spzeros(Float64, nlocal, global_n + 1), comm
+    )
+    quad(x, g) = begin
+        g .= 2 .* (x .- 1.0)
+        return MPI.Allreduce(sum(abs2, x .- 1.0), +, comm)
+    end
+    function hessian(x)
+        rows = collect(1:nlocal)
+        cols = offset .+ rows
+        return sparse(rows, cols, fill(2.0, nlocal), nlocal, global_n)
+    end
+    tao = PETScExt.petsc_tao_minimize(
+        quad,
+        zeros(nlocal);
+        comm,
+        hessian,
+        tao_type="ntr",
+        max_iter=20,
+        gatol=1.0e-8,
+        grtol=1.0e-8,
+        gttol=1.0e-8,
+    )
+    @test all(x -> abs(x - 1.0) < 1.0e-4, tao.x)
+    @test_throws DimensionMismatch PETScExt.petsc_tao_minimize(
+        quad,
+        zeros(nlocal);
+        comm,
+        hessian=x -> spzeros(Float64, nlocal, global_n + 1),
+        tao_type="ntr",
+    )
 end
 
 @testset "TopOptPETScExt: TS event handling" begin

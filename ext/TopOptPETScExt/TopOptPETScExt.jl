@@ -46,6 +46,7 @@ include("petsc_utilities.jl")
 include("stress_recovery.jl")
 include("stress_constraints.jl")
 include("dmplex_transient.jl")
+include("dmplex_transient_elasticity.jl")
 include("multimaterial.jl")
 include("nonlinear_elasticity.jl")
 include("nonlinear_function.jl")
@@ -101,7 +102,8 @@ export petsc_dmda_stress,
     petsc_stress_constraint,
     petsc_dmda_stress_constraint,
     petsc_dmplex_stress_constraint
-export petsc_tao_volume_constraints, petsc_tao_dmda_multimaterial_optimize!
+export petsc_tao_volume_constraints,
+    petsc_tao_dmda_multimaterial_optimize!, petsc_tao_dmplex_multimaterial_optimize!
 export petsc_dmda_nonlinear_elasticity, PETScNonlinearComplianceFun
 export petsc_dmda_transient_heat_adjoint_ts
 export petsc_ts_set_events!, petsc_ts_clear_events!
@@ -122,7 +124,9 @@ export petsc_dmda_transient_heat,
     petsc_dmplex_transient_heat,
     petsc_dmplex_transient_heat_adjoint_ts,
     petsc_dmda_transient_heat_nonlinear,
-    petsc_dmda_transient_elasticity
+    petsc_dmda_transient_elasticity,
+    petsc_dmplex_transient_elasticity,
+    petsc_dmplex_transient_elasticity_adjoint_ts
 export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,

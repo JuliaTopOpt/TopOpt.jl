@@ -48,12 +48,12 @@ The tables below use these conventions:
 | Switch an existing TopOpt `FEASolver` to PETSc | `FEASolver(PETScExt.PETScSolver, problem; ...)` | Serial only |
 | Matrix-free TopOpt `FEASolver` through `MatShell` | `FEASolver(PETScExt.PETScMatrixFreeSolver, problem; ...)` | Serial only |
 | Solve an existing linear system through PETSc SNES | `FEASolver(PETScExt.PETScSNESSolver, problem; ...)` | Serial only |
-| Solve an arbitrary nonlinear residual | `petsc_snes_solve` | Local vectors; explicit matrix serial |
+| Solve an arbitrary nonlinear residual | `petsc_snes_solve` | Local vectors and distributed local-row/global-column explicit Jacobians |
 | Configure field splits on a cached KSP | `petsc_field_split!` | Serial solver backends |
 | Query available direct factorizations | `petsc_available_direct_solvers`, `petsc_direct_solver_available` | Local query |
 | Inspect or switch a cached preconditioner | `petsc_pc`, `petsc_set_pc!` | Serial solver backends |
 | Profile a code region in PETSc logging | `petsc_log_stage`, `petsc_log_view` | Local logging API |
-| Bound-constrained or constrained optimization | `petsc_tao_minimize` | Distributed bounds; constraints serial |
+| Bound-constrained or constrained optimization | `petsc_tao_minimize` | Distributed bounds, constraints, explicit Hessians, and Hessian-vector products |
 | Build distributed structured elasticity/heat problems | `PETScDMDAProblem`, `PETScDMDAHeatProblem` | Problem communicator |
 | Build distributed unstructured problems | `PETScDMPlexProblem` | Problem communicator |
 | Distributed filters | `PETScDMDAFilter`, `PETScDMPlexFilter` | Problem communicator |
@@ -207,7 +207,7 @@ Callbacks:
 | Callback | Signature | Notes |
 |---|---|---|
 | `residual!` | `residual!(F, x)` | Fills local residual `F` from local state `x`; must be finite and match length |
-| `jacobian` | `jacobian(x) -> AbstractMatrix` | Sparse matrix with **fixed sparsity pattern** across evaluations; serial only |
+| `jacobian` | `jacobian(x) -> AbstractMatrix` | Sparse matrix with **fixed sparsity pattern** across evaluations; on distributed runs local rows with global columns |
 | `matvec!` | `matvec!(y, v, x)` | Fills local `y = J(x)v`; works matrix-free and with distributed local vectors |
 | neither | PETSc finite-difference matrix-free Jacobian | Uses `residual!`; prototype/validation path |
 
@@ -226,9 +226,11 @@ Result fields:
 | `converged_reason` | PETSc `SNESConvergedReason` |
 | `residual_evaluations` | Number of residual callback evaluations |
 
-Options `snes_*` and `ksp_*` are passed directly to PETSc. Passing both
-`jacobian` and `matvec!`, explicit Jacobians on multiple ranks, a non-finite
-callback output, wrong dimensions, or a changing/sparsity pattern all fail fast.
+Options `snes_*` and `ksp_*` are passed directly to PETSc. On a distributed
+communicator `jacobian(x)` returns a sparse matrix of size
+`(length(x0), global_n)` with one-based global column indices. Passing both
+`jacobian` and `matvec!`, a non-finite callback output, wrong dimensions, or a
+changing sparsity pattern all fail fast.
 
 ## TAO reference
 
@@ -267,8 +269,8 @@ Callbacks:
 | `fg` | `fg(x, g) -> Real` | `x` local copy, fills local gradient `g`, returns global finite objective |
 | `constraints` | `constraints(x) -> AbstractVector` | Local constraint values; requires `constraint_jacobian` |
 | `constraint_jacobian` | `constraint_jacobian(x) -> AbstractMatrix` | Fixed sparsity pattern; local constraint rows and global design columns on distributed communicators |
-| `hessian` | `hessian(x) -> AbstractMatrix` | Fixed pattern; serial only; mutually exclusive with `hessian_vector!` |
-| `hessian_vector!` | `hessian_vector!(y, v, x)` | Matrix-free Hessian product; serial only |
+| `hessian` | `hessian(x) -> AbstractMatrix` | Fixed pattern; on distributed runs local rows with global columns; mutually exclusive with `hessian_vector!` |
+| `hessian_vector!` | `hessian_vector!(y, v, x)` | Matrix-free Hessian product on local vectors; serial or distributed |
 | `monitor` | `monitor(x, objective, evaluations)` | Called after each objective evaluation; `x` is a copy |
 
 Convenience overload: `petsc_tao_minimize(objective, gradient, x0; kwargs...)`.
@@ -294,8 +296,9 @@ Distributed behavior: `x0` is the local owned slice; global vector length is the
 MPI sum of local lengths. Bounds are scalar or local vectors. The objective is
 collective and must return the same global value on every rank; the gradient is
 local. Constraint callbacks return local constraint values and
-`constraint_jacobian` returns local rows with global design columns; Hessian
-callbacks remain serial.
+`constraint_jacobian` returns local rows with global design columns. Explicit
+`hessian(x)` matrices use the same local-row/global-column layout, and
+`hessian_vector!` supplies a matrix-free local product.
 
 Result fields:
 
@@ -781,7 +784,9 @@ include `compliance`, `volume_fraction`, `region_volume_fractions`,
 
 General `petsc_tao_minimize` distributed constraints use local constraint
 vectors and local-row Jacobian matrices with **global** one-based design
-columns; scalar bounds fill all local rows. Hessian callbacks remain serial.
+columns; scalar bounds fill all local rows. Explicit Hessian matrices use the
+same local-row/global-column layout, and `hessian_vector!` remains available for
+matrix-free distributed products.
 
 ### Nonlinear/structural transient heating and elasticity
 
@@ -880,11 +885,13 @@ SIMP-scaled structural body forces are supported.
 |---|---|
 | `petsc_dmda_transient_heat_adjoint_ts(prob; final_time, dt, terminal_gradient, ts_type=:beuler, capacity=1.0, initial_temperature=0.0, load_case=1, density, penalty=1.0, xmin=1e-3, ksp_opts=..., prescribed_function=nothing, prescribed_derivative=nothing)` | PETSc native `TSAdjoint` sensitivities for static Dirichlet values and backward Euler/Crank-Nicolson; returns `solution`, `objective`, `gradient`, `initial_gradient`, `steps`, `times` |
 | `petsc_tao_volume_constraints(prob; volume_fraction=0.5, constraints=())` | Return `(; constraints, constraint_jacobian, constraint_lower, constraint_upper, nconstraints)` for `petsc_tao_minimize` |
-| `petsc_tao_dmda_multimaterial_optimize!(prob; Es, densities=nothing, volume_fraction=0.5, constraints=(), max_iter=50, penalty=3.0, xmin=1e-3, design=nothing, lower=-10.0, upper=10.0, ksp_opts=..., load_weights=nothing, tao_type="almm", gatol, grtol, gttol, catol, crtol, max_funcs, monitor, set_from_options)` | Distributed multi-material compliance optimization with stick-breaking logistic variables and exact mass constraints |
+| `petsc_tao_dmda_multimaterial_optimize!(prob; Es, densities=nothing, volume_fraction=0.5, constraints=(), max_iter=50, penalty=3.0, xmin=1e-3, design=nothing, lower=-10.0, upper=10.0, ksp_opts=..., load_weights=nothing, tao_type="almm", gatol, grtol, gttol, catol, crtol, max_funcs, monitor, set_from_options)` | Distributed DMDA multi-material compliance optimization with stick-breaking logistic variables and exact mass constraints |
+| `petsc_tao_dmplex_multimaterial_optimize!(prob; kwargs...)` | Same multi-material optimizer for a structural `PETScDMPlexProblem`, using the DMPlex cell-graph filter when `filter_rmin` is set |
 
-`petsc_tao_dmda_multimaterial_optimize!` uses `nmats - 1` variables per local
-owned cell, `Es` in the same units as `prob.E`, and optional `densities` per
-phase (default linear from 0 to 1). Results include `material_fractions`
+`petsc_tao_dmda_multimaterial_optimize!` and
+`petsc_tao_dmplex_multimaterial_optimize!` use `nmats - 1` variables per local
+owned cell, `Es` in the same units as the problem Young's modulus, and optional
+`densities` per phase (default linear from 0 to 1). Results include `material_fractions`
 (`nlocal_cells × nmats`), `physical_density`, `stiffness_factors`,
 `material_moduli`, `compliance`, `volume_fraction`,
 `region_volume_fractions`, `design`, standard TAO diagnostics, and `history`.
@@ -929,6 +936,8 @@ The final physical density is written to `prob.density`.
 |---|---|
 | `petsc_dmplex_transient_heat(prob; final_time, dt, capacity=1.0, initial_temperature=0.0, load_case=1, density, penalty=1.0, xmin=1e-3, ts_type=:beuler, ksp_opts=..., start_time=0.0, initial_solution=nothing, monitor=nothing)` | PETSc TS transient heat on DMPlex with static Dirichlet values |
 | `petsc_dmplex_transient_heat_adjoint_ts(prob; final_time, dt, terminal_gradient, ...)` | Native `TSAdjoint` terminal-functional local-cell gradient |
+| `petsc_dmplex_transient_elasticity(prob; final_time, dt, density=prob.density, penalty=1.0, xmin=1e-3, density_mass=1.0, damping_mass=0.0, damping_stiffness=0.0, initial_displacement=0.0, initial_velocity=0.0, load_case=1, ts_type=:beuler, adapt_type=:none, rtol=nothing, atol=nothing, max_steps=nothing, monitor=nothing)` | PETSc TS state-space elastodynamics on a structural DMPlex problem; returns `state`, `displacement`, `velocity`, and TS diagnostics |
+| `petsc_dmplex_transient_elasticity_adjoint_ts(prob; final_time, dt, terminal_gradient, ...)` | Native `TSAdjoint` terminal-functional local-cell gradient for DMPlex structural dynamics |
 | `petsc_dmda_interpolate_field(prob, field, points)` / `petsc_dmplex_interpolate_field(prob, field, points)` | Q1 finite-element field evaluation at physical points; returns `npoints × ndof` matrix |
 | `petsc_dmplex_mark_indicator(prob, indicator; fraction=0.25, label_name="adapt", strategy=:dorfler)` | Global Dörfler marking into a DMLabel (`DM_ADAPT_REFINE`/`DM_ADAPT_KEEP`) |
 | `petsc_dmplex_label_faceset(prob, label_name, value; name=nothing, atol=1e-8)` | Map a facet DMLabel stratum to a Ferrite faceset for traction/flux use |
@@ -936,12 +945,13 @@ The final physical density is written to `prob.density`.
 
 ### Distributed Hessians, nonlinear objectives, and workflow utilities
 
-- `petsc_tao_minimize` accepts distributed matrix-free `hessian_vector!(y, v, x)`;
-  explicit sparse `hessian(x)` remains serial-only.
+- `petsc_tao_minimize` accepts distributed local-row/global-column explicit
+  `hessian(x)` matrices and distributed matrix-free `hessian_vector!(y, v, x)`.
 - `PETScNonlinearComplianceFun(prob; ...)` wraps
   `petsc_dmda_nonlinear_elasticity` as a TopOpt `AbstractFunction` with an
   explicit `ChainRulesCore.rrule`.
-- `petsc_tao_dmda_multimaterial_optimize!` accepts `filter_rmin`,
+- `petsc_tao_dmda_multimaterial_optimize!` and
+  `petsc_tao_dmplex_multimaterial_optimize!` accept `filter_rmin`,
   `filter_ksp_opts`, `projection_beta`, and `projection_eta`; results add
   `filtered_material_fractions` and the projection settings.
 - `petsc_has_package(name)` and `petsc_build_capabilities()` query external
@@ -965,10 +975,10 @@ The final physical density is written to `prob.density`.
 | `PETSc.ConvergenceError` | KSP/SNES/TS did not converge; inspect `ksp_converged_reason`/`snes_converged_reason`, raise iteration caps, or change PC/KSP |
 | `petsc_snes_solve: jacobian(x) must return an AbstractMatrix` | Return a sparse/dense matrix with matching size and fixed sparsity |
 | `petsc_snes_solve: ... sparsity pattern changed` | Preallocate/return a fixed pattern or use `matvec!` |
-| `petsc_snes_solve: explicit jacobian matrices are currently serial only` | Use `matvec!` or finite-difference matrix-free on multiple ranks |
+| `petsc_snes_solve: jacobian has size ...; expected (n_local, global_n)` | Return local rows with global column indices on distributed communicators |
 | `petsc_tao_minimize: constraints require a constraint_jacobian callback` | Supply `constraint_jacobian` or use the penalty/OC path |
 | `TAOALMM expects inequality constraints in the form c(x) >= 0` | Use default bounds (`c >= 0`), equality bounds, or a TAO type supporting two-sided bounds |
-| `constrained TAO ... currently serial only` | Explicit `hessian(x)` matrices are serial only; use distributed matrix-free `hessian_vector!` for multiple ranks. Distributed constraint Jacobians are supported. |
+| `petsc_tao_minimize: hessian(x) has size ...; expected (n_local, global_n)` | Return local Hessian rows with global column indices on distributed communicators |
 | `petsc_dmda_transient_heat ... final_time - start_time must be an integer multiple of dt` | Change `final_time`, `dt`, or use adaptive stepping |
 | `prescribed_derivative requires prescribed_function` | Supply both time-dependent callbacks |
 | `initial_solution has length ...; expected ...` | Pass a local owned nodal field with the exact layout of `result.solution` |
@@ -997,21 +1007,20 @@ The final physical density is written to `prob.density`.
   stress-constraint gradients, thermoelastic sensitivities, coupled transient
   thermomechanics, and filtered/projected multi-material optimization. DMPlex
   supports linear Q1 elasticity/heat, body forces, faceset/predicate tractions,
-  filters, multi-load compliance, transient heat with TSAdjoint, FE point
-  interpolation, and regional constraints. Transient structural elasticity on
-  DMPlex remains future work.
+  filters, multi-load compliance, transient heat and transient structural
+  elasticity with native TSAdjoint, filtered/projected multi-material
+  optimization, FE point interpolation, and regional constraints.
 - Distributed constrained TAO supports local constraint rows and exact
-  volume/regional TopOpt drivers plus multi-material mass constraints and
-  matrix-free distributed Hessian-vector products. Explicit Hessian matrices
-  remain serial-only, and arbitrary non-volume distributed constraints require
+  volume/regional TopOpt drivers plus multi-material mass constraints on DMDA and
+  DMPlex, distributed explicit sparse Hessian matrices, and matrix-free
+  Hessian-vector products. Arbitrary non-volume distributed constraints require
   user callbacks.
 - Transient support includes nonlinear heat TS, first-order structural
   elastodynamics on DMDA, DMPlex transient heat, backward Euler/Crank-Nicolson
   heat, adaptive stepping, monitors, time-dependent Dirichlet values, restart,
   manual backward-Euler/static-CN adjoints, native `TSAdjoint` for DMDA heat
-  (including time-dependent BCs), DMPlex heat, and coupled DMDA thermomechanics,
-  and TS event handling. General DMPlex structural transients remain future
-  work.
+  (including time-dependent BCs), DMPlex heat, DMPlex structural dynamics, and
+  coupled DMDA thermomechanics, and TS event handling.
 - DMPlex adaptation/refinement/repartitioning returns raw PETSc DMs.
   `petsc_dmplex_adapt_transfer` maps densities/fields onto raw adapted DMs
   (including FE point interpolation for nodal fields),

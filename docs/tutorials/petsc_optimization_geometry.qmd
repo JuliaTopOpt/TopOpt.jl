@@ -16,8 +16,9 @@ This tutorial demonstrates the advanced optimization and geometry APIs:
 4. Distributed matrix-free TAO Hessian-vector products.
 5. Nonlinear Nonconvex/ChainRules-compatible compliance objectives.
 6. Finite-element field interpolation, adaptive indicator marking, and DMLabel facesets.
-7. Filtered and projected multi-material optimization.
-8. Build capability queries, reproducible PETSc random fields, and TS events.
+7. Filtered and projected multi-material optimization on DMDA and DMPlex.
+8. DMPlex transient structural elasticity with native `TSAdjoint`.
+9. Build capability queries, reproducible PETSc random fields, and TS events.
 
 The examples use small grids so they execute quickly.
 
@@ -297,7 +298,77 @@ println("filter/projection settings: ",
     (mm_filtered.filter_rmin, mm_filtered.projection_beta, mm_filtered.projection_eta))
 ```
 
-## 8. Capability queries, random fields, and TS events
+The same multi-material objective works on an unstructured DMPlex mesh with the
+DMPlex cell-graph filter:
+
+```{julia}
+#| output: false
+dmm_prob = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm
+)
+fill!(dmm_prob.density, 0.5)
+dmm_filtered = PETScExt.petsc_tao_dmplex_multimaterial_optimize!(
+    dmm_prob;
+    Es=[1.0e-3, 1.0, 2.0],
+    densities=[0.0, 0.6, 1.0],
+    volume_fraction=0.4,
+    max_iter=1,
+    filter_rmin=1.5,
+    projection_beta=4.0,
+    projection_eta=0.5,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+)
+```
+
+```{julia}
+println("DMPlex multi-material fraction shape: ",
+    size(dmm_filtered.material_fractions))
+println("DMPlex multi-material compliance: ",
+    round(dmm_filtered.compliance; digits=4))
+```
+
+## 8. DMPlex transient structural elasticity and native TSAdjoint
+
+`petsc_dmplex_transient_elasticity` integrates first-order elastodynamics on a
+DMPlex mesh. `petsc_dmplex_transient_elasticity_adjoint_ts` computes terminal
+functional sensitivities with PETSc's native `TSAdjoint` interface.
+
+```{julia}
+#| output: false
+struct_dmplex = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm
+)
+fill!(struct_dmplex.density, 1.0)
+struct_forward = PETScExt.petsc_dmplex_transient_elasticity(
+    struct_dmplex;
+    final_time=0.2,
+    dt=0.1,
+    penalty=1.0,
+    density_mass=1.0,
+    damping_stiffness=0.01,
+)
+terminal_q = collect(1.0:length(struct_forward.state))
+struct_adjoint = PETScExt.petsc_dmplex_transient_elasticity_adjoint_ts(
+    struct_dmplex;
+    final_time=0.2,
+    dt=0.1,
+    penalty=1.0,
+    density_mass=1.0,
+    damping_stiffness=0.01,
+    terminal_gradient=terminal_q,
+)
+```
+
+```{julia}
+println("DMPlex transient steps: ", struct_forward.steps)
+println("DMPlex max displacement: ",
+    round(maximum(abs, struct_forward.displacement); digits=5))
+println("DMPlex adjoint objective: ", round(struct_adjoint.objective; digits=4))
+println("DMPlex adjoint gradient norm: ",
+    round(norm(struct_adjoint.gradient); digits=5))
+```
+
+## 9. Capability queries, random fields, and TS events
 
 ```{julia}
 #| output: false
@@ -349,6 +420,8 @@ PETSc.destroy!(thermo_prob)
 PETSc.destroy!(heat_dplex)
 PETSc.destroy!(nonlinear_prob)
 PETSc.destroy!(mm_prob)
+PETSc.destroy!(dmm_prob)
+PETSc.destroy!(struct_dmplex)
 PETSc.destroy!(event_prob)
 ```
 
@@ -364,6 +437,8 @@ PETSc.destroy!(event_prob)
 - FE interpolation, adaptive indicator marking, and DMLabel facesets connect
   geometry workflows.
 - Multi-material optimization supports distributed filtering and smooth
-  Heaviside projection.
+  Heaviside projection on both DMDA and DMPlex meshes.
+- DMPlex structural dynamics and native TSAdjoint sensitivities close the
+  transient elasticity workflow.
 - Build queries, deterministic PETSc random fields, and TS events complete the
   workflow utilities.

@@ -269,7 +269,7 @@ How to choose a Jacobian path:
 
 | Callback | What it provides | When to use |
 |---|---|---|
-| `jacobian(x) -> AbstractMatrix` | Sparse matrix with a fixed sparsity pattern | Small/serial nonlinear problems where a sparse tangent exists |
+| `jacobian(x) -> AbstractMatrix` | Sparse matrix with a fixed sparsity pattern; distributed local rows use global column indices | Small or medium nonlinear problems where a sparse tangent exists |
 | `matvec!(y, v, x)` | Matrix-free Jacobian-vector product | Large/distributed problems or when forming a tangent matrix is expensive |
 | neither | PETSc matrix-free finite-difference Jacobian from `residual!` | Prototyping; useful for validation and small/moderate problems |
 
@@ -283,8 +283,8 @@ options such as `snes_type="newtonls"`, `snes_rtol`, `snes_atol`,
 - non-finite residual, Jacobian, or matrix-free output;
 - mismatched Jacobian dimensions or a changed sparsity pattern;
 - specifying both `jacobian` and `matvec!`;
-- explicit matrix Jacobians on more than one MPI rank (use `matvec!` or the
-  finite-difference path there).
+- explicit Jacobian matrices whose row count does not match the local state
+  length or whose columns do not span the global design size.
 
 ## 6. Cleanup
 

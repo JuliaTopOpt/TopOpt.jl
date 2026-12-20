@@ -222,8 +222,9 @@ println("constraint norm: ", inequality.constraint_norm)
   callbacks fail fast.
 - The Jacobian sparsity pattern must stay fixed between evaluations (PETSc
   updates the same matrix in place).
-- Constrained Jacobian callbacks currently require a **single MPI rank**;
-  distributed TAO supports local vectors with variable bounds.
+- Constraint Jacobians use local constraint rows and global design columns on
+  distributed communicators; the same local-row/global-column convention applies
+  to explicit sparse Hessian matrices.
 
 ## 4. Hessian and Hessian-vector callbacks
 
@@ -262,10 +263,11 @@ println("Hessian minimizer:        ", round.(newton_matrix.x; digits=6))
 println("Hessian-vector minimizer: ", round.(newton_jvp.x; digits=6))
 ```
 
-Use a Hessian when the second derivative is cheap to assemble and the problem
-is small enough for a matrix; use `hessian_vector!` when only matrix-free
-products are practical. Specifying both is rejected, and Hessian callbacks are
-currently serial.
+Use a Hessian when the second derivative is cheap to assemble; use
+`hessian_vector!` when only matrix-free products are practical. On distributed
+communicators `hessian(x)` returns local rows with global column indices, so a
+diagonal Hessian for local slice `x` is `sparse(1:length(x), offset .+ (1:length(x)), fill(2.0, length(x)), length(x), global_n)`.
+Specifying both `hessian` and `hessian_vector!` is rejected.
 
 ## 5. TopOpt recipe: compliance with an exact volume constraint
 
@@ -358,11 +360,11 @@ minimizer slice in `result.x`.
 | Need | Recommended tool |
 |---|---|
 | Unconstrained or box-constrained smooth objective | `petsc_tao_minimize` with `lmvm`/`blmvm` |
-| Smooth exact equality/inequality constraints (serial) | `petsc_tao_minimize` + `constraints`/`constraint_jacobian` + `almm` |
-| Second-order convergence on small problems | TAO with `hessian` or `hessian_vector!` |
+| Smooth exact equality/inequality constraints | `petsc_tao_minimize` + `constraints`/`constraint_jacobian` + `almm` |
+| Second-order convergence | TAO with local-row/global-column `hessian` or `hessian_vector!` |
 | Distributed box-constrained optimization | `petsc_tao_minimize(...; comm=...)` |
 | Distributed compliance/heat topology optimization | `petsc_dmda_optimize!` or `petsc_dmplex_optimize!` with OC |
-| Nonlinear constraints with distributed design vectors | Future distributed constrained TAO driver; use OC/penalty/projection now |
+| Distributed exact volume/regional constraints | `petsc_tao_dmda_optimize!` or `petsc_tao_dmplex_optimize!` |
 
 ## What you learned
 
@@ -371,10 +373,10 @@ minimizer slice in `result.x`.
 - Exact constraints use `constraints`, `constraint_jacobian`, and constraint
   bounds; `almm` expects `c(x) >= 0` unless equality bounds are used.
 - Monitors collect objective histories without a hand-written loop.
-- Hessian and matrix-free Hessian-vector callbacks accelerate second-order
-  methods on serial problems.
+- Local-row/global-column explicit Hessians and matrix-free Hessian-vector
+  callbacks accelerate second-order methods, including distributed runs.
 - Distributed TAO operates on local vector slices with collective objective
-  callbacks.
+  callbacks and distributed constraint/Hessian rows.
 
 See the [TAO reference table](../petsc_reference.html#tao-reference) for every
 keyword and result field.

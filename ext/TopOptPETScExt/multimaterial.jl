@@ -53,6 +53,9 @@ function petsc_tao_volume_constraints(
     )
 end
 
+_mm_is_structural(::PETScDMDAProblem{T,D,P}) where {T,D,P} = P === LinearElasticity
+_mm_is_structural(prob::PETScDMPlexProblem) = prob.penalize_load
+
 function _petsc_logistic(x::T) where {T}
     return one(T) / (one(T) + exp(-x))
 end
@@ -164,8 +167,8 @@ distributed local-row/global-column Jacobians. The returned named tuple includes
 `region_volume_fractions`, `design`, and standard TAO diagnostics. The final
 physical density is written into `prob.density`.
 """
-function petsc_tao_dmda_multimaterial_optimize!(
-    prob::PETScDMDAProblem{T,D,P};
+function _petsc_tao_multimaterial_optimize!(
+    prob;
     Es,
     densities=nothing,
     volume_fraction::Real=0.5,
@@ -191,16 +194,31 @@ function petsc_tao_dmda_multimaterial_optimize!(
     max_funcs::Integer=10000,
     monitor=nothing,
     set_from_options::Bool=true,
-) where {T,D,P}
+)
+    T = eltype(prob.density)
     prob.active ||
         throw(ArgumentError("$prob has been destroyed; rebuild it before optimizing."))
-    P === LinearElasticity || throw(
+    structural = if prob isa Union{PETScDMDAProblem,PETScDMPlexProblem}
+        _mm_is_structural(prob)
+    else
+        throw(
+            ArgumentError(
+                "multi-material optimization requires a PETScDMDAProblem or PETScDMPlexProblem, got $(typeof(prob)).",
+            ),
+        )
+    end
+    structural || throw(
         ArgumentError(
-            "petsc_tao_dmda_multimaterial_optimize! requires a structural PETScDMDAProblem.",
+            "petsc_tao_dmda_multimaterial_optimize!/petsc_tao_dmplex_multimaterial_optimize! requires a structural problem.",
         ),
     )
-    prob.E > zero(T) ||
-        throw(ArgumentError("problem Young's modulus must be positive, got $(prob.E)."))
+    E0 = if prob isa PETScDMDAProblem
+        prob.E
+    else
+        convert(T, TopOpt.TopOptProblems.getE(prob.problem))
+    end
+    E0 > zero(T) ||
+        throw(ArgumentError("problem Young's modulus must be positive, got $(E0)."))
     Es_v = [convert(T, value) for value in Es]
     nmats = length(Es_v)
     nmats >= 2 ||
@@ -243,7 +261,11 @@ function petsc_tao_dmda_multimaterial_optimize!(
         rmin = convert(T, filter_rmin)
         (isfinite(rmin) && rmin > zero(T)) ||
             throw(ArgumentError("filter_rmin must be finite and positive."))
-        PETScDMDAFilter(prob; rmin=rmin, ksp_opts=filter_ksp_opts)
+        if prob isa PETScDMPlexProblem
+            PETScDMPlexFilter(prob; rmin=rmin, ksp_opts=filter_ksp_opts)
+        else
+            PETScDMDAFilter(prob; rmin=rmin, ksp_opts=filter_ksp_opts)
+        end
     end
     try
         nlocal_cells = length(prob.density)
@@ -252,7 +274,7 @@ function petsc_tao_dmda_multimaterial_optimize!(
         counts = vec(MPI.Allgather(Int[nlocal_var], prob.comm))
         global_nvar = sum(counts)
         global_ncells = Int(MPI.Allreduce(nlocal_cells, +, prob.comm))
-        total_cells = prod(prob.nels)
+        total_cells = prob isa PETScDMPlexProblem ? prob.total_cells : prod(prob.nels)
         global_ncells == total_cells || throw(
             DimensionMismatch(
                 "owned cells cover $global_ncells cells; expected $total_cells."
@@ -270,7 +292,8 @@ function petsc_tao_dmda_multimaterial_optimize!(
                 throw(ArgumentError("design must contain finite values."))
             Vector{T}(design)
         end
-        regions, _ = _petsc_region_constraints(prob, constraints, _dmda_region_mask)
+        mask_fn = prob isa PETScDMPlexProblem ? _dmplex_region_mask : _dmda_region_mask
+        regions, _ = _petsc_region_constraints(prob, constraints, mask_fn)
         ncon = 1 + length(regions)
         rank = MPI.Comm_rank(prob.comm)
         history = T[]
@@ -286,7 +309,7 @@ function petsc_tao_dmda_multimaterial_optimize!(
                     eeff += frac[cell, j]^p * Es_v[j]
                 end
                 E_moduli[cell] = eeff
-                scale[cell] = eeff / prob.E
+                scale[cell] = eeff / E0
             end
             return (; frac, frac_filtered, Ds, Jproj, E_moduli, scale)
         end
@@ -299,18 +322,30 @@ function petsc_tao_dmda_multimaterial_optimize!(
         end
         function fg(y, g)
             ed = evaluate_design(y)
-            r = _dmda_forward(
-                prob;
-                density=prob.density,
-                penalty,
-                xmin,
-                ksp_opts,
-                load_weights,
-                stiffness_factors=ed.scale,
-            )
+            r = if prob isa PETScDMPlexProblem
+                _dmplex_forward(
+                    prob;
+                    density=prob.density,
+                    penalty,
+                    xmin,
+                    ksp_opts,
+                    load_weights,
+                    stiffness_factors=ed.scale,
+                )
+            else
+                _dmda_forward(
+                    prob;
+                    density=prob.density,
+                    penalty,
+                    xmin,
+                    ksp_opts,
+                    load_weights,
+                    stiffness_factors=ed.scale,
+                )
+            end
             gphys = zeros(T, nlocal_cells, nmats)
             for cell in 1:nlocal_cells
-                dC_ds = r.gradient[cell] / prob.E
+                dC_ds = r.gradient[cell] / E0
                 for j in 1:nmats
                     gphys[cell, j] = dC_ds * p * ed.frac[cell, j]^(p - one(T)) * Es_v[j]
                 end
@@ -486,4 +521,46 @@ function petsc_tao_dmda_multimaterial_optimize!(
     finally
         filter === nothing || PETSc.destroy!(filter)
     end
+end
+
+"""
+    petsc_tao_dmda_multimaterial_optimize!(prob; Es, densities=nothing,
+        volume_fraction=0.5, constraints=(), max_iter=50, penalty=3.0,
+        xmin=1e-3, design=nothing, lower=-10.0, upper=10.0, ksp_opts=...,
+        filter_rmin=nothing, filter_ksp_opts=..., projection_beta=0.0,
+        projection_eta=0.5, load_weights=nothing, tao_type="almm", gatol=1e-8,
+        grtol=1e-8, gttol=1e-8, catol=1e-8, crtol=1e-8, max_funcs=10000,
+        monitor=nothing, set_from_options=true)
+
+Distributed multi-material compliance optimization on a structural
+`PETScDMDAProblem`. See [`petsc_tao_dmplex_multimaterial_optimize!`](@ref) for
+the DMPlex variant; both use the same stick-breaking logistic variables,
+distributed filters, optional normalized projection, and exact mass constraints.
+"""
+function petsc_tao_dmda_multimaterial_optimize!(prob::PETScDMDAProblem; kwargs...)
+    return _petsc_tao_multimaterial_optimize!(prob; kwargs...)
+end
+
+"""
+    petsc_tao_dmplex_multimaterial_optimize!(prob; Es, densities=nothing,
+        volume_fraction=0.5, constraints=(), max_iter=50, penalty=3.0,
+        xmin=1e-3, design=nothing, lower=-10.0, upper=10.0, ksp_opts=...,
+        filter_rmin=nothing, filter_ksp_opts=..., projection_beta=0.0,
+        projection_eta=0.5, load_weights=nothing, tao_type="almm", gatol=1e-8,
+        grtol=1e-8, gttol=1e-8, catol=1e-8, crtol=1e-8, max_funcs=10000,
+        monitor=nothing, set_from_options=true)
+
+Distributed multi-material compliance optimization on a structural
+`PETScDMPlexProblem`. Each local owned cell has `nmats - 1` stick-breaking
+logistic design variables. `Es` contains positive phase moduli, and
+`densities` gives the physical density associated with each phase. The
+per-cell stiffness factor is `sum(frac_j^penalty * Es[j]) / E`. Optional
+`filter_rmin` applies the distributed DMPlex Helmholtz cell-graph filter,
+`projection_beta > 0` applies normalized smooth Heaviside projection, and exact
+global/regional mass constraints are enforced through distributed local-row
+Jacobians in PETSc TAO. The final physical density is written into
+`prob.density`.
+"""
+function petsc_tao_dmplex_multimaterial_optimize!(prob::PETScDMPlexProblem; kwargs...)
+    return _petsc_tao_multimaterial_optimize!(prob; kwargs...)
 end

@@ -114,9 +114,9 @@ problem types for multi-rank runs.
 | Build a distributed unstructured problem from a continuum TopOpt problem | `PETScDMPlexProblem` | `MPI.COMM_WORLD` |
 | Distributed Helmholtz/cell-graph density filter | `PETScDMDAFilter`, `PETScDMPlexFilter` | Same communicator as the problem |
 | Distributed compliance/thermal-compliance OC optimization | `petsc_dmda_optimize!`, `petsc_dmplex_optimize!` | Problem communicator |
-| Generic nonlinear residual/Jacobian solve | `petsc_snes_solve` | Local-vector callbacks; explicit matrix serial |
+| Generic nonlinear residual/Jacobian solve | `petsc_snes_solve` | Local-vector callbacks and local-row/global-column explicit Jacobians |
 | Field-split/block preconditioner on a cached solver | `petsc_field_split!`, `petsc_pc`, `petsc_set_pc!` | Single rank for serial TopOpt solvers |
-| Distributed/constrained optimization | `petsc_tao_minimize(...; comm=...)` with constraints/bounds | Distributed bounds; constrained callbacks serial |
+| Distributed/constrained optimization | `petsc_tao_minimize(...; comm=...)` with constraints/bounds | Distributed bounds, constraint/Hessian rows, and Hessian-vector products |
 | Discrete transient-heat design sensitivities | `petsc_dmda_transient_heat_adjoint` | Problem communicator |
 | Distributed labels/adaptivity/repartitioning | `petsc_dm_labels`, `petsc_dm_adapt_label`, `petsc_dm_refine`, `petsc_dmplex_repartition` | Problem communicator |
 | Star-forest communication and tied constraints | `petsc_sf_graph`, `petsc_sf_bcast!`, `petsc_sf_reduce!`, `petsc_tie_constraints` | `PetscSF` communicator |
@@ -375,8 +375,10 @@ The result contains local `x`, `objective_residual_norm`, `iterations`,
 `converged_reason`, and `residual_evaluations`. Pass PETSc SNES/KSP options as
 keyword arguments (`snes_type`, `snes_rtol`, `snes_atol`, `ksp_type`, `pc_type`,
 `ksp_rtol`, plus type-specific PETSc options). Distributed runs use local
-vectors and a collective residual callback; explicit sparse Jacobian matrices
-are currently serial only, so use `matvec!` or the finite-difference path in MPI.
+vectors and a collective residual callback. An explicit `jacobian(x)` returns a
+sparse matrix with local rows and global columns (size `(length(x0), global_n)`
+on each rank, with one-based global column indices); `matvec!` and the
+finite-difference path remain available when a sparse tangent is inconvenient.
 
 ## TAO optimization backend
 
@@ -476,10 +478,12 @@ distributed_result = PETScExt.petsc_tao_minimize(
 Constraint callbacks return local constraint values and `constraint_jacobian`
 returns local rows with global design columns, so distributed constrained TAO
 works directly; the distributed TopOpt drivers also provide exact volume and
-regional constraints. Hessian callbacks remain serial. Optional `hessian(x)` and
-`hessian_vector!(y, v, x)` callbacks supply second-order information to
-algorithms such as `tao_type="ntr"`, and `monitor(x, objective, evaluations)` is
-called after every objective evaluation. `catol`/`crtol` set constraint
+regional constraints. Optional `hessian(x)` and `hessian_vector!(y, v, x)`
+callbacks supply second-order information to algorithms such as
+`tao_type="ntr"`; on distributed communicators `hessian(x)` returns a sparse
+matrix with local rows and global columns, while `hessian_vector!` supplies a
+matrix-free distributed product. `monitor(x, objective, evaluations)` is called
+after every objective evaluation. `catol`/`crtol` set constraint
 tolerances. Exact equality bounds with `tao_type="almm"` are supported; use
 `tao_type="bqnls"` or the penalty form for smooth two-sided inequality
 constraints if a method does not support them.
@@ -1279,8 +1283,26 @@ struct_result.displacement
 struct_result.velocity
 ```
 
-The transient heat adjoint now accepts `ts_type=:cn` (static Dirichlet values)
-and time-dependent Dirichlet values for `ts_type=:beuler` via
+The DMPlex structural equivalent integrates the same state-space formulation on
+a distributed DMPlex mesh and provides native `TSAdjoint` sensitivities:
+
+```julia
+dmplex_struct = PETScExt.PETScDMPlexProblem(structural_problem; comm=MPI.COMM_WORLD)
+fill!(dmplex_struct.density, 1.0)
+transient = PETScExt.petsc_dmplex_transient_elasticity(
+    dmplex_struct;
+    final_time=0.2, dt=0.1, density_mass=1.0, damping_stiffness=0.01, ts_type=:cn,
+)
+q = collect(1.0:length(transient.state))
+adjoint = PETScExt.petsc_dmplex_transient_elasticity_adjoint_ts(
+    dmplex_struct; final_time=0.2, dt=0.1, terminal_gradient=q,
+    density_mass=1.0, damping_stiffness=0.01,
+)
+adjoint.gradient
+```
+
+The transient heat adjoint accepts `ts_type=:cn` (static Dirichlet values) and
+time-dependent Dirichlet values for `ts_type=:beuler` via
 `prescribed_function`/`prescribed_derivative`.
 
 ### Monolithic thermoelasticity and field splits
@@ -1412,8 +1434,10 @@ multi.material_fractions
 multi.physical_density
 ```
 
-`petsc_tao_volume_constraints(prob; volume_fraction=0.5, constraints=())` returns
-reusable `constraints`, `constraint_jacobian`, and bounds suitable for
+The DMPlex variant `petsc_tao_dmplex_multimaterial_optimize!` accepts the same
+keywords and uses the distributed DMPlex cell-graph filter when `filter_rmin` is
+set. `petsc_tao_volume_constraints(prob; volume_fraction=0.5, constraints=())`
+returns reusable `constraints`, `constraint_jacobian`, and bounds suitable for
 `petsc_tao_minimize`.
 
 ### Stress constraints, thermomechanics, and DMPlex transients
@@ -1440,13 +1464,15 @@ thermomechanics is available through `petsc_dmda_transient_thermoelasticity`
 (state `[u; v; T]` per node) and its native `TSAdjoint` counterpart
 `petsc_dmda_transient_thermoelasticity_adjoint`. DMPlex transient heat supports
 `petsc_dmplex_transient_heat` and
-`petsc_dmplex_transient_heat_adjoint_ts`.
+`petsc_dmplex_transient_heat_adjoint_ts`; DMPlex structural dynamics supports
+`petsc_dmplex_transient_elasticity` and
+`petsc_dmplex_transient_elasticity_adjoint_ts`.
 
 ### Distributed Hessians, nonlinear objectives, and geometry workflows
 
-`petsc_tao_minimize` supports distributed matrix-free `hessian_vector!`
-callbacks; explicit sparse `hessian(x)` matrices remain serial. Use
-`tao_type="ntr"` for trust-region second-order optimization.
+`petsc_tao_minimize` supports distributed local-row/global-column explicit
+`hessian(x)` matrices and distributed matrix-free `hessian_vector!` callbacks.
+Use `tao_type="ntr"` for trust-region second-order optimization.
 `PETScNonlinearComplianceFun` wraps `petsc_dmda_nonlinear_elasticity` as a
 TopOpt/Nonconvex `AbstractFunction` with an explicit `ChainRulesCore.rrule`.
 
@@ -1501,7 +1527,8 @@ Exported by `TopOptPETScExt`:
 - `petsc_available_direct_solvers`, `petsc_direct_solver_available`
 - `petsc_snes_solve`
 - `petsc_tao_minimize`, `petsc_tao_dmda_optimize!`, `petsc_tao_dmplex_optimize!`,
-  `petsc_tao_volume_constraints`, `petsc_tao_dmda_multimaterial_optimize!`
+  `petsc_tao_volume_constraints`, `petsc_tao_dmda_multimaterial_optimize!`,
+  `petsc_tao_dmplex_multimaterial_optimize!`
 - `petsc_log_stage`, `petsc_log_view`
 - `petsc_sf_graph`, `petsc_sf_bcast!`, `petsc_sf_reduce!`,
   `petsc_tie_constraints`, `PetscSFHandle`
@@ -1510,7 +1537,9 @@ Exported by `TopOptPETScExt`:
   `petsc_dmplex_repartition`
 - `petsc_dmda_transient_heat`, `petsc_dmda_transient_heat_adjoint`,
   `petsc_dmda_transient_heat_adjoint_ts`,
-  `petsc_dmda_transient_heat_nonlinear`, `petsc_dmda_transient_elasticity`
+  `petsc_dmda_transient_heat_nonlinear`, `petsc_dmda_transient_elasticity`,
+  `petsc_dmplex_transient_elasticity`,
+  `petsc_dmplex_transient_elasticity_adjoint_ts`
 - `petsc_dmda_nonlinear_elasticity`, `PETScNonlinearComplianceFun`
 - `petsc_dmda_stress`, `petsc_dmplex_stress`, `petsc_stress_constraint`,
   `petsc_dmda_stress_constraint`, `petsc_dmplex_stress_constraint`
@@ -1570,21 +1599,21 @@ This extension is a proof of concept built incrementally:
   thermoelastic sensitivities, coupled transient thermomechanics, and filtered/
   projected multi-material optimization.
 - DMPlex supports linear Q1 elasticity/heat, explicit body forces and faceset or
-  predicate tractions, `MultiLoad`/`load_matrix` compliance, transient heat with
-  native TSAdjoint, adaptive field transfer/rebuild and label marking helpers,
-  FE point interpolation, and OC/TAO with global and regional constraints.
-  Transient structural elasticity on DMPlex remains future work. Element setup is
-  duplicated per rank.
+  predicate tractions, `MultiLoad`/`load_matrix` compliance, transient heat and
+  structural dynamics with native TSAdjoint, adaptive field transfer/rebuild and
+  label marking helpers, FE point interpolation, and OC/TAO with global and
+  regional constraints. Multi-material optimization is available on both DMDA
+  and DMPlex. Element setup is duplicated per rank.
 - TAO covers distributed constrained optimization with local constraint rows and
   global design columns, distributed exact-constraint TopOpt drivers, and
-  multi-material compliance optimization. Distributed matrix-free Hessian-vector
-  callbacks are supported; explicit sparse Hessian matrices remain serial-only,
-  and arbitrary non-volume distributed constraints require user callbacks.
+  multi-material compliance optimization on DMDA and DMPlex. Distributed
+  explicit sparse Hessian matrices and matrix-free Hessian-vector callbacks are
+  supported; arbitrary non-volume distributed constraints require user
+  callbacks.
 - Transient support includes linear/nonlinear heat on DMDA and DMPlex, adaptive
   steps, monitors, time-dependent Dirichlet values, restart, manual and native
-  `TSAdjoint` sensitivities, first-order structural elastodynamics on DMDA, and
-  coupled transient thermomechanics on DMDA. General transient structural
-  elasticity on DMPlex remains future work.
+  `TSAdjoint` sensitivities, first-order structural elastodynamics on DMDA and
+  DMPlex, and coupled transient thermomechanics on DMDA.
 - Field-split wrappers cover cached KSP/PC state and monolithic DMDA
   thermoelasticity; a general arbitrary multiphysics assembly builder remains a
   future milestone. DMPlex adaptive transfer provides fields on raw DMs and

@@ -384,6 +384,7 @@ function _dmplex_assemble_matrix!(
     density=prob.density,
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
+    stiffness_factors=nothing,
 ) where {T,D}
     p = convert(T, penalty)
     xm = convert(T, xmin)
@@ -404,7 +405,11 @@ function _dmplex_assemble_matrix!(
             push!(rows, row)
         end
         rho = convert(T, density[k])
-        px = xm + (one(T) - xm) * rho^p
+        px = if stiffness_factors === nothing
+            xm + (one(T) - xm) * rho^p
+        else
+            convert(T, stiffness_factors[k])
+        end
         Ke = TopOpt.TopOptProblems.rawmatrix(ei.Kes[cellid])
         Ke_data = Ke isa Symmetric ? Ke.data : Ke
         Kem = Matrix{T}(px .* Ke_data)
@@ -456,7 +461,13 @@ function _dmplex_collect_load_matrix_rhs!(
 end
 
 function _dmplex_add_inhomogeneous_rhs!(
-    rows, vals, prob::PETScDMPlexProblem{T,D}; density, penalty::Real, xmin::Real
+    rows,
+    vals,
+    prob::PETScDMPlexProblem{T,D};
+    density,
+    penalty::Real,
+    xmin::Real,
+    stiffness_factors=nothing,
 ) where {T,D}
     _dmplex_has_inhomogeneous(prob) || return nothing
     p = convert(T, penalty)
@@ -474,7 +485,11 @@ function _dmplex_add_inhomogeneous_rhs!(
         end
         any_fixed || continue
         rho = convert(T, density[k])
-        px = xm + (one(T) - xm) * rho^p
+        px = if stiffness_factors === nothing
+            xm + (one(T) - xm) * rho^p
+        else
+            convert(T, stiffness_factors[k])
+        end
         Ke = TopOpt.TopOptProblems.rawmatrix(ei.Kes[cellid])
         Ke_data = Ke isa Symmetric ? Ke.data : Ke
         for j in eachindex(sdofs)
@@ -513,6 +528,7 @@ function _dmplex_fill_rhs!(
     density=prob.density,
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
+    stiffness_factors=nothing,
 ) where {T,D}
     ncases = _dmplex_load_case_count(prob)
     1 <= case_index <= ncases ||
@@ -544,7 +560,11 @@ function _dmplex_fill_rhs!(
             fe = ei.fes[cellid]
             any(x -> !iszero(x), fe) || continue
             rho = convert(T, density[k])
-            px = xm + (one(T) - xm) * rho^p
+            px = if stiffness_factors === nothing
+                xm + (one(T) - xm) * rho^p
+            else
+                convert(T, stiffness_factors[k])
+            end
             scale = prob.penalize_load ? px : one(T)
             sdofs = cell_dofs[:, cellid]
             for a in eachindex(fe)
@@ -560,14 +580,16 @@ function _dmplex_fill_rhs!(
             end
         end
     end
-    _dmplex_add_inhomogeneous_rhs!(rows, vals, prob; density, penalty, xmin)
+    _dmplex_add_inhomogeneous_rhs!(
+        rows, vals, prob; density, penalty, xmin, stiffness_factors
+    )
     if !isempty(rows)
         _DMPLEX_LIB.VecSetValues(
             pc, f, PetscInt(length(rows)), rows, vals, _DMPLEX_LIB.ADD_VALUES
         )
     end
     PETSc.assemble!(f)
-    _dmplex_add_explicit_loads!(f, prob; density, penalty, xmin)
+    _dmplex_add_explicit_loads!(f, prob; density, penalty, xmin, stiffness_factors)
     return f
 end
 
@@ -577,6 +599,7 @@ function _dmplex_add_explicit_loads!(
     density=prob.density,
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
+    stiffness_factors=nothing,
     sign::T=one(T),
 ) where {T,D}
     p = convert(T, penalty)
@@ -597,7 +620,11 @@ function _dmplex_add_explicit_loads!(
                 body = prob.cell_body_loads[k]
                 traction = prob.cell_traction_loads[k]
                 rho = convert(T, density[k])
-                px = xm + (one(T) - xm) * rho^p
+                px = if stiffness_factors === nothing
+                    xm + (one(T) - xm) * rho^p
+                else
+                    convert(T, stiffness_factors[k])
+                end
                 body_scale = prob.penalize_load ? px : one(T)
                 sdofs = cell_dofs[:, cellid]
                 for a in eachindex(sdofs)
@@ -629,10 +656,11 @@ function _dmplex_build_rhs(
     density=prob.density,
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
+    stiffness_factors=nothing,
 ) where {T,D}
     f = PETSc.global_vec(prob.dm)
     try
-        _dmplex_fill_rhs!(f, prob; case_index, density, penalty, xmin)
+        _dmplex_fill_rhs!(f, prob; case_index, density, penalty, xmin, stiffness_factors)
         return f
     catch
         PETSc.destroy!(f)
@@ -646,6 +674,7 @@ function _dmplex_compliance_sensitivity!(
     density=prob.density,
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
+    stiffness_factors=nothing,
 ) where {T,D}
     p = convert(T, penalty)
     xm = convert(T, xmin)
@@ -670,8 +699,16 @@ function _dmplex_compliance_sensitivity!(
             Ke_data = Ke isa Symmetric ? Ke.data : Ke
             energy = dot(ue, Ke_data * ue)
             rho = convert(T, density[k])
-            px = xm + (one(T) - xm) * rho^p
-            dpx = p * (one(T) - xm) * rho^(p - one(T))
+            px = if stiffness_factors === nothing
+                xm + (one(T) - xm) * rho^p
+            else
+                convert(T, stiffness_factors[k])
+            end
+            dpx = if stiffness_factors === nothing
+                p * (one(T) - xm) * rho^(p - one(T))
+            else
+                one(T)
+            end
             local_obj += px * energy
             load_energy = zero(T)
             if prob.penalize_load
@@ -891,11 +928,14 @@ function _dmplex_case_sensitivity!(
     penalty::Real=3.0,
     xmin::Real=1.0e-3,
     inhomogeneous::Bool=false,
+    stiffness_factors=nothing,
 ) where {T,D}
     PETSc.solve!(u, ksp, b)
     PETSc.global_to_local!(u_local, prob.dm, u)
     if !inhomogeneous
-        return _dmplex_compliance_sensitivity!(prob, u_local; density, penalty, xmin)
+        return _dmplex_compliance_sensitivity!(
+            prob, u_local; density, penalty, xmin, stiffness_factors
+        )
     end
     obj = _dmplex_heat_objective(prob, u_local, case_index)
     _dmplex_fill_adjoint_rhs!(adjoint_rhs, prob, case_index)
@@ -923,6 +963,7 @@ function _dmplex_forward(
     xmin::Real=1.0e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
     load_weights=nothing,
+    stiffness_factors=nothing,
     petsc_prefix::AbstractString="",
 ) where {T,D}
     prob.active || throw(
@@ -933,6 +974,15 @@ function _dmplex_forward(
             "density must have $(length(prob.density)) local entries on this rank, got $(length(density)).",
         ),
     )
+    if stiffness_factors !== nothing
+        length(stiffness_factors) == length(prob.density) || throw(
+            DimensionMismatch(
+                "stiffness_factors must have $(length(prob.density)) local entries on this rank, got $(length(stiffness_factors)).",
+            ),
+        )
+        all(x -> isfinite(x) && x >= zero(T), stiffness_factors) ||
+            throw(ArgumentError("stiffness_factors must be finite and nonnegative."))
+    end
     ncases = _dmplex_load_case_count(prob)
     weights = _petsc_load_weights(T, ncases, load_weights)
     inhomogeneous = _dmplex_has_inhomogeneous(prob)
@@ -945,10 +995,15 @@ function _dmplex_forward(
     adjoint_solution = nothing
     adjoint_local = nothing
     try
-        _dmplex_assemble_matrix!(prob, A; density, penalty, xmin)
+        _dmplex_assemble_matrix!(prob, A; density, penalty, xmin, stiffness_factors)
         ksp = PETSc.KSP(A; prefix=String(petsc_prefix), ksp_opts...)
         for c in 1:ncases
-            push!(b_cases, _dmplex_build_rhs(prob; case_index=c, density, penalty, xmin))
+            push!(
+                b_cases,
+                _dmplex_build_rhs(
+                    prob; case_index=c, density, penalty, xmin, stiffness_factors
+                ),
+            )
         end
         u_local = PETSc.local_vec(prob.dm)
         if inhomogeneous
@@ -975,6 +1030,7 @@ function _dmplex_forward(
                 penalty,
                 xmin,
                 inhomogeneous,
+                stiffness_factors,
             )
             local_cases[c] = case_obj
             local_obj += weights[c] * case_obj

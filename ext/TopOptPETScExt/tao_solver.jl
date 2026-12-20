@@ -39,6 +39,7 @@ mutable struct _PETScTaoState
     hessian_rowval::Vector{Int}
     monitor::Any
     constraint_row_offset::Int
+    hessian_row_offset::Int
 end
 
 function _petsc_tao_objgrad_callback(
@@ -182,6 +183,12 @@ function _petsc_tao_hessian_callback(
                 "petsc_tao_minimize: hessian(x) must return an AbstractMatrix, got $(typeof(Hraw)).",
             ),
         )
+        global_n = Int(MPI.Allreduce(length(state.x), +, state.comm))
+        size(Hraw) == (length(state.x), global_n) || throw(
+            DimensionMismatch(
+                "petsc_tao_minimize: hessian(x) has size $(size(Hraw)); expected ($(length(state.x)), $global_n).",
+            ),
+        )
         H = SparseMatrixCSC(Hraw)
         (H.colptr == state.hessian_colptr && H.rowval == state.hessian_rowval) || throw(
             ArgumentError(
@@ -192,8 +199,10 @@ function _petsc_tao_hessian_callback(
             ArgumentError("petsc_tao_minimize: hessian(x) produced non-finite values.")
         )
         hmat = PETSc.LibPETSc.PetscMat(state.petsclib, h_ptr; own=false)
-        PETSc.set_values_coo!(hmat, _petsc_values(state.petsclib, H.nzval))
-        PETSc.assemble!(hmat)
+        rows, cols = _csc_coo(H)
+        _petsc_set_mat_coo_entries!(
+            state.petsclib, hmat, rows, cols, H.nzval; row_offset=state.hessian_row_offset
+        )
         return Cint(0)
     catch err
         state.error = err
@@ -303,9 +312,10 @@ vector; serial problems have `m_local == global_m` and
 `global_n == length(x0)`). The Jacobian must keep a fixed sparsity pattern.
 Constraint bounds `constraint_lower`/`constraint_upper` are scalars or local
 vectors and default to the one-sided form `c(x) >= 0` (lower 0, upper +Inf),
-which is what PETSc's `almm` method expects. `hessian(x)` supplies a sparse Hessian matrix with fixed sparsity and is
-serial only; `hessian_vector!(y, v, x)` supplies a matrix-free Hessian-vector
-product and supports distributed local vectors. `monitor(x, objective, evaluations)` is called after each
+which is what PETSc's `almm` method expects. `hessian(x)` supplies a sparse Hessian matrix with fixed sparsity; on
+distributed communicators it has local rows and global columns.
+`hessian_vector!(y, v, x)` supplies a matrix-free Hessian-vector product on
+local vectors. `monitor(x, objective, evaluations)` is called after each
 objective evaluation.
 
 If `tao_type` is omitted, `"almm"` is used for constrained problems,
@@ -381,13 +391,7 @@ function petsc_tao_minimize(
             "petsc_tao_minimize: specify either hessian or hessian_vector!, not both."
         ),
     )
-    if hessian !== nothing && MPI.Comm_size(comm) != 1
-        throw(
-            ArgumentError(
-                "petsc_tao_minimize: explicit hessian(x) matrices are serial only; use matrix-free hessian_vector! for distributed problems.",
-            ),
-        )
-    end
+
     if lower === nothing && upper === nothing
         has_bounds = false
     else
@@ -502,6 +506,7 @@ function petsc_tao_minimize(
         Int[],
         monitor,
         constraint_row_offset,
+        0,
     )
     xvec = nothing
     lower_vec = nothing
@@ -638,17 +643,54 @@ function petsc_tao_minimize(
             H0 = hessian(Vector(x0))
             H0 isa AbstractMatrix ||
                 throw(ArgumentError("hessian(x0) must return an AbstractMatrix."))
-            size(H0) == (n, n) || throw(
-                DimensionMismatch("hessian(x0) has size $(size(H0)); expected ($n, $n)."),
+            size(H0) == (n, global_n) || throw(
+                DimensionMismatch(
+                    "hessian(x0) has size $(size(H0)); expected ($n, $global_n)."
+                ),
             )
             Hsparse = SparseMatrixCSC(H0)
             state.hessian_colptr = Vector{Int}(Hsparse.colptr)
             state.hessian_rowval = Vector{Int}(Hsparse.rowval)
             hrows, hcols = _csc_coo(Hsparse)
-            hess_mat = PETSc.PetscMat(pc, n, n; type=:seqaij)
-            PETSc.set_preallocation_coo!(hess_mat, hrows, hcols)
-            PETSc.set_values_coo!(hess_mat, _petsc_values(pc, Hsparse.nzval))
-            PETSc.assemble!(hess_mat)
+            if MPI.Comm_size(comm) == 1
+                hess_mat = PETSc.PetscMat(pc, n, n; type=:seqaij)
+                PETSc.set_preallocation_coo!(hess_mat, hrows, hcols)
+                _petsc_set_mat_coo_entries!(pc, hess_mat, hrows, hcols, Hsparse.nzval)
+            else
+                counts_h = vec(MPI.Allgather(Int[n], comm))
+                rank_h = MPI.Comm_rank(comm)
+                row_start_h = rank_h == 0 ? 0 : sum(view(counts_h, 1:rank_h))
+                state.hessian_row_offset = row_start_h
+                d_nnz = zeros(Int, n)
+                o_nnz = zeros(Int, n)
+                local_block = (row_start_h + 1):(row_start_h + n)
+                for j in axes(Hsparse, 2),
+                    idx in Hsparse.colptr[j]:(Hsparse.colptr[j + 1] - 1)
+
+                    i = Int(Hsparse.rowval[idx])
+                    if j in local_block
+                        d_nnz[i] += 1
+                    else
+                        o_nnz[i] += 1
+                    end
+                end
+                PetscInt = PETSc.inttype(pc)
+                hess_mat = _DMPLEX_LIB.MatCreateAIJ(
+                    pc,
+                    comm,
+                    PetscInt(n),
+                    PetscInt(n),
+                    PetscInt(global_n),
+                    PetscInt(global_n),
+                    PetscInt(0),
+                    PetscInt.(d_nnz),
+                    PetscInt(0),
+                    PetscInt.(o_nnz),
+                )
+                _petsc_set_mat_coo_entries!(
+                    pc, hess_mat, hrows, hcols, Hsparse.nzval; row_offset=row_start_h
+                )
+            end
             hcb = @cfunction(
                 _petsc_tao_hessian_callback,
                 Cint,
