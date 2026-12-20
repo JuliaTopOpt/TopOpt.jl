@@ -13,6 +13,7 @@ makedocs(;
     pages=[
         "Home" => "index.md",
         "Tutorials" => "tutorials/index.md",
+        "Theory book" => "book.md",
         "Problem types" => [
             "Continuum" => "reference/TopOptProblems.md",
             "Truss" => "reference/TrussTopOptProblems.md",

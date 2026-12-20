@@ -9,7 +9,7 @@ format:
 ![](logo.png){.page-logo}
 
 ::: {.hero-section}
-Interactive, executable examples that walk through complete topology optimization workflows — from problem setup to visualization.
+Interactive, executable examples that walk through complete topology optimization workflows — from problem setup to visualization. The theory behind them is in the [Topology Optimization with TopOpt.jl](../book/index.html) book.
 :::
 
 ## Start here
