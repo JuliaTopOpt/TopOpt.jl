@@ -27,7 +27,7 @@ The compliance is only meaningful relative to the same problem. Compare designs 
 
 ## Further reading
 
-For the standard textbook treatment of SIMP, filters and projections, see Bendsøe and Sigmund (2003) [@BendsoeSigmund2003]. For the interpolation schemes and their history, see Bendsøe and Sigmund (1999) [@BendsoeSigmund1999]. The projection is from Sigmund (2007) [@Sigmund2007].
+For textbook treatments of SIMP, filters and projections, see @BendsoeSigmund2003 and @ChristensenKlarbring2008. For interpolation schemes, see @BendsoeSigmund1999. For a survey, see @SigmundMaute2013. The projection-based black-and-white filters are developed by @Sigmund2007, and the normalized Heaviside form by @WangLazarovSigmund2011. For critical reviews of the field, see @Rozvany2008 and @Deaton2013.
 
 ::: {.callout-tip}
 ## Key points

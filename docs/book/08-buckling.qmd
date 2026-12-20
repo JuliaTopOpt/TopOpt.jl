@@ -12,7 +12,7 @@ $$
 K(\rho) + c\,K_\sigma\bigl(u(\rho), \rho\bigr) \succeq 0 .
 $$
 
-Here $c$ is a load factor: $c = 1$ asks for stability under the applied load, and $c > 1$ asks for a margin. Compression makes $K_\sigma$ negative, so the matrix loses positive definiteness as $c$ grows. The critical load factor $\lambda_{\rm cr}$ is the smallest $c$ at which the matrix becomes singular.
+Here $c$ is a load factor: $c = 1$ asks for stability under the applied load, and $c > 1$ asks for a margin. Compression makes $K_\sigma$ negative, so the matrix loses positive definiteness as $c$ grows. The critical load factor $\lambda_{\rm cr}$ is the smallest positive $c$ at which $K + cK_\sigma$ becomes singular. The geometric stiffness of a truss bar is the standard axial-force term, derived for example in @Gavin2014, and the semidefinite form of the stability condition was used for truss design by @Kocvara2002.
 
 ## Why it is a semidefinite constraint
 
@@ -24,7 +24,12 @@ The eigenvalue that limits stability is differentiated with respect to the desig
 
 ## A worked comparison
 
-The [buckling tutorial](../tutorials/buckling.html) optimizes a truss for compliance, then adds the buckling constraint with $c$ set in the code, and compares the two designs. Members that the compliance-only design removes can be needed for stability, so the two topologies can differ. Compare the designs and the eigenvalues of $K + cK_\sigma$ to see the effect.
+The [buckling tutorial](../tutorials/buckling.html) optimizes a truss for compliance, then adds the buckling constraint with $c = 1$, and compares the two designs. The paper uses $c = 5$, a larger margin, because at $c = 1$ the compliance-only and buckling-constrained designs can look almost identical. Members that the compliance-only design removes can be needed for stability, so the two topologies can differ. Compare the designs and the eigenvalues of $K + cK_\sigma$ to see the effect.
+
+## Further reading
+
+- @Kocvara2002: truss design with global stability constraints and a semidefinite formulation.
+- @BenTalNemirovski2001: the semidefinite programming background used by the barrier method.
 
 ::: {.callout-tip}
 ## Key points

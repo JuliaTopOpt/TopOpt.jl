@@ -25,12 +25,18 @@ idea into code.
 | Symbol | Meaning |
 |---|---|
 | $\rho_e$ | design variable of element $e$ (raw density) |
-| $\tilde\rho$, $\hat\rho$ | filtered density, then projected density |
+| $\tilde\rho_e$, $\hat\rho_e$ | filtered density, then projected density |
+| $x_e$ | design variable in the binary (TOBS) and truss chapters; the area fraction of a bar |
 | $E(\rho)$ | effective element stiffness, SIMP penalized |
 | $K(\rho)$, $u$, $f$ | stiffness matrix, displacement, load |
 | $c = f^{\mathsf T}u$ | compliance (objective) |
-| $V^\ast$ | allowed volume fraction |
-| $p$, $x_{\min}$ | SIMP exponent, minimum density |
-| $r_{\min}$ | filter radius |
+| $V_f$ | volume fraction, the ratio of solid volume to domain volume |
+| $V^\ast = V_f \sum_e v_e$ | allowed material volume |
+| $p$, $x_{\min}$ | SIMP exponent and void floor (minimum density) |
+| $r_{\min}$ | filter radius, in element-size units |
+| $\beta$, $\eta$ | projection steepness and threshold (Chapter 4) |
+| $\pi_i$ | probability of load scenario $i$ (Chapter 13) |
+| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 13) |
+| $\varrho_j$ | density of material $j$ (Chapter 12) |
 
 Start with [Chapter 2](01-problem.qmd).

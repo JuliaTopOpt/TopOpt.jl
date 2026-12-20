@@ -6,7 +6,7 @@ The design variable $\rho_e$ is a density, but the finite element model needs a 
 
 ## The SIMP law
 
-The **SIMP** (Solid Isotropic Material with Penalization) rule gives the effective stiffness of an element as
+The **SIMP** (Solid Isotropic Material with Penalization) rule [@Bendsoe1989; @BendsoeSigmund1999] gives the effective stiffness of an element as
 
 $$
 E(\rho) = E_0\bigl(x_{\min} + (1 - x_{\min})\,\rho^{\,p}\bigr),
@@ -37,7 +37,7 @@ The lower bound $x_{\min}$ matters for the solver. A void element with $\rho = 0
 
 ## In TopOpt.jl
 
-`PowerPenaltyFun(p)` implements $\rho^p$. `FEASolver(DirectSolver, problem; xmin=...)` sets $x_{\min}$, and `TopOpt.setpenalty!(solver, p)` changes the exponent. By default the penalty is applied before the $x_{\min}$ interpolation, which gives the formula above.
+`PowerPenaltyFun(p)` implements $\rho^p$. `FEASolver(DirectSolver, problem; xmin=...)` sets $x_{\min}$, and `TopOpt.setpenalty!(solver, p)` changes the exponent. **The default penalty is linear**, `PowerPenaltyFun(1)`, so a solver built without a penalty argument does not penalize intermediate densities. Pass `penalty=PowerPenaltyFun(3.0)` (or call `setpenalty!`) to get the SIMP behaviour described above. By default the penalty is applied before the $x_{\min}$ interpolation, which gives the formula in this chapter.
 
 ::: {.callout-tip}
 ## Key points
@@ -45,3 +45,10 @@ The lower bound $x_{\min}$ matters for the solver. A void element with $\rho = 0
 - The power law makes grey densities stiffness-inefficient, so the optimum tends toward 0 or 1.
 - $x_{\min}$ keeps the stiffness matrix invertible.
 :::
+
+## Further reading
+
+- @Bendsoe1989 and @BendsoeSigmund1999: the power-law penalty and the interpolation schemes it belongs to.
+- @StolpeSvanberg2001: an alternative interpolation scheme for minimum compliance.
+- @BendsoeSigmund2003: the standard textbook treatment of penalization.
+

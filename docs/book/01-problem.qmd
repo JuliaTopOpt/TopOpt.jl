@@ -2,7 +2,7 @@
 title: "The Question and the Standard Problem"
 ---
 
-Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, we want the arrangement that makes the structure as stiff as possible. The answer is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
+Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, we want the arrangement that makes the structure as stiff as possible. The density formulation goes back to @BendsoeKikuchi1988, who used a homogenization model of microstructure, and to @Bendsoe1989, who posed the design as a material distribution problem. Textbook treatments are given by @BendsoeSigmund2003 and @ChristensenKlarbring2008, and a survey of the field by @SigmundMaute2013. The answer is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
 
 ## Four ingredients
 
@@ -42,11 +42,19 @@ $$
 - $c = f^{\mathsf T}u$ is the **compliance**, the work done by the loads. A stiffer structure deforms less, so it has lower compliance. Minimizing $c$ maximizes stiffness.
 - $v_e$ is the volume of element $e$, and $V^\ast$ is the allowed volume fraction times the total volume.
 
-Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 5 shows.
+Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 5 shows. The compliance problem with a volume limit was used in the 99-line code of @Sigmund2001, which is a compact reference implementation of the method in this book.
 
 ## Where the code lives
 
 In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume is `VolumeFun(solver)`. The solver, which performs the finite element work, is `FEASolver`. The tutorial [SIMP](../tutorials/simp.html) solves this problem in code, in 3D.
+
+## Further reading
+
+- @BendsoeKikuchi1988 and @Bendsoe1989: the original density and material-distribution formulations.
+- @Sigmund2001: a 99-line compliance code with a volume limit.
+- @BendsoeSigmund2003 and @ChristensenKlarbring2008: textbooks on topology and structural optimization.
+- @Rozvany2008 and @Deaton2013: critical reviews of established methods and of continuum topology optimization.
+- @SigmundMaute2013: a survey of density, level-set and discrete approaches.
 
 ::: {.callout-tip}
 ## Key points

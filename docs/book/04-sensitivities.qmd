@@ -6,16 +6,25 @@ Gradient-based optimizers need the derivative of the objective with respect to e
 
 ## The derivative of compliance
 
-Write the compliance as $c = u^{\mathsf T} K u$, using $f = Ku$. Differentiate with respect to the element density $\rho_e$. Only the element stiffness $E_e K_e^{0}$ depends on $\rho_e$, so
+Start from the compliance $c = f^{\mathsf T}u$ with $K(\rho)u = f$. Differentiate both sides with respect to a density $\rho_e$. Since $f$ does not depend on the design,
+
+$$
+\begin{aligned}
+\frac{\partial c}{\partial \rho_e} &= 2 f^{\mathsf T}\frac{\partial u}{\partial \rho_e}, \\
+K\,\frac{\partial u}{\partial \rho_e} &= -\,\frac{\partial K}{\partial \rho_e}\,u .
+\end{aligned}
+$$
+
+The second line is the derivative of the equilibrium. Using $f = Ku$ and the symmetry of $K$, the first line becomes $\partial c/\partial\rho_e = -u^{\mathsf T}(\partial K/\partial\rho_e)\,u$. The stiffness depends on $\rho_e$ only through the element term $E_e(\rho_e)K_e^{0}$, so $\partial K/\partial\rho_e = E'(\rho_e)K_e^{0}$, and with the SIMP law of Chapter 2 this gives
 
 $$
 \frac{\partial c}{\partial \rho_e}
   = -\,p\,(1 - x_{\min})\,\rho_e^{\,p-1}\; u_e^{\mathsf T} K_e^{0}\, u_e ,
 $$
 
-where $u_e$ is the part of the displacement belonging to element $e$, and $K_e^{0}$ is the full-material element stiffness from Chapter 3.
+where $u_e$ is the part of the displacement belonging to element $e$, and $K_e^{0}$ is the full-material element stiffness from Chapter 2 (it already contains $E_0$).
 
-The derivation uses the equilibrium $Ku = f$ to eliminate the change in $u$. That is the adjoint trick: the implicit dependence of $u$ on $\rho$ drops out, so no extra solve is needed.
+The derivation never needs $\partial u/\partial\rho_e$ itself. That is the adjoint idea: the implicit dependence of $u$ on the design is absorbed by the equilibrium, so the gradient for all elements comes from the one displacement field already computed for the objective, with no extra solve per element.
 
 ## What the formula says
 
@@ -25,11 +34,11 @@ The derivation uses the equilibrium $Ku = f$ to eliminate the change in $u$. Tha
 
 ## Through the filter
 
-When a filter or projection sits between the design and the physics, the chain rule applies. The sensitivity with respect to $\rho$ is the sensitivity with respect to $\hat\rho$ multiplied by the derivative of the filter and projection. TopOpt.jl applies these rules automatically, so you normally do not write them by hand. The automatic differentiation is described in the TopOpt.jl documentation.
+When a filter or projection sits between the design and the physics, the chain rule applies. The sensitivity with respect to $\rho$ is the sensitivity with respect to the physical density $\hat\rho$ multiplied by the derivative of the filter and projection. TopOpt.jl implements these derivatives by hand, as chain rules for each filter and projection, so `comp(filter(PseudoDensities(x)))` is differentiated end to end without you writing them.
 
 ## In TopOpt.jl
 
-`ComplianceFun(solver)` returns the compliance and its gradient. Filters implement their own chain rules, so `comp(filter(PseudoDensities(x)))` is differentiated end to end.
+`ComplianceFun(solver)` returns the compliance as a scalar. Its gradient is supplied by a reverse rule that uses the closed-form expression above, so calling a gradient-based optimizer on the function requires no extra code. The same holds for `VolumeFun`, whose derivative is the element volume times the chain rule of the filter.
 
 ::: {.callout-tip}
 ## Key points
@@ -37,3 +46,9 @@ When a filter or projection sits between the design and the physics, the chain r
 - One finite element solve gives the gradient for all elements (the adjoint method).
 - The sign tells the optimizer where material helps.
 :::
+
+## Further reading
+
+- @BendsoeSigmund2003 and @SigmundMaute2013: derivation of compliance sensitivities and the adjoint method.
+- @Sigmund2001: a compact implementation of the same sensitivity formulas.
+

@@ -20,11 +20,16 @@ The objective is the thermal analogue of compliance, the "temperature work" $c =
 
 ## Conductivity interpolation
 
-Each element's conductivity follows a SIMP-type law, $k(\rho) = k_{\min} + (k_0 - k_{\min})\rho^p$, so the same arguments of Chapter 3 apply: intermediate densities are inefficient and the optimum tends to solid and void. The volume constraint is the same as for elasticity.
+Each element's conductivity follows a SIMP-type law, $k(\rho) = k_0\bigl(x_{\min} + (1 - x_{\min})\rho^p\bigr)$, with the same penalty $p$ and void floor $x_{\min}$ as the stiffness law of Chapter 3, so $k_{\min} = k_0 x_{\min}$. The same arguments apply: intermediate densities are inefficient and the optimum tends to solid and void. The volume constraint is the same as for elasticity. Thermal design with design-dependent effects is treated by @Iga2009.
 
 ## The benchmark
 
-The [heat tree tutorial](../tutorials/heat_tree.html) uses the conductivity-tree benchmark from Bendsøe and Sigmund (2003). Heat is injected along the top edge, the bottom edge is held at a fixed temperature, and the sides are insulated. The optimal design branches from the bottom to the top, so every point of the domain is close to a conducting path. The [heat sink tutorial](../tutorials/heat_sink.html) applies the same method to a plate with a hot and a cold side, where the design must carry heat from the hot wall to the cold wall.
+The [heat tree tutorial](../tutorials/heat_tree.html) uses a heat-conduction benchmark in which heat is injected along the top edge, the bottom edge is held at a fixed temperature, and the sides are insulated. The optimal design branches from the bottom to the top, so every point of the domain is close to a conducting path. The [heat sink tutorial](../tutorials/heat_sink.html) applies the same method to a plate with a prescribed heat flux of 100 on the top edge, a fixed temperature of 100 on the left edge and 0 on the right edge, and a volume fraction of 0.5. The design must carry heat from the hot part of the boundary to the cold part.
+
+## Further reading
+
+- @Iga2009: topology optimization of thermal conductors with design-dependent effects.
+- @BendsoeSigmund2003: the textbook treatment of thermal conduction as a design problem.
 
 ::: {.callout-tip}
 ## Key points

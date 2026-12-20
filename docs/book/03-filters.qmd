@@ -12,42 +12,57 @@ Both problems come from the optimizer exploiting the discretization. The cure is
 
 ## The density filter
 
-The **density filter** replaces each element's density by a weighted average of its neighbours within a radius $r_{\min}$:
+The **density filter** smooths the design so that no element can be chosen independently of its neighbours. The package applies it in two stages, which together give a volume-weighted average over a neighbourhood of radius $r_{\min}$:
+
+1. each element density is spread to the nodes of its mesh, with weights that fall to zero at distance $r_{\min}$;
+2. each node value is gathered back to the elements that touch it, weighted by element volume.
+
+The weights of the first stage are $w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr)$, normalized over each row. The effect is a filter of the form
 
 $$
-\tilde\rho_i = \frac{\sum_j w_{ij}\,\rho_j}{\sum_j w_{ij}},
-\qquad
-w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr).
+\tilde\rho_i \approx \frac{\sum_j w_{ij}\,v_j\,\rho_j}{\sum_j w_{ij}\,v_j},
 $$
 
-An isolated element is averaged with its neighbours, so a one-element feature cannot be chosen freely. The filter enforces a minimum length scale of roughly $r_{\min}$. The stiffness and the volume are then computed from the filtered field $\tilde\rho$, not from the raw design $\rho$.
+which is a weighted average of the densities near element $i$. The exact two-stage operator is what the code builds; the single-line average above is the idea, and it captures the length-scale control. An isolated element is averaged with its neighbours, so a one-element feature cannot be chosen freely.
 
-In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The objective then reads `comp(filter(PseudoDensities(x)))`, which applies the filter before the physics.
+The radius $r_{\min}$ is given in **mesh coordinate units**, which equal element sizes when the mesh is built with unit element sizes, as in the tutorials. Setting $r_{\min} = 6$ on a 160 by 80 mesh of unit elements therefore asks for features of about six element sizes.
+
+In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The objective then reads `comp(filter(PseudoDensities(x)))`, which applies the filter before the physics. The stiffness and the volume are computed from the filtered field $\tilde\rho$, not from the raw design $\rho$.
 
 ## The projection
 
-A density filter alone leaves a wide band of intermediate, grey densities. To obtain nearly black-and-white designs, a **projection** pushes filtered densities toward 0 or 1. The Heaviside projection with steepness $\beta$ and threshold $\eta$ is
+A density filter [@Bourdin2001] alone leaves a wide band of intermediate, grey densities. To obtain nearly black-and-white designs, a **projection** pushes filtered densities toward 0 or 1. Two Heaviside forms are common, and TopOpt.jl supports both.
+
+**The exponential Heaviside, used by the package.** `HeavisideProjectionFun(β)` implements
+
+$$
+\hat\rho = 1 - e^{-\beta\tilde\rho} + \tilde\rho\, e^{-\beta} .
+$$
+
+The map sends $0$ to $0$ and $1$ to $1$, and its slope at the ends is set by $\beta$. Larger $\beta$ gives a sharper transition in the middle. The default in `ProjectedDensityFilterFun` is $\beta = 10$.
+
+**The tanh Heaviside, from the literature.** @WangLazarovSigmund2011 use a normalized tanh with threshold $\eta$:
 
 $$
 \hat\rho = \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(\tilde\rho - \eta)\bigr)}
                {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
 $$
 
-Large $\beta$ gives crisp designs. Starting with a small $\beta$ and increasing it during the optimization (called *continuation*) avoids locking into a poor design early. The projection is standard practice in the literature [@Sigmund2007; @BendsoeSigmund2003].
+It is also normalized so that $0 \mapsto 0$ and $1 \mapsto 1$, and the threshold $\eta$ moves the transition. This form is not the one built by `HeavisideProjectionFun`; use it when you need to shift the threshold, and reproduce published results that use it.
+
+**Continuation.** Starting with a small $\beta$ and increasing it during the optimization avoids locking into a poor design early. `ProjectedDensityFilterFun` combines the filter and the projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues $\beta$ during an optimization. A sigmoid projection with a fixed 0.5 threshold is also available as `SigmoidProjectionFun`.
 
 ```{mermaid}
 flowchart LR
     R["Design ρ"] --> F["Density filter<br/>ρ̃ = weighted average<br/>over radius r_min"]
     F --> P["Projection<br/>ρ̂ pushed toward 0 or 1"]
-    P --> S["SIMP penalty and<br/>interpolation E(ρ̂)"]
+    P --> S["SIMP penalty and<br/>interpolation<br/>E(ρ̂)"]
     S --> K["Stiffness K"]
 ```
 
-In TopOpt.jl, `ProjectedDensityFilterFun(solver; rmin, projection=...)` combines the filter and projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues $\beta$ during an optimization.
-
 ## Choosing the radius
 
-The radius $r_{\min}$ sets the smallest feature, measured in element sizes. A radius of about 3 to 6 elements is common on meshes of a few thousand elements. Too small a radius leaves checkerboards; too large a radius blurs the design. The radius is given in element sizes, so when the mesh is refined the radius must grow in proportion to keep the same physical length scale.
+The radius $r_{\min}$ sets the smallest feature, measured in element sizes on the mesh. Radii of a few element sizes are typical: the tutorials use $r_{\min} = 2$ on the 3D cantilever and $r_{\min} = 6$ on the 160 by 80 cantilever, and the choice depends on the feature size you want. Too small a radius leaves checkerboards; too large a radius blurs the design. When the mesh is refined, the radius must grow in proportion to keep the same physical length scale.
 
 ::: {.callout-tip}
 ## Key points
@@ -55,3 +70,13 @@ The radius $r_{\min}$ sets the smallest feature, measured in element sizes. A ra
 - The projection gives near-binary designs; increase $\beta$ gradually.
 - Compute the stiffness and volume from the filtered, projected field.
 :::
+
+## Further reading
+
+- @Bourdin2001: the density filter.
+- @Bruns2005: a reevaluation of SIMP with filtering and an alternative formulation.
+- @Guest2004: nodal design variables and projection for a minimum length scale.
+- @Sigmund2007: morphology-based black-and-white filters.
+- @WangLazarovSigmund2011: the normalized tanh projection and its convergence behaviour.
+- @LazarovSigmund2011: Helmholtz-type filters, an alternative to the density filter.
+

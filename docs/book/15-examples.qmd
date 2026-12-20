@@ -6,9 +6,10 @@ Each chapter of this book has tutorials that run its ideas in code. The tutorial
 
 | Chapter | Topic | Tutorials |
 |---|---|---|
-| 2 | Minimum compliance with a volume limit | [Volume minimization](../tutorials/volume_minimization.html), [SIMP](../tutorials/simp.html), [Simultaneous optimization](../tutorials/simultaneous.html) |
+| 2 | Minimum compliance with a volume limit | [SIMP](../tutorials/simp.html), [Simultaneous optimization](../tutorials/simultaneous.html), [Fixed elements](../tutorials/fixed_elements.html) |
+| 2 | Dual problem: minimum volume with a compliance limit | [Volume minimization](../tutorials/volume_minimization.html) |
 | 3 | Penalty families and continuation | [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
-| 4 | Density filter and projection | [Projected density filter](../tutorials/projected_filter.html), [Fixed elements](../tutorials/fixed_elements.html) |
+| 4 | Density filter and projection | [Projected density filter](../tutorials/projected_filter.html) |
 | 5 | Sensitivities | [SIMP](../tutorials/simp.html), [Iterative solvers](../tutorials/iterative_solvers.html) |
 | 6 | Evolutionary and gradient-based optimizers | [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
 | 7 | Sequential binary linearization | [TOBS](../tutorials/tobs.html) |
@@ -36,3 +37,10 @@ con(x)  = vol(filter(PseudoDensities(x))) - 0.5                      # volume â‰
 ```
 
 The [SIMP tutorial](../tutorials/simp.html) shows the full optimization call with options and visualization.
+
+## Further reading
+
+- @SivapuramPicelli2018: the binary TOBS example.
+- @Sigmund2001: the 99-line code behind the compliance example.
+- @BendsoeSigmund2003: the textbook for the examples' penalty and filter settings.
+

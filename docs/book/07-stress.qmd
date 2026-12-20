@@ -22,14 +22,32 @@ The exponent $q$ (the tutorials use $q = 0.5$) makes the relaxed stress vanish w
 
 ## Local and global formulations
 
-- **Local:** one constraint per element, $\tilde\sigma_e/\sigma_{\lim} - 1 \le 0$. This is the strictest form and the most expensive, because the constraint Jacobian has one row per element. Constraints are scaled to order one so that the optimizer sees them on a common footing.
-- **Global:** a single aggregate of the element stresses, such as a $p$-norm or a Kreisselmeier–Steinhauser (KS) function, $\bigl(\sum_e \tilde\sigma_e^{p}\bigr)^{1/p}$. The aggregate is smooth, cheap, and close to the maximum for large $p$. It can hide a single overloaded element, so it is used when the total stress matters more than the peak.
+- **Local.** One constraint per element, $\tilde\sigma_e/\sigma_{\lim} - 1 \le 0$. This is the strictest form and the most expensive, because the constraint Jacobian has one row per element. TopOpt.jl also provides an $\varepsilon$-relaxed local form, $\rho_e(\sigma_e/\sigma_{\lim} - 1) - \varepsilon \le 0$, which relaxes the constraint in void elements and is continued toward $\varepsilon = 0$.
 
-The stress limit is usually calibrated from a reference design. A common choice is a multiple of the peak relaxed stress of the solid design, so that the limit is attainable.
+- **Global, $p$-norm.** The $\ell_p$ norm $\bigl(\sum_e |\sigma_e|^{p}\bigr)^{1/p}$ aggregates nonnegative stresses. It satisfies $\max_e \sigma_e \le \|\sigma\|_p \le N^{1/p}\max_e \sigma_e$, so it is an upper bound on the peak that tightens as $p$ grows. It is defined for nonnegative values only.
+
+- **Global, Kreisselmeier–Steinhauser (KS) [@KreisselmeierSteinhauser1979].** The KS function is the smooth maximum
+
+$$
+\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_e e^{\gamma g_e},
+$$
+
+which satisfies $\max_e g_e \le \mathrm{KS}_\gamma(g) \le \max_e g_e + \log(N)/\gamma$. It accepts signed values, so it is the right aggregate for signed constraint functions, and the package uses it for that reason.
+
+The $p$-norm and KS are different functions. Use the $p$-norm for stresses, which are nonnegative, when a single formula is enough; use KS when the values can be negative or when a tight bound on the maximum matters. The stress limit is usually calibrated from a reference design, for example a multiple of the peak relaxed stress of the solid design, so that the limit is attainable.
 
 ## In TopOpt.jl
 
 The [local stress tutorial](../tutorials/local_stress.html) builds the element-wise constraints, and the [global stress tutorial](../tutorials/global_stress.html) builds the aggregated form. For trusses, where each member has one stress, the [truss stress tutorial](../tutorials/truss_stress.html) computes the axial stress of every bar and optimizes both compliance-only and stress-constrained designs.
+
+## Further reading
+
+- @DuysinxBendsoe1998 and @DuysinxSigmund1998: local stress constraints and their relaxation.
+- @YangChen1996 and @ChengGuo1997: the $\varepsilon$-relaxation of stress constraints.
+- @StolpeSvanberg2001b: the trajectories of the $\varepsilon$-relaxation as $\varepsilon$ changes.
+- @KreisselmeierSteinhauser1979: the KS aggregation.
+- @Le2010: stress-based topology optimization with a p-norm aggregate.
+- @Holmberg2013 and @Verbart2017: stress-constrained topology optimization and aggregation.
 
 ::: {.callout-tip}
 ## Key points

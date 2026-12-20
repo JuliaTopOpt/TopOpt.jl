@@ -12,33 +12,46 @@ $$
 m_{e,j} \ge 0, \qquad \sum_{j=1}^{n_m} m_{e,j} = 1 .
 $$
 
-A naive design variable per material would need an extra constraint to keep the fractions on the simplex. The package avoids the constraint with a **stick-breaking** parametrization. Each element has $n_m - 1$ unconstrained real variables $y_{e,j}$, which are mapped to fractions by a logistic function
+A naive design variable per material would need an extra constraint to keep the fractions on the simplex. The package avoids the constraint with a **stick-breaking** parametrization. Each element has $n_m - 1$ unconstrained real variables $y_{e,j}$, $j = 1,\dots,n_m - 1$, which are mapped to fractions by a logistic function with a bias that depends on the material index:
 
 $$
-z_{e,j} = \frac{1}{1 + e^{-y_{e,j}}},
+z_{e,j} = \frac{1}{1 + e^{-(y_{e,j} - \log(n_m - j))}},
 \qquad
-m_{e,j} = z_{e,j}\prod_{k<j}\bigl(1 - z_{e,k}\bigr),
+m_{e,j} = z_{e,j}\, r_{e,j},
+\qquad
+r_{e,j+1} = r_{e,j} - m_{e,j}, \quad r_{e,1} = 1 ,
 $$
 
-so the fractions are nonnegative and sum to one automatically. The optimizer works on the unconstrained $y$, which keeps the problem smooth.
+where $r_{e,j}$ is the stick still unassigned. The last fraction takes what remains, $m_{e,n_m} = r_{e,n_m}$. The fractions are nonnegative and sum to one automatically, and the bias $\log(n_m - j)$ makes an equal split the neutral starting point. The optimizer works on the unconstrained $y$, which keeps the problem smooth. The stick-breaking construction is a convenient choice of the package rather than a result from the literature.
 
 ## Interpolating material properties
 
-Each material has its own Young's modulus $E_j$ and density $\rho_j$. The element stiffness is an interpolation of the fractions, $E_e = I(m_e)$, where $I$ combines the material moduli with a penalty that discourages mixtures, as in Chapter 3. The exact mixing rule is a modelling choice: the tutorial uses `MaterialInterpolationFun` with a power penalty of 3.0. Read the tutorial for the precise form before reusing the rule.
+Each material $j$ has its own Young's modulus $E_j$ and density $\varrho_j$. The element stiffness penalizes mixtures with a power of 3, as in the single-material SIMP law of Chapter 3:
+
+$$
+E_e = \sum_{j} m_{e,j}^3\, E_j ,
+$$
+
+so intermediate mixtures carry less stiffness than their volume share suggests. The density of element $e$ is the mass-weighted sum $\sum_j m_{e,j}\varrho_j$. The penalty and the mixing rule are modelling choices, and the [multi-material tutorial](../tutorials/multimaterial.html) gives the exact form used in code.
 
 ## Mass and the material budget
 
-Different materials have different densities, so the constraint is on mass rather than on volume:
+Different materials have different densities, so the constraint is on mass rather than on volume. With $N$ elements of volume $v_e$, the normalized mass constraint is
 
 $$
-\sum_e \sum_j \rho_j\, v_e\, m_{e,j} \le M^\ast .
+\frac{1}{N}\sum_e \sum_j \varrho_j\, v_e\, m_{e,j} \le \bar M .
 $$
 
-The example in the [multi-material tutorial](../tutorials/multimaterial.html) uses a stiff, a soft and a void material with a mass limit. The result shows where the stiff material is worth its weight and where the cheap material is enough.
+The normalization by the number of elements keeps the bound independent of the mesh size. The [multi-material tutorial](../tutorials/multimaterial.html) uses a stiff, a soft and a void material with a bound of 0.4. The result shows where the stiff material is worth its weight and where the cheap material is enough. Material-mixing and interpolation schemes are reviewed in @BendsoeSigmund1999 and @SigmundMaute2013.
 
 ## Filters for fractions
 
 Filters act on each material fraction, and a projection can push them toward one material per element. Because the fractions interact through the penalty, the filtered fractions are interpolated after filtering, as in the single-material case.
+
+## Further reading
+
+- @BendsoeSigmund1999: interpolation schemes for multiple materials.
+- @SigmundMaute2013: review of multi-material and discrete approaches.
 
 ::: {.callout-tip}
 ## Key points

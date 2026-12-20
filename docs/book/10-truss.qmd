@@ -6,7 +6,7 @@ Continuum methods choose where material goes in a region. Truss optimization sta
 
 ## Ground structure
 
-The method begins with a **ground structure**: a dense set of nodes joined by candidate bars, usually with every node connected to its neighbours. Optimization removes bars by driving their areas toward zero. Because the candidate set is large, the optimum can have a topology that no designer would guess in advance.
+The method begins with a **ground structure**: a dense set of nodes joined by candidate bars, usually with every node connected to its neighbours. The idea goes back to early layout optimization work such as @SvedGinos1968. Optimization removes bars by driving their areas toward zero. Because the candidate set is large, the optimum can have a topology that no designer would guess in advance.
 
 ## The bar model
 
@@ -22,11 +22,17 @@ For an exact answer, each bar is either present or absent. That is the mixed-int
 
 ## Mixed-integer designs
 
-The [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html) enforces a discrete choice directly: each bar is either present at a fixed area or removed. This turns the problem into a mixed-integer program, which is solved by a branch-and-bound method. It gives an exact binary truss, at the cost of more computation.
+The [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html) enforces a discrete choice directly: each bar is either present with its full area or absent, so the design variables are binary. The tutorial solves this binary problem with Juniper, a branch-and-bound method for mixed-integer nonlinear programs, using IPOPT for the continuous subproblems. Branch and bound gives a binary truss, at the cost of more computation. Stress and buckling constraints for trusses are covered in Chapters 8 and 9.
 
 ## Examples
 
 The [truss tutorial](../tutorials/truss.html) solves the 2D problem with a ground structure, the [3D truss tutorial](../tutorials/truss_3d.html) extends it to three dimensions, and the [truss problems tutorial](../tutorials/problems_truss.html) describes how to define your own ground structure from a file.
+
+## Further reading
+
+- @SvedGinos1968: the early ground-structure and layout formulation.
+- @ChristensenKlarbring2008: truss optimization in the structural optimization textbook.
+- @BendsoeSigmund2003: discrete and truss designs in the textbook.
 
 ::: {.callout-tip}
 ## Key points

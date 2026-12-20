@@ -14,7 +14,7 @@ With a model of the design, the physics and the sensitivities in hand, an optimi
 
 ## Gradient-based methods
 
-The **method of moving asymptotes** (MMA) is the workhorse of density-based topology optimization. At each iteration it builds a convex approximation of the objective and constraints from the current values and sensitivities, and minimizes that approximation within moving bounds. The bounds adapt to how well the approximation predicted the last step.
+The **method of moving asymptotes** (MMA) [@Svanberg1987] is the workhorse of density-based topology optimization. At each iteration it builds a convex approximation of the objective and constraints from the current values and sensitivities, and minimizes that approximation within moving bounds. The bounds adapt to how well the approximation predicted the last step.
 
 Gradient-based methods give smooth designs that filters and projections make crisp, and they handle many constraints. They can stop at local optima, and their result depends on the starting design and on the filter settings. The [SIMP tutorial](../tutorials/simp.html) uses MMA.
 
@@ -31,6 +31,13 @@ The third family, TOBS, is the subject of the next chapter. It is distinct becau
 - Use gradient-based methods for the largest problems and for many constraints, with filters and projections for crisp designs.
 - Use BESO or GESO when a binary result is required and the constraint is a simple volume.
 - Use TOBS when you want binary designs with explicit constraint handling and a mixed-integer subproblem at each step.
+
+## Further reading
+
+- @Svanberg1987: the method of moving asymptotes.
+- @Svanberg2002: a globally convergent variant of MMA based on conservative approximations.
+- @XieSteven1997: evolutionary structural optimization, the basis of BESO.
+- @SigmundMaute2013: a comparison of gradient-based and heuristic optimizers.
 
 ::: {.callout-tip}
 ## Key points

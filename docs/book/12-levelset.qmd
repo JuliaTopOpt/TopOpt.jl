@@ -2,7 +2,7 @@
 title: "The Level-Set Method"
 ---
 
-Density methods represent the design as a field of densities, which leaves grey transition zones that filters and projections must clean up. The level-set method takes a different view: the design is a boundary, and the boundary moves. The boundary is always sharp, so no grey material appears at all.
+Density methods represent the design as a field of densities, which leaves grey transition zones that filters and projections must clean up. The level-set method, introduced for moving fronts by @OsherSethian1988, takes a different view: the design is a boundary, and the boundary moves. The boundary is always sharp, so no grey material appears at all.
 
 ## The implicit boundary
 
@@ -16,7 +16,7 @@ The optimizer does not need the derivative as a function of $\phi$. It needs a n
 
 ## The update
 
-The level set is moved by the Hamilton–Jacobi transport equation
+The level set is moved by the Hamilton–Jacobi transport equation, following the structural formulation of @WangWangGuo2003 and the shape-derivative approach of @AllaireJouveToader2004:
 
 $$
 \frac{\partial \phi}{\partial t} + V\,|\nabla \phi| = 0 .
@@ -36,11 +36,19 @@ flowchart LR
 
 ## Topology changes
 
-A boundary moved by the transport equation can merge with itself, which creates holes, or split into separate parts. The level-set representation handles these changes implicitly, because $\phi$ is a single function. The basic boundary update cannot create a new hole inside solid material; extensions use a topological derivative to nucleate holes. Without such an extension, the method keeps the topology of its starting design. This is why the starting design matters more here than for density methods.
+A boundary moved by the transport equation can merge with itself, which removes holes, or split into separate parts. The level-set representation handles these merges and splits implicitly, because $\phi$ is a single function. The basic boundary update cannot create a new hole inside solid material, since a hole is born where no boundary exists yet. Hole nucleation fixes this. The method of @AllaireJouveToader2004 inserts holes where the topological derivative indicates a benefit. Other level-set variants, such as the fictitious interface energy of @Yamada2010, also change topology in a controlled way. The `hole_nucleation=true` option of the level-set code enables the nucleation step, so holes can appear without relying on the starting design alone.
 
 ## In TopOpt.jl
 
-`TopOpt.OpenLSTO` is a self-contained translation of OpenLSTO. The [level-set tutorial](../tutorials/levelset.html) runs a compliance minimization with `compliance_minimization` and visualizes the level-set result. The stress variant in the same tutorial applies the same boundary update to a stress constraint.
+`TopOpt.OpenLSTO` is a self-contained translation of OpenLSTO. The [level-set tutorial](../tutorials/levelset.html) runs a compliance minimization with `compliance_minimization` and visualizes the level-set result. The stress variant in the same tutorial minimizes the p-norm of the von Mises stress as the objective, using the same boundary update.
+
+## Further reading
+
+- @OsherSethian1988: the level-set method for moving fronts.
+- @WangWangGuo2003: the level-set method for structural topology optimization.
+- @AllaireJouveToader2004: shape sensitivity, the level-set method and hole nucleation.
+- @Yamada2010: a level-set method with a fictitious interface energy.
+- @Allaire2002: shape optimization by the homogenization method, the book-length treatment.
 
 ::: {.callout-tip}
 ## Key points
