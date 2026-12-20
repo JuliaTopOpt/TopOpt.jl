@@ -29,21 +29,26 @@ Map each topic to a tutorial and run a complete compliance loop in code.
 
 ## A complete loop in code
 
-The pieces from Chapters 2 to 6 map onto one short script. Each line corresponds to a box in the flow diagram of Chapter 2.
+The pieces from Chapters 2 to 6 map onto one short script. Each line corresponds to a box in the flow diagram of Chapter 2; the last lines are the optimizer box.
 
 ```julia
 # mesh and load
 problem = PointLoadCantilever((160, 80), (1.0, 1.0), 1.0, 0.3, 1.0)
 # K(ρ) u = f
-solver  = FEASolver(DirectSolver, problem; xmin=0.001)
+solver  = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
 # ρ → ρ̃, the density filter
-filter  = DensityFilterFun(solver; rmin=6.0)
+filter  = DensityFilterFun(solver; rmin=2.0)
 # c = fᵀu and the volume
 comp    = ComplianceFun(solver)
 vol     = VolumeFun(solver)
 obj(x)  = comp(filter(PseudoDensities(x)))
 # volume ≤ 0.5
 con(x)  = vol(filter(PseudoDensities(x))) - 0.5
+# optimize: MMA with a volume constraint
+model = Model(obj)
+addvar!(model, zeros(160*80), ones(160*80))
+add_ineq_constraint!(model, con)
+r = optimize(model, MMA87(), fill(0.5, 160*80); options=MMAOptions(; maxiter=100))
 ```
 
 The [SIMP tutorial](../tutorials/simp.html) shows the full optimization call with options and visualization.

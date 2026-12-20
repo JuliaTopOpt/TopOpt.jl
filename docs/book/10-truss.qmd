@@ -11,7 +11,7 @@ Describe a ground structure, the bar model, and the difference between continuou
 
 ## Ground structure
 
-The method begins with a **ground structure**: a dense set of nodes joined by candidate bars, usually with every node connected to its neighbours. The idea goes back to early layout optimization work such as @SvedGinos1968. Optimization removes bars by driving their areas toward zero. Because the candidate set is large, the optimum can have a topology that no designer would guess in advance.
+The method begins with a **ground structure**: a dense set of nodes joined by candidate bars, usually with every node connected to its neighbours. The ground-structure idea is classical; @ChristensenKlarbring2008 gives the standard treatment. Optimization removes bars by driving their areas toward zero. Because the candidate set is large, the optimum can have a topology that no designer would guess in advance.
 
 ## The bar model
 
@@ -47,7 +47,6 @@ The [truss tutorial](../tutorials/truss.html) solves the 2D problem with a groun
 
 ## Further reading
 
-- @SvedGinos1968: the early ground-structure and layout formulation.
 - @ChristensenKlarbring2008: truss optimization in the structural optimization textbook.
 - @BendsoeSigmund2003: discrete and truss designs in the textbook.
 

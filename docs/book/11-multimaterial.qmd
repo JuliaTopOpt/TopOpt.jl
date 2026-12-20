@@ -27,7 +27,7 @@ m_{e,j} = z_{e,j}\, r_{e,j},
 r_{e,j+1} = r_{e,j} - m_{e,j}, \quad r_{e,1} = 1 ,
 $$
 
-where $r_{e,j}$ is the stick still unassigned. The last fraction takes what remains, $m_{e,n_m} = r_{e,n_m}$. The fractions are nonnegative and sum to one automatically, and the bias $\log(n_m - j)$ makes an equal split the neutral starting point. The optimizer works on the unconstrained $y$, which keeps the problem smooth. The stick-breaking construction is a convenient choice of the package rather than a result from the literature.
+where $r_{e,j}$ is the stick still unassigned. The last fraction takes what remains, $m_{e,n_m} = r_{e,n_m}$. The fractions are nonnegative and sum to one automatically, and the bias $\log(n_m - j)$ makes an equal split the neutral starting point. For $n_m = 3$ and $y = 0$, $z_1 = 1/3$ and $z_2 = 1/2$, so all three fractions equal $1/3$. The optimizer works on the unconstrained $y$, which keeps the problem smooth. The stick-breaking construction is a convenient choice of the package rather than a result from the literature.
 
 ## Interpolating material properties
 
@@ -44,10 +44,10 @@ so intermediate mixtures carry less stiffness than their volume share suggests. 
 Different materials have different densities, so the constraint is on mass rather than on volume. With $N$ elements of volume $v_e$, the normalized mass constraint is
 
 $$
-\frac{1}{N}\sum_e \sum_j \varrho_j\, v_e\, m_{e,j} \le \bar M .
+\frac{\sum_e \sum_j \varrho_j\, v_e\, m_{e,j}}{\sum_e v_e} \le \bar M .
 $$
 
-The normalization by the number of elements keeps the bound independent of the mesh size. The [multi-material tutorial](../tutorials/multimaterial.html) uses a stiff, a soft and a void material with a bound of 0.4. The result shows where the stiff material is worth its weight and where the cheap material is enough. Material-mixing and interpolation schemes are reviewed in @BendsoeSigmund1999 and @SigmundMaute2013.
+The left side is the average mass density of the design, so the bound $\bar M$ does not depend on the mesh size. With unit element volumes it equals the normalization by the number of elements used in the tutorial. The [multi-material tutorial](../tutorials/multimaterial.html) uses a stiff, a soft and a void material with a bound of 0.4. The result shows where the stiff material is worth its weight and where the cheap material is enough. Material-mixing and interpolation schemes are reviewed in @BendsoeSigmund1999 and @SigmundMaute2013.
 
 ## Filters for fractions
 
@@ -55,7 +55,7 @@ Filters act on each material fraction, and a projection can push them toward one
 
 ## Further reading
 
-- @BendsoeSigmund1999: interpolation schemes for multiple materials.
+- @BendsoeSigmund1999: interpolation schemes for material properties, on which the mixing rule builds.
 - @SigmundMaute2013: review of multi-material and discrete approaches.
 
 ::: {.callout-tip}

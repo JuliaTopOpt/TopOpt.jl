@@ -6,7 +6,7 @@ Gradient-based optimizers need the derivative of the objective with respect to e
 
 ::: {.callout-note}
 ## After this chapter you can
-Derive the compliance sensitivity, apply the chain rule through a filter, and explain why the adjoint method needs only one extra solve.
+Derive the compliance sensitivity, apply the chain rule through a filter, and explain why, for compliance, the adjoint vector is the displacement itself, so the gradient needs no extra solve.
 :::
 
 ## The derivative of compliance
@@ -15,21 +15,30 @@ Start from the compliance $c = f^{\mathsf T}u$ with $K(\rho)u = f$. Differentiat
 
 $$
 \begin{aligned}
-\frac{\partial c}{\partial \rho_e} &= 2 f^{\mathsf T}\frac{\partial u}{\partial \rho_e}, \\
+\frac{\partial c}{\partial \rho_e} &= f^{\mathsf T}\frac{\partial u}{\partial \rho_e}, \\
 K\,\frac{\partial u}{\partial \rho_e} &= -\,\frac{\partial K}{\partial \rho_e}\,u .
 \end{aligned}
 $$
 
-The second line is the derivative of the equilibrium. Using $f = Ku$ and the symmetry of $K$, the first line becomes $\partial c/\partial\rho_e = -u^{\mathsf T}(\partial K/\partial\rho_e)\,u$. The stiffness depends on $\rho_e$ only through the element term $E_e(\rho_e)K_e^{0}$, so $\partial K/\partial\rho_e = E'(\rho_e)K_e^{0}$, and with the SIMP law of Chapter 2 this gives
+The second line is the derivative of the equilibrium. Introduce the adjoint vector $\lambda$ solving $K\lambda = f$. Because $K$ is symmetric and $f = Ku$, $\lambda = u$. Then
+
+$$
+f^{\mathsf T}\frac{\partial u}{\partial \rho_e}
+  = \lambda^{\mathsf T}K\,\frac{\partial u}{\partial \rho_e}
+  = -\,\lambda^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u
+  = -\,u^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u ,
+$$
+
+so $\partial c/\partial\rho_e = -u^{\mathsf T}(\partial K/\partial\rho_e)\,u$. The stiffness depends on $\rho_e$ only through the element term $E_e(\rho_e)K_e^{0}$, so $\partial K/\partial\rho_e = E'(\rho_e)K_e^{0}$, and with the SIMP law of Chapter 3 this gives
 
 $$
 \frac{\partial c}{\partial \rho_e}
   = -\,p\,(1 - x_{\min})\,\rho_e^{\,p-1}\; u_e^{\mathsf T} K_e^{0}\, u_e ,
 $$
 
-where $u_e$ is the part of the displacement belonging to element $e$, and $K_e^{0}$ is the full-material element stiffness from Chapter 2 (it already contains $E_0$).
+where $u_e$ is the part of the displacement belonging to element $e$, and $K_e^{0}$ is the full-material element stiffness from Chapter 3 (it already contains $E_0$).
 
-The derivation never needs $\partial u/\partial\rho_e$ itself. That is the adjoint idea: the implicit dependence of $u$ on the design is absorbed by the equilibrium, so the gradient for all elements comes from the one displacement field already computed for the objective, with no extra solve per element.
+The derivation never needs $\partial u/\partial\rho_e$ itself. That is the adjoint idea: the implicit dependence of $u$ on the design is absorbed by the equilibrium. Because the adjoint vector is $\lambda = u$, the gradient for all elements comes from the one displacement field already computed for the objective. A constraint whose value is not compliance has a different adjoint vector and needs one extra solve.
 
 ## What the formula says
 

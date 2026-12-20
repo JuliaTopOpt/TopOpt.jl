@@ -72,7 +72,7 @@ In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume is `Volume
 - @BendsoeKikuchi1988 and @Bendsoe1989: the original density and material-distribution formulations.
 - @Sigmund2001: a 99-line compliance code with a volume limit.
 - @BendsoeSigmund2003 and @ChristensenKlarbring2008: textbooks on topology and structural optimization.
-- @Rozvany2008 and @Deaton2013: critical reviews of established methods and of continuum topology optimization.
+- @Rozvany2008 and @Deaton2014: critical reviews of established methods and of continuum topology optimization.
 - @SigmundMaute2013: a survey of density, level-set and discrete approaches.
 
 ::: {.callout-tip}

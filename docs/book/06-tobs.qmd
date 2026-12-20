@@ -2,7 +2,7 @@
 title: "Binary Optimization with TOBS"
 ---
 
-The methods in the previous chapters produce grey material that is then made crisp by a filter or projection. A different route works directly with binary variables, $x_e \in \{0,1\}$, where each element is either solid or void. This chapter explains the TOBS method of Sivapuram and Picelli (2018), which the package implements as `TOBSAlg`.
+The methods in the previous chapters produce grey material that is then made crisp by a filter or projection. A different route works directly with binary variables, $x_e \in \{0,1\}$, where each element is either solid or void. This chapter explains the TOBS method of Sivapuram and Picelli (2018), which the NonconvexTOBS.jl package implements as `TOBSAlg`.
 
 ::: {.callout-note}
 ## After this chapter you can
@@ -78,7 +78,7 @@ The paper does not state a stopping rule. The implementation stops when a subpro
 
 ## Strict positivity
 
-The relaxation in Equation (4) is written in terms of the current value $g$: the thresholds $(1\pm\varepsilon)g$ and the targets $-\varepsilon_1 g$ and $\varepsilon_2 g$ are relative to $g$. For that relative scale to be meaningful, $g$ must be positive. If $g$ were zero or negative, the thresholds would not bracket the bound in the intended way. `TOBSAlg` therefore checks the sign of every constraint value at run time and rejects $g \le 0$ with an error.
+The relaxation in Equation (4) is written in terms of the current value $g$: the thresholds $(1\pm\varepsilon)g$ and the targets $-\varepsilon_1 g$ and $\varepsilon_2 g$ are relative to $g$. For that relative scale to be meaningful, $g$ must be positive. If $g$ were zero or negative, the thresholds would not bracket the bound in the intended way. `TOBSAlg` therefore checks the sign of the current constraint value $g$ at run time and rejects $g \le 0$ with an error. This is a separate check from the bound, which is the right-hand side and must be nonzero, as described below.
 
 Constraints whose values can be negative are supported by the generalized method `GTOBSAlg`, which uses the magnitude $|g|$ for the relaxation. That is an extension of the paper, not part of the original method.
 
@@ -92,7 +92,7 @@ options = TOBSOptions(; betaAdd=0.1, betaRemove=0.1, eps1=0.01, eps2=0.01)
 r = optimize(m, TOBSAlg(), x0; options=options)
 ```
 
-`TOBSAlg` reads the bound from the right-hand side and rejects a zero bound, whether it is given or left at the default. Each MILP has a time limit, `timeLimit` (1 second by default), so a large subproblem may return an incumbent that is not optimal. The [TOBS tutorial](../tutorials/tobs.html) runs the method on a cantilever.
+`TOBSAlg` reads the bound from the right-hand side and rejects a zero bound, whether it is given or left at the default, as the source does. Each MILP has a time limit, `timeLimit` (1 second by default), so a large subproblem may return an incumbent that is not optimal. The [TOBS tutorial](../tutorials/tobs.html) runs the method on a cantilever.
 
 ::: {.callout-tip}
 ## Key points

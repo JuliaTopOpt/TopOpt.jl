@@ -17,11 +17,11 @@ $$
 K(\rho) + c\,K_\sigma\bigl(u(\rho), \rho\bigr) \succeq 0 .
 $$
 
-Here $c$ is a load factor: $c = 1$ asks for stability under the applied load, and $c > 1$ asks for a margin. Compression makes $K_\sigma$ negative, so the matrix loses positive definiteness as $c$ grows. The critical load factor $\lambda_{\rm cr}$ is the smallest positive $c$ at which $K + cK_\sigma$ becomes singular. The geometric stiffness of a truss bar is the standard axial-force term, derived for example in @Gavin2014, and the semidefinite form of the stability condition was used for truss design by @Kocvara2002.
+Here $c$ is a load factor: $c = 1$ asks for stability under the applied load, and $c > 1$ asks for a margin. Compression makes $K_\sigma$ negative, so the matrix loses positive definiteness as $c$ grows. The critical load factor $\lambda_{\rm cr}$ is the smallest positive $c$ at which $K + cK_\sigma$ becomes singular. The geometric stiffness of a truss bar is the standard axial-force term, and the semidefinite form of the stability condition was used for truss design by @Kocvara2002.
 
 ## Why it is a semidefinite constraint
 
-The condition is a matrix inequality, not a set of scalar inequalities. The constraint is satisfied when every eigenvalue of $K + cK_\sigma$ is non-negative. Its gradient is not a simple vector, so the constraint is handled by a dedicated method: the semidefinite barrier (`SDPBarrierAlg`), which turns the matrix inequality into a log-barrier term and solves the resulting nonlinear program with IPOPT.
+The condition is a matrix inequality, not a set of scalar inequalities. The constraint is satisfied when every eigenvalue of $K + cK_\sigma$ is non-negative. Its gradient is not a simple vector, so the constraint is handled by a dedicated method: the semidefinite barrier (`SDPBarrierAlg` from the NonconvexSemidefinite.jl package), which turns the matrix inequality into a log-barrier term. It takes a user-chosen subsolver; the tutorials use IPOPT.
 
 ## The buckling sensitivity
 

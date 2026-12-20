@@ -51,9 +51,12 @@ The lower bound $x_{\min}$ matters for the solver. A void element with $\rho = 0
 - $x_{\min}$ keeps the stiffness matrix invertible.
 :::
 
+Before trusting a result, run the checks in [Chapter 15](14-reading.qmd).
+
 ## Further reading
 
 - @Bendsoe1989 and @BendsoeSigmund1999: the power-law penalty and the interpolation schemes it belongs to.
+- @RozvanyZhouBirker1992: the origin of the name SIMP is commonly traced to this paper.
 - @StolpeSvanberg2001: an alternative interpolation scheme for minimum compliance.
 - @BendsoeSigmund2003: the standard textbook treatment of penalization.
 

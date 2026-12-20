@@ -29,7 +29,7 @@ Gradient-based methods give smooth designs that filters and projections make cri
 
 ## Sequential binary linearization
 
-The third family, TOBS, is the subject of the next chapter. It is distinct because each step is an exact binary optimization of a linearized model, solved by a mixed-integer solver.
+The third family, TOBS, is the subject of Chapter 9. It is distinct because each step is an exact binary optimization of a linearized model, solved by a mixed-integer solver.
 
 ## Choosing an optimizer
 
@@ -40,9 +40,9 @@ The third family, TOBS, is the subject of the next chapter. It is distinct becau
 ## Further reading
 
 - @Svanberg1987: the method of moving asymptotes.
-- @Svanberg2002: a globally convergent variant of MMA based on conservative approximations.
-- @XieSteven1997: evolutionary structural optimization, the basis of BESO.
-- @SigmundMaute2013: a comparison of gradient-based and heuristic optimizers.
+- @Svanberg2002: the conservative convex separable approximation (CCSA) method, a related globally convergent method.
+- @XieSteven1997: evolutionary structural optimization; @HuangXie2010: BESO and its review.
+- @SigmundMaute2013: a review of topology optimization approaches, including gradient-based and discrete methods.
 
 ::: {.callout-tip}
 ## Key points

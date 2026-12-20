@@ -11,7 +11,7 @@ Explain what the density filter does to checkerboards and minimum length scale, 
 
 ## Checkerboards and mesh dependence
 
-Left alone, the optimizer can produce **checkerboards**: alternating solid and void elements. A checkerboard has a surprisingly low compliance in the finite element model, but it is a numerical artifact that would not survive a finer mesh. The same cause produces **mesh dependence**: the optimal detail becomes finer as the mesh is refined, so the result never converges.
+Left alone, the optimizer can produce **checkerboards** [@DiazSigmund1995; @SigmundPetersson1998]: alternating solid and void elements. A checkerboard has a surprisingly low compliance in the finite element model, but it is a numerical artifact that would not survive a finer mesh. The same cause produces **mesh dependence**: the optimal detail becomes finer as the mesh is refined, so the result never converges.
 
 Both problems come from the optimizer exploiting the discretization. The cure is to forbid features smaller than a chosen length scale.
 
@@ -22,7 +22,7 @@ The **density filter** smooths the design so that no element can be chosen indep
 1. each element density is spread to the nodes of its mesh, with weights that fall to zero at distance $r_{\min}$;
 2. each node value is gathered back to the elements that touch it, weighted by element volume.
 
-The weights of the first stage are $w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr)$, normalized over each row. The effect is a filter of the form
+Following the density filter of @Bourdin2001, the weights of the first stage are $w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr)$, normalized over each row. The effect is a filter of the form
 
 $$
 \tilde\rho_i \approx \frac{\sum_j w_{ij}\,v_j\,\rho_j}{\sum_j w_{ij}\,v_j},
@@ -30,7 +30,7 @@ $$
 
 which is a weighted average of the densities near element $i$. The exact two-stage operator is what the code builds; the single-line average above is the idea, and it captures the length-scale control. An isolated element is averaged with its neighbours, so a one-element feature cannot be chosen freely.
 
-The radius $r_{\min}$ is given in **mesh coordinate units**, which equal element sizes when the mesh is built with unit element sizes, as in the tutorials. Setting $r_{\min} = 6$ on a 160 by 80 mesh of unit elements therefore asks for features of about six element sizes.
+The radius $r_{\min}$ is given in **mesh coordinate units**, which equal element sizes when the mesh is built with unit element sizes, as in the tutorials. A radius of six element sizes on the 160 by 100 cantilever of @SivapuramPicelli2018 therefore asks for features of about six elements.
 
 In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The objective then reads `comp(filter(PseudoDensities(x)))`, which applies the filter before the physics. The stiffness and the volume are computed from the filtered field $\tilde\rho$, not from the raw design $\rho$.
 
@@ -53,7 +53,7 @@ $$
                {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
 $$
 
-It is also normalized so that $0 \mapsto 0$ and $1 \mapsto 1$, and the threshold $\eta$ moves the transition. This form is not the one built by `HeavisideProjectionFun`; use it when you need to shift the threshold, and reproduce published results that use it.
+It is also normalized so that $0 \mapsto 0$ and $1 \mapsto 1$, and the threshold $\eta$ moves the transition. This form is not the one built by `HeavisideProjectionFun`, and TopOpt.jl does not provide it. Implement it as a user-defined projection if you need to shift the threshold or reproduce published results that use it.
 
 **Continuation.** Starting with a small $\beta$ and increasing it during the optimization avoids locking into a poor design early. `ProjectedDensityFilterFun` combines the filter and the projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues $\beta$ during an optimization. A sigmoid projection with a fixed 0.5 threshold is also available as `SigmoidProjectionFun`.
 
@@ -86,7 +86,7 @@ The projection makes the band nearly solid, and the result is three elements wid
 
 ## Choosing the radius
 
-The radius $r_{\min}$ sets the smallest feature, measured in element sizes on the mesh. Radii of a few element sizes are typical: the tutorials use $r_{\min} = 2$ on the 3D cantilever and $r_{\min} = 6$ on the 160 by 80 cantilever, and the choice depends on the feature size you want. Too small a radius leaves checkerboards; too large a radius blurs the design. When the mesh is refined, the radius must grow in proportion to keep the same physical length scale.
+The radius $r_{\min}$ sets the smallest feature, measured in element sizes on the mesh. Radii of a few element sizes are typical: the SIMP tutorial uses $r_{\min} = 2$ on its 3D cantilever, and the TOBS study of @SivapuramPicelli2018 uses $r_{\min} = 6$ on a 160 by 100 cantilever, and the choice depends on the feature size you want. Too small a radius leaves checkerboards; too large a radius blurs the design. When the mesh is refined, the radius must grow in proportion to keep the same physical length scale.
 
 ::: {.callout-tip}
 ## Key points
@@ -94,6 +94,8 @@ The radius $r_{\min}$ sets the smallest feature, measured in element sizes on th
 - The projection gives near-binary designs; increase $\beta$ gradually.
 - Compute the stiffness and volume from the filtered, projected field.
 :::
+
+Before trusting a result, run the checks in [Chapter 15](14-reading.qmd).
 
 ## Further reading
 
