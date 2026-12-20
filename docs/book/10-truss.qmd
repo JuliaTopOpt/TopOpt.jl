@@ -1,0 +1,36 @@
+---
+title: "Truss Optimization"
+---
+
+Continuum methods choose where material goes in a region. Truss optimization starts from a different question: given a set of nodes and a set of candidate bars, which bars should carry material? The result is a discrete structure, and its design variables are cross-sectional areas rather than densities.
+
+## Ground structure
+
+The method begins with a **ground structure**: a dense set of nodes joined by candidate bars, usually with every node connected to its neighbours. Optimization removes bars by driving their areas toward zero. Because the candidate set is large, the optimum can have a topology that no designer would guess in advance.
+
+## The bar model
+
+A bar of length $L$, Young's modulus $E$ and cross-sectional area $a$ contributes an axial stiffness $EA/L$. The design variable is the normalized area $x_e \in [0,1]$, with physical area $a_e = a_e^0 x_e$. The stiffness matrix is assembled from the bars exactly as in the continuum case, and the same compliance and volume functions apply, with volume $\sum_e L_e a_e$.
+
+Because a bar carries only axial force, the bar stress is $\sigma_e = E\,\varepsilon_e$, and stress constraints (Chapter 8) apply member by member.
+
+## Continuous and discrete areas
+
+With continuous areas $x_e \in [0,1]$, a bar whose area goes to zero is removed from the structure. A gradient method can drive areas to zero, but it cannot guarantee exactly zero, so the design is usually cleaned up by thresholding small areas.
+
+For an exact answer, each bar is either present or absent. That is the mixed-integer formulation below.
+
+## Mixed-integer designs
+
+The [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html) enforces a discrete choice directly: each bar is either present at a fixed area or removed. This turns the problem into a mixed-integer program, which is solved by a branch-and-bound method. It gives an exact binary truss, at the cost of more computation.
+
+## Examples
+
+The [truss tutorial](../tutorials/truss.html) solves the 2D problem with a ground structure, the [3D truss tutorial](../tutorials/truss_3d.html) extends it to three dimensions, and the [truss problems tutorial](../tutorials/problems_truss.html) describes how to define your own ground structure from a file.
+
+::: {.callout-tip}
+## Key points
+- A ground structure is a dense candidate set of bars; optimization removes the unneeded ones.
+- Design variables are bar areas, and each bar carries only axial load.
+- Mixed-integer formulations give exact binary trusses.
+:::

@@ -12,7 +12,7 @@ Both problems come from the optimizer exploiting the discretization. The cure is
 
 ## The density filter
 
-The **density filter** replaces each element's density by a weighted average of its neighbours within a radius \(r_{\min}\):
+The **density filter** replaces each element's density by a weighted average of its neighbours within a radius $r_{\min}$:
 
 $$
 \tilde\rho_i = \frac{\sum_j w_{ij}\,\rho_j}{\sum_j w_{ij}},
@@ -20,20 +20,20 @@ $$
 w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr).
 $$
 
-An isolated element is averaged with its neighbours, so a one-element feature cannot be chosen freely. The filter enforces a minimum length scale of roughly \(r_{\min}\). The stiffness and the volume are then computed from the filtered field \(\tilde\rho\), not from the raw design \(\rho\).
+An isolated element is averaged with its neighbours, so a one-element feature cannot be chosen freely. The filter enforces a minimum length scale of roughly $r_{\min}$. The stiffness and the volume are then computed from the filtered field $\tilde\rho$, not from the raw design $\rho$.
 
 In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The objective then reads `comp(filter(PseudoDensities(x)))`, which applies the filter before the physics.
 
 ## The projection
 
-A density filter alone leaves a wide band of intermediate, grey densities. To obtain nearly black-and-white designs, a **projection** pushes filtered densities toward 0 or 1. The Heaviside projection with steepness \(\beta\) and threshold \(\eta\) is
+A density filter alone leaves a wide band of intermediate, grey densities. To obtain nearly black-and-white designs, a **projection** pushes filtered densities toward 0 or 1. The Heaviside projection with steepness $\beta$ and threshold $\eta$ is
 
 $$
 \hat\rho = \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(\tilde\rho - \eta)\bigr)}
                {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
 $$
 
-Large \(\beta\) gives crisp designs. Starting with a small \(\beta\) and increasing it during the optimization (called *continuation*) avoids locking into a poor design early. The projection is standard practice in the literature [@Sigmund2007; @BendsoeSigmund2003].
+Large $\beta$ gives crisp designs. Starting with a small $\beta$ and increasing it during the optimization (called *continuation*) avoids locking into a poor design early. The projection is standard practice in the literature [@Sigmund2007; @BendsoeSigmund2003].
 
 ```{mermaid}
 flowchart LR
@@ -43,15 +43,15 @@ flowchart LR
     S --> K["Stiffness K"]
 ```
 
-In TopOpt.jl, `ProjectedDensityFilterFun(solver; rmin, projection=...)` combines the filter and projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues \(\beta\) during an optimization.
+In TopOpt.jl, `ProjectedDensityFilterFun(solver; rmin, projection=...)` combines the filter and projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues $\beta$ during an optimization.
 
 ## Choosing the radius
 
-The radius \(r_{\min}\) sets the smallest feature, measured in element sizes. A radius of about 3 to 6 elements is common on meshes of a few thousand elements. Too small a radius leaves checkerboards; too large a radius blurs the design. The radius is given in element sizes, so when the mesh is refined the radius must grow in proportion to keep the same physical length scale.
+The radius $r_{\min}$ sets the smallest feature, measured in element sizes. A radius of about 3 to 6 elements is common on meshes of a few thousand elements. Too small a radius leaves checkerboards; too large a radius blurs the design. The radius is given in element sizes, so when the mesh is refined the radius must grow in proportion to keep the same physical length scale.
 
 ::: {.callout-tip}
 ## Key points
 - The density filter gives a minimum length scale and removes checkerboards.
-- The projection gives near-binary designs; increase \(\beta\) gradually.
+- The projection gives near-binary designs; increase $\beta$ gradually.
 - Compute the stiffness and volume from the filtered, projected field.
 :::

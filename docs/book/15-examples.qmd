@@ -1,0 +1,38 @@
+---
+title: "Examples in the Software"
+---
+
+Each chapter of this book has tutorials that run its ideas in code. The tutorials are executable, so you can change a parameter and see the result. The table lists every tutorial by the chapter that explains its method. Chapter 15 covers the checks to make on any of them.
+
+| Chapter | Topic | Tutorials |
+|---|---|---|
+| 2 | Minimum compliance with a volume limit | [Volume minimization](../tutorials/volume_minimization.html), [SIMP](../tutorials/simp.html), [Simultaneous optimization](../tutorials/simultaneous.html) |
+| 3 | Penalty families and continuation | [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
+| 4 | Density filter and projection | [Projected density filter](../tutorials/projected_filter.html), [Fixed elements](../tutorials/fixed_elements.html) |
+| 5 | Sensitivities | [SIMP](../tutorials/simp.html), [Iterative solvers](../tutorials/iterative_solvers.html) |
+| 6 | Evolutionary and gradient-based optimizers | [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
+| 7 | Sequential binary linearization | [TOBS](../tutorials/tobs.html) |
+| 8 | Stress constraints | [Local stress](../tutorials/local_stress.html), [Global stress](../tutorials/global_stress.html), [Truss stress](../tutorials/truss_stress.html) |
+| 9 | Buckling constraints | [Buckling](../tutorials/buckling.html) |
+| 10 | Heat conduction | [Heat tree](../tutorials/heat_tree.html), [Heat sink](../tutorials/heat_sink.html) |
+| 11 | Truss optimization | [Truss](../tutorials/truss.html), [3D truss](../tutorials/truss_3d.html), [Mixed-integer truss](../tutorials/mixed_integer_truss.html), [Truss problems](../tutorials/problems_truss.html) |
+| 12 | Multi-material design | [Multi-material](../tutorials/multimaterial.html) |
+| 13 | Level-set method | [Level set](../tutorials/levelset.html) |
+| 14 | Stochastic and reliability-based design | [Stochastic](../tutorials/stochastic.html), [Reliability-based (RBTO)](../tutorials/rbto.html) |
+| — | Problem definitions and input/output | [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html) |
+
+## A complete loop in code
+
+The pieces from Chapters 2 to 6 map onto one short script. Each line corresponds to a box in the flow diagram of Chapter 2.
+
+```julia
+problem = PointLoadCantilever((160, 80), (1.0, 1.0), 1.0, 0.3, 1.0)  # mesh and load
+solver  = FEASolver(DirectSolver, problem; xmin=0.001)             # K(ρ) u = f
+filter  = DensityFilterFun(solver; rmin=6.0)                         # ρ → ρ̃
+comp    = ComplianceFun(solver)                                      # c = fᵀu
+vol     = VolumeFun(solver)                                          # volume
+obj(x)  = comp(filter(PseudoDensities(x)))
+con(x)  = vol(filter(PseudoDensities(x))) - 0.5                      # volume ≤ 0.5
+```
+
+The [SIMP tutorial](../tutorials/simp.html) shows the full optimization call with options and visualization.

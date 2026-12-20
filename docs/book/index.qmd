@@ -2,6 +2,7 @@
 title: "Topology Optimization with TopOpt.jl"
 author: "The TopOpt.jl contributors"
 date: today
+number-sections: false
 ---
 
 # Preface {.unnumbered}
@@ -13,8 +14,9 @@ idea into code.
 
 ## How to read it
 
-- **Chapters 1 to 7** build the theory: the problem, material interpolation, filters, sensitivities, optimizers, binary optimization with TOBS, and how to read a result. Read them in order. You need derivatives and the matrix equation \(Ku=f\).
-- **Chapter 8** maps each concept to the tutorial that uses it.
+- **Chapters 2 to 14** build the theory, in order: the problem, material interpolation, filters, sensitivities, the optimizers, binary optimization with TOBS, stress and buckling constraints, heat conduction, trusses, multi-material design, the level-set method, and stochastic and reliability-based design. You need derivatives and the matrix equation $Ku=f$.
+- **Chapter 15** gives the checks to make on a result.
+- **Chapter 16** maps each topic to the tutorials that demonstrate it.
 - The tutorials are the executable examples. They live in the
   [TopOpt.jl tutorial site](../tutorials/index.html).
 
@@ -22,13 +24,13 @@ idea into code.
 
 | Symbol | Meaning |
 |---|---|
-| \(\rho_e\) | design variable of element \(e\) (raw density) |
-| \(\tilde\rho\), \(\hat\rho\) | filtered density, then projected density |
-| \(E(\rho)\) | effective element stiffness, SIMP penalized |
-| \(K(\rho)\), \(u\), \(f\) | stiffness matrix, displacement, load |
-| \(c = f^{\mathsf T}u\) | compliance (objective) |
-| \(V^\ast\) | allowed volume fraction |
-| \(p\), \(x_{\min}\) | SIMP exponent, minimum density |
-| \(r_{\min}\) | filter radius |
+| $\rho_e$ | design variable of element $e$ (raw density) |
+| $\tilde\rho$, $\hat\rho$ | filtered density, then projected density |
+| $E(\rho)$ | effective element stiffness, SIMP penalized |
+| $K(\rho)$, $u$, $f$ | stiffness matrix, displacement, load |
+| $c = f^{\mathsf T}u$ | compliance (objective) |
+| $V^\ast$ | allowed volume fraction |
+| $p$, $x_{\min}$ | SIMP exponent, minimum density |
+| $r_{\min}$ | filter radius |
 
-Start with [Chapter 1](01-problem.qmd).
+Start with [Chapter 2](01-problem.qmd).

@@ -1,0 +1,50 @@
+---
+title: "The Level-Set Method"
+---
+
+Density methods represent the design as a field of densities, which leaves grey transition zones that filters and projections must clean up. The level-set method takes a different view: the design is a boundary, and the boundary moves. The boundary is always sharp, so no grey material appears at all.
+
+## The implicit boundary
+
+The design is described by a function $\phi(x)$ defined on the domain. The material occupies the region where $\phi < 0$, and the boundary is the zero contour $\Gamma = \{x : \phi(x) = 0\}$. Usually $\phi$ is a signed-distance function, so its magnitude is the distance to the boundary. Moving the boundary means changing $\phi$.
+
+## Shape sensitivity
+
+A small outward movement of the boundary at a point with normal velocity $V_n$ changes the objective by an amount given by the **shape derivative**. For compliance, the shape derivative is the local energy density on the boundary: the parts of the boundary carrying high stress are the ones whose movement changes compliance the most.
+
+The optimizer does not need the derivative as a function of $\phi$. It needs a normal velocity $V$ on the boundary, obtained from the shape sensitivity and smoothed so that the movement stays regular.
+
+## The update
+
+The level set is moved by the Hamilton–Jacobi transport equation
+
+$$
+\frac{\partial \phi}{\partial t} + V\,|\nabla \phi| = 0 .
+$$
+
+After each step the function is re-initialized to a signed-distance function, which keeps the gradient magnitude near one and the boundary accurate.
+
+```{mermaid}
+flowchart LR
+    P["Level set φ<br/>boundary = {φ = 0}"] --> FE["Finite element solve<br/>on the material region"]
+    FE --> S["Shape sensitivity<br/>on the boundary"]
+    S --> V["Normal velocity V<br/>(smoothed)"]
+    V --> H["Transport φ<br/>∂φ/∂t + V|∇φ| = 0"]
+    H --> R["Re-initialize<br/>to signed distance"]
+    R --> P
+```
+
+## Topology changes
+
+A boundary moved by the transport equation can merge with itself, which creates holes, or split into separate parts. The level-set representation handles these changes implicitly, because $\phi$ is a single function. The basic boundary update cannot create a new hole inside solid material; extensions use a topological derivative to nucleate holes. Without such an extension, the method keeps the topology of its starting design. This is why the starting design matters more here than for density methods.
+
+## In TopOpt.jl
+
+`TopOpt.OpenLSTO` is a self-contained translation of OpenLSTO. The [level-set tutorial](../tutorials/levelset.html) runs a compliance minimization with `compliance_minimization` and visualizes the level-set result. The stress variant in the same tutorial applies the same boundary update to a stress constraint.
+
+::: {.callout-tip}
+## Key points
+- The design is a boundary, $\{\phi = 0\}$; there is no grey material.
+- Shape sensitivity gives the normal velocity; the transport equation moves the boundary.
+- Re-initialize $\phi$ after each step, and choose the starting design with care.
+:::

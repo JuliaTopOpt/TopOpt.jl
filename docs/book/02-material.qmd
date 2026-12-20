@@ -2,7 +2,7 @@
 title: "From Density to Stiffness"
 ---
 
-The design variable \(\rho_e\) is a density, but the finite element model needs a stiffness. This chapter explains how the two are connected, and why the connection is chosen to push the design toward solid and void.
+The design variable $\rho_e$ is a density, but the finite element model needs a stiffness. This chapter explains how the two are connected, and why the connection is chosen to push the design toward solid and void.
 
 ## The SIMP law
 
@@ -12,36 +12,36 @@ $$
 E(\rho) = E_0\bigl(x_{\min} + (1 - x_{\min})\,\rho^{\,p}\bigr),
 $$
 
-where \(E_0\) is the stiffness of solid material, \(p\) is the penalty exponent (typically 3), and \(x_{\min}\) (for example 0.001) is a small density that keeps the stiffness matrix invertible when an element is void.
+where $E_0$ is the stiffness of solid material, $p$ is the penalty exponent (typically 3), and $x_{\min}$ (for example 0.001) is a small density that keeps the stiffness matrix invertible when an element is void.
 
-The stiffness matrix is assembled from the element stiffnesses: \(K(\rho) = \sum_e E_e(\rho_e)\,K_e^{0}\), where \(K_e^{0}\) is the element matrix at full material.
+The stiffness matrix is assembled from the element stiffnesses: $K(\rho) = \sum_e E_e(\rho_e)\,K_e^{0}$, where $K_e^{0}$ is the element matrix at full material.
 
 ## Why a power law?
 
-The optimizer must choose between solid and void, but intermediate densities are not physical. A design with every element at \(\rho = 0.5\) is a thin, grey, weak material, not a structure.
+The optimizer must choose between solid and void, but intermediate densities are not physical. A design with every element at $\rho = 0.5$ is a thin, grey, weak material, not a structure.
 
 The power law makes intermediate densities expensive in stiffness while they cost full volume:
 
-| density \(\rho\) | volume used | stiffness kept with \(p=3\) |
+| density $\rho$ | volume used | stiffness kept with $p=3$ |
 |---|---|---|
 | 0.25 | 25% | 1.6% |
 | 0.50 | 50% | 12.5% |
 | 0.75 | 75% | 42.2% |
 | 1.00 | 100% | 100% |
 
-A grey element at 50% density carries only 12.5% of the stiffness of a solid one. The optimizer therefore prefers densities near 0 or 1. The penalty must be large enough to do this, but too large makes the problem hard, because the landscape acquires many local optima. The choice of \(p\) is a trade-off, which the [penalties tutorial](../tutorials/penalties.html) explores.
+A grey element at 50% density carries only 12.5% of the stiffness of a solid one. The optimizer therefore prefers densities near 0 or 1. The penalty must be large enough to do this, but too large makes the problem hard, because the landscape acquires many local optima. The choice of $p$ is a trade-off, which the [penalties tutorial](../tutorials/penalties.html) explores.
 
 ## The minimum density
 
-The lower bound \(x_{\min}\) matters for the solver. A void element with \(\rho = 0\) would have zero stiffness, which leaves the global stiffness matrix singular where the element is disconnected. Keeping a small \(x_{\min}\) avoids this without changing the design, because the element contributes almost nothing.
+The lower bound $x_{\min}$ matters for the solver. A void element with $\rho = 0$ would have zero stiffness, which leaves the global stiffness matrix singular where the element is disconnected. Keeping a small $x_{\min}$ avoids this without changing the design, because the element contributes almost nothing.
 
 ## In TopOpt.jl
 
-`PowerPenaltyFun(p)` implements \(\rho^p\). `FEASolver(DirectSolver, problem; xmin=...)` sets \(x_{\min}\), and `TopOpt.setpenalty!(solver, p)` changes the exponent. By default the penalty is applied before the \(x_{\min}\) interpolation, which gives the formula above.
+`PowerPenaltyFun(p)` implements $\rho^p$. `FEASolver(DirectSolver, problem; xmin=...)` sets $x_{\min}$, and `TopOpt.setpenalty!(solver, p)` changes the exponent. By default the penalty is applied before the $x_{\min}$ interpolation, which gives the formula above.
 
 ::: {.callout-tip}
 ## Key points
-- SIMP: \(E = E_0(x_{\min}+(1-x_{\min})\rho^p)\).
+- SIMP: $E = E_0(x_{\min}+(1-x_{\min})\rho^p)$.
 - The power law makes grey densities stiffness-inefficient, so the optimum tends toward 0 or 1.
-- \(x_{\min}\) keeps the stiffness matrix invertible.
+- $x_{\min}$ keeps the stiffness matrix invertible.
 :::

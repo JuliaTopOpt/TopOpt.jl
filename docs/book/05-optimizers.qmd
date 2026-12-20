@@ -8,9 +8,9 @@ With a model of the design, the physics and the sensitivities in hand, an optimi
 
 | Family | Examples | Design | Idea |
 |---|---|---|---|
-| Gradient-based | MMA (`MMA87`), IPOPT | continuous \(\rho\in[0,1]\) | Move \(\rho\) along the sensitivities, while respecting a local model of the constraints. |
+| Gradient-based | MMA (`MMA87`), IPOPT | continuous $\rho\in[0,1]$ | Move $\rho$ along the sensitivities, while respecting a local model of the constraints. |
 | Evolutionary | BESO, GESO | binary or near-binary | Remove elements with low sensitivity and add elements with high sensitivity, keeping the material budget. |
-| Sequential binary | TOBS (`TOBSAlg`) | binary 0/1 | Linearize the problem and solve a binary linear program at each step. Chapter 6 covers it. |
+| Sequential binary | TOBS (`TOBSAlg`) | binary 0/1 | Linearize the problem and solve a binary linear program at each step. Chapter 7 covers it. |
 
 ## Gradient-based methods
 

@@ -1,0 +1,60 @@
+---
+title: "Stochastic and Reliability-Based Design"
+---
+
+A structure designed for one load is rarely the structure it will face. Loads vary in size and direction, and material properties vary from batch to batch. This chapter shows two ways to design against such uncertainty: optimizing an average over load scenarios, and optimizing a reliability target.
+
+## Mean compliance over scenarios
+
+Suppose the load is random, with scenarios $F_1,\dots,F_N$ and probabilities $p_i$. The **mean compliance** is
+
+$$
+\bar c(\rho) = \sum_i p_i\, f_i^{\mathsf T} u_i(\rho), \qquad K(\rho)\,u_i = f_i .
+$$
+
+Minimizing $\bar c$ gives a design that is good on average. Each scenario needs its own finite element solve, so the cost grows with $N$.
+
+## Randomized estimators
+
+When $N$ is large, the average can be estimated cheaply. The **Hutchinson** estimator uses random probe vectors $v$ with independent $\pm 1$ entries, and the identity
+
+$$
+\mathbb{E}\bigl[v^{\mathsf T} F^{\mathsf T} K^{-1} F\, v\bigr] = \operatorname{tr}\bigl(F^{\mathsf T} K^{-1} F\bigr)
+$$
+
+shows that the trace of the load-compliance matrix can be estimated from a few solves. The error decreases at rate $O(1/\sqrt{n_v})$ in the number of probes $n_v$, and each probe costs one solve. The [stochastic tutorial](../tutorials/stochastic.html) compares the exact average with the estimator.
+
+## Worst case and the augmented Lagrangian
+
+A mean can hide a scenario that is much worse than average. The **minimax** (robust) formulation minimizes the largest compliance,
+
+$$
+\min_\rho \max_i\, c_i(\rho),
+$$
+
+which is nonsmooth. It is reformulated with an epigraph variable $t$, so that $c_i(\rho)\le t$ for all $i$, and solved with an augmented Lagrangian method. The augmented Lagrangian adds penalty terms that enforce each scenario constraint gradually, with multipliers updated between solves. The [stochastic tutorial](../tutorials/stochastic.html) describes this formulation.
+
+## Reliability-based design
+
+A reliability constraint limits the probability that a performance measure exceeds a limit:
+
+$$
+P\bigl(C(\rho, E) \ge C_{\rm lim}\bigr) \le \Phi(-\beta_t),
+$$
+
+where $E$ is a random material property, $\Phi$ is the standard normal distribution function, and $\beta_t$ is the target reliability index. The **reliability index** $\beta$ measures how many standard deviations the performance sits from the limit.
+
+The index is computed by the first-order reliability method (FORM), which linearizes the limit state at the most probable failure point. In the [RBTO tutorial](../tutorials/rbto.html) the material modulus is lognormal, and the design is the lowest volume fraction for which the reliability index reaches the target $\beta_t = 3$. The tutorial also checks the result with a Monte Carlo estimate of the failure probability.
+
+## Choosing a formulation
+
+- Use the mean when the average load matters and the scenarios are many.
+- Use the minimax when a single bad scenario is unacceptable.
+- Use reliability when a failure probability is the requirement.
+
+::: {.callout-tip}
+## Key points
+- Mean compliance averages over load scenarios; estimators reduce the cost.
+- Minimax minimizes the worst scenario through an epigraph and an augmented Lagrangian.
+- Reliability-based design sets a target reliability index $\beta_t$, computed by FORM.
+:::

@@ -2,7 +2,7 @@
 title: "Binary Optimization with TOBS"
 ---
 
-The methods in the previous chapters produce grey material that is then made crisp by a filter or projection. A different route works directly with binary variables, \(x_e \in \{0,1\}\), where each element is either solid or void. This chapter explains the TOBS method of Sivapuram and Picelli (2018), which the package implements as `TOBSAlg`.
+The methods in the previous chapters produce grey material that is then made crisp by a filter or projection. A different route works directly with binary variables, $x_e \in \{0,1\}$, where each element is either solid or void. This chapter explains the TOBS method of Sivapuram and Picelli (2018), which the package implements as `TOBSAlg`.
 
 ## The binary problem
 
@@ -12,11 +12,11 @@ $$
 \min_{x}\; f(x) \quad \text{s.t.}\quad g(x) \le \bar g,\qquad x_e \in \{0,1\}.
 $$
 
-Exhaustive search over \(2^n\) designs is impossible for topology problems, which have thousands of elements. TOBS takes a *sequential* approach: it replaces the nonlinear problem by a series of binary linear programs, each solved exactly by a mixed-integer solver.
+Exhaustive search over $2^n$ designs is impossible for topology problems, which have thousands of elements. TOBS takes a *sequential* approach: it replaces the nonlinear problem by a series of binary linear programs, each solved exactly by a mixed-integer solver.
 
 ## One linearized step
 
-At the current design \(x^k\), the objective and constraint are linearized. Write \(\Delta x = x - x^k\), so each component is \(\Delta x_e \in \{-x_e^k,\; 1-x_e^k\}\): an element either stays, is added (void to solid), or is removed (solid to void). Equation (2) of Sivapuram and Picelli (2018) is the binary linear program
+At the current design $x^k$, the objective and constraint are linearized. Write $\Delta x = x - x^k$, so each component is $\Delta x_e \in \{-x_e^k,\; 1-x_e^k\}$: an element either stays, is added (void to solid), or is removed (solid to void). Equation (2) of Sivapuram and Picelli (2018) is the binary linear program
 
 $$
 \min_{\Delta x}\; \nabla f(x^k)^{\mathsf T}\Delta x
@@ -25,11 +25,11 @@ $$
 \qquad \Delta x_e \in \{-x_e^k,\; 1-x_e^k\}.
 $$
 
-The unknown is \(\Delta x\), and \(\Delta g\) is the target change in the constraint. Choosing \(\Delta g\) is the key design decision.
+The unknown is $\Delta x$, and $\Delta g$ is the target change in the constraint. Choosing $\Delta g$ is the key design decision.
 
 ## Target relaxation
 
-If the linearized constraint were required to hold exactly, the subproblem could become infeasible or allow a large jump. TOBS instead sets a *target* \(\Delta g\) for the constraint value. Write \(g = g(x^k) > 0\) for the current value and \(\bar g\) for the bound. Equation (4) of the paper uses two parameters \(\varepsilon_1, \varepsilon_2 > 0\):
+If the linearized constraint were required to hold exactly, the subproblem could become infeasible or allow a large jump. TOBS instead sets a *target* $\Delta g$ for the constraint value. Write $g = g(x^k) > 0$ for the current value and $\bar g$ for the bound. Equation (4) of the paper uses two parameters $\varepsilon_1, \varepsilon_2 > 0$:
 
 $$
 \Delta g =
@@ -40,11 +40,11 @@ $$
 \end{cases}
 $$
 
-When the bound is close to the current value, the target is the bound itself. When the bound is far away, the target moves by at most a fraction \(\varepsilon\) of the current value, so each step is gentle. The paper's examples use \(\varepsilon_1 = \varepsilon_2 = 0.01\).
+When the bound is close to the current value, the target is the bound itself. When the bound is far away, the target moves by at most a fraction $\varepsilon$ of the current value, so each step is gentle. The paper's examples use $\varepsilon_1 = \varepsilon_2 = 0.01$.
 
 ## Caps on additions and removals
 
-Equation (10) limits how many elements change per step, separately for additions and removals. With \(N_d\) design variables, the caps are
+Equation (10) limits how many elements change per step, separately for additions and removals. With $N_d$ design variables, the caps are
 
 $$
 \sum_{x_e = 0} \Delta x_e \le \beta_a N_d,
@@ -52,9 +52,9 @@ $$
 \sum_{x_e = 1} \Delta x_e \ge -\beta_r N_d .
 $$
 
-The fractions \(\beta_a\) and \(\beta_r\) control how fast material is added and removed. The paper's examples use \(\beta_a = \beta_r = 0.1\), which allows about a tenth of the elements to change per step.
+The fractions $\beta_a$ and $\beta_r$ control how fast material is added and removed. The paper's examples use $\beta_a = \beta_r = 0.1$, which allows about a tenth of the elements to change per step.
 
-Removing material from a solid start is usually the slow part. With \(\beta_r = 0.1\) and 6,400 elements, each step can remove up to 640 elements, so removing the initial excess of about 3,200 elements takes about five steps.
+Removing material from a solid start is usually the slow part. With $\beta_r = 0.1$ and 6,400 elements, each step can remove up to 640 elements, so removing the initial excess of about 3,200 elements takes about five steps.
 
 ## The loop
 
@@ -72,7 +72,7 @@ The paper does not state a stopping rule, and the implementation chooses one: th
 
 ## Strict positivity
 
-Equation (4) divides by \(g\), so the original method requires \(g > 0\). `TOBSAlg` checks this at run time and rejects constraint values that are zero or negative. For constraints whose values can be negative, the package's generalized method `GTOBSAlg` uses the magnitude \(|g|\) instead. That is an extension of the paper, not part of the original method.
+Equation (4) divides by $g$, so the original method requires $g > 0$. `TOBSAlg` checks this at run time and rejects constraint values that are zero or negative. For constraints whose values can be negative, the package's generalized method `GTOBSAlg` uses the magnitude $|g|$ instead. That is an extension of the paper, not part of the original method.
 
 ## In NonconvexTOBS.jl
 

@@ -1,0 +1,34 @@
+---
+title: "Heat Conduction"
+---
+
+Topology optimization applies just as well to heat flow. The same density-based machinery designs a conductor that carries heat from a source to a sink, and the result is a branching structure that looks like a tree or a heat sink.
+
+## The governing equation
+
+Steady heat conduction in a material with conductivity $k$ and heat source $q$ satisfies
+
+$$
+-\nabla\!\cdot\!\bigl(k\,\nabla T\bigr) = q
+$$
+
+with boundary conditions: a prescribed temperature on some edges, and a prescribed heat flux on others. In the finite element setting this has the same form as the elasticity equation $Ku = f$: the matrix $K$ is the conductance matrix, $T$ the temperature field plays the role of displacement, and the heat load plays the role of force.
+
+## Thermal compliance
+
+The objective is the thermal analogue of compliance, the "temperature work" $c = f^{\mathsf T}T$ (or equivalently $\int q\,T$). Minimizing it makes the conductor transfer heat as efficiently as possible: a small compliance means the temperatures stay low where the heat is injected.
+
+## Conductivity interpolation
+
+Each element's conductivity follows a SIMP-type law, $k(\rho) = k_{\min} + (k_0 - k_{\min})\rho^p$, so the same arguments of Chapter 3 apply: intermediate densities are inefficient and the optimum tends to solid and void. The volume constraint is the same as for elasticity.
+
+## The benchmark
+
+The [heat tree tutorial](../tutorials/heat_tree.html) uses the conductivity-tree benchmark from Bendsøe and Sigmund (2003). Heat is injected along the top edge, the bottom edge is held at a fixed temperature, and the sides are insulated. The optimal design branches from the bottom to the top, so every point of the domain is close to a conducting path. The [heat sink tutorial](../tutorials/heat_sink.html) applies the same method to a plate with a hot and a cold side, where the design must carry heat from the hot wall to the cold wall.
+
+::: {.callout-tip}
+## Key points
+- Conduction $-\nabla\cdot(k\nabla T)=q$ has the same finite element form as elasticity.
+- Thermal compliance $f^{\mathsf T}T$ is minimized under a volume limit.
+- The conductivity law is SIMP-type, so the same filters and penalties apply.
+:::

@@ -6,10 +6,20 @@ An optimizer always returns a design, but a design is not automatically a good o
 
 ## Four checks
 
-1. **Is it nearly binary?** Grey elements mean the projection is too weak or the penalty too small. Increase the projection steepness \(\beta\) or the penalty exponent \(p\), and re-run.
+1. **Is it nearly binary?** Grey elements mean the projection is too weak or the penalty too small. Increase the projection steepness $\beta$ or the penalty exponent $p$, and re-run.
 2. **Does the detail change with the mesh?** If the result depends on the mesh size, the filter radius is too small in element units. Refine the mesh and check that the same features appear.
 3. **Did the constraint end on its bound?** A volume fraction well below the limit means the optimizer stopped early, or the objective prefers less material. Check the convergence history.
 4. **Does the result depend on the starting design?** Topology optimization has many local optima. Repeat with a second starting design, or use continuation, before accepting a single run.
+
+## Checks for each topic
+
+- **Stress (Chapter 8):** check the physical stress of the final design, not only the relaxed stress used in the optimization.
+- **Buckling (Chapter 9):** check the smallest eigenvalue of $K + cK_\sigma$. It should be non-negative, and close to zero when the constraint is active.
+- **Heat (Chapter 10):** check that the design connects the heat source to the sink. A disconnected branch carries no heat and contributes only volume.
+- **Trusses (Chapter 11):** check for members with small but non-zero area. Thresholding them changes the compliance, so recompute it after cleaning up.
+- **Multi-material (Chapter 12):** check the material fractions at each element. A mixture that never resolves into one material may need a stronger penalty.
+- **Level sets (Chapter 13):** check that the boundary is smooth and that the topology did not change because of the starting design.
+- **Stochastic and reliability (Chapter 14):** compare the estimator with a full average, and check the reliability index with a Monte Carlo estimate.
 
 ## Reading the numbers
 

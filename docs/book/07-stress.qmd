@@ -1,0 +1,39 @@
+---
+title: "Stress Constraints"
+---
+
+Minimum compliance keeps a structure stiff on average, but it says nothing about where the material is overloaded. A design can be stiff and still concentrate stress at a few points until it yields. Stress constraints limit the peak stress, and they are harder to handle than compliance for two reasons. The constraint is local, so there is one for every element. And the stress has a singularity that breaks naive gradient methods.
+
+## The stress measure
+
+For a linear elastic element the microscopic stress is $\sigma = C_0 : \varepsilon$, where $C_0$ is the elasticity tensor of solid material and $\varepsilon$ the strain. A von Mises measure $\sigma^{vm}_e$ reduces the tensor to a scalar that can be compared with a yield limit $\sigma_{\lim}$.
+
+The obvious constraint $\sigma^{vm}_e \le \sigma_{\lim}$ on the microscopic stress fails. As $\rho_e \to 0$, the element carries no load, but the microscopic stress stays finite, so the constraint still binds in void elements. The feasible set then has *singular optima*: a void element can be unstressed only by being removed completely, and a gradient method cannot take that step.
+
+## Relaxed stress
+
+The fix is to constrain the **relaxed stress**
+
+$$
+\tilde\sigma_e = \rho_e^{\,q}\,\sigma^{vm}_e, \qquad q < 1 .
+$$
+
+The exponent $q$ (the tutorials use $q = 0.5$) makes the relaxed stress vanish with the element density, so a void element is automatically unstressed. The price is that the relaxed measure is only an approximation of the physical stress. It differs by a factor $\rho_e^{-q}$ in intermediate elements, which is why designs are checked with the physical stress afterwards.
+
+## Local and global formulations
+
+- **Local:** one constraint per element, $\tilde\sigma_e/\sigma_{\lim} - 1 \le 0$. This is the strictest form and the most expensive, because the constraint Jacobian has one row per element. Constraints are scaled to order one so that the optimizer sees them on a common footing.
+- **Global:** a single aggregate of the element stresses, such as a $p$-norm or a Kreisselmeier–Steinhauser (KS) function, $\bigl(\sum_e \tilde\sigma_e^{p}\bigr)^{1/p}$. The aggregate is smooth, cheap, and close to the maximum for large $p$. It can hide a single overloaded element, so it is used when the total stress matters more than the peak.
+
+The stress limit is usually calibrated from a reference design. A common choice is a multiple of the peak relaxed stress of the solid design, so that the limit is attainable.
+
+## In TopOpt.jl
+
+The [local stress tutorial](../tutorials/local_stress.html) builds the element-wise constraints, and the [global stress tutorial](../tutorials/global_stress.html) builds the aggregated form. For trusses, where each member has one stress, the [truss stress tutorial](../tutorials/truss_stress.html) computes the axial stress of every bar and optimizes both compliance-only and stress-constrained designs.
+
+::: {.callout-tip}
+## Key points
+- Constrain the relaxed stress $\rho^q\sigma$, not the raw stress, to avoid singular optima.
+- Local constraints are strict and numerous; global aggregates are smooth and cheap.
+- Check the final design with the physical stress.
+:::

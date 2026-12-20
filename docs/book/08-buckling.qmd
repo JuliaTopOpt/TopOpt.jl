@@ -1,0 +1,34 @@
+---
+title: "Buckling Constraints"
+---
+
+A slender member under compression can fail by buckling long before its material yields. Stiffness alone does not guard against this, so buckling constraints ask that the structure remain stable under the applied load.
+
+## The stability condition
+
+Buckling is a loss of stiffness under compression. A linear buckling analysis adds a **geometric stiffness** $K_\sigma$, which depends on the axial forces in the structure and therefore on the displacement field. For a load scaled by a factor $c$, the structure is stable while the combined stiffness stays positive semidefinite,
+
+$$
+K(\rho) + c\,K_\sigma\bigl(u(\rho), \rho\bigr) \succeq 0 .
+$$
+
+Here $c$ is a load factor: $c = 1$ asks for stability under the applied load, and $c > 1$ asks for a margin. Compression makes $K_\sigma$ negative, so the matrix loses positive definiteness as $c$ grows. The critical load factor $\lambda_{\rm cr}$ is the smallest $c$ at which the matrix becomes singular.
+
+## Why it is a semidefinite constraint
+
+The condition is a matrix inequality, not a set of scalar inequalities. The constraint is satisfied when every eigenvalue of $K + cK_\sigma$ is non-negative. Its gradient is not a simple vector, so the constraint is handled by a dedicated method: the semidefinite barrier (`SDPBarrierAlg`), which turns the matrix inequality into a log-barrier term and solves the resulting nonlinear program with IPOPT.
+
+## The buckling sensitivity
+
+The eigenvalue that limits stability is differentiated with respect to the design, which requires the derivative of $K_\sigma$ with respect to both $\rho$ and $u$. The truss example in the tutorial computes these derivatives through the element geometric stiffness, so you do not write them by hand.
+
+## A worked comparison
+
+The [buckling tutorial](../tutorials/buckling.html) optimizes a truss for compliance, then adds the buckling constraint with $c$ set in the code, and compares the two designs. Members that the compliance-only design removes can be needed for stability, so the two topologies can differ. Compare the designs and the eigenvalues of $K + cK_\sigma$ to see the effect.
+
+::: {.callout-tip}
+## Key points
+- Stability requires $K + cK_\sigma \succeq 0$; $c$ is a load factor or safety factor.
+- The constraint is a matrix inequality, handled by a semidefinite barrier method.
+- Compression is what makes $K_\sigma$ negative and the structure unstable.
+:::

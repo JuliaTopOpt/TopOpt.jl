@@ -8,9 +8,9 @@ Topology optimization asks where material should go. Given a fixed region, a set
 
 Every method in this book answers the question with the same four ingredients:
 
-1. a **design**: one number \(\rho_e\) for each element \(e\) of a mesh, saying how much material the element contains;
-2. a **physics model**: a finite element solve that turns the design into a displacement field \(u\);
-3. an **objective** and **constraints**, computed from \(u\) and the design;
+1. a **design**: one number $\rho_e$ for each element $e$ of a mesh, saying how much material the element contains;
+2. a **physics model**: a finite element solve that turns the design into a displacement field $u$;
+3. an **objective** and **constraints**, computed from $u$ and the design;
 4. an **optimizer** that changes the design to improve the objective while respecting the constraints.
 
 ```{mermaid}
@@ -23,7 +23,7 @@ flowchart LR
     F -->|"update ρ"| A
 ```
 
-The loop repeats until the design stops changing. The later chapters explain each box: the penalty and filter in Chapters 2 and 3, the sensitivities in Chapter 4, and the optimizers in Chapters 5 and 6.
+The loop repeats until the design stops changing. The later chapters explain each box: the penalty and filter in Chapters 3 and 4, the sensitivities in Chapter 5, and the optimizers in Chapters 6 and 7.
 
 ## The standard problem: minimum compliance
 
@@ -38,11 +38,11 @@ $$
 \end{aligned}
 $$
 
-- \(f\) is the load vector and \(u\) is the displacement it causes. The equation \(K u = f\) is equilibrium: the stiffness \(K\) relates forces to displacements.
-- \(c = f^{\mathsf T}u\) is the **compliance**, the work done by the loads. A stiffer structure deforms less, so it has lower compliance. Minimizing \(c\) maximizes stiffness.
-- \(v_e\) is the volume of element \(e\), and \(V^\ast\) is the allowed volume fraction times the total volume.
+- $f$ is the load vector and $u$ is the displacement it causes. The equation $K u = f$ is equilibrium: the stiffness $K$ relates forces to displacements.
+- $c = f^{\mathsf T}u$ is the **compliance**, the work done by the loads. A stiffer structure deforms less, so it has lower compliance. Minimizing $c$ maximizes stiffness.
+- $v_e$ is the volume of element $e$, and $V^\ast$ is the allowed volume fraction times the total volume.
 
-Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 4 shows.
+Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 5 shows.
 
 ## Where the code lives
 
@@ -51,5 +51,5 @@ In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume is `Volume
 ::: {.callout-tip}
 ## Key points
 - Topology optimization chooses a material layout, not only sizes or shapes.
-- Minimum compliance: minimize \(f^{\mathsf T}u\) subject to \(K(\rho)u=f\) and a volume limit.
+- Minimum compliance: minimize $f^{\mathsf T}u$ subject to $K(\rho)u=f$ and a volume limit.
 :::
