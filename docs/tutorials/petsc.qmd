@@ -980,6 +980,19 @@ Key MPI rules:
   launched on multiple ranks. Use `PETScDMDAProblem`/`PETScDMPlexProblem` for
   distributed runs.
 
+## Next tutorials in this series
+
+Each advanced feature area has its own focused, executable tutorial:
+
+- [PETSc Solver Controls: Field Splits, Direct Solvers, Logging, and Nonlinear SNES](petsc_solver_controls.html)
+- [Constrained and Distributed Optimization with PETSc TAO](petsc_constrained_tao.html)
+- [Advanced PETSc Time Stepping: Adaptive Heat, Time-Dependent BCs, Restart, and Adjoints](petsc_advanced_transient.html)
+- [DMPlex Labels, Adaptivity, Repartitioning, and HDF5 I/O](petsc_dmplex_adapt_io.html)
+- [PetscSF and Tied Constraints](petsc_sf_constraints.html)
+
+For complete keyword tables, result fields, recipes, and error messages, see
+the [PETSc extension reference and recipes](../petsc_reference.html).
+
 ## Cleanup and troubleshooting
 
 The extension's cached serial KSP/SNES state is released with

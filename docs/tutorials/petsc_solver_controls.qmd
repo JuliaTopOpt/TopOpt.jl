@@ -1,0 +1,315 @@
+---
+title: "PETSc Solver Controls: Field Splits, Direct Solvers, Logging, and Nonlinear SNES"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+This tutorial is a hands-on guide to the advanced PETSc solver controls in
+`TopOptPETScExt`. It assumes you have already loaded the extension as shown in
+the [PETSc integration tutorial](petsc.html). We will:
+
+1. Compare iterative and direct PETSc solvers on an existing TopOpt problem.
+2. Query the direct-solver packages available in the local PETSc build.
+3. Configure a PETSc field-split preconditioner on a cached solver.
+4. Switch a cached preconditioner and inspect the PC/KSP objects.
+5. Measure solve stages with PETSc logging.
+6. Solve a genuinely nonlinear system with explicit sparse, finite-difference,
+   and matrix-free Jacobian-vector-product callbacks.
+
+The key idea is that **PETSc options can be configured either at construction
+time (through `FEASolver` keywords) or on the cached PETSc objects after the
+first solve**. The helper functions below make the second path safe and
+explicit.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing "Load PETSc after TopOpt to enable TopOptPETScExt"
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+```
+
+## 1. A reference problem and a GAMG-preconditioned solver
+
+We use a small 2D cantilever as a shared benchmark. The built-in direct solver
+provides a reference displacement. A PETSc KSP solver with algebraic multigrid
+(`pc_type="gamg"`) uses a different, scalable preconditioner; for such a small
+problem both reach the same discrete solution.
+
+```{julia}
+#| output: false
+problem = PointLoadCantilever((6, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+x0 = fill(0.5, TopOpt.getncells(problem))
+
+reference = FEASolver(DirectSolver, problem; xmin=0.01)
+reference.vars .= x0
+reference()
+
+gamg_solver = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="gamg",
+    ksp_rtol=1e-10,
+)
+gamg_solver.vars .= x0
+gamg_solver()
+```
+
+```{julia}
+println("GAMG relative displacement difference: ",
+    norm(gamg_solver.u - reference.u) / norm(reference.u))
+println("Cached PC type: ",
+    PETSc.type_name(PETScExt.petsc_pc(gamg_solver)))
+println("Iterations reported by PETSc KSP: ", PETSc.LibPETSc.KSPGetIterationNumber(
+    PETSC_LIB, PETScExt.petsc_ksp(gamg_solver)))
+```
+
+For large distributed problems, the same `pc_type`, `ksp_type`, and
+`pc_factor_mat_solver_type` keywords are passed through to the DMDA/DMPlex
+optimality-criteria optimizers via their `ksp_opts` argument.
+
+Common PETSc choices include:
+
+- `ksp_type="cg"` with `pc_type="gamg"` or `pc_type="hypre"`: scalable
+  iterative solves for SPD stiffness/conductivity matrices;
+- `ksp_type="gmres"` with `pc_type="ilu"` or `"gamg"`: nonsymmetric or
+  indefinite systems;
+- `ksp_type="preonly"` with `pc_type="lu"` or `"cholesky"`: direct solves when a
+  direct factorization package is available;
+- `pc_type="mg"` on a DMDA when geometric multigrid levels are configured.
+
+## 2. Querying available direct factorization packages
+
+PETSc is compiled with a subset of external direct solvers. The extension can
+query which LU factorization packages are actually available, so your code can
+choose a supported fallback instead of failing at solve time:
+
+```{julia}
+available = PETScExt.petsc_available_direct_solvers()
+println("Available LU packages: ", available)
+println("Is UMFPACK available? ", PETScExt.petsc_direct_solver_available("umfpack"))
+println("Is MUMPS available?   ", PETScExt.petsc_direct_solver_available("mumps"))
+```
+
+A direct PETSc solve can then request one of those packages explicitly:
+
+```{julia}
+#| output: false
+direct_petsc = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="preonly",
+    pc_type="lu",
+    pc_factor_mat_solver_type="petsc",
+)
+direct_petsc.vars .= x0
+direct_petsc()
+```
+
+```{julia}
+println("PETSc LU relative displacement difference: ",
+    norm(direct_petsc.u - reference.u) / norm(reference.u))
+```
+
+## 3. Configuring and inspecting a field split
+
+A **field split** preconditioner divides the unknowns into blocks and applies a
+solver to each block. For elasticity a simple example splits the displacement
+components by physical direction (`x` DOFs and `y` DOFs). More advanced
+workflows split structural and thermal fields, or displacement and pressure
+fields in mixed formulations.
+
+The cached KSP must exist before we install index sets, so we solve once first.
+`petsc_field_split!` takes **one-based global DOF indices** by default; pass
+`zero_based=true` if you already have PETSc's native 0-based numbering.
+
+```{julia}
+#| output: false
+fs_solver = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+fs_solver.vars .= x0
+fs_solver()                                  # creates the cached KSP/PC
+
+n_dofs = length(fs_solver.u)
+x_dofs = collect(1:2:n_dofs)
+y_dofs = collect(2:2:n_dofs)
+fs_config = PETScExt.petsc_field_split!(
+    fs_solver,
+    [x_dofs, y_dofs];
+    names=["x", "y"],
+    split_type=:additive,
+    sub_ksp_type=:preonly,
+    sub_pc_type=:lu,
+)
+fs_solver()                                  # reuses the configured field split
+```
+
+```{julia}
+println("Field-split relative displacement difference: ",
+    norm(fs_solver.u - reference.u) / norm(reference.u))
+println("Field-split PC type: ",
+    PETSc.type_name(PETScExt.petsc_pc(fs_solver)))
+println("Owned index-set container: ", typeof(fs_config))
+```
+
+Important details for beginners:
+
+- **One-based indices are the default.** `1:2:n_dofs` selects the first
+  displacement component at every node; `2:2:n_dofs` selects the second.
+- **Keep the config alive.** `petsc_field_split!` returns a
+  `PetscFieldSplitConfig` holding the PETSc `IS` index sets. For a TopOpt
+  solver the cache owns it and `destroy_petsc_state!` releases it; for a raw
+  PETSc KSP call `PETSc.destroy!(config)` after destroying the KSP.
+- **Split names are options prefixes.** `names=["x", "y"]` lets PETSc options
+  such as `fieldsplit_x_ksp_type` and `fieldsplit_y_pc_type` configure each
+  block. The default sub-solver is `preonly` with `lu`, which is robust for
+  small blocks; pass `sub_pc_type=:gamg` or `:mumps` for larger distributed
+  blocks.
+- **Composite types:** `:additive`, `:multiplicative`,
+  `:symmetric_multiplicative`, `:schur`, or `:special`. Use
+  `:schur` for saddle-point problems and `:multiplicative` for Gauss-Seidel-like
+  block sweeps.
+- **Reconfiguration:** `PETScExt.petsc_set_pc!(solver, :jacobi)` switches an
+  already-created PC without rebuilding the matrix. `petsc_pc(solver)` returns
+  the cached `PC` for direct inspection or options-based tuning.
+
+```{julia}
+PETScExt.petsc_set_pc!(gamg_solver, :jacobi)
+println("GAMG PC switched to: ",
+    PETSc.type_name(PETScExt.petsc_pc(gamg_solver)))
+```
+
+## 4. Logging stages and writing a PETSc performance report
+
+`petsc_log_stage(f, "stage_name")` runs `f()` inside a named PETSc logging
+stage. Wrap assembly, solves, filtering, and objective evaluations to see where
+time goes in PETSc's `-log_view` report. `petsc_log_view(filename)` writes the
+current report as ASCII.
+
+```{julia}
+#| output: false
+solve_value = PETScExt.petsc_log_stage(() -> begin
+    fs_solver()
+    return 42
+end, "tutorial_field_split_solve")
+log_file = PETScExt.petsc_log_view(tempname() * ".log")
+```
+
+```{julia}
+println("Value returned by logged stage: ", solve_value)
+println("PETSc log file exists: ", isfile(log_file))
+println("PETSc log file size: ", filesize(log_file), " bytes")
+```
+
+Logging is intentionally lightweight: it is safe to nest stages, and
+`petsc_log_stage` pops the stage even if `f()` throws. For long optimization
+runs you can define stages such as `"assembly"`, `"ksp_solve"`,
+`"filter_apply"`, and `"oc_update"`.
+
+## 5. Nonlinear SNES: explicit Jacobian, finite differences, and JVP
+
+`PETScSNESSolver` keeps TopOpt's linear `K u = f` interface. When you have a
+nonlinear residual `F(x) = 0`, use `petsc_snes_solve` directly. It accepts local
+vectors so the same callback style works with distributed local slices.
+
+We solve the two-component system
+`x^3 + x = [2, -3]`, whose exact solution is approximately
+`[1.0, -1.21341166]`.
+
+```{julia}
+#| output: false
+rhs = [2.0, -3.0]
+residual!(F, x) = (F .= x .^ 3 .+ x .- rhs)
+jacobian(x) = sparse(Diagonal(3 .* x .^ 2 .+ 1.0))
+matvec!(y, v, x) = (y .= (3 .* x .^ 2 .+ 1.0) .* v)
+
+explicit_result = PETScExt.petsc_snes_solve(
+    residual!, zeros(2); jacobian=jacobian
+)
+fd_result = PETScExt.petsc_snes_solve(residual!, zeros(2))
+jvp_result = PETScExt.petsc_snes_solve(residual!, zeros(2); matvec! = matvec!)
+```
+
+```{julia}
+println("explicit Jacobian solution: ", round.(explicit_result.x; digits=8))
+println("finite-difference solution: ", round.(fd_result.x; digits=8))
+println("custom JVP solution:        ", round.(jvp_result.x; digits=8))
+
+r_check = zeros(2)
+residual!(r_check, explicit_result.x)
+println("residual check norm: ", norm(r_check))
+println("explicit solve iterations: ", explicit_result.iterations)
+println("matrix-free residual evaluations: ", fd_result.residual_evaluations)
+println("converged reason: ", explicit_result.converged_reason)
+```
+
+How to choose a Jacobian path:
+
+| Callback | What it provides | When to use |
+|---|---|---|
+| `jacobian(x) -> AbstractMatrix` | Sparse matrix with a fixed sparsity pattern | Small/serial nonlinear problems where a sparse tangent exists |
+| `matvec!(y, v, x)` | Matrix-free Jacobian-vector product | Large/distributed problems or when forming a tangent matrix is expensive |
+| neither | PETSc matrix-free finite-difference Jacobian from `residual!` | Prototyping; useful for validation and small/moderate problems |
+
+The result named tuple contains local `x`, `objective_residual_norm`,
+`iterations`, `converged_reason`, and `residual_evaluations`. PETSc SNES
+options such as `snes_type="newtonls"`, `snes_rtol`, `snes_atol`,
+`snes_max_it`, `ksp_type`, `pc_type`, and `ksp_rtol` are passed as keywords.
+
+`petsc_snes_solve` fails fast with descriptive errors for:
+
+- non-finite residual, Jacobian, or matrix-free output;
+- mismatched Jacobian dimensions or a changed sparsity pattern;
+- specifying both `jacobian` and `matvec!`;
+- explicit matrix Jacobians on more than one MPI rank (use `matvec!` or the
+  finite-difference path there).
+
+## 6. Cleanup
+
+Explicit cleanup is optional, but recommended when a solver will not be reused.
+It destroys the cached PETSc matrix, KSP/SNES, nullspace, and any field-split
+index sets.
+
+```{julia}
+for solver in (gamg_solver, direct_petsc, fs_solver)
+    PETScExt.destroy_petsc_state!(solver)
+end
+println("Cached KSP after cleanup: ", PETScExt.petsc_ksp(fs_solver))
+```
+
+## What you learned
+
+- Pass PETSc options at construction time through `FEASolver` keywords.
+- Query available direct solvers before requesting one.
+- Install a field split on a cached solver with `petsc_field_split!`, choosing
+  composite type and sub-solvers explicitly.
+- Inspect or replace the cached preconditioner with `petsc_pc` and
+  `petsc_set_pc!`.
+- Wrap code in named PETSc logging stages and export an ASCII performance log.
+- Solve nonlinear systems with `petsc_snes_solve` using sparse, matrix-free, or
+  finite-difference Jacobians.
+
+Next, continue with the [constrained TAO tutorial](petsc_constrained_tao.html)
+or the complete [PETSc extension documentation](../petsc.html).

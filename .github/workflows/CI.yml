@@ -244,7 +244,7 @@ jobs:
             Pkg.instantiate()
             Pkg.precompile()'
       - name: Install PETSc tutorial dependencies
-        if: matrix.tutorial == 'petsc'
+        if: startsWith(matrix.tutorial, 'petsc')
         run: |
           julia --project=test/petsc -e '
             using Pkg

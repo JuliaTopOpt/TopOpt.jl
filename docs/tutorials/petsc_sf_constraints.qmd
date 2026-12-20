@@ -1,0 +1,273 @@
+---
+title: "PetscSF and Tied Constraints: Star-Forest Maps and Multi-Point Elimination"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+Many advanced topology-optimization features reduce to **maps between degrees of
+freedom**: periodic boundary conditions, tied beams, multi-point constraints, or
+gathering data between overlapping meshes. PETSc calls its general parallel map
+a **star forest** (`PetscSF`).
+
+In this tutorial we will:
+
+1. Explain the root/leaf model of a `PetscSF`.
+2. Create a local star forest, broadcast root values to leaves, and reduce leaf
+   values back to roots.
+3. Show the same pattern across multiple MPI ranks.
+4. Eliminate tied/periodic DOFs from a sparse linear system with
+   `petsc_tie_constraints`.
+5. Discuss how to build a `PetscSF` for a distributed tied/periodic map.
+
+No PETSc C programming is needed: the extension wraps graph setup, setup,
+broadcast, reduce, and destroy operations.
+
+## What is a star forest?
+
+A `PetscSF` is a set of independent stars:
+
+- **roots** live on one rank and hold authoritative values;
+- **leaves** live on any rank (including the same rank) and refer to a root by
+  `(rank, local_root_index)`;
+- **broadcast** copies root values to leaves (`rootdata -> leafdata`);
+- **reduce** combines leaf values into their roots (`leafdata -> rootdata`).
+
+This is ideal for periodic boundary conditions (each slave boundary DOF is a
+leaf pointing to its master DOF), halo exchange, or gathering distributed
+values to one owner.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+const comm = MPI.COMM_WORLD
+```
+
+## 1. A local star forest: permutation broadcast and reduction
+
+On a single communicator rank, create two local roots and two leaves. A leaf
+with remote rank `0` and remote index `j` reads root `j`; here leaf 0 points to
+root 1 and leaf 1 points to root 0.
+
+```{julia}
+sf = PETScExt.petsc_sf_graph(
+    collect(0:1),        # local root indices 0, 1 on this rank
+    zeros(Int, 2),       # both leaves are on rank 0
+    [1, 0],              # leaf 0 -> root 1, leaf 1 -> root 0
+)
+```
+
+Every leaf receives the value of its root during broadcast:
+
+```{julia}
+roots = [10.0, 20.0]
+leaves = [0.0, 0.0]
+PETScExt.petsc_sf_bcast!(leaves, sf, roots)
+println("root values: ", roots)
+println("leaf values after broadcast: ", leaves)
+@assert leaves == [20.0, 10.0]
+```
+
+Reduction goes the other direction. Leaf values are combined into their roots;
+the default operation is `:sum`, and `:replace`, `:min`, and `:max` are also
+available.
+
+```{julia}
+summed_roots = [1.0, 2.0]
+PETScExt.petsc_sf_reduce!(summed_roots, sf, [3.0, 4.0]; op=:sum)
+println("roots before/after sum reduction: ", [1.0, 2.0], " -> ", summed_roots)
+@assert summed_roots == [5.0, 5.0]
+```
+
+Because leaf 0 points to root 1 and leaf 1 points to root 0, the reduced result
+is `[1 + 4, 2 + 3] = [5, 5]`. The returned vectors from both helpers are the
+mutated input vectors, so you can use them directly in solver code.
+
+Always destroy the `PetscSFHandle` when finished; using a destroyed handle in a
+broadcast/reduce fails fast:
+
+```{julia}
+PETSc.destroy!(sf)
+```
+
+## 2. Running the same map across MPI ranks
+
+When a star forest crosses ranks, **each rank creates its own local handle** on
+the same communicator. A root owner lists its local roots; a leaf rank lists no
+local roots and lists remote `(rank, root_index)` pairs for its leaves.
+
+The branch below executes only when the tutorial is rendered with two MPI
+ranks; under a normal single-process Quarto build it prints instructions for how
+to try it yourself.
+
+```{julia}
+#| output: false
+cross_rank_result = if MPI.Comm_size(comm) == 2
+    rank = MPI.Comm_rank(comm)
+    if rank == 0
+        local_sf = PETScExt.petsc_sf_graph(Int[0, 1], Int[], Int[]; comm=comm)
+        local_roots = [10.0, 20.0]
+        local_leaves = Float64[]
+        PETScExt.petsc_sf_bcast!(local_leaves, local_sf, local_roots)
+    else
+        local_sf = PETScExt.petsc_sf_graph(
+            Int[], [0], [1]; comm=comm
+        )
+        local_roots = Float64[]
+        local_leaves = [0.0]
+        PETScExt.petsc_sf_bcast!(local_leaves, local_sf, local_roots)
+    end
+    PETSc.destroy!(local_sf)
+    rank == 1 ? local_leaves[1] : 20.0
+else
+    missing
+end
+```
+
+```{julia}
+if ismissing(cross_rank_result)
+    println("Run this tutorial with `mpiexec -n 2` to exercise the cross-rank leaf branch.")
+else
+    println("rank 1 leaf received root 1 value: ", cross_rank_result)
+end
+```
+
+To run the cross-rank path locally, save the equivalent script and launch it:
+
+```bash
+mpiexec -n 2 julia --project=test/petsc petsc_sf_script.jl
+```
+
+Key MPI rules for `PetscSF`:
+
+- All ranks must call `petsc_sf_graph` and destroy the handle collectively.
+- `local_roots` lists the roots **owned by the current rank**; leaf ranks pass
+  an empty root list and put their leaves' owner rank and local root index in
+  `remote_ranks`/`remote_indices`.
+- `petsc_sf_bcast!` and `petsc_sf_reduce!` are collective on the handle's
+  communicator. Return local-only vectors of the expected lengths.
+
+## 3. Eliminating tied DOFs on a sparse system
+
+A tied or periodic constraint has the form `u_slave = u_master`. For a sparse
+system `K u = f`, eliminating slave DOFs means substituting that relation into
+the system, which produces the reduced problem
+
+```text
+(P' K P) u_reduced = P' f,
+```
+
+where each column of `P` has a 1 at the master DOF and, if tied, at its slave
+DOFs. Once `u_reduced` is solved, slave values are copied from their master.
+
+The helper `petsc_tie_constraints(K, f; master_to_slaves)` performs this
+elimination for serial sparse systems and returns `(K_reduced, f_reduced,
+old_to_new)`.
+
+```{julia}
+#| output: false
+n = 5
+K = spzeros(Float64, n, n)
+for i in 1:n
+    K[i, i] = 4.0
+    if i > 1
+        K[i, i - 1] = -1.0
+        K[i - 1, i] = -1.0
+    end
+end
+f = [1.0, 0.5, -0.25, 0.75, 2.0]
+
+# Periodic-style ties: DOF 5 is tied to DOF 1, DOF 4 to DOF 2.
+master_to_slaves = Dict(1 => [5], 2 => [4])
+K_reduced, f_reduced, old_to_new = PETScExt.petsc_tie_constraints(
+    K, f; master_to_slaves=master_to_slaves
+)
+u_reduced = K_reduced \ f_reduced
+u_full = [u_reduced[old_to_new[i]] for i in 1:n]
+```
+
+```{julia}
+println("original DOFs: ", n)
+println("reduced DOFs:  ", size(K_reduced, 1))
+println("old -> new map: ", old_to_new)
+println("reduced solution: ", round.(u_reduced; digits=6))
+println("expanded solution: ", round.(u_full; digits=6))
+println("tie u[5] == u[1]: ", u_full[5] ≈ u_full[1])
+println("tie u[4] == u[2]: ", u_full[4] ≈ u_full[2])
+println("reduced residual norm: ",
+    norm(K_reduced * u_reduced - f_reduced))
+```
+
+The `old_to_new` map is also handy for expanding sensitivity/design vectors or
+mapping reduced-space optimization variables back to the original DOF set.
+Chained ties are handled by union-find, so `1 => [2]` and `2 => [3]` merge all
+three DOFs into one equivalence class. Invalid indices, self-ties, and zero/non-
+square inputs fail fast with descriptive errors.
+
+Current scope: `petsc_tie_constraints` is a **serial algebraic elimination
+helper**. It does not modify a TopOpt `FEASolver` boundary-condition handler or
+perform distributed sparse matrix elimination automatically. For distributed
+workflows, use `PetscSF` to build the halo/periodic communication map and apply
+your preferred constrained-system formulation or a future distributed
+constraint adapter.
+
+## 4. From a star forest to a periodic/tied map
+
+The conceptual bridge between `PetscSF` and tied constraints is:
+
+1. Identify every slave DOF and its master DOF.
+2. On the rank that owns each master, list it as a local root.
+3. On the rank that owns each slave, add a leaf whose remote node is
+   `(master_rank, master_local_index)`.
+4. Broadcast master values to slaves (feasibility/initial guesses) or reduce
+   slave contributions to masters (assembled forces/constraints).
+5. For linear-system elimination, form the corresponding master/slave
+   equivalence classes and apply `K_reduced = P' K P`.
+
+If all masters and slaves are local to one rank, you can build the graph
+directly with the compact form from Section 1: `local_roots = collect(0:n-1)`,
+`remote_ranks = zeros(Int, nleaves)`, and `remote_indices` the one-based master
+indices minus one. For distributed meshes, partition the master list across
+ranks and use each leaf's owning rank.
+
+## 5. Cleanup and practical checklist
+
+- `PetscSFHandle` owns a PETSc `PetscSF`; always call `PETSc.destroy!(sf)` on
+  every rank.
+- Root vectors must have length `nroots`; leaf vectors must have length
+  `nleaves`; mismatches throw `DimensionMismatch`.
+- Operations are `:replace`, `:sum`, `:min`, or `:max`; unknown operations throw
+  `ArgumentError`.
+- `petsc_tie_constraints` requires a square `SparseMatrixCSC` and one-based
+  master/slave indices within `1:size(K, 1)`.
+- Keep tied/periodic maps small or build them once and reuse them; `PetscSF`
+  graph setup is collective, but broadcasts/reductions are cheap to repeat.
+
+## What you learned
+
+- `PetscSF` implements arbitrary root/leaf communication maps, including
+  cross-rank halo and periodic maps.
+- `petsc_sf_bcast!` copies roots to leaves; `petsc_sf_reduce!` combines leaves
+  into roots.
+- `petsc_tie_constraints` eliminates tied/periodic DOFs from a serial sparse
+  system via `P' K P` and returns the expansion map.
+- These are composable building blocks for advanced boundary conditions and
+  multi-point constraints in TopOpt workflows.
+
+For signatures and error conditions, see the
+[PetscSF reference](../petsc_reference.html#petscsf-and-tied-constraints).

@@ -1,0 +1,380 @@
+---
+title: "Constrained and Distributed Optimization with PETSc TAO"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+PETSc's `TAO` package is a toolkit for large-scale optimization. The
+`petsc_tao_minimize` wrapper works both as a lightweight companion to TopOpt's
+continuum/truss solvers and as a distributed optimizer over local design
+vectors.
+
+In this tutorial we will:
+
+1. Minimize a smooth objective with variable bounds.
+2. Add an objective monitor callback to record convergence history.
+3. Enforce exact equality and inequality constraints with `TAOALMM`.
+4. Supply second-order Hessian or Hessian-vector-product callbacks.
+5. Run a distributed bound-constrained optimization over local vectors with
+   `MPI.COMM_WORLD`.
+6. Learn the current boundaries of the wrapper: which callbacks are serial and
+   how to choose between TAO penalties, OC, and exact constraints.
+
+The callback convention is simple:
+
+- `fg(x, g)` receives a **local copy** of the current iterate `x`, fills `g`
+  with the gradient of the same length, and returns the scalar objective.
+- For distributed runs the objective must be the **global** objective (usually
+  via `MPI.Allreduce`) and `g` is the local contribution to the global
+  gradient, matching the local `x` slice.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+```
+
+## 1. Bound-constrained quadratic minimization
+
+We minimize `f(x) = sum((x - 1)^2)` over `0 <= x <= 1`. The unconstrained
+minimum is `x = 1`, exactly on the upper bound:
+
+```{julia}
+quadratic_fg = (x, g) -> begin
+    g .= 2 .* (x .- 1.0)
+    return sum(abs2, x .- 1.0)
+end
+
+bounded = PETScExt.petsc_tao_minimize(
+    quadratic_fg,
+    zeros(4);
+    lower=0.0,
+    upper=1.0,
+    tao_type="blmvm",
+    gatol=1e-10,
+    grtol=1e-10,
+    gttol=1e-10,
+    max_iter=50,
+)
+```
+
+```{julia}
+println("minimizer: ", round.(bounded.x; digits=6))
+println("minimum:   ", round(bounded.minimum; sigdigits=6))
+println("iterations: ", bounded.iterations)
+println("reason: ", bounded.reason)
+println("function evaluations: ", bounded.function_evaluations)
+```
+
+The result named tuple always contains:
+
+| Field | Meaning |
+|---|---|
+| `x` | Minimizer (local slice on multi-rank communicators) |
+| `minimum` | Final objective value |
+| `gradient_norm` | Projected/free gradient norm at the final iterate |
+| `constraint_norm` | Constraint violation norm (`0` for unconstrained problems) |
+| `x_diff` | Last step size or update norm reported by TAO |
+| `iterations` | TAO iteration count |
+| `reason` | PETSc `TaoConvergedReason` |
+| `function_evaluations` | Number of objective/gradient evaluations performed |
+
+There is also a convenience form taking separate objective and gradient
+functions:
+
+```{julia}
+separate = PETScExt.petsc_tao_minimize(
+    x -> sum(abs2, x .- 1.0),
+    x -> 2 .* (x .- 1.0),
+    zeros(4);
+    lower=0.0,
+    upper=1.0,
+)
+@assert separate.x ≈ ones(4) atol = 1e-6
+println("separate objective/gradient callbacks agree: ",
+    round.(separate.x; digits=4))
+```
+
+## 2. Recording an objective history with `monitor`
+
+A monitor lets you collect iteration information without writing a custom TAO
+loop. It is called as `monitor(x, objective, evaluations)` after every objective
+evaluation. The vector `x` is already a copy, so you may store it if needed.
+
+```{julia}
+history = Tuple{Int,Float64}[]
+monitored = PETScExt.petsc_tao_minimize(
+    quadratic_fg,
+    zeros(4);
+    lower=0.0,
+    upper=1.0,
+    max_iter=15,
+    monitor=(x, obj, evals) -> push!(history, (evals, obj)),
+)
+```
+
+```{julia}
+println("monitor evaluations: ", length(history))
+println("first/last objective: ",
+    round(history[1][2]; digits=4), " -> ", round(history[end][2]; digits=4))
+println("final TAO iterations: ", monitored.iterations)
+```
+
+Use monitors to log objective decay, compare preconditioners/choices, or feed a
+live plot in an interactive session.
+
+## 3. Exact constraints with `TAOALMM`
+
+Exact constraints are passed as callbacks:
+
+- `constraints(x) -> AbstractVector` returns the constraint values;
+- `constraint_jacobian(x) -> AbstractMatrix` returns their Jacobian;
+- `constraint_lower` and `constraint_upper` are scalars or local vectors
+  defining the allowed range.
+
+PETSc's constrained augmented-Lagrangian method is selected by default when
+`constraints` are supplied (`tao_type="almm"`). It expects inequality
+constraints in `c(x) >= 0` form. The default bounds when both
+`constraint_lower` and `constraint_upper` are omitted are therefore
+`lower = 0` and `upper = +Inf`.
+
+### Equality constraint: minimize `sum(x^2)` subject to `sum(x) = 1`
+
+With equality bounds `lower = upper = 0`, the constraint `c(x) = sum(x) - 1`
+must equal zero:
+
+```{julia}
+objective(x, g) = (g .= 2 .* x; sum(abs2, x))
+constraint(x) = [sum(x) - 1.0]
+constraint_jacobian(x) = sparse(ones(1, 4))
+
+equality = PETScExt.petsc_tao_minimize(
+    objective,
+    fill(0.5, 4);
+    constraints=constraint,
+    constraint_jacobian=constraint_jacobian,
+    constraint_lower=[0.0],
+    constraint_upper=[0.0],
+    tao_type="almm",
+    gatol=1e-9,
+    grtol=1e-9,
+    gttol=1e-9,
+    catol=1e-9,
+    crtol=1e-9,
+    max_iter=100,
+)
+```
+
+```{julia}
+println("equality minimizer: ", round.(equality.x; digits=5))
+println("objective: ", round(equality.minimum; digits=5))
+println("constraint norm: ", equality.constraint_norm)
+println("sum(x) - 1: ", sum(equality.x) - 1)
+```
+
+### Inequality constraint: `c(x) = sum(x) - 1 >= 0`
+
+If we leave the constraint bounds at their defaults, the same constraint is
+one-sided `c(x) >= 0`. The minimum of `sum(x^2)` under `sum(x) >= 1` is still at
+`sum(x) = 1`, so the solution should match the equality case:
+
+```{julia}
+inequality = PETScExt.petsc_tao_minimize(
+    objective,
+    fill(0.5, 4);
+    constraints=constraint,
+    constraint_jacobian=constraint_jacobian,
+    tao_type="almm",
+    max_iter=100,
+)
+```
+
+```{julia}
+println("inequality minimizer: ", round.(inequality.x; digits=5))
+println("sum(x) satisfies >= 1: ", sum(inequality.x) >= 1 - 1e-6)
+println("constraint norm: ", inequality.constraint_norm)
+```
+
+### Constraint conventions and fail-fast behavior
+
+- `TAOALMM` requires `c(x) >= 0`; if you pass `constraint_upper=0` with a
+  negative-infinite lower bound for `tao_type="almm"`, the wrapper tells you
+  that `almm` expects the `c(x) >= 0` convention and suggests equality or a
+  different method. Other TAO types can receive general inequality bounds.
+- For two-sided inequalities with `almm`, either represent the problem as
+  one-sided constraints or choose a TAO method that supports two-sided bounds.
+- `constraints` must be paired with `constraint_jacobian`; missing Jacobian
+  callbacks fail fast.
+- The Jacobian sparsity pattern must stay fixed between evaluations (PETSc
+  updates the same matrix in place).
+- Constrained Jacobian callbacks currently require a **single MPI rank**;
+  distributed TAO supports local vectors with variable bounds.
+
+## 4. Hessian and Hessian-vector callbacks
+
+TAO algorithms that use curvature (for example trust-region Newton `ntr`) accept
+either a sparse Hessian `hessian(x) -> AbstractMatrix` or a matrix-free Hessian
+product `hessian_vector!(y, v, x)`. For the quadratic objective
+`f(x) = ||x||^2`, the Hessian is constant `2I`.
+
+```{julia}
+hessian(x) = 2 * sparse(I, 2, 2)
+hessian_vector!(y, v, x) = (y .= 2 .* v)
+fg_2d(x, g) = (g .= 2 .* x; sum(abs2, x))
+
+newton_matrix = PETScExt.petsc_tao_minimize(
+    fg_2d,
+    [1.0, 2.0];
+    hessian=hessian,
+    tao_type="ntr",
+    gatol=1e-10,
+    grtol=1e-10,
+    gttol=1e-10,
+)
+newton_jvp = PETScExt.petsc_tao_minimize(
+    fg_2d,
+    [1.0, 2.0];
+    hessian_vector! = hessian_vector!,
+    tao_type="ntr",
+    gatol=1e-10,
+    grtol=1e-10,
+    gttol=1e-10,
+)
+```
+
+```{julia}
+println("Hessian minimizer:        ", round.(newton_matrix.x; digits=6))
+println("Hessian-vector minimizer: ", round.(newton_jvp.x; digits=6))
+```
+
+Use a Hessian when the second derivative is cheap to assemble and the problem
+is small enough for a matrix; use `hessian_vector!` when only matrix-free
+products are practical. Specifying both is rejected, and Hessian callbacks are
+currently serial.
+
+## 5. TopOpt recipe: compliance with an exact volume constraint
+
+With an analytical objective the constraint handling is transparent. In a real
+TopOpt run you can obtain both the compliance gradient and the volume
+constraint rows from the existing differentiable functions. The construction is:
+
+```julia
+problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+compliance = ComplianceFun(solver)
+volume = VolumeFun(solver)
+
+function topopt_fg(x, g)
+    c = compliance(PseudoDensities(x))
+    g .= compliance.grad
+    return c
+end
+
+function topopt_volume_constraint(x)
+    return [volume(PseudoDensities(x)) - 0.5]
+end
+
+function topopt_volume_jacobian(x)
+    v = volume(PseudoDensities(x))
+    return sparse(reshape(volume.grad, 1, length(volume.grad)))
+end
+```
+
+Then pass these functions to `petsc_tao_minimize` with
+`constraints=topopt_volume_constraint`,
+`constraint_jacobian=topopt_volume_jacobian`, `lower=0.01`, `upper=1.0`, and
+`tao_type="almm"`. The same pattern works for any smooth TopOpt objective and
+constraint that exposes gradients through `.grad` after evaluation. This
+tutorial keeps the executable optimization cells on small analytic problems so
+the focus stays on the PETSc callbacks rather than topology optimization
+parameters.
+
+## 6. Distributed TAO over local design vectors
+
+For distributed optimization, pass a communicator and a local slice `x0` on
+each rank. PETSc creates a distributed vector whose global length is the sum of
+local lengths. The objective callback is collective and should return the same
+global scalar on every rank; the gradient is local.
+
+The example below works on one process and can be launched with multiple MPI
+ranks using the command in the last section:
+
+```{julia}
+comm = MPI.COMM_WORLD
+function distributed_fg(x, g)
+    g .= 2 .* (x .- 1.0)
+    return MPI.Allreduce(sum(abs2, x .- 1.0), +, comm)
+end
+
+distributed = PETScExt.petsc_tao_minimize(
+    distributed_fg,
+    zeros(3);
+    comm=comm,
+    lower=0.0,
+    upper=1.0,
+    tao_type="blmvm",
+    max_iter=50,
+    gatol=1e-10,
+    grtol=1e-10,
+    gttol=1e-10,
+)
+```
+
+```{julia}
+println("processors: ", MPI.Comm_size(comm))
+println("local minimizer length: ", length(distributed.x))
+println("local minimizer: ", round.(distributed.x; digits=5))
+println("global objective: ", round(distributed.minimum; sigdigits=6))
+```
+
+To test the cross-rank behavior, put the same code in a script and run it with:
+
+```bash
+julia --project=test/petsc -e 'using Pkg; Pkg.instantiate()' # once
+mpiexec -n 4 julia --project=test/petsc tao_distributed.jl
+```
+
+Every rank must execute the same TAO calls. Use `MPI.Allreduce` for global
+objective, constraint, and diagnostic values; each rank receives its local
+minimizer slice in `result.x`.
+
+## 7. Choosing the right optimization path
+
+| Need | Recommended tool |
+|---|---|
+| Unconstrained or box-constrained smooth objective | `petsc_tao_minimize` with `lmvm`/`blmvm` |
+| Smooth exact equality/inequality constraints (serial) | `petsc_tao_minimize` + `constraints`/`constraint_jacobian` + `almm` |
+| Second-order convergence on small problems | TAO with `hessian` or `hessian_vector!` |
+| Distributed box-constrained optimization | `petsc_tao_minimize(...; comm=...)` |
+| Distributed compliance/heat topology optimization | `petsc_dmda_optimize!` or `petsc_dmplex_optimize!` with OC |
+| Nonlinear constraints with distributed design vectors | Future distributed constrained TAO driver; use OC/penalty/projection now |
+
+## What you learned
+
+- TAO callbacks receive a local copy of `x` and fill the local gradient.
+- Box bounds are supplied through `lower` and `upper`.
+- Exact constraints use `constraints`, `constraint_jacobian`, and constraint
+  bounds; `almm` expects `c(x) >= 0` unless equality bounds are used.
+- Monitors collect objective histories without a hand-written loop.
+- Hessian and matrix-free Hessian-vector callbacks accelerate second-order
+  methods on serial problems.
+- Distributed TAO operates on local vector slices with collective objective
+  callbacks.
+
+See the [TAO reference table](../petsc_reference.html#tao-reference) for every
+keyword and result field.

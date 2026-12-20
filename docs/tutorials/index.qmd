@@ -208,11 +208,45 @@ DirectSolver vs CGAssemblySolver vs CGMatrixFreeSolver on a 3D problem, with pre
 
 Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, and export designs (and heat-conduction temperature fields) as .vtu files for ParaView.
 :::
+:::
 
+## PETSc extension
+
+::: {.tutorial-grid}
 ::: {.tutorial-card}
 [**PETSc Integration: Solvers, Distributed Grids, and Filters**](petsc.html)
 
-Use PETSc KSP, MatShell, SNES, TAO, and TS backends; configure field splits, distributed DMDA/DMPlex models, filters, constrained/distributed optimization, adaptive transient heat and adjoint gradients, DMPlex labels/adaptivity, PetscSF constraints, VTK export, and HDF5 fields/trajectories.
+Overview of KSP, matrix-free MatShell, SNES, TAO, and TS backends; distributed DMDA/DMPlex models with filters, multi-load optimization, regional constraints, VTK export, and HDF5 checkpoints.
+:::
+
+::: {.tutorial-card}
+[**PETSc Solver Controls: Field Splits, Direct Solvers, Logging, and Nonlinear SNES**](petsc_solver_controls.html)
+
+Query available direct solvers, configure scalable preconditioners and field-split block solvers, inspect cached PC/KSP state, profile with PETSc logging stages, and solve nonlinear systems with explicit, finite-difference, or matrix-free Jacobians.
+:::
+
+::: {.tutorial-card}
+[**Constrained and Distributed Optimization with PETSc TAO**](petsc_constrained_tao.html)
+
+Minimize objectives with bounds, exact equality/inequality constraints, Jacobians, Hessians or Hessian-vector products, monitors, and distributed local design vectors.
+:::
+
+::: {.tutorial-card}
+[**Advanced PETSc Time Stepping: Adaptive Heat, Time-Dependent BCs, Restart, and Adjoints**](petsc_advanced_transient.html)
+
+Use TSAdapt adaptive step control, monitors, time-dependent Dirichlet temperatures, local-field restart, HDF5 trajectories, and verified discrete adjoint gradients.
+:::
+
+::: {.tutorial-card}
+[**DMPlex Labels, Adaptivity, Repartitioning, and HDF5 I/O**](petsc_dmplex_adapt_io.html)
+
+Inspect and create DMLabels, refine/adapt/repartition DMPlex meshes, save and load arbitrary named HDF5 fields and trajectories, and export distributed VTK output.
+:::
+
+::: {.tutorial-card}
+[**PetscSF and Tied Constraints: Star-Forest Maps and Multi-Point Elimination**](petsc_sf_constraints.html)
+
+Understand root/leaf star forests, broadcast and reduce across MPI ranks, and eliminate tied or periodic DOFs from sparse systems with `Pᵀ K P`.
 :::
 :::
 

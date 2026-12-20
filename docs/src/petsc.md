@@ -11,6 +11,37 @@ I/O, options, lifecycle, and current limitations.
 For a step-by-step worked example, see the
 [PETSc integration tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc.html).
 
+## Learning path: tutorials and reference
+
+This guide is the conceptual and workflow overview. Each feature area has a
+focused executable tutorial, and every signature, keyword, result field, and
+error condition is collected in the
+[API reference and recipes](petsc_reference.html).
+
+| If you want to... | Start with |
+|---|---|
+| Load TopOpt and PETSc, solve a problem, build DMDA/DMPlex models | [PETSc integration tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc.html) |
+| Query direct solvers, use field splits/GAMG, log stages, solve nonlinear SNES | [Solver controls tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_solver_controls.html) |
+| Minimize with bounds/constraints, Hessians, monitors, or MPI local vectors | [Constrained TAO tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_constrained_tao.html) |
+| Adaptive heat, time-dependent BCs, restart, HDF5 trajectories, adjoint gradients | [Advanced transient tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_advanced_transient.html) |
+| DMPlex labels, refine/adapt/repartition, named HDF5 fields, VTK export | [DMPlex and I/O tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_dmplex_adapt_io.html) |
+| Star-forest root/leaf maps and tied/periodic DOF elimination | [PetscSF and constraints tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_sf_constraints.html) |
+| Look up a keyword, return field, recipe, or error message | [API reference and recipes](petsc_reference.html) |
+
+### Five-minute mental model
+
+| PETSc object | Plain-language meaning | Where this extension uses it |
+|---|---|---|
+| **KSP** | Krylov linear solver | `PETScSolver`, `PETScMatrixFreeSolver`, DMDA/DMPlex forward/optimizer solves |
+| **PC** | Preconditioner inside a KSP | `pc_type=...`, field splits, GAMG/MG/direct packages |
+| **SNES** | Nonlinear solver | `PETScSNESSolver` (linear interface), `petsc_snes_solve` (general residual) |
+| **TAO** | Optimizer | `petsc_tao_minimize` with bounds, constraints, Hessians, distributed vectors |
+| **TS** | Time integrator | `petsc_dmda_transient_heat` with adaptivity, monitors, time-dependent BCs |
+| **DMDA** | Structured distributed grid | `PETScDMDAProblem`, `PETScDMDAHeatProblem`, `PETScDMDAFilter` |
+| **DMPlex** | Unstructured distributed mesh | `PETScDMPlexProblem`, `PETScDMPlexFilter`, labels/adaptivity |
+| **PetscSF** | Root/leaf communication map | `petsc_sf_*` helpers for halos, periodic BCs, ties |
+| **Local owned slice** | This MPI rank's entries | Densities, nodal fields, TAO `x`, and gradients returned by distributed APIs |
+
 ## What is PETSc, and why an extension?
 
 PETSc (Portable, Extensible Toolkit for Scientific Computation) is a library for
@@ -1228,6 +1259,10 @@ Additional methods extend existing PETSc/TopOpt functions:
 - `TopOpt.FEA.solve_system!` methods for the three serial PETSc solver types
 
 ## Current limitations and roadmap
+
+For complete keyword tables, result fields, recipes, and error messages see the
+[API reference and recipes](petsc_reference.html). For the detailed limitations
+and extension points, see the end of that page as well.
 
 This extension is a proof of concept built incrementally:
 
