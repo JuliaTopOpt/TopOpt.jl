@@ -9,6 +9,7 @@ function getν end
 export AbstractPenalty,
     PowerPenaltyFun,
     RationalPenaltyFun,
+    LinearPenaltyFun,
     SinhPenaltyFun,
     HeavisideProjectionFun,
     SigmoidProjectionFun,

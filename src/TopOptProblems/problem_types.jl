@@ -27,6 +27,32 @@ getE(p::StiffnessTopOptProblem) = p.E
 getν(p::StiffnessTopOptProblem) = p.ν
 
 """
+    getplanestress(p::StiffnessTopOptProblem)
+
+Return `true` if the problem uses the plane-stress constitutive law
+`λ = Eν/(1 - ν²)`, and `false` for plane strain
+`λ = Eν/((1 + ν)(1 - 2ν))`. The shear modulus is the same in both cases.
+Defaults to `false`.
+"""
+getplanestress(::StiffnessTopOptProblem) = false
+
+"""
+    getrectgrid(problem::StiffnessTopOptProblem)
+
+Return the underlying [`RectilinearGrid`](@ref) for problems defined on one,
+and `nothing` otherwise.
+"""
+getrectgrid(::StiffnessTopOptProblem) = nothing
+
+"""
+    getdomainmask(problem::StiffnessTopOptProblem)
+
+Return a `BitVector` marking cells that belong to the design domain (`true`)
+and cells excluded from it (`false`), or `nothing` when every cell is active.
+"""
+getdomainmask(::StiffnessTopOptProblem) = nothing
+
+"""
     YoungsModulus(p::StiffnessTopOptProblem)
 
 Return the Young's modulus of a structural topology optimization problem.
@@ -128,10 +154,12 @@ struct PointLoadCantilever{
     force::T
     force_dof::Tf
     metadata::Tm
+    planestress::Bool
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::PointLoadCantilever)
     return println(io, "TopOpt point load cantilever beam problem")
 end
+getplanestress(p::PointLoadCantilever) = p.planestress
 
 """
     PointLoadCantilever(nels::NTuple{dim,Int}, sizes::NTuple{dim}, E, ν, force; celltype=:Linear) where {dim}
@@ -143,6 +171,7 @@ end
 - `nels`: number of elements in each direction, a 2-tuple for 2D problems and a 3-tuple for 3D problems
 - `sizes`: the size of each element in each direction, a 2-tuple for 2D problems and a 3-tuple for 3D problems
 - `celltype`: can be either `:Linear` or `:Quadratic` to determine the order of the geometric and field basis functions and element type. Only isoparametric elements are supported for now.
+- `planestress`: use the plane-stress constitutive law (`true`) or plane strain (`false`, default) for 2D problems.
 
 Example:
 ```
@@ -168,8 +197,11 @@ function PointLoadCantilever(
     ν=0.3,
     force=1.0;
     celltype::Symbol=:Linear,
+    planestress::Bool=false,
 ) where {dim}
-    return _PointLoadCantilever(_celltype_tag(celltype), nels, sizes, E, ν, force)
+    return _PointLoadCantilever(
+        _celltype_tag(celltype), nels, sizes, E, ν, force, planestress
+    )
 end
 function _single_nodeset_node(grid, setname::AbstractString)
     nodes = getnodeset(grid, setname)
@@ -182,7 +214,13 @@ function _single_nodeset_node(grid, setname::AbstractString)
 end
 
 function _PointLoadCantilever(
-    ::Val{CellType}, nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0
+    ::Val{CellType},
+    nels::NTuple{dim,Int},
+    sizes::NTuple{dim},
+    E=1.0,
+    ν=0.3,
+    force=1.0,
+    planestress::Bool=false,
 ) where {dim,CellType}
     CellType === :Quadratic &&
         dim !== 2 &&
@@ -257,7 +295,7 @@ function _PointLoadCantilever(
     N = nnodespercell(rect_grid)
     M = nfacespercell(rect_grid)
 
-    return PointLoadCantilever(rect_grid, E, ν, ch, force, force_dof, metadata)
+    return PointLoadCantilever(rect_grid, E, ν, ch, force, force_dof, metadata, planestress)
 end
 
 """
@@ -318,10 +356,12 @@ struct HalfMBB{
     force::T
     force_dof::Tf
     metadata::Tm
+    planestress::Bool
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::HalfMBB)
     return println(io, "TopOpt half MBB problem")
 end
+getplanestress(p::HalfMBB) = p.planestress
 
 """
     HalfMBB(nels::NTuple{dim,Int}, sizes::NTuple{dim}, E, ν, force; celltype=:Linear) where {dim}
@@ -333,6 +373,7 @@ end
 - `nels`: number of elements in each direction, a 2-tuple for 2D problems and a 3-tuple for 3D problems
 - `sizes`: the size of each element in each direction, a 2-tuple for 2D problems and a 3-tuple for 3D problems
 - `celltype`: can be either `:Linear` or `:Quadratic` to determine the order of the geometric and field basis functions and element type. Only isoparametric elements are supported for now.
+- `planestress`: use the plane-stress constitutive law (`true`) or plane strain (`false`, default) for 2D problems.
 
 Example:
 ```
@@ -358,11 +399,18 @@ function HalfMBB(
     ν=0.3,
     force=1.0;
     celltype::Symbol=:Linear,
+    planestress::Bool=false,
 ) where {dim}
-    return _HalfMBB(_celltype_tag(celltype), nels, sizes, E, ν, force)
+    return _HalfMBB(_celltype_tag(celltype), nels, sizes, E, ν, force, planestress)
 end
 function _HalfMBB(
-    ::Val{CellType}, nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0
+    ::Val{CellType},
+    nels::NTuple{dim,Int},
+    sizes::NTuple{dim},
+    E=1.0,
+    ν=0.3,
+    force=1.0,
+    planestress::Bool=false,
 ) where {dim,CellType}
     CellType === :Quadratic &&
         dim !== 2 &&
@@ -438,7 +486,7 @@ function _HalfMBB(
     N = nnodespercell(rect_grid)
     M = nfacespercell(rect_grid)
 
-    return HalfMBB(rect_grid, E, ν, ch, force, force_dof, metadata)
+    return HalfMBB(rect_grid, E, ν, ch, force, force_dof, metadata, planestress)
 end
 
 nnodespercell(p::Union{PointLoadCantilever,HalfMBB}) = nnodespercell(p.rect_grid)
@@ -497,10 +545,15 @@ struct LBeam{T,N,M,Tc<:ConstraintHandler{<:DofHandler,T},Tf<:Integer,Tm<:Metadat
     force::T
     force_dof::Tf
     metadata::Tm
+    planestress::Bool
+    mesh::Symbol
+    rect_grid::Union{Nothing,RectilinearGrid}
+    domain_mask::Union{Nothing,BitVector}
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::LBeam)
     return println(io, "TopOpt L-beam problem")
 end
+getplanestress(p::LBeam) = p.planestress
 
 """
     LBeam(::Type{T}=Float64; celltype=:Linear, length = 100, height = 100, upperslab = 50, lowerslab = 50, E = 1.0, ν = 0.3, force = 1.0, load_width = nothing) where {T}
@@ -517,8 +570,10 @@ end
   topology).
 - `length`, `height`, `upperslab` and `lowerslab` are explained in [`LGrid`](@ref).
 - `celltype`: can be either `:Linear` or `:Quadratic` to determine the order of the geometric and field basis functions and element type. Only isoparametric elements are supported for now.
+- `planestress`: use the plane-stress constitutive law (`true`) or plane strain (`false`, default) for 2D problems.
+- `mesh`: `:lshape` (default) builds an L-shaped `LGrid` with the missing upper-right corner removed from the mesh. `:rectangle` builds a full `length × height` `RectilinearGrid` and marks the upper-right corner as excluded domain in `domain_mask`; both density-based and level-set representations can use the excluded cells via [`getdomainmask`](@ref). Supports and loads represent the same L-shaped domain in both modes.
 
-Example:
+Examples:
 ```
 E = 1.0;
 ν = 0.3;
@@ -531,6 +586,7 @@ celltype = :Linear
 #celltype = :Quadratic
 
 problem = LBeam(E = E, ν = ν, force = force)
+problem_rect = LBeam(E = E, ν = ν, force = force, mesh = :rectangle)
 ```
 """
 function LBeam(
@@ -544,6 +600,8 @@ function LBeam(
     ν=0.3,
     force=1.0,
     load_width=nothing,
+    planestress::Bool=false,
+    mesh::Symbol=:lshape,
 ) where {T}
     return _LBeam(
         _celltype_tag(celltype),
@@ -556,6 +614,8 @@ function LBeam(
         ν=ν,
         force=force,
         load_width=load_width,
+        planestress=planestress,
+        mesh=mesh,
     )
 end
 function _LBeam(
@@ -569,7 +629,27 @@ function _LBeam(
     ν=0.3,
     force=1.0,
     load_width=nothing,
+    planestress::Bool=false,
+    mesh::Symbol=:lshape,
 ) where {CellType,T}
+    mesh in (:lshape, :rectangle) ||
+        throw(ArgumentError("LBeam: mesh must be :lshape or :rectangle, got :$mesh."))
+    if mesh === :rectangle
+        return _rectangle_LBeam(
+            Val(CellType),
+            T;
+            length=length,
+            height=height,
+            upperslab=upperslab,
+            lowerslab=lowerslab,
+            E=E,
+            ν=ν,
+            force=force,
+            load_width=load_width,
+            planestress=planestress,
+        )
+    end
+
     # Create displacement field u
     grid = LGrid(
         T;
@@ -609,7 +689,101 @@ function _LBeam(
     N = nnodes(eltype(grid.cells))
     M = Ferrite.nfacets(Ferrite.getrefshape(eltype(grid.cells)))
     return LBeam{T,N,M,typeof(ch),typeof(force_dof),typeof(metadata)}(
-        E, ν, ch, force, force_dof, metadata
+        E, ν, ch, force, force_dof, metadata, planestress, :lshape, nothing, nothing
+    )
+end
+
+function _rectangle_LBeam(
+    ::Val{CellType},
+    ::Type{T};
+    length=100,
+    height=100,
+    upperslab=50,
+    lowerslab=50,
+    E=1.0,
+    ν=0.3,
+    force=1.0,
+    load_width=nothing,
+    planestress::Bool=false,
+) where {CellType,T}
+    isinteger(length) &&
+        isinteger(height) &&
+        isinteger(upperslab) &&
+        isinteger(lowerslab) || throw(
+        ArgumentError(
+            "LBeam(mesh=:rectangle): length, height, upperslab, and lowerslab must be integers.",
+        ),
+    )
+    nelx = Int(length)
+    nely = Int(height)
+    ux = Int(upperslab)
+    ly = Int(lowerslab)
+    nelx > ux > 0 && nely > ly > 0 || throw(
+        ArgumentError(
+            "LBeam(mesh=:rectangle): need length > upperslab > 0 and height > lowerslab > 0, got length=$length, height=$height, upperslab=$upperslab, lowerslab=$lowerslab.",
+        ),
+    )
+
+    rect_grid = RectilinearGrid((nelx, nely), (one(T), one(T)); celltype=CellType)
+    grid = rect_grid.grid
+    xmax = T(nelx)
+    ymax = T(nely)
+    ux_t = T(ux)
+    ly_t = T(ly)
+    tol = T(1e-10)
+
+    addnodeset!(grid, "support", x -> abs(x[2] - ymax) <= tol && x[1] <= ux_t + tol)
+    right_nodes = Int[
+        i for (i, node) in enumerate(grid.nodes) if
+        abs(node.x[1] - xmax) <= tol && node.x[2] <= ly_t + tol
+    ]
+    sort!(right_nodes; by=i -> Float64(grid.nodes[i].x[2]))
+    order = CellType === :Linear ? 1 : 2
+    midpoint_row = order * round(Int, ly / 2) + 1
+    1 <= midpoint_row <= Base.length(right_nodes) || throw(
+        ArgumentError(
+            "LBeam(mesh=:rectangle): load midpoint row $midpoint_row is outside the right edge of the lower slab.",
+        ),
+    )
+    load_nodes = Int[]
+    if load_width === nothing
+        push!(load_nodes, right_nodes[midpoint_row])
+    else
+        load_width isa Integer && load_width >= 1 ||
+            throw(ArgumentError("load_width must be a positive integer, got $load_width"))
+        first_index = max(1, midpoint_row - load_width ÷ 2)
+        last_index = min(Base.length(right_nodes), first_index + load_width - 1)
+        append!(load_nodes, right_nodes[first_index:last_index])
+    end
+    haskey(grid.nodesets, "load") && pop!(grid.nodesets, "load")
+    grid.nodesets["load"] = Set{Int}(load_nodes)
+
+    dh = DofHandler(grid)
+    refshape = Ferrite.getrefshape(eltype(grid.cells))
+    ip = CellType === :Linear ? Lagrange{refshape,1}() : Lagrange{refshape,2}()
+    add!(dh, :u, ip^2)
+    close!(dh)
+
+    ch = ConstraintHandler(T, dh)
+    dbc = Dirichlet(:u, getnodeset(grid, "support"), (x, t) -> T[0, 0], [1, 2])
+    add!(ch, dbc)
+    close!(ch)
+    update!(ch, zero(T))
+
+    metadata = Metadata(dh)
+    force_dof = metadata.node_dofs[2, first(load_nodes)]
+
+    mask = BitVector(undef, Ferrite.getncells(grid))
+    for (k, cell) in enumerate(grid.cells)
+        cx = sum(Float64(grid.nodes[n].x[1]) for n in cell.nodes) / Base.length(cell.nodes)
+        cy = sum(Float64(grid.nodes[n].x[2]) for n in cell.nodes) / Base.length(cell.nodes)
+        mask[k] = !(cx > Float64(ux) && cy > Float64(ly))
+    end
+
+    N = nnodes(eltype(grid.cells))
+    M = Ferrite.nfacets(Ferrite.getrefshape(eltype(grid.cells)))
+    return LBeam{T,N,M,typeof(ch),typeof(force_dof),typeof(metadata)}(
+        E, ν, ch, force, force_dof, metadata, planestress, :rectangle, rect_grid, mask
     )
 end
 
@@ -757,10 +931,12 @@ struct TieBeam{T,N,M,Tc<:ConstraintHandler{<:DofHandler,T},Tm<:Metadata} <:
     force::T
     ch::Tc
     metadata::Tm
+    planestress::Bool
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::TieBeam)
     return println(io, "TopOpt tie-beam problem")
 end
+getplanestress(p::TieBeam) = p.planestress
 
 """
     TieBeam(::Type{T} = Float64; celltype=:Linear, refine = 1, force = T(1), E = T(1), ν = T(0.3)) where {T}
@@ -771,14 +947,29 @@ end
 - `force`: force at the center right of the cantilever beam (positive is downward)
 - `refine`: an integer value of 1 or greater that specifies the mesh refinement extent. A value of 1 gives the standard tie-beam problem in literature.
 - `celltype`: can be either `:Linear` or `:Quadratic` to determine the order of the geometric and field basis functions and element type. Only isoparametric elements are supported for now.
+- `planestress`: use the plane-stress constitutive law (`true`) or plane strain (`false`, default) for 2D problems.
 """
 function TieBeam(
-    (::Type{T})=Float64; celltype::Symbol=:Linear, refine=1, force=T(1), E=T(1), ν=T(0.3)
+    (::Type{T})=Float64;
+    celltype::Symbol=:Linear,
+    refine=1,
+    force=T(1),
+    E=T(1),
+    ν=T(0.3),
+    planestress::Bool=false,
 ) where {T}
-    return _TieBeam(_celltype_tag(celltype), T; refine=refine, force=force, E=E, ν=ν)
+    return _TieBeam(
+        _celltype_tag(celltype), T; refine=refine, force=force, E=E, ν=ν, planestress
+    )
 end
 function _TieBeam(
-    ::Val{CellType}, ::Type{T}; refine=1, force=T(1), E=T(1), ν=T(0.3)
+    ::Val{CellType},
+    ::Type{T};
+    refine=1,
+    force=T(1),
+    E=T(1),
+    ν=T(0.3),
+    planestress::Bool=false,
 ) where {T,CellType}
     grid = TieBeamGrid(T; celltype=CellType, refine=refine)
 
@@ -805,7 +996,9 @@ function _TieBeam(
 
     N = nnodes(eltype(grid.cells))
     M = Ferrite.nfacets(Ferrite.getrefshape(eltype(grid.cells)))
-    return TieBeam{T,N,M,typeof(ch),typeof(metadata)}(E, ν, force, ch, metadata)
+    return TieBeam{T,N,M,typeof(ch),typeof(metadata)}(
+        E, ν, force, ch, metadata, planestress
+    )
 end
 
 getdim(::TieBeam) = 2

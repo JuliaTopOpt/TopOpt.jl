@@ -112,7 +112,8 @@ function make_Kes_and_fes(
     interpolation_space = _base_interpolation(dh.subdofhandlers[1].field_interpolations[1])
     refshape = Ferrite.getrefshape(interpolation_space)
 
-    λ = E * ν / ((1 + ν) * (1 - 2 * ν))
+    planestress = getplanestress(problem)
+    λ = planestress ? E * ν / (1 - ν^2) : E * ν / ((1 + ν) * (1 - 2 * ν))
     μ = E / (2 * (1 + ν))
     δ(i, j) = i == j ? T(1) : T(0)
     g(i, j, k, l) = λ * δ(i, j) * δ(k, l) + μ * (δ(i, k) * δ(j, l) + δ(i, l) * δ(j, k))

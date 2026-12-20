@@ -33,6 +33,8 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("topopt_problems/test_io.jl")
         include("topopt_problems/test_grids.jl")
         include("topopt_problems/test_assembly.jl")
+        include("topopt_problems/test_elasticity_problem.jl")
+        include("topopt_problems/test_plane_stress.jl")
         include("topopt_problems/test_show.jl")
         include("topopt_problems/element_stiffness_matrix.jl")
         include("topopt_problems/test_elementmatrix.jl")
@@ -155,6 +157,12 @@ if ACTUAL_GROUP in ("All", "OpenLSTO_Tests")
     end
     @safetestset "OpenLSTO features" begin
         include("OpenLSTO/test_features.jl")
+    end
+    @safetestset "LevelSet standard formulations" begin
+        include("LevelSet/test_levelset_tracks.jl")
+    end
+    @safetestset "LevelSet shared-FEA drivers" begin
+        include("LevelSet/test_shared_drivers.jl")
     end
 end
 

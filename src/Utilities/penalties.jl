@@ -44,6 +44,20 @@ end
 (R::RationalPenaltyFun)(x::Real) = x / (1 + R.p * (1 - x))
 
 """
+    LinearPenaltyFun{T}()
+
+Linear material interpolation `ρ -> ρ` without SIMP penalization. Used for
+ersatz-material formulations where element stiffness is proportional to a
+material area or volume fraction.
+"""
+struct LinearPenaltyFun{T} <: AbstractCPUPenalty{T} end
+LinearPenaltyFun() = LinearPenaltyFun{Float64}()
+function LinearPenaltyFun(::Type{T}) where {T}
+    return LinearPenaltyFun{T}()
+end
+(P::LinearPenaltyFun)(x::Real) = x
+
+"""
     SinhPenaltyFun(p)
 
 Hyperbolic-sine penalty: `sinh(p*x) / sinh(p)`. An alternative smooth penalty.
@@ -156,6 +170,7 @@ end
 
 import Base: copy
 copy(p::TP) where {TP<:AbstractPenalty} = TP(p.p)
+copy(::LinearPenaltyFun{T}) where {T} = LinearPenaltyFun{T}()
 copy(p::HeavisideProjectionFun) = HeavisideProjectionFun(p.β)
 copy(p::SigmoidProjectionFun) = SigmoidProjectionFun(p.β)
 copy(p::ProjectedPenaltyFun) = ProjectedPenaltyFun(copy(p.penalty), copy(p.proj))
@@ -169,6 +184,13 @@ function Utilities.setpenalty!(P::ProjectedPenaltyFun, p)
     p isa Number || throw(ArgumentError("Unsupported penalty value $p; expected a number."))
     Utilities.setpenalty!(P.penalty, p)
     return P
+end
+function Utilities.setpenalty!(::LinearPenaltyFun, p)
+    throw(
+        ArgumentError(
+            "LinearPenaltyFun has no penalty exponent; replacing it with p=$p is not supported.",
+        ),
+    )
 end
 
 _penalty_scalar_type(::AbstractPenalty{T}) where {T} = T
@@ -188,6 +210,12 @@ function _penalty_value_and_derivative(P::RationalPenaltyFun, x::Real)
     pt = convert(T, P.p)
     d = one(T) + pt * (one(T) - xt)
     return xt / d, (one(T) + pt) / (d * d)
+end
+
+function _penalty_value_and_derivative(::LinearPenaltyFun, x::Real)
+    T = typeof(float(x))
+    xt = convert(T, x)
+    return xt, one(T)
 end
 
 function _penalty_value_and_derivative(P::SinhPenaltyFun, x::Real)

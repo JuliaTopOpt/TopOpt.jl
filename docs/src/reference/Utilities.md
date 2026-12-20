@@ -18,6 +18,7 @@ optimization converges to a near-binary design.
 AbstractPenalty
 PowerPenaltyFun
 RationalPenaltyFun
+LinearPenaltyFun
 SinhPenaltyFun
 ProjectedPenaltyFun
 ```

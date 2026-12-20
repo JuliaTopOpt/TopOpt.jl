@@ -15,6 +15,18 @@ CurrentModule = TopOpt.Functions
 AbstractFunction
 ```
 
+## Design representations
+
+Design representations map design variables to a full `PseudoDensities` field
+so the same objective, constraint, and optimizer machinery works for both
+element-density and level-set formulations.
+
+```@docs
+AbstractDesignRepresentation
+design_dimension
+DensityRepresentation
+```
+
 ## ComplianceFun and volume
 
 ```@docs
@@ -31,6 +43,7 @@ BlockComplianceFun
 DisplacementFun
 StressTensorFun
 ElementStressTensorFun
+StressPNormFun
 von_mises_stress_function
 epsilon_relaxed
 TrussStressFun

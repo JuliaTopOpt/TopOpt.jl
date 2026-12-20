@@ -357,7 +357,8 @@ function ContinuumElementKσFun(
     cellcache = Ferrite.CellCache(dh)
     E = TopOptProblems.getE(problem)
     ν = TopOptProblems.getν(problem)
-    λ = convert(T, E * ν / ((1 + ν) * (1 - 2 * ν)))
+    planestress = TopOptProblems.getplanestress(problem)
+    λ = convert(T, planestress ? E * ν / (1 - ν^2) : E * ν / ((1 + ν) * (1 - 2 * ν)))
     two_mu = convert(T, E / (1 + ν))
     Vgrad = zeros(T, n_basefuncs, xdim)
     return ContinuumElementKσFun{

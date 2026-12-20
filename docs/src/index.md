@@ -53,10 +53,11 @@ algorithms drive the optimization. Every feature links to its reference page.
 
 ### Optimization domains
 
-- **Continuum structural** (2D/3D linear elasticity): `PointLoadCantilever`,
-  `HalfMBB`, `LBeam`, `TieBeam`, and arbitrary meshes imported from
-  Abaqus/FreeCAD `.inp` files via `InpStiffness`
-  ([`TopOptProblems`](reference/TopOptProblems.md))
+- **Continuum structural** (2D/3D linear elasticity): canonical
+  `ElasticityProblem` construction with arbitrary supports/loads, plus the
+  `PointLoadCantilever`, `HalfMBB`, `LBeam`, `TieBeam` presets and
+  arbitrary meshes imported from Abaqus/FreeCAD `.inp` files via
+  `InpStiffness` ([`TopOptProblems`](reference/TopOptProblems.md))
 - **Structural truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`,
   with stress and buckling constraints
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
@@ -74,9 +75,11 @@ algorithms drive the optimization. Every feature links to its reference page.
 - **Density-based**: SIMP and RAMP, with continuation
 - **BESO** and **GESO** evolutionary algorithms ([`Algorithms`](reference/Algorithms.md))
 - **TOBS**: binary topology optimization via sequential integer programming
-- **Level-set**: 2D and 3D level-set topology optimization, with hole
-  nucleation, stress minimization, and marching-cubes boundary discretization
-  ([`OpenLSTO`](reference/OpenLSTO.md))
+- **Level-set**: `LevelSetRepresentation` as a differentiable design
+  representation on shared problems, plus the faithful OpenLSTO translation
+  and shared-FEA reference drivers with hole nucleation, stress minimization,
+  and marching-cubes geometry
+  ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md))
 - Gradient-based optimization through
   [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl): MMA, Ipopt,
   NLopt, augmented Lagrangian, nonlinear SDP (buckling), and Juniper
@@ -93,8 +96,10 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
   `von_mises_stress_function`, `epsilon_relaxed`, `TrussStressFun`
 - **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`,
   `ContinuumElementKσFun`
-- **Parametrization**: `NeuralNetworkFun`, `MaterialInterpolationFun`,
-  `MultiMaterialVariablesFun`, `FixedElementProjectorFun`
+- **Parametrization**: `AbstractDesignRepresentation`,
+  `DensityRepresentation`, `LevelSetRepresentation`, `NeuralNetworkFun`,
+  `MaterialInterpolationFun`, `MultiMaterialVariablesFun`,
+  `FixedElementProjectorFun`
 
 ### Filters and penalties
 

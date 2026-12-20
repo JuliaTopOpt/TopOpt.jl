@@ -214,6 +214,9 @@ using .Algorithms
 # avoid clashing with Ferrite/TopOpt names (`Mesh`, `Boundary`, ...).
 include(joinpath("OpenLSTO", "OpenLSTO.jl"))
 
+# Standard level-set and ersatz-material formulations on the shared TopOpt FEA.
+include(joinpath("LevelSet", "LevelSet.jl"))
+
 export TopOpt,
     simulate,
     SensFilterFun,
@@ -245,6 +248,7 @@ export TopOpt,
     EnergyCriteria,
     PowerPenaltyFun,
     RationalPenaltyFun,
+    LinearPenaltyFun,
     SinhPenaltyFun,
     MMA87,
     MMA02,
