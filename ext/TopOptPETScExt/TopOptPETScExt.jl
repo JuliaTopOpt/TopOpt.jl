@@ -24,6 +24,7 @@ const MPI = PETSc.MPI
 include("petsc_solvers.jl")
 include("dmda_poc.jl")
 include("dmplex_adapter.jl")
+include("distributed_loads.jl")
 include("dmplex_filter.jl")
 include("snes_solver.jl")
 include("distributed_io.jl")
@@ -37,12 +38,26 @@ include("dmplex_transfer_device.jl")
 include("thermoelastic.jl")
 include("nonlinear_snes.jl")
 include("dmplex_features.jl")
+include("petsc_utilities.jl")
+include("stress_recovery.jl")
+include("multimaterial.jl")
+include("nonlinear_elasticity.jl")
+include("ts_adjoint.jl")
+include("adaptive_transfer.jl")
 
 export PETScSolver,
     PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes
 export petsc_save_checkpoint, petsc_load_checkpoint
 export petsc_dmplex_transfer_density,
     petsc_dmplex_transfer_field, petsc_dmplex_transfer_fields
+export petsc_dmda_transfer_density, petsc_dmda_transfer_field, petsc_dmda_transfer_fields
+export petsc_solver_preset,
+    petsc_set_solver_preset!,
+    petsc_set_option!,
+    petsc_clear_option!,
+    petsc_load_options_file,
+    petsc_options_prefix!,
+    petsc_apply_options!
 export petsc_device_type, petsc_device_info
 export petsc_field_split!,
     petsc_pc,
@@ -68,6 +83,11 @@ export petsc_dm_labels,
 export petsc_save_fields_hdf5,
     petsc_load_fields_hdf5, petsc_save_trajectory, petsc_load_trajectory
 export petsc_tao_minimize, petsc_tao_dmda_optimize!, petsc_tao_dmplex_optimize!
+export petsc_dmda_stress, petsc_dmplex_stress
+export petsc_tao_volume_constraints, petsc_tao_dmda_multimaterial_optimize!
+export petsc_dmda_nonlinear_elasticity
+export petsc_dmda_transient_heat_adjoint_ts
+export petsc_dmplex_adapt_transfer, petsc_dmplex_rebuild_problem
 export PETScDMDAThermoElasticProblem, petsc_dmda_thermoelastic_forward
 export petsc_dmda_transient_heat,
     petsc_dmda_transient_heat_adjoint,

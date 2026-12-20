@@ -18,6 +18,10 @@ mutable struct PETScDMPlexProblem{T,D}
     owned_fixed_rows::Vector{Int}
     penalize_load::Bool
     load_matrix::Any
+    body_force::Any
+    tractions::Any
+    cell_body_loads::Vector{Vector{T}}
+    cell_traction_loads::Vector{Vector{T}}
     total_cells::Int
     density::Vector{T}
     active::Bool
@@ -142,6 +146,8 @@ function PETScDMPlexProblem(
     comm=MPI.COMM_WORLD,
     petsclib=nothing,
     load_matrix=nothing,
+    body_force=nothing,
+    tractions=nothing,
 )
     problem isa Union{
         TopOpt.TopOptProblems.StiffnessTopOptProblem,
@@ -322,6 +328,14 @@ function PETScDMPlexProblem(
         )
         penalize_load = problem isa TopOpt.TopOptProblems.StiffnessTopOptProblem
         density = fill(convert(T, 0.5), length(local_cell_ids))
+        cell_body_loads, cell_traction_loads = _dmplex_build_cell_loads(
+            problem,
+            elementinfo,
+            local_cell_ids,
+            body_force,
+            tractions;
+            structural=penalize_load,
+        )
         PETSc.set_matrix_preallocate_skip!(dm, true)
         return PETScDMPlexProblem{T,dim}(
             problem,
@@ -341,6 +355,10 @@ function PETScDMPlexProblem(
             owned_fixed_rows,
             penalize_load,
             load_data,
+            body_force,
+            tractions,
+            cell_body_loads,
+            cell_traction_loads,
             ncells,
             density,
             true,
@@ -549,7 +567,60 @@ function _dmplex_fill_rhs!(
         )
     end
     PETSc.assemble!(f)
+    _dmplex_add_explicit_loads!(f, prob; density, penalty, xmin)
     return f
+end
+
+function _dmplex_add_explicit_loads!(
+    f,
+    prob::PETScDMPlexProblem{T,D};
+    density=prob.density,
+    penalty::Real=3.0,
+    xmin::Real=1.0e-3,
+    sign::T=one(T),
+) where {T,D}
+    p = convert(T, penalty)
+    xm = convert(T, xmin)
+    cell_dofs = prob.elementinfo.metadata.cell_dofs
+    has_explicit = any(
+        k ->
+            any(!iszero, prob.cell_body_loads[k]) ||
+            any(!iszero, prob.cell_traction_loads[k]),
+        eachindex(prob.local_cell_ids),
+    )
+    has_explicit || return f
+    lvec = PETSc.local_vec(prob.dm)
+    try
+        PETSc.with_local_array!(lvec; read=false, write=true) do barr
+            fill!(barr, zero(T))
+            for (k, cellid) in enumerate(prob.local_cell_ids)
+                body = prob.cell_body_loads[k]
+                traction = prob.cell_traction_loads[k]
+                rho = convert(T, density[k])
+                px = xm + (one(T) - xm) * rho^p
+                body_scale = prob.penalize_load ? px : one(T)
+                sdofs = cell_dofs[:, cellid]
+                for a in eachindex(sdofs)
+                    value = body_scale * body[a] + traction[a]
+                    iszero(value) && continue
+                    sdof = sdofs[a]
+                    prob.fixed_mask[sdof] && continue
+                    lidx = prob.serial_to_local[sdof]
+                    lidx >= 0 || throw(
+                        ArgumentError(
+                            "Serial DOF $sdof is not mapped to the DMPlex local section.",
+                        ),
+                    )
+                    barr[lidx + 1] += sign * value
+                end
+            end
+        end
+        PETSc.local_to_global!(f, prob.dm, lvec; mode=PETSc.ADD_VALUES)
+        PETSc.assemble!(f)
+        return f
+    finally
+        PETSc.destroy!(lvec)
+    end
 end
 
 function _dmplex_build_rhs(
@@ -607,6 +678,10 @@ function _dmplex_compliance_sensitivity!(
                 fe = ei.fes[cellid]
                 for a in eachindex(fe)
                     load_energy += convert(T, fe[a]) * ue[a]
+                end
+                body = prob.cell_body_loads[k]
+                for a in eachindex(body)
+                    load_energy += body[a] * ue[a]
                 end
             end
             grad[k] = dpx * (T(2) * load_energy - energy)
@@ -696,6 +771,25 @@ function _dmplex_heat_objective(
                 local_obj += val * uarr[lidx + 1]
             end
         end
+        cell_dofs = prob.elementinfo.metadata.cell_dofs
+        for (k, cellid) in enumerate(prob.local_cell_ids)
+            body = prob.cell_body_loads[k]
+            traction = prob.cell_traction_loads[k]
+            sdofs = cell_dofs[:, cellid]
+            for a in eachindex(sdofs)
+                value = body[a] + traction[a]
+                iszero(value) && continue
+                sdof = sdofs[a]
+                prob.fixed_mask[sdof] && continue
+                lidx = prob.serial_to_local[sdof]
+                lidx >= 0 || throw(
+                    ArgumentError(
+                        "Serial DOF $sdof is not mapped to the DMPlex local section."
+                    ),
+                )
+                local_obj += value * uarr[lidx + 1]
+            end
+        end
     end
     return local_obj
 end
@@ -738,6 +832,7 @@ function _dmplex_fill_adjoint_rhs!(
         )
     end
     PETSc.assemble!(f)
+    _dmplex_add_explicit_loads!(f, prob; sign=-one(T))
     return f
 end
 

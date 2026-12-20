@@ -2464,3 +2464,382 @@ end
     PETSc.destroy!(src_ref)
     PETSc.destroy!(tgt_ref)
 end
+
+@testset "TopOptPETScExt: distributed body forces and boundary tractions" begin
+    comm = MPI.COMM_WORLD
+    # DMDA structural pressure/traction and penalized body-force sensitivities.
+    p_trac = PETScDMDAProblem(
+        (3, 2),
+        (1.0, 1.0),
+        1.0,
+        0.3;
+        comm,
+        fixed=(node, comp) -> node[1] == 1,
+        tractions=[(face=:right, value=(0.0, -1.0))],
+    )
+    fill!(p_trac.density, 1.0)
+    r_trac = petsc_dmda_forward(p_trac; penalty=1.0)
+    @test isfinite(r_trac.compliance)
+    @test r_trac.compliance > 0
+    @test_throws ArgumentError PETScDMDAProblem(
+        (3, 2),
+        (1.0, 1.0),
+        1.0,
+        0.3;
+        fixed=(node, comp) -> node[1] == 1,
+        tractions=[(face=:bogus, value=(0.0, -1.0))],
+    )
+    @test_throws ArgumentError PETScDMDAHeatProblem(
+        (3, 2),
+        (1.0, 1.0),
+        1.0;
+        fixed=(node, comp) -> node[1] == 1,
+        tractions=[(face=:right, pressure=1.0)],
+    )
+    p_body = PETScDMDAProblem(
+        (3, 2),
+        (1.0, 1.0),
+        1.0,
+        0.3;
+        comm,
+        fixed=(node, comp) -> node[1] == 1,
+        body_force=x -> (0.0, -1.0),
+    )
+    fill!(p_body.density, 0.5)
+    r_body = petsc_dmda_forward(p_body; penalty=3.0)
+    eps = 1.0e-6
+    dplus = copy(p_body.density)
+    dminus = copy(p_body.density)
+    dplus[1] += eps
+    dminus[1] -= eps
+    fd_body =
+        (
+            petsc_dmda_forward(p_body; density=dplus, penalty=3.0).compliance -
+            petsc_dmda_forward(p_body; density=dminus, penalty=3.0).compliance
+        ) / (2eps)
+    @test MPI.Allreduce(r_body.gradient[1], +, comm) ≈ fd_body atol = 1e-4 rtol = 1e-4
+
+    # Heat body source and boundary heat flux with inhomogeneous Dirichlet data.
+    fixed_T = Dict(((1, y), 1) => 10.0 for y in 1:3)
+    for y in 1:3
+        fixed_T[((5, y), 1)] = 0.0
+    end
+    heat = PETScDMDAHeatProblem(
+        (4, 2),
+        (1.0, 1.0),
+        1.0;
+        comm,
+        fixed=fixed_T,
+        body_force=1.0,
+        tractions=[(face=:top, value=0.5)],
+    )
+    fill!(heat.density, 0.8)
+    r_heat = petsc_dmda_forward(heat; penalty=1.0)
+    @test isfinite(r_heat.compliance)
+    @test all(isfinite, r_heat.gradient)
+    dplush = copy(heat.density)
+    dminush = copy(heat.density)
+    dplush[1] += eps
+    dminush[1] -= eps
+    fd_heat =
+        (
+            petsc_dmda_forward(heat; density=dplush, penalty=1.0).compliance -
+            petsc_dmda_forward(heat; density=dminush, penalty=1.0).compliance
+        ) / (2eps)
+    @test MPI.Allreduce(r_heat.gradient[1], +, comm) ≈ fd_heat atol = 1e-4 rtol = 1e-4
+
+    # DMPlex explicit traction and body force parity with DMDA.
+    base = PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 0.0)
+    dp_trac = PETScDMPlexProblem(base; comm, tractions=[(face="right", value=(0.0, -1.0))])
+    fill!(dp_trac.density, 1.0)
+    rd_trac = petsc_dmplex_forward(dp_trac; penalty=1.0)
+    @test rd_trac.compliance ≈ r_trac.compliance atol = 1e-8 rtol = 1e-8
+    dp_body = PETScDMPlexProblem(base; comm, body_force=x -> (0.0, -1.0))
+    fill!(dp_body.density, 0.5)
+    rd_body = petsc_dmplex_forward(dp_body; penalty=3.0)
+    @test rd_body.compliance ≈ r_body.compliance atol = 1e-8 rtol = 1e-8
+    @test_throws ArgumentError PETScDMPlexProblem(
+        base; comm, tractions=[(face="missing", value=(0.0, -1.0))]
+    )
+    PETSc.destroy!(p_trac)
+    PETSc.destroy!(p_body)
+    PETSc.destroy!(heat)
+    PETSc.destroy!(dp_trac)
+    PETSc.destroy!(dp_body)
+end
+
+@testset "TopOptPETScExt: options, presets, transfer and stress recovery" begin
+    comm = MPI.COMM_WORLD
+    p = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+    fill!(p.density, 0.4)
+    opts = PETScExt.petsc_solver_preset(:cg_mg)
+    @test opts.ksp_type == "cg"
+    @test opts.pc_type == "mg"
+    @test_throws ArgumentError PETScExt.petsc_solver_preset(:missing)
+    r = petsc_dmda_forward(p; density=p.density, penalty=1.0, ksp_opts=opts)
+    @test isfinite(r.compliance)
+
+    PETScExt.petsc_set_option!("topopt_test_option", "7")
+    @test get(PETSc.global_options(PETSC_LIB), "topopt_test_option", "missing") == "7"
+    PETScExt.petsc_clear_option!("topopt_test_option")
+    @test get(PETSc.global_options(PETSC_LIB), "topopt_test_option", "missing") == "missing"
+    opts_file = MPI.bcast(MPI.Comm_rank(comm) == 0 ? tempname() : "", 0, comm)
+    if MPI.Comm_rank(comm) == 0
+        write(opts_file, "-topopt_file_option 11\n")
+    end
+    MPI.Barrier(comm)
+    @test PETScExt.petsc_load_options_file(opts_file; comm) == abspath(opts_file)
+    @test get(PETSc.global_options(PETSC_LIB), "topopt_file_option", "missing") == "11"
+    PETScExt.petsc_clear_option!("topopt_file_option")
+    @test_throws ArgumentError PETScExt.petsc_load_options_file(
+        opts_file * ".missing"; comm
+    )
+    @test PETScExt.petsc_options_prefix!(p, "topopt_") !== nothing
+    @test PETSc.options_prefix(p.dm) == "topopt_"
+    @test_throws ArgumentError PETScExt.petsc_apply_options!(p)
+
+    q = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+    fill!(q.density, 0.4)
+    transferred = PETScExt.petsc_dmda_transfer_fields(
+        p, q; density=p.density, field=r.solution
+    )
+    @test transferred.density ≈ p.density
+    @test transferred.field ≈ r.solution
+    q_ref = PETScDMDAProblem((6, 4), (0.5, 0.5), 1.0, 0.3; comm)
+    refined_density = PETScExt.petsc_dmda_transfer_density(p, q_ref; method=:nearest)
+    @test length(refined_density) == length(q_ref.density)
+    @test all(x -> x ≈ 0.4, refined_density)
+    @test_throws ArgumentError PETScExt.petsc_dmda_transfer_density(p, q_ref; method=:bogus)
+
+    stress_dmda = PETScExt.petsc_dmda_stress(p; penalty=1.0)
+    @test length(stress_dmda.stress) == length(p.density)
+    @test all(isfinite, stress_dmda.von_mises)
+    @test length(stress_dmda.centroids) == length(p.density)
+    dprob = PETScDMPlexProblem(PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
+    fill!(dprob.density, 0.4)
+    stress_dmplex = PETScExt.petsc_dmplex_stress(dprob; penalty=1.0)
+    @test length(stress_dmplex.stress) == length(dprob.density)
+    @test all(isfinite, stress_dmplex.von_mises)
+    max_dmda = MPI.Allreduce(maximum(stress_dmda.von_mises), max, comm)
+    max_dmplex = MPI.Allreduce(maximum(stress_dmplex.von_mises), max, comm)
+    @test max_dmda ≈ max_dmplex atol = 1e-8 rtol = 1e-8
+    PETSc.destroy!(p)
+    PETSc.destroy!(q)
+    PETSc.destroy!(q_ref)
+    PETSc.destroy!(dprob)
+end
+
+@testset "TopOptPETScExt: nonlinear elasticity and native TSAdjoint" begin
+    comm = MPI.COMM_WORLD
+    nl_prob = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm, force=1.0e-5)
+    fill!(nl_prob.density, 0.5)
+    nl = PETScExt.petsc_dmda_nonlinear_elasticity(
+        nl_prob;
+        density=nl_prob.density,
+        penalty=3.0,
+        snes_rtol=1e-10,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+    )
+    linear = petsc_dmda_forward(nl_prob; density=nl_prob.density, penalty=3.0)
+    @test nl.compliance ≈ linear.compliance rtol = 1e-5
+    @test nl.iterations >= 1
+    @test all(isfinite, nl.solution)
+    eps = 1.0e-6
+    dplus = copy(nl_prob.density)
+    dminus = copy(nl_prob.density)
+    dplus[1] += eps
+    dminus[1] -= eps
+    nl_big_prob = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm, force=1.0e-3)
+    fill!(nl_big_prob.density, 0.5)
+    nl_big = PETScExt.petsc_dmda_nonlinear_elasticity(
+        nl_big_prob; density=nl_big_prob.density, penalty=3.0
+    )
+    dplus_big = copy(nl_big_prob.density)
+    dminus_big = copy(nl_big_prob.density)
+    dplus_big[1] += eps
+    dminus_big[1] -= eps
+    fd_nl =
+        (
+            PETScExt.petsc_dmda_nonlinear_elasticity(
+                nl_big_prob; density=dplus_big, penalty=3.0
+            ).compliance - PETScExt.petsc_dmda_nonlinear_elasticity(
+                nl_big_prob; density=dminus_big, penalty=3.0
+            ).compliance
+        ) / (2eps)
+    @test MPI.Allreduce(nl_big.gradient[1], +, comm) ≈ fd_nl atol = 1e-4 rtol = 1e-4
+    heat_bad = PETScDMDAHeatProblem((2, 2), (1.0, 1.0), 1.0; comm)
+    @test_throws ArgumentError PETScExt.petsc_dmda_nonlinear_elasticity(heat_bad)
+    PETSc.destroy!(nl_prob)
+    PETSc.destroy!(nl_big_prob)
+    PETSc.destroy!(heat_bad)
+
+    heat = PETScDMDAHeatProblem(
+        (4, 2), (1.0, 1.0), 1.0; comm, fixed=(node, comp) -> node[1] == 1 || node[1] == 5
+    )
+    fill!(heat.density, 1.0)
+    q = ones(length(PETScExt._dmda_owned_nodes(heat)))
+    for ts_type in (:beuler, :cn)
+        manual = PETScExt.petsc_dmda_transient_heat_adjoint(
+            heat;
+            final_time=0.3,
+            dt=0.1,
+            ts_type,
+            initial_temperature=1.0,
+            terminal_gradient=q,
+            penalty=1.0,
+        )
+        native = PETScExt.petsc_dmda_transient_heat_adjoint_ts(
+            heat;
+            final_time=0.3,
+            dt=0.1,
+            ts_type,
+            initial_temperature=1.0,
+            terminal_gradient=q,
+            penalty=1.0,
+        )
+        @test native.objective ≈ manual.objective atol = 1e-8 rtol = 1e-8
+        @test maximum(abs.(native.gradient .- manual.gradient)) < 1e-5
+        @test native.steps == manual.steps
+    end
+    g_td(node, comp, t) = node[1] == 1 ? 10.0 * t : 0.0
+    gd_td(node, comp, t) = node[1] == 1 ? 10.0 : 0.0
+    td_native = PETScExt.petsc_dmda_transient_heat_adjoint_ts(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:beuler,
+        initial_temperature=0.0,
+        terminal_gradient=q,
+        penalty=1.0,
+        prescribed_function=g_td,
+        prescribed_derivative=gd_td,
+    )
+    td_manual = PETScExt.petsc_dmda_transient_heat_adjoint(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:beuler,
+        initial_temperature=0.0,
+        terminal_gradient=q,
+        penalty=1.0,
+        prescribed_function=g_td,
+        prescribed_derivative=gd_td,
+    )
+    @test td_native.objective ≈ td_manual.objective atol = 1e-8 rtol = 1e-8
+    @test maximum(abs.(td_native.gradient .- td_manual.gradient)) < 1e-5
+    td_cn = PETScExt.petsc_dmda_transient_heat_adjoint_ts(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:cn,
+        initial_temperature=0.0,
+        terminal_gradient=q,
+        penalty=1.0,
+        prescribed_function=g_td,
+        prescribed_derivative=gd_td,
+    )
+    dptd = copy(heat.density)
+    dptd[1] += 1.0e-6
+    dntd = copy(heat.density)
+    dntd[1] -= 1.0e-6
+    fptd = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:cn,
+        initial_temperature=0.0,
+        density=dptd,
+        penalty=1.0,
+        prescribed_function=g_td,
+        prescribed_derivative=gd_td,
+    )
+    fmtd = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:cn,
+        initial_temperature=0.0,
+        density=dntd,
+        penalty=1.0,
+        prescribed_function=g_td,
+        prescribed_derivative=gd_td,
+    )
+    fd_td_cn =
+        (
+            MPI.Allreduce(dot(q, fptd.solution), +, comm) -
+            MPI.Allreduce(dot(q, fmtd.solution), +, comm)
+        ) / 2.0e-6
+    @test MPI.Allreduce(td_cn.gradient[1], +, comm) ≈ fd_td_cn atol = 1e-4 rtol = 1e-4
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat_adjoint_ts(
+        heat; final_time=0.3, dt=0.1, terminal_gradient=q, prescribed_derivative=gd_td
+    )
+    PETSc.destroy!(heat)
+end
+
+@testset "TopOptPETScExt: multi-material, volume callbacks and adaptation" begin
+    comm = MPI.COMM_WORLD
+    p = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+    fill!(p.density, 0.5)
+    cb = PETScExt.petsc_tao_volume_constraints(
+        p; volume_fraction=0.5, constraints=[(cell -> cell[1] == 1, 0.5)]
+    )
+    vals = cb.constraints(copy(p.density))
+    jac = cb.constraint_jacobian(copy(p.density))
+    rank = MPI.Comm_rank(comm)
+    global_design_len = MPI.Allreduce(length(p.density), +, comm)
+    if rank == 0
+        @test length(vals) == 2
+        @test size(jac) == (2, global_design_len)
+        @test all(isfinite, jac.nzval)
+    else
+        @test isempty(vals)
+        @test size(jac, 1) == 0
+    end
+    mm = PETScExt.petsc_tao_dmda_multimaterial_optimize!(
+        p;
+        Es=[1.0e-3, 1.0, 2.0],
+        densities=[0.0, 0.6, 1.0],
+        volume_fraction=0.4,
+        max_iter=2,
+        penalty=3.0,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    )
+    @test size(mm.material_fractions, 1) == length(p.density)
+    @test size(mm.material_fractions, 2) == 3
+    @test all(x -> abs(x - 1) < 1e-12, sum(mm.material_fractions; dims=2))
+    @test all(isfinite, mm.design)
+    @test isfinite(mm.compliance)
+    @test_throws ArgumentError PETScExt.petsc_tao_dmda_multimaterial_optimize!(
+        p; Es=[1.0], max_iter=1
+    )
+
+    src = PETScDMPlexProblem(PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
+    fill!(src.density, 0.4)
+    src_forward = petsc_dmplex_forward(src; penalty=1.0)
+    adapted = PETScExt.petsc_dm_refine(src)
+    @test adapted !== nothing
+    transfer = PETScExt.petsc_dmplex_adapt_transfer(
+        src, adapted; density=src.density, field=src_forward.solution
+    )
+    @test length(transfer.density) > 0
+    @test all(x -> x ≈ 0.4, transfer.density)
+    @test !isempty(transfer.field)
+    @test all(isfinite, transfer.field)
+    @test_throws ArgumentError PETScExt.petsc_dmplex_adapt_transfer(
+        src, adapted; method=:bogus
+    )
+    PETSc.destroy!(adapted)
+
+    rebuilt = PETScExt.petsc_dmplex_rebuild_problem(
+        PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0);
+        comm,
+        transfer_from=src,
+        density=src.density,
+        field=src_forward.solution,
+    )
+    @test rebuilt.density ≈ src.density
+    @test !isempty(rebuilt.field)
+    PETSc.destroy!(rebuilt.problem)
+    PETSc.destroy!(p)
+    PETSc.destroy!(src)
+end

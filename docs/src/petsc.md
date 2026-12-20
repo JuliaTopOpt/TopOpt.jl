@@ -27,6 +27,7 @@ error condition is collected in the
 | DMPlex labels, refine/adapt/repartition, named HDF5 fields, VTK export | [DMPlex and I/O tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_dmplex_adapt_io.html) |
 | Star-forest root/leaf maps and tied/periodic DOF elimination | [PetscSF and constraints tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_sf_constraints.html) |
 | Distributed TAO drivers, nonlinear/structural TS, thermoelasticity, DMPlex migration, devices | [Advanced PETSc physics tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_advanced_physics.html) |
+| Loads/BCs, presets/options, stress, nonlinear elasticity, native TSAdjoint, multi-material, adaptive transfer | [Production PETSc workflows tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_advanced_workflows.html) |
 | Look up a keyword, return field, recipe, or error message | [API reference and recipes](petsc_reference.md) |
 
 ### Five-minute mental model
@@ -471,9 +472,10 @@ distributed_result = PETScExt.petsc_tao_minimize(
 )
 ```
 
-Constraint/Jacobian callbacks and Hessian callbacks are serial only in this
-prototype; distributed exact constraints should use the DMDA/DMPlex OC drivers or
-a future distributed constrained driver. Optional `hessian(x)` and
+Constraint callbacks return local constraint values and `constraint_jacobian`
+returns local rows with global design columns, so distributed constrained TAO
+works directly; the distributed TopOpt drivers also provide exact volume and
+regional constraints. Hessian callbacks remain serial. Optional `hessian(x)` and
 `hessian_vector!(y, v, x)` callbacks supply second-order information to
 algorithms such as `tao_type="ntr"`, and `monitor(x, objective, evaluations)` is
 called after every objective evaluation. `catol`/`crtol` set constraint
@@ -1318,6 +1320,101 @@ current PETSc device (`:host`, `:cuda`, `:hip`, `:sycl`) as a lightweight hook
 for selecting device-aware `vec_type`/`mat_type` options in PETSc-enabled
 environments.
 
+### Distributed loads, stress recovery, and field transfer
+
+`PETScDMDAProblem` and `PETScDMDAHeatProblem` accept `body_force` and
+`tractions`:
+
+```julia
+loaded = PETScExt.PETScDMDAProblem(
+    (20, 8), (1.0, 1.0), 1.0, 0.3;
+    fixed=(node, comp) -> node[1] == 1,
+    tractions=[(face=:right, value=(0.0, -1.0)), (face=:top, pressure=0.2)],
+    body_force=x -> (0.0, -0.1),
+)
+```
+
+Structural body forces scale with the SIMP stiffness factor; tractions and
+thermal sources do not. Structural traction values are vectors, and `pressure`
+applies `-p * normal`. Heat problems accept scalar volumetric `body_force` and
+scalar boundary `tractions` (heat flux). `PETScDMPlexProblem` accepts the same
+keywords using Ferrite faceset names (for example `"right"` or `"boundary"`)
+or a face predicate.
+
+`petsc_dmda_stress` and `petsc_dmplex_stress` recover local owned-cell average
+Cauchy stress, Voigt stress, von Mises stress, and cell centroids:
+
+```julia
+stress = PETScExt.petsc_dmda_stress(prob; penalty=3.0)
+stress.von_mises
+stress.stress[1]
+```
+
+`petsc_dmda_transfer_density`, `petsc_dmda_transfer_field`, and
+`petsc_dmda_transfer_fields` migrate local densities and nodal fields between
+DMDA grids by exact structured cell/node coordinates or nearest physical
+coordinates. For DMPlex, `petsc_dmplex_adapt_transfer` maps local density and
+nodal fields onto a raw adapted/refined/repartitioned DM, and
+`petsc_dmplex_rebuild_problem` builds a new `PETScDMPlexProblem` and transfers
+from an existing wrapper.
+
+### Solver presets, PETSc options, and prefixes
+
+`petsc_solver_preset(:cg_mg)` (or `:cg_jacobi`, `:cg_gamg`, `:gmres_ilu`,
+`:gmres_asm`, `:gmres_bjacobi`, `:preonly_lu`, ...) returns a `NamedTuple` for
+any `ksp_opts` keyword. `petsc_set_solver_preset!(solver, :cg_gamg)` reconfigures
+a cached TopOpt solver state. Global PETSc options can be managed with
+`petsc_set_option!`, `petsc_clear_option!`, and `petsc_load_options_file`;
+`petsc_options_prefix!` sets a prefix on a solver/problem/raw PETSc object, and
+`petsc_apply_options!` calls `SetFromOptions` on a cached solver or raw PETSc
+object.
+
+### Nonlinear elasticity with SNES and adjoint gradients
+
+`petsc_dmda_nonlinear_elasticity` solves distributed 2D/3D Q1 St. Venant-Kirchhoff
+elasticity with PETSc SNES and returns the local owned-cell compliance gradient
+computed with the consistent tangent adjoint:
+
+```julia
+nl = PETScExt.petsc_dmda_nonlinear_elasticity(
+    structural_problem;
+    density=structural_problem.density,
+    penalty=3.0,
+    snes_rtol=1e-9,
+)
+nl.compliance
+nl.gradient
+```
+
+### Native PETSc `TSAdjoint` sensitivities
+
+`petsc_dmda_transient_heat_adjoint_ts` computes the same terminal functional
+sensitivity as `petsc_dmda_transient_heat_adjoint` using PETSc's native
+`TSAdjoint` interface for backward Euler and Crank-Nicolson with static or
+time-dependent Dirichlet values. The manual adjoint also supports backward Euler
+with time-dependent prescribed functions and Crank-Nicolson with static values.
+
+### Multi-material optimization and exact volume callbacks
+
+`petsc_tao_dmda_multimaterial_optimize!` distributes `nmats - 1` stick-breaking
+logistic variables per local owned cell, maps material fractions to per-cell
+stiffness, and enforces exact mass constraints with TAO:
+
+```julia
+multi = PETScExt.petsc_tao_dmda_multimaterial_optimize!(
+    structural_problem;
+    Es=[1e-3, 1.0, 2.0],
+    densities=[0.0, 0.6, 1.0],
+    volume_fraction=0.4,
+)
+multi.material_fractions
+multi.physical_density
+```
+
+`petsc_tao_volume_constraints(prob; volume_fraction=0.5, constraints=())` returns
+reusable `constraints`, `constraint_jacobian`, and bounds suitable for
+`petsc_tao_minimize`.
+
 ## Lifecycle, errors, and troubleshooting
 
 | Symptom or condition | Behavior / fix |
@@ -1351,7 +1448,8 @@ Exported by `TopOptPETScExt`:
 - `petsc_field_split!`, `petsc_pc`, `petsc_set_pc!`, `PetscFieldSplitConfig`
 - `petsc_available_direct_solvers`, `petsc_direct_solver_available`
 - `petsc_snes_solve`
-- `petsc_tao_minimize`, `petsc_tao_dmda_optimize!`, `petsc_tao_dmplex_optimize!`
+- `petsc_tao_minimize`, `petsc_tao_dmda_optimize!`, `petsc_tao_dmplex_optimize!`,
+  `petsc_tao_volume_constraints`, `petsc_tao_dmda_multimaterial_optimize!`
 - `petsc_log_stage`, `petsc_log_view`
 - `petsc_sf_graph`, `petsc_sf_bcast!`, `petsc_sf_reduce!`,
   `petsc_tie_constraints`, `PetscSFHandle`
@@ -1359,10 +1457,18 @@ Exported by `TopOptPETScExt`:
   `petsc_dm_label_stratum`, `petsc_dm_adapt_label`, `petsc_dm_refine`,
   `petsc_dmplex_repartition`
 - `petsc_dmda_transient_heat`, `petsc_dmda_transient_heat_adjoint`,
+  `petsc_dmda_transient_heat_adjoint_ts`,
   `petsc_dmda_transient_heat_nonlinear`, `petsc_dmda_transient_elasticity`
+- `petsc_dmda_nonlinear_elasticity`, `petsc_dmda_stress`, `petsc_dmplex_stress`
 - `PETScDMDAThermoElasticProblem`, `petsc_dmda_thermoelastic_forward`
 - `petsc_dmplex_transfer_density`, `petsc_dmplex_transfer_field`,
-  `petsc_dmplex_transfer_fields`
+  `petsc_dmplex_transfer_fields`, `petsc_dmplex_adapt_transfer`,
+  `petsc_dmplex_rebuild_problem`
+- `petsc_dmda_transfer_density`, `petsc_dmda_transfer_field`,
+  `petsc_dmda_transfer_fields`
+- `petsc_solver_preset`, `petsc_set_solver_preset!`, `petsc_set_option!`,
+  `petsc_clear_option!`, `petsc_load_options_file`, `petsc_options_prefix!`,
+  `petsc_apply_options!`
 - `petsc_device_type`, `petsc_device_info`
 - `petsc_save_checkpoint`, `petsc_load_checkpoint`,
   `petsc_save_fields_hdf5`, `petsc_load_fields_hdf5`,
@@ -1389,31 +1495,34 @@ and extension points, see the end of that page as well.
 
 This extension is a proof of concept built incrementally:
 
-- Serial PETSc backends are single-rank and currently solve TopOpt's existing
-  linear elasticity/heat systems; `PETScSNESSolver` uses a linear SNES residual
-  while `petsc_snes_solve` accepts arbitrary nonlinear residual/Jacobian or
-  matrix-free callbacks. TopOpt continuum problem types remain linear.
-- DMDA supports linear elasticity and scalar heat on 2D/3D Q1 structured grids,
-  homogeneous structural fixed DOFs, homogeneous or nonzero heat-transfer
-  Dirichlet temperatures, point loads, multi-load weighted compliance, filters,
-  and OC with disjoint regional volume constraints. Surface tractions/body
-  forces and arbitrary multi-constraint or multi-material optimization are not
-  implemented on DMDA.
-- DMPlex supports linear Q1 continuum elasticity/heat, homogeneous structural
-  Dirichlet BCs, homogeneous or nonzero heat-transfer Dirichlet BCs, distributed
-  forward/gradient solves, structural `MultiLoad` and generic `load_matrix`
-  weighted compliance, a cell-graph filter, and OC with global and disjoint
-  regional volume constraints. Element setup is duplicated per rank.
+- Serial PETSc backends are single-rank and solve TopOpt's linear elasticity/heat
+  systems; `PETScSNESSolver` uses a linear SNES residual while
+  `petsc_snes_solve` accepts arbitrary nonlinear callbacks and
+  `petsc_dmda_nonlinear_elasticity` solves distributed finite-strain
+  St. Venant-Kirchhoff elasticity with an adjoint gradient. TopOpt continuum
+  problem types themselves remain linear.
+- DMDA supports linear and nonlinear Q1 elasticity, scalar heat, homogeneous
+  structural fixed DOFs, homogeneous or nonzero heat Dirichlet values, point
+  loads, body forces, surface tractions/pressure, multi-load compliance,
+  filters, exact volume/regional constraints, and multi-material optimization.
+- DMPlex supports linear Q1 elasticity/heat, explicit body forces and faceset or
+  predicate tractions, `MultiLoad`/`load_matrix` compliance, adaptive field
+  transfer/rebuild helpers, and OC/TAO with global and regional constraints.
+  Element setup is duplicated per rank.
 - TAO covers distributed constrained optimization with local constraint rows and
-  global design columns, plus distributed exact-constraint TopOpt drivers for
-  volume/regional constraints. Hessian callbacks remain serial; arbitrary
-  non-volume distributed constraints require user-supplied callbacks.
+  global design columns, distributed exact-constraint TopOpt drivers, and
+  multi-material compliance optimization. Hessian callbacks remain serial;
+  arbitrary non-volume distributed constraints require user-supplied callbacks.
 - Transient support includes linear/nonlinear heat (backward Euler and
   Crank-Nicolson), adaptive stepping, monitors, time-dependent Dirichlet values,
-  restart, backward-Euler/static-CN discrete adjoints, and first-order
-  structural elastodynamics. General coupled multiphysics transient TS and
-  Crank-Nicolson time-dependent-BC adjoints remain future work.
+  restart, manual backward-Euler/static-CN adjoints, native PETSc `TSAdjoint`
+  with static or time-dependent Dirichlet values for both backward Euler and
+  Crank-Nicolson, and first-order structural elastodynamics. Coupled
+  multiphysics transient TS remains future work.
 - Field-split wrappers cover cached KSP/PC state and monolithic DMDA
-  thermoelasticity; general arbitrary multiphysics assembly builders, automatic
-  TopOpt problem reconstruction after DMPlex adaptivity (field migration is
-  provided), and GPU/device-specific array adapters remain future milestones.
+  thermoelasticity; a general arbitrary multiphysics assembly builder remains a
+  future milestone. DMPlex adaptive transfer provides fields on raw DMs and
+  rebuild convenience wrappers, but automatic reconstruction of arbitrary
+  TopOpt problem metadata from a changed topology still requires a new problem
+  definition. GPU/device-specific array adapters remain hardware/build-dependent
+  future work.

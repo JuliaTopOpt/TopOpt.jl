@@ -244,6 +244,12 @@ Inspect and create DMLabels, refine/adapt/repartition DMPlex meshes, save and lo
 :::
 
 ::: {.tutorial-card}
+[**Production PETSc Workflows**](petsc_advanced_workflows.html)
+
+Solver presets and options files, distributed body forces and tractions, stress recovery, nonlinear elasticity, native TSAdjoint, multi-material optimization, and adaptive DMPlex migration.
+:::
+
+::: {.tutorial-card}
 [**Advanced PETSc Physics and Optimization**](petsc_advanced_physics.html)
 
 Distributed exact-constraint TAO for DMDA/DMPlex, nonlinear and structural transients, monolithic thermoelasticity with field splits, DMPlex field migration, and device capability queries.
