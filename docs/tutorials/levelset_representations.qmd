@@ -16,7 +16,7 @@ representations map design variables to element densities (`PseudoDensities`):
   variables directly, with optional domain masking.
 - `SignedDistanceDensityMap(problem; bandwidth)` — nodal signed-distance values
   are the design variables and are mapped differentiably to element area
-  fractions.
+  fractions through a smooth Heaviside.
 
 This tutorial walks through code examples for the canonical `ElasticityProblem`
 problem definition, plane stress/strain, both ways of defining the `LBeam`
@@ -280,7 +280,10 @@ println("GESO masked cells void: ", all(iszero, gres.topology[.!small_mask]))
 The faithful translation in `TopOpt.OpenLSTO` remains available for
 verification. The `TopOpt.LevelSet` shared-FEA drivers accept the canonical
 problem object while reusing OpenLSTO's level-set geometry and evolution
-primitives. The compliance driver also supports optional hole nucleation
+primitives. They return `LevelSetResult`; `LS.area_fractions(result)`
+re-discretizes the final contour and returns the sharp per-cell geometric area
+fractions, while `result.areas` records the total material-fraction history.
+The compliance driver also supports optional hole nucleation
 (`hole_nucleation=true`), which adds holes when the volume constraint is far
 from being met; the faithful [OpenLSTO tutorial](levelset.html) demonstrates
 that workflow in detail.
@@ -306,6 +309,11 @@ println(
     round(new_2d.objectives[end]; digits=4),
     ", OpenLSTO=",
     round(old_2d.objectives[end]; digits=4),
+)
+println("shared result type: ", typeof(new_2d))
+println(
+    "final per-cell geometric area fractions: ",
+    length(LS.area_fractions(new_2d)),
 )
 ```
 

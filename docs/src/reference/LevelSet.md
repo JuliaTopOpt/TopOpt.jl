@@ -77,6 +77,16 @@ same API with `StressPNormFun` as the objective. The faithful
 `compliance_minimization_3d`) remain available for the classical OpenLSTO
 boundary formulation.
 
+The shared 2D boundary drivers return a [`LevelSetResult`](@ref) containing
+the final level set, boundary discretization, problem, solver, sensitivity
+analysis, boundary conditions, and objective/area histories. Its `areas` field
+is the total material-fraction history; [`area_fractions(result)`](@ref)
+re-discretizes the final contour and returns the per-cell sharp geometric area
+fractions in level-set cell order (x-fastest). By contrast,
+`SignedDistanceDensityMap` evaluates a differentiable diffuse-interface map
+using quadrature of a smooth Heaviside with bandwidth `b`; it is the nodal
+optimization representation, not the sharp geometric output conversion.
+
 ```@meta
 CurrentModule = TopOpt.LevelSet
 ```
