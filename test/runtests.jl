@@ -112,6 +112,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_2")
         include("Algorithms/test_beso.jl")
         include("Algorithms/test_geso.jl")
         include("Algorithms/test_algorithms_audit.jl")
+        include("Algorithms/test_representation_algorithms.jl")
     end
     @safetestset "Integration" begin
         include("integration/test_end_to_end.jl")

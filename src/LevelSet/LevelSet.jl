@@ -51,8 +51,11 @@ export LevelSetAreaFractionsFun,
     to_level_set_cells,
     ersatz_compliance_minimization,
     level_set_compliance_minimization,
+    ersatz_stress_minimization,
+    level_set_stress_minimization,
     compliance_minimization,
     stress_minimization,
+    compliance_minimization_3d,
     LevelSetResult,
     LevelSetBoundaryConditions,
     area_fractions
@@ -62,6 +65,8 @@ include("area_fractions.jl")
 include("representation.jl")
 include("level_set_analysis.jl")
 include("level_set_drivers.jl")
+include("level_set_analysis_3d.jl")
+include("level_set_drivers_3d.jl")
 include("optimization.jl")
 
 end # module

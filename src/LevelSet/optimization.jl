@@ -1,5 +1,5 @@
-# Standard compliance optimization for arbitrary design representations on a
-# shared structural problem.
+# Standard optimization for design representations on a shared structural
+# problem.
 
 function _volume_shift(
     sd::AbstractVector, rep::AbstractDesignRepresentation, vol, target::Real, span::Real
@@ -32,10 +32,11 @@ function _linear_material_solver(problem::StiffnessTopOptProblem)
     return FEASolver(DirectSolver, problem; xmin=T(1e-3), penalty=LinearPenaltyFun{T}())
 end
 
-function _run_compliance_representation(
+function _run_representation_optimization(
     problem::StiffnessTopOptProblem,
     rep::AbstractDesignRepresentation,
-    solver;
+    solver,
+    objective_fn;
     x0,
     lower,
     upper,
@@ -43,11 +44,11 @@ function _run_compliance_representation(
     maxiter::Integer,
     stop_tol::Real,
     verbose::Bool,
+    label::AbstractString,
 )
     T = TopOptProblems.floattype(problem)
-    comp = ComplianceFun(solver)
     vol = VolumeFun(solver)
-    obj = x -> comp(rep(x))
+    obj = x -> objective_fn(rep(x))
     constr = x -> vol(rep(x)) - T(max_area)
 
     model = Nonconvex.Model(obj)
@@ -66,10 +67,11 @@ function _run_compliance_representation(
     )
     x_final = T.(result.minimizer)
     densities_final = rep(x_final)
-    final_obj = comp(densities_final)
+    final_obj = objective_fn(densities_final)
     final_vol = vol(densities_final)
     verbose && println(
-        "compliance optimization: obj=",
+        label,
+        ": obj=",
         final_obj,
         " volume=",
         final_vol,
@@ -87,6 +89,44 @@ function _run_compliance_representation(
         history=history,
         result=result,
     )
+end
+
+function _level_set_initial_design(
+    problem::StiffnessTopOptProblem,
+    rep::LevelSetRepresentation,
+    solver;
+    max_area::Real,
+    holes,
+    x0,
+    feasible_initial::Bool,
+)
+    rect_grid = _require_rect_grid(problem)
+    TopOptProblems.getdim(problem) == 2 || throw(
+        ArgumentError(
+            "level-set driver: only 2D problems are supported, got dimension $(TopOptProblems.getdim(problem)).",
+        ),
+    )
+    T = TopOptProblems.floattype(problem)
+    n = design_dimension(rep)
+    nelx, nely = rect_grid.nels
+    sd_init = if x0 === nothing
+        initial_signed_distance(nelx, nely, holes; sizes=rect_grid.sizes)
+    else
+        length(x0) == n || throw(
+            DimensionMismatch(
+                "level-set driver: x0 has length $(length(x0)), expected $n."
+            ),
+        )
+        T.(x0)
+    end
+    sd_init = clamp.(sd_init, -rep.phi_bound, rep.phi_bound)
+    if feasible_initial
+        vol = VolumeFun(solver)
+        span = T(maximum(rect_grid.sizes .* rect_grid.nels))
+        sd_init = sd_init .+ _volume_shift(sd_init, rep, vol, max_area, span)
+        sd_init = clamp.(sd_init, -rep.phi_bound, rep.phi_bound)
+    end
+    return sd_init, fill(-rep.phi_bound, n), fill(rep.phi_bound, n)
 end
 
 """
@@ -123,8 +163,19 @@ function ersatz_compliance_minimization(
         )
         clamp.(T.(x0), lower, upper)
     end
-    return _run_compliance_representation(
-        problem, rep, solver; x0=x_init, lower, upper, max_area, maxiter, stop_tol, verbose
+    return _run_representation_optimization(
+        problem,
+        rep,
+        solver,
+        ComplianceFun(solver);
+        x0=x_init,
+        lower,
+        upper,
+        max_area,
+        maxiter,
+        stop_tol,
+        verbose,
+        label="ersatz compliance",
     )
 end
 
@@ -153,38 +204,127 @@ function level_set_compliance_minimization(
     stop_tol::Real=1e-3,
     verbose::Bool=false,
 )
-    rect_grid = _require_rect_grid(problem)
-    TopOptProblems.getdim(problem) == 2 || throw(
-        ArgumentError(
-            "level_set_compliance_minimization: only 2D problems are supported, got dimension $(TopOptProblems.getdim(problem)).",
-        ),
-    )
-    T = TopOptProblems.floattype(problem)
+    _require_rect_grid(problem)
     rep = LevelSetRepresentation(problem; bandwidth, phi_bound)
+    solver = _linear_material_solver(problem)
+    x_init, lower, upper = _level_set_initial_design(
+        problem, rep, solver; max_area, holes, x0, feasible_initial
+    )
+    result = _run_representation_optimization(
+        problem,
+        rep,
+        solver,
+        ComplianceFun(solver);
+        x0=x_init,
+        lower,
+        upper,
+        max_area,
+        maxiter,
+        stop_tol,
+        verbose,
+        label="level-set compliance",
+    )
+    return (result..., area_fractions=to_level_set_cells(problem, result.densities.x))
+end
+
+"""
+    ersatz_stress_minimization(problem::StiffnessTopOptProblem;
+        max_area=0.4, p_norm=6.0, weight_exponent=1.0, area_threshold=0.0,
+        x0=nothing, maxiter=20, stop_tol=1e-3, verbose=false)
+
+Minimize the p-norm von Mises stress on `problem` using element densities as
+design variables (`DensityRepresentation`) and `StressPNormFun`/`VolumeFun`.
+"""
+function ersatz_stress_minimization(
+    problem::StiffnessTopOptProblem;
+    max_area::Real=0.4,
+    p_norm::Real=6.0,
+    weight_exponent::Real=1.0,
+    area_threshold::Real=0.0,
+    x0=nothing,
+    maxiter::Integer=20,
+    stop_tol::Real=1e-3,
+    verbose::Bool=false,
+)
+    T = TopOptProblems.floattype(problem)
+    rep = DensityRepresentation(problem)
     n = design_dimension(rep)
     solver = _linear_material_solver(problem)
-    vol = VolumeFun(solver)
-    nelx, nely = rect_grid.nels
-    sd_init = if x0 === nothing
-        initial_signed_distance(nelx, nely, holes; sizes=rect_grid.sizes)
+    lower = zeros(T, n)
+    upper = ones(T, n)
+    x_init = if x0 === nothing
+        fill(T(max_area), n)
     else
         length(x0) == n || throw(
             DimensionMismatch(
-                "level_set_compliance_minimization: x0 has length $(length(x0)), expected $n.",
+                "ersatz_stress_minimization: x0 has length $(length(x0)), expected $n.",
             ),
         )
-        T.(x0)
+        clamp.(T.(x0), lower, upper)
     end
-    sd_init = clamp.(sd_init, -rep.phi_bound, rep.phi_bound)
-    if feasible_initial
-        span = T(maximum(rect_grid.sizes .* rect_grid.nels))
-        sd_init = sd_init .+ _volume_shift(sd_init, rep, vol, max_area, span)
-        sd_init = clamp.(sd_init, -rep.phi_bound, rep.phi_bound)
-    end
-    lower = fill(-rep.phi_bound, n)
-    upper = fill(rep.phi_bound, n)
-    result = _run_compliance_representation(
-        problem, rep, solver; x0=sd_init, lower, upper, max_area, maxiter, stop_tol, verbose
+    spf = StressPNormFun(solver; p=p_norm, weight_exponent, area_threshold)
+    return _run_representation_optimization(
+        problem,
+        rep,
+        solver,
+        spf;
+        x0=x_init,
+        lower,
+        upper,
+        max_area,
+        maxiter,
+        stop_tol,
+        verbose,
+        label="ersatz stress",
+    )
+end
+
+"""
+    level_set_stress_minimization(problem::StiffnessTopOptProblem;
+        max_area=0.4, holes=(), bandwidth=nothing, x0=nothing,
+        feasible_initial=true, phi_bound=nothing, p_norm=6.0,
+        weight_exponent=1.0, area_threshold=0.0, maxiter=20, stop_tol=1e-3,
+        verbose=false)
+
+Minimize the p-norm von Mises stress on `problem` using the
+[`LevelSetRepresentation`](@ref) and `StressPNormFun`/`VolumeFun`. The problem
+must lie on a 2D `RectilinearGrid`.
+"""
+function level_set_stress_minimization(
+    problem::StiffnessTopOptProblem;
+    max_area::Real=0.4,
+    holes=(),
+    bandwidth=nothing,
+    x0=nothing,
+    feasible_initial::Bool=true,
+    phi_bound=nothing,
+    p_norm::Real=6.0,
+    weight_exponent::Real=1.0,
+    area_threshold::Real=0.0,
+    maxiter::Integer=20,
+    stop_tol::Real=1e-3,
+    verbose::Bool=false,
+)
+    _require_rect_grid(problem)
+    rep = LevelSetRepresentation(problem; bandwidth, phi_bound)
+    solver = _linear_material_solver(problem)
+    x_init, lower, upper = _level_set_initial_design(
+        problem, rep, solver; max_area, holes, x0, feasible_initial
+    )
+    spf = StressPNormFun(solver; p=p_norm, weight_exponent, area_threshold)
+    result = _run_representation_optimization(
+        problem,
+        rep,
+        solver,
+        spf;
+        x0=x_init,
+        lower,
+        upper,
+        max_area,
+        maxiter,
+        stop_tol,
+        verbose,
+        label="level-set stress",
     )
     return (result..., area_fractions=to_level_set_cells(problem, result.densities.x))
 end

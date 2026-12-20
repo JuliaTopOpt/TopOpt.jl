@@ -61,6 +61,19 @@ function read_reference_rows(path::AbstractString, ncols::Int)
     return rows
 end
 
+function cantilever3d_problem(; nelx=8, nely=4, nelz=4)
+    grid = RectilinearGrid((Int(nelx), Int(nely), Int(nelz)), (1.0, 1.0, 1.0))
+    loads = [((Float64(nelx), Float64(y), 0.0), (0.0, 0.0, -1.0)) for y in 0:nely]
+    return ElasticityProblem(
+        grid,
+        1.0,
+        0.3;
+        supports=[(x -> abs(x[1]) <= 1e-9, 1:3)],
+        loads=loads,
+        planestress=false,
+    )
+end
+
 @testset "LevelSet shared-FEA drivers" begin
     @testset "compliance reference and faithful translation comparison" begin
         reference = get(
@@ -140,6 +153,22 @@ end
             )
             @test maxdiff <= 1e-4 * max(scale, 1.0)
         end
+    end
+
+    @testset "3D shared-FEA compliance driver" begin
+        problem = cantilever3d_problem(; nelx=8, nely=4, nelz=4)
+        old = L.compliance_minimization_3d(;
+            nelx=8, nely=4, nelz=4, max_iterations=2, verbose=false
+        )
+        new = LS.compliance_minimization_3d(problem; max_iterations=2, verbose=false)
+        @test length(new.compliances) == 2
+        @test length(new.areas) == 2
+        @test new.level_set isa L.LevelSet3D
+        @test new.problem === problem
+        @test new.compliances[1] ≈ old.compliances[1] rtol = 1e-6
+        @test new.areas[1] ≈ old.areas[1] atol = 1e-8
+        @test new.compliances[end] ≈ old.compliances[end] rtol = 1e-3
+        @test new.areas[end] ≈ old.areas[end] atol = 1e-3
     end
 
     @testset "hole nucleation path" begin

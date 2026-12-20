@@ -293,4 +293,29 @@ end
         fd_sd = (obj(sd2) - obj(sd)) / h_sd
         @test g_sd[i] ≈ fd_sd rtol = 1e-4 atol = 1e-7
     end
+
+    @testset "stress minimization representation drivers" begin
+        problem = LBeam(
+            Float64;
+            length=12,
+            height=12,
+            upperslab=5,
+            lowerslab=5,
+            force=1.0,
+            planestress=true,
+            mesh=:rectangle,
+        )
+        rd = LS.ersatz_stress_minimization(problem; maxiter=3, verbose=false)
+        rl = LS.level_set_stress_minimization(
+            problem; holes=((9, 3, 1.5),), maxiter=3, verbose=false
+        )
+        @test rd.representation isa DensityRepresentation
+        @test rl.representation isa LS.LevelSetRepresentation
+        @test isfinite(rd.objective) && rd.objective > 0
+        @test isfinite(rl.objective) && rl.objective > 0
+        @test rd.volume <= 0.41
+        @test rl.volume <= 0.41
+        @test length(rd.history) >= 2
+        @test length(rl.area_fractions) == 12 * 12
+    end
 end

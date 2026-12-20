@@ -44,7 +44,14 @@ levelset_result = TopOpt.LevelSet.level_set_compliance_minimization(
 
 A full-rectangle L-beam problem with the excluded corner represented in
 `domain_mask` works with both representations; the conforming `LBeam` mesh
-works directly with the density representation.
+works directly with the density representation. Stress minimization is
+available through the corresponding `ersatz_stress_minimization` and
+`level_set_stress_minimization` drivers.
+
+The shared-FEA `compliance_minimization`, `stress_minimization`, and
+`compliance_minimization_3d` drivers accept the same canonical problem object
+and use the shared `FEASolver`/sensitivity analysis while keeping the faithful
+`TopOpt.OpenLSTO` translation unchanged.
 
 ```@meta
 CurrentModule = TopOpt.LevelSet
@@ -72,6 +79,8 @@ LevelSetAreaFractionsFun
 ```@docs
 ersatz_compliance_minimization
 level_set_compliance_minimization
+ersatz_stress_minimization
+level_set_stress_minimization
 ```
 
 ## Shared-FEA level-set drivers
@@ -79,6 +88,7 @@ level_set_compliance_minimization
 ```@docs
 compliance_minimization
 stress_minimization
+compliance_minimization_3d
 LevelSetResult
 LevelSetBoundaryConditions
 area_fractions

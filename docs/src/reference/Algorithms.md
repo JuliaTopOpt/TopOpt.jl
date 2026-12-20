@@ -6,6 +6,11 @@ This sub-module of `TopOpt` defines topology-optimization-specific algorithms
 [`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl), which
 `TopOpt` re-exports. See the [Tutorials](../tutorials/index.md) for usage.
 
+Both `BESO` and `GESO` accept an optional `representation` keyword
+(defaulting to `DensityRepresentation(problem)`) and respect excluded cells
+from `getdomainmask(problem)`. They operate on element-density design
+variables; use the standard optimizer stack for nodal level-set variables.
+
 ```@meta
 CurrentModule = TopOpt.Algorithms
 ```
