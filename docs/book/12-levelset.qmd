@@ -1232,6 +1232,125 @@ bandwidth, $H_b'$ is smooth and positive everywhere, so the map
 $\boldsymbol{\phi}\mapsto\alpha$ is differentiable everywhere, including at
 topological changes where two zero contours merge or split.
 
+### Why the bandwidth and smooth Heaviside are necessary
+
+The sharp geometric area fraction is
+
+$$
+\alpha_e^{(0)}
+= \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx,
+\qquad
+H(t)=\mathbf{1}_{t>0}.
+$$
+
+As a function of a nodal design vector $\phi_a$, this map is discontinuous:
+if a single nodal value crosses zero, the area fraction can jump. Its
+derivative is zero almost everywhere and a Dirac distribution on the zero
+contour,
+
+$$
+\frac{d}{dt}H(t)=\delta(t).
+$$
+
+A fixed finite-element grid cannot represent that distribution as a nodal
+derivative, and an optimizer using nodal variables would see zero gradient for
+almost every node between topology events. Even at a topology event, the
+gradient is infinite or undefined. The boundary method avoids this difficulty
+because it does not differentiate a discontinuous density map with respect to
+nodal variables: it computes the boundary shape derivative directly and moves
+boundary points. The parameterized method instead makes the geometry-to-density
+map differentiable in a finite-dimensional space.
+
+The smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ has three properties that
+are needed simultaneously:
+
+1. **Consistency with the sharp geometry.** For every $t\ne0$,
+   $H_b(t)\to H(t)$ as $b\to0^+$. It satisfies $H_b(0)=\tfrac12$ and maps solid
+   far from the interface to $1$ and void far from the interface to $0$.
+2. **A finite, nonvanishing derivative across the interface.** Differentiating
+   gives
+   $$
+   H_b'(t)=\frac{1}{2b}\operatorname{sech}^2(t/b)>0.
+   $$
+   Every nodal value whose support intersects the transition band receives a
+   nonzero sensitivity, and the chain rule through the quadrature map is
+   well-defined everywhere, including when contours merge or split.
+3. **A controlled regularization scale.** The transition occurs over a physical
+   distance of order $b$ in the argument $t$, and
+   $\int_{-\infty}^{\infty}H_b'(t)\,dt=1$. Hence $H_b'$ behaves like a smooth
+   approximation of $\delta$ of width $O(b)$. In the variational limit it
+   turns the chain-rule gradient into the boundary shape derivative derived
+   above.
+
+The keyword `bandwidth` is $b$. Its default in `LevelSetAreaFractionsFun` is
+half the smallest cell size,
+
+$$
+b = \frac12\min(\Delta x,\Delta y),
+$$
+
+which places roughly a few quadrature samples across the transition of $H_b$
+while keeping the diffuse interface narrower than a few cells. The bandwidth
+is a physical length, not a dimensionless smoothing parameter. It controls:
+
+- **Differentiability and active sensitivity band.** Outside the interface band,
+  $H_b'$ decays exponentially like $e^{-2|t|/b}$. Nodes whose nodal support is
+  farther than a few $b$ from the zero contour have essentially zero gradient.
+  A larger $b$ widens the band in which nodal variables can respond and makes
+  topology changes easier; a smaller $b$ localizes the response to the
+  immediate contour.
+- **Resolution of the diffuse interface.** If $b$ is much smaller than the cell
+  size $h$, the transition lies between quadrature points and the fixed-grid
+  quadrature can miss it, producing weak or noisy gradients and effectively
+  approximating the non-differentiable sharp map. A practical rule is
+  $b\gtrsim h$, with the default $b=h/2$ balancing resolution and locality.
+- **Sharpness versus grey transition material.** If $b$ is much larger than
+  $h$, the analysis contains a broad band of intermediate area fractions. That
+  is legitimate ersatz material, but it smears the interface and limits how
+  sharply the optimizer can resolve features. In the smooth, resolved regime
+  the integrated area-fraction error is $O(b^2)$ by the odd-kernel cancellation
+  above, but the interface itself remains diffuse over width $O(b)$.
+- **Scale of the signed-distance variables.** Only the ratio $\phi/b$ enters
+  $H_b$. If the nodal field is rescaled without changing $b$, the represented
+  geometry changes. Conversely, keeping a fixed signed-distance field and
+  increasing $b$ widens the interface. The default signed-distance box
+  `phi_bound = 4b` covers four transition widths on either side and keeps the
+  optimizer's box bounds outside the active band.
+
+The parameterized formulation needs no separate distance maintenance because
+$b$ supplies the length scale that a signed-distance function would otherwise
+provide. The field $\phi$ is free to evolve away from $|\nabla\phi|=1$; the
+profile of $\alpha_e$ is determined by $\phi/b$, not by a reinitialized signed
+distance.
+
+It is useful to distinguish this smooth Heaviside from the density-based
+projection called `HeavisideProjectionFun`. In SIMP density optimization, a
+filtered density is passed through an additional one-sided projection such as
+
+$$
+H_\beta(\rho)=1-e^{-\beta\rho}+\rho e^{-\beta}
+$$
+
+to push intermediate densities toward $0$ and $1$; that projection is a
+**post-filtering** operation on a density variable and aims to reduce grey
+material. In the level-set map, $H_b$ is not an optional post-filter applied
+after the physics model: it is the **forward constitutive map** from the nodal
+signed-distance geometry to element area fractions, and the stiffness,
+volume, and stress functions all consume those area fractions. The diffuse
+band is therefore an intrinsic regularization of the geometric map; reducing it
+to the sharp boundary is the limit $b\to0$. Parameterized level-set methods
+and diffuse-interface formulations use this kind of smooth projection for
+differentiability and controlled interface width [@WangWang2006;
+@vanDijk2013; @SigmundMaute2013].
+
+The sharp boundary method does not use $H_b$ or a bandwidth because it computes
+$\alpha_e^{(0)}$ geometrically from the zero contour and carries sensitivity
+on boundary points; its sharpness is maintained by explicit geometric
+discretization, transport, reinitialization, and hole nucleation. Thus
+"bandwidth" and "Heaviside projection" are specifically the regularization
+that makes the nodal parameterization differentiable on a fixed grid, not
+additional requirements of the level-set method itself.
+
 ### Derivatives of the map
 
 Differentiate $\alpha_e$ with respect to the nodal value $\phi_{e,a}$. The
