@@ -2,29 +2,38 @@
 title: "Sensitivities"
 ---
 
-## 5. Sensitivities: how the optimizer sees the physics
+Gradient-based optimizers need the derivative of the objective with respect to every design variable. For a mesh with \(n\) elements, a naive finite difference costs \(n\) finite element solves per iteration, which is unaffordable. This chapter shows that compliance sensitivities cost one solve, because of the *adjoint* idea.
 
-Gradient-based optimizers (such as MMA) need the derivative of the objective
-with respect to every design variable. For compliance there is a
-closed-form expression. Writing \(c = u^{\mathsf T} K u\) and differentiating
-the equilibrium \(Ku = f\) gives
+## The derivative of compliance
+
+Write the compliance as \(c = u^{\mathsf T} K u\), using \(f = Ku\). Differentiate with respect to the element density \(\rho_e\). Only the element stiffness \(E_e K_e^{0}\) depends on \(\rho_e\), so
 
 $$
 \frac{\partial c}{\partial \rho_e}
   = -\,p\,(1 - x_{\min})\,\rho_e^{\,p-1}\; u_e^{\mathsf T} K_e^{0}\, u_e ,
 $$
 
-where \(u_e\) is the part of the displacement that belongs to element \(e\), and \(K_e^{0}\) is the full-material element stiffness from Section 2 (it already contains \(E_0\)).
+where \(u_e\) is the part of the displacement belonging to element \(e\), and \(K_e^{0}\) is the full-material element stiffness from Chapter 2.
 
-Three things follow:
+The derivation uses the equilibrium \(Ku = f\) to eliminate the change in \(u\). That is the adjoint trick: the implicit dependence of \(u\) on \(\rho\) drops out, so no extra solve is needed.
 
-- The sign is negative. Adding material to an element that carries strain
-  energy always reduces compliance.
-- The expression uses only \(u\), which is already computed. The derivative
-  for all \(n\) elements costs about as much as one more pass over the
-  stiffness matrix, not \(n\) extra solves. This is the **adjoint** idea.
-- Elements with large strain energy \(u_e^{\mathsf T}K_e^{0}u_e\) have the
-  largest sensitivity, which is why the optimizer adds material there first.
+## What the formula says
 
-In TopOpt.jl these derivatives are computed by `ComplianceFun` and by the
-filter-chain rules, so you normally do not write them by hand.
+- **The sign is negative.** An element with strain energy \(u_e^{\mathsf T}K_e^{0}u_e > 0\) lowers the compliance when it gains material. The optimizer adds material where the energy is high.
+- **The cost is one pass.** The displacement \(u\) is already computed for the objective. The derivatives for all elements follow from \(u\) and the element matrices, which is about as expensive as one matrix-vector product.
+- **The gradient is cheap, so the optimizer can use many variables.** This is why gradient methods work on meshes with tens of thousands of elements.
+
+## Through the filter
+
+When a filter or projection sits between the design and the physics, the chain rule applies. The sensitivity with respect to \(\rho\) is the sensitivity with respect to \(\hat\rho\) multiplied by the derivative of the filter and projection. TopOpt.jl applies these rules automatically, so you normally do not write them by hand. The automatic differentiation is described in the TopOpt.jl documentation.
+
+## In TopOpt.jl
+
+`ComplianceFun(solver)` returns the compliance and its gradient. Filters implement their own chain rules, so `comp(filter(PseudoDensities(x)))` is differentiated end to end.
+
+::: {.callout-tip}
+## Key points
+- Compliance sensitivity: \(\partial c/\partial\rho_e = -p(1-x_{\min})\rho_e^{p-1}u_e^{\mathsf T}K_e^{0}u_e\).
+- One finite element solve gives the gradient for all elements (the adjoint method).
+- The sign tells the optimizer where material helps.
+:::

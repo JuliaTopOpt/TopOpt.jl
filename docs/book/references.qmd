@@ -3,16 +3,9 @@ title: "References"
 bibliography: ../biblio/ref.bib
 ---
 
-The references are listed in the bibliography. The following are cited in the
-chapters:
+The chapters cite the following works. The full bibliography is in `docs/biblio/ref.bib`.
 
-- Bendsøe, M. P., and Sigmund, O. (2003). *Topology Optimization: Theory,
-  Methods and Applications*. Springer. [@BendsoeSigmund2003]
-- Bendsøe, M. P., and Sigmund, O. (1999). Material interpolation schemes in
-  topology optimization. [@BendsoeSigmund1999]
-- Sigmund, O. (2007). Morphology-based black and white filters for topology
-  optimization. *Structural and Multidisciplinary Optimization* 33, 401–424.
-  (Not in the bibliography file yet.)
-- Sivapuram, R., and Picelli, R. (2018). Topology optimization of binary
-  structures using integer linear programming. *Finite Elements in Analysis
-  and Design*. DOI 10.1016/j.finel.2017.10.006. (Not in the bibliography file yet.)
+- Bendsøe, M. P., and Sigmund, O. (2003). *Topology Optimization: Theory, Methods and Applications*. Springer. [@BendsoeSigmund2003]
+- Bendsøe, M. P., and Sigmund, O. (1999). Material interpolation schemes in topology optimization. *Archive of Applied Mechanics* 69, 635–654. [@BendsoeSigmund1999]
+- Sigmund, O. (2007). Morphology-based black and white filters for topology optimization. *Structural and Multidisciplinary Optimization* 33, 401–424. [@Sigmund2007]
+- Sivapuram, R., and Picelli, R. (2018). Topology optimization of binary structures using integer linear programming. *Finite Elements in Analysis and Design* 139, 49–61. [@SivapuramPicelli2018]

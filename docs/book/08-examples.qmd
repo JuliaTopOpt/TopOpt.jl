@@ -1,0 +1,31 @@
+---
+title: "Examples in the Software"
+---
+
+Each chapter of this book has a tutorial that runs the idea in code. The table gives the chapter, the concept, and the tutorial that demonstrates it. The tutorials are executable, so you can change a parameter and see the result.
+
+| Chapter | Concept | Tutorial |
+|---|---|---|
+| 1 | Minimum compliance with a volume limit | [SIMP](../tutorials/simp.html), [Volume minimization](../tutorials/volume_minimization.html) |
+| 2 | Penalty families and their curves | [Comparing penalty functions](../tutorials/penalties.html) |
+| 3 | Density filter and projection | [Projected density filter](../tutorials/projected_filter.html) |
+| 4 | Sensitivities and the adjoint | [SIMP](../tutorials/simp.html) |
+| 5 | Gradient-based, evolutionary and binary optimizers | [SIMP](../tutorials/simp.html), [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
+| 6 | Sequential binary linearization | [TOBS](../tutorials/tobs.html) |
+| 7 | Checking a result | [Projected density filter](../tutorials/projected_filter.html) |
+
+## A complete loop in code
+
+The pieces from Chapters 1 to 5 map onto one short script. Each line corresponds to a box in the flow diagram of Chapter 1.
+
+```julia
+problem = PointLoadCantilever((160, 80), (1.0, 1.0), 1.0, 0.3, 1.0)  # mesh and load
+solver  = FEASolver(DirectSolver, problem; xmin=0.001)             # K(ρ) u = f
+filter  = DensityFilterFun(solver; rmin=6.0)                         # ρ → ρ̃
+comp    = ComplianceFun(solver)                                      # c = fᵀu
+vol     = VolumeFun(solver)                                          # volume
+obj(x)  = comp(filter(PseudoDensities(x)))
+con(x)  = vol(filter(PseudoDensities(x))) - 0.5                      # volume ≤ 0.5
+```
+
+The [SIMP tutorial](../tutorials/simp.html) shows the full optimization call with options and visualization.

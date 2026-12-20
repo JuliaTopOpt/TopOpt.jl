@@ -226,6 +226,26 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
+  # Render the theory book (Quarto book project in docs/book)
+  book:
+    name: "book: Render book"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: '1.10.18'  # pinned (same reason as the docs-build job)
+      - name: Render book
+        working-directory: docs/book
+        run: quarto render --to html 2>&1 | tee render-book.log
+      - name: Upload rendered book
+        uses: actions/upload-artifact@v4
+        with:
+          name: book
+          path: docs/book/_book/
+          retention-days: 1
+
   # Build main docs site (parallel to tutorials, doesn't wait for them)
   docs-build:
     name: "docs: Build main docs"
@@ -265,8 +285,8 @@ jobs:
   # so a partial site is never deployed.
   assemble-site:
     name: "assemble: Final site"
-    needs: [tutorials, docs-build]
-    if: ${{ !cancelled() && needs.docs-build.result == 'success' && needs.tutorials.result == 'success' }}
+    needs: [tutorials, docs-build, book]
+    if: ${{ !cancelled() && needs.docs-build.result == 'success' && needs.tutorials.result == 'success' && needs.book.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -280,6 +300,11 @@ jobs:
         with:
           pattern: tutorial-*
           path: docs/tutorials/artifacts
+      - name: Download rendered book
+        uses: actions/download-artifact@v4
+        with:
+          name: book
+          path: docs/build/book
       - name: Copy tutorials into docs build
         run: |
           mkdir -p docs/build/tutorials

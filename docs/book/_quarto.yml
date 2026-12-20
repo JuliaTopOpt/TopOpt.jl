@@ -12,8 +12,9 @@ book:
     - 03-filters.qmd
     - 04-sensitivities.qmd
     - 05-optimizers.qmd
-    - 06-reading.qmd
-    - examples.qmd
+    - 06-tobs.qmd
+    - 07-reading.qmd
+    - 08-examples.qmd
     - references.qmd
 
 bibliography: ../biblio/ref.bib

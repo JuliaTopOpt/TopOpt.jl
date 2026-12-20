@@ -13,10 +13,8 @@ idea into code.
 
 ## How to read it
 
-- **Chapters 1 to 6** build the theory: the problem, material interpolation,
-  filters, sensitivities, optimizers, and how to read a result. Read them in
-  order. You need derivatives and the matrix equation \(Ku=f\).
-- **Chapter 7** maps each concept to the tutorial that uses it.
+- **Chapters 1 to 7** build the theory: the problem, material interpolation, filters, sensitivities, optimizers, binary optimization with TOBS, and how to read a result. Read them in order. You need derivatives and the matrix equation \(Ku=f\).
+- **Chapter 8** maps each concept to the tutorial that uses it.
 - The tutorials are the executable examples. They live in the
   [TopOpt.jl tutorial site](../tutorials/index.html).
 

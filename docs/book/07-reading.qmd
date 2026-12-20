@@ -1,0 +1,26 @@
+---
+title: "Reading a Result"
+---
+
+An optimizer always returns a design, but a design is not automatically a good one. This chapter lists the checks to make before trusting a result, and where the common failures come from.
+
+## Four checks
+
+1. **Is it nearly binary?** Grey elements mean the projection is too weak or the penalty too small. Increase the projection steepness \(\beta\) or the penalty exponent \(p\), and re-run.
+2. **Does the detail change with the mesh?** If the result depends on the mesh size, the filter radius is too small in element units. Refine the mesh and check that the same features appear.
+3. **Did the constraint end on its bound?** A volume fraction well below the limit means the optimizer stopped early, or the objective prefers less material. Check the convergence history.
+4. **Does the result depend on the starting design?** Topology optimization has many local optima. Repeat with a second starting design, or use continuation, before accepting a single run.
+
+## Reading the numbers
+
+The compliance is only meaningful relative to the same problem. Compare designs at the same mesh, load, support and volume. A compliance of 42 and a compliance of 417 may describe the same structure on different meshes or with different units.
+
+## Further reading
+
+For the standard textbook treatment of SIMP, filters and projections, see Bendsøe and Sigmund (2003) [@BendsoeSigmund2003]. For the interpolation schemes and their history, see Bendsøe and Sigmund (1999) [@BendsoeSigmund1999]. The projection is from Sigmund (2007) [@Sigmund2007].
+
+::: {.callout-tip}
+## Key points
+- Check binary-ness, mesh dependence, constraint activity and starting-design sensitivity.
+- Compare compliances only for the same problem setup.
+:::

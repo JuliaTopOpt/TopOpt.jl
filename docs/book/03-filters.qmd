@@ -1,16 +1,18 @@
 ---
-title: "Filters and projections"
+title: "Filters and Projections"
 ---
 
-## 4. Filters: stopping checkerboards
+A design that minimizes compliance with no further rules is not necessarily a good engineering design. Two problems appear in practice, and filters are the standard remedy.
 
-Without extra care, the optimizer can produce **checkerboards**: alternating
-solid and void elements that look like a mesh artifact, and designs whose
-detail depends on mesh size. Both problems come from the optimizer exploiting
-the discretization.
+## Checkerboards and mesh dependence
 
-A **density filter** replaces each element's density by a weighted average of
-its neighbours within a radius \(r_{\min}\):
+Left alone, the optimizer can produce **checkerboards**: alternating solid and void elements. A checkerboard has a surprisingly low compliance in the finite element model, but it is a numerical artifact that would not survive a finer mesh. The same cause produces **mesh dependence**: the optimal detail becomes finer as the mesh is refined, so the result never converges.
+
+Both problems come from the optimizer exploiting the discretization. The cure is to forbid features smaller than a chosen length scale.
+
+## The density filter
+
+The **density filter** replaces each element's density by a weighted average of its neighbours within a radius \(r_{\min}\):
 
 $$
 \tilde\rho_i = \frac{\sum_j w_{ij}\,\rho_j}{\sum_j w_{ij}},
@@ -18,32 +20,38 @@ $$
 w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr).
 $$
 
-The filter forces a minimum length scale. A single isolated element is
-averaged with its neighbours and no longer looks like a free choice, so the
-optimizer cannot place one-element features.
+An isolated element is averaged with its neighbours, so a one-element feature cannot be chosen freely. The filter enforces a minimum length scale of roughly \(r_{\min}\). The stiffness and the volume are then computed from the filtered field \(\tilde\rho\), not from the raw design \(\rho\).
 
-In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The
-physical density \(\tilde\rho\), not the raw design \(\rho\), enters the
-stiffness and volume. That is what the code `comp(filter(PseudoDensities(x)))`
-expresses.
+In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The objective then reads `comp(filter(PseudoDensities(x)))`, which applies the filter before the physics.
 
-A **projection** then pushes filtered densities toward 0 or 1. The Heaviside
-projection with steepness \(\beta\) and threshold \(\eta\) is
+## The projection
+
+A density filter alone leaves a wide band of intermediate, grey densities. To obtain nearly black-and-white designs, a **projection** pushes filtered densities toward 0 or 1. The Heaviside projection with steepness \(\beta\) and threshold \(\eta\) is
 
 $$
 \hat\rho = \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(\tilde\rho - \eta)\bigr)}
                {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
 $$
 
-Large \(\beta\) gives crisp black-and-white designs. Increasing \(\beta\)
-during the optimization (continuation) avoids getting stuck early.
-`ProjectedDensityFilterFun` combines the two steps; see the
-[projected filter tutorial](../tutorials/projected_filter.html).
+Large \(\beta\) gives crisp designs. Starting with a small \(\beta\) and increasing it during the optimization (called *continuation*) avoids locking into a poor design early. The projection is standard practice in the literature [@Sigmund2007; @BendsoeSigmund2003].
 
 ```{mermaid}
 flowchart LR
     R["Design ρ"] --> F["Density filter<br/>ρ̃ = weighted average<br/>over radius r_min"]
-    F --> P["Projection<br/>ρ̂ pushes toward 0 or 1"]
-    P --> S["SIMP penalty and<br/>interpolation<br/>E(ρ̂)"]
+    F --> P["Projection<br/>ρ̂ pushed toward 0 or 1"]
+    P --> S["SIMP penalty and<br/>interpolation E(ρ̂)"]
     S --> K["Stiffness K"]
 ```
+
+In TopOpt.jl, `ProjectedDensityFilterFun(solver; rmin, projection=...)` combines the filter and projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues \(\beta\) during an optimization.
+
+## Choosing the radius
+
+The radius \(r_{\min}\) sets the smallest feature, measured in element sizes. A radius of about 3 to 6 elements is common on meshes of a few thousand elements. Too small a radius leaves checkerboards; too large a radius blurs the design. The radius is given in element sizes, so when the mesh is refined the radius must grow in proportion to keep the same physical length scale.
+
+::: {.callout-tip}
+## Key points
+- The density filter gives a minimum length scale and removes checkerboards.
+- The projection gives near-binary designs; increase \(\beta\) gradually.
+- Compute the stiffness and volume from the filtered, projected field.
+:::

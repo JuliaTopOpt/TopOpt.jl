@@ -2,7 +2,7 @@
 
 julia_version = "1.12.6"
 manifest_format = "2.0"
-project_hash = "082a749a64e6c3d351bec4f7c55443c80ede5fc4"
+project_hash = "5269870cf403e087b3bc33822f889e2080416004"
 
 [[deps.ADNLPModels]]
 deps = ["ADTypes", "ForwardDiff", "LinearAlgebra", "NLPModels", "Requires", "ReverseDiff", "SparseArrays", "SparseConnectivityTracer", "SparseMatrixColorings"]
@@ -1680,9 +1680,9 @@ version = "0.4.0"
 
 [[deps.NonconvexTOBS]]
 deps = ["HiGHS", "JuMP", "NonconvexCore", "Parameters", "Reexport", "SparseArrays"]
-git-tree-sha1 = "437c6f0686e90aa66b7baa5d6c372b8d9bfb93b5"
+git-tree-sha1 = "376bd6dbaed9bfd9cc9f68d4a80517f11ecfcca1"
 uuid = "6c0b5230-d4c9-466e-bfd4-b31e6272ab65"
-version = "0.3.0"
+version = "0.4.0"
 
 [[deps.Observables]]
 git-tree-sha1 = "7438a59546cf62428fc9d1bc94729146d37a7225"

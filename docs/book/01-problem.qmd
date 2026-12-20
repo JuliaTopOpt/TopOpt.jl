@@ -1,22 +1,17 @@
 ---
-title: "The question and the standard problem"
+title: "The Question and the Standard Problem"
 ---
 
-## 1. The question
+Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, we want the arrangement that makes the structure as stiff as possible. The answer is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
 
-Topology optimization asks: **where should material go** inside a fixed
-region so that a structure carries its loads as stiffly as possible for a
-given amount of material?
+## Four ingredients
 
-Every method on this site answers that question with the same four ingredients:
+Every method in this book answers the question with the same four ingredients:
 
-1. a **design** — numbers \(\rho_e\) that say how much material each element
-   \(e\) of a mesh contains;
-2. a **physics model** — a finite element solve that turns the design into a
-   displacement field \(u\);
-3. an **objective** and **constraints** computed from \(u\) and \(\rho\);
-4. an **optimizer** that changes \(\rho\) to improve the objective while
-   respecting the constraints.
+1. a **design**: one number \(\rho_e\) for each element \(e\) of a mesh, saying how much material the element contains;
+2. a **physics model**: a finite element solve that turns the design into a displacement field \(u\);
+3. an **objective** and **constraints**, computed from \(u\) and the design;
+4. an **optimizer** that changes the design to improve the objective while respecting the constraints.
 
 ```{mermaid}
 flowchart LR
@@ -28,12 +23,11 @@ flowchart LR
     F -->|"update ρ"| A
 ```
 
-The loop repeats until the design stops changing. The rest of this page
-explains each box.
+The loop repeats until the design stops changing. The later chapters explain each box: the penalty and filter in Chapters 2 and 3, the sensitivities in Chapter 4, and the optimizers in Chapters 5 and 6.
 
-## 2. The standard problem: minimum compliance
+## The standard problem: minimum compliance
 
-The most common problem is **minimum compliance** with a volume limit:
+The most common formulation is minimum compliance with a volume limit:
 
 $$
 \begin{aligned}
@@ -44,13 +38,18 @@ $$
 \end{aligned}
 $$
 
-- \(f\) is the load vector, and \(u\) is the displacement it causes.
-- \(c = f^{\mathsf T}u\) is the **compliance**: the work done by the load.
-  A stiffer structure deforms less, so it has lower compliance. Minimizing
-  \(c\) therefore means maximizing stiffness.
-- \(v_e\) is the volume of element \(e\), and \(V^\ast\) is the allowed
-  volume fraction times the total volume.
+- \(f\) is the load vector and \(u\) is the displacement it causes. The equation \(K u = f\) is equilibrium: the stiffness \(K\) relates forces to displacements.
+- \(c = f^{\mathsf T}u\) is the **compliance**, the work done by the loads. A stiffer structure deforms less, so it has lower compliance. Minimizing \(c\) maximizes stiffness.
+- \(v_e\) is the volume of element \(e\), and \(V^\ast\) is the allowed volume fraction times the total volume.
 
-In TopOpt.jl the compliance is `ComplianceFun(solver)`, and the volume is
-`VolumeFun(solver)`. The solver, which does the finite element work, is
-`FEASolver`. See the [SIMP tutorial](../tutorials/simp.html) for this problem in code.
+Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 4 shows.
+
+## Where the code lives
+
+In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume is `VolumeFun(solver)`. The solver, which performs the finite element work, is `FEASolver`. The tutorial [SIMP](../tutorials/simp.html) solves this problem in code, in 3D.
+
+::: {.callout-tip}
+## Key points
+- Topology optimization chooses a material layout, not only sizes or shapes.
+- Minimum compliance: minimize \(f^{\mathsf T}u\) subject to \(K(\rho)u=f\) and a volume limit.
+:::
