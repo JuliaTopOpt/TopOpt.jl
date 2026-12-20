@@ -1,6 +1,8 @@
 module TopOptPETScExt
 
 using TopOpt
+import TopOpt: ChainRulesCore
+using TopOpt.ChainRulesCore: NoTangent, ZeroTangent, Tangent
 using TopOpt: PseudoDensities, Ferrite
 using TopOpt.FEA
 using TopOpt.FEA:
@@ -36,14 +38,21 @@ include("advanced_features.jl")
 include("tao_topopt.jl")
 include("dmplex_transfer_device.jl")
 include("thermoelastic.jl")
+include("thermoelastic_sensitivity.jl")
+include("thermoelastic_transient.jl")
 include("nonlinear_snes.jl")
 include("dmplex_features.jl")
 include("petsc_utilities.jl")
 include("stress_recovery.jl")
+include("stress_constraints.jl")
+include("dmplex_transient.jl")
 include("multimaterial.jl")
 include("nonlinear_elasticity.jl")
+include("nonlinear_function.jl")
 include("ts_adjoint.jl")
+include("ts_events.jl")
 include("adaptive_transfer.jl")
+include("geometry_utilities.jl")
 
 export PETScSolver,
     PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes
@@ -53,6 +62,10 @@ export petsc_dmplex_transfer_density,
 export petsc_dmda_transfer_density, petsc_dmda_transfer_field, petsc_dmda_transfer_fields
 export petsc_solver_preset,
     petsc_set_solver_preset!,
+    petsc_has_package,
+    petsc_build_capabilities,
+    petsc_random_samples,
+    petsc_random_field,
     petsc_set_option!,
     petsc_clear_option!,
     petsc_load_options_file,
@@ -83,14 +96,31 @@ export petsc_dm_labels,
 export petsc_save_fields_hdf5,
     petsc_load_fields_hdf5, petsc_save_trajectory, petsc_load_trajectory
 export petsc_tao_minimize, petsc_tao_dmda_optimize!, petsc_tao_dmplex_optimize!
-export petsc_dmda_stress, petsc_dmplex_stress
+export petsc_dmda_stress,
+    petsc_dmplex_stress,
+    petsc_stress_constraint,
+    petsc_dmda_stress_constraint,
+    petsc_dmplex_stress_constraint
 export petsc_tao_volume_constraints, petsc_tao_dmda_multimaterial_optimize!
-export petsc_dmda_nonlinear_elasticity
+export petsc_dmda_nonlinear_elasticity, PETScNonlinearComplianceFun
 export petsc_dmda_transient_heat_adjoint_ts
-export petsc_dmplex_adapt_transfer, petsc_dmplex_rebuild_problem
-export PETScDMDAThermoElasticProblem, petsc_dmda_thermoelastic_forward
+export petsc_ts_set_events!, petsc_ts_clear_events!
+export petsc_dmplex_adapt_transfer,
+    petsc_dmplex_rebuild_problem,
+    petsc_dmda_interpolate_field,
+    petsc_dmplex_interpolate_field,
+    petsc_dmplex_mark_indicator,
+    petsc_dmplex_label_faceset,
+    petsc_dmplex_faceset_nodes
+export PETScDMDAThermoElasticProblem,
+    petsc_dmda_thermoelastic_forward,
+    petsc_dmda_thermoelastic_sensitivity,
+    petsc_dmda_transient_thermoelasticity,
+    petsc_dmda_transient_thermoelasticity_adjoint
 export petsc_dmda_transient_heat,
     petsc_dmda_transient_heat_adjoint,
+    petsc_dmplex_transient_heat,
+    petsc_dmplex_transient_heat_adjoint_ts,
     petsc_dmda_transient_heat_nonlinear,
     petsc_dmda_transient_elasticity
 export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!

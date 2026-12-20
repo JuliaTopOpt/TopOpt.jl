@@ -290,6 +290,7 @@ function petsc_dmplex_optimize!(
     filter_ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10),
     load_weights=nothing,
     constraints=(),
+    petsc_prefix::AbstractString="",
 ) where {T,D}
     prob.active || throw(
         ArgumentError(
@@ -361,7 +362,8 @@ function petsc_dmplex_optimize!(
                 apply!(filtered_density, filter, prob.density)
             end
             _dmplex_assemble_matrix!(prob, A; density=forward_density, penalty=p, xmin=xm)
-            ksp === nothing && (ksp = PETSc.KSP(A; ksp_opts...))
+            ksp === nothing &&
+                (ksp = PETSc.KSP(A; prefix=String(petsc_prefix), ksp_opts...))
             local_obj = zero(T)
             local_cases = zeros(T, ncases)
             grad = zeros(T, length(prob.density))

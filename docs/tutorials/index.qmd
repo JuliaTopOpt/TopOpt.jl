@@ -244,6 +244,12 @@ Inspect and create DMLabels, refine/adapt/repartition DMPlex meshes, save and lo
 :::
 
 ::: {.tutorial-card}
+[**Advanced PETSc Optimization and Geometry**](petsc_optimization_geometry.html)
+
+Stress-constraint gradients, thermoelastic and transient thermomechanics, DMPlex TSAdjoint, distributed Hessian-vector products, nonlinear Nonconvex objectives, FE interpolation, adaptive marking, label facesets, filtered multi-material optimization, and TS events.
+:::
+
+::: {.tutorial-card}
 [**Production PETSc Workflows**](petsc_advanced_workflows.html)
 
 Solver presets and options files, distributed body forces and tractions, stress recovery, nonlinear elasticity, native TSAdjoint, multi-material optimization, and adaptive DMPlex migration.

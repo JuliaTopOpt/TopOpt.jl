@@ -247,6 +247,12 @@ function petsc_dmda_transient_heat(
     monitor=nothing,
     prescribed_function=nothing,
     prescribed_derivative=nothing,
+    event_function=nothing,
+    event_nevents::Integer=1,
+    event_direction=0,
+    event_terminate::Bool=false,
+    event_postevent=nothing,
+    event_tolerance::Union{Nothing,Real}=nothing,
 ) where {T,D,P}
     prob.active || throw(
         ArgumentError("PETScDMDAProblem has been destroyed; rebuild it before solving.")
@@ -532,6 +538,17 @@ function petsc_dmda_transient_heat(
             end
             return 0
         end
+        if event_function !== nothing
+            petsc_ts_set_events!(
+                ts,
+                event_function;
+                nevents=event_nevents,
+                direction=event_direction,
+                terminate=event_terminate,
+                postevent=event_postevent,
+                tolerance=event_tolerance,
+            )
+        end
         PETSc.solve!(u, ts)
         u_local = PETSc.local_vec(prob.dm)
         solution = _dmda_local_solution(prob, u, u_local)
@@ -546,7 +563,10 @@ function petsc_dmda_transient_heat(
             converged_reason=PETSc.converged_reason(ts),
         )
     finally
-        ts === nothing || PETSc.destroy!(ts)
+        ts === nothing || begin
+            petsc_ts_clear_events!(ts)
+            PETSc.destroy!(ts)
+        end
         bc_corr === nothing || PETSc.destroy!(bc_corr)
         bc_xl === nothing || PETSc.destroy!(bc_xl)
         u_local === nothing || PETSc.destroy!(u_local)

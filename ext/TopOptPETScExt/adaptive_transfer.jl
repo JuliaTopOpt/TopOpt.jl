@@ -83,7 +83,9 @@ local cell points; `field`, when provided, is ordered by local vertex points in
 the same node-major component layout as `petsc_dmplex_forward`.
 
 `method=:nearest` (or `:auto`) maps by physical cell centroids and vertex
-coordinates, so it works across refinement and repartitioning. The returned
+coordinates, so it works across refinement and repartitioning. With
+`method=:interpolate`, nodal fields use Ferrite finite-element point
+interpolation on the source mesh; density still uses nearest centroids. The returned
 `cell_centroids` and `vertex_coordinates` can be used to build matching TopOpt
 metadata for a new `PETScDMPlexProblem`.
 """
@@ -97,9 +99,9 @@ function petsc_dmplex_adapt_transfer(
     source.active || throw(ArgumentError("source DMPlex problem has been destroyed."))
     adapted_dm isa PETSc.LibPETSc.AbstractPetscDM ||
         throw(ArgumentError("adapted_dm must be a PETSc DM, got $(typeof(adapted_dm))."))
-    method in (:auto, :nearest) || throw(
+    method in (:auto, :nearest, :interpolate) || throw(
         ArgumentError(
-            "adapt transfer method must be :auto or :nearest, got $(repr(method))."
+            "adapt transfer method must be :auto, :nearest, or :interpolate, got $(repr(method)).",
         ),
     )
     length(density) == length(source.density) || throw(
@@ -156,6 +158,24 @@ function petsc_dmplex_adapt_transfer(
             pos += D
         end
         gathered_field = reshape(all_field, ndof, total_nodes)
+        if method === :interpolate
+            interp = petsc_dmplex_interpolate_field(
+                source, field, target_vertices; warn=false
+            )
+            target_field = Vector{T}(undef, ndof * length(target_vertices))
+            fpos = 0
+            for i in 1:length(target_vertices), comp in 1:ndof
+                fpos += 1
+                target_field[fpos] = interp[i, comp]
+            end
+            return (;
+                dm=adapted_dm,
+                density=target_density,
+                field=target_field,
+                cell_centroids=target_centroids,
+                vertex_coordinates=target_vertices,
+            )
+        end
         target_field = Vector{T}(undef, ndof * length(target_vertices))
         fpos = 0
         for x in target_vertices

@@ -303,9 +303,9 @@ vector; serial problems have `m_local == global_m` and
 `global_n == length(x0)`). The Jacobian must keep a fixed sparsity pattern.
 Constraint bounds `constraint_lower`/`constraint_upper` are scalars or local
 vectors and default to the one-sided form `c(x) >= 0` (lower 0, upper +Inf),
-which is what PETSc's `almm` method expects. `hessian(x)` supplies a sparse
-Hessian matrix with fixed sparsity and `hessian_vector!(y, v, x)` supplies a
-matrix-free Hessian-vector product; both are currently serial only. `monitor(x, objective, evaluations)` is called after each
+which is what PETSc's `almm` method expects. `hessian(x)` supplies a sparse Hessian matrix with fixed sparsity and is
+serial only; `hessian_vector!(y, v, x)` supplies a matrix-free Hessian-vector
+product and supports distributed local vectors. `monitor(x, objective, evaluations)` is called after each
 objective evaluation.
 
 If `tao_type` is omitted, `"almm"` is used for constrained problems,
@@ -381,10 +381,10 @@ function petsc_tao_minimize(
             "petsc_tao_minimize: specify either hessian or hessian_vector!, not both."
         ),
     )
-    if (hessian !== nothing || hessian_vector! !== nothing) && MPI.Comm_size(comm) != 1
+    if hessian !== nothing && MPI.Comm_size(comm) != 1
         throw(
             ArgumentError(
-                "petsc_tao_minimize: Hessian callbacks are currently serial only."
+                "petsc_tao_minimize: explicit hessian(x) matrices are serial only; use matrix-free hessian_vector! for distributed problems.",
             ),
         )
     end
@@ -677,7 +677,7 @@ function petsc_tao_minimize(
                 return nothing
             end
             hess_mat = PETSc.MatShell(
-                hv_mult!, pc, MPI.COMM_SELF, n, n; global_rows=n, global_cols=n
+                hv_mult!, pc, comm, n, n; global_rows=global_n, global_cols=global_n
             )
             empty_cb = @cfunction(
                 _petsc_tao_hessian_noop_callback,

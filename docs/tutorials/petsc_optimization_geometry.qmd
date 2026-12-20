@@ -1,0 +1,369 @@
+---
+title: "Advanced PETSc Optimization and Geometry Workflows: Stress, Thermomechanics, Hessians, and Adaptation"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+This tutorial demonstrates the advanced optimization and geometry APIs:
+
+1. Distributed stress-constraint gradients for DMDA and DMPlex.
+2. Thermoelastic static sensitivities and coupled transient thermomechanics.
+3. DMPlex transient heat conduction with native `TSAdjoint`.
+4. Distributed matrix-free TAO Hessian-vector products.
+5. Nonlinear Nonconvex/ChainRules-compatible compliance objectives.
+6. Finite-element field interpolation, adaptive indicator marking, and DMLabel facesets.
+7. Filtered and projected multi-material optimization.
+8. Build capability queries, reproducible PETSc random fields, and TS events.
+
+The examples use small grids so they execute quickly.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+const comm = MPI.COMM_WORLD
+println("Advanced PETSc workflow tutorial")
+```
+
+## 1. Distributed stress constraints
+
+`petsc_dmda_stress_constraint` and `petsc_dmplex_stress_constraint` compute a
+global p-norm or Kreisselmeier-Steinhauser von Mises stress measure and its
+local cell-density gradient via adjoint solves.
+
+```{julia}
+#| output: false
+stress_prob = PETScExt.PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+fill!(stress_prob.density, 0.5)
+pnorm_stress = PETScExt.petsc_dmda_stress_constraint(
+    stress_prob;
+    penalty=3.0,
+    aggregation=:pnorm,
+    p=6.0,
+    normalize=true,
+)
+ks_stress = PETScExt.petsc_dmda_stress_constraint(
+    stress_prob;
+    penalty=3.0,
+    aggregation=:ks,
+    gamma=10.0,
+)
+```
+
+```{julia}
+println("p-norm measure: ", round(pnorm_stress.measure; digits=4))
+println("KS measure:     ", round(ks_stress.measure; digits=4))
+println("first gradient: ", round(pnorm_stress.gradient[1]; digits=5))
+println("von Mises range: ", round.(extrema(pnorm_stress.von_mises); digits=4))
+```
+
+The same API is available for DMPlex:
+
+```{julia}
+#| output: false
+dstress = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm
+)
+fill!(dstress.density, 0.5)
+dmplex_stress = PETScExt.petsc_dmplex_stress_constraint(
+    dstress; penalty=3.0, aggregation=:pnorm, p=6.0
+)
+println("DMPlex stress measure: ", round(dmplex_stress.measure; digits=4))
+```
+
+## 2. Thermoelastic sensitivities and transient thermomechanics
+
+`petsc_dmda_thermoelastic_sensitivity` computes mechanical, thermal, or total
+compliance sensitivities of the monolithic thermoelastic system.
+
+```{julia}
+#| output: false
+fixed_T = Dict{Tuple{Tuple{Int,Int},Int},Float64}()
+for y in 1:3
+    fixed_T[((1, y), 1)] = 10.0
+    fixed_T[((4, y), 1)] = 0.0
+end
+thermo_prob = PETScExt.PETScDMDAThermoElasticProblem(
+    (3, 2),
+    (1.0, 1.0),
+    1.0,
+    0.3,
+    1.0;
+    comm,
+    alpha=0.01,
+    fixed_u=(node, comp) -> node[1] == 1,
+    fixed_T=fixed_T,
+    loads=[((4, 2), 2, -1.0)],
+    heat_loads=[((2, 2), 1, 2.0)],
+)
+fill!(thermo_prob.density, 0.5)
+thermo_sens = PETScExt.petsc_dmda_thermoelastic_sensitivity(
+    thermo_prob; penalty=3.0, objective=:total
+)
+```
+
+```{julia}
+println("thermoelastic objective: ", round(thermo_sens.objective; digits=4))
+println("density gradient first:  ", round(thermo_sens.gradient[1]; digits=5))
+```
+
+Coupled transient thermomechanics uses PETSc `TS` with state `[u; v; T]`:
+
+```{julia}
+#| output: false
+thermo_forward = PETScExt.petsc_dmda_transient_thermoelasticity(
+    thermo_prob;
+    final_time=0.2,
+    dt=0.1,
+    density=thermo_prob.density,
+    penalty=3.0,
+    density_mass=1.0,
+    heat_capacity=1.0,
+    damping_stiffness=0.01,
+)
+q_state = ones(length(thermo_forward.state))
+thermo_adjoint = PETScExt.petsc_dmda_transient_thermoelasticity_adjoint(
+    thermo_prob;
+    final_time=0.2,
+    dt=0.1,
+    terminal_gradient=q_state,
+    density=thermo_prob.density,
+    penalty=3.0,
+    density_mass=1.0,
+    heat_capacity=1.0,
+    damping_stiffness=0.01,
+)
+```
+
+```{julia}
+println("thermoelastic transient steps: ", thermo_forward.steps)
+println("temperature range: ", round.(extrema(thermo_forward.temperature); digits=3))
+println("terminal functional: ", round(thermo_adjoint.objective; digits=4))
+println("adjoint gradient norm: ", round(norm(thermo_adjoint.gradient); digits=5))
+```
+
+## 3. DMPlex transient heat with native TSAdjoint
+
+```{julia}
+#| output: false
+heat_problem = HeatConductionProblem(
+    (4, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, cload=Dict(8 => 1.0)
+)
+heat_dplex = PETScExt.PETScDMPlexProblem(heat_problem; comm)
+fill!(heat_dplex.density, 1.0)
+heat_transient = PETScExt.petsc_dmplex_transient_heat(
+    heat_dplex;
+    final_time=0.3,
+    dt=0.1,
+    ts_type=:beuler,
+    initial_temperature=0.0,
+    penalty=1.0,
+)
+q_heat = ones(length(PETScExt._dmplex_owned_node_ids(heat_dplex)))
+heat_adjoint = PETScExt.petsc_dmplex_transient_heat_adjoint_ts(
+    heat_dplex;
+    final_time=0.3,
+    dt=0.1,
+    ts_type=:beuler,
+    initial_temperature=0.0,
+    terminal_gradient=q_heat,
+    penalty=1.0,
+)
+```
+
+```{julia}
+println("DMPlex heat steps: ", heat_transient.steps)
+println("DMPlex heat objective: ", round(heat_adjoint.objective; digits=4))
+println("DMPlex adjoint gradient: ", round.(heat_adjoint.gradient; digits=5))
+```
+
+## 4. Distributed matrix-free TAO Hessian-vector products
+
+```{julia}
+#| output: false
+quad_fg(x, g) = begin
+    g .= 2 .* (x .- 1.0)
+    return MPI.Allreduce(sum(abs2, x .- 1.0), +, comm)
+end
+hv!(y, v, x) = begin
+    y .= 2 .* v
+end
+hessian_result = PETScExt.petsc_tao_minimize(
+    quad_fg,
+    zeros(2);
+    comm,
+    (hessian_vector!)=hv!,
+    tao_type="ntr",
+    max_iter=20,
+    gatol=1e-8,
+    grtol=1e-8,
+    gttol=1e-8,
+)
+println("Hessian TAO minimizer: ", round.(hessian_result.x; digits=5))
+```
+
+## 5. Nonlinear Nonconvex/ChainRules objective
+
+```{julia}
+#| output: false
+nonlinear_prob = PETScExt.PETScDMDAProblem(
+    (3, 2), (1.0, 1.0), 1.0, 0.3; comm, force=1.0e-3
+)
+fill!(nonlinear_prob.density, 0.5)
+nonlinear_objective = PETScExt.PETScNonlinearComplianceFun(
+    nonlinear_prob; penalty=3.0
+)
+x0 = TopOpt.PseudoDensities(copy(nonlinear_prob.density))
+obj_value, pullback = TopOpt.ChainRulesCore.rrule(nonlinear_objective, x0)
+gradient_pullback = pullback(1.0)[2].x
+```
+
+```{julia}
+println("nonlinear objective: ", round(obj_value; digits=6))
+println("nonlinear gradient norm: ", round(norm(gradient_pullback); digits=5))
+println("SNES iterations: ", nonlinear_objective.last_iterations)
+```
+
+## 6. Interpolation, adaptive marking, and DMLabel facesets
+
+```{julia}
+#| output: false
+sample_forward = PETScExt.petsc_dmplex_forward(dstress; penalty=1.0)
+points = [(1.0, 0.5), (0.5, 0.5)]
+interpolated = PETScExt.petsc_dmplex_interpolate_field(
+    dstress, sample_forward.solution, points
+)
+indicator = [Float64(k) for k in 1:length(dstress.density)]
+marked = PETScExt.petsc_dmplex_mark_indicator(
+    dstress, indicator; fraction=0.5, label_name="adapt"
+)
+facet_start, facet_end = PETSc.LibPETSc.DMPlexGetDepthStratum(
+    PETSC_LIB, dstress.dm, 1
+)
+for point in facet_start:(facet_end - 1)
+    PETScExt.petsc_dm_set_label!(dstress, "tutorial_facets", point, 7)
+end
+faceset = PETScExt.petsc_dmplex_label_faceset(
+    dstress, "tutorial_facets", 7; name="tutorial_faceset"
+)
+faceset_nodes = PETScExt.petsc_dmplex_faceset_nodes(dstress, "tutorial_faceset")
+```
+
+```{julia}
+println("interpolated values size: ", size(interpolated))
+println("marked threshold/count: ",
+    round(marked.threshold; digits=3), " / ", length(marked.marked_cell_ids))
+println("mapped faceset facets/nodes: ",
+    length(faceset), " / ", length(faceset_nodes))
+```
+
+## 7. Filtered and projected multi-material optimization
+
+```{julia}
+#| output: false
+mm_prob = PETScExt.PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+fill!(mm_prob.density, 0.5)
+mm_filtered = PETScExt.petsc_tao_dmda_multimaterial_optimize!(
+    mm_prob;
+    Es=[1.0e-3, 1.0, 2.0],
+    densities=[0.0, 0.6, 1.0],
+    volume_fraction=0.4,
+    max_iter=1,
+    filter_rmin=1.5,
+    projection_beta=4.0,
+    projection_eta=0.5,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+)
+```
+
+```{julia}
+println("multi-material fraction sums: ",
+    extrema(sum(mm_filtered.material_fractions; dims=2)))
+println("filter/projection settings: ",
+    (mm_filtered.filter_rmin, mm_filtered.projection_beta, mm_filtered.projection_eta))
+```
+
+## 8. Capability queries, random fields, and TS events
+
+```{julia}
+#| output: false
+capabilities = PETScExt.petsc_build_capabilities()
+random_a = PETScExt.petsc_random_field(stress_prob; seed=11, low=0.1, high=0.9)
+random_b = PETScExt.petsc_random_field(stress_prob; seed=11, low=0.1, high=0.9)
+```
+
+```{julia}
+println("PETSc device: ", capabilities.device)
+println("HDF5/MUMPS/Hypre available: ",
+    (capabilities.hdf5, capabilities.mumps, capabilities.hypre))
+println("reproducible random field: ", random_a == random_b)
+```
+
+TS events can stop a transient heat solve when an indicator crosses zero:
+
+```{julia}
+#| output: false
+event_prob = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    comm,
+    fixed=(node, comp) -> node[1] == 1 || node[1] == 5,
+)
+fill!(event_prob.density, 1.0)
+event_result = PETScExt.petsc_dmda_transient_heat(
+    event_prob;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    penalty=1.0,
+    event_function=(t, u) -> maximum(u) - 0.8,
+    event_nevents=1,
+    event_direction=-1,
+    event_terminate=true,
+)
+println("event stopped at time: ", event_result.final_time,
+    " after steps: ", event_result.steps)
+```
+
+## Cleanup
+
+```{julia}
+PETSc.destroy!(stress_prob)
+PETSc.destroy!(dstress)
+PETSc.destroy!(thermo_prob)
+PETSc.destroy!(heat_dplex)
+PETSc.destroy!(nonlinear_prob)
+PETSc.destroy!(mm_prob)
+PETSc.destroy!(event_prob)
+```
+
+## What you learned
+
+- Distributed stress measures and adjoint gradients support p-norm and KS
+  stress constraints.
+- Thermoelastic sensitivities and coupled transient thermomechanics have
+  verified adjoint gradients.
+- DMPlex transient heat supports PETSc TS and native TSAdjoint sensitivities.
+- Matrix-free TAO Hessian-vector products work on distributed local vectors.
+- Nonlinear compliance is available in a TopOpt/Nonconvex/ChainRules wrapper.
+- FE interpolation, adaptive indicator marking, and DMLabel facesets connect
+  geometry workflows.
+- Multi-material optimization supports distributed filtering and smooth
+  Heaviside projection.
+- Build queries, deterministic PETSc random fields, and TS events complete the
+  workflow utilities.

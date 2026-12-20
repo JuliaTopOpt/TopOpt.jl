@@ -1024,6 +1024,7 @@ function _dmda_forward(
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
     load_weights=nothing,
     stiffness_factors=nothing,
+    petsc_prefix::AbstractString="",
 ) where {T,D,P}
     prob.active || throw(
         ArgumentError("PETScDMDAProblem has been destroyed; rebuild it before solving.")
@@ -1052,7 +1053,7 @@ function _dmda_forward(
     ksp = nothing
     try
         _dmda_assemble_matrix!(prob, A; density, penalty, xmin, stiffness_factors)
-        ksp = PETSc.KSP(A; ksp_opts...)
+        ksp = PETSc.KSP(A; prefix=String(petsc_prefix), ksp_opts...)
         if inhomogeneous
             adjoint_rhs = similar(b_cases[1])
             adjoint_solution = similar(b_cases[1])
@@ -1138,6 +1139,7 @@ function petsc_dmda_cantilever(
     comm=MPI.COMM_WORLD,
     petsclib=nothing,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+    petsc_prefix::AbstractString="",
 ) where {D}
     prob = PETScDMDAProblem(nels, sizes, E, nu; comm, petsclib, force)
     if density !== nothing
@@ -1149,7 +1151,9 @@ function petsc_dmda_cantilever(
         copyto!(prob.density, density)
     end
     try
-        return _dmda_forward(prob; density=prob.density, penalty, xmin, ksp_opts)
+        return _dmda_forward(
+            prob; density=prob.density, penalty, xmin, ksp_opts, petsc_prefix
+        )
     finally
         PETSc.destroy!(prob)
     end
@@ -1504,6 +1508,7 @@ function petsc_dmda_optimize!(
     filter_ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10),
     load_weights=nothing,
     constraints=(),
+    petsc_prefix::AbstractString="",
 ) where {T,D,P}
     prob.active || throw(
         ArgumentError("PETScDMDAProblem has been destroyed; rebuild it before optimizing."),
@@ -1568,7 +1573,8 @@ function petsc_dmda_optimize!(
             end
             grad = zeros(T, length(prob.density))
             _dmda_assemble_matrix!(prob, A; density=forward_density, penalty=p, xmin=xm)
-            ksp === nothing && (ksp = PETSc.KSP(A; ksp_opts...))
+            ksp === nothing &&
+                (ksp = PETSc.KSP(A; prefix=String(petsc_prefix), ksp_opts...))
             for (c, b) in enumerate(b_cases)
                 _dmda_fill_rhs!(b, prob, c; density=forward_density, penalty=p, xmin=xm)
                 case_obj, case_grad = _dmda_case_sensitivity!(

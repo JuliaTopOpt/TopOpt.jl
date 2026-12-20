@@ -923,6 +923,7 @@ function _dmplex_forward(
     xmin::Real=1.0e-3,
     ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
     load_weights=nothing,
+    petsc_prefix::AbstractString="",
 ) where {T,D}
     prob.active || throw(
         ArgumentError("PETScDMPlexProblem has been destroyed; rebuild it before solving."),
@@ -945,7 +946,7 @@ function _dmplex_forward(
     adjoint_local = nothing
     try
         _dmplex_assemble_matrix!(prob, A; density, penalty, xmin)
-        ksp = PETSc.KSP(A; ksp_opts...)
+        ksp = PETSc.KSP(A; prefix=String(petsc_prefix), ksp_opts...)
         for c in 1:ncases
             push!(b_cases, _dmplex_build_rhs(prob; case_index=c, density, penalty, xmin))
         end

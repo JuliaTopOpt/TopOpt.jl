@@ -2843,3 +2843,293 @@ end
     PETSc.destroy!(p)
     PETSc.destroy!(src)
 end
+
+@testset "TopOptPETScExt: stress constraints, thermoelastic and transient DMPlex adjoints" begin
+    comm = MPI.COMM_WORLD
+    p = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+    fill!(p.density, 0.5)
+    eps = 1.0e-6
+    for (aggregation, kwargs) in
+        ((:pnorm, (; p=6.0, normalize=false)), (:ks, (; gamma=10.0)))
+        sc = PETScExt.petsc_dmda_stress_constraint(p; penalty=3.0, aggregation, kwargs...)
+        dplus = copy(p.density)
+        dminus = copy(p.density)
+        dplus[1] += eps
+        dminus[1] -= eps
+        fd =
+            (
+                PETScExt.petsc_dmda_stress_constraint(
+                    p; density=dplus, penalty=3.0, aggregation, kwargs...
+                ).measure - PETScExt.petsc_dmda_stress_constraint(
+                    p; density=dminus, penalty=3.0, aggregation, kwargs...
+                ).measure
+            ) / (2eps)
+        @test MPI.Allreduce(sc.gradient[1], +, comm) ≈ fd atol = 1e-4 rtol = 1e-4
+        @test length(sc.stress) == length(p.density)
+        @test all(isfinite, sc.von_mises)
+    end
+    @test_throws ArgumentError PETScExt.petsc_dmda_stress_constraint(p; aggregation=:bogus)
+
+    fixed_T = Dict{Tuple{Tuple{Int,Int},Int},Float64}()
+    for y in 1:3
+        fixed_T[((1, y), 1)] = 10.0
+        fixed_T[((4, y), 1)] = 0.0
+    end
+    thermo = PETScDMDAThermoElasticProblem(
+        (3, 2),
+        (1.0, 1.0),
+        1.0,
+        0.3,
+        1.0;
+        comm,
+        alpha=0.01,
+        fixed_u=(node, comp) -> node[1] == 1,
+        fixed_T,
+        loads=[((4, 2), 2, -1.0)],
+        heat_loads=[((2, 2), 1, 2.0)],
+    )
+    fill!(thermo.density, 0.5)
+    for objective in (:mechanical, :thermal, :total)
+        tsens = PETScExt.petsc_dmda_thermoelastic_sensitivity(
+            thermo; penalty=3.0, objective
+        )
+        dplus = copy(thermo.density)
+        dminus = copy(thermo.density)
+        dplus[1] += eps
+        dminus[1] -= eps
+        fd =
+            (
+                PETScExt.petsc_dmda_thermoelastic_sensitivity(
+                    thermo; density=dplus, penalty=3.0, objective
+                ).objective - PETScExt.petsc_dmda_thermoelastic_sensitivity(
+                    thermo; density=dminus, penalty=3.0, objective
+                ).objective
+            ) / (2eps)
+        @test MPI.Allreduce(tsens.gradient[1], +, comm) ≈ fd atol = 1e-4 rtol = 1e-4
+    end
+
+    tforward = PETScExt.petsc_dmda_transient_thermoelasticity(
+        thermo;
+        final_time=0.2,
+        dt=0.1,
+        density=thermo.density,
+        penalty=3.0,
+        density_mass=1.0,
+        heat_capacity=1.0,
+        damping_stiffness=0.01,
+    )
+    q = ones(length(tforward.state))
+    tadj = PETScExt.petsc_dmda_transient_thermoelasticity_adjoint(
+        thermo;
+        final_time=0.2,
+        dt=0.1,
+        terminal_gradient=q,
+        density=thermo.density,
+        penalty=3.0,
+        density_mass=1.0,
+        heat_capacity=1.0,
+        damping_stiffness=0.01,
+    )
+    dplus = copy(thermo.density)
+    dminus = copy(thermo.density)
+    dplus[1] += eps
+    dminus[1] -= eps
+    fp = PETScExt.petsc_dmda_transient_thermoelasticity(
+        thermo;
+        final_time=0.2,
+        dt=0.1,
+        density=dplus,
+        penalty=3.0,
+        density_mass=1.0,
+        heat_capacity=1.0,
+        damping_stiffness=0.01,
+    )
+    fm = PETScExt.petsc_dmda_transient_thermoelasticity(
+        thermo;
+        final_time=0.2,
+        dt=0.1,
+        density=dminus,
+        penalty=3.0,
+        density_mass=1.0,
+        heat_capacity=1.0,
+        damping_stiffness=0.01,
+    )
+    fd_thermo_tr =
+        (
+            MPI.Allreduce(dot(q, fp.state), +, comm) -
+            MPI.Allreduce(dot(q, fm.state), +, comm)
+        ) / (2eps)
+    @test MPI.Allreduce(tadj.gradient[1], +, comm) ≈ fd_thermo_tr atol = 1e-4 rtol = 1e-4
+
+    hp = HeatConductionProblem(
+        (4, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, cload=Dict(8 => 1.0)
+    )
+    dp = PETScDMPlexProblem(hp; comm)
+    fill!(dp.density, 1.0)
+    qdp = ones(length(PETScExt._dmplex_owned_node_ids(dp)))
+    for ts_type in (:beuler, :cn)
+        dfer = PETScExt.petsc_dmplex_transient_heat(
+            dp; final_time=0.3, dt=0.1, ts_type, initial_temperature=0.0, penalty=1.0
+        )
+        @test all(isfinite, dfer.solution)
+        @test dfer.steps == 3
+        adjacent = PETScExt.petsc_dmplex_transient_heat_adjoint_ts(
+            dp;
+            final_time=0.3,
+            dt=0.1,
+            ts_type,
+            initial_temperature=0.0,
+            terminal_gradient=qdp,
+            penalty=1.0,
+        )
+        dplus = copy(dp.density)
+        dminus = copy(dp.density)
+        dplus[1] += eps
+        dminus[1] -= eps
+        fp = PETScExt.petsc_dmplex_transient_heat(
+            dp;
+            final_time=0.3,
+            dt=0.1,
+            ts_type,
+            initial_temperature=0.0,
+            density=dplus,
+            penalty=1.0,
+        )
+        fm = PETScExt.petsc_dmplex_transient_heat(
+            dp;
+            final_time=0.3,
+            dt=0.1,
+            ts_type,
+            initial_temperature=0.0,
+            density=dminus,
+            penalty=1.0,
+        )
+        fd =
+            (
+                MPI.Allreduce(dot(qdp, fp.solution), +, comm) -
+                MPI.Allreduce(dot(qdp, fm.solution), +, comm)
+            ) / (2eps)
+        @test MPI.Allreduce(adjacent.gradient[1], +, comm) ≈ fd atol = 1e-4 rtol = 1e-4
+    end
+    PETSc.destroy!(p)
+    PETSc.destroy!(thermo)
+    PETSc.destroy!(dp)
+end
+
+@testset "TopOptPETScExt: Hessians, nonlinear adapter, multi-material filters and utilities" begin
+    comm = MPI.COMM_WORLD
+    # Distributed matrix-free TAO Hessian-vector product.
+    quad_fg(x, g) = begin
+        g .= 2 .* (x .- 1.0)
+        return MPI.Allreduce(sum(abs2, x .- 1.0), +, comm)
+    end
+    hv!(y, v, x) = (y .= 2 .* v)
+    hv_result = PETScExt.petsc_tao_minimize(
+        quad_fg,
+        zeros(2);
+        comm,
+        (hessian_vector!)=hv!,
+        tao_type="ntr",
+        max_iter=20,
+        gatol=1e-8,
+        grtol=1e-8,
+        gttol=1e-8,
+    )
+    @test all(x -> abs(x - 1.0) < 1e-4, hv_result.x)
+
+    p = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm, force=1.0e-3)
+    fill!(p.density, 0.5)
+    f = PETScExt.PETScNonlinearComplianceFun(p; penalty=3.0)
+    xdens = PseudoDensities(copy(p.density))
+    y, pb = TopOpt.ChainRulesCore.rrule(f, xdens)
+    @test y ≈ f.last_compliance
+    @test pb(1.0)[2].x ≈ f.grad
+    @test f.last_iterations >= 1
+
+    # Multi-material filter and projection.
+    mm = PETScExt.petsc_tao_dmda_multimaterial_optimize!(
+        p;
+        Es=[1.0e-3, 1.0, 2.0],
+        densities=[0.0, 0.6, 1.0],
+        volume_fraction=0.4,
+        max_iter=1,
+        penalty=3.0,
+        filter_rmin=1.5,
+        projection_beta=4.0,
+        projection_eta=0.5,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+    )
+    @test size(mm.material_fractions) == (length(p.density), 3)
+    @test all(x -> abs(x - 1) < 1e-12, sum(mm.material_fractions; dims=2))
+    @test mm.projection_beta == 4.0
+    @test mm.filter_rmin == 1.5
+
+    # FE interpolation parity, adaptive marking, and DMLabel faceset mapping.
+    dprob = PETScDMPlexProblem(PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
+    fill!(dprob.density, 0.5)
+    dforward = petsc_dmplex_forward(dprob; penalty=1.0)
+    pts = [(1.0, 0.5), (0.5, 0.5)]
+    dmplex_vals = PETScExt.petsc_dmplex_interpolate_field(dprob, dforward.solution, pts)
+    @test size(dmplex_vals) == (2, 2)
+    @test all(isfinite, dmplex_vals)
+
+    indicator = [Float64(k) for k in 1:length(dprob.density)]
+    marked = PETScExt.petsc_dmplex_mark_indicator(
+        dprob, indicator; fraction=0.5, label_name="adapt"
+    )
+    refine_tag = Int(PETSc.LibPETSc.DM_ADAPT_REFINE)
+    @test !isempty(PETScExt.petsc_dm_label_stratum(dprob, "adapt", refine_tag))
+    @test isfinite(marked.threshold)
+
+    fstart, fend = PETSc.LibPETSc.DMPlexGetDepthStratum(PETSC_LIB, dprob.dm, 1)
+    for pt in fstart:(fend - 1)
+        PETScExt.petsc_dm_set_label!(dprob, "test_facets", pt, 7)
+    end
+    fs = PETScExt.petsc_dmplex_label_faceset(dprob, "test_facets", 7; name="test_faceset")
+    @test !isempty(fs)
+    @test !isempty(PETScExt.petsc_dmplex_faceset_nodes(dprob, "test_faceset"))
+
+    # Capability queries, reproducible random fields, and prefixes.
+    caps = PETScExt.petsc_build_capabilities()
+    @test caps isa NamedTuple
+    @test caps.device in (:host, :cuda, :hip, :sycl)
+    r1 = PETScExt.petsc_random_field(p; seed=11, low=0.1, high=0.9)
+    r2 = PETScExt.petsc_random_field(p; seed=11, low=0.1, high=0.9)
+    @test r1 == r2
+    @test all(x -> 0.1 <= x <= 0.9, r1)
+    pref = petsc_dmda_forward(
+        p; density=p.density, penalty=1.0, petsc_prefix="test_prefix_"
+    )
+    @test isfinite(pref.compliance)
+    @test PETScExt.petsc_solver_preset(:cg_hypre).pc_type == "hypre"
+    @test PETScExt.petsc_solver_preset(
+        :cg_mg; extra_options=(mg_levels_ksp_type="richardson",)
+    ).mg_levels_ksp_type == "richardson"
+
+    PETSc.destroy!(p)
+    PETSc.destroy!(dprob)
+end
+
+@testset "TopOptPETScExt: TS event handling" begin
+    if NPROCS == 1
+        heat = PETScDMDAHeatProblem(
+            (4, 2), (1.0, 1.0), 1.0; fixed=(node, comp) -> node[1] == 1 || node[1] == 5
+        )
+        fill!(heat.density, 1.0)
+        event_result = PETScExt.petsc_dmda_transient_heat(
+            heat;
+            final_time=1.0,
+            dt=0.1,
+            initial_temperature=1.0,
+            penalty=1.0,
+            event_function=(t, u) -> maximum(u) - 0.8,
+            event_nevents=1,
+            event_direction=-1,
+            event_terminate=true,
+        )
+        @test event_result.steps < 10
+        @test event_result.final_time < 1.0
+        @test maximum(event_result.solution) < 0.85
+        PETSc.destroy!(heat)
+    end
+end

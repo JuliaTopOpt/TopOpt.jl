@@ -7,6 +7,9 @@ const _PETSC_SOLVER_PRESETS = Dict{Symbol,NamedTuple}(
     :gmres_asm => (; ksp_type="gmres", pc_type="asm"),
     :gmres_bjacobi => (; ksp_type="gmres", pc_type="bjacobi"),
     :preonly_lu => (; ksp_type="preonly", pc_type="lu"),
+    :cg_bddc => (; ksp_type="cg", pc_type="bddc"),
+    :cg_hypre => (; ksp_type="cg", pc_type="hypre"),
+    :gmres_hypre => (; ksp_type="gmres", pc_type="hypre"),
 )
 
 """
@@ -23,6 +26,7 @@ function petsc_solver_preset(
     ksp_rtol::Union{Nothing,Real}=1.0e-8,
     ksp_atol::Union{Nothing,Real}=nothing,
     max_iter::Union{Nothing,Integer}=nothing,
+    extra_options=nothing,
 )
     haskey(_PETSC_SOLVER_PRESETS, preset) || throw(
         ArgumentError(
@@ -33,6 +37,13 @@ function petsc_solver_preset(
     ksp_rtol === nothing || (opts[:ksp_rtol] = Float64(ksp_rtol))
     ksp_atol === nothing || (opts[:ksp_atol] = Float64(ksp_atol))
     max_iter === nothing || (opts[:ksp_max_it] = Int(max_iter))
+    if extra_options !== nothing
+        pairs_iter =
+            extra_options isa NamedTuple ? pairs(extra_options) : pairs(extra_options)
+        for (key, value) in pairs_iter
+            opts[Symbol(key)] = value
+        end
+    end
     return NamedTuple{Tuple(keys(opts))}(Tuple(values(opts)))
 end
 
@@ -179,6 +190,147 @@ function petsc_apply_options!(obj)
             ),
         )
     end
+end
+
+"""
+    petsc_has_package(package; petsclib=nothing)
+
+Return `true` when the configured PETSc library reports external package
+`package` (for example `"mumps"`, `"hypre"`, `"hdf5"`, `"p4est"`).
+"""
+function petsc_has_package(package::AbstractString; petsclib=nothing)
+    pc = _ensure_petsc_initialized!(petsclib === nothing ? _petsc_lib(Float64) : petsclib)
+    value = PETSc.LibPETSc.PetscHasExternalPackage(pc, String(package))
+    return Bool(value)
+end
+
+"""
+    petsc_build_capabilities(; petsclib=nothing)
+
+Return a named tuple of common PETSc build capabilities queried with
+`PetscHasExternalPackage`, plus the active PETSc device type.
+"""
+function petsc_build_capabilities(; petsclib=nothing)
+    pc = _ensure_petsc_initialized!(petsclib === nothing ? _petsc_lib(Float64) : petsclib)
+    names = (
+        :hdf5,
+        :mumps,
+        :superlu_dist,
+        :hypre,
+        :suitesparse,
+        :p4est,
+        :tetgen,
+        :triangle,
+        :scotch,
+        :parmetis,
+    )
+    values = NamedTuple{names}(
+        Tuple(petsc_has_package(String(name); petsclib=pc) for name in names)
+    )
+    return merge(values, (; device=petsc_device_type(Float64; petsclib=pc)))
+end
+
+"""
+    petsc_random_samples(nlocal, total_cells; ncases=1, seed=0,
+        low=0.0, high=1.0, gaussian=false, mean=0.0, std=1.0,
+        comm=MPI.COMM_WORLD, petsclib=nothing)
+
+Generate reproducible local vectors using PETSc `PetscRandom` and `VecSetRandom`.
+Returns a `nlocal × ncases` matrix. Each case uses a fresh seeded random
+context; identical seed/communicator/partition produce identical local samples.
+"""
+function petsc_random_samples(
+    nlocal::Integer,
+    total_cells::Integer;
+    ncases::Integer=1,
+    seed::Integer=0,
+    low::Real=0.0,
+    high::Real=1.0,
+    gaussian::Bool=false,
+    mean::Real=0.0,
+    std::Real=1.0,
+    comm=MPI.COMM_WORLD,
+    petsclib=nothing,
+)
+    nlocal >= 0 || throw(ArgumentError("nlocal must be nonnegative, got $nlocal."))
+    total_cells >= nlocal ||
+        throw(DimensionMismatch("total_cells=$total_cells is smaller than nlocal=$nlocal."))
+    ncases >= 1 || throw(ArgumentError("ncases must be positive, got $ncases."))
+    seed >= 0 || throw(ArgumentError("seed must be nonnegative, got $seed."))
+    if gaussian
+        (isfinite(mean) && isfinite(std) && std >= 0) ||
+            throw(ArgumentError("gaussian mean must be finite and std finite nonnegative."))
+    else
+        (isfinite(low) && isfinite(high) && low <= high) || throw(
+            ArgumentError("random interval must satisfy low <= high with finite bounds."),
+        )
+    end
+    pc = _ensure_petsc_initialized!(petsclib === nothing ? _petsc_lib(Float64) : petsclib)
+    T = PETSc.scalartype(pc)
+    out = Matrix{T}(undef, Int(nlocal), Int(ncases))
+    for c in 1:Int(ncases)
+        vec = PETSc.PetscVec(pc, comm, Int(total_cells); local_size=Int(nlocal))
+        rnd = PETSc.LibPETSc.PetscRandomCreate(pc, comm)
+        try
+            PETSc.LibPETSc.PetscRandomSetSeed(
+                pc, rnd, PETSc.inttype(pc)(Int64(seed) + Int64(c - 1))
+            )
+            PETSc.LibPETSc.PetscRandomSeed(pc, rnd)
+            if gaussian
+                PETSc.LibPETSc.VecSetRandomGaussian(
+                    pc, vec, rnd, convert(real(T), mean), convert(real(T), std)
+                )
+            else
+                PETSc.LibPETSc.PetscRandomSetInterval(
+                    pc, rnd, convert(T, low), convert(T, high)
+                )
+                PETSc.LibPETSc.VecSetRandom(pc, vec, rnd)
+            end
+            PETSc.with_local_array!(vec; read=true, write=false) do arr
+                return out[:, c] .= arr
+            end
+        finally
+            PETSc.LibPETSc.PetscRandomDestroy(pc, rnd)
+            PETSc.destroy!(vec)
+        end
+    end
+    return out
+end
+
+"""
+    petsc_random_field(prob; seed=0, low=0.0, high=1.0, gaussian=false,
+        mean=0.0, std=1.0, petsclib=nothing)
+
+Generate a reproducible local owned-cell random field with the layout of
+`prob.density` for a DMDA or DMPlex problem.
+"""
+function petsc_random_field(
+    prob::Union{PETScDMDAProblem,PETScDMPlexProblem};
+    seed::Integer=0,
+    low::Real=0.0,
+    high::Real=1.0,
+    gaussian::Bool=false,
+    mean::Real=0.0,
+    std::Real=1.0,
+    petsclib=nothing,
+)
+    prob.active || throw(ArgumentError("$prob has been destroyed; rebuild it first."))
+    total_cells = prob isa PETScDMPlexProblem ? prob.total_cells : prod(prob.nels)
+    return vec(
+        petsc_random_samples(
+            length(prob.density),
+            total_cells;
+            ncases=1,
+            seed,
+            low,
+            high,
+            gaussian,
+            mean,
+            std,
+            comm=prob.comm,
+            petsclib=petsclib === nothing ? prob.petsclib : petsclib,
+        ),
+    )
 end
 
 function _dmda_cell_key(cell::CartesianIndex{D}) where {D}
