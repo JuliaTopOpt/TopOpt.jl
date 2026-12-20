@@ -44,3 +44,5 @@ idea into code.
 | $\varrho_j$ | density of material $j$ (Chapter 13) |
 
 Start with [Chapter 2](01-problem.qmd).
+
+The [TopOpt.jl documentation](../index.html) describes the package, and the [tutorials](../tutorials/index.html) run each method in code. Both are in the navigation bar above.
