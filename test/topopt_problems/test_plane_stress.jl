@@ -76,8 +76,8 @@ using TopOpt.Functions: DisplacementResult, StressTensorFun, von_mises
         Δstress = [randn(3, 3) for _ in 1:getncells(p_ps)]
         loss(u) = sum(
             sum(
-                Δstress[i][r, c] * st(DisplacementResult(u))[i][r, c] for r in 1:3,
-                c in 1:3
+                Δstress[i][r, c] * st(DisplacementResult(u))[i][r, c] for
+                r in 1:3, c in 1:3
             ) for i in eachindex(Δstress)
         )
         g_zygote = Zygote.gradient(loss, u0)[1]

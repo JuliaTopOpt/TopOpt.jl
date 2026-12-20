@@ -11,8 +11,8 @@ The module supports two equivalent design representations over the same
 problem:
 
 - `LevelSetRepresentation`: design variables are nodal signed-distance values;
-  [`LevelSetAreaFractionsFun`](@ref) maps them differentiably to element area
-  fractions.
+  [`TopOpt.LevelSet.LevelSetAreaFractionsFun`](@ref) maps them differentiably
+  to element area fractions.
 - `DensityRepresentation`: element area fractions are the design variables
   directly, with [`LinearPenaltyFun`](@ref) as the material law.
 

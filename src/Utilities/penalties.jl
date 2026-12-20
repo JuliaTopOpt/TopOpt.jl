@@ -186,7 +186,7 @@ function Utilities.setpenalty!(P::ProjectedPenaltyFun, p)
     return P
 end
 function Utilities.setpenalty!(::LinearPenaltyFun, p)
-    throw(
+    return throw(
         ArgumentError(
             "LinearPenaltyFun has no penalty exponent; replacing it with p=$p is not supported.",
         ),

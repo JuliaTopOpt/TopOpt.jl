@@ -256,5 +256,5 @@ Practical use follows from this distinction:
 - Shared-FEA boundary drivers and design-representation drivers:
   [`TopOpt.LevelSet`](reference/LevelSet.md)
 - Runnable examples: [Tutorials](tutorials/index.md), in particular
-  [Level-Set as a Design Representation](tutorials/levelset_representations.html)
-  and [Level-Set Topology Optimization (OpenLSTO)](tutorials/levelset.html)
+  [Level-Set as a Design Representation](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/levelset_representations.html)
+  and [Level-Set Topology Optimization (OpenLSTO)](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/levelset.html)

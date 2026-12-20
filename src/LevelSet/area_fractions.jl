@@ -229,7 +229,7 @@ function _hole_coords(h)
     elseif hasproperty(h, :x) && hasproperty(h, :y) && hasproperty(h, :r)
         return (h.x, h.y, h.r)
     end
-    throw(
+    return throw(
         ArgumentError(
             "initial_signed_distance: hole must be a tuple (x, y, r), NamedTuple with x/y/r, or object with coord.x/coord.y/r; got $(typeof(h)).",
         ),

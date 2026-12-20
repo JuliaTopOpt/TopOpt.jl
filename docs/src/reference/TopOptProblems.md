@@ -74,7 +74,6 @@ forwards it to the underlying problem.
 ElasticityProblem
 getrectgrid
 getdomainmask
-RectilinearGrid
 ```
 
 ### Benchmark presets

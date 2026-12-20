@@ -58,15 +58,14 @@ function _filtered_compliance_sensitivity!(
             return val
         end
     end
-    f =
-        z -> begin
-            filtered = filter(PseudoDensities(z))
-            if representation === nothing
-                comp(filtered)
-            else
-                comp(representation(filtered.x))
-            end
+    f = z -> begin
+        filtered = filter(PseudoDensities(z))
+        if representation === nothing
+            comp(filtered)
+        else
+            comp(representation(filtered.x))
         end
+    end
     val, pb = Zygote.pullback(f, x)
     g = pb(one(val))[1]
     copyto!(sens, g)

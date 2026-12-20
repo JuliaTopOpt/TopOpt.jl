@@ -45,12 +45,12 @@ and `nothing` otherwise.
 getrectgrid(::StiffnessTopOptProblem) = nothing
 
 """
-    getdomainmask(problem::StiffnessTopOptProblem)
+    getdomainmask(problem::AbstractTopOptProblem)
 
 Return a `BitVector` marking cells that belong to the design domain (`true`)
 and cells excluded from it (`false`), or `nothing` when every cell is active.
 """
-getdomainmask(::StiffnessTopOptProblem) = nothing
+getdomainmask(::AbstractTopOptProblem) = nothing
 
 """
     YoungsModulus(p::StiffnessTopOptProblem)
@@ -155,6 +155,9 @@ struct PointLoadCantilever{
     force_dof::Tf
     metadata::Tm
     planestress::Bool
+end
+function PointLoadCantilever(rect_grid, E, ν, ch, force, force_dof, metadata)
+    return PointLoadCantilever(rect_grid, E, ν, ch, force, force_dof, metadata, false)
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::PointLoadCantilever)
     return println(io, "TopOpt point load cantilever beam problem")
@@ -707,9 +710,9 @@ function _rectangle_LBeam(
     planestress::Bool=false,
 ) where {CellType,T}
     isinteger(length) &&
-        isinteger(height) &&
-        isinteger(upperslab) &&
-        isinteger(lowerslab) || throw(
+    isinteger(height) &&
+    isinteger(upperslab) &&
+    isinteger(lowerslab) || throw(
         ArgumentError(
             "LBeam(mesh=:rectangle): length, height, upperslab, and lowerslab must be integers.",
         ),
