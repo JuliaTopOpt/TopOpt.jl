@@ -248,6 +248,28 @@ if NPROCS == 1
     end
 end # NPROCS == 1
 
+@testset "TopOptPETScExt: serial PETSc truss compatibility" begin
+    if NPROCS == 1
+        truss = TopOpt.TrussTopOptProblems.PointLoadCantileverTruss(
+            (4, 2), (1.0, 1.0), 1.0, 0.3, 1.0
+        )
+        x0 = fill(0.5, TopOpt.getncells(truss))
+        direct = FEASolver(DirectSolver, truss; xmin=0.01)
+        direct.vars .= x0
+        direct()
+        for backend in
+            (PETScExt.PETScSolver, PETScExt.PETScMatrixFreeSolver, PETScExt.PETScSNESSolver)
+            solver = FEASolver(
+                backend, truss; xmin=0.01, ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-10
+            )
+            solver.vars .= x0
+            solver()
+            @test solver.u ≈ direct.u rtol = 1.0e-6 atol = 1.0e-8
+            PETScExt.destroy_petsc_state!(solver)
+        end
+    end
+end
+
 @testset "TopOptPETScExt: distributed DMDA elastic compliance POC" begin
     comm = MPI.COMM_WORLD
 

@@ -101,7 +101,9 @@ PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
 
 Use `const MPI = PETSc.MPI` (or `PETScExt.MPI`) for communicators. The serial
 `FEASolver` backends require one MPI rank; use the distributed DMDA/DMPlex
-problem types for multi-rank runs.
+problem types for multi-rank runs. The serial PETSc KSP, matrix-free KSP, and
+SNES backends also work unchanged with TopOpt truss problems (for example
+`PointLoadCantileverTruss`).
 
 ## Choosing an API
 
@@ -1658,8 +1660,8 @@ and extension points, see the end of that page as well.
 
 This extension is a proof of concept built incrementally:
 
-- Serial PETSc backends are single-rank and solve TopOpt's linear elasticity/heat
-  systems; `PETScSNESSolver` uses a linear SNES residual while
+- Serial PETSc backends are single-rank and solve TopOpt's linear
+  elasticity/heat/truss systems; `PETScSNESSolver` uses a linear SNES residual while
   `petsc_snes_solve` accepts arbitrary nonlinear callbacks and
   `petsc_dmda_nonlinear_elasticity` and
   `petsc_dmplex_nonlinear_elasticity` solve distributed finite-strain

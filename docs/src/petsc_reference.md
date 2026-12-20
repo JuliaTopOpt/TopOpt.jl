@@ -45,7 +45,7 @@ The tables below use these conventions:
 
 | Goal | API | MPI notes |
 |---|---|---|
-| Switch an existing TopOpt `FEASolver` to PETSc | `FEASolver(PETScExt.PETScSolver, problem; ...)` | Serial only |
+| Switch an existing continuum or truss TopOpt `FEASolver` to PETSc | `FEASolver(PETScExt.PETScSolver, problem; ...)` | Serial only |
 | Matrix-free TopOpt `FEASolver` through `MatShell` | `FEASolver(PETScExt.PETScMatrixFreeSolver, problem; ...)` | Serial only |
 | Solve an existing linear system through PETSc SNES | `FEASolver(PETScExt.PETScSNESSolver, problem; ...)` | Serial only |
 | Solve an arbitrary nonlinear residual | `petsc_snes_solve` | Local vectors and distributed local-row/global-column explicit Jacobians |

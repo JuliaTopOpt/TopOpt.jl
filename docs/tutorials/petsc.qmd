@@ -175,7 +175,8 @@ PETScExt.destroy_petsc_state!(prefixed)
 ```
 
 After cleanup, a later solve would recreate the cached state automatically.
-These serial `FEASolver` PETSc backends require a single MPI rank.
+These serial `FEASolver` PETSc backends require a single MPI rank. The same serial backends
+also work with TopOpt truss problems such as `PointLoadCantileverTruss`.
 
 ### Field splits, direct solver queries, logging, and nonlinear SNES
 
