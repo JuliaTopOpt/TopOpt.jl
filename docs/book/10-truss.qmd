@@ -4,6 +4,11 @@ title: "Truss Optimization"
 
 Continuum methods choose where material goes in a region. Truss optimization starts from a different question: given a set of nodes and a set of candidate bars, which bars should carry material? The result is a discrete structure, and its design variables are cross-sectional areas rather than densities.
 
+::: {.callout-note}
+## After this chapter you can
+Describe a ground structure, the bar model, and the difference between continuous and binary bar areas.
+:::
+
 ## Ground structure
 
 The method begins with a **ground structure**: a dense set of nodes joined by candidate bars, usually with every node connected to its neighbours. The idea goes back to early layout optimization work such as @SvedGinos1968. Optimization removes bars by driving their areas toward zero. Because the candidate set is large, the optimum can have a topology that no designer would guess in advance.
@@ -12,7 +17,19 @@ The method begins with a **ground structure**: a dense set of nodes joined by ca
 
 A bar of length $L$, Young's modulus $E$ and cross-sectional area $a$ contributes an axial stiffness $EA/L$. The design variable is the normalized area $x_e \in [0,1]$, with physical area $a_e = a_e^0 x_e$. The stiffness matrix is assembled from the bars exactly as in the continuum case, and the same compliance and volume functions apply, with volume $\sum_e L_e a_e$.
 
-Because a bar carries only axial force, the bar stress is $\sigma_e = E\,\varepsilon_e$, and stress constraints (Chapter 8) apply member by member.
+Because a bar carries only axial force, the bar stress is $\sigma_e = E\,\varepsilon_e$, and stress constraints (Chapter 7) apply member by member.
+
+## A two-bar worked example
+
+Take two parallel bars of length $L = 1$ and Young's modulus $E = 1$, with unit base area $a^0 = 1$, that share a node carrying a load $F = 1$. Each bar is a spring of stiffness $k_e = E a^0 x_e / L$. The two springs act in parallel, so equilibrium gives $(k_1 + k_2)u = F$, and the compliance is
+
+$$
+c = Fu = \frac{F^2}{k_1 + k_2}.
+$$
+
+At $x_1 = x_2 = 0.5$ the stiffnesses are $k_1 = k_2 = 0.5$, so $c = 1$ and the volume is $1$. The sensitivity with respect to one bar is $\partial c/\partial x_1 = -F^2/(k_1+k_2)^2 \cdot E a^0/L = -1$, and the same holds for bar 2.
+
+This example also shows that parallel bars have a non-unique optimum: $c$ depends only on $x_1 + x_2$, so moving area between the two bars leaves the compliance unchanged. Designs of this kind need a constraint or a second objective to be unique.
 
 ## Continuous and discrete areas
 
@@ -22,7 +39,7 @@ For an exact answer, each bar is either present or absent. That is the mixed-int
 
 ## Mixed-integer designs
 
-The [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html) enforces a discrete choice directly: each bar is either present with its full area or absent, so the design variables are binary. The tutorial solves this binary problem with Juniper, a branch-and-bound method for mixed-integer nonlinear programs, using IPOPT for the continuous subproblems. Branch and bound gives a binary truss, at the cost of more computation. Stress and buckling constraints for trusses are covered in Chapters 8 and 9.
+The [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html) enforces a discrete choice directly: each bar is either present with its full area or absent, so the design variables are binary. The tutorial solves this binary problem with Juniper, a branch-and-bound method for mixed-integer nonlinear programs, using IPOPT for the continuous subproblems. Branch and bound gives a binary truss, at the cost of more computation. Stress and buckling constraints for trusses are covered in Chapters 7 and 8.
 
 ## Examples
 

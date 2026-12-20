@@ -4,6 +4,11 @@ title: "Multi-Material Design"
 
 Many structures are built from more than one material: a stiff material where the loads are high and a cheap or light one elsewhere. Multi-material topology optimization decides both where material goes and which material is used. The design now has several choices per element, plus void.
 
+::: {.callout-note}
+## After this chapter you can
+Parametrize material fractions with stick-breaking, interpolate their properties, and write a mass constraint.
+:::
+
 ## Fractions that sum to one
 
 For $n_m$ candidate materials, each element carries a vector of fractions $m_{e,1},\dots,m_{e,n_m}$ with

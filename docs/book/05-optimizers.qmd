@@ -4,13 +4,18 @@ title: "Optimizers"
 
 With a model of the design, the physics and the sensitivities in hand, an optimizer chooses the next design. This chapter groups the optimizers in TopOpt.jl into three families and says what each one assumes.
 
+::: {.callout-note}
+## After this chapter you can
+Compare gradient-based and evolutionary optimizers, and choose one for a given problem.
+:::
+
 ## Three families
 
 | Family | Examples | Design | Idea |
 |---|---|---|---|
 | Gradient-based | MMA (`MMA87`), IPOPT | continuous $\rho\in[0,1]$ | Move $\rho$ along the sensitivities, while respecting a local model of the constraints. |
 | Evolutionary | BESO, GESO | binary or near-binary | Remove elements with low sensitivity and add elements with high sensitivity, keeping the material budget. |
-| Sequential binary | TOBS (`TOBSAlg`) | binary 0/1 | Linearize the problem and solve a binary linear program at each step. Chapter 7 covers it. |
+| Sequential binary | TOBS (`TOBSAlg`) | binary 0/1 | Linearize the problem and solve a binary linear program at each step. Chapter 9 covers it. |
 
 ## Gradient-based methods
 

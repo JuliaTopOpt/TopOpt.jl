@@ -1,0 +1,23 @@
+---
+title: "Glossary"
+---
+
+Terms used across the chapters. Each entry points to the chapter where the idea is developed.
+
+- **Adjoint method**: computing the gradient of one objective with respect to all design variables using one extra linear solve (Chapter 5).
+- **Compliance**: $c = f^{\mathsf T}u$, the work of the load. Lower compliance means a stiffer structure (Chapter 2).
+- **Design variable**: the number stored for each element, the density $\rho_e$ (Chapter 2).
+- **Ground structure**: a dense set of nodes and candidate bars from which a truss optimizer removes bars (Chapter 12).
+- **Grey material**: an element with an intermediate density. Penalties and projections push designs away from grey (Chapters 3 and 4).
+- **Heaviside projection**: a smooth step function that pushes filtered densities toward 0 or 1 (Chapter 4).
+- **KS aggregate**: $\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_e e^{\gamma g_e}$, a smooth maximum of many constraints (Chapter 7).
+- **Level set**: a function $\phi$ whose zero contour is the boundary of the material (Chapter 10).
+- **Minimum length scale**: the smallest feature the design can contain, set by the filter radius (Chapter 4).
+- **MMA**: the method of moving asymptotes, a gradient-based optimizer for many constraints (Chapter 6).
+- **p-norm**: $(\sum_e |g_e|^p)^{1/p}$, a smooth aggregate for nonnegative values such as stresses (Chapter 7).
+- **Penalty**: the power $p$ that makes intermediate densities stiffness-inefficient (Chapter 3).
+- **Reliability index**: $\beta_{\rm rel}$, how many standard deviations separate the performance from its limit (Chapter 14).
+- **Stick-breaking**: a map from unconstrained variables to material fractions that sum to one (Chapter 13).
+- **TOBS**: a binary method that linearizes the problem and solves a binary program at each step (Chapter 9).
+- **Volume fraction**: the ratio of solid material to the domain volume (Chapter 2).
+- **Void floor**: the minimum density $x_{\min}$, which keeps the stiffness matrix invertible (Chapter 3).

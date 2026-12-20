@@ -4,6 +4,11 @@ title: "Filters and Projections"
 
 A design that minimizes compliance with no further rules is not necessarily a good engineering design. Two problems appear in practice, and filters are the standard remedy.
 
+::: {.callout-note}
+## After this chapter you can
+Explain what the density filter does to checkerboards and minimum length scale, and choose a Heaviside projection with its steepness.
+:::
+
 ## Checkerboards and mesh dependence
 
 Left alone, the optimizer can produce **checkerboards**: alternating solid and void elements. A checkerboard has a surprisingly low compliance in the finite element model, but it is a numerical artifact that would not survive a finer mesh. The same cause produces **mesh dependence**: the optimal detail becomes finer as the mesh is refined, so the result never converges.
@@ -53,12 +58,31 @@ It is also normalized so that $0 \mapsto 0$ and $1 \mapsto 1$, and the threshold
 **Continuation.** Starting with a small $\beta$ and increasing it during the optimization avoids locking into a poor design early. `ProjectedDensityFilterFun` combines the filter and the projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues $\beta$ during an optimization. A sigmoid projection with a fixed 0.5 threshold is also available as `SigmoidProjectionFun`.
 
 ```{mermaid}
+%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
 flowchart LR
     R["Design ρ"] --> F["Density filter<br/>ρ̃ = weighted average<br/>over radius r_min"]
     F --> P["Projection<br/>ρ̂ pushed toward 0 or 1"]
     P --> S["SIMP penalty and<br/>interpolation<br/>E(ρ̂)"]
     S --> K["Stiffness K"]
 ```
+
+## A one-dimensional worked example
+
+Take five elements in a row with a filter radius $r_{\min} = 2$ element sizes, and use the simple weights $w_{ij} = \max(0,\, r_{\min} - |i-j|)$: an element has weight 2 with itself, weight 1 with its neighbours, and weight 0 with anything farther away. Start with a single solid element in the middle, $\rho = (0, 0, 1, 0, 0)$.
+
+The filtered density is the weighted average $\tilde\rho_i = \sum_j w_{ij}\rho_j / \sum_j w_{ij}$. The denominators are $3, 4, 4, 4, 3$, and only $\rho_3 = 1$ contributes, so
+
+$$
+\tilde\rho = \left(0,\ \tfrac14,\ \tfrac12,\ \tfrac14,\ 0\right).
+$$
+
+The filter has spread one solid element into a grey band. Now apply the exponential Heaviside projection with $\beta = 10$, $\hat\rho = 1 - e^{-\beta\tilde\rho} + \tilde\rho\, e^{-\beta}$. It gives $\hat\rho(0.25) \approx 0.918$ and $\hat\rho(0.5) \approx 0.993$, so
+
+$$
+\hat\rho \approx (0,\ 0.92,\ 0.99,\ 0.92,\ 0).
+$$
+
+The projection makes the band nearly solid, and the result is three elements wide where the input had one. That is the minimum length scale at work: no feature can be narrower than the filter allows. The package's two-stage operator is more involved than these weights, but it has the same effect.
 
 ## Choosing the radius
 

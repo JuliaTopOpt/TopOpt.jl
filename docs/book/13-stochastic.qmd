@@ -4,6 +4,11 @@ title: "Stochastic and Reliability-Based Design"
 
 A structure designed for one load is rarely the structure it will face. Loads vary in size and direction, and material properties vary from batch to batch. This chapter shows two ways to design against such uncertainty: optimizing an average over load scenarios, and optimizing a reliability target.
 
+::: {.callout-note}
+## After this chapter you can
+Compare mean, minimax and reliability formulations, and state when each is appropriate.
+:::
+
 ## Mean compliance over scenarios
 
 Suppose the load is random, with scenarios $F_1,\dots,F_N$ and probabilities $\pi_i \ge 0$ with $\sum_i \pi_i = 1$. The symbol $\pi_i$ is used here so that $p$ keeps its meaning as the SIMP penalty. The **mean compliance** is

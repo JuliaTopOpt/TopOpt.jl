@@ -4,6 +4,11 @@ title: "The Level-Set Method"
 
 Density methods represent the design as a field of densities, which leaves grey transition zones that filters and projections must clean up. The level-set method, introduced for moving fronts by @OsherSethian1988, takes a different view: the design is a boundary, and the boundary moves. The boundary is always sharp, so no grey material appears at all.
 
+::: {.callout-note}
+## After this chapter you can
+Describe the level-set boundary, the shape sensitivity, and the transport update, and say when hole nucleation is needed.
+:::
+
 ## The implicit boundary
 
 The design is described by a function $\phi(x)$ defined on the domain. The material occupies the region where $\phi < 0$, and the boundary is the zero contour $\Gamma = \{x : \phi(x) = 0\}$. Usually $\phi$ is a signed-distance function, so its magnitude is the distance to the boundary. Moving the boundary means changing $\phi$.
@@ -25,6 +30,7 @@ $$
 After each step the function is re-initialized to a signed-distance function, which keeps the gradient magnitude near one and the boundary accurate.
 
 ```{mermaid}
+%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
 flowchart LR
     P["Level set φ<br/>boundary = {φ = 0}"] --> FE["Finite element solve<br/>on the material region"]
     FE --> S["Shape sensitivity<br/>on the boundary"]

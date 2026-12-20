@@ -12,16 +12,17 @@ book:
     - 03-filters.qmd
     - 04-sensitivities.qmd
     - 05-optimizers.qmd
-    - 06-tobs.qmd
     - 07-stress.qmd
     - 08-buckling.qmd
+    - 06-tobs.qmd
+    - 12-levelset.qmd
     - 09-heat.qmd
     - 10-truss.qmd
     - 11-multimaterial.qmd
-    - 12-levelset.qmd
     - 13-stochastic.qmd
     - 14-reading.qmd
     - 15-examples.qmd
+    - glossary.qmd
     - references.qmd
 
 bibliography: ../biblio/ref.bib

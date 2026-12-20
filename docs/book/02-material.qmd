@@ -4,6 +4,11 @@ title: "From Density to Stiffness"
 
 The design variable $\rho_e$ is a density, but the finite element model needs a stiffness. This chapter explains how the two are connected, and why the connection is chosen to push the design toward solid and void.
 
+::: {.callout-note}
+## After this chapter you can
+Write the SIMP stiffness law, explain why intermediate densities are penalized, and set the penalty and void floor in TopOpt.jl.
+:::
+
 ## The SIMP law
 
 The **SIMP** (Solid Isotropic Material with Penalization) rule [@Bendsoe1989; @BendsoeSigmund1999] gives the effective stiffness of an element as

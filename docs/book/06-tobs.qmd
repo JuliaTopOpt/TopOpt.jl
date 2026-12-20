@@ -4,6 +4,11 @@ title: "Binary Optimization with TOBS"
 
 The methods in the previous chapters produce grey material that is then made crisp by a filter or projection. A different route works directly with binary variables, $x_e \in \{0,1\}$, where each element is either solid or void. This chapter explains the TOBS method of Sivapuram and Picelli (2018), which the package implements as `TOBSAlg`.
 
+::: {.callout-note}
+## After this chapter you can
+Explain the linearized binary subproblem, its target relaxation and caps, and when TOBS applies.
+:::
+
 ## The binary problem
 
 A binary optimization problem has the form
@@ -59,6 +64,7 @@ As an illustration, take the paper's $160 \times 100$ cantilever, which has $N_d
 ## The loop
 
 ```{mermaid}
+%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
 flowchart TB
     S["Start: binary design x⁰"] --> L["Linearize f and g at xᵏ<br/>(gradients)"]
     L --> M["Solve binary LP (Eq. 2)<br/>with target Δg (Eq. 4)<br/>and caps (Eq. 10)"]

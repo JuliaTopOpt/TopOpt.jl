@@ -4,6 +4,11 @@ title: "Heat Conduction"
 
 Topology optimization applies just as well to heat flow. The same density-based machinery designs a conductor that carries heat from a source to a sink, and the result is a branching structure that looks like a tree or a heat sink.
 
+::: {.callout-note}
+## After this chapter you can
+Write the steady heat conduction problem, define thermal compliance, and state the conductivity law.
+:::
+
 ## The governing equation
 
 Steady heat conduction in a material with conductivity $k$ and heat source $q$ satisfies

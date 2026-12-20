@@ -4,6 +4,11 @@ title: "Sensitivities"
 
 Gradient-based optimizers need the derivative of the objective with respect to every design variable. For a mesh with $n$ elements, a naive finite difference costs $n$ finite element solves per iteration, which is unaffordable. This chapter shows that compliance sensitivities cost one solve, because of the *adjoint* idea.
 
+::: {.callout-note}
+## After this chapter you can
+Derive the compliance sensitivity, apply the chain rule through a filter, and explain why the adjoint method needs only one extra solve.
+:::
+
 ## The derivative of compliance
 
 Start from the compliance $c = f^{\mathsf T}u$ with $K(\rho)u = f$. Differentiate both sides with respect to a density $\rho_e$. Since $f$ does not depend on the design,

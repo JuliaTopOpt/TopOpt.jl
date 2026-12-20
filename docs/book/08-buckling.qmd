@@ -4,6 +4,11 @@ title: "Buckling Constraints"
 
 A slender member under compression can fail by buckling long before its material yields. Stiffness alone does not guard against this, so buckling constraints ask that the structure remain stable under the applied load.
 
+::: {.callout-note}
+## After this chapter you can
+Write the stability condition $K + cK_\sigma \succeq 0$, explain why it is a semidefinite constraint, and interpret the load factor $c$.
+:::
+
 ## The stability condition
 
 Buckling is a loss of stiffness under compression. A linear buckling analysis adds a **geometric stiffness** $K_\sigma$, which depends on the axial forces in the structure and therefore on the displacement field. For a load scaled by a factor $c$, the structure is stable while the combined stiffness stays positive semidefinite,

@@ -14,7 +14,7 @@ idea into code.
 
 ## How to read it
 
-- **Chapters 2 to 14** build the theory, in order: the problem, material interpolation, filters, sensitivities, the optimizers, binary optimization with TOBS, stress and buckling constraints, heat conduction, trusses, multi-material design, the level-set method, and stochastic and reliability-based design. You need derivatives and the matrix equation $Ku=f$.
+- **Chapters 2 to 14** build the theory, in order: the problem, material interpolation, filters, sensitivities, the optimizers, stress and buckling constraints, binary optimization with TOBS, the level-set method, heat conduction, trusses, multi-material design, and stochastic and reliability-based design. You need derivatives and the matrix equation $Ku=f$.
 - **Chapter 15** gives the checks to make on a result.
 - **Chapter 16** maps each topic to the tutorials that demonstrate it.
 - The tutorials are the executable examples. They live in the
@@ -35,8 +35,8 @@ idea into code.
 | $p$, $x_{\min}$ | SIMP exponent and void floor (minimum density) |
 | $r_{\min}$ | filter radius, in element-size units |
 | $\beta$, $\eta$ | projection steepness and threshold (Chapter 4) |
-| $\pi_i$ | probability of load scenario $i$ (Chapter 13) |
-| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 13) |
-| $\varrho_j$ | density of material $j$ (Chapter 12) |
+| $\pi_i$ | probability of load scenario $i$ (Chapter 10) |
+| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 14) |
+| $\varrho_j$ | density of material $j$ (Chapter 13) |
 
 Start with [Chapter 2](01-problem.qmd).

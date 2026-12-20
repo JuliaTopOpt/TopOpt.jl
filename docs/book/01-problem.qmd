@@ -4,6 +4,11 @@ title: "The Question and the Standard Problem"
 
 Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, we want the arrangement that makes the structure as stiff as possible. The density formulation goes back to @BendsoeKikuchi1988, who used a homogenization model of microstructure, and to @Bendsoe1989, who posed the design as a material distribution problem. Textbook treatments are given by @BendsoeSigmund2003 and @ChristensenKlarbring2008, and a survey of the field by @SigmundMaute2013. The answer is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
 
+::: {.callout-note}
+## After this chapter you can
+Define the minimum compliance problem, name its four ingredients, and identify the compliance $f^{\mathsf T}u$ and the volume limit in the formulation.
+:::
+
 ## Four ingredients
 
 Every method in this book answers the question with the same four ingredients:
@@ -14,6 +19,7 @@ Every method in this book answers the question with the same four ingredients:
 4. an **optimizer** that changes the design to improve the objective while respecting the constraints.
 
 ```{mermaid}
+%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
 flowchart LR
     A["Design ρ<br/>(one number per element)"] --> B["Filter and penalty<br/>ρ → physical stiffness"]
     B --> C["Finite element solve<br/>K(ρ) u = f"]
@@ -23,7 +29,7 @@ flowchart LR
     F -->|"update ρ"| A
 ```
 
-The loop repeats until the design stops changing. The later chapters explain each box: the penalty and filter in Chapters 3 and 4, the sensitivities in Chapter 5, and the optimizers in Chapters 6 and 7.
+The loop repeats until the design stops changing. The later chapters explain each box: the penalty and filter in Chapters 3 and 4, the sensitivities in Chapter 5, and the optimizers in Chapters 6 and 9.
 
 ## The standard problem: minimum compliance
 
@@ -43,6 +49,19 @@ $$
 - $v_e$ is the volume of element $e$, and $V^\ast$ is the allowed volume fraction times the total volume.
 
 Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 5 shows. The compliance problem with a volume limit was used in the 99-line code of @Sigmund2001, which is a compact reference implementation of the method in this book.
+
+## Finite elements in brief
+
+The compliance and the equilibrium equation $K u = f$ come from the finite element method, which this book uses without deriving. A two-spring system shows the idea. Two springs of stiffness $k_1$ and $k_2$ are joined in series: node 1 is fixed, a force $F$ acts on node 3, and node 2 is free. Each spring contributes a $2\times 2$ element matrix $k_i\begin{bmatrix}1 & -1\\ -1 & 1\end{bmatrix}$, and adding the contributions gives the global system for the free nodes 2 and 3:
+
+$$
+\begin{bmatrix} k_1 + k_2 & -k_2 \\ -k_2 & k_2 \end{bmatrix}
+\begin{bmatrix} u_2 \\ u_3 \end{bmatrix}
+=
+\begin{bmatrix} 0 \\ F \end{bmatrix} .
+$$
+
+Solving gives $u_3 = F\,(1/k_1 + 1/k_2)$, so the compliance is $c = F u_3 = F^2(1/k_1 + 1/k_2)$. Increasing either stiffness lowers $c$, and $\partial c/\partial k_1 = -F^2/k_1^2$, which is negative, as expected. The continuum method works the same way: each element contributes a block of $K$, the assembled $K$ is solved for $u$, and the compliance is $f^{\mathsf T}u$. Textbooks that treat this in depth include @Bathe1996 and @CookMalkusPlesha1989.
 
 ## Where the code lives
 

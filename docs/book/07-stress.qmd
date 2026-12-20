@@ -4,6 +4,11 @@ title: "Stress Constraints"
 
 Minimum compliance keeps a structure stiff on average, but it says nothing about where the material is overloaded. A design can be stiff and still concentrate stress at a few points until it yields. Stress constraints limit the peak stress, and they are harder to handle than compliance for two reasons. The constraint is local, so there is one for every element. And the stress has a singularity that breaks naive gradient methods.
 
+::: {.callout-note}
+## After this chapter you can
+Formulate local, relaxed-local, p-norm and KS stress constraints, and choose one for a given design.
+:::
+
 ## The stress measure
 
 For a linear elastic element the microscopic stress is $\sigma = C_0 : \varepsilon$, where $C_0$ is the elasticity tensor of solid material and $\varepsilon$ the strain. A von Mises measure $\sigma^{vm}_e$ reduces the tensor to a scalar that can be compared with a yield limit $\sigma_{\lim}$.
