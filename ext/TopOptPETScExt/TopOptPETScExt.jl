@@ -30,13 +30,20 @@ include("distributed_io.jl")
 include("checkpoint.jl")
 include("tao_solver.jl")
 include("transient_heat.jl")
+include("advanced_transient.jl")
 include("advanced_features.jl")
+include("tao_topopt.jl")
+include("dmplex_transfer_device.jl")
+include("thermoelastic.jl")
 include("nonlinear_snes.jl")
 include("dmplex_features.jl")
 
 export PETScSolver,
     PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes
 export petsc_save_checkpoint, petsc_load_checkpoint
+export petsc_dmplex_transfer_density,
+    petsc_dmplex_transfer_field, petsc_dmplex_transfer_fields
+export petsc_device_type, petsc_device_info
 export petsc_field_split!,
     petsc_pc,
     petsc_set_pc!,
@@ -60,8 +67,12 @@ export petsc_dm_labels,
     petsc_dmplex_repartition
 export petsc_save_fields_hdf5,
     petsc_load_fields_hdf5, petsc_save_trajectory, petsc_load_trajectory
-export petsc_tao_minimize
-export petsc_dmda_transient_heat, petsc_dmda_transient_heat_adjoint
+export petsc_tao_minimize, petsc_tao_dmda_optimize!, petsc_tao_dmplex_optimize!
+export PETScDMDAThermoElasticProblem, petsc_dmda_thermoelastic_forward
+export petsc_dmda_transient_heat,
+    petsc_dmda_transient_heat_adjoint,
+    petsc_dmda_transient_heat_nonlinear,
+    petsc_dmda_transient_elasticity
 export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,

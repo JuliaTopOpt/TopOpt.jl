@@ -1,3 +1,26 @@
+function _petsc_set_mat_coo_entries!(
+    pc,
+    mat,
+    rows0::AbstractVector{<:Integer},
+    cols0::AbstractVector{<:Integer},
+    vals;
+    row_offset::Int=0,
+)
+    T = PETSc.scalartype(pc)
+    PETSc.fill!(mat, zero(T))
+    PetscInt = PETSc.inttype(pc)
+    for k in eachindex(rows0)
+        row = PetscInt[PetscInt(rows0[k] + row_offset)]
+        col = PetscInt[PetscInt(cols0[k])]
+        val = T[T(vals[k])]
+        _DMPLEX_LIB.MatSetValues(
+            pc, mat, PetscInt(1), row, PetscInt(1), col, val, PETSc.LibPETSc.INSERT_VALUES
+        )
+    end
+    PETSc.assemble!(mat)
+    return mat
+end
+
 mutable struct _PETScTaoState
     petsclib::Any
     comm::Any
@@ -15,6 +38,7 @@ mutable struct _PETScTaoState
     hessian_colptr::Vector{Int}
     hessian_rowval::Vector{Int}
     monitor::Any
+    constraint_row_offset::Int
 end
 
 function _petsc_tao_objgrad_callback(
@@ -128,8 +152,14 @@ function _petsc_tao_constraint_jacobian_callback(
         )
         rows, cols = _csc_coo(J)
         jmat = PETSc.LibPETSc.PetscMat(state.petsclib, j_ptr; own=false)
-        PETSc.set_values_coo!(jmat, _petsc_values(state.petsclib, J.nzval))
-        PETSc.assemble!(jmat)
+        _petsc_set_mat_coo_entries!(
+            state.petsclib,
+            jmat,
+            rows,
+            cols,
+            J.nzval;
+            row_offset=state.constraint_row_offset,
+        )
         return Cint(0)
     catch err
         state.error = err
@@ -267,15 +297,15 @@ vector length is the MPI sum of local lengths; bounds are local slices and the
 objective callback is collective.
 
 `constraints(x)` returns the local constraint values and requires
-`constraint_jacobian(x) -> AbstractMatrix` with fixed sparsity; constraint
-bounds `constraint_lower`/`constraint_upper` are scalars or local vectors and
-default to the one-sided form `c(x) >= 0` (lower 0, upper +Inf), which is what
-PETSc's `almm` method expects. Constrained TAO is currently serial
-(`comm == MPI.COMM_SELF`) because the local Jacobian assembly is serial and
-`almm` accepts single-sided inequality constraints; use a slack variable or a
-different TAO type for two-sided constraints. `hessian(x)` supplies a sparse Hessian matrix with fixed sparsity and
-`hessian_vector!(y, v, x)` supplies a matrix-free Hessian-vector product; both
-are serial only. `monitor(x, objective, evaluations)` is called after each
+`constraint_jacobian(x) -> AbstractMatrix` with local rows `m_local` and global
+columns `global_n` (one-based design indices into the distributed PETSc design
+vector; serial problems have `m_local == global_m` and
+`global_n == length(x0)`). The Jacobian must keep a fixed sparsity pattern.
+Constraint bounds `constraint_lower`/`constraint_upper` are scalars or local
+vectors and default to the one-sided form `c(x) >= 0` (lower 0, upper +Inf),
+which is what PETSc's `almm` method expects. `hessian(x)` supplies a sparse
+Hessian matrix with fixed sparsity and `hessian_vector!(y, v, x)` supplies a
+matrix-free Hessian-vector product; both are currently serial only. `monitor(x, objective, evaluations)` is called after each
 objective evaluation.
 
 If `tao_type` is omitted, `"almm"` is used for constrained problems,
@@ -338,11 +368,6 @@ function petsc_tao_minimize(
         constraint_jacobian isa Function || throw(
             ArgumentError(
                 "petsc_tao_minimize: constraints require a constraint_jacobian callback.",
-            ),
-        )
-        MPI.Comm_size(comm) == 1 || throw(
-            ArgumentError(
-                "petsc_tao_minimize: constrained TAO with Jacobian callbacks is currently serial only (comm must be MPI.COMM_SELF).",
             ),
         )
     end
@@ -452,6 +477,13 @@ function petsc_tao_minimize(
                 ),
             )
     end
+    constraint_row_offset = if constraints === nothing
+        0
+    else
+        counts = vec(MPI.Allgather(Int[m_local], comm))
+        rank = MPI.Comm_rank(comm)
+        rank == 0 ? 0 : sum(view(counts, 1:rank))
+    end
     state = _PETScTaoState(
         pc,
         comm,
@@ -469,6 +501,7 @@ function petsc_tao_minimize(
         Int[],
         Int[],
         monitor,
+        constraint_row_offset,
     )
     xvec = nothing
     lower_vec = nothing
@@ -497,20 +530,23 @@ function petsc_tao_minimize(
         _DMPLEX_LIB.TaoSetMaximumIterations(pc, tao, max_iter)
         _DMPLEX_LIB.TaoSetMaximumFunctionEvaluations(pc, tao, max_funcs)
         if constraints !== nothing
+            global_m = Int(MPI.Allreduce(m_local, +, comm))
             _DMPLEX_LIB.TaoSetConstraintTolerances(pc, tao, Float64(catol), Float64(crtol))
-            cvec = _petsc_tao_local_vec(pc, comm, zeros(T, m_local), m_local)
-            is_equality = all(
+            cvec = _petsc_tao_local_vec(pc, comm, zeros(T, m_local), global_m)
+            local_is_equality = all(
                 constraint_lower_values[i] == constraint_upper_values[i] &&
                     isfinite(constraint_lower_values[i]) for i in 1:m_local
             )
+            is_equality = MPI.Allreduce(local_is_equality ? 1 : 0, min, comm) == 1
             if !is_equality
                 uses_almm = requested_type in ("almm", "taoalmm")
                 if uses_almm
-                    all(
+                    local_almm_bounds = all(
                         constraint_lower_values[i] <= zero(T) &&
                             isinf(constraint_upper_values[i]) &&
                             constraint_upper_values[i] > zero(T) for i in 1:m_local
-                    ) || throw(
+                    )
+                    MPI.Allreduce(local_almm_bounds ? 1 : 0, min, comm) == 1 || throw(
                         ArgumentError(
                             "petsc_tao_minimize: TAOALMM expects inequality constraints in the form c(x) >= 0; use constraint_lower=0, constraint_upper=Inf or equality bounds.",
                         ),
@@ -518,18 +554,20 @@ function petsc_tao_minimize(
                 else
                     lower_finite = any(isfinite, constraint_lower_values)
                     upper_finite = any(isfinite, constraint_upper_values)
-                    lower_arg = if lower_finite
-                        _petsc_tao_local_vec(pc, comm, constraint_lower_values, m_local)
+                    lower_global = MPI.Allreduce(lower_finite ? 1 : 0, min, comm) == 1
+                    upper_global = MPI.Allreduce(upper_finite ? 1 : 0, min, comm) == 1
+                    lower_arg = if lower_global
+                        _petsc_tao_local_vec(pc, comm, constraint_lower_values, global_m)
                     else
                         PETSc.LibPETSc.PetscVec(pc)
                     end
-                    upper_arg = if upper_finite
-                        _petsc_tao_local_vec(pc, comm, constraint_upper_values, m_local)
+                    upper_arg = if upper_global
+                        _petsc_tao_local_vec(pc, comm, constraint_upper_values, global_m)
                     else
                         PETSc.LibPETSc.PetscVec(pc)
                     end
-                    lower_finite && (clower_vec = lower_arg)
-                    upper_finite && (cupper_vec = upper_arg)
+                    lower_global && (clower_vec = lower_arg)
+                    upper_global && (cupper_vec = upper_arg)
                     _DMPLEX_LIB.TaoSetInequalityBounds(pc, tao, lower_arg, upper_arg)
                 end
             end
@@ -537,19 +575,36 @@ function petsc_tao_minimize(
             J0 isa AbstractMatrix || throw(
                 ArgumentError("constraint_jacobian(x0) must return an AbstractMatrix.")
             )
-            size(J0) == (m_local, n) || throw(
+            size(J0) == (m_local, global_n) || throw(
                 DimensionMismatch(
-                    "constraint_jacobian(x0) has size $(size(J0)); expected ($m_local, $n).",
+                    "constraint_jacobian(x0) has size $(size(J0)); expected ($m_local, $global_n).",
                 ),
             )
             Jsparse = SparseMatrixCSC(J0)
             state.constraint_colptr = Vector{Int}(Jsparse.colptr)
             state.constraint_rowval = Vector{Int}(Jsparse.rowval)
-            rows, cols = _csc_coo(Jsparse)
-            jac_mat = PETSc.PetscMat(pc, size(J0, 1), size(J0, 2); type=:seqaij)
-            PETSc.set_preallocation_coo!(jac_mat, rows, cols)
-            PETSc.set_values_coo!(jac_mat, _petsc_values(pc, Jsparse.nzval))
-            PETSc.assemble!(jac_mat)
+            if MPI.Comm_size(comm) == 1
+                rows, cols = _csc_coo(Jsparse)
+                jac_mat = PETSc.PetscMat(pc, m_local, global_n; type=:seqaij)
+                PETSc.set_preallocation_coo!(jac_mat, rows, cols)
+                _petsc_set_mat_coo_entries!(pc, jac_mat, rows, cols, Jsparse.nzval)
+            else
+                PetscInt = PETSc.inttype(pc)
+                d_nz = n
+                o_nz = max(global_n - n, 0)
+                jac_mat = _DMPLEX_LIB.MatCreateAIJ(
+                    pc,
+                    comm,
+                    PetscInt(m_local),
+                    PetscInt(n),
+                    PetscInt(global_m),
+                    PetscInt(global_n),
+                    PetscInt(d_nz),
+                    Ptr{PetscInt}(C_NULL),
+                    PetscInt(o_nz),
+                    Ptr{PetscInt}(C_NULL),
+                )
+            end
             ccb = @cfunction(
                 _petsc_tao_constraints_callback,
                 Cint,

@@ -588,17 +588,91 @@ backward-Euler proof of concept; transient optimization with Crank-Nicolson or
 time-dependent Dirichlet data can use the forward solver and a different
 adjoint discretization.
 """
+function _dmda_assemble_transient_theta_jacobian!(
+    prob::PETScDMDAProblem{T,D,P},
+    A,
+    Me0::Matrix{T},
+    theta::T,
+    dt::T;
+    density=prob.density,
+    penalty::Real=1.0,
+    xmin::Real=1.0e-3,
+    capacity::Real=1.0,
+) where {T,D,P}
+    p = convert(T, penalty)
+    xm = convert(T, xmin)
+    cap = convert(T, capacity)
+    PETSc.fill!(A, zero(T))
+    for (e, stencils) in enumerate(prob.cell_stencils)
+        rho = convert(T, density[e])
+        px = xm + (one(T) - xm) * rho^p
+        mask = prob.cell_masks[e]
+        Ke = px .* (theta .* prob.Ke0 .+ (cap / dt) .* Me0)
+        if any(mask)
+            for i in eachindex(mask), j in eachindex(mask)
+                if mask[i] || mask[j]
+                    Ke[i, j] = zero(T)
+                end
+            end
+        end
+        PETSc.set_values!(A, stencils, stencils, Ke; mode=PETSc.ADD_VALUES)
+    end
+    for st in prob.fixed_stencils
+        PETSc.set_values!(A, [st], [st], fill(one(T), 1, 1); mode=PETSc.ADD_VALUES)
+    end
+    PETSc.assemble!(A)
+    return A
+end
+
+function _dmda_set_owned_fixed_values!(
+    vec, prob::PETScDMDAProblem{T,D,P}, fixed_entries, value_fn, t
+) where {T,D,P}
+    PETSc.with_local_array!(vec; read=false, write=true) do arr
+        g = PETSc.reshape_local_array(arr, prob.dm, prob.dofs_per_node)
+        for (node, comp) in fixed_entries
+            g[comp, node...] = convert(T, value_fn(node, comp, t))
+        end
+    end
+    return vec
+end
+
+function _dmda_adjoint_fixed_value_fn(prob, prescribed_function::T, default_fn) where {T}
+    return prescribed_function === nothing ? default_fn : prescribed_function
+end
+
+"""
+    petsc_dmda_transient_heat_adjoint(prob; final_time, dt, terminal_gradient,
+                                      ts_type=:beuler, capacity=1.0,
+                                      initial_temperature=0.0, load_case=1,
+                                      density=prob.density, penalty=1.0,
+                                      xmin=1e-3, prescribed_function=nothing,
+                                      prescribed_derivative=nothing,
+                                      ksp_opts=(ksp_type="preonly", pc_type="lu"))
+
+Backward Euler or Crank-Nicolson transient heat solve with a discrete adjoint
+sensitivity for a terminal linear functional ``J = q^T T_N``. `terminal_gradient`
+is either a local owned nodal vector matching the solution layout or a function
+receiving the final local owned solution and returning that vector `q`.
+
+Crank-Nicolson adjoints require static Dirichlet values; time-dependent
+Dirichlet values are supported for backward Euler via `prescribed_function` and
+optional `prescribed_derivative`. The result contains `solution`, `objective`,
+`gradient` (local owned cell sensitivities), `steps`, and `times`.
+"""
 function petsc_dmda_transient_heat_adjoint(
     prob::PETScDMDAProblem{T,D,P};
     final_time::Real,
     dt::Real,
     terminal_gradient,
+    ts_type::Symbol=:beuler,
     capacity::Real=1.0,
     initial_temperature::Real=0.0,
     load_case::Int=1,
     density=prob.density,
     penalty::Real=1.0,
     xmin::Real=1.0e-3,
+    prescribed_function=nothing,
+    prescribed_derivative=nothing,
     ksp_opts=(; ksp_type="preonly", pc_type="lu"),
 ) where {T,D,P}
     prob.active || throw(
@@ -609,6 +683,27 @@ function petsc_dmda_transient_heat_adjoint(
             "petsc_dmda_transient_heat_adjoint requires a PETScDMDAHeatProblem, got physics $P.",
         ),
     )
+    ts_type in (:beuler, :cn) || throw(
+        ArgumentError(
+            "petsc_dmda_transient_heat_adjoint supports ts_type=:beuler or :cn, got $(repr(ts_type)).",
+        ),
+    )
+    if ts_type === :cn && prescribed_function !== nothing
+        throw(
+            ArgumentError(
+                "petsc_dmda_transient_heat_adjoint does not support Crank-Nicolson with time-dependent Dirichlet values; use ts_type=:beuler or static fixed values.",
+            ),
+        )
+    end
+    prescribed_function === nothing ||
+        prescribed_function isa Function ||
+        throw(ArgumentError("prescribed_function must be a function or nothing."))
+    if prescribed_derivative !== nothing
+        prescribed_function === nothing &&
+            throw(ArgumentError("prescribed_derivative requires prescribed_function."))
+        prescribed_derivative isa Function ||
+            throw(ArgumentError("prescribed_derivative must be a function or nothing."))
+    end
     length(density) == length(prob.density) || throw(
         DimensionMismatch(
             "density must have $(length(prob.density)) local entries on this rank, got $(length(density)).",
@@ -639,29 +734,67 @@ function petsc_dmda_transient_heat_adjoint(
             "final_time must be an integer multiple of dt; got final_time=$final_time and dt=$dt.",
         ),
     )
+    theta = ts_type === :cn ? convert(T, 0.5) : one(T)
     density_v = Vector{T}(density)
-    corners_offsets = _corner_offsets(Val(D))
+    ndof = prob.dofs_per_node
     own = PETSc.corners(prob.dm)
     key_entries = sort!(collect(prob.fixed_values); by=first)
     fixed_entries = [
         (node, comp) for ((node, comp), _) in key_entries if _dmda_owned_node(own, node)
     ]
     fixed_set = Set(fixed_entries)
-    for node in _dmda_owned_nodes(prob), comp in 1:prob.dofs_per_node
+    for node in _dmda_owned_nodes(prob), comp in 1:ndof
         if prob.fixed_pred(node, comp) && !((node, comp) in fixed_set)
             push!(fixed_entries, (node, comp))
             push!(fixed_set, (node, comp))
         end
     end
+    function fixed_value_at(node, comp, t)
+        if prescribed_function === nothing
+            return convert(T, get(prob.fixed_values, (node, comp), zero(T)))
+        end
+        v = prescribed_function(node, comp, t)
+        v isa Real || throw(
+            ArgumentError("prescribed_function must return a Real, got $(typeof(v)).")
+        )
+        vf = convert(T, v)
+        isfinite(vf) ||
+            throw(ArgumentError("prescribed_function returned a non-finite value."))
+        return vf
+    end
+    function fixed_rate_at(node, comp, t)
+        if prescribed_derivative !== nothing
+            v = prescribed_derivative(node, comp, t)
+            v isa Real || throw(
+                ArgumentError(
+                    "prescribed_derivative must return a Real, got $(typeof(v))."
+                ),
+            )
+            return convert(T, v)
+        end
+        prescribed_function === nothing && return zero(T)
+        δ = sqrt(eps(T)) * max(one(T), abs(t))
+        return (fixed_value_at(node, comp, t + δ) - fixed_value_at(node, comp, t - δ)) /
+               (2δ)
+    end
+    fixed_terms, free_terms = if prescribed_function === nothing
+        (nothing, nothing)
+    else
+        _dmda_transient_cell_terms(prob, prob.fixed_pred)
+    end
+    corners_offsets = _corner_offsets(Val(D))
     Me0 = _q1_heat_mass(T, Val(D), prob.sizes)
-    ndof = prob.dofs_per_node
     u = nothing
     load = nothing
-    A = nothing
+    K = nothing
     M = nothing
+    A = nothing
     ksp = nothing
     rhs = nothing
     work = nothing
+    work2 = nothing
+    corr_vec = nothing
+    corr_local = nothing
     mu = nothing
     mu_prev = nothing
     qvec = nothing
@@ -671,22 +804,81 @@ function petsc_dmda_transient_heat_adjoint(
         load = _dmda_build_rhs(prob, load_case; density=density_v, penalty, xmin)
         u = PETSc.global_vec(prob.dm)
         _dmda_initialize_transient_field!(u, load, prob, fixed_entries, initial_t)
-        A = PETSc.PetscMat(prob.dm)
+        if prescribed_function !== nothing
+            _dmda_set_owned_fixed_values!(u, prob, fixed_entries, fixed_value_at, zero(T))
+        end
+        K = PETSc.PetscMat(prob.dm)
         M = PETSc.PetscMat(prob.dm)
-        _dmda_assemble_transient_jacobian!(
-            prob, A, Me0, one(T) / dtt; density=density_v, penalty, xmin, capacity
-        )
+        A = PETSc.PetscMat(prob.dm)
+        _dmda_assemble_matrix!(prob, K; density=density_v, penalty, xmin)
         _dmda_assemble_mass!(prob, M, Me0; density=density_v, penalty, xmin, capacity)
+        _dmda_assemble_transient_theta_jacobian!(
+            prob, A, Me0, theta, dtt; density=density_v, penalty, xmin, capacity
+        )
         ksp = PETSc.KSP(A; ksp_opts...)
         rhs = similar(u)
         work = similar(u)
+        work2 = similar(u)
+        if prescribed_function !== nothing
+            corr_vec = similar(u)
+            corr_local = PETSc.local_vec(prob.dm)
+        end
         lvec = PETSc.local_vec(prob.dm)
         states = Vector{Vector{T}}(undef, nsteps + 1)
         states[1] = _dmda_ghosted_state(prob, u, lvec)
         for step in 1:nsteps
-            mul!(work, M, u)
-            axpby!(one(T) / dtt, work, zero(T), rhs)
-            axpy!(one(T), load, rhs)
+            tstep = T(step) * dtt
+            if ts_type === :beuler
+                mul!(work, M, u)
+                axpby!(one(T) / dtt, work, zero(T), rhs)
+                axpy!(one(T), load, rhs)
+                if prescribed_function !== nothing
+                    # Subtract the free-row correction C = K_fc*(g-v) + cap*M_fc*gdot.
+                    PETSc.fill!(corr_vec, zero(T))
+                    PETSc.with_local_array!(corr_local; read=false, write=true) do carr
+                        fill!(carr, zero(T))
+                        cg = PETSc.reshape_local_array(carr, prob.dm, ndof)
+                        for (e, cell) in enumerate(prob.owned_cells)
+                            flist = fixed_terms[e]
+                            isempty(flist) && continue
+                            frlist = free_terms[e]
+                            isempty(frlist) && continue
+                            rho = density_v[e]
+                            px = xm + (one(T) - xm) * rho^p
+                            for (idx, node, comp) in flist
+                                gval = fixed_value_at(node, comp, tstep)
+                                static_val = convert(
+                                    T, get(prob.fixed_values, (node, comp), zero(T))
+                                )
+                                dg = gval - static_val
+                                gd = fixed_rate_at(node, comp, tstep)
+                                for (idx2, node2, comp2) in frlist
+                                    coeff =
+                                        prob.Ke0[idx2, idx] * dg + cap * Me0[idx2, idx] * gd
+                                    cg[comp2, node2...] += px * coeff
+                                end
+                            end
+                        end
+                    end
+                    PETSc.local_to_global!(
+                        corr_vec, prob.dm, corr_local; mode=PETSc.ADD_VALUES
+                    )
+                    axpy!(-one(T), corr_vec, rhs)
+                end
+            else
+                mul!(work, M, u)
+                axpby!(one(T) / dtt, work, zero(T), rhs)
+                mul!(work2, K, u)
+                axpy!(-(one(T) - theta), work2, rhs)
+                axpy!(one(T), load, rhs)
+            end
+            _dmda_set_owned_fixed_values!(
+                rhs,
+                prob,
+                fixed_entries,
+                (node, comp, t) -> fixed_value_at(node, comp, t),
+                tstep,
+            )
             PETSc.solve!(u, ksp, rhs)
             states[step + 1] = _dmda_ghosted_state(prob, u, lvec)
         end
@@ -717,16 +909,11 @@ function petsc_dmda_transient_heat_adjoint(
         )
         all(isfinite, qlocal) ||
             throw(ArgumentError("terminal_gradient must contain finite values."))
-        objective_local = dot(qlocal, solution)
-        objective = MPI.Allreduce(objective_local, +, prob.comm)
-        # Fixed nodal values do not depend on design density; remove them from
-        # the terminal cotangent so the adjoint solve has zero fixed entries.
+        objective = MPI.Allreduce(dot(qlocal, solution), +, prob.comm)
         pos = 0
         for node in _dmda_owned_nodes(prob), comp in 1:ndof
             pos += 1
-            if prob.fixed_pred(node, comp)
-                qlocal[pos] = zero(T)
-            end
+            prob.fixed_pred(node, comp) && (qlocal[pos] = zero(T))
         end
         qvec = PETSc.global_vec(prob.dm)
         _dmda_initialize_transient_solution!(qvec, prob, qlocal)
@@ -735,6 +922,7 @@ function petsc_dmda_transient_heat_adjoint(
         PETSc.solve!(mu, ksp, qvec)
         gradient = zeros(T, length(prob.owned_cells))
         for step in nsteps:-1:1
+            tstep = T(step) * dtt
             mu_flat = _dmda_ghosted_state(prob, mu, lvec)
             mu_local = PETSc.reshape_local_array(mu_flat, prob.dm, ndof)
             ui = PETSc.reshape_local_array(states[step + 1], prob.dm, ndof)
@@ -743,11 +931,13 @@ function petsc_dmda_transient_heat_adjoint(
                 rho = density_v[e]
                 rho_safe = max(rho, xm)
                 px_deriv = p * (one(T) - xm) * rho_safe^(p - one(T))
-                ue = Vector{T}(undef, length(corners_offsets) * ndof)
-                up = Vector{T}(undef, length(corners_offsets) * ndof)
-                mue = Vector{T}(undef, length(corners_offsets) * ndof)
-                free_mask = falses(length(ue))
-                fixed_values_local = zeros(T, length(ue))
+                nb = length(corners_offsets) * ndof
+                ue = Vector{T}(undef, nb)
+                up = Vector{T}(undef, nb)
+                mue = Vector{T}(undef, nb)
+                free_mask = falses(nb)
+                fixed_val = zeros(T, nb)
+                fixed_rate = zeros(T, nb)
                 for (a, off) in enumerate(corners_offsets)
                     node = ntuple(d -> cell[d] + off[d], Val(D))
                     for comp in 1:ndof
@@ -757,14 +947,14 @@ function petsc_dmda_transient_heat_adjoint(
                         mue[idx] = mu_local[comp, node...]
                         isfixed = prob.fixed_pred(node, comp)
                         free_mask[idx] = !isfixed
-                        fixed_values_local[idx] = if isfixed
-                            convert(T, get(prob.fixed_values, (node, comp), zero(T)))
-                        else
-                            zero(T)
+                        if isfixed
+                            fixed_val[idx] = fixed_value_at(node, comp, tstep)
+                            fixed_rate[idx] = fixed_rate_at(node, comp, tstep)
                         end
                     end
                 end
                 udot = (ue .- up) ./ dtt
+                ustage = theta .* ue .+ (one(T) - theta) .* up
                 val = zero(T)
                 for idxr in eachindex(ue)
                     free_mask[idxr] || continue
@@ -773,9 +963,11 @@ function petsc_dmda_transient_heat_adjoint(
                         if free_mask[idxc]
                             acc +=
                                 Me0[idxr, idxc] * udot[idxc] +
-                                prob.Ke0[idxr, idxc] * ue[idxc]
+                                prob.Ke0[idxr, idxc] * ustage[idxc]
                         else
-                            acc += prob.Ke0[idxr, idxc] * fixed_values_local[idxc]
+                            acc +=
+                                prob.Ke0[idxr, idxc] * fixed_val[idxc] +
+                                cap * Me0[idxr, idxc] * fixed_rate[idxc]
                         end
                     end
                     val += mue[idxr] * acc
@@ -783,8 +975,9 @@ function petsc_dmda_transient_heat_adjoint(
                 gradient[e] -= px_deriv * val
             end
             if step > 1
-                mul!(work, M, mu)
-                rmul!(work, one(T) / dtt)
+                mul!(work, A, mu)
+                mul!(work2, K, mu)
+                axpy!(-one(T), work2, work)
                 PETSc.solve!(mu_prev, ksp, work)
                 mu, mu_prev = mu_prev, mu
             end
@@ -802,11 +995,15 @@ function petsc_dmda_transient_heat_adjoint(
         qvec === nothing || PETSc.destroy!(qvec)
         mu_prev === nothing || PETSc.destroy!(mu_prev)
         mu === nothing || PETSc.destroy!(mu)
+        corr_local === nothing || PETSc.destroy!(corr_local)
+        corr_vec === nothing || PETSc.destroy!(corr_vec)
+        work2 === nothing || PETSc.destroy!(work2)
         work === nothing || PETSc.destroy!(work)
         rhs === nothing || PETSc.destroy!(rhs)
         ksp === nothing || PETSc.destroy!(ksp)
-        M === nothing || PETSc.destroy!(M)
         A === nothing || PETSc.destroy!(A)
+        M === nothing || PETSc.destroy!(M)
+        K === nothing || PETSc.destroy!(K)
         load === nothing || PETSc.destroy!(load)
         u === nothing || PETSc.destroy!(u)
     end

@@ -26,6 +26,7 @@ error condition is collected in the
 | Adaptive heat, time-dependent BCs, restart, HDF5 trajectories, adjoint gradients | [Advanced transient tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_advanced_transient.html) |
 | DMPlex labels, refine/adapt/repartition, named HDF5 fields, VTK export | [DMPlex and I/O tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_dmplex_adapt_io.html) |
 | Star-forest root/leaf maps and tied/periodic DOF elimination | [PetscSF and constraints tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_sf_constraints.html) |
+| Distributed TAO drivers, nonlinear/structural TS, thermoelasticity, DMPlex migration, devices | [Advanced PETSc physics tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_advanced_physics.html) |
 | Look up a keyword, return field, recipe, or error message | [API reference and recipes](petsc_reference.md) |
 
 ### Five-minute mental model
@@ -1200,6 +1201,123 @@ end
 PETScExt.petsc_log_view("petsc_log.txt")
 ```
 
+## Advanced physics and optimization
+
+### Distributed exact-constraint TAO for DMDA/DMPlex
+
+`petsc_tao_dmda_optimize!` and `petsc_tao_dmplex_optimize!` minimize the same
+compliance/thermal-compliance objective as the OC drivers, but use PETSc TAO
+(`almm` by default) with exact global and regional volume constraints and a
+distributed local-row constraint Jacobian:
+
+```julia
+result = PETScExt.petsc_tao_dmda_optimize!(
+    dmda_prob;
+    volume_fraction=0.5,
+    constraints=[(mask=cell -> cell[1] <= 2, volume_fraction=0.4)],
+    max_iter=20,
+    penalty=3.0,
+    xmin=0.01,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+result.compliance
+result.volume_fraction
+result.region_volume_fractions
+result.history
+result.density
+```
+
+The DMPlex method uses original one-based Ferrite cell ids in regional masks.
+Both return `compliance`, `volume_fraction`, `region_volume_fractions`,
+`iterations`, `converged_reason`, `constraint_norm`, `gradient_norm`,
+`function_evaluations`, `history`, `density`, and `local_density`, and update
+`prob.density` with the final local design.
+
+General `petsc_tao_minimize` constraint callbacks now work on distributed
+communicators: `constraints(x)` returns local constraint values, and
+`constraint_jacobian(x)` returns a sparse matrix with local rows and **global**
+design columns (one-based indices into the distributed PETSc design vector).
+Scalar constraint bounds apply to every local constraint row.
+
+### Nonlinear transient heat and structural transient elasticity
+
+`petsc_dmda_transient_heat_nonlinear` replaces constant conductivity with a
+temperature-dependent factor `conductivity(Tbar)` evaluated at each cell-average
+temperature. `conductivity_derivative` supplies the analytic derivative
+(otherwise centered finite difference). The residual and consistent tangent are
+reassembled per cell every Newton iteration; backward Euler and Crank-Nicolson
+are supported.
+
+```julia
+nonlinear = PETScExt.petsc_dmda_transient_heat_nonlinear(
+    heat_problem;
+    final_time=0.2,
+    dt=0.1,
+    conductivity=T -> 1.0 + 0.1 * T,
+    conductivity_derivative=T -> 0.1,
+    initial_temperature=1.0,
+)
+```
+
+`petsc_dmda_transient_elasticity` integrates linear structural dynamics in
+first-order state-space form `[u; v]` with consistent Q1 mass, elasticity
+stiffness, and Rayleigh damping `C = damping_mass*M + damping_stiffness*K`:
+
+```julia
+struct_result = PETScExt.petsc_dmda_transient_elasticity(
+    structural_problem;
+    final_time=0.2,
+    dt=0.1,
+    density_mass=1.0,
+    damping_stiffness=0.01,
+    ts_type=:cn,
+)
+struct_result.displacement
+struct_result.velocity
+```
+
+The transient heat adjoint now accepts `ts_type=:cn` (static Dirichlet values)
+and time-dependent Dirichlet values for `ts_type=:beuler` via
+`prescribed_function`/`prescribed_derivative`.
+
+### Monolithic thermoelasticity and field splits
+
+`PETScDMDAThermoElasticProblem` builds a coupled Q1 thermoelastic DMDA problem
+with `D` displacement components and one temperature component per node:
+
+```julia
+coupled = PETScExt.PETScDMDAThermoElasticProblem(
+    (6, 4), (1.0, 1.0), 1.0, 0.3, 1.0;
+    alpha=1e-3, Tref=0.0,
+    fixed_u=(node, comp) -> node[1] == 1,
+    fixed_T=fixed_T_dict,
+    loads=[((7, 3), 2, -1.0)],
+    heat_loads=[((3, 3), 1, 2.0)],
+)
+res = PETScExt.petsc_dmda_thermoelastic_forward(
+    coupled; density=coupled.density, penalty=3.0, field_split=true
+)
+res.displacement, res.temperature, res.solution
+```
+
+`field_split=true` installs a multiplicative `PCFieldSplit` on temperature and
+displacement blocks. With `alpha=0`, the monolithic solution matches separate
+DMDA elasticity and heat solves.
+
+### DMPlex density/field migration and device capabilities
+
+`petsc_dmplex_transfer_density`, `petsc_dmplex_transfer_field`, and
+`petsc_dmplex_transfer_fields` migrate local densities and nodal fields between
+`PETScDMPlexProblem` wrappers. Identical cell/node ids are copied exactly;
+`method=:nearest` transfers to nearest old cell centroids/node coordinates for
+refined meshes. Build the target TopOpt problem and DMPlex wrapper on the new
+mesh first.
+
+`petsc_device_type(::Type{T}=Float64)` and `petsc_device_info(...)` report the
+current PETSc device (`:host`, `:cuda`, `:hip`, `:sycl`) as a lightweight hook
+for selecting device-aware `vec_type`/`mat_type` options in PETSc-enabled
+environments.
+
 ## Lifecycle, errors, and troubleshooting
 
 | Symptom or condition | Behavior / fix |
@@ -1233,14 +1351,19 @@ Exported by `TopOptPETScExt`:
 - `petsc_field_split!`, `petsc_pc`, `petsc_set_pc!`, `PetscFieldSplitConfig`
 - `petsc_available_direct_solvers`, `petsc_direct_solver_available`
 - `petsc_snes_solve`
-- `petsc_tao_minimize`
+- `petsc_tao_minimize`, `petsc_tao_dmda_optimize!`, `petsc_tao_dmplex_optimize!`
 - `petsc_log_stage`, `petsc_log_view`
 - `petsc_sf_graph`, `petsc_sf_bcast!`, `petsc_sf_reduce!`,
   `petsc_tie_constraints`, `PetscSFHandle`
 - `petsc_dm_labels`, `petsc_dm_label_value`, `petsc_dm_set_label!`,
   `petsc_dm_label_stratum`, `petsc_dm_adapt_label`, `petsc_dm_refine`,
   `petsc_dmplex_repartition`
-- `petsc_dmda_transient_heat`, `petsc_dmda_transient_heat_adjoint`
+- `petsc_dmda_transient_heat`, `petsc_dmda_transient_heat_adjoint`,
+  `petsc_dmda_transient_heat_nonlinear`, `petsc_dmda_transient_elasticity`
+- `PETScDMDAThermoElasticProblem`, `petsc_dmda_thermoelastic_forward`
+- `petsc_dmplex_transfer_density`, `petsc_dmplex_transfer_field`,
+  `petsc_dmplex_transfer_fields`
+- `petsc_device_type`, `petsc_device_info`
 - `petsc_save_checkpoint`, `petsc_load_checkpoint`,
   `petsc_save_fields_hdf5`, `petsc_load_fields_hdf5`,
   `petsc_save_trajectory`, `petsc_load_trajectory`
@@ -1281,15 +1404,16 @@ This extension is a proof of concept built incrementally:
   forward/gradient solves, structural `MultiLoad` and generic `load_matrix`
   weighted compliance, a cell-graph filter, and OC with global and disjoint
   regional volume constraints. Element setup is duplicated per rank.
-- TAO covers serial constrained equality/inequality optimization with
-  Jacobian/Hessian callbacks and distributed bound-constrained optimization with
-  local vectors. Distributed exact constraints and a distributed TopOpt
-  optimization driver remain future work.
-- Transient heat is a DMDA `TS` proof of concept with implicit backward Euler
-  and Crank-Nicolson, adaptive time stepping, monitors, time-dependent Dirichlet
-  values, restart, and backward-Euler discrete adjoint gradients. Structural
-  transient problems, Crank-Nicolson/time-dependent adjoints, and general
-  nonlinear TS physics remain future work.
-- Field-split wrappers cover cached KSP/PC state; full multiphysics assembly
-  adapters, adaptive DMPlex TopOpt problem rebuilds with density migration,
-  and GPU/device arrays remain future milestones.
+- TAO covers distributed constrained optimization with local constraint rows and
+  global design columns, plus distributed exact-constraint TopOpt drivers for
+  volume/regional constraints. Hessian callbacks remain serial; arbitrary
+  non-volume distributed constraints require user-supplied callbacks.
+- Transient support includes linear/nonlinear heat (backward Euler and
+  Crank-Nicolson), adaptive stepping, monitors, time-dependent Dirichlet values,
+  restart, backward-Euler/static-CN discrete adjoints, and first-order
+  structural elastodynamics. General coupled multiphysics transient TS and
+  Crank-Nicolson time-dependent-BC adjoints remain future work.
+- Field-split wrappers cover cached KSP/PC state and monolithic DMDA
+  thermoelasticity; general arbitrary multiphysics assembly builders, automatic
+  TopOpt problem reconstruction after DMPlex adaptivity (field migration is
+  provided), and GPU/device-specific array adapters remain future milestones.

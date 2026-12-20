@@ -761,6 +761,62 @@ u_reduced = K_reduced \ f_reduced
 u_full = [u_reduced[old_to_new[i]] for i in 1:size(K, 1)]
 ```
 
+## Advanced distributed TAO, physics, and transfer reference
+
+### Distributed TopOpt TAO drivers
+
+| Function | Description |
+|---|---|
+| `petsc_tao_dmda_optimize!(prob; volume_fraction=0.5, constraints=(), max_iter=50, penalty=3.0, xmin=1e-3, ksp_opts=..., load_weights=nothing, tao_type="almm", gatol=..., grtol=..., gttol=..., catol=..., crtol=..., max_funcs=10000, monitor=nothing, set_from_options=true)` | Exact-constraint distributed TAO for DMDA compliance/thermal compliance |
+| `petsc_tao_dmplex_optimize!(prob; kwargs...)` | Same for DMPlex with original Ferrite cell-id regional masks |
+
+Constraint rows are owned on rank 0 for the TopOpt drivers; objective and
+gradient use the existing distributed forward solvers. Regional masks are
+disjoint and use `(mask, volume_fraction)` tuples or named tuples. Results
+include `compliance`, `volume_fraction`, `region_volume_fractions`,
+`iterations`, `converged_reason`, `constraint_norm`, `gradient_norm`,
+`function_evaluations`, `history`, `density`, and `local_density`.
+
+General `petsc_tao_minimize` distributed constraints use local constraint
+vectors and local-row Jacobian matrices with **global** one-based design
+columns; scalar bounds fill all local rows. Hessian callbacks remain serial.
+
+### Nonlinear/structural transient heating and elasticity
+
+| API | Key options / result |
+|---|---|
+| `petsc_dmda_transient_heat_nonlinear(prob; final_time, dt, conductivity, conductivity_derivative=nothing, capacity=1.0, initial_temperature=0.0, load_case=1, density=prob.density, penalty=3.0, xmin=1e-3, ts_type=:beuler, adapt_type=:none, rtol, atol, dt_min, dt_max, max_steps, prescribed_function, prescribed_derivative, monitor)` | Cell-average conductivity `conductivity(Tbar)` and consistent tangent; result `solution`, `final_time`, `dt`, `steps`, `rejected_steps`, `snes_iterations`, `ksp_iterations`, `converged_reason` |
+| `petsc_dmda_transient_elasticity(prob; final_time, dt, density=prob.density, penalty=1.0, xmin=1e-3, density_mass=1.0, damping_mass=0.0, damping_stiffness=0.0, initial_displacement=0.0, initial_velocity=0.0, load_case=1, ts_type=:beuler, adapt_type=:none, rtol, atol, monitor)` | First-order `[u; v]` structural transient; result `displacement`, `velocity`, `final_time`, `dt`, `steps`, `rejected_steps`, `snes_iterations`, `ksp_iterations`, `converged_reason` |
+
+The heat adjoint accepts `ts_type=:beuler` with time-dependent
+`prescribed_function`/`prescribed_derivative`, and `ts_type=:cn` with static
+Dirichlet values.
+
+### Monolithic thermoelastic DMDA
+
+`PETScDMDAThermoElasticProblem(nels, sizes, E, nu, k; alpha=1e-5, Tref=0.0,
+fixed_u=nothing, fixed_T=nothing, loads=nothing, heat_loads=nothing,
+comm=MPI.COMM_WORLD, petsclib=nothing)` builds a coupled Q1 problem with `D`
+displacement components plus one temperature component per node.
+`petsc_dmda_thermoelastic_forward(prob; density=prob.density, penalty=3.0,
+xmin=1e-3, load_case=1, field_split=false, ksp_opts=nothing)` returns
+`displacement`, `temperature`, `solution`, `iterations`, and `converged_reason`.
+`field_split=true` uses a multiplicative PETSc field split separating
+temperature and displacement.
+
+### DMPlex field migration and device hooks
+
+| Function | Description |
+|---|---|
+| `petsc_dmplex_transfer_density(source, target, density=source.density; method=:auto)` | Transfer local cell density; `:auto`/`:cell_id` exact ids or `:nearest` centroids |
+| `petsc_dmplex_transfer_field(source, target, field; method=:auto)` | Transfer local owned-vertex nodal field; exact node ids or nearest coordinates |
+| `petsc_dmplex_transfer_fields(source, target; density, field=nothing, method=:auto)` | Convenience wrapper returning `(; density, field)` |
+| `petsc_device_type(::Type{T}=Float64; petsclib=nothing)` | Current device symbol (`:host`, `:cuda`, `:hip`, `:sycl`) |
+| `petsc_device_info(::Type{T}=Float64; petsclib=nothing)` | Named tuple `(; type, is_host, is_cuda, is_hip, is_sycl)` |
+
+Device-specific array delivery still depends on PETSc build/hardware; the
+query functions are the capability hook for selecting device options.
+
 ## Error reference and troubleshooting
 
 | Error / condition | Likely cause and fix |
@@ -801,17 +857,19 @@ u_full = [u_reduced[old_to_new[i]] for i in 1:size(K, 1)]
   compliance, filters, and disjoint regional volume constraints. Surface
   tractions/body forces, nonlinear materials, and multi-material distributions
   are not implemented on those paths.
-- Constrained TAO uses serial constraint/Hessian callbacks. Distributed TAO
-  supports local vectors with variable bounds; distributed exact constraints
-  and a distributed TAO TopOpt driver remain future work.
-- Transient heat supports backward Euler and Crank-Nicolson, adaptive stepping,
-  monitors, time-dependent Dirichlet values, restart, and backward-Euler
-  discrete adjoint gradients. Structural transients, nonlinear TS physics, and
-  Crank-Nicolson/time-dependent-BC adjoints are not included.
-- DMPlex adaptation/refinement/repartitioning returns raw PETSc DMs. Automatic
-  TopOpt metadata rebuilding and density migration across adapted meshes remain
-  application-level work.
-- Field-split wrappers configure cached KSP/PC state; automatic multiphysics
-  assembly/Schur-complement construction is not provided.
+- Distributed constrained TAO supports local constraint rows and exact
+  volume/regional TopOpt drivers. Hessian callbacks remain serial, and
+  arbitrary non-volume distributed constraints require user callbacks.
+- Transient support includes nonlinear heat TS, first-order structural
+  elastodynamics, backward Euler/Crank-Nicolson heat, adaptive stepping,
+  monitors, time-dependent Dirichlet values, restart, and backward-Euler/static-CN
+  adjoints. Coupled multiphysics transient TS and CN time-dependent-BC adjoints
+  are not included.
+- DMPlex adaptation/refinement/repartitioning returns raw PETSc DMs; density and
+  nodal field transfer helpers are provided, but rebuilding TopOpt metadata on a
+  newly adapted topology remains application-level work.
+- Field-split wrappers configure cached KSP/PC state and monolithic DMDA
+  thermoelasticity; a general arbitrary multiphysics assembly/Schur builder is
+  not provided.
 - GPU/device arrays depend on PETSc's build and hardware support; this extension
   provides no hardware-specific device adapters or tests.

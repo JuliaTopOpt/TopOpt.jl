@@ -1,0 +1,325 @@
+---
+title: "Advanced PETSc Physics and Optimization: Exact Constraints, Nonlinear/Structural Transients, and Multiphysics"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+This tutorial extends the PETSc tutorials to the production-oriented features:
+
+1. Distributed exact-constraint TAO optimization for DMDA and DMPlex problems.
+2. Nonlinear transient heat conduction with temperature-dependent conductivity.
+3. Structural transient elasticity with PETSc `TS`.
+4. Monolithic thermoelasticity with a PETSc field-split preconditioner.
+5. DMPlex density/field migration across repartitioned or refined meshes.
+6. Querying PETSc device capabilities.
+
+Each section uses small grids so the tutorial renders quickly; multiply element
+counts for realistic runs.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+const comm = MPI.COMM_WORLD
+```
+
+## 1. Exact distributed constraints with TopOpt TAO drivers
+
+The optimality-criteria optimizers use exact volume updates; the TAO drivers
+`petsc_tao_dmda_optimize!` and `petsc_tao_dmplex_optimize!` minimize the same
+distributed compliance objective with PETSc TAO's augmented-Lagrangian method
+and an exact distributed constraint Jacobian. Regional volume constraints use
+the same `(mask, volume_fraction)` syntax as the OC drivers.
+
+```{julia}
+#| output: false
+dmda_prob = PETScExt.PETScDMDAProblem(
+    (3, 2), (1.0, 1.0), 1.0, 0.3; comm=comm
+)
+fill!(dmda_prob.density, 0.65)
+dmda_tao = PETScExt.petsc_tao_dmda_optimize!(
+    dmda_prob;
+    volume_fraction=0.5,
+    max_iter=4,
+    penalty=3.0,
+    xmin=0.05,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("DMDA TAO compliance: ", round(dmda_tao.compliance; digits=3))
+println("DMDA TAO volume:     ", round(dmda_tao.volume_fraction; digits=4))
+println("DMDA TAO iterations: ", dmda_tao.iterations)
+println("DMDA TAO constraint norm: ", dmda_tao.constraint_norm)
+```
+
+The DMPlex driver follows the same API:
+
+```{julia}
+#| output: false
+dmplex_prob = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm=comm
+)
+fill!(dmplex_prob.density, 0.65)
+dmplex_tao = PETScExt.petsc_tao_dmplex_optimize!(
+    dmplex_prob;
+    volume_fraction=0.5,
+    max_iter=3,
+    penalty=3.0,
+    xmin=0.05,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("DMPlex TAO compliance: ", round(dmplex_tao.compliance; digits=3))
+println("DMPlex TAO volume:     ", round(dmplex_tao.volume_fraction; digits=4))
+println("DMPlex TAO constraint norm: ", dmplex_tao.constraint_norm)
+```
+
+Both drivers write the final local density into `prob.density` and return a
+result with `compliance`, `volume_fraction`, `region_volume_fractions`,
+`iterations`, `function_evaluations`, `history`, `density`, and
+`local_density`.
+
+## 2. Nonlinear transient heat conduction
+
+`petsc_dmda_transient_heat_nonlinear` replaces the constant conductivity by a
+cell-average temperature-dependent factor `conductivity(Tbar)`. The residual
+and consistent tangent are reassembled element by element for every Newton
+iteration. When conductivity is constant `1`, the result reproduces the linear
+transient solver.
+
+```{julia}
+#| output: false
+heat = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    fixed=(node, comp) -> node[1] == 1 || node[1] == 5,
+    comm=comm,
+)
+fill!(heat.density, 1.0)
+linear_heat = PETScExt.petsc_dmda_transient_heat(
+    heat; final_time=0.3, dt=0.1, initial_temperature=1.0, penalty=1.0
+)
+nonlinear_linear = PETScExt.petsc_dmda_transient_heat_nonlinear(
+    heat;
+    final_time=0.3,
+    dt=0.1,
+    conductivity=T -> 1.0,
+    conductivity_derivative=T -> 0.0,
+    initial_temperature=1.0,
+    penalty=1.0,
+)
+nonlinear_heat = PETScExt.petsc_dmda_transient_heat_nonlinear(
+    heat;
+    final_time=0.2,
+    dt=0.1,
+    conductivity=T -> 1.0 + 0.1 * T,
+    initial_temperature=1.0,
+    penalty=1.0,
+)
+```
+
+```{julia}
+println("constant nonlinear vs linear max difference: ",
+    maximum(abs.(nonlinear_linear.solution .- linear_heat.solution)))
+println("nonlinear conductivity final max T: ",
+    round(maximum(nonlinear_heat.solution); digits=4))
+println("nonlinear SNES iterations: ", nonlinear_heat.snes_iterations)
+```
+
+Pass `conductivity_derivative=T -> dk/dT` for an analytic tangent; otherwise the
+solver uses a centered finite difference. Invalid or non-finite conductivity
+values fail fast.
+
+## 3. Structural transient elasticity with PETSc TS
+
+`petsc_dmda_transient_elasticity` integrates linear elastodynamics in
+first-order state-space form `[u; v]` with consistent Q1 mass, stiffness, and
+optional Rayleigh damping `C = damping_mass*M + damping_stiffness*K`.
+
+```{julia}
+#| output: false
+struct_prob = PETScExt.PETScDMDAProblem(
+    (3, 2), (1.0, 1.0), 1.0, 0.3; comm=comm, force=-1.0
+)
+fill!(struct_prob.density, 1.0)
+struct_result = PETScExt.petsc_dmda_transient_elasticity(
+    struct_prob;
+    final_time=0.2,
+    dt=0.1,
+    density=struct_prob.density,
+    penalty=1.0,
+    density_mass=1.0,
+    damping_stiffness=0.01,
+    ts_type=:beuler,
+)
+```
+
+```{julia}
+println("structural steps: ", struct_result.steps,
+    ", final time: ", struct_result.final_time)
+println("max displacement: ", round(maximum(abs, struct_result.displacement); digits=5))
+println("max velocity:     ", round(maximum(abs, struct_result.velocity); digits=5))
+```
+
+The result contains local owned `displacement` and `velocity` vectors in the
+standard `D`-component nodal layout. Crank-Nicolson is available with
+`ts_type=:cn`.
+
+## 4. Monolithic thermoelasticity with a field split
+
+`PETScDMDAThermoElasticProblem` couples Q1 elasticity and heat conduction on a
+single DMDA with `D` displacement components and one temperature component per
+node. `alpha=0` reduces exactly to separate elasticity and heat solves.
+
+```{julia}
+#| output: false
+fixed_T = Dict{Tuple{Tuple{Int,Int},Int},Float64}()
+for y in 1:3
+    fixed_T[((1, y), 1)] = 10.0
+    fixed_T[((4, y), 1)] = 0.0
+end
+coupled = PETScExt.PETScDMDAThermoElasticProblem(
+    (3, 2),
+    (1.0, 1.0),
+    1.0,
+    0.3,
+    1.0;
+    comm=comm,
+    alpha=0.01,
+    Tref=0.0,
+    fixed_u=(node, comp) -> node[1] == 1,
+    fixed_T=fixed_T,
+    loads=[((4, 2), 2, -1.0)],
+    heat_loads=[((2, 2), 1, 2.0)],
+)
+fill!(coupled.density, 1.0)
+direct_thermo = PETScExt.petsc_dmda_thermoelastic_forward(
+    coupled; density=coupled.density, penalty=1.0
+)
+split_thermo = PETScExt.petsc_dmda_thermoelastic_forward(
+    coupled;
+    density=coupled.density,
+    penalty=1.0,
+    field_split=true,
+)
+```
+
+```{julia}
+println("thermoelastic temperature range: ",
+    round.(extrema(direct_thermo.temperature); digits=3))
+println("direct vs field-split displacement difference: ",
+    maximum(abs.(direct_thermo.displacement .- split_thermo.displacement)))
+println("direct vs field-split temperature difference: ",
+    maximum(abs.(direct_thermo.temperature .- split_thermo.temperature)))
+```
+
+With `field_split=true`, the monolithic matrix is solved with a multiplicative
+PETSc `PCFieldSplit` separating temperature and displacement blocks. The
+returned fields are local owned `displacement`, `temperature`, and combined
+`solution` vectors.
+
+## 5. DMPlex migration across repartitioning or refinement
+
+`petsc_dmplex_transfer_density` and `petsc_dmplex_transfer_field` migrate local
+density and nodal fields between `PETScDMPlexProblem` wrappers. On identical
+cell/node ids they copy exactly; across refined grids they copy the nearest old
+cell centroid/node value.
+
+```{julia}
+#| output: false
+src = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm=comm
+)
+tgt = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm=comm
+)
+fill!(src.density, 0.4)
+src_field = collect(1.0:(2 * length(PETScExt._dmplex_owned_node_ids(src))))
+migrated_same = PETScExt.petsc_dmplex_transfer_fields(
+    src, tgt; density=src.density, field=src_field
+)
+src_coarse = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm=comm
+)
+tgt_fine = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0); comm=comm
+)
+fill!(src_coarse.density, 0.6)
+migrated_fine = PETScExt.petsc_dmplex_transfer_density(
+    src_coarse, tgt_fine; method=:nearest
+)
+```
+
+```{julia}
+println("same-mesh density match: ", migrated_same.density ≈ src.density)
+println("same-mesh field length: ", length(migrated_same.field))
+println("refined density length/range: ",
+    length(migrated_fine), " / ", extrema(migrated_fine))
+```
+
+After adapting or repartitioning a mesh, build a new TopOpt problem and
+`PETScDMPlexProblem` on the new mesh, then use these helpers to transfer design
+densities and nodal fields.
+
+## 6. PETSc device capability hook
+
+`petsc_device_type` and `petsc_device_info` report the current PETSc device
+(`:host`, `:cuda`, `:hip`, or `:sycl`). Device array support depends on the
+PETSc build and hardware.
+
+```{julia}
+device = PETScExt.petsc_device_info()
+println("PETSc device: ", device.type)
+println("host/cuda/hip/sycl flags: ",
+    (device.is_host, device.is_cuda, device.is_hip, device.is_sycl))
+```
+
+## Cleanup
+
+```{julia}
+PETSc.destroy!(dmda_prob)
+PETSc.destroy!(dmplex_prob)
+PETSc.destroy!(heat)
+PETSc.destroy!(struct_prob)
+PETSc.destroy!(coupled)
+PETSc.destroy!(src)
+PETSc.destroy!(tgt)
+PETSc.destroy!(src_coarse)
+PETSc.destroy!(tgt_fine)
+```
+
+## What you learned
+
+- Distributed exact-constraint TAO drivers couple PETSc TAO to existing DMDA and
+  DMPlex forward/gradient evaluations.
+- Nonlinear transient heat uses per-element conductivity and consistent Newton
+  tangents.
+- Structural transient elasticity and monolithic thermoelasticity reuse Q1
+  element kernels and expose local displacement/temperature fields.
+- Field splits can precondition the monolithic multiphysics system.
+- DMPlex density/field transfer supports repartitioned and refined workflows.
+- Device queries inspect the active PETSc execution device.
+
+See the [PETSc extension reference](../petsc_reference.html) and
+[guide](../petsc.html) for all keywords, result fields, recipes, and
+troubleshooting.

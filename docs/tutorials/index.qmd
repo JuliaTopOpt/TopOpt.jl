@@ -244,6 +244,12 @@ Inspect and create DMLabels, refine/adapt/repartition DMPlex meshes, save and lo
 :::
 
 ::: {.tutorial-card}
+[**Advanced PETSc Physics and Optimization**](petsc_advanced_physics.html)
+
+Distributed exact-constraint TAO for DMDA/DMPlex, nonlinear and structural transients, monolithic thermoelasticity with field splits, DMPlex field migration, and device capability queries.
+:::
+
+::: {.tutorial-card}
 [**PetscSF and Tied Constraints: Star-Forest Maps and Multi-Point Elimination**](petsc_sf_constraints.html)
 
 Understand root/leaf star forests, broadcast and reduce across MPI ranks, and eliminate tied or periodic DOFs from sparse systems with `Pᵀ K P`.

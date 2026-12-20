@@ -22,6 +22,7 @@ const petsc_dmplex_optimize! = PETScExt.petsc_dmplex_optimize!
 const PETScDMDAFilter = PETScExt.PETScDMDAFilter
 const petsc_dmda_cantilever = PETScExt.petsc_dmda_cantilever
 const petsc_dmda_optimize! = PETScExt.petsc_dmda_optimize!
+const PETScDMDAThermoElasticProblem = PETScExt.PETScDMDAThermoElasticProblem
 
 if NPROCS == 1
     @testset "TopOptPETScExt: serial PETSc linear solvers" begin
@@ -1852,7 +1853,7 @@ end
         @test r_h.x ≈ zeros(2) atol = 1e-6
         @test r_hv.x ≈ zeros(2) atol = 1e-6
     else
-        @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+        @test_throws DimensionMismatch PETScExt.petsc_tao_minimize(
             obj,
             x0;
             comm,
@@ -2065,4 +2066,401 @@ end
         fd = (fd_obj_plus - fd_obj_base) / eps_fd
         @test MPI.Allreduce(adj.gradient[1], +, comm) ≈ fd atol = 1e-4 rtol = 1e-4
     end
+end
+
+@testset "TopOptPETScExt: distributed TAO TopOpt drivers" begin
+    comm = MPI.COMM_WORLD
+    prob = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+    fill!(prob.density, 0.75)
+    dmda_result = PETScExt.petsc_tao_dmda_optimize!(
+        prob;
+        volume_fraction=0.5,
+        max_iter=3,
+        penalty=3.0,
+        xmin=0.05,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+    )
+    @test length(dmda_result.density) == length(prob.density)
+    @test 0.05 - 1e-10 <= minimum(dmda_result.density) <= 1.0 + 1e-10
+    @test 0.05 - 1e-10 <= maximum(dmda_result.density) <= 1.0 + 1e-10
+    @test isfinite(dmda_result.compliance)
+    @test 1 <= dmda_result.iterations <= 3
+    @test !isempty(dmda_result.history)
+    @test abs(dmda_result.volume_fraction - 0.5) < 0.15
+    @test isfinite(dmda_result.constraint_norm)
+    PETSc.destroy!(prob)
+
+    dprob = PETScDMPlexProblem(PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
+    fill!(dprob.density, 0.75)
+    dmplex_result = PETScExt.petsc_tao_dmplex_optimize!(
+        dprob;
+        volume_fraction=0.5,
+        max_iter=3,
+        penalty=3.0,
+        xmin=0.05,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+    )
+    @test length(dmplex_result.density) == length(dprob.density)
+    @test isfinite(dmplex_result.compliance)
+    @test 1 <= dmplex_result.iterations <= 3
+    @test abs(dmplex_result.volume_fraction - 0.5) < 0.1
+    PETSc.destroy!(dprob)
+
+    if NPROCS == 2
+        quad_fg(x, g) = begin
+            g .= 2 .* (x .- 1.0)
+            return MPI.Allreduce(sum(abs2, x .- 1.0), +, comm)
+        end
+        counts = vec(MPI.Allgather(Int[length(zeros(2))], comm))
+        rank = MPI.Comm_rank(comm)
+        offset = rank == 0 ? 0 : sum(counts[1:rank])
+        global_n = sum(counts)
+        con(x) = [sum(x) / length(x) - 0.25]
+        jac(x) =
+            sparse(
+                fill(1, length(x)),
+                fill(1, length(x)),
+                collect((offset + 1):(offset + length(x))),
+                1,
+                global_n,
+            ) ./ length(x)
+        res = PETScExt.petsc_tao_minimize(
+            quad_fg,
+            zeros(2);
+            comm,
+            constraints=con,
+            constraint_jacobian=jac,
+            constraint_lower=0.0,
+            constraint_upper=0.0,
+            tao_type="almm",
+            max_iter=30,
+            gatol=1e-7,
+            grtol=1e-7,
+            gttol=1e-7,
+            catol=1e-7,
+            crtol=1e-7,
+        )
+        @test all(isfinite, res.x)
+        @test isfinite(res.minimum)
+        @test res.constraint_norm < 0.1
+
+        # Rank-0-only distributed constraint row, collective on all ranks.
+        function con2(x)
+            value = MPI.Allreduce(sum(x), +, comm) / global_n - 0.5
+            return rank == 0 ? [value] : Float64[]
+        end
+        function jac2(x)
+            rank == 0 || return spzeros(Float64, 0, global_n)
+            rows = Int[]
+            cols = Int[]
+            for r in 0:(NPROCS - 1)
+                off = r == 0 ? 0 : sum(counts[1:r])
+                for j in 1:counts[r + 1]
+                    push!(rows, 1)
+                    push!(cols, off + j)
+                end
+            end
+            return sparse(rows, cols, fill(1 / global_n, length(cols)), 1, global_n)
+        end
+        quad2_fg(x, g) = begin
+            g .= 2 .* (x .- 0.5)
+            return MPI.Allreduce(sum(abs2, x .- 0.5), +, comm)
+        end
+        res2 = PETScExt.petsc_tao_minimize(
+            quad2_fg,
+            zeros(2);
+            comm,
+            constraints=con2,
+            constraint_jacobian=jac2,
+            constraint_lower=0.0,
+            constraint_upper=0.0,
+            tao_type="almm",
+            max_iter=20,
+        )
+        @test all(isfinite, res2.x)
+        @test res2.constraint_norm < 0.1
+    end
+end
+
+@testset "TopOptPETScExt: advanced transient and nonlinear physics" begin
+    comm = MPI.COMM_WORLD
+    heat = PETScDMDAHeatProblem(
+        (4, 2), (1.0, 1.0), 1.0; fixed=(node, comp) -> node[1] == 1 || node[1] == 5, comm
+    )
+    density = fill(1.0, length(heat.density))
+    linear = PETScExt.petsc_dmda_transient_heat(
+        heat; final_time=0.3, dt=0.1, initial_temperature=1.0, density, penalty=1.0
+    )
+    nonlinear_linear = PETScExt.petsc_dmda_transient_heat_nonlinear(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        conductivity=T -> 1.0,
+        conductivity_derivative=T -> 0.0,
+        initial_temperature=1.0,
+        density,
+        penalty=1.0,
+    )
+    @test maximum(abs.(nonlinear_linear.solution .- linear.solution)) < 1e-6
+    nonlinear = PETScExt.petsc_dmda_transient_heat_nonlinear(
+        heat;
+        final_time=0.2,
+        dt=0.1,
+        conductivity=T -> 1.0 + 0.1 * T,
+        initial_temperature=1.0,
+        density,
+        penalty=1.0,
+    )
+    @test all(isfinite, nonlinear.solution)
+    @test nonlinear.steps == 2
+    @test nonlinear.snes_iterations >= 1
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat_nonlinear(
+        heat; final_time=0.2, dt=0.1, conductivity=T -> NaN, initial_temperature=1.0
+    )
+
+    # Crank-Nicolson adjoint finite-difference check.
+    q = ones(length(linear.solution))
+    adj_cn = PETScExt.petsc_dmda_transient_heat_adjoint(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:cn,
+        initial_temperature=1.0,
+        terminal_gradient=q,
+        density,
+        penalty=1.0,
+    )
+    eps_fd = 1.0e-6
+    dp = copy(density)
+    dm = copy(density)
+    dp[1] += eps_fd
+    dm[1] -= eps_fd
+    fp = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:cn,
+        initial_temperature=1.0,
+        density=dp,
+        penalty=1.0,
+    )
+    fm = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:cn,
+        initial_temperature=1.0,
+        density=dm,
+        penalty=1.0,
+    )
+    fd_cn =
+        (
+            MPI.Allreduce(dot(q, fp.solution), +, comm) -
+            MPI.Allreduce(dot(q, fm.solution), +, comm)
+        ) / (2eps_fd)
+    @test MPI.Allreduce(adj_cn.gradient[1], +, comm) ≈ fd_cn atol = 1e-4 rtol = 1e-4
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat_adjoint(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        ts_type=:cn,
+        terminal_gradient=q,
+        density,
+        prescribed_function=(node, comp, t) -> 0.0,
+    )
+
+    # Time-dependent Dirichlet adjoint finite-difference check.
+    heat_td = PETScDMDAHeatProblem(
+        (4, 2), (1.0, 1.0), 1.0; fixed=(node, comp) -> node[1] == 1 || node[1] == 5, comm
+    )
+    density_td = fill(0.8, length(heat_td.density))
+    g(node, comp, t) = node[1] == 1 ? 10.0 * t : 0.0
+    gd(node, comp, t) = node[1] == 1 ? 10.0 : 0.0
+    fwd_td = PETScExt.petsc_dmda_transient_heat(
+        heat_td;
+        final_time=0.3,
+        dt=0.1,
+        initial_temperature=0.0,
+        density=density_td,
+        penalty=1.0,
+        prescribed_function=g,
+        prescribed_derivative=gd,
+    )
+    q_td = ones(length(fwd_td.solution))
+    adj_td = PETScExt.petsc_dmda_transient_heat_adjoint(
+        heat_td;
+        final_time=0.3,
+        dt=0.1,
+        initial_temperature=0.0,
+        terminal_gradient=q_td,
+        density=density_td,
+        penalty=1.0,
+        prescribed_function=g,
+        prescribed_derivative=gd,
+    )
+    dpt = copy(density_td)
+    dmt = copy(density_td)
+    dpt[1] += eps_fd
+    dmt[1] -= eps_fd
+    fpt = PETScExt.petsc_dmda_transient_heat(
+        heat_td;
+        final_time=0.3,
+        dt=0.1,
+        initial_temperature=0.0,
+        density=dpt,
+        penalty=1.0,
+        prescribed_function=g,
+        prescribed_derivative=gd,
+    )
+    fmt = PETScExt.petsc_dmda_transient_heat(
+        heat_td;
+        final_time=0.3,
+        dt=0.1,
+        initial_temperature=0.0,
+        density=dmt,
+        penalty=1.0,
+        prescribed_function=g,
+        prescribed_derivative=gd,
+    )
+    fd_td =
+        (
+            MPI.Allreduce(dot(q_td, fpt.solution), +, comm) -
+            MPI.Allreduce(dot(q_td, fmt.solution), +, comm)
+        ) / (2eps_fd)
+    @test MPI.Allreduce(adj_td.gradient[1], +, comm) ≈ fd_td atol = 1e-4 rtol = 1e-4
+
+    # Structural transient elasticity.
+    structprob = PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm, force=-1.0)
+    fill!(structprob.density, 1.0)
+    struct_result = PETScExt.petsc_dmda_transient_elasticity(
+        structprob;
+        final_time=0.2,
+        dt=0.1,
+        density=structprob.density,
+        penalty=1.0,
+        density_mass=1.0,
+        damping_stiffness=0.01,
+    )
+    @test length(struct_result.displacement) == length(struct_result.velocity)
+    @test all(isfinite, struct_result.displacement)
+    @test all(isfinite, struct_result.velocity)
+    @test maximum(abs, struct_result.displacement) > 0.0
+    @test struct_result.steps == 2
+    @test struct_result.final_time ≈ 0.2 atol = 1e-12
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_elasticity(
+        structprob; final_time=0.2, dt=0.1, ts_type=:rk
+    )
+    PETSc.destroy!(structprob)
+    PETSc.destroy!(heat)
+    PETSc.destroy!(heat_td)
+end
+
+@testset "TopOptPETScExt: monolithic thermoelastic DMDA and field split" begin
+    comm = MPI.COMM_WORLD
+    nels = (3, 2)
+    sizes = (1.0, 1.0)
+    prob_u = PETScDMDAProblem(
+        nels,
+        sizes,
+        1.0,
+        0.3;
+        comm,
+        fixed=(node, comp) -> node[1] == 1,
+        loads=[((4, 2), 2, -1.0)],
+    )
+    fill!(prob_u.density, 1.0)
+    fwd_u = PETScExt.petsc_dmda_forward(prob_u; density=prob_u.density, penalty=1.0)
+    fixed_T = Dict{Tuple{Tuple{Int,Int},Int},Float64}()
+    for y in 1:3
+        fixed_T[((1, y), 1)] = 10.0
+        fixed_T[((4, y), 1)] = 0.0
+    end
+    prob_T = PETScDMDAHeatProblem(
+        nels, sizes, 1.0; comm, fixed=fixed_T, loads=[((2, 2), 1, 2.0)]
+    )
+    fill!(prob_T.density, 1.0)
+    fwd_T = PETScExt.petsc_dmda_forward(prob_T; density=prob_T.density, penalty=1.0)
+    coupled0 = PETScDMDAThermoElasticProblem(
+        nels,
+        sizes,
+        1.0,
+        0.3,
+        1.0;
+        comm,
+        alpha=0.0,
+        fixed_u=(node, comp) -> node[1] == 1,
+        fixed_T=fixed_T,
+        loads=[((4, 2), 2, -1.0)],
+        heat_loads=[((2, 2), 1, 2.0)],
+    )
+    fill!(coupled0.density, 1.0)
+    res0 = PETScExt.petsc_dmda_thermoelastic_forward(
+        coupled0; density=coupled0.density, penalty=1.0
+    )
+    @test res0.displacement ≈ fwd_u.solution atol = 1e-9
+    @test res0.temperature ≈ fwd_T.solution atol = 1e-9
+
+    coupled = PETScDMDAThermoElasticProblem(
+        nels,
+        sizes,
+        1.0,
+        0.3,
+        1.0;
+        comm,
+        alpha=0.01,
+        fixed_u=(node, comp) -> node[1] == 1,
+        fixed_T=fixed_T,
+        loads=[((4, 2), 2, -1.0)],
+        heat_loads=[((2, 2), 1, 2.0)],
+    )
+    fill!(coupled.density, 1.0)
+    direct = PETScExt.petsc_dmda_thermoelastic_forward(
+        coupled; density=coupled.density, penalty=1.0
+    )
+    split = PETScExt.petsc_dmda_thermoelastic_forward(
+        coupled; density=coupled.density, penalty=1.0, field_split=true
+    )
+    @test maximum(abs.(split.displacement .- direct.displacement)) < 1e-4
+    @test maximum(abs.(split.temperature .- direct.temperature)) < 1e-4
+    @test all(isfinite, direct.displacement)
+    PETSc.destroy!(prob_u)
+    PETSc.destroy!(prob_T)
+    PETSc.destroy!(coupled0)
+    PETSc.destroy!(coupled)
+end
+
+@testset "TopOptPETScExt: DMPlex field transfer and device hooks" begin
+    comm = MPI.COMM_WORLD
+    src = PETScDMPlexProblem(PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
+    tgt = PETScDMPlexProblem(PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm)
+    nd = 2
+    fill!(src.density, 0.4)
+    field = collect(1.0:(nd * length(PETScExt._dmplex_owned_node_ids(src))))
+    out = PETScExt.petsc_dmplex_transfer_fields(src, tgt; density=src.density, field)
+    @test out.density ≈ src.density
+    @test length(out.field) == length(PETScExt._dmplex_owned_node_ids(tgt)) * nd
+    @test all(isfinite, out.field)
+
+    src_ref = PETScDMPlexProblem(
+        PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm
+    )
+    tgt_ref = PETScDMPlexProblem(
+        PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0); comm
+    )
+    fill!(src_ref.density, 0.6)
+    nearest = PETScExt.petsc_dmplex_transfer_density(src_ref, tgt_ref; method=:nearest)
+    @test length(nearest) == length(tgt_ref.density)
+    @test all(x -> x ≈ 0.6, nearest)
+    @test_throws ArgumentError PETScExt.petsc_dmplex_transfer_density(
+        src_ref, tgt_ref; method=:bogus
+    )
+
+    d = PETScExt.petsc_device_info()
+    @test d.type in (:host, :cuda, :hip, :sycl)
+    @test d.is_host == (d.type === :host)
+    @test d.is_cuda == (d.type === :cuda)
+    PETSc.destroy!(src)
+    PETSc.destroy!(tgt)
+    PETSc.destroy!(src_ref)
+    PETSc.destroy!(tgt_ref)
 end
