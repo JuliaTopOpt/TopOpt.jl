@@ -20,6 +20,27 @@ Both produce `PseudoDensities` and compose with `FEASolver`, `ComplianceFun`,
 `VolumeFun`, and `StressPNormFun` on the same [`ElasticityProblem`](@ref) or
 benchmark problem.
 
+Level-set-specific points to keep in mind:
+
+- `SignedDistanceDensityMap` is a differentiable nodal map using a smooth
+  Heaviside with physical `bandwidth` (default half the smallest cell size).
+  The diffuse band is the regularization; the map has no eikonal constraint,
+  transport, fast marching, or hole nucleation, and it optimizes nodal
+  variables with the standard Nonconvex/MMA workflow.
+- The shared-FEA boundary drivers are a different algorithm: they use a sharp
+  marching-squares geometric area fraction, boundary shape sensitivities,
+  a Newton-solved normal velocity and volume multiplier, Hamilton–Jacobi WENO
+  transport, fast-marching reinitialization, and optional hole nucleation.
+  Their `band_width` is an integer narrow-band width in grid cells, not the
+  continuous Heaviside `bandwidth`.
+- The boundary drivers do not call `ComplianceFun`, `VolumeFun`, or
+  `StressPNormFun` as optimizer functions. They reuse the shared structural
+  model and p-norm definition but compute sensitivities in
+  `LevelSetSensitivityAnalysis` and enforce volume through the boundary
+  velocity multiplier. `area_fractions(result)` returns sharp per-cell
+  geometric fractions in level-set cell order; `result.areas` is the total
+  material-fraction history.
+
 There is no separate level-set optimization driver: define the objective and
 constraint with the standard density-based functions and compose them with the
 representation. The same `Nonconvex.Model`/`MMA87` workflow used for

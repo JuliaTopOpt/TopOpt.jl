@@ -41,6 +41,229 @@ prove how the parameterized gradient tends to the boundary shape derivative in
 the sharp-interface limit.
 :::
 
+## What is shared with density-based optimization and what is level-set specific
+
+This section collects the concepts that are new in the level-set formulations or
+that are used differently from density-based topology optimization. It is a
+map of the rest of the chapter; the derivations and implementation details are
+given in the sections that follow.
+
+### Shared core
+
+The following pieces are not level-set-specific and are used in the same way as
+in density-based optimization:
+
+- **Problems and meshes:** `StiffnessTopOptProblem`/`ElasticityProblem` and
+  benchmark problems (`LBeam`, `PointLoadCantilever`, `HalfMBB`, ...) provide
+  the mesh, material constants, supports, loads, metadata, and optional
+  `domain_mask`.
+- **Finite-element solver:** `FEASolver` with a direct, CG assembly, or
+  matrix-free linear solver. All paths use the linear ersatz-material stiffness
+  $K(\alpha)=\sum_e\alpha_eK_e^0$ when `LinearPenaltyFun` is selected.
+- **Density consumer functions:** `ComplianceFun`, `VolumeFun`,
+  `StressPNormFun`, and the other differentiable functions operate on
+  `PseudoDensities` in Ferrite cell order. They do not inspect whether those
+  densities came from `DensityRepresentation`, a geometric level-set
+  calculation, or `SignedDistanceDensityMap`.
+- **Domain masks:** `getdomainmask(problem)` marks active cells. Both the
+  level-set representations and `VolumeFun` exclude masked cells from volume
+  and zero their density and gradient.
+- **Nonconvex/MMA for the nodal parameterization:** once a level-set map
+  produces `PseudoDensities`, the standard `Nonconvex.Model`/`addvar!`/
+  `add_ineq_constraint!`/`optimize(..., MMA87(), ...)` workflow applies to the
+  nodal variables.
+
+The boundary-evolution drivers are the exception to the last point: they do
+**not** call a general optimizer such as MMA. They perform their own boundary
+velocity and transport update, described below.
+
+### Different in the boundary-evolution method
+
+The Hamilton–Jacobi boundary method introduces the following concepts that have
+no counterpart in ordinary density-based optimization:
+
+1. **A signed-distance field instead of element densities.** The design is an
+   implicit function $\phi$ on the grid, with material
+   $\Omega=\{\phi>0\}$ and boundary $\Gamma=\{\phi=0\}$. The field is
+   maintained close to a signed distance $|\nabla\phi|\approx1$. The initial
+   field is built by `initial_signed_distance`, from the distance to the outer
+   domain boundary and circular holes. This is different from assigning one
+   design variable per element.
+
+2. **A rectilinear level-set grid and ordering.** The boundary drivers and
+   geometric routines require a `RectilinearGrid` (the shared 2D drivers require
+   unit cell sizes); level-set nodes and cells use x-fastest ordering, while
+   Ferrite cells use its cell order. `to_ferrite_cells` and
+   `to_level_set_cells` convert between them, and the shared drivers permute
+   the densities before every FEA solve. The nodal map also requires a
+   rectilinear grid because it interpolates nodal values with tensor-product
+   shape functions.
+
+3. **Geometric area fractions from the zero contour.** The area fraction
+   $\alpha_e$ of a cut cell is the polygon area of the part of the cell where
+   $\phi>0$. It is computed by marching-squares edge interpolation
+   $s=\phi_1/(\phi_1-\phi_2)$ and polygon clipping, not by quadrature of a
+   smooth Heaviside. The boundary discretization also produces boundary points,
+   segments, segment lengths, and tributary point lengths, which have no
+   density-based analogue.
+
+4. **A boundary shape derivative rather than an element-density gradient.**
+   The adjoint equations are the same linear-elasticity equations as in
+   density-based optimization, but their output is sampled at Gauss points and
+   fitted by weighted quadratic least squares to the boundary points. For
+   compliance the code stores the OpenLSTO convention
+   $-\alpha_e\varepsilon:C_0:\varepsilon$ at Gauss points; for p-norm stress it
+   stores two component fields and combines them as
+   $J_\sigma^{1-p}(b_1^p+b_2)/p$. These boundary sensitivities are **not** the
+   element-density gradients that `ComplianceFun` or `StressPNormFun` return
+   through reverse-mode AD.
+
+5. **Normal-velocity optimization with a volume Lagrange multiplier.** The
+   boundary update does not optimize an objective over element densities. It
+   computes a normal boundary speed from boundary-point objective and volume
+   sensitivities. The volume multiplier $\lambda_f$ is found by a scalar
+   Newton iteration on the predicted area change, with move limits and
+   domain/L-beam box clamps. `VolumeFun` is not called as an optimizer
+   constraint in this driver; the volume constraint is enforced inside the
+   velocity solve.
+
+6. **Hamilton–Jacobi transport with WENO5.** The level-set field is advanced by
+   an explicit upwind Hamilton–Jacobi update with a fifth-order WENO
+   reconstruction. The time step is controlled by a move-limit/CFL scaling of
+   the boundary velocities. Density-based optimization instead updates design
+   variables directly with an optimizer.
+
+7. **Velocity extension and fast marching.** Boundary velocities are first
+   distributed to nearby grid nodes by inverse-squared-distance weighting and
+   then extended along normals through the fast-marching method, so every node
+   in the narrow band receives a consistent normal velocity.
+
+8. **Reinitialization by solving the Eikonal equation.** After advection,
+   $|\nabla\phi|\ne1$ in general. The field is periodically reinitialized by
+   fast marching to restore a signed distance with the same zero contour and
+   sign. This is the projection step that corresponds to maintaining the
+   distance constraint.
+
+9. **Narrow band and `band_width`.** Only nodes with $|\phi|$ below the narrow
+   band are active, and nodes near the band edge trigger reinitialization.
+   `band_width` in the boundary drivers is an **integer number of grid cells**
+   (default 6) controlling this narrow band. It is completely different from
+   the continuous Heaviside `bandwidth` $b$ of
+   `SignedDistanceDensityMap`: `band_width` is a narrow-band bookkeeping
+   parameter, while `bandwidth` is a physical diffuse-interface length.
+
+10. **Hole nucleation.** Smooth boundary motion can merge or split existing
+    contours but cannot create a new hole inside solid material. The boundary
+    method therefore has a secondary level-set field driven by smoothed
+    sensitivity fields and topological-derivative ideas, with candidate-node
+    selection, area control, and insertion into the primary $\phi$. Density
+    methods can create or remove material at any element directly; the smooth
+    nodal map changes topology through smooth nodal updates of $H_b$. Neither
+    of those needs a separate hole-nucleation routine.
+
+11. **Level-set driver results and output.** The shared 2D boundary drivers
+    return `LevelSetResult` (final level set, boundary, problem, solver,
+    sensitivity analysis, boundary conditions, objective history, and
+    per-iteration total area history). `area_fractions(result)` re-discretizes
+    the final contour and returns sharp per-cell geometric fractions in
+    level-set cell order; it is not the differentiable nodal map and not the
+    floored FEA density vector. The faithful `TopOpt.OpenLSTO` path has its own
+    self-contained FEA and result types. Boundary-driver floors
+    ($10^{-3}$ for compliance, $10^{-6}$ for stress), the stress active
+    threshold $\alpha>0.1$, and the 2D plane-stress/unit-grid restrictions are
+    part of the OpenLSTO-compatible formulation, not of density-based
+    optimization in general.
+
+### Different in the nodal parameterized method
+
+`SignedDistanceDensityMap` is not the boundary method on a different mesh, and
+it is not the ordinary density representation. Its level-set-specific parts
+are:
+
+1. **Nodal signed-distance design variables.** The design vector contains
+   nodal values $\phi_a$ with dimension `prod(nels .+ 1)` on a rectilinear grid,
+   not one variable per element. The field is interpolated by bilinear or
+   trilinear shape functions.
+
+2. **The smooth Heaviside map with `bandwidth`.** Element area fractions are
+   computed by quadrature of
+   $H_b(t)=\tfrac12(1+\tanh(t/b))$, with continuous physical bandwidth $b$
+   (default half the smallest cell size). $H_b$ is the differentiable forward
+   constitutive map from geometry to density, not the SIMP post-filter
+   `HeavisideProjectionFun`. The diffuse interface is intentional; $b$ controls
+   differentiability, active sensitivity width, resolution, and sharpness, and
+   $b\to0$ recovers the sharp geometric map. See the dedicated bandwidth
+   subsection below for the tradeoffs.
+
+3. **No eikonal constraint or reinitialization.** Nodal $\phi$ is a free
+   optimization variable with box bounds `phi_bound = 4b` by default. It is not
+   kept as a signed distance during optimization; the represented profile
+   depends on the ratio $\phi/b$. There is no PDE transport, WENO, fast
+   marching, or periodic reinitialization in this path.
+
+4. **A chain-rule nodal gradient.** The gradient is $A^\top g_\alpha$ with
+   $A_{e,a}=\partial\alpha_e/\partial\phi_a$ computed analytically from
+   $H_b'(\phi_{h,q})N_{q,a}$, masked on excluded cells. Reverse-mode AD
+   composes this with the existing density-based `rrules`, including
+   `ComplianceFun`, `VolumeFun`, and `StressPNormFun`. There is no
+   level-set-specific objective or constraint implementation.
+
+5. **Topology changes through smooth nodal updates.** Because $H_b'>0$
+   everywhere and the nodal optimizer can update values across the grid,
+   contours can merge, split, and nucleate without a separate hole-nucleation
+   step. The diffuse map trades the sharp boundary's geometric exactness for
+   differentiability at topology events.
+
+6. **Standard optimizer and volume constraint.** MMA or another Nonconvex
+   optimizer operates on the nodal vector, with box bounds and a differentiable
+   `VolumeFun` constraint. No boundary Newton multiplier or move-limit velocity
+   solve is involved.
+
+7. **Representation conversion versus evaluation.** `DensityRepresentation(sdm)`
+   builds an element-density representation on the same problem and mask for
+   element-density algorithms (for example BESO/GESO); it discards the nodal
+   signed-distance map. Evaluating the map itself on a nodal vector is
+   `sdm(phi)`, which returns the diffuse `PseudoDensities` field. These are not
+   interchangeable operations.
+
+### Side-by-side summary
+
+| Concept | Density-based methods | Sharp boundary method | `SignedDistanceDensityMap` |
+|---|---|---|---|
+| Design variables | element densities $\rho_e$ | level-set field $\phi$ on grid | nodal signed-distance values $\phi_a$ |
+| Geometry | implicit in element densities | zero contour $\{\phi=0\}$; signed distance, narrow band | zero contour of interpolated $\phi_h$; no eikonal constraint |
+| Density map | $\alpha_e=\rho_e$ (or masked) | geometric cut-cell polygon area | quadrature of smooth $H_b$, bandwidth $b$ |
+| Regularization | SIMP penalties; filters; `HeavisideProjectionFun` | sharp geometry; reinitialization; hole nucleation | smooth diffuse interface controlled by $b$ |
+| Objective/constraint functions | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same p-norm/compliance definitions, but boundary drivers compute sensitivities in `LevelSetSensitivityAnalysis`; volume enforced by velocity multiplier | same density functions composed with `sdm(phi)`; `VolumeFun` used by MMA |
+| Gradient | adjoint wrt element densities | boundary shape sensitivities; weighted least-squares fit to contour points | chain rule $A^\top g_\alpha$ with analytic $H_b'$ map |
+| Update | MMA/optimizer on element densities | normal velocity from Newton volume solve; WENO transport; reinitialization | MMA/optimizer on nodal $\phi$ |
+| Topology change | independent element changes | contour motion plus explicit hole nucleation | smooth nodal Heaviside updates |
+| Grid requirement | general TopOpt problems | rectilinear unit-cell grid for OpenLSTO-compatible drivers; 2D plane stress for 2D drivers | rectilinear grid; 2D/3D quadrature map |
+| Output densities | `PseudoDensities`/element densities | `area_fractions(result)` sharp geometric fractions in level-set cell order | `PseudoDensities` in Ferrite cell order |
+
+The important distinctions in API use are therefore:
+
+- **Two bandwidth concepts:** `band_width` (integer narrow-band width in the
+  boundary method) and `bandwidth` (physical smooth-interface width in
+  `SignedDistanceDensityMap`).
+- **Two Heaviside uses:** SIMP `HeavisideProjectionFun` is an optional
+  post-filter on densities; level-set $H_b$ is the forward differentiable
+  geometry-to-density map.
+- **Two area-fraction meanings:** the boundary method computes sharp geometric
+  cut-cell fractions; `SignedDistanceDensityMap` computes smooth quadrature
+  fractions; `area_fractions(result)` returns the former for a finished
+  boundary result.
+- **Two optimization mechanisms:** the boundary method uses shape velocities,
+  Hamilton–Jacobi transport, reinitialization, and hole nucleation; the nodal
+  map uses a standard constrained optimizer on nodal variables with a smooth
+  forward map.
+- **Shared objectives, different sensitivity paths:** `ComplianceFun`,
+  `VolumeFun`, and `StressPNormFun` are the common density-based functions for
+  the parameterized representation; the boundary drivers reuse the same
+  structural model and p-norm definition but compute boundary shape
+  sensitivities in `LevelSetSensitivityAnalysis` and enforce volume through the
+  boundary velocity multiplier.
+
 ## Notation and problem setting
 
 Let $D \subset \mathbb{R}^d$, $d \in \{2,3\}$, be the design domain. The
