@@ -3,6 +3,8 @@ title: "Mixed-Integer Truss Optimization with Juniper.jl"
 toc: true
 ---
 
+> **Theory:** Chapter 12, [Truss Optimization](../book/10-truss.html), explains the method behind this tutorial.
+
 ## Description
 
 This tutorial demonstrates mixed-integer truss topology optimization where

@@ -3,6 +3,8 @@ title: "BESO: Bi-directional Evolutionary Structural Optimization"
 toc: true
 ---
 
+> **Theory:** Chapter 6, [Optimizers](../book/05-optimizers.html), explains the method behind this tutorial.
+
 ## Description
 
 The BESO (Bi-directional Evolutionary Structural Optimization) method is an

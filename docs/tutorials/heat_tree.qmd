@@ -3,6 +3,8 @@ title: "Heat Conduction: Conductivity Tree Benchmark"
 toc: true
 ---
 
+> **Theory:** Chapter 11, [Heat Conduction](../book/09-heat.html), explains the method behind this tutorial.
+
 ## Description
 
 This tutorial demonstrates heat conduction topology optimization using the

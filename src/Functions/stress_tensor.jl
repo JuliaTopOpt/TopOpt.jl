@@ -12,7 +12,7 @@ The returned tensor is 3×3 for 2D and 3D problems. The per-cell stress maps are
 linear in the element nodal displacements and are precomputed from the mesh
 geometry and constitutive constants in the constructor; evaluation is
 `S_e * u_e`. See [Bathe1996](@cite) §4.2 for the plane-strain formulation and
-[DuysinxBendsøe1998](@cite) for stress-constrained topology optimization.
+[DuysinxBendsoe1998](@cite) for stress-constrained topology optimization.
 """
 struct StressTensorFun{T,Tp,Ts,Tc1,Tcc,Tc2,Tm} <: AbstractFunction{T}
     problem::Tp
@@ -452,7 +452,7 @@ This is consistent with the plane-strain constitutive law used in the
 stiffness matrix assembly. Using the plane-stress von Mises formula (which
 assumes `σzz = 0`) with a plane-strain stress tensor would overestimate the
 von Mises stress by up to ~33% for typical Poisson's ratios. See
-[Bathe1996](@cite) §4.2 and [DuysinxBendsøe1998](@cite).
+[Bathe1996](@cite) §4.2 and [DuysinxBendsoe1998](@cite).
 """
 function von_mises(σ::AbstractMatrix)
     if size(σ) == (3, 3)
@@ -556,7 +556,7 @@ Call as `σv = σvf(PseudoDensities(x))`. Returns a vector of von Mises stress
 values, one per element.
 
 With `stress_exponent = 0` (default) the returned stress is the microscopic
-stress `σ = C_0 : ε` of [DuysinxBendsøe1998](@cite), which is finite at zero
+stress `σ = C_0 : ε` of [DuysinxBendsoe1998](@cite), which is finite at zero
 density and therefore exhibits the stress-singularity phenomenon: optimal
 designs with vanishing members are unreachable for gradient-based optimizers.
 With `stress_exponent = q > 0` the returned stress is the relaxed (penalized)

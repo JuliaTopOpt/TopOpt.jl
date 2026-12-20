@@ -3,6 +3,8 @@ title: "TOBS: Topological Optimization of Binary Structures"
 toc: true
 ---
 
+> **Theory:** Chapter 9, [Binary Optimization with TOBS](../book/06-tobs.html), explains the method behind this tutorial.
+
 ## Description
 
 TOBS (Topological Optimization of Binary Structures) is a heuristic algorithm

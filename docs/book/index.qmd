@@ -1,0 +1,48 @@
+---
+title: "Topology Optimization with TopOpt.jl"
+author: "The TopOpt.jl contributors"
+date: today
+number-sections: false
+---
+
+# Preface {.unnumbered}
+
+This book explains the mathematics of topology optimization and shows how each
+idea is implemented in TopOpt.jl. Each chapter states the theory first, in the
+notation the package uses, and then points to a runnable tutorial that puts the
+idea into code.
+
+## How to read it
+
+- **Chapters 2 to 14** build the theory, in order: the problem, material interpolation, filters, sensitivities, the optimizers, stress and buckling constraints, binary optimization with TOBS, the level-set method, heat conduction, trusses, multi-material design, and stochastic and reliability-based design. You need derivatives and the matrix equation $Ku=f$. Background terms such as KKT conditions, convex approximations, eigenvalues and MILP are defined in the [glossary](glossary.qmd).
+- **Chapter 15** gives the checks to make on a result.
+- **Chapter 16** maps each topic to the tutorials that demonstrate it.
+- The tutorials are the executable examples. They live in the
+  [TopOpt.jl tutorial site](../tutorials/index.html).
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $\rho_e$ | design variable of element $e$ (raw density) |
+| $\tilde\rho_e$, $\hat\rho_e$ | filtered density, then projected density |
+| $x_e$ | design variable in the binary (TOBS) and truss chapters; the area fraction of a bar |
+| $E(\rho)$ | effective element stiffness, SIMP penalized |
+| $K(\rho)$, $u$, $f$ | stiffness matrix, displacement, load |
+| $c = f^{\mathsf T}u$ | compliance (objective) |
+| $V_f$ | volume fraction, the ratio of solid volume to domain volume |
+| $V^\ast = V_f \sum_e v_e$ | allowed material volume |
+| $p$, $x_{\min}$ | SIMP exponent and void floor (minimum density) |
+| $r_{\min}$ | filter radius, in element-size units |
+| $\beta$, $\eta$ | projection steepness and threshold (Chapter 4) |
+| $\pi_i$ | probability of load scenario $i$ (Chapter 14) |
+| $\beta_a$, $\beta_r$ | TOBS caps on additions and removals (Chapter 9) |
+| $\varepsilon$ | stress relaxation (Chapter 7) and TOBS target relaxation (Chapter 9) |
+| $E$ | Young's modulus (Chapter 3), or a random modulus in Chapter 14 |
+| $p$ in $\|\sigma\|_p$ | exponent of the $p$-norm aggregate, distinct from the SIMP penalty (Chapter 7) |
+| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 14) |
+| $\varrho_j$ | density of material $j$ (Chapter 13) |
+
+Start with [Chapter 2](01-problem.qmd).
+
+The [TopOpt.jl documentation](../index.html) describes the package, and the [tutorials](../tutorials/index.html) run each method in code. Both are in the navigation bar above.

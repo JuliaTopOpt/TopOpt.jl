@@ -1,0 +1,43 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "Topology Optimization with TopOpt.jl"
+  author: "The TopOpt.jl contributors"
+  navbar:
+    left:
+      - text: "Documentation"
+        href: ../index.html
+      - text: "Tutorials"
+        href: ../tutorials/index.html
+    right:
+      - icon: github
+        href: https://github.com/JuliaTopOpt/TopOpt.jl
+  chapters:
+    - index.qmd
+    - 01-problem.qmd
+    - 02-material.qmd
+    - 03-filters.qmd
+    - 04-sensitivities.qmd
+    - 05-optimizers.qmd
+    - 07-stress.qmd
+    - 08-buckling.qmd
+    - 06-tobs.qmd
+    - 12-levelset.qmd
+    - 09-heat.qmd
+    - 10-truss.qmd
+    - 11-multimaterial.qmd
+    - 13-stochastic.qmd
+    - 14-reading.qmd
+    - 15-examples.qmd
+    - glossary.qmd
+    - references.qmd
+
+bibliography: ../biblio/ref.bib
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    number-sections: true

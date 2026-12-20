@@ -1,0 +1,14 @@
+---
+title: "References"
+bibliography: ../biblio/ref.bib
+---
+
+The chapters cite the following works.
+
+- [@BendsoeSigmund2003]
+- [@BendsoeSigmund1999]
+- [@Sigmund2007]
+- [@SivapuramPicelli2018]
+
+::: {#refs}
+:::

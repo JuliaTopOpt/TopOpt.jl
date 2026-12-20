@@ -1,0 +1,72 @@
+---
+title: "Stochastic and Reliability-Based Design"
+---
+
+A structure designed for one load is rarely the structure it will face. Loads vary in size and direction, and material properties vary from batch to batch. This chapter shows two ways to design against such uncertainty: optimizing an average over load scenarios, and optimizing a reliability target.
+
+::: {.callout-note}
+## After this chapter you can
+Compare mean, minimax and reliability formulations, and state when each is appropriate.
+:::
+
+## Mean compliance over scenarios
+
+Suppose the load is random, with scenarios $F_1,\dots,F_N$ and probabilities $\pi_i \ge 0$ with $\sum_i \pi_i = 1$. The symbol $\pi_i$ is used here so that $p$ keeps its meaning as the SIMP penalty. The **mean compliance** is
+
+$$
+\bar c(\rho) = \sum_i \pi_i\, f_i^{\mathsf T} u_i(\rho), \qquad K(\rho)\,u_i = f_i .
+$$
+
+With equal scenario weights, $\pi_i = 1/N$. Minimizing $\bar c$ gives a design that is good on average. Robust optimization is treated in depth by @BenTalNemirovski2001. Each scenario needs its own finite element solve, so the cost grows with $N$.
+
+## Randomized estimators
+
+When $N$ is large, the average can be estimated cheaply. The **Hutchinson** estimator uses random probe vectors $v$ with independent $\pm 1$ entries, and the identity
+
+$$
+\mathbb{E}\bigl[v^{\mathsf T} F^{\mathsf T} K^{-1} F\, v\bigr] = \operatorname{tr}\bigl(F^{\mathsf T} K^{-1} F\bigr)
+$$
+
+shows that the trace of the load-compliance matrix can be estimated from a few solves, following the trace estimator of @Hutchinson1990. The error decreases at rate $O(1/\sqrt{n_v})$ in the number of probes $n_v$, and each probe costs one solve. The [stochastic tutorial](../tutorials/stochastic.html) compares the exact average with the estimator.
+
+## Worst case and the epigraph
+
+A mean can hide a scenario that is much worse than average. The **minimax** (robust) formulation minimizes the largest compliance,
+
+$$
+\min_\rho \max_i\, c_i(\rho),
+$$
+
+which is nonsmooth. It is reformulated with an epigraph variable $t$, so that $c_i(\rho)\le t$ for all $i$. The epigraph problem is a smooth nonlinear program. The TopOpt.jl paper solves it with IPOPT using a limited-memory Hessian. Robust truss design with semidefinite programming is studied by @BenTalNemirovski1997, which uses a different solver setup. The [stochastic tutorial](../tutorials/stochastic.html) describes the formulation.
+
+## Reliability-based design
+
+A reliability constraint limits the probability that a performance measure exceeds a limit:
+
+$$
+P\bigl(C(\rho, E) \ge C_{\rm lim}\bigr) \le \Phi(-\beta_t),
+$$
+
+where $E$ is a random material property, $\Phi$ is the standard normal distribution function, and $\beta_t$ is the target reliability index. The **reliability index** $\beta_{\rm rel}$ measures how many standard deviations the performance sits from the limit, and the constraint requires $\beta_{\rm rel} \ge \beta_t$. Reviews of reliability-based design are given by @ValdebenitoSchueller2010. Reliability-based topology optimization was applied to MEMS mechanisms by @MauteFrangopol2003, and the reliability-based design formulation follows @TuChoiPark1999. The reliability index, $\beta_{\rm rel}$, is defined for a normal performance with mean $\mu$ and standard deviation $\sigma$ as $(C_{\rm lim}-\mu)/\sigma$, so $P_f = \Phi(-\beta_{\rm rel})$. The limit state is $g = C_{\rm lim} - C(\rho, E)$, and failure means $g < 0$. Random variability and modelling uncertainty are distinguished by and the distinction between random variability and modelling uncertainty is discussed by @DerKiureghian2009.
+
+The index is computed by the first-order reliability method (FORM) of @HasoferLind1974, which linearizes the limit state at the most probable failure point. In the [RBTO tutorial](../tutorials/rbto.html) the material modulus is lognormal, and the design is the lowest volume fraction for which the reliability index reaches the target $\beta_t = 3$. The bisection search accepts an index within 0.02 of the target. The tutorial also checks the result with a Monte Carlo estimate of the failure probability.
+
+## Choosing a formulation
+
+- Use the mean when the average load matters and the scenarios are many.
+- Use the minimax when a single bad scenario is unacceptable.
+- Use reliability when a failure probability is the requirement.
+
+## Further reading
+
+- @Hutchinson1990: the stochastic trace estimator used for the averaged compliance.
+- @BenTalNemirovski1997 and @BenTalNemirovski2001: robust design and the robust counterpart of truss problems.
+- @ValdebenitoSchueller2010: a survey of reliability-based optimization.
+- @DerKiureghian2009: aleatory versus epistemic uncertainty.
+
+::: {.callout-tip}
+## Key points
+- Mean compliance averages over load scenarios; estimators reduce the cost.
+- Minimax minimizes the worst scenario through an epigraph and a smooth solver.
+- Reliability-based design sets a target reliability index $\beta_t$, and the index $\beta_{\rm rel}$ is computed by FORM.
+:::

@@ -1,0 +1,82 @@
+---
+title: "The Question and the Standard Problem"
+---
+
+Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, we want the arrangement that makes the structure as stiff as possible. The density formulation goes back to @BendsoeKikuchi1988, who used a homogenization model of microstructure, and to @Bendsoe1989, who posed the design as a material distribution problem. Textbook treatments are given by @BendsoeSigmund2003 and @ChristensenKlarbring2008, and a survey of the field by @SigmundMaute2013. The answer is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
+
+::: {.callout-note}
+## After this chapter you can
+Define the minimum compliance problem, name its four ingredients, and identify the compliance $f^{\mathsf T}u$ and the volume limit in the formulation.
+:::
+
+## Four ingredients
+
+Every method in this book answers the question with the same four ingredients:
+
+1. a **design**: one number $\rho_e$ for each element $e$ of a mesh, saying how much material the element contains;
+2. a **physics model**: a finite element solve that turns the design into a displacement field $u$;
+3. an **objective** and **constraints**, computed from $u$ and the design;
+4. an **optimizer** that changes the design to improve the objective while respecting the constraints.
+
+```{mermaid}
+%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
+flowchart LR
+    A["Design ρ<br/>(one number per element)"] --> B["Filter and penalty<br/>ρ → physical stiffness"]
+    B --> C["Finite element solve<br/>K(ρ) u = f"]
+    C --> D["Objective and constraints<br/>e.g. compliance, volume"]
+    D --> E["Sensitivities<br/>∂objective/∂ρ"]
+    E --> F["Optimizer<br/>(MMA, BESO, TOBS, ...)"]
+    F -->|"update ρ"| A
+```
+
+The loop repeats until the design stops changing. The later chapters explain each box: the penalty and filter in Chapters 3 and 4, the sensitivities in Chapter 5, and the optimizers in Chapters 6 and 9.
+
+## The standard problem: minimum compliance
+
+The most common formulation is minimum compliance with a volume limit:
+
+$$
+\begin{aligned}
+\min_{\rho}\quad & c(\rho) = f^{\mathsf T} u(\rho) \\
+\text{s.t.}\quad & K(\rho)\,u = f, \\
+& \textstyle\sum_e v_e \rho_e \le V^\ast, \\
+& 0 \le \rho_e \le 1 .
+\end{aligned}
+$$
+
+- $f$ is the load vector and $u$ is the displacement it causes. The equation $K u = f$ is equilibrium: the stiffness $K$ relates forces to displacements.
+- $c = f^{\mathsf T}u$ is the **compliance**, the work done by the loads. A stiffer structure deforms less, so it has lower compliance. Minimizing $c$ maximizes stiffness.
+- $v_e$ is the volume of element $e$, and $V^\ast$ is the allowed volume fraction times the total volume.
+
+Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 5 shows. The compliance problem with a volume limit was used in the 99-line code of @Sigmund2001, which is a compact reference implementation of the method in this book.
+
+## Finite elements in brief
+
+The compliance and the equilibrium equation $K u = f$ come from the finite element method, which this book uses without deriving. A two-spring system shows the idea. Two springs of stiffness $k_1$ and $k_2$ are joined in series: node 1 is fixed, a force $F$ acts on node 3, and node 2 is free. Each spring contributes a $2\times 2$ element matrix $k_i\begin{bmatrix}1 & -1\\ -1 & 1\end{bmatrix}$, and adding the contributions gives the global system for the free nodes 2 and 3:
+
+$$
+\begin{bmatrix} k_1 + k_2 & -k_2 \\ -k_2 & k_2 \end{bmatrix}
+\begin{bmatrix} u_2 \\ u_3 \end{bmatrix}
+=
+\begin{bmatrix} 0 \\ F \end{bmatrix} .
+$$
+
+Solving gives $u_3 = F\,(1/k_1 + 1/k_2)$, so the compliance is $c = F u_3 = F^2(1/k_1 + 1/k_2)$. Increasing either stiffness lowers $c$, and $\partial c/\partial k_1 = -F^2/k_1^2$, which is negative, as expected. The continuum method works the same way: each element contributes a block of $K$, the assembled $K$ is solved for $u$, and the compliance is $f^{\mathsf T}u$. Textbooks that treat this in depth include @Bathe1996 and @CookMalkusPlesha1989.
+
+## Where the code lives
+
+In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume is `VolumeFun(solver)`. The solver, which performs the finite element work, is `FEASolver`. The tutorial [SIMP](../tutorials/simp.html) solves this problem in code, in 3D.
+
+## Further reading
+
+- @BendsoeKikuchi1988 and @Bendsoe1989: the original density and material-distribution formulations.
+- @Sigmund2001: a 99-line compliance code with a volume limit.
+- @BendsoeSigmund2003 and @ChristensenKlarbring2008: textbooks on topology and structural optimization.
+- @Rozvany2008 and @Deaton2014: critical reviews of established methods and of continuum topology optimization.
+- @SigmundMaute2013: a survey of density, level-set and discrete approaches.
+
+::: {.callout-tip}
+## Key points
+- Topology optimization chooses a material layout, not only sizes or shapes.
+- Minimum compliance: minimize $f^{\mathsf T}u$ subject to $K(\rho)u=f$ and a volume limit.
+:::

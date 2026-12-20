@@ -3,6 +3,8 @@ title: "Reliability-based topology optimization (RBTO)"
 toc: true
 ---
 
+> **Theory:** Chapter 14, [Stochastic and Reliability-Based Design](../book/13-stochastic.html), explains the method behind this tutorial.
+
 ## Description
 
 [Reliability-based topology optimization](https://link.springer.com/article/10.1007/s00158-010-0518-6)

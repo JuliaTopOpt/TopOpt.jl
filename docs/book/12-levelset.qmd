@@ -1,0 +1,64 @@
+---
+title: "The Level-Set Method"
+---
+
+Density methods represent the design as a field of densities, which leaves grey transition zones that filters and projections must clean up. The level-set method, introduced for moving fronts by @OsherSethian1988, takes a different view: the design is a boundary, and the boundary moves. The boundary is always sharp, so no grey material appears at all.
+
+::: {.callout-note}
+## After this chapter you can
+Describe the level-set boundary, the shape sensitivity, and the transport update, and say when hole nucleation is needed.
+:::
+
+## The implicit boundary
+
+The design is described by a function $\phi(x)$ defined on the domain. The material occupies the region where $\phi < 0$, and the boundary is the zero contour $\Gamma = \{x : \phi(x) = 0\}$. Usually $\phi$ is a signed-distance function, so its magnitude is the distance to the boundary. Moving the boundary means changing $\phi$.
+
+## Shape sensitivity
+
+A small outward movement of the boundary at a point with normal velocity $V_n$ changes the objective by an amount given by the **shape derivative**. For compliance, the shape derivative is the local energy density on the boundary: the parts of the boundary carrying high stress are the ones whose movement changes compliance the most.
+
+The optimizer does not need the derivative as a function of $\phi$. It needs a normal velocity $V$ on the boundary, obtained from the shape sensitivity and smoothed so that the movement stays regular.
+
+## The update
+
+The level set is moved by the Hamilton–Jacobi transport equation, following the structural formulation of @WangWangGuo2003 and the shape-derivative approach of @AllaireJouveToader2004:
+
+$$
+\frac{\partial \phi}{\partial t} + V\,|\nabla \phi| = 0 .
+$$
+
+After each step the function is re-initialized to a signed-distance function, which keeps the gradient magnitude near one and the boundary accurate.
+
+```{mermaid}
+%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
+flowchart LR
+    P["Level set φ<br/>boundary = {φ = 0}"] --> FE["Finite element solve<br/>on the material region"]
+    FE --> S["Shape sensitivity<br/>on the boundary"]
+    S --> V["Normal velocity V<br/>(smoothed)"]
+    V --> H["Transport φ<br/>∂φ/∂t + V|∇φ| = 0"]
+    H --> R["Re-initialize<br/>to signed distance"]
+    R --> P
+```
+
+## Topology changes
+
+A boundary moved by the transport equation can merge with itself, which removes holes, or split into separate parts. The level-set representation handles these merges and splits implicitly, because $\phi$ is a single function. The basic boundary update cannot create a new hole inside solid material, since a hole is born where no boundary exists yet. Hole nucleation fixes this. The method of @AllaireJouveToader2004 inserts holes where the topological derivative indicates a benefit. Other level-set variants, such as the fictitious interface energy of @Yamada2010, also change topology in a controlled way. The `hole_nucleation=true` option of the level-set code enables the nucleation step, so holes can appear without relying on the starting design alone.
+
+## In TopOpt.jl
+
+`TopOpt.OpenLSTO` is a self-contained translation of OpenLSTO. The [level-set tutorial](../tutorials/levelset.html) runs a compliance minimization with `compliance_minimization` and visualizes the level-set result. The stress variant in the same tutorial minimizes the p-norm of the von Mises stress as the objective, using the same boundary update.
+
+## Further reading
+
+- @OsherSethian1988: the level-set method for moving fronts.
+- @WangWangGuo2003: the level-set method for structural topology optimization.
+- @AllaireJouveToader2004: shape sensitivity, the level-set method and hole nucleation.
+- @Yamada2010: a level-set method with a fictitious interface energy.
+- @Allaire2002: shape optimization by the homogenization method, the book-length treatment.
+
+::: {.callout-tip}
+## Key points
+- The design is a boundary, $\{\phi = 0\}$; there is no grey material.
+- Shape sensitivity gives the normal velocity; the transport equation moves the boundary.
+- Re-initialize $\phi$ after each step, and choose the starting design with care.
+:::

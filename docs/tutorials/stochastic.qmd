@@ -3,6 +3,8 @@ title: "Stochastic Compliance Minimization with Trace Estimation"
 toc: true
 ---
 
+> **Theory:** Chapter 14, [Stochastic and Reliability-Based Design](../book/13-stochastic.html), explains the method behind this tutorial.
+
 ## Description
 
 When a load follows a distribution (magnitude, direction, or location), a

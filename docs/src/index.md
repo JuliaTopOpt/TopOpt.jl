@@ -168,6 +168,10 @@ Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
 
 ## Where to go next
 
+```@raw html
+<p>For the theory behind the methods, read the <a href="book/index.html">theory book</a>, which links each concept to the tutorials.</p>
+```
+
 The [Tutorials](tutorials/index.md) walk through complete, commented examples
 — compliance and volume minimization, stress-constrained and
 buckling-constrained optimization, heat sinks, multi-material
