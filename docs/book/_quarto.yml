@@ -1,0 +1,25 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "Topology Optimization with TopOpt.jl"
+  author: "The TopOpt.jl contributors"
+  chapters:
+    - index.qmd
+    - 01-problem.qmd
+    - 02-material.qmd
+    - 03-filters.qmd
+    - 04-sensitivities.qmd
+    - 05-optimizers.qmd
+    - 06-reading.qmd
+    - examples.qmd
+    - references.qmd
+
+bibliography: ../biblio/ref.bib
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    number-sections: true

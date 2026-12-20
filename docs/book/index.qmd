@@ -1,0 +1,36 @@
+---
+title: "Topology Optimization with TopOpt.jl"
+author: "The TopOpt.jl contributors"
+date: today
+---
+
+# Preface {.unnumbered}
+
+This book explains the mathematics of topology optimization and shows how each
+idea is implemented in TopOpt.jl. Each chapter states the theory first, in the
+notation the package uses, and then points to a runnable tutorial that puts the
+idea into code.
+
+## How to read it
+
+- **Chapters 1 to 6** build the theory: the problem, material interpolation,
+  filters, sensitivities, optimizers, and how to read a result. Read them in
+  order. You need derivatives and the matrix equation \(Ku=f\).
+- **Chapter 7** maps each concept to the tutorial that uses it.
+- The tutorials are the executable examples. They live in the
+  [TopOpt.jl tutorial site](../tutorials/index.html).
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| \(\rho_e\) | design variable of element \(e\) (raw density) |
+| \(\tilde\rho\), \(\hat\rho\) | filtered density, then projected density |
+| \(E(\rho)\) | effective element stiffness, SIMP penalized |
+| \(K(\rho)\), \(u\), \(f\) | stiffness matrix, displacement, load |
+| \(c = f^{\mathsf T}u\) | compliance (objective) |
+| \(V^\ast\) | allowed volume fraction |
+| \(p\), \(x_{\min}\) | SIMP exponent, minimum density |
+| \(r_{\min}\) | filter radius |
+
+Start with [Chapter 1](01-problem.qmd).

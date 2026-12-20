@@ -1,0 +1,30 @@
+---
+title: "Sensitivities"
+---
+
+## 5. Sensitivities: how the optimizer sees the physics
+
+Gradient-based optimizers (such as MMA) need the derivative of the objective
+with respect to every design variable. For compliance there is a
+closed-form expression. Writing \(c = u^{\mathsf T} K u\) and differentiating
+the equilibrium \(Ku = f\) gives
+
+$$
+\frac{\partial c}{\partial \rho_e}
+  = -\,p\,(1 - x_{\min})\,\rho_e^{\,p-1}\; u_e^{\mathsf T} K_e^{0}\, u_e ,
+$$
+
+where \(u_e\) is the part of the displacement that belongs to element \(e\), and \(K_e^{0}\) is the full-material element stiffness from Section 2 (it already contains \(E_0\)).
+
+Three things follow:
+
+- The sign is negative. Adding material to an element that carries strain
+  energy always reduces compliance.
+- The expression uses only \(u\), which is already computed. The derivative
+  for all \(n\) elements costs about as much as one more pass over the
+  stiffness matrix, not \(n\) extra solves. This is the **adjoint** idea.
+- Elements with large strain energy \(u_e^{\mathsf T}K_e^{0}u_e\) have the
+  largest sensitivity, which is why the optimizer adds material there first.
+
+In TopOpt.jl these derivatives are computed by `ComplianceFun` and by the
+filter-chain rules, so you normally do not write them by hand.

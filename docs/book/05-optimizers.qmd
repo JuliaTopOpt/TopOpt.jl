@@ -1,0 +1,20 @@
+---
+title: "Optimizers"
+---
+
+## 6. Optimizers: three families
+
+| Family | Examples | Works on | Idea |
+|---|---|---|---|
+| Gradient-based | MMA (`MMA87`), IPOPT | continuous \(\rho\in[0,1]\) | Move \(\rho\) along the sensitivities while respecting a local model of the constraints. |
+| Heuristic, density-based | BESO, GESO | binary or near-binary | Remove elements with low sensitivity and add where it is high, with a fixed material budget. |
+| Sequential binary | TOBS (`TOBSAlg`) | binary 0/1 | Linearize the problem and solve a binary linear program for each step. |
+
+The MMA family gives smooth, gray designs that filters and projections make
+crisp. The binary families never create gray material, but they are
+heuristics: they can stop at different local optima depending on the
+starting design.
+
+The [SIMP tutorial](../tutorials/simp.html) uses MMA, the [BESO tutorial](../tutorials/beso.html) uses
+the evolutionary method, and the [TOBS tutorial](../tutorials/tobs.html) uses sequential
+binary linearization.

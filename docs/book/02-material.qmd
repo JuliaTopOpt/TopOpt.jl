@@ -1,0 +1,39 @@
+---
+title: "From density to stiffness"
+---
+
+## 3. From density to stiffness
+
+The stiffness matrix is assembled from element matrices:
+
+$$
+K(\rho) = \sum_e E_e(\rho_e)\, K_e^{0},
+$$
+
+where \(K_e^{0}\) is the stiffness of element \(e\) at full material and
+\(E_e\) is its effective stiffness.
+
+The **SIMP** (Solid Isotropic Material with Penalization) rule is
+
+$$
+E(\rho) = E_0\bigl(x_{\min} + (1 - x_{\min})\,\rho^{\,p}\bigr),
+$$
+
+with exponent \(p\) (typically 3) and a small \(x_{\min}\) (for example
+0.001) that keeps \(K\) invertible when an element is void.
+
+Why the power \(p\)? The optimizer needs to choose between "solid" and
+"void", but a design with \(\rho = 0.5\) everywhere is not a real structure.
+The power law makes intermediate densities *expensive*: at \(\rho = 0.5\) and
+\(p = 3\) the element keeps only \(0.5^3 = 12.5\%\) of its stiffness while
+using 50% of the material. The optimizer therefore prefers 0s and 1s.
+
+```julia
+using TopOpt
+penalty = PowerPenaltyFun(3.0)
+```
+
+In TopOpt.jl, `PowerPenaltyFun(p)` implements \(\rho^p\), and
+`TopOpt.setpenalty!(solver, p)` sets the exponent of a solver.
+The [penalties tutorial](../tutorials/penalties.html) compares this with other penalty
+families.

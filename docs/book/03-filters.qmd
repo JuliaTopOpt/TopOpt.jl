@@ -1,0 +1,49 @@
+---
+title: "Filters and projections"
+---
+
+## 4. Filters: stopping checkerboards
+
+Without extra care, the optimizer can produce **checkerboards**: alternating
+solid and void elements that look like a mesh artifact, and designs whose
+detail depends on mesh size. Both problems come from the optimizer exploiting
+the discretization.
+
+A **density filter** replaces each element's density by a weighted average of
+its neighbours within a radius \(r_{\min}\):
+
+$$
+\tilde\rho_i = \frac{\sum_j w_{ij}\,\rho_j}{\sum_j w_{ij}},
+\qquad
+w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr).
+$$
+
+The filter forces a minimum length scale. A single isolated element is
+averaged with its neighbours and no longer looks like a free choice, so the
+optimizer cannot place one-element features.
+
+In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The
+physical density \(\tilde\rho\), not the raw design \(\rho\), enters the
+stiffness and volume. That is what the code `comp(filter(PseudoDensities(x)))`
+expresses.
+
+A **projection** then pushes filtered densities toward 0 or 1. The Heaviside
+projection with steepness \(\beta\) and threshold \(\eta\) is
+
+$$
+\hat\rho = \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(\tilde\rho - \eta)\bigr)}
+               {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
+$$
+
+Large \(\beta\) gives crisp black-and-white designs. Increasing \(\beta\)
+during the optimization (continuation) avoids getting stuck early.
+`ProjectedDensityFilterFun` combines the two steps; see the
+[projected filter tutorial](../tutorials/projected_filter.html).
+
+```{mermaid}
+flowchart LR
+    R["Design ρ"] --> F["Density filter<br/>ρ̃ = weighted average<br/>over radius r_min"]
+    F --> P["Projection<br/>ρ̂ pushes toward 0 or 1"]
+    P --> S["SIMP penalty and<br/>interpolation<br/>E(ρ̂)"]
+    S --> K["Stiffness K"]
+```

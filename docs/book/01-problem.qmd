@@ -1,0 +1,56 @@
+---
+title: "The question and the standard problem"
+---
+
+## 1. The question
+
+Topology optimization asks: **where should material go** inside a fixed
+region so that a structure carries its loads as stiffly as possible for a
+given amount of material?
+
+Every method on this site answers that question with the same four ingredients:
+
+1. a **design** — numbers \(\rho_e\) that say how much material each element
+   \(e\) of a mesh contains;
+2. a **physics model** — a finite element solve that turns the design into a
+   displacement field \(u\);
+3. an **objective** and **constraints** computed from \(u\) and \(\rho\);
+4. an **optimizer** that changes \(\rho\) to improve the objective while
+   respecting the constraints.
+
+```{mermaid}
+flowchart LR
+    A["Design ρ<br/>(one number per element)"] --> B["Filter and penalty<br/>ρ → physical stiffness"]
+    B --> C["Finite element solve<br/>K(ρ) u = f"]
+    C --> D["Objective and constraints<br/>e.g. compliance, volume"]
+    D --> E["Sensitivities<br/>∂objective/∂ρ"]
+    E --> F["Optimizer<br/>(MMA, BESO, TOBS, ...)"]
+    F -->|"update ρ"| A
+```
+
+The loop repeats until the design stops changing. The rest of this page
+explains each box.
+
+## 2. The standard problem: minimum compliance
+
+The most common problem is **minimum compliance** with a volume limit:
+
+$$
+\begin{aligned}
+\min_{\rho}\quad & c(\rho) = f^{\mathsf T} u(\rho) \\
+\text{s.t.}\quad & K(\rho)\,u = f, \\
+& \textstyle\sum_e v_e \rho_e \le V^\ast, \\
+& 0 \le \rho_e \le 1 .
+\end{aligned}
+$$
+
+- \(f\) is the load vector, and \(u\) is the displacement it causes.
+- \(c = f^{\mathsf T}u\) is the **compliance**: the work done by the load.
+  A stiffer structure deforms less, so it has lower compliance. Minimizing
+  \(c\) therefore means maximizing stiffness.
+- \(v_e\) is the volume of element \(e\), and \(V^\ast\) is the allowed
+  volume fraction times the total volume.
+
+In TopOpt.jl the compliance is `ComplianceFun(solver)`, and the volume is
+`VolumeFun(solver)`. The solver, which does the finite element work, is
+`FEASolver`. See the [SIMP tutorial](../tutorials/simp.html) for this problem in code.
