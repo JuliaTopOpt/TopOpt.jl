@@ -378,10 +378,10 @@ function _fill_hadamard!(V::AbstractMatrix)
     return V
 end
 
-function hadamard3!(V)
+function hadamard3!(V::AbstractMatrix)
     return _fill_hadamard!(V)
 end
-function hadamard2!(V)
+function hadamard2!(V::AbstractMatrix)
     return _fill_hadamard!(V)
 end
 """
@@ -390,7 +390,7 @@ end
 Fill `V` with Hadamard (±1) columns, used by the Hadamard-based trace estimator
 in [`MeanComplianceFun`](@ref).
 """
-function hadamard!(V)
+function hadamard!(V::AbstractMatrix)
     return _fill_hadamard!(V)
 end
 

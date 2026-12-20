@@ -176,7 +176,8 @@ function TraceEstimationMean(
     _check_nv(nv)
     _check_hadamard_nv(sample_method, size(F, 2), nv)
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
-    V = zeros(eltype(F), size(F, 2), nv)
+    T = eltype(F)::Type
+    V = zeros(T, size(F, 2), nv)
     if sample_once
         sample_method(V)
     end
@@ -204,7 +205,8 @@ function TraceEstimationSVDMean(
     _, US, _, _ = _svd_basis(F; rtol)
     _check_hadamard_nv(sample_method, size(US, 2), nv)
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
-    V = zeros(eltype(F), size(US, 2), nv)
+    T = eltype(F)::Type
+    V = zeros(T, size(US, 2), nv)
     if sample_once
         sample_method(V)
     end
@@ -240,7 +242,7 @@ struct ExactDiagonal{TF,TY} <: AbstractExactDiagonalMethod
 end
 function ExactDiagonal(F::AbstractMatrix, nE::Int)
     nE >= 0 || throw(ArgumentError("ExactDiagonal: nE must be non-negative, got $nE."))
-    T = float(eltype(F))
+    T = float(eltype(F))::Type
     return ExactDiagonal(F, zeros(T, size(F)...))
 end
 
@@ -253,7 +255,7 @@ end
 function ExactSVDDiagonal(F::AbstractMatrix, nE::Int; rtol=nothing)
     nE >= 0 || throw(ArgumentError("ExactSVDDiagonal: nE must be non-negative, got $nE."))
     _, US, V, _ = _svd_basis(F; rtol)
-    T = eltype(US)
+    T = eltype(US)::Type
     Q = zeros(T, size(US))
     return ExactSVDDiagonal(F, US, V, Q)
 end
@@ -274,7 +276,7 @@ function DiagonalEstimation(
     _check_nv(nv)
     _check_hadamard_nv(sample_method, size(F, 2), nv)
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
-    T = float(eltype(F))
+    T = float(eltype(F))::Type
     V = zeros(T, size(F, 2), nv)
     if sample_once
         sample_method(V)
@@ -300,7 +302,7 @@ function DiagonalEstimation(
     )
     _check_hadamard_nv(sample_method, size(F, 2), size(V, 2))
     sample_once = _is_hadamard_sampler(sample_method) || sample_once
-    T = float(eltype(F))
+    T = float(eltype(F))::Type
     Vstored = copy(V)
     Y = zeros(T, size(F, 1), size(V, 2))
     Q = similar(Y)

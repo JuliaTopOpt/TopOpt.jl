@@ -87,12 +87,7 @@ function meandiag(K::AbstractMatrix)
 end
 
 _stored_meandiag(K::Symmetric) = _stored_meandiag(parent(K))
-function _stored_meandiag(K::AbstractMatrix)
-    if hasfield(typeof(K), :meandiag)
-        return getfield(K, :meandiag)
-    end
-    return nothing
-end
+_stored_meandiag(::AbstractMatrix) = nothing
 
 """
     density(var, xmin)

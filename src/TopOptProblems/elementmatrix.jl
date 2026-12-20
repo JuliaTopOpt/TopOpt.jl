@@ -13,6 +13,7 @@ struct ElementMatrix{T,Tm1<:AbstractMatrix{T},Tm2} <: AbstractMatrix{T}
     meandiag::T
 end
 ElementMatrix(matrix, mask) = ElementMatrix(matrix, mask, sumdiag(matrix))
+_stored_meandiag(m::ElementMatrix) = m.meandiag
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::ElementMatrix)
     return println(io, "TopOpt element matrix")
 end

@@ -217,6 +217,8 @@ function _extract_inp(file)
                         "Mixed *Element cell types are not supported: encountered $block_type after $celltype.",
                     ),
                 )
+                cells === nothing &&
+                    throw(ArgumentError("*Element block encountered without cell storage."))
                 expected_first = offset + length(cells) + 1
                 actual_first = block_offset + 1
                 actual_first == expected_first || throw(
