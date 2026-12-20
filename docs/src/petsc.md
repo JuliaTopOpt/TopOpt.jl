@@ -16,7 +16,7 @@ For a step-by-step worked example, see the
 This guide is the conceptual and workflow overview. Each feature area has a
 focused executable tutorial, and every signature, keyword, result field, and
 error condition is collected in the
-[API reference and recipes](petsc_reference.html).
+[API reference and recipes](petsc_reference.md).
 
 | If you want to... | Start with |
 |---|---|
@@ -26,7 +26,7 @@ error condition is collected in the
 | Adaptive heat, time-dependent BCs, restart, HDF5 trajectories, adjoint gradients | [Advanced transient tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_advanced_transient.html) |
 | DMPlex labels, refine/adapt/repartition, named HDF5 fields, VTK export | [DMPlex and I/O tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_dmplex_adapt_io.html) |
 | Star-forest root/leaf maps and tied/periodic DOF elimination | [PetscSF and constraints tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_sf_constraints.html) |
-| Look up a keyword, return field, recipe, or error message | [API reference and recipes](petsc_reference.html) |
+| Look up a keyword, return field, recipe, or error message | [API reference and recipes](petsc_reference.md) |
 
 ### Five-minute mental model
 
@@ -1261,7 +1261,7 @@ Additional methods extend existing PETSc/TopOpt functions:
 ## Current limitations and roadmap
 
 For complete keyword tables, result fields, recipes, and error messages see the
-[API reference and recipes](petsc_reference.html). For the detailed limitations
+[API reference and recipes](petsc_reference.md). For the detailed limitations
 and extension points, see the end of that page as well.
 
 This extension is a proof of concept built incrementally:

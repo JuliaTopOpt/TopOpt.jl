@@ -6,12 +6,12 @@ collects complete keyword tables, result fields, data layouts, recipes, and
 failure modes in one place. The executable tutorials walk through each area
 step by step:
 
-- [PETSc integration overview](../tutorials/petsc.html)
-- [Field splits, direct solvers, logging, and nonlinear SNES](../tutorials/petsc_solver_controls.html)
-- [Constrained and distributed TAO](../tutorials/petsc_constrained_tao.html)
-- [Adaptive transient heat, restart, trajectories, and adjoint gradients](../tutorials/petsc_advanced_transient.html)
-- [DMPlex labels, adaptivity, repartitioning, and HDF5 I/O](../tutorials/petsc_dmplex_adapt_io.html)
-- [PetscSF and tied constraints](../tutorials/petsc_sf_constraints.html)
+- [PETSc integration overview](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc.html)
+- [Field splits, direct solvers, logging, and nonlinear SNES](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_solver_controls.html)
+- [Constrained and distributed TAO](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_constrained_tao.html)
+- [Adaptive transient heat, restart, trajectories, and adjoint gradients](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_advanced_transient.html)
+- [DMPlex labels, adaptivity, repartitioning, and HDF5 I/O](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_dmplex_adapt_io.html)
+- [PetscSF and tied constraints](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc_sf_constraints.html)
 
 ## How to use this reference
 
