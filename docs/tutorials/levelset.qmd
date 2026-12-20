@@ -3,6 +3,8 @@ title: "Level-Set Topology Optimization (OpenLSTO)"
 toc: true
 ---
 
+> **Theory:** Chapter 10, [The Level-Set Method](../book/12-levelset.html), explains the method behind this tutorial.
+
 ## Description
 
 Level-set topology optimization represents the design boundary implicitly as

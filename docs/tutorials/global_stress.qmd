@@ -3,6 +3,8 @@ title: "Global Stress: Relaxation and Aggregation for Stress Constraints"
 toc: true
 ---
 
+> **Theory:** Chapter 7, [Stress Constraints](../book/07-stress.html), explains the method behind this tutorial.
+
 ## Description
 
 This tutorial solves the classical stress-constrained topology optimization

@@ -3,6 +3,8 @@ title: "Projected Density Filter for Crisp Black/White Designs"
 toc: true
 ---
 
+> **Theory:** Chapter 4, [Filters and Projections](../book/03-filters.html), explains the method behind this tutorial.
+
 ## Description
 
 A plain density filter smooths the design and removes checkerboards, but it

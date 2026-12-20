@@ -3,6 +3,8 @@ title: "Continuation SIMP: Penalty Ramp Optimization"
 toc: true
 ---
 
+> **Theory:** Chapter 3, [From Density to Stiffness](../book/02-material.html), explains the method behind this tutorial.
+
 ## Description
 
 Continuation SIMP (Solid Isotropic Material with Penalization) is a strategy
