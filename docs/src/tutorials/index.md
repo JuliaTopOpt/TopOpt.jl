@@ -22,7 +22,7 @@ copied into `docs/build/tutorials/`; browse the tutorial sources in
 
 ## Theory
 
-The methods behind these tutorials are explained in the [theory book](../book/index.html). Each tutorial also links to the chapter that covers its method:
+The methods behind these tutorials are explained in the <a href="../book/index.html">theory book</a>. Each tutorial also links to the chapter that covers its method:
 
 ```@raw html
 <ul>
