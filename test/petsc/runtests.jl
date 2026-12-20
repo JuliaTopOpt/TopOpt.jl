@@ -1067,6 +1067,17 @@ end
 
 @testset "TopOptPETScExt: distributed VTK export" begin
     comm = MPI.COMM_WORLD
+    @test PETScExt._dmda_vtk_corner_offsets(Val(2)) == ((0, 0), (1, 0), (1, 1), (0, 1))
+    @test PETScExt._dmda_vtk_corner_offsets(Val(3)) == (
+        (0, 0, 0),
+        (1, 0, 0),
+        (1, 1, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (1, 0, 1),
+        (1, 1, 1),
+        (0, 1, 1),
+    )
     rank = MPI.Comm_rank(comm)
     tmpdir = MPI.bcast(rank == 0 ? mktempdir() : "", 0, comm)
     try
@@ -1618,4 +1629,440 @@ end
     @test filtered_external.volume_fraction ≈ 0.5 atol = 1e-3
     PETSc.destroy!(external)
     PETSc.destroy!(dprob)
+end
+
+@testset "TopOptPETScExt: advanced solver features and nonlinear SNES" begin
+    if NPROCS == 1
+        @test "petsc" in PETScExt.petsc_available_direct_solvers()
+        @test PETScExt.petsc_direct_solver_available("petsc")
+        @test !PETScExt.petsc_direct_solver_available("not-a-petsc-factor-package")
+
+        @test PETScExt.petsc_log_stage(() -> 42, "topopt_petsc_stage") == 42
+        logfile = tempname() * ".txt"
+        PETScExt.petsc_log_view(logfile)
+        @test isfile(logfile)
+        @test filesize(logfile) > 0
+
+        # Tied/periodic-style elimination through the constraint helper.
+        K = sparse([2.0 -1.0 0.0; -1.0 2.0 -1.0; 0.0 -1.0 2.0])
+        f = [1.0, 2.0, 3.0]
+        Kr, fr, old_to_new = PETScExt.petsc_tie_constraints(
+            K, f; master_to_slaves=Dict(1 => [3])
+        )
+        @test size(Kr) == (2, 2)
+        @test old_to_new == [1, 2, 1]
+        @test fr == [4.0, 2.0]
+        @test_throws ArgumentError PETScExt.petsc_tie_constraints(
+            K, f; master_to_slaves=Dict(1 => [4])
+        )
+        @test_throws ArgumentError PETScExt.petsc_tie_constraints(
+            K, f; master_to_slaves=Dict(1 => [1])
+        )
+
+        # Local PetscSF bcast/reduce.
+        sf = PETScExt.petsc_sf_graph(collect(0:1), zeros(Int, 2), [1, 0])
+        roots = [10.0, 20.0]
+        leaves = [0.0, 0.0]
+        PETScExt.petsc_sf_bcast!(leaves, sf, roots)
+        @test leaves == [20.0, 10.0]
+        reduced = [1.0, 2.0]
+        PETScExt.petsc_sf_reduce!(reduced, sf, [3.0, 4.0]; op=:sum)
+        @test reduced == [5.0, 5.0]
+        @test_throws ArgumentError PETScExt.petsc_sf_bcast!(leaves, sf, roots; op=:bogus)
+        PETSc.destroy!(sf)
+        @test_throws ArgumentError PETScExt.petsc_sf_bcast!(leaves, sf, roots)
+
+        # Field split configured after the first solve, plus a direct PC switch.
+        problem = PointLoadCantilever((4, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+        direct = FEASolver(DirectSolver, problem; xmin=0.01)
+        direct.vars .= 0.5
+        direct()
+        solver = FEASolver(
+            PETScSolver, problem; xmin=0.01, ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10
+        )
+        solver.vars .= 0.5
+        @test PETScExt.petsc_pc(solver) === nothing
+        @test_throws ArgumentError PETScExt.petsc_field_split!(
+            solver, [collect(1:2:length(direct.u)), collect(2:2:length(direct.u))]
+        )
+        solver()
+        @test PETScExt.petsc_pc(solver) !== nothing
+        ndof = length(solver.u)
+        splits = [collect(1:2:ndof), collect(2:2:ndof)]
+        cfg = PETScExt.petsc_field_split!(
+            solver, splits; names=["u", "v"], split_type=:additive
+        )
+        @test cfg isa PETScExt.PetscFieldSplitConfig
+        solver()
+        @test solver.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+        PETScExt.destroy_petsc_state!(solver)
+        @test PETScExt.petsc_pc(solver) === nothing
+
+        # Scalable preconditioner pass-through (GAMG) and direct LU options.
+        gamg = FEASolver(
+            PETScSolver, problem; xmin=0.01, ksp_type="cg", pc_type="gamg", ksp_rtol=1e-10
+        )
+        gamg.vars .= 0.5
+        gamg()
+        @test gamg.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+        @test PETSc.type_name(PETScExt.petsc_pc(gamg)) === :gamg
+        PETScExt.petsc_set_pc!(gamg, :jacobi)
+        @test PETSc.type_name(PETScExt.petsc_pc(gamg)) === :jacobi
+        PETScExt.destroy_petsc_state!(gamg)
+
+        direct_pc = FEASolver(
+            PETScSolver,
+            problem;
+            xmin=0.01,
+            ksp_type="preonly",
+            pc_type="lu",
+            pc_factor_mat_solver_type="petsc",
+        )
+        direct_pc.vars .= 0.5
+        direct_pc()
+        @test direct_pc.u ≈ direct.u rtol = 1e-6 atol = 1e-8
+        PETScExt.destroy_petsc_state!(direct_pc)
+
+        # Nonlinear SNES: explicit sparse Jacobian, FD matrix-free, custom JVP.
+        b = [2.0, -3.0]
+        residual!(r, x) = (r .= x .^ 3 .+ x .- b)
+        jacobian(x) = sparse(Diagonal(3 .* x .^ 2 .+ 1))
+        sol_j = PETScExt.petsc_snes_solve(residual!, zeros(2); jacobian=jacobian)
+        sol_fd = PETScExt.petsc_snes_solve(residual!, zeros(2))
+        sol_mv = PETScExt.petsc_snes_solve(
+            residual!, zeros(2); (matvec!)=(y, v, x) -> (y .= (3 .* x .^ 2 .+ 1) .* v)
+        )
+        for sol in (sol_j, sol_fd, sol_mv)
+            r = zeros(2)
+            residual!(r, sol.x)
+            @test norm(r) < 1e-7
+        end
+        @test sol_j.x ≈ sol_fd.x atol = 1e-8
+        @test_throws ArgumentError PETScExt.petsc_snes_solve(
+            (r, x) -> (r .= NaN), zeros(2); jacobian=jacobian
+        )
+        @test_throws ArgumentError PETScExt.petsc_snes_solve(
+            residual!, zeros(2); jacobian=jacobian, (matvec!)=(y, v, x) -> (y .= v)
+        )
+        # Changing sparsity pattern must fail fast.
+        changing(x) = x[1] == 0 ? sparse([1.0 0.0; 0.0 1.0]) : sparse([1.0 1.0; 0.0 1.0])
+        @test_throws ArgumentError PETScExt.petsc_snes_solve(
+            residual!, zeros(2); jacobian=changing
+        )
+    end
+end
+
+@testset "TopOptPETScExt: constrained and distributed TAO" begin
+    comm = MPI.COMM_WORLD
+    obj(x, g) = (g.=2 .* (x .- 1.0); MPI.Allreduce(sum(abs2, x .- 1.0), +, comm))
+    x0 = zeros(3)
+    res = PETScExt.petsc_tao_minimize(
+        obj,
+        x0;
+        comm,
+        lower=0.0,
+        upper=1.0,
+        max_iter=50,
+        gatol=1e-10,
+        grtol=1e-10,
+        gttol=1e-10,
+    )
+    @test res.x ≈ ones(3) atol = 1e-5
+    @test res.minimum ≈ 0.0 atol = 1e-8
+
+    monitor_values = Float64[]
+    res_mon = PETScExt.petsc_tao_minimize(
+        obj,
+        x0;
+        comm,
+        lower=0.0,
+        upper=1.0,
+        max_iter=5,
+        monitor=(x, f, evals) -> push!(monitor_values, f),
+    )
+    @test !isempty(monitor_values)
+    @test all(isfinite, monitor_values)
+
+    if NPROCS == 1
+        quad(x, g) = (g.=2 .* x; sum(abs2, x))
+        con(x) = [sum(x) - 1.0]
+        jac_con(x) = sparse(ones(1, 4))
+        equality = PETScExt.petsc_tao_minimize(
+            quad,
+            fill(0.5, 4);
+            constraints=con,
+            constraint_jacobian=jac_con,
+            constraint_lower=[0.0],
+            constraint_upper=[0.0],
+            tao_type="almm",
+            max_iter=100,
+        )
+        @test equality.x ≈ fill(0.25, 4) atol = 1e-4
+        @test equality.constraint_norm < 1e-6
+        inequality = PETScExt.petsc_tao_minimize(
+            quad,
+            fill(0.5, 4);
+            constraints=con,
+            constraint_jacobian=jac_con,
+            tao_type="almm",
+            max_iter=100,
+        )
+        @test inequality.x ≈ fill(0.25, 4) atol = 1e-4
+        @test inequality.constraint_norm < 1e-6
+        @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+            quad, fill(0.5, 4); constraints=con
+        )
+        @test_throws DimensionMismatch PETScExt.petsc_tao_minimize(
+            quad,
+            fill(0.5, 4);
+            constraints=x -> [sum(x) - 1.0, 0.0],
+            constraint_jacobian=x -> sparse(ones(1, 4)),
+        )
+        @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+            quad,
+            fill(0.5, 4);
+            constraints=con,
+            constraint_jacobian=jac_con,
+            constraint_lower=[2.0],
+            constraint_upper=[1.0],
+        )
+
+        H(x) = 2 * sparse(I, 2, 2)
+        hv!(y, v, x) = (y .= 2 .* v)
+        r_h = PETScExt.petsc_tao_minimize(
+            (x, g) -> (g.=2 .* x; sum(abs2, x)),
+            [1.0, 2.0];
+            hessian=H,
+            tao_type="ntr",
+            max_iter=20,
+            gatol=1e-8,
+            grtol=1e-8,
+            gttol=1e-8,
+        )
+        r_hv = PETScExt.petsc_tao_minimize(
+            (x, g) -> (g.=2 .* x; sum(abs2, x)),
+            [1.0, 2.0];
+            (hessian_vector!)=hv!,
+            tao_type="ntr",
+            max_iter=20,
+            gatol=1e-8,
+            grtol=1e-8,
+            gttol=1e-8,
+        )
+        @test r_h.x ≈ zeros(2) atol = 1e-6
+        @test r_hv.x ≈ zeros(2) atol = 1e-6
+    else
+        @test_throws ArgumentError PETScExt.petsc_tao_minimize(
+            obj,
+            x0;
+            comm,
+            constraints=x -> [sum(x) - 1.0],
+            constraint_jacobian=x -> sparse(ones(1, 3)),
+        )
+    end
+end
+
+@testset "TopOptPETScExt: PetscSF communication across ranks" begin
+    comm = MPI.COMM_WORLD
+    if NPROCS == 2
+        rank = MPI.Comm_rank(comm)
+        if rank == 0
+            sf = PETScExt.petsc_sf_graph(Int[0, 1], Int[], Int[]; comm)
+            roots = [10.0, 20.0]
+            leaves = Float64[]
+            PETScExt.petsc_sf_bcast!(leaves, sf, roots)
+            @test isempty(leaves)
+        else
+            sf = PETScExt.petsc_sf_graph(Int[], Int[0], Int[1]; comm)
+            roots = Float64[]
+            leaves = [0.0]
+            PETScExt.petsc_sf_bcast!(leaves, sf, roots)
+            @test leaves == [20.0]
+        end
+        PETSc.destroy!(sf)
+    end
+end
+
+@testset "TopOptPETScExt: DMPlex labels, adaptivity, refinement and repartitioning" begin
+    comm = MPI.COMM_WORLD
+    problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    dprob = PETScDMPlexProblem(problem; comm)
+    names = PETScExt.petsc_dm_labels(dprob)
+    @test "depth" in names
+    @test !isempty(PETScExt.petsc_dm_label_stratum(dprob, "depth", 0))
+    PETScExt.petsc_dm_set_label!(dprob, "topopt_regions", 0, 7)
+    @test PETScExt.petsc_dm_label_value(dprob, "topopt_regions", 0) == 7
+    @test 0 in PETScExt.petsc_dm_label_stratum(dprob, "topopt_regions", 7)
+
+    refined = PETScExt.petsc_dm_refine(dprob)
+    @test refined !== nothing
+    PETSc.destroy!(refined)
+    repart = PETScExt.petsc_dmplex_repartition(dprob; overlap=0)
+    @test repart isa PETSc.LibPETSc.AbstractPetscDM
+    PETSc.destroy!(repart)
+    @test_throws ArgumentError PETScExt.petsc_dmplex_repartition(dprob; overlap=-1)
+
+    if NPROCS == 1
+        dm = PETSc.DMPlex(PETSC_LIB, comm; dim=2, simplex=false, faces=[2, 2], setup=true)
+        cells = PETScExt.petsc_dm_label_stratum(dm, "depth", 0)
+        @test !isempty(cells)
+        PETScExt.petsc_dm_set_label!(
+            dm, "adapt", cells[1], Int(PETSc.LibPETSc.DM_ADAPT_REFINE)
+        )
+        adapted = PETScExt.petsc_dm_adapt_label(dm, "adapt")
+        @test adapted !== nothing
+        PETSc.destroy!(adapted)
+        PETSc.destroy!(dm)
+    end
+    PETSc.destroy!(dprob)
+end
+
+@testset "TopOptPETScExt: HDF5 fields and trajectories" begin
+    comm = MPI.COMM_WORLD
+    rank = MPI.Comm_rank(comm)
+    problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    dprob = PETScDMPlexProblem(problem; comm)
+    fields_file = MPI.bcast(rank == 0 ? tempname() * ".h5" : "", 0, comm)
+    custom = collect(1.0:(length(dprob.density)))
+    PETScExt.petsc_save_fields_hdf5(
+        fields_file, dprob; fields=(; density=copy(dprob.density), custom)
+    )
+    loaded = PETScExt.petsc_load_fields_hdf5(
+        fields_file,
+        dprob,
+        ("density", "custom");
+        local_sizes=(density=length(dprob.density), custom=length(custom)),
+    )
+    @test loaded.density ≈ dprob.density
+    @test loaded.custom ≈ custom
+    @test_throws ArgumentError PETScExt.petsc_load_fields_hdf5(
+        fields_file * ".missing", dprob, ("density",); local_sizes=length(dprob.density)
+    )
+
+    forward = petsc_dmplex_forward(dprob)
+    trajectory_file = MPI.bcast(rank == 0 ? tempname() * ".h5" : "", 0, comm)
+    PETScExt.petsc_save_trajectory(
+        trajectory_file,
+        dprob,
+        [forward.solution, forward.solution];
+        times=[0.0, 1.0],
+        field_name="temperature",
+    )
+    trajectory = PETScExt.petsc_load_trajectory(
+        trajectory_file, dprob; field_name="temperature"
+    )
+    @test trajectory.steps == 2
+    @test trajectory.times ≈ [0.0, 1.0]
+    @test trajectory.solutions[1] ≈ forward.solution
+    @test trajectory.solutions[2] ≈ forward.solution
+    @test_throws ArgumentError PETScExt.petsc_load_trajectory(
+        trajectory_file, dprob; field_name="times"
+    )
+    @test_throws DimensionMismatch PETScExt.petsc_save_trajectory(
+        trajectory_file,
+        dprob,
+        [forward.solution];
+        times=[0.0, 1.0],
+        field_name="temperature",
+    )
+    PETSc.destroy!(dprob)
+end
+
+@testset "TopOptPETScExt: transient heat adaptivity, time-dependent BCs, restart and adjoint" begin
+    comm = MPI.COMM_WORLD
+    heat = PETScDMDAHeatProblem(
+        (4, 2), (1.0, 1.0), 1.0; fixed=(node, comp) -> node[1] == 1 || node[1] == 5, comm
+    )
+    density = fill(0.6, length(heat.density))
+    monitored = Tuple{Int,Float64}[]
+    res_mon = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        initial_temperature=1.0,
+        density,
+        monitor=(step, t, u) -> push!(monitored, (step, Float64(t))),
+    )
+    @test length(monitored) >= 4
+    @test monitored[1] == (0, 0.0)
+    @test monitored[end][2] ≈ 0.3 atol = 1e-12
+    @test res_mon.rejected_steps >= 0
+
+    adaptive = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.5,
+        dt=0.1,
+        initial_temperature=1.0,
+        density,
+        adapt_type=:basic,
+        rtol=1e-6,
+        atol=1e-8,
+        dt_min=1.0e-3,
+        dt_max=0.2,
+    )
+    @test adaptive.final_time ≈ 0.5 atol = 1e-12
+    @test all(isfinite, adaptive.solution)
+    @test adaptive.steps >= 1
+
+    prescribed(node, comp, t) = node[1] == 1 ? 100.0 * t : 0.0
+    prescribed_dt(node, comp, t) = node[1] == 1 ? 100.0 : 0.0
+    time_dep = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.4,
+        dt=0.1,
+        density,
+        prescribed_function=prescribed,
+        prescribed_derivative=prescribed_dt,
+    )
+    @test all(isfinite, time_dep.solution)
+    @test MPI.Allreduce(maximum(time_dep.solution), max, comm) > 0.0
+    @test_throws ArgumentError PETScExt.petsc_dmda_transient_heat(
+        heat; final_time=0.4, dt=0.1, density, prescribed_derivative=prescribed_dt
+    )
+
+    first_half = PETScExt.petsc_dmda_transient_heat(
+        heat; final_time=1.0, dt=0.1, initial_temperature=0.0, density
+    )
+    full = PETScExt.petsc_dmda_transient_heat(
+        heat; final_time=2.0, dt=0.1, initial_temperature=0.0, density
+    )
+    restarted = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=2.0,
+        dt=0.1,
+        start_time=1.0,
+        initial_solution=first_half.solution,
+        density,
+    )
+    @test maximum(abs.(full.solution .- restarted.solution)) < 1e-8
+    @test_throws DimensionMismatch PETScExt.petsc_dmda_transient_heat(
+        heat; final_time=1.0, dt=0.1, initial_solution=zeros(1), density
+    )
+
+    # Discrete adjoint gradient against finite differences.
+    adj = PETScExt.petsc_dmda_transient_heat_adjoint(
+        heat;
+        final_time=0.3,
+        dt=0.1,
+        initial_temperature=1.0,
+        terminal_gradient=ones(length(full.solution)),
+        density,
+    )
+    @test all(isfinite, adj.gradient)
+    if !isempty(density)
+        eps_fd = 1.0e-6
+        d_plus = copy(density)
+        d_plus[1] += eps_fd
+        f_plus = PETScExt.petsc_dmda_transient_heat(
+            heat; final_time=0.3, dt=0.1, initial_temperature=1.0, density=d_plus
+        )
+        base_forward = PETScExt.petsc_dmda_transient_heat(
+            heat; final_time=0.3, dt=0.1, initial_temperature=1.0, density
+        )
+        q = ones(length(base_forward.solution))
+        fd_obj_plus = MPI.Allreduce(dot(q, f_plus.solution), +, comm)
+        fd_obj_base = MPI.Allreduce(dot(q, base_forward.solution), +, comm)
+        fd = (fd_obj_plus - fd_obj_base) / eps_fd
+        @test MPI.Allreduce(adj.gradient[1], +, comm) ≈ fd atol = 1e-4 rtol = 1e-4
+    end
 end

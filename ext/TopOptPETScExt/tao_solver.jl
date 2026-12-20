@@ -1,10 +1,20 @@
 mutable struct _PETScTaoState
     petsclib::Any
+    comm::Any
     x::Vector{Float64}
     gradient::Vector{Float64}
     fg::Any
     error::Any
     function_evaluations::Int
+    constraints::Any
+    constraint::Vector{Float64}
+    constraint_jacobian::Any
+    constraint_colptr::Vector{Int}
+    constraint_rowval::Vector{Int}
+    hessian::Any
+    hessian_colptr::Vector{Int}
+    hessian_rowval::Vector{Int}
+    monitor::Any
 end
 
 function _petsc_tao_objgrad_callback(
@@ -35,6 +45,125 @@ function _petsc_tao_objgrad_callback(
             return copyto!(arr, state.gradient)
         end
         state.function_evaluations += 1
+        if state.monitor !== nothing
+            state.monitor(copy(state.x), Float64(objective), state.function_evaluations)
+        end
+        return Cint(0)
+    catch err
+        state.error = err
+        return Cint(1)
+    end
+end
+
+function _petsc_tao_hessian_noop_callback(
+    ::Ptr{Cvoid}, ::Ptr{Cvoid}, ::Ptr{Cvoid}, ::Ptr{Cvoid}, ::Ptr{Cvoid}
+)::Cint
+    return Cint(0)
+end
+
+function _petsc_tao_constraints_callback(
+    ::Ptr{Cvoid}, x_ptr::Ptr{Cvoid}, c_ptr::Ptr{Cvoid}, ctx_ptr::Ptr{Cvoid}
+)::Cint
+    state = unsafe_pointer_to_objref(ctx_ptr)::_PETScTaoState
+    try
+        xvec = PETSc.LibPETSc.PetscVec(state.petsclib, x_ptr; own=false)
+        PETSc.with_local_array!(xvec; read=true, write=false) do arr
+            return copyto!(state.x, arr)
+        end
+        values = state.constraints(state.x)
+        values isa AbstractVector || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constraints(x) must return an AbstractVector, got $(typeof(values)).",
+            ),
+        )
+        length(values) == length(state.constraint) || throw(
+            DimensionMismatch(
+                "petsc_tao_minimize: constraints(x) returned $(length(values)) entries; expected $(length(state.constraint)).",
+            ),
+        )
+        converted = Float64.(values)
+        all(isfinite, converted) || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constraints(x) must contain only finite values."
+            ),
+        )
+        copyto!(state.constraint, converted)
+        cvec = PETSc.LibPETSc.PetscVec(state.petsclib, c_ptr; own=false)
+        PETSc.with_local_array!(cvec; read=false, write=true) do arr
+            return copyto!(arr, converted)
+        end
+        return Cint(0)
+    catch err
+        state.error = err
+        return Cint(1)
+    end
+end
+
+function _petsc_tao_constraint_jacobian_callback(
+    ::Ptr{Cvoid}, x_ptr::Ptr{Cvoid}, j_ptr::Ptr{Cvoid}, ::Ptr{Cvoid}, ctx_ptr::Ptr{Cvoid}
+)::Cint
+    state = unsafe_pointer_to_objref(ctx_ptr)::_PETScTaoState
+    try
+        xvec = PETSc.LibPETSc.PetscVec(state.petsclib, x_ptr; own=false)
+        PETSc.with_local_array!(xvec; read=true, write=false) do arr
+            return copyto!(state.x, arr)
+        end
+        Jraw = state.constraint_jacobian(state.x)
+        Jraw isa AbstractMatrix || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constraint_jacobian(x) must return an AbstractMatrix, got $(typeof(Jraw)).",
+            ),
+        )
+        J = SparseMatrixCSC(Jraw)
+        (J.colptr == state.constraint_colptr && J.rowval == state.constraint_rowval) ||
+            throw(
+                ArgumentError(
+                    "petsc_tao_minimize: the constraint Jacobian sparsity pattern changed between evaluations.",
+                ),
+            )
+        all(isfinite, J.nzval) || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constraint_jacobian(x) produced non-finite values."
+            ),
+        )
+        rows, cols = _csc_coo(J)
+        jmat = PETSc.LibPETSc.PetscMat(state.petsclib, j_ptr; own=false)
+        PETSc.set_values_coo!(jmat, _petsc_values(state.petsclib, J.nzval))
+        PETSc.assemble!(jmat)
+        return Cint(0)
+    catch err
+        state.error = err
+        return Cint(1)
+    end
+end
+
+function _petsc_tao_hessian_callback(
+    ::Ptr{Cvoid}, x_ptr::Ptr{Cvoid}, h_ptr::Ptr{Cvoid}, ::Ptr{Cvoid}, ctx_ptr::Ptr{Cvoid}
+)::Cint
+    state = unsafe_pointer_to_objref(ctx_ptr)::_PETScTaoState
+    try
+        xvec = PETSc.LibPETSc.PetscVec(state.petsclib, x_ptr; own=false)
+        PETSc.with_local_array!(xvec; read=true, write=false) do arr
+            return copyto!(state.x, arr)
+        end
+        Hraw = state.hessian(state.x)
+        Hraw isa AbstractMatrix || throw(
+            ArgumentError(
+                "petsc_tao_minimize: hessian(x) must return an AbstractMatrix, got $(typeof(Hraw)).",
+            ),
+        )
+        H = SparseMatrixCSC(Hraw)
+        (H.colptr == state.hessian_colptr && H.rowval == state.hessian_rowval) || throw(
+            ArgumentError(
+                "petsc_tao_minimize: the Hessian sparsity pattern changed between evaluations.",
+            ),
+        )
+        all(isfinite, H.nzval) || throw(
+            ArgumentError("petsc_tao_minimize: hessian(x) produced non-finite values.")
+        )
+        hmat = PETSc.LibPETSc.PetscMat(state.petsclib, h_ptr; own=false)
+        PETSc.set_values_coo!(hmat, _petsc_values(state.petsclib, H.nzval))
+        PETSc.assemble!(hmat)
         return Cint(0)
     catch err
         state.error = err
@@ -43,7 +172,7 @@ function _petsc_tao_objgrad_callback(
 end
 
 function _petsc_tao_bound_vector(
-    pc, comm, bound, n::Int, ::Type{T}, default::T, name::String
+    pc, bound, n::Int, ::Type{T}, default::T, name::String
 ) where {T}
     values = if bound === nothing
         fill(default, n)
@@ -59,19 +188,17 @@ function _petsc_tao_bound_vector(
                 "petsc_tao_minimize: $name bound has length $(length(bound)); expected $n.",
             ),
         )
-        begin
-            converted = T[]
-            for value in bound
-                v = convert(T, value)
-                isnan(v) && throw(
-                    ArgumentError(
-                        "petsc_tao_minimize: $name bound must not contain NaN, got $value.",
-                    ),
-                )
-                push!(converted, v)
-            end
-            converted
+        converted = T[]
+        for value in bound
+            v = convert(T, value)
+            isnan(v) && throw(
+                ArgumentError(
+                    "petsc_tao_minimize: $name bound must not contain NaN, got $value.",
+                ),
+            )
+            push!(converted, v)
         end
+        converted
     else
         throw(
             ArgumentError(
@@ -82,12 +209,31 @@ function _petsc_tao_bound_vector(
     return values
 end
 
-function _petsc_tao_solution_status(pc, tao)
+function _petsc_tao_local_vec(pc, comm, values::AbstractVector, global_size::Int)
+    T = PETSc.scalartype(pc)
+    if MPI.Comm_size(comm) == 1 && length(values) == global_size
+        return PETSc.PetscVec(pc, comm, Vector{T}(values))
+    end
+    vec = PETSc.PetscVec(pc, comm, global_size; local_size=length(values))
+    try
+        if !isempty(values)
+            PETSc.with_local_array!(vec; read=false, write=true) do arr
+                return copyto!(arr, Vector{T}(values))
+            end
+        end
+        return vec
+    catch
+        PETSc.destroy!(vec)
+        rethrow()
+    end
+end
+
+function _petsc_tao_solution_status(pc, tao, comm)
     its, f, gnorm, cnorm, xdiff, reason = _DMPLEX_LIB.TaoGetSolutionStatus(pc, tao)
     sol = _DMPLEX_LIB.TaoGetSolution(pc, tao)
     T = PETSc.scalartype(pc)
     values = PETSc.with_local_array!(sol; read=true, write=false) do arr
-        return Vector{T}(arr)
+        return Vector{float(T)}(arr)
     end
     return (;
         x=values,
@@ -103,17 +249,39 @@ end
 """
     PETScExt.petsc_tao_minimize(fg, x0; lower=nothing, upper=nothing,
                                 tao_type=nothing, gatol=1e-8, grtol=1e-8,
-                                gttol=1e-8, max_iter=200, max_funcs=10000,
-                                set_from_options=true)
+                                gttol=1e-8, catol=1e-8, crtol=1e-8,
+                                max_iter=200, max_funcs=10000,
+                                comm=MPI.COMM_SELF,
+                                constraints=nothing, constraint_jacobian=nothing,
+                                constraint_lower=nothing, constraint_upper=nothing,
+                                hessian=nothing, hessian_vector! = nothing,
+                                monitor=nothing, set_from_options=true)
 
-Bound-constrained or unconstrained minimization of a differentiable objective
-with PETSc's low-level TAO backend. `fg(x, g)` receives a Julia `Vector` copy of
-the current iterate, must fill `g` with the gradient of the same length, and
-returns the finite scalar objective value. `lower` and `upper` may be scalars or
-vectors (defaults are unbounded). If `tao_type` is omitted, `"blmvm"` is used
-when bounds are provided and `"lmvm"` otherwise. This is a serial proof of
-concept on `MPI.COMM_SELF`. Returns a named tuple with `x`, `minimum`,
-`gradient_norm`, `constraint_norm`, `x_diff`, `iterations`, `reason`, and
+Minimize a differentiable objective with PETSc's low-level TAO backend. `fg(x,
+g)` receives a Julia vector copy of the current local iterate, must fill `g`
+with the local gradient of the same length, and returns the finite scalar
+objective (global objective, identical on every rank for distributed calls).
+`lower` and `upper` may be scalars or local vectors (defaults are unbounded).
+For a distributed communicator `x0` is the local owned slice and the global
+vector length is the MPI sum of local lengths; bounds are local slices and the
+objective callback is collective.
+
+`constraints(x)` returns the local constraint values and requires
+`constraint_jacobian(x) -> AbstractMatrix` with fixed sparsity; constraint
+bounds `constraint_lower`/`constraint_upper` are scalars or local vectors and
+default to the one-sided form `c(x) >= 0` (lower 0, upper +Inf), which is what
+PETSc's `almm` method expects. Constrained TAO is currently serial
+(`comm == MPI.COMM_SELF`) because the local Jacobian assembly is serial and
+`almm` accepts single-sided inequality constraints; use a slack variable or a
+different TAO type for two-sided constraints. `hessian(x)` supplies a sparse Hessian matrix with fixed sparsity and
+`hessian_vector!(y, v, x)` supplies a matrix-free Hessian-vector product; both
+are serial only. `monitor(x, objective, evaluations)` is called after each
+objective evaluation.
+
+If `tao_type` is omitted, `"almm"` is used for constrained problems,
+`"blmvm"` for bound-constrained problems, and `"lmvm"` otherwise. Returns a
+named tuple with `x` (local on multi-rank), `minimum`, `gradient_norm`,
+`constraint_norm`, `x_diff`, `iterations`, `reason`, and
 `function_evaluations`.
 """
 function petsc_tao_minimize(
@@ -125,8 +293,18 @@ function petsc_tao_minimize(
     gatol::Real=1.0e-8,
     grtol::Real=1.0e-8,
     gttol::Real=1.0e-8,
+    catol::Real=1.0e-8,
+    crtol::Real=1.0e-8,
     max_iter::Integer=200,
     max_funcs::Integer=10000,
+    comm=MPI.COMM_SELF,
+    constraints=nothing,
+    constraint_jacobian=nothing,
+    constraint_lower=nothing,
+    constraint_upper=nothing,
+    hessian=nothing,
+    (hessian_vector!)=nothing,
+    monitor=nothing,
     set_from_options::Bool=true,
 )
     isempty(x0) && throw(ArgumentError("petsc_tao_minimize: x0 must not be empty."))
@@ -138,19 +316,68 @@ function petsc_tao_minimize(
     max_funcs >= 1 || throw(
         ArgumentError("petsc_tao_minimize: max_funcs must be positive, got $max_funcs.")
     )
-    all(v -> isfinite(v) && v >= 0, (gatol, grtol, gttol)) || throw(
+    all(v -> isfinite(v) && v >= 0, (gatol, grtol, gttol, catol, crtol)) || throw(
+        ArgumentError("petsc_tao_minimize: tolerances must be finite and nonnegative.")
+    )
+    monitor === nothing ||
+        monitor isa Function ||
+        throw(ArgumentError("petsc_tao_minimize: monitor must be a function or nothing."))
+    if constraints === nothing
+        (
+            constraint_jacobian === nothing &&
+            constraint_lower === nothing &&
+            constraint_upper === nothing
+        ) || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constraint_jacobian/lower/upper require constraints callback.",
+            ),
+        )
+    else
+        constraints isa Function ||
+            throw(ArgumentError("petsc_tao_minimize: constraints must be a function."))
+        constraint_jacobian isa Function || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constraints require a constraint_jacobian callback.",
+            ),
+        )
+        MPI.Comm_size(comm) == 1 || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constrained TAO with Jacobian callbacks is currently serial only (comm must be MPI.COMM_SELF).",
+            ),
+        )
+    end
+    (hessian === nothing || hessian isa Function) ||
+        throw(ArgumentError("petsc_tao_minimize: hessian must be a function or nothing."))
+    (hessian_vector! === nothing || hessian_vector! isa Function) || throw(
+        ArgumentError("petsc_tao_minimize: hessian_vector! must be a function or nothing."),
+    )
+    (hessian === nothing || hessian_vector! === nothing) || throw(
         ArgumentError(
-            "petsc_tao_minimize: tolerances must be finite and nonnegative, got $(gatol), $(grtol), $(gttol).",
+            "petsc_tao_minimize: specify either hessian or hessian_vector!, not both."
         ),
     )
+    if (hessian !== nothing || hessian_vector! !== nothing) && MPI.Comm_size(comm) != 1
+        throw(
+            ArgumentError(
+                "petsc_tao_minimize: Hessian callbacks are currently serial only."
+            ),
+        )
+    end
     if lower === nothing && upper === nothing
         has_bounds = false
     else
         has_bounds = true
     end
     n = length(x0)
-    requested_type =
-        tao_type === nothing ? (has_bounds ? "blmvm" : "lmvm") : String(tao_type)
+    requested_type = if tao_type !== nothing
+        String(tao_type)
+    elseif constraints !== nothing
+        "almm"
+    elseif has_bounds
+        "blmvm"
+    else
+        "lmvm"
+    end
     isempty(requested_type) &&
         throw(ArgumentError("petsc_tao_minimize: tao_type must not be empty."))
     T0 = float(eltype(x0))
@@ -161,14 +388,15 @@ function petsc_tao_minimize(
     end
     _ensure_petsc_initialized!(pc)
     T = PETSc.LibPETSc.scalartype(pc)
+    global_n = Int(MPI.Allreduce(n, +, comm))
     x0_values = Vector{T}(x0)
     lower_values = if has_bounds
-        _petsc_tao_bound_vector(pc, MPI.COMM_SELF, lower, n, T, -T(Inf), "lower")
+        _petsc_tao_bound_vector(pc, lower, n, T, -T(Inf), "lower")
     else
         nothing
     end
     upper_values = if has_bounds
-        _petsc_tao_bound_vector(pc, MPI.COMM_SELF, upper, n, T, T(Inf), "upper")
+        _petsc_tao_bound_vector(pc, upper, n, T, T(Inf), "upper")
     else
         nothing
     end
@@ -179,21 +407,87 @@ function petsc_tao_minimize(
             ),
         )
     end
-    comm = MPI.COMM_SELF
+    # Determine constraint local length once from x0.
+    m_local = 0
+    if constraints !== nothing
+        c0 = constraints(Vector(x0))
+        c0 isa AbstractVector || throw(
+            ArgumentError(
+                "petsc_tao_minimize: constraints(x) must return an AbstractVector."
+            ),
+        )
+        m_local = length(c0)
+        all(isfinite, c0) ||
+            throw(ArgumentError("petsc_tao_minimize: constraints(x0) must be finite."))
+    end
+    lower_default = constraint_upper === nothing ? zero(T) : -T(Inf)
+    upper_default = constraint_lower === nothing ? T(Inf) : T(Inf)
+    constraint_lower_values = if constraints !== nothing
+        if constraint_lower === nothing
+            fill(lower_default, m_local)
+        else
+            _petsc_tao_bound_vector(
+                pc, constraint_lower, m_local, T, zero(T), "constraint_lower"
+            )
+        end
+    else
+        nothing
+    end
+    constraint_upper_values = if constraints !== nothing
+        if constraint_upper === nothing
+            fill(upper_default, m_local)
+        else
+            _petsc_tao_bound_vector(
+                pc, constraint_upper, m_local, T, zero(T), "constraint_upper"
+            )
+        end
+    else
+        nothing
+    end
+    if constraints !== nothing
+        all(constraint_lower_values[i] <= constraint_upper_values[i] for i in 1:m_local) ||
+            throw(
+                ArgumentError(
+                    "petsc_tao_minimize: every constraint lower bound must be <= its upper bound.",
+                ),
+            )
+    end
+    state = _PETScTaoState(
+        pc,
+        comm,
+        zeros(Float64, n),
+        zeros(Float64, n),
+        fg,
+        nothing,
+        0,
+        constraints,
+        zeros(Float64, m_local),
+        constraint_jacobian,
+        Int[],
+        Int[],
+        hessian,
+        Int[],
+        Int[],
+        monitor,
+    )
     xvec = nothing
     lower_vec = nothing
     upper_vec = nothing
     gradient_vec = nothing
+    cvec = nothing
+    clower_vec = nothing
+    cupper_vec = nothing
+    jac_mat = nothing
+    hess_mat = nothing
     tao = nothing
-    state = _PETScTaoState(pc, zeros(Float64, n), zeros(Float64, n), fg, nothing, 0)
     try
-        xvec = PETSc.PetscVec(pc, comm, x0_values)
-        gradient_vec = PETSc.PetscVec(pc, comm, zeros(T, n))
+        xvec = _petsc_tao_local_vec(pc, comm, x0_values, global_n)
+        gradient_vec = _petsc_tao_local_vec(pc, comm, zeros(T, n), global_n)
         tao = _DMPLEX_LIB.TaoCreate(pc, comm)
         _DMPLEX_LIB.TaoSetType(pc, tao, requested_type)
         if has_bounds
-            lower_vec = PETSc.PetscVec(pc, comm, lower_values)
-            upper_vec = PETSc.PetscVec(pc, comm, upper_values)
+            lower_vec = _petsc_tao_local_vec(pc, comm, lower_values, global_n)
+            upper_vec = _petsc_tao_local_vec(pc, comm, upper_values, global_n)
             _DMPLEX_LIB.TaoSetVariableBounds(pc, tao, lower_vec, upper_vec)
         end
         _DMPLEX_LIB.TaoSetSolution(pc, tao, xvec)
@@ -202,6 +496,146 @@ function petsc_tao_minimize(
         )
         _DMPLEX_LIB.TaoSetMaximumIterations(pc, tao, max_iter)
         _DMPLEX_LIB.TaoSetMaximumFunctionEvaluations(pc, tao, max_funcs)
+        if constraints !== nothing
+            _DMPLEX_LIB.TaoSetConstraintTolerances(pc, tao, Float64(catol), Float64(crtol))
+            cvec = _petsc_tao_local_vec(pc, comm, zeros(T, m_local), m_local)
+            is_equality = all(
+                constraint_lower_values[i] == constraint_upper_values[i] &&
+                    isfinite(constraint_lower_values[i]) for i in 1:m_local
+            )
+            if !is_equality
+                uses_almm = requested_type in ("almm", "taoalmm")
+                if uses_almm
+                    all(
+                        constraint_lower_values[i] <= zero(T) &&
+                            isinf(constraint_upper_values[i]) &&
+                            constraint_upper_values[i] > zero(T) for i in 1:m_local
+                    ) || throw(
+                        ArgumentError(
+                            "petsc_tao_minimize: TAOALMM expects inequality constraints in the form c(x) >= 0; use constraint_lower=0, constraint_upper=Inf or equality bounds.",
+                        ),
+                    )
+                else
+                    lower_finite = any(isfinite, constraint_lower_values)
+                    upper_finite = any(isfinite, constraint_upper_values)
+                    lower_arg = if lower_finite
+                        _petsc_tao_local_vec(pc, comm, constraint_lower_values, m_local)
+                    else
+                        PETSc.LibPETSc.PetscVec(pc)
+                    end
+                    upper_arg = if upper_finite
+                        _petsc_tao_local_vec(pc, comm, constraint_upper_values, m_local)
+                    else
+                        PETSc.LibPETSc.PetscVec(pc)
+                    end
+                    lower_finite && (clower_vec = lower_arg)
+                    upper_finite && (cupper_vec = upper_arg)
+                    _DMPLEX_LIB.TaoSetInequalityBounds(pc, tao, lower_arg, upper_arg)
+                end
+            end
+            J0 = constraint_jacobian(Vector(x0))
+            J0 isa AbstractMatrix || throw(
+                ArgumentError("constraint_jacobian(x0) must return an AbstractMatrix.")
+            )
+            size(J0) == (m_local, n) || throw(
+                DimensionMismatch(
+                    "constraint_jacobian(x0) has size $(size(J0)); expected ($m_local, $n).",
+                ),
+            )
+            Jsparse = SparseMatrixCSC(J0)
+            state.constraint_colptr = Vector{Int}(Jsparse.colptr)
+            state.constraint_rowval = Vector{Int}(Jsparse.rowval)
+            rows, cols = _csc_coo(Jsparse)
+            jac_mat = PETSc.PetscMat(pc, size(J0, 1), size(J0, 2); type=:seqaij)
+            PETSc.set_preallocation_coo!(jac_mat, rows, cols)
+            PETSc.set_values_coo!(jac_mat, _petsc_values(pc, Jsparse.nzval))
+            PETSc.assemble!(jac_mat)
+            ccb = @cfunction(
+                _petsc_tao_constraints_callback,
+                Cint,
+                (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid})
+            )
+            jccb = @cfunction(
+                _petsc_tao_constraint_jacobian_callback,
+                Cint,
+                (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid})
+            )
+            ctx_ptr = pointer_from_objref(state)
+            GC.@preserve state begin
+                if is_equality
+                    _DMPLEX_LIB.TaoSetEqualityConstraintsRoutine(
+                        pc, tao, cvec, Ptr{Cvoid}(ccb), ctx_ptr
+                    )
+                    _DMPLEX_LIB.TaoSetJacobianEqualityRoutine(
+                        pc, tao, jac_mat, jac_mat, Ptr{Cvoid}(jccb), ctx_ptr
+                    )
+                else
+                    _DMPLEX_LIB.TaoSetInequalityConstraintsRoutine(
+                        pc, tao, cvec, Ptr{Cvoid}(ccb), ctx_ptr
+                    )
+                    _DMPLEX_LIB.TaoSetJacobianInequalityRoutine(
+                        pc, tao, jac_mat, jac_mat, Ptr{Cvoid}(jccb), ctx_ptr
+                    )
+                end
+            end
+        end
+        if hessian !== nothing
+            H0 = hessian(Vector(x0))
+            H0 isa AbstractMatrix ||
+                throw(ArgumentError("hessian(x0) must return an AbstractMatrix."))
+            size(H0) == (n, n) || throw(
+                DimensionMismatch("hessian(x0) has size $(size(H0)); expected ($n, $n)."),
+            )
+            Hsparse = SparseMatrixCSC(H0)
+            state.hessian_colptr = Vector{Int}(Hsparse.colptr)
+            state.hessian_rowval = Vector{Int}(Hsparse.rowval)
+            hrows, hcols = _csc_coo(Hsparse)
+            hess_mat = PETSc.PetscMat(pc, n, n; type=:seqaij)
+            PETSc.set_preallocation_coo!(hess_mat, hrows, hcols)
+            PETSc.set_values_coo!(hess_mat, _petsc_values(pc, Hsparse.nzval))
+            PETSc.assemble!(hess_mat)
+            hcb = @cfunction(
+                _petsc_tao_hessian_callback,
+                Cint,
+                (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid})
+            )
+            ctx_ptr = pointer_from_objref(state)
+            GC.@preserve state begin
+                _DMPLEX_LIB.TaoSetHessian(
+                    pc, tao, hess_mat, hess_mat, Ptr{Cvoid}(hcb), ctx_ptr
+                )
+            end
+        elseif hessian_vector! !== nothing
+            function hv_mult!(y, v)
+                ylocal = Vector{T}(undef, n)
+                vlocal = Vector{T}(undef, n)
+                PETSc.with_local_array!(y; read=false, write=true) do ya
+                    PETSc.with_local_array!(v; read=true, write=false) do va
+                        return copyto!(vlocal, va)
+                    end
+                end
+                hv = zeros(T, n)
+                hessian_vector!(ylocal, vlocal, copy(state.x))
+                PETSc.with_local_array!(y; read=false, write=true) do ya
+                    return copyto!(ya, ylocal)
+                end
+                return nothing
+            end
+            hess_mat = PETSc.MatShell(
+                hv_mult!, pc, MPI.COMM_SELF, n, n; global_rows=n, global_cols=n
+            )
+            empty_cb = @cfunction(
+                _petsc_tao_hessian_noop_callback,
+                Cint,
+                (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid})
+            )
+            ctx_ptr = pointer_from_objref(state)
+            GC.@preserve state begin
+                _DMPLEX_LIB.TaoSetHessian(
+                    pc, tao, hess_mat, hess_mat, Ptr{Cvoid}(empty_cb), ctx_ptr
+                )
+            end
+        end
         set_from_options && _DMPLEX_LIB.TaoSetFromOptions(pc, tao)
         callback = @cfunction(
             _petsc_tao_objgrad_callback,
@@ -222,7 +656,7 @@ function petsc_tao_minimize(
             end
         end
         state.error === nothing || throw(state.error)
-        status = _petsc_tao_solution_status(pc, tao)
+        status = _petsc_tao_solution_status(pc, tao, comm)
         return (;
             x=status.x,
             minimum=status.minimum,
@@ -239,6 +673,11 @@ function petsc_tao_minimize(
         lower_vec === nothing || PETSc.destroy!(lower_vec)
         upper_vec === nothing || PETSc.destroy!(upper_vec)
         gradient_vec === nothing || PETSc.destroy!(gradient_vec)
+        cvec === nothing || PETSc.destroy!(cvec)
+        clower_vec === nothing || PETSc.destroy!(clower_vec)
+        cupper_vec === nothing || PETSc.destroy!(cupper_vec)
+        jac_mat === nothing || PETSc.destroy!(jac_mat)
+        hess_mat === nothing || PETSc.destroy!(hess_mat)
     end
 end
 

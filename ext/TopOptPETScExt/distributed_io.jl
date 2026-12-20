@@ -126,6 +126,22 @@ function _dmda_owned_node_ids(prob::PETScDMDAProblem{T,D}) where {T,D}
     ]
 end
 
+function _dmda_vtk_corner_offsets(::Val{2})
+    return ((0, 0), (1, 0), (1, 1), (0, 1))
+end
+function _dmda_vtk_corner_offsets(::Val{3})
+    return (
+        (0, 0, 0),
+        (1, 0, 0),
+        (1, 1, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (1, 0, 1),
+        (1, 1, 1),
+        (0, 1, 1),
+    )
+end
+
 function _dmda_write_vtk(
     filename::AbstractString,
     prob::PETScDMDAProblem{T,D},
@@ -135,7 +151,7 @@ function _dmda_write_vtk(
 ) where {T,D}
     vtk_type =
         D == 2 ? WriteVTK.VTKCellTypes.VTK_QUAD : WriteVTK.VTKCellTypes.VTK_HEXAHEDRON
-    corners = _corner_offsets(Val(D))
+    corners = _dmda_vtk_corner_offsets(Val(D))
     nnodes = prod(prob.nodes)
     coords = Matrix{T}(undef, D, nnodes)
     for node in CartesianIndices(prob.nodes)

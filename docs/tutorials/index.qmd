@@ -212,7 +212,7 @@ Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, a
 ::: {.tutorial-card}
 [**PETSc Integration: Solvers, Distributed Grids, and Filters**](petsc.html)
 
-Use PETSc KSP, matrix-free MatShell, and SNES backends with existing TopOpt problems, then build distributed DMDA and DMPlex models with filters, multi-load optimization, and regional constraints.
+Use PETSc KSP, MatShell, SNES, TAO, and TS backends; configure field splits, distributed DMDA/DMPlex models, filters, constrained/distributed optimization, adaptive transient heat and adjoint gradients, DMPlex labels/adaptivity, PetscSF constraints, VTK export, and HDF5 fields/trajectories.
 :::
 :::
 

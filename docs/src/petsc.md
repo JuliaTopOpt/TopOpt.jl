@@ -3,8 +3,10 @@
 This page describes everything currently wrapped by `TopOptPETScExt`, the
 optional TopOpt.jl package extension for [PETSc.jl](https://github.com/JuliaParallel/PETSc.jl).
 It starts with the minimum needed to load and use the extension, then documents
-the serial solvers, distributed structured (`DMDA`) and unstructured (`DMPlex`)
-backends, filters, optimizers, options, lifecycle, and current limitations.
+the serial solvers, nonlinear SNES/TS/TAO workflows, field-split and block
+preconditioners, distributed structured (`DMDA`) and unstructured (`DMPlex`)
+backends, filters, optimizers, labels/adaptivity, `PetscSF` constraints, HDF5
+I/O, options, lifecycle, and current limitations.
 
 For a step-by-step worked example, see the
 [PETSc integration tutorial](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/petsc.html).
@@ -78,6 +80,13 @@ problem types for multi-rank runs.
 | Build a distributed unstructured problem from a continuum TopOpt problem | `PETScDMPlexProblem` | `MPI.COMM_WORLD` |
 | Distributed Helmholtz/cell-graph density filter | `PETScDMDAFilter`, `PETScDMPlexFilter` | Same communicator as the problem |
 | Distributed compliance/thermal-compliance OC optimization | `petsc_dmda_optimize!`, `petsc_dmplex_optimize!` | Problem communicator |
+| Generic nonlinear residual/Jacobian solve | `petsc_snes_solve` | Local-vector callbacks; explicit matrix serial |
+| Field-split/block preconditioner on a cached solver | `petsc_field_split!`, `petsc_pc`, `petsc_set_pc!` | Single rank for serial TopOpt solvers |
+| Distributed/constrained optimization | `petsc_tao_minimize(...; comm=...)` with constraints/bounds | Distributed bounds; constrained callbacks serial |
+| Discrete transient-heat design sensitivities | `petsc_dmda_transient_heat_adjoint` | Problem communicator |
+| Distributed labels/adaptivity/repartitioning | `petsc_dm_labels`, `petsc_dm_adapt_label`, `petsc_dm_refine`, `petsc_dmplex_repartition` | Problem communicator |
+| Star-forest communication and tied constraints | `petsc_sf_graph`, `petsc_sf_bcast!`, `petsc_sf_reduce!`, `petsc_tie_constraints` | `PetscSF` communicator |
+| Named HDF5 fields and time trajectories | `petsc_save_fields_hdf5`, `petsc_load_fields_hdf5`, `petsc_save_trajectory`, `petsc_load_trajectory` | Problem communicator |
 
 ## Solver options, prefixes, nullspaces, and caching
 
@@ -157,6 +166,75 @@ Cleanup is optional (a later solve recreates the state), but explicit cleanup is
 recommended before discarding a solver. If options, nullspace settings, matrix
 size, or sparsity pattern change, the cached state is rebuilt safely.
 
+### Scalable preconditioners and direct solvers
+
+All PETSc preconditioner and factorization keywords pass through unchanged.
+For example, use algebraic multigrid on an assembled matrix:
+
+```julia
+gamg = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="gamg",
+    ksp_rtol=1e-10,
+)
+```
+
+The DMDA/DMPlex backends accept the same options through their `ksp_opts`
+keyword. Other common choices are `pc_type="mg"` for structured geometric
+multigrid, `pc_type="hypre"` (when PETSc was built with Hypre), and
+`pc_type="lu"`/`"cholesky"` with `pc_factor_mat_solver_type` set to a package
+available in your PETSc build. Query the compiled-in LU packages and inspect or
+change a cached preconditioner with:
+
+```julia
+PETScExt.petsc_available_direct_solvers()      # e.g. ["petsc", "umfpack", "mumps", "superlu_dist"]
+PETScExt.petsc_direct_solver_available("umfpack")
+pc = PETScExt.petsc_pc(solver)                 # cached PC after the first solve
+PETScExt.petsc_set_pc!(solver, :jacobi)        # reconfigure an existing state
+```
+
+### Field splits and block preconditioners
+
+`petsc_field_split!` installs a PETSc `PCFieldSplit` on a cached solver. Index
+sets are Julia one-based global DOF indices unless you pass `zero_based=true`.
+The solver must solve once before configuring the split so the cached KSP
+exists:
+
+```julia
+solver = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+solver.vars .= 0.5
+solver()                                       # creates the cached KSP/PC
+
+n = length(solver.u)
+x_dofs = collect(1:2:n)
+y_dofs = collect(2:2:n)
+split = PETScExt.petsc_field_split!(
+    solver,
+    [x_dofs, y_dofs];
+    names=["x", "y"],
+    split_type=:additive,                      # or :multiplicative, :symmetric_multiplicative, :schur
+    sub_ksp_type=:preonly,
+    sub_pc_type=:lu,
+)
+solver()                                       # subsequent solves use the split
+```
+
+The returned `PetscFieldSplitConfig` keeps the PETSc index sets alive; cached
+solver state releases it automatically via `destroy_petsc_state!`. For a raw
+PETSc `KSP`, call `PETSc.destroy!(config)` after destroying the KSP. Use fields
+and Schur-complement options for coupled multiphysics, or direct sub-solvers
+`sub_pc_type=:lu`/`:mumps` for small blocks.
+
 ## Serial PETSc solvers for existing TopOpt problems
 
 ### Assembled PETSc KSP: `PETScSolver`
@@ -232,9 +310,39 @@ PETScExt.petsc_snes(snes_solver)
 The SNES backend supports the same prefix, `options_at`, and nullspace options
 as the KSP backends, validates the sparse matrix and dimensions, caches its
 matrix/SNES/residual vector across design updates, and throws PETSc's
-`ConvergenceError` when SNES fails to converge. Current SNES support is the
-linear-system proof of concept; nonlinear TopOpt problem physics is not yet
-implemented.
+`ConvergenceError` when SNES fails to converge. This solver keeps the existing
+TopOpt linear-system interface; use [`petsc_snes_solve`](@ref) below for general
+nonlinear residual/Jacobian callbacks.
+
+### Generic nonlinear SNES solves
+
+`PETScSNESSolver` keeps TopOpt's linear `K u = f` interface, while
+`petsc_snes_solve` is the direct adapter for nonlinear residuals. The residual
+callback receives local owned vectors; pass either a sparse `jacobian(x)` with a
+fixed sparsity pattern, a matrix-free `matvec!(y, v, x)`, or neither to use a
+finite-difference matrix-free Jacobian built from the residual:
+
+```julia
+residual!(F, x) = (F .= x .^ 3 .+ x .- [2.0, -3.0])
+jacobian(x) = sparse(Diagonal(3 .* x .^ 2 .+ 1.0))
+
+serial_result = PETScExt.petsc_snes_solve(
+    residual!, zeros(2); jacobian=jacobian
+)
+matrix_free_result = PETScExt.petsc_snes_solve(residual!, zeros(2))
+custom_jvp_result = PETScExt.petsc_snes_solve(
+    residual!,
+    zeros(2);
+    matvec! = (y, v, x) -> (y .= (3 .* x .^ 2 .+ 1.0) .* v),
+)
+```
+
+The result contains local `x`, `objective_residual_norm`, `iterations`,
+`converged_reason`, and `residual_evaluations`. Pass PETSc SNES/KSP options as
+keyword arguments (`snes_type`, `snes_rtol`, `snes_atol`, `ksp_type`, `pc_type`,
+`ksp_rtol`, plus type-specific PETSc options). Distributed runs use local
+vectors and a collective residual callback; explicit sparse Jacobian matrices
+are currently serial only, so use `matvec!` or the finite-difference path in MPI.
 
 ## TAO optimization backend
 
@@ -294,9 +402,52 @@ result = PETScExt.petsc_tao_minimize(
 )
 ```
 
-The penalty is a smooth approximation, not an exact volume constraint; TAO's
-constraint callbacks and a distributed topology optimization driver are not yet
-wrapped.
+The penalty is a smooth approximation, not an exact volume constraint. For exact
+constraints, pass `constraints(x)`, `constraint_jacobian(x)`, and optionally
+`constraint_lower`/`constraint_upper`. PETSc's default constrained TAO type is
+`"almm"`, which expects inequality constraints in the `c(x) >= 0` form (the
+default bounds when both are omitted); equal finite bounds select equality
+constraints:
+
+```julia
+quadratic_fg(x, g) = (g .= 2 .* x; sum(abs2, x))
+volume_constraint(x) = [sum(x) - 1.0]
+volume_jacobian(x) = sparse(ones(1, 4))
+equality_result = PETScExt.petsc_tao_minimize(
+    quadratic_fg,
+    fill(0.5, 4);
+    constraints=volume_constraint,
+    constraint_jacobian=volume_jacobian,
+    constraint_lower=[0.0],
+    constraint_upper=[0.0],
+    tao_type="almm",
+)
+```
+
+Distributed bound-constrained TAO works by passing `comm` and one local slice
+`x0` per rank; the objective callback returns the global objective on every
+rank and fills the local gradient:
+
+```julia
+comm = MPI.COMM_WORLD
+distributed_fg = (x, g) -> begin
+    g .= 2 .* (x .- 1.0)
+    return MPI.Allreduce(sum(abs2, x .- 1.0), +, comm)
+end
+distributed_result = PETScExt.petsc_tao_minimize(
+    distributed_fg, zeros(3); comm=comm, lower=0.0, upper=1.0, max_iter=50
+)
+```
+
+Constraint/Jacobian callbacks and Hessian callbacks are serial only in this
+prototype; distributed exact constraints should use the DMDA/DMPlex OC drivers or
+a future distributed constrained driver. Optional `hessian(x)` and
+`hessian_vector!(y, v, x)` callbacks supply second-order information to
+algorithms such as `tao_type="ntr"`, and `monitor(x, objective, evaluations)` is
+called after every objective evaluation. `catol`/`crtol` set constraint
+tolerances. Exact equality bounds with `tao_type="almm"` are supported; use
+`tao_type="bqnls"` or the penalty form for smooth two-sided inequality
+constraints if a method does not support them.
 
 ## Distributed structured DMDA backend
 
@@ -549,8 +700,65 @@ result.converged_reason
 The returned `solution` uses the same local owned-node layout as forward
 results and can be passed to `save_mesh` to write the temperature field.
 This is a transient heat proof of concept on DMDA; structural transient
-problems, general nonlinear TS physics, and time-dependent Dirichlet values
-are not yet implemented.
+problems and general nonlinear TS physics are not yet implemented, while
+adaptive stepping, time-dependent Dirichlet values, restart, and discrete
+adjoint gradients are described below.
+
+### Adaptive time stepping, monitors, time-dependent BCs, restart and adjoint sensitivities
+
+`petsc_dmda_transient_heat` also accepts PETSc `TSAdapt` controls and callbacks:
+
+- `adapt_type=:basic` (or another PETSc adapt type) with optional `rtol`,
+  `atol`, `dt_min`, `dt_max`, and `max_steps` varies the time step; `dt` is the
+  initial step.
+- `monitor(step, time, local_solution)` is called before the first step and
+  after every accepted step.
+- `prescribed_function(node, comp, t)` evaluates time-dependent Dirichlet
+  temperatures on fixed nodes; supply `prescribed_derivative(node, comp, t)` for
+  the consistent mass term, or let the solver use a centered finite difference.
+- `initial_solution` (local owned nodal vector) and `start_time` restart a run
+  from a checkpoint or trajectory snapshot.
+- Add `final_time` as an absolute final time when `start_time > 0`.
+
+```julia
+seen = Tuple{Int,Float64}[]
+adaptive = PETScExt.petsc_dmda_transient_heat(
+    heat_problem;
+    final_time=0.5,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=heat_problem.density,
+    adapt_type=:basic,
+    rtol=1e-6,
+    atol=1e-8,
+    dt_min=1e-3,
+    dt_max=0.2,
+    monitor=(step, t, u) -> push!(seen, (step, t)),
+)
+```
+
+For topology optimization, `petsc_dmda_transient_heat_adjoint` computes a
+backward-Euler discrete adjoint gradient for a terminal linear functional
+`J = q^T T_N`. Pass `terminal_gradient` as a local owned nodal vector or a
+function `solution -> q`:
+
+```julia
+grad_result = PETScExt.petsc_dmda_transient_heat_adjoint(
+    heat_problem;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    terminal_gradient=(solution -> ones(length(solution))),
+    density=heat_problem.density,
+    ksp_opts=(ksp_type="preonly", pc_type="lu"),
+)
+grad_result.objective
+grad_result.gradient   # local owned cell dJ/drho entries
+```
+
+The adjoint path currently uses backward Euler with static Dirichlet values.
+Use the forward `TS` solver for Crank-Nicolson or time-dependent BCs and a
+different adjoint discretization for those cases.
 
 ## Distributed unstructured DMPlex backend
 
@@ -686,6 +894,29 @@ Current DMPlex limits: 2D/3D linear Q1 cells only, affine constraints fail
 fast, structural inhomogeneous Dirichlet values fail fast, serial TopOpt
 element setup is duplicated on each rank, and the element/vertex mapping
 assumes single-field TopOpt problems.
+
+### Labels, adaptivity, refinement, and repartitioning
+
+DMPlex labels and DM operations are exposed on distributed problems and raw
+PETSc DM handles:
+
+```julia
+labels = PETScExt.petsc_dm_labels(dprob)       # e.g. ["celltype", "depth"]
+cells = PETScExt.petsc_dm_label_stratum(dprob, "depth", 0)  # local cell points
+PETScExt.petsc_dm_set_label!(dprob, "regions", cells[1], 7)
+PETScExt.petsc_dm_label_value(dprob, "regions", cells[1])  # 7
+
+refined_dm = PETScExt.petsc_dm_refine(dprob)   # new owned DM; destroy it yourself
+repartitioned_dm = PETScExt.petsc_dmplex_repartition(dprob; overlap=0)
+```
+
+For `DMPlex` meshes, `petsc_dm_adapt_label(prob_or_dm, label_name; points,
+values)` runs PETSc `DMAdaptLabel` with `DM_ADAPT_REFINE`/`DM_ADAPT_COARSEN`
+values. Adaptation and refinement return a new PETSc DM; they do not rebuild
+TopOpt's Ferrite problem metadata or migrate design densities automatically.
+Call `PETSc.destroy!` on returned DMs. This is the low-level integration point
+for adaptive mesh workflows; a full TopOpt problem rebuild/repartitioning
+design-density migration remains application code.
 
 ### DMPlex cell-graph filter
 
@@ -856,6 +1087,88 @@ Calling checkpoint functions on a destroyed problem fails fast. Missing files,
 empty or reserved `field_name` values (`"density"`), and local field-length
 mismatches also fail fast.
 
+## Star-forest constraints: `PetscSF` and tied DOFs
+
+`PETSc.PetscSF` star forests communicate arbitrary root/leaf index maps across
+ranks, which is the building block for periodic boundary conditions, tied DOFs,
+and multi-point constraints. The wrapper keeps the PETSc handle alive until
+`PETSc.destroy!`:
+
+```julia
+sf = PETScExt.petsc_sf_graph(
+    collect(0:1),                 # local root indices 0..1 on this rank
+    zeros(Int, 2),                # leaves are on rank 0
+    [1, 0];                       # leaf 0 -> root 1, leaf 1 -> root 0
+)
+roots = [10.0, 20.0]
+leaves = [0.0, 0.0]
+PETScExt.petsc_sf_bcast!(leaves, sf, roots)   # leaves == [20.0, 10.0]
+summed = [1.0, 2.0]
+PETScExt.petsc_sf_reduce!(summed, sf, [3.0, 4.0]; op=:sum)
+PETSc.destroy!(sf)
+```
+
+On multiple ranks pass `comm`; each rank supplies only its local roots and
+leaves. For small serial systems, `petsc_tie_constraints(K, f;
+master_to_slaves=Dict(master => slaves))` eliminates tied/periodic DOFs by
+forming `P' K P` and `P' f` and returns `(K_reduced, f_reduced, old_to_new)`.
+Both helpers fail fast on invalid indices, unknown operations, or destroyed
+handles.
+
+## Named HDF5 fields, trajectories, and logging
+
+`petsc_save_checkpoint`/`petsc_load_checkpoint` store the density and one nodal
+field. For arbitrary named distributed vectors use:
+
+```julia
+PETScExt.petsc_save_fields_hdf5(
+    "fields.h5", dprob; fields=(; density=dprob.density, temperature=forward.solution)
+)
+loaded_fields = PETScExt.petsc_load_fields_hdf5(
+    "fields.h5",
+    dprob,
+    ("density", "temperature");
+    local_sizes=(density=length(dprob.density), temperature=length(forward.solution)),
+)
+named_tuple = loaded_fields  # .density, .temperature local vectors
+```
+
+To save a time history, pass a vector of local nodal snapshots:
+
+```julia
+PETScExt.petsc_save_trajectory(
+    "trajectory.h5",
+    dmda_heat_problem,
+    solutions;
+    times=times,
+    field_name="temperature",
+)
+trajectory = PETScExt.petsc_load_trajectory(
+    "trajectory.h5", dmda_heat_problem; field_name="temperature"
+)
+trajectory.times
+trajectory.solutions
+trajectory.steps
+```
+
+Snapshots use the same nodal layout and partitioning assumptions as
+`petsc_save_checkpoint`; filenames must be identical on all ranks.
+
+For performance diagnostics and convergence monitoring:
+
+- `petsc_log_stage(f, "assembly")` runs `f()` inside a named PETSc logging
+  stage; nest stages around assembly, solve, filtering, and optimization.
+- `petsc_log_view("petsc.log")` writes the PETSc performance log as ASCII.
+- `monitor` callbacks on `petsc_dmda_transient_heat` and `petsc_tao_minimize`
+  expose time-step/objective histories to Julia.
+
+```julia
+result = PETScExt.petsc_log_stage("solve") do
+    solver()
+end
+PETScExt.petsc_log_view("petsc_log.txt")
+```
+
 ## Lifecycle, errors, and troubleshooting
 
 | Symptom or condition | Behavior / fix |
@@ -886,9 +1199,20 @@ Exported by `TopOptPETScExt`:
 
 - `PETScSolver`, `PETScMatrixFreeSolver`, `PETScSNESSolver`
 - `petsc_ksp`, `petsc_snes`, `destroy_petsc_state!`
+- `petsc_field_split!`, `petsc_pc`, `petsc_set_pc!`, `PetscFieldSplitConfig`
+- `petsc_available_direct_solvers`, `petsc_direct_solver_available`
+- `petsc_snes_solve`
 - `petsc_tao_minimize`
-- `petsc_dmda_transient_heat`
-- `petsc_save_checkpoint`, `petsc_load_checkpoint`
+- `petsc_log_stage`, `petsc_log_view`
+- `petsc_sf_graph`, `petsc_sf_bcast!`, `petsc_sf_reduce!`,
+  `petsc_tie_constraints`, `PetscSFHandle`
+- `petsc_dm_labels`, `petsc_dm_label_value`, `petsc_dm_set_label!`,
+  `petsc_dm_label_stratum`, `petsc_dm_adapt_label`, `petsc_dm_refine`,
+  `petsc_dmplex_repartition`
+- `petsc_dmda_transient_heat`, `petsc_dmda_transient_heat_adjoint`
+- `petsc_save_checkpoint`, `petsc_load_checkpoint`,
+  `petsc_save_fields_hdf5`, `petsc_load_fields_hdf5`,
+  `petsc_save_trajectory`, `petsc_load_trajectory`
 - `PETScDMDAProblem`, `PETScDMDAHeatProblem`, `PETScDMDAFilter`
 - `petsc_dmda_forward`, `petsc_dmda_cantilever`, `petsc_dmda_optimize!`
 - `PETScDMPlexProblem`, `PETScDMPlexFilter`
@@ -909,7 +1233,8 @@ This extension is a proof of concept built incrementally:
 
 - Serial PETSc backends are single-rank and currently solve TopOpt's existing
   linear elasticity/heat systems; `PETScSNESSolver` uses a linear SNES residual
-  as the integration point for future nonlinear physics.
+  while `petsc_snes_solve` accepts arbitrary nonlinear residual/Jacobian or
+  matrix-free callbacks. TopOpt continuum problem types remain linear.
 - DMDA supports linear elasticity and scalar heat on 2D/3D Q1 structured grids,
   homogeneous structural fixed DOFs, homogeneous or nonzero heat-transfer
   Dirichlet temperatures, point loads, multi-load weighted compliance, filters,
@@ -921,11 +1246,15 @@ This extension is a proof of concept built incrementally:
   forward/gradient solves, structural `MultiLoad` and generic `load_matrix`
   weighted compliance, a cell-graph filter, and OC with global and disjoint
   regional volume constraints. Element setup is duplicated per rank.
-- TAO currently covers serial bound-constrained/unconstrained minimization on
-  `MPI.COMM_SELF` with user objective/gradient callbacks; exact constraint
-  callbacks and a distributed TopOpt optimization driver are future work.
+- TAO covers serial constrained equality/inequality optimization with
+  Jacobian/Hessian callbacks and distributed bound-constrained optimization with
+  local vectors. Distributed exact constraints and a distributed TopOpt
+  optimization driver remain future work.
 - Transient heat is a DMDA `TS` proof of concept with implicit backward Euler
-  and Crank-Nicolson; structural transient problems, time-dependent Dirichlet
-  values, and general nonlinear TS physics are future work.
-- Multiphysics field splits, nonlinear `SNES` physics adapters, and GPU/device
-  arrays are future milestones.
+  and Crank-Nicolson, adaptive time stepping, monitors, time-dependent Dirichlet
+  values, restart, and backward-Euler discrete adjoint gradients. Structural
+  transient problems, Crank-Nicolson/time-dependent adjoints, and general
+  nonlinear TS physics remain future work.
+- Field-split wrappers cover cached KSP/PC state; full multiphysics assembly
+  adapters, adaptive DMPlex TopOpt problem rebuilds with density migration,
+  and GPU/device arrays remain future milestones.

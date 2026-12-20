@@ -238,7 +238,12 @@ function _destroy_petsc_state!(state::PETScSolverState)
     return nothing
 end
 
+function _cleanup_solver_extras!(solver)
+    return nothing
+end
+
 function _drop_petsc_state!(solver)
+    _cleanup_solver_extras!(solver)
     state = get(_PETSC_SOLVER_STATES, solver, nothing)
     state === nothing && return nothing
     delete!(_PETSC_SOLVER_STATES, solver)

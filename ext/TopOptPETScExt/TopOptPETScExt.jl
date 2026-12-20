@@ -30,12 +30,38 @@ include("distributed_io.jl")
 include("checkpoint.jl")
 include("tao_solver.jl")
 include("transient_heat.jl")
+include("advanced_features.jl")
+include("nonlinear_snes.jl")
+include("dmplex_features.jl")
 
 export PETScSolver,
     PETScMatrixFreeSolver, PETScSNESSolver, destroy_petsc_state!, petsc_ksp, petsc_snes
 export petsc_save_checkpoint, petsc_load_checkpoint
+export petsc_field_split!,
+    petsc_pc,
+    petsc_set_pc!,
+    petsc_available_direct_solvers,
+    petsc_direct_solver_available,
+    petsc_log_stage,
+    petsc_log_view
+export petsc_sf_graph,
+    petsc_sf_bcast!,
+    petsc_sf_reduce!,
+    petsc_tie_constraints,
+    PetscFieldSplitConfig,
+    PetscSFHandle
+export petsc_snes_solve
+export petsc_dm_labels,
+    petsc_dm_label_value,
+    petsc_dm_set_label!,
+    petsc_dm_label_stratum,
+    petsc_dm_adapt_label,
+    petsc_dm_refine,
+    petsc_dmplex_repartition
+export petsc_save_fields_hdf5,
+    petsc_load_fields_hdf5, petsc_save_trajectory, petsc_load_trajectory
 export petsc_tao_minimize
-export petsc_dmda_transient_heat
+export petsc_dmda_transient_heat, petsc_dmda_transient_heat_adjoint
 export PETScDMPlexProblem, PETScDMPlexFilter, petsc_dmplex_forward, petsc_dmplex_optimize!
 export PETScDMDAProblem,
     PETScDMDAHeatProblem,
