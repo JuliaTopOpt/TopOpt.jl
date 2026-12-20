@@ -11,9 +11,9 @@ The faithful translation remains unchanged and is used as a reference. The
 [`TopOpt.LevelSet`](LevelSet.md) sub-module provides the same level-set
 workflows on TopOpt's shared problems and FEA solver, plus density-backed
 standard optimization drivers (`DensityRepresentation` and
-`LevelSetRepresentation`). See [Level-set theory](../levelset_theory.md) for
-how the Hamilton–Jacobi boundary method relates to the design
-parameterization.
+`LevelSetRepresentation`). See <a href="../book/12-levelset.html">Chapter 10 of
+the theory book</a> for how the Hamilton–Jacobi boundary method relates to the
+design parameterization.
 
 ```@meta
 CurrentModule = TopOpt.OpenLSTO

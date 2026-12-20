@@ -12,6 +12,16 @@ format:
 Interactive, executable examples that walk through complete topology optimization workflows — from problem setup to visualization.
 :::
 
+## Start here
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Topology Optimization with TopOpt.jl (book)**](../book/index.html)
+
+The theory behind the tutorials: the compliance problem, SIMP penalties, filters and projections, adjoint sensitivities, and the optimizer families, with links to the examples below.
+:::
+:::
+
 ## Density-based methods
 
 ::: {.tutorial-grid}

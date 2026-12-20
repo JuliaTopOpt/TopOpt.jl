@@ -1,0 +1,68 @@
+---
+title: "Sensitivities"
+---
+
+Gradient-based optimizers need the derivative of the objective with respect to every design variable. For a mesh with $n$ elements, a naive finite difference costs $n$ finite element solves per iteration, which is unaffordable. This chapter shows that compliance sensitivities cost one solve, because of the *adjoint* idea.
+
+::: {.callout-note}
+## After this chapter you can
+Derive the compliance sensitivity, apply the chain rule through a filter, and explain why, for compliance, the adjoint vector is the displacement itself, so the gradient needs no extra solve.
+:::
+
+## The derivative of compliance
+
+Start from the compliance $c = f^{\mathsf T}u$ with $K(\rho)u = f$. Differentiate both sides with respect to a density $\rho_e$. Since $f$ does not depend on the design,
+
+$$
+\begin{aligned}
+\frac{\partial c}{\partial \rho_e} &= f^{\mathsf T}\frac{\partial u}{\partial \rho_e}, \\
+K\,\frac{\partial u}{\partial \rho_e} &= -\,\frac{\partial K}{\partial \rho_e}\,u .
+\end{aligned}
+$$
+
+The second line is the derivative of the equilibrium. Introduce the adjoint vector $\lambda$ solving $K\lambda = f$. Because $K$ is symmetric and $f = Ku$, $\lambda = u$. Then
+
+$$
+f^{\mathsf T}\frac{\partial u}{\partial \rho_e}
+  = \lambda^{\mathsf T}K\,\frac{\partial u}{\partial \rho_e}
+  = -\,\lambda^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u
+  = -\,u^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u ,
+$$
+
+so $\partial c/\partial\rho_e = -u^{\mathsf T}(\partial K/\partial\rho_e)\,u$. The stiffness depends on $\rho_e$ only through the element term $E_e(\rho_e)K_e^{0}$, so $\partial K/\partial\rho_e = E'(\rho_e)K_e^{0}$, and with the SIMP law of Chapter 3 this gives
+
+$$
+\frac{\partial c}{\partial \rho_e}
+  = -\,p\,(1 - x_{\min})\,\rho_e^{\,p-1}\; u_e^{\mathsf T} K_e^{0}\, u_e ,
+$$
+
+where $u_e$ is the part of the displacement belonging to element $e$, and $K_e^{0}$ is the full-material element stiffness from Chapter 3 (it already contains $E_0$).
+
+The derivation never needs $\partial u/\partial\rho_e$ itself. That is the adjoint idea: the implicit dependence of $u$ on the design is absorbed by the equilibrium. Because the adjoint vector is $\lambda = u$, the gradient for all elements comes from the one displacement field already computed for the objective. A constraint whose value is not compliance has a different adjoint vector and needs one extra solve.
+
+## What the formula says
+
+- **The sign is negative.** An element with strain energy $u_e^{\mathsf T}K_e^{0}u_e > 0$ lowers the compliance when it gains material. The optimizer adds material where the energy is high.
+- **The cost is one pass.** The displacement $u$ is already computed for the objective. The derivatives for all elements follow from $u$ and the element matrices, which is about as expensive as one matrix-vector product.
+- **The gradient is cheap, so the optimizer can use many variables.** This is why gradient methods work on meshes with tens of thousands of elements.
+
+## Through the filter
+
+When a filter or projection sits between the design and the physics, the chain rule applies. The sensitivity with respect to $\rho$ is the sensitivity with respect to the physical density $\hat\rho$ multiplied by the derivative of the filter and projection. TopOpt.jl implements these derivatives by hand, as chain rules for each filter and projection, so `comp(filter(PseudoDensities(x)))` is differentiated end to end without you writing them.
+
+## In TopOpt.jl
+
+`ComplianceFun(solver)` returns the compliance as a scalar. Its gradient is supplied by a reverse rule that uses the closed-form expression above, so calling a gradient-based optimizer on the function requires no extra code. The same holds for `VolumeFun`, whose derivative is the element volume times the chain rule of the filter.
+
+::: {.callout-tip}
+## Key points
+- Compliance sensitivity: $\partial c/\partial\rho_e = -p(1-x_{\min})\rho_e^{p-1}u_e^{\mathsf T}K_e^{0}u_e$.
+- One finite element solve gives the gradient for all elements (the adjoint method).
+- The sign tells the optimizer where material helps.
+:::
+
+## Further reading
+
+- @BendsoeSigmund2003 and @SigmundMaute2013: derivation of compliance sensitivities and the adjoint method.
+- @Sigmund2001: a compact implementation of the same sensitivity formulas.
+

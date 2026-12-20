@@ -1,0 +1,40 @@
+---
+title: "Glossary"
+---
+
+Terms used across the chapters, in alphabetical order. Each entry points to the chapter where the idea is developed.
+
+- **Adjoint method**: computing a gradient with respect to all design variables. For compliance, the adjoint vector is the displacement, so no extra solve is needed; other constraints need one extra solve each (Chapter 5).
+- **Checkerboard**: alternating solid and void elements, a numerical artifact that filters remove (Chapter 4).
+- **Compliance**: $c = f^{\mathsf T}u$, the work of the load. Lower compliance means a stiffer structure (Chapter 2).
+- **Continuation**: increasing the penalty or projection steepness gradually during the optimization (Chapters 3 and 4).
+- **Convex approximation**: a simple convex model of the objective and constraints built at the current design, used by MMA to choose the next step (Chapter 6).
+- **Design variable**: the number stored for each element, the density $\rho_e$ (Chapter 2).
+- **Eigenvalue**: a scalar $\lambda$ with $Kv = \lambda v$. Buckling is governed by the smallest eigenvalue of $K + cK_\sigma$ (Chapter 8).
+- **Epigraph**: a reformulation of a maximum as a new variable $t$ with constraints $g_i \le t$ (Chapter 14).
+- **FORM**: the first-order reliability method, which linearizes the limit state at the most probable failure point to compute the reliability index (Chapter 14).
+- **Grey material**: an element with an intermediate density. Penalties and projections push designs away from grey (Chapters 3 and 4).
+- **Ground structure**: a dense set of nodes and candidate bars from which a truss optimizer removes bars (Chapter 12).
+- **Heaviside projection**: a smooth step function that pushes filtered densities toward 0 or 1 (Chapter 4).
+- **Hutchinson estimator**: a random-probe estimate of the trace of a matrix, used to average over many loads (Chapter 14).
+- **KKT conditions**: first-order optimality conditions for constrained problems, stated with Lagrange multipliers (Chapter 6).
+- **KS aggregate**: $\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_e e^{\gamma g_e}$, a smooth maximum of many constraints (Chapter 7).
+- **Level set**: a function $\phi$ whose zero contour is the boundary of the material, with positive $\phi$ inside the solid (Chapter 10).
+- **Level-set representation**: a differentiable design parameterization that maps nodal $\phi$ to smooth Heaviside area fractions (Chapter 10).
+- **Limit state**: the function whose sign separates success from failure, here $g = C_{\rm lim} - C$ (Chapter 14).
+- **Lognormal**: a random variable whose logarithm is normal, used here for positive material moduli (Chapter 14).
+- **Mesh dependence**: a change in the design when the mesh is refined, which filters reduce (Chapter 4).
+- **MILP**: mixed-integer linear program, the subproblem solved by TOBS (Chapter 9).
+- **Minimum length scale**: the smallest feature the design can contain, set by the filter radius (Chapter 4).
+- **MMA**: the method of moving asymptotes, a gradient-based optimizer for many constraints (Chapter 6).
+- **p-norm**: $(\sum_e |g_e|^p)^{1/p}$, a smooth aggregate of stress magnitudes (Chapter 7).
+- **Penalty**: the power $p$ that makes intermediate densities stiffness-inefficient (Chapter 3).
+- **Reliability index**: $\beta_{\rm rel}$, how many standard deviations separate the performance from its limit (Chapter 14).
+- **Shape derivative**: the change of an objective under a normal movement of the boundary (Chapter 10).
+- **SIMP**: Solid Isotropic Material with Penalization, the power-law interpolation of density into stiffness (Chapter 3).
+- **Singular optimum**: a stress-constrained optimum at which void elements carry a constraint that a smooth change of the density cannot satisfy (Chapter 7).
+- **Stick-breaking**: a map from unconstrained variables to material fractions that sum to one (Chapter 13).
+- **TOBS**: a binary method that linearizes the problem and solves a binary program at each step (Chapter 9).
+- **Topological derivative**: the change of an objective when a small hole is inserted, used for hole nucleation (Chapter 10).
+- **Void floor**: the minimum density $x_{\min}$, which keeps the stiffness matrix invertible (Chapter 3).
+- **Volume fraction**: the ratio of solid material to the domain volume (Chapter 2).

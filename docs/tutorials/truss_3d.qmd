@@ -3,6 +3,8 @@ title: "3D Truss Topology Optimization"
 toc: true
 ---
 
+> **Theory:** Chapter 12, [Truss Optimization](../book/10-truss.html), explains the method behind this tutorial.
+
 ## Description
 
 Truss topology optimization finds the optimal layout of bar elements in three

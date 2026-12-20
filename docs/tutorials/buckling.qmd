@@ -3,6 +3,8 @@ title: "Buckling-Constrained Truss Optimization with SDP Constraints"
 toc: true
 ---
 
+> **Theory:** Chapter 8, [Buckling Constraints](../book/08-buckling.html), explains the method behind this tutorial.
+
 ## Description
 
 This tutorial demonstrates buckling-constrained topology optimization on a

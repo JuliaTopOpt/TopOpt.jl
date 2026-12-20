@@ -3,6 +3,8 @@ title: "Level-Set as a Design Representation"
 toc: true
 ---
 
+> **Theory:** Chapter 10, [The Level-Set Method](../book/12-levelset.html), explains the method behind this tutorial.
+
 ## Description
 
 `TopOpt.LevelSet` treats level-set topology optimization as a **design
@@ -16,15 +18,10 @@ representations map design variables to element densities (`PseudoDensities`):
   are the design variables and are mapped differentiably to element area
   fractions.
 
-This tutorial also demonstrates the canonical `ElasticityProblem` problem
-definition, plane stress/strain, both ways of defining the `LBeam` domain,
-representation-aware BESO/GESO, and the shared-FEA 2D/3D level-set drivers
-compared against the faithful `TopOpt.OpenLSTO` translation.
-
-The theory behind the two level-set formulations — Hamilton–Jacobi boundary
-evolution in OpenLSTO and the differentiable nodal design parameterization —
-and how they relate in the sharp-interface limit is described in the
-[Level-set theory](../levelset_theory.html) page.
+This tutorial walks through code examples for the canonical `ElasticityProblem`
+problem definition, plane stress/strain, both ways of defining the `LBeam`
+domain, representation-aware BESO/GESO, and the shared-FEA 2D/3D level-set
+drivers compared against the faithful `TopOpt.OpenLSTO` translation.
 
 ## Setup
 

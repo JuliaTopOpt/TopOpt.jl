@@ -1,0 +1,66 @@
+---
+title: "Multi-Material Design"
+---
+
+Many structures are built from more than one material: a stiff material where the loads are high and a cheap or light one elsewhere. Multi-material topology optimization decides both where material goes and which material is used. The design now has several choices per element, plus void.
+
+::: {.callout-note}
+## After this chapter you can
+Parametrize material fractions with stick-breaking, interpolate their properties, and write a mass constraint.
+:::
+
+## Fractions that sum to one
+
+For $n_m$ candidate materials, each element carries a vector of fractions $m_{e,1},\dots,m_{e,n_m}$ with
+
+$$
+m_{e,j} \ge 0, \qquad \sum_{j=1}^{n_m} m_{e,j} = 1 .
+$$
+
+A naive design variable per material would need an extra constraint to keep the fractions on the simplex. The package avoids the constraint with a **stick-breaking** parametrization. Each element has $n_m - 1$ unconstrained real variables $y_{e,j}$, $j = 1,\dots,n_m - 1$, which are mapped to fractions by a logistic function with a bias that depends on the material index:
+
+$$
+z_{e,j} = \frac{1}{1 + e^{-(y_{e,j} - \log(n_m - j))}},
+\qquad
+m_{e,j} = z_{e,j}\, r_{e,j},
+\qquad
+r_{e,j+1} = r_{e,j} - m_{e,j}, \quad r_{e,1} = 1 ,
+$$
+
+where $r_{e,j}$ is the stick still unassigned. The last fraction takes what remains, $m_{e,n_m} = r_{e,n_m}$. The fractions are nonnegative and sum to one automatically, and the bias $\log(n_m - j)$ makes an equal split the neutral starting point. For $n_m = 3$ and $y = 0$, $z_1 = 1/3$ and $z_2 = 1/2$, so all three fractions equal $1/3$. The optimizer works on the unconstrained $y$, which keeps the problem smooth. The stick-breaking construction is a convenient choice of the package rather than a result from the literature.
+
+## Interpolating material properties
+
+Each material $j$ has its own Young's modulus $E_j$ and density $\varrho_j$. The element stiffness penalizes mixtures with a power of 3, as in the single-material SIMP law of Chapter 3:
+
+$$
+E_e = \sum_{j} m_{e,j}^3\, E_j ,
+$$
+
+so intermediate mixtures carry less stiffness than their volume share suggests. The density of element $e$ is the mass-weighted sum $\sum_j m_{e,j}\varrho_j$. The penalty and the mixing rule are modelling choices, and the [multi-material tutorial](../tutorials/multimaterial.html) gives the exact form used in code.
+
+## Mass and the material budget
+
+Different materials have different densities, so the constraint is on mass rather than on volume. With $N$ elements of volume $v_e$, the normalized mass constraint is
+
+$$
+\frac{\sum_e \sum_j \varrho_j\, v_e\, m_{e,j}}{\sum_e v_e} \le \bar M .
+$$
+
+The left side is the average mass density of the design, so the bound $\bar M$ does not depend on the mesh size. With unit element volumes it equals the normalization by the number of elements used in the tutorial. The [multi-material tutorial](../tutorials/multimaterial.html) uses a stiff, a soft and a void material with a bound of 0.4. The result shows where the stiff material is worth its weight and where the cheap material is enough. Material-mixing and interpolation schemes are reviewed in @BendsoeSigmund1999 and @SigmundMaute2013.
+
+## Filters for fractions
+
+Filters act on each material fraction, and a projection can push them toward one material per element. Because the fractions interact through the penalty, the filtered fractions are interpolated after filtering, as in the single-material case.
+
+## Further reading
+
+- @BendsoeSigmund1999: interpolation schemes for material properties, on which the mixing rule builds.
+- @SigmundMaute2013: review of multi-material and discrete approaches.
+
+::: {.callout-tip}
+## Key points
+- Stick-breaking maps unconstrained variables to fractions that sum to one.
+- Interpolate the fractions with a penalty to get the element stiffness.
+- Constrain mass, not volume, when the materials differ in density.
+:::

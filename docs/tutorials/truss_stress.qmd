@@ -3,6 +3,8 @@ title: "Stress-Constrained Truss Optimization"
 toc: true
 ---
 
+> **Theory:** Chapter 7, [Stress Constraints](../book/07-stress.html), explains the method behind this tutorial.
+
 ## Description
 
 This tutorial demonstrates stress-constrained truss optimization on the classic

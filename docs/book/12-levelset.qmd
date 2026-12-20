@@ -1,0 +1,329 @@
+---
+title: "The Level-Set Method"
+---
+
+Density methods represent the design as a field of densities, which leaves grey
+transition zones that filters and projections must clean up. The level-set
+method, introduced for moving fronts by @OsherSethian1988, takes a different
+view: the design is a boundary, and the boundary moves. The boundary is always
+sharp, so no grey material appears at all. For structural topology
+optimization, the level-set method was introduced by @WangWangGuo2003 and
+developed with adjoint shape sensitivities in @AllaireJouveToader2004; see
+@vanDijk2013 and @SigmundMaute2013 for reviews that compare level-set and
+density-based formulations.
+
+TopOpt.jl contains two mathematically distinct level-set formulations and two
+implementations of the first formulation. All of them use a signed level-set
+function $\phi(x)$ to describe the material domain and its boundary, and all
+of them solve the structural problem with a linear area-fraction material
+model. They differ in how the area fractions depend on $\phi$, how $\phi$ is
+updated, and which optimization machinery drives it.
+
+::: {.callout-note}
+## After this chapter you can
+Describe the implicit boundary, the shape derivative, the transport update and
+hole nucleation; distinguish the Hamilton–Jacobi boundary method from the
+differentiable nodal design parameterization; and explain how the two
+formulations relate through the shared area-fraction stiffness model and the
+sharp-interface limit.
+:::
+
+## The implicit boundary
+
+The design is described by a function $\phi(x)$ defined on the domain. Positive
+values are inside the solid, so the material occupies
+
+$$
+\Omega(\phi) = \{ x : \phi(x) > 0 \},
+\qquad
+\Gamma(\phi) = \{ x : \phi(x) = 0 \},
+$$
+
+and the boundary is the zero contour $\Gamma$. Usually a boundary-evolution
+method keeps $\phi$ as a signed-distance function, so its magnitude is the
+distance to the boundary and $|\nabla\phi| \approx 1$. Moving the boundary
+means changing $\phi$. Implicit level-set representations and their evolution
+by Hamilton–Jacobi equations originate in @OsherSethian1988; see
+@OsherFedkiw2003 for a comprehensive treatment.
+
+## Material interpolation shared by all level-set paths
+
+The structural analysis in every level-set path uses a linear ersatz-material
+model. Each element $e$ has an area (or volume) fraction
+$\alpha_e \in [0, 1]$, and its stiffness is proportional to that fraction:
+
+$$
+K_e = \alpha_e K_e^0,
+$$
+
+where $K_e^0$ is the element stiffness of solid material. This linear
+area-fraction weighting is a standard ersatz-material model in level-set
+structural optimization [@WangWangGuo2003; @AllaireJouveToader2004;
+@vanDijk2013]. In TopOpt.jl, `LinearPenaltyFun` with `xmin = 0` realizes this
+weighting exactly; the structural drivers use a small positive `xmin` or
+area-fraction floor so that the tangent stiffness remains nonsingular in void
+regions. The faithful `TopOpt.OpenLSTO` translation uses the same linear
+area-fraction weighting in its own finite element assembly
+[@Kambampati2018OpenLSTO; @Jauregui2023]. The structural response,
+compliance, and element stresses therefore depend on the level set only
+through the vector $\alpha(\phi)$ (up to the regularization floor). The two
+formulations below differ in how $\alpha(\phi)$ is obtained and how the
+derivative of the objective with respect to $\phi$ is used.
+
+## Boundary evolution: the Hamilton–Jacobi method
+
+`TopOpt.OpenLSTO` is a faithful translation of the C++ OpenLSTO method
+[@Kambampati2018OpenLSTO; @Jauregui2023]. OpenLSTO implements the M2DO
+level-set topology optimization method; the large-scale level-set
+implementation is described in @Kambampati2020, and Caroline Jauregui's
+dissertation focuses on large-scale multi-physics level-set topology
+optimization @Jauregui2026. Its level set is an explicit signed-distance field
+on the finite element grid, maintained close to $|\nabla\phi| = 1$.
+
+1. **Geometry and analysis.** The zero contour is discretized into boundary
+   points and segments (`discretise!`), and the element area fractions
+   $\alpha_e$ are computed geometrically from that boundary
+   (`compute_area_fractions!`). The structural problem is solved with
+   $\alpha_e$ as the linear material weighting @Kambampati2018OpenLSTO.
+2. **Shape derivative.** For an objective $J$ and a volume constraint, the
+   adjoint solution gives a shape derivative on the boundary
+   [@AllaireJouveToader2004; @Kambampati2018OpenLSTO]. Its normal component
+   defines the boundary normal velocity $V_n$ that decreases $J$. A set of
+   boundary sensitivities is also used to enforce the volume constraint
+   through a Lagrange multiplier and a move limit
+   [@Kambampati2018OpenLSTO; @Jauregui2023]. The compliance and p-norm von
+   Mises stress objectives available here include the stress aggregation of
+   @DuysinxSigmund1998 and @Le2010.
+3. **Velocity extension.** The boundary velocity is extended into the narrow
+   band around $\Gamma$ by a weighted interpolation and a fast marching sweep,
+   so that every active grid node receives a consistent normal velocity
+   [@AdalsteinssonSethian1999; @Kambampati2018OpenLSTO].
+4. **Hamilton–Jacobi update.** The level-set field is advanced by the
+   first-order equation, following the structural formulation of
+   @WangWangGuo2003 and the shape-derivative approach of
+   @AllaireJouveToader2004:
+   $$
+   \frac{\partial \phi}{\partial t} + V_n |\nabla \phi| = 0 .
+   $$
+   The discrete update uses an upwind, fifth-order Hamilton–Jacobi WENO
+   gradient on the narrow band and a CFL/move-limit time step
+   [@OsherSethian1988; @JiangPeng2000; @Kambampati2018OpenLSTO]. This moves
+   the existing boundary while preserving the implicit representation.
+5. **Reinitialization.** Because the discrete update does not preserve
+   $|\nabla\phi| = 1$, the field is periodically reinitialized by solving the
+   Eikonal equation with the fast marching method
+   [@Sethian1996; @AdalsteinssonSethian1995]. The narrow-band discretization
+   and reinitialization are standard level-set techniques
+   [@AdalsteinssonSethian1995; @OsherFedkiw2003].
+6. **Topology changes.** Moving $\Gamma$ can merge boundaries or split
+   regions. Because smooth boundary motion alone cannot create a new hole
+   inside the solid, OpenLSTO adds a hole-nucleation step: a secondary
+   level-set function built from extrapolated nodal sensitivities identifies
+   candidate regions and inserts new holes into the primary level-set field
+   [@Kambampati2018OpenLSTO; @Jauregui2026]. Related topological-derivative
+   approaches for hole insertion in level-set topology optimization are
+   developed in @AmstutzAndrae2006 and @SokolowskiZochowski1999. Other
+   level-set variants, such as the fictitious interface energy of @Yamada2010,
+   also change topology in a controlled way. The `hole_nucleation=true`
+   option of the level-set code enables the nucleation step, so holes can
+   appear without relying on the starting design alone.
+
+```{mermaid}
+%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
+flowchart LR
+    P["Level set φ<br/>boundary = {φ = 0}"] --> FE["Finite element solve<br/>on the material region"]
+    FE --> S["Shape sensitivity<br/>on the boundary"]
+    S --> V["Normal velocity V<br/>(smoothed)"]
+    V --> H["Transport φ<br/>∂φ/∂t + V|∇φ| = 0"]
+    H --> R["Re-initialize<br/>to signed distance"]
+    R --> P
+```
+
+In this formulation, $\phi$ is an evolving geometric field rather than a
+vector of optimization variables. The feasible designs are level-set
+functions; the optimization moves the boundary along a descent direction in
+shape space. A gradient step is a projection of the shape derivative onto
+boundary motion @AllaireJouveToader2004, and the fast-marching reinitialization
+is part of the algorithm rather than an optimization constraint.
+
+### Shared-FEA OpenLSTO-compatible drivers
+
+`TopOpt.LevelSet.compliance_minimization`, `stress_minimization`, and
+`compliance_minimization_3d` implement the same Hamilton–Jacobi boundary
+algorithm, but replace the self-contained OpenLSTO finite element solve and
+array-layout hand-coded sensitivities with TopOpt's shared
+`StiffnessTopOptProblem`/`FEASolver` and `LevelSetSensitivityAnalysis`. The
+geometry, boundary discretization, narrow-band WENO update, fast marching, and
+hole nucleation remain the OpenLSTO primitives
+[@Kambampati2018OpenLSTO; @Jauregui2023]. Because both paths evaluate the same
+shape derivative and update the same level-set representation, they are
+expected to produce matching objective and area-fraction histories; the
+shared-FEA path is the one that accepts a canonical `ElasticityProblem` or
+benchmark problem.
+
+## Design parameterization: diffuse level set on a fixed grid
+
+`TopOpt.LevelSet.LevelSetRepresentation` treats level-set optimization as a
+finite-dimensional differentiable parameterization, in the spirit of
+parameterized level-set methods that replace the free level-set function by a
+finite set of design variables [@WangWang2006; @vanDijk2013]. The design
+vector $\phi = (\phi_1, \ldots, \phi_N)$ contains nodal values on the grid,
+interpolated by the element shape functions $N_a$ to a continuous field
+$\phi_h(x)$. The element area fraction is computed by quadrature of a smooth
+Heaviside of that field,
+
+$$
+\alpha_e(\phi_h) = \sum_q w_q \, H_b(\phi_h(x_q)),
+\qquad
+H_b(t) = \frac{1}{2}\left(1 + \tanh\!\left(\frac{t}{b}\right)\right),
+$$
+
+where $w_q$ are normalized quadrature weights and $b > 0$ is the interface
+bandwidth (`bandwidth`). Positive $\phi_h$ is solid, and the zero contour is
+the same geometric interface as in the boundary formulation. For finite $b$
+the interface is diffuse in the analysis: elements near $\phi_h = 0$ receive
+intermediate area fractions. Diffuse-interface and ersatz-material
+formulations are reviewed in @vanDijk2013 and @SigmundMaute2013. In the
+sharp-interface limit $b \to 0$, $H_b$ approaches the indicator of the solid
+phase and $\alpha_e$ approaches the geometric area fraction.
+
+Given any objective or constraint that is differentiable in the element
+densities, such as `ComplianceFun`, `StressPNormFun`, or `VolumeFun`, the
+parameterized problem is
+
+$$
+\min_{\phi} \; \tilde J(\phi) = J(\alpha(\phi))
+\quad \text{subject to} \quad
+V(\phi) = V_{\max},
+$$
+
+with box bounds on the nodal values. Its gradient is obtained by the chain rule
+from the discrete element sensitivity:
+
+$$
+\frac{\partial \tilde J}{\partial \phi}
+  = \left(\frac{\partial \alpha}{\partial \phi}\right)^{\!T}
+    \frac{\partial J}{\partial \alpha},
+$$
+
+where $\partial J / \partial \alpha$ comes from the shared adjoint sensitivity
+of the structural function and $\partial \alpha / \partial \phi$ is the
+derivative of the quadrature/Heaviside map. TopOpt then solves the constrained
+problem with its standard optimizer stack (MMA for the `ersatz_*` and
+`level_set_*` drivers @Svanberg1987). No Hamilton–Jacobi time step, fast
+marching, or explicit reinitialization appears: the nodal values are optimized
+directly, and the volume constraint is a smooth equality/inequality in $\phi$.
+
+Two consequences distinguish this parameterization from the boundary method:
+
+- **No eikonal constraint.** $\phi$ is only an optimization variable. It is
+  not required to remain a signed-distance function; the scale of $\phi$
+  relative to $b$ sets the diffuse-interface profile. The same zero contour
+  can be represented by different nodal fields with different interface
+  widths @vanDijk2013.
+- **Smooth topology changes.** Because $H_b$ is smooth and positive
+  everywhere, the map has a finite derivative everywhere, including where
+  contours merge or split. The optimizer can in principle create or remove
+  material anywhere the gradient of $J$ transmitted through $H_b'$ is
+  nonzero. Since $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b)$ decays
+  exponentially away from the interface band, $b$ controls how far from the
+  zero contour the parameterization can respond; feature size is also limited
+  by the grid resolution. This regularized-interface behavior is part of the
+  parameterized level-set and diffuse-interface formulations discussed in
+  [@vanDijk2013; @SigmundMaute2013].
+
+The no-parameterization level-set representation `DensityRepresentation` is
+the element-wise limit of the same material model: one independent density
+per element instead of nodal values passed through $H_b$. It shares the same
+`LinearPenaltyFun` analysis and mask handling, but has neither a nodal
+level-set field nor an interface width
+[@BendsoeSigmund2003; @SigmundMaute2013].
+
+## How the formulations relate
+
+| | OpenLSTO / shared-FEA boundary drivers | `LevelSetRepresentation` |
+|---|---|---|
+| Design description | implicit signed-distance field $\phi$; boundary $\Gamma = \{\phi = 0\}$ | nodal parameter vector $\phi$; zero contour $\{\phi_h = 0\}$ |
+| Analysis densities | geometric area fractions from discretized boundary | quadrature average of $H_b(\phi_h)$ |
+| Sensitivity | boundary shape derivative $dJ/dV_n$ from adjoint | chain rule $(\partial\alpha/\partial\phi)^T (\partial J/\partial\alpha)$ with discrete adjoint |
+| Update | Hamilton–Jacobi PDE + velocity extension + FMM reinitialization | standard constrained optimizer step (e.g. MMA) on nodal variables |
+| Distance constraint | maintained by reinitialization | none; $b$ sets diffuse width |
+| Topology change | boundary motion plus hole nucleation | smooth nodal updates through $H_b$ |
+| Volume constraint | boundary-area Lagrange multiplier and move limit inside the level-set update | differentiable `VolumeFun` constraint in the optimizer |
+
+The two formulations agree on the geometric and structural limits. Both use
+the same linear ersatz stiffness $K_e = \alpha_e K_e^0$ (up to the driver
+regularization floor), so for the same area-fraction field $\alpha$ they
+compute the same compliance and stress response
+[@WangWangGuo2003; @AllaireJouveToader2004]. As $b \to 0$, $\alpha_e(\phi)$ in
+the design parameterization approaches the sharp-interface area fraction used
+by the geometric method. In the sharp-interface limit, the chain-rule
+gradient $(\partial\alpha/\partial\phi)^T (\partial J/\partial\alpha)$ becomes
+concentrated on the zero contour and is the regularized discrete counterpart
+of the boundary shape derivative $\partial J/\partial V_n$ used by the
+geometric method [@AllaireJouveToader2004; @vanDijk2013]. A small
+gradient-descent step on $\phi$ with an appropriate inner product therefore
+moves the zero contour in the normal direction determined by that shape
+derivative, which is the direction used by the Hamilton–Jacobi update. An
+optimizer such as MMA instead solves a sequence of convex separable
+approximating subproblems with moving asymptotes and a different step rule
+@Svanberg1987, so the two paths are related but not numerically identical.
+The finite bandwidth $b$ is the regularization that makes the parameterized
+formulation differentiable at topology events, whereas the boundary
+formulation handles those events through the implicit representation,
+reinitialization, and hole nucleation
+[@vanDijk2013; @Kambampati2018OpenLSTO].
+
+## In TopOpt.jl
+
+- `TopOpt.OpenLSTO` is the faithful self-contained translation of OpenLSTO.
+  The [OpenLSTO tutorial](../tutorials/levelset.html) runs compliance and
+  stress minimization with `compliance_minimization` and
+  `stress_minimization`, including hole nucleation and 3D designs.
+- The shared-FEA `TopOpt.LevelSet` boundary drivers accept the same canonical
+  `ElasticityProblem` or benchmark problem used by the rest of TopOpt.
+- `LevelSetRepresentation` and `DensityRepresentation` compose with TopOpt's
+  shared objectives, constraints, masks, and gradient-based optimizers,
+  including representation-aware BESO/GESO workflows. The
+  [design-representation tutorial](../tutorials/levelset_representations.html)
+  runs the same problem with both representations and compares the shared-FEA
+  drivers with the faithful OpenLSTO translation.
+
+## Further reading
+
+- @OsherSethian1988 and @OsherFedkiw2003: implicit interfaces and
+  Hamilton–Jacobi level-set methods.
+- @WangWangGuo2003: the level-set method for structural topology
+  optimization.
+- @AllaireJouveToader2004: shape sensitivity, the level-set method, and hole
+  nucleation.
+- @vanDijk2013 and @SigmundMaute2013: reviews comparing level-set,
+  parameterized, and density-based formulations.
+- @WangWang2006: parameterized level-set methods with a finite set of design
+  variables.
+- @Kambampati2018OpenLSTO, @Kambampati2020, @Jauregui2023, and @Jauregui2026:
+  OpenLSTO and its large-scale multi-physics level-set implementation.
+- @AmstutzAndrae2006 and @SokolowskiZochowski1999: topological-derivative hole
+  insertion.
+- @Sethian1996, @AdalsteinssonSethian1995, @AdalsteinssonSethian1999, and
+  @JiangPeng2000: fast marching, velocity extension, and WENO discretization.
+- @Yamada2010: a level-set method with a fictitious interface energy.
+- @Allaire2002: shape optimization by the homogenization method, the
+  book-length treatment.
+
+::: {.callout-tip}
+## Key points
+- The design is an implicit boundary, $\{\phi = 0\}$, with positive $\phi$
+  inside the solid; the Hamilton–Jacobi boundary method has no grey material.
+- Shape sensitivity gives the normal velocity; the transport equation moves
+  the boundary, and fast marching reinitializes $\phi$ to a signed distance.
+  Smooth boundary motion cannot create holes without a hole-nucleation step.
+- The design parameterization optimizes nodal $\phi$ directly with smooth
+  Heaviside area fractions and a chain-rule adjoint gradient; it has no
+  eikonal constraint, fast marching, or explicit reinitialization, and the
+  bandwidth $b$ controls the diffuse interface.
+- Both formulations use the same linear ersatz stiffness; as $b \to 0$ the
+  chain-rule gradient concentrates on the interface and corresponds to the
+  shape derivative, while the Hamilton–Jacobi step and MMA follow different
+  update rules.
+:::

@@ -3,6 +3,8 @@ title: "SIMP: Solid Isotropic Material with Penalization"
 toc: true
 ---
 
+> **Theory:** Chapter 3, [From Density to Stiffness](../book/02-material.html), explains the method behind this tutorial.
+
 ## Description
 
 The SIMP (Solid Isotropic Material with Penalization) method is the most widely used approach in topology optimization. It parametrizes the design as a continuous density field (0 = void, 1 = solid) and uses gradient-based optimization to find the optimal material distribution.

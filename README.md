@@ -37,6 +37,12 @@ Executable, commented tutorials are hosted on the documentation site:
 [TopOpt.jl Tutorials](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/)
 ([dev](https://juliatopopt.github.io/TopOpt.jl/dev/tutorials/)).
 
+## Theory book
+
+The mathematics behind the methods is explained in a book that links each chapter to the tutorials that run it:
+[Topology Optimization with TopOpt.jl](https://juliatopopt.github.io/TopOpt.jl/stable/book/index.html)
+([dev](https://juliatopopt.github.io/TopOpt.jl/dev/book/index.html)).
+
 ## Citation
 
 If you use TopOpt.jl in your research, please cite the following journal paper

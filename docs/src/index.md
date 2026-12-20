@@ -84,7 +84,7 @@ algorithms drive the optimization. Every feature links to its reference page.
   and shared-FEA reference drivers with hole nucleation, stress minimization,
   and marching-cubes geometry
   ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md),
-  [theory](levelset_theory.md))
+  <a href="book/12-levelset.html">theory book, Chapter 10</a>)
 - Gradient-based optimization through
   [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl): MMA, Ipopt,
   NLopt, augmented Lagrangian, nonlinear SDP (buckling), and Juniper
@@ -179,10 +179,12 @@ Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
 
 ## Where to go next
 
+```@raw html
+<p>For the theory behind the methods, read the <a href="book/index.html">theory book</a>, which links each concept to the tutorials. In particular, <a href="book/12-levelset.html">Chapter 10</a> explains how the Hamilton–Jacobi level-set boundary method relates to the differentiable design representation.</p>
+```
+
 The [Tutorials](tutorials/index.md) walk through complete, commented examples
 — compliance and volume minimization, stress-constrained and
 buckling-constrained optimization, heat sinks, multi-material
-parametrization, trusses, and level-set optimization. The
-[Level-set theory](levelset_theory.md) page explains how the Hamilton–Jacobi
-OpenLSTO formulation relates to the differentiable design parameterization.
-The sidebar lists the full API reference, grouped by module.
+parametrization, trusses, and level-set optimization. The sidebar lists the
+full API reference, grouped by module.

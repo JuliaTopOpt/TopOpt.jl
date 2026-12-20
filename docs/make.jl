@@ -13,7 +13,6 @@ makedocs(;
     pages=[
         "Home" => "index.md",
         "Tutorials" => "tutorials/index.md",
-        "Level-set theory" => "levelset_theory.md",
         "Problem types" => [
             "Continuum" => "reference/TopOptProblems.md",
             "Truss" => "reference/TrussTopOptProblems.md",

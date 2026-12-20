@@ -3,9 +3,9 @@
 `TopOpt.LevelSet` provides level-set as a design representation on TopOpt's
 canonical structural problems and shared FEA/function machinery. The faithful,
 self-contained OpenLSTO translation remains available as `TopOpt.OpenLSTO`.
-The [Level-set theory](../levelset_theory.md) page describes the mathematical
-relationship between Hamilton–Jacobi boundary evolution and the differentiable
-design parameterization.
+See <a href="../book/12-levelset.html">Chapter 10 of the theory book</a> for
+the mathematical relationship between Hamilton–Jacobi boundary evolution and
+the differentiable design parameterization.
 
 The module supports two equivalent design representations over the same
 problem:
