@@ -1,0 +1,35 @@
+/* Keep wide book tables inside the article column so they do not overlap the
+   floating table of contents. */
+main.content {
+  min-width: 0;
+}
+
+main.content table,
+main.content table.table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+main.content table th,
+main.content table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+main.content table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.table-scroll > table {
+  margin-bottom: 0;
+}

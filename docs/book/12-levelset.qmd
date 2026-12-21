@@ -228,6 +228,7 @@ are:
 
 ### Side-by-side summary
 
+::: {.table-scroll}
 | Concept | Density-based methods | Sharp boundary method | `SignedDistanceDensityMap` |
 |---|---|---|---|
 | Design variables | element densities $\rho_e$ | level-set field $\phi$ on grid | nodal signed-distance values $\phi_a$ |
@@ -240,6 +241,7 @@ are:
 | Topology change | independent element changes | contour motion plus explicit hole nucleation | smooth nodal Heaviside updates |
 | Grid requirement | general TopOpt problems | rectilinear unit-cell grid for OpenLSTO-compatible drivers; 2D plane stress for 2D drivers | rectilinear grid; 2D/3D quadrature map |
 | Output densities | `PseudoDensities`/element densities | `area_fractions(result)` sharp geometric fractions in level-set cell order | `PseudoDensities` in Ferrite cell order |
+:::
 
 The important distinctions in API use are therefore:
 
@@ -2493,6 +2495,7 @@ following concrete distinctions:
 
 ## Summary table
 
+::: {.table-scroll}
 | | OpenLSTO / shared-FEA boundary drivers | `SignedDistanceDensityMap` |
 |---|---|---|
 | Design description | implicit signed-distance field $\phi$; boundary $\Gamma=\{\phi=0\}$ | nodal parameter vector $\phi$; zero contour $\{\phi_h=0\}$ |
@@ -2503,6 +2506,7 @@ following concrete distinctions:
 | Topology change | boundary motion plus secondary-level-set hole nucleation | smooth nodal updates through positive $H_b$ |
 | Volume constraint | Lagrange multiplier $\lambda_f$ solved by Newton on predicted boundary area, plus move limit | differentiable `VolumeFun` constraint in the optimizer |
 | Result | `LevelSetResult` with final level set, boundary, solver, sensitivity, BCs, histories; `area_fractions(result)` for per-cell output | the representation itself plus the optimizer result; densities obtained by calling the map on `result.minimizer` |
+:::
 
 ## Implementation map in TopOpt.jl
 
