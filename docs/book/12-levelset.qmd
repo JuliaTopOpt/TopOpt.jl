@@ -43,10 +43,9 @@ the sharp-interface limit.
 
 ## What is shared with density-based optimization and what is level-set specific
 
-This section collects the concepts that are new in the level-set formulations or
-that are used differently from density-based topology optimization. It is a
-map of the rest of the chapter; the derivations and implementation details are
-given in the sections that follow.
+This section summarizes the concepts that are new in the level-set formulations
+or that are used differently from density-based topology optimization. The
+derivations and implementation details follow in the remaining sections.
 
 ### Shared core
 
@@ -1457,7 +1456,7 @@ bandwidth, $H_b'$ is smooth and positive everywhere, so the map
 $\boldsymbol{\phi}\mapsto\alpha$ is differentiable everywhere, including at
 topological changes where two zero contours merge or split.
 
-### Why the bandwidth and smooth Heaviside are necessary
+### Role of the bandwidth and smooth Heaviside
 
 The sharp geometric area fraction is
 
@@ -2356,7 +2355,7 @@ sensitivity formulas remain equivalent, not the discrete trajectories.
   numerical artifact, and persists even when the common structural model is
   identical.
 
-## What the implementations compute and why the result types exist
+## Implementations and result types
 
 ### `TopOpt.OpenLSTO` and the shared-FEA drivers
 
@@ -2387,11 +2386,11 @@ the same radius, minimum-point, and normal-equation solve as the faithful
 implementation. This is why the shared and faithful drivers agree to the
 tolerances tested in `test_shared_drivers.jl` and `test_openlsto_parity.jl`.
 
-### Why `LevelSetResult`, boundary conditions, and `area_fractions`
+### Shared driver results and output densities
 
-A shared-FEA boundary driver must return more than a scalar objective because
-the user needs the final geometry and diagnostic histories. `LevelSetResult`
-is the return container for the shared 2D drivers. Its fields are:
+The shared-FEA boundary drivers return the final geometry and diagnostic
+histories together with the scalar objective. `LevelSetResult` is the return
+container for the shared 2D drivers. Its fields are:
 
 - `level_set`: the final `OpenLSTO.LevelSet` (nodal signed-distance field,
   velocity, narrow band, and mesh);
@@ -2410,25 +2409,23 @@ is the return container for the shared 2D drivers. Its fields are:
 
 The OpenLSTO `LevelSetBoundaryConditions` type is reused for the boundary
 condition field; it is metadata, not a mathematical object. The
-`TopOpt.LevelSet` module does not define a second identical type. (The faithful
-`OpenLSTO.LevelSetResult` cannot be reused as the shared result type because its
-fields are the OpenLSTO `StationaryStudy` and `SensitivityAnalysis`, whereas
-the shared result holds the TopOpt `problem`, `FEASolver`, and
-`LevelSetSensitivityAnalysis`. The 3D shared driver returns a named tuple
-because its final level set is an `OpenLSTO.LevelSet3D`, which has no 2D
-`LevelSetBoundary`.)
+`TopOpt.LevelSet` module does not define a second identical type. The faithful
+`OpenLSTO.LevelSetResult` stores the OpenLSTO `StationaryStudy` and
+`SensitivityAnalysis`, whereas the shared result stores the TopOpt `problem`,
+`FEASolver`, and `LevelSetSensitivityAnalysis`. The 3D shared driver returns a
+named tuple because its final level set is an `OpenLSTO.LevelSet3D`, which has
+no 2D `LevelSetBoundary`.
 
-`area_fractions(result)` answers a different question from `result.areas`.
-`result.areas` is the per-iteration total material fraction
+`area_fractions(result)` serves a different purpose from `result.areas`.
+`result.areas` records the per-iteration total material fraction
 $A(\phi)/A_{\mathrm{mesh}}$, where $A(\phi)$ is the area enclosed by the zero
 contour. `area_fractions(result)` re-discretizes the final level set with
 marching squares and returns the **per-cell geometric material fraction** in
 the level-set cell order (x-fastest). It is computed from the final geometry,
 not from the floored stiffness vector used in the last FEA solve, so the output
-is the physical geometric density field. This per-cell vector is what a
-continuum visualizer or post-processing tool needs; without it a caller would
-have to duplicate the boundary discretization and area routine. It is
-therefore a small output adapter, not a separate optimization method.
+is the physical geometric density field used by continuum visualizers and
+post-processing tools. It is an output adapter, not a separate optimization
+method.
 
 ### `SignedDistanceDensityMap` and `DensityRepresentation`
 
