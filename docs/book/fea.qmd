@@ -1,0 +1,1008 @@
+---
+title: "Finite-Element Analysis and Linear Solvers"
+---
+
+Topology optimization is an optimization problem wrapped around a physical
+simulation. In this book that simulation is almost always a finite-element
+analysis (FEA) of linear elasticity, steady heat conduction, or a truss ground
+structure. The optimizer changes a design, the FEA turns the design into a
+response, and the sensitivities of that response drive the next design.
+
+This chapter develops the finite-element equations that the rest of the book
+uses. It starts from the strong form of linear elasticity, derives the weak
+form, discretizes it with isoparametric finite elements, and assembles the
+global system $Ku=f$. It then explains how boundary conditions are imposed,
+how direct and iterative solvers solve the system, and how the same structure
+appears in heat conduction and trusses. The chapter closes with the verification
+checks that should be run before trusting any FEA result. The presentation
+follows the continuum-mechanics derivations in @Tarek2021thesis and the
+standard finite-element treatments of @Bathe1996, @CookMalkusPlesha1989,
+@Hughes2000, and @ZienkiewiczTaylorZhu2005. The deal.II tutorial programs
+[@dealIITutorials; @Arndt2021] are a useful companion because they explain
+the same finite-element program structure from the weak form to assembled
+matrices, preconditioned solvers, manufactured solutions, elasticity, and
+topology optimization; the relevant steps are cited throughout this chapter.
+
+## Why the optimizer needs FEA
+
+A topology optimization problem is a loop:
+
+1. choose a material distribution $\rho$;
+2. assemble the stiffness matrix $K(\rho)$ and load vector $f$;
+3. solve the equilibrium equation $K(\rho)u=f$ for the displacement $u$;
+4. evaluate an objective and constraints from $u$ and $\rho$;
+5. compute sensitivities and update $\rho$.
+
+Steps 2 and 3 are the FEA. Everything the optimizer knows about the physics
+enters through the displacement $u$ and the element-level quantities assembled
+from it. A fast, accurate, and differentiable stiffness evaluation is therefore
+the central computational cost of density-based topology optimization. The same
+assembly is reused by the adjoint formulas in [Sensitivities](04-sensitivities.qmd),
+by the stress measures in [Stress Constraints](07-stress.qmd), and by the
+stability matrix in [Buckling Constraints](08-buckling.qmd).
+
+## Strong form of linear elasticity
+
+Consider a body occupying a domain $\Omega\subset\mathbb{R}^d$ with boundary
+$\partial\Omega=\Gamma_D\cup\Gamma_N$. The body is in static equilibrium under
+a body force $b$ per unit volume and a surface traction $\bar t$ on $\Gamma_N$.
+The unknown displacement field is $u(x)\in\mathbb{R}^d$. With infinitesimal
+strain, the strain tensor and stress tensor are
+
+$$
+\varepsilon_{ij}(u)
+  = \frac{1}{2}\left(\frac{\partial u_i}{\partial x_j}
+                    + \frac{\partial u_j}{\partial x_i}\right),
+\qquad
+\sigma_{ij} = C_{ijk\ell}\varepsilon_{k\ell},
+$$
+
+where $C$ is the fourth-order elasticity tensor. For an isotropic material,
+Hooke's law is
+
+$$
+\sigma_{ij} = \lambda\,\varepsilon_{kk}\,\delta_{ij}
+             + 2\mu\,\varepsilon_{ij},
+$$
+
+with Lamé constants
+
+$$
+\lambda = \frac{E\nu}{(1+\nu)(1-2\nu)},
+\qquad
+\mu = \frac{E}{2(1+\nu)} .
+$$
+
+Here $E$ is Young's modulus, $\nu$ is Poisson's ratio, and summation over
+repeated indices is implied. Equilibrium, the constitutive law, and the
+kinematic relation give the strong form of the boundary value problem:
+
+$$
+\begin{aligned}
+-\nabla\cdot\sigma(u) &= b && \text{in }\Omega, \\
+u &= \bar u && \text{on }\Gamma_D, \\
+\sigma(u)n &= \bar t && \text{on }\Gamma_N .
+\end{aligned}
+$$
+
+The strong form requires a displacement field that is twice differentiable.
+The boundary conditions prescribe displacement on $\Gamma_D$ and traction on
+$\Gamma_N$. A traction-free part of the boundary is the special case
+$\bar t=0$.
+
+### Plane stress and plane strain
+
+In two dimensions, the three independent strain components are normally
+collected in Voigt order as
+$\varepsilon=(\varepsilon_{xx},\varepsilon_{yy},2\varepsilon_{xy})^{\mathsf T}$.
+For **plane stress**, $\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$, and
+
+$$
+C_{\mathrm{ps}}
+= \frac{E}{1-\nu^2}
+\begin{pmatrix}
+1 & \nu & 0 \\
+\nu & 1 & 0 \\
+0 & 0 & (1-\nu)/2
+\end{pmatrix}.
+$$
+
+For **plane strain**, $\varepsilon_{zz}=\varepsilon_{xz}=\varepsilon_{yz}=0$
+and $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$. The in-plane
+matrix is
+
+$$
+C_{\mathrm{pe}}
+=
+\begin{pmatrix}
+\lambda+2\mu & \lambda & 0 \\
+\lambda & \lambda+2\mu & 0 \\
+0 & 0 & \mu
+\end{pmatrix}.
+$$
+
+Both matrices have the same shear modulus $\mu$; they differ only in the
+normal-block entries. TopOpt.jl stores the choice in the problem through
+`getplanestress(problem)` and `planestress`: the default is plane strain
+(`false`), while `planestress=true` selects plane stress. The stress tensor
+function uses the same choice, so the stress and stiffness are consistent.
+For full three-dimensional elasticity, the symmetric strain and stress tensors
+have six independent components. The same Lamé constants are used with the
+six-component Voigt representation.
+
+## Weak form
+
+Multiply equilibrium by a test function $v$ that vanishes on $\Gamma_D$,
+integrate over $\Omega$, and integrate by parts using the divergence theorem:
+
+$$
+\int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx
+=
+\int_\Omega b\cdot v\,dx
++
+\int_{\Gamma_N}\bar t\cdot v\,ds .
+$$
+
+The boundary integral over $\Gamma_D$ vanishes because $v=0$ there, and the
+boundary integral over $\Gamma_N$ uses the traction condition
+$\sigma n=\bar t$. The resulting variational problem is: find
+$u\in\mathcal U$ such that
+
+$$
+a(u,v) = \ell(v)
+\qquad\text{for all }v\in\mathcal V,
+$$
+
+where
+
+$$
+\mathcal U = \{u : u=\bar u \text{ on }\Gamma_D\},
+\qquad
+\mathcal V = \{v : v=0 \text{ on }\Gamma_D\},
+$$
+
+and
+
+$$
+a(u,v) = \int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx,
+\qquad
+\ell(v) = \int_\Omega b\cdot v\,dx + \int_{\Gamma_N}\bar t\cdot v\,ds .
+$$
+
+The bilinear form $a$ is symmetric and, for a positive-definite material and
+sufficient Dirichlet support, coercive on $\mathcal V$. The linear form
+$\ell$ collects the body and surface loads.
+
+For a topology-optimization design field $\rho(x)$, the stiffness bilinear form
+is weighted by the material density:
+
+$$
+a_\rho(u,v)
+= \int_\Omega \rho(x)\,\varepsilon(v):C:\varepsilon(u)\,dx
+= \int_\Omega \varepsilon(v):C(\rho(x)):\varepsilon(u)\,dx .
+$$
+
+The density can enter through a SIMP or RAMP interpolation, a filtered and
+projected field, or an area fraction from a level-set representation. The weak
+form does not depend on which parameterization produced $\rho$.
+
+## Galerkin discretization
+
+The finite-element method replaces the infinite-dimensional spaces
+$\mathcal U$ and $\mathcal V$ with finite-dimensional subspaces. Partition
+$\Omega$ into elements $\Omega_e$ and let $N_i(x)$ be the global basis
+function associated with node $i$. On a mesh with $n$ nodes, the displacement
+approximation is
+
+$$
+u_h(x) = \sum_{i=1}^{n} N_i(x)\,d_i,
+$$
+
+where each $d_i\in\mathbb{R}^d$ collects the displacement components at node
+$i$. In Voigt notation, the strain at a point in element $e$ is
+
+$$
+\varepsilon(u_h) = B_e(x)\,u_e,
+$$
+
+where $u_e$ is the vector of element nodal displacements and $B_e$ is the
+strain-displacement matrix built from gradients of the element shape
+functions.
+
+If the same basis is used for the test space, choosing $v=N_i$ for every free
+degree of freedom turns $a(u_h,v)=\ell(v)$ into the linear system
+
+$$
+K(\rho)\,u = f,
+$$
+
+where
+
+$$
+K(\rho) = \sum_e \rho_e K_e^0,
+\qquad
+K_e^0 = \int_{\Omega_e} B_e^{\mathsf T} C_0 B_e\,dx,
+$$
+
+and
+
+$$
+f = \sum_e \int_{\Omega_e} N_e^{\mathsf T} b\,dx
+  + \sum_e \int_{\partial\Omega_e\cap\Gamma_N} N_e^{\mathsf T}\bar t\,ds
+  + f_{\mathrm{point}} .
+$$
+
+Here $K_e^0$ is the solid element stiffness matrix, already containing the
+material tensor $C_0$ and the element volume. For SIMP, $\rho_e$ is replaced
+by the interpolated factor $g(\rho_e)$ discussed in
+[From Density to Stiffness](02-material.qmd).
+
+### Shape functions and the isoparametric map
+
+A reference element $\hat\Omega_e$ with coordinates
+$\xi\in[-1,1]^d$ carries local shape functions $M_a(\xi)$. The physical
+coordinate of the element is interpolated from its nodes by
+
+$$
+x(\xi) = \sum_{a=1}^{n_e} x_a M_a(\xi).
+$$
+
+This is the isoparametric construction: the same shape functions $M_a$
+describe the geometry and the solution field. The Jacobian matrix of the map
+is
+
+$$
+J_e(\xi) = \frac{\partial x}{\partial\xi},
+\qquad
+\nabla_x M_a = J_e^{-\mathsf T}\nabla_\xi M_a .
+$$
+
+For a bilinear quadrilateral, the four-node reference element has
+$M_a(\xi)=M_{a,1}(\xi_1)M_{a,2}(\xi_2)$ with
+$M_1(\xi_i)=(1-\xi_i)/2$ and $M_2(\xi_i)=(1+\xi_i)/2$. The tensor-product
+construction extends directly to trilinear hexahedra. The element volume
+element is $dx=|\det J_e|\,d\xi$. TopOpt.jl uses linear quadrilateral and
+hexahedral elements by default and supports quadratic quadrilateral elements
+in 2D; the mesh and shape functions are provided by Ferrite.jl.
+
+### Strain-displacement matrix
+
+In two dimensions, for node $a$ with displacement components
+$(u_{a,x},u_{a,y})$, the contribution to the Voigt strain is
+
+$$
+B_a =
+\begin{pmatrix}
+\partial_x M_a & 0 \\
+0 & \partial_y M_a \\
+\partial_y M_a & \partial_x M_a
+\end{pmatrix},
+$$
+
+where the last row multiplies the engineering shear strain
+$\gamma_{xy}=2\varepsilon_{xy}$. For plane stress and plane strain the same
+$B$ is used, with the corresponding constitutive matrix $C$. In three
+dimensions the six-row $B_a$ matrix uses the three Cartesian gradients and
+the three engineering shear strains. The element stiffness is then
+
+$$
+K_e^0 = \int_{\hat\Omega_e} B(\xi)^{\mathsf T} C_0 B(\xi)\,|\det J_e(\xi)|\,d\xi .
+$$
+
+### Numerical quadrature
+
+The element integrals are evaluated by Gauss quadrature:
+
+$$
+\int_{\hat\Omega_e} g(\xi)\,d\xi
+\approx \sum_{q=1}^{n_q} w_q\,g(\xi_q),
+$$
+
+where $\xi_q$ are Gauss points and $w_q$ are weights. A bilinear quadrilateral
+uses $2\times 2$ Gauss points for the stiffness integral; a trilinear
+hexahedron uses $2\times 2\times 2$ Gauss points; higher-order or
+reduced-integration rules can be selected for particular formulations. The
+quadrature rule determines both the accuracy and the cost of element assembly.
+In TopOpt.jl, the element information stores the cell values (shape
+functions, gradients, quadrature weights, and the Jacobian determinant) once,
+and the assembly loop reuses them for every design update.
+
+### Degrees of freedom, sparsity, and numbering
+
+It is useful to separate three objects that many finite-element codes keep
+distinct, as in deal.II's `Triangulation`, `FiniteElement`, and `DoFHandler`
+classes [@dealIITutorials; @Bangerth2007] and in TopOpt.jl's Ferrite grid,
+finite-element space, and `Metadata`:
+
+- the **mesh** stores cell geometry and connectivity;
+- the **finite element** describes local shape functions on a reference cell;
+- the **degree-of-freedom map** enumerates the global basis functions and
+  returns the global indices associated with each cell.
+
+For linear Lagrange elements on a quadrilateral or hexahedral mesh, one
+degree of freedom lives at each vertex (or, for a vector field, one per
+displacement component at each vertex). Higher-order elements also have
+degrees of freedom on edges, faces, and cell interiors. The global DOF
+numbering is independent of the vertex numbering; a separate data structure
+maps between them. In a topology-optimization code, the design variables are
+usually associated with cells, while the displacement degrees of freedom are
+associated with nodes or higher-order basis functions. Keeping these
+numberings separate avoids confusing a density index with a DOF index.
+
+Finite-element matrices are sparse because each shape function is nonzero on
+only a small patch of cells. Two degrees of freedom couple only when their
+supports overlap on at least one element, so the number of nonzeros per row is
+bounded independently of the total number of degrees of freedom for a
+quasi-uniform mesh. The sparsity pattern can be built once from the cell-to-
+DOF map and reused for every design iteration. This is why the assembly loop
+in deal.II first creates a `SparsityPattern` and then fills a `SparseMatrix`
+[step-2 and step-3 of @dealIITutorials]. TopOpt.jl obtains the same
+sparsity structure from the Ferrite grid and the `DofHandler` and reuses the
+matrix storage while only updating the numeric values.
+
+The ordering of the degrees of freedom does not change the exact solution,
+but it changes fill-in in a sparse factorization and the convergence of some
+preconditioners. A bandwidth-reducing ordering such as Cuthill–McKee
+renumbers neighboring unknowns close to one another, clustering the nonzeros
+around the diagonal. deal.II's step-2 demonstrates the effect with pictures of
+the sparsity pattern before and after renumbering [@dealIITutorials]. Sparse
+direct solvers use more sophisticated fill-reducing orderings internally;
+iterative methods and incomplete factorizations benefit directly from a good
+numbering. When diagnosing slow factorization or poor preconditioner
+performance, checking the DOF ordering and the sparsity pattern is a useful
+first step.
+
+### Multiplying from the left
+
+The discrete equation is conventionally written as
+
+$$
+A U = F,
+\qquad
+A_{ij} = a(\varphi_j,\varphi_i).
+$$
+
+That is, the test function $\varphi_i$ is associated with row $i$ and the
+trial function $\varphi_j$ with column $j$, so the equation is multiplied by
+the test function from the left. The convention matters for nonsymmetric
+bilinear forms such as advection–diffusion or mixed problems: multiplying
+from the right gives $U^{\mathsf T}A=F^{\mathsf T}$ and requires a transpose
+before solving. Using the left convention consistently makes the assembled
+matrix match the textbook weak form with no transpose ambiguity. The
+deal.II tutorial explains this convention in step-3 [@dealIITutorials]. For
+the symmetric elasticity and conduction problems in this book the matrix is
+symmetric, but the same convention keeps the indexing consistent with the
+general case and with the assembly rules in TopOpt.jl.
+
+### Elements and the element stiffness cache
+
+Each element in TopOpt.jl has three related matrices:
+
+- the **unpenalized solid matrix** $K_e^0$, computed from the constitutive
+  law and geometry;
+- the **boundary-conditioned matrix** used by the solver, where constrained
+  rows and columns are eliminated or modified;
+- the **scaled matrix** $\rho_e K_e^0$, which enters the global assembly for
+  the current design.
+
+The vector of element matrices is stored in the solver's `elementinfo.Kes`.
+The function `ElementKFun(solver)` applies the current penalty and $x_{\min}$
+to the cached solid matrices and returns fresh per-element matrices. The
+assembly function `AssembleKFun(problem)` sums element matrices into a sparse
+global matrix and provides a reverse-mode rule that slices a global cotangent
+back into element blocks. These building blocks are used directly in the
+buckling and semi-automatic differentiation paths.
+
+## Loads, supports, and boundary conditions
+
+### Load assembly
+
+External loads are independent of the material density in linear elasticity.
+TopOpt.jl distinguishes three load sources:
+
+1. **body forces** $b$ integrated against the shape functions and stored as
+   penalized element loads when a body force is present;
+2. **surface tractions** $\bar t$ integrated over boundary facets;
+3. **concentrated nodal loads** $f_{\mathrm{point}}$ stored in a dictionary
+   from node index to force vector.
+
+Concentrated loads are a computational idealization rather than a pointwise
+physical traction, but they are standard in topology-optimization benchmark
+problems such as the point-load cantilever and the half MBB beam. An external
+load must not be multiplied by the material density: it acts on the structure
+regardless of how much material is nearby. TopOpt.jl therefore separates
+penalized element loads (`fes`) from non-penalized loads (`dloads`,
+`fixedload`, `cload`). The distinction matters for design-dependent body
+forces and for compliance sensitivity.
+
+### Dirichlet conditions
+
+The discrete system has prescribed values on the constrained degrees of
+freedom. Write the partition into free ($f$) and prescribed ($p$) unknowns:
+
+$$
+\begin{pmatrix}
+K_{ff} & K_{fp} \\
+K_{pf} & K_{pp}
+\end{pmatrix}
+\begin{pmatrix}
+u_f \\ u_p
+\end{pmatrix}
+=
+\begin{pmatrix}
+f_f \\ f_p
+\end{pmatrix}.
+$$
+
+For homogeneous supports $u_p=0$, the free system is simply
+
+$$
+K_{ff}u_f = f_f,
+$$
+
+which is symmetric positive definite when the supports remove all rigid-body
+modes. For nonzero prescribed displacements, the free right-hand side is
+$f_f-K_{fp}u_p$, which is the Dirichlet lift. A practical finite-element
+workflow therefore has three steps: interpolate the prescribed values onto
+the constrained degrees of freedom, move the corresponding columns to the
+right-hand side, and eliminate or modify the constrained rows and columns
+[@dealIITutorials, step-4]. In deal.II these are the roles of
+`VectorTools::interpolate_boundary_values` and
+`MatrixTools::apply_boundary_values`. In TopOpt.jl the problem's
+`ConstraintHandler` stores the prescribed degrees of freedom and values, and
+the solver applies them through Ferrite's constraint machinery and the
+boundary helpers described below.
+
+Nonhomogeneous **Neumann** data enter the right-hand side through a boundary
+integral, not through the matrix. For a face integral, the shape functions are
+evaluated on the face and multiplied by the face Jacobian and the traction
+(or heat flux) at the face quadrature points. In deal.II this uses a separate
+face-value object (`FEFaceValues`); in TopOpt.jl the pressure facesets and
+surface loads are integrated during load assembly. Confusing a domain integral
+with a face integral is a common source of factor-of-area errors, especially
+in 3D, so the quadrature dimension must match the integration manifold.
+
+In finite-element codes there are two common implementations for the Dirichlet
+constraints:
+
+- **Elimination/condensation** keeps only free rows and columns; this is the
+  cleanest mathematically and preserves symmetry.
+- **Penalty or diagonal replacement** keeps the full matrix and replaces the
+  constrained rows and columns (or sets their diagonal entries) so that the
+  prescribed value is reproduced.
+
+TopOpt.jl applies boundary conditions with Ferrite's `apply!` and has two
+explicit helpers for matrices that must remain symmetric after conditioning:
+
+- `apply_boundary_with_zerodiag!(K, ch)` zeros the rows and columns of the
+  prescribed degrees of freedom and leaves zero on their diagonal. It is used
+  for the geometric stiffness matrix $K_\sigma$, which is not necessarily
+  positive definite and whose constrained entries should not contribute to
+  the stability constraint.
+- `apply_boundary_with_meandiag!(K, ch)` zeros the constrained rows and columns
+  and places the mean diagonal of the unconstrained matrix on the constrained
+  diagonal. It is used for the elastic stiffness matrix so that the assembled
+  system has a well-scaled diagonal and the same convention as the matrix-free
+  operator.
+
+Both helpers have reverse-mode rules. The pullback for the zero-diagonal
+version projects the cotangent through the same boundary mask. The mean-diagonal
+pullback also propagates the cotangent of the prescribed diagonal entries back
+to the diagonal of the original matrix. This is a small but important detail:
+differentiating through an assembly function that forgets the boundary
+modification produces a gradient that is inconsistent with the forward
+residual.
+
+For the matrix-free solver, the same boundary conditions are imposed on the
+operator rather than on an assembled matrix. The diagonal preconditioner uses
+the mean diagonal of the unconstrained system on prescribed degrees of freedom,
+matching `apply_boundary_with_meandiag!`. The matrix-free element cache stores
+the scaled element matrices, the diagonal, and the element-to-DOF map; a solve
+applies those element matrices on the fly and never materializes the global
+sparse matrix.
+
+## Compliance and energy
+
+For a single load vector $f$, the equilibrium solution $u$ has compliance
+
+$$
+c = f^{\mathsf T}u = u^{\mathsf T}K u
+  = \sum_e \rho_e\,u_e^{\mathsf T}K_e^0u_e .
+$$
+
+The last equality uses the element assembly and the symmetry of each element
+matrix. Compliance is twice the strain energy stored in the structure. It is
+positive for a positive-definite stiffness matrix and decreases when material
+is added to a load-bearing element. The element contribution
+$u_e^{\mathsf T}K_e^0u_e$ is the raw strain energy of element $e$ at full
+solid stiffness; the sensitivity formula multiplies it by the derivative of
+the interpolation law.
+
+If the load includes a design-dependent body force $f_e(\rho)=\rho_e f_e^0$,
+the relation $c=f^{\mathsf T}u$ still holds at equilibrium, but the derivative
+of $c$ has two terms:
+
+$$
+\frac{\partial c}{\partial \rho_e}
+= g'(\rho_e)\left(2f_e^{\mathsf T}u_e
+                  - u_e^{\mathsf T}K_e^0u_e\right).
+$$
+
+The first term comes from differentiating the load; the second comes from
+differentiating the stiffness. With a design-independent load the first term
+vanishes, leaving the familiar negative strain-energy term. The same
+distinction appears in thermal compliance with nonzero prescribed
+temperatures: the load and the Dirichlet lift must both be handled
+consistently.
+
+## Linear solvers
+
+After assembly and boundary conditioning, every design iteration needs to
+solve the sparse linear system
+
+$$
+K u = f .
+$$
+
+For a topology problem with $n_{\mathrm{dof}}$ degrees of freedom, $K$ is
+symmetric positive definite (with homogeneous supports). It is sparse: an
+entry is nonzero only when the corresponding shape functions share an element,
+so the number of nonzeros is $O(n_{\mathrm{dof}})$ for a quasi-uniform mesh.
+The matrix should never be explicitly inverted; even when the inverse is
+mathematically well defined, it is dense and requires $O(n_{\mathrm{dof}}^2)$
+storage.
+
+### Direct solvers: Cholesky and QR
+
+A direct solver factors $K$ into triangular factors and solves the resulting
+triangular systems. For a symmetric positive-definite matrix, the Cholesky
+factorization is
+
+$$
+K = L L^{\mathsf T},
+$$
+
+where $L$ is lower triangular. The solve is two triangular substitutions:
+
+$$
+Ly = f, \qquad L^{\mathsf T}u = y .
+$$
+
+For a dense $n\times n$ matrix, Cholesky costs about $n^3/3$ floating-point
+operations and $O(n^2)$ storage. For a sparse matrix, fill-in determines the
+actual cost. A good ordering of the unknowns can keep the factor much sparser
+than $K^{-1}$, but the worst-case time and storage remain $O(n^3)$ and
+$O(n^2)$. On moderate meshes, sparse Cholesky is usually the fastest and most
+robust choice; on large three-dimensional meshes, the memory required by the
+factor becomes the limiting resource first. @Davis2006 gives the sparse
+direct-method background.
+
+TopOpt.jl's `DirectSolver` uses a sparse Cholesky factorization by default and
+can use a QR factorization when `qr=true` is passed to the solver. Cholesky
+requires positive definiteness; if the factor is not successful, the solver
+warns that the global matrix is not positive definite and returns the failure
+rather than silently continuing with a wrong solution. QR is more expensive
+but does not require positive definiteness and is useful when a problem class
+or an experimental matrix may have an indefinite or rank-deficient tangent.
+The direct solver reuses its factorization when only the right-hand side
+changes, which is important for adjoint solves and for the multi-load methods
+of [Stochastic and Reliability-Based Design](13-stochastic.qmd).
+
+### Iterative solvers: conjugate gradient
+
+When a factorization is too large, a Krylov method solves the system using
+only matrix-vector products $v\mapsto Kv$. The conjugate-gradient (CG) method
+is the standard Krylov method for symmetric positive-definite systems. It
+minimizes the $K$-norm of the error over the Krylov subspace and has the
+short recurrence
+
+$$
+r_0 = f - Ku_0,\quad
+p_0 = r_0,\quad
+\alpha_k = \frac{r_k^{\mathsf T}r_k}{p_k^{\mathsf T}Kp_k},
+$$
+
+followed by the update of $u$, $r$, and the search direction $p$. Each
+iteration costs one matrix-vector product and a few vector operations, so the
+memory is $O(n_{\mathrm{dof}})$ for the vectors plus the matrix storage. The
+number of iterations depends on the condition number $\kappa(K)$: for a
+well-conditioned system CG converges quickly, while for the very ill-conditioned
+stiffness matrices produced at low densities it can take many iterations.
+@Saad2003 is the standard reference for Krylov methods and preconditioning.
+
+TopOpt.jl provides two iterative backends:
+
+- `CGAssemblySolver` assembles the global sparse matrix and runs CG with an
+  optional preconditioner;
+- `CGMatrixFreeSolver` applies the scaled element matrices directly, avoiding
+  global assembly for the default identity and diagonal preconditioners. It
+  supports both homogeneous and inhomogeneous Dirichlet conditions by applying
+  the same boundary scaling to the matrix-free operator and its diagonal.
+
+A preconditioner $P^{-1}$ approximates $K^{-1}$ and transforms the system to
+one with clustered eigenvalues. The simplest useful choice is the diagonal
+(Jacobi) preconditioner
+
+$$
+P^{-1} = \operatorname{diag}(K)^{-1}.
+$$
+
+More elaborate preconditioners can be supplied as any object satisfying the
+`Preconditioners.jl` interface: `size`, `ldiv!(y, P, b)`, and
+`UpdatePreconditioner!(P, K)`. TopOpt.jl passes the assembled matrix to the
+preconditioner update step once per factorization or design; for the
+matrix-free solver, a matrix-based preconditioner triggers an on-demand
+assembly only for the preconditioner setup, while the default diagonal path
+remains matrix-free. The custom Jacobi example in the
+[iterative solvers tutorial](../tutorials/iterative_solvers.html) shows the
+minimal interface.
+
+### Convergence criteria
+
+The default CG stopping test uses the relative residual norm
+$\|r_k\|/\|r_0\|$. A standard stopping criterion is
+
+$$
+\|r_k\|_2 \le \tau\,\|f\|_2,
+$$
+
+with a relative tolerance $\tau$ such as $10^{-6}$ or tighter. The
+normalization by $\|f\|$ is important: if the load is scaled by ten, the
+displacement and the initial residual are also scaled by ten, and the same
+number of accurate digits should require the same relative tolerance. deal.II's
+step-3 and step-5 tutorials use this relative-residual criterion and also
+compare identity, SSOR, and other preconditioners on a sequence of refined
+meshes [@dealIITutorials]. The lesson is that the residual norm should always
+be interpreted relative to the problem scale, and that a good preconditioner
+often matters more than the choice of Krylov method.
+
+For very stiff or badly scaled systems, a small residual norm can still
+correspond to a large error in the energy norm, because the smallest and
+largest eigenvalues span many orders of magnitude. TopOpt.jl provides
+`EnergyCriteria`, which adds a check on the energy norm of the error or the
+decrease in the quadratic objective:
+
+$$
+u^{\mathsf T}Ku \quad\text{and}\quad
+\tfrac12 u^{\mathsf T}Ku - f^{\mathsf T}u .
+$$
+
+The energy criterion is combined with the residual test. A non-finite or
+negative energy is rejected with a `DomainError` rather than accepted as a
+converged solve, and an exact zero-energy state returns `false` so that the
+residual criterion or the iteration limit decides termination.
+
+### Choosing a solver
+
+The choice depends on problem size, conditioning, and the number of right-hand
+sides:
+
+| Solver | Factorization or product | Memory | Strength | Main cost |
+|---|---|---|---|---|
+| `DirectSolver` | sparse Cholesky (or QR) | factor fill | robust; reuses factor for adjoints and multiple loads | factor memory and fill-in |
+| `CGAssemblySolver` | sparse matvec + preconditioner | matrix + vectors | large sparse systems; flexible preconditioning | iterations depending on conditioning |
+| `CGMatrixFreeSolver` | element-wise operator | element cache + vectors | avoids global assembly; element-level parallelism | one element loop per matvec |
+
+The three backends share the same `FEASolver` interface, so changing the
+linear solver is a one-line change. The
+[iterative solvers tutorial](../tutorials/iterative_solvers.html) compares
+them on a 3D cantilever and demonstrates a custom preconditioner, an energy
+criterion, and a user-defined `AbstractLinearSolver`.
+
+### Scaling beyond a direct factorization
+
+For very large three-dimensional problems, even a sparse factorization or a
+single-level Krylov method may be too expensive. Two extensions appear in the
+deal.II tutorials and are useful context for the TopOpt.jl solver design:
+
+- **Matrix-free operator evaluation.** Iterative methods need only
+  matrix-vector products, so the element loop can be fused with the operator
+  application and the global matrix never materialized
+  [@dealIITutorials, step-37 and step-50]. TopOpt.jl's
+  `CGMatrixFreeSolver` implements this idea for the elasticity and conduction
+  operators; its default diagonal preconditioner also preserves the
+  matrix-free path, while matrix-based preconditioners assemble on demand for
+  setup.
+- **Multilevel preconditioning and geometric multigrid.** A hierarchy of
+  meshes can be used to build a preconditioner whose condition number is
+  nearly independent of the mesh size
+  [@dealIITutorials, step-16, step-37, and step-50]. TopOpt.jl currently
+  exposes single-level CG with user-supplied preconditioners rather than a
+  built-in algebraic or geometric multigrid preconditioner. The
+  `Preconditioners.jl` interface is the extension point where a multilevel
+  preconditioner would plug in.
+
+The matrix-free path is not only a memory optimization. It also lets the
+assembly and the linear solve share the same element data, which is useful
+when an adjoint solve must reuse the forward operator. The trade-off is that
+the global matrix is not available for inspection or for a direct
+factorization, so a matrix-free run should be checked against a direct or
+assembled run on a smaller problem before it is trusted.
+
+### Automatic differentiation of residuals and energies
+
+The finite-element solver is only one half of the sensitivity problem. The
+other half is differentiating the discrete equations with respect to the
+design. In a linear problem with a fixed load, the adjoint formula is
+elementary. In nonlinear elasticity or multi-physics, it is often cleaner to
+write the discrete residual $R(U,\rho)=0$ and differentiate it with respect
+to $U$ and $\rho$. The implicit function theorem gives
+
+$$
+\frac{\partial U}{\partial \rho}
+= -\left(\frac{\partial R}{\partial U}\right)^{-1}
+  \frac{\partial R}{\partial \rho},
+$$
+
+so the tangent matrix is the same operator that a Newton solver would use.
+deal.II's step-72 compares this residual-based AD approach with differentiating
+a discrete energy functional and notes that the two produce the same tangent
+at a stationary point [@dealIITutorials]. In TopOpt.jl, the analogous
+semi-automatic approach is described in [Sensitivities](04-sensitivities.qmd):
+explicit reverse rules are supplied for the finite-element primitives, while
+the surrounding objective or constraint is differentiated by the AD system.
+This is a deliberate hybrid: it avoids differentiating through the sparse
+factorization, but still lets a user compose new objectives and constraints
+without writing every derivative by hand.
+
+## The TopOpt.jl solver interface
+
+A TopOpt.jl problem object describes the mesh, material, boundary conditions,
+loads, and metadata. The factory
+
+```julia
+solver = FEASolver(DirectSolver, problem; xmin=0.001,
+                   penalty=PowerPenaltyFun(3.0))
+```
+
+constructs a `GenericFEASolver{T,Physics,Solver}`. The two type parameters
+after the scalar type encode two independent dispatch axes:
+
+- **Physics:** `LinearElasticity` (structural mechanics with `dim` degrees of
+  freedom per node) or `HeatTransfer` (heat conduction with one degree of
+  freedom per node). `physics_type(problem)` infers the correct physics tag from
+  the problem type.
+- **Linear solver:** `DirectSolver`, `CGAssemblySolver`, or
+  `CGMatrixFreeSolver`.
+
+The two-axis dispatch means that adding a new physics model or a new linear
+solver does not require duplicating the whole solver. A new physics type
+implements its element matrices, assembly, and load types; a new solver type
+implements `solve_system!`. The generic solver stores:
+
+- `problem`, `globalinfo` (assembled matrix, factor, vectors), and
+  `elementinfo` (element matrices, cell values, cell DOFs, volumes);
+- `u`, `lhs`, and `rhs` for solution and right-hand-side workspaces;
+- `vars`, `penalty`, `prev_penalty`, and `xmin` for the design and material
+  interpolation;
+- solver-specific fields for CG iteration limits, tolerances, preconditioners,
+  convergence criteria, and the matrix-free element cache.
+
+Calling the solver evaluates the forward solve and stores the displacement in
+`solver.u`. The solver fields `K_assembled`, `K_assembled_vars`, and related
+snapshots record what design produced the current matrix. Adjoint pullbacks use
+those snapshots to restore the forward operator before solving an adjoint
+system, so a gradient remains correct even if another forward evaluation has
+changed `solver.vars` in the meantime. This is a fail-fast design: restoring a
+mismatched design or penalty state raises an error rather than silently solving
+with the wrong matrix.
+
+For one-shot evaluation of a final or rounded design, `simulate(problem,
+topology; round=true, hard=true, xmin=0.001, safe=true)` builds a direct
+solver, optionally rounds the topology to 0/1, solves the forward problem, and
+returns a `LinearElasticityResult` with fields `comp` and `u`. Because the
+default `round=true` and `hard=true` create a binary topology with a zero
+stiffness floor on void elements, the rounded design must still have a valid
+support/load path; otherwise the factorization can be singular. Use
+`simulate` to recompute the compliance of a cleaned binary or thresholded
+design, and use the full solver/objective functions when a differentiable
+gradient is needed.
+
+The `PseudoDensities{I,P,F}` wrapper carries compile-time flags for
+interpolation, penalization, and filtering. Functions such as
+`ComplianceFun`, `VolumeFun`, `ThermalComplianceFun`, and `StressPNormFun`
+operate on `PseudoDensities` and preserve the flag discipline. The wrapper is
+discussed further in [Sensitivities](04-sensitivities.qmd).
+
+### Problems and metadata
+
+A continuum problem provides:
+
+- a Ferrite grid or rectilinear grid and a `DofHandler`;
+- a `ConstraintHandler` with supports and possible inhomogeneous values;
+- material constants and the plane-stress/plane-strain flag;
+- load data: concentrated nodal loads, pressure facesets, and body loads;
+- optional `domain_mask` for excluded cells;
+- `Metadata` with cell-node, cell-DOF, and node mapping tables.
+
+The canonical constructor is `ElasticityProblem(grid, E, ν; supports, loads,
+planestress, domain_mask)`. Convenience constructors in TopOpt.jl include
+`PointLoadCantilever`, `HalfMBB`, `LBeam`, and `TieBeam`. The
+[continuum problems tutorial](../tutorials/problems_continuum.html) shows both
+the canonical and benchmark interfaces. Heat-conduction problems use
+`HeatConductionProblem` and the `HeatTransferTopOptProblem` abstract type;
+truss problems use `TrussProblem` and `TrussGrid`. Imported Abaqus meshes use
+`InpStiffness`, which builds the same grid, constraint-handler, and metadata
+structures from an `.inp` file.
+
+## Heat conduction and trusses in the same framework
+
+Steady heat conduction with conductivity $k$ and volumetric heat source $q$
+satisfies
+
+$$
+-\nabla\cdot(k\nabla T)=q .
+$$
+
+With a temperature $T$ analogousto displacement, conductivity $k$ analogous to
+elastic stiffness, heat flux analogous to traction, and heat source analogous
+to body force, the weak form is
+
+$$
+\int_\Omega k\,\nabla v\cdot\nabla T\,dx
+= \int_\Omega qv\,dx
++ \int_{\Gamma_N} q_N v\,ds .
+$$
+
+The finite-element matrix is
+
+$$
+K_e^{\mathrm{thermal}}
+= \int_{\Omega_e} k(\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx,
+$$
+
+with one scalar degree of freedom per node. TopOpt.jl reuses the same
+`GenericFEASolver` with the `HeatTransfer` physics tag, the same global
+assembly and linear-solver machinery, and the same adjoint pattern. The
+thermal chapter develops the temperature, thermal-compliance, and
+Dirichlet-lift details; the point here is that the FEA architecture is shared
+rather than duplicated.
+
+A truss element is a one-dimensional bar with two nodes. Its axial stiffness
+is $EA/L$. In the global coordinate system, the local-to-global rotation
+matrix transforms the local axial displacement difference into the vector of
+nodal displacements. The resulting $2d\times 2d$ element matrix has rank one
+along the bar direction and is assembled with the same global DOF map as a
+continuum element. Because the bar carries only axial force, the truss
+element matrix and its stress are simpler than the continuum element, but the
+assembly, boundary conditions, solver, and compliance objective are the same.
+The truss chapter derives the element matrix, local axes, and axial stress in
+detail.
+
+## Geometric stiffness and buckling
+
+Linear elasticity alone cannot distinguish a compressed slender member from a
+stretched one. A linearized buckling analysis adds a **geometric stiffness**
+matrix $K_\sigma$ assembled from the internal stress state. For a load scaled
+by $c$, the tangent stiffness is
+
+$$
+K(\rho)+cK_\sigma(u(\rho),\rho).
+$$
+
+The structure is stable at load level $c$ when this matrix is positive
+semidefinite on the free degrees of freedom. For a truss bar, the geometric
+stiffness is proportional to the axial force and to the transverse geometric
+projection; for a continuum element it is assembled from the stress tensor and
+shape-function gradients. TopOpt.jl provides `TrussElementKσFun` and
+`ContinuumElementKσFun` with reverse-mode rules, plus
+`apply_boundary_with_zerodiag!` and `apply_boundary_with_meandiag!` for the
+matrix conditioning described above. The full stability formulation is in
+[Buckling Constraints](08-buckling.qmd).
+
+## Verifying an FEA implementation
+
+Before an optimizer is trusted, the FEA layer should pass basic checks. These
+checks also help diagnose a broken derivative or a badly conditioned problem.
+
+1. **Patch test.** Apply a constant strain field to a patch of elements. A
+   conforming element should reproduce the exact linear displacement field
+   under the corresponding boundary conditions. This tests shape functions,
+   quadrature, constitutive matrices, and assembly. A manufactured-solution
+   test is the quantitative version of this idea: choose a smooth exact field
+   $u^\ast$, compute the corresponding body force and boundary data
+   analytically, solve on a sequence of meshes, and measure the error in the
+   $L^2$ and $H^1$ norms [@dealIITutorials, step-7]. The error should decrease
+   at the expected rate as the mesh is refined. Use a quadrature rule for the
+   error norm that is accurate enough and not specially tuned to
+   superconvergent points.
+2. **Rigid-body modes.** With insufficient supports, the stiffness matrix has
+   zero-energy modes corresponding to translations and rotations. With proper
+   supports, the factor should be positive definite. A singular or nearly
+   singular matrix indicates missing supports, disconnected material, or a
+   density floor that is too small.
+3. **Equilibrium residual.** After solving, check $\|Ku-f\|$ on the free
+   degrees of freedom. For an iterative solver, compare the residual with the
+   requested relative tolerance and with the energy criterion. For the
+   matrix-free solver, check that it agrees with the direct solver on the same
+   design.
+4. **Energy positivity.** For a stable elastic problem, $c=f^{\mathsf T}u$ is
+   nonnegative and equals $\sum_e \rho_e u_e^{\mathsf T}K_e^0u_e$. A
+   negative or wildly different value indicates a sign error, a wrong module
+   of the load vector, or a boundary-condition mistake.
+5. **Mesh convergence and mesh independence of the design.** Refine the mesh
+   while keeping the physical geometry, loads, and boundary conditions fixed.
+   Stresses at a point load or a sharp re-entrant corner are singular and do
+   not converge pointwise; integrated quantities such as compliance and
+   strain energy should converge. In topology optimization, also check that
+   the optimized design does not develop finer and finer features as the mesh
+   is refined; the filter radius must scale with the physical mesh size. The
+   deal.II tutorials discuss this sequence of refined meshes and cost–accuracy
+   comparisons in step-5 and step-7 [@dealIITutorials].
+6. **Derivative consistency.** Compare a reverse-mode gradient with central
+   finite differences of the corresponding objective at a smooth design
+   point. Test with a filter and projection in the chain, not only with the
+   bare objective, and test both homogeneous and inhomogeneous Dirichlet
+   conditions where the objective supports them. For nonlinear or coupled
+   formulations, deal.II's step-72 shows the alternative of differentiating
+   the discrete residual or the energy functional directly with AD rather
+   than hand-linearizing every term [@dealIITutorials].
+7. **Solver agreement.** On a small problem, check that
+   `DirectSolver`, `CGAssemblySolver`, and `CGMatrixFreeSolver` agree to the
+   requested tolerance. The iterative solvers should reduce the residual and
+   the direct solver should report a successful factorization.
+
+TopOpt.jl's test suite uses these checks at the element, function, and
+end-to-end levels. The [Reading a Result](14-reading.qmd) chapter adds
+optimization-level checks on top of the FEA checks.
+
+## Implementation map in TopOpt.jl
+
+- `src/TopOptProblems/`: grid, problem, DOF/metadata, element-matrix, load,
+  and assembly types; `ElasticityProblem` and benchmark constructors;
+  `MultiLoad`; buckling assembly; IO/INP parsing and VTK export.
+- `src/FEA/solvers_api.jl`: `AbstractPhysics`, `LinearElasticity`,
+  `HeatTransfer`, the three linear-solver tag types, `GenericFEASolver`, the
+  `FEASolver` factory, forward solve, adjoint state snapshots, and matrix-free
+  element cache.
+- `src/FEA/matrix_free_operator.jl` and `matrix_free_apply_bcs.jl`: matrix-free
+  element application and boundary handling.
+- `src/FEA/convergence_criteria.jl`: residual and energy convergence tests.
+- `src/Functions/assemble_K.jl`, `element_k.jl`, `element_ksigma.jl`: assembly
+  and element operators with reverse rules.
+- `src/Functions/compliance.jl`, `compute_element_energy.jl`,
+  `displacement.jl`, `thermal_compliance.jl`, `temperature.jl`: response
+  functions built on the solver.
+- `src/TopOptProblems/buckling.jl`: geometric stiffness and buckling
+  assembly.
+- `test/`: element, assembly, solver, deriviative, thermal, truss, and
+  matrix-free regression tests.
+
+## Further reading
+
+- @Bathe1996: finite-element procedures, plane stress and plane strain, and
+  linearized buckling.
+- @CookMalkusPlesha1989: element stiffness formulation and stability/vibration
+  analysis.
+- @Hughes2000 and @ZienkiewiczTaylorZhu2005: finite-element foundations and
+  isoparametric formulation.
+- @dealIITutorials and @Arndt2021: a complementary, program-oriented
+  presentation of mesh handling, degrees of freedom and sparsity, weak-form
+  assembly, boundary conditions, preconditioned CG, manufactured solutions,
+  elasticity, AD of residuals, matrix-free methods, multigrid, and a SAND
+  topology-optimization program (step-79).
+- @Bangerth2007: the design of a general-purpose finite-element library.
+- @GolubVanLoan1996, @Davis2006, @Saad2003: matrix computations, sparse direct
+  methods, and iterative linear solvers.
+- @Tarek2021thesis: a detailed derivation of linear elasticity, basis
+  functions, quadrature, assembly, boundary conditions, and the linear-system
+  background used in topology optimization.
+- @BendsoeSigmund2003 and @ChristensenKlarbring2008: FEA in the context of
+  structural topology optimization.
+- @Sigmund2001: a compact compliance FEA and optimization implementation.
+
+::: {.callout-tip}
+## Key points
+- The weak form of linear elasticity is discretized with shape functions
+  $u_h=\sum_i N_i d_i$, giving $K(\rho)=\sum_e \rho_eK_e^0$ and $Ku=f$.
+- Element stiffness is
+  $K_e^0=\int_{\Omega_e}B_e^{\mathsf T}C_0B_e\,dx$, evaluated by quadrature
+  through the isoparametric Jacobian.
+- Dirichlet conditions require consistent elimination or diagonal replacement;
+  `apply_boundary_with_zerodiag!` and `apply_boundary_with_meandiag!` are the
+  two matrix-conditioning conventions used by TopOpt.jl.
+- Direct sparse Cholesky is robust and reusable; CG and matrix-free CG trade
+  factorization memory for iterations and need preconditioning.
+- The same solver framework covers linear elasticity, heat conduction, and
+  trusses through physics and linear-solver dispatch.
+:::

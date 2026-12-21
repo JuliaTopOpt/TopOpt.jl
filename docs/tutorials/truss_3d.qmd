@@ -3,7 +3,7 @@ title: "3D Truss Topology Optimization"
 toc: true
 ---
 
-> **Theory:** Chapter 12, [Truss Optimization](../book/10-truss.html), explains the method behind this tutorial.
+> **Theory:** Chapter 13, [Truss Optimization](../book/10-truss.html), explains the method behind this tutorial.
 
 ## Description
 

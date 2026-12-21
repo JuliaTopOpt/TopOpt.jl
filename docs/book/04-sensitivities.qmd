@@ -2,195 +2,752 @@
 title: "Sensitivities"
 ---
 
-Gradient-based optimizers need the derivative of the objective with respect to every design variable. For a mesh with $n$ elements, a naive finite difference costs $n$ finite element solves per iteration, which is unaffordable. This chapter derives the finite-element compliance and volume sensitivities and shows why one linear solve gives the gradient for all elements through the *adjoint* method. The stress sensitivity is derived in [Stress Constraints](07-stress.qmd); the level-set-specific sensitivity maps are derived in [The Level-Set Method](12-levelset.qmd).
+Gradient-based optimizers need the derivative of the objective and every
+constraint with respect to every design variable. For a mesh with $n$
+elements, a naive finite-difference calculation costs $n$ finite-element
+solves per iteration, which is unaffordable. This chapter derives the adjoint
+method for the finite-element building blocks in TopOpt.jl, including
+compliance with design-dependent loads, thermal compliance, displacement,
+volume, stress, buckling, and multi-load responses. It then explains how the
+chain rule through filters and projections and the package's semi-automatic
+differentiation architecture produce gradients with respect to the raw design
+variables.
 
-## Finite-element model
+The finite-element model and the meaning of the element matrices are
+developed in [Finite-Element Analysis and Linear Solvers](fea.qmd). The
+stress and buckling chapters derive their particular response functions in
+[Stress Constraints](07-stress.qmd) and [Buckling Constraints](08-buckling.qmd).
+The level-set-specific shape derivative is derived in
+[The Level-Set Method](12-levelset.qmd).
 
-The weak form of linear elasticity is: find $u \in \mathcal{V}_0$ such that
+## Two sensitivity routes from one adjoint
+
+TopOpt.jl's two design paradigms lead to two-looking sensitivity formulas that
+share the same adjoint finite-element solve.
+
+### Element-density (or area-fraction) derivatives
+
+For a density representation (or an ersatz area-fraction field on a fixed
+mesh), the design variables are element values $\rho_e$ or $\alpha_e$. The
+response $J(\rho,u)$ has the total derivative
 
 $$
-a_\rho(u,v) = l(v) \quad \forall v \in \mathcal{V}_0,
+\frac{dJ}{d\rho_e}
+= \frac{\partial J}{\partial\rho_e}
+  + \lambda^{\mathsf T}\left(
+      \frac{\partial f}{\partial\rho_e}
+      - \frac{\partial K}{\partial\rho_e}u
+    \right),
+\qquad
+K\lambda=\frac{\partial J}{\partial u}.
+$$
+
+For a level-set geometry discretized on a fixed mesh with area fractions
+$\alpha_e$, the same formula applies with $\alpha_e$ in place of $\rho_e$.
+For compliance with a fixed load and linear ersatz stiffness, it reduces to
+
+$$
+\frac{\partial J}{\partial\alpha_e}
+= -u_e^{\mathsf T}K_e^0u_e,
+$$
+
+which is the element strain-energy term used by both the density-based
+compliance function and the level-set boundary drivers. The difference is
+what the design variable represents and how the area fractions respond to a
+design change.
+
+### Boundary shape derivatives
+
+In the sharp boundary-evolution level-set method, the design change is a
+normal movement $V_n(x)$ of the material boundary $\Gamma$. A shape
+functional $J(\Omega)$ has a shape derivative in the Hadamard form
+
+$$
+J'(\Omega;V_n)
+= \int_\Gamma g_\Gamma(x)\,V_n(x)\,ds
+$$
+
+for a suitable scalar density $g_\Gamma$ determined by the adjoint state and
+the jump of the Lagrangian density across the interface. The sign convention
+is that $V_n>0$ moves the boundary outward, adding material. For compliance
+with a design-independent load and homogeneous Dirichlet supports, the shape
+gradient on a traction-free boundary is
+
+$$
+g_\Gamma(x) = -\bigl(\sigma(u):\varepsilon(u)\bigr)\big|_\Gamma,
+$$
+
+so adding material where the strain-energy density is high decreases
+compliance. This is the continuum boundary analogue of the element-density
+sensitivity $-u_e^{\mathsf T}K_e^0u_e$: both say that material is valuable
+where it carries strain energy. The volume shape derivative is the same
+integral with $g_\Gamma=1$:
+
+$$
+V'(\Omega;V_n)=\int_\Gamma V_n\,ds .
+$$
+
+The level-set boundary drivers obtain a boundary velocity from these shape
+derivatives, either by fitting Gauss-point sensitivity fields to the boundary
+(the OpenLSTO weighted least-squares variant) or by mapping exact
+element-density sensitivities through local perturbations of the level-set
+field (the ParaLeSTO discrete-adjoint variant). The full derivation, the
+Hadamard/jump formulas, the stress shape derivative, the two boundary velocity
+subproblems, and the Hamilton–Jacobi update are in
+[The Level-Set Method](12-levelset.qmd).
+
+### The differentiable nodal level-set map
+
+The nodal parameterization `SignedDistanceDensityMap` replaces an infinite-
+dimensional boundary by a finite vector of nodal values $\phi_a$. Its area
+fractions are
+
+$$
+\alpha_e(\phi)
+= \sum_q w_q H_b\bigl(\phi_h(x_q)\bigr),
+\qquad
+H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right).
+$$
+
+The chain rule gives
+
+$$
+\frac{dJ}{d\phi_a}
+= \sum_e \frac{dJ}{d\alpha_e}
+       \frac{\partial\alpha_e}{\partial\phi_a}
+= \sum_e g_{\alpha,e}
+       \sum_q w_q H_b'(\phi_h(x_q))\,N_{q,a},
+$$
+
+where $N_{q,a}$ is the nodal shape function of the level-set grid at
+quadrature point $q$. In matrix form this is $A^{\mathsf T}g_\alpha$, with
+$(A)_{e,a}=\partial\alpha_e/\partial\phi_a$. The `SignedDistanceDensityMap`
+and `LevelSetAreaFractionsFun` reverse rules implement exactly this pullback,
+including the domain mask (masked cells zero their contribution). As the
+bandwidth $b\to0$, $H_b'\to\delta$ and the nodal chain rule approaches the
+sharp boundary shape derivative $\int_\Gamma g_\Gamma V_n\,ds$. For finite
+$b$, the map is differentiable at topology events and can be optimized with
+MMA or another gradient-based solver. The shape derivative and the nodal map
+are therefore two discretizations of the same geometric sensitivity, and
+both use the same adjoint field $\lambda$ from the finite-element solve.
+
+### Density filters versus level-set regularization
+
+In the density case, the derivative with respect to a raw design variable is
+obtained by applying the transpose of the filter operator and the derivative
+of the projection (Chapter 5). In the sharp level-set case, there is no
+element-density filter in the forward model; the regularization is the
+signed-distance/velocity/reinitialization machinery and the boundary-velocity
+update. In the nodal level-set case, the bandwidth $b$ is part of the forward
+map $\alpha(\phi)$ and appears in the chain rule through $H_b'$; it is not a
+density filter applied after the fact. Keeping these meanings separate is
+essential when comparing sensitivities or reusing a density-based function in a
+new representation.
+
+## The general adjoint formula
+
+Write the discrete physics as a residual equation
+
+$$
+R(\rho,u) = K(\rho)u - f(\rho) = 0,
+$$
+
+where $\rho$ is the vector of physical densities, $u$ is the displacement
+vector, $K(\rho)$ is the assembled stiffness matrix, and $f(\rho)$ is the load
+vector. The load may depend on the design if there are penalized body forces,
+design-dependent pressures, or another design-dependent source. Most external
+loads are independent of $\rho$.
+
+A scalar response $J(\rho,u)$ depends on the design both explicitly and through
+the equilibrium displacement. Its total derivative with respect to a
+parameter $\rho_e$ is
+
+$$
+\frac{dJ}{d\rho_e}
+= \frac{\partial J}{\partial \rho_e}
+  + \left(\frac{\partial J}{\partial u}\right)^{\mathsf T}
+    \frac{du}{d\rho_e}.
+$$
+
+Differentiating the residual gives
+
+$$
+K\frac{du}{d\rho_e} + \frac{\partial K}{\partial\rho_e}u
+ - \frac{\partial f}{\partial\rho_e} = 0,
+$$
+
+so
+
+$$
+\frac{du}{d\rho_e}
+= K^{-1}\left(\frac{\partial f}{\partial\rho_e}
+ - \frac{\partial K}{\partial\rho_e}u\right).
+$$
+
+If one introduced the adjoint vector $\lambda$ solving
+
+$$
+K\lambda = g_J,
+\qquad
+g_J := \frac{\partial J}{\partial u},
+$$
+
+then, using the symmetry of $K$,
+
+$$
+\begin{aligned}
+\left(\frac{\partial J}{\partial u}\right)^{\mathsf T}\frac{du}{d\rho_e}
+&= \lambda^{\mathsf T}K\frac{du}{d\rho_e} \\
+&= \lambda^{\mathsf T}
+   \left(\frac{\partial f}{\partial\rho_e}
+         - \frac{\partial K}{\partial\rho_e}u\right).
+\end{aligned}
+$$
+
+The general sensitivity formula is therefore
+
+$$
+\boxed{
+\frac{dJ}{d\rho_e}
+= \frac{\partial J}{\partial \rho_e}
+  + \lambda^{\mathsf T}
+    \left(\frac{\partial f}{\partial\rho_e}
+          - \frac{\partial K}{\partial\rho_e}u\right),
+\qquad
+K\lambda = \frac{\partial J}{\partial u}.
+}
+$$
+
+The first term is the **explicit** derivative, holding $u$ fixed. The second
+term is the **implicit** or **adjoint** contribution; it accounts for the fact
+that changing the design changes the equilibrium displacement. The cost is one
+forward solve for $u$ and one adjoint solve for $\lambda$. The linear operator
+in both solves is the same $K$, so a direct solver can reuse its factorization
+and an iterative solver can reuse its preconditioner. The adjoint system is
+solved once, no matter how many design variables there are, and then the
+element contributions give the derivative with respect to every element.
+
+For a nested formulation, $\lambda$ is a function of the same design and must
+be evaluated at the current forward state. Because a change in the design can
+change $K$, the forward and adjoint states must correspond to the same
+density vector and the same penalty state. TopOpt.jl snapshots the solver
+state during the forward pass and restores it before an adjoint solve; a
+mismatch raises an error rather than silently using the wrong matrix. This is
+explained further under automatic differentiation below.
+
+If there are several response constraints $J_i$, each has its own right-hand
+side $g_{J_i}$ and its own adjoint solve. For a direct factorization, all
+right-hand sides can be solved with the same factor; for an iterative solver,
+each requires a new iteration. This is one reason why vectorized per-scenario
+functions and block pullbacks are useful in multi-load problems.
+
+### Special case: compliance with a design-independent load
+
+For compliance with a fixed load,
+
+$$
+J(\rho,u) = f^{\mathsf T}u,
+\qquad
+\frac{\partial J}{\partial u} = f,
+\qquad
+\frac{\partial J}{\partial\rho}=0 .
+$$
+
+The adjoint equation is $K\lambda=f$, so $\lambda=u$: the adjoint vector is
+simply the displacement. The formula becomes
+
+$$
+\frac{dJ}{d\rho_e}
+= u^{\mathsf T}\left(-\frac{\partial K}{\partial\rho_e}u\right)
+= -u^{\mathsf T}\frac{\partial K}{\partial\rho_e}u .
+$$
+
+For $K(\rho)=\sum_e g(\rho_e)K_e^0$ with $g(\rho)=x_{\min}+(1-x_{\min})\rho^p$,
+
+$$
+\frac{\partial K}{\partial\rho_e}
+= g'(\rho_e)K_e^0,
+\qquad
+g'(\rho_e)=p(1-x_{\min})\rho_e^{p-1},
+$$
+
+so
+
+$$
+\boxed{
+\frac{\partial c}{\partial \rho_e}
+= -g'(\rho_e)\,
+  u_e^{\mathsf T}K_e^0u_e
+= -p(1-x_{\min})\rho_e^{p-1}\,
+  \bigl(u_e^{\mathsf T}K_e^0u_e\bigr).
+}
+$$
+
+The element expression equals
+
+$$
+\frac{\partial c}{\partial \rho_e}
+= -g'(\rho_e)\int_{D_e}\varepsilon(u):C_0:\varepsilon(u)\,dx,
+$$
+
+the strain-energy integral weighted by the derivative of the interpolation.
+The sign is negative: adding material to an element with positive strain
+energy lowers compliance. The optimizer adds material where the energy is
+high and removes it where the energy is low.
+
+### Compliance with a design-dependent load
+
+When the load itself depends on the design, the explicit derivative is
+nonzero. A common case is a penalized body force $f_e(\rho_e)=\rho_e f_e^0$.
+The compliance is still $c=f(\rho)^{\mathsf T}u$, so
+
+$$
+\frac{\partial c}{\partial \rho_e}\Big|_u
+= \left(\frac{\partial f}{\partial \rho_e}\right)^{\mathsf T}u
+= g'(\rho_e)f_e^{\mathsf T}u_e
+$$
+
+for the penalized element load, and the adjoint contribution contains
+$\lambda^{\mathsf T}\partial f/\partial\rho_e$ with $\lambda=u$. Combining
+the explicit and implicit load terms gives the factor of two:
+
+$$
+\frac{\partial c}{\partial \rho_e}
+= g'(\rho_e)\left(
+    2f_e^{\mathsf T}u_e
+    - u_e^{\mathsf T}K_e^0u_e
+  \right).
+$$
+
+The first term comes from the explicit dependence of the compliance on the
+load (and the matching adjoint load term); the second is the usual stiffness
+term. When $f_e=0$, the formula reduces to the fixed-load result. `ComplianceFun`
+detects whether element body loads are nonzero and includes this term;
+mistakenly treating a body-load problem as a fixed-load problem omits half of
+the load derivative. External surface tractions and point loads are
+independent of the material density and do not produce this term.
+
+The same derivation applies to a thermal problem with a design-dependent heat
+source; a fixed heat flux is design-independent, but a volumetric source that
+is tied to the density is not.
+
+### Displacement and temperature responses
+
+A displacement response $J(\rho,u)=w^{\mathsf T}u$ for a fixed vector $w$ has
+$g_J=w$ and no explicit design derivative. The adjoint solves
+
+$$
+K\lambda=w,
+$$
+
+and the design derivative is
+
+$$
+\frac{dJ}{d\rho_e}
+= \lambda^{\mathsf T}\left(
+    \frac{\partial f}{\partial\rho_e}
+    - \frac{\partial K}{\partial\rho_e}u
+  \right).
+$$
+
+For the vector-valued `DisplacementFun`, the reverse rule receives a cotangent
+$\bar u$ from the downstream objective and solves the adjoint system with
+that cotangent as the right-hand side. The pullback returns one scalar
+cotangent per element,
+
+$$
+\bar\rho_e
+= g'(\rho_e)\left(
+    \sum_a \bar u_a^{\mathsf T}f_e^{a}
+    - \lambda_e^{\mathsf T}K_e^0u_e
+  \right),
+$$
+
+where $\lambda$ solves $K\lambda=\bar u$ and the first sum collects any
+penalized element loads. The full element stiffness matrix is used in the
+bilinear form, including entries associated with prescribed displacements,
+so an inhomogeneous Dirichlet lift contributes correctly when present. The
+same structure applies to `TemperatureFun` for heat conduction, with the
+conductivity matrix in place of the elasticity stiffness and the temperature
+in place of the displacement.
+
+## Finite-element compliance and volume derivatives
+
+This section expands the basic compliance formula in the notation of the
+finite-element model.
+
+### Weak form and discrete model
+
+The weak form of linear elasticity is: find $u\in\mathcal V$ such that
+
+$$
+a_\rho(u,v)=\ell(v)
+\qquad\text{for all }v\in\mathcal V,
 $$
 
 where
 
 $$
-a_\rho(u,v) = \int_D \rho(x)\,\varepsilon(v) : C_0 : \varepsilon(u)\,dx,
+a_\rho(u,v)
+= \int_D \varepsilon(v):C(\rho(x)):\varepsilon(u)\,dx,
 \qquad
-l(v) = \int_D b\cdot v\,dx + \int_{\partial_N D} t\cdot v\,ds ,
+\ell(v)
+= \int_D b\cdot v\,dx
++ \int_{\partial_N D}t\cdot v\,ds .
 $$
 
-and $\varepsilon(u)=\tfrac12(\nabla u+\nabla u^\top)$, $\sigma=C_0:\varepsilon(u)$.
-For 2D plane stress, the Voigt constitutive matrix is
+For isotropic linear elasticity with SIMP interpolation,
 
 $$
-C_{\mathrm{ps}} =
-\frac{E}{1-\nu^2}
-\begin{pmatrix}
-1 & \nu & 0\\
-\nu & 1 & 0\\
-0 & 0 & \frac{1-\nu}{2}
-\end{pmatrix}.
+C(\rho)=C_0\bigl(x_{\min}+(1-x_{\min})\rho^p\bigr),
 $$
 
-For plane strain, $\lambda=E\nu/((1+\nu)(1-2\nu))$ and $\mu=E/(2(1+\nu))$
-give the normal-block entries $\lambda+2\mu$ and $\mu$ for shear; the 3D
-isotropic tensor uses the same Lamé constants with six strain and stress
-components.
+or, in the discrete element view,
 
-On element $e$, the strain-displacement matrix $B_e$ satisfies
+$$
+K(\rho)=\sum_e g(\rho_e)K_e^0.
+$$
+
+For element $e$, the strain-displacement matrix satisfies
 $\varepsilon(u_h)=B_eu_e$, and the solid element stiffness is
 
 $$
-K_e^0 = \int_{D_e} B_e(x)^\top C_0 B_e(x)\,dx .
+K_e^0=\int_{D_e}B_e(x)^{\mathsf T}C_0B_e(x)\,dx .
 $$
 
-The interpolated stiffness factor is
-
-$$
-g(\rho) = x_{\min} + (1-x_{\min})\rho^p ,
-$$
-
-so the global stiffness matrix is
-
-$$
-K(\rho) = \sum_e g(\rho_e)\,K_e^0 ,
-$$
-
-where $K_e^0$ is the full-solid element stiffness (it already contains $E_0$).
 The discrete equilibrium is $K(\rho)u=f$. In TopOpt.jl this corresponds to
 `PowerPenaltyFun(p)` with the default `xmin=0.001`; a solver built without a
 penalty argument uses `PowerPenaltyFun(1)`, the linear interpolation. The
 interpolation ordering is controlled by `PENALTY_BEFORE_INTERPOLATION`, whose
 default applies the penalty before the $x_{\min}$ interpolation as written
-above.
+above. The derivative $g'(\rho)$ changes if the preference is switched; both
+the stiffness and the sensitivity use the same `get_ρ_dρ` helper, so the
+gradient remains consistent with the forward assembly.
 
-For design-independent external loads, $f$ is fixed. Penalized body forces,
-when present, also depend on $\rho_e$; that case adds the load-dependence term
-described below.
+### Volume sensitivity
 
-## The derivative of compliance
-
-Start from the compliance $c = f^{\mathsf T}u$ with $K(\rho)u = f$. For a
-design-independent load vector $f$, differentiate both sides with respect to a
-density $\rho_e$:
+For element volumes $v_e$, the absolute material volume and volume fraction are
 
 $$
-\begin{aligned}
-\frac{\partial c}{\partial \rho_e} &= f^{\mathsf T}\frac{\partial u}{\partial \rho_e}, \\
-K\,\frac{\partial u}{\partial \rho_e} &= -\,\frac{\partial K}{\partial \rho_e}\,u .
-\end{aligned}
-$$
-
-The second line is the derivative of the equilibrium. Introduce the adjoint
-vector $\lambda$ solving $K\lambda = f$. Because $K$ is symmetric and $f = Ku$,
-$\lambda = u$. Then
-
-$$
-f^{\mathsf T}\frac{\partial u}{\partial \rho_e}
-  = \lambda^{\mathsf T}K\,\frac{\partial u}{\partial \rho_e}
-  = -\,\lambda^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u
-  = -\,u^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u .
-$$
-
-Since $\partial K/\partial\rho_e = g'(\rho_e)K_e^0$,
-
-$$
-\boxed{
-\frac{\partial c}{\partial \rho_e}
-  = -\,g'(\rho_e)\,u_e^{\mathsf T}K_e^0u_e
-  = -\,p(1-x_{\min})\rho_e^{p-1}\,u_e^{\mathsf T}K_e^0u_e ,
-}
-$$
-
-where $u_e$ is the element displacement vector. The element expression equals
-the strain-energy integral
-
-$$
-\frac{\partial c}{\partial \rho_e}
-= -g'(\rho_e)\int_{D_e}\varepsilon(u):C_0:\varepsilon(u)\,dx,
+V(\rho)=\sum_e v_e\rho_e,
 \qquad
-g'(\rho_e) = p(1-x_{\min})\rho_e^{p-1}.
-$$
-
-For a pointwise density field $\rho(x)$, the continuous sensitivity density is
-$-\varepsilon(u):C_0:\varepsilon(u)$ at fixed displacement, and the discrete
-element derivative follows by integrating with $g'(\rho_e)$.
-
-When penalized element body forces $f_e$ are present, the load also depends on
-the design, and the kernel adds $2\,g'(\rho_e)\,f_e^{\mathsf T}u_e$. The
-general formula becomes
-
-$$
-\frac{\partial c}{\partial \rho_e}
-= g'(\rho_e)\left(2f_e^{\mathsf T}u_e - u_e^{\mathsf T}K_e^0u_e\right),
-$$
-
-which reduces to the expression above when $f_e=0$. `ComplianceFun` detects
-body-force loads and includes this term.
-
-The derivation never needs $\partial u/\partial\rho_e$ itself. The implicit
-dependence of $u$ on the design is absorbed by the equilibrium, and because
-$\lambda = u$, the gradient for all elements follows from the one displacement
-field already computed for the objective. A response constraint whose value
-depends on $u$ through a different functional has a different adjoint vector
-and requires one extra linear solve; explicit constraints such as volume need
-none.
-
-## Volume sensitivity
-
-For element volumes $v_e$, the material volume and volume fraction are
-
-$$
-V(\rho) = \sum_e v_e\rho_e,
+V_f(\rho)=\frac{V(\rho)}{V_{\mathrm{active}}},
 \qquad
-V_f(\rho) = \frac{V(\rho)}{V_{\mathrm{active}}},
+V_{\mathrm{active}}=\sum_{e\in\mathcal A}v_e ,
+$$
+
+where $\mathcal A$ is the active element set when a domain mask is present.
+The derivatives with respect to physical densities are
+
+$$
+\frac{\partial V}{\partial\rho_e}=v_e,
 \qquad
-V_{\mathrm{active}} = \sum_{e\in\mathcal{A}} v_e ,
+\frac{\partial V_f}{\partial\rho_e}
+= \frac{v_e\,\mathbf 1_{e\in\mathcal A}}{V_{\mathrm{active}}}.
 $$
 
-where $\mathcal{A}$ is the active element set when a domain mask is present.
-Therefore
-
-$$
-\frac{\partial V}{\partial \rho_e} = v_e,
-\qquad
-\frac{\partial V_f}{\partial \rho_e}
-= \frac{v_e\,\mathbf{1}_{e\in\mathcal{A}}}{V_{\mathrm{active}}}.
-$$
-
-With a mask, excluded cells have $\rho_e=0$ and are omitted from both the
-volume and the denominator. The boundary-evolution form of the volume
-sensitivity, $dV/dt=\int_\Gamma V_n\,ds$, is derived in
+With a mask, excluded cells have $\rho_e=0$, are omitted from both numerator
+and denominator, and receive zero gradient. `VolumeFun(solver)` returns the
+volume fraction by default and uses `fraction=false` for the absolute volume.
+The boundary-evolution form of the volume sensitivity,
+$dV/dt=\int_\Gamma V_n\,ds$, is derived in
 [The Level-Set Method](12-levelset.qmd).
 
-## Interpretation of the formula
+### Explicit volume and filter chain
 
-- **The sign is negative.** An element with strain energy
-  $u_e^{\mathsf T}K_e^{0}u_e > 0$ lowers the compliance when it gains material.
-  The optimizer adds material where the energy is high.
-- **The cost is one pass.** The displacement $u$ is already computed for the
-  objective. The derivatives for all elements follow from $u$ and the element
-  matrices, which is about as expensive as one matrix-vector product.
-- **The gradient is cheap, so the optimizer can use many variables.** This is
-  why gradient methods work on meshes with tens of thousands of elements.
+When a density filter or projection is present, the physical density is a
+function of the raw design $x$, and the volume derivative with respect to $x$
+is the chain rule:
+
+$$
+\frac{\partial V_f}{\partial x_i}
+= \sum_e \frac{\partial V_f}{\partial \rho_e}
+       \frac{\partial \rho_e}{\partial x_i}.
+$$
+
+For a density filter, $\partial\rho_e/\partial x_i=P_{ei}$ and the adjoint
+action is $P^{\mathsf T}\nabla_\rho V_f$. For a projection
+$\rho=\Pi(\tilde\rho)$, the derivative includes $\Pi'(\tilde\rho_e)$. For the
+composition `filter` followed by `projection`, the reverse rule applies
+$\Pi'$ and then $P^{\mathsf T}$ in the reverse order. Every objective and
+constraint should use the same composition, so the chain-rule path of the
+volume matches the physical field used by the stiffness.
 
 ## Through the filter and projection
 
-When a filter or projection sits between the design and the physics, the chain
-rule applies: the sensitivity with respect to the raw design is the sensitivity
-with respect to the physical density multiplied by the derivative of the filter
-and projection. TopOpt.jl supplies explicit pullbacks for `DensityFilterFun`
-and `SensFilterFun`; the scalar `HeavisideProjectionFun` and
-`SigmoidProjectionFun` maps are differentiated through their definitions by
-Zygote's automatic differentiation. The composition
-`comp(filter(PseudoDensities(x)))` is therefore differentiated end to end.
+When a filter or projection sits between the raw design and the physics, the
+chain rule applies to every response:
 
-The volume constraint must be evaluated on the same filtered and projected
-field as the physics; for example, `obj(x) = comp(filter(PseudoDensities(x)))`
-and `constr(x) = vol(filter(PseudoDensities(x))) - V`.
+$$
+\frac{dJ}{dx_i}
+= \sum_e \frac{dJ}{d\rho_e}\frac{\partial\rho_e}{\partial x_i}.
+$$
 
-## Derivatives and automatic differentiation
+TopOpt.jl supplies explicit pullbacks for `DensityFilterFun` and
+`SensFilterFun`. The scalar projections `HeavisideProjectionFun` and
+`SigmoidProjectionFun` are differentiated through their definitions, either
+by a scalar derivative helper or by Zygote's automatic differentiation. The
+composition
+
+```julia
+obj(x) = comp(filter(PseudoDensities(x)))
+```
+
+is therefore differentiated end to end: the compliance pullback produces a
+density cotangent, the projection pullback multiplies by $\Pi'$, and the
+filter pullback applies $P^{\mathsf T}$. The volume constraint must be
+evaluated on the same filtered and projected field:
+
+```julia
+constr(x) = vol(filter(PseudoDensities(x))) - V
+```
+
+The `PseudoDensities{I,P,F}` wrapper tracks interpolation, penalty, and filter
+stages at the type level. Its own reverse rule forwards the cotangent to its
+payload, so it does not interrupt the AD graph. Stage flags let functions
+dispatch on the current stage and ensure that a penalty or filter is not
+applied twice. They are a type-level bookkeeping device, not a numerical
+approximation.
+
+## Thermal compliance and temperature sensitivities
+
+Thermal compliance is the heat-conduction analogue of structural compliance.
+Let $K$ be the conductance matrix, $T$ the nodal temperature vector, and $Q$
+the heat-load vector (heat flux or source). The response is
+
+$$
+J(\rho,T)=Q^{\mathsf T}T .
+$$
+
+The adjoint formula applies, but the zero-temperature case and the
+nonhomogeneous Dirichlet case are different.
+
+- **Homogeneous Dirichlet conditions.** The prescribed temperatures are zero,
+  the free system is $K_{ff}T_f=Q_f$, and $J=Q_f^{\mathsf T}T_f=T_f^{\mathsf T}K_{ff}T_f$.
+  The adjoint vector is the temperature itself, and for a design-independent
+  heat load the sensitivity is
+
+  $$
+  \frac{\partial J}{\partial\rho_e}
+  = -\frac{\partial g(\rho_e)}{\partial\rho_e}\,
+    T_e^{\mathsf T}K_e^0T_e .
+  $$
+
+  This is the direct thermal analogue of the structural compliance formula.
+
+- **Nonhomogeneous Dirichlet conditions.** If some nodal temperatures are
+  prescribed to nonzero values, $Q^{\mathsf T}T$ is not equal to
+  $T^{\mathsf T}KT$: the latter includes the energy associated with the
+  prescribed-temperature lift, which is not part of the heat-flux work. The
+  correct objective is still $J=Q^{\mathsf T}T$ over the free degrees of
+  freedom, but the adjoint is no longer $-T$. TopOpt.jl's
+  `ThermalComplianceFun` solves an extra condensed adjoint system
+
+  $$
+  K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}},
+  $$
+
+  with the prescribed-temperature rows zeroed, and evaluates the gradient as
+
+  $$
+  \frac{\partial J}{\partial\rho_e}
+  = g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e .
+  $$
+
+  When the prescribed temperatures are zero, this formula reduces to the
+  homogeneous expression. The sign and the factor of two are easy to get
+  wrong if the quadratic energy form is used in place of the heat-flux work,
+  so it is important to check which boundary conditions a heat problem has
+  before writing a custom thermal sensitivity.
+
+For `TemperatureFun`, the response is the nodal temperature vector; its
+reverse rule solves the adjoint system with the incoming temperature cotangent
+and returns
+
+$$
+\frac{dT}{d\rho_e}
+= -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e,
+$$
+
+where $\lambda$ solves $K\lambda=\bar T$. The full element conductivity matrix,
+including prescribed-temperature entries, is used so the Dirichlet lift is
+handled correctly.
+
+## Mean compliance, block compliance, and trace estimators
+
+For a multi-load problem with $L$ load scenarios, the **mean compliance** is
+
+$$
+\bar c(\rho)
+= \frac{1}{L}\sum_{i=1}^{L} f_i^{\mathsf T}u_i(\rho),
+\qquad
+K(\rho)u_i=f_i .
+$$
+
+If the loads are fixed, each scenario has its own forward displacement, and
+the derivative is the average of the per-scenario compliance derivatives:
+
+$$
+\frac{\partial\bar c}{\partial\rho_e}
+= -\frac{1}{L}\sum_{i=1}^{L}
+  g'(\rho_e)\,
+  u_{i,e}^{\mathsf T}K_e^0u_{i,e}.
+$$
+
+When element body forces are present, each scenario also has the
+$2f_{i,e}^{\mathsf T}u_{i,e}$ load term, and the factor is applied before
+averaging. `MeanComplianceFun` implements this exact computation with
+`method=:exact` and the SVD-compressed version with `method=:exact_svd`.
+
+The SVD and trace implementations exploit two different cost structures:
+
+- **Exact SVD.** Write the load matrix $F$ (columns $f_i$) as
+  $F=U S V^{\mathsf T}$ and retain the nonzero singular modes. The solutions
+  for the reduced modes are $Q=K^{-1}U S$, and the individual compliances are
+  recovered as the columns of $Q^{\mathsf T}F$, equivalently the diagonal of
+  $F^{\mathsf T}K^{-1}F$. The adjoint action of a vector of compliance
+  weights $w$ is
+
+  $$
+  \frac{\partial(\mathbf c^{\mathsf T}w)}{\partial\rho_e}
+  = -\frac{\partial g(\rho_e)}{\partial\rho_e}\,
+    \operatorname{tr}\bigl(X\,\mathbf Y_e\bigr),
+  \qquad
+  X = V^{\mathsf T}\operatorname{diag}(w)V,
+  \quad
+  \mathbf Y_e = Q^{\mathsf T}K_e^0Q .
+  $$
+
+  The cost depends on the number of retained singular modes $n_s$, not on the
+  number of scenarios $L$, when $n_s\ll L$. The derivation and complexity
+  analysis are in @Tarek2021thesis (Chapter 3) and @TarekRay2021.
+
+- **Trace estimation.** When the load matrix has high rank, the mean
+  compliance can be written as a trace,
+
+  $$
+  \bar c(\rho) = \operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)
+  \quad\text{for equal weights,}
+  $$
+
+  and estimated with random probe vectors $v_k$ (Hutchinson) or deterministic
+  Hadamard columns (Bekas et al.). For a probe vector $v$ and solution
+  $z=K^{-1}Fv$, the contribution to the value is $z^{\mathsf T}Kz$ and the
+  derivative contribution is $-g'(\rho_e)z_e^{\mathsf T}K_e^0z_e$. The
+  estimator uses $n_v$ linear solves rather than $L$, and the same cached
+  probe states give the gradient without recomputing the forward solves. The
+  accuracy, variance, and bias-correction details are in
+  [Stochastic and Reliability-Based Design](13-stochastic.qmd) and in
+  @TarekRay2022 and @Tarek2021thesis.
+
+`BlockComplianceFun` returns the vector of per-scenario compliances. Its
+reverse rule accepts a vector cotangent $w$ and computes the derivative of
+the weighted sum $\mathbf c^{\mathsf T}w$. In exact mode it pairs the
+per-scenario displacements with their weights; in SVD mode it forms the
+weighted matrix $X$ and evaluates the same trace form as above; in probe mode
+it solves the extra right-hand side built from the weighted probes. This
+design lets a risk-averse objective such as
+
+```julia
+obj(x) = mean(c) + 0.25 * std(c)
+```
+
+differentiate through `BlockComplianceFun` without ever materializing the
+full $L\times n$ Jacobian. The statistical objective itself is differentiated
+by AD, and the block function supplies the vector-Jacobian product for its
+cotangent.
+
+## Stress and buckling derivatives
+
+The general adjoint formula covers any response that depends on the
+displacement through the stress or strain. The details are derived in the
+stress and buckling chapters; the common structure is summarized here.
+
+### Stress response
+
+For an element stress measure $s_e(u)$ and a scalar response
+$J(\rho,u)$, the stress chain rule gives
+
+$$
+\frac{\partial J}{\partial u}
+= \sum_e \frac{\partial J}{\partial s_e}
+        \frac{\partial s_e}{\partial u_e}
+  + \text{explicit terms from design weighting},
+$$
+
+and the adjoint solves $K\lambda=\partial J/\partial u$. For a weighted
+p-norm of relaxed von Mises stresses,
+
+$$
+J_\sigma(\rho,u)
+= \left(\sum_{e\in\mathcal A_\sigma}
+       (\rho_e^q s_e(u))^p\right)^{1/p},
+$$
+
+the explicit derivative with respect to the density weight is
+
+$$
+\frac{\partial J_\sigma}{\partial\rho_e}\Big|_u
+= q\,J_\sigma^{1-p}\rho_e^{qp-1}s_e^p,
+$$
+
+and the displacement derivative uses the von Mises gradient
+
+$$
+\frac{\partial s_e}{\partial u_e}
+= \frac{1}{s_e}B_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0B_eu_e
+$$
+
+(or the appropriate tensor contraction in 3D). The adjoint solve adds the
+stress sensitivity to the explicit weight derivative. The full formula and
+the active-set threshold are in [Stress Constraints](07-stress.qmd).
+
+### Buckling response
+
+The geometric stiffness $K_\sigma(u,\rho)$ depends on both the design and
+the displacement. A linearized buckling constraint is a matrix inequality on
+$K(\rho)+cK_\sigma(u,\rho)$, or a constraint on its smallest eigenvalue. The
+derivative of an eigenvalue $\mu$ with eigenvector $v$ (normalized
+$v^{\mathsf T}v=1$) is
+
+$$
+\frac{d\mu}{d\rho_e}
+= v^{\mathsf T}\left(
+    \frac{\partial K}{\partial\rho_e}
+    + c\frac{\partial K_\sigma}{\partial\rho_e}
+  \right)v
+  + v^{\mathsf T}\left(c\frac{\partial K_\sigma}{\partial u}
+  \frac{du}{d\rho_e}\right)v,
+$$
+
+and the last term is again an adjoint term with
+$\partial J/\partial u$ built from the geometric-stiffness derivative. The
+semidefinite barrier differentiates the log-determinant barrier over all
+eigenmodes; TopOpt.jl provides differentiable element operators for both the
+elastic and geometric matrices, plus boundary-condition rrules, so the
+composition with the SDP barrier is automatic. The matrix inequality and the
+SDP barrier are described in [Buckling Constraints](08-buckling.qmd).
+
+### Boundary-condition derivatives
+
+Two boundary helpers need special reverse rules:
+
+- `apply_boundary_with_zerodiag!(K, ch)` zeros rows and columns of prescribed
+  degrees of freedom and leaves their diagonal zero. Its pullback masks the
+  cotangent with the same prescribed-DOF mask.
+- `apply_boundary_with_meandiag!(K, ch)` sets the prescribed diagonal to the
+  mean diagonal of the unconstrained matrix. Its pullback propagates the
+  cotangent of those diagonal entries back to the original matrix diagonal in
+  addition to applying the zero-diagonal mask.
+
+The mean-diagonal rule is slightly nonlocal: a change in any diagonal entry
+changes the mean diagonal, so a cotangent on a prescribed diagonal entry
+contributes to every original diagonal entry with the appropriate sign and
+factor. The implementation derives and tests this rule; a naive pullback that
+only masks the matrix would give an inconsistent gradient for the buckling
+barrier.
+
+## Derivatives through automatic differentiation
 
 The hand-derived adjoint formulas above are one way to obtain sensitivities.
 Automatic differentiation (AD) instead propagates derivative rules through the
@@ -201,12 +758,12 @@ generic AD for user-composed objectives and constraints.
 
 ### Forward and reverse modes
 
-For a function $y=f(x)$ with input $x\in\mathbb{R}^n$ and output
-$y\in\mathbb{R}^m$, the derivative is the Jacobian
-$J=\partial y/\partial x\in\mathbb{R}^{m\times n}$. For a composition
+For a function $y=f(x)$ with input $x\in\mathbb R^n$ and output
+$y\in\mathbb R^m$, the derivative is the Jacobian
+$J=\partial y/\partial x\in\mathbb R^{m\times n}$. For a composition
 
 $$
-v = f_k\bigl(f_{k-1}(\cdots f_1(u)\cdots)\bigr),
+v=f_k(f_{k-1}(\cdots f_1(u)\cdots)),
 $$
 
 the chain rule gives
@@ -222,8 +779,8 @@ $$
 Forward-mode AD propagates a directional derivative from inputs to outputs,
 computing a Jacobian-vector product $Jd$ at cost proportional to one function
 evaluation for each input direction. Reverse-mode AD propagates a cotangent
-from outputs to inputs, computing a vector-Jacobian product $w^\top J$ at cost
-proportional to one function evaluation for each output. In topology
+from outputs to inputs, computing a vector-Jacobian product $w^{\mathsf T}J$
+at cost proportional to one function evaluation for each output. In topology
 optimization the design dimension $n$ is large and the number of scalar
 objectives and constraints is small, so reverse mode is the natural default:
 one backward pass gives the gradient with respect to all design variables.
@@ -257,9 +814,9 @@ $\bar x$. For a composition of functions, the pullbacks compose in reverse
 order:
 
 $$
-\bar x = J_1^\top J_2^\top \cdots J_k^\top \bar v
+\bar x = J_1^{\mathsf T}J_2^{\mathsf T}\cdots J_k^{\mathsf T}\bar v
 \quad\text{for}\quad
-\bar v = \frac{\partial \ell}{\partial v}.
+\bar v=\frac{\partial\ell}{\partial v}.
 $$
 
 Because the rules are attached to the primitive building blocks, they can be
@@ -298,10 +855,88 @@ the generic AD system composes the result with any additional differentiable
 Julia operations in `obj`. `Nonconvex.jl` uses Zygote through its default
 `AutoZygote` backend [@Zygote2018] when optimizing a `Model`.
 
-The derivative rules are tested against central finite differences in the
-package test suite. The tests check scalar compliance and volume gradients,
-stress and geometric stiffness derivatives, filter and projection pullbacks,
-and composed objectives, including 2D and 3D problems and level-set maps.
+### Forward/adjoint consistency and solver snapshots
+
+A forward evaluation changes the solver's internal design vector, element
+matrices, and factorization. If the optimizer evaluates another design before
+the pullback of the first evaluation runs, the adjoint system must still use
+the first design's operator. TopOpt.jl's reverse rules snapshot the design,
+penalty, `xmin`, and factorization or assembled matrix relevant to the
+forward pass. Before solving the adjoint system, they restore the snapshot and
+check that the restored design, penalty, and matrix metadata agree. If the
+state cannot be restored consistently, the pullback throws an error. This is a
+fail-fast safeguard against a silent wrong gradient in a multi-evaluation AD
+graph.
+
+The same snapshot mechanism supports lazy adjoint solves: a function such as
+`ThermalComplianceFun` evaluates only the objective in the forward pass and
+performs the adjoint solve on the first nonzero pullback, caching the result
+so repeated cotangents do not repeat the solve. The cost of a gradient is
+therefore paid only when the optimizer actually asks for it.
+
+### Differentiating residuals and energies
+
+A closely related approach, illustrated by deal.II's step-72
+[@dealIITutorials], is to write the discrete residual or energy functional and
+let AD produce the tangent or the adjoint right-hand side. For a residual
+$R(U,\rho)=0$, the implicit derivative is
+
+$$
+\frac{dU}{d\rho}
+= -\left(\frac{\partial R}{\partial U}\right)^{-1}
+  \frac{\partial R}{\partial\rho}.
+$$
+
+For a scalar energy $\Pi(U,\rho)$ whose stationary point is the equilibrium,
+the first variation with respect to $U$ is the residual and the second
+variation is the tangent. Differentiating the energy directly gives both the
+residual and the Hessian without hand-deriving each term. This is especially
+attractive for nonlinear or multi-physics problems. TopOpt.jl's linear
+building blocks use the adjoint form of the same identity; its
+semi-automatic rules can be seen as specializing the implicit-function
+theorem to each finite-element primitive.
+
+The deal.II step-93 tutorial [@dealIITutorials] shows the complementary
+viewpoint: a PDE-constrained optimization problem with additional nonlocal
+scalar unknowns can be written as a Lagrangian and solved by differentiating
+with respect to the field and scalar variables. The epigraph variable in a
+minimax formulation and the multipliers in the reliability and augmented
+Lagrangian methods play the same role as those nonlocal unknowns. The adjoint
+formula in this chapter is the reduced-space version obtained after eliminating
+the field variables.
+
+### Checking derivatives
+
+Every new response or custom composition should be checked against a finite
+difference at a smooth design point. For a scalar function $f$ and a
+direction $d$,
+
+$$
+\frac{f(x+\epsilon d)-f(x-\epsilon d)}{2\epsilon}
+\approx \nabla f(x)^{\mathsf T}d
+$$
+
+with $\epsilon$ chosen relative to the scale of $x$ (and not so small that
+round-off dominates). Check:
+
+- a scalar compliance and a volume constraint, with homogeneous and
+  inhomogeneous boundary conditions where supported;
+- the filter and projection chain, not just the bare objective;
+- a stress response with an active element set, and a buckling or geometric
+  stiffness response with its boundary helpers;
+- a multi-load function with a vector cotangent, comparing the pullback with
+  finite differences of the weighted sum;
+- the fixed-element projector, checking that fixed entries have zero
+  gradient and free entries match the finite difference;
+- a thermal compliance with nonzero prescribed temperatures, where the
+  extra adjoint solve is required.
+
+The package test suite includes finite-difference checks for these primitives
+in 2D and 3D, under masks, and through filters, projections, and level-set
+maps. A finite-difference failure at a nonsmooth point (for example where an
+active-set threshold switches or where a density reaches zero) should be
+investigated with a directional derivative from a slightly interior point,
+not hidden by a larger finite-difference step.
 
 ## In TopOpt.jl
 
@@ -313,19 +948,79 @@ gradient-based optimizer needs no additional derivative code.
 
 `VolumeFun(solver)` returns the volume fraction `V/total_volume` by default;
 `VolumeFun(solver; fraction=false)` returns the absolute volume. Its
-derivative is the element volume, normalized by the active total volume in the
-default fraction mode, multiplied by the chain rule through the filter or
+derivative is the element volume, normalized by the active total volume in
+the default fraction mode, multiplied by the chain rule through the filter or
 projection.
 
-::: {.callout-tip}
-## Key points
-- Compliance sensitivity: $\partial c/\partial\rho_e = -p(1-x_{\min})\rho_e^{p-1}u_e^{\mathsf T}K_e^{0}u_e$ for design-independent external loads.
-- One finite element solve gives the gradient for all elements through the adjoint method.
-- The sign indicates that material in a high-strain-energy element lowers compliance.
-- The volume derivative is the element volume, normalized by the active volume for a volume fraction.
-:::
+`DisplacementFun(solver)` returns a displacement vector and solves one
+adjoint system per nonzero output cotangent. `TemperatureFun(solver)` is its
+thermal analogue. `ThermalComplianceFun(solver)` returns
+$Q^{\mathsf T}T$ and handles the homogeneous shortcut and the nonhomogeneous
+Dirichlet adjoint. `MeanComplianceFun` and `BlockComplianceFun` operate on a
+`MultiLoad` problem and support exact, SVD, trace, and diagonal-estimation
+methods. `StressPNormFun`, `von_mises_stress_function`, `epsilon_relaxed`,
+`TrussStressFun`, `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`, and
+`ContinuumElementKσFun` provide the stress and stability building blocks with
+their own rules.
+
+## Implementation map in TopOpt.jl
+
+- `src/Functions/compliance.jl`, `displacement.jl`, `volume.jl`,
+  `compute_element_energy.jl`: compliance, displacement, volume, and the
+  shared element energy kernel.
+- `src/Functions/thermal_compliance.jl`, `temperature.jl`: thermal responses,
+  the homogeneous shortcut, and the nonzero-Dirichlet adjoint solve.
+- `src/Functions/mean_compliance.jl`, `block_compliance.jl`, `trace.jl`:
+  exact, SVD, trace, and diagonal-estimation multi-load functions and their
+  pullbacks.
+- `src/Functions/stress_pnorm.jl`, `stress_tensor.jl`, `stress_relaxation.jl`,
+  `truss_stress.jl`: stress responses and relaxation helpers.
+- `src/Functions/element_k.jl`, `assemble_K.jl`, `element_ksigma.jl`,
+  `apply_boundary.jl`, `fixed_element.jl`, `interpolation.jl`: differentiable
+  finite-element primitives, boundary rules, and material transformations.
+- `src/CheqFilters/`: explicit filter pullbacks.
+- `src/LevelSet/`: level-set map pullbacks and shape-sensitivity helpers.
+- `src/OpenLSTO/`: faithful level-set translation with its own sensitivity
+  path.
+- `test/`: finite-difference, Zygote, thermal, stress, buckling, multi-load,
+  level-set, and solver-state regression tests.
 
 ## Further reading
 
-- @BendsoeSigmund2003 and @SigmundMaute2013: derivation of compliance sensitivities and the adjoint method.
-- @Sigmund2001: a compact implementation of the same sensitivity formulas.
+- @BendsoeSigmund2003 and @SigmundMaute2013: adjoint sensitivity derivations
+  and topology-optimization formulations.
+- @Sigmund2001: a compact implementation of the compliance sensitivity.
+- @Tarek2021thesis, @TarekRay2021, and @TarekRay2022: exact SVD and
+  trace/diagonal estimator sensitivities for finite load scenarios.
+- @GriewankWalther2008 and @Baydin2018: automatic differentiation.
+- @RevelsLubinPapamarkou2016, @Zygote2018, @ChainRulesCorejl, and
+  @DifferentiationInterfacejl: the Julia AD stack used by TopOpt.jl.
+- @dealIITutorials, step-72 and step-93, and @Arndt2021: differentiating
+  residuals and energy functionals, and PDE-constrained optimization with
+  nonlocal variables.
+- @Bathe1996, @CookMalkusPlesha1989, @Hughes2000, and @ZienkiewiczTaylorZhu2005:
+  finite-element background for the element matrices and strain-displacement
+  relations.
+- @Kocvara2002 and @Le2010: geometric-stiffness and stress-constrained
+  sensitivity formulations.
+
+::: {.callout-tip}
+## Key points
+- For $R(\rho,u)=K(\rho)u-f(\rho)=0$, the adjoint formula is
+  $dJ/d\rho_e=\partial J/\partial\rho_e+\lambda^{\mathsf T}(\partial f/\partial\rho_e-\partial K/\partial\rho_e\,u)$
+  with $K\lambda=\partial J/\partial u$.
+- For fixed-load compliance, $\lambda=u$ and
+  $d c/d\rho_e=-g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$; penalized body forces add
+  the factor-of-two load term $g'(\rho_e)(2f_e^{\mathsf T}u_e-u_e^{\mathsf T}K_e^0u_e)$.
+- A density filter's pullback is $P^{\mathsf T}$, and a projection contributes
+  $\Pi'$; the same physical field must be used for objective and volume.
+- Nonhomogeneous Dirichlet conditions change the thermal compliance adjoint;
+  TopOpt.jl solves the extra condensed system rather than reusing the
+  homogeneous shortcut.
+- Multi-load SVD and trace estimators compute the same element-energy
+  sensitivities through compressed or probe solves, with cost controlled by
+  singular rank or probe count.
+- TopOpt.jl uses semi-automatic differentiation: closed-form reverse rules
+  for finite-element primitives, forward-mode local Jacobians, and generic AD
+  for user-composed objectives.
+:::

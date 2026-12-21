@@ -2,108 +2,615 @@
 title: "Filters and Projections"
 ---
 
-A design that minimizes compliance with no further rules is not necessarily a good engineering design. Two problems appear in practice, and filters are the standard remedy.
+A design that minimizes compliance with no further rules is often neither a
+good engineering design nor a well-posed numerical problem. Two pathologies
+appear on a fixed mesh, and filters are the standard remedy. Filters also
+provide the geometric length scale needed for manufacturing, while projections
+turn a smooth filtered field into a nearly binary design. This chapter covers
+the density filter, the sensitivity filter, projection and continuation,
+robust morphology formulations, and manufacturing constraints.
 
 ## Checkerboards and mesh dependence
 
-Left alone, the optimizer can produce **checkerboards** [@DiazSigmund1995; @SigmundPetersson1998]: alternating solid and void elements. A checkerboard has a surprisingly low compliance in the finite element model, but it is a numerical artifact that would not survive a finer mesh. The same cause produces **mesh dependence**: the optimal detail becomes finer as the mesh is refined, so the result never converges.
+Left alone, the optimizer can produce **checkerboards**
+[@DiazSigmund1995; @SigmundPetersson1998]: alternating solid and void elements.
+A checkerboard can have a surprisingly low compliance in the finite-element
+model because the bilinear or trilinear displacement field overestimates the
+stiffness of a pattern whose solid and void phases meet only at points or
+edges. The pattern is a discretization artifact, not a manufacturable
+structure. The same underlying cause produces **mesh dependence**: as the mesh
+is refined, the optimizer can introduce finer and finer features, so the
+topological result never converges.
 
-Both problems come from the optimizer exploiting the discretization. The cure is to forbid features smaller than a chosen length scale.
+There are three common remedies:
+
+1. **Use higher-order elements.** Quadratic or higher-order displacement
+   fields reduce the artificial stiffness of checkerboards, but increase the
+   number of degrees of freedom and the cost of every FEA solve.
+2. **Filter the density field.** Replace the raw design by a weighted
+   neighborhood average before the physics. This removes the independent
+   degree of freedom at each element and imposes a length scale.
+3. **Filter the sensitivity.** Average the gradient with a neighborhood
+   kernel before giving it to the optimizer. This is cheaper mathematically
+   (the design is still independent per element) and removes checkerboards in
+   practice, but it is a modification of the optimization step rather than a
+   change in the physical design.
+
+TopOpt.jl provides both a differentiable density filter and a sensitivity
+filter, plus projection maps for producing crisp designs. The filter radius
+$r_{\min}$ is given in **mesh coordinate units**. On the unit-element meshes
+used by most tutorials, one mesh coordinate unit is one element width, so
+$r_{\min}=2$ corresponds roughly to two elements. On an imported mesh with
+physical coordinates, the radius must be expressed in those same units; a
+radius smaller than the element size finds no neighbors and triggers an
+error. This is a deliberate fail-fast check, because a filter with an empty
+neighborhood silently becomes the identity and does not regularize the
+design.
 
 ## The density filter
 
-The **density filter** smooths the design so that no element can be chosen independently of its neighbours. The package applies it in two stages:
-
-1. each node value is the volume-weighted average of the densities of the elements touching that node;
-2. each element value is a distance-weighted average of nearby node values, with weights that fall to zero at distance $r_{\min}$.
-
-Following the density filter of @Bourdin2001, the distance weights are $w_{ij} = \max\bigl(0,\; r_{\min} - \operatorname{dist}(i,j)\bigr)$, normalized over each row. The effect is a filter of the form
+The **density filter** [@Bourdin2001] replaces the design field $\rho$ by a
+smoothed field $\tilde\rho$ before the stiffness and volume are evaluated:
 
 $$
-\tilde\rho_i \approx \frac{\sum_j w_{ij}\,v_j\,\rho_j}{\sum_j w_{ij}\,v_j},
+\tilde\rho = P\rho ,
 $$
 
-which is a weighted average of the densities near element $i$. The code builds the exact two-stage operator; the single-line average above is the simplified form and captures the length-scale control. A single solid element surrounded by void is averaged with its neighbours, so a one-element feature cannot be chosen freely. A cell whose neighbourhood row is empty receives an identity row.
-
-The radius $r_{\min}$ is given in **mesh coordinate units**, which equal element sizes when the mesh is built with unit element sizes, as in the tutorials. A radius of six mesh coordinate units on the unit-element 160 by 100 cantilever of @SivapuramPicelli2018 therefore corresponds to about six elements.
-
-In TopOpt.jl, `DensityFilterFun(solver; rmin)` builds this filter. The objective then reads `comp(filter(PseudoDensities(x)))`, which applies the filter before the physics. The stiffness and the volume constraint are computed from the filtered field $\tilde\rho$, not from the raw design $\rho$; for example, `obj(x) = comp(filter(PseudoDensities(x)))` and `constr(x) = vol(filter(PseudoDensities(x))) - V`.
-
-## The projection
-
-A density filter [@Bourdin2001] alone leaves a wide band of intermediate, grey densities. To obtain nearly black-and-white designs, a **projection** pushes filtered densities toward 0 or 1. Two Heaviside forms are common. TopOpt.jl implements the exponential form as `HeavisideProjectionFun` and the sigmoid form as `SigmoidProjectionFun`; the normalized tanh form is described below for reference.
-
-**The exponential Heaviside, used by the package.** `HeavisideProjectionFun(β)` implements
+where $P$ is a sparse matrix whose rows are normalized. A simple weighted
+average has the form
 
 $$
-\hat\rho = 1 - e^{-\beta\tilde\rho} + \tilde\rho\, e^{-\beta} .
+\tilde\rho_i
+= \frac{\sum_j w_{ij}\,v_j\,\rho_j}
+       {\sum_j w_{ij}\,v_j},
+\qquad
+w_{ij} = \max(0,\ r_{\min}-\operatorname{dist}(i,j)).
 $$
 
-The map sends $0$ to $0$ and $1$ to $1$. Its derivative is
-$H'_\beta(\tilde\rho)=\beta e^{-\beta\tilde\rho}+e^{-\beta}>0$
-and its second derivative is $-\beta^2e^{-\beta\tilde\rho}<0$ on $(0,1)$,
-so the map is concave and has no interior inflection point. Increasing
-$\beta$ pushes interior densities toward $1$, with the effective transition
-shifting toward $0$; $H_{10}(0.5)\approx0.993$. The default in
-`ProjectedDensityFilterFun` is $\beta = 10$.
+Here $v_j$ is the volume of element $j$ and $\operatorname{dist}(i,j)$ is a
+distance between element centers (or a center-to-node distance in the
+implementation). The exact operator in TopOpt.jl is a two-stage average built
+from the mesh adjacency, which is why the chapter describes both stages
+explicitly.
 
-**The tanh Heaviside, from the literature.** @WangLazarovSigmund2011 use a normalized tanh with threshold $\eta$:
+### The two-stage operator
 
-$$
-\hat\rho = \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(\tilde\rho - \eta)\bigr)}
-               {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
-$$
+TopOpt.jl's `DensityFilterFun` constructs the filter in two stages:
 
-It is also normalized so that $0 \mapsto 0$ and $1 \mapsto 1$, and the threshold $\eta$ moves the transition. This form is not the one built by `HeavisideProjectionFun`, and TopOpt.jl does not provide it; a custom projection can implement it when a shifted threshold or a published tanh form is required.
+1. **Node-to-cell average.** Each node value is the volume-weighted average of
+   the densities of the elements incident to that node. If $\mathcal E(n)$ is
+   the set of cells touching node $n$ and $v_e$ is the cell volume, the
+   node value is
 
-**Continuation.** Starting with a small $\beta$ and increasing it during the optimization avoids locking into a poor design early. `ProjectedDensityFilterFun` combines the filter and the projection, and the [projected filter tutorial](../tutorials/projected_filter.html) continues $\beta$ during an optimization. A sigmoid projection with a fixed 0.5 threshold is also available as `SigmoidProjectionFun`.
+   $$
+   \rho^{\mathrm{node}}_n
+   = \frac{\sum_{e\in\mathcal E(n)} v_e\,\rho_e}
+          {\sum_{e\in\mathcal E(n)} v_e}.
+   $$
 
-```{mermaid}
-%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
-flowchart LR
-    R["Design ρ"] --> F["Density filter<br/>ρ̃ = weighted average<br/>over radius r_min"]
-    F --> P["Projection<br/>ρ̂ pushed toward 0 or 1"]
-    P --> S["SIMP penalty and<br/>interpolation<br/>E(ρ̂)"]
-    S --> K["Stiffness K"]
+   In matrix form this is multiplication by a sparse node-by-cell matrix $A$
+   with entries $A_{n,e}=v_e/\sum_{e'\in\mathcal E(n)}v_{e'}$ for
+   $e\in\mathcal E(n)$.
+
+2. **Cell-to-neighbor-node average.** For each cell $i$, the nodes within the
+   filter radius of the cell center are collected. Each node receives the
+   distance weight
+
+   $$
+   w_{in} = \max(0,\ r_{\min}-\lVert x_n-x_i^{\mathrm{center}}\rVert).
+   $$
+
+   The cell density is the normalized weighted average of those node values:
+
+   $$
+   \tilde\rho_i
+   = \frac{\sum_{n\in\mathcal N(i)} w_{in}\,\rho^{\mathrm{node}}_n}
+          {\sum_{n\in\mathcal N(i)} w_{in}}.
+   $$
+
+   This is multiplication by a sparse cell-by-node matrix $B$ with normalized
+   rows. Combining the two stages gives the linear operator
+
+   $$
+   P = B A,
+   \qquad
+   \tilde\rho = P\rho .
+   $$
+
+The implementation stores $A$ and $B$ as sparse matrices and multiplies them
+once to build $P$; the operator is cached in a `FilterMetadata` object and
+can be reused between a density filter and a sensitivity filter on the same
+mesh and radius. The two stages are not identical to a single center-to-center
+distance average, because the first stage samples nodes around each cell and
+the second stage samples cells around each node. The result is still a sparse,
+row-normalized, linear filtering operator with the same qualitative effect: a
+one-element solid feature is spread over a neighborhood of radius $r_{\min}$.
+
+Cells whose neighborhood contains no node within the radius, for example an
+isolated cell in a disconnected mesh, receive an identity row. The constructor
+throws an `ArgumentError` if no neighboring nodes are found at all or if the
+node-cell adjacency is empty. `FilterMetadata` also checks that the number of
+cells matches the solver and that a supplied metadata object was built for the
+same radius, so a stale filter cannot be silently applied to a different mesh
+or radius.
+
+### Applying the filter and its derivative
+
+In the optimization, the objective and the volume constraint use the filtered
+field:
+
+```julia
+filter = DensityFilterFun(solver; rmin=2.0)
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+obj(x) = comp(filter(PseudoDensities(x)))
+constr(x) = vol(filter(PseudoDensities(x))) - V
 ```
 
-## A one-dimensional worked example
-
-Consider five elements in a row with a filter radius $r_{\min} = 2$ element sizes and the simple weights $w_{ij} = \max(0,\, r_{\min} - |i-j|)$: an element has weight 2 with itself, weight 1 with its neighbours, and weight 0 with anything farther away. The initial design has a single solid element in the middle, $\rho = (0, 0, 1, 0, 0)$.
-
-The filtered density is the weighted average $\tilde\rho_i = \sum_j w_{ij}\rho_j / \sum_j w_{ij}$. The denominators are $3, 4, 4, 4, 3$, and only $\rho_3 = 1$ contributes, so
+The chain rule gives the derivative with respect to the raw design:
 
 $$
-\tilde\rho = \left(0,\ \tfrac14,\ \tfrac12,\ \tfrac14,\ 0\right).
+\frac{\partial f}{\partial \rho_i}
+= \sum_j \frac{\partial f}{\partial \tilde\rho_j}
+       \frac{\partial \tilde\rho_j}{\partial \rho_i}
+= \sum_j P_{ji}\,\frac{\partial f}{\partial\tilde\rho_j},
 $$
 
-The filter has spread one solid element into a grey band. Now apply the exponential Heaviside projection with $\beta = 10$, $\hat\rho = 1 - e^{-\beta\tilde\rho} + \tilde\rho\, e^{-\beta}$. It gives $\hat\rho(0.25) \approx 0.918$ and $\hat\rho(0.5) \approx 0.993$, so
+which is the transpose of the filter matrix, $P^{\mathsf T}$, applied to the
+gradient with respect to the filtered density. The filter's reverse-mode rule
+calls `gradient!(out, filter, dy)`, which multiplies by `adjoint(P)`. This is
+the same sparse matrix transpose, not a new finite-element solve. Because the
+filter is linear and design-independent, its Jacobian and pullback are
+constant; only the density values change between iterations.
+
+Two consequences of applying the chain rule are worth stating:
+
+- The volume constraint must be evaluated on the same filtered field as the
+  stiffness. If the objective uses $P\rho$ and the volume uses raw $\rho$, the
+  volume constraint is not the volume of the material the analysis sees. The
+  optimizer can then under- or over-use material in the physical field.
+- A fixed region projector or domain mask composes with the filter. The order
+  matters: filtering after projecting can smear fixed values into neighboring
+  free elements, while filtering before projecting keeps the fixed regions
+  exact at the cost of a sharp transition at their boundary. State the
+  chosen composition order when reporting a result.
+
+## The sensitivity filter
+
+A **sensitivity filter** [@Sigmund1997; @Sigmund2001] leaves the design field
+unchanged and smooths only the gradient:
 
 $$
-\hat\rho \approx (0,\ 0.92,\ 0.99,\ 0.92,\ 0).
+\widehat{\nabla f}_i
+= \frac{\sum_j w_{ij}\,\rho_j\,(\nabla f)_j}
+       {\sum_j w_{ij}\,\rho_j}
+\quad\text{or a normalized linear form,}
 $$
 
-The projection makes the band nearly solid, and the result is three elements wide where the input had one. That is the minimum length scale at work: no feature can be narrower than the filter allows. The package's two-stage operator is more involved than these weights, but it has the same effect.
+with a local weighting kernel of radius $r_{\min}$. In TopOpt.jl,
+`SensFilterFun(solver; rmin)` is a linear operator built from the same
+cell-node adjacency as the density filter. Its forward call is the identity
+on the design field (it only changes the `PseudoDensities` stage flag), and
+its pullback applies the smoothed operator to the incoming cotangent. Thus the
+objective function itself is unchanged, but the gradient given to the
+optimizer is the filtered gradient.
 
-## Choosing the radius
+The sensitivity filter is widely used with BESO, GESO, and the 99-line SIMP
+code because it is simple and effective at suppressing checkerboards. It is
+also **not a mathematically proper filter** in the same sense as the density
+filter: the smoothed vector is not generally the gradient of a modified
+objective. A quasi-Newton or interior-point optimizer that builds a model from
+the gradient may see an inconsistent gradient field, and line-search or
+convergence behavior can be less predictable [@Tarek2021thesis;
+@Bruns2005]. When a gradient-based optimizer requires a true descent
+direction for a differentiable objective, the density filter is the safer
+choice; the sensitivity filter is best regarded as a heuristic regularization
+of the search direction.
 
-The radius $r_{\min}$ sets the smallest feature and is given in mesh coordinate units (equal to element sizes on unit-element-size meshes). Radii of a few element sizes are typical: the SIMP tutorial uses $r_{\min} = 2$ on its 3D cantilever, and the TOBS study of @SivapuramPicelli2018 uses $r_{\min} = 6$ on a 160 by 100 cantilever; the choice depends on the desired feature size. Too small a radius leaves checkerboards; too large a radius blurs the design. When the mesh is refined, the radius must grow in proportion to keep the same physical length scale.
+The `FilterMetadata` object can be shared between `DensityFilterFun` and
+`SensFilterFun` on the same solver, mesh, and radius:
 
-::: {.callout-tip}
-## Key points
-- The density filter gives a minimum length scale and removes checkerboards.
-- The projection gives near-binary designs; $\beta$ is commonly increased gradually.
-- Stiffness and volume are computed from the filtered, projected field.
-:::
+```julia
+metadata = TopOpt.CheqFilters.FilterMetadata(solver, 2.0, Int)
+density_filter = DensityFilterFun(solver; rmin=2.0, metadata=metadata)
+sens_filter = SensFilterFun(solver; rmin=2.0, metadata=metadata)
+```
 
-Before trusting a result, run the checks in [Chapter 15](14-reading.qmd).
+The shared metadata avoids rebuilding the neighbor tables and sparse operator.
+The two filters still differ in what they do with the operator: the density
+filter applies $P$ in the forward pass and $P^{\mathsf T}$ in the pullback,
+while the sensitivity filter uses the operator on the gradient only. The
+[BESO](../tutorials/beso.html) and [GESO](../tutorials/geso.html) tutorials
+use the sensitivity filter; the [SIMP tutorial](../tutorials/simp.html) and
+the density-based examples use the density filter.
+
+## Projection: pushing gray to black and white
+
+A density filter alone leaves a smooth transition band of intermediate
+densities around every boundary. Projection applies a smooth step function to
+the filtered density:
+
+$$
+\hat\rho = \Pi(\tilde\rho),
+$$
+
+with $\Pi(0)=0$, $\Pi(1)=1$, and a sharp transition around a threshold as a
+steepness parameter grows. TopOpt.jl implements two projections.
+
+### Exponential Heaviside projection
+
+`HeavisideProjectionFun(β)` implements
+
+$$
+\Pi_\beta(x) = 1 - e^{-\beta x} + x e^{-\beta}.
+$$
+
+The map sends $0\mapsto0$ and $1\mapsto1$. Its derivatives are
+
+$$
+\Pi'_\beta(x) = \beta e^{-\beta x} + e^{-\beta} > 0,
+\qquad
+\Pi''_\beta(x) = -\beta^2 e^{-\beta x} < 0
+\quad\text{on }(0,1).
+$$
+
+The map is increasing and concave, with no interior inflection point. As
+$\beta$ grows, the transition moves toward $x=0$: most of the interval is
+pushed toward 1, and the effective threshold is small. For example,
+$\Pi_{10}(0.5)\approx0.993$ and $\Pi_{10}(0.25)\approx0.918$. This one-sided
+behavior is important when interpreting a projected design: it does not
+preserve the volume of the filtered field, and the threshold is not the
+midpoint. The default projection in `ProjectedDensityFilterFun` is
+`HeavisideProjectionFun(10.0)`.
+
+### Sigmoid projection
+
+`SigmoidProjectionFun(β)` implements the symmetric map
+
+$$
+\Pi_\beta(x)
+= \frac{1}{1+\exp\!\bigl(-(\beta+1)(x-0.5)\bigr)}
+= \frac{1}{1+\exp\!\bigl((\beta+1)(-x+0.5)\bigr)} .
+$$
+
+It satisfies $\Pi_\beta(0.5)=0.5$ and $\Pi_\beta(1-x)=1-\Pi_\beta(x)$, and
+its derivative is
+
+$$
+\Pi'_\beta(x)
+= (\beta+1)\,\Pi_\beta(x)\bigl(1-\Pi_\beta(x)\bigr).
+$$
+
+The slope is $\beta+1$ at the midpoint, so increasing $\beta$ sharpens the
+transition symmetrically around 0.5. Unlike the one-sided exponential
+Heaviside, the sigmoid thresholds at the midpoint and preserves symmetry. The
+default in the projected filter tutorial is `SigmoidProjectionFun(8.0)`; the
+tutorial compares the two maps and shows the effect on grayness.
+
+### The normalized tanh projection
+
+The literature tanh projection of @WangLazarovSigmund2011 uses a threshold
+$\eta$:
+
+$$
+\Pi_{\beta,\eta}(x)
+= \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(x-\eta)\bigr)}
+       {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
+$$
+
+It maps $0\mapsto0$, $1\mapsto1$, and $\eta\mapsto0$ for the threshold
+itself; when $\eta=0.5$ it is antisymmetric around the midpoint. It is not
+the same function as TopOpt.jl's `HeavisideProjectionFun` (which has no
+$\eta$ parameter), and a shift of the threshold is not available through that
+constructor. If a published tanh projection with a nontrivial threshold is
+required, define a custom projection callable; the filter composition accepts
+any `AbstractProjection` with scalar evaluation and derivative support.
+
+### Continuation on β
+
+Starting with a large $\beta$ can lock the design into a poor binary pattern
+before the optimizer has found a good layout. A common strategy is to start
+with a mild projection (or none) and increase $\beta$ in stages:
+
+$$
+\beta_0 < \beta_1 < \dots < \beta_K,
+$$
+
+using the previous solution as the starting point for the next stage. The
+projection object is mutable, so the steepness can be updated in place
+between optimization calls:
+
+```julia
+projection = HeavisideProjectionFun(2.0)
+filt = ProjectedDensityFilterFun(solver; rmin=rmin, projection=projection)
+obj(x) = comp(filt(PseudoDensities(x)))
+constr(x) = vol(filt(PseudoDensities(x))) - V
+for β in (2.0, 4.0, 8.0, 16.0)
+    projection.β = β
+    # solve the next subproblem starting from the previous minimizer
+end
+```
+
+The [projected filter tutorial](../tutorials/projected_filter.html) shows this
+continuation on a 2D problem and prints grayness at each stage. The tutorial's
+grayness drops as $\beta$ increases, but a binary-looking design is not
+automatically a good design: check compliance, constraint feasibility, and
+mesh dependence in [Reading a Result](14-reading.qmd).
+
+### Composition order
+
+`ProjectedDensityFilterFun` has two composition forms:
+
+- `ProjectedDensityFilterFun(solver; rmin, projection=...)` creates a density
+  filter followed by the projection:
+  $\hat\rho = \Pi(P\rho)$ (filter first, then projection).
+- `ProjectedDensityFilterFun(filter, preproj, postproj)` applies an optional
+  `preproj` to the raw density, then the density filter, then `postproj`:
+  $\hat\rho = \mathrm{postproj}\bigl(P\,\mathrm{preproj}(\rho)\bigr)$.
+
+The pre-projection form is useful for implementing a morphology-based
+formulation where one first applies an erosion/dilation shift to the design,
+then a filter, and finally a projection. The order determines the physical
+meaning of the filtered/projected field, and the same chain must be used in
+the objective, the volume constraint, and the displayed result.
+
+## Filters, projection, and the level-set view
+
+The filters and projections above regularize an **element-density field**.
+The level-set representation, developed in
+[The Level-Set Method](12-levelset.qmd), regularizes a **geometric boundary**
+instead. The two approaches solve different numerical problems, and their
+length-scale parameters are not interchangeable.
+
+### Why a sharp boundary needs different regularization
+
+In a density-based method, the design variables are independent element
+values, so the optimizer can choose a checkerboard pattern that exploits FEA
+error; a density filter or sensitivity filter is needed to remove that
+artificial freedom. In a sharp level-set boundary method, the boundary is a
+zero contour of a continuous function; cells are not independent design
+variables. A checkerboard of independent element densities does not exist in
+the same way, and the material field is determined by geometry. The boundary
+method still needs regularization, but of a different kind:
+
+- **Signed-distance maintenance.** The level-set field is kept near a signed
+  distance, $|\nabla\phi|\approx1$, by periodic reinitialization (fast
+  marching on the Eikonal equation). Without reinitialization, repeated
+  Hamilton–Jacobi updates accumulate numerical slope errors and the
+  velocity/curvature formulas become inaccurate.
+- **Velocity extension.** The shape derivative gives a normal velocity only on
+  the boundary. To advance the level-set field on a grid, the velocity must be
+  extended into a neighborhood of the boundary (by fast marching or a local
+  extension equation) so that the contour moves consistently and the
+  extension does not create spurious transverse motion.
+- **Numerical Hamilton–Jacobi scheme.** The transport equation
+  $\partial_t\phi+V_n|\nabla\phi|=0$ is solved with an upwind, high-order
+  WENO scheme and a CFL/move-limit time step. A bad scheme can create
+  oscillations near the boundary or lose the signed-distance property; the
+  level-set chapter discusses the WENO5 update and time-step control.
+- **Narrow band.** Only a band of grid nodes near $\phi=0$ is updated and
+  reinitialized. The `band_width` parameter (an integer number of grid cells
+  in the boundary drivers) is a computational bookkeeping parameter; it is not
+  a physical length scale.
+- **Curvature or perimeter regularization.** A small boundary-length or
+  curvature penalty can suppress high-frequency boundary oscillations that are
+  not resolved by the grid. This is the geometric analogue of a filter: it
+  penalizes fine boundary detail rather than averaging element densities.
+- **Hole nucleation.** Smooth boundary motion can merge or split existing
+  contours but cannot create a new hole inside solid material. The OpenLSTO
+  and shared boundary drivers use a secondary level-set field driven by
+  smoothed sensitivity fields and topological-derivative ideas to insert
+  holes. Density methods create/remove material locally without a separate
+  nucleation step.
+
+The level-set boundary method therefore does not use a `DensityFilterFun` or
+`SensFilterFun` to regularize the design. It uses the signed-distance and
+velocity machinery described in [The Level-Set Method](12-levelset.qmd).
+
+### The nodal level-set map: bandwidth is not a filter radius
+
+`SignedDistanceDensityMap` maps nodal signed-distance values $\phi_a$ to
+element area fractions through the smooth Heaviside
+
+$$
+H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
+\qquad
+\alpha_e(\phi)=\sum_q w_q H_b\bigl(\phi_h(x_q)\bigr).
+$$
+
+Here $b$ is a physical **bandwidth** in mesh coordinate units. It controls the
+width of the diffuse interface and the smoothness of the map: as $b\to0$, the
+map approaches the sharp indicator of $\{\phi>0\}$; for finite $b$, the map is
+differentiable even when contours merge or split, so an ordinary NLP
+optimizer can update the nodal values. $b$ is not the density-filter radius
+$r_{\min}$ (which averages element densities over neighboring elements), and
+it is not the projection steepness $\beta$ (which sharpens a filtered density
+field). A large $b$ blurs the topology like a diffuse interface; a small $b$
+makes the material field closer to sharp geometry but makes the sensitivity
+narrower and the optimization stiffer. The default is half the smallest cell
+size, balancing differentiability and resolution.
+
+The nodal map produces an area-fraction field that enters the same
+`ComplianceFun`, `VolumeFun`, and `StressPNormFun` as a density field. With
+`LinearPenaltyFun`, the stiffness is $\sum_e\alpha_eK_e^0$. The interface is
+diffuse by construction; that is the modeling choice that makes the nodal
+parameterization differentiable, and it is not removed by a density
+projection. To compare a nodal level-set result with a sharp boundary result,
+one must account for the bandwidth and the different definition of the
+physical field.
+
+### Thickness and manufacturing constraints with signed distance
+
+A density filter controls an approximate length scale statistically; it does
+not enforce an exact minimum/maximum member thickness or a minimum distance
+between members. The signed-distance function of a level set is well suited
+to such constraints because it directly measures distance to the boundary.
+The thesis of @Michailidis2014 formulates casting-related constraints as
+constraints on this signed-distance field:
+
+- **Maximum thickness.** Penalize regions where the distance to the boundary
+  is too large (solid regions that are too thick).
+- **Minimum thickness.** Penalize regions where a member is too thin; for a
+  point inside the solid, the distance to the boundary bounds the local
+  thickness, and a functional of the signed-distance field measures the
+  violation.
+- **Minimum member distance.** Penalize two solid branches that approach one
+  another more closely than a prescribed gap, using the distance function of
+  the solid boundary.
+- **Molding direction.** Constrain the boundary normal or the signed-distance
+  gradient relative to the mold-removal direction so that the part can be
+  removed from the mold.
+- **Thermal constraint.** Couple a heat-transfer model of solidification to
+  the shape and constrain a thermal criterion, with its own shape derivative.
+
+These constraints are expressed as integral penalties (often with shape
+derivatives computed using the coarea formula and the shape derivative of the
+signed-distance function) and are added to the level-set objective or handled
+by an augmented Lagrangian. They are more faithful to a manufacturing process
+than a single filter radius, but they also require a correct geometric
+model of the process. The [level-set chapter](12-levelset.qmd) and the
+manufacturing-constraint section below put them in context.
+
+## Length scale and robust morphology formulations
+
+A projection sharpens a filtered density, but a plain projection does not by
+itself guarantee a strict minimum length scale in both solid and void phases.
+The length scale of the density filter is an approximate average radius; it
+allows a small solid island if the surrounding values are high enough, and it
+does not distinguish a thin solid member from a thin void slot. @Guest2004
+addressed minimum length scale with nodal design variables and projection
+functions; @Sigmund2007 introduced morphology-based black-and-white filters;
+and @WangLazarovSigmund2011 gave a systematic projection, continuation, and
+robust-formulation framework.
+
+A robust morphology formulation uses a **threshold projection** with a
+nominal threshold $\eta$, plus eroded and dilated variants:
+
+$$
+\Pi_{\beta,\eta}(x)
+= \frac{\tanh(\beta\eta)+\tanh(\beta(x-\eta))}
+       {\tanh(\beta\eta)+\tanh(\beta(1-\eta))},
+$$
+
+with $\eta=0.5$ nominal, $\eta<0.5$ eroded, and $\eta>0.5$ dilated (depending
+on the convention; the key point is that a larger threshold removes more solid
+material and a smaller one adds it). The robust optimization problem enforces
+performance for the eroded, nominal, and dilated designs simultaneously, or
+minimizes the worst-case compliance over them. The difference between the
+eroded and dilated fields sets a minimum length scale in both phases. The
+projection threshold is usually ramped with $\beta$ as well.
+
+TopOpt.jl's `HeavisideProjectionFun` and `SigmoidProjectionFun` do not expose a
+threshold parameter, so the robust morphology formulation is not a built-in
+filter option. It is nevertheless the conceptual reference for interpreting
+a projected design and for making a stronger length-scale guarantee than a
+single density filter provides.
+
+## Manufacturing constraints and multi-phase interfaces
+
+A length scale from filtering is only one manufacturability condition. The
+thesis of @Michailidis2014 gives a systematic treatment of casting-related
+constraints—maximum and minimum thickness, minimum distance between members,
+molding direction, and thermal solidification—in a level-set framework, as
+summarized in the signed-distance subsection above and in
+[The Level-Set Method](12-levelset.qmd). The same machinery extends to
+multi-phase interfaces: the material properties are either piecewise constant
+across a sharp interface or smoothly interpolated across a smoothed interface,
+and the compliance shape derivative is derived for the multi-material setting.
+The smoothed-interface problem is shown to converge to the sharp-interface
+problem as the smoothing width tends to zero, and the formulation extends to
+more than two phases and functionally graded properties.
+
+These constraints and multi-phase models are geometric or multi-physics
+constraints, not replaceable by a simple density-filter radius. TopOpt.jl's
+current filter API covers density and sensitivity filtering, two projection
+families, and density-based multi-material fractions; a manufacturing
+constraint such as a molding direction would be implemented as an additional
+differentiable constraint or as a level-set velocity modification in the
+shared level-set path. The value of the thesis for a density-based user is
+the modeling discipline it provides: state the physical manufacturing limit,
+write it as a constraint on the geometry or the physics, differentiate it
+consistently, and check the final design against the constraint rather than
+assuming that a filter implements it.
+
+## Practical guidance
+
+- **Start with a density filter.** It is a true differentiable smoothing of
+  the design, composes cleanly with gradient-based optimizers, and has a
+  well-defined derivative. Use a sensitivity filter mainly with BESO/GESO or
+  as a legacy regularization.
+- **Keep the physical field consistent.** Stiffness, volume, stress, and any
+  design-dependent load should see the same filtered/projected field. If a
+  plot shows the raw design while the analysis uses the filtered field, the
+  plot is misleading.
+- **Choose the radius in physical units.** `rmin` is in mesh coordinate
+  units. Refine the mesh and scale `rmin` with the physical element size if
+  the same length scale is desired. A radius of 2 on a 20-element mesh is
+  coarse; a radius of 2 on a 200-element mesh is a much smaller physical
+  length.
+- **Ramp the projection.** Start mild and increase $\beta$; do not use
+  $\beta=100$ at the first iteration. The sigmoid and exponential Heaviside
+  have different thresholds, so a design that is crisp with one at a given
+  $\beta$ is not the same design with the other.
+- **Check the fixed-region composition.** Filtering across a fixed black/white
+  boundary can blur it. If fixed regions must remain exact, project after
+  filtering or handle them in a post-projection step; verify the final
+  densities in those elements.
+- **Do not conflate a filter with a manufacturing constraint.** A filter
+  controls an approximate length scale; minimum/maximum thickness, member
+  spacing, molding direction, and thermal solidification constraints are
+  additional constraints that must be formulated and checked.
+- **Check the result on a refined mesh.** A filtered design can still depend
+  on the mesh outside the nominal radius, especially with a weak projection or
+  a small radius. The verification chapter lists the checks.
+
+## Implementation map in TopOpt.jl
+
+- `src/CheqFilters/CheqFilters.jl`: `AbstractCheqFilter`,
+  `AbstractDensityFilter`, `AbstractSensFilter`, `FilterMetadata`,
+  neighbor search, sparse filter-matrix construction, and `gradient!`.
+- `src/CheqFilters/density_filter.jl`: `DensityFilterFun`,
+  `ProjectedDensityFilterFun`, the two-stage density operator, and reverse
+  rules.
+- `src/CheqFilters/sens_filter.jl`: `SensFilterFun`, the sensitivity
+  operator, and its reverse rule.
+- `src/Utilities/penalties.jl`: `HeavisideProjectionFun`,
+  `SigmoidProjectionFun`, `ProjectedPenaltyFun`, and projection derivatives.
+- `test/` filter, projection, chain-rule, mask, and fixed-element tests.
 
 ## Further reading
 
 - @Bourdin2001: the density filter.
-- @Bruns2005: a reevaluation of SIMP with filtering and an alternative formulation.
-- @Guest2004: nodal design variables and projection for a minimum length scale.
+- @Sigmund1997 and @Sigmund2001: sensitivity filtering and the 99-line code.
+- @Bruns2005: a reevaluation of SIMP with filtering.
+- @DiazSigmund1995 and @SigmundPetersson1998: checkerboards and numerical
+  instabilities.
+- @Guest2004: nodal design variables and projection for minimum length scale.
 - @Sigmund2007: morphology-based black-and-white filters.
-- @WangLazarovSigmund2011: the normalized tanh projection and its convergence behaviour.
-- @LazarovSigmund2011: Helmholtz-type filters, an alternative to the density filter.
+- @WangLazarovSigmund2011: projection, continuation, and robust formulations.
+- @LazarovSigmund2011: Helmholtz-type filters as an alternative to explicit
+  density filters.
+- @Michailidis2014: signed-distance manufacturing constraints (thickness,
+  molding direction, thermal) and multi-phase level-set optimization.
+- @Tarek2021thesis: filter types and their effect on gradient-based
+  optimization.
+- @BendsoeSigmund2003: textbook treatment of filtering and projection.
 
+::: {.callout-tip}
+## Key points
+- Checkerboards and mesh dependence come from the discretization; filters
+  impose a length scale and smooth the field or its gradient.
+- TopOpt.jl's density filter is a two-stage linear operator $P=BA$: a
+  node-to-cell volume average followed by a cell-to-neighbor-node distance
+  average. Its pullback uses $P^{\mathsf T}$.
+- The sensitivity filter smooths only the gradient and is a heuristic
+  regularization, not a true objective filter.
+- `HeavisideProjectionFun` is one-sided and concave; `SigmoidProjectionFun` is
+  symmetric around 0.5; the normalized tanh form with threshold $\eta$ is a
+  different literature map.
+- Projection is continued by increasing $\beta$. Grayness must be measured on
+  the physical filtered/projected field.
+- Manufacturing constraints such as thickness, member spacing, molding
+  direction, and thermal solidification are additional geometric/physical
+  constraints, not replacements for a filter.
+:::

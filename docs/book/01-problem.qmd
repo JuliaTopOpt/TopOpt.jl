@@ -2,76 +2,758 @@
 title: "The Standard Problem"
 ---
 
-Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, the goal is the arrangement that makes the structure as stiff as possible. The density formulation goes back to @BendsoeKikuchi1988, who used a homogenization model of microstructure, and to @Bendsoe1989, who posed the design as a material distribution problem. Textbook treatments are given by @BendsoeSigmund2003 and @ChristensenKlarbring2008, and a survey of the field by @SigmundMaute2013. The result is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
+Topology optimization asks where material should go. A design region, supports,
+and loads are given; a limited amount of material is available; and the goal is
+to find the material layout that makes the structure as stiff as possible.
+The density formulation goes back to @BendsoeKikuchi1988, who used a
+homogenization model of microstructure, and to @Bendsoe1989, who posed the
+design as a material distribution problem. Textbook treatments are given by
+@BendsoeSigmund2003 and @ChristensenKlarbring2008, and surveys of the field by
+@SigmundMaute2013 and @Deaton2014. The result is a *topology*: a description
+of which parts of the region are solid and which are void.
+
+This chapter defines the standard problem, distinguishes the nested and
+simultaneous formulations, explains why the discrete problem is relaxed and
+penalized, and lists the problem ingredients and software entry points used in
+the rest of the book. The finite-element discretization is developed in
+[Finite-Element Analysis and Linear Solvers](fea.qmd).
 
 ## Four ingredients
 
-Every method in this book uses the same four ingredients:
+Every method in this book has the same structure:
 
-1. a **design**: one number $\rho_e$ for each element $e$ of a mesh, saying how much material the element contains;
-2. a **physics model**: a finite element solve that turns the design into a displacement field $u$;
+1. a **design**: a finite set of numbers describing the material field,
+   usually one density $\rho_e$ per element of a mesh;
+2. a **physics model**: a finite-element solve that turns the design into a
+   displacement field $u$ (or a temperature field, or a truss displacement);
 3. an **objective** and **constraints**, computed from $u$ and the design;
-4. an **optimizer** that changes the design to improve the objective while respecting the constraints.
+4. an **optimizer** that changes the design to improve the objective while
+   respecting the constraints.
 
 ```{mermaid}
 %%{init: {'themeVariables': {'fontSize': '20px'}}}%%
 flowchart LR
-    A["Design ρ<br/>(one number per element)"] --> B["Filter and penalty<br/>ρ → physical stiffness"]
+    A["Design ρ<br/>(one number per element)"] --> B["Filter, projection, and penalty<br/>ρ → physical stiffness"]
     B --> C["Finite element solve<br/>K(ρ) u = f"]
-    C --> D["Objective and constraints<br/>e.g. compliance, volume"]
+    C --> D["Objective and constraints<br/>e.g. compliance, volume, stress"]
     D --> E["Sensitivities<br/>∂objective/∂ρ"]
     E --> F["Optimizer<br/>(MMA, BESO, TOBS, ...)"]
     F -->|"update ρ"| A
 ```
 
-The loop repeats until the design stops changing. The later chapters explain each box: the penalty and filter in Chapters 3 and 4, the sensitivities in Chapter 5, and the optimizers in Chapters 6 and 9.
+The loop repeats until the design stops changing, a feasibility tolerance is
+met, or an iteration budget is exhausted. The boxes correspond to the later
+chapters: the material law and its variants are in
+[From Density to Stiffness](02-material.qmd); filters, projections, and
+manufacturing constraints are in [Filters and Projections](03-filters.qmd);
+sensitivities are in [Sensitivities](04-sensitivities.qmd); and optimizers are
+in [Optimizers](05-optimizers.qmd) and
+[Binary Optimization with TOBS](06-tobs.qmd).
+
+## Density and level-set representations from the start
+
+The first design decision is not the optimizer or the penalty; it is **how
+the material distribution is represented**. TopOpt.jl supports two
+fundamental representations, and the rest of the book treats them as peers.
+
+### Density representation
+
+In a density representation, the design is a vector of element densities
+$\rho_e$. The physical stiffness uses an interpolation factor
+$g(\rho_e)$ (SIMP or another penalty), and the volume is a weighted sum of the
+densities. The finite-element mesh stays fixed; material is created or removed
+by changing element densities, and filters/projections control the length
+scale and grayness. The density can also be interpreted as an ersatz area
+fraction $\alpha_e$ when the geometry is obtained by cutting elements with a
+level set or another boundary representation.
+
+The corresponding TopOpt.jl object is `DensityRepresentation(problem)`. It
+maps a vector of design variables directly to `PseudoDensities` in Ferrite
+cell order, with optional domain masking. For a problem with density
+variables $\rho$, `ComplianceFun(solver)` evaluates the compliance of the
+filtered/projected density field.
+
+### Sharp boundary-evolution level-set representation
+
+A **level-set** representation describes the material region implicitly by a
+scalar function $\phi(x)$:
+
+$$
+\Omega_{\mathrm{solid}} = \{x:\phi(x)>0\},
+\qquad
+\Gamma = \{x:\phi(x)=0\},
+\qquad
+\Omega_{\mathrm{void}} = \{x:\phi(x)<0\}.
+$$
+
+On a fixed grid, each element is assigned an area fraction $\alpha_e$ equal
+to the fraction of its area (or volume in 3D) on the $\phi>0$ side. For a
+cut element, this is a geometric quantity computed from the zero contour
+(marching squares in 2D, marching cubes in 3D), not a density chosen
+independently per element. The stiffness uses a linear/ersatz interpolation
+$\alpha_eK_e^0$ (or a penalized interpolation if desired), so the same
+`ComplianceFun`, `VolumeFun`, and `StressPNormFun` consume the area-fraction
+field. The design sensitivity is a **shape derivative** on the moving
+boundary, converted into a normal boundary velocity $V_n$; the level-set field
+is transported by the Hamilton–Jacobi equation
+
+$$
+\frac{\partial\phi}{\partial t} + V_n|\nabla\phi|=0,
+$$
+
+extended off the boundary, and periodically reinitialized to a signed-distance
+field. The boundary can merge or split naturally, and new holes inside solid
+material require a topological-derivative or hole-nucleation step. The full
+derivation and the TopOpt.jl drivers (`TopOpt.OpenLSTO` and the shared-FEA
+drivers in `TopOpt.LevelSet`) are in
+[The Level-Set Method](12-levelset.qmd), which is placed early in the book
+because level-set optimization is a core design representation, not an
+afterthought.
+
+### Differentiable nodal level-set representation
+
+TopOpt.jl also provides `SignedDistanceDensityMap(problem; bandwidth)`, a
+finite-dimensional parameterization in which the design variables are nodal
+level-set values $\phi_a$ on a rectilinear grid. The nodal field is
+interpolated with bilinear or trilinear shape functions, and each element
+area fraction is obtained by quadrature of a smooth Heaviside:
+
+$$
+\alpha_e(\phi)
+= \sum_{q} w_q\,H_b\bigl(\phi_h(x_q)\bigr),
+\qquad
+H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
+$$
+
+where $b$ is a physical **bandwidth** (not the filter radius $r_{\min}$ and not
+the projection steepness $\beta$). The map is differentiable everywhere,
+including where contours merge or split, so ordinary MMA or another
+gradient-based optimizer can optimize the nodal values with box bounds. The
+cost is a diffuse interface: $b$ controls the width of the transition, and
+$b\to0$ recovers the sharp geometric map. This representation composes with
+the same density-based objective and constraint functions:
+
+```julia
+rep = TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth=0.5)
+obj(phi) = comp(rep(phi))
+constr(phi) = vol(rep(phi)) - 0.5
+```
+
+`SignedDistanceDensityMap` currently accepts a `StiffnessTopOptProblem` on a
+rectilinear grid; it is a stiffness/elasticity representation. For heat
+conduction and trusses, the density/area-fraction framework and their own
+problem types are used, while the level-set boundary and shape-derivative
+machinery in the level-set chapter is developed for the structural
+compliance/stress problems.
+
+### Comparing the representations
+
+The three views trade different costs and strengths:
+
+- **Density + SIMP** has one variable per element, simple box bounds, a smooth
+  differentiable objective, and mature continuation/filtering. It needs
+  penalization and projection to avoid gray material, and topology changes
+  happen when densities cross 0/1.
+- **Sharp boundary level set** makes the boundary explicit and smooth,
+  produces crisp solid-void geometry with no intermediate density except in
+  cut cells, and handles boundary merging/splitting naturally. It needs
+  signed-distance maintenance, velocity extension, reinitialization, and a
+  separate hole-nucleation mechanism for new holes.
+- **Nodal level-set map** is finite-dimensional and fully differentiable, so
+  it can use standard NLP optimizers and change topology through smooth nodal
+  updates; the interface is diffuse with width controlled by $b$.
+
+What unifies them in TopOpt.jl is the **density consumer interface**: an
+objective or constraint operates on `PseudoDensities` in Ferrite cell order.
+Whether those densities come from `DensityRepresentation`, a geometric
+level-set area fraction, or `SignedDistanceDensityMap`, the same
+`ComplianceFun`, `VolumeFun`, `StressPNormFun`, solver, and optimizer can be
+used. This is why the book introduces both representations before filters and
+sensitivities: every later chapter states whether its theory applies to the
+density field, to a moving boundary, or to both.
+
+## Sizing, shape, and topology optimization
+
+Structural optimization is often divided into three classes:
+
+- **Sizing optimization** changes a small number of parameters, such as the
+  cross-sectional areas of existing bars or the thickness of plates.
+- **Shape optimization** moves and deforms an existing boundary but does not
+  create new boundaries or holes.
+- **Topology optimization** allows boundaries to move, merge, split, and
+  nucleate, so it chooses the number and arrangement of structural members.
+
+The distinction is useful, but it is not absolute. A level-set method with
+hole nucleation moves a boundary and changes topology; a density method with a
+strong material penalty effectively chooses material or void per element; and a
+truss ground structure starts with a fixed set of candidate bars and chooses
+which ones remain. What they share is that the design space is much larger
+than the space of a few sizing variables, and that an expensive physical
+simulation is embedded in the objective and constraints.
+
+The physics can be continuum or discrete. Continuum topology optimization
+models the material as a field over a two- or three-dimensional domain, as in
+@Bendsoe1989 and @BendsoeSigmund2003. Discrete topology optimization models
+the structure as a finite collection of components connected at nodes, as in
+a truss ground structure. The density and level-set methods in this book are
+mostly continuum methods, while [Truss Optimization](10-truss.qmd) treats the
+discrete case. The same design-loop and adjoint ideas apply to both.
 
 ## The standard problem: minimum compliance
 
-The most common formulation is minimum compliance with a volume limit:
+On a fixed finite-element mesh with element volumes $v_e$, the most common
+formulation is minimum compliance with a volume limit:
 
 $$
 \begin{aligned}
-\min_{\rho}\quad & c(\rho) = f^{\mathsf T} u(\rho) \\
-\text{s.t.}\quad & K(\rho)\,u = f, \\
-& \textstyle\sum_e v_e \rho_e \le V^\ast, \\
-& 0 \le \rho_e \le 1 .
+\min_{\rho\in\mathbb R^n}\quad
+  & c(\rho) = f^{\mathsf T}u(\rho) \\
+\text{s.t.}\quad
+  & K(\rho)\,u = f, \\
+  & \textstyle\sum_e v_e\,\rho_e \le V^\ast, \\
+  & 0 \le \rho_e \le 1 \qquad e=1,\dots,n .
 \end{aligned}
 $$
 
-- $f$ is the load vector and $u$ is the displacement it causes. The equation $K u = f$ is equilibrium: the stiffness $K$ relates forces to displacements.
-- $c = f^{\mathsf T}u$ is the **compliance**, the work done by the loads. A stiffer structure deforms less, so it has lower compliance. Minimizing $c$ maximizes stiffness.
-- $v_e$ is the volume of element $e$, and $V^\ast$ is the allowed volume fraction times the total volume.
+The ingredients are:
 
-Compliance is a natural objective because it is a single number that summarizes stiffness, and it is smooth enough for gradient methods. Its gradient is cheap to compute, as Chapter 5 shows. The compliance problem with a volume limit was used in the 99-line code of @Sigmund2001, which is a compact reference implementation of the method in this book.
+- $\rho_e$ is the density of element $e$; intermediate values are allowed
+  during the continuous optimization and are pushed toward 0 or 1 by the
+  material interpolation.
+- $K(\rho)$ is the assembled stiffness matrix and $u$ is the displacement
+  caused by the load vector $f$. The equation $K u=f$ is discrete equilibrium.
+- $c=f^{\mathsf T}u$ is the **compliance**, equal to $u^{\mathsf T}Ku$ and
+  twice the strain energy. A stiffer structure deforms less under the same
+  load, so it has lower compliance. Minimizing $c$ maximizes stiffness.
+- $v_e$ is the volume of element $e$ and $V^\ast$ is the allowed material
+  volume. When all elements have the same volume, $V^\ast=V_f\sum_e v_e$ is
+  the target volume fraction $V_f$ times the total volume.
+- $0\le\rho_e\le1$ are box constraints. The lower bound is sometimes replaced
+  by a small floor $x_{\min}>0$ inside the stiffness interpolation rather than
+  on the design variable itself; see [From Density to Stiffness](02-material.qmd).
 
-## Finite elements in brief
+For a positive-definite stiffness matrix and a fixed load, compliance is
+strictly decreasing when material is added to a load-bearing element. That
+monotonicity has an important consequence: at an optimum, the volume
+constraint is normally active (unless the box constraints and the physics
+already make the unconstrained optimum use less material). It is therefore
+common to write the volume constraint as an equality when analyzing the
+active case, while keeping the inequality in the formulation so that inactive
+constraints and non-monotone variants are handled correctly.
 
-The compliance and the equilibrium equation $K u = f$ come from the finite element method, which this book uses without deriving. A two-spring system shows the idea. Two springs of stiffness $k_1$ and $k_2$ are joined in series: node 1 is fixed, a force $F$ acts on node 3, and node 2 is free. Each spring contributes a $2\times 2$ element matrix $k_i\begin{bmatrix}1 & -1\\ -1 & 1\end{bmatrix}$, and adding the contributions gives the global system for the free nodes 2 and 3:
+### Why compliance is a useful objective
+
+Compliance is a natural objective for several reasons:
+
+- it is a single scalar that summarizes the global stiffness of the structure;
+- it is smooth in the design wherever $K(\rho)$ is positive definite and the
+  load is fixed;
+- its adjoint equation is especially simple. With a design-independent load,
+  the adjoint vector equals the displacement $u$, so one forward solve gives
+  the gradient with respect to all elements (Chapter 7);
+- it has a clear physical interpretation in linear elasticity, and the same
+  mathematical structure covers heat conduction (thermal compliance).
+
+It is also a limited objective. A minimum-compliance design can contain high
+local stresses, can buckle under compression, can have poor dynamic or fatigue
+properties, and can be sensitive to load uncertainty. The stress, buckling,
+heat, multi-material, and stochastic chapters extend the same framework to
+these concerns. The compliance problem with a volume limit was used in the
+99-line code of @Sigmund2001, which is a compact reference implementation of
+the method in this book.
+
+### The dual formulation: minimum volume with a compliance limit
+
+Instead of minimizing compliance for a fixed material budget, one can minimize
+volume subject to an upper bound on compliance:
 
 $$
-\begin{bmatrix} k_1 + k_2 & -k_2 \\ -k_2 & k_2 \end{bmatrix}
-\begin{bmatrix} u_2 \\ u_3 \end{bmatrix}
-=
-\begin{bmatrix} 0 \\ F \end{bmatrix} .
+\begin{aligned}
+\min_{\rho}\quad & \sum_e v_e\rho_e \\
+\text{s.t.}\quad & K(\rho)u=f, \\
+& f^{\mathsf T}u \le C^\ast, \\
+& 0\le\rho_e\le 1 .
+\end{aligned}
 $$
 
-Solving gives $u_3 = F\,(1/k_1 + 1/k_2)$, so the compliance is $c = F u_3 = F^2(1/k_1 + 1/k_2)$. Increasing either stiffness lowers $c$, and $\partial c/\partial k_1 = -F^2/k_1^2$, which is negative for positive stiffness. The continuum method works the same way: each element contributes a block of $K$, the assembled $K$ is solved for $u$, and the compliance is $f^{\mathsf T}u$. Textbooks that treat this in depth include @Bathe1996 and @CookMalkusPlesha1989.
+This "stiffness-constrained minimum-material" problem answers a different
+engineering question: what is the lightest structure that still meets a
+deformation requirement? It is often a Lagrangian dual of the compliance
+problem: introducing a multiplier for the compliance constraint gives a
+weighted objective of the form $V(\rho)+\lambda c(\rho)$, and the
+Pareto-optimal trade-off between volume and compliance is traced by
+varying $\lambda$. The two formulations do not always have the same
+optimizer behavior, because the compliance constraint is nonconvex and can
+be active at a different point from the volume constraint, but they share the
+same FEA and sensitivity machinery. The
+[volume minimization tutorial](../tutorials/volume_minimization.html)
+demonstrates the formulation for a continuum cantilever and 2D and 3D trusses.
+
+### General constrained form
+
+Most methods in this book can be written as
+
+$$
+\begin{aligned}
+\min_{x}\quad & f(x) \\
+\text{s.t.}\quad & g_i(x) \le 0, \qquad i=1,\dots,m, \\
+& h_j(x) = 0, \qquad j=1,\dots,p, \\
+& l \le x \le u,
+\end{aligned}
+$$
+
+where $x$ may be element densities, filtered variables, level-set nodal
+values, material fractions, or truss areas. The equality constraint $K(x)u=f$
+is either eliminated by solving for $u(x)$ (the nested formulation) or kept
+explicitly as a constraint with $u$ as an optimization variable (the
+simultaneous formulation). The bounds $l\le x\le u$ encode the physical
+admissible design and are usually handled specially by the optimizer.
+
+## Nested versus simultaneous formulations
+
+There are two equivalent ways to write a PDE-constrained design problem. The
+first eliminates the state equation; the second keeps it as a constraint.
+
+### Nested analysis and design (NAND)
+
+In the **nested** formulation, the state is a function of the design,
+
+$$
+u(\rho) = K(\rho)^{-1}f,
+$$
+
+and the optimization problem is written only in the design variables. For
+minimum compliance,
+
+$$
+\min_{\rho}\; c(\rho)=f^{\mathsf T}K(\rho)^{-1}f
+\quad\text{s.t.}\quad
+\sum_e v_e\rho_e\le V^\ast,\quad 0\le\rho_e\le1 .
+$$
+
+This reduces the number of optimization variables to the number of design
+variables. It also means that every objective or constraint evaluation requires
+a linear solve, and every gradient requires the adjoint of that solve. The
+inverse $K^{-1}$ is never formed: the state is computed by solving a linear
+system, and the adjoint is computed by solving another linear system with the
+same matrix. NAND is the formulation used by most density-based and
+level-set methods in this book, and by TopOpt.jl's `ComplianceFun`,
+`VolumeFun`, `StressPNormFun`, and related functions.
+
+Because the stiffness matrix must be invertible for every design evaluated by
+the optimizer, a completely void region would make $K$ singular if it isolates
+a node or creates an unsupported rigid-body mode. The floor $x_{\min}>0$ in
+the SIMP interpolation, the domain mask, and the fixed-element projector all
+work to keep the discrete problem well posed. A design that still becomes
+singular should be reported rather than silently regularized. The
+[solver failure behavior](fea.qmd) in Chapter 2 explains why TopOpt.jl warns
+when a direct factorization fails.
+
+### Simultaneous analysis and design (SAND)
+
+In the **simultaneous** formulation, the displacement $u$ is an independent
+optimization variable and equilibrium is an equality constraint:
+
+$$
+\begin{aligned}
+\min_{\rho,u}\quad & f^{\mathsf T}u \\
+\text{s.t.}\quad & K(\rho)u = f, \\
+& \sum_e v_e\rho_e \le V^\ast, \\
+& 0\le\rho_e\le 1 .
+\end{aligned}
+$$
+
+The feasible set has a lower-dimensional manifold defined by the equilibrium
+equation. It can be written as a KKT system for the joint variables
+$(\rho,u,\lambda)$, where $\lambda$ is the multiplier of equilibrium. For a
+linear state equation the KKT conditions with respect to $u$ give
+$K(\rho)\lambda=f$, so the multiplier is the adjoint displacement and
+coincides with $u$ for compliance; with respect to $\rho$ they give the
+stationarity condition of the design. This is the same system obtained by the
+NAND adjoint derivation, written before eliminating the state.
+
+SAND is useful when:
+
+- the state equation is nonlinear and one wants a Newton-type method on the
+  coupled primal-dual system;
+- the design and state variables need different discretizations or
+  preconditioners;
+- a general-purpose nonlinear programming solver handles the equality
+  constraints directly.
+
+Its disadvantages are that it has more variables, its feasible set has empty
+interior because of the equality constraint, and a generic NLP solver may
+struggle to maintain the PDE constraint accurately. For this reason, MMA is
+usually applied to the NAND formulation (which has only inequality constraints
+and box bounds), while SAND is used with an interior-point, augmented
+Lagrangian, or Newton solver. The deal.II step-79 tutorial is a detailed SAND
+implementation of SIMP with a density filter as an equality constraint, slack
+variables, log barriers, KKT conditions, and a merit-function line search
+[@dealIITutorials]. The [simultaneous tutorial](../tutorials/simultaneous.html)
+implements the same idea in Julia with `AssembleKFun` and an augmented
+Lagrangian method. The existence of both formulations is a useful reminder:
+the PDE constraint is not an optional extra, and different implementations
+choose where to eliminate it.
+
+## Continuous relaxation and discretization
+
+The true topology problem is binary: each point or element either contains
+material or does not. With $n$ elements, there are $2^n$ candidate designs,
+which is combinatorial and intractable for realistic meshes. Density methods
+relax the binary constraint to $\rho_e\in[0,1]$ and add an interpolation law
+that makes intermediate densities inefficient. The relaxation is not an
+approximation that can be ignored: the choice of interpolation, penalty,
+filter, and mesh determines the relation between the relaxed continuous
+problem and the intended binary design. The SIMP penalty and its alternatives
+are developed in [From Density to Stiffness](02-material.qmd).
+
+There are two levels of approximation to keep separate:
+
+1. **Continuum relaxation.** Even before discretizing the domain, allowing a
+   smoothly varying density field requires a relaxation of the original
+   material-void problem. Homogenization provides a rigorous route by
+   optimizing microstructure, while SIMP and related schemes use a
+   phenomenological interpolation. The continuum problem can be ill-posed
+   without a length scale, because finer and finer mixtures can lower
+   compliance.
+2. **Finite-element discretization.** The continuum density field is replaced
+   by one value per element. This introduces numerical artifacts:
+   checkerboarding, mesh dependence, and artificial stiffness in some
+   element patterns. Filters and projections restore a length scale and
+   regularize the discretization.
+
+The finite-element discretization is detailed in
+[Finite-Element Analysis and Linear Solvers](fea.qmd). The key point for this
+chapter is that the optimized design is a discrete approximation; a result on
+one mesh should not be compared directly with a result on another mesh
+without checking convergence and the filter radius.
+
+### Why the problem is nonconvex
+
+Even the minimum-compliance problem with a linear volume constraint is
+nonconvex in the density variables. The compliance $f^{\mathsf T}K(\rho)^{-1}f$
+is a convex function of $K$ (and hence of a linear stiffness interpolation),
+but minimizing a convex function over a convex set would be a convex problem;
+the nonconvexity enters through the material interpolation $\rho^p$ with
+$p>1$ and through the need to recover a binary design. For $p=1$, the
+compliance problem with a linear stiffness interpolation is convex, which is
+why continuation methods often start at $p=1$ and increase the penalty slowly.
+For $p>1$, the landscape can have many local minima, and the result depends on
+the initial design, the penalty path, the filter, and the optimizer. The
+theory of SIMP convergence is discussed in
+[From Density to Stiffness](02-material.qmd); the practical implication is
+that a single optimization run should be checked with continuation, a second
+starting design, or both.
+
+## Design variables are not always densities
+
+A **design variable** is any number the optimizer changes. In a density
+representation it is a raw element density. In a filtered and projected
+representation, the design variable is an unfiltered density and the physical
+density is a function of it. In a level-set representation, the design
+variables are nodal signed-distance values or a boundary parameterization,
+and the physical density is an area fraction. In a multi-material problem,
+the design variables are unconstrained fractions or transformation
+variables. In a truss problem, they are normalized cross-sectional areas.
+
+TopOpt.jl separates these roles through design representations. An
+`AbstractDesignRepresentation` maps a vector of design variables to a
+`PseudoDensities` field in Ferrite cell order. The same solver, compliance
+function, volume function, and optimizer can then be composed with different
+representations. The two main representations are:
+
+- `DensityRepresentation(problem)`, whose design vector has one entry per
+  cell and maps directly to `PseudoDensities`, with optional domain masking;
+- `SignedDistanceDensityMap(problem; bandwidth)`, whose design vector stores
+  nodal signed-distance values and maps them to smooth area fractions through
+  quadrature of a Heaviside function.
+
+The level-set representation is developed in
+[The Level-Set Method](12-levelset.qmd). The important abstraction is that
+objectives and constraints see a `PseudoDensities` field, not the raw design
+type. A representation must preserve the design dimension, the mapping to
+physical densities, and the pullback/cotangent from density space back to
+design space. The `DensityRepresentation` of a level-set representation
+converts it to an element-density representation when an algorithm such as
+BESO or GESO requires one; it does not change the underlying problem.
+
+### PseudoDensities and stage flags
+
+The `PseudoDensities{I,P,F}` wrapper records three compile-time stages:
+
+- `I`: whether interpolation has been applied;
+- `P`/penalty flag: whether penalization has been applied;
+- `F`: whether filtering or projection has been applied.
+
+Functions dispatch on the stage so that an operation is not applied twice or
+in an ambiguous order. For example, compliance expects a field that has
+already passed through the filter/projection and penalty/interpolation chain
+used by the solver, while a volume constraint must see the same physical field
+as the stiffness. If the objective uses the filtered field but the volume
+constraint uses the raw field, the optimizer is not enforcing the intended
+volume. The wrapper also has a reverse-mode rule so that filters and
+projections compose with the surrounding AD graph. The
+[sensitivities chapter](04-sensitivities.qmd) explains the chain rule and the
+implementation.
+
+## Fixed regions, excluded domains, and masks
+
+Practical problems often have parts of the design region that cannot change:
+
+- a **solid (black)** region where a load is applied, a support is attached,
+  or a bolt hole must remain;
+- a **void (white)** region that must stay empty for access or clearance;
+- an **excluded domain** outside the design domain, such as the missing
+  corner of a non-rectangular mesh or a keep-out zone.
+
+TopOpt.jl provides two complementary mechanisms.
+
+`FixedElementProjectorFun` (constructed by
+`get_fixed_element_projector(problem, black_cells, white_cells)`) maps a
+vector of free design variables to a full density vector. Black elements are
+set to one, white elements to zero, and free elements copy their values.
+The optimizer sees only the free variables. The projector's reverse-mode
+rule copies the cotangent only through the free entries and returns zero for
+fixed entries, so a gradient-based optimizer cannot move the fixed regions.
+The volume constraint counts both the fixed solid elements and the free
+elements; the fixed regions consume part of the volume budget. The
+[fixed elements tutorial](../tutorials/fixed_elements.html) demonstrates the
+workflow and the fail-fast checks for overlapping black/white lists and
+wrong free-variable lengths.
+
+A **domain mask** is a `BitVector` stored on the problem and returned by
+`getdomainmask(problem)`. Masked-out cells are excluded from the active
+design domain. `DensityRepresentation` forces masked cells to zero and zeroes
+their gradient; `VolumeFun` excludes them from both the volume numerator and
+the active-volume denominator; the level-set map also masks excluded cells.
+The masked L-beam example in the
+[level-set representation tutorial](../tutorials/levelset_representations.html)
+shows the mask used with both density and level-set representations and with
+BESO/GESO.
+
+The distinction between a mask and a fixed-element projector matters. A mask
+excludes cells from the design domain entirely and normalizes the volume over
+the active domain; a fixed white element is still part of the analysis mesh
+and carries the floor stiffness, while a fixed black element contributes
+stiffness and volume. A load or support that falls on a masked-out or void
+region is a modeling error, not a valid design; TopOpt.jl's fail-fast checks
+in the tutorials verify that loaded nodes remain supported.
+
+## Boundary conditions, loads, and benchmark problems
+
+A well-posed structural topology problem needs enough supports to remove all
+rigid-body modes and a load path from the loaded region to the supports. The
+canonical continuum constructor is
+
+```julia
+problem = ElasticityProblem(
+    grid, E, ν;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((40.0, 10.0), (0.0, -0.5))],
+    planestress = true,
+)
+```
+
+The support predicates identify nodes and the listed displacement components
+are fixed. The load list gives a coordinate and a force vector; loads on the
+same node are summed. The `planestress` keyword selects plane stress; the
+default is plane strain. The problem object also stores metadata, the finite-
+element space, and optional excluded cells. The
+[continuum problems tutorial](../tutorials/problems_continuum.html) shows the
+canonical constructor, the plane-stress/plane-strain comparison, and how to
+define a custom problem type.
+
+TopOpt.jl includes standard benchmark constructors:
+
+- `PointLoadCantilever(nels, sizes, E, ν, force)`: a cantilever fixed on the
+  left edge with a downward point load at the midpoint of the right edge, in
+  2D or 3D. Linear and quadratic elements are supported in 2D; the 3D
+  constructor supports linear hexahedra.
+- `HalfMBB(nels, sizes, E, ν, force)`: the half Messerschmitt–Bölkow–Blohm
+  beam with a symmetry boundary on the left edge, a roller on the bottom-right
+  node, and a downward load at the top-left corner.
+- `LBeam(; ...)`: the L-shaped beam with a re-entrant corner, which is the
+  standard stress-concentration benchmark. It can be built as a conforming
+  L-shaped grid or as a full rectangle with a `domain_mask` for the missing
+  corner.
+- `TieBeam(; ...)`: a 2D beam with distributed face pressures and a fixed
+  left edge.
+
+The benchmark names are conventions for the geometry and boundary conditions,
+not universal specifications of mesh, material, or load magnitude. When
+reporting a compliance value, state the mesh, element type, material
+constants, load, supports, volume fraction, density floor, penalty, filter
+radius, and optimizer settings. Two compliance values are comparable only
+when those model choices match.
+
+### Plane stress and plane strain
+
+For a two-dimensional structural problem, the out-of-plane condition is part
+of the model. Plane stress assumes $\sigma_{zz}=0$ and is appropriate for a
+thin plate; plane strain assumes $\varepsilon_{zz}=0$ and is appropriate for a
+long cross-section constrained in the out-of-plane direction. The two models
+share the same shear modulus but have different Lamé constants, so they give
+different stiffnesses and different stresses for the same mesh and load.
+TopOpt.jl stores the choice on the problem and uses it consistently in the
+stiffness matrix and stress tensor. The
+[continuum problems tutorial](../tutorials/problems_continuum.html) prints the
+difference for a uniform cantilever.
+
+### Units and scaling
+
+TopOpt.jl uses the units supplied by the user. If the mesh coordinates are in
+millimeters, the element volumes have units of length to the power of the
+spatial dimension, the stiffness has units of force per length, and the
+compliance has units of energy (force times length). A filter radius
+`rmin` has the same units as the mesh coordinates; it is not automatically
+converted to an element count. The same is true for the stress limit, the
+volume, and the load. Before comparing runs or reporting numbers, check that
+every quantity is in a consistent unit system.
+
+The density floor and the penalty are dimensionless, but they interact with
+the scale of the stiffness matrix. A very small $x_{\min}$ makes the
+ill-conditioned directions of the stiffness matrix more extreme and can slow
+an iterative solver; a large $x_{\min}$ makes low-density material stiffer and
+can leave a design with unwanted load-bearing void or shadow nodes. The
+[adaptive continuous SIMP discussion](02-material.qmd) gives the
+scale-aware interpretation of $x_{\min}$ from @Tarek2021thesis.
+
+## Well-posedness and modeling checks
+
+A topology optimization result is only as meaningful as the model behind it.
+Before optimizing, check the following:
+
+1. **Support and load path.** The supported degrees of freedom must remove
+   rigid-body translations and rotations. Every loaded node must be connected
+   to the support through material that is allowed to exist. If a point load
+   lies in a region that the optimizer may remove, the optimizer may discover
+   an unsupported or singular load path.
+2. **Feasibility of the volume budget.** The target volume must be at least
+   the volume of fixed solid regions plus any minimum density allowed in the
+   active domain, and it must not exceed the available active volume. A
+   target at or below zero is handled by `VolumeFun`'s projection as an
+   all-void design, but it is usually a sign of an incorrect model.
+3. **Physical stiffness floor.** A void matrix is singular. Keep $x_{\min}>0$
+   when the optimizer can remove all material around a node, or ensure a
+   connected solid skeleton is fixed. Do not use a zero floor with an
+   iterative solver that cannot handle a singular operator.
+4. **Domain mask consistency.** Masked cells must not contain loads or
+   supports that require them to carry force. The active volume used in the
+   volume fraction must match the intended design domain.
+5. **Stress and load singularities.** A point load on a continuum element, or
+   a sharp re-entrant corner, produces a mesh-dependent stress concentration.
+   A stress constraint can be dominated by that artifact; distribute the load
+   or exclude the singular neighborhood when defining the stress measure.
+6. **Connectivity and manufacturability.** A density-based optimizer can
+   produce disconnected islands or one-element hinges. Check connectivity of
+   the solid region and, if the intended manufacturing process requires a
+   minimum feature size, confirm that the filter and projection settings
+   enforce the required length scale. The manufacturing-constraint literature
+   and level-set thickness control of @Michailidis2014 give a systematic
+   treatment of casting-related constraints such as minimum/maximum thickness,
+   member spacing, and molding direction.
+
+These checks do not replace the numerical verification in
+[Finite-Element Analysis and Linear Solvers](fea.qmd) and
+[Reading a Result](14-reading.qmd); they catch model errors before the
+optimizer spends time on an ill-posed problem.
+
+## What the book optimizes, and what it does not
+
+The standard problem in this chapter is linear, quasi-static, deterministic,
+single-material elasticity with a fixed design-independent load. The chapters
+that follow keep the same loop but change particular ingredients:
+
+- [From Density to Stiffness](02-material.qmd) changes the material
+  interpolation and adds continuation.
+- [Filters and Projections](03-filters.qmd) adds length-scale control,
+  regularization, projection, and manufacturing constraints.
+- [Sensitivities](04-sensitivities.qmd) derives derivatives and discusses
+  automatic differentiation.
+- [Optimizers](05-optimizers.qmd) and
+  [Binary Optimization with TOBS](06-tobs.qmd) change the optimization
+  algorithm.
+- [Stress Constraints](07-stress.qmd) and
+  [Buckling Constraints](08-buckling.qmd) add local and global failure
+  constraints.
+- [The Level-Set Method](12-levelset.qmd) changes the design
+  representation.
+- [Heat Conduction](09-heat.qmd), [Truss Optimization](10-truss.qmd), and
+  [Multi-Material Design](11-multimaterial.qmd) change the physics and
+  material model.
+- [Stochastic and Reliability-Based Design](13-stochastic.qmd) changes the
+  load and material uncertainty model.
+- [Reading a Result](14-reading.qmd) gives the verification checklist.
+
+The book does not claim that any single formulation is universally best. The
+right formulation depends on the manufacturing process, the failure modes, the
+available data, and the acceptable computational cost.
 
 ## Software entry points
 
-In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume fraction is `VolumeFun(solver)`; `VolumeFun(solver; fraction=false)` returns the absolute volume. The finite-element solver is constructed by the `FEASolver` factory, which returns a `GenericFEASolver`. The [SIMP tutorial](../tutorials/simp.html) implements this problem in 3D.
+In TopOpt.jl, the main objects are:
+
+- **Problem:** `PointLoadCantilever`, `HalfMBB`, `LBeam`, `TieBeam`,
+  `ElasticityProblem`, `HeatConductionProblem`, `TrussProblem`, or
+  `InpStiffness` for an imported mesh.
+- **Solver:** `FEASolver(LinearSolverType, problem; xmin, penalty, ...)`,
+  which returns a `GenericFEASolver` with the physics and linear solver encoded
+  in its type parameters.
+- **Objective and constraints:** `ComplianceFun(solver)`,
+  `VolumeFun(solver)`, `StressPNormFun(solver)`, `von_mises_stress_function`,
+  `ThermalComplianceFun(solver)`, `TrussStressFun(solver)`, and the
+  multi-load functions in [Stochastic and Reliability-Based Design](13-stochastic.qmd).
+- **Filters and projections:** `DensityFilterFun`, `SensFilterFun`,
+  `ProjectedDensityFilterFun`, `HeavisideProjectionFun`, and
+  `SigmoidProjectionFun`.
+- **Design representations:** `DensityRepresentation` and
+  `SignedDistanceDensityMap`, plus `FixedElementProjectorFun` for fixed
+  regions.
+- **Optimization:** `Model`, `addvar!`, `add_ineq_constraint!`, and
+  `optimize` from Nonconvex.jl, with algorithms such as `MMA87`, `BESO`,
+  `GESO`, `TOBSAlg`, `AugLagAlg`, `IpoptAlg`, and `SDPBarrierAlg`.
+
+A complete loop in code is shown in
+[Examples in the Software](15-examples.qmd). The [SIMP tutorial](../tutorials/simp.html)
+runs the standard 3D cantilever problem, and the
+[problem and IO tutorials](../tutorials/problems_continuum.html) show custom
+meshes, imported Abaqus files, and VTK export.
 
 ## Further reading
 
-- @BendsoeKikuchi1988 and @Bendsoe1989: the original density and material-distribution formulations.
-- @Sigmund2001: a 99-line compliance code with a volume limit.
-- @BendsoeSigmund2003 and @ChristensenKlarbring2008: textbooks on topology and structural optimization.
-- @Rozvany2008 and @Deaton2014: critical reviews of established methods and of continuum topology optimization.
-- @SigmundMaute2013: a survey of density, level-set and discrete approaches.
+- @BendsoeKikuchi1988 and @Bendsoe1989: the original homogenization and
+  material-distribution formulations.
+- @BendsoeSigmund2003 and @ChristensenKlarbring2008: textbook treatments of
+  the standard problem, sensitivities, filters, and structural optimization.
+- @Sigmund2001: a compact compliance implementation.
+- @SigmundMaute2013, @Rozvany2008, and @Deaton2014: surveys and critical
+  reviews of continuum topology-optimization methods.
+- @Tarek2021thesis: a detailed introduction to linear elasticity, nested and
+  simultaneous formulations, penalty continuation, and uncertainty.
+- @Michailidis2014: signed-distance-based level-set optimization with
+  manufacturing constraints and multi-phase design.
+- @dealIITutorials, step-79, and @Arndt2021: a SAND SIMP implementation and a
+  library-level view of finite-element program design.
+- @ValdebenitoSchueller2010, @TuChoiPark1999, and @HasoferLind1974:
+  reliability-based design background.
+- @HuangXie2010 and @LiuYiLiShen2008: BESO and GESO, the evolutionary
+  methods compared with density-based optimization.
 
 ::: {.callout-tip}
 ## Key points
-- Topology optimization chooses a material layout, not only sizes or shapes.
-- Minimum compliance: minimize $f^{\mathsf T}u$ subject to $K(\rho)u=f$ and a volume limit.
+- The standard problem minimizes compliance subject to equilibrium, a volume
+  limit, and density bounds; the dual minimizes volume subject to a compliance
+  limit.
+- NAND eliminates the displacement via $u(\rho)=K(\rho)^{-1}f$; SAND keeps
+  $K(\rho)u=f$ as an explicit equality constraint.
+- The binary topology problem is relaxed to continuous densities and
+  penalized; filters and projections control length scale and mesh dependence.
+- A design representation maps optimizer variables to the physical density
+  field. `PseudoDensities` tracks the filter, penalty, and interpolation
+  stages.
+- Fixed black/white elements and domain masks exclude or pin regions; volume
+  accounting, load support, and unit consistency must be checked before
+  optimizing.
+- The standard problem is linear, quasi-static, deterministic, and
+  single-material; later chapters extend one ingredient at a time.
 :::

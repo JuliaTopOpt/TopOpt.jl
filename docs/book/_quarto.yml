@@ -16,15 +16,16 @@ book:
         href: https://github.com/JuliaTopOpt/TopOpt.jl
   chapters:
     - index.qmd
+    - fea.qmd
     - 01-problem.qmd
     - 02-material.qmd
     - 03-filters.qmd
+    - 12-levelset.qmd
     - 04-sensitivities.qmd
     - 05-optimizers.qmd
     - 07-stress.qmd
     - 08-buckling.qmd
     - 06-tobs.qmd
-    - 12-levelset.qmd
     - 09-heat.qmd
     - 10-truss.qmd
     - 11-multimaterial.qmd

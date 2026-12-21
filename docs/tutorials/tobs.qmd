@@ -3,7 +3,7 @@ title: "TOBS: Topological Optimization of Binary Structures"
 toc: true
 ---
 
-> **Theory:** Chapter 9, [Binary Optimization with TOBS](../book/06-tobs.html), explains the method behind this tutorial.
+> **Theory:** Chapter 11, [Binary Optimization with TOBS](../book/06-tobs.html), explains the method behind this tutorial.
 
 ## Description
 

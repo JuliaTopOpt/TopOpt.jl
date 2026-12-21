@@ -3,7 +3,7 @@ title: "The Level-Set Method"
 ---
 
 Density methods describe the design by a field of element densities. The field
-is finite-dimensional and differentiable everywhere, but it contains grey
+is finite-dimensional and differentiable everywhere, but it contains gray
 transition material that filters and projections must suppress. The level-set
 method takes a different view: the design is the boundary of a material region,
 and the optimization moves that boundary. A level-set function stores the
@@ -1503,7 +1503,7 @@ is a physical length, not a dimensionless smoothing parameter. It controls:
   approximating the sharp-map derivative concentration. A practical range is
   $b$ between about $h/2$ and a few cell sizes; the default $b=h/2$ balances
   resolution and locality.
-- **Sharpness versus grey transition material.** If $b$ is much larger than
+- **Sharpness versus gray transition material.** If $b$ is much larger than
   $h$, the analysis contains a broad band of intermediate area fractions. That
   is legitimate ersatz material, but it smears the interface and limits how
   sharply the optimizer can resolve features. In the smooth, resolved regime
@@ -1531,7 +1531,7 @@ H_\beta(\rho)=1-e^{-\beta\rho}+\rho e^{-\beta}
 $$
 
 to push intermediate densities toward $0$ and $1$; that projection is a
-**post-filtering** operation on a density variable and aims to reduce grey
+**post-filtering** operation on a density variable and aims to reduce gray
 material. In the level-set map, $H_b$ is not an optional post-filter applied
 after the physics model: it is the **forward constitutive map** from the nodal
 signed-distance geometry to element area fractions, and the stiffness,
@@ -1756,6 +1756,97 @@ The boundary method instead maintains a signed distance by fast marching and,
 in the OpenLSTO variant, uses hole nucleation to create new components; the
 ParaLeSTO sensitivity variant uses the same boundary transport without dynamic
 hole nucleation.
+
+## Extensions: manufacturing constraints and multi-phase level sets
+
+The TopOpt.jl level-set implementations focus on single-material compliance and
+p-norm stress with fixed supports/loads. Two important extensions in the
+level-set literature share the same signed-distance and shape-derivative
+machinery and are worth stating explicitly because they define the broader
+theory of the method.
+
+### Manufacturing constraints via the signed distance
+
+@Michailidis2014 formulates casting-related manufacturing constraints as
+constraints on a shape represented by a level set and its signed-distance
+function $d_\Omega$ to the boundary. The thesis treats:
+
+- **Maximum thickness.** Penalize solid regions whose local thickness exceeds
+  a prescribed maximum, using a functional of the signed-distance field and
+  its shape derivative (with a coarea-formula treatment of the distance
+  function). The maximum-thickness penalty prevents bulky, slow-cooling
+  regions that are difficult to cast.
+- **Minimum thickness and minimum member distance.** Penalize members that
+  are too thin or pairs of solid branches that approach one another too
+  closely. The signed-distance function measures the local distance to the
+  boundary and between boundary components; a penalty functional on $d_\Omega$
+  measures violations, and its shape derivative supplies a boundary velocity.
+- **Molding-direction constraints.** For a prescribed mold-removal direction,
+  require every boundary point to be removable along that direction. This is
+  expressed as a condition on the boundary normal or on the signed-distance
+  gradient relative to the mold direction, and in a generalized form as a
+  global averaged penalty over the boundary with its own shape derivative.
+  Uniform-cross-section surface constraints are handled similarly.
+- **Thermal constraints.** Model the heat transfer and solidification of the
+  casting process, define a thermal quality criterion, and differentiate it
+  with respect to the shape. The thesis discusses elliptic, linear transient,
+  eigenvalue, discontinuous-conductivity, and phase-change heat models and
+  their shape derivatives; see also [Heat Conduction](09-heat.qmd).
+
+The constraints are handled by an augmented Lagrangian method with a descent
+direction computed from the shape derivative. The signed-distance
+reinitialization and velocity extension already required by the boundary
+method are also the geometric tools used to evaluate the thickness and
+molding constraints. These manufacturing constraints are not built into
+TopOpt.jl's shared level-set drivers, but the analytic machinery is the same:
+represent the geometry by $\phi$, evaluate the shape functional and its
+derivative, convert the derivative into a normal velocity, and advance the
+boundary.
+
+### Multi-phase level-set optimization
+
+@Michailidis2014 also develops multi-phase shape and topology optimization.
+In a multi-phase problem, the domain is partitioned into several material
+regions separated by interfaces. Two formulations are compared:
+
+- **Sharp-interface model.** Each material occupies a region
+  $\Omega_j$ with its own constitutive tensor $C_j$, and the global stiffness
+  is piecewise constant across the interfaces. The compliance shape
+  derivative contains interface terms from both sides; in a fixed-mesh
+  numerical approximation those terms are difficult to evaluate accurately
+  because the material properties jump across the interface.
+- **Smoothed-interface model.** The material properties are interpolated
+  smoothly across an interface layer using a smooth Heaviside function of the
+  signed distance to the phase boundary. The smoothed problem is
+  differentiable on a fixed mesh, has a well-defined shape derivative, and is
+  shown to converge to the sharp-interface problem as the smoothing width
+  tends to zero. The thesis derives the compliance shape derivative for the
+  smoothed multi-material setting, compares it with earlier formulas, extends
+  the formulation to more than two materials, and applies it to
+  functionally graded material design and inverse homogenization.
+
+This is the level-set counterpart of the multi-material parameterization in
+[Multi-Material Design](11-multimaterial.qmd): the density-based chapter uses
+per-element material fractions with stick-breaking and a material
+interpolation/penalty, while the multi-phase level-set formulation represents
+interfaces geometrically and computes their shape derivatives. Both must
+address the same modeling questions: how material properties are interpolated
+between phases, how the volume/mass constraints are imposed, and how the
+result is checked against the intended sharp-interface design.
+
+### Large-scale and multi-physics level-set optimization
+
+The OpenLSTO translation and the shared-FEA drivers in this chapter cover the
+2D and 3D compliance/stress workflows that are verified against the
+OpenLSTO/ParaLeSTO reference paths. The thesis of @Jauregui2026 and the
+OpenLSTO/ParaLeSTO papers [@Kambampati2018OpenLSTO; @Kambampati2020;
+@Kambampati2021; @Jauregui2023] extend the level-set method to large-scale
+multi-physics problems, sparse VDB storage, fast sweeping, and differentiable
+reusable software. Those implementations use the same conceptual ingredients
+(signed-distance field, shape derivative, Hamilton–Jacobi update, velocity
+extension, reinitialization), but different data structures and numerical
+backends; the shared-FEA drivers here should not be assumed to provide the
+full multi-physics scope of the VDB-LSTO/ParaLeSTO stack.
 
 ## Connections, limits, and special cases
 
@@ -2199,7 +2290,7 @@ element-density *parameterization*: its design variables are nodal
 signed-distance values, and its density field is constrained to be a smooth
 nodal interpolation followed by the monotone Heaviside. Conversely,
 `DensityRepresentation` is not a special case of the nodal map because it can
-represent arbitrary independent grey/void/solid cell patterns that no
+represent arbitrary independent gray/void/solid cell patterns that no
 continuous bilinear/trilinear level-set interpolation with a small bandwidth
 can represent. Both are special cases of the general design-representation
 interface $\alpha=\Pi(\theta)$ and share the same density objective $J(\alpha)$.

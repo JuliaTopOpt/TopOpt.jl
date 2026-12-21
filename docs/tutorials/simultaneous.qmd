@@ -3,7 +3,7 @@ title: "Simultaneous Analysis and Design (SAND)"
 toc: true
 ---
 
-> **Theory:** Chapter 6, [Optimizers](../book/05-optimizers.html), explains the method behind this tutorial.
+> **Theory:** Chapter 8, [Optimizers](../book/05-optimizers.html), explains the method behind this tutorial.
 
 ## Description
 

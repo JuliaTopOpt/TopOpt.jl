@@ -7,18 +7,90 @@ number-sections: false
 
 # Preface {.unnumbered}
 
-This book explains the mathematics of topology optimization and shows how each
-idea is implemented in TopOpt.jl. Each chapter states the theory first, in the
-notation the package uses, and then points to a runnable tutorial that puts the
-idea into code.
+::: {.callout-warning}
+## Disclaimer
+This book is a living technical reference and may contain mistakes, omissions,
+or statements that have not kept pace with the code. If you spot an error,
+ambiguity, broken reference, or mismatch between the text and TopOpt.jl,
+please open an issue at
+<https://github.com/JuliaTopOpt/TopOpt.jl/issues> with the chapter or page and
+a short description (and a reproducer if possible). Corrections and
+clarifications are welcome.
+:::
+
+This book explains the mathematics of topology optimization and finite-element
+analysis and shows how each idea is implemented in TopOpt.jl. Each chapter
+states the theory first, in the notation the package uses, and then points to a
+runnable tutorial that puts the idea into code.
+
+TopOpt.jl is built around two complementary design paradigms, and the book
+treats both as fundamental from the start:
+
+- **Density-based design.** A design variable is associated with every element
+  of a fixed mesh. The density is filtered, projected, and penalized to obtain
+  an effective stiffness, and the design is optimized over continuous element
+  densities. The density may also be an element area fraction, as in an
+  ersatz-material discretization of a moving boundary.
+- **Level-set design.** The material region is represented by a signed-distance
+  function $\phi$ whose zero contour is the boundary, with the material on the
+  $\phi>0$ side. TopOpt.jl provides both a sharp boundary-evolution method
+  (Hamilton–Jacobi transport, velocity extension, reinitialization, and hole
+  nucleation) and a differentiable nodal parameterization
+  (`SignedDistanceDensityMap`) that maps nodal $\phi$ values through a smooth
+  Heaviside to element area fractions. The latter composes with the same
+  finite-element solver, objectives, constraints, and optimizers as a density
+  representation.
+
+The two paradigms are not separate worlds. They share the same FEA solver and
+the same variational objectives and constraints; they differ in how the design
+is represented, how the boundary moves, and how topology changes (nucleation
+or smooth nodal updates versus element density updates). The book introduces
+both representations early, derives their common adjoint and shape-sensitivity
+structure, and explains the density, filter, level-set, and optimizer
+machinery in parallel.
 
 ## Reading guide
 
-- **Chapters 2 to 14** build the theory, in order: the problem, material interpolation, filters, sensitivities, the optimizers, stress and buckling constraints, binary optimization with TOBS, the level-set method, heat conduction, trusses, multi-material design, and stochastic and reliability-based design. The theory assumes familiarity with derivatives and the matrix equation $Ku=f$. Background terms such as KKT conditions, convex approximations, eigenvalues and MILP are defined in the [glossary](glossary.qmd).
-- **Chapter 15** gives the checks to make on a result.
-- **Chapter 16** maps each topic to the tutorials that demonstrate it.
+- **Chapters 2 and 3** build the FEA and problem foundations: finite-element
+  analysis, linear solvers, the standard compliance problem, design
+  representations (density and level-set), and the nested and simultaneous
+  formulations.
+- **Chapters 4 and 5** develop the material and filtering machinery shared by
+  the density-based and level-set area-fraction formulations: interpolation
+  and penalization, density/sensitivity filters, projections, length-scale
+  control, and manufacturing constraints.
+- **Chapter 6** develops the level-set representation in full: signed-distance
+  geometry, marching squares/cubes area fractions, boundary shape derivatives,
+  Hamilton–Jacobi evolution, velocity extension, reinitialization, hole
+  nucleation, and the differentiable nodal map. It is a core design chapter,
+  not an appendix.
+- **Chapters 7 and 8** derive the common adjoint sensitivities and the
+  optimizer families, including gradient-based NLP methods, level-set boundary
+  velocity optimization, evolutionary BESO/GESO, and sequential binary TOBS.
+- **Chapters 9 to 15** extend the framework to stress constraints, buckling
+  stability (including spurious modes), binary optimization, heat conduction,
+  trusses, multi-material design, and stochastic/reliability-based design.
+- **Chapter 16** gives the checks to make on a result.
+- **Chapter 17** maps each topic to the tutorials that demonstrate it.
 - The tutorials are the executable examples. They live in the
   [TopOpt.jl tutorial site](../tutorials/index.html).
+
+The theory assumes familiarity with derivatives and the matrix equation
+$Ku=f$. Background terms such as KKT conditions, convex approximations,
+eigenvalues, MILP, Hamilton–Jacobi transport, and singular optima are defined
+in the [glossary](glossary.qmd).
+
+## A map of the two representations
+
+| Concept | Density-based | Sharp boundary level set | Nodal level-set map |
+|---|---|---|---|
+| Design variables | element densities $\rho_e$ | level-set values $\phi$ on a grid | nodal values $\phi_a$ |
+| Material representation | element stiffness factor $g(\rho_e)$ | region $\{\phi>0\}$; cut-cell area fraction $\alpha_e$ | smooth area fraction from $H_b(\phi_h)$ |
+| Boundary | implicit in gray elements | explicit zero contour of $\phi$ | implicit zero contour of interpolated $\phi_h$ |
+| Length-scale control | density/sensitivity filter, projection | signed-distance reinitialization, velocity extension, manufacturing constraints | bandwidth $b$ of the smooth Heaviside |
+| Topology change | element densities cross 0/1 | boundary merge/split plus topological-derivative hole nucleation | contours merge/split/nucleate through smooth nodal updates |
+| Objective/constraint evaluation | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same functions on area-fraction `PseudoDensities` | same functions composed with `sdn(phi)` |
+| Sensitivity | element-density derivative plus adjoint; filter/projection chain rule | boundary shape derivative plus adjoint (or discrete-adjoint boundary mapping) | chain rule $A^{\mathsf T}g_\alpha$ through the smooth area-fraction map |
 
 ## Notation
 
@@ -26,7 +98,8 @@ idea into code.
 |---|---|
 | $\rho_e$ | design variable of element $e$ (raw density) |
 | $\tilde\rho_e$, $\hat\rho_e$ | filtered density, then projected density |
-| $x_e$ | binary element variable in TOBS (Chapter 9); normalized bar area in trusses (Chapter 12) |
+| $g(\rho)$ | dimensionless material/stiffness interpolation (SIMP or other penalty) |
+| $x_e$ | binary element variable in TOBS (Chapter 10); normalized bar area in trusses (Chapter 13) |
 | $E(\rho)$ | effective element stiffness, SIMP penalized |
 | $K(\rho)$, $u$, $f$ | stiffness matrix, displacement, load |
 | $c = f^{\mathsf T}u$ | compliance (objective) |
@@ -34,16 +107,21 @@ idea into code.
 | $V^\ast = V_f^{\mathrm{target}} \sum_e v_e$ | allowed material volume (target volume fraction times domain volume) |
 | $p$, $x_{\min}$ | SIMP exponent and void floor (minimum density) |
 | $r_{\min}$ | filter radius, in mesh coordinate units (element sizes on unit-element-size meshes) |
-| $\beta$, $\eta$ | projection steepness and threshold in the literature tanh form (Chapter 4); `HeavisideProjectionFun` uses $\beta$ only and `SigmoidProjectionFun` uses a fixed 0.5 threshold |
-| $\pi_i$ | probability of load scenario $i$ (Chapter 14) |
-| $\beta_a$, $\beta_r$ | TOBS caps on additions and removals (Chapter 9) |
-| $\varepsilon$ | stress relaxation (Chapter 7) |
-| $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters (Chapter 9) |
-| $E$ | Young's modulus (Chapter 3), or a random modulus in Chapter 14 |
-| $p$ in $\|\sigma\|_p$ | exponent of the $p$-norm aggregate, distinct from the SIMP penalty (Chapter 7) |
-| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 14; abbreviated $\beta$ in the RBTO tutorial) |
-| $\varrho_j$ | density of material $j$ (Chapter 13) |
+| $\beta$, $\eta$ | projection steepness and threshold in the literature tanh form (Chapter 5); `HeavisideProjectionFun` uses $\beta$ only and `SigmoidProjectionFun` uses a fixed 0.5 threshold |
+| $\phi$ | level-set function; material where $\phi>0$, boundary at $\phi=0$ (Chapter 6) |
+| $\alpha_e$ | geometric or diffuse area fraction of element $e$ in a level-set representation (Chapter 6) |
+| $H_b$ | smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ for the nodal level-set map; $b$ is a physical bandwidth (Chapter 6) |
+| $V_n$ | normal boundary velocity in the Hamilton–Jacobi level-set method (Chapter 6) |
+| $\Gamma$ | material boundary or relevant boundary portion (Chapter 6) |
+| $\pi_i$ | probability of load scenario $i$ (Chapter 15) |
+| $\beta_a$, $\beta_r$ | TOBS caps on additions and removals (Chapter 10) |
+| $\varepsilon$ | stress relaxation (Chapter 9) |
+| $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters (Chapter 10) |
+| $E$ | Young's modulus (Chapter 4), or a random modulus in Chapter 15 |
+| $p$ in $\|\sigma\|_p$ | exponent of the $p$-norm aggregate, distinct from the SIMP penalty (Chapter 9) |
+| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 15; abbreviated $\beta$ in the RBTO tutorial) |
+| $\varrho_j$ | density of material $j$ (Chapter 14) |
 
-The theory begins with [Chapter 2](01-problem.qmd).
+The theory begins with [Chapter 2](fea.qmd), followed by [Chapter 3](01-problem.qmd).
 
 The [TopOpt.jl documentation](../index.html) describes the package, and the [tutorials](../tutorials/index.html) run each method in code. Both are available from the navigation bar.

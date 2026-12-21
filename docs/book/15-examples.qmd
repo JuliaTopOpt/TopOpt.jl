@@ -2,55 +2,318 @@
 title: "Examples in the Software"
 ---
 
-Each chapter of this book has tutorials that implement its concepts in code. The tutorials are executable, so parameters can be changed to observe the result. The table lists each tutorial by the chapter that explains its method; [Reading a Result](14-reading.qmd) lists the checks that apply to any result.
+Each chapter of this book has executable tutorials that implement its concepts
+in code. The tutorials live in the
+[TopOpt.jl tutorial site](../tutorials/index.html) and are built as a Quarto
+project, so parameters can be changed and results re-rendered. This chapter
+maps topics to tutorials, shows complete density-based and level-set scripts,
+and explains the shared visualization, I/O, and problem-definition workflows.
+
+## Tutorial map
+
+Tutorials by the chapter that develops their theory:
 
 | Chapter | Topic | Tutorials |
 |---|---|---|
-| 2 | Minimum compliance with a volume limit | [SIMP](../tutorials/simp.html), [Fixed elements](../tutorials/fixed_elements.html) |
-| 2 | Dual problem: minimum volume with a compliance limit | [Volume minimization](../tutorials/volume_minimization.html) |
-| 3 | Penalty families and continuation | [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
-| 4 | Density filter and projection | [Projected density filter](../tutorials/projected_filter.html) |
-| 5 | Sensitivities | [SIMP](../tutorials/simp.html) |
-| 6 | Evolutionary and gradient-based optimizers | [Simultaneous optimization](../tutorials/simultaneous.html), [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
-| 7 | Stress constraints | [Local stress](../tutorials/local_stress.html), [Global stress](../tutorials/global_stress.html), [Truss stress](../tutorials/truss_stress.html) |
-| 8 | Buckling constraints | [Buckling](../tutorials/buckling.html) |
-| 9 | Sequential binary linearization | [TOBS](../tutorials/tobs.html) |
-| 10 | Level-set method | [Level set](../tutorials/levelset.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
-| 11 | Heat conduction | [Heat tree](../tutorials/heat_tree.html), [Heat sink](../tutorials/heat_sink.html) |
-| 12 | Truss optimization | [Truss](../tutorials/truss.html), [3D truss](../tutorials/truss_3d.html), [Mixed-integer truss](../tutorials/mixed_integer_truss.html), [Truss problems](../tutorials/problems_truss.html) |
-| 13 | Multi-material design | [Multi-material](../tutorials/multimaterial.html) |
-| 14 | Stochastic and reliability-based design | [Stochastic](../tutorials/stochastic.html), [Reliability-based (RBTO)](../tutorials/rbto.html) |
-| — | Problem definitions, input/output, and linear solvers | [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html), [Iterative solvers](../tutorials/iterative_solvers.html) |
+| 2 | FEA, linear solvers, preconditioners, convergence, I/O | [Iterative and matrix-free solvers](../tutorials/iterative_solvers.html), [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html) |
+| 3 | Standard compliance problem, fixed regions, volume minimization | [SIMP](../tutorials/simp.html), [Fixed elements](../tutorials/fixed_elements.html), [Volume minimization](../tutorials/volume_minimization.html) |
+| 4 | Penalty families and continuation SIMP | [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
+| 5 | Density filter, projections, β-continuation | [Projected density filter](../tutorials/projected_filter.html) |
+| 6 | Level-set boundary evolution, shared-FEA drivers, hole nucleation, nodal level-set representation | [Level set](../tutorials/levelset.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
+| 7 | Sensitivities, adjoint gradients, filters/projections, level-set maps | [SIMP](../tutorials/simp.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
+| 8 | Gradient-based, SAND, evolutionary, binary optimizers | [Simultaneous optimization](../tutorials/simultaneous.html), [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
+| 9 | Local and global stress constraints | [Local stress](../tutorials/local_stress.html), [Global stress](../tutorials/global_stress.html), [Truss stress](../tutorials/truss_stress.html) |
+| 10 | Buckling and semidefinite stability constraints | [Buckling-constrained truss optimization](../tutorials/buckling.html) |
+| 11 | Sequential binary optimization with TOBS | [TOBS](../tutorials/tobs.html) |
+| 12 | Heat conduction and thermal compliance | [Heat tree](../tutorials/heat_tree.html), [Heat sink](../tutorials/heat_sink.html) |
+| 13 | Truss optimization, 3D trusses, mixed-integer trusses, truss input | [Truss](../tutorials/truss.html), [3D truss](../tutorials/truss_3d.html), [Mixed-integer truss](../tutorials/mixed_integer_truss.html), [Truss problems](../tutorials/problems_truss.html) |
+| 14 | Multi-material fraction parameterization and mass constraint | [Multi-material](../tutorials/multimaterial.html) |
+| 15 | Mean/risk-averse compliance, trace estimators, RBTO | [Stochastic compliance minimization](../tutorials/stochastic.html), [Reliability-based topology optimization](../tutorials/rbto.html) |
+| 16 | Result verification and checks | Use the checks in [Reading a Result](14-reading.qmd) on any tutorial result. |
 
-## A complete loop in code
+## Density-based complete loop
 
-The pieces from Chapters 2 to 6 map onto one short script. Each line corresponds to a box in the flow diagram of Chapter 2; the last lines are the optimizer box.
+The pieces from [Finite-Element Analysis and Linear Solvers](fea.qmd) and
+[The Standard Problem](01-problem.qmd) through
+[From Density to Stiffness](02-material.qmd),
+[Filters and Projections](03-filters.qmd), and
+[Optimizers](05-optimizers.qmd) map onto one short density-based script:
 
 ```julia
-# mesh and load
+using TopOpt
+
+# Mesh, material, load, and supports
 problem = PointLoadCantilever((160, 80), (1.0, 1.0), 1.0, 0.3, 1.0)
-# K(ρ) u = f
-solver  = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
-# ρ → ρ̃, the density filter
-filter  = DensityFilterFun(solver; rmin=2.0)
-# c = fᵀu and the volume
-comp    = ComplianceFun(solver)
-vol     = VolumeFun(solver)
-obj(x)  = comp(filter(PseudoDensities(x)))
-# volume ≤ 0.5
-con(x)  = vol(filter(PseudoDensities(x))) - 0.5
-# optimize: MMA with a volume constraint
+
+# FEA solver with SIMP interpolation and floor
+solver = FEASolver(DirectSolver, problem;
+    xmin=0.001, penalty=PowerPenaltyFun(3.0))
+
+# Density filter: raw design -> physical filtered density
+filter = DensityFilterFun(solver; rmin=2.0)
+
+# Compliance and volume functions operate on the physical field
+comp = ComplianceFun(solver)
+vol  = VolumeFun(solver)
+obj(x) = comp(filter(PseudoDensities(x)))
+con(x) = vol(filter(PseudoDensities(x))) - 0.5
+
+# Optimization model: box bounds and volume ≤ 0.5
 model = Model(obj)
-addvar!(model, zeros(160*80), ones(160*80))
+addvar!(model, zeros(160 * 80), ones(160 * 80))
 add_ineq_constraint!(model, con)
-r = optimize(model, MMA87(), fill(0.5, 160*80); options=MMAOptions(; maxiter=100))
+r = optimize(model, MMA87(), fill(0.5, 160 * 80);
+    options=MMAOptions(; maxiter=100, tol=Tolerance(; kkt=1e-4, f=1e-4)))
+
+# Physical topology for plotting and verification
+topo = filter(PseudoDensities(r.minimizer)).x
 ```
 
-The [SIMP tutorial](../tutorials/simp.html) shows the full optimization call with options and visualization.
+The [SIMP tutorial](../tutorials/simp.html) shows the full 3D cantilever with
+continuation, iteration snapshots, visualization, and VTK export. The same
+loop with a level-set nodal representation replaces the density design vector
+by nodal signed-distance values and replaces `filter` by
+`SignedDistanceDensityMap`.
+
+## Level-set complete loops
+
+TopOpt.jl has two level-set paths. They share the signed-distance geometry,
+area-fraction consumers, and FEA, but optimize differently.
+
+### Sharp boundary evolution (OpenLSTO/shared-FEA drivers)
+
+The boundary-evolution drivers solve for a normal boundary velocity from the
+shape derivative, advance the level set with Hamilton–Jacobi WENO5, extend the
+velocity, reinitialize the signed-distance field, and optionally nucleate
+holes. The 2D compliance driver on a canonical problem looks like:
+
+```julia
+using TopOpt
+const LS = TopOpt.LevelSet
+
+problem = ElasticityProblem(
+    RectilinearGrid((40, 20), (1.0, 1.0)), 1.0, 0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((40.0, 10.0), (0.0, -0.5))],
+    planestress = true,
+)
+holes = [TopOpt.OpenLSTO.LevelSetHole(10, 5, 2.0),
+         TopOpt.OpenLSTO.LevelSetHole(25, 8, 2.0)]
+result = LS.compliance_minimization(
+    problem; holes=holes, max_iterations=100,
+    hole_nucleation=true, verbose=false,
+)
+topo = LS.to_ferrite_cells(problem, LS.area_fractions(result))
+```
+
+`result` is a `LevelSetResult` with the final level set, boundary, objective
+history, and area history; `LS.area_fractions(result)` recomputes per-cell
+geometric area fractions in level-set cell order. The faithful OpenLSTO
+translation (`TopOpt.OpenLSTO.compliance_minimization(...)`) provides the
+reference path, including 3D compliance, L-beam p-norm stress minimization,
+hole nucleation, and VTK/TXT export; the
+[level-set tutorial](../tutorials/levelset.html) runs it. The tutorial compares
+the shared-FEA `LS.compliance_minimization` and `LS.stress_minimization`
+drivers with the faithful OpenLSTO path on the same grids and shows the two
+sensitivity mappings (`:gauss_least_squares` and `:local_perturbation`).
+
+### Differentiable nodal level-set map
+
+The nodal map is a design representation that composes with ordinary
+Nonconvex/MMA optimization:
+
+```julia
+using TopOpt
+const LS = TopOpt.LevelSet
+
+problem = ElasticityProblem(
+    RectilinearGrid((40, 20), (1.0, 1.0)), 1.0, 0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((40.0, 10.0), (0.0, -0.5))],
+    planestress = true,
+)
+rep = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
+solver = FEASolver(DirectSolver, problem;
+    xmin=1e-3, penalty=LinearPenaltyFun{Float64}())
+comp = ComplianceFun(solver)
+vol  = VolumeFun(solver)
+sd = LS.initial_signed_distance(problem, [(10, 8, 3.0), (28, 10, 3.0)])
+bound = maximum(abs, sd) + rep.phi_bound
+
+obj(phi) = comp(rep(phi))
+con(phi) = vol(rep(phi)) - 0.5
+model = Model(obj)
+addvar!(model, fill(-bound, length(sd)), fill(bound, length(sd)))
+add_ineq_constraint!(model, con)
+r = optimize(model, MMA87(), sd;
+    options=MMAOptions(; maxiter=100, tol=Tolerance(; kkt=1e-3)))
+rho = rep(r.minimizer)
+```
+
+`rep` maps nodal $\phi$ values in level-set node order to element area
+fractions in Ferrite cell order through the smooth Heaviside with bandwidth $b$;
+the reverse rule returns the nodal cotangent. The
+[level-set representation tutorial](../tutorials/levelset_representations.html)
+compares `DensityRepresentation` and `SignedDistanceDensityMap` on the same
+canonical problem, shows an L-beam with a domain mask and stress p-norm
+objective, and demonstrates BESO/GESO with a density comparison.
+
+## Problem definitions and I/O
+
+### Continuum problems
+
+`ElasticityProblem(grid, E, ν; supports, loads, planestress, domain_mask)` is
+the canonical continuum constructor. Supports are `(predicate, components)`
+pairs and loads are `(coordinate, force_vector)` pairs. It handles arbitrary
+Ferrite grids and rectilinear grids, plane stress or plane strain, and optional
+domain masks. The [continuum problems tutorial](../tutorials/problems_continuum.html)
+also covers `PointLoadCantilever`, `HalfMBB`, `LBeam` (conforming L-shaped mesh
+or full rectangle with a mask), `TieBeam`, custom `StiffnessTopOptProblem`
+subtypes, plane-stress/plane-strain comparisons, and Abaqus `.inp` import with
+`InpStiffness`.
+
+### Truss problems
+
+`TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)` builds
+a 2D or 3D truss from dictionaries of `SVector` coordinates and force vectors.
+`load_truss_json` reads a JSON ground structure with zero-based indices,
+material/cross-section tags, supports, and named load cases; `load_truss_geo`
+reads the legacy `.geo` format. The
+[truss problems tutorial](../tutorials/problems_truss.html) documents the JSON
+schema and programmatic definition.
+
+### Input and output
+
+`InpStiffness(path)` parses an Abaqus `.inp` mesh into a
+`StiffnessTopOptProblem` with nodes, elements, material, constraints, and
+loads; supported element types include linear/quadratic quads and triangles and
+3D hexahedra/tetrahedra. The
+[IO workflow tutorial](../tutorials/io_workflows.html) imports a triangular
+cantilever, optimizes it, and exports the result as a `.vtu` mesh with
+`save_mesh(filename, problem, topology)`. It also shows the accepted
+`save_mesh` call forms (problem only, topology, solver, optimization result,
+algorithm object, and heat conduction with a temperature field). For imported
+meshes, filter radii and other lengths must use the mesh's coordinate units
+(for example, a mesh with spacing 10 needs `rmin=20` to span a couple of
+elements), not an assumed element count.
+
+## Solvers and convergence
+
+The [iterative solvers tutorial](../tutorials/iterative_solvers.html) builds
+the same 3D cantilever with `DirectSolver`, `CGAssemblySolver`, and
+`CGMatrixFreeSolver`, verifies that all three agree, and demonstrates:
+
+- the built-in `DiagonalPreconditioner` (Jacobi) and a custom
+  `JacobiPreconditioner` implementing `ldiv!` and
+  `Preconditioners.UpdatePreconditioner!`;
+- `EnergyCriteria` for stiff systems where the residual norm is a poor
+  convergence indicator;
+- a custom `AbstractLinearSolver` (`JacobiSolver`) implementing
+  `solve_system!` with Jacobi-preconditioned CG;
+- how to choose a solver based on size, conditioning, and reuse of
+  factorizations for adjoint and multi-load solves.
+
+For a rounded/binary design, `simulate(problem, topology; round=true, hard=true)`
+builds a direct solver and returns a `LinearElasticityResult` with the
+recomputed compliance `comp` and displacement `u`; this is a convenient way to
+verify a thresholded density or truss topology, provided the cleaned design
+has no singular mechanism.
+
+The [simultaneous analysis and design (SAND) tutorial](../tutorials/simultaneous.html)
+uses the differentiable assembly functions to keep equilibrium as an explicit
+constraint. It contrasts the nested $K(x)u=f$ solve with a SAND
+augmented-Lagrangian formulation where $x$ and $u$ are optimized together,
+and checks feasibility of the recovered displacement and design. The
+[volume minimization tutorial](../tutorials/volume_minimization.html) solves
+the dual problem (minimum volume with a compliance bound) on a continuum
+cantilever and on 2D/3D trusses.
+
+## Visualization and export
+
+`visualize(problem; static=true, topology=..., u=..., cell_colors=...)` is
+provided by the Makie extension in `ext/TopOptMakieExt/`. With
+`WGLMakie.activate!(; resize_to=:parent)` and `Bonito.Page(exportable=true,
+offline=true)`, the tutorials embed an interactive browser view in the static
+Quarto output. The plots show:
+
+- element topology/transparency for continuum or truss designs;
+- deformed shapes when `u` (displacement) is passed;
+- custom per-cell colors `cell_colors` (for example material Young's modulus,
+  axial stress, or temperature);
+- load arrows from a `cloaddict` and support markers;
+- legends and camera controls for 2D/3D inspection.
+
+`save_mesh(name, problem, ...)` writes a `.vtu` file (or multiple files for
+piecewise output) for ParaView. For heat conduction, the four-argument form
+`save_mesh(name, problem, topology, temperature)` stores the nodal temperature
+field alongside the design. The [heat-sink](../tutorials/heat_sink.html) and
+[IO](../tutorials/io_workflows.html) tutorials show the export workflow.
+
+## Tutorial conventions
+
+The tutorials share a common setup:
+
+- `using TopOpt` loads the core package; `WGLMakie` and `Bonito` are loaded
+  for visualization; external optimizer packages (`NonconvexTOBS`,
+  `NonconvexAugLagLab`, `NonconvexSemidefinite`, `NonconvexJuniper`,
+  `NonconvexIpopt`, `ReliabilityOptimization`, etc.) are loaded where needed.
+- Julia code blocks are executable Quarto cells; `#| output: false` cells
+  define problems/objectives and `#| output: true` cells print results or show
+  figures.
+- Visualizations use `static=true` to return a self-contained Bonito app and
+  call `display_app(app)` (defined in the tutorial setup as `display(app)`).
+- Tutorials use small enough meshes and iteration limits for CI; increase them
+  for production runs and check convergence and mesh dependence.
+- Each tutorial links back to the relevant theory chapter at its top; the
+  chapter numbers in those links follow the reading order of this book.
+
+## Running and testing
+
+The tutorials project is in `docs/tutorials/` and can be rendered with Quarto
+from that directory, for example:
+
+```bash
+cd docs/tutorials
+quarto render simp.qmd --execute
+```
+
+The book is in `docs/book/` and is rendered with:
+
+```bash
+cd docs/book
+quarto render --to html
+```
+
+The package test suite is run with `Pkg.test()` or by test group; see the
+repository's CI configuration and contributing documentation for the current
+group list. Before committing code changes, run the package formatter
+(`JuliaFormatter`) and check formatting in the repository's standard way.
 
 ## Further reading
 
-- @SivapuramPicelli2018: the binary TOBS example.
-- @Sigmund2001: the 99-line code behind the compliance example.
-- @BendsoeSigmund2003: the textbook for the examples' penalty and filter settings.
+- @SivapuramPicelli2018: the binary TOBS example used in the TOBS tutorial.
+- @Sigmund2001: the 99-line compliance code behind the density example.
+- @BendsoeSigmund2003: textbook formulations for compliance, heat, and truss
+  examples.
+- @Jauregui2026 and @Kambampati2020: large-scale level-set workflows and the
+  OpenLSTO/ParaLeSTO comparison.
+- @dealIITutorials: complementary finite-element tutorial programs for
+  understanding the FEA and solver layers used by TopOpt.jl.
+- @Tarek2021thesis and @TarekRay2022: the stochastic and estimator examples.
 
+::: {.callout-tip}
+## Key points
+- The tutorials are organized by the theory chapters and are executable
+  examples of the same solver, functions, filters, and optimizers.
+- A density loop composes a problem, `FEASolver`, `DensityFilterFun`,
+  `ComplianceFun`, `VolumeFun`, and Nonconvex/MMA.
+- A level-set loop is either a boundary-evolution driver
+  (`TopOpt.LevelSet`/`TopOpt.OpenLSTO`) with shape sensitivities and
+  Hamilton–Jacobi transport, or a nodal `SignedDistanceDensityMap` optimized
+  with MMA through the same density functions.
+- Problem types cover continuum benchmarks, canonical `ElasticityProblem`,
+  heat conduction, trusses, multi-material, and imported Abaqus meshes;
+  `save_mesh` exports `.vtu` files and heat temperature fields.
+- The solver tutorial shows direct, assembled CG, and matrix-free CG with
+  preconditioners, energy criteria, and custom solvers.
+:::

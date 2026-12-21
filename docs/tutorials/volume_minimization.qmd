@@ -3,7 +3,7 @@ title: "Minimizing Volume Subject to a Compliance Constraint"
 toc: true
 ---
 
-> **Theory:** Chapter 2, [The Question and the Standard Problem](../book/01-problem.html), explains the method behind this tutorial.
+> **Theory:** Chapter 3, [The Standard Problem](../book/01-problem.html), explains the method behind this tutorial.
 
 ## Description
 

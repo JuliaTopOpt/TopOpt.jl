@@ -2,39 +2,377 @@
 title: "Glossary"
 ---
 
-Terms used across the chapters, in alphabetical order. Each entry points to the chapter where the idea is developed.
+Terms used across the chapters, in alphabetical order. Each entry points to
+the chapter where the idea is developed.
 
-- **Adjoint method**: computing a gradient with respect to all design variables. For compliance, the adjoint vector is the displacement, so no extra solve is needed; response constraints depending on the displacement generally need one extra solve, while explicit constraints such as volume need none (Chapter 5).
-- **Checkerboard**: alternating solid and void elements, a numerical artifact that filters remove (Chapter 4).
-- **Compliance**: $c = f^{\mathsf T}u$, the work of the load. Lower compliance means a stiffer structure (Chapter 2).
-- **Continuation**: increasing the penalty or projection steepness gradually during the optimization (Chapters 3 and 4).
-- **Convex approximation**: a simple convex model of the objective and constraints built at the current design, used by MMA to choose the next step (Chapter 6).
-- **Design variable**: the number stored for each element, the density $\rho_e$ (Chapter 2).
-- **Eigenvalue**: a scalar $\lambda$ with $Kv = \lambda v$. Buckling is governed by the smallest eigenvalue of $K + cK_\sigma$ (Chapter 8).
-- **Epigraph**: a reformulation of a maximum as a new variable $t$ with constraints $g_i \le t$ (Chapter 14).
-- **FORM**: the first-order reliability method, which linearizes the limit state at the most probable failure point to compute the reliability index (Chapter 14).
-- **Grey material**: an element with an intermediate density. Penalties and projections push designs away from grey (Chapters 3 and 4).
-- **Ground structure**: a dense set of nodes and candidate bars from which a truss optimizer removes bars (Chapter 12).
-- **Heaviside projection**: a smooth step function that pushes filtered densities toward 0 or 1 (Chapter 4).
-- **Hutchinson estimator**: a random-probe estimate of the trace of a matrix, used to average over many loads (Chapter 14).
-- **KKT conditions**: first-order optimality conditions for constrained problems, stated with Lagrange multipliers (background for the optimizers in Chapter 6).
-- **KS aggregate**: $\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_e e^{\gamma g_e}$, a smooth maximum of many constraints (Chapter 7).
-- **Level set**: a function $\phi$ whose zero contour is the boundary of the material, with positive $\phi$ inside the solid (Chapter 10).
-- **Signed-distance density map**: a differentiable design parameterization that maps nodal signed-distance values $\phi$ to smooth Heaviside area fractions (Chapter 10).
-- **Limit state**: the function whose sign separates success from failure, here $g = C_{\rm lim} - C$ (Chapter 14).
-- **Lognormal**: a random variable whose logarithm is normal, used here for positive material moduli (Chapter 14).
-- **Mesh dependence**: a change in the design when the mesh is refined, which filters reduce (Chapter 4).
-- **MILP**: mixed-integer linear program, the subproblem solved by TOBS (Chapter 9).
-- **Minimum length scale**: the smallest feature a design can contain, controlled by the filter radius and projection (Chapter 4).
-- **MMA**: the method of moving asymptotes, a gradient-based optimizer for many constraints (Chapter 6).
-- **p-norm**: $(\sum_e |g_e|^p)^{1/p}$, a smooth aggregate of stress magnitudes (Chapter 7).
-- **Penalty**: the power $p$ that makes intermediate densities stiffness-inefficient (Chapter 3).
-- **Reliability index**: $\beta_{\rm rel}$, how many standard deviations separate the performance from its limit (Chapter 14).
-- **Shape derivative**: the change of an objective under a normal movement of the boundary (Chapter 10).
-- **SIMP**: Solid Isotropic Material with Penalization, the power-law interpolation of density into stiffness (Chapter 3).
-- **Singular optimum**: a stress-constrained optimum at which void elements carry a constraint that a smooth change of the density cannot satisfy (Chapter 7).
-- **Stick-breaking**: a map from unconstrained variables to material fractions that sum to one (Chapter 13).
-- **TOBS**: a binary method that linearizes the problem and solves a binary program at each step (Chapter 9).
-- **Topological derivative**: the change of an objective when a small hole is inserted, used for hole nucleation (Chapter 10).
-- **Void floor**: the minimum density $x_{\min}$, which keeps the stiffness matrix invertible (Chapter 3).
-- **Volume fraction**: the ratio of solid material to the domain volume (Chapter 2).
+- **Adjoint method**: computing the gradient of a scalar response with respect
+  to all design variables by solving one linear adjoint system with the same
+  operator as the forward FEA, then contracting with element derivatives. For
+  fixed-load compliance the adjoint vector equals the displacement, so no extra
+  solve is needed; general responses usually need one extra solve (Chapter 7).
+- **Aleatory uncertainty**: inherent randomness in data, such as load
+  variability or material scatter, that cannot be removed by additional
+  knowledge; contrasted with epistemic uncertainty (Chapter 15).
+- **Area fraction**: the fraction of an element occupied by material in a
+  level-set or geometry-based representation, computed from the zero contour
+  (sharp boundary method) or by quadrature of a smooth Heaviside (nodal
+  level-set map); enters the same `PseudoDensities` density-consumer interface
+  as a density (Chapters 3 and 6).
+- **Assembly**: summing element stiffness/load contributions into the global
+  sparse matrix/vector using the cell-to-DOF map (Chapter 2).
+- **Augmented Lagrangian (AL)**: a constrained-optimization method that adds a
+  multiplier term and a quadratic penalty for constraint violations to the
+  objective, alternates inner box-constrained minimization with multiplier and
+  penalty updates, and is especially convenient for vector/block constraints
+  such as local stress or per-scenario compliance (Chapter 8).
+- **BESO**: Bi-directional Evolutionary Structural Optimization, a heuristic
+  binary method that removes low-sensitivity elements and adds high-sensitivity
+  elements while driving toward a volume target using a sensitivity filter and
+  moving-average convergence check (Chapter 8).
+- **Bias correction (stochastic estimators)**: multiplying a randomized trace
+  or diagonal estimator by a factor computed from exact/approximate ratios at a
+  reference design to reduce the estimator's bias, especially for variance and
+  standard deviation; a heuristic that must be validated (Chapter 15).
+- **Boundary condition (Dirichlet/Neumann)**: prescribed displacement or
+  temperature on $\Gamma_D$ (Dirichlet), or prescribed traction or heat flux on
+  $\Gamma_N$ (Neumann); applied in the FEA and, with consistency, in the
+  adjoint/sensitivity (Chapters 2, 7, and 12).
+- **Tensile/compressive stress limits**: stress allowables may differ in
+  tension and compression; the local stress constraint and relaxation apply
+  per element (Chapter 9).
+- **Buckling**: loss of stability when the elastic stiffness plus a scaled
+  geometric stress stiffness loses positive definiteness,
+  $K+cK_\sigma\succeq0$; the critical load factor solves a generalized
+  eigenvalue problem (Chapter 10).
+- **Cantilever**: a beam fixed on one edge and loaded at the free end; the 2D/3D
+  point-load cantilever is a standard compliance benchmark (Chapters 3 and 17).
+- **CG (conjugate gradient)**: an iterative Krylov method for symmetric
+  positive-definite linear systems using only matrix-vector products;
+  preconditioned CG with Jacobi/diagonal or other preconditioners (Chapter 2).
+- **Checkerboard**: alternating solid and void elements produced by exploiting
+  finite-element discretization error; removed by filters, projections, or
+  higher-order elements (Chapter 5).
+- **Cholesky factorization**: $K=LL^{\mathsf T}$ for symmetric positive-definite
+  $K$, used by `DirectSolver`; sparse Cholesky fill-in controls memory and time
+  (Chapter 2).
+- **Compliance**: $c=f^{\mathsf T}u=u^{\mathsf T}Ku$, the work of the load and
+  twice the strain energy; lower compliance means a stiffer structure
+  (Chapter 3).
+- **Conditional value at risk (CVaR)**: a coherent risk measure defined by an
+  infimum over thresholds involving the expectation of excess loss above the
+  threshold; used in risk-averse optimization (Chapter 15).
+- **Consistency/consistency check**: a check that two model quantities agree,
+  such as stiffness and stress using the same plane stress/strain law, or
+  objective and mass using the same filtered/projected field (Chapters 2, 14,
+  and 16).
+- **Constraint qualification (LICQ/MFCQ)**: regularity conditions on active
+  constraint gradients that guarantee Lagrange multipliers for the KKT
+  conditions; failures can occur at singular/degenerate designs (Chapter 8).
+- **Continuation**: gradually changing a parameter during optimization, such as
+  increasing the SIMP penalty $p$, the projection steepness $\beta$, or the
+  level-set regularization, and/or decreasing a tolerance; helps avoid poor
+  local minima and sharpens designs (Chapters 4, 5, and 6).
+- **Convex approximation**: a simple convex, often separable model of the
+  objective and constraints built at the current design and solved to produce
+  the next iterate, as in MMA (Chapter 8).
+- **Design representation**: the mapping from optimization variables to a
+  physical density/area-fraction field; TopOpt.jl provides
+  `DensityRepresentation`, `SignedDistanceDensityMap`, and fixed-element
+  projectors/masks (Chapters 3 and 6).
+- **Design variable**: the numbers an optimizer changes: element densities,
+  filtered/projected variables, nodal signed-distance values, material
+  fractions, truss areas, or binary variables (Chapters 3, 6, 13, and 14).
+- **Diagonal estimator**: a randomized/deterministic probe estimator of
+  $\operatorname{diag}(A)$ using $\mathbb E[D_vAv]$; applied to per-scenario
+  compliances, with an extra solve for the gradient pullback (Chapter 15).
+- **Diffuse interface**: a smooth transition of material properties across a
+  level-set interface, as in $H_b(t)=\tfrac12(1+\tanh(t/b))$ or the smoothed
+  multi-phase formulation; bandwidth $b$ controls the transition width
+  (Chapter 6).
+- **Direct solver**: a factorization-based linear solver (sparse Cholesky or
+  QR) that is robust and reusable for multiple right-hand sides/adjoints but
+  limited by fill-in memory/time (Chapter 2).
+- **Eikonal equation**: $|\nabla\phi|=1$, the signed-distance condition restored
+  by reinitialization/fast marching in the level-set method (Chapter 6).
+- **Epistemic uncertainty**: uncertainty due to lack of knowledge or modeling
+  assumptions, potentially reducible by data or better models (Chapter 15).
+- **Epigraph**: a reformulation of a minimax problem $\min_x\max_i g_i(x)$ as
+  $\min_{x,t}t$ subject to $g_i(x)\le t$; useful for robust compliance or
+  stress (Chapters 8 and 15).
+- **Epistemic vs aleatory**: see aleatory and epistemic uncertainty.
+- **Error estimator**: an estimate of the finite-element discretization error,
+  used to check convergence or drive adaptivity (Chapter 2).
+- **Evaluation/function evaluation**: one call to an objective or constraint,
+  usually requiring one or more FEA solves; report function evaluations/FEA
+  solves when comparing algorithm cost (Chapters 8 and 16).
+- **Fast marching**: a numerical method for solving the Eikonal equation and
+  extending velocities/reinitializing a signed-distance field (Chapter 6).
+- **Filter radius ($r_{\min}$)**: the smoothing radius of a density or
+  sensitivity filter, in mesh coordinate units; sets an approximate minimum
+  length scale (Chapter 5).
+- **FORM**: first-order reliability method; linearizes the limit state at the
+  most probable point in standard normal space and approximates the failure
+  probability by $\Phi(-\beta_{\mathrm{rel}})$ (Chapter 15).
+- **FOSM**: first-order second-moment method; linearizes the limit state at a
+  chosen point (mean or MPP) and computes the reliability index from the
+  linearized moments (Chapter 15).
+- **Fully stressed design**: a design in which active members are at or near
+  the stress limit; the goal of the stress-constrained truss tutorial
+  (Chapter 13).
+- **Gauss quadrature**: numerical integration over reference elements used to
+  evaluate element stiffness, conductance, geometric stiffness, body loads, and
+  boundary integrals (Chapter 2).
+- **Generalized eigenproblem (buckling)**: $(K+\lambda_{\mathrm{cr}}K_\sigma)\phi=0$
+  or $K\phi=-\lambda_{\mathrm{cr}}K_\sigma\phi$; solve for the critical load
+  factor and mode shape (Chapter 10).
+- **Geometric stiffness ($K_\sigma$)**: the stress-dependent stiffness matrix
+  from second-order potential energy; compression makes it negative and can
+  destabilize a structure (Chapter 10).
+- **GESO**: Genetic Evolutionary Structural Optimization, a stochastic binary
+  heuristic based on sensitivity classes, element genotypes, crossover, and
+  mutation (Chapter 8).
+- **Global aggregation**: replacing many local constraints with one or a few
+  smooth measures such as p-norm, p-mean, or KS; can be normalized/adapted
+  (Chapter 9).
+- **Gray material**: intermediate density between 0 and 1; SIMP penalties and
+  projections push designs toward 0/1, while level-set cut cells have partial
+  area fractions from geometry (Chapters 4, 5, and 6).
+- **Ground structure**: a set of nodes and candidate bars from which a truss
+  optimizer selects a subset; fixed in advance, so the result is optimal only
+  within that candidate set (Chapter 13).
+- **Hamilton–Jacobi equation**: the transport equation
+  $\partial_t\phi+V_n|\nabla\phi|=0$ that advances a level-set boundary with
+  normal velocity $V_n$ (Chapter 6).
+- **Hadamard matrix**: a $\pm1$ matrix with orthogonal columns used as
+  deterministic trace probes; a complete square power-of-two basis is exact,
+  while incomplete subsets can be biased (Chapter 15).
+- **Heaviside projection**: a smooth step function pushing filtered densities
+  toward 0 or 1; `HeavisideProjectionFun(β)` is one-sided and concave,
+  `SigmoidProjectionFun(β)` is symmetric around 0.5, and the literature tanh
+  form has a threshold $\eta$ (Chapter 5).
+- **Hole nucleation**: creation of a new hole inside solid material in a
+  level-set method, typically driven by a topological derivative/sensitivity
+  field; smooth boundary motion alone cannot create new holes (Chapter 6).
+- **Hutchinson estimator**: a random-probe trace estimator
+  $\operatorname{tr}(A)\approx\frac1N\sum v_k^{\mathsf T}Av_k$ with Rademacher
+  probes, used to estimate mean compliance from fewer solves than scenarios
+  (Chapter 15).
+- **InpStiffness**: TopOpt.jl problem constructor that parses an Abaqus `.inp`
+  mesh into a stiffness problem (Chapters 2 and 17).
+- **Juniper / branch-and-bound**: a mixed-integer nonlinear optimizer that
+  branches on integer variables and solves continuous relaxations with IPOPT;
+  used for exact binary truss examples (Chapters 8 and 13).
+- **KKT conditions**: first-order optimality conditions: stationarity, primal
+  and dual feasibility, and complementary slackness; necessary for local optima
+  and sufficient under convexity (Chapter 8).
+- **Kreisselmeier–Steinhauser (KS) aggregate**: smooth maximum
+  $\mathrm{KS}_\gamma(g)=\frac1\gamma\log\sum e^{\gamma g_e}$ with
+  $\max g\le\mathrm{KS}_\gamma\le\max g+\log(N)/\gamma$; accepts signed
+  values; a lower-bound variant subtracts the worst-case slack (Chapter 9).
+- **Level set**: a function $\phi$ whose zero contour is the material boundary,
+  with material where $\phi>0$ (or the opposite convention if explicitly
+  stated); represented on a grid or by nodal values (Chapter 6).
+- **Level-set boundary evolution**: a shape-optimization method where a shape
+  derivative produces a normal velocity, extended off the boundary and used in
+  a Hamilton–Jacobi update with reinitialization (Chapter 6).
+- **Limit state**: a function $G$ whose sign separates safe and failed states;
+  for compliance RBTO, $G=C_{\mathrm{lim}}-C$ (Chapter 15).
+- **Linear solver**: an algorithm solving $Ku=f$; see direct solver, CG,
+  matrix-free solver, and preconditioner (Chapter 2).
+- **Load factor ($c$)**: in buckling, the multiplier on the reference load at
+  which stability is required; the critical factor $\lambda_{\mathrm{cr}}$ is
+  the smallest positive value where $K+cK_\sigma$ is singular (Chapter 10).
+- **Local stress constraints**: one stress inequality per element; strict but
+  numerous and subject to singular optima, often handled by augmented
+  Lagrangian or interior-point methods (Chapter 9).
+- **Lognormal distribution**: a positive random variable whose logarithm is
+  normal, used for positive material moduli in RBTO (Chapter 15).
+- **Matrix-free solver**: a Krylov solver that applies scaled element matrices
+  on the fly without assembling the global stiffness matrix (Chapter 2).
+- **Marching squares/cubes**: algorithms that extract the zero contour of a
+  grid level-set field and compute cut-cell area/volume fractions (Chapter 6).
+- **Mass constraint**: a budget on physical mass $\sum_e v_e\sum_j\varrho_jm_{e,j}$
+  rather than volume when materials have different densities (Chapter 14).
+- **Material interpolation**: mapping material fractions/densities to stiffness
+  or conductivity, e.g. SIMP $g(\rho)=x_{\min}+(1-x_{\min})\rho^p$, RAMP, or
+  the multi-material sum $\sum_jP(m_j)E_j$ (Chapters 4 and 14).
+- **Mean compliance**: weighted/average compliance over load scenarios,
+  $\bar c=\sum_i\pi_i f_i^{\mathsf T}u_i$; can be written as a trace and
+  computed with SVD or randomized estimators (Chapter 15).
+- **Mean-plus-std objective**: a risk-averse objective
+  $\bar c+\kappa\sigma_c$ combining average compliance and scenario
+  variability (Chapter 15).
+- **Mesh dependence**: change of the optimal topology under mesh refinement;
+  controlled by a physical length scale via filters/projections or level-set
+  regularization (Chapters 5, 6, and 16).
+- **Method of manufactured solutions**: choosing a known smooth exact solution
+  and deriving body loads/boundary data so the exact solution is known,
+  enabling convergence-order verification of a finite-element code (Chapter 2).
+- **MILP**: mixed-integer linear program, the binary linearized subproblem
+  solved by TOBS (Chapter 11).
+- **Minimum length scale**: the smallest feature size controlled by the filter
+  radius, projection/morphology, or signed-distance thickness constraints
+  (Chapters 5 and 6).
+- **MMA**: the method of moving asymptotes; a convex separable approximation
+  method with moving asymptotes and a dual problem solved for the multipliers
+  (Chapter 8). `MMA87` is the original 1987 variant; `MMA02`/`GCMMA` is the
+  globally convergent 2002 variant.
+- **Most probable point (MPP)**: the point on the limit-state surface closest
+  to the origin in standard normal space; RIA and PMA compute it in different
+  ways (Chapter 15).
+- **Multi-material**: design with several material phases plus void; TopOpt.jl
+  uses stick-breaking fractions and material interpolation (Chapter 14).
+- **Neumann boundary condition**: prescribed traction or heat flux on part of
+  the boundary; enters the weak form as a boundary integral on the load vector
+  (Chapters 2 and 12).
+- **Nodal level-set map**: `SignedDistanceDensityMap`, a differentiable map
+  from nodal level-set values to element area fractions via a smooth Heaviside
+  with bandwidth $b$ (Chapter 6).
+- **Nonhomogeneous Dirichlet data**: prescribed nonzero displacement or
+  temperature; requires consistent lifting in the forward problem and, for
+  thermal compliance, an extra adjoint solve because $Q^{\mathsf T}T\ne T^{\mathsf T}KT$
+  (Chapters 2, 7, and 12).
+- **Optimization history**: the objective, constraints, and design changes over
+  iterations; used to diagnose convergence, oscillation, feasibility, and
+  continuation behavior (Chapter 16).
+- **P-norm / p-mean**: $\|s\|_p=(\sum s_e^p)^{1/p}$ and
+  $s_{\mathrm{PN}}=\|s\|_p/N^{1/p}$; for nonnegative stresses the norm is an
+  upper bound and the p-mean a lower bound; adaptive normalization tracks the
+  true maximum (Chapter 9).
+- **Penalty**: a function $P(\rho)$ that makes intermediate densities
+  stiffness-inefficient; TopOpt.jl provides power, rational, sinh, linear, and
+  projected penalties (Chapter 4).
+- **Perturbation / local perturbation mapping**: a level-set sensitivity mapping
+  that maps exact element-density sensitivities to boundary points by locally
+  perturbing the level-set field (ParaLeSTO variant) (Chapter 6).
+- **Plane stress / plane strain**: 2D constitutive assumptions: $\sigma_{zz}=0$
+  (plane stress, thin plate) or $\varepsilon_{zz}=0$ (plane strain, long
+  constrained body); they share shear modulus but differ in Lamé constant and
+  out-of-plane stress (Chapters 2 and 3).
+- **Preconditioner**: an approximation $P^{-1}\approx K^{-1}$ applied in
+  iterative solvers to cluster eigenvalues and reduce iterations; Jacobi,
+  SSOR, and custom `Preconditioners.jl` objects are supported (Chapter 2).
+- **Projection**: a nonlinear map (Heaviside/sigmoid/tanh) that pushes filtered
+  densities toward 0 or 1; distinct from a penalty and from level-set
+  bandwidth (Chapters 4 and 5).
+- **PseudoDensities**: the type-tracked array carrying interpolation,
+  penalization, and filtering stage flags; consumed uniformly by density-based
+  and level-set objectives (Chapters 3, 4, and 7).
+- **Qp-relaxation**: relaxed stress $\tilde\sigma=\rho^q\sigma$ with $q>0$
+  (often $q=0.5$) that vanishes in void material and removes stress singular
+  optima (Chapter 9).
+- **Random excitation**: a stochastic dynamic load such as ground motion, wind,
+  or wave loading; RBTO under random excitations requires stochastic response
+  and often first-passage reliability (Chapter 15).
+- **RBTO/RBDO**: reliability-based topology/design optimization;
+  optimization with a probabilistic failure constraint or target reliability
+  index $\beta_t$ (Chapter 15).
+- **Reduced order / SVD load compression**: representing the load matrix
+  $F=USV^{\mathsf T}$ and solving only for the retained singular modes, giving
+  exact mean/statistics when the discarded singular values are negligible
+  (Chapter 15).
+- **Reliability index ($\beta_{\mathrm{rel}}$)**: a scalar measure of safety,
+  approximately the number of standard deviations between the performance and
+  its limit; $P_f\approx\Phi(-\beta_{\mathrm{rel}})$ under FORM (Chapter 15).
+- **Reinitialization**: periodically restoring $|\nabla\phi|\approx1$ while
+  preserving the zero contour/sign of a level-set function, usually by fast
+  marching or a PDE update (Chapter 6).
+- **RIA (reliability index approach)**: FORM variant that computes the MPP by
+  minimizing $\|u\|$ subject to $G(\rho,u)=0$ (Chapter 15).
+- **Robust optimization**: set-based design that enforces feasibility/objective
+  bounds for all uncertain data in a set; distinct from probabilistic
+  stochastic/risk-averse optimization, although terminology varies
+  (Chapter 15).
+- **SAND**: simultaneous analysis and design; keeps the equilibrium
+  $K(x)u=f$ as an explicit optimization constraint with both $x$ and $u$ as
+  variables, as opposed to nested analysis and design (NAND) (Chapters 3, 8,
+  and 17).
+- **Scaled KKT residual**: convergence test on the KKT residual normalized by
+  the multiplier magnitude; less sensitive to problem scaling than the
+  unscaled residual (Chapters 8 and 16).
+- **SDP / semidefinite constraint**: a matrix inequality $S(x)\succeq0$;
+  for buckling $S=K+cK_\sigma$; handled by a log-det barrier and a sub-solver
+  such as IPOPT (Chapters 8 and 10).
+- **Second-order correction (SOC)**: an Ipopt line-search step that improves
+  constraint feasibility when a Newton trial step increases constraint
+  violation (Chapter 8).
+- **Sensitivity filter**: smoothing of the gradient vector only, without
+  filtering the design; common with BESO and the 99-line code, but not a
+  mathematically proper objective filter (Chapter 5).
+- **Shape derivative**: the derivative of a shape functional with respect to a
+  normal boundary velocity, giving a boundary shape gradient such as
+  $g_\Gamma=-\sigma(u):\varepsilon(u)$ for compliance (Chapters 6 and 7).
+- **Signed-distance function**: a function $\phi$ with $|\nabla\phi|=1$ whose
+  zero contour is the boundary and whose sign indicates inside/outside;
+  supports area fractions, thickness/molding constraints, and level-set
+  transport (Chapter 6).
+- **simulate**: a TopOpt.jl convenience for a one-shot forward FEA solve of a
+  (optionally rounded/hard) topology, returning compliance and displacement;
+  useful for checking a cleaned design (Chapters 2 and 17).
+- **SIMP**: Solid Isotropic Material with Penalization, the power-law
+  interpolation $E(\rho)=E_0[x_{\min}+(1-x_{\min})\rho^p]$ (Chapter 4).
+- **Singular optimum**: a stress-constrained optimum on a degenerate feasible
+  subspace that smooth gradient-based methods cannot reach without relaxation
+  (Chapter 9).
+- **SORM**: second-order reliability method; uses curvature of the limit state
+  at the MPP to improve the failure-probability approximation (Chapter 15).
+- **Spurious eigenmode**: a small/negative eigenvalue of $K+cK_\sigma$ caused
+  by missing supports, disconnected components/mechanisms, inconsistent
+  boundary conditions on $K$ and $K_\sigma$, void-floor low-density modes,
+  underintegration/hourglass/checkerboard artifacts, truss zero-area/zero-force
+  modes, wrong generalized-eigenproblem orientation, or roundoff/barrier
+  scaling—not a true buckling mode (Chapter 10).
+- **SVD (singular value decomposition)**: factorization $F=USV^{\mathsf T}$
+  used for low-rank load compression and multi-load compliance statistics
+  (Chapter 15).
+- **Stick-breaking parameterization**: maps $n_m-1$ unconstrained variables
+  through logistic factors to $n_m$ nonnegative material fractions summing to
+  one, used by TopOpt.jl for multi-material design (Chapter 14).
+- **Stress relaxation**: modifying stress or its constraint so void elements
+  automatically satisfy the stress bound; qp-relaxation and ε-relaxation are
+  the two standard forms (Chapter 9).
+- **Symmetric positive definite (SPD)**: property of a stable stiffness/conductance
+  matrix with adequate supports; Cholesky requires SPD, and buckling requires
+  positive semidefiniteness of $K+cK_\sigma$ (Chapters 2 and 10).
+- **Thermal compliance**: $J_T=Q^{\mathsf T}T$, the work of the heat sources and
+  fluxes; for nonzero Dirichlet temperatures not equal to $T^{\mathsf T}KT$
+  (Chapter 12).
+- **TOBS**: sequential binary linearization method that solves a binary linear
+  program with target constraint relaxation and addition/removal caps at each
+  step; `GTOBSAlg` generalizes it with move limits and feasibility restoration
+  (Chapter 11).
+- **Topological derivative**: the sensitivity of an objective to inserting a
+  small hole or inclusion, used for hole nucleation in level-set methods
+  (Chapter 6).
+- **Traction**: surface force per unit area on a Neumann boundary (Chapter 2).
+- **Truss ground structure**: see ground structure. Member areas are
+  design variables; volume uses $A_e^0L_e$; axial stress uses $E\varepsilon$
+  (Chapter 13).
+- **Mesh convergence**: the property that a design and its objective do not
+  change as the mesh is refined; tested with physical length scales and
+  filters/bandwidths (Chapters 5, 6, and 16).
+- **VaR (value at risk)**: a quantile of a loss distribution,
+  $\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$;
+  related to chance constraints and approximated by CVaR (Chapter 15).
+- **Velocity extension**: extending a normal boundary velocity from the
+  interface into a neighborhood of the grid so the level-set transport equation
+  can be solved consistently (Chapter 6).
+- **Void floor ($x_{\min}$)**: a small lower density/interpolation
+  regularization that keeps $K$ invertible and penalizes loaded shadow nodes
+  and rigid-body modes; too large can hide infeasible designs (Chapter 4).
+- **Volume fraction**: the ratio of material volume to the total (or active)
+  domain volume; normalized by the active domain when a mask is present
+  (Chapter 3).
+- **von Mises stress**: equivalent stress
+  $\sigma_{\mathrm{vm}}^2=\tfrac12[(\sigma_{xx}-\sigma_{yy})^2+(\sigma_{yy}-\sigma_{zz})^2+(\sigma_{zz}-\sigma_{xx})^2]+3(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2)$,
+  reducing to the quadratic form in plane stress; used for stress constraints
+  (Chapter 9).
+- **Weak form**: integral form of the governing equations obtained by
+  multiplying by test functions and integrating by parts; basis of the
+  finite-element method (Chapter 2).
+- **WENO5**: fifth-order weighted essentially non-oscillatory reconstruction
+  used in the Hamilton–Jacobi level-set update (Chapter 6).
+- **Worst-case / minimax**: optimizing the maximum response over a set of
+  scenarios/uncertainties, handled by an epigraph, semidefinite robust
+  constraints, or augmented Lagrangian (Chapters 8 and 15).
+- **xmin / x_min**: see void floor.

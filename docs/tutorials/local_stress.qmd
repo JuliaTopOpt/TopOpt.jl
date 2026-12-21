@@ -3,7 +3,7 @@ title: "Local Stress: Element-Wise Constraints with NonconvexAugLagLab"
 toc: true
 ---
 
-> **Theory:** Chapter 7, [Stress Constraints](../book/07-stress.html), explains the method behind this tutorial.
+> **Theory:** Chapter 9, [Stress Constraints](../book/07-stress.html), explains the method behind this tutorial.
 
 ## Description
 
