@@ -479,7 +479,6 @@ plus a few graph-specific checks:
 - @Tarek2021thesis: finite-element and sensitivity background shared with the
   continuum formulations.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -494,6 +493,8 @@ plus a few graph-specific checks:
 | $V(\rho)$, $V_f(\rho)$ | total member volume and volume fraction |
 | $K_{\sigma,e}$, $K_\sigma$ | element and global geometric stiffness matrices |
 | $\sigma_{\lim}$, $\varepsilon$ | stress limit and ε-relaxation parameter |
+
+::: {.callout-tip}
 
 ## Key points
 - A truss ground structure is a graph of nodes and candidate bars; member

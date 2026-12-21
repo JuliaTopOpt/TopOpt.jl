@@ -2490,7 +2490,6 @@ following concrete distinctions:
 - @BendsoeSigmund2003: density-based topology optimization and adjoint
   sensitivities for comparison.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -2509,6 +2508,8 @@ following concrete distinctions:
 | $\sigma_{\mathrm{vm}}$, $\sigma_{\lim}$, $p$, $q$ | von Mises stress, stress limit, p-norm exponent, and density-weight exponent |
 | $\lambda_f$ | volume multiplier in the boundary-velocity subproblem |
 | `band_width`, `bandwidth` | narrow-band width in grid cells and physical diffuse-interface width $b$ (distinct parameters) |
+
+::: {.callout-tip}
 
 ## Key points
 - A signed-distance level set represents the solid by $\{\phi>0\}$ and the

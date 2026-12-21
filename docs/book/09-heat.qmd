@@ -387,7 +387,6 @@ Useful checks for a thermal result include:
 - @Tarek2021thesis: finite-element and sensitivity background shared with the
   structural problem.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -403,6 +402,8 @@ Useful checks for a thermal result include:
 | $\rho_e$, $g(\rho_e)$ | density and conductivity interpolation factor |
 | $K_{ff}$, $Q_f$, $T_f$ | free-free conductance block, free heat load, and free temperatures |
 | $\lambda$ | adjoint temperature vector in thermal sensitivity |
+
+::: {.callout-tip}
 
 ## Key points
 - Steady heat conduction $-\nabla\cdot(k\nabla T)=q$ has the same finite-element

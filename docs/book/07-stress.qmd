@@ -680,7 +680,6 @@ workflows.
 - @Tarek2021thesis: stress-constrained problem setup and augmented Lagrangian
   solution of block constraints.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -697,6 +696,8 @@ workflows.
 | $\mathrm{KS}_\gamma$, $\gamma$, $\Psi_{\mathrm{KS}}^L$, $c_{\mathrm{KS}}$ | KS aggregate, smoothing parameter, lower-bound KS, and its normalization |
 | $u$, $\lambda_\sigma$ | displacement and stress-adjoint vector |
 | $R_e$, $A_e$, $K_e^0$, $\sigma_e$ | truss axial projection, area, reference stiffness, and axial stress |
+
+::: {.callout-tip}
 
 ## Key points
 - The microscopic stress $\sigma=C_0:\varepsilon$ of a void element can stay

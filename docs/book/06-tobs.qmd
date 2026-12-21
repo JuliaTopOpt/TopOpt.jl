@@ -350,7 +350,6 @@ visualizes the final binary design.
   formulations and the computational cost of zero-order versus first-order
   methods.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -363,6 +362,8 @@ visualizes the final binary design.
 | $\beta_a$, $\beta_r$ | caps on added and removed elements |
 | $n$, $m$ | number of elements and constraints |
 | $V$, $\bar V$ | material volume and its target bound in the examples |
+
+::: {.callout-tip}
 
 ## Key points
 - TOBS solves a sequence of binary linear programs obtained by linearizing

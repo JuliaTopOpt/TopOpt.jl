@@ -424,7 +424,6 @@ constraint, include the relaxation/aggregation and the physical verification.
 - @Jauregui2026 and @Jauregui2023: level-set software verification and
   reproducibility.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -436,6 +435,8 @@ constraint, include the relaxation/aggregation and the physical verification.
 | $V_f$ | volume fraction |
 | $K$, $u$, $f$, $c$ | stiffness matrix, displacement, load, and compliance |
 | $\beta_t$, $\beta_{\mathrm{rel}}$ | target and computed reliability indices |
+
+::: {.callout-tip}
 
 ## Key points
 - Report the complete model (mesh, material, loads, representation, filter,

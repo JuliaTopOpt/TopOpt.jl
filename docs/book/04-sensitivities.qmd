@@ -1031,7 +1031,6 @@ their own rules.
 - @Kocvara2002 and @Le2010: geometric-stiffness and stress-constrained
   sensitivity formulations.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -1049,6 +1048,8 @@ their own rules.
 | $\phi$, $\phi_a$, $A_{e,a}$ | level-set field, nodal level-set design values, and area-fraction Jacobian |
 | $g_\Gamma$, $V_n$ | boundary shape sensitivity density and normal boundary velocity |
 | $d$, $\epsilon$ | finite-difference direction and step |
+
+::: {.callout-tip}
 
 ## Key points
 - For $R(\rho,u)=K(\rho)u-f(\rho)=0$, the adjoint formula is $dJ/d\rho_e=\partial J/\partial\rho_e+\lambda^{\mathsf T}(\partial f/\partial\rho_e-\partial K/\partial\rho_e\,u)$

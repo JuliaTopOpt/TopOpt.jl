@@ -592,7 +592,6 @@ assuming that a filter implements it.
   optimization.
 - @BendsoeSigmund2003: textbook treatment of filtering and projection.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -606,6 +605,8 @@ assuming that a filter implements it.
 | $\Pi_\beta(x)$, $\Pi_{\beta,\eta}(x)$ | one-sided exponential Heaviside projection and tanh threshold projection |
 | $\beta$, $\eta$ | projection steepness and projection threshold |
 | $\phi$, $\alpha_e$, $V_n$ | level-set field, area fraction, and normal velocity in the level-set comparison |
+
+::: {.callout-tip}
 
 ## Key points
 - Checkerboards and mesh dependence come from the discretization; filters

@@ -309,7 +309,6 @@ and check formatting in the repository's standard way.
   OpenLSTO/ParaLeSTO comparison.
 - @Tarek2021thesis and @TarekRay2022: the stochastic and estimator examples.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -321,6 +320,8 @@ and check formatting in the repository's standard way.
 | $K(\rho)$, $u$, $f$, $c$, $V$, $T$ | stiffness matrix, displacement or temperature, load, compliance, volume, and temperature field |
 | $V_n$ | normal boundary velocity in the boundary-evolution scripts |
 | `result` fields | `minimizer`, `minimum`, `converged`, `status`, and related solver result fields |
+
+::: {.callout-tip}
 
 ## Key points
 - The tutorials are organized by the theory chapters and are executable

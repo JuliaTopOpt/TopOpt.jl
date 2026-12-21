@@ -977,7 +977,6 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 - @NocedalWright2006 and @WachterBiegler2006: the nonlinear optimization
   machinery used by the sub-solver.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -994,6 +993,8 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 | $N_e$, $L$, $E$, $A$, $\gamma$, $\delta_k$ | truss axial force, member length, modulus, area, axial projection, and transverse projection vectors |
 | $X_k$, $\Lambda_k$, $R_k$, $W_k$, $P_k$, $V_k$, $C$ | LOBPCG iterate, Ritz values, residual, preconditioned residual, search direction, subspace basis, and coefficient matrix |
 | $T$, $\theta_{i,k}$ | LOBPCG preconditioner and current Ritz values |
+
+::: {.callout-tip}
 
 ## Key points
 - Stability requires $K(\rho)+cK_\sigma(u,\rho)\succeq0$ on the free degrees

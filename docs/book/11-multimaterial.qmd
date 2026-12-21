@@ -368,7 +368,6 @@ stick-breaking representation with a random solid modulus.
 - @Tarek2021thesis and @ValdebenitoSchueller2010: reliability-based design
   background for random material properties.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -383,6 +382,8 @@ stick-breaking representation with a random solid modulus.
 | $P$ | row-stochastic linear filter matrix on fraction vectors |
 | $n_{\mathrm{ell}}$ | number of elements (cells) |
 | $E$, $\sigma$, $\beta_t$, $\beta_{\mathrm{rel}}$ | random Young's modulus, stress, target reliability index, and computed reliability index in the RBTO example |
+
+::: {.callout-tip}
 
 ## Key points
 - Multi-material fractions lie on a simplex; TopOpt.jl's stick-breaking

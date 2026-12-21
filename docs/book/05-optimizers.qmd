@@ -3204,7 +3204,6 @@ and the engineering quality of the resulting design.
 - @HuangXie2010 and @Tarek2021thesis: comparisons between evolutionary and
   gradient-based topology optimization methods.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -3235,6 +3234,8 @@ and the engineering quality of the resulting design.
 | $V_n$, $\lambda_f$ | normal boundary velocity and volume multiplier in level-set velocity optimization |
 | $x_e\in\{0,1\}$, $\Delta x$, $\Delta g$ | binary design variable, binary step, and TOBS target constraint change |
 | $\varepsilon_1$, $\varepsilon_2$, $\beta_a$, $\beta_r$ | TOBS target-relaxation parameters and addition/removal caps |
+
+::: {.callout-tip}
 
 ## Key points
 - The Lagrangian defines the KKT conditions: stationarity, primal and dual

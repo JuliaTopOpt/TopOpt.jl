@@ -910,7 +910,6 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
 - @Tarek2021thesis: sources for the finite-scenario algorithms and the
   uncertainty-paradigm discussion.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -929,6 +928,8 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
 | $u$, $u^\ast$ | standard normal variables and most probable point |
 | $G_p$, $\eta$ | performance measure at the MPP and chance-constraint probability level |
 | $\mathrm{VaR}_\eta$, $\mathrm{CVaR}_\eta$ | value at risk and conditional value at risk |
+
+::: {.callout-tip}
 
 ## Key points
 - Separate set-based robust optimization, probabilistic stochastic/risk-averse

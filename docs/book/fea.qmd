@@ -1417,7 +1417,6 @@ optimization-level checks on top of the FEA checks.
   structural topology optimization.
 - @Sigmund2001: a compact compliance FEA and optimization implementation.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -1435,6 +1434,8 @@ optimization-level checks on top of the FEA checks.
 | $P$, $P^{-1}$ | preconditioner and its inverse action |
 | $r_k$, $p_k$, $z_k$ | residual, search direction, and preconditioned residual in CG/PCG |
 | $\alpha_k$, $\beta_k$ | CG step length and search-direction update coefficient |
+
+::: {.callout-tip}
 
 ## Key points
 - The weak form of linear elasticity is discretized with shape functions

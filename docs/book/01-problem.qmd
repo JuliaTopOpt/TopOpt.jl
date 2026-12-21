@@ -806,7 +806,6 @@ and imported Abaqus files, and the
 - @HuangXie2010 and @LiuYiLiShen2008: BESO and GESO, the evolutionary
   methods compared with density-based optimization.
 
-::: {.callout-tip}
 ## Notation
 
 | Symbol | Meaning |
@@ -824,6 +823,8 @@ and imported Abaqus files, and the
 | $V_n$ | normal boundary velocity |
 | $r_{\min}$, $\beta$, $\eta$ | filter radius, projection steepness, and projection threshold |
 | $\lambda$ | Lagrange multiplier or adjoint field, as indicated in context |
+
+::: {.callout-tip}
 
 ## Key points
 - The standard problem minimizes compliance subject to equilibrium, a volume
