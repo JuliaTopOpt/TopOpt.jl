@@ -89,9 +89,14 @@ $$
 
 The level-set boundary drivers obtain a boundary velocity from these shape
 derivatives, either by fitting Gauss-point sensitivity fields to the boundary
-(the OpenLSTO weighted least-squares variant) or by mapping exact
+(the OpenLSTO weighted least-squares variant, which stores a descending-sign
+objective sensitivity and volume sensitivity $-1$) or by mapping exact
 element-density sensitivities through local perturbations of the level-set
-field (the ParaLeSTO discrete-adjoint variant). The full derivation, the
+field (the ParaLeSTO discrete-adjoint variant, which uses the perturbation
+sign and clamps its volume sensitivity to $[-1.5,-0.5]$). Both drivers use the
+inward velocity convention $v=-V_n$; see
+[The Level-Set Method](12-levelset.qmd) for the exact sign and clamping
+conventions. The full derivation, the
 Hadamard/jump formulas, the stress shape derivative, the two boundary velocity
 subproblems, and the Hamilton–Jacobi update are in
 [The Level-Set Method](12-levelset.qmd).
@@ -121,13 +126,16 @@ $$
 
 where $N_{q,a}$ is the nodal shape function of the level-set grid at
 quadrature point $q$. In matrix form this is $A^{\mathsf T}g_\alpha$, with
-$(A)_{e,a}=\partial\alpha_e/\partial\phi_a$. The `SignedDistanceDensityMap`
-and `LevelSetAreaFractionsFun` reverse rules implement exactly this pullback,
-including the domain mask (masked cells zero their contribution). As the
-bandwidth $b\to0$, $H_b'\to\delta$ and the nodal chain rule approaches the
-sharp boundary shape derivative $\int_\Gamma g_\Gamma V_n\,ds$. For finite
-$b$, the map is differentiable at topology events and can be optimized with
-MMA or another gradient-based solver. The shape derivative and the nodal map
+$(A)_{e,a}=\partial\alpha_e/\partial\phi_a$. The `SignedDistanceDensityMap` reverse rule implements this pullback,
+including the domain mask (masked cells zero their contribution);
+`LevelSetAreaFractionsFun` itself has no mask, and masking is applied by the
+representation wrapper. As the bandwidth $b\to0$, $H_b'\to\delta$ and the
+nodal chain rule approaches the boundary shape derivative
+$\int_\Gamma g_\Gamma V_n\,ds$ under the standard signed-distance relation
+$\delta\phi=V_n|\nabla\phi|$ (with $|\nabla\phi|\approx1$ for a signed
+distance); for finite $b$ it is a diffuse approximation that is
+differentiable at topology events and can be optimized with MMA or another
+gradient-based solver. The shape derivative and the nodal map
 are therefore two discretizations of the same geometric sensitivity, and
 both use the same adjoint field $\lambda$ from the finite-element solve.
 
@@ -135,7 +143,7 @@ both use the same adjoint field $\lambda$ from the finite-element solve.
 
 In the density case, the derivative with respect to a raw design variable is
 obtained by applying the transpose of the filter operator and the derivative
-of the projection (Chapter 5). In the sharp level-set case, there is no
+of the projection ([Filters and Projections](03-filters.qmd)). In the sharp level-set case, there is no
 element-density filter in the forward model; the regularization is the
 signed-distance/velocity/reinitialization machinery and the boundary-velocity
 update. In the nodal level-set case, the bandwidth $b$ is part of the forward
@@ -336,7 +344,8 @@ $$
 = -g'(\rho_e)\int_{D_e}\varepsilon(u):C_0:\varepsilon(u)\,dx,
 $$
 
-the strain-energy integral weighted by the derivative of the interpolation.
+twice the strain-energy integral (the unhalved elastic bilinear energy),
+weighted by the derivative of the interpolation.
 The sign is negative: adding material to an element with positive strain
 energy lowers compliance. The optimizer adds material where the energy is
 high and removes it where the energy is low.
@@ -344,7 +353,9 @@ high and removes it where the energy is low.
 ### Compliance with a design-dependent load
 
 When the load itself depends on the design, the explicit derivative is
-nonzero. A common case is a penalized body force $f_e(\rho_e)=\rho_e f_e^0$.
+nonzero. A common case is a penalized body force
+$f_e(\rho_e)=g(\rho_e)f_e^0$, using the same interpolation factor $g$ as
+stiffness.
 The compliance is still $c=f(\rho)^{\mathsf T}u$, so
 
 $$
@@ -404,13 +415,14 @@ cotangent per element,
 $$
 \bar\rho_e
 = g'(\rho_e)\left(
-    \sum_a \bar u_a^{\mathsf T}f_e^{a}
+    \sum_a \lambda_a^{\mathsf T}f_e^{a}
     - \lambda_e^{\mathsf T}K_e^0u_e
   \right),
 $$
 
 where $\lambda$ solves $K\lambda=\bar u$ and the first sum collects any
-penalized element loads. The full element stiffness matrix is used in the
+penalized element loads using the **adjoint** $\lambda$, not the incoming
+cotangent $\bar u$. The full element stiffness matrix is used in the
 bilinear form, including entries associated with prescribed displacements,
 so an inhomogeneous Dirichlet lift contributes correctly when present. The
 same structure applies to `TemperatureFun` for heat conduction, with the
@@ -492,8 +504,9 @@ $$
 = \frac{v_e\,\mathbf 1_{e\in\mathcal A}}{V_{\mathrm{active}}}.
 $$
 
-With a mask, excluded cells have $\rho_e=0$, are omitted from both numerator
-and denominator, and receive zero gradient. `VolumeFun(solver)` returns the
+With a mask, `VolumeFun` zeroes the cell volumes and gradient of excluded
+cells; representations such as `DensityRepresentation` and
+`SignedDistanceDensityMap` additionally force excluded densities to zero. `VolumeFun(solver)` returns the
 volume fraction by default and uses `fraction=false` for the absolute volume.
 The boundary-evolution form of the volume sensitivity,
 $dV/dt=\int_\Gamma V_n\,ds$, is derived in
@@ -530,7 +543,11 @@ $$
 $$
 
 TopOpt.jl supplies explicit pullbacks for `DensityFilterFun` and
-`SensFilterFun`. The scalar projections `HeavisideProjectionFun` and
+`SensFilterFun`; `DensityFilterFun` is a forward linear map $y=Px$ with
+pullback $P^{\mathsf T}$, whereas `SensFilterFun` is a sensitivity-heuristic
+whose forward call is the identity and whose pullback applies a smoothing
+operator $P$ to the cotangent (it is not the finite-difference-consistent
+derivative of its forward map). The scalar projections `HeavisideProjectionFun` and
 `SigmoidProjectionFun` are differentiated through their definitions, either
 by a scalar derivative helper or by Zygote's automatic differentiation. The
 composition
@@ -549,10 +566,11 @@ constr(x) = vol(filter(PseudoDensities(x))) - V
 ```
 
 The `PseudoDensities{I,P,F}` wrapper tracks interpolation, penalty, and filter
-stages at the type level. Its own reverse rule forwards the cotangent to its
-payload, so it does not interrupt the AD graph. Stage flags let functions
-dispatch on the current stage and ensure that a penalty or filter is not
-applied twice. They are a type-level bookkeeping device, not a numerical
+flags at the type level. Its own reverse rule forwards the cotangent to its
+payload, so it does not interrupt the AD graph. The flags are coarse
+bookkeeping metadata: filters set `F=true`, penalties set `P=true`, `I` is
+currently unused in library code, and built-in transformations do not enforce
+that an operation is never applied twice. They are not a numerical
 approximation.
 
 ## Thermal compliance and temperature sensitivities
@@ -593,7 +611,9 @@ nonhomogeneous Dirichlet case are different.
   K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}},
   $$
 
-  with the prescribed-temperature rows zeroed, and evaluates the gradient as
+  using the boundary-condition-applied/condensed matrix with the
+prescribed-temperature right-hand-side entries zeroed, and evaluates the
+gradient as
 
   $$
   \frac{\partial J}{\partial\rho_e}
@@ -643,7 +663,11 @@ $$
 When element body forces are present, each scenario also has the
 $2f_{i,e}^{\mathsf T}u_{i,e}$ load term, and the factor is applied before
 averaging. `MeanComplianceFun` implements this exact computation with
-`method=:exact` and the SVD-compressed version with `method=:exact_svd`.
+`method=:exact`; `method=:exact_svd` uses the SVD-compressed version when
+loads are design-independent, but it (and the trace/SVD-trace methods) rejects
+nonzero element body loads, which only `method=:exact` supports. The same
+limitation holds for `BlockComplianceFun`, which requires design-independent
+loads and silently omits body-load contributions otherwise.
 
 The SVD and trace implementations exploit two different cost structures:
 
@@ -672,23 +696,28 @@ The SVD and trace implementations exploit two different cost structures:
   compliance can be written as a trace,
 
   $$
-  \bar c(\rho) = \operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)
+  \bar c(\rho) = \frac{1}{L}\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)
   \quad\text{for equal weights,}
   $$
 
   and estimated with random probe vectors $v_k$ (Hutchinson) or deterministic
   Hadamard columns (Bekas et al.). For a probe vector $v$ and solution
-  $z=K^{-1}Fv$, the contribution to the value is $z^{\mathsf T}Kz$ and the
-  derivative contribution is $-g'(\rho_e)z_e^{\mathsf T}K_e^0z_e$. The
-  estimator uses $n_v$ linear solves rather than $L$, and the same cached
-  probe states give the gradient without recomputing the forward solves. The
+  $z=K^{-1}Fv$, the contribution to the trace is $z^{\mathsf T}Kz$; the
+  contribution to the mean-compliance estimator is divided by both $L$ and
+  $n_v$, i.e. $(z^{\mathsf T}Kz)/(Ln_v)$, and the derivative contribution is
+  $-g'(\rho_e)z_e^{\mathsf T}K_e^0z_e/(Ln_v)$. The estimator uses $n_v$
+  linear solves rather than $L$, and the same cached probe states give the
+  gradient without recomputing the forward solves. The
   accuracy, variance, and bias-correction details are in
   [Stochastic and Reliability-Based Design](13-stochastic.qmd) and in
   @TarekRay2022 and @Tarek2021thesis.
 
 `BlockComplianceFun` returns the vector of per-scenario compliances. Its
 reverse rule accepts a vector cotangent $w$ and computes the derivative of
-the weighted sum $\mathbf c^{\mathsf T}w$. In exact mode it pairs the
+the weighted sum $\mathbf c^{\mathsf T}w$. It requires design-independent
+loads (it has no penalized body-force term), and its `:approx_svd`/`:svd_trace`
+names are aliases of the approximate diagonal/probe path rather than an SVD
+factorization; only `:exact_svd` uses exact per-scenario SVD sampling. In exact mode it pairs the
 per-scenario displacements with their weights; in SVD mode it forms the
 weighted matrix $X$ and evaluates the same trace form as above; in probe mode
 it solves the extra right-hand side built from the weighted probes. This
@@ -711,8 +740,9 @@ stress and buckling chapters; the common structure is summarized here.
 
 ### Stress response
 
-For an element stress measure $s_e(u)$ and a scalar response
-$J(\rho,u)$, the stress chain rule gives
+For an element-average stress measure $s_e(u)$ (as computed by
+`StressTensorFun`) and a scalar response $J(\rho,u)$, the stress chain rule
+gives
 
 $$
 \frac{\partial J}{\partial u}
@@ -737,16 +767,24 @@ $$
 = q\,J_\sigma^{1-p}\rho_e^{qp-1}s_e^p,
 $$
 
-and the displacement derivative uses the von Mises gradient
+and the displacement derivative uses the von Mises gradient through the
+element-average stress map
 
 $$
 \frac{\partial s_e}{\partial u_e}
-= \frac{1}{s_e}B_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0B_eu_e
+= \frac{1}{s_e}S_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0S_eu_e
 $$
 
-(or the appropriate tensor contraction in 3D). The adjoint solve adds the
-stress sensitivity to the explicit weight derivative. The full formula and
-the active-set threshold are in [Stress Constraints](07-stress.qmd).
+(where $S_e$ is the averaged strain-displacement operator used by
+`StressTensorFun`, or the corresponding quadrature-point operator in the
+level-set Gauss-point path), with $V_{\mathrm{vm}}$ defined in
+[Stress Constraints](07-stress.qmd) including the plane-stress, plane-strain,
+and 3D Voigt/shear conventions. `StressPNormFun` uses raw input density
+weights/threshold (default threshold 0), while
+`von_mises_stress_function(stress_exponent=q)` uses floored physical-density
+relaxation; the adjoint solve adds the stress sensitivity to the explicit
+weight derivative. The full formula is in
+[Stress Constraints](07-stress.qmd).
 
 ### Buckling response
 
@@ -782,14 +820,16 @@ Two boundary helpers need special reverse rules:
   degrees of freedom and leaves their diagonal zero. Its pullback masks the
   cotangent with the same prescribed-DOF mask.
 - `apply_boundary_with_meandiag!(K, ch)` sets the prescribed diagonal to the
-  mean diagonal of the unconstrained matrix. Its pullback propagates the
-  cotangent of those diagonal entries back to the original matrix diagonal in
-  addition to applying the zero-diagonal mask.
+  mean of the **absolute** diagonal entries over all rows of the assembled
+  matrix (before constraints). Its pullback propagates the cotangent of those
+  diagonal entries back to the original matrix diagonal in addition to
+  applying the zero-diagonal mask.
 
 The mean-diagonal rule is slightly nonlocal: a change in any diagonal entry
-changes the mean diagonal, so a cotangent on a prescribed diagonal entry
-contributes to every original diagonal entry with the appropriate sign and
-factor. The implementation derives and tests this rule; a naive pullback that
+changes the mean absolute diagonal, so a cotangent on a prescribed diagonal
+entry contributes to every original diagonal entry with sign and factor
+$1/n$ (the added term also makes prescribed diagonal entries nonzero after
+the zero mask). The implementation derives and tests this rule; a naive pullback that
 only masks the matrix would give an inconsistent gradient for the buckling
 barrier.
 
@@ -844,8 +884,9 @@ propagation rule that encodes its adjoint or closed-form derivative:
   adjoint or closed-form formulas;
 - `VolumeFun`, `MeanComplianceFun`, `BlockComplianceFun`, and
   `StressPNormFun` provide reverse rules for scalar or per-scenario outputs;
-- `DensityFilterFun` and `SensFilterFun` provide explicit reverse rules for
-  the linear filter operators;
+- `DensityFilterFun` provides a forward linear map and pullback $P^{\mathsf T}$;
+  `SensFilterFun` returns its input unchanged but replaces its pullback by a
+  smoothing operator (sensitivity-filter heuristic);
 - stress tensors, element stiffness matrices, geometric stiffness matrices,
   assembly helpers, boundary-condition helpers, and the fixed-element
   projector provide rules that preserve the sparsity and element-level
@@ -869,24 +910,23 @@ Because the rules are attached to the primitive building blocks, they can be
 nested arbitrarily inside a user objective or constraint, and the AD system
 automatically applies the chain rule between them.
 
-Where forward-mode differentiation is more efficient, TopOpt.jl uses
-`ForwardDiff.jl` [@RevelsLubinPapamarkou2016] for small element-wise
-Jacobians. Examples include local stress tensor maps, geometric stiffness
-maps, and the element-wise stick-breaking transformation `tounit` used by
-multi-material variables. Some local derivative code uses
-`DifferentiationInterface.jl` [@DifferentiationInterfacejl] to provide a
-backend-agnostic interface. A single reverse rule can therefore combine a
-forward-mode local Jacobian with a reverse-mode propagation step. The
-combination of hand-derived reverse rules, forward-mode local derivatives,
-and generic AD through the remaining expression is what distinguishes
-*semi-automatic differentiation* from fully manual sensitivity code or fully
-generic differentiation through the PDE solver.
+TopOpt.jl's element-specific derivatives are primarily explicit hand-written
+`ChainRulesCore.rrule`/backward functions: stress tensor maps,
+`ElementStressTensorKernelFun`, `TrussElementKσFun`,
+`ContinuumElementKσFun`, and the stick-breaking map `tounit` all use closed-form
+reverse rules. `ForwardDiff.jl` [@RevelsLubinPapamarkou2016] is used as a
+generic scalar fallback in penalty/projection derivative helpers (for example
+in `src/Utilities/penalties.jl`); `DifferentiationInterface.jl` is a declared
+dependency but is not currently used in `src/`. The combination of
+hand-derived reverse rules and generic AD through user-composed expressions is
+what distinguishes *semi-automatic differentiation* from fully manual
+sensitivity code or fully generic differentiation through the PDE solver.
 
 The `PseudoDensities{I,P,F}` wrapper carries compile-time flags recording
 whether the data have been interpolated (`I`), penalized (`P`), or filtered
-(`F`). These flags let functions dispatch on the current stage of a
-formulation and keep transformations from being applied twice or in an
-ambiguous order. The wrapper itself also has a `ChainRulesCore.rrule`, so it
+(`F`). They are type-level bookkeeping preserved/set by transformations for
+dispatch and type propagation, not a safety mechanism preventing repeated
+application; built-in code does not set `I` or enforce uniqueness. The wrapper itself also has a `ChainRulesCore.rrule`, so it
 composes with the surrounding derivative rules. A typical differentiated
 expression is
 
@@ -977,9 +1017,12 @@ round-off dominates). Check:
 - a thermal compliance with nonzero prescribed temperatures, where the
   extra adjoint solve is required.
 
-The package test suite includes finite-difference checks for these primitives
-in 2D and 3D, under masks, and through filters, projections, and level-set
-maps. A finite-difference failure at a nonsmooth point (for example where an
+The package test suite includes finite-difference checks for compliance,
+displacement, volume, density filters, thermal compliance, stress/truss
+stress, buckling/geometric stiffness and boundary helpers, multi-load
+pullbacks, the fixed-element projector, and level-set maps; projection chains
+and masked representations are checked mostly by analytic/Zygote tests rather
+than full finite-difference objective chains. A finite-difference failure at a nonsmooth point (for example where an
 active-set threshold switches or where a density reaches zero) should be
 investigated with a directional derivative from a slightly interior point,
 not hidden by a larger finite-difference step.
@@ -1003,8 +1046,11 @@ adjoint system per nonzero output cotangent. `TemperatureFun(solver)` is its
 thermal analogue. `ThermalComplianceFun(solver)` returns
 $Q^{\mathsf T}T$ and handles the homogeneous shortcut and the nonhomogeneous
 Dirichlet adjoint. `MeanComplianceFun` and `BlockComplianceFun` operate on a
-`MultiLoad` problem and support exact, SVD, trace, and diagonal-estimation
-methods. `StressPNormFun`, `von_mises_stress_function`, `epsilon_relaxed`,
+`MultiLoad` problem: `MeanComplianceFun` supports exact, exact SVD, trace,
+and diagonal-estimation methods (with only `:exact` supporting body loads),
+while `BlockComplianceFun` supports exact, exact SVD, and a probe/diagonal
+approximation whose `:approx_svd`/`:svd_trace` aliases do not perform SVD
+compression; it requires design-independent loads. `StressPNormFun`, `von_mises_stress_function`, `epsilon_relaxed`,
 `TrussStressFun`, `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`, and
 `ContinuumElementKσFun` provide the stress and stability building blocks with
 their own rules.
@@ -1067,6 +1113,6 @@ their own rules.
   sensitivities through compressed or probe solves, with cost controlled by
   singular rank or probe count.
 - TopOpt.jl uses semi-automatic differentiation: closed-form reverse rules
-  for finite-element primitives, forward-mode local Jacobians, and generic AD
-  for user-composed objectives.
+  for finite-element primitives and generic AD for user-composed objectives
+  (ForwardDiff is a fallback scalar derivative helper in penalties/projections).
 :::

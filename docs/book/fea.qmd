@@ -86,9 +86,10 @@ lateral stress condition gives
 
 $$
 0=\sigma_{yy}=\lambda(\varepsilon_{xx}+2\varepsilon_{yy})+2\mu\varepsilon_{yy}
+=\lambda\varepsilon_{xx}+2(\lambda+\mu)\varepsilon_{yy}
 \quad\Longrightarrow\quad
 \varepsilon_{yy}
-= -\frac{\lambda}{\lambda+2\mu}\,\varepsilon_{xx}.
+= -\frac{\lambda}{2(\lambda+\mu)}\,\varepsilon_{xx}.
 $$
 
 By definition of Poisson's ratio, $\varepsilon_{yy}=-\nu\varepsilon_{xx}$, so
@@ -101,9 +102,9 @@ The axial stress is
 
 $$
 \sigma
-=(\lambda+2\mu)\varepsilon_{xx}+\lambda\varepsilon_{yy}
-=\left(\lambda+2\mu-\frac{\lambda^2}{\lambda+2\mu}\right)\varepsilon_{xx}
-=\frac{4\mu(\lambda+\mu)}{\lambda+2\mu}\,\varepsilon_{xx}.
+=(\lambda+2\mu)\varepsilon_{xx}+2\lambda\varepsilon_{yy}
+=\left(\lambda+2\mu-\frac{\lambda^2}{\lambda+\mu}\right)\varepsilon_{xx}
+=\frac{\mu(3\lambda+2\mu)}{\lambda+\mu}\,\varepsilon_{xx}.
 $$
 
 Young's modulus is $\sigma/\varepsilon_{xx}$, so
@@ -121,10 +122,10 @@ $$
 \lambda=\frac{E\nu}{(1+\nu)(1-2\nu)}.
 $$
 
-The shear modulus $\mu$ is the coefficient of the deviatoric strain, and
-$\lambda$ is the bulk/volumetric coefficient. A stable isotropic material
-requires $\mu>0$ and $\lambda+2\mu/3>0$, equivalent to $E>0$ and
-$-1<\nu<1/2$.
+Here $\lambda$ is Lamé's first parameter and $\mu$ is the shear modulus;
+the bulk modulus is $K=\lambda+2\mu/3$ (the coefficient of the deviatoric
+part is $2\mu$). A stable isotropic material requires $\mu>0$ and
+$\lambda+2\mu/3>0$, equivalent to $E>0$ and $-1<\nu<1/2$.
 
 Equilibrium, the constitutive law, and the
 kinematic relation give the strong form of the boundary value problem:
@@ -338,10 +339,9 @@ matrix to the global matrix at the corresponding node rows and columns. The
 middle node receives stiffness $EA/L$ from both elements, so its diagonal entry
 is the sum $2EA/L$, while the coupling to the outer nodes is $-EA/L$. Adding
 element contributions into the global rows and columns is the **assembly**
-step in its simplest form. A two-spring series system in [The Standard
-Problem](01-problem.qmd) gives the same matrix; the finite-element method
-replaces the spring constants by integrals of shape-function derivatives over
-each element.
+step in its simplest form. A single linear truss bar in [Truss Optimization](10-truss.qmd) has the same
+$EA/L$ element stiffness; the finite-element method replaces the spring
+constant by integrals of shape-function derivatives over each element.
 
 ## Galerkin discretization
 
@@ -537,17 +537,14 @@ A U = F,
 A_{ij} = a(\varphi_j,\varphi_i).
 $$
 
-That is, the test function $\varphi_i$ is associated with row $i$ and the
-trial function $\varphi_j$ with column $j$, so the equation is multiplied by
-the test function from the left. The convention matters for nonsymmetric
-bilinear forms such as advection–diffusion or mixed problems: multiplying
-from the right gives $U^{\mathsf T}A=F^{\mathsf T}$ and requires a transpose
-before solving. Using the left convention consistently makes the assembled
-matrix match the textbook weak form with no transpose ambiguity. The
-deal.II tutorial explains this convention in step-3 [@dealIITutorials]. For
-the symmetric elasticity and conduction problems in this book the matrix is
-symmetric, but the same convention keeps the indexing consistent with the
-general case and with the assembly rules in TopOpt.jl.
+Here the test function $\varphi_i$ is associated with row $i$ and the trial
+function $\varphi_j$ with column $j$, so the assembled equation is $AU=F$.
+For a general nonsymmetric bilinear form, adopting the opposite
+trial-row/test-column convention gives $A^{\mathsf T}U=F$; fixing the
+convention avoids transpose ambiguity. For the symmetric elasticity and
+conduction problems in this book the matrix is symmetric, but the same
+convention keeps the indexing consistent with the general case and with the
+assembly rules in TopOpt.jl.
 
 ### Elements and the element stiffness cache
 
@@ -565,30 +562,37 @@ The function `ElementKFun(solver)` applies the current penalty and $x_{\min}$
 to the cached solid matrices and returns fresh per-element matrices. The
 assembly function `AssembleKFun(problem)` sums element matrices into a sparse
 global matrix and provides a reverse-mode rule that slices a global cotangent
-back into element blocks. These building blocks are used directly in the
-buckling and semi-automatic differentiation paths.
+back into element blocks. These building blocks are used in the simultaneous and buckling tutorial/SAND
+paths; `TopOptProblems.buckling` uses the equivalent internal `get_Kσs` and
+`Ferrite.assemble!` path. Each `ElementMatrix` stores the raw matrix and a
+boundary mask, with `bcmatrix` and scaled matrices computed when needed.
 
 ## Loads, supports, and boundary conditions
 
 ### Load assembly
 
-External loads are independent of the material density in linear elasticity.
-TopOpt.jl distinguishes three load sources:
+In linear elasticity, external surface tractions and concentrated loads are
+independent of material density, while structural body forces/self-weight are
+proportional to the material density in the design. TopOpt.jl distinguishes
+three load sources:
 
-1. **body forces** $b$ integrated against the shape functions and stored as
-   penalized element loads when a body force is present;
-2. **surface tractions** $\bar t$ integrated over boundary facets;
+1. **body forces** $b$ (self-weight) integrated against shape functions and
+   stored as penalized element loads when a material density is supplied;
+2. **surface tractions** $\bar t$ integrated over boundary facets
+   (unpenalized);
 3. **concentrated nodal loads** $f_{\mathrm{point}}$ stored in a dictionary
-   from node index to force vector.
+   from node index to force vector (unpenalized).
 
 Concentrated loads are a computational idealization rather than a pointwise
 physical traction, but they are standard in topology-optimization benchmark
 problems such as the point-load cantilever and the half MBB beam. An external
 load must not be multiplied by the material density: it acts on the structure
-regardless of how much material is nearby. TopOpt.jl therefore separates
-penalized element loads (`fes`) from non-penalized loads (`dloads`,
-`fixedload`, `cload`). The distinction matters for design-dependent body
-forces and for compliance sensitivity.
+regardless of how much material is nearby. TopOpt.jl therefore separates penalized element loads (`fes`, scaled by the
+same density interpolation $g$ as stiffness in structural problems) from
+non-penalized loads (`dloads`, `fixedload`, `cload`). Default benchmark
+problems have zero material density unless a problem type such as
+`InpStiffness` supplies it, so body force is active only when density is
+defined. The distinction matters for compliance sensitivity.
 
 ### Dirichlet conditions
 
@@ -655,8 +659,10 @@ explicit helpers for matrices that must remain symmetric after conditioning:
   positive definite and whose constrained entries should not contribute to
   the stability constraint.
 - `apply_boundary_with_meandiag!(K, ch)` zeros the constrained rows and columns
-  and places the mean diagonal of the unconstrained matrix on the constrained
-  diagonal. It is used for the elastic stiffness matrix so that the assembled
+  and places the mean of the absolute diagonal entries over all rows of the
+  assembled matrix (before constraints) on the constrained diagonal; solver
+  assembly calls `Ferrite.apply!` directly, and this helper exposes the same
+  operation for explicit matrix/SAND/buckling workflows. It is used for the elastic stiffness matrix so that the assembled
   system has a well-scaled diagonal and the same convention as the matrix-free
   operator.
 
@@ -672,9 +678,10 @@ For the matrix-free solver, the same boundary conditions are imposed on the
 operator rather than on an assembled matrix. The diagonal preconditioner uses
 the mean diagonal of the unconstrained system on prescribed degrees of freedom,
 matching `apply_boundary_with_meandiag!`. The matrix-free element cache stores
-the scaled element matrices, the diagonal, and the element-to-DOF map; a solve
-applies those element matrices on the fly and never materializes the global
-sparse matrix.
+the scaled element matrices, the diagonal, and the element-to-DOF map; for
+the identity/diagonal preconditioner paths a solve applies those element
+matrices on the fly without assembling the global sparse matrix (matrix-based
+preconditioners assemble on demand for preconditioner setup).
 
 ## Compliance and energy
 
@@ -700,34 +707,39 @@ unique minimizer; this is also why a symmetric positive-definite linear system
 can be solved by minimizing a quadratic functional, the basis of the
 conjugate-gradient derivation below.
 
-For a single load vector $f$, the equilibrium solution $u$ has compliance
+For a single load vector $f$, homogeneous Dirichlet supports, and a
+design-independent load, the equilibrium solution $u$ has compliance
 
 $$
 c = f^{\mathsf T}u = u^{\mathsf T}K u
-  = \sum_e \rho_e\,u_e^{\mathsf T}K_e^0u_e .
+  = \sum_e g(x_e)\,u_e^{\mathsf T}K_e^0u_e ,
 $$
 
-The last equality uses the element assembly and the symmetry of each element
-matrix. Compliance is twice the strain energy stored in the structure. It is
-positive for a positive-definite stiffness matrix and decreases when material
-is added to a load-bearing element. The element contribution
-$u_e^{\mathsf T}K_e^0u_e$ is the raw strain energy of element $e$ at full
-solid stiffness; the sensitivity formula multiplies it by the derivative of
-the interpolation law.
+where $x_e$ is the design variable and $g(x_e)$ is the interpolated/penalized
+stiffness factor. For nonzero prescribed displacements, $c=f^{\mathsf T}u$
+must be replaced by the lift/reaction expression (and `ComplianceFun` rejects
+inhomogeneous Dirichlet data because its closed-form gradient assumes
+homogeneous supports). Additivity over elements gives the quadratic-form
+decomposition. Compliance is twice the strain energy stored in the structure,
+so $u_e^{\mathsf T}K_e^0u_e$ is twice the raw element strain energy at solid
+stiffness (or the unhalved compliance term).
 
-If the load includes a design-dependent body force $f_e(\rho)=\rho_e f_e^0$,
-the relation $c=f^{\mathsf T}u$ still holds at equilibrium, but the derivative
-of $c$ has two terms:
+If the structural body load is design-dependent,
+$f_e(x_e)=g(x_e)f_e^0$ with the base element load $f_e^0$, the relation
+$c=f^{\mathsf T}u$ still holds at equilibrium, but the derivative has two
+terms:
 
 $$
-\frac{\partial c}{\partial \rho_e}
-= g'(\rho_e)\left(2f_e^{\mathsf T}u_e
+\frac{\partial c}{\partial x_e}
+= g'(x_e)\left(2(f_e^0)^{\mathsf T}u_e
                   - u_e^{\mathsf T}K_e^0u_e\right).
 $$
 
-The first term comes from differentiating the load; the second comes from
-differentiating the stiffness. With a design-independent load the first term
-vanishes, leaving the familiar negative strain-energy term. The same
+The first term comes from differentiating the body load; the second comes from
+differentiating stiffness. With a design-independent load the first term
+vanishes, leaving the familiar negative energy term. The body-load term
+applies only to penalized element/self-weight loads (`fes`), not surface
+tractions or point loads. The same
 distinction appears in thermal compliance with nonzero prescribed
 temperatures: the load and the Dirichlet lift must both be handled
 consistently.
@@ -913,38 +925,36 @@ minimal interface.
 
 ### Convergence criteria
 
-The default CG stopping test uses the relative residual norm
-$\|r_k\|/\|r_0\|$. A standard stopping criterion is
-
-$$
-\|r_k\|_2 \le \tau\,\|f\|_2,
-$$
-
-with a relative tolerance $\tau$ such as $10^{-6}$ or tighter. The
-normalization by $\|f\|$ is important: if the load is scaled by ten, the
-displacement and the initial residual are also scaled by ten, and the same
-number of accurate digits should require the same relative tolerance. deal.II's
-step-3 and step-5 tutorials use this relative-residual criterion and also
-compare identity, SSOR, and other preconditioners on a sequence of refined
-meshes [@dealIITutorials]. The lesson is that the residual norm should always
-be interpreted relative to the problem scale, and that a good preconditioner
-often matters more than the choice of Krylov method.
+The default CG stopping test in TopOpt.jl uses
+$\|r_k\|_2 \le \max(\sqrt{\epsilon}\,\|r_0\|_2,\,
+\mathrm{abstol})$ with default `abstol = 1e-7` (the `abstol`/`reltol`
+convention of `IterativeSolvers.cg_iterator!`), with a user-scalable relative
+tolerance when configured. When the absolute floor dominates, scaling the
+load does not make the effective tolerance strictly relative; users needing
+strict relative control should set `abstol` accordingly. In general the
+residual norm should be interpreted relative to the problem scale, and a good
+preconditioner often matters more than the Krylov method; deal.II's step-3
+and step-5 tutorials provide related background on assembly, boundary values,
+and iterative solving [@dealIITutorials].
 
 For very stiff or badly scaled systems, a small residual norm can still
 correspond to a large error in the energy norm, because the smallest and
 largest eigenvalues span many orders of magnitude. TopOpt.jl provides
-`EnergyCriteria`, which adds a check on the energy norm of the error or the
-decrease in the quadratic objective:
+`EnergyCriteria`, which tests the relative change of the current energy and
+the correction term (not an error norm or the drop in potential energy):
 
 $$
-u^{\mathsf T}Ku \quad\text{and}\quad
-\tfrac12 u^{\mathsf T}Ku - f^{\mathsf T}u .
+|E_k-E_{k-1}|\le\mathrm{tol}\,E_k,
+\qquad
+|r_k^{\mathsf T}x_k|\le\mathrm{tol}\,E_k,
+\qquad
+E_k=x_k^{\mathsf T}Kx_k=f^{\mathsf T}x_k-r_k^{\mathsf T}x_k .
 $$
 
 The energy criterion is combined with the residual test. A non-finite or
-negative energy is rejected with a `DomainError` rather than accepted as a
-converged solve, and an exact zero-energy state returns `false` so that the
-residual criterion or the iteration limit decides termination.
+negative energy is rejected with `DomainError`, and an exact zero-energy state
+returns `false` so that the residual criterion or iteration limit decides
+termination.
 
 ### Choosing a solver
 
@@ -955,7 +965,7 @@ sides:
 |---|---|---|---|---|
 | `DirectSolver` | sparse Cholesky (or QR) | factor fill | robust; reuses factor for adjoints and multiple loads | factor memory and fill-in |
 | `CGAssemblySolver` | sparse matvec + preconditioner | matrix + vectors | large sparse systems; flexible preconditioning | iterations depending on conditioning |
-| `CGMatrixFreeSolver` | element-wise operator | element cache + vectors | avoids global assembly; element-level parallelism | one element loop per matvec |
+| `CGMatrixFreeSolver` | element-wise operator | element cache + vectors | avoids global assembly for identity/diagonal preconditioners; element-level parallelism | one element loop per matvec |
 
 The three backends share the same `FEASolver` interface, so changing the
 linear solver is a one-line change. The
@@ -1032,17 +1042,20 @@ solver = FEASolver(DirectSolver, problem; xmin=0.001,
 constructs a `GenericFEASolver{T,Physics,Solver}`. The two type parameters
 after the scalar type encode two independent dispatch axes:
 
-- **Physics:** `LinearElasticity` (structural mechanics with `dim` degrees of
-  freedom per node) or `HeatTransfer` (heat conduction with one degree of
-  freedom per node). `physics_type(problem)` infers the correct physics tag from
-  the problem type.
+- **Physics tag:** `LinearElasticity` (structural mechanics with `dim` degrees
+  of freedom per node) or `HeatTransfer` (heat conduction with one degree of
+  freedom per node). `Physics` is a stored type tag; element matrices, loads,
+  and assembly dispatch primarily on the problem subtype
+  (`StiffnessTopOptProblem` vs `HeatTransferTopOptProblem`) through
+  `ElementFEAInfo`/`make_Kes_and_fes`/`assemble!`/`physics_type`.
 - **Linear solver:** `DirectSolver`, `CGAssemblySolver`, or
   `CGMatrixFreeSolver`.
 
-The two-axis dispatch means that adding a new physics model or a new linear
-solver does not require duplicating the whole solver. A new physics type
-implements its element matrices, assembly, and load types; a new solver type
-implements `solve_system!`. The generic solver stores:
+The solver-type axis controls `solve_system!` and matrix-free dispatch; adding
+a new physics model requires a new problem subtype with corresponding
+`physics_type`, element-matrix, assembly, and load methods, while a new linear
+solver implements `solve_system!`. The stored type has additional internal
+trailing parameters beyond the three shown. The generic solver stores:
 
 - `problem`, `globalinfo` (assembled matrix, factor, vectors), and
   `elementinfo` (element matrices, cell values, cell DOFs, volumes);
@@ -1108,9 +1121,8 @@ $$
 -\nabla\cdot(k\nabla T)=q .
 $$
 
-With a temperature $T$ analogousto displacement, conductivity $k$ analogous to
-elastic stiffness, heat flux analogous to traction, and heat source analogous
-to body force, the weak form is
+With temperature $T$ analogous to displacement, conductivity $k$ analogous to
+elastic stiffness, and heat flux analogous to traction, the weak form is
 
 $$
 \int_\Omega k\,\nabla v\cdot\nabla T\,dx
@@ -1118,14 +1130,20 @@ $$
 + \int_{\Gamma_N} q_N v\,ds .
 $$
 
-The finite-element matrix is
+Here $q_N$ is the prescribed inward normal flux (positive heating the
+domain), so $q_N=-(-k\nabla T\cdot n)=k\nabla T\cdot n$; the sign convention
+matches `HeatConductionProblem`'s `heatflux`. The finite-element matrix is
 
 $$
 K_e^{\mathrm{thermal}}
-= \int_{\Omega_e} k(\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx,
+= \int_{\Omega_e} k(\rho_e)(\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx,
 $$
 
-with one scalar degree of freedom per node. TopOpt.jl reuses the same
+with one scalar degree of freedom per node. The body-force analogy is formal:
+in TopOpt, structural self-weight element loads are penalized while thermal
+`heatflux`/`cload` loads are deliberately unpenalized; `HeatConductionProblem`
+exposes surface `heatflux`, nodal `cload`, and `Tfix`, not a volumetric heat
+source `q(x)`. TopOpt.jl reuses the same
 `GenericFEASolver` with the `HeatTransfer` physics tag, the same global
 assembly and linear-solver machinery, and the same adjoint pattern. The
 thermal chapter develops the temperature, thermal-compliance, and
@@ -1133,11 +1151,15 @@ Dirichlet-lift details; the point here is that the FEA architecture is shared
 rather than duplicated.
 
 A truss element is a one-dimensional bar with two nodes. Its axial stiffness
-is $EA/L$. In the global coordinate system, the local-to-global rotation
-matrix transforms the local axial displacement difference into the vector of
-nodal displacements. The resulting $2d\times 2d$ element matrix has rank one
-along the bar direction and is assembled with the same global DOF map as a
-continuum element. Because the bar carries only axial force, the truss
+is $EA/L$. With unit bar direction $r$ from node 1 to node 2 and
+$\gamma=(-r;r)$, the axial extension is
+$\Delta_e=r\cdot(u_2-u_1)=\gamma^{\mathsf T}u_e$, and the global element
+stiffness is $K_e=(EA/L)\gamma\gamma^{\mathsf T}$, a $2d\times2d$ matrix of
+rank one along the bar direction. Equivalently
+$K_{\mathrm{global}}=R_{\mathrm{block}}K_{\mathrm{local}}R_{\mathrm{block}}^{\mathsf T}$
+with $R_{\mathrm{block}}=\operatorname{diag}(R,R)$, where $R$ maps local to
+global nodal displacement components. The matrix is assembled with the same
+global DOF map as a continuum element. Because the bar carries only axial force, the truss
 element matrix and its stress are simpler than the continuum element, but the
 assembly, boundary conditions, solver, and compliance objective are the same.
 The truss chapter derives the element matrix, local axes, and axial stress in
@@ -1190,17 +1212,18 @@ checks also help diagnose a broken derivative or a badly conditioned problem.
    requested relative tolerance and with the energy criterion. For the
    matrix-free solver, check that it agrees with the direct solver on the same
    design.
-4. **Energy positivity.** For a stable elastic problem, $c=f^{\mathsf T}u$ is
-   nonnegative and equals $\sum_e \rho_e u_e^{\mathsf T}K_e^0u_e$. A
-   negative or wildly different value indicates a sign error, a wrong module
-   of the load vector, or a boundary-condition mistake.
+4. **Energy positivity.** For a stable elastic problem with homogeneous
+   Dirichlet supports, $c=f^{\mathsf T}u$ is nonnegative and equals
+   $\sum_e g(x_e)u_e^{\mathsf T}K_e^0u_e$. A negative or wildly different
+   value indicates a sign error, a wrong load magnitude/norm, or a
+   boundary-condition mistake.
 5. **Mesh convergence and mesh independence of the design.** Refine the mesh
    while keeping the physical geometry, loads, and boundary conditions fixed.
    Stresses at a point load or a sharp re-entrant corner are singular and do
    not converge pointwise; integrated quantities such as compliance and
    strain energy should converge. In topology optimization, also check that
    the optimized design does not develop finer and finer features as the mesh
-   is refined; the filter radius must scale with the physical mesh size. The
+   is refined; the filter radius is a physical length and should be held fixed in physical units as the mesh is refined (not scaled proportionally with $h$). The
    deal.II tutorials discuss this sequence of refined meshes and cost–accuracy
    comparisons in step-5 and step-7 [@dealIITutorials].
 6. **Derivative consistency.** Compare a reverse-mode gradient with central
@@ -1239,7 +1262,7 @@ optimization-level checks on top of the FEA checks.
   functions built on the solver.
 - `src/TopOptProblems/buckling.jl`: geometric stiffness and buckling
   assembly.
-- `test/`: element, assembly, solver, deriviative, thermal, truss, and
+- `test/`: element, assembly, solver, derivative, thermal, truss, and
   matrix-free regression tests.
 
 ## Further reading

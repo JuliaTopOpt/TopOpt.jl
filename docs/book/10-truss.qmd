@@ -136,7 +136,9 @@ equals the average of the $\rho_e$ values, as in the simple tutorial
 constraint `sum(x)/length(x)`. When member lengths or areas differ, as in a
 general ground structure or the buckling tutorial, the volume fraction must
 weight each member by $A_e^0L_e$; an unweighted average of design variables is
-not the physical volume. The volume derivative with respect to the member
+not the physical volume. (Some tutorials use `sum(x)/length(x)` on nonuniform
+JSON ground structures as an unweighted proxy; use `VolumeFun` or explicit
+$A_e^0L_e$ weighting when the physical volume fraction matters.) The volume derivative with respect to the member
 scale is $A_e^0L_e$.
 
 ### Axial stress
@@ -150,10 +152,11 @@ $$
 \sigma_e = E_e\varepsilon_e .
 $$
 
-The axial force is $N_e = A_e^0\rho_e\sigma_e$ in a physical bar model, where
-the area is the design area; the stress depends on the member's end
-displacements and the global equilibrium, not on a local density factor. In
-TopOpt.jl, `TrussStressFun(solver)` computes the microscopic axial stress from
+In a physical linear-area bar model, $N_e=A_e^0\rho_e\sigma_e$; for the
+implemented penalized stiffness interpolation, the axial force is
+$N_e=g(\rho_e)E_eA_e^0\varepsilon_e$, so the simple area formula requires
+$g(\rho)=\rho$ (no floor). The stress depends on the member's end displacements
+and the global equilibrium, not on a local density factor. In TopOpt.jl, `TrussStressFun(solver)` computes the microscopic axial stress from
 the solved displacements using the unpenalized base axial stiffness $K_e^0$:
 the design enters through the penalized global stiffness and the resulting
 displacement, not through a direct density factor on the stress. The sign
@@ -198,8 +201,9 @@ $$
 and the same holds for bar 2. Because $c$ depends only on $\rho_1+\rho_2$,
 parallel bars have a non-unique optimum: moving area between them leaves the
 compliance unchanged, and the volume constraint also depends only on
-$\rho_1+\rho_2$. Designs of this kind need a symmetry-breaking constraint, a
-second objective, or a stress/instability criterion to be unique.
+$\rho_1+\rho_2$. Designs of this kind need a symmetry-breaking constraint or a second objective
+to be unique; for identical parallel bars a stress or stability criterion
+alone is also symmetric and does not break the tie.
 
 In a general ground structure, the same phenomenon appears as redundant load
 paths: multiple bar layouts can carry the same load with the same total
@@ -300,8 +304,14 @@ $$
 K_{\sigma,e}
 = \rho_e\,\frac{E_eA_e^0}{L_e^2}
   (\gamma_e^{\mathsf T}u_e)
-  \sum_{k=2}^{d}\delta_{e,k}\delta_{e,k}^{\mathsf T}.
+  \sum_{k=2}^{d}\delta_{e,k}\delta_{e,k}^{\mathsf T},
+\qquad
+\delta_{e,k}=\begin{pmatrix}-s_{e,k}\\ s_{e,k}\end{pmatrix},
 $$
+
+where $s_{e,k}\in\mathbb R^d$ are unit transverse vectors with
+$s_{e,k}\cdot r_e=0$, so $\delta_{e,k}\in\mathbb R^{2d}$ and each outer
+product is $2d\times2d$.
 
 `TrussElementKσFun(problem, solver)` returns these per-member matrices, and
 `ElementKFun`/`AssembleKFun`/`apply_boundary_with_zerodiag!` build the
@@ -337,14 +347,19 @@ buckle, and a buckling-stable design can still yield.
 ### Multiple loads and multiple materials
 
 A truss JSON file can contain several named load cases. The
-`load_truss_json` parser returns a dictionary of load cases, and `TrussProblem`
-is constructed with one chosen `loads` dictionary. To optimize for more than
-one load case, the problem can be wrapped in `MultiLoad` with a load matrix
-whose columns are the scenarios, and the mean/block compliance or
-maximum-compliance functions in [Stochastic and Reliability-Based Design](13-stochastic.qmd)
-can be used; alternatively, one can optimize a weighted compliance. The
-response of a truss is linear in the load, so superposition applies, and the
-stress/buckling constraints are checked per load case as required.
+`load_truss_json` parser returns a six-tuple
+`(node_points, elements, mats, crosssecs, fixities, load_cases)`, where
+`load_cases` is the dictionary of load cases; `TrussProblem` is constructed
+with one chosen `loads` dictionary. `MultiLoad` currently has no truss FEA
+dispatch, so wrapping a `TrussProblem` in `MultiLoad` and building `FEASolver`
+fails. To handle multiple load cases with a truss, optimize separate
+`TrussProblem`/solver pairs for each load case and combine compliance and
+stress constraints explicitly (or add a `MultiLoad`/truss dispatch before
+using the multi-load stochastic functions). There is no built-in
+"maximum-compliance function": chapter 13 represents a maximum-compliance
+bound using `BlockComplianceFun` plus an epigraph or per-scenario constraints.
+Because the truss response is linear in the load, superposition applies, and
+stress/buckling constraints should be checked per load case.
 
 The parser assigns each element a material and cross-section by its
 `elem_tag`. A single `TrussFEAMaterial` or `TrussFEACrossSec` can be passed
@@ -362,10 +377,11 @@ required JSON fields are:
   indices are zero-based;
 - `supports`: list of `{node_ind, condition}` objects, with a boolean per
   displacement component;
-- `loadcases`: dictionary of load-case objects, each with `lc_ind` and
-  `ploads` containing `{node_ind, force, loadcase}` entries;
-- `materials`: list of `{name, elem_tags, E, mu}` (with `mu` optional);
-- `cross_secs`: list of `{name, elem_tags, A}`.
+- `loadcases`: dictionary of load-case objects, each with `ploads` containing
+  `{node_ind, force}` entries; `lc_ind`, `loadcase`, and `name` are ignored
+  metadata if present;
+- `materials`: list of `{elem_tags, E, mu}` (with `mu` optional);
+- `cross_secs`: list of `{elem_tags, A}`.
 
 Optional metadata fields such as `unit`, `model_type`, `generate_time`,
 `TO_model_type`, and `model_name` are ignored by the structural solve but are

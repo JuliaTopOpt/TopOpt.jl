@@ -41,13 +41,19 @@ treats both as fundamental from the start:
   finite-element solver, objectives, constraints, and optimizers as a density
   representation.
 
-The two paradigms are not separate worlds. They share the same FEA solver and
-the same variational objectives and constraints; they differ in how the design
-is represented, how the boundary moves, and how topology changes (nucleation
-or smooth nodal updates versus element density updates). The book introduces
-both representations early, derives their common adjoint and shape-sensitivity
-structure, and explains the density, filter, level-set, and optimizer
-machinery in parallel.
+The two paradigms are not separate worlds. The density formulation and the
+shared-FEA level-set drivers share the finite-element solver infrastructure and
+much of the adjoint/shape-sensitivity structure; the faithful
+`TopOpt.OpenLSTO` translation is self-contained with its own mesh, fast
+marching, and finite-element solver, while the sharp boundary drivers use
+dedicated shape-sensitivity/velocity optimization instead of generic density
+objective functions. The differentiable nodal map `SignedDistanceDensityMap`
+does compose with the density objective/constraint functions and generic NLP
+optimizers. The paradigms differ in how the design is represented, how the
+boundary moves, and how topology changes (nucleation or smooth nodal updates
+versus element density updates). The book introduces both representations
+early, derives their common adjoint and shape-sensitivity structure, and
+explains the density, filter, level-set, and optimizer machinery in parallel.
 
 ## Reading guide
 
@@ -55,10 +61,12 @@ machinery in parallel.
   analysis, linear solvers, the standard compliance problem, design
   representations (density and level-set), and the nested and simultaneous
   formulations.
-- **Chapters 4 and 5** develop the material and filtering machinery shared by
-  the density-based and level-set area-fraction formulations: interpolation
-  and penalization, density/sensitivity filters, projections, length-scale
-  control, and manufacturing constraints.
+- **Chapters 4 and 5** develop material interpolation and penalization,
+  density/sensitivity filtering, projections, length-scale control, and
+  manufacturing constraints. Material interpolation is shared with the
+  nodal level-set area-fraction formulation, while element-density filtering
+  and projection are density-specific; the sharp boundary method uses
+  signed-distance regularization and geometric manufacturing constraints.
 - **Chapter 6** develops the level-set representation in full: signed-distance
   geometry, marching squares/cubes area fractions, boundary shape derivatives,
   Hamilton–Jacobi evolution, velocity extension, reinitialization, hole
@@ -87,10 +95,10 @@ in the [glossary](glossary.qmd).
 | Design variables | element densities $\rho_e$ | level-set values $\phi$ on a grid | nodal values $\phi_a$ |
 | Material representation | element stiffness factor $g(\rho_e)$ | region $\{\phi>0\}$; cut-cell area fraction $\alpha_e$ | smooth area fraction from $H_b(\phi_h)$ |
 | Boundary | implicit in gray elements | explicit zero contour of $\phi$ | implicit zero contour of interpolated $\phi_h$ |
-| Length-scale control | density/sensitivity filter, projection | signed-distance reinitialization, velocity extension, manufacturing constraints | bandwidth $b$ of the smooth Heaviside |
+| Length-scale control | density/sensitivity filter, projection | velocity extension/reinitialization regularize boundary evolution; manufacturing constraints impose structural length scale | bandwidth $b$ regularizes the diffuse interface width (not a structural member size) |
 | Topology change | element densities cross 0/1 | boundary merge/split plus topological-derivative hole nucleation | contours merge/split/nucleate through smooth nodal updates |
-| Objective/constraint evaluation | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same functions on area-fraction `PseudoDensities` | same functions composed with `sdn(phi)` |
-| Sensitivity | element-density derivative plus adjoint; filter/projection chain rule | boundary shape derivative plus adjoint (or discrete-adjoint boundary mapping) | chain rule $A^{\mathsf T}g_\alpha$ through the smooth area-fraction map |
+| Objective/constraint evaluation | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same functions on area-fraction `PseudoDensities` | same functions composed with `rep(phi)`, where `rep = TopOpt.LevelSet.SignedDistanceDensityMap(...)` |
+| Sensitivity | element-density derivative plus adjoint; filter/projection chain rule | boundary shape derivative plus adjoint (or discrete-adjoint boundary mapping) | chain rule $A^{\mathsf T}g_\alpha$, where $A_{ea}=\partial\alpha_e/\partial\phi_a$ |
 
 ## Notation
 
@@ -99,7 +107,7 @@ in the [glossary](glossary.qmd).
 | $\rho_e$ | design variable of element $e$ (raw density) |
 | $\tilde\rho_e$, $\hat\rho_e$ | filtered density, then projected density |
 | $g(\rho)$ | dimensionless material/stiffness interpolation (SIMP or other penalty) |
-| $x_e$ | binary element variable in TOBS (Chapter 10); normalized bar area in trusses (Chapter 13) |
+| $x_e$ | binary element variable in TOBS (Chapter 11); normalized bar area in trusses (Chapter 13) |
 | $E(\rho)$ | effective element stiffness, SIMP penalized |
 | $K(\rho)$, $u$, $f$ | stiffness matrix, displacement, load |
 | $c = f^{\mathsf T}u$ | compliance (objective) |
@@ -114,9 +122,9 @@ in the [glossary](glossary.qmd).
 | $V_n$ | normal boundary velocity in the Hamilton–Jacobi level-set method (Chapter 6) |
 | $\Gamma$ | material boundary or relevant boundary portion (Chapter 6) |
 | $\pi_i$ | probability of load scenario $i$ (Chapter 15) |
-| $\beta_a$, $\beta_r$ | TOBS caps on additions and removals (Chapter 10) |
+| $\beta_a$, $\beta_r$ | TOBS caps on additions and removals (Chapter 11) |
 | $\varepsilon$ | stress relaxation (Chapter 9) |
-| $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters (Chapter 10) |
+| $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters (Chapter 11) |
 | $E$ | Young's modulus (Chapter 4), or a random modulus in Chapter 15 |
 | $p$ in $\|\sigma\|_p$ | exponent of the $p$-norm aggregate, distinct from the SIMP penalty (Chapter 9) |
 | $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 15; abbreviated $\beta$ in the RBTO tutorial) |

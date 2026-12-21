@@ -3,6 +3,9 @@ title: "Fixed Element Regions with FixedElementProjectorFun"
 toc: true
 ---
 
+> **Theory:** Chapter 3, [The Standard Problem](../book/01-problem.html), and Chapter 4, [From Density to Stiffness](../book/02-material.html), cover fixed regions and design representations.
+
+
 ## Description
 
 Many practical designs reserve parts of the domain: a solid region where a

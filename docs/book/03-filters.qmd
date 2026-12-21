@@ -77,7 +77,7 @@ explicitly.
 
 TopOpt.jl's `DensityFilterFun` constructs the filter in two stages:
 
-1. **Node-to-cell average.** Each node value is the volume-weighted average of
+1. **Cell-to-node average.** Each node value is the volume-weighted average of
    the densities of the elements incident to that node. If $\mathcal E(n)$ is
    the set of cells touching node $n$ and $v_e$ is the cell volume, the
    node value is
@@ -92,7 +92,7 @@ TopOpt.jl's `DensityFilterFun` constructs the filter in two stages:
    with entries $A_{n,e}=v_e/\sum_{e'\in\mathcal E(n)}v_{e'}$ for
    $e\in\mathcal E(n)$.
 
-2. **Cell-to-neighbor-node average.** For each cell $i$, the nodes within the
+2. **Node-to-cell average.** For each cell $i$, the nodes within the
    filter radius of the cell center are collected. Each node receives the
    distance weight
 
@@ -117,12 +117,12 @@ TopOpt.jl's `DensityFilterFun` constructs the filter in two stages:
    \tilde\rho = P\rho .
    $$
 
-The implementation stores $A$ and $B$ as sparse matrices and multiplies them
-once to build $P$; the operator is cached in a `FilterMetadata` object and
-can be reused between a density filter and a sensitivity filter on the same
-mesh and radius. The two stages are not identical to a single center-to-center
-distance average, because the first stage samples nodes around each cell and
-the second stage samples cells around each node. The result is still a sparse,
+The implementation constructs sparse $A$ and $B$ and multiplies them once to
+build $P$; only the product is cached in a `FilterMetadata` object and can be
+reused between a density filter and a sensitivity filter on the same mesh and
+radius. The two stages are not identical to a single center-to-center
+distance average, because the first stage averages incident cells at nodes
+and the second stage averages neighboring nodes at cells. The result is still a sparse,
 row-normalized, linear filtering operator with the same qualitative effect: a
 one-element solid feature is spread over a neighborhood of radius $r_{\min}$.
 
@@ -169,11 +169,13 @@ Two consequences of applying the chain rule are worth stating:
   stiffness. If the objective uses $P\rho$ and the volume uses raw $\rho$, the
   volume constraint is not the volume of the material the analysis sees. The
   optimizer can then under- or over-use material in the physical field.
-- A fixed region projector or domain mask composes with the filter. The order
-  matters: filtering after projecting can smear fixed values into neighboring
-  free elements, while filtering before projecting keeps the fixed regions
-  exact at the cost of a sharp transition at their boundary. State the
-  chosen composition order when reporting a result.
+- A fixed-region projector can be composed with the filter, but neither
+  density-filter constructor is mask-aware. Filtering after applying the
+  fixed projector smears fixed values into neighbors; to keep fixed cells
+  exact, reapply `FixedElementProjectorFun` (or a mask) after filtering.
+  Applying a Heaviside projection after filtering is not equivalent: a small
+  nonzero filtered value in a void cell can project to a gray/solid value.
+  State the chosen composition explicitly when reporting a result.
 
 ## The sensitivity filter
 
@@ -188,12 +190,15 @@ $$
 $$
 
 with a local weighting kernel of radius $r_{\min}$. In TopOpt.jl,
-`SensFilterFun(solver; rmin)` is a linear operator built from the same
-cell-node adjacency as the density filter. Its forward call is the identity
-on the design field (it only changes the `PseudoDensities` stage flag), and
-its pullback applies the smoothed operator to the incoming cotangent. Thus the
-objective function itself is unchanged, but the gradient given to the
-optimizer is the filtered gradient.
+`SensFilterFun(solver; rmin)` is a design-independent linear operator built from the same two-stage
+$P=BA$ cell-node adjacency as the density filter: its forward call is the
+identity on the design field (it only sets the `PseudoDensities` stage flag),
+and its pullback computes $P\,dy$ (a linear/BESO-style unweighted average of
+the incoming cotangent, with no density weighting). Thus the objective itself
+is unchanged, but the gradient given to the optimizer is the filtered
+gradient. This differs from the design-weighted sensitivity filter
+$\sum_j w_{ij}\rho_j(\nabla f)_j/\sum_j w_{ij}\rho_j$ often shown in the
+literature and the 99-line code.
 
 The sensitivity filter is widely used with BESO, GESO, and the 99-line SIMP
 code because it is simple and effective at suppressing checkerboards. It is
@@ -281,11 +286,13 @@ $$
 = (\beta+1)\,\Pi_\beta(x)\bigl(1-\Pi_\beta(x)\bigr).
 $$
 
-The slope is $\beta+1$ at the midpoint, so increasing $\beta$ sharpens the
-transition symmetrically around 0.5. Unlike the one-sided exponential
-Heaviside, the sigmoid thresholds at the midpoint and preserves symmetry. The
-default in the projected filter tutorial is `SigmoidProjectionFun(8.0)`; the
-tutorial compares the two maps and shows the effect on grayness.
+The derivative at the midpoint is $(\beta+1)/4$ (the logistic coefficient is
+$\beta+1$), so increasing $\beta$ sharpens the transition symmetrically around
+0.5. Unlike the one-sided exponential Heaviside, the sigmoid thresholds at
+the midpoint and preserves symmetry. The API default is
+`HeavisideProjectionFun(10.0)`; the projected filter tutorial compares
+`HeavisideProjectionFun(8.0)` and `SigmoidProjectionFun(8.0)` and shows the
+effect on grayness.
 
 ### The normalized tanh projection
 
@@ -298,8 +305,11 @@ $$
        {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
 $$
 
-It maps $0\mapsto0$, $1\mapsto1$, and $\eta\mapsto0$ for the threshold
-itself; when $\eta=0.5$ it is antisymmetric around the midpoint. It is not
+It maps $0\mapsto0$ and $1\mapsto1$, and at the threshold $x=\eta$
+its value is
+$\Pi_{\beta,\eta}(\eta)=\tanh(\beta\eta)/(\tanh(\beta\eta)+
+\tanh(\beta(1-\eta)))$, which equals $0.5$ only when $\eta=0.5$; when
+$\eta=0.5$ the map is antisymmetric around the midpoint. It is not
 the same function as TopOpt.jl's `HeavisideProjectionFun` (which has no
 $\eta$ parameter), and a shift of the threshold is not available through that
 constructor. If a published tanh projection with a nontrivial threshold is
@@ -348,11 +358,13 @@ mesh dependence in [Reading a Result](14-reading.qmd).
   `preproj` to the raw density, then the density filter, then `postproj`:
   $\hat\rho = \mathrm{postproj}\bigl(P\,\mathrm{preproj}(\rho)\bigr)$.
 
-The pre-projection form is useful for implementing a morphology-based
-formulation where one first applies an erosion/dilation shift to the design,
-then a filter, and finally a projection. The order determines the physical
-meaning of the filtered/projected field, and the same chain must be used in
-the objective, the volume constraint, and the displayed result.
+Here `preproj` and `postproj` are arbitrary elementwise callables applied
+before and after the linear filter; a pointwise pre-map cannot perform spatial
+erosion/dilation (neighborhood min/max), and the standard robust morphology
+filters apply eroded/nominal/dilated threshold projections after filtering
+with custom projection callables, not through `preproj`. The order determines
+the physical meaning of the filtered/projected field, and the same chain must
+be used in the objective, the volume constraint, and the displayed result.
 
 ## Filters, projection, and the level-set view
 
@@ -432,7 +444,10 @@ size, balancing differentiability and resolution.
 
 The nodal map produces an area-fraction field that enters the same
 `ComplianceFun`, `VolumeFun`, and `StressPNormFun` as a density field. With
-`LinearPenaltyFun`, the stiffness is $\sum_e\alpha_eK_e^0$. The interface is
+`LinearPenaltyFun` and $x_{\min}=0$, the stiffness is
+$\sum_e\alpha_eK_e^0$; with the default floor $x_{\min}=10^{-3}$ it is
+$\sum_e(x_{\min}+(1-x_{\min})\alpha_e)K_e^0$ (the sharp boundary drivers
+pass `xmin=zero(T)`). The interface is
 diffuse by construction; that is the modeling choice that makes the nodal
 parameterization differentiable, and it is not removed by a density
 projection. To compare a nodal level-set result with a sharp boundary result,
@@ -492,13 +507,13 @@ $$
        {\tanh(\beta\eta)+\tanh(\beta(1-\eta))},
 $$
 
-with $\eta=0.5$ nominal, $\eta<0.5$ eroded, and $\eta>0.5$ dilated (depending
-on the convention; the key point is that a larger threshold removes more solid
-material and a smaller one adds it). The robust optimization problem enforces
-performance for the eroded, nominal, and dilated designs simultaneously, or
-minimizes the worst-case compliance over them. The difference between the
-eroded and dilated fields sets a minimum length scale in both phases. The
-projection threshold is usually ramped with $\beta$ as well.
+with $\eta=0.5$ nominal, $\eta<0.5$ dilated, and $\eta>0.5$ eroded. A larger
+threshold removes more solid material and a smaller threshold adds it. The
+robust optimization problem enforces performance for the eroded, nominal, and
+dilated designs simultaneously, or minimizes the worst-case compliance over
+them. The difference between the eroded and dilated fields sets a minimum
+length scale in both phases. In the usual robust formulation $\beta$ is
+ramped while the three threshold offsets remain fixed around $0.5$.
 
 TopOpt.jl's `HeavisideProjectionFun` and `SigmoidProjectionFun` do not expose a
 threshold parameter, so the robust morphology formulation is not a built-in
@@ -523,11 +538,13 @@ more than two phases and functionally graded properties.
 
 These constraints and multi-phase models are geometric or multi-physics
 constraints, not replaceable by a simple density-filter radius. TopOpt.jl's
-current filter API covers density and sensitivity filtering, two projection
-families, and density-based multi-material fractions; a manufacturing
-constraint such as a molding direction would be implemented as an additional
-differentiable constraint or as a level-set velocity modification in the
-shared level-set path. The value of the thesis for a density-based user is
+current filter API covers density and sensitivity filtering and two
+projection families; density-based multi-material fractions are provided
+separately by `MaterialInterpolationFun`/`MultiMaterialVariablesFun` in
+`src/Functions/interpolation.jl`. A manufacturing constraint such as a
+molding direction would be implemented as an additional differentiable
+constraint or as a level-set velocity modification in the shared level-set
+path. The value of the thesis for a density-based user is
 the modeling discipline it provides: state the physical manufacturing limit,
 write it as a constraint on the geometry or the physics, differentiate it
 consistently, and check the final design against the constraint rather than
@@ -553,9 +570,10 @@ assuming that a filter implements it.
   have different thresholds, so a design that is crisp with one at a given
   $\beta$ is not the same design with the other.
 - **Check the fixed-region composition.** Filtering across a fixed black/white
-  boundary can blur it. If fixed regions must remain exact, project after
-  filtering or handle them in a post-projection step; verify the final
-  densities in those elements.
+  boundary can blur it. Filters are not mask-aware, and a Heaviside
+  projection is not a mask; reapply `FixedElementProjectorFun` (or handle the
+  mask explicitly) after filtering if fixed regions must remain exact, and
+  verify the final densities in those elements.
 - **Do not conflate a filter with a manufacturing constraint.** A filter
   controls an approximate length scale; minimum/maximum thickness, member
   spacing, molding direction, and thermal solidification constraints are
@@ -568,15 +586,17 @@ assuming that a filter implements it.
 
 - `src/CheqFilters/CheqFilters.jl`: `AbstractCheqFilter`,
   `AbstractDensityFilter`, `AbstractSensFilter`, `FilterMetadata`,
-  neighbor search, sparse filter-matrix construction, and `gradient!`.
+  neighbor search, two-stage sparse filter-matrix construction
+  (`_build_filter_matrix`, `_node_cell_weights`, `_neighbour_flat`), and
+  `gradient!`.
 - `src/CheqFilters/density_filter.jl`: `DensityFilterFun`,
-  `ProjectedDensityFilterFun`, the two-stage density operator, and reverse
-  rules.
+  `ProjectedDensityFilterFun`, and reverse rules.
 - `src/CheqFilters/sens_filter.jl`: `SensFilterFun`, the sensitivity
   operator, and its reverse rule.
 - `src/Utilities/penalties.jl`: `HeavisideProjectionFun`,
   `SigmoidProjectionFun`, `ProjectedPenaltyFun`, and projection derivatives.
-- `test/` filter, projection, chain-rule, mask, and fixed-element tests.
+- `test/` filter, projection, and chain-rule tests; fixed-element tests
+  live separately in `test/Functions/test_fixed_element.jl`.
 
 ## Further reading
 
@@ -601,8 +621,8 @@ assuming that a filter implements it.
 - Checkerboards and mesh dependence come from the discretization; filters
   impose a length scale and smooth the field or its gradient.
 - TopOpt.jl's density filter is a two-stage linear operator $P=BA$: a
-  node-to-cell volume average followed by a cell-to-neighbor-node distance
-  average. Its pullback uses $P^{\mathsf T}$.
+  cell-to-node volume average (stage 1) followed by a node-to-cell distance
+  average (stage 2). Its pullback uses $P^{\mathsf T}$.
 - The sensitivity filter smooths only the gradient and is a heuristic
   regularization, not a true objective filter.
 - `HeavisideProjectionFun` is one-sided and concave; `SigmoidProjectionFun` is

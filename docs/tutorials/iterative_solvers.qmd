@@ -3,6 +3,9 @@ title: "Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers"
 toc: true
 ---
 
+> **Theory:** Chapter 2, [Finite-Element Analysis and Linear Solvers](../book/fea.html), explains direct, iterative, and matrix-free solvers.
+
+
 ## Description
 
 For large 3D problems a direct factorization becomes expensive in time and

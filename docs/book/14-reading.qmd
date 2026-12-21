@@ -385,7 +385,7 @@ The optimization history is often more informative than the final image:
 - **Sudden jumps.** A sudden topology or objective jump may be a genuine
   continuation event, a step-size/move-limit jump, an active-set switch, or an
   optimizer failure. Inspect the intermediate designs and constraints.
-- **Iteration/factorial cost.** Report the number of function evaluations or
+- **Iteration/function-evaluation cost.** Report the number of function evaluations or
   FEA solves (`fevals` in BESO/GESO; optimizer history for MMA/IPOPT). The
   thesis's adaptive penalty continuation and randomized trace methods are
   motivated by reducing this cost; a comparison should report solves or wall

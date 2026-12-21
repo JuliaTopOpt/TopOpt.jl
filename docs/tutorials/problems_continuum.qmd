@@ -3,6 +3,9 @@ title: "Continuum Problem Types"
 toc: true
 ---
 
+> **Theory:** Chapter 2, [Finite-Element Analysis and Linear Solvers](../book/fea.html), and Chapter 3, [The Standard Problem](../book/01-problem.html), develop continuum problems and benchmark formulations.
+
+
 ## Description
 
 TopOpt.jl provides standard continuum topology optimization problem domains

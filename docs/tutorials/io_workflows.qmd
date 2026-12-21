@@ -3,6 +3,9 @@ title: "Importing Abaqus INP Files and Exporting VTK Meshes"
 toc: true
 ---
 
+> **Theory:** Chapter 2, [Finite-Element Analysis and Linear Solvers](../book/fea.html), and Chapter 17, [Examples in the Software](../book/15-examples.html), cover mesh/problem I/O and export.
+
+
 ## Description
 
 TopOpt.jl bridges CAD/FEA tooling and optimization in two directions:

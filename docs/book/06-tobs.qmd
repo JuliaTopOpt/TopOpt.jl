@@ -129,14 +129,14 @@ positive-constraint setting, $g$ must be positive; if $g\le0$, the intervals
 $(1-\varepsilon_1)g$ to $(1+\varepsilon_2)g$ do not bracket a positive bound
 in the intended way. `TOBSAlg` therefore checks the sign of the current
 constraint value at run time and rejects $g\le0$ with an error. This is a
-separate check from the bound $\bar g$, which is the right-hand side and must
-be nonzero: the documentation of `GTOBSAlg` notes that a nonzero bound is
-required because the bound is read from the model's right-hand side, and
-`TOBSAlg` enforces the same convention.
+separate guard from the zero-bound guard in `TOBSAlg`, which rejects an
+explicit/default zero right-hand side because omitted bounds silently default
+to zero in the model interface; `GTOBSAlg` does not have that zero-bound
+check and relies on the model/constraint definition.
 
 The generalized method `GTOBSAlg` is not tied to positive constraint values.
-With its target relaxation enabled it uses the magnitude $|g|$ in place of
-$g$:
+Only when its target relaxation is enabled (`targetRelax`/equivalent options)
+does it use the magnitude $|g|$ in place of $g$:
 
 $$
 \Delta g =
@@ -167,18 +167,21 @@ The fractions $\beta_a$ and $\beta_r$ control how fast material is added and
 removed. The paper's listing uses $\beta_a=\beta_r=0.1$, which is also the
 default in the original `TOBSAlg` options. The [TOBS tutorial](../tutorials/tobs.html)
 uses an 80×50 cantilever with $N_d=4{,}000$ elements and starts from a fully
-solid design. Removing about 2,000 elements to reach the 50% volume target
-with $\beta_r=0.1$ allows 400 removals per iteration, so at least five removal
-steps are needed; the volume constraint pushes the design to the target while
-the objective gradient decides which elements are kept.
+solid design. The $\beta_r=0.1$ cap allows up to 400 removals per iteration,
+but it is an upper cap, not the active rate limiter: the Eq. (4) target
+relaxation with $\varepsilon_1=0.01$ limits the constraint/volume reduction to
+about 1% per iteration on a strongly violated volume constraint, requiring on
+the order of 50–70 iterations to approach the 50% target (consistent with the
+tutorial's `maxiter=100`), not five.
 
 The package also supports a combined move limit. In `GTOBSOptions`,
 `movelimit` bounds the total number of flipped variables as a fraction of
 $n$, using auxiliary variables $|\Delta x_e|$ and the constraint
-$\sum_e|\Delta x_e|\le\mathrm{movelimit}\cdot n$. If `betaAdd` or
-`betaRemove` is provided, the separate addition/removal caps are used instead
-of the combined move limit. With neither provided, the default combined
-`movelimit=0.1` applies. The cap ensures that each MILP is a local step and
+$\sum_e|\Delta x_e|\le\mathrm{movelimit}\cdot n$. For each non-`nothing`
+entry among `betaAdd`/`betaRemove`, the separate direction cap is added; an
+omitted direction is uncapped, and `movelimit` is ignored whenever either beta
+cap is provided. With neither provided, the default combined `movelimit=0.1`
+applies. The cap ensures that each MILP is a local step and
 that the linearization remains relevant to the nonlinear problem.
 
 ## The TOBS loop
@@ -197,15 +200,17 @@ flowchart TB
     C -- "yes" --> O["Return final iterate<br/>and reported violation"]
 ```
 
-The original implementation stops when the subproblem returns no change, when
-the constraint violation is satisfied and the objective history converges, or
-when an iteration limit is reached. It returns the **final iterate**, not the
-best one seen, and reports the maximum constraint violation in the result. If
-the design still violates a constraint, the code warns. If a MILP returns no
-solution, the loop stops early with a warning. This is a fail-visible policy:
-the result is not silently replaced by an approximate or infeasible design,
-but the caller must inspect `r.minimizer`, the objective, the constraint
-values, and the reported error/status.
+`TOBSAlg` stops when the subproblem returns no change (zero binary step) or
+when an iteration limit is reached; it returns the **final iterate**, stores
+the maximum positive constraint violation in `r.error`, and warns if the design
+still violates constraints. If a MILP returns no solution, the loop stops
+early with a warning. The result contains only `minimizer`, `minimum`, and
+`error`; callers must recompute constraint values from `r.minimizer`.
+`GTOBSAlg` uses a rolling objective-change/feasibility convergence test,
+stores a `best_sol`, and returns that **best** iterate; its `r.error` is the
+convergence measure `er`, not a maximum violation. Neither result exposes the
+MILP termination status, so check the solver log/options if that distinction
+matters.
 
 `GTOBSAlg` adds a more elaborate outer loop:
 
@@ -222,8 +227,8 @@ values, and the reported error/status.
 - `maxInfeasible` (default 5) is the number of consecutive infeasible MILP
   subproblems before switching to a **feasibility-restoration** phase. In the
   restoration phase the linearized constraints are omitted and the subproblem
-  minimizes the violation of the original constraints (or makes a feasibility
-  step) under the binary move restrictions. This prevents a single
+  minimizes the $\ell_1$ positive part of the linearized constraint residual
+  under the binary move restrictions. This prevents a single
   infeasible linearization from terminating the whole run.
 - `targetRelax=(ε1, ε2)` selects the original target-relaxation rule,
   replacing `constrRelax`. The bounds $\bar g_i$ are read from the model's
@@ -264,9 +269,10 @@ subproblem may not be solved to proven optimality within the limit; the solver
 returns the best incumbent found. The TOBS iterate is therefore only as exact
 as the MILP solve. For small problems on a fast solver, a one-second limit may
 be ample; for large problems, increasing it changes both the quality and the
-runtime. The tutorial prints the result and the final objective, and the
-[reading-a-result chapter](14-reading.qmd) recommends checking the returned
-constraint values and whether the MILP reached an optimal status.
+runtime. The tutorial prints the result and the final objective; callers should
+recompute constraint values from `r.minimizer`. The MILP termination status is
+not part of the result object, so inspect the solver output/options if a
+proven-optimal subproblem is required.
 
 ## Relationship to other binary methods
 
@@ -279,8 +285,8 @@ decision:
 | SIMP + MMA | continuous density, penalized | gradient-based NLP | local KKT point of relaxed problem |
 | BESO | binary topology | sensitivity-ranked threshold | heuristic |
 | GESO | binary topology with bit genotypes | sensitivity classes + crossover/mutation | stochastic heuristic |
-| TOBS | binary design | sequential binary LP with MILP | optimal for each linearized subproblem (up to solver/linearization) |
-| Juniper/IPOPT | binary/integer NLP | branch-and-bound with IPOPT | global for the MINLP up to solver tolerances |
+| TOBS | binary design | sequential binary LP with MILP | optimal for each linearized subproblem when the MILP finishes within `timeLimit` (otherwise an incumbent, subject to the algorithm's acceptance rule) |
+| Juniper/IPOPT | binary/integer NLP | branch-and-bound with IPOPT | binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations |
 
 TOBS is useful when a crisp binary design and explicit constraint handling are
 more important than the dense black-and-white control of SIMP. It still needs
@@ -319,9 +325,9 @@ r = optimize(m, GTOBSAlg(), x0; options=options)
 ```
 
 All variables must have bounds `[0,1]` and be binary. Equality constraints are
-not supported. The solver reports the results; the caller should check the
-constraint values, the binary-ness of the returned variables, the reported
-maximum violation, and whether the MILP subproblem reached optimality. The
+not supported. The solver reports `minimizer`, `minimum`, and `error`; the caller should
+recompute constraint values, check binary-ness and constraint feasibility,
+and inspect solver output for MILP optimality/time-limit status. The
 [TOBS tutorial](../tutorials/tobs.html) runs the method on a 2D cantilever and
 visualizes the final binary design.
 
@@ -362,8 +368,9 @@ visualizes the final binary design.
   `GTOBSAlg` generalizes the relaxation with $|g|$, adds move limits and
   feasibility restoration, and uses target or slack relaxation.
 - Each MILP has a time limit; a suboptimal incumbent or infeasible subproblem
-  affects the result, and the final iterate is returned rather than the best
-  iterate seen.
+  affects the result. `TOBSAlg` returns the final iterate with violation in
+  `error`; `GTOBSAlg` returns the best iterate with convergence measure `er`
+  in `error`.
 - TOBS produces crisp binary designs with explicit constraint handling; it
   still needs filtering/regularization and careful verification.
 :::

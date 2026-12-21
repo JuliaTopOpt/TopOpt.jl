@@ -150,9 +150,9 @@ $$
 The relaxation acts on the **physical density** (the floored filtered density)
 rather than on the penalized stiffness density, so it is independent of the
 SIMP exponent $p$ used for stiffness. The common choice is $q=0.5$ with
-$p=3$, giving a stress that vanishes as the square root of density in void
-regions and is much smaller than the stiffness penalty at intermediate
-densities. Since $\tilde\sigma_e\to0$ as $\rho_e\to0$, a sufficiently
+$p=3$; the stress exponent $q$ is smaller than the stiffness exponent $p$, so
+the relaxed stress vanishes more slowly than the stiffness factor at
+intermediate densities. Since $\tilde\sigma_e\to0$ as $\rho_e\to0$, a sufficiently
 low-density element automatically satisfies a bounded relaxed stress limit;
 the singular feasible subspace becomes accessible.
 
@@ -439,11 +439,15 @@ objective used by `StressPNormFun`. The general adjoint formula is in
 [Sensitivities](04-sensitivities.qmd).
 
 Let $s_e(u)\ge0$ be the element von Mises stress, evaluated from the element
-strain $B_eu_e$ or from the element-average stress in the implementation. For
-an exponent $p>0$, a weight exponent $q\ge0$, and an active set
-$\mathcal A_\sigma=\{e:\rho_e>\rho_{\mathrm{thr}}\}$ set by the
-implementation threshold (OpenLSTO and the shared level-set boundary drivers
-use $\rho_{\mathrm{thr}}=0.1$), define
+strain or from the element-average stress map `StressTensorFun` in the
+implementation. `StressPNormFun` uses the input density values directly for
+the active-set comparison and weight (default `area_threshold=0.0`), whereas
+`von_mises_stress_function(stress_exponent=q)` applies the floored physical
+density relaxation. For an exponent $p>0$, a weight exponent $q\ge0$, and an
+active set $\mathcal A_\sigma=\{e:\rho_e>\rho_{\mathrm{thr}}\}$ set by
+the implementation threshold (the element-average/OpenLSTO boundary path uses
+$\rho_{\mathrm{thr}}=0.1$, while the shared Gauss-point path defaults to
+$0$), define
 
 $$
 S(\rho,u)
@@ -493,9 +497,16 @@ $$
   C_0B_eu_e .
 $$
 
-In plane stress the contraction uses the $3\times3$ $V_{\mathrm{vm}}$ above;
-in 2D plane strain the out-of-plane stress $\sigma_{zz}$ enters the 3D
-von Mises formula, and in 3D the six-component form is used. For each active
+Here $B_e$ is the strain-displacement map of the stress measure (the
+element-average operator used by `StressTensorFun` computes the average
+stress before its pullback), and $V_{\mathrm{vm}}$ is the symmetric matrix of
+the von Mises quadratic form. In plane stress the contraction uses the
+$3\times3$ $V_{\mathrm{vm}}$ above on the Voigt vector
+$(\sigma_{xx},\sigma_{yy},\sigma_{xy})$; in 2D plane strain the out-of-plane
+stress $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ enters the
+3D von Mises formula and its in-plane strain derivative must be included; in
+3D the six-component Voigt form is used with the same engineering-shear
+convention as the constitutive matrix. For each active
 element,
 
 $$
@@ -560,7 +571,7 @@ $$
 =
 \begin{cases}
 q\,J_\sigma^{1-p}\rho^{qp-1}s^p
--\varepsilon(u):C_0:\varepsilon(\lambda_\sigma),
+-g'(\rho)\,\varepsilon(u):C_0:\varepsilon(\lambda_\sigma),
 & \rho>\rho_{\mathrm{thr}},\\[2pt]
 0, & \rho\le\rho_{\mathrm{thr}}.
 \end{cases}
@@ -652,9 +663,10 @@ piece is not a usable structure even if the stress aggregate is low.
   displacement field using the problem's plane-stress or plane-strain law and
   the base Young's modulus. It caches per-element linear stress maps and has
   a reverse rule.
-- `ElementStressTensorFun(solver)[cellidx]` evaluates a single element's
-  stress tensor; `ElementStressTensorKernelFun` evaluates a quadrature-point
-  local map for AD tests.
+- `StressTensorFun(solver)[cellidx]` returns an `ElementStressTensorFun`
+  for a single element's volume-averaged stress tensor;
+  `ElementStressTensorKernelFun` evaluates one basis-function/quadrature-point
+  contribution for AD tests.
 - `von_mises_stress_function(solver; stress_exponent=q)` returns element-wise
   von Mises stresses; `q=0` is the microscopic stress, `q>0` is the relaxed
   stress $\rho^q\sigma$.
@@ -680,8 +692,9 @@ workflows.
   `ElementStressTensorFun`, `ElementStressTensorKernelFun`, `von_mises`, and
   the local stress-map construction.
 - `src/Functions/stress_pnorm.jl`: `StressPNormFun` and its reverse rule.
-- `src/Functions/stress_relaxation.jl`: `epsilon_relaxed` and the
-  `von_mises_stress_function` relaxation keyword.
+- `src/Functions/stress_relaxation.jl`: `epsilon_relaxed`.
+- `src/Functions/stress_tensor.jl`: `von_mises_stress_function` (including
+  its `stress_exponent` relaxation keyword) in addition to the stress maps.
 - `src/Functions/truss_stress.jl`: `TrussStressFun` and its adjoint rule.
 - `src/LevelSet/level_set_analysis.jl` and `level_set_analysis_3d.jl`:
   Gauss-point stress measures and the OpenLSTO element-average form for the

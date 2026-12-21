@@ -55,7 +55,8 @@ $$
 Here $p$ is the **penalty exponent** (often 3 in 2D and 3D compliance
 problems), $x_{\min}$ is a small **void floor** (often $10^{-3}$ when it is
 applied inside the stiffness interpolation), and the factor $1-x_{\min}$
-makes $g(1)=1$. The stiffness matrix can be written in terms of the
+makes $g(1)=1$. `FEASolver` defaults are `xmin=1e-3` and `penalty=PowerPenaltyFun(1)`;
+compliance examples explicitly pass `PowerPenaltyFun(3.0)`. The stiffness matrix can be written in terms of the
 dimensionless factor as
 
 $$
@@ -86,10 +87,11 @@ g(\rho_e) = P\bigl(x_{\min} + (1-x_{\min})\rho_e\bigr).
 $$
 
 The two orders give different stiffnesses for the same design and different
-derivatives. They agree at $\rho=0$ and $\rho=1$ but differ in between. In
-particular, with the penalty first, the floor is a constant addition; with
-the floor first, the penalty changes the floor itself, and a void element has
-stiffness $x_{\min}^p$ rather than $x_{\min}$. The preference is a
+derivatives. They agree at $\rho=1$ (for a penalty with $P(1)=1$); at
+$\rho=0$ they agree only when $P(x_{\min})=x_{\min}$. In particular, with
+the penalty first, the floor is a constant addition; with the floor first, the
+penalty changes the floor itself, and for `PowerPenaltyFun(p)` a void element
+has stiffness $x_{\min}^p$ rather than $x_{\min}$. The preference is a
 package-wide constant read at load time; changing it requires restarting
 Julia and recompiling TopOpt.jl. The default order is the one used in the
 derivations of [Sensitivities](04-sensitivities.qmd) and in the tutorials.
@@ -120,16 +122,18 @@ The choice of $p$ is a trade-off between two effects:
   the compliance problem is convex in the density variables (with a linear
   volume constraint); the optimal design can be a fractional field.
 - **Too large $p$.** The material stiffness becomes extremely small at low
-  densities, the stiffness matrix becomes ill-conditioned, the objective has
-  steeper gradients near zero, and the problem has many local minima. A large
-  penalty can also make continuation harder if it is applied from the first
+  densities, the stiffness matrix becomes ill-conditioned, the nonlinear
+  sensitivity distribution creates high stiffness contrast, and the problem
+  has many local minima. (For $P(\rho)=\rho^p$ the derivative $p\rho^{p-1}$
+  is zero at $\rho=0$ and flattens on $(0,1)$ as $p$ grows.) A large penalty
+  can also make continuation harder if it is applied from the first
   iteration.
 
 The standard compromise is $p=3$ for compliance problems, reached gradually by
 continuation. The theoretical justification is subtle. @Rietz2001 showed,
 under assumptions on uniform element volumes and bounded compliance
-sensitivities, that a finite exponent suffices for the SIMP solutions to tend
-to a solid-void design in the volume-constrained compliance problem.
+sensitivities, that a sufficiently large finite exponent yields a discrete
+(0/1) optimal solution in the volume-constrained compliance problem.
 @StolpeSvanberg2001 analyzed the RAMP interpolation and the existence of
 penalty values for which binary solutions are optimal. These results do not
 mean that every finite-penalty run reaches a binary optimum, but they explain
@@ -210,10 +214,12 @@ This is the unpenalized material law. It is used for **ersatz material** and
 area-fraction formulations where the element density represents a geometric
 area fraction rather than a SIMP material density, notably the level-set
 drivers and the `SignedDistanceDensityMap`. It has the same numerical behavior
-as `PowerPenaltyFun(1.0)` but is a distinct type: `setpenalty!` refuses to
-change it to a nonlinear law, so a linear ersatz material cannot silently
-become a SIMP penalty during a continuation script. To select a nonlinear
-penalty, construct the solver with the desired penalty type.
+as `PowerPenaltyFun(1.0)` but is a distinct type: the numeric form
+`setpenalty!(solver, value)` rejects a `LinearPenaltyFun` because it has no
+scalar parameter, so it cannot silently become a SIMP penalty during a
+continuation script. To select a nonlinear law, construct the solver with the
+desired penalty type or pass a new `AbstractPenalty` object to
+`setpenalty!(solver, new_penalty)`.
 
 ### Projected composite penalty: `ProjectedPenaltyFun`
 
@@ -397,10 +403,11 @@ the feasible compliance. The practical recommendations are:
   all material around an interior node or where a point load is applied to a
   region that can become void.
 
-The implementation reports a factorization failure rather than silently
-continuing if the stiffness matrix becomes singular. That fail-fast behavior
-is preferable to producing a displacement field from a nearly singular
-system.
+On Cholesky failure the direct solver warns that the global matrix is not
+positive definite and returns `nothing` from factorization; the forward solve
+then fills the displacement with `NaN` rather than throwing (the adjoint solve
+does throw an `ArgumentError`). Callers should therefore check finiteness or
+use a safe/QR path; this is not package-level fail-fast behavior.
 
 ## Continuation SIMP
 
@@ -492,9 +499,9 @@ $$
 $$
 
 If the relative objective stopping criterion is
-$|C_{\text{old}}-C_{\text{new}}|/|C_{\text{old}}|\le\mathrm{tol}$,
-choosing a step that predicts a relative change $\beta\,\mathrm{tol}$ with
-$\beta\ge1$ gives
+$|C_{\text{old}}-C_{\text{new}}|/|C_{\text{old}}|\le\mathrm{tol}$ and
+we use a safety fraction $0<\beta<1$ of that tolerance, the predicted
+relative change is $\beta\,\mathrm{tol}$ when
 
 $$
 \Delta p
@@ -502,7 +509,12 @@ $$
        {\left|\partial C/\partial p\right|}.
 $$
 
-The pseudocode for the adaptive step is:
+(Equivalently, with $\beta\ge1$ define
+$\Delta p=\mathrm{tol}|C(p)|/(\beta|\partial C/\partial p|)$, so the
+predicted relative change is $\mathrm{tol}/\beta\le\mathrm{tol}$. Guard
+against $\partial C/\partial p=0$; this derivative uses the default
+penalty-before-interpolation order.) With that convention the pseudocode for
+the adaptive step is:
 
 ```text
 p ← p0
@@ -567,7 +579,9 @@ penalty = ProjectedPenaltyFun(PowerPenaltyFun(3.0), HeavisideProjectionFun(10.0)
 ```
 
 The penalty is stored on the solver and read by the element matrices,
-compliance, volume, thermal, and geometric-stiffness functions:
+compliance, thermal, and geometric-stiffness functions. The volume function
+does not read the penalty state: it integrates the physical density field
+directly.
 
 ```julia
 solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
@@ -586,10 +600,11 @@ penalty parameter and rejects `setpenalty!`; replace the solver penalty object
 before optimization if a nonlinear law is required.
 
 The [penalties tutorial](../tutorials/penalties.html) compares the power,
-rational, sinh, and projected penalties on the half MBB beam and measures
+rational, sinh, and manually Heaviside-projected power penalties and measures
 grayness. The [continuation SIMP tutorial](../tutorials/csimp.html) runs a
-penalty ramp, and the [CSIMP tutorial](../tutorials/csimp.html) and
-[projected filter tutorial](../tutorials/projected_filter.html) show the
+penalty ramp on one selected benchmark (3D cantilever, 2D cantilever, half
+MBB, L-beam, or tie-beam), and the
+[projected filter tutorial](../tutorials/projected_filter.html) shows the
 interaction between penalty and projection continuation.
 
 ## Implementation map in TopOpt.jl
@@ -602,8 +617,9 @@ interaction between penalty and projection continuation.
   `PseudoDensities` stage flags.
 - `src/Functions/element_k.jl`, `compute_element_energy.jl`,
   `interpolation.jl`, `stress_relaxation.jl`: element stiffness, compliance
-  energy, multi-material interpolation, and stress relaxation using the
-  penalty state.
+  energy, multi-material interpolation, and stress relaxation (the relaxation
+  acts on physical density and is independent of the SIMP penalty state;
+  the floor enters only through computed stresses).
 - `src/LevelSet/area_fractions.jl` and `representation.jl`: smooth nodal
   level-set area fractions composed with `LinearPenaltyFun` and the shared
   density functions (Chapter 6).

@@ -72,8 +72,9 @@ replaced by the temperature-gradient matrix.
 
 TopOpt.jl implements heat conduction with the same `GenericFEASolver` as
 elasticity, using the `HeatTransfer` physics tag. Heat problems are
-`HeatTransferTopOptProblem` subtypes, principally `HeatConductionProblem` and
-the benchmark `HeatTree`. `FEASolver(DirectSolver, problem)` infers the
+`HeatTransferTopOptProblem` subtypes; the canonical concrete type is
+`HeatConductionProblem`, with `HeatTree` and `SideHeatFluxRectangle` as
+convenience constructors returning `HeatConductionProblem`. `FEASolver(DirectSolver, problem)` infers the
 `HeatTransfer` physics from the problem type and uses the same assembly and
 linear-solver backends as the structural solver.
 
@@ -111,7 +112,9 @@ The same arguments about the penalty apply:
   relative to volume, so the optimizer tends toward solid conducting paths and
   void insulation.
 - A conduction path must carry heat from the source to the sink; an isolated
-  material island does not contribute to the objective and costs volume.
+  material island is usually inefficient and costs volume, although with the
+  default void floor $x_{\min}>0$ it still carries a small amount of heat
+  rather than contributing exactly zero.
 - The optimal topology of the conductivity problem is often tree-like because
   the objective rewards distributing conducting material along many paths from
   the distributed source to the sink.
@@ -155,9 +158,10 @@ to supply), while the thermal compliance is the work of the external heat
 sources and fluxes. Using $T^{\mathsf T}KT$ in this case gives the wrong
 objective and the wrong gradient. TopOpt.jl's `ThermalComplianceFun` evaluates
 $J=Q^{\mathsf T}T$ with the heat-flux/source vector $Q$ (`fixedload`), not the
-quadratic energy form. The load vector $Q$ is zero on prescribed-temperature
-degrees of freedom because a heat flux is a Neumann condition; the Dirichlet
-boundary carries reactions, not an external load in $Q$.
+quadratic energy form. For the supported formulation, heat fluxes and point sources are expected on
+non-Dirichlet degrees of freedom; the Dirichlet boundary carries reactions,
+not an external load in $Q$. `HeatConductionProblem` does not currently reject
+overlapping load/Dirichlet data, so this is a modeling assumption to check.
 
 ### Thermal sensitivity
 
@@ -167,14 +171,15 @@ The gradient of $J_T=Q^{\mathsf T}T$ with respect to the physical density is
 
 $$
 \frac{\partial J_T}{\partial\rho_e}
-= -\frac{\partial k(\rho_e)}{\partial\rho_e}\,
-  T_e^{\mathsf T}K_e^0T_e
+= -g'(\rho_e)\,T_e^{\mathsf T}K_e^0T_e,
+\qquad g(\rho)=x_{\min}+(1-x_{\min})P(\rho),
 $$
 
 when the Dirichlet temperatures are homogeneous, where $K_e^0$ is the solid
-conductance matrix and $T_e$ is the element temperature vector. This is the
-direct thermal analogue of the compliance sensitivity
-$-g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$. The sign is negative: adding
+conductance matrix (already containing $k_0$), $k(\rho)=k_0g(\rho)$, and
+$T_e$ is the element temperature vector. This is the direct thermal analogue
+of the compliance sensitivity $-g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$; do not
+double-count $k_0$. The sign is negative: adding
 conductivity in a high-gradient thermal element reduces thermal compliance.
 
 For nonzero prescribed temperatures, the correct gradient is not obtained by
@@ -185,7 +190,8 @@ $$
 K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}},
 $$
 
-with the prescribed-temperature rows zeroed, and evaluates
+with the boundary-condition-applied/condensed matrix and the prescribed-temperature
+right-hand-side entries zeroed, and evaluates
 
 $$
 \frac{\partial J_T}{\partial\rho_e}
@@ -258,18 +264,20 @@ This problem differs from the heat tree in two important ways:
    prescribed-temperature lift is present. The thermal compliance gradient must
    use the inhomogeneous-Dirichlet adjoint described above; the homogeneous
    shortcut would be wrong. `ThermalComplianceFun` handles this automatically,
-   but it performs an extra adjoint solve and the callback must be built after
-   the problem's boundary conditions are finalized.
+   but it performs an extra adjoint solve; construct `ThermalComplianceFun` from
+   a solver whose problem boundary conditions are already finalized (the
+   normal `HeatConductionProblem`/`FEASolver` construction order).
 2. **Two competing heat paths.** Heat enters from the top flux and from the hot
    left boundary and must be carried to the cold right boundary. The optimizer
    distributes high-conductivity material to connect both sources to the sink;
    the resulting topology depends on the relative strength of the flux and
    the boundary-temperature difference, as well as on the volume budget.
 
-The tutorial inspects the temperature field with `TemperatureFun` and
-`cell_temperature`, visualizes the physical conductivity layout, and exports
-the design and temperature to VTK in the
-[IO tutorial](../tutorials/io_workflows.html). The final design should be
+The heat-sink tutorial visualizes the filtered design and inspects the
+temperature field directly from `solver.u`; the
+[IO tutorial](../tutorials/io_workflows.html) demonstrates `TemperatureFun`
+and `save_mesh` with a temperature field. `cell_temperature` is an available
+helper but is not used by these tutorials. The final design should be
 checked for conduction paths from every heat source to the sink, for correct
 boundary temperatures, and for a thermal compliance that is lower than the
 uniform-material baseline at the same volume fraction.
@@ -286,14 +294,18 @@ $$
 $$
 
 where $h$ is the heat-transfer coefficient and $T_\infty$ is the ambient
-temperature. The weak form adds a boundary term
+temperature. With the convention $-k\nabla T\cdot n=h(T-T_\infty)$, the weak form is
 
 $$
-\int_{\Gamma_c} h\,(T-T_\infty)v\,ds,
+\int_\Omega k\nabla v\cdot\nabla T\,dx
++\int_{\Gamma_c}hTv\,ds
+= \int_\Omega qv\,dx
++\int_{\Gamma_N}q_Nv\,ds
++\int_{\Gamma_c}hT_\infty v\,ds,
 $$
 
-which contributes both a boundary conductance matrix (proportional to $h$)
-and a boundary load (proportional to $hT_\infty$). If the convective
+so the left side contributes a boundary conductance matrix proportional to $h$
+and the right side a boundary load proportional to $hT_\infty$. If the convective
 boundary is attached to material that the optimizer can remove, or if the
 convection coefficient depends on the local velocity or surface area, the
 boundary condition becomes design-dependent. The thermal topology optimization
@@ -359,17 +371,19 @@ Useful checks for a thermal result include:
 - **Heat balance.** Integrate the heat flux/conductivity response or compare
   the thermal compliance with the expected source/sink work. For a fixed
   total heat input, a more conductive design should lower the work.
-- **Conduction-path connectivity.** Every region with heat injection must be
-  connected through high-conductivity material to the heat sink; isolated
-  material does not carry heat and wastes volume.
+- **Conduction-path connectivity.** Every region with heat injection should
+  be connected through high-conductivity material to the heat sink; isolated
+  material is usually inefficient and wastes volume, though the void floor
+  keeps the background weakly conducting.
 - **Objective consistency with nonzero Dirichlet data.** Check the objective
   against $Q^{\mathsf T}T$ and verify that the gradient passes a finite
   difference on a small problem with nonzero temperatures.
 - **Mesh and filter independence.** Refine the mesh and scale the filter
   radius in physical units; a thermal tree can develop thinner branches on a
   finer mesh if the filter radius is too small.
-- **Penalty and grayness.** Measure grayness on the physical conductivity
-  field that enters both the conductance matrix and the volume constraint.
+- **Penalty and grayness.** Measure grayness on the filtered density field
+  that enters the interpolation, and report the corresponding conductivity
+  field used by the conductance matrix (they differ under SIMP).
 - **Units.** Conductivity, flux, temperature, and length units must be
   consistent. A thermal compliance value is meaningful only relative to the
   same problem data and units.

@@ -72,10 +72,10 @@ $\log(n_m-j)$ makes $y=0$ correspond to equal fractions:
 
 The bias thus centers the optimizer's initial zero vector at an equal mix of
 all phases, which is a neutral starting point for a multi-material problem.
-The stick-breaking construction is a convenient parameterization choice of
-the package rather than a result from the literature; it is not a multinomial
-softmax, and the order of the materials matters because the first material
-uses the first stick fraction and the last material takes the remainder.
+TopOpt.jl uses a sequential stick-breaking logistic map with a log-bias; this
+is a package implementation choice and is not a multinomial softmax. The order
+of the materials matters because the first material uses the first stick
+fraction and the last material takes the remainder.
 
 ### Forward evaluation and pullback
 
@@ -109,9 +109,10 @@ $$
 
 This is exactly the chain rule for the stick recursion; the `rrule` for
 `tounit` returns a $n_{\mathrm{ell}}\times(n_m-1)$ cotangent matching the
-input matrix. The implementation supports arbitrary leading dimensions and
-preserves index axes, so the same rule works inside a filter or a larger
-objective. The copybook formulation has no division by a sum and no
+input matrix. The implementation supports vectors and matrices (not general N-dimensional
+arrays); matrix forward/backward rules preserve row axes, while vector outputs
+use plain 1-based vectors, so the rule works inside a filter or a larger
+objective on those supported forms. The copybook formulation has no division by a sum and no
 subtraction of a maximum exponent (unlike a naive softmax), so it remains
 well defined for large negative or positive $y$ within box bounds. Still,
 extreme $y$ values saturate the logistic to exact 0 or 1 and can make the
@@ -128,12 +129,14 @@ Efield = interp1(x)
 ```
 
 with `Es` a vector of length $n_m$ (including the void modulus as the first
-entry) and `x` the matrix of fractions produced by `tounit`. The
-`MaterialInterpolationFun` stores the material values and a penalty object; it
-applies the penalty elementwise to each fraction and sums:
+entry) and `x` a `PseudoDensities`/`MultiMaterialVariablesFun` input whose
+fractions are produced by `tounit` (a plain fraction matrix is not accepted by
+`MaterialInterpolationFun`; wrap it or use `tounit(MultiMaterialVariablesFun(...))`).
+The `MaterialInterpolationFun` stores the material values and a penalty object;
+it applies the penalty elementwise to each fraction and sums:
 
 $$
-E_e(\rho_e)
+E_e(m_e)
 = \sum_{j=1}^{n_m} P(m_{e,j})\,E_j ,
 $$
 
@@ -202,13 +205,13 @@ Different materials have different densities, so the budget constraint is on
 mass rather than on volume. For elements of volume $v_e$, the total mass is
 
 $$
-M(\rho) = \sum_e v_e\sum_j \varrho_j m_{e,j},
+M(m) = \sum_e v_e\sum_j \varrho_j m_{e,j},
 $$
 
 and a normalized average mass density is
 
 $$
-\overline{\varrho}(\rho)
+\overline{\varrho}(m)
 = \frac{\sum_e v_e\sum_j \varrho_j m_{e,j}}
        {\sum_e v_e}.
 $$
@@ -237,7 +240,8 @@ preserves the partition of unity: if $P$ is a row-stochastic filter matrix
 and $m_e$ has $\sum_j m_{e,j}=1$, then
 
 $$
-\sum_j (Pm)_j = \sum_e P_{e,i}\sum_j m_{e,j} = 1.
+\sum_j (Pm)_{i,j} = \sum_e P_{i,e}\sum_j m_{e,j}
+= \sum_e P_{i,e} = 1 \qquad\text{for each row }i.
 $$
 
 The filtered field is therefore a valid fraction field, and the stiffness and
@@ -299,7 +303,11 @@ multiple materials and void—but with different numerical trade-offs:
 The [RBTO tutorial](../tutorials/rbto.html) uses the same stick-breaking and
 `MaterialInterpolationFun` machinery with two materials (void with a
 deterministic small modulus and solid with a log-normally distributed
-Young's modulus). The solid modulus is logged, perturbed by a standard normal
+Young's modulus). Note that the current RBTO tutorial writes its mass
+constraint with an unfiltered `interp2(MultiMaterialVariablesFun(...))` while
+its compliance uses the filtered fractions; for a strict bound on the mass of
+the analyzed design, the mass constraint should apply the same filter as the
+stiffness field. The solid modulus is logged, perturbed by a standard normal
 vector, exponentiated, and passed to the material interpolation inside the
 reliability analysis. This is an example of how a material uncertainty can be
 propagated through the multi-material representation without changing the
@@ -374,8 +382,9 @@ stick-breaking representation with a random solid modulus.
   multi-material fields and masks.
 - `src/CheqFilters/density_filter.jl`: linear density filtering of array
   fields, including fraction matrices.
-- `test/`: stick-breaking partition-of-unity, finite-difference Jacobian,
-  interpolation, multi-material tutorial, and RBTO integration tests.
+- `test/`: stick-breaking partition-of-unity, finite-difference Jacobian, and
+  interpolation unit tests; multi-material and RBTO tutorial workflows are not
+  currently covered by integration tests in `test/`.
 
 ## Further reading
 

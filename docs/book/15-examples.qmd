@@ -16,8 +16,8 @@ Tutorials by the chapter that develops their theory:
 | Chapter | Topic | Tutorials |
 |---|---|---|
 | 2 | FEA, linear solvers, preconditioners, convergence, I/O | [Iterative and matrix-free solvers](../tutorials/iterative_solvers.html), [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html) |
-| 3 | Standard compliance problem, fixed regions, volume minimization | [SIMP](../tutorials/simp.html), [Fixed elements](../tutorials/fixed_elements.html), [Volume minimization](../tutorials/volume_minimization.html) |
-| 4 | Penalty families and continuation SIMP | [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
+| 3 | Standard compliance problem, fixed regions, volume minimization | [Fixed elements](../tutorials/fixed_elements.html), [Volume minimization](../tutorials/volume_minimization.html) |
+| 4 | Penalty families, SIMP, and continuation SIMP | [SIMP](../tutorials/simp.html), [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
 | 5 | Density filter, projections, β-continuation | [Projected density filter](../tutorials/projected_filter.html) |
 | 6 | Level-set boundary evolution, shared-FEA drivers, hole nucleation, nodal level-set representation | [Level set](../tutorials/levelset.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
 | 7 | Sensitivities, adjoint gradients, filters/projections, level-set maps | [SIMP](../tutorials/simp.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
@@ -70,7 +70,9 @@ topo = filter(PseudoDensities(r.minimizer)).x
 ```
 
 The [SIMP tutorial](../tutorials/simp.html) shows the full 3D cantilever with
-continuation, iteration snapshots, visualization, and VTK export. The same
+iteration snapshots, visualization, and a `save_mesh` suggestion; continuation
+is demonstrated in the [Continuation SIMP tutorial](../tutorials/csimp.html)
+and VTK export in the [IO tutorial](../tutorials/io_workflows.html). The same
 loop with a level-set nodal representation replaces the density design vector
 by nodal signed-distance values and replaces `filter` by
 `SignedDistanceDensityMap`.
@@ -112,10 +114,11 @@ geometric area fractions in level-set cell order. The faithful OpenLSTO
 translation (`TopOpt.OpenLSTO.compliance_minimization(...)`) provides the
 reference path, including 3D compliance, L-beam p-norm stress minimization,
 hole nucleation, and VTK/TXT export; the
-[level-set tutorial](../tutorials/levelset.html) runs it. The tutorial compares
-the shared-FEA `LS.compliance_minimization` and `LS.stress_minimization`
-drivers with the faithful OpenLSTO path on the same grids and shows the two
-sensitivity mappings (`:gauss_least_squares` and `:local_perturbation`).
+[level-set tutorial](../tutorials/levelset.html) runs it. The [level-set representation tutorial](../tutorials/levelset_representations.html)
+compares the shared-FEA `LS.compliance_minimization` and
+`LS.stress_minimization` drivers with the faithful OpenLSTO path on the same
+grids; the sensitivity-mapping variants are documented in the chapter rather
+than exercised in that tutorial.
 
 ### Differentiable nodal level-set map
 
@@ -243,11 +246,11 @@ Quarto output. The plots show:
 - load arrows from a `cloaddict` and support markers;
 - legends and camera controls for 2D/3D inspection.
 
-`save_mesh(name, problem, ...)` writes a `.vtu` file (or multiple files for
-piecewise output) for ParaView. For heat conduction, the four-argument form
+`save_mesh(name, problem, ...)` writes a single `.vtu` file for ParaView. For heat conduction, the four-argument form
 `save_mesh(name, problem, topology, temperature)` stores the nodal temperature
-field alongside the design. The [heat-sink](../tutorials/heat_sink.html) and
-[IO](../tutorials/io_workflows.html) tutorials show the export workflow.
+field alongside the design. The [IO tutorial](../tutorials/io_workflows.html) demonstrates the
+heat/temperature export workflow; the heat-sink tutorial visualizes the design
+without a VTK export cell.
 
 ## Tutorial conventions
 
@@ -265,8 +268,9 @@ The tutorials share a common setup:
   call `display_app(app)` (defined in the tutorial setup as `display(app)`).
 - Tutorials use small enough meshes and iteration limits for CI; increase them
   for production runs and check convergence and mesh dependence.
-- Each tutorial links back to the relevant theory chapter at its top; the
-  chapter numbers in those links follow the reading order of this book.
+- Most content tutorials link back to the relevant theory chapter at the top
+  (and the remaining utility tutorials are being given matching theory
+  headers); chapter numbers follow the reading order of this book.
 
 ## Running and testing
 

@@ -37,9 +37,9 @@ the chapter where the idea is developed.
   temperature on $\Gamma_D$ (Dirichlet), or prescribed traction or heat flux on
   $\Gamma_N$ (Neumann); applied in the FEA and, with consistency, in the
   adjoint/sensitivity (Chapters 2, 7, and 12).
-- **Tensile/compressive stress limits**: stress allowables may differ in
-  tension and compression; the local stress constraint and relaxation apply
-  per element (Chapter 9).
+- **Tensile/compressive stress limits**: conceptual signed stress allowables
+  that may differ in tension and compression; discussed for trusses in Chapter
+  13, not a separately implemented local relaxation in TopOpt.jl.
 - **Buckling**: loss of stability when the elastic stiffness plus a scaled
   geometric stress stiffness loses positive definiteness,
   $K+cK_\sigma\succeq0$; the critical load factor solves a generalized
@@ -84,7 +84,8 @@ the chapter where the idea is developed.
   fractions, truss areas, or binary variables (Chapters 3, 6, 13, and 14).
 - **Diagonal estimator**: a randomized/deterministic probe estimator of
   $\operatorname{diag}(A)$ using $\mathbb E[D_vAv]$; applied to per-scenario
-  compliances, with an extra solve for the gradient pullback (Chapter 15).
+  compliances, with a second set of $n_v$ solves for the gradient pullback
+  (Chapter 15).
 - **Diffuse interface**: a smooth transition of material properties across a
   level-set interface, as in $H_b(t)=\tfrac12(1+\tanh(t/b))$ or the smoothed
   multi-phase formulation; bandwidth $b$ controls the transition width
@@ -99,7 +100,8 @@ the chapter where the idea is developed.
 - **Epigraph**: a reformulation of a minimax problem $\min_x\max_i g_i(x)$ as
   $\min_{x,t}t$ subject to $g_i(x)\le t$; useful for robust compliance or
   stress (Chapters 8 and 15).
-- **Epistemic vs aleatory**: see aleatory and epistemic uncertainty.
+- **Epistemic vs aleatory**: see the entries **Aleatory uncertainty** and
+  **Epistemic uncertainty**.
 - **Error estimator**: an estimate of the finite-element discretization error,
   used to check convergence or drive adaptivity (Chapter 2).
 - **Evaluation/function evaluation**: one call to an objective or constraint,
@@ -113,9 +115,10 @@ the chapter where the idea is developed.
 - **FORM**: first-order reliability method; linearizes the limit state at the
   most probable point in standard normal space and approximates the failure
   probability by $\Phi(-\beta_{\mathrm{rel}})$ (Chapter 15).
-- **FOSM**: first-order second-moment method; linearizes the limit state at a
-  chosen point (mean or MPP) and computes the reliability index from the
-  linearized moments (Chapter 15).
+- **FOSM**: first-order second-moment method; linearizes the limit state at
+  the mean point and computes the reliability index from the linearized
+  moments; distinct from FORM, which linearizes at the most probable point
+  (Chapter 15).
 - **Fully stressed design**: a design in which active members are at or near
   the stress limit; the goal of the stress-constrained truss tutorial
   (Chapter 13).
@@ -145,7 +148,8 @@ the chapter where the idea is developed.
   normal velocity $V_n$ (Chapter 6).
 - **Hadamard matrix**: a $\pm1$ matrix with orthogonal columns used as
   deterministic trace probes; a complete square power-of-two basis is exact,
-  while incomplete subsets can be biased (Chapter 15).
+  while incomplete subsets are non-spanning (deterministic truncation error
+  and possible bias for nonlinear statistics) (Chapter 15).
 - **Heaviside projection**: a smooth step function pushing filtered densities
   toward 0 or 1; `HeavisideProjectionFun(β)` is one-sided and concave,
   `SigmoidProjectionFun(β)` is symmetric around 0.5, and the literature tanh
@@ -250,8 +254,13 @@ the chapter where the idea is developed.
   constrained body); they share shear modulus but differ in Lamé constant and
   out-of-plane stress (Chapters 2 and 3).
 - **Preconditioner**: an approximation $P^{-1}\approx K^{-1}$ applied in
-  iterative solvers to cluster eigenvalues and reduce iterations; Jacobi,
-  SSOR, and custom `Preconditioners.jl` objects are supported (Chapter 2).
+  iterative solvers to cluster eigenvalues and reduce iterations; built-in
+  diagonal/Jacobi and identity preconditioners are supported, and custom
+  compatible preconditioner objects can be supplied (Chapter 2).
+- **PMA (performance measure approach)**: reliability formulation that
+  replaces the probability constraint by a performance-measure bound at the
+  worst point on the sphere of radius $\beta_t$ in standard normal space
+  (Chapter 15).
 - **Projection**: a nonlinear map (Heaviside/sigmoid/tanh) that pushes filtered
   densities toward 0 or 1; distinct from a penalty and from level-set
   bandwidth (Chapters 4 and 5).
@@ -304,8 +313,9 @@ the chapter where the idea is developed.
   $g_\Gamma=-\sigma(u):\varepsilon(u)$ for compliance (Chapters 6 and 7).
 - **Signed-distance function**: a function $\phi$ with $|\nabla\phi|=1$ whose
   zero contour is the boundary and whose sign indicates inside/outside;
-  supports area fractions, thickness/molding constraints, and level-set
-  transport (Chapter 6).
+  supports area fractions and level-set transport; thickness/molding
+  constraints are conceptual/theoretical tools, not built into TopOpt.jl
+  (Chapter 6).
 - **simulate**: a TopOpt.jl convenience for a one-shot forward FEA solve of a
   (optionally rounded/hard) topology, returning compliance and displacement;
   useful for checking a cleaned design (Chapters 2 and 17).
@@ -353,7 +363,9 @@ the chapter where the idea is developed.
   filters/bandwidths (Chapters 5, 6, and 16).
 - **VaR (value at risk)**: a quantile of a loss distribution,
   $\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$;
-  related to chance constraints and approximated by CVaR (Chapter 15).
+  appears in chance constraints and is bounded above by the coherent risk
+  measure CVaR, which is an alternative rather than a general approximation
+  (Chapter 15).
 - **Velocity extension**: extending a normal boundary velocity from the
   interface into a neighborhood of the grid so the level-set transport equation
   can be solved consistently (Chapter 6).

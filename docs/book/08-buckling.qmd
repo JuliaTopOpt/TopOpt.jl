@@ -129,10 +129,12 @@ $\tfrac12(\delta^{\mathsf T}u)^2/L$ gives a second-order (von Kármán) axial
 force, which can be added for a more accurate postbuckling model but is not
 part of the linearized matrix used here.
 
-The truss elastic stiffness is
+The density-scaled truss elastic stiffness is
 
 $$
-K_e^0 = \rho_e\,\frac{EA}{L}\,\gamma\gamma^{\mathsf T},
+K_e(\rho_e) = \rho_e\,\frac{EA}{L}\,\gamma\gamma^{\mathsf T},
+\qquad
+K_e^0=\frac{EA}{L}\gamma\gamma^{\mathsf T},
 $$
 
 so a bar's elastic stiffness acts along $r$ while its geometric stiffness acts
@@ -153,12 +155,15 @@ G(\xi)
  & \ddots & \\
  & & \nabla N_{n_e}
 \end{pmatrix}
-\quad\text{in the displacement ordering,}
+\quad\text{(block diagonal over displacement components),}
 $$
 
-and the block-diagonal matrix whose blocks are the stress tensor
-components at the quadrature point, assembled into the stress operator
-$\Psi(\sigma)$. The element geometric stiffness is
+where $G$ is a $d\times d$ block matrix with each block the
+$g\times n_e$ gradient matrix of the element shape functions (with $g$ the
+number of gradient/component rows in the chosen ordering), and $\Psi(\sigma)$
+is the block-diagonal matrix repeating the $d\times d$ (or $g\times g$)
+stress tensor blocks so that the component formula below is recovered. The
+element geometric stiffness is
 
 $$
 K_{\sigma,e}^0
@@ -181,9 +186,9 @@ $$
 where the stress is evaluated from the current displacement field. This is
 the standard initial-stress stiffness of @CookMalkusPlesha1989 and
 @Bathe1996. TopOpt.jl's `ContinuumElementKσFun` computes this matrix from the
-element displacements and uses the same plane-strain or 3D isotropic
-constitutive law as the stiffness assembly, scaled by the same penalized
-density factor. The unpenalized element map is in
+element displacements and uses the same plane-stress, plane-strain, or 3D
+isotropic constitutive law as the stiffness assembly (selected by
+`getplanestress(problem)`), scaled by the same penalized density factor. The unpenalized element map is in
 `TopOptProblems.element_kσ`; `get_Kσs` and `TopOptProblems.buckling` assemble
 the global geometric stiffness consistent with `assemble!`. The global
 function
@@ -224,9 +229,13 @@ S = K + c * Kσ
 ```
 
 The mean-diagonal replacement on $K$ keeps its diagonal well scaled and
-matches the convention of the matrix-free solver; the zero-diagonal treatment
-of $K_\sigma$ ensures that the constrained degrees of freedom do not create
-artificial zero or nonzero modes in $K+cK_\sigma$. Both helpers have
+matches the convention of the matrix-free solver; it leaves a decoupled
+positive diagonal $m_K$ at constrained DOFs. With zero-diagonal treatment of
+$K_\sigma$, the full matrix $K+cK_\sigma$ is block diagonal between the free
+DOFs and constrained DOFs, with an artificial positive eigenvalue $m_K$ at each
+constrained DOF. Pass the reduced/projected free-DOF matrix to the log-det
+barrier if a pure free-subspace barrier is desired; passing the full matrix
+adds a design-dependent $p\log m_K$ term to the barrier. Both helpers have
 reverse-mode rules; the mean-diagonal pullback includes the derivative of the
 mean diagonal itself, which is essential when the SDP barrier differentiates
 through the constrained matrix.
@@ -262,14 +271,19 @@ g_u = c\,\left(\frac{\partial K_\sigma}{\partial u}\right)^{\mathsf T}
       (vv^{\mathsf T}) .
 $$
 
-For a scalar constraint $J=\lambda$ or a barrier $J=-\mu\log\det S$, the
-adjoint vector solves $K\lambda_{\mathrm{adj}}=g_u$ and the last term becomes
-$-\lambda_{\mathrm{adj}}^{\mathsf T}(\partial K/\partial\rho_e)u$. The
-element operators `TrussElementKσFun`, `ContinuumElementKσFun`,
-`ElementKFun`, and `AssembleKFun` each provide reverse-mode derivatives with
-respect to both their displacement and density arguments, so the chain rule
-through the eigenproblem or the log-determinant barrier is automatic in
-TopOpt.jl's semi-automatic differentiation architecture.
+More generally, write the adjoint right-hand side as
+$g_u=c(\partial K_\sigma/\partial u)^{\mathsf T}W$, where
+$W=vv^{\mathsf T}$ for a simple eigenvalue, $W=\sum_i w_i v_i v_i^{\mathsf T}/\lambda_0$
+(with the aggregate sign) for a KS aggregate, and
+$W=-\mu S^{-1}$ for the log-determinant barrier. Then
+$K\lambda_{\mathrm{adj}}=g_u$ and the last term is
+$-\lambda_{\mathrm{adj}}^{\mathsf T}(\partial K/\partial\rho_e)u$.
+Only `TrussElementKσFun` and `ContinuumElementKσFun` differentiate with respect
+to both displacement and density; `ElementKFun` maps element matrices to
+density, and `AssembleKFun` maps global matrix cotangents to element blocks.
+The log-det barrier path is automatic through these rules; no
+eigenvalue/eigenvector reverse rule is currently built in, so an LOBPCG/KS
+objective requires an explicit eigenvalue derivative or an AD rule.
 
 For the log-determinant barrier itself,
 
@@ -307,8 +321,13 @@ Let
 $$
 \lambda_1(x)\le\lambda_2(x)\le\dots\le\lambda_n(x)
 $$
-be the eigenvalues of the symmetric stability matrix $S(x)$ on the free
-degrees of freedom. Stability requires $\lambda_1(x)\ge0$ (or
+be the eigenvalues of the fixed-load symmetric stability matrix
+$S(x)=K(x)+cK_\sigma(u(x),x)$ on the free degrees of freedom. These are
+distinct from the generalized critical load factor $\lambda_{\mathrm{cr}}$
+defined above: $\lambda_i$ measures the margin of $S$ at the chosen load
+factor $c$, while $\lambda_{\mathrm{cr}}$ is the load factor at which the
+generalized problem becomes singular; the eigenvectors of $S$ at fixed $c$
+are not generally the critical buckling mode shapes. Stability requires $\lambda_1(x)\ge0$ (or
 $\lambda_1(x)\ge\lambda_{\mathrm{margin}}$ for a safety margin). A
 direct constraint $\lambda_1\ge0$ is nonsmooth where two eigenvalues cross,
 and an optimizer based on a single eigenpair can become ill-conditioned at
@@ -322,8 +341,8 @@ and mode completeness must be checked.
 
 For gradient-based optimization it is common to replace the $m$ individual
 inequalities by one smooth aggregate. Normalize the eigenvalues by a positive
-scale $\lambda_0$ (for example the initial critical eigenvalue or a design
-load scale) and define $g_i=-\lambda_i/\lambda_0$, so that stability is
+scale $\lambda_0$ (for example an initial eigenvalue of $S$ or a design load
+scale) and define $g_i=-\lambda_i/\lambda_0$, so that stability is
 $g_i\le0$ for all $i$ and $\max_i g_i$ is $-\lambda_1/\lambda_0$. The
 Kreisselmeier--Steinhauser (KS) aggregate [@KreisselmeierSteinhauser1979] is
 $$
@@ -414,16 +433,20 @@ eigenvalues.
 For buckling problems the matrix is $S=K+cK_\sigma$; if $S$ is indefinite
 one commonly applies a shift $\tilde S=S+\sigma I$ with $\sigma$ large
 enough that $\tilde S$ is positive definite, computes the lowest eigenvalues
-$\tilde\lambda_i$, and subtracts $\sigma$ to recover $\lambda_i$. In many
+$\tilde\lambda_i$, and subtracts $\sigma$ to recover $\lambda_i$; the
+shift is only a solver transformation and must be subtracted back, not added
+to the stability constraint/barrier. In many
 stiffness formulations $K$ is positive definite and can be used as a
 preconditioner (or approximated by diagonal/AMG preconditioning); applying
 $K^{-1}$ to a residual requires one linear solve or preconditioner
-application per block column. The block size is usually chosen slightly
-larger than the number of modes of interest (guard vectors) to handle
-clusters and to avoid locking onto a duplicate eigenvector; a robust
+application per block column. The subspace basis $V_k$ is orthonormalized (or a generalized Rayleigh--Ritz
+problem $V_k^{\mathsf T}SV_kC=V_k^{\mathsf T}V_kC\Theta$ is solved if it is
+not); the block size is usually chosen slightly larger than the number of
+modes of interest (guard vectors) to handle clusters and to avoid locking onto a duplicate eigenvector; a robust
 implementation uses orthonormalization with reorthogonalization, soft
-locking/deflation of converged vectors, and checks the residual norms
-$\|R_{k,i}\|_2/|\theta_{k,i}|$ to certify convergence. Duersch et al.
+locking/deflation of converged vectors, and checks matrix-scale residual norms such as
+$\|R_{k,i}\|_2/(\|S\|_2+|\theta_{k,i}|)$ to certify convergence (dividing
+only by $|\theta|$ is unstable when buckling eigenvalues are near zero). Duersch et al.
 [@Duersch2018] describe a robust implementation addressing loss of
 orthogonality, deflation, and convergence for clustered eigenvalues;
 Knyazev [@Knyazev2001] gives the original LOBPCG formulation and local
@@ -487,7 +510,7 @@ the block size/tolerance may be inadequate.
 
 The two approaches can be summarized as follows.
 
-| Aspect | Eigenvalue aggregation + LOBPCG | SDP barrier ($-\mu\log\det S\succeq0$) |
+| Aspect | Eigenvalue aggregation + LOBPCG | SDP barrier ($S(x)\succeq0$; barrier $-\mu\log\det S$) |
 |---|---|---|
 | Constraint form | $m$ scalar inequalities or one KS/$p$-norm aggregate on lowest eigenvalues | Matrix inequality $S(x)\succeq0$ |
 | Modes required | Lowest $m$ eigenpairs; guard vectors and residuals checked | All eigenvalues implicitly through $\det S$ (or trace-estimated log-determinant) |
@@ -536,7 +559,7 @@ options.
 For either route, check that the stability matrix is symmetric and
 consistently boundary-conditioned, that the eigenvalue problem is posed on
 the same free subspace as $K$, and that the computed eigenvalues are not
-spurious modes from the causes listed in the previous section. With
+spurious modes from the causes listed in the spurious-eigenmodes section below. With
 LOBPCG, check residual norms, orthogonality, the gap between included and
 omitted modes, and that the aggregate's smoothing bias is smaller than the
 design margin. With an SDP barrier, check that $S$ remains positive definite
@@ -633,7 +656,9 @@ eigenvalue-based constraint.
 *Conditions:* the optimizer removes a load path, creates a one-element hinge,
 cuts a support connection, leaves a floating solid island, or produces an
 isolated node. In a truss, a node connected only by near-zero-area bars or by
-bars with zero axial force is a mechanism. Domain masks and fixed white
+bars with near-zero area (or by insufficient noncollinear bar directions) is a
+mechanism; a bar with zero axial force has no geometric stiffness but keeps its
+axial elastic stiffness. Domain masks and fixed white
 regions can create the same situation if they cut a support path.
 
 *Fix:* check graph connectivity of the solid or above-threshold material and
@@ -735,7 +760,10 @@ mode.
 
 For a truss bar, the geometric stiffness is proportional to the axial force
 $N_e$ and acts in the transverse directions. If a bar has zero or near-zero
-area, or carries zero axial force, its elastic and geometric stiffness are
+area, its elastic stiffness is near zero (and, if unloaded, its geometric
+stiffness is zero); a bar with zero axial force still has full elastic axial
+stiffness but zero transverse geometric stiffness. Its elastic and geometric
+stiffness are
 both tiny or zero, and a node supported only by such bars has a near-zero
 stiffness. This is a physical mechanism of the discrete truss model, or a
 consequence of the density floor, but it is not a buckling instability of a
@@ -899,7 +927,8 @@ The buckling building blocks are:
   `apply_boundary_with_meandiag!(K, ch)` enforce the boundary conventions and
   have reverse rules.
 - `TopOptProblems.buckling(problem, ginfo, einfo, vars, penalty, xmin; u)`
-  assembles the elastic and geometric matrices directly.
+  assembles $K_\sigma$ from `vars`/`u` and returns the already-condensed
+  `ginfo.K`; the caller must assemble `ginfo.K` with the same design first.
 
 The SDP optimizer is `SDPBarrierAlg(sub_alg=IpoptAlg())` with
 `SDPBarrierOptions`. The model constraint is added with
@@ -910,8 +939,9 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 
 ## Implementation map in TopOpt.jl
 
-- `src/TopOptProblems/buckling.jl`: `element_kσ`, `get_Kσs`, `buckling`,
-  and the unfiltered/unpenalized geometric stiffness assembly.
+- `src/TopOptProblems/buckling.jl`: `element_kσ` (unpenalized element map),
+  `get_Kσs`/`buckling` (penalized density scaling and global assembly), and
+  the geometric-stiffness utilities; `buckling` returns existing `ginfo.K`.
 - `src/Functions/element_ksigma.jl`: `TrussElementKσFun`,
   `ContinuumElementKσFun`, and their reverse rules.
 - `src/Functions/apply_boundary.jl`: zero-diagonal and mean-diagonal boundary
@@ -919,8 +949,9 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 - `src/Functions/element_k.jl` and `assemble_K.jl`: differentiable element
   stiffness and global assembly used to form $K$ and $K_\sigma$.
 - `NonconvexSemidefinite` (external): `SDPBarrierAlg`,
-  `SDPBarrierOptions`, the log-det barrier, its PSD oracles/trace estimators,
-  and the semidefinite constraint interface.
+  `SDPBarrierOptions`, the dense log-det barrier, projection/chordal
+  utilities, and the semidefinite constraint interface (trace/oracle PSD
+  barriers belong to the external `NonconvexInteriorPoint` ecosystem).
 - `NonconvexInteriorPoint` (external companion package): `IPMAlg` with
   `BarrierSelection(sd_type=:logdet)` and matrix-free or trace-estimated
   PSD barrier oracles for large sparse stability matrices.
