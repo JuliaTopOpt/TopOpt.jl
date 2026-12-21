@@ -313,9 +313,229 @@ system; first-order algorithms rely on descent and globalization instead of
 explicitly checking curvature, and nonconvex optimization results can be KKT
 saddle points.
 
-### The dual problem
+### Duality in plain terms: relaxation, prices, and bounds
 
-The Lagrangian defines a lower bound on the optimal value. To keep the
+Duality starts with a simple question: if the **primal** problem (the
+optimization problem we actually want to solve) is hard because of its
+constraints, can we replace the constraints by a penalty or a price and solve
+an easier problem instead? The answer is yes, and the resulting problem is
+called the **dual**. The crucial point is that the dual does not approximate
+the primal answer from above or below arbitrarily: every feasible dual
+solution gives a provable lower bound on the optimal primal value, and under
+the right conditions the best lower bound equals the optimum.
+
+There are two complementary ways to read this.
+
+- **Resource-price view.** Think of each constraint as a scarce resource or a
+  requirement. Assign it a price $\lambda_i$; relaxing $g_i(x)\le0$ is allowed
+  if we pay (or receive) $\lambda_i g_i(x)$. The dual problem chooses the
+  prices that give the strongest possible lower bound. In economics these are
+  **shadow prices**; in structural and electrical networks the primal/dual
+  pairs can be seen as forces/displacements or currents/voltages
+  [@Freund2004MIT; @MIT15053Duality; @VanRoyMason]. In topology
+  optimization, write the volume constraint as $V(\rho)-V^\ast\le0$ with
+  multiplier $\lambda\ge0$. At an optimum, increasing the allowed volume
+  $V^\ast$ by one unit lowers the optimal compliance by approximately
+  $\lambda^\ast$: the multiplier is the shadow price of material volume. In
+  the same way, the multiplier of a stress or stability constraint measures
+  how much the optimal compliance improves per unit relaxation of that
+  constraint.
+- **Game / minimax view.** The primal player chooses a design $x$; the dual
+  player chooses multipliers $\lambda\ge0$ and $\mu$. The Lagrangian
+  $\mathcal L(x,\lambda,\mu)$ is the payoff. The primal minimizes, the dual
+  maximizes, and weak duality says that whichever player moves second has an
+  advantage:
+  $$
+  \max_{\lambda\ge0,\mu}\ \min_x\ \mathcal L(x,\lambda,\mu)
+  \;\le\;
+  \min_x\ \max_{\lambda\ge0,\mu}\ \mathcal L(x,\lambda,\mu).
+  $$
+  The right-hand side is the primal optimal value $f_0^\ast$ (or $+\infty$
+  if the primal is infeasible): for a fixed $x$, the inner maximum over
+  $\lambda\ge0,\mu$ equals $f_0(x)$ when all constraints are satisfied and
+  $+\infty$ when any constraint is violated. The left-hand side is the best
+  dual lower bound. This inequality holds for any function and is just the
+  minimax inequality; strong duality is the statement that it is an equality.
+  Geometrically, equality means there is a saddle point or a supporting
+  hyperplane separating the feasible objective values, which is why convexity
+  and a constraint qualification enter the theorem
+  [@Freund2004MIT; @Bertsekas2012MIT; @Rockafellar1970]. For a mixed-integer
+  problem with finitely many feasible designs, the dual value equals the
+  optimum of the convex relaxation that allows convex combinations of
+  feasible designs, so a positive duality gap measures the cost of
+  integrality relative to that relaxation; this is the bound used inside
+  branch-and-bound for discrete problems [@Freund2004MIT].
+
+The **relaxation view** makes the bound concrete. For $g_i(x)\le0$ and
+$\lambda_i\ge0$, a point that violates a constraint contributes a positive
+term $\lambda_i g_i(x)$ to $\mathcal L$, while a feasible point contributes a
+nonpositive term. Thus for every primal feasible $x$,
+
+$$
+\mathcal L(x,\lambda,\mu)
+=f_0(x)+\sum_i\lambda_i g_i(x)+\sum_j\mu_j h_j(x)
+\le f_0(x).
+$$
+
+Minimizing over all $x$ (including infeasible ones) can only lower the value,
+so $d(\lambda,\mu)=\inf_x\mathcal L(x,\lambda,\mu)\le f_0(x)$ for every
+feasible $x$. This is weak duality, and it holds even for nonconvex problems
+and even if the minimizer of $\mathcal L$ violates the constraints.
+
+#### A worked one-dimensional example
+
+Consider
+$$
+\min_{x\in\mathbb R}\ x^2
+\qquad\text{subject to}\qquad
+1-x\le0 \quad (x\ge1).
+$$
+The primal optimum is clearly $x^*=1$, with value $1$. Introduce a multiplier
+$\lambda\ge0$ for the constraint and form
+
+$$
+\mathcal L(x,\lambda)=x^2+\lambda(1-x).
+$$
+
+For fixed $\lambda$, minimizing the convex quadratic in $x$ gives
+$2x-\lambda=0$, so $x(\lambda)=\lambda/2$ and
+
+$$
+d(\lambda)
+=\mathcal L(\lambda/2,\lambda)
+=\frac{\lambda^2}{4}+\lambda-\frac{\lambda^2}{2}
+=\lambda-\frac{\lambda^2}{4}.
+$$
+
+This dual function is concave in $\lambda$. Maximizing over $\lambda\ge0$ gives
+$d'(\lambda)=1-\lambda/2=0$, hence $\lambda^*=2$, and
+$d(\lambda^*)=1$. At $\lambda^*=2$ the relaxed minimizer is
+$x(2)=1$, which is primal feasible; the dual value $1$ equals the primal value
+$1$, and there is no duality gap. The multiplier also has a **shadow-price**
+meaning: replacing the constraint by $1-x\le b$, the optimal value is
+$(1-b)^2$, so $\frac{d}{db}f_0^\ast(0)=-2=-\lambda^\ast$. Increasing $b$
+relaxes the constraint and lowers the minimum; the sensitivity is the
+negative of the multiplier because $b$ enters on the right-hand side of
+$1-x\le b$ with a minus sign in the Lagrangian. Complementary slackness
+holds: $\lambda^\ast g(x^\ast)=2\cdot0=0$.
+
+This example also shows a warning: the minimizer of $\mathcal L(x,\lambda)$
+for an arbitrary $\lambda$ need not be feasible. For $\lambda=1$,
+$x(1)=1/2$ violates $x\ge1$, yet $d(1)=3/4$ is still a valid lower bound on
+the optimal value $1$.
+
+#### Linear programming and shadow prices
+
+For a linear program in inequality form,
+
+$$
+\max_{x\ge0}\ c^{\mathsf T}x
+\quad\text{subject to}\quad
+Ax\le b,
+$$
+
+the same recipe gives the dual linear program
+
+$$
+\min_{y\ge0}\ b^{\mathsf T}y
+\quad\text{subject to}\quad
+A^{\mathsf T}y\ge c.
+$$
+
+Weak duality is a one-line chain: for any primal-feasible $x$ and
+dual-feasible $y$,
+
+$$
+c^{\mathsf T}x
+\le x^{\mathsf T}A^{\mathsf T}y
+=(Ax)^{\mathsf T}y
+\le b^{\mathsf T}y,
+$$
+
+because $x\ge0$, $A^{\mathsf T}y\ge c$, $Ax\le b$, and $y\ge0$
+[@BurkeDuality; @MIT15053Duality]. At an optimal pair every inequality in
+the chain is tight, which is complementary slackness:
+$y_i(b_i-a_i^{\mathsf T}x)=0$ and
+$x_j((A^{\mathsf T}y)_j-c_j)=0$. The dual variables are the shadow prices
+of the capacities $b_i$: $y_i$ is the marginal change in optimal profit per
+unit increase in $b_i$ [@VanRoyMason]. A linear program has the special
+property that if either the primal or the dual has a finite optimal value,
+then so does the other and the two values coincide; if one is unbounded, the
+other is infeasible [@BurkeDuality]. The dual of the dual returns the
+original primal [@BurkeDuality]. For mixed-integer linear programs such as
+the MILP subproblems in `TOBSAlg`, the LP relaxation supplies the lower bound
+used inside branch-and-bound, and a gap between the relaxed and integer
+optima does not violate weak duality.
+
+#### What duality means in topology optimization
+
+In a density-based compliance problem, write the primal as
+
+$$
+\min_{\rho}\ c(\rho)
+\qquad\text{s.t.}\qquad
+V(\rho)-V^\ast\le0,\qquad l\le\rho\le u.
+$$
+
+Relaxing only the volume constraint gives
+
+$$
+\mathcal L(\rho,\lambda)
+=c(\rho)+\lambda\bigl(V(\rho)-V^\ast\bigr),
+\qquad \lambda\ge0,
+$$
+
+and the dual function is the minimum of this penalized objective over the box
+bounds. Because $c(\rho)$ is nonconvex under SIMP penalization, the resulting
+lower bound need not be tight: its gap measures how much the nonconvexity and
+penalization cost relative to a convex relaxation; in the binary 0-1 limit it
+also reflects the integer design choice. Nevertheless, the dual has concrete
+uses:
+
+- **Shadow prices and sensitivity.** The optimal multiplier is the marginal
+  change in compliance per unit volume change; in an active volume constraint
+  it tells how much stiffness one extra unit of material is worth.
+- **Closed-form dual algorithms.** MMA replaces the true objective and
+  constraints by separable convex approximations; their dual has one variable
+  per inequality constraint and a closed-form inner primal solution
+  $x^\ast(\lambda)$ (see below). Solving the dual is cheap once the physics
+  gradient has been evaluated once.
+- **Linear programming relaxations.** The MILP solver behind `TOBSAlg` uses
+  LP duality to compute bounds and multipliers; branch-and-bound relies on
+  the dual lower bound to discard regions of the search tree that cannot
+  contain a better integer solution.
+- **Primal-dual algorithms.** Interior-point methods (Ipopt, `IPMAlg`) solve
+  primal and dual KKT conditions simultaneously with a barrier; augmented
+  Lagrangian methods perform an outer dual ascent on a shifted/smoothed
+  objective; an SDP barrier treats a matrix inequality $S(x)\succeq0$ with a
+  matrix dual multiplier.
+- **Certificates.** A feasible primal design and a feasible dual multiplier
+  with nearly equal objective values bound the remaining suboptimality even
+  when neither is exact.
+
+#### Primal versus dual at a glance
+
+| Aspect | Primal | Dual |
+|---|---|---|
+| Optimization | minimize $f_0(x)$ | maximize $d(\lambda,\mu)$ |
+| Variables | design variables $x$ | constraint multipliers $\lambda\ge0$, $\mu$ |
+| Constraints | original inequalities, equalities, bounds | multiplier sign/domain constraints (and possibly implicit dual constraints) |
+| Guarantee | feasible point gives an upper bound $f_0(x)$ | dual-feasible point gives a lower bound $d(\lambda,\mu)$ |
+| Strong duality | primal and dual values equal | same statement |
+| When tight | convex problem with a constraint qualification | strong duality / saddle point |
+| Typical algorithm | projected descent, SQP, level-set velocity | MMA dual solve, augmented Lagrangian dual update, primal-dual IPM |
+
+This is why the same word "dual" appears in several superficially different
+places in this book: the linear-programming dual and shadow prices, the
+Lagrange multipliers in KKT conditions, MMA's separable dual, and the
+primal-dual barrier in Ipopt are all instances of the same relaxation/game
+construction. The standard constructive recipe, multiplier signs, cone
+polarity, and optimality certificates are collected in the next subsection,
+and the formal weak-duality argument follows after it.
+
+### Formal weak duality and the dual function
+
+The price argument above can be made algebraic without any convexity assumption. The Lagrangian defines a lower bound on the optimal value. To keep the
 notation light, first consider only inequality constraints and box bounds;
 equality constraints enter through unrestricted multipliers and vanish at
 feasible points. For $\lambda\ge0$, define the **dual function**
@@ -352,16 +572,157 @@ $$
 The dual function is concave in $\lambda$ because it is the pointwise infimum
 of affine functions of $\lambda$, even when the primal problem is nonconvex.
 Weak duality always holds; strong duality (the maximum dual value equals
-$f_0^*$) holds for convex problems satisfying a constraint qualification such
-as Slater's condition. For nonconvex problems the duality gap
-$f_0^*-\max_{\lambda\ge0}d(\lambda)$ can be positive, but the dual still
+$f_0^\ast$) holds for convex problems satisfying a constraint qualification
+such as Slater's condition. For nonconvex problems the duality gap
+$f_0^\ast-\max_{\lambda\ge0}d(\lambda)$ can be positive, but the dual still
 gives a valid lower bound. The sign of a multiplier is tied to the direction
 of the constraint: for a $\le$ constraint the multiplier must be nonnegative
 so the Lagrangian stays a lower bound; for an equality the multiplier is
 unrestricted. The dual viewpoint underlies MMA's separable subproblems and
-augmented Lagrangian dual updates. For convex problems, strong duality is
-equivalent to the existence of KKT multipliers, which is another way to see
-the role of constraint qualification.
+augmented Lagrangian dual updates.
+
+A primal-dual pair $(x^\ast,\lambda^\ast,\mu^\ast)$ is a **saddle point** of
+the Lagrangian if $x^\ast$ minimizes it in $x$ and the multipliers maximize
+it at the same point:
+
+$$
+\mathcal L(x^\ast,\lambda,\mu)
+\le \mathcal L(x^\ast,\lambda^\ast,\mu^\ast)
+\le \mathcal L(x,\lambda^\ast,\mu^\ast)
+\qquad\forall x\in\mathcal X,\ \lambda\ge0,\ \mu\in\mathbb R.
+$$
+
+This is equivalent to four conditions holding together: $x^\ast$ minimizes
+$x\mapsto\mathcal L(x,\lambda^\ast,\mu^\ast)$ (so its value is the dual
+function at the multipliers), $x^\ast$ is primal feasible, complementary
+slackness holds, and the primal and dual values agree with no gap
+[@Freund2004MIT]. Under convexity and a constraint qualification, a KKT point
+is a saddle point and a global optimum. In a nonconvex problem a KKT point
+need not be a global minimum or even a saddle point with respect to all
+directions, so the explicit gap certificate
+$f_0(x)-d(\lambda,\mu)$ is more informative than stationarity alone.
+
+### A duality recipe, multiplier domains, and optimality certificates
+
+The survey appendix of @Khamis2023 summarizes duality in a useful,
+algorithm-oriented way. The general recipe is:
+
+1. Form the Lagrangian function by adding the relaxed constraints to the
+   objective with multipliers.
+2. Form the Lagrangian relaxation: minimize over the primal variables subject
+   only to the constraints retained in $\mathcal X$ (usually bounds).
+3. Define the Lagrangian dual function $d(\lambda,\mu)=\inf_{x\in\mathcal X}
+   \mathcal L(x,\lambda,\mu)$.
+4. Maximize $d$ over the dual feasible multiplier domain.
+5. Simplify the dual, often by evaluating the inner infimum in closed form;
+   this may produce additional implicit equality or inequality constraints on
+   the dual variables.
+
+The dual variable domain is chosen to guarantee that the Lagrangian term is
+nonpositive on every primal feasible point, so the relaxation is always a
+lower bound. The standard multiplier signs are:
+
+| Primal constraint | Multiplier domain | Condition ensuring lower bound |
+|---|---|---|
+| $g_i(x)\le0$ | $\lambda_i\ge0$ | $\lambda_i g_i(x)\le0$ |
+| $g_i(x)\ge0$ | $\lambda_i\le0$ (or use $-g_i\le0$ with $\lambda_i\ge0$) | $\lambda_i g_i(x)\le0$ |
+| $h_j(x)=0$ | $\mu_j\in\mathbb R$ | $\mu_j h_j(x)=0$ |
+| $x\in C$, $C$ a cone, relaxed | $\lambda\in C^\circ$ (polar cone) | $\langle\lambda,x\rangle\le0$ for all $x\in C$ |
+
+The last row is the conic analogue of the nonnegative multiplier sign: for a
+constraint $x\in C$ relaxed with a multiplier $\lambda$, the term
+$\langle\lambda,x\rangle$ is nonpositive on $C$ exactly when
+$\lambda\in C^\circ=-C^\ast$, where
+$C^\ast=\{y:\langle y,x\rangle\ge0\ \forall x\in C\}$ is the dual cone
+[@Rockafellar1970; @WikipediaDualCone2025]. Box bounds can either remain in
+$\mathcal X$ or be dualized with lower/upper multipliers $\nu_k,\omega_k\ge0$
+using the terms $\nu_k(l_k-x_k)$ and $\omega_k(x_k-u_k)$ in the Lagrangian
+above.
+
+#### Conic duality in standard form
+
+The sign convention is easiest to see by keeping the cone constraint in the
+domain and dualizing an affine equality. Consider the standard conic primal
+[@Freund2004MIT; @AndersonDaddio2016]
+
+$$
+\min_x\ c^{\mathsf T}x
+\quad\text{subject to}\quad
+Ax=b,\qquad x\in K,
+$$
+
+where $K$ is a closed convex cone. The multiplier $y$ of $Ax=b$ is
+unrestricted, and the Lagrangian is
+$\mathcal L(x,y)=c^{\mathsf T}x+y^{\mathsf T}(b-Ax)$ with $x\in K$. Its
+infimum over $K$ is finite only when $c-A^{\mathsf T}y\in K^\ast$, in which
+case the infimum is $b^{\mathsf T}y$: if $c-A^{\mathsf T}y\notin K^\ast$,
+some $x\in K$ has $(c-A^{\mathsf T}y)^{\mathsf T}x<0$, and scaling $x$ sends
+the infimum to $-\infty$. Hence the dual problem is
+
+$$
+\max_{y,s}\ b^{\mathsf T}y
+\quad\text{subject to}\quad
+A^{\mathsf T}y+s=c,\qquad s\in K^\ast.
+$$
+
+Weak duality follows from
+$c^{\mathsf T}x-b^{\mathsf T}y=s^{\mathsf T}x\ge0$ for primal- and
+dual-feasible points. For the nonnegative orthant and the PSD matrix cone
+(with the trace inner product), $K^\ast=K$, so these cones are self-dual; for
+a general cone $K$ the dual cone may be different, and the polar cone is
+$K^\circ=-K^\ast$ (the opposite sign convention)
+[@WikipediaDualCone2025; @Freund2004MIT].
+
+Strong duality for this conic pair requires a constraint qualification, in
+particular a Slater point (a feasible point strictly inside $K$, or in the
+relative interior of $K$ when equalities restrict the feasible set).
+Without one, even a self-dual cone can have a nonzero duality gap
+[@AndersonDaddio2016]. The same caveat applies to the semidefinite
+compliance and buckling formulations in this book: the conic dual provides a
+rigorous lower bound, but equality with the primal optimum requires strict
+feasibility or another regularity condition.
+
+The practical value of a dual solution is a **certificate**. If $x$ is any
+primal feasible point and $(\lambda,\mu)$ is dual feasible, then
+
+$$
+d(\lambda,\mu)\le f_0^*\le f_0(x),
+\qquad
+f_0(x)-f_0^*\le f_0(x)-d(\lambda,\mu).
+$$
+
+Thus the primal-dual gap $f_0(x)-d(\lambda,\mu)$ bounds how far any feasible
+candidate can be from the optimum. When strong duality holds, a zero gap
+certifies global optimality; when there is a duality gap, the bound is still
+valid but may be conservative. It is essential that $x$ be primal feasible
+for the upper bound and that $(\lambda,\mu)$ be dual feasible for the lower
+bound: the minimizer of the inner Lagrangian relaxation need not satisfy the
+relaxed constraints. In a barrier or augmented Lagrangian method the
+multipliers and primal iterates are updated simultaneously toward such a
+certificate; in a pure dual method one must separately verify or recover
+primal feasibility.
+
+The dual is sometimes preferable to the primal, but not universally. If the
+inner minimization has a closed-form solution and the primal can be recovered
+cheaply from the dual multipliers, solving the dual alone can be much cheaper
+than solving the primal. This is exactly the structure of MMA: its dual
+dimension is the number of inequality constraints, and the paired
+separable variables have a closed-form primal formula $x^*(\lambda)$. The
+cost flips when the number of constraints is large: thousands of local stress
+constraints produce thousands of dual variables, so aggregation, augmented
+Lagrangian group updates, or primal-dual methods become attractive. More
+generally, the dual variables scale with the number of relaxed constraints,
+not necessarily with the number of design variables. The survey's appendix
+illustrates the same principle on linear programs and entropy-regularized
+optimal transport: the entropy-regularized dual is an unconstrained smooth
+maximization over row/column potentials with a closed-form primal recovery
+(the Sinkhorn iteration), while the unregularized dual has local constraints
+per pair and variables scaling like the sum of the support sizes
+[@Khamis2023, Appendix C]. That optimal-transport example is not part of
+TopOpt.jl, but it is a useful reminder that "solve the dual and recover the
+primal" is an algorithmic choice that depends on closed-form inner solves,
+strong duality, and the relative dimensions of primal variables and
+constraints.
 
 ### Reformulations
 
@@ -2918,6 +3279,20 @@ and the engineering quality of the resulting design.
   interior-point methods, SQP/trust-region relations, and Knitro.
 - @Bergamaschi2004Gondzio: preconditioning indefinite systems in
   interior-point methods.
+- @Khamis2023, Appendix C: an accessible derivation of Lagrangian duality,
+  multiplier domains, linear-program and optimal-transport duals, and
+  primal-dual gap certificates.
+- @Farina2025MIT and @Freund2004MIT: MIT lecture notes on Lagrangian and
+  constrained-optimization duality, including certification, penalization,
+  weak/strong duality, saddle points, discrete-optimization convexification
+  and duality gaps, conic duality, and failure of strong duality.
+- @BurkeDuality, @MIT15053Duality, and @VanRoyMason: LP weak/strong duality,
+  complementary slackness, unboundedness/infeasibility pairing, shadow prices,
+  and graphical production-capacity interpretations.
+- @AndersonDaddio2016, @WikipediaDualCone2025, and @Bertsekas2012MIT: conic
+  primal-dual pairs, dual versus polar cone conventions, Slater's condition
+  and a counterexample to strong duality, and the min-common/max-crossing
+  geometric view.
 - @Tarek2021popular: an accessible synthesis of MMA, Ipopt, and augmented
   Lagrangian algorithms that this chapter improves upon.
 - @Tarek2021thesis: adaptive penalty continuation and multi-load
