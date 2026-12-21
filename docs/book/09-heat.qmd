@@ -23,8 +23,7 @@ $$
 
 The boundary conditions are:
 
-- prescribed temperature on a Dirichlet boundary $\Gamma_D$:
-  $T=T_D$;
+- prescribed temperature on a Dirichlet boundary $\Gamma_D$: $T=T_D$;
 - prescribed heat flux on a Neumann boundary $\Gamma_N$:
   $k\nabla T\cdot n=q_N$, where $n$ is the outward normal; a perfectly
   insulated boundary has $q_N=0$.
@@ -43,21 +42,9 @@ $$
 \qquad\text{for all }v .
 $$
 
-This has the same form as the elasticity weak form,
-
-$$
-a_k(T,v) = \ell_T(v),
-$$
-
-where the bilinear form uses the scalar conductivity instead of the
+This has the same form as the elasticity weak form, $a_k(T,v) = \ell_T(v)$, where the bilinear form uses the scalar conductivity instead of the
 fourth-order elasticity tensor, and the linear form collects volumetric heat
-sources and boundary heat fluxes. In the finite-element discretization,
-
-$$
-K(\rho)\,T = Q,
-$$
-
-where $K$ is the conductance matrix, $T$ is the nodal temperature vector, and
+sources and boundary heat fluxes. In the finite-element discretization, $K(\rho)\,T = Q$, where $K$ is the conductance matrix, $T$ is the nodal temperature vector, and
 $Q$ is the heat-load vector. The element conductance matrix is
 
 $$
@@ -74,7 +61,8 @@ TopOpt.jl implements heat conduction with the same `GenericFEASolver` as
 elasticity, using the `HeatTransfer` physics tag. Heat problems are
 `HeatTransferTopOptProblem` subtypes; the canonical concrete type is
 `HeatConductionProblem`, with `HeatTree` and `SideHeatFluxRectangle` as
-convenience constructors returning `HeatConductionProblem`. `FEASolver(DirectSolver, problem)` infers the
+convenience constructors returning `HeatConductionProblem` (these benchmark
+geometries are defined in the heat-sink section below). `FEASolver(DirectSolver, problem)` infers the
 `HeatTransfer` physics from the problem type and uses the same assembly and
 linear-solver backends as the structural solver.
 
@@ -82,13 +70,7 @@ linear-solver backends as the structural solver.
 
 The material conductivity is interpolated with the same penalty machinery as
 the elastic stiffness. In the default TopOpt.jl ordering, the penalty is
-applied first and the floor second, so
-
-$$
-k(\rho)=k_0\bigl(x_{\min}+(1-x_{\min})P(\rho)\bigr),
-$$
-
-where $k_0$ is the solid conductivity, $P$ is a penalty function such as
+applied first and the floor second, so $k(\rho)=k_0\bigl(x_{\min}+(1-x_{\min})P(\rho)\bigr)$, where $k_0$ is the solid conductivity, $P$ is a penalty function such as
 `PowerPenaltyFun(p)`, and $x_{\min}$ is the void floor. If the
 `PENALTY_BEFORE_INTERPOLATION` preference is switched, the floor is applied
 first and the penalty is applied to the floored density; the conductivity
@@ -123,31 +105,21 @@ Thermal topology optimization with SIMP-type conductivity is treated in
 @BendsoeSigmund2003 and @Iga2009. The heat conduction problem is often easier
 to optimize than elasticity because the scalar state and the absence of
 rotational modes simplify the physics, but it has its own issues with
-boundary-condition interpretation and design-dependent convection.
+boundary-condition interpretation and design-dependent convection (heat
+transfer through a boundary by fluid flow, modeled by a convective boundary
+condition and derived in the design-dependent heat transfer section below).
 
 ## Thermal compliance
 
 The natural objective is the **thermal compliance**, the thermal analogue of
 structural compliance. Let $T$ be the temperature field and $Q$ the heat-load
-vector on the free degrees of freedom. Define
-
-$$
-J_T(\rho,T) = Q^{\mathsf T}T .
-$$
-
-This is the work done by the heat source and boundary fluxes. It is positive
+vector on the free degrees of freedom. Define $J_T(\rho,T) = Q^{\mathsf T}T$. This is the work done by the heat source and boundary fluxes. It is positive
 for a positive-definite conductance matrix and positive heat injection; it
 decreases when material is added in a region that carries heat from the source
 to the sink, and it increases when that path is removed.
 
 When all Dirichlet temperatures are zero, the discrete equation is
-$K_{ff}T_f=Q_f$, and
-
-$$
-J_T = Q_f^{\mathsf T}T_f = T_f^{\mathsf T}K_{ff}T_f .
-$$
-
-The equality holds because $Q_f=K_{ff}T_f$ and $K$ is symmetric. The element
+$K_{ff}T_f=Q_f$, and $J_T = Q_f^{\mathsf T}T_f = T_f^{\mathsf T}K_{ff}T_f$. The equality holds because $Q_f=K_{ff}T_f$ and $K$ is symmetric. The element
 strain-energy analogue is $T_e^{\mathsf T}K_e^0T_e$, the sum of squared
 temperature gradients weighted by conductivity.
 
@@ -184,13 +156,7 @@ conductivity in a high-gradient thermal element reduces thermal compliance.
 
 For nonzero prescribed temperatures, the correct gradient is not obtained by
 substituting $T$ for the adjoint. TopOpt.jl solves the condensed adjoint
-system
-
-$$
-K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}},
-$$
-
-with the boundary-condition-applied/condensed matrix and the prescribed-temperature
+system $K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}}$, with the boundary-condition-applied/condensed matrix and the prescribed-temperature
 right-hand-side entries zeroed, and evaluates
 
 $$
@@ -274,10 +240,13 @@ This problem differs from the heat tree in two important ways:
    the boundary-temperature difference, as well as on the volume budget.
 
 The heat-sink tutorial visualizes the filtered design and inspects the
-temperature field directly from `solver.u`; the
+temperature field directly from `solver.u` (thermal solves store the
+temperature vector in the same solution field `u` used for displacements in
+structural solves); the
 [IO tutorial](../tutorials/io_workflows.html) demonstrates `TemperatureFun`
-and `save_mesh` with a temperature field. `cell_temperature` is an available
-helper but is not used by these tutorials. The final design should be
+and `save_mesh` with a temperature field; `cell_temperature` is an available
+helper but is not used by these tutorials (both helpers are defined in the
+API section below). The final design should be
 checked for conduction paths from every heat source to the sink, for correct
 boundary temperatures, and for a thermal compliance that is lower than the
 uniform-material baseline at the same volume fraction.
@@ -346,7 +315,7 @@ The TopOpt.jl heat-conduction API mirrors the structural API:
 ```julia
 problem = HeatConductionProblem(
     (60, 20), (1.0, 1.0), 1.0;
-    Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 100.0),
+    Tleft=100.0, Tright=0.0, heatflux=Dict("top" => 100.0),  # hot/cold boundary temperatures
 )
 solver = FEASolver(DirectSolver, problem; xmin=0.001)
 filter = DensityFilterFun(solver; rmin=2.0)
@@ -360,8 +329,8 @@ constr(x) = vol(filter(PseudoDensities(x))) - 0.5
 with the current design; its reverse rule provides an adjoint-based gradient
 with respect to the design. `cell_temperature(T, problem)` averages the nodal
 temperature over each cell for visualization. `save_mesh(filename, problem,
-topology, temperature)` writes a `.vtu` file with both the design and the
-nodal temperature field.
+topology, temperature)` writes a `.vtu` file (VTK unstructured-grid format)
+with both the design and the nodal temperature field.
 
 Useful checks for a thermal result include:
 
@@ -415,12 +384,26 @@ Useful checks for a thermal result include:
   topology optimization.
 - @Bathe1996 and @CookMalkusPlesha1989: finite-element heat conduction and
   weak-form background.
-- @dealIITutorials, step-26: a time-dependent heat-equation tutorial for
-  comparison with the steady-state conduction problem.
 - @Tarek2021thesis: finite-element and sensitivity background shared with the
   structural problem.
 
 ::: {.callout-tip}
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $T$, $v$ | temperature field and test function |
+| $k(\rho)$, $k_0$, $P(\rho)$, $x_{\min}$ | conductivity, solid conductivity, penalty function, and void floor |
+| $K(\rho)$, $Q$ | conductance matrix and heat-load vector |
+| $K_e^{\mathrm{thermal}}$, $K_e^0$ | element conductance matrix and solid reference conductance |
+| $J_T=Q^{\mathsf T}T$ | thermal compliance |
+| $q$, $q_N$ | volumetric heat source and boundary heat flux |
+| $\Gamma_D$, $\Gamma_N$, $\Gamma_c$, $T_D$ | Dirichlet, Neumann, and convective boundaries and prescribed temperature |
+| $h$, $T_\infty$ | heat-transfer coefficient and ambient temperature |
+| $\rho_e$, $g(\rho_e)$ | density and conductivity interpolation factor |
+| $K_{ff}$, $Q_f$, $T_f$ | free-free conductance block, free heat load, and free temperatures |
+| $\lambda$ | adjoint temperature vector in thermal sensitivity |
+
 ## Key points
 - Steady heat conduction $-\nabla\cdot(k\nabla T)=q$ has the same finite-element
   form as elasticity: $K(\rho)T=Q$ with a scalar temperature field and a

@@ -33,7 +33,7 @@ index is meaningless without the model that produced it. Record:
   schedule, multi-material interpolation and penalty, truss reference areas,
   level-set bandwidth or narrow-band width.
 - **Objective and constraints:** exact formulations, scaling factors,
-  relaxation parameters ($q$, $\varepsilon$, $\alpha$), aggregation
+  stress-relaxation parameters ($q$, $\varepsilon$), aggregation
   ($p$, $\gamma$, normalization), stress/buckling load factor, scenario
   matrix and estimator, probability distributions and target $\beta_t$.
 - **Optimizer:** algorithm and variant, starting design, options/stopping
@@ -53,14 +53,7 @@ changing one changes the number.
 ### 1. Near-binary design (or the intended diffuse interface)
 
 Measure grayness on the **physical field** that enters the stiffness and the
-volume constraint:
-
-$$
-\text{grayness}(\hat\rho)
-= \frac{1}{n}\#\{i : 0.1<\hat\rho_i<0.9\}.
-$$
-
-The thresholds $0.1$ and $0.9$ are conventions; report them. A high grayness
+volume constraint: $\text{grayness}(\hat\rho) = \frac{1}{n}\#\{i : 0.1<\hat\rho_i<0.9\}$. The thresholds $0.1$ and $0.9$ are conventions; report them. A high grayness
 can mean that the penalty is too small, the projection is too weak, the
 optimizer stopped before convergence, or the problem genuinely prefers a
 mixture (for example a multi-material mixture, a diffuse nodal level-set
@@ -86,7 +79,8 @@ not a converged design. Common causes are:
 
 - the filter radius is too small in physical units, or was not scaled with the
   element size;
-- a checkerboard or hourglass pattern is exploiting the FEM discretization;
+- a checkerboard or hourglass pattern is exploiting the finite-element
+  discretization;
 - the shape or topology is unresolved at the current mesh;
 - the optimizer is trapped in a mesh-dependent local minimum;
 - the filter/projection or level-set bandwidth is tied to element size without
@@ -162,9 +156,8 @@ is:
    condition.
 3. **Patch/manufactured-solution tests.** A linear displacement field should
    be reproduced by conforming elements; a manufactured smooth solution should
-   converge at the expected rate under mesh refinement
-   [@dealIITutorials, step-7]. A sudden lack of convergence points to a bug
-   in the element, assembly, or quadrature.
+   converge at the expected rate under mesh refinement. A sudden lack of
+   convergence points to a bug in the element, assembly, or quadrature.
 4. **Boundary conditions.** Confirm supports actually constrain the intended
    components, nonzero Dirichlet values are applied, loaded nodes are not
    constrained in the loaded direction unless intentional, and symmetry
@@ -227,8 +220,7 @@ is:
   load, distribute the load or exclude the singular neighborhood from the
   aggregate; compare refined meshes.
 - For ε-relaxation, check that every local relaxed constraint is satisfied and
-  report the maximum physical stress on thin members; the allowed stress is
-  $\sigma_{\lim}(1+\varepsilon/\rho_e)$.
+  report the maximum physical stress on thin members; the allowed stress is $\sigma_{\lim}(1+\varepsilon/\rho_e)$.
 
 ### Buckling (Chapter 10)
 
@@ -306,7 +298,8 @@ is:
   the area fraction is in `[0,1]`, cut cells shrink with refinement, and the
   reported volume/mass matches the contour.
 - For the **sharp boundary method**, check that the signed-distance field is
-  approximately a distance ($|\nabla\phi|\approx1$ away from the skeleton),
+  approximately a distance ($|\nabla\phi|\approx1$ away from the skeleton, the
+  medial axis or ridge of the distance field),
   that the normal velocity is smooth enough, that reinitialization did not
   move the zero contour unduly, and that the final boundary is not jagged at
   the grid scale. Check whether hole nucleation was enabled and whether the
@@ -426,14 +419,24 @@ constraint, include the relaxation/aggregation and the physical verification.
 - @DuysinxBendsoe1998, @Le2010, @Verbart2017, and @daSilvaBeckSigmund2019:
   stress relaxation, aggregation, and physical stress checks.
 - @Kocvara2002 and @Browne2013: stability constraints and truss buckling.
-- @dealIITutorials, step-5 and step-7, and @Arndt2021: mesh refinement,
-  manufactured solutions, and cost–accuracy verification.
 - @ValdebenitoSchueller2010 and @DerKiureghian2009: reliability verification
   and uncertainty interpretation.
 - @Jauregui2026 and @Jauregui2023: level-set software verification and
   reproducibility.
 
 ::: {.callout-tip}
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $\hat\rho$, $\rho_e$ | physical (filtered/projected) density and element density |
+| $n$, $i$ | number of elements and element index in grayness and verification sums |
+| $r_{\min}$, $\beta$ | filter radius and projection steepness |
+| $q$, $\varepsilon$, $p$, $\gamma$ | stress-relaxation parameters and aggregation parameters |
+| $V_f$ | volume fraction |
+| $K$, $u$, $f$, $c$ | stiffness matrix, displacement, load, and compliance |
+| $\beta_t$, $\beta_{\mathrm{rel}}$ | target and computed reliability indices |
+
 ## Key points
 - Report the complete model (mesh, material, loads, representation, filter,
   penalty, projection, constraints, optimizer, units) before comparing results.
@@ -449,7 +452,8 @@ constraint, include the relaxation/aggregation and the physical verification.
   mechanisms. Multi-material: check simplex sums and physical mass. Level sets:
   check contour/area fractions, signed distance, bandwidth, and initialization.
   Stochastic: compare exact/approximate estimates and verify reliability with
-  Monte Carlo. Binary: check integrality and MILP/B&B status.
+  Monte Carlo. Binary: check integrality and MILP/branch-and-bound (B&B)
+  status.
 - Inspect the optimization history and report cost, not only the final figure.
 - Use the reporting template so another reader can reproduce and audit the
   result.

@@ -14,21 +14,9 @@ A material distribution problem is naturally binary: each point $x$ of the
 design domain either contains solid material or is void. With a finite-element
 mesh of $n$ elements, the decision is a vector $x\in\{0,1\}^n$. The continuous
 relaxation replaces this with a density field $\rho_e\in[0,1]$. The element
-stiffness matrix is then written as
-
-$$
-K_e(\rho_e) = g(\rho_e)\,K_e^0,
-$$
-
-where $K_e^0$ is the solid element stiffness matrix at full material and
+stiffness matrix is then written as $K_e(\rho_e) = g(\rho_e)\,K_e^0$, where $K_e^0$ is the solid element stiffness matrix at full material and
 $g:[0,1]\to\mathbb R$ is the dimensionless interpolation function. The global
-stiffness is the sum
-
-$$
-K(\rho) = \sum_e g(\rho_e)\,K_e^0 .
-$$
-
-For the linear elasticity problem, $g(\rho)$ should satisfy several physical
+stiffness is the sum $K(\rho) = \sum_e g(\rho_e)\,K_e^0$. For the linear elasticity problem, $g(\rho)$ should satisfy several physical
 requirements:
 
 - $g(0)$ is small (or zero) so a void element carries almost no stiffness;
@@ -45,14 +33,7 @@ which is an artificial composite rather than a manufacturable solid-void
 design.
 
 The **SIMP** (Solid Isotropic Material with Penalization) law
-[@Bendsoe1989; @BendsoeSigmund1999] uses a power law, typically
-
-$$
-g(\rho) = x_{\min} + (1-x_{\min})\,\rho^{p},
-\qquad p>1 .
-$$
-
-Here $p$ is the **penalty exponent** (often 3 in 2D and 3D compliance
+[@Bendsoe1989; @BendsoeSigmund1999] uses a power law, typically $g(\rho) = x_{\min} + (1-x_{\min})\,\rho^{p}, \qquad p>1$. Here $p$ is the **penalty exponent** (often 3 in 2D and 3D compliance
 problems), $x_{\min}$ is a small **void floor** (often $10^{-3}$ when it is
 applied inside the stiffness interpolation), and the factor $1-x_{\min}$
 makes $g(1)=1$. `FEASolver` defaults are `xmin=1e-3` and `penalty=PowerPenaltyFun(1)`;
@@ -80,13 +61,7 @@ $$
 by default, where $P$ is an `AbstractPenalty` object such as
 `PowerPenaltyFun(3.0)`. The package preference
 `PENALTY_BEFORE_INTERPOLATION` controls this ordering. When it is `false`, the
-floor is applied first and the penalty is applied to the floored density:
-
-$$
-g(\rho_e) = P\bigl(x_{\min} + (1-x_{\min})\rho_e\bigr).
-$$
-
-The two orders give different stiffnesses for the same design and different
+floor is applied first and the penalty is applied to the floored density: $g(\rho_e) = P\bigl(x_{\min} + (1-x_{\min})\rho_e\bigr)$. The two orders give different stiffnesses for the same design and different
 derivatives. They agree at $\rho=1$ (for a penalty with $P(1)=1$); at
 $\rho=0$ they agree only when $P(x_{\min})=x_{\min}$. In particular, with
 the penalty first, the floor is a constant addition; with the floor first, the
@@ -167,7 +142,7 @@ $$
 P_{\mathrm{rat}}(x) = \frac{x}{1+p(1-x)},
 \qquad
 P'_{\mathrm{rat}}(x)
-  = \frac{1+p}{\bigl(1+p(1-x)\bigr)^2},
+= \frac{1+p}{\bigl(1+p(1-x)\bigr)^2},
 $$
 
 with second derivative
@@ -224,20 +199,9 @@ desired penalty type or pass a new `AbstractPenalty` object to
 ### Projected composite penalty: `ProjectedPenaltyFun`
 
 `ProjectedPenaltyFun(penalty, projection)` applies a projection and then a
-penalty:
-
-$$
-P_{\mathrm{proj}}(x) = P\bigl(\Pi(x)\bigr),
-$$
-
-where `penalty` is any `AbstractPenalty` and `projection` defaults to
-`HeavisideProjectionFun(10)`. The derivative is
-
-$$
-P'_{\mathrm{proj}}(x) = P'\bigl(\Pi(x)\bigr)\,\Pi'(x)
-$$
-
-by the chain rule. The projection is an additional nonlinearity, not a
+penalty: $P_{\mathrm{proj}}(x) = P\bigl(\Pi(x)\bigr)$, where `penalty` is any `AbstractPenalty` and `projection` defaults to
+`HeavisideProjectionFun(10)` (the one-sided Heaviside projection defined in
+[Filters and Projections](03-filters.qmd)). The derivative is $P'_{\mathrm{proj}}(x) = P'\bigl(\Pi(x)\bigr)\,\Pi'(x)$ by the chain rule. The projection is an additional nonlinearity, not a
 replacement for the penalty: a mild penalty plus a strong projection can make
 the design look binary on the plotted field while the physical stiffness still
 depends on the penalized value. Section
@@ -283,7 +247,8 @@ This distinction matters for verification. A level-set result should be
 checked for geometric consistency of the contour and area fractions and for
 convergence of the shape, while a density result is checked for binary-ness
 and mesh independence. Both use the same `ComplianceFun`, `VolumeFun`, and
-`StressPNormFun` on the physical `PseudoDensities` field.
+`StressPNormFun` (the p-norm aggregated stress response defined in
+[Stress Constraints](07-stress.qmd)) on the physical `PseudoDensities` field.
 
 ### Projections are not penalties
 
@@ -293,7 +258,9 @@ material efficiency and is usually $p>1$ with $P(0)=0$, $P(1)=1$. A
 values toward 0 or 1, with no direct interpretation as a stiffness factor.
 TopOpt.jl keeps `AbstractPenalty` and `AbstractProjection` as separate types.
 The projection can be applied to the filtered density before the penalty, as
-in `ProjectedDensityFilterFun`, or inside `ProjectedPenaltyFun`; the
+in `ProjectedDensityFilterFun` (the density filter followed by projection,
+described in [Filters and Projections](03-filters.qmd)), or inside
+`ProjectedPenaltyFun`; the
 composition order must be stated explicitly when a result is reported.
 
 ## The minimum density and the stiffness floor
@@ -322,20 +289,8 @@ these are **shadow degrees of freedom**. When $x_{\min}=0$, the rows and
 columns of the stiffness matrix for a shadow degree of freedom are zero, and
 the matrix has a zero eigenvalue with standard basis vector $e_i$. For a small
 positive $x_{\min}$ and the penalty-first interpolation, the diagonal entry
-at a shadow degree of freedom is approximately
-
-$$
-K_{ii} \approx x_{\min}\sum_e K_{e,ii},
-$$
-
-where the sum runs over the elements that touch the degree of freedom. Using
-the eigenexpansion of the inverse,
-
-$$
-u = K^{-1}f = \sum_j \frac{1}{\lambda_j}v_jv_j^{\mathsf T}f,
-$$
-
-the contribution of the nearly zero mode is
+at a shadow degree of freedom is approximately $K_{ii} \approx x_{\min}\sum_e K_{e,ii}$, where the sum runs over the elements that touch the degree of freedom. Using
+the eigenexpansion of the inverse, $u = K^{-1}f = \sum_j \frac{1}{\lambda_j}v_jv_j^{\mathsf T}f$, the contribution of the nearly zero mode is
 
 $$
 u \approx \frac{f_i}{x_{\min}\sum_e K_{e,ii}}e_i + \text{finite terms}.
@@ -376,13 +331,8 @@ on a mechanism, therefore produces a large compliance at small $x_{\min}$.
 ### A scale-aware choice of `xmin`
 
 The thesis argues that a suitable floor can be chosen relative to the largest
-eigenvalue $\lambda_{\max}$ of the solid ground-mesh stiffness matrix:
-
-$$
-x_{\min} = \frac{\epsilon}{\lambda_{\max}}.
-$$
-
-Since the diagonal sums and the quadratic forms $v_j^{\mathsf T}K_{\mathrm{void}}v_j$
+eigenvalue $\lambda_{\max}$ of the solid ground-mesh stiffness matrix (the
+stiffness matrix of the design with solid material everywhere on the mesh): $x_{\min} = \frac{\epsilon}{\lambda_{\max}}$. Since the diagonal sums and the quadratic forms $v_j^{\mathsf T}K_{\mathrm{void}}v_j$
 are bounded by $\lambda_{\max}$, this choice makes the compliance penalty of a
 shadow or rigid-body mode scale like $1/\epsilon$ independently of the
 absolute stiffness magnitude. The parameter $\epsilon$ has the same units as
@@ -413,13 +363,7 @@ use a safe/QR path; this is not package-level fail-fast behavior.
 
 A single optimization run with a large penalty is easy to trap in a poor
 local minimum. **Continuation SIMP** (CSIMP) solves a sequence of
-subproblems with gradually increasing penalty:
-
-$$
-p^{(0)} < p^{(1)} < \dots < p^{(K)},
-$$
-
-typically starting at $p=1$ (the convex, unpenalized problem), ending at
+subproblems with gradually increasing penalty: $p^{(0)} < p^{(1)} < \dots < p^{(K)}$, typically starting at $p=1$ (the convex, unpenalized problem), ending at
 $p=3$ or higher, and using the solution of one subproblem as the starting
 point for the next. The idea is that the $p=1$ problem gives a good global
 layout without the severe nonconvexity of the penalized problem; as $p$ grows,
@@ -618,8 +562,10 @@ interaction between penalty and projection continuation.
 - `src/Functions/element_k.jl`, `compute_element_energy.jl`,
   `interpolation.jl`, `stress_relaxation.jl`: element stiffness, compliance
   energy, multi-material interpolation, and stress relaxation (the relaxation
-  acts on physical density and is independent of the SIMP penalty state;
-  the floor enters only through computed stresses).
+  regularizes stress at low density and is derived in
+  [Stress Constraints](07-stress.qmd); it acts on physical density and is
+  independent of the SIMP penalty state; the floor enters only through
+  computed stresses).
 - `src/LevelSet/area_fractions.jl` and `representation.jl`: smooth nodal
   level-set area fractions composed with `LinearPenaltyFun` and the shared
   density functions (Chapter 6).
@@ -648,6 +594,22 @@ interaction between penalty and projection continuation.
   setup.
 
 ::: {.callout-tip}
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $x$, $\rho_e$ | scalar density argument in penalty formulas and element density in interpolation formulas |
+| $P(x)$, $g(\rho)$ | penalty function and dimensionless stiffness interpolation |
+| $P_{\mathrm{pow}}$, $P_{\mathrm{rat}}$, $P_{\mathrm{sinh}}$ | power, rational, and hyperbolic-sine penalties |
+| $P_{\mathrm{proj}}$, $\Pi(x)$ | projected composite penalty and projection map |
+| $p$ | penalty exponent (usually $p\ge1$) |
+| $x_{\min}$ | void floor (minimum density) |
+| $K_e(\rho_e)$, $K_e^0$ | density-scaled element stiffness and solid element stiffness |
+| $K(\rho)$ | assembled stiffness matrix |
+| $\Pi_{\beta,\eta}(x)$ | literature tanh projection with steepness $\beta$ and threshold $\eta$ |
+| $\beta$ | projection steepness used in continuation |
+| `PseudoDensities{I,P,F}` | type-tracked density array whose parameters record interpolation, penalization, and filtering state |
+
 ## Key points
 - Material interpolation maps density to stiffness; SIMP uses
   $g(\rho)=x_{\min}+(1-x_{\min})\rho^p$, with $p>1$ penalizing gray material.

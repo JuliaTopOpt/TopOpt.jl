@@ -5,7 +5,8 @@ title: "Examples in the Software"
 Each chapter of this book has executable tutorials that implement its concepts
 in code. The tutorials live in the
 [TopOpt.jl tutorial site](../tutorials/index.html) and are built as a Quarto
-project, so parameters can be changed and results re-rendered. This chapter
+project (Quarto is the literate-programming and document-rendering system used
+for the site), so parameters can be changed and results re-rendered. This chapter
 maps topics to tutorials, shows complete density-based and level-set scripts,
 and explains the shared visualization, I/O, and problem-definition workflows.
 
@@ -99,7 +100,7 @@ problem = ElasticityProblem(
     loads = [((40.0, 10.0), (0.0, -0.5))],
     planestress = true,
 )
-holes = [TopOpt.OpenLSTO.LevelSetHole(10, 5, 2.0),
+holes = [TopOpt.OpenLSTO.LevelSetHole(10, 5, 2.0),  # circle at (10, 5), radius 2
          TopOpt.OpenLSTO.LevelSetHole(25, 8, 2.0)]
 result = LS.compliance_minimization(
     problem; holes=holes, max_iterations=100,
@@ -234,19 +235,22 @@ cantilever and on 2D/3D trusses.
 ## Visualization and export
 
 `visualize(problem; static=true, topology=..., u=..., cell_colors=...)` is
-provided by the Makie extension in `ext/TopOptMakieExt/`. With
-`WGLMakie.activate!(; resize_to=:parent)` and `Bonito.Page(exportable=true,
-offline=true)`, the tutorials embed an interactive browser view in the static
-Quarto output. The plots show:
+provided by the Makie visualization extension in `ext/TopOptMakieExt/`. With
+`WGLMakie.activate!(; resize_to=:parent)` (WGLMakie is Makie's WebGL backend)
+and `Bonito.Page(exportable=true, offline=true)` (Bonito is the interactive
+browser-app package), the tutorials embed an interactive browser view in the
+static Quarto output. The plots show:
 
 - element topology/transparency for continuum or truss designs;
 - deformed shapes when `u` (displacement) is passed;
 - custom per-cell colors `cell_colors` (for example material Young's modulus,
   axial stress, or temperature);
-- load arrows from a `cloaddict` and support markers;
+- load arrows from a `cloaddict` (the problem's concentrated-load dictionary)
+  and support markers;
 - legends and camera controls for 2D/3D inspection.
 
-`save_mesh(name, problem, ...)` writes a single `.vtu` file for ParaView. For heat conduction, the four-argument form
+`save_mesh(name, problem, ...)` writes a single `.vtu` file for ParaView (a
+scientific visualization application). For heat conduction, the four-argument form
 `save_mesh(name, problem, topology, temperature)` stores the nodal temperature
 field alongside the design. The [IO tutorial](../tutorials/io_workflows.html) demonstrates the
 heat/temperature export workflow; the heat-sink tutorial visualizes the design
@@ -266,7 +270,8 @@ The tutorials share a common setup:
   figures.
 - Visualizations use `static=true` to return a self-contained Bonito app and
   call `display_app(app)` (defined in the tutorial setup as `display(app)`).
-- Tutorials use small enough meshes and iteration limits for CI; increase them
+- Tutorials use small enough meshes and iteration limits for continuous
+integration (CI); increase them
   for production runs and check convergence and mesh dependence.
 - Most content tutorials link back to the relevant theory chapter at the top
   (and the remaining utility tutorials are being given matching theory
@@ -291,8 +296,8 @@ quarto render --to html
 
 The package test suite is run with `Pkg.test()` or by test group; see the
 repository's CI configuration and contributing documentation for the current
-group list. Before committing code changes, run the package formatter
-(`JuliaFormatter`) and check formatting in the repository's standard way.
+group list. Before committing code changes, run the JuliaFormatter.jl package
+and check formatting in the repository's standard way.
 
 ## Further reading
 
@@ -302,11 +307,21 @@ group list. Before committing code changes, run the package formatter
   examples.
 - @Jauregui2026 and @Kambampati2020: large-scale level-set workflows and the
   OpenLSTO/ParaLeSTO comparison.
-- @dealIITutorials: complementary finite-element tutorial programs for
-  understanding the FEA and solver layers used by TopOpt.jl.
 - @Tarek2021thesis and @TarekRay2022: the stochastic and estimator examples.
 
 ::: {.callout-tip}
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $x$, $l$, $u$ | design vector and its lower and upper bounds |
+| $\rho$, $\tilde\rho$, $\hat\rho$ | physical density, filtered density, and projected density |
+| $r_{\min}$, $\beta$, $p$, $x_{\min}$ | filter radius, projection steepness, penalty exponent, and void floor |
+| $\alpha_e$, $\phi$, $b$ | area fraction, level-set field, and diffuse-interface bandwidth |
+| $K(\rho)$, $u$, $f$, $c$, $V$, $T$ | stiffness matrix, displacement or temperature, load, compliance, volume, and temperature field |
+| $V_n$ | normal boundary velocity in the boundary-evolution scripts |
+| `result` fields | `minimizer`, `minimum`, `converged`, `status`, and related solver result fields |
+
 ## Key points
 - The tutorials are organized by the theory chapters and are executable
   examples of the same solver, functions, filters, and optimizers.

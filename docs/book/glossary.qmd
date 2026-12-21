@@ -58,6 +58,9 @@ the chapter where the idea is developed.
 - **Compliance**: $c=f^{\mathsf T}u=u^{\mathsf T}Ku$, the work of the load and
   twice the strain energy; lower compliance means a stiffer structure
   (Chapter 3).
+- **Coherent risk measure**: a risk measure satisfying monotonicity,
+  translation invariance, positive homogeneity, and subadditivity; CVaR is one
+  example (Chapter 15).
 - **Conditional value at risk (CVaR)**: a coherent risk measure defined by an
   infimum over thresholds involving the expectation of excess loss above the
   threshold; used in risk-averse optimization (Chapter 15).
@@ -119,6 +122,8 @@ the chapter where the idea is developed.
   the mean point and computes the reliability index from the linearized
   moments; distinct from FORM, which linearizes at the most probable point
   (Chapter 15).
+- **SOSM**: second-order second-moment method; accounts for curvature of the
+  limit state in a moment-based reliability approximation (Chapter 15).
 - **Fully stressed design**: a design in which active members are at or near
   the stress limit; the goal of the stress-constrained truss tutorial
   (Chapter 13).
@@ -179,6 +184,9 @@ the chapter where the idea is developed.
 - **Level-set boundary evolution**: a shape-optimization method where a shape
   derivative produces a normal velocity, extended off the boundary and used in
   a Hamilton–Jacobi update with reinitialization (Chapter 6).
+- **OpenLSTO**: an open-source C++ level-set topology optimization code from
+  the M2DO project; `TopOpt.OpenLSTO` is its self-contained Julia translation
+  (Chapter 6).
 - **Limit state**: a function $G$ whose sign separates safe and failed states;
   for compliance RBTO, $G=C_{\mathrm{lim}}-C$ (Chapter 15).
 - **Linear solver**: an algorithm solving $Ku=f$; see direct solver, CG,
@@ -217,6 +225,9 @@ the chapter where the idea is developed.
 - **Minimum length scale**: the smallest feature size controlled by the filter
   radius, projection/morphology, or signed-distance thickness constraints
   (Chapters 5 and 6).
+- **Monte Carlo**: a method that estimates a probability or expectation by
+  averaging over random samples; used to verify FORM/SORM reliability estimates
+  (Chapter 15).
 - **MMA**: the method of moving asymptotes; a convex separable approximation
   method with moving asymptotes and a dual problem solved for the multipliers
   (Chapter 8). `MMA87` is the original 1987 variant; `MMA02`/`GCMMA` is the
@@ -246,6 +257,10 @@ the chapter where the idea is developed.
 - **Penalty**: a function $P(\rho)$ that makes intermediate densities
   stiffness-inefficient; TopOpt.jl provides power, rational, sinh, linear, and
   projected penalties (Chapter 4).
+- **ParaLeSTO**: a parallel level-set topology optimization code (Parallel
+  Level Set Topology Optimization) with a modular discrete-adjoint and
+  local-perturbation sensitivity formulation; source of the ParaLeSTO variant
+  in TopOpt.jl (Chapter 6).
 - **Perturbation / local perturbation mapping**: a level-set sensitivity mapping
   that maps exact element-density sensitivities to boundary points by locally
   perturbing the level-set field (ParaLeSTO variant) (Chapter 6).
@@ -361,8 +376,7 @@ the chapter where the idea is developed.
 - **Mesh convergence**: the property that a design and its objective do not
   change as the mesh is refined; tested with physical length scales and
   filters/bandwidths (Chapters 5, 6, and 16).
-- **VaR (value at risk)**: a quantile of a loss distribution,
-  $\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$;
+- **VaR (value at risk)**: a quantile of a loss distribution, $\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$;
   appears in chance constraints and is bounded above by the coherent risk
   measure CVaR, which is an alternative rather than a general approximation
   (Chapter 15).
@@ -375,8 +389,7 @@ the chapter where the idea is developed.
 - **Volume fraction**: the ratio of material volume to the total (or active)
   domain volume; normalized by the active domain when a mask is present
   (Chapter 3).
-- **von Mises stress**: equivalent stress
-  $\sigma_{\mathrm{vm}}^2=\tfrac12[(\sigma_{xx}-\sigma_{yy})^2+(\sigma_{yy}-\sigma_{zz})^2+(\sigma_{zz}-\sigma_{xx})^2]+3(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2)$,
+- **von Mises stress**: equivalent stress $\sigma_{\mathrm{vm}}^2=\tfrac12[(\sigma_{xx}-\sigma_{yy})^2+(\sigma_{yy}-\sigma_{zz})^2+(\sigma_{zz}-\sigma_{xx})^2]+3(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2)$,
   reducing to the quadratic form in plane stress; used for stress constraints
   (Chapter 9).
 - **Weak form**: integral form of the governing equations obtained by

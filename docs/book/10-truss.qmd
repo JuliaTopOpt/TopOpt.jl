@@ -41,19 +41,7 @@ cross-sectional area data.
 
 ### Geometry and local axes
 
-For member $e$ with endpoint coordinates $x_1$ and $x_2$, the length is
-
-$$
-L_e = \lVert x_2-x_1\rVert,
-$$
-
-and the axial unit vector is
-
-$$
-r_e = \frac{x_2-x_1}{L_e}.
-$$
-
-In 2D or 3D, choose remaining orthonormal directions $\delta_{e,k}$
+For member $e$ with endpoint coordinates $x_1$ and $x_2$, the length is $L_e = \lVert x_2-x_1\rVert$, and the axial unit vector is $r_e = \frac{x_2-x_1}{L_e}$. In 2D or 3D, choose remaining orthonormal directions $\delta_{e,k}$
 orthogonal to $r_e$ to form a local coordinate frame. TopOpt.jl's
 `compute_local_axes(end_vert_u, end_vert_v)` returns the $d\times d$ matrix
 $R_e$ whose columns are the local axes expressed in the global system. The
@@ -105,11 +93,7 @@ With a design scale $\rho_e$ applied to the member area or stiffness,
 $K_e(\rho_e)=g(\rho_e)K_e^0$; for the linear penalty typically used in truss
 experiments $g(\rho_e)=\rho_e$ (up to the chosen floor/order). The interpolation
 machinery is the same as in [From Density to Stiffness](02-material.qmd), and
-the equilibrium equation is
-
-$$
-\left(\sum_e g(\rho_e)K_e^0\right)u = f .
-$$
+the equilibrium equation is $\left(\sum_e g(\rho_e)K_e^0\right)u = f$.
 
 Because $K_e^0$ has rank one, a single bar resists only relative axial
 displacement between its nodes; the transverse displacement components at a
@@ -178,15 +162,7 @@ constraints produces inconsistent sensitivities.
 Take two parallel bars of length $L=1$ and Young's modulus $E=1$, with unit
 reference area $A^0=1$, that share a node carrying a load $F=1$. Each bar is a
 spring of stiffness $k_e=E A^0\rho_e/L$. The two springs act in parallel, so
-equilibrium gives
-
-$$
-(k_1+k_2)u=F,
-\qquad
-c=Fu=\frac{F^2}{k_1+k_2}.
-$$
-
-This worked example uses the idealized unfloored linear spring
+equilibrium gives $(k_1+k_2)u=F, \qquad c=Fu=\frac{F^2}{k_1+k_2}$. This worked example uses the idealized unfloored linear spring
 $k_e=EA^0\rho_e/L$, without the density floor or SIMP penalty of the
 finite-element solver. At $\rho_1=\rho_2=0.5$ the stiffnesses are
 $k_1=k_2=0.5$, so $c=1$ and the volume is $1$. The sensitivity with respect
@@ -278,7 +254,8 @@ $$
 with $\rho_e$ the bar-area design variable (without a floor) and continuation
 on $\varepsilon\to0$. At $\rho_e=0$ the constraint is $-\varepsilon\le0$ and
 the bar can be removed. The [truss stress tutorial](../tutorials/truss_stress.html)
-solves the classic 10-bar benchmark:
+solves the classic 10-bar benchmark (a standard ten-bar truss ground
+structure from the structural-optimization literature [@HaftkaGurdal1992]):
 
 - **Compliance-only:** minimize compliance subject to a 50% volume fraction.
 - **Fully stressed (stress-constrained):** minimize volume subject to the
@@ -332,7 +309,8 @@ Truss buckling has characteristic failure modes:
   inherits zero or near-zero elastic stiffness. The spurious-mode section in
   [Buckling Constraints](08-buckling.qmd) explains how to distinguish these
   from true instability, including the correct orientation of the generalized
-  eigenproblem and the effect of a zero preload.
+  eigenproblem and the effect of a zero preload (no initial axial load, so
+$K_\sigma=0$).
 - **Spurious modes from the density floor and tension-only states.** Uniform
   tension gives a positive-definite stability matrix; a zero-load state has
   $K_\sigma=0$ and no buckling; a low-density disconnected member has a
@@ -387,8 +365,9 @@ Optional metadata fields such as `unit`, `model_type`, `generate_time`,
 `TO_model_type`, and `model_name` are ignored by the structural solve but are
 useful for provenance. The [truss problem-types tutorial](../tutorials/problems_truss.html)
 gives a minimal JSON example and a programmatic alternative using
-`Dict`/`SVector` data. The `load_truss_geo` parser handles the legacy `.geo`
-format mentioned in the tutorial. For programmatic definition:
+`Dict`/`SVector` data (`SVector` is the immutable static vector type from
+StaticArrays.jl). The `load_truss_geo` parser handles the legacy `.geo`
+geometry file format mentioned in the tutorial. For programmatic definition:
 
 ```julia
 node_points = Dict(
@@ -501,6 +480,21 @@ plus a few graph-specific checks:
   continuum formulations.
 
 ::: {.callout-tip}
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $x_1$, $x_2$, $L_e$, $r_e$ | member endpoint coordinates, length, and axial unit vector |
+| $d$, $R_e$, $R_e^{\mathrm{block}}$ | spatial dimension, local-axis rotation matrix, and block rotation matrix |
+| $A_e^0$, $A_e$, $\rho_e$ | reference area, current area, and design scale |
+| $E_e$, $\nu_e$ | member modulus and Poisson ratio metadata |
+| $\gamma_e$, $\delta_{e,k}$, $u_e$ | axial projection vector, transverse projection vectors, and element displacement |
+| $K_e^0$, $K_e(\rho_e)$, $K$ | reference element stiffness, scaled element stiffness, and global stiffness |
+| $\Delta_e$, $\varepsilon_e$, $\sigma_e$, $N_e$ | axial extension, strain, stress, and axial force |
+| $V(\rho)$, $V_f(\rho)$ | total member volume and volume fraction |
+| $K_{\sigma,e}$, $K_\sigma$ | element and global geometric stiffness matrices |
+| $\sigma_{\lim}$, $\varepsilon$ | stress limit and ε-relaxation parameter |
+
 ## Key points
 - A truss ground structure is a graph of nodes and candidate bars; member
   variables scale cross-sectional areas (or binary presence).
@@ -512,8 +506,7 @@ plus a few graph-specific checks:
 - Axial stress is $\sigma=E\varepsilon$ and is computed from displacement or
   force/area consistently. For trusses, ε-relaxation removes the stress
   singularity as a bar area goes to zero.
-- Buckling uses the transverse geometric stiffness
-  $\rho_e(EA^0/L^2)(\gamma^{\mathsf T}u_e)\sum_k\delta_k\delta_k^{\mathsf T}$;
+- Buckling uses the transverse geometric stiffness $\rho_e(EA^0/L^2)(\gamma^{\mathsf T}u_e)\sum_k\delta_k\delta_k^{\mathsf T}$;
   mechanisms, zero-force bars, and wrong eigenproblem orientation must not be
   confused with true buckling.
 - Continuous-area optimization, mixed-integer branch-and-bound, BESO/GESO, and

@@ -12,11 +12,14 @@ independent reasons:
    constraint per element (or per quadrature point) rather than one global
    constraint.
 2. **Singularity.** The microscopic stress of a void element can remain finite
-   as its density vanishes, producing *singular optima* that gradient-based
+   as its density vanishes, producing *singular optima*---degenerate optima
+   separated from the feasible interior (explained below)---that gradient-based
    optimizers cannot reach.
 
 This chapter develops the stress measures, the relaxation and aggregation
-methods that make stress-constrained optimization tractable, the adjoint
+methods that make stress-constrained optimization tractable (stress relaxation
+regularizes stress at low density; aggregation combines many local constraints
+into a few smooth measures; both are defined below), the adjoint
 sensitivity of the aggregated stress, and the diagnostics needed to verify a
 stress-constrained result. The history and comparison of methods is treated in
 @DuysinxBendsoe1998, @Le2010, @Verbart2017, and the thesis of @Verbart2015.
@@ -32,11 +35,11 @@ $$
 
 where $\lambda$ and $\mu$ are the Lamé constants and
 $\varepsilon(u)=\tfrac12(\nabla u+\nabla u^{\mathsf T})$. In Voigt notation,
-the six independent components in 3D are
-$(\sigma_{xx},\sigma_{yy},\sigma_{zz},\sigma_{xy},\sigma_{yz},\sigma_{zx})$.
+the six independent components in 3D are $(\sigma_{xx},\sigma_{yy},\sigma_{zz},\sigma_{xy},\sigma_{yz},\sigma_{zx})$.
 In 2D plane stress, $\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$; in plane strain,
 $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ is nonzero and
-contributes to the von Mises measure.
+contributes to the von Mises measure (the scalar equivalent stress defined
+next).
 
 The **von Mises equivalent stress** is
 
@@ -84,13 +87,7 @@ reverse rule is a matrix-vector product, not a new finite-element solve.
 tests and AD compositions.
 
 The physical stress of a porous or SIMP element is the **microscopic**
-stress, evaluated with the solid constitutive tensor:
-
-$$
-\sigma_e = C_0:\varepsilon(u)|_{D_e}.
-$$
-
-It does not contain a factor of $\rho_e^p$: the stiffness matrix of an
+stress, evaluated with the solid constitutive tensor: $\sigma_e = C_0:\varepsilon(u)|_{D_e}$. It does not contain a factor of $\rho_e^p$: the stiffness matrix of an
 intermediate-density element is reduced by the interpolation, but the strain
 field it experiences is a local strain, and the microscopic stress in the
 solid phase is obtained by applying the solid law to that strain. The
@@ -139,15 +136,9 @@ discussed after the basic relaxation formulas.
 
 ### qp-relaxation: relaxed stress
 
-The **qp-approach** of @Bruggi2008, used by @Le2010 and in TopOpt.jl, constrains
-the relaxed stress
-
-$$
-\tilde\sigma_e = \rho_e^q\,\sigma_{\mathrm{vm},e},
-\qquad q>0 .
-$$
-
-The relaxation acts on the **physical density** (the floored filtered density)
+The **qp-approach** of @Bruggi2008 (the label refers to its stress-relaxation
+exponent $q$ and the aggregation exponent $p$ used with it), used by @Le2010
+and in TopOpt.jl, constrains the relaxed stress $\tilde\sigma_e = \rho_e^q\,\sigma_{\mathrm{vm},e}, \qquad q>0$. The relaxation acts on the **physical density** (the floored filtered density)
 rather than on the penalized stiffness density, so it is independent of the
 SIMP exponent $p$ used for stiffness. The common choice is $q=0.5$ with
 $p=3$; the stress exponent $q$ is smaller than the stiffness exponent $p$, so
@@ -157,13 +148,7 @@ low-density element automatically satisfies a bounded relaxed stress limit;
 the singular feasible subspace becomes accessible.
 
 The price is that the relaxed stress is not the physical stress. In an
-intermediate element,
-
-$$
-\sigma_{\mathrm{vm},e} = \rho_e^{-q}\,\tilde\sigma_e ,
-$$
-
-so the physical stress is larger than the relaxed measure by
+intermediate element, $\sigma_{\mathrm{vm},e} = \rho_e^{-q}\,\tilde\sigma_e$, so the physical stress is larger than the relaxed measure by
 $\rho_e^{-q}$. In particular, a gray boundary-layer element can have a
 relaxed stress below the limit while its microscopic stress exceeds the limit.
 The qp-relaxation is therefore a mathematical device for reaching a good
@@ -200,12 +185,7 @@ $\varepsilon\to0$, the original constraint $\sigma_e\le\sigma_{\lim}$ is
 recovered on the material domain.
 
 The relaxed constraint allows a thin member with density $\rho_e$ to carry a
-stress up to
-
-$$
-\sigma_e \le \sigma_{\lim}\left(1+\frac{\varepsilon}{\rho_e}\right),
-$$
-
+stress up to $\sigma_e \le \sigma_{\lim}\left(1+\frac{\varepsilon}{\rho_e}\right)$,
 so as with qp-relaxation the final physical stress must be checked and the
 relaxation driven small. A continuation on $\varepsilon$ is common. It is not
 guaranteed to converge to the true optimum: @StolpeSvanberg2001b showed that
@@ -219,8 +199,9 @@ drives $\varepsilon$ through $0.25\to0.05\to0.02\to0.01$ with
 
 `epsilon_relaxed(σv, ρ, σlim, ε)` in TopOpt.jl evaluates this constraint
 elementwise. Its returned values are signed, so if they are aggregated they
-must be aggregated with a signed-safe smooth maximum such as KS, not a
-p-norm of absolute values. The [local stress tutorial](../tutorials/local_stress.html)
+must be aggregated with a signed-safe smooth maximum such as KS
+(Kreisselmeier–Steinhauser, an upper-bound smooth maximum defined in the
+aggregation section below), not a p-norm of absolute values. The [local stress tutorial](../tutorials/local_stress.html)
 and the ε-relaxation approach in the
 [global stress tutorial](../tutorials/global_stress.html) show both usages.
 
@@ -230,7 +211,8 @@ The thesis of @Verbart2015 and the paper @Verbart2017 make two conceptual
 points that are useful even when using the simpler qp or ε relaxation:
 
 - **Aggregation can also relax.** A lower-bound aggregation such as the
-  p-mean or a lower-bound KS function is bounded above by the true maximum.
+  p-mean or a lower-bound KS function (both defined in the aggregation section
+  below) is bounded above by the true maximum.
   Constraining a normalized lower bound perturbs the feasible set in a way
   that can make singular optima accessible, while the normalization factor
   controls how far the aggregate lies from the true maximum. The "unified
@@ -307,14 +289,7 @@ or a few smooth aggregates. The two standard aggregates are the p-norm/p-mean
 and the Kreisselmeier–Steinhauser (KS) function.
 
 Let $s_e\ge0$ be a stress magnitude (for example the relaxed von Mises
-stress). The $\ell_p$ norm is
-
-$$
-\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p},
-\qquad p>0 ,
-$$
-
-and the **p-mean** is
+stress). The $\ell_p$ norm is $\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p}, \qquad p>0$, and the **p-mean** is
 
 $$
 s_{\mathrm{PN}}
@@ -394,8 +369,7 @@ $$
 \le \max_e\frac{\tilde\sigma_e}{\sigma_{\lim}} .
 $$
 
-Multiplying it by an adaptive factor
-$c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L$,
+Multiplying it by an adaptive factor $c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L$,
 updated between chunks, turns the lower bound into a much tighter constraint
 $c_{\mathrm{KS}}\Psi_{\mathrm{KS}}^L\le1$ than the conservative upper-bound
 KS. This is the normalized lower-bound KS approach in the
@@ -441,7 +415,8 @@ objective used by `StressPNormFun`. The general adjoint formula is in
 Let $s_e(u)\ge0$ be the element von Mises stress, evaluated from the element
 strain or from the element-average stress map `StressTensorFun` in the
 implementation. `StressPNormFun` uses the input density values directly for
-the active-set comparison and weight (default `area_threshold=0.0`), whereas
+the active-set comparison (the density cutoff defining active stress
+elements) and weight (default `area_threshold=0.0`), whereas
 `von_mises_stress_function(stress_exponent=q)` applies the floored physical
 density relaxation. For an exponent $p>0$, a weight exponent $q\ge0$, and an
 active set $\mathcal A_\sigma=\{e:\rho_e>\rho_{\mathrm{thr}}\}$ set by
@@ -528,13 +503,7 @@ $$
 
 ### Adjoint and total sensitivity
 
-Let the stress adjoint $\lambda_\sigma$ solve
-
-$$
-K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}.
-$$
-
-Using the equilibrium derivative
+Let the stress adjoint $\lambda_\sigma$ solve $K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}$. Using the equilibrium derivative
 $\partial u/\partial\rho_e=-K^{-1}(\partial K/\partial\rho_e)u$ and the
 symmetry of $K$,
 
@@ -546,13 +515,7 @@ $$
 $$
 
 For the element stiffness $K(\rho)=\sum_e g(\rho_e)K_e^0$ with
-$\partial K/\partial\rho_e=g'(\rho_e)K_e^0$, the second term is
-
-$$
--g'(\rho_e)\,\lambda_{\sigma,e}^{\mathsf T}K_e^0u_e .
-$$
-
-The boxed formula is therefore
+$\partial K/\partial\rho_e=g'(\rho_e)K_e^0$, the second term is $-g'(\rho_e)\,\lambda_{\sigma,e}^{\mathsf T}K_e^0u_e$. The boxed formula is therefore
 
 $$
 \boxed{
@@ -588,13 +551,7 @@ as element averages; the distinction is documented in
 
 ### Truss stress
 
-For a truss member $e$ of cross-sectional area $A_e$, the axial stress is
-
-$$
-\sigma_e = -\frac{1}{A_e}(R_eK_e^0u_e)_1 ,
-$$
-
-where $R_e$ is the axial projection row of the local-to-global transformation
+For a truss member $e$ of cross-sectional area $A_e$, the axial stress is $\sigma_e = -\frac{1}{A_e}(R_eK_e^0u_e)_1$, where $R_e$ is the axial projection row of the local-to-global transformation
 and $K_e^0$ is the unpenalized axial element stiffness. Compressive stress is
 negative and tensile stress is positive. The microscopic stress depends on the
 design through the global stiffness and the displacement, not through a direct
@@ -602,8 +559,9 @@ density factor; `TrussStressFun` therefore supplies the adjoint rule for the
 displacement dependence and `epsilon_relaxed(abs.(σ), x, σlim, ε)` is used for
 the ε-relaxed local stress constraint in the
 [truss stress tutorial](../tutorials/truss_stress.html). The tutorial shows
-that the stress-constrained fully stressed design is lighter than the
-compliance-only design and has active members near the stress limit, while a
+that the stress-constrained fully stressed design (active members at or near
+the stress limit) is lighter than the compliance-only design and has active
+members near the stress limit, while a
 thin member can still exceed the nominal limit by the ε-relaxation slack.
 
 ## Stress limits, load singularities, and calibration
@@ -723,6 +681,23 @@ workflows.
   solution of block constraints.
 
 ::: {.callout-tip}
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $\sigma$, $\varepsilon(u)$, $C_0$ | stress tensor, strain tensor, and solid elasticity tensor |
+| $\sigma_{\mathrm{vm}}$ | von Mises equivalent stress |
+| $\sigma_{\lim}$ | allowable stress limit |
+| $\tilde\sigma_e$, $q$ | relaxed element stress and qp-relaxation exponent |
+| $\varepsilon$ | scalar ε-relaxation parameter (distinct from the strain tensor $\varepsilon(\cdot)$) |
+| $g_e$, $\rho_e$, $x_{\min}$ | local stress constraint, design density, and void floor |
+| $s_e$, $S$ | element stress magnitude and p-norm stress sum |
+| $p$, $\mathcal A_\sigma$, $\rho_{\mathrm{thr}}$ | p-norm exponent, active stress set, and density threshold |
+| $\Psi_{\mathrm{PN}}$, $c$ | normalized p-mean and adaptive normalization factor |
+| $\mathrm{KS}_\gamma$, $\gamma$, $\Psi_{\mathrm{KS}}^L$, $c_{\mathrm{KS}}$ | KS aggregate, smoothing parameter, lower-bound KS, and its normalization |
+| $u$, $\lambda_\sigma$ | displacement and stress-adjoint vector |
+| $R_e$, $A_e$, $K_e^0$, $\sigma_e$ | truss axial projection, area, reference stiffness, and axial stress |
+
 ## Key points
 - The microscopic stress $\sigma=C_0:\varepsilon$ of a void element can stay
   finite, producing singular optima; stress-constrained optimization needs a

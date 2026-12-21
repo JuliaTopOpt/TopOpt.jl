@@ -9,7 +9,8 @@ This chapter explains the TOBS method of Sivapuram and Picelli (2018), which
 the NonconvexTOBS.jl package implements as `TOBSAlg` and generalizes as
 `GTOBSAlg`. The method replaces the nonlinear binary problem by a sequence of
 binary linear programs, each solved by a mixed-integer linear programming
-(MILP) solver.
+(MILP) solver (a linear program with binary or integer variables, solved by
+branch-and-bound).
 
 ## The binary problem
 
@@ -29,7 +30,8 @@ iterate it replaces the objective and inequality constraints by first-order
 Taylor models around the current binary design and solves the resulting binary
 linear program. The feasible set of that linear program is a local
 approximation; the quality of the next design depends on the move limits, the
-target relaxation, and the accuracy of the first-order model.
+target relaxation (the rule for choosing the linearized constraint right-hand
+side, defined below), and the accuracy of the first-order model.
 
 The binary variable is not relaxed during the optimization. The continuous
 FEA can still use a penalty on intermediate densities if the objective or a
@@ -42,13 +44,7 @@ geometry while the outer variables remain 0/1.
 ## One linearized step
 
 At the current design $x^k$, define the step $\Delta x = x - x^k$. Because
-$x^k$ is binary, each component satisfies
-
-$$
-\Delta x_e \in \{-x_e^k,\ 1-x_e^k\},
-$$
-
-meaning that element $e$ can stay unchanged, be removed (if it was solid), or
+$x^k$ is binary, each component satisfies $\Delta x_e \in \{-x_e^k,\ 1-x_e^k\}$, meaning that element $e$ can stay unchanged, be removed (if it was solid), or
 be added (if it was void). The objective and constraint are linearized:
 
 $$
@@ -80,15 +76,10 @@ TOBS does not require a different sensitivity formula.
 ### Linearizing with a filter
 
 If the objective is $f(x)=J(Px)$ where $P$ is a linear density filter, the
-gradient with respect to the binary design is
-
-$$
-\nabla_x f(x^k) = P^{\mathsf T}\nabla_\rho J(Px^k).
-$$
-
-The same chain rule applies to a constraint. The tutorial's objective
+gradient with respect to the binary design is $\nabla_x f(x^k) = P^{\mathsf T}\nabla_\rho J(Px^k)$. The same chain rule applies to a constraint. The tutorial's objective
 `comp(cheqfilter(PseudoDensities(x)))` and constraint
-`sum(cheqfilter(PseudoDensities(x))) / length(x)` use this composition. The
+`sum(cheqfilter(PseudoDensities(x))) / length(x)` use this composition, where
+`cheqfilter` is the tutorial's filter object (a `DensityFilterFun` instance). The
 filter is continuous and linear; the fact that $x$ is binary does not change
 the chain rule, but it does mean that the filtered field can take gray values
 even though the outer design is binary.
@@ -99,8 +90,7 @@ The linearized constraint could be infeasible or could ask for an enormous
 jump if the target were set carelessly. TOBS sets a *target* $\Delta g$ for
 the constraint value. Let $g=g_i(x^k)$ be the current value of the constraint
 function and $\bar g=\bar g_i$ its bound, so feasibility is $g\le\bar g$.
-Sivapuram and Picelli's Eq. (4) uses two parameters
-$\varepsilon_1,\varepsilon_2>0$:
+Sivapuram and Picelli's Eq. (4) uses two parameters $\varepsilon_1,\varepsilon_2>0$:
 
 $$
 \Delta g =
@@ -234,8 +224,9 @@ matters.
   replacing `constrRelax`. The bounds $\bar g_i$ are read from the model's
   right-hand sides.
 - `timeLimit` is the time limit in seconds for each MILP solve (default 1.0).
-- `optimizer` is the JuMP optimizer type for the MILP subproblems (default
-  `HiGHS.Optimizer`).
+- `optimizer` is the JuMP optimizer type for the MILP subproblems (JuMP is a
+  Julia mathematical-programming modeling layer; the default is
+  `HiGHS.Optimizer`, the open-source HiGHS MILP solver).
 - `maxiter` is the maximum number of outer iterations (default 200).
 
 The subproblems of the original TOBS of Sivapuram and Picelli are obtained in
@@ -259,14 +250,16 @@ Two runtime checks are easy to miss:
 2. **The bound must be nonzero.** The package reads the bound $\bar g$ from
    the constraint's right-hand side. A zero bound leaves the relative
    comparison meaningless and is rejected. This applies whether the bound was
-   given explicitly as `add_ineq_constraint!(m, g, gbar)` or left at its
-   default. Provide the actual bound.
+   given explicitly as `add_ineq_constraint!(m, g, gbar)` (the optional third
+   argument is the right-hand side bound) or left at its default. Provide the
+   actual bound.
 
 ### Time limits and MILP optimality
 
 Each MILP has a time limit (`timeLimit=1.0` by default). A large binary
 subproblem may not be solved to proven optimality within the limit; the solver
-returns the best incumbent found. The TOBS iterate is therefore only as exact
+returns the best incumbent found (the best feasible integer solution found so
+far). The TOBS iterate is therefore only as exact
 as the MILP solve. For small problems on a fast solver, a one-second limit may
 be ample; for large problems, increasing it changes both the quality and the
 runtime. The tutorial prints the result and the final objective; callers should
@@ -304,7 +297,7 @@ TopOpt.jl. The tutorial uses the original `TOBSAlg` with `TOBSOptions`:
 ```julia
 m = Model(obj)
 addvar!(m, zeros(n), ones(n))
-setinteger!(m, 1:n, trues(n))
+setinteger!(m, 1:n, trues(n))  # mark variables 1:n as binary
 add_ineq_constraint!(m, vol, V)   # vol(x) ≤ V; V is the right-hand side
 options = TOBSOptions(;
     maxiter=100, betaAdd=0.1, betaRemove=0.1,
@@ -358,12 +351,24 @@ visualizes the final binary design.
   methods.
 
 ::: {.callout-tip}
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $x_e\in\{0,1\}$, $x$, $x^k$, $\Delta x$ | binary element variables, design vector, iterate, and binary step |
+| $f(x)$, $g_i(x)$, $\bar g_i$ | objective, constraint, and constraint bound |
+| $J$, $P$ | density-based objective and linear filter matrix; the filtered physical density is $Px$ |
+| $\Delta g_i$ | target change in constraint $i$ |
+| $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters |
+| $\beta_a$, $\beta_r$ | caps on added and removed elements |
+| $n$, $m$ | number of elements and constraints |
+| $V$, $\bar V$ | material volume and its target bound in the examples |
+
 ## Key points
 - TOBS solves a sequence of binary linear programs obtained by linearizing
   the objective and inequalities at the current binary design.
 - Sivapuram and Picelli's Eq. (4) sets a target constraint change using
-  $\varepsilon_1,\varepsilon_2$; Eq. (10) caps additions and removals with
-  $\beta_a,\beta_r$.
+  $\varepsilon_1,\varepsilon_2$; Eq. (10) caps additions and removals with $\beta_a,\beta_r$.
 - The original method requires positive constraint values and a nonzero bound;
   `GTOBSAlg` generalizes the relaxation with $|g|$, adds move limits and
   feasibility restoration, and uses target or slack relaxation.
