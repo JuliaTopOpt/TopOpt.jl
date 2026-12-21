@@ -218,6 +218,52 @@ K\lambda = \frac{\partial J}{\partial u}.
 }
 $$
 
+### The same formula from a Lagrangian
+
+It is useful to see the same result from a Lagrangian because the idea
+generalizes to any constrained adjoint problem. Treat $u$ and $\rho$ as
+independent variables and define
+
+$$
+\mathcal L(\rho,u,\lambda)
+= J(\rho,u)
+  - \lambda^{\mathsf T}\bigl(K(\rho)u-f(\rho)\bigr),
+$$
+
+where $\lambda$ is a vector of multipliers for the equilibrium equation.
+At a feasible solution $K(\rho)u=f(\rho)$, the last term is zero, so
+$\mathcal L=J$. For a variation $\delta u$ that keeps $\rho$ fixed, the
+first variation of $\mathcal L$ is
+
+$$
+\delta_u\mathcal L
+= \left(\frac{\partial J}{\partial u}\right)^{\mathsf T}\delta u
+  - \lambda^{\mathsf T}K\delta u
+= \left(\frac{\partial J}{\partial u}-K\lambda\right)^{\mathsf T}\delta u
+$$
+
+(using symmetry of $K$). Choosing $\lambda$ to make this vanish for every
+$\delta u$ gives $K\lambda=\partial J/\partial u$. With this choice,
+$\mathcal L$ is stationary with respect to $u$, so the total derivative of $J$
+with respect to $\rho_e$ is the partial derivative of $\mathcal L$ with
+respect to $\rho_e$ at fixed $u$:
+
+$$
+\frac{dJ}{d\rho_e}
+= \frac{\partial\mathcal L}{\partial\rho_e}
+= \frac{\partial J}{\partial\rho_e}
+  - \lambda^{\mathsf T}\left(
+      \frac{\partial K}{\partial\rho_e}u
+      -\frac{\partial f}{\partial\rho_e}
+    \right),
+$$
+
+which is the boxed formula again. The Lagrangian route explains why the
+adjoint vector is sometimes called the multiplier of the equilibrium
+constraint and why the method generalizes directly to multiple constraints and
+to the level-set shape-derivative setting: each constraint has a multiplier,
+and the remaining derivatives are taken at fixed state.
+
 The first term is the **explicit** derivative, holding $u$ fixed. The second
 term is the **implicit** or **adjoint** contribution; it accounts for the fact
 that changing the design changes the equilibrium displacement. The cost is one

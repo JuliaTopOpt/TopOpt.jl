@@ -74,7 +74,59 @@ $$
 $$
 
 Here $E$ is Young's modulus, $\nu$ is Poisson's ratio, and summation over
-repeated indices is implied. Equilibrium, the constitutive law, and the
+repeated indices is implied.
+
+### Where the Lamé constants come from
+
+The two constants $E$ and $\nu$ are measured in a simple uniaxial tension
+test, while the tensor law uses $\lambda$ and $\mu$. Consider a bar in uniaxial
+stress along $x$: $\sigma_{xx}=\sigma$ and all other stress components are
+zero. Isotropy and symmetry imply $\varepsilon_{yy}=\varepsilon_{zz}$. The
+lateral stress condition gives
+
+$$
+0=\sigma_{yy}=\lambda(\varepsilon_{xx}+2\varepsilon_{yy})+2\mu\varepsilon_{yy}
+\quad\Longrightarrow\quad
+\varepsilon_{yy}
+= -\frac{\lambda}{\lambda+2\mu}\,\varepsilon_{xx}.
+$$
+
+By definition of Poisson's ratio, $\varepsilon_{yy}=-\nu\varepsilon_{xx}$, so
+
+$$
+\nu=\frac{\lambda}{2(\lambda+\mu)}.
+$$
+
+The axial stress is
+
+$$
+\sigma
+=(\lambda+2\mu)\varepsilon_{xx}+\lambda\varepsilon_{yy}
+=\left(\lambda+2\mu-\frac{\lambda^2}{\lambda+2\mu}\right)\varepsilon_{xx}
+=\frac{4\mu(\lambda+\mu)}{\lambda+2\mu}\,\varepsilon_{xx}.
+$$
+
+Young's modulus is $\sigma/\varepsilon_{xx}$, so
+
+$$
+E=\frac{\mu(3\lambda+2\mu)}{\lambda+\mu}.
+$$
+
+Solving the two relations $\nu=\lambda/[2(\lambda+\mu)]$ and
+$E=\mu(3\lambda+2\mu)/(\lambda+\mu)$ for $\lambda$ and $\mu$ gives
+
+$$
+\mu=\frac{E}{2(1+\nu)},
+\qquad
+\lambda=\frac{E\nu}{(1+\nu)(1-2\nu)}.
+$$
+
+The shear modulus $\mu$ is the coefficient of the deviatoric strain, and
+$\lambda$ is the bulk/volumetric coefficient. A stable isotropic material
+requires $\mu>0$ and $\lambda+2\mu/3>0$, equivalent to $E>0$ and
+$-1<\nu<1/2$.
+
+Equilibrium, the constitutive law, and the
 kinematic relation give the strong form of the boundary value problem:
 
 $$
@@ -95,7 +147,37 @@ $\bar t=0$.
 In two dimensions, the three independent strain components are normally
 collected in Voigt order as
 $\varepsilon=(\varepsilon_{xx},\varepsilon_{yy},2\varepsilon_{xy})^{\mathsf T}$.
-For **plane stress**, $\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$, and
+For **plane stress**, $\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$. From the
+three-dimensional normal stress relation
+
+$$
+0=\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})
++(\lambda+2\mu)\varepsilon_{zz},
+$$
+
+the out-of-plane strain is
+
+$$
+\varepsilon_{zz}
+=-\frac{\lambda}{\lambda+2\mu}
+  (\varepsilon_{xx}+\varepsilon_{yy})
+=-\frac{\nu}{1-\nu}(\varepsilon_{xx}+\varepsilon_{yy}).
+$$
+
+Substituting this into $\sigma_{xx}$ and $\sigma_{yy}$ gives
+
+$$
+\sigma_{xx}
+=\frac{E}{1-\nu^2}(\varepsilon_{xx}+\nu\varepsilon_{yy}),
+\qquad
+\sigma_{yy}
+=\frac{E}{1-\nu^2}(\nu\varepsilon_{xx}+\varepsilon_{yy}),
+$$
+
+and the shear relation is
+$\sigma_{xy}=2\mu\varepsilon_{xy}=\mu\gamma_{xy}$ with engineering shear
+strain $\gamma_{xy}=2\varepsilon_{xy}$. In Voigt order
+$(\varepsilon_{xx},\varepsilon_{yy},\gamma_{xy})$, the constitutive matrix is
 
 $$
 C_{\mathrm{ps}}
@@ -107,9 +189,19 @@ C_{\mathrm{ps}}
 \end{pmatrix}.
 $$
 
-For **plane strain**, $\varepsilon_{zz}=\varepsilon_{xz}=\varepsilon_{yz}=0$
-and $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$. The in-plane
-matrix is
+For **plane strain**, the out-of-plane normal strain vanishes:
+$\varepsilon_{zz}=\varepsilon_{xz}=\varepsilon_{yz}=0$. The normal stresses
+follow directly from the three-dimensional isotropic law:
+
+$$
+\sigma_{xx}=(\lambda+2\mu)\varepsilon_{xx}+\lambda\varepsilon_{yy},
+\qquad
+\sigma_{yy}=\lambda\varepsilon_{xx}+(\lambda+2\mu)\varepsilon_{yy},
+$$
+
+and $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ is nonzero
+even though $\varepsilon_{zz}=0$. In the same Voigt order the in-plane matrix
+is
 
 $$
 C_{\mathrm{pe}}
@@ -120,6 +212,11 @@ C_{\mathrm{pe}}
 0 & 0 & \mu
 \end{pmatrix}.
 $$
+
+Both matrices have the same shear modulus $\mu$; they differ in the
+normal-block entries because plane stress allows out-of-plane contraction
+($\varepsilon_{zz}\neq0$, $\sigma_{zz}=0$), while plane strain forbids it
+($\varepsilon_{zz}=0$, $\sigma_{zz}\neq0$).
 
 Both matrices have the same shear modulus $\mu$; they differ only in the
 normal-block entries. TopOpt.jl stores the choice in the problem through
@@ -185,6 +282,66 @@ $$
 The density can enter through a SIMP or RAMP interpolation, a filtered and
 projected field, or an area fraction from a level-set representation. The weak
 form does not depend on which parameterization produced $\rho$.
+
+## A one-dimensional bar from first principles
+
+Before the general implementation, a single linear bar element shows every step
+of the finite-element construction. Let the bar occupy $x\in[0,L]$, have axial
+stiffness $EA$ (Young's modulus times area), and carry an axial body force
+$q$ per unit length and end forces $F_0,F_L$. Equilibrium gives
+
+$$
+-\frac{d}{dx}\left(EA\frac{du}{dx}\right)=q
+\quad\text{on }(0,L).
+$$
+
+Multiplying by a test function $v$ that is zero at a fixed end and integrating
+by parts once gives the weak form
+
+$$
+\int_0^L EA\,u'(x)\,v'(x)\,dx
+= \int_0^L q(x)\,v(x)\,dx
+  + F_0v(0)+F_Lv(L).
+$$
+
+Approximate $u$ and $v$ by linear functions on the bar:
+$N_1(x)=1-x/L$, $N_2(x)=x/L$, so
+$u_h(x)=N_1(x)u_1+N_2(x)u_2$. The derivatives are constants,
+$N_1'=-1/L$ and $N_2'=1/L$. Choosing $v=N_1$ and $v=N_2$ gives the $2\times2$
+element stiffness
+
+$$
+K_e^0
+= \int_0^L EA
+\begin{pmatrix}N_1'\\N_2'\end{pmatrix}
+\begin{pmatrix}N_1' & N_2'\end{pmatrix}dx
+= \frac{EA}{L}
+\begin{pmatrix}
+1 & -1\\
+-1 & 1
+\end{pmatrix}.
+$$
+
+For a constant body force $q$, the element load vector is
+
+$$
+f_e
+= \int_0^L q
+\begin{pmatrix}N_1\\N_2\end{pmatrix}dx
+= \frac{qL}{2}
+\begin{pmatrix}1\\1\end{pmatrix},
+$$
+
+so the body force is split equally between the two end nodes. If there are two
+bar elements between three nodes, each element contributes its $2\times2$
+matrix to the global matrix at the corresponding node rows and columns. The
+middle node receives stiffness $EA/L$ from both elements, so its diagonal entry
+is the sum $2EA/L$, while the coupling to the outer nodes is $-EA/L$. Adding
+element contributions into the global rows and columns is the **assembly**
+step in its simplest form. A two-spring series system in [The Standard
+Problem](01-problem.qmd) gives the same matrix; the finite-element method
+replaces the spring constants by integrals of shape-function derivatives over
+each element.
 
 ## Galerkin discretization
 
@@ -298,10 +455,28 @@ $$
 \approx \sum_{q=1}^{n_q} w_q\,g(\xi_q),
 $$
 
-where $\xi_q$ are Gauss points and $w_q$ are weights. A bilinear quadrilateral
-uses $2\times 2$ Gauss points for the stiffness integral; a trilinear
-hexahedron uses $2\times 2\times 2$ Gauss points; higher-order or
-reduced-integration rules can be selected for particular formulations. The
+where $\xi_q$ are Gauss points and $w_q$ are weights. For example, the
+two-point Gauss rule on $[-1,1]$ is obtained by requiring exact integration
+of $1,\xi,\xi^2,\xi^3$:
+
+$$
+\sum_q w_q=2,\quad
+\sum_q w_q\xi_q=0,\quad
+\sum_q w_q\xi_q^2=\frac23,\quad
+\sum_q w_q\xi_q^3=0.
+$$
+
+Symmetry suggests equal weights $w_1=w_2=1$ and opposite nodes
+$\xi_2=-\xi_1$. The second-moment equation then gives
+$2\xi_1^2=2/3$, so $\xi_{1,2}=\mp1/\sqrt3$. The rule is exact for cubic
+polynomials because the odd moments vanish and the even moments match.
+A bilinear quadrilateral uses $2\times 2$ Gauss points (a tensor product of
+this rule) for the stiffness integral; a trilinear hexahedron uses
+$2\times 2\times 2$ Gauss points; higher-order or reduced-integration rules
+can be selected for particular formulations. Choosing too low a rule can
+underintegrate an element and produce hourglass (zero-energy) modes, which is
+one source of spurious buckling modes discussed in
+[Buckling Constraints](08-buckling.qmd). The
 quadrature rule determines both the accuracy and the cost of element assembly.
 In TopOpt.jl, the element information stores the cell values (shape
 functions, gradients, quadrature weights, and the Jacobian determinant) once,
@@ -503,6 +678,28 @@ sparse matrix.
 
 ## Compliance and energy
 
+The equilibrium equation is the stationarity condition of the total potential
+energy
+
+$$
+\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u .
+$$
+
+Differentiating with respect to $u$ gives $\nabla\Pi(u)=Ku-f=0$, which is
+$Ku=f$. Because $K$ is symmetric, at equilibrium
+
+$$
+\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u
+=\frac12u^{\mathsf T}Ku-u^{\mathsf T}Ku
+=-\frac12u^{\mathsf T}Ku .
+$$
+
+The compliance is $c=f^{\mathsf T}u=u^{\mathsf T}Ku=2\,\text{strain energy}
+=-2\Pi(u)$. For a positive-definite $K$, $\Pi$ is a convex quadratic with a
+unique minimizer; this is also why a symmetric positive-definite linear system
+can be solved by minimizing a quadratic functional, the basis of the
+conjugate-gradient derivation below.
+
 For a single load vector $f$, the equilibrium solution $u$ has compliance
 
 $$
@@ -593,22 +790,99 @@ of [Stochastic and Reliability-Based Design](13-stochastic.qmd).
 When a factorization is too large, a Krylov method solves the system using
 only matrix-vector products $v\mapsto Kv$. The conjugate-gradient (CG) method
 is the standard Krylov method for symmetric positive-definite systems. It
-minimizes the $K$-norm of the error over the Krylov subspace and has the
-short recurrence
+comes from minimizing the quadratic
 
 $$
-r_0 = f - Ku_0,\quad
-p_0 = r_0,\quad
-\alpha_k = \frac{r_k^{\mathsf T}r_k}{p_k^{\mathsf T}Kp_k},
+\phi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u,
 $$
 
-followed by the update of $u$, $r$, and the search direction $p$. Each
+whose gradient is $\nabla\phi(u)=Ku-f=-r$, with residual
+$r=f-Ku$. A steepest-descent step would search along the current residual;
+CG instead searches along directions that are mutually $K$-orthogonal
+($p_i^{\mathsf T}Kp_j=0$ for $i\neq j$), which lets it accumulate information
+from previous directions instead of undoing it.
+
+To derive the step length, minimize $\phi(u_k+\alpha p_k)$ along a search
+direction $p_k$:
+
+$$
+\frac{d}{d\alpha}\phi(u_k+\alpha p_k)
+=p_k^{\mathsf T}(Ku_k-f)+\alpha p_k^{\mathsf T}Kp_k
+=-p_k^{\mathsf T}r_k+\alpha p_k^{\mathsf T}Kp_k=0,
+$$
+
+so the exact line-search step is
+$\alpha_k=p_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. If the search directions
+are constructed as
+
+$$
+p_0=r_0,\qquad
+p_k=r_k+\beta_{k-1}p_{k-1},
+$$
+
+then the previous direction satisfies $p_{k-1}^{\mathsf T}r_k=0$ by the
+orthogonality properties of CG, so
+$p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k$ and
+$\alpha_k=r_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. The new residual follows
+from the residual definition:
+
+$$
+u_{k+1}=u_k+\alpha_kp_k,
+\qquad
+r_{k+1}=r_k-\alpha_kKp_k.
+$$
+
+Requiring the new search direction to be $K$-orthogonal to the previous one,
+$p_{k+1}^{\mathsf T}Kp_k=0$ with
+$p_{k+1}=r_{k+1}+\beta_kp_k$, gives
+
+$$
+0=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k
+=\frac{1}{\alpha_k}r_{k+1}^{\mathsf T}(r_k-r_{k+1})
+  +\beta_kp_k^{\mathsf T}Kp_k .
+$$
+
+Using $r_{k+1}^{\mathsf T}r_k=0$ (successive residuals are orthogonal) and
+$p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k$, this simplifies to
+
+$$
+\beta_k=\frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k}.
+$$
+
+Collecting the recurrences:
+
+$$
+\begin{aligned}
+r_0 &= f-Ku_0,\qquad p_0=r_0,\\
+\alpha_k &= \frac{r_k^{\mathsf T}r_k}{p_k^{\mathsf T}Kp_k},\\
+u_{k+1} &= u_k+\alpha_kp_k,\\
+r_{k+1} &= r_k-\alpha_kKp_k,\\
+\beta_k &= \frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k},\\
+p_{k+1} &= r_{k+1}+\beta_kp_k .
+\end{aligned}
+$$
+
+In exact arithmetic, CG minimizes $\phi$ over the Krylov subspace
+$\operatorname{span}\{r_0,Kr_0,\dots,K^kr_0\}$ and terminates in at most
+$n_{\mathrm{dof}}$ iterations; in floating point, the orthogonality is
+gradually lost and the useful iteration count depends on the spectrum. Each
 iteration costs one matrix-vector product and a few vector operations, so the
 memory is $O(n_{\mathrm{dof}})$ for the vectors plus the matrix storage. The
-number of iterations depends on the condition number $\kappa(K)$: for a
-well-conditioned system CG converges quickly, while for the very ill-conditioned
-stiffness matrices produced at low densities it can take many iterations.
-@Saad2003 is the standard reference for Krylov methods and preconditioning.
+error in the $K$-norm satisfies the bound
+
+$$
+\|u-u_k\|_K
+\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k
+  \|u-u_0\|_K,
+\qquad
+\|e\|_K^2=e^{\mathsf T}Ke,
+$$
+
+where $\kappa=\lambda_{\max}(K)/\lambda_{\min}(K)$. For a well-conditioned
+system $\kappa$ is modest and CG converges quickly; for the very ill-conditioned
+stiffness matrices produced at low densities it can take many iterations,
+which is why preconditioning is important. @Saad2003 is the standard reference
+for Krylov methods and preconditioning.
 
 TopOpt.jl provides two iterative backends:
 
