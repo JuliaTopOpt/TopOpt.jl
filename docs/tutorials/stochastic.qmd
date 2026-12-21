@@ -273,10 +273,10 @@ augmented Lagrangian method, where the per-scenario compliances from
 `BlockComplianceFun` enter the augmented Lagrangian function
 
 $$
-\mathcal L_r(\bm{x}; \bm\lambda)
-= V(\bm{x}) + \sum_i \left[
-  \lambda_i g_i(\bm{x})
-  + \frac{r}{2}\max(g_i(\bm{x}),0)^2
+\mathcal L_r(\boldsymbol{x}; \boldsymbol{\lambda})
+= V(\boldsymbol{x}) + \sum_i \left[
+  \lambda_i g_i(\boldsymbol{x})
+  + \frac{r}{2}\max(g_i(\boldsymbol{x}),0)^2
 \right],
 \qquad g_i=C_i/C_t-1,
 $$

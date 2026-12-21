@@ -368,16 +368,7 @@ $$
 $$
 The primal optimum is clearly $x^*=1$, with value $1$. Introduce a multiplier
 $\lambda\ge0$ for the constraint and form $\mathcal L(x,\lambda)=x^2+\lambda(1-x)$. For fixed $\lambda$, minimizing the convex quadratic in $x$ gives
-$2x-\lambda=0$, so $x(\lambda)=\lambda/2$ and
-
-$$
-d(\lambda)
-=\mathcal L(\lambda/2,\lambda)
-=\frac{\lambda^2}{4}+\lambda-\frac{\lambda^2}{2}
-=\lambda-\frac{\lambda^2}{4}.
-$$
-
-This dual function is concave in $\lambda$. Maximizing over $\lambda\ge0$ gives
+$2x-\lambda=0$, so $x(\lambda)=\lambda/2$ and $d(\lambda)=\mathcal L(\lambda/2,\lambda)=\frac{\lambda^2}{4}+\lambda-\frac{\lambda^2}{2}=\lambda-\frac{\lambda^2}{4}$. This dual function is concave in $\lambda$. Maximizing over $\lambda\ge0$ gives
 $d'(\lambda)=1-\lambda/2=0$, hence $\lambda^*=2$, and
 $d(\lambda^*)=1$. At $\lambda^*=2$ the relaxed minimizer is
 $x(2)=1$, which is primal feasible; the dual value $1$ equals the primal value
@@ -939,21 +930,7 @@ $$
 where $\alpha_j^k,\beta_j^k$ keep $x_j$ strictly between the asymptotes and
 within the original bounds. The standard/asymptote-respecting move limits pull
 the bounds slightly inside the asymptotes (as Svanberg's albefa $=0.1$ margin
-and NonconvexMMA do):
-
-$$
-\alpha_j^k
-= \max\!\left(l_j,\; L_j+0.1(x_j^k-L_j)\right)
-= \max(l_j,\;x_j^k-0.9\sigma_j),
-$$
-
-$$
-\beta_j^k
-= \min\!\left(u_j,\; U_j-0.1(U_j-x_j^k)\right)
-= \min(u_j,\;x_j^k+0.9\sigma_j).
-$$
-
-This is a trust-region-like restriction around the current iterate that keeps
+and NonconvexMMA do): $\alpha_j^k=\max\!\left(l_j,\; L_j+0.1(x_j^k-L_j)\right)=\max(l_j,\;x_j^k-0.9\sigma_j)$ and $\beta_j^k=\min\!\left(u_j,\; U_j-0.1(U_j-x_j^k)\right)=\min(u_j,\;x_j^k+0.9\sigma_j)$. This is a trust-region-like restriction around the current iterate that keeps
 the denominators $x_j-L_j$ and $U_j-x_j$ bounded away from zero.
 
 ### Solving the convex subproblem through its dual
@@ -961,15 +938,7 @@ the denominators $x_j-L_j$ and $U_j-x_j$ bounded away from zero.
 The subproblem is convex and its Lagrangian is separable across variables.
 Introduce multipliers $\lambda_i\ge0$ for the constraints
 $\widetilde f_i(x)\le0$ ($i=1,\dots,m$) and set the objective weight
-$\lambda_0=1$. Define
-
-$$
-P_j=\sum_{i=0}^m \lambda_i p_{ij},\qquad
-Q_j=\sum_{i=0}^m \lambda_i q_{ij},\qquad
-R=\sum_{i=0}^m \lambda_i r_i .
-$$
-
-Then the Lagrangian of the subproblem is $\mathcal L(x,\lambda) = R + \sum_{j=1}^n \left( \frac{P_j}{U_j-x_j} + \frac{Q_j}{x_j-L_j} \right)$. For fixed $\lambda$, the Lagrangian separates completely in the variables
+$\lambda_0=1$. Define $P_j=\sum_{i=0}^m \lambda_i p_{ij}$, $Q_j=\sum_{i=0}^m \lambda_i q_{ij}$, and $R=\sum_{i=0}^m \lambda_i r_i$. Then the Lagrangian of the subproblem is $\mathcal L(x,\lambda) = R + \sum_{j=1}^n \left( \frac{P_j}{U_j-x_j} + \frac{Q_j}{x_j-L_j} \right)$. For fixed $\lambda$, the Lagrangian separates completely in the variables
 $x_j$. The $j$-th term $\phi_j(x_j)=\frac{P_j}{U_j-x_j}+\frac{Q_j}{x_j-L_j}$ has first and second derivatives
 
 $$
@@ -1215,15 +1184,7 @@ A variable that is bounded on only one side can make the pure log barrier
 unbounded below for the opposite side: for a lower bound only,
 $-\mu\log(x_i-l_i)\to-\infty$ as $x_i\to+\infty$, so the barrier subproblem
 could be unbounded when the objective is bounded below. Ipopt adds linear
-damping terms (Wachter–Biegler Section 3.7)
-
-$$
-+\kappa_d\mu\sum_{i\in\mathcal I_l\setminus\mathcal I_u}(x_i-l_i)
-+\kappa_d\mu\sum_{i\in\mathcal I_u\setminus\mathcal I_l}(u_i-x_i),
-\qquad \kappa_d>0
-$$
-
-while keeping the log-barrier coefficients at $\mu$. (A smaller log
+damping terms $+\kappa_d\mu\sum_{i\in\mathcal I_l\setminus\mathcal I_u}(x_i-l_i)+\kappa_d\mu\sum_{i\in\mathcal I_u\setminus\mathcal I_l}(u_i-x_i)$ with $\kappa_d>0$ (Wachter–Biegler Section 3.7), while keeping the log-barrier coefficients at $\mu$. (A smaller log
 coefficient would still diverge to $-\infty$; the linear terms are what
 prevent that, and they vanish relative to the log barrier as $\mu\to0$.) The
 barrier subproblem is
@@ -1264,8 +1225,8 @@ upper-bound multiplier with a plus sign, matching the Lagrangian sign
 convention above. The extra $\kappa_d\mu$ term is a constant perturbation on
 one-sided variables and contributes no Hessian curvature.
 
-Let $\bm{1}_l,\bm{1}_u$ be the indicator vectors of $\mathcal I_l,\mathcal I_u$.
-Let $Z_l,Z_u,I_l,I_u$ be diagonal matrices with diagonal $z_l,z_u,\bm{1}_l,\bm{1}_u$,
+Let $\mathbf{1}_l,\mathbf{1}_u$ be the indicator vectors of $\mathcal I_l,\mathcal I_u$.
+Let $Z_l,Z_u,I_l,I_u$ be diagonal matrices with diagonal $z_l,z_u,\mathbf{1}_l,\mathbf{1}_u$,
 and let $X_l,X_u$ be diagonal matrices with
 
 $$
@@ -1294,8 +1255,8 @@ $$
 & \nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u
   +\kappa_d\mu(e_l-e_u)=0, \\
 & c(x)=0, \\
-& X_l Z_l \bm{1}_l-\mu\bm{1}_l=0,\\
-& X_u Z_u \bm{1}_u-\mu\bm{1}_u=0,\\
+& X_l Z_l \mathbf{1}_l-\mu\mathbf{1}_l=0,\\
+& X_u Z_u \mathbf{1}_u-\mu\mathbf{1}_u=0,\\
 & l\le x\le u,\qquad z_l\ge0,\qquad z_u\ge0.
 \end{aligned}
 }
@@ -1320,8 +1281,8 @@ E_\mu(x,\lambda,z_l,z_u)=
   \frac{\|\nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u
     +\kappa_d\mu(e_l-e_u)\|_\infty}{s_d},
   \|c(x)\|_\infty,
-  \frac{\|X_lZ_l\bm{1}_l-\mu\bm{1}_l\|_\infty}{s_c},
-  \frac{\|X_uZ_u\bm{1}_u-\mu\bm{1}_u\|_\infty}{s_c}
+  \frac{\|X_lZ_l\mathbf{1}_l-\mu\mathbf{1}_l\|_\infty}{s_c},
+  \frac{\|X_uZ_u\mathbf{1}_u-\mu\mathbf{1}_u\|_\infty}{s_c}
 \right\}.
 $$
 
@@ -1338,38 +1299,13 @@ the user tolerance $\operatorname{tol}$.
 
 Multipliers can become very large when active constraint gradients are nearly
 linearly dependent, making an unscaled stationarity residual large even for a
-good solution. Ipopt chooses
-
-$$
-s_d=\frac{1}{s_{\max}}\max\left\{
-  s_{\max},
-  \frac{\|\lambda\|_1+\|z_l\|_1+\|z_u\|_1}{E+n}
-\right\},
-$$
-
-$$
-s_c=\frac{1}{s_{\max}}\max\left\{
-  s_{\max},
-  \frac{\|z_l\|_1+\|z_u\|_1}{n}
-\right\},
-$$
-
-with $s_{\max}\ge1$. When the average multiplier magnitude is below
+good solution. Ipopt chooses $s_d=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|\lambda\|_1+\|z_l\|_1+\|z_u\|_1}{E+n}\right\}$ and $s_c=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|z_l\|_1+\|z_u\|_1}{n}\right\}$, with $s_{\max}\ge1$. When the average multiplier magnitude is below
 $s_{\max}$ the factor is $1$; when it exceeds $s_{\max}$ the residual is
 divided by the average divided by $s_{\max}$. This is a convergence-test
 safeguard, not a substitute for modeling a badly scaled problem.
 
 The barrier parameter is decreased only after the barrier problem is solved
-to sufficient accuracy. One update rule is
-
-$$
-\mu_j=\max\left\{
-  \frac{\operatorname{tol}}{10},
-  \min\left\{\kappa_\mu\mu_{j-1},\ \mu_{j-1}^{\theta_\mu}\right\}
-\right\},
-$$
-
-with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$; the power term gives
+to sufficient accuracy. One update rule is $\mu_j=\max\left\{\frac{\operatorname{tol}}{10},\ \min\left\{\kappa_\mu\mu_{j-1},\ \mu_{j-1}^{\theta_\mu}\right\}\right\}$, with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$; the power term gives
 superlinear decrease when $\mu$ is small, and the floor
 $\operatorname{tol}/10$ avoids oversolving the final barrier problem. Other
 strategies include monotone schedules
@@ -1422,8 +1358,8 @@ d_k^x\\ d_k^\lambda\\ d_k^{z_l}\\ d_k^{z_u}
 \nabla f(x_k)+A_k^{\mathsf T}\lambda_k-z_{l,k}+z_{u,k}
   +\kappa_d\mu_j(e_l-e_u)\\
 c(x_k)\\
-X_{l,k}Z_{l,k}\bm{1}_l-\mu_j\bm{1}_l\\
-X_{u,k}Z_{u,k}\bm{1}_u-\mu_j\bm{1}_u
+X_{l,k}Z_{l,k}\mathbf{1}_l-\mu_j\mathbf{1}_l\\
+X_{u,k}Z_{u,k}\mathbf{1}_u-\mu_j\mathbf{1}_u
 \end{pmatrix},
 $$
 
@@ -1437,33 +1373,7 @@ On finite-bound indices $X_{l,k}$ and $X_{u,k}$ are positive diagonal
 matrices, so we multiply the third and fourth block rows by the diagonal
 inverses $X_{l,k}^{-1}$ and $X_{u,k}^{-1}$ on finite-bound sides (no
 pseudoinverse is needed; masks $I_l,I_u$ mark finite-bound indices, with
-unbounded-side entries omitted):
-
-$$
-X_{l,k}^{-1}Z_{l,k}d_k^x+d_k^{z_l}
-=-z_{l,k}+\mu_j X_{l,k}^{-1}\bm{1}_l,
-$$
-
-$$
--X_{u,k}^{-1}Z_{u,k}d_k^x+d_k^{z_u}
-=-z_{u,k}+\mu_j X_{u,k}^{-1}\bm{1}_u.
-$$
-
-Hence
-
-$$
-d_k^{z_l}
-=-z_{l,k}+\mu_j X_{l,k}^{-1}\bm{1}_l
--X_{l,k}^{-1}Z_{l,k}d_k^x,
-$$
-
-$$
-d_k^{z_u}
-=-z_{u,k}+\mu_j X_{u,k}^{-1}\bm{1}_u
- +X_{u,k}^{-1}Z_{u,k}d_k^x.
-$$
-
-Substituting into the first row eliminates the third and fourth blocks and
+unbounded-side entries omitted): $X_{l,k}^{-1}Z_{l,k}d_k^x+d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l$ and $-X_{u,k}^{-1}Z_{u,k}d_k^x+d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u$. Hence $d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l-X_{l,k}^{-1}Z_{l,k}d_k^x$ and $d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u+X_{u,k}^{-1}Z_{u,k}d_k^x$. Substituting into the first row eliminates the third and fourth blocks and
 yields the symmetric reduced system
 
 $$
@@ -1477,7 +1387,7 @@ d_k^x\\ d_k^\lambda
 =-\begin{pmatrix}
 \nabla f(x_k)+A_k^{\mathsf T}\lambda_k
  +\kappa_d\mu_j(e_l-e_u)
- -\mu_j X_{l,k}^{-1}\bm{1}_l+\mu_j X_{u,k}^{-1}\bm{1}_u\\
+ -\mu_j X_{l,k}^{-1}\mathbf{1}_l+\mu_j X_{u,k}^{-1}\mathbf{1}_u\\
 c(x_k)
 \end{pmatrix},
 $$
@@ -1513,16 +1423,7 @@ implementations because the reduced form has better symmetry and sparsity.
 ### Step sizes, line search, and filter
 
 Given a search direction, two step sizes $\alpha_k,\alpha_k^z\in(0,1]$ update
-primal and multiplier variables:
-
-$$
-x_{k+1}=x_k+\alpha_k d_k^x,\quad
-\lambda_{k+1}=\lambda_k+\alpha_k d_k^\lambda,\quad
-z_{l,k+1}=z_{l,k}+\alpha_k^z d_k^{z_l},\quad
-z_{u,k+1}=z_{u,k}+\alpha_k^z d_k^{z_u}.
-$$
-
-Let $\tau_j=\max\{\tau_{\min},1-\mu_j\}$ for a fixed
+primal and multiplier variables: $x_{k+1}=x_k+\alpha_k d_k^x$, $\lambda_{k+1}=\lambda_k+\alpha_k d_k^\lambda$, $z_{l,k+1}=z_{l,k}+\alpha_k^z d_k^{z_l}$, and $z_{u,k+1}=z_{u,k}+\alpha_k^z d_k^{z_u}$. Let $\tau_j=\max\{\tau_{\min},1-\mu_j\}$ for a fixed
 $\tau_{\min}\in(0,1)$. The **fraction-to-the-boundary rule** chooses the
 largest $\alpha_k^{\max}\in(0,1]$ satisfying $\tau_j l+(1-\tau_j)x_k \le x_k+\alpha d_k^x \le \tau_j u+(1-\tau_j)x_k$. This is equivalent to keeping at least a fraction $1-\tau_j$ of the distance
 to each bound and, since $\tau_j>0$, prevents any component from reaching its
@@ -1710,15 +1611,7 @@ $$
 
 where the sums over bounds include only finite-bound indices. The state is
 $x$ alone: no slack variables are stored. The slacks and inequality
-multipliers are recovered implicitly as
-
-$$
-s_i=-c_{I,i}(x),\qquad \lambda_{I,i}=-\mu b'(s_i)
-=\frac{\mu}{s_i}=\frac{\mu}{-c_{I,i}(x)}
-\quad\text{for the default log barrier }b(t)=-\log t.
-$$
-
-Thus the iterates follow the central path of a primal barrier method with the
+multipliers are recovered implicitly as $s_i=-c_{I,i}(x)$ and $\lambda_{I,i}=-\mu b'(s_i)=\frac{\mu}{s_i}=\frac{\mu}{-c_{I,i}(x)}$, where $b(t)=-\log t$ is the default log barrier. Thus the iterates follow the central path of a primal barrier method with the
 inequalities eliminated from the linear system; only the equality constraints
 contribute Jacobian blocks to the KKT matrix. A violated or infeasible
 initial point is handled in two layers: a pre-barrier feasibility stage first
@@ -1800,14 +1693,7 @@ trace modes support `:logdet` only). Using the derivative of the matrix
 inverse and of the log-determinant, the gradients in matrix space are
 $X^{-1}$, $X^{-2}$, and $X^{-3}$ with the appropriate signs; the pullback
 to $x$ is assembled from the adjoint of the constraint map
-$X(\cdot)$ as, for the log-determinant,
-
-$$
-\nabla_x\!\left(-\log\det X(x)\right)_i
-=-\left\langle X(x)^{-1},\frac{\partial X(x)}{\partial x_i}\right\rangle_F,
-$$
-
-where $\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)$ is the
+$X(\cdot)$ as, for the log-determinant, $\nabla_x\!\left(-\log\det X(x)\right)_i=-\left\langle X(x)^{-1},\frac{\partial X(x)}{\partial x_i}\right\rangle_F$, where $\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)$ is the
 Frobenius inner product. The matrix-space Hessian action for the inverse barriers is
 
 $$
@@ -1880,14 +1766,7 @@ trace-mode qualifications).
 
 Steps use a fraction-to-the-boundary rule with default fraction
 $\tau=0.995$ (adaptive in the slacked filter path) and backtracking on the
-exact-penalty merit function
-
-$$
-P_\nu(x)=\phi_\mu(x)+\nu\|c_E(x)\|_1,\qquad
-\nu=\max\!\bigl(1,\ \|\lambda_E\|_\infty+\|d_\lambda\|_\infty+10\bigr),
-$$
-
-with the Armijo condition. The penalty parameter exceeds the equality
+exact-penalty merit function $P_\nu(x)=\phi_\mu(x)+\nu\|c_E(x)\|_1$, where $\nu=\max\!\bigl(1,\ \|\lambda_E\|_\infty+\|d_\lambda\|_\infty+10\bigr)$, with the Armijo condition. The penalty parameter exceeds the equality
 multiplier scale so that a step reducing constraint violation can be
 accepted even if it increases $\phi_\mu$; a near-pure-dual Newton step
 (negligible $d_x$) bypasses backtracking when the merit stays finite and
@@ -2098,15 +1977,7 @@ g_i(x), & \lambda_i+c g_i(x)\ge0,\\
 \end{cases}
 $$
 
-Substituting gives **Rockafellar's inequality penalty**
-
-$$
-\psi(g_i(x);\lambda_i,c)
-=\frac{1}{2c}\left([\lambda_i+c g_i(x)]_+^2-\lambda_i^2\right),
-\qquad [z]_+=\max(z,0).
-$$
-
-When $\lambda_i+cg_i\ge0$, it equals
+Substituting gives **Rockafellar's inequality penalty** $\psi(g_i(x);\lambda_i,c)=\frac{1}{2c}\left([\lambda_i+c g_i(x)]_+^2-\lambda_i^2\right)$, where $[z]_+=\max(z,0)$. When $\lambda_i+cg_i\ge0$, it equals
 $\lambda_i g_i+\frac{c}{2}g_i^2$; when $\lambda_i+cg_i\le0$, it is the
 $x$-independent constant $-\lambda_i^2/(2c)$. Its gradient with respect to
 $x$ is $\nabla_x\psi =[\lambda_i+c g_i(x)]_+\,\nabla g_i(x)$, which is continuous at the switching surface $\lambda_i+cg_i=0$, so $\psi$ is
