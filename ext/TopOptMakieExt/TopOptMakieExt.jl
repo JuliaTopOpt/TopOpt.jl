@@ -1572,6 +1572,9 @@ end
         texture_strength=0.06,
         density_threshold=0.5,
         alpha_from_density=true,
+        interactive=true,
+        load_arrow_color=RGBAf(0.72, 0.12, 0.1, 1.0),
+        support_arrow_color=RGBAf(0.72, 0.5, 0.02, 1.0),
         lighting=:none,
         kw...
     ) where {dim,T}
@@ -1593,6 +1596,9 @@ Visualize a heat transfer topology optimization problem.
 - `draw_legend=false`: draw the color legend for cell_colors.
 - `colormap=ColorSchemes.Spectral_10`: color map used to show `cell_color`.
 - `lighting=:none`: lighting mode for the 3D scene (`:none` or `:default`).
+- `interactive`, `load_arrow_color`, `support_arrow_color`: accepted for
+  interface compatibility with the shared static viewer and continuum
+  visualizers; heat visualizations do not draw load/support arrows.
 - `kw...`: optional keyword argument passed to Makie.mesh! function.
 
 # Returns
@@ -1618,6 +1624,9 @@ function TopOpt.visualize(
     texture_strength=0.06,
     density_threshold=0.5,
     alpha_from_density=true,
+    interactive=true,
+    load_arrow_color=RGBAf(0.72, 0.12, 0.1, 1.0),
+    support_arrow_color=RGBAf(0.72, 0.5, 0.02, 1.0),
     lighting=:none,
     kw...,
 ) where {dim,T}

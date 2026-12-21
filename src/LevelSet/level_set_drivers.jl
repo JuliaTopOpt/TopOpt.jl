@@ -4,7 +4,10 @@
 # marching, and velocity extension use the primitives in TopOpt.OpenLSTO. The
 # structural problem, stiffness assembly, linear solve, and boundary
 # sensitivities use the shared StiffnessTopOptProblem/FEASolver and
-# LevelSetSensitivityAnalysis in this module.
+# LevelSetSensitivityAnalysis in this module. The sensitivity_mapping keyword
+# selects between OpenLSTO Gauss-point least-squares sensitivities and
+# ParaLeSTO discrete-adjoint local-perturbation sensitivities; the stress
+# driver also selects element-average or Gauss-point p-norm aggregation.
 
 function _problem_boundary_conditions(problem::StiffnessTopOptProblem)
     loads = [
@@ -84,7 +87,18 @@ Keyword arguments match `OpenLSTO.compliance_minimization` (without the
 structure-defining parameters): `holes`, `move_limit`, `band_width`,
 `is_fixed_domain`, `max_iterations`, `max_area`, `max_diff`,
 `hole_nucleation`, `hole_cfl`, `hole_l_band`, `new_hole_area_limit`, and
-`verbose`.
+`verbose`. In addition:
+
+- `sensitivity_mapping=:gauss_least_squares` selects the OpenLSTO continuous
+  Gauss-point/weighted-least-squares boundary sensitivities;
+  `sensitivity_mapping=:local_perturbation` selects the ParaLeSTO discrete
+  adjoint mapping through local nodal perturbations of the signed-distance
+  field.
+- `perturbation=0.15` is the normalized perturbation magnitude used only by
+  `sensitivity_mapping=:local_perturbation`.
+
+Dynamic `hole_nucleation` is part of the OpenLSTO variant and is rejected with
+the local-perturbation mapping.
 """
 function compliance_minimization(
     problem::StiffnessTopOptProblem;
@@ -99,8 +113,19 @@ function compliance_minimization(
     hole_cfl::Real=0.15,
     hole_l_band::Real=2.0,
     new_hole_area_limit::Real=0.03,
+    sensitivity_mapping::Symbol=:gauss_least_squares,
+    perturbation::Real=0.15,
     verbose::Bool=true,
 )
+    _validate_sensitivity_mapping(sensitivity_mapping)
+    if sensitivity_mapping === :local_perturbation
+        _validate_perturbation(perturbation)
+        hole_nucleation && throw(
+            ArgumentError(
+                "compliance_minimization: hole_nucleation is not supported with sensitivity_mapping=:local_perturbation.",
+            ),
+        )
+    end
     rect_grid = _require_openlsto_grid(problem)
     nelx, nely = rect_grid.nels
     T = TopOptProblems.floattype(problem)
@@ -165,10 +190,25 @@ function compliance_minimization(
         _solve_forward!(sens)
         compute_compliance_sensitivities!(sens)
 
-        for i in eachindex(boundary.points)
-            bsens = compute_boundary_sensitivity(sens, boundary.points[i].coord)
-            boundary.points[i].sensitivities[1] = -bsens
-            boundary.points[i].sensitivities[2] = -1.0
+        if sensitivity_mapping === :gauss_least_squares
+            for i in eachindex(boundary.points)
+                bsens = compute_boundary_sensitivity(sens, boundary.points[i].coord)
+                boundary.points[i].sensitivities[1] = -bsens
+                boundary.points[i].sensitivities[2] = -1.0
+            end
+        else
+            bsens, vsens = _local_perturbation_sensitivities_2d(
+                level_set,
+                boundary,
+                sens.element_sensitivities,
+                1e-3,
+                perturbation;
+                support=1.5,
+            )
+            for i in eachindex(boundary.points)
+                boundary.points[i].sensitivities[1] = bsens[i]
+                boundary.points[i].sensitivities[2] = vsens[i]
+            end
         end
 
         optimise.boundary_area = boundary.area
@@ -322,7 +362,19 @@ holds the per-iteration p-norm stress.
 Keyword arguments match `OpenLSTO.stress_minimization` (without the
 structure-defining parameters): `holes`, `move_limit`, `band_width`,
 `max_iterations`, `max_area`, `max_diff`, `p_norm`, `least_sq_radius`,
-`reduced_move_limit`, and `verbose`.
+`reduced_move_limit`, and `verbose`. The stress variant is selected with:
+
+- `sensitivity_mapping=:gauss_least_squares` (default) or
+  `:local_perturbation`, as in [`compliance_minimization`](@ref);
+- `stress_aggregation=:element_average` (default OpenLSTO element-average
+  stress with density weight `stress_weight_exponent=1` and active threshold
+  `stress_area_threshold=0.1`) or `:gauss_point` (Gauss-point p-norm of the
+  ParaLeSTO/thesis form with `stress_weight_exponent=1` and no active cutoff by
+  default);
+- `perturbation=0.15` for the local-perturbation sensitivity mapping;
+- `stress_weight_exponent` and `stress_area_threshold` configure the
+  density-weighted p-norm stress. The default `stress_area_threshold` is
+  `0.1` for `:element_average` and `0.0` for `:gauss_point`.
 """
 function stress_minimization(
     problem::StiffnessTopOptProblem;
@@ -335,8 +387,35 @@ function stress_minimization(
     p_norm::Real=6.0,
     least_sq_radius::Real=2.0,
     reduced_move_limit::Real=0.15,
+    sensitivity_mapping::Symbol=:gauss_least_squares,
+    stress_aggregation::Symbol=:element_average,
+    perturbation::Real=0.15,
+    stress_weight_exponent::Real=1.0,
+    stress_area_threshold::Union{Nothing,Real}=nothing,
     verbose::Bool=true,
 )
+    _validate_sensitivity_mapping(sensitivity_mapping)
+    _validate_stress_aggregation(stress_aggregation)
+    if sensitivity_mapping === :local_perturbation
+        _validate_perturbation(perturbation)
+    end
+    p_norm > 0 ||
+        throw(ArgumentError("stress_minimization: p_norm must be positive, got $p_norm."))
+    stress_weight_exponent >= 0 || throw(
+        ArgumentError(
+            "stress_minimization: stress_weight_exponent must be nonnegative, got $stress_weight_exponent.",
+        ),
+    )
+    threshold = if stress_area_threshold === nothing
+        (stress_aggregation === :gauss_point ? 0.0 : 0.1)
+    else
+        stress_area_threshold
+    end
+    threshold >= 0 || throw(
+        ArgumentError(
+            "stress_minimization: stress_area_threshold must be nonnegative, got $threshold.",
+        ),
+    )
     rect_grid = _require_openlsto_grid(problem)
     nelx, nely = rect_grid.nels
     T = TopOptProblems.floattype(problem)
@@ -418,14 +497,42 @@ function stress_minimization(
 
         set_area_fractions!(sens, area_fractions_ls)
         _solve_forward!(sens)
-        compute_stress_sensitivities!(sens, p_norm)
-
-        for i in eachindex(boundary.points)
-            bsens = compute_boundary_sensitivity(
-                sens, boundary.points[i].coord; radius=least_sq_radius, indicator=1, p_norm
+        if stress_aggregation === :gauss_point
+            compute_gauss_point_stress_sensitivities!(
+                sens,
+                p_norm;
+                weight_exponent=stress_weight_exponent,
+                area_threshold=threshold,
             )
-            boundary.points[i].sensitivities[1] = -bsens
-            boundary.points[i].sensitivities[2] = -1.0
+        else
+            compute_stress_sensitivities!(sens, p_norm)
+        end
+
+        if sensitivity_mapping === :gauss_least_squares
+            for i in eachindex(boundary.points)
+                bsens = compute_boundary_sensitivity(
+                    sens,
+                    boundary.points[i].coord;
+                    radius=least_sq_radius,
+                    indicator=1,
+                    p_norm,
+                )
+                boundary.points[i].sensitivities[1] = -bsens
+                boundary.points[i].sensitivities[2] = -1.0
+            end
+        else
+            bsens, vsens = _local_perturbation_sensitivities_2d(
+                level_set,
+                boundary,
+                sens.element_sensitivities,
+                1e-6,
+                perturbation;
+                support=1.5,
+            )
+            for i in eachindex(boundary.points)
+                boundary.points[i].sensitivities[1] = bsens[i]
+                boundary.points[i].sensitivities[2] = vsens[i]
+            end
         end
 
         optimise.boundary_area = boundary.area

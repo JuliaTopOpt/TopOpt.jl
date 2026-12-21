@@ -169,6 +169,12 @@ if ACTUAL_GROUP in ("All", "OpenLSTO_Tests")
     @safetestset "LevelSet shared-FEA drivers" begin
         include("LevelSet/test_shared_drivers.jl")
     end
+    @safetestset "LevelSet sensitivity and stress variants" begin
+        include("LevelSet/test_levelset_variants.jl")
+    end
+    @safetestset "LevelSet ParaLeSTO reference" begin
+        include("LevelSet/test_paralesto_reference.jl")
+    end
     @safetestset "LevelSet OpenLSTO parity" begin
         include("LevelSet/test_openlsto_parity.jl")
     end

@@ -14,11 +14,11 @@ function _level_set_material_constants(E, ν)
         Et / (one(T) - νt^2) * T[
             one(T) νt zero(T)
             νt one(T) zero(T)
-            zero(T) zero(T) (one(T) - νt) / 2
+            zero(T) zero(T) (one(T) - νt)/2
         ]
     V3 = T[
-        one(T) -one(T) / 2 zero(T)
-        -one(T) / 2 one(T) zero(T)
+        one(T) -one(T)/2 zero(T)
+        -one(T)/2 one(T) zero(T)
         zero(T) zero(T) T(3)
     ]
     return Et, νt, Cps, V3
@@ -115,7 +115,10 @@ end
 
 Compute element-area-fraction shape sensitivities at the four 2×2 Gauss points
 of each level-set cell, using the shared `StiffnessTopOptProblem` solution in
-`solver`. Used by the level-set drivers in `TopOpt.LevelSet`.
+`solver`. The analyzer also stores exact element-density sensitivities in
+`element_sensitivities` for the local-perturbation boundary mapping and
+provides `compute_gauss_point_stress_sensitivities!` for the Gauss-point
+p-norm stress variant. Used by the level-set drivers in `TopOpt.LevelSet`.
 """
 mutable struct LevelSetSensitivityAnalysis{T,TProb,TSolver}
     problem::TProb
@@ -127,6 +130,7 @@ mutable struct LevelSetSensitivityAnalysis{T,TProb,TSolver}
     M_int::Matrix{T}
     gauss_coords::Vector{NTuple{4,NTuple{2,T}}}
     centroids::Vector{NTuple{2,T}}
+    gauss_detJ::T
     cell_dofs::Matrix{Int}
     nels::NTuple{2,Int}
     alpha::Vector{T}
@@ -136,6 +140,7 @@ mutable struct LevelSetSensitivityAnalysis{T,TProb,TSolver}
     von_mises::Vector{Vector{T}}
     von_mises_max::T
     objective::T
+    element_sensitivities::Vector{T}
     ls_normal::Matrix{T}
     ls_rhs::Matrix{T}
     f_adj::Vector{T}
@@ -169,6 +174,8 @@ function LevelSetSensitivityAnalysis(
     P = T[1 0 0 0; 0 0 0 1; 0 1 1 0]
     M_int = P * B_int
     gauss_coords, centroids = _level_set_cell_geometry(problem)
+    rect_grid = _require_rect_grid(problem)
+    gauss_detJ = T(rect_grid.sizes[1]) * T(rect_grid.sizes[2]) / T(4)
     cell_dofs = _level_set_cell_dofs(problem)
     ncell = size(cell_dofs, 2)
     ndof = length(solver.u)
@@ -182,8 +189,9 @@ function LevelSetSensitivityAnalysis(
         M_int,
         gauss_coords,
         centroids,
+        gauss_detJ,
         cell_dofs,
-        _require_rect_grid(problem).nels,
+        rect_grid.nels,
         zeros(T, ncell),
         [zeros(T, 4) for _ in 1:ncell],
         [zeros(T, 4) for _ in 1:ncell],
@@ -191,6 +199,7 @@ function LevelSetSensitivityAnalysis(
         [zeros(T, 4) for _ in 1:ncell],
         zero(T),
         zero(T),
+        zeros(T, ncell),
         zeros(T, 6, 6),
         zeros(T, 6, 2),
         zeros(T, ndof),
@@ -249,13 +258,16 @@ compliance.
 function compute_compliance_sensitivities!(sens::LevelSetSensitivityAnalysis{T}) where {T}
     u = sens.solver.u
     ncell = length(sens.alpha)
+    detJ = sens.gauss_detJ
     for e in 1:ncell
         fill!(sens.sensitivities[e], zero(T))
-        af = sens.alpha[e]
-        af <= T(0.1) && continue
+        fill!(sens.sensitivity_component1[e], zero(T))
+        fill!(sens.sensitivity_component2[e], zero(T))
         for i in 1:8
             sens.ue[i] = u[sens.cell_dofs[i, e]]
         end
+        energy = zero(T)
+        af = sens.alpha[e]
         for j in 1:4
             mul!(sens.Bu, sens.Bs[j], sens.ue)
             sens.evec[1] = sens.Bu[1]
@@ -263,8 +275,12 @@ function compute_compliance_sensitivities!(sens::LevelSetSensitivityAnalysis{T})
             sens.evec[3] = sens.Bu[2] + sens.Bu[3]
             mul!(sens.tmp3, sens.Cps, sens.evec)
             stress_strain = dot(sens.evec, sens.tmp3)
-            sens.sensitivities[e][j] = -stress_strain * af
+            energy += detJ * stress_strain
+            if af > T(0.1)
+                sens.sensitivities[e][j] = -stress_strain * af
+            end
         end
+        sens.element_sensitivities[e] = -energy
     end
     sens.objective = dot(sens.solver.globalinfo.f, u)
     return sens.objective
@@ -352,6 +368,210 @@ function compute_stress_sensitivities!(
             sens.sensitivity_component1[e][j] = von_mises * af
             sens.sensitivity_component2[e][j] = stress_strain_adj * af
         end
+    end
+
+    # Exact element-density sensitivities of the same thresholded
+    # element-average objective, for the local-perturbation mapping.
+    fill!(sens.f_adj, zero(T))
+    J = sens.objective
+    Jpow = J^(one(T) - p)
+    detJ = sens.gauss_detJ
+    for e in 1:ncell
+        af = sens.alpha[e]
+        af <= T(0.1) && continue
+        for i in 1:8
+            sens.ue[i] = u[sens.cell_dofs[i, e]]
+        end
+        mul!(sens.evec, sens.M_int, sens.ue)
+        mul!(sens.tmp3, Cps, sens.evec)
+        Tvm = _von_mises_from_stress(sens.tmp3, V3)
+        mul!(sens.evec, V3, sens.tmp3)
+        mul!(sens.evec_adj, Cps, sens.evec)
+        mul!(sens.lambda_i, transpose(sens.M_int), sens.evec_adj)
+        coeff = Jpow * af^p * Tvm^(p - 2)
+        for i in 1:8
+            sens.f_adj[sens.cell_dofs[i, e]] += coeff * sens.lambda_i[i]
+        end
+    end
+    _solve_adjoint!(sens)
+    u_adj = sens.u_adj
+    for e in 1:ncell
+        af = sens.alpha[e]
+        direct = zero(T)
+        if af > T(0.1)
+            for i in 1:8
+                sens.ue[i] = u[sens.cell_dofs[i, e]]
+            end
+            mul!(sens.evec, sens.M_int, sens.ue)
+            mul!(sens.tmp3, Cps, sens.evec)
+            Tvm = _von_mises_from_stress(sens.tmp3, V3)
+            direct = Jpow * af^(p - 1) * Tvm^p
+        end
+        for i in 1:8
+            sens.ue[i] = u[sens.cell_dofs[i, e]]
+            sens.ue_adj[i] = u_adj[sens.cell_dofs[i, e]]
+        end
+        adjoint_term = zero(T)
+        for j in 1:4
+            mul!(sens.Bu, sens.Bs[j], sens.ue)
+            mul!(sens.Bu_adj, sens.Bs[j], sens.ue_adj)
+            sens.evec[1] = sens.Bu[1]
+            sens.evec[2] = sens.Bu[4]
+            sens.evec[3] = sens.Bu[2] + sens.Bu[3]
+            sens.evec_adj[1] = sens.Bu_adj[1]
+            sens.evec_adj[2] = sens.Bu_adj[4]
+            sens.evec_adj[3] = sens.Bu_adj[2] + sens.Bu_adj[3]
+            mul!(sens.tmp3, Cps, sens.evec)
+            adjoint_term += detJ * dot(sens.evec_adj, sens.tmp3)
+        end
+        sens.element_sensitivities[e] = direct - adjoint_term
+    end
+    return sens.objective
+end
+
+"""
+    compute_gauss_point_stress_sensitivities!(sens, p_norm;
+        weight_exponent=1.0, area_threshold=0.0)
+
+Compute the Gauss-point p-norm von Mises stress
+
+    J = (Σ_e Σ_g w_g detJ (α_e^weight_exponent σ_vm,eg)^p)^(1/p)
+
+and the exact element-density sensitivities `dJ/dα_e` stored in
+`sens.element_sensitivities`. The von Mises stress `σ_vm,eg` is the microscopic
+element stress (Young's modulus times strain) at Gauss point `g`; the density
+weight is applied explicitly as in the ParaLeSTO/VDB-LSTO Gauss-point stress
+formulation. With `weight_exponent=1` and `area_threshold=0` this is the
+density-dependent stress integral of the thesis; with
+`weight_exponent=2/p_norm` the density power inside the p-norm is two, matching
+the ParaLeSTO C++ stress relaxation. The adjoint gradient differentiates
+through the shared `FEASolver` equilibrium and includes the explicit density
+weight derivative.
+"""
+function compute_gauss_point_stress_sensitivities!(
+    sens::LevelSetSensitivityAnalysis{T},
+    p_norm::Real;
+    weight_exponent::Real=1.0,
+    area_threshold::Real=0.0,
+) where {T}
+    p = T(p_norm)
+    q = T(weight_exponent)
+    threshold = T(area_threshold)
+    p > zero(T) || throw(ArgumentError("p_norm must be positive, got $p_norm."))
+    q >= zero(T) ||
+        throw(ArgumentError("weight_exponent must be nonnegative, got $weight_exponent."))
+    threshold >= zero(T) ||
+        throw(ArgumentError("area_threshold must be nonnegative, got $area_threshold."))
+
+    u = sens.solver.u
+    ncell = length(sens.alpha)
+    detJ = sens.gauss_detJ
+    Cps = sens.Cps
+    V3 = sens.V3
+    sens.objective = zero(T)
+    sens.von_mises_max = zero(T)
+    fill!(sens.f_adj, zero(T))
+    fill!(sens.element_sensitivities, zero(T))
+
+    S = zero(T)
+    for e in 1:ncell
+        fill!(sens.von_mises[e], zero(T))
+        fill!(sens.sensitivities[e], zero(T))
+        fill!(sens.sensitivity_component1[e], zero(T))
+        fill!(sens.sensitivity_component2[e], zero(T))
+        af = sens.alpha[e]
+        af <= threshold && continue
+        for i in 1:8
+            sens.ue[i] = u[sens.cell_dofs[i, e]]
+        end
+        stress_weight = q == one(T) ? af : af^q
+        for j in 1:4
+            mul!(sens.Bu, sens.Bs[j], sens.ue)
+            sens.evec[1] = sens.Bu[1]
+            sens.evec[2] = sens.Bu[4]
+            sens.evec[3] = sens.Bu[2] + sens.Bu[3]
+            mul!(sens.tmp3, Cps, sens.evec)
+            vm = _von_mises_from_stress(sens.tmp3, V3)
+            sens.von_mises[e][j] = vm
+            weighted_stress = stress_weight * vm
+            sens.sensitivity_component1[e][j] = weighted_stress
+            if weighted_stress > sens.von_mises_max
+                sens.von_mises_max = weighted_stress
+            end
+            S += detJ * weighted_stress^p
+        end
+    end
+
+    sens.objective = iszero(S) ? zero(T) : S^(inv(p))
+    iszero(S) && return sens.objective
+    J = sens.objective
+    Jpow = J^(one(T) - p)
+
+    # Adjoint load g_u = ∂J/∂u, then K λ = g_u.
+    for e in 1:ncell
+        af = sens.alpha[e]
+        af <= threshold && continue
+        for i in 1:8
+            sens.ue[i] = u[sens.cell_dofs[i, e]]
+        end
+        stress_weight = q == one(T) ? af : af^q
+        weight_p = stress_weight^p
+        for j in 1:4
+            vm = sens.von_mises[e][j]
+            iszero(vm) && continue
+            B = sens.Bs[j]
+            mul!(sens.Bu, B, sens.ue)
+            sens.evec[1] = sens.Bu[1]
+            sens.evec[2] = sens.Bu[4]
+            sens.evec[3] = sens.Bu[2] + sens.Bu[3]
+            mul!(sens.tmp3, Cps, sens.evec)
+            mul!(sens.evec, V3, sens.tmp3)
+            mul!(sens.evec_adj, Cps, sens.evec)
+            pvec1 = sens.evec_adj[1]
+            pvec2 = sens.evec_adj[3]
+            pvec3 = sens.evec_adj[3]
+            pvec4 = sens.evec_adj[2]
+            coeff = Jpow * detJ * weight_p * vm^(p - T(2))
+            for i in 1:8
+                lambda_i =
+                    B[1, i] * pvec1 + B[2, i] * pvec2 + B[3, i] * pvec3 + B[4, i] * pvec4
+                sens.f_adj[sens.cell_dofs[i, e]] += coeff * lambda_i
+            end
+        end
+    end
+    _solve_adjoint!(sens)
+    u_adj = sens.u_adj
+
+    for e in 1:ncell
+        af = sens.alpha[e]
+        sp = zero(T)
+        if af > threshold
+            for j in 1:4
+                sp += detJ * sens.von_mises[e][j]^p
+            end
+        end
+        direct = zero(T)
+        if af > threshold && !iszero(q)
+            direct = Jpow * q * af^(q * p - one(T)) * sp
+        end
+        for i in 1:8
+            sens.ue[i] = u[sens.cell_dofs[i, e]]
+            sens.ue_adj[i] = u_adj[sens.cell_dofs[i, e]]
+        end
+        adjoint_term = zero(T)
+        for j in 1:4
+            mul!(sens.Bu, sens.Bs[j], sens.ue)
+            mul!(sens.Bu_adj, sens.Bs[j], sens.ue_adj)
+            sens.evec[1] = sens.Bu[1]
+            sens.evec[2] = sens.Bu[4]
+            sens.evec[3] = sens.Bu[2] + sens.Bu[3]
+            sens.evec_adj[1] = sens.Bu_adj[1]
+            sens.evec_adj[2] = sens.Bu_adj[4]
+            sens.evec_adj[3] = sens.Bu_adj[2] + sens.Bu_adj[3]
+            mul!(sens.tmp3, Cps, sens.evec)
+            adjoint_term += detJ * dot(sens.evec_adj, sens.tmp3)
+        end
+        sens.element_sensitivities[e] = direct - adjoint_term
     end
     return sens.objective
 end

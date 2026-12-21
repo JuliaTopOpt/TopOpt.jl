@@ -31,7 +31,19 @@ using TopOpt, LinearAlgebra
 
 const LS = TopOpt.LevelSet
 const OL = TopOpt.OpenLSTO
+
+using WGLMakie
+WGLMakie.activate!(; resize_to=:parent)
+using Bonito
+if haskey(ENV, "QUARTO_PROJECT_DIR")
+    Bonito.Page(exportable=true, offline=true)
+else
+    Bonito.browser_display()
+end
+display_app(app) = display(app)
 ```
+
+`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the final-design figures do not require a running Julia process.
 
 ## Canonical problem definition
 
@@ -101,7 +113,7 @@ objective(rho) = comp(rho)
 constraint(rho) = vol(rho) - volume_limit
 
 # The same Nonconvex/MMA workflow as density-based optimization.
-function solve_mma(representation, objective, constraint, x0, lower, upper; maxiter=5)
+function solve_mma(representation, objective, constraint, x0, lower, upper; maxiter=20)
     obj = x -> objective(representation(x))
     con = x -> constraint(representation(x))
     model = Model(obj)
@@ -141,18 +153,43 @@ res_levelset = solve_mma(
 ```
 
 ```{julia}
+println("Compliance minimization comparison (final design):")
 println(
-    "element-density compliance: obj=",
+    "  element-density representation: objective=",
     round(objective(res_density.densities); digits=4),
     ", volume=",
     round(vol(res_density.densities); digits=4),
 )
 println(
-    "level-set compliance: obj=",
+    "  level-set representation:       objective=",
     round(objective(res_levelset.densities); digits=4),
     ", volume=",
     round(vol(res_levelset.densities); digits=4),
 )
+```
+
+The final designs for the two representations are shown below. Both are
+analyzed by the same compliance objective and volume constraint; the printed
+objective values and the visible geometry show how the element-density
+parameterization and the smooth signed-distance level-set map approach the
+same stiffness problem differently.
+
+```{julia}
+#| label: fig-levelset-rep-density
+#| fig-cap: "Compliance minimization: final element-density representation design"
+fig_rep_density = visualize(
+    problem; static=true, topology=res_density.densities.x, default_exagg_scale=0.0
+)
+display_app(fig_rep_density)
+```
+
+```{julia}
+#| label: fig-levelset-rep-levelset
+#| fig-cap: "Compliance minimization: final smooth signed-distance level-set design"
+fig_rep_levelset = visualize(
+    problem; static=true, topology=res_levelset.densities.x, default_exagg_scale=0.0
+)
+display_app(fig_rep_levelset)
 ```
 
 ## L-beam domain masks and stress minimization
@@ -197,7 +234,7 @@ stress_density = solve_mma(
     fill(0.4, n_stress_density),
     zeros(n_stress_density),
     ones(n_stress_density);
-    maxiter=3,
+    maxiter=10,
 )
 stress_levelset = solve_mma(
     stress_rep_levelset,
@@ -206,31 +243,58 @@ stress_levelset = solve_mma(
     sd_stress,
     fill(-stress_bound, n_stress_levelset),
     fill(stress_bound, n_stress_levelset);
-    maxiter=3,
+    maxiter=10,
 )
 ```
 
 ```{julia}
 mask = getdomainmask(lbeam)
 println("active L-beam cells: ", count(mask), " / ", length(mask))
+println("Stress minimization comparison (final design):")
 println(
-    "element-density stress: obj=",
+    "  element-density representation: objective=",
     round(stress_objective(stress_density.densities); digits=4),
     ", volume=",
     round(stress_vol(stress_density.densities); digits=4),
 )
 println(
-    "level-set stress: obj=",
+    "  level-set representation:       objective=",
     round(stress_objective(stress_levelset.densities); digits=4),
     ", volume=",
     round(stress_vol(stress_levelset.densities); digits=4),
 )
 ```
 
+```{julia}
+#| label: fig-levelset-rep-stress-density
+#| fig-cap: "Stress minimization on the masked L-beam: final element-density representation design"
+fig_stress_density = visualize(
+    lbeam;
+    static=true,
+    topology=stress_density.densities.x,
+    default_exagg_scale=0.0,
+)
+display_app(fig_stress_density)
+```
+
+```{julia}
+#| label: fig-levelset-rep-stress-levelset
+#| fig-cap: "Stress minimization on the masked L-beam: final smooth level-set design"
+fig_stress_levelset = visualize(
+    lbeam;
+    static=true,
+    topology=stress_levelset.densities.x,
+    default_exagg_scale=0.0,
+)
+display_app(fig_stress_levelset)
+```
+
 The p-norm objective is `StressPNormFun` and `VolumeFun` is normalized over
 the active domain. Both are ordinary TopOpt functions and can be replaced by
 any differentiable objective or constraint, just as in density-based
-optimization.
+optimization. Compare the printed final p-norm stress values and the two final
+L-beam designs above; the level-set representation keeps the boundary smooth
+while the density representation can vary independently in every cell.
 
 ## BESO and GESO with representations and masks
 
@@ -271,9 +335,36 @@ gres = geso(fill(0.5, getncells(small_problem)); seed=1)
 ```
 
 ```{julia}
-println("BESO masked cells void: ", all(iszero, bres.topology[.!small_mask]))
-println("GESO masked cells void: ", all(iszero, gres.topology[.!small_mask]))
+active_cells = count(small_mask)
+println("BESO/GESO comparison (final masked designs):")
+println(
+    "  BESO: masked cells void=", all(iszero, bres.topology[.!small_mask]),
+    ", objective=", round(bres.objval; digits=4),
+    ", volume=", round(sum(bres.topology .* small_mask) / active_cells; digits=4),
+)
+println(
+    "  GESO: masked cells void=", all(iszero, gres.topology[.!small_mask]),
+    ", objective=", round(gres.objval; digits=4),
+    ", volume=", round(sum(gres.topology .* small_mask) / active_cells; digits=4),
+)
 ```
+
+```{julia}
+#| label: fig-levelset-rep-beso
+#| fig-cap: "Masked-domain final design: BESO"
+fig_rep_beso = visualize(small_problem; static=true, topology=bres.topology)
+display_app(fig_rep_beso)
+```
+
+```{julia}
+#| label: fig-levelset-rep-geso
+#| fig-cap: "Masked-domain final design: GESO"
+fig_rep_geso = visualize(small_problem; static=true, topology=gres.topology)
+display_app(fig_rep_geso)
+```
+
+Both algorithms respect the mask; compare their printed final compliance
+objectives and the two final masked designs above.
 
 ## Shared-FEA level-set drivers compared with OpenLSTO
 
@@ -304,17 +395,35 @@ new_2d = LS.compliance_minimization(
 ```
 
 ```{julia}
+println("Shared-FEA 2D compliance comparison (final design):")
 println(
-    "2D compliance: new=",
+    "  shared-FEA driver: objective=",
     round(new_2d.objectives[end]; digits=4),
-    ", OpenLSTO=",
+    ", area fraction=", round(new_2d.areas[end]; digits=4),
+)
+println(
+    "  faithful OpenLSTO: objective=",
     round(old_2d.objectives[end]; digits=4),
+    ", area fraction=", round(old_2d.areas[end]; digits=4),
 )
 println("shared result type: ", typeof(new_2d))
 println(
     "final per-cell geometric area fractions: ",
     length(LS.area_fractions(new_2d)),
 )
+```
+
+The shared-FEA final design is shown below; its objective and geometry match
+the faithful OpenLSTO run printed above.
+
+```{julia}
+#| label: fig-levelset-shared-2d
+#| fig-cap: "Shared-FEA level-set compliance minimization: final cantilever design"
+new_2d_topology = LS.to_ferrite_cells(new_2d.problem, LS.area_fractions(new_2d))
+fig_shared_2d = visualize(
+    problem; static=true, topology=new_2d_topology, default_exagg_scale=0.0
+)
+display_app(fig_shared_2d)
 ```
 
 With `hole_nucleation=true`, the shared-FEA driver can add holes when the
@@ -335,7 +444,20 @@ nucleated = LS.compliance_minimization(
 println(
     "hole nucleation compliance: ",
     round(nucleated.objectives[end]; digits=4),
+    ", area fraction=", round(nucleated.areas[end]; digits=4),
 )
+```
+
+```{julia}
+#| label: fig-levelset-shared-nucleated
+#| fig-cap: "Shared-FEA level-set compliance with hole nucleation: final design"
+nucleated_topology = LS.to_ferrite_cells(
+    nucleated.problem, LS.area_fractions(nucleated)
+)
+fig_shared_nucleated = visualize(
+    problem; static=true, topology=nucleated_topology, default_exagg_scale=0.0
+)
+display_app(fig_shared_nucleated)
 ```
 
 For the L-beam stress benchmark, the shared-FEA stress driver uses the same
@@ -373,12 +495,32 @@ new_stress = LS.stress_minimization(
 ```
 
 ```{julia}
+println("Shared-FEA L-beam stress comparison (final design):")
 println(
-    "stress: new=",
+    "  shared-FEA driver: objective=",
     round(new_stress.objectives[end]; digits=4),
-    ", OpenLSTO=",
-    round(old_stress.objectives[end]; digits=4),
+    ", area fraction=", round(new_stress.areas[end]; digits=4),
 )
+println(
+    "  faithful OpenLSTO: objective=",
+    round(old_stress.objectives[end]; digits=4),
+    ", area fraction=", round(old_stress.areas[end]; digits=4),
+)
+```
+
+```{julia}
+#| label: fig-levelset-shared-stress
+#| fig-cap: "Shared-FEA level-set stress minimization: final L-beam design"
+new_stress_topology = LS.to_ferrite_cells(
+    new_stress.problem, LS.area_fractions(new_stress)
+)
+fig_shared_stress = visualize(
+    new_stress.problem;
+    static=true,
+    topology=new_stress_topology,
+    default_exagg_scale=0.0,
+)
+display_app(fig_shared_stress)
 ```
 
 The same shared-FEA approach covers 3D compliance minimization:
@@ -408,12 +550,26 @@ new_3d = LS.compliance_minimization_3d(
 ```
 
 ```{julia}
+println("Shared-FEA 3D compliance comparison (final design):")
 println(
-    "3D compliance: new=",
+    "  shared-FEA driver: compliance=",
     round(new_3d.compliances[end]; digits=4),
-    ", OpenLSTO=",
-    round(old_3d.compliances[end]; digits=4),
+    ", area fraction=", round(new_3d.areas[end]; digits=4),
 )
+println(
+    "  faithful OpenLSTO: compliance=",
+    round(old_3d.compliances[end]; digits=4),
+    ", area fraction=", round(old_3d.areas[end]; digits=4),
+)
+```
+
+```{julia}
+#| label: fig-levelset-shared-3d
+#| fig-cap: "Shared-FEA 3D level-set compliance minimization: final design"
+fig_shared_3d = visualize(
+    new_3d.level_set; static=true, default_exagg_scale=0.0
+)
+display_app(fig_shared_3d)
 ```
 
 ## 3D level-set representation

@@ -132,11 +132,14 @@ mutable struct LevelSetSensitivityAnalysis3D{T,TProb,TSolver}
     C::Matrix{T}
     Bs::Vector{Matrix{T}}
     gauss_coords::Vector{Matrix{T}}
+    gauss_weights::Vector{T}
+    gauss_detJ::T
     cell_dofs::Matrix{Int}
     nels::NTuple{3,Int}
     alpha::Vector{T}
     sensitivities::Matrix{T}
     objective::T
+    element_sensitivities::Vector{T}
     ls_normal::Matrix{T}
     ls_rhs::Matrix{T}
     ue::Vector{T}
@@ -162,6 +165,8 @@ function LevelSetSensitivityAnalysis3D(
     )
     Bs = _level_set_hex_B_matrices(problem)
     gauss_coords = _level_set_cell_geometry_3d(problem)
+    gauss_weights = collect(T.(_LS3D_GAUSS_WS))
+    gauss_detJ = prod(T.(rect_grid.sizes)) / T(8)
     cell_dofs = _level_set_cell_dofs_3d(problem)
     ncell = size(cell_dofs, 2)
     ngauss = length(Bs)
@@ -171,11 +176,14 @@ function LevelSetSensitivityAnalysis3D(
         C,
         Bs,
         gauss_coords,
+        gauss_weights,
+        gauss_detJ,
         cell_dofs,
         rect_grid.nels,
         zeros(T, ncell),
         zeros(T, ncell, ngauss),
         zero(T),
+        zeros(T, ncell),
         zeros(T, 10, 10),
         zeros(T, 10, 2),
         zeros(T, 24),
@@ -205,21 +213,27 @@ end
 function compute_compliance_sensitivities!(sens::LevelSetSensitivityAnalysis3D{T}) where {T}
     u = sens.solver.u
     ngauss = length(sens.Bs)
+    detJ = sens.gauss_detJ
     for e in axes(sens.sensitivities, 1)
         for g in 1:ngauss
             sens.sensitivities[e, g] = zero(T)
         end
-        af = sens.alpha[e]
-        af <= T(0.1) && continue
         for i in 1:24
             sens.ue[i] = u[sens.cell_dofs[i, e]]
         end
+        af = sens.alpha[e]
+        energy = zero(T)
         for g in 1:ngauss
             mul!(sens.Bu, sens.Bs[g], sens.ue)
             mul!(sens.CBu, sens.C, sens.Bu)
             stress_strain = dot(sens.Bu, sens.CBu)
-            sens.sensitivities[e, g] = -stress_strain * af
+            weight = sens.gauss_weights[g] * detJ
+            energy += weight * stress_strain
+            if af > T(0.1)
+                sens.sensitivities[e, g] = -stress_strain * af
+            end
         end
+        sens.element_sensitivities[e] = -energy
     end
     sens.objective = dot(sens.solver.globalinfo.f, u)
     return sens.objective

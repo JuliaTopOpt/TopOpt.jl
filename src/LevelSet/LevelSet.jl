@@ -23,10 +23,18 @@ linear area-fraction stiffness weighting as the OpenLSTO translation, so
 standard `ComplianceFun`, `VolumeFun`, and `StressPNormFun` objectives and
 constraints can be composed with Nonconvex/MMA.
 
-[`compliance_minimization`](@ref) and [`stress_minimization`](@ref) provide the
-same 2D level-set workflows using the shared `StiffnessTopOptProblem`/`FEASolver`
-structural solve and `LevelSetSensitivityAnalysis`, while reusing the
-`TopOpt.OpenLSTO` level-set geometry and boundary-evolution primitives.
+[`compliance_minimization`](@ref), [`stress_minimization`](@ref), and
+[`compliance_minimization_3d`](@ref) provide the boundary-evolution level-set
+workflows using the shared `StiffnessTopOptProblem`/`FEASolver` structural
+solve and `LevelSetSensitivityAnalysis`/`LevelSetSensitivityAnalysis3D`, while
+reusing the `TopOpt.OpenLSTO` level-set geometry and boundary-evolution
+primitives. The boundary sensitivity mapping is selected with
+`sensitivity_mapping=:gauss_least_squares` (OpenLSTO weighted least-squares
+sampling of Gauss-point fields) or `sensitivity_mapping=:local_perturbation`
+(ParaLeSTO discrete-adjoint mapping through local signed-distance
+perturbations). The stress driver additionally selects
+`stress_aggregation=:element_average` or `:gauss_point` and configures the
+density weight and active threshold.
 """
 module LevelSet
 
@@ -59,6 +67,7 @@ include("mapping.jl")
 include("area_fractions.jl")
 include("representation.jl")
 include("level_set_analysis.jl")
+include("level_set_sensitivity_mapping.jl")
 include("level_set_drivers.jl")
 include("level_set_analysis_3d.jl")
 include("level_set_drivers_3d.jl")

@@ -143,6 +143,15 @@ hresult = compliance_minimization(;
 println("final compliance: ", round(hresult.objectives[end]; digits=4))
 ```
 
+The final hole-nucleated design is shown below:
+
+```{julia}
+#| label: fig-levelset-hole-nucleation
+#| fig-cap: "Level-set compliance minimization with hole nucleation: final cantilever design"
+fig_holes = visualize(hresult; static=true)
+display_app(fig_holes)
+```
+
 ## 3D level-set
 
 A 3D level-set solver discretizes the boundary with marching cubes and drives
@@ -180,13 +189,20 @@ x0 = [r3_hard.level_set.volumefraction_vector[10j + 40k + 1] for j in 0:3, k in 
 println("hard-pinned support layer mean: ", round(sum(x0) / 16; digits=3))
 ```
 
-The 3D design can be visualized with the same viewer as a 3D SIMP result:
+The 3D designs can be visualized with the same viewer as a 3D SIMP result:
 
 ```{julia}
 #| label: fig-levelset-3d
 #| fig-cap: "Level-set compliance minimization: 3D cantilever design"
 app = visualize(r3.level_set; static=true)
 display_app(app)
+```
+
+```{julia}
+#| label: fig-levelset-3d-hard
+#| fig-cap: "Level-set compliance minimization with hard-pinned supports: final 3D cantilever design"
+fig_hard = visualize(r3_hard.level_set; static=true)
+display_app(fig_hard)
 ```
 
 ## Exporting the design

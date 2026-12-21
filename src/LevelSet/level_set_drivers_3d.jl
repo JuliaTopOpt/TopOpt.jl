@@ -26,7 +26,9 @@ The problem must be 3D on a unit-cell `RectilinearGrid`.
 
 Keyword arguments: `holes` (vector of `[x, y, z, r]`), `max_iterations`,
 `max_vol` (percentage volume fraction target), `move_limit`, `pin_support`
-(`:none`, `:soft`, or `:hard`), and `verbose`.
+(`:none`, `:soft`, or `:hard`), `sensitivity_mapping` (`:gauss_least_squares`
+or `:local_perturbation`), `perturbation` (local-perturbation magnitude,
+default `0.15`), and `verbose`.
 """
 function compliance_minimization_3d(
     problem::StiffnessTopOptProblem;
@@ -35,6 +37,8 @@ function compliance_minimization_3d(
     max_vol::Real=30.0,
     move_limit::Real=0.25,
     pin_support::Symbol=:none,
+    sensitivity_mapping::Symbol=:gauss_least_squares,
+    perturbation::Real=0.15,
     verbose::Bool=true,
 )
     pin_support in (:none, :soft, :hard) || throw(
@@ -42,6 +46,8 @@ function compliance_minimization_3d(
             "compliance_minimization_3d: pin_support must be :none, :soft, or :hard; got $(repr(pin_support)).",
         ),
     )
+    _validate_sensitivity_mapping(sensitivity_mapping)
+    sensitivity_mapping === :local_perturbation && _validate_perturbation(perturbation)
     rect_grid = _require_openlsto_grid_3d(problem)
     nelx, nely, nelz = rect_grid.nels
     T = TopOptProblems.floattype(problem)
@@ -79,19 +85,37 @@ function compliance_minimization_3d(
         npts = lsm.num_boundary_pts
         resize!(bsens, npts)
         resize!(vsens, npts)
-        for i in 1:npts
-            x = lsm.boundary_pts_one_vector[3i - 2]
-            y = lsm.boundary_pts_one_vector[3i - 1]
-            z = lsm.boundary_pts_one_vector[3i]
-            s = hex_boundary_sensitivity(sens, x, y, z)
-            bs = -s
-            if x >= nelx - 2 && z <= 2
-                bs = 1.0e5
-            elseif pin_support == :soft && x <= 2
-                bs = 1.0e5
+        if sensitivity_mapping === :gauss_least_squares
+            for i in 1:npts
+                x = lsm.boundary_pts_one_vector[3i - 2]
+                y = lsm.boundary_pts_one_vector[3i - 1]
+                z = lsm.boundary_pts_one_vector[3i]
+                s = hex_boundary_sensitivity(sens, x, y, z)
+                bs = -s
+                if x >= nelx - 2 && z <= 2
+                    bs = 1.0e5
+                elseif pin_support == :soft && x <= 2
+                    bs = 1.0e5
+                end
+                bsens[i] = bs
+                vsens[i] = -1.0
             end
-            bsens[i] = bs
-            vsens[i] = -1.0
+        else
+            local_bsens, local_vsens = _local_perturbation_sensitivities_3d(
+                lsm, sens.element_sensitivities, 1e-3, perturbation; support=1.5
+            )
+            for i in 1:npts
+                x = lsm.boundary_pts_one_vector[3i - 2]
+                z = lsm.boundary_pts_one_vector[3i]
+                bs = local_bsens[i]
+                if x >= nelx - 2 && z <= 2
+                    bs = 1.0e5
+                elseif pin_support == :soft && x <= 2
+                    bs = 1.0e5
+                end
+                bsens[i] = bs
+                vsens[i] = local_vsens[i]
+            end
         end
 
         OpenLSTO.perform_optimization_3d(
