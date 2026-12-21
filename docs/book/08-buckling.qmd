@@ -286,34 +286,265 @@ every barrier evaluation. The barrier parameter $\mu$ is reduced over outer
 iterations so that the iterates approach the PSD boundary without crossing
 it.
 
-### Eigenvalue versus semidefinite constraint
+## LOBPCG and eigenvalue aggregation versus the SDP approach
 
-There are two common ways to impose stability in an optimizer:
+The stability condition $S(x)=K(x)+cK_\sigma(u(x),x)\succeq0$ can be
+enforced computationally in two broad ways. One can impose the matrix
+inequality directly with a semidefinite-programming (SDP) barrier or
+projection method, or one can compute a set of lowest eigenvalues of $S$ and
+impose scalar constraints on them, usually through a smooth aggregate so
+that the optimizer sees a single differentiable constraint. Both approaches
+enforce the same mathematical condition, but they differ in how many modes
+are treated, whether matrix factorizations are required, how nonsmoothness
+at repeated eigenvalues is handled, and whether the optimizer can start
+from an unstable design. This section explains the eigenvalue-aggregation
+and LOBPCG route and compares it with the SDP barrier route used by the
+buckling tutorial.
 
-1. **Eigenvalue constraint.** Constrain the smallest eigenvalue
-   $\lambda_{\min}(K+cK_\sigma)\ge0$ (or the critical load factor
-   $\lambda_{\mathrm{cr}}\ge c$). This is a single scalar constraint but is
-   nonsmooth at repeated eigenvalues and requires an eigenvalue/eigenvector
-   solve and its sensitivity. A smooth approximation such as a soft-min or
-   KS aggregate of the lowest eigenvalues can be used, but it reintroduces a
-   smoothing parameter and the possibility of a mode switching between
-   iterations.
-2. **Semidefinite constraint.** Require the whole matrix
-   $S=K+cK_\sigma\succeq0$. This is a convex cone constraint in $S$ and is
-   handled by a semidefinite barrier. It automatically covers all modes and
-   does not need an a priori mode selection, at the cost of a barrier
-   meta-algorithm and a sub-solver. The barrier requires the matrix dimension
-   to remain moderate; for very large finite-element models, only a reduced
-   set of modes or a model-order reduction makes the SDP approach practical.
+### Eigenvalue constraints and smooth aggregation
 
-The [buckling tutorial](../tutorials/buckling.html) uses `SDPBarrierAlg` from
-NonconvexSemidefinite.jl with `IpoptAlg` as the sub-solver. The barrier
-meta-algorithm transforms the semidefinite constraint into a smooth objective
-term and calls Ipopt on the resulting box/inequality-constrained problem,
-decreasing the barrier weight over a fixed number of stages. The
-`SDPBarrierOptions` control the initial barrier coefficient, its decay, the
-number of barrier iterations, the sub-solver options, and whether the full
-trajectory is retained.
+Let
+$$
+\lambda_1(x)\le\lambda_2(x)\le\dots\le\lambda_n(x)
+$$
+be the eigenvalues of the symmetric stability matrix $S(x)$ on the free
+degrees of freedom. Stability requires $\lambda_1(x)\ge0$ (or
+$\lambda_1(x)\ge\lambda_{\mathrm{margin}}$ for a safety margin). A
+direct constraint $\lambda_1\ge0$ is nonsmooth where two eigenvalues cross,
+and an optimizer based on a single eigenpair can become ill-conditioned at
+a repeated eigenvalue. If only the $m$ lowest eigenvalues are computed, one
+imposes constraints on $\lambda_1,\dots,\lambda_m$ and relies on the
+spectral ordering: if the computed block contains the true $m$ lowest
+eigenvalues and $\lambda_m\ge0$, then all higher eigenvalues satisfy
+$\lambda_i\ge\lambda_m\ge0$. Missing a lower mode because of an inaccurate
+eigensolve would invalidate this inference, so the eigensolver residuals
+and mode completeness must be checked.
+
+For gradient-based optimization it is common to replace the $m$ individual
+inequalities by one smooth aggregate. Normalize the eigenvalues by a positive
+scale $\lambda_0$ (for example the initial critical eigenvalue or a design
+load scale) and define $g_i=-\lambda_i/\lambda_0$, so that stability is
+$g_i\le0$ for all $i$ and $\max_i g_i$ is $-\lambda_1/\lambda_0$. The
+Kreisselmeier--Steinhauser (KS) aggregate [@KreisselmeierSteinhauser1979] is
+$$
+\mathrm{KS}_\gamma(g)
+=\frac{1}{\gamma}
+  \log\sum_{i=1}^m e^{\gamma g_i},
+\qquad \gamma>0.
+$$
+It satisfies the two-sided bound
+$$
+\max_i g_i
+\;\le\;\mathrm{KS}_\gamma(g)
+\;\le\;\max_i g_i+\frac{\log m}{\gamma}.
+$$
+Thus $\mathrm{KS}_\gamma(g)\le0$ guarantees every $g_i\le0$, so the
+aggregated constraint is conservative by at most $\log(m)/\gamma$. The
+smoothing parameter $\gamma$ controls this bias: large $\gamma$ approximates
+the minimum eigenvalue accurately but makes the exponential weights
+concentrated and the constraint steeper, while small $\gamma$ is smoother
+but more conservative. In implementations the log-sum-exp is shifted by the
+largest $g_i$ to avoid overflow, and the constraint is usually posed with a
+normalized margin or a target $\lambda_{\mathrm{target}}<0$ so that the
+finite-$m$/finite-$\gamma$ bias does not force an unnecessarily large
+positive eigenvalue. A $p$-norm or $p$-mean aggregate can also be used,
+especially for positive violation functions, but for signed eigenvalues a
+signed-safe smooth maximum such as KS is cleaner. Dunning et al.
+[@Dunning2016] used many linear buckling eigenmodes in level-set topology
+optimization together with aggregation functions such as $p$-norm and KS to
+avoid a two-loop mode-tracking optimization; Ferrari and Sigmund
+[@FerrariSigmund2019] revisited buckling-constrained topology optimization
+and discussed the need to account for many modes and aggregation effects.
+
+A useful structural observation is that the KS aggregate of the eigenvalues
+of a symmetric matrix is a spectral function: formally,
+$$
+\frac{1}{\gamma}\log\sum_{i=1}^m e^{-\gamma\lambda_i/\lambda_0}
+\approx \frac{1}{\gamma}\log\operatorname{tr}
+  \exp\!\left(-\frac{\gamma}{\lambda_0}S\right)
+$$
+when all eigenvalues are included. The matrix exponential is analytic even
+at repeated eigenvalues, so this spectral aggregate is differentiable as a
+function of the matrix $S$ (though its evaluation requires solving or
+approximating the eigenproblem). This mitigates the mode-switching
+nonsmoothness of a single-eigenvalue constraint; the finite sum over the
+$m$ lowest modes is still smooth in the individual eigenvalues away from
+crossings, and the equal softmax weights at an exact crossing make the
+aggregate continuous. In practice the eigensolver returns only the lowest
+$m$ modes, so the omitted tail is replaced by the conservative assumption
+that all omitted eigenvalues are at least as large as the computed ones.
+
+### LOBPCG for the lowest buckling modes
+
+LObpcg (*Locally Optimal Block Preconditioned Conjugate Gradient*)
+[@Knyazev2001; @Duersch2018] computes the $m$ smallest eigenvalues and
+eigenvectors of a large symmetric matrix using matrix-vector products and
+preconditioner solves. It is a block generalization of the locally optimal
+preconditioned conjugate-gradient eigensolver: at each iteration it keeps
+
+- a block $X_k\in\mathbb{R}^{n\times m}$ of approximate eigenvectors,
+  orthonormalized so that $X_k^{\mathsf T}X_k=I_m$,
+- the residual block $R_k=S X_k-X_k\Lambda_k$, where
+  $\Lambda_k=\operatorname{diag}(\theta_{1,k},\dots,\theta_{m,k})$ are the
+  current Ritz values,
+- a preconditioned residual block $W_k\approx T^{-1}R_k$, orthogonalized
+  against $X_k$,
+- a block $P_k$ of previous search directions, also orthogonalized against
+  $X_k$ and $W_k$.
+
+It then forms the subspace $\mathcal V_k=\operatorname{span}\{X_k,W_k,P_k\}$
+and solves the small Rayleigh--Ritz problem
+$$
+\min_{C^{\mathsf T}C=I_m}\ 
+\operatorname{tr}\!\left(C^{\mathsf T}
+  V_k^{\mathsf T} S V_k C\right)
+$$
+for a matrix $C$ that selects the $m$ lowest Ritz vectors from the outer
+basis $V_k$. The new iterates are $X_{k+1}=V_k C$ with Ritz values
+$\theta_{1,k+1}\le\dots\le\theta_{m,k+1}$, and the search direction is
+updated from the components of $W_k$ and $P_k$. The method is *locally
+optimal* because at every step the Rayleigh quotient is minimized over the
+subspace spanned by the current approximation, its preconditioned residual,
+and the previous direction, which is the block analogue of optimal Krylov
+acceleration. For one eigenpair with identity preconditioner it reduces to
+a form of preconditioned conjugate gradients for the Rayleigh quotient; for
+$m>1$ and a good preconditioner it converges rapidly to clustered lowest
+eigenvalues.
+
+For buckling problems the matrix is $S=K+cK_\sigma$; if $S$ is indefinite
+one commonly applies a shift $\tilde S=S+\sigma I$ with $\sigma$ large
+enough that $\tilde S$ is positive definite, computes the lowest eigenvalues
+$\tilde\lambda_i$, and subtracts $\sigma$ to recover $\lambda_i$. In many
+stiffness formulations $K$ is positive definite and can be used as a
+preconditioner (or approximated by diagonal/AMG preconditioning); applying
+$K^{-1}$ to a residual requires one linear solve or preconditioner
+application per block column. The block size is usually chosen slightly
+larger than the number of modes of interest (guard vectors) to handle
+clusters and to avoid locking onto a duplicate eigenvector; a robust
+implementation uses orthonormalization with reorthogonalization, soft
+locking/deflation of converged vectors, and checks the residual norms
+$\|R_{k,i}\|_2/|\theta_{k,i}|$ to certify convergence. Duersch et al.
+[@Duersch2018] describe a robust implementation addressing loss of
+orthogonality, deflation, and convergence for clustered eigenvalues;
+Knyazev [@Knyazev2001] gives the original LOBPCG formulation and local
+optimality theory. These features are important in topology optimization
+because modes can cross or become nearly degenerate as members are added or
+removed, and because early design iterations do not need high-accuracy
+eigenpairs while the final iterations do. Dunning et al. [@Dunning2016]
+studied a related block Jacobi preconditioned conjugate-gradient eigensolver
+for many linear buckling constraints, with optimal shift estimates,
+eigenvector reuse, adaptive eigenvector tolerances, and multiple shifts; the
+block-preconditioned eigensolver point of view and warm-starting strategy
+are similar in spirit to LOBPCG.
+
+### Sensitivity of aggregated eigenvalues
+
+For a simple eigenvalue $\lambda_i$ with normalized eigenvector $v_i$
+($v_i^{\mathsf T}v_i=1$), the derivative from the previous section is
+$$
+\frac{d\lambda_i}{d\rho_e}
+= v_i^{\mathsf T}
+  \frac{dS}{d\rho_e} v_i,
+$$
+where $dS/d\rho_e$ includes both the explicit design derivative of $K$ and
+$K_\sigma$ and the displacement dependence through $u(\rho)$. The
+displacement part is handled by an adjoint equation; it is important not to
+differentiate only the element matrices at fixed $u$. For an aggregated
+constraint based on $g_i=-\lambda_i/\lambda_0$ with the KS weights
+$$
+w_i
+=\frac{\exp(\gamma g_i)}{\sum_{j=1}^m\exp(\gamma g_j)},
+\qquad \sum_{i=1}^m w_i=1,
+$$
+the derivative is
+$$
+\frac{d\,\mathrm{KS}_\gamma(g)}{d\rho_e}
+= \sum_{i=1}^m w_i \frac{dg_i}{d\rho_e}
+= -\frac{1}{\lambda_0}
+  \sum_{i=1}^m w_i \frac{d\lambda_i}{d\rho_e}.
+$$
+The weights sum to one and automatically shift toward the currently most
+critical modes; if several eigenvalues are equal, the weights are equal and
+the derivative is a symmetric combination of their derivatives. If the
+eigenvectors are only approximate, the Rayleigh-quotient eigenvalue error is
+second order in the eigenvector residual, while the gradient accuracy is
+controlled by the eigensolver tolerance; adaptive tolerances can be tight
+near convergence. For the displacement part, the adjoint right-hand side
+uses the weighted eigenvector outer product
+$\sum_i w_i v_i v_i^{\mathsf T}$ (and a factor
+$c/\lambda_0$ from $S$), so only one adjoint solve per design derivative is
+needed for the aggregate rather than one adjoint per mode. Repeated
+eigenvalues make individual eigenpairs non-unique but any symmetric
+aggregate of them is differentiable when the aggregate is written as a
+smooth spectral function; the eigensolver should still return a complete
+orthonormal basis of the degenerate cluster so that the weights and outer
+products are represented consistently. Mode switching between iterations is
+handled by warm-starting the eigensolver with the previous block and by the
+smooth weights; a sudden change in the set of modes is a warning sign that
+the block size/tolerance may be inadequate.
+
+### SDP barrier versus eigenvalue aggregation
+
+The two approaches can be summarized as follows.
+
+| Aspect | Eigenvalue aggregation + LOBPCG | SDP barrier ($-\mu\log\det S\succeq0$) |
+|---|---|---|
+| Constraint form | $m$ scalar inequalities or one KS/$p$-norm aggregate on lowest eigenvalues | Matrix inequality $S(x)\succeq0$ |
+| Modes required | Lowest $m$ eigenpairs; guard vectors and residuals checked | All eigenvalues implicitly through $\det S$ (or trace-estimated log-determinant) |
+| Per-iteration linear algebra | Matrix-vector products $S v$ and preconditioner solves; $O(nm)$ storage for block | Matrix inverse/factorization $S^{-1}$ (cost depends on sparsity) or matrix-free Krylov + trace estimates |
+| Initial feasibility | Can start from an unstable design if the NLP solver accepts violated scalar constraints; shift needed for indefinite $S$ in eigensolver | Log-determinant barrier requires $S(x)\succ0$ at the initial point unless a relaxed/slacked formulation is used |
+| Smoothness | KS aggregate smooth in eigenvalues; single eigenvalue nonsmooth at crossings; finite-$m$, finite-$\gamma$ bias | Barrier is smooth on $S\succ0$; becomes ill-conditioned as $S$ approaches singular |
+| Optimality/coverage | Only modes included in aggregate are enforced; missing a lower mode invalid; needs final verification | Enforces full matrix cone when solved accurately |
+| Practical role | Large sparse models where many modes are needed and matrix factorizations are too expensive | Moderate-size matrices or reduced-order models; global SDP formulation; barrier meta-algorithms |
+
+The SDP route is attractive when the stability matrix dimension is moderate
+or when a reduced-order model is available: the log-determinant barrier
+treats all modes simultaneously and requires no *a priori* mode count. In
+TopOpt.jl the buckling tutorial uses `SDPBarrierAlg` from
+`NonconvexSemidefinite.jl` with `IpoptAlg` as the sub-solver, as described
+above. The `NonconvexInteriorPoint` package discussed in
+[Optimizers](05-optimizers.qmd) provides a native interior-point alternative
+with per-constraint PSD barrier oracles and matrix-free or trace-estimated
+log-determinant evaluation for large sparse SDPs; `SDPBarrierAlg` remains
+the barrier meta-algorithm with a general NLP sub-solver. The SDP barrier's
+main practical limitations are conditioning near the PSD boundary and the
+need for a strictly feasible initial matrix (or a suitable relaxation), as
+well as the cost of factorizing or estimating the determinant of a large
+matrix.
+
+The eigenvalue-aggregation/LOBPCG route is attractive for large finite-element
+models and for continuum or truss problems where only the lowest modes are
+needed to forecast buckling. LOBPCG with a good preconditioner and warm
+starts can be much cheaper than factorizing a dense matrix, and the scalar
+aggregate constraint can be inserted into MMA, Ipopt, or an augmented
+Lagrangian model without a semidefinite barrier. Its limitations are the
+smoothing bias of a finite $\gamma$ or $p$, the need to include enough modes
+and guard vectors, nonsmoothness when mode sets change, and the requirement
+to verify the ignored higher eigenvalues. In a typical workflow one would
+compute the lowest $m$ eigenpairs with LOBPCG, aggregate them with KS (or
+constraints on individual eigenvalues), pass the aggregate to an optimizer
+such as MMA/Ipopt/AugLag, warm-start the eigensolver across design
+iterations, and at convergence verify $\lambda_{\min}(S)$ with a tighter
+tolerance and compare a few additional modes. If the matrix is small enough
+or if a full guarantee is required, the SDP barrier remains the reference
+formulation; if the matrix is too large for factorization, LOBPCG plus
+aggregation or a matrix-free/trace-estimated PSD barrier are the scalable
+options.
+
+### Practical checks for both approaches
+
+For either route, check that the stability matrix is symmetric and
+consistently boundary-conditioned, that the eigenvalue problem is posed on
+the same free subspace as $K$, and that the computed eigenvalues are not
+spurious modes from the causes listed in the previous section. With
+LOBPCG, check residual norms, orthogonality, the gap between included and
+omitted modes, and that the aggregate's smoothing bias is smaller than the
+design margin. With an SDP barrier, check that $S$ remains positive definite
+along the barrier iterations, that scaling of $S$ is reasonable, and that
+the final minimum eigenvalue is verified independently of the barrier
+objective. Both methods are local design methods: they enforce approximate
+stability of the linearized model at the converged design, not a guarantee
+against nonlinear postbuckling or imperfection sensitivity.
 
 ## The truss buckling benchmark
 
@@ -688,8 +919,16 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 - `src/Functions/element_k.jl` and `assemble_K.jl`: differentiable element
   stiffness and global assembly used to form $K$ and $K_\sigma$.
 - `NonconvexSemidefinite` (external): `SDPBarrierAlg`,
-  `SDPBarrierOptions`, the log-det barrier, and the semidefinite constraint
-  interface.
+  `SDPBarrierOptions`, the log-det barrier, its PSD oracles/trace estimators,
+  and the semidefinite constraint interface.
+- `NonconvexInteriorPoint` (external companion package): `IPMAlg` with
+  `BarrierSelection(sd_type=:logdet)` and matrix-free or trace-estimated
+  PSD barrier oracles for large sparse stability matrices.
+- LOBPCG/eigenvalue-aggregation path: not currently a built-in TopOpt.jl
+  function; it can be built by applying a matrix-free or assembled $S$ to
+  `KrylovKit`/LOBPCG blocks, forming a KS or p-norm aggregate in a Nonconvex
+  model, and adding the aggregate as a scalar inequality constraint. The
+  SDP barrier path above is the built-in tutorial implementation.
 - `test/`: geometric stiffness, boundary-condition rrules, buckling
   assembly, and semidefinite barrier tests.
 
@@ -698,6 +937,15 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 - @Kocvara2002: truss design with global stability constraints and a
   semidefinite formulation, including the geometric stiffness and load-factor
   formulation.
+- @Knyazev2001 and @Duersch2018: LOBPCG and its robust implementation for
+  the lowest eigenvalues and eigenvectors of large sparse symmetric matrices.
+- @Dunning2016: level-set topology optimization with many linear buckling
+  constraints using a block-preconditioned eigensolver, adaptive tolerances,
+  eigenvector reuse, and eigenvalue aggregation (KS/p-norm).
+- @FerrariSigmund2019: buckling-constrained topology optimization, mode
+  selection, and aggregation issues in stability constraints.
+- @KreisselmeierSteinhauser1979: the KS smooth-max aggregate used for
+  eigenvalue constraints.
 - @Bathe1996: linearized buckling and the geometric stiffness matrix.
 - @CookMalkusPlesha1989: stability and vibration analysis of finite-element
   models.
@@ -722,8 +970,14 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 - The critical load factor is a generalized eigenvalue; the semidefinite
   condition enforces stability for all modes at once.
 - The log-determinant SDP barrier requires a positive-definite matrix and is
-  wrapped around a sub-solver such as Ipopt; it needs both the direct
-  geometric-stiffness derivative and the adjoint displacement derivative.
+  wrapped around a sub-solver such as Ipopt or `NonconvexInteriorPoint`;
+  it needs both the direct geometric-stiffness derivative and the adjoint
+  displacement derivative.
+- Alternatively, compute the lowest buckling modes with LOBPCG and impose a
+  scalar KS/p-norm aggregate of their eigenvalues; this scales to large
+  sparse matrices and can start from unstable designs, but requires mode
+  completeness, smoothing-parameter control, and final eigenvalue checks.
+  The SDP barrier covers all modes without an a priori mode count.
 - Linearized buckling is a design check, not a postbuckling or imperfection
   certification; use a nonlinear analysis when stability is safety-critical.
 :::

@@ -255,8 +255,9 @@ The tutorials share a common setup:
 
 - `using TopOpt` loads the core package; `WGLMakie` and `Bonito` are loaded
   for visualization; external optimizer packages (`NonconvexTOBS`,
-  `NonconvexAugLagLab`, `NonconvexSemidefinite`, `NonconvexJuniper`,
-  `NonconvexIpopt`, `ReliabilityOptimization`, etc.) are loaded where needed.
+  `NonconvexAugLagLab`, `NonconvexInteriorPoint`, `NonconvexSemidefinite`,
+  `NonconvexJuniper`, `NonconvexIpopt`, `ReliabilityOptimization`, etc.) are
+  loaded where needed.
 - Julia code blocks are executable Quarto cells; `#| output: false` cells
   define problems/objectives and `#| output: true` cells print results or show
   figures.

@@ -532,15 +532,17 @@ F(x,\mu)=
 \nabla f_0(x)+A(x)^{\mathsf T}\mu\\
 h(x)
 \end{pmatrix}=0,
-\qquad A(x)=\nabla h(x)^{\mathsf T}.
+\qquad A(x)=\frac{\partial h(x)}{\partial x}\in\mathbb R^{p\times n}.
 $$
+
+Here $A(x)$ has rows $\nabla h_j(x)^{\mathsf T}$.
 
 A Newton step on this system gives
 
 $$
 \begin{pmatrix}
-W_k & A_k\\
-A_k^{\mathsf T} & 0
+W_k & A_k^{\mathsf T}\\
+A_k & 0
 \end{pmatrix}
 \begin{pmatrix}
 d_x\\ \mu_{k+1}-\mu_k
@@ -555,13 +557,13 @@ $$
 where $W_k=\nabla^2_{xx}\mathcal L(x_k,\mu_k)$ is the Hessian of the
 Lagrangian. The first equation is
 $W_kd_x+\nabla f_0(x_k)+A_k^{\mathsf T}\mu_{k+1}=0$ and the second is
-$A_k^{\mathsf T}d_x+h(x_k)=0$. These are exactly the KKT conditions of the
+$A_kd_x+h(x_k)=0$. These are exactly the KKT conditions of the
 **quadratic program**
 
 $$
 \begin{aligned}
 \min_{d}\quad & \frac12 d^{\mathsf T}W_kd+\nabla f_0(x_k)^{\mathsf T}d \\
-\text{s.t.}\quad & h(x_k)+A_k^{\mathsf T}d=0 .
+\text{s.t.}\quad & h(x_k)+A_k d=0 .
 \end{aligned}
 $$
 
@@ -1195,7 +1197,8 @@ For fixed $\mu=\mu_j$, damped Newton's method is applied to the barrier KKT
 system. Let $k$ denote the inner iteration, and let
 
 $$
-A_k=\nabla c(x_k)^{\mathsf T}\in\mathbb R^{E\times n},
+A_k=\frac{\partial c(x_k)}{\partial x}\in\mathbb R^{E\times n}
+\quad (\text{rows }\nabla c_r(x_k)^{\mathsf T}),
 \qquad
 W_k=\nabla^2_{xx}f(x_k)+\sum_{r=1}^E \lambda_{r,k}\nabla^2 c_r(x_k).
 $$
@@ -1215,8 +1218,8 @@ Linearizing the barrier KKT system gives the sparse system
 
 $$
 \begin{pmatrix}
-W_k+\delta_w I & A_k & -I_l & +I_u \\
-A_k^{\mathsf T} & -\delta_c I & 0 & 0 \\
+W_k+\delta_w I & A_k^{\mathsf T} & -I_l & +I_u \\
+A_k & -\delta_c I & 0 & 0 \\
 Z_{l,k} & 0 & X_{l,k} & 0 \\
 -Z_{u,k} & 0 & 0 & X_{u,k}
 \end{pmatrix}
@@ -1272,8 +1275,8 @@ yields the symmetric reduced system
 
 $$
 \begin{pmatrix}
-W_k+\delta_w I+\Sigma_k & A_k\\
-A_k^{\mathsf T} & -\delta_c I
+W_k+\delta_w I+\Sigma_k & A_k^{\mathsf T}\\
+A_k & -\delta_c I
 \end{pmatrix}
 \begin{pmatrix}
 d_k^x\\ d_k^\lambda
@@ -1293,7 +1296,7 @@ $$
 
 The reduced matrix is symmetric; its top-left block is $W_k+\delta_wI$ plus
 the positive diagonal barrier term $\Sigma_k$, and the second block row
-enforces $A_k^{\mathsf T}d_k^x=-c(x_k)$.
+enforces $A_kd_k^x=-c(x_k)$.
 
 When $\delta_w=\delta_c=0$ this is the exact linearization of the primal-dual
 KKT equations. Two things can make it singular or produce a non-descent step:
@@ -1430,10 +1433,10 @@ large.
 When a trial step of size $\alpha_{k,l}$ is rejected because constraint
 violation does not decrease, a **second-order correction (SOC)** step cancels
 the leading quadratic infeasibility of the linearization without rebuilding
-the Jacobian. With $A_k=\nabla c(x_k)^{\mathsf T}$, solve
+the Jacobian. With $A_k=\partial c(x_k)/\partial x$, solve
 
 $$
-A_k^{\mathsf T}d_k^{\text{soc}}=-c(x_k+\alpha_{k,l}d_k^x)
+A_kd_k^{\text{soc}}=-c(x_k+\alpha_{k,l}d_k^x)
 $$
 
 for the correction direction, form
@@ -1489,6 +1492,353 @@ volume constraint. Its convergence test is scale-dependent, so scaling the
 objective and constraints or choosing a sensible `tol` matters. An Ipopt
 "converged" status means its internal KKT residual and feasibility measures
 met the tolerance, not that the design is globally optimal.
+
+## NonconvexInteriorPoint: native `IPMAlg` interior-point solver
+
+`NonconvexInteriorPoint.jl` is a companion package in the JuliaNonconvex
+ecosystem that provides `IPMAlg`, a native primal-barrier interior-point
+method for smooth, generally nonconvex nonlinear programs expressed through
+the `NonconvexCore` model interface. It follows the Ipopt--MadNLP--Uno
+lineage [@WachterBiegler2006; @Shin2024MadNLP; @VanaretMontoison2026], with
+two distinguishing features: inequalities and set constraints can enter the
+barrier through adjoint-only gradients without materializing their Jacobians,
+and semidefinite (PSD) barriers can be evaluated matrix-free or with
+randomized log-determinant estimators. The package's design notes also cite
+Hypatia's barrier-oracle decomposition [@Coey2022Hypatia], and list
+Clarabel, COSMO, Tulip, and RipQP as implementation influences for conic,
+scaling, and Krylov regularization patterns. `NonconvexInteriorPoint` is an
+external package rather than a built-in TopOpt.jl dependency; it is
+described here because it is the ecosystem solver for problems where Ipopt's
+slacked formulation is inconvenient, where Jacobians of many inequalities
+are expensive to form, or where PSD constraints such as buckling stability
+matrices should avoid dense assembly.
+
+### Primal barrier formulation
+
+Consider the problem in the form used by `IPMAlg`:
+
+$$
+\begin{aligned}
+\min_x\quad & f(x) \\
+\text{s.t.}\quad & c_E(x)=0, \\
+& c_I(x)\le 0, \\
+& l\le x\le u,
+\end{aligned}
+$$
+
+where $c_E(x)$ are equalities, $c_I(x)$ are inequalities in violation form
+(`add_ineq_constraint!` enforces $c_I(x)\le0$ in NonconvexCore), and $l,u$
+are variable bounds. For $\mu>0$ and the default unslacked formulation
+(`slacks=false`), the barrier subproblem is
+
+$$
+\begin{aligned}
+\min_x\quad & \phi_\mu(x)
+= f(x)
+  -\mu\sum_i \log(-c_{I,i}(x))
+  -\mu\sum_j \log(x_j-l_{\text{act},j})
+  -\mu\sum_j \log(u_{\text{act},j}-x_j) \\
+\text{s.t.}\quad & c_E(x)=0,
+\end{aligned}
+$$
+
+where the sums over bounds include only finite-bound indices. The state is
+$x$ alone: no slack variables are stored. The slacks and inequality
+multipliers are recovered implicitly as
+
+$$
+s_i=-c_{I,i}(x),\qquad \lambda_{I,i}=\frac{\mu}{s_i}=\frac{\mu}{-c_{I,i}(x)}.
+$$
+
+Thus the iterates follow the central path of a primal barrier method with the
+inequalities eliminated from the linear system; only the equality constraints
+contribute Jacobian blocks to the KKT matrix. A violated or infeasible
+initial point is handled in two layers: a pre-barrier feasibility stage first
+minimizes a smooth constraint violation
+$\frac12\sum_i\max(c_{I,i}(x)+\epsilon,0)^2+\frac12\|c_E(x)\|^2+\cdots$
+with a regularized Newton method until strict feasibility is restored (up to
+`feasibility_max_iter`, default 200), and if a strict feasible point cannot
+be reached, a smoothed $C^1$ extension of the log barrier acts as a
+feasibility penalty of strength $\mu/\epsilon$ with bounded curvature. PSD
+constraints still require an initially strictly feasible (positive-definite)
+matrix, since their barrier is only defined in the interior of the cone.
+
+Setting `slacks=true` switches to the Ipopt-style slacked formulation
+$c_I(x)+s=0$, $s\ge0$, with state $(x,s)$ and slack barrier
+$-\mu\sum_i\log s_i$. The primal-dual KKT system is
+
+$$
+\begin{pmatrix}
+H+\sigma_x I & J_E^{\mathsf T} & J_I^{\mathsf T}\\
+J_E & -\delta_c I & 0\\
+J_I & 0 & -\Sigma I
+\end{pmatrix}
+\begin{pmatrix}
+d_x\\ d_{\lambda_E}\\ d_{\lambda_I}
+\end{pmatrix}
+=
+-\begin{pmatrix}
+g+J_E^{\mathsf T}\lambda_E+J_I^{\mathsf T}\lambda_I\\
+c_E\\
+c_I+s
+\end{pmatrix},
+\qquad
+\Sigma=\operatorname{diag}\!\left(\frac{\lambda_{I,i}}{s_i}\right),
+$$
+
+which is the condensed Schur-complement form of the Ipopt/MadNLP system: the
+barriered inequalities contribute the diagonal $\Sigma$, while the
+unslacked default eliminates that block and keeps only the equality
+constraints in the KKT matrix. Here $H=\nabla^2_{xx}\phi_\mu(x)$ is the
+Hessian of the barrier objective and $g=\nabla_x\phi_\mu(x)$ its gradient.
+The link to the earlier derivation is direct: in the slacked system,
+eliminating $d_s$ and $d_{\lambda_I}$ with the complementarity equation
+$s_i\lambda_{I,i}=\mu$ produces a diagonal term proportional to
+$\lambda_{I,i}/s_i$ on the primal block, exactly the barrier curvature seen
+from the primal $\phi_\mu$ when the inequalities are eliminated.
+
+### Barrier choices and semidefinite constraints
+
+`BarrierSelection` chooses per constraint category and per label which
+constraints enter the barrier and which barrier function is used. For scalar
+inequalities and bounds it supports
+
+$$
+\begin{array}{c|ccc}
+\text{type} & \phi(t) & \phi'(t) & \phi''(t)\\ \hline
+\texttt{:log} & -\log t & -1/t & 1/t^2\\
+\texttt{:inv} & 1/t & -1/t^2 & 2/t^3\\
+\texttt{:quad} & 1/(2t^2) & -1/t^3 & 3/t^4
+\end{array}
+$$
+
+on the positive slack or bound distance $t$. All three are convex and tend
+to $+\infty$ as $t\to0^+$, keeping the iterate interior, but they have
+different curvature profiles near the boundary. The logarithmic barrier is
+the only self-concordant member of this family, which is why it is the
+default and the one for which the polynomial-time complexity results of
+Nesterov and Nemirovskii apply to convex problems
+[@NesterovNemirovskii1994]. The other barriers concentrate curvature near the
+boundary and can change endgame conditioning without changing the central
+path in exact arithmetic.
+
+For a matrix-valued constraint $X(x)\succeq0$ (a `PSDCone` set constraint),
+the default semidefinite barrier is $-\log\det X(x)$. `BarrierSelection`
+also provides the inverse barriers $\operatorname{tr}(X^{-1})$ and
+$\frac12\operatorname{tr}(X^{-2})$. Using the derivative of the matrix
+inverse and of the log-determinant, the gradients in matrix space are
+$X^{-1}$, $X^{-2}$, and $X^{-3}$ with the appropriate signs; the pullback
+to $x$ is assembled from the adjoint of the constraint map
+$X(\cdot)$ as, for the log-determinant,
+
+$$
+\nabla_x\!\left(-\log\det X(x)\right)_i
+=-\left\langle X(x)^{-1},\frac{\partial X(x)}{\partial x_i}\right\rangle_F,
+$$
+
+where $\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)$ is the
+Frobenius inner product. The Hessian action for the inverse barriers has the
+analytic form
+
+$$
+\nabla_x^2\!\left(\frac{\operatorname{tr}(X^{-q})}{q}\right)Y
+=\sum_{k=0}^{q}X^{-(k+1)}YX^{-(q+1-k)},\qquad q=1,2,
+$$
+
+so no second-order automatic differentiation through a matrix factorization
+is needed. The Jacobian of $X(x)$ is never materialized; only operator
+applications and inverses are used. The optional
+`NonconvexInteriorPointSemidefiniteExt` extension wires these barriers into
+`NonconvexSemidefinite`'s dense, matrix-free, and trace-estimated oracle
+protocols. This is particularly relevant to buckling constraints of the form
+$S(x)\succeq0$ in the [Buckling Constraints](08-buckling.qmd) chapter, where
+$S$ is generally large and sparse: the barrier can be evaluated from
+matrix-vector products and shifted linear solves instead of forming a dense
+matrix.
+
+### Regularized KKT system, inertia, and globalization
+
+At each barrier iterate `IPMAlg` solves the regularized equality-constrained
+Newton system
+
+$$
+\begin{pmatrix}
+H+\delta_w I & J_E^{\mathsf T}\\
+J_E & -\delta_c I
+\end{pmatrix}
+\begin{pmatrix}
+d_x\\ d_{\lambda_E}
+\end{pmatrix}
+=
+-\begin{pmatrix}
+g+J_E^{\mathsf T}\lambda_E\\
+c_E
+\end{pmatrix},
+$$
+
+where $H=\nabla^2_{xx}\phi_\mu(x)$ and $J_E=\partial c_E(x)/\partial x\in\mathbb R^{E\times n}$ for
+the unslacked path (or the corresponding slacked matrix above). The
+regularization parameters $(\delta_w,\delta_c)$ are increased until the
+symmetric KKT matrix has the required inertia---$n$ positive and $m_E$
+negative eigenvalues in the equality-constrained case---following the
+Wächter--Biegler inertia-correction ladder [@WachterBiegler2006]. This is
+the same primal-dual regularization idea as Ipopt, but here it is expressed
+directly in terms of the barrier Hessian. The system is solved either as an
+assembled symmetric matrix (dense direct factorization) or matrix-free with
+preconditioned MINRES when any constraint is labeled matrix-free or
+trace-estimated; in the Krylov path only Hessian-vector products and
+Jacobian-vector products are needed. Linear equality and inequality
+constraints can be detected and handled natively with cached constant
+Jacobians, avoiding repeated AD work. Hessian-vector products for the scalar
+part (objective, relaxed penalties, inequality and bound barriers) are
+computed by forward-over-reverse second-order AD, while set/PSD barrier
+Hessian products use the analytic formulas above because iterative
+trace-estimator evaluations are not directly AD-differentiable.
+
+Steps use a fraction-to-the-boundary rule with default fraction
+$\tau=0.995$ (adaptive in the slacked filter path) and backtracking on the
+exact-penalty merit function
+
+$$
+P_\nu(x)=\phi_\mu(x)+\nu\|c_E(x)\|_1,\qquad
+\nu=\max\!\bigl(1,\ \|\lambda_E\|+10\bigr),
+$$
+
+with the Armijo condition. The penalty parameter exceeds the equality
+multiplier scale so that a step reducing constraint violation can be
+accepted even if it increases $\phi_\mu$; a near-pure-dual Newton step
+(negligible $d_x$) bypasses backtracking when the merit stays finite and
+essentially non-increasing, because the kink of $\|\cdot\|_1$ at $c_E=0$
+would otherwise stall the multiplier update at roundoff scale. In the slacked
+formulation the package also implements Ipopt/Uno-style fraction-to-boundary
+choices, bound relaxation around the barrier boundary, second-order
+correction, and least-squares multiplier initialization. The barrier parameter
+is updated by a quality-function rule: when the barrier KKT error satisfies
+$E_\mu\le\theta_\mu\mu$, the decrease is superlinear
+($\mu\leftarrow\mu^{1.5}$); otherwise it is linear
+($\mu\leftarrow0.2\mu$), with an escape below $E_\mu\le10^{-3}$ or near
+feasibility so the endgame progresses. Termination combines the strict
+condition ($\mu\le\mu_{\min}$, primal feasibility, and scaled dual residual
+within `tol`) with a practical endgame criterion at $\mu\le10^{-9}$, where
+the barrier surface is too flat in floating point for further progress;
+this practical behavior follows the Ipopt/MadNLP/Uno family. For convex
+problems the log-barrier central path inherits the standard self-concordance
+analysis and polynomial complexity; for nonconvex problems there is no
+global guarantee, only the local practical behavior of the merit line search
+and inertia-corrected Newton iterations. The barrier subproblems can also be
+delegated to an inner optimizer through `IPMOptions(inner=alg)`, including a
+built-in projected L-BFGS first-order inner solver for models that expose
+only first-order derivatives.
+
+### Matrix-free and trace-estimated log-determinant barriers
+
+A distinguishing feature of `NonconvexInteriorPoint` is that each constraint
+can be assigned an evaluation strategy through NonconvexCore labels:
+`:dense`, `:matrixfree` (implicit products and iterative solves), or
+`:trace` (randomized estimators of the log-determinant barrier). When any
+constraint is matrix-free or trace-estimated, the KKT solver switches to the
+preconditioned Krylov path. The `:trace` mode is implemented in
+`NonconvexSemidefinite` and computes $\log\det X$ from matrix-vector products
+and shifted linear solves, never a factorization. The main estimators are:
+
+- **Hutchinson.** For a symmetric positive-definite $X$ and random probes
+  $z_k$ with $\mathbb E[z_kz_k^{\mathsf T}]=I$ (Rademacher or normalized
+  Gaussian),
+  $\mathbb E[z_k^{\mathsf T}Xz_k]=\operatorname{tr}X$ and more generally
+  $\mathbb E[z^{\mathsf T}\log(X)z]=\operatorname{tr}\log X=\log\det X$.
+  The estimator $\hat t=\frac1{k}\sum_{j=1}^k z_j^{\mathsf T}\log(X)z_j$
+  approximates $\log\det X$ with error decreasing like $1/\sqrt{k}$
+  [@Hutchinson1990]; applying $\log(X)z_j$ requires a Krylov approximation.
+- **Stochastic Lanczos quadrature (SLQ).** Run $m$ Lanczos steps on $X$
+  starting from a probe $z$, obtaining Ritz pairs $(\theta_i,\hat q_i)$
+  that define Gauss quadrature for the spectral measure of $X$ induced by
+  $z$:
+  $$
+  z^{\mathsf T}\log(X)z
+  \approx \sum_{i=1}^m (z^{\mathsf T}\hat q_i)^2\log\theta_i.
+  $$
+  Averaging over probes estimates $\operatorname{tr}\log X$; the quadrature
+  is exact when the Lanczos space captures the spectrum
+  [@GolubMeurant2009; @Ubaru2017SLQ]. This is the default trace method.
+- **Hutch++.** Split the matrix into a sketched low-rank part and a residual
+  part, $\log\det X=\log\det(Q^{\mathsf T}XQ)+
+  \log\det((I-QQ^{\mathsf T})X(I-QQ^{\mathsf T}))$, where $Q$ is a random
+  sketch basis. The small projected problem is solved with its own
+  matrix-vector products and the residual tail is estimated by SLQ with
+  probes in the orthogonal complement. The variance reduction gives
+  $O(1/\epsilon)$ matrix-vector products for relative error $\epsilon$
+  instead of $O(1/\epsilon^2)$ [@Meyer2021HutchPP].
+- **Polynomial and rational approximations.** Chebyshev and Taylor
+  expansions approximate $\log x$ on a spectral interval, using
+  trace estimates of the corresponding matrix moments; the rational method
+  uses the partial-fraction identity
+  $\log x=\int_0^\infty\bigl(1/(1+t)-1/(x+t)\bigr)\,dt$ discretized at
+  Gauss--Laguerre nodes with Hutchinson estimates of
+  $\operatorname{tr}((X+t_kI)^{-1})$ by shifted conjugate gradients, and the
+  trace-integration method uses a Gauss--Legendre discretization of the
+  analogous integral on $[0,1]$. The low-rank method applies the identity
+  $\log\det(I+B)=\sum_i\log(1+\theta_i)$ to Lanczos Ritz values of a
+  near-identity perturbation $B$. These identities and matrix-function
+  approximations are standard material in [@Higham2008; @GolubMeurant2009];
+  polynomial estimators require spectral bounds, and rational/integration
+  estimators require shifted solves. The package documents their relative
+  accuracy and cost, and notes that rational quadrature can be coarse on wide
+  spectra.
+- **Differentiation and noise.** The solve-based estimators (SLQ, Hutch++,
+  rational, integration, low-rank) have reverse-mode rules that reuse the
+  linear solves already performed for the value, so they can be composed
+  inside Zygote gradients. Polynomial methods do not currently provide
+  reverse rules. Estimator noise is incompatible with tight KKT convergence,
+  so trace mode is an approximate regime; `trace_final_exact=true` switches
+  trace-labeled constraints to the exact oracle for the final barrier
+  iterations to polish the solution.
+
+The trace-estimated mode is especially useful for large sparse SDP
+constraints. If $X(x)$ is large but only matrix-vector products with $X(x)$
+and solves with $X(x)$ are affordable, the barrier value, gradient, and
+Hessian products can all be computed without dense assembly; the resulting
+approximate barrier is then used inside the same inertia-corrected Newton
+method. The accuracy of the final solution should be verified with a
+higher-accuracy barrier evaluation or an exact oracle on the returned design,
+since randomized estimates trade exact KKT residuals for scalability.
+
+### Options and comparison with Ipopt
+
+A typical call uses the NonconvexCore model interface:
+
+```julia
+using NonconvexInteriorPoint
+
+model = Model(obj)
+addvar!(model, lower, upper)
+add_eq_constraint!(model, h)
+add_ineq_constraint!(model, g)
+# optionally: add_set_constraint!(model, S, PSDCone(size(S,1)); flags=[:buckling])
+
+options = IPMOptions(;
+    tol=1e-8,
+    slacks=false,
+    barrier=BarrierSelection(),
+    evaluation=IPMEvaluationSelection(trace=[:buckling]),
+    trace_method=:slq,
+    trace_nprobes=20,
+    trace_lanczos_deg=40,
+)
+result = optimize(model, IPMAlg(), x0; options=options)
+```
+
+`IPMResult` contains the minimizer, objective value, convergence status,
+function-call count, and iteration count. Relative to Ipopt, `IPMAlg`
+defaults to an unslacked primal barrier whose inequality gradients are
+adjoint-only, offers per-constraint barrier types and labels, supports
+native linear constraints and matrix-free/trace-estimated PSD oracle
+barriers, and exposes an inner-optimizer hook. Ipopt remains the
+battle-tested general-purpose option with mature filter line search and
+interface; `IPMAlg` is attractive when many inequality Jacobians are too
+large to materialize, when a PSD/buckling barrier should be handled without
+dense matrices, or when per-constraint evaluation strategies are needed.
+Both solvers seek local KKT points of nonconvex problems and neither
+guarantees a global optimum.
 
 ## Augmented Lagrangian methods
 
@@ -1751,56 +2101,162 @@ increase.
 
 ### NonconvexAugLagLab: `AugLagAlg`
 
-TopOpt.jl re-exports `NonconvexAugLagLab` through its dependency graph, and
-stress and stochastic tutorials use its `AugLagAlg` and `AugLagOptions`. The
-practical components are:
+`NonconvexAugLagLab.jl` is a companion Nonconvex optimizer package used
+explicitly in the stress, stochastic, and simultaneous tutorials (it is a
+dependency of the tutorials environment, not a core TopOpt.jl dependency).
+Its `AugLagAlg` and `AugLagOptions` implement a practical augmented
+Lagrangian meta-algorithm with pluggable inner sub-solvers.
+
+#### Algorithmic lineage and references
+
+The package documentation and source describe a layered algorithm assembled
+from the following published methods:
+
+- **Classical augmented Lagrangian / method of multipliers.** The equality
+  update and projected inequality update derive from the multiplier methods
+  of Hestenes and Powell [@Hestenes1969; @Powell1969], analyzed in
+  Bertsekas [@Bertsekas1982; @Bertsekas1996], with Rockafellar's augmented
+  Lagrangian and proximal-point interpretation [@Rockafellar1976] and the
+  slack-eliminated inequality penalty used in the previous section. The
+  package's outer loop follows the practical augmented Lagrangian of Birgin
+  and Martínez [@BirginMartinez2014]: a feasibility-driven adaptive penalty,
+  tolerance sequences $\eta_k,\omega_k$ for controlling how accurately each
+  inner subproblem is solved, multiplier safeguards, and stopping and
+  infeasibility tests.
+- **Adaptive and two-way penalty updates.** The implementation incorporates
+  the adaptive augmented Lagrangian ideas for large-scale constrained
+  optimization of Curtis, Jiang, and Robinson [@CurtisJiangRobinson2015] and
+  the adaptive algorithms and practical numerical experience of Curtis,
+  Gould, Jiang, and Robinson [@CurtisGouldJiangRobinson2016]. In these
+  methods the penalty parameter is increased when feasibility is not
+  improving and can be cautiously decreased (`ρ_decr`) once feasibility is
+  achieved, rather than only increasing monotonically; selective penalty
+  weights target the most violated constraint groups.
+- **Jacobian-free constraint scaling.** The scaling option normalizes each
+  relaxed constraint group by its gradient magnitude at the initial point
+  (estimated with a directional finite-difference probe, so no full Jacobian
+  is formed) and the objective by its initial magnitude, following the
+  scaling philosophy of Curtis--Jiang--Robinson [@CurtisJiangRobinson2015].
+  This balances constraint groups with different physical units or mesh
+  scaling before a single penalty parameter is applied.
+- **Penalty-barrier-multiplier (PBM) mode.** For inequalities,
+  `penalty=:pbm` uses the PBM construction of Ben-Tal and Zibulevsky
+  [@BenTalZibulevsky1997], which places a logarithmic-like barrier on the
+  feasible side and switches to the quadratic augmented Lagrangian on the
+  infeasible side. `penalty=:mixed` combines PBM on inequalities with a
+  projected quadratic treatment of semidefinite constraints through the
+  `NonconvexSemidefinite` extension. The `:quadratic` mode keeps the
+  classical equality/inequality quadratic AL form; note again the distinction
+  between the slack-eliminated Rockafellar penalty derived above and the
+  package's positive-part variant $\lambda_i g_i^++\frac{\rho}{2}(g_i^+)^2$,
+  which agrees with the Rockafellar active branch and is a practical
+  variant discussed in the augmented Lagrangian literature
+  [@BirginMartinez2014; @Bertsekas1996].
+- **Fletcher--Leyffer filter globalization.** The outer loop uses a
+  Fletcher--Leyffer-style filter [@FletcherLeyffer2002] to decide whether to
+  accept a new multiplier/penalty iterate: a step is rejected if it is
+  dominated in both feasibility and objective by a previous iterate,
+  preventing cycling while allowing feasibility and objective progress to
+  alternate. The filter is combined with penalty logic and safeguards.
+- **Multiplier acceleration.** Anderson acceleration [@Anderson1965;
+  @WalkerNi2011], of depth two in the package, is applied to the equality
+  multiplier fixed-point map
+  $\mu\mapsto\mu+c\,h(x(\mu))$ to accelerate convergence without solving a
+  full quasi-Newton problem on the dual. Equality multipliers can also be
+  initialized from a matrix-free least-squares stationarity fit using CGLS
+  operations $Jv$ and $J^{\mathsf T}v$ only [@HestenesStiefel1952], which is
+  useful when the initial multiplier guess is far from the solution.
+- **Inner quasi-Newton solvers.** The built-in subproblem solver uses
+  L-BFGS [@Nocedal1980] with a curvature history reused across outer
+  iterations and a penalty-scaled initial Hessian approximation
+  $H_0=(1/(1+\rho))I$ when `h0=:penalty` (the default), which reflects the
+  scale of the augmented objective. Optional structured BFGS approximates
+  the Hessian on a user-provided sparsity pattern using
+  structure-preserving sparse BFGS [@Fletcher1995], and an exact-Hessian
+  Newton trust-region mode is also available. For nonconvex subproblems,
+  Powell damping of secant pairs [@Powell1978] keeps the BFGS model
+  well-behaved, and trust-region steps use Steihaug--Toint truncated
+  conjugate gradients [@Steihaug1983; @Toint1981; @ConnGouldToint2000] or
+  the projected conjugate-gradient TRON method for bound-constrained
+  subproblems [@LinMore1999]. Backtracking (Armijo), strong Wolfe, and
+  trust-region line-search variants are selectable; Levenberg damping and a
+  stall retry further stabilize hard subproblems.
+- **Elastic mode and infeasibility handling.** With `elastic=true`, equality
+  constraints are relaxed through slack variables with an elastic penalty
+  of the form
+  $y^{\mathsf T}(c-s)+\frac{\rho}{2}\|c-s\|^2+
+  \mu\sum_i\sqrt{s_i^2+\epsilon^2}$,
+  following the elastic augmented Lagrangian treatment in
+  [@BirginMartinez2014; @Bertsekas1996]. This avoids subproblem
+  infeasibility when the original constraints are inconsistent or when the
+  inner solver starts far from feasibility; the package also detects
+  infeasible or stalled outer progress rather than silently continuing.
+- **Semidefinite extension.** The `NonconvexAugLagLabSDPExt` extension hooks
+  `NonconvexSemidefinite` cone projections into the augmented objective and
+  multiplier updates, allowing PSD constraints to be relaxed alongside
+  equality and inequality groups. The SDP barrier used by
+  `SDPBarrierAlg` is a separate, barrier-based approach described earlier.
+
+The source comments also note that the package's convergence guarantees are
+those of the practical adaptive AL family: they are local guarantees with
+explicit assumptions on the subproblem accuracy and bounded multipliers, not
+global optimality guarantees for nonconvex problems.
+
+#### Practical components
+
+The user-facing components of `AugLagOptions` and `AugLagAlg` are:
 
 - **Built-in quasi-Newton sub-solver.** With no sub-solver argument,
   `AugLagAlg()` uses a box-constrained quasi-Newton method for the inner
   subproblem. The sub-options include `max_iter`, `tol`, `linesearch`
-  (`:trustregion` in the tutorials), and matrix-free Hessian approximations
-  such as `LBFGSApprox`. It is fast and needs only function values and
-  gradients; it assumes the inner subproblem is box-constrained (inequalities
-  and equalities are folded into the AL objective).
+  (`:backtracking`, `:wolfe`, `:trustregion`, or `:tron`), Hessian
+  approximation choices (`LBFGSApprox`, structured BFGS, `NewtonTRApprox`),
+  `memory`, and damping/safeguard options. It needs only function values and
+  gradients; it assumes the inner subproblem is box-constrained because
+  relaxed equalities, inequalities, and semidefinite constraints are folded
+  into the AL objective.
 - **External sub-solver.** `AugLagAlg(IpoptAlg())` or another compatible
-  optimizer can solve inner subproblems. `AugLagOptions(sub_options=...)`
-  passes options to Ipopt.
-- **Penalty modes.** `AugLagOptions(penalty=:quadratic)` uses a quadratic
-  penalty; `:pbm` uses the penalty-barrier-multiplier (PBM) mode, a barrier on
-  the feasible side and the quadratic AL on the infeasible side; `:mixed`
-  combines modes. In the current `:quadratic` implementation the relaxed
-  inequality term is evaluated in the positive-part form
-  $\lambda_i g_i^++\frac{\rho}{2}(g_i^+)^2$ with $g_i^+=\max(g_i,0)$ and the
-  multiplier is updated by $\lambda_i\leftarrow\max(\lambda_i+\rho g_i,0)$.
-  On the active branch $g_i>0$ its $x$-gradient is
-  $(\lambda_i+\rho g_i)\nabla g_i$, matching the Rockafellar active branch;
-  the Rockafellar form above is the slack-eliminated construction and is the
-  preferred choice when exactness of the penalty and smoothness of the
-  inactive branch matter. The package also supports per-constraint-group
-  weights, constraint scaling, multiplier safeguards, adaptive penalty
-  updates, and optional two-way penalty decrease.
-- **Constraint relaxation and scaling.** `AugLagOptions` includes multipliers,
-  group weights, scaling options, and constraint relaxation controls so
-  badly scaled vector constraints can be normalized before the AL loop.
+  optimizer can solve inner subproblems when additional structure or a more
+  robust inner solve is needed. `AugLagOptions(sub_options=...)` passes
+  options to that solver.
+- **Relaxation and scaling.** `relaxed` is a `RelaxConstraintSelection`
+  selecting which equalities, inequalities, and semidefinite constraints are
+  relaxed into the AL objective (the rest remain hard for the sub-solver);
+  box constraints are always handled by the sub-solver. `weights` assigns
+  per-group penalty weights, `scaling=true` enables the Jacobian-free
+  Curtis--Jiang--Robinson-style scaling, and `safeguard`/`selective` control
+  multiplier clamping and selective penalty escalation.
+- **Penalty and outer-loop controls.** `penalty=:quadratic`, `:pbm`, or
+  `:mixed` selects the penalty mode; `ρ_init`, `ρ_max`, `ρ_incr`, and
+  `ρ_decr` control the two-way adaptive penalty; `max_iter`, `ctol`, `η₀`,
+  `ω₀`, `sub_tol_schedule`, `filter`, `two_way`, `levenberg`, and
+  `stall_retry` control the outer stopping, subproblem tolerance schedule,
+  filter, and safeguard logic. `lsq_multipliers` enables the matrix-free
+  least-squares equality-multiplier initialization.
+- **Elastic mode.** With `elastic=true`, equalities are regularized via
+  slacks with `elastic_μ` as the slack penalty coefficient, which is a
+  robust option for infeasible or difficult-to-satisfy subproblems.
 - **`warm_continue`.** When a SIMP continuation or a sequence of related
   problems is solved with one workspace, `warm_continue=true` carries the
-  previous iterate, rescaled multipliers, weights, and curvature into the next
-  solve. The local-stress tutorial reports a significant speed-up on its
-  3-stage continuation compared with cold restarts, and notes that warm
-  continuation holds the design near the stress threshold more consistently.
-  The option must be used with the same workspace and a compatible dimension.
-- **`keep_all`.** Stores the full outer-loop trajectory for diagnostics.
-- **`AugLagResult`.** Returns the minimizer, objective value, constraint
-  violation, and outer history when requested.
+  previous iterate, rescaled multipliers, weights, and quasi-Newton
+  curvature into the next solve. The local-stress tutorial reports a
+  significant speed-up on its 3-stage continuation compared with cold
+  restarts, and notes that warm continuation holds the design near the
+  stress threshold more consistently. The option must be used with the same
+  workspace and a compatible dimension.
+- **`keep_all` and `AugLagResult`.** `keep_all=true` stores the full
+  outer-loop trajectory for diagnostics; `AugLagResult` returns the
+  minimizer, objective value, constraint violation, and outer history when
+  requested.
 
 Augmented Lagrangian methods are not a magic replacement for a good
 formulation. Their performance depends on initial penalty, penalty growth
-rate, inner tolerance, and constraint scaling. The inner subproblem becomes
-ill-conditioned as penalty grows, so an inexact inner solve is normal; the
-outer loop should reduce violation without driving the penalty so high that
-the inner solver stalls. Starting near feasibility and warm-starting
-continuation are often more important than fine-tuning the penalty
-multiplier.
+and decrease rates, inner tolerance, and constraint scaling. The inner
+subproblem becomes ill-conditioned as penalty grows, so an inexact inner
+solve is normal; the outer loop should reduce violation without driving the
+penalty so high that the inner solver stalls. Starting near feasibility and
+warm-starting continuation are often more important than fine-tuning the
+penalty multiplier.
 
 ### `PercivalAlg` and the augmented-Lagrangian family
 
@@ -2274,9 +2730,31 @@ checklist is in [Reading a Result](14-reading.qmd).
   approximation and dual model.
 - `NonconvexIpopt` / `Ipopt.jl` (external): `IpoptAlg`, `IpoptOptions`.
 - `NonconvexAugLagLab` (external): `AugLagAlg`, `AugLagOptions`,
-  `AugLagResult`, the built-in quasi-Newton sub-solver, warm continuation.
+  `RelaxConstraintSelection`, the built-in quasi-Newton/trust-region
+  sub-solver, `:quadratic`/`:pbm`/`:mixed` penalties, adaptive two-way
+  penalty updates, filter globalization, Anderson acceleration, elastic mode,
+  warm continuation. Its practical adaptive AL lineage is
+  Birgin--Martínez [@BirginMartinez2014], Curtis--Jiang--Robinson
+  [@CurtisJiangRobinson2015], Curtis--Gould--Jiang--Robinson
+  [@CurtisGouldJiangRobinson2016], Ben-Tal--Zibulevsky
+  [@BenTalZibulevsky1997], and Fletcher--Leyffer [@FletcherLeyffer2002];
+  its inner quasi-Newton components follow [@Nocedal1980; @Fletcher1995;
+  @Powell1978; @Steihaug1983; @Toint1981; @ConnGouldToint2000;
+  @LinMore1999].
+- `NonconvexInteriorPoint` (external companion package, not a core TopOpt
+  dependency): `IPMAlg`, `IPMOptions`, `IPMResult`, `BarrierSelection`,
+  `IPMEvaluationSelection`, and `FirstOrderInnerAlg`; primal barrier and
+  slacked interior-point methods, regularized inertia-corrected KKT systems,
+  dense or matrix-free Krylov solves, per-constraint scalar/PSD barriers, and
+  randomized trace-estimated log-determinants. Its algorithmic lineage is
+  Ipopt [@WachterBiegler2006], MadNLP [@Shin2024MadNLP], Uno
+  [@VanaretMontoison2026], and Hypatia's barrier-oracle decomposition
+  [@Coey2022Hypatia]; trace estimation follows
+  [@Hutchinson1990; @Meyer2021HutchPP; @Ubaru2017SLQ;
+  @GolubMeurant2009; @Higham2008].
 - `NonconvexSemidefinite` (external): `SDPBarrierAlg`, `SDPBarrierOptions`,
-  log-det barrier meta-algorithm.
+  log-det barrier meta-algorithm, and the PSD barrier oracles and trace
+  estimators used by `IPMAlg` and the `AugLagAlg` SDP extension.
 - `NonconvexPercival` (external): `PercivalAlg`, `PercivalOptions` and the
   `AugLag` aliases.
 - `NonconvexTOBS` (external): `TOBSAlg`, `GTOBSAlg`, `TOBSOptions`.
@@ -2340,6 +2818,22 @@ and the engineering quality of the resulting design.
   Lagrangian algorithms that this chapter improves upon.
 - @Tarek2021thesis: adaptive penalty continuation and multi-load
   topology-optimization studies.
+- @BirginMartinez2014, @CurtisJiangRobinson2015,
+  @CurtisGouldJiangRobinson2016, @BenTalZibulevsky1997, and
+  @FletcherLeyffer2002: practical adaptive augmented Lagrangian methods,
+  penalty updates and scaling, penalty-barrier-multiplier methods, and filter
+  globalization behind `NonconvexAugLagLab`.
+- @Anderson1965, @WalkerNi2011, @Nocedal1980, @Fletcher1995, @Powell1978,
+  @Steihaug1983, @Toint1981, @ConnGouldToint2000, and @LinMore1999:
+  acceleration and inner quasi-Newton/trust-region components used by
+  `NonconvexAugLagLab`.
+- @Shin2024MadNLP, @VanaretMontoison2026, and @Coey2022Hypatia: the
+  MadNLP/Uno interior-point lineage and barrier-oracle decomposition relevant
+  to `NonconvexInteriorPoint`.
+- @Hutchinson1990, @Meyer2021HutchPP, @Ubaru2017SLQ, @GolubMeurant2009, and
+  @Higham2008: stochastic trace, Hutch++, stochastic Lanczos quadrature, and
+  matrix-function approximations used in trace-estimated log-determinant
+  barriers.
 - @TarekRay2020, @TarekRay2021, and @TarekRay2022: adaptive continuation and
   AL-based multi-load optimization.
 - @XieSteven1997, @HuangXie2010, and @LiuYiLiShen2008: ESO/BESO and GESO.
@@ -2377,6 +2871,13 @@ and the engineering quality of the resulting design.
   local stress and multi-load constraints when adjoint products are cheap.
 - SDP barriers use the convex log-determinant barrier for matrix stability
   constraints and are wrapped around a sub-solver such as Ipopt.
+- `NonconvexAugLagLab` applies practical adaptive augmented Lagrangian
+  methods with projection, penalty updates, filter globalization, and
+  quasi-Newton/trust-region inner solvers; its component algorithms are cited
+  to their original sources.
+- `NonconvexInteriorPoint` implements a primal-barrier interior-point method
+  with regularized KKT systems, adjoint-only inequality gradients, native PSD
+  barriers, and matrix-free or trace-estimated log-determinant evaluations.
 - BESO and GESO are binary heuristics for volume-constrained problems; TOBS
   solves a sequence of binary linear programs; Juniper/IPOPT solves exact
   mixed-integer truss problems at higher cost.
