@@ -26,14 +26,7 @@ stress-constrained result. The history and comparison of methods is treated in
 
 ## Stress in linear elasticity
 
-For an isotropic linear elastic material, the stress tensor is
-
-$$
-\sigma = C_0:\varepsilon(u)
-= \lambda\operatorname{tr}(\varepsilon)I + 2\mu\varepsilon,
-$$
-
-where $\lambda$ and $\mu$ are the Lamé constants and
+For an isotropic linear elastic material, the stress tensor is $\sigma = C_0:\varepsilon(u) = \lambda\operatorname{tr}(\varepsilon)I + 2\mu\varepsilon$, where $\lambda$ and $\mu$ are the Lamé constants and
 $\varepsilon(u)=\tfrac12(\nabla u+\nabla u^{\mathsf T})$. In Voigt notation,
 the six independent components in 3D are $(\sigma_{xx},\sigma_{yy},\sigma_{zz},\sigma_{xy},\sigma_{yz},\sigma_{zx})$.
 In 2D plane stress, $\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$; in plane strain,
@@ -96,14 +89,7 @@ stress singularity.
 
 ## Why the naive stress constraint fails
 
-The obvious local stress constraint is
-
-$$
-\frac{\sigma_{\mathrm{vm},e}}{\sigma_{\lim}} \le 1
-\qquad e=1,\dots,n_e ,
-$$
-
-where $\sigma_{\lim}$ is the allowable stress. As an element density
+The obvious local stress constraint is $\frac{\sigma_{\mathrm{vm},e}}{\sigma_{\lim}} \le 1 \qquad e=1,\dots,n_e$, where $\sigma_{\lim}$ is the allowable stress. As an element density
 $\rho_e\to0$, the element carries almost no load, but its microscopic stress
 does not necessarily tend to zero: the strain in the surrounding material can
 remain finite. A void element therefore carries a constraint
@@ -166,16 +152,7 @@ the SIMP exponent.
 ### ε-relaxation: relaxed constraint
 
 The **ε-relaxation** of @ChengGuo1997 and @DuysinxBendsoe1998 keeps the
-microscopic stress but relaxes the constraint:
-
-$$
-g_e(\rho)
-= \rho_e\left(\frac{\sigma_e}{\sigma_{\lim}}-1\right)-\varepsilon
-\le0,
-\qquad \varepsilon>0 .
-$$
-
-The density multiplying the constraint coefficient is the raw or filtered
+microscopic stress but relaxes the constraint: $g_e(\rho) = \rho_e\left(\frac{\sigma_e}{\sigma_{\lim}}-1\right)-\varepsilon \le0, \qquad \varepsilon>0$. The density multiplying the constraint coefficient is the raw or filtered
 design density (in TopOpt.jl's `epsilon_relaxed`, pass the density without the
 $x_{\min}$ floor so that at $\rho_e=0$ the constraint is exactly
 $-\varepsilon\le0$ and the relaxation is independent of the void floor). For
@@ -240,15 +217,7 @@ points that are useful even when using the simpler qp or ε relaxation:
 
 ## Local constraints
 
-The **local formulation** enforces one constraint per element:
-
-$$
-g_e(\rho)
-= \frac{\tilde\sigma_e(\rho)}{\sigma_{\lim}}-1 \le 0
-\qquad e=1,\dots,n_e ,
-$$
-
-or the ε-relaxed constraint $\rho_e(\sigma_e/\sigma_{\lim}-1)-\varepsilon\le0$.
+The **local formulation** enforces one constraint per element: $g_e(\rho) = \frac{\tilde\sigma_e(\rho)}{\sigma_{\lim}}-1 \le 0 \qquad e=1,\dots,n_e$, or the ε-relaxed constraint $\rho_e(\sigma_e/\sigma_{\lim}-1)-\varepsilon\le0$.
 With $n_e$ elements there are $n_e$ scalar constraints in addition to the
 volume or compliance constraint. The constraint Jacobian is dense in the
 sense that every element's stress depends on the displacement field and hence
@@ -289,15 +258,7 @@ or a few smooth aggregates. The two standard aggregates are the p-norm/p-mean
 and the Kreisselmeier–Steinhauser (KS) function.
 
 Let $s_e\ge0$ be a stress magnitude (for example the relaxed von Mises
-stress). The $\ell_p$ norm is $\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p}, \qquad p>0$, and the **p-mean** is
-
-$$
-s_{\mathrm{PN}}
-= \left(\frac{1}{N}\sum_{e=1}^{N}s_e^p\right)^{1/p}
-= \frac{\|s\|_p}{N^{1/p}} .
-$$
-
-For nonnegative entries, the following bounds hold:
+stress). The $\ell_p$ norm is $\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p}, \qquad p>0$, and the **p-mean** is $s_{\mathrm{PN}} = \left(\frac{1}{N}\sum_{e=1}^{N}s_e^p\right)^{1/p} = \frac{\|s\|_p}{N^{1/p}}$. For nonnegative entries, the following bounds hold:
 
 $$
 \max_e s_e
@@ -335,15 +296,7 @@ so the tutorial reports the actual peak relaxed stress as well as the
 aggregated constraint value.
 
 The **KS function** [@KreisselmeierSteinhauser1979; @YangChen1996] of values
-$g_e$ is
-
-$$
-\mathrm{KS}_\gamma(g)
-= \frac{1}{\gamma}\log\sum_{e=1}^{N}\exp(\gamma g_e),
-\qquad \gamma>0 ,
-$$
-
-with the bounds
+$g_e$ is $\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_{e=1}^{N}\exp(\gamma g_e), \qquad \gamma>0$, with the bounds
 
 $$
 \max_e g_e
@@ -422,17 +375,7 @@ density relaxation. For an exponent $p>0$, a weight exponent $q\ge0$, and an
 active set $\mathcal A_\sigma=\{e:\rho_e>\rho_{\mathrm{thr}}\}$ set by
 the implementation threshold (the element-average/OpenLSTO boundary path uses
 $\rho_{\mathrm{thr}}=0.1$, while the shared Gauss-point path defaults to
-$0$), define
-
-$$
-S(\rho,u)
-= \sum_{e\in\mathcal A_\sigma}
-  \bigl(\rho_e^q\,s_e(u)\bigr)^p,
-\qquad
-J_\sigma(\rho,u)=S^{1/p} .
-$$
-
-Here $p$ is the p-norm exponent, distinct from the SIMP penalty, and $q$ is
+$0$), define $S(\rho,u) = \sum_{e\in\mathcal A_\sigma} \bigl(\rho_e^q\,s_e(u)\bigr)^p, \qquad J_\sigma(\rho,u)=S^{1/p}$. Here $p$ is the p-norm exponent, distinct from the SIMP penalty, and $q$ is
 the stress weight exponent (`weight_exponent`), distinct from the qp stress
 relaxation exponent. With $q=1$ the weighting is linear in density. The
 objective is differentiated through both the explicit density weight and the

@@ -40,19 +40,7 @@ z_{e,j}
 = \operatorname{logistic}\!\bigl(y_{e,j}-\log(n_m-j)\bigr),
 $$
 
-and form the fractions recursively with a remaining stick $r_{e,j}$:
-
-$$
-r_{e,1}=1,
-\qquad
-m_{e,j}=z_{e,j}\,r_{e,j},
-\qquad
-r_{e,j+1}=r_{e,j}(1-z_{e,j}),
-\qquad
-m_{e,n_m}=r_{e,n_m}.
-$$
-
-Because $0<z_{e,j}<1$ and the last fraction takes the remaining stick,
+and form the fractions recursively with a remaining stick $r_{e,j}$: $r_{e,1}=1, \qquad m_{e,j}=z_{e,j}\,r_{e,j}, \qquad r_{e,j+1}=r_{e,j}(1-z_{e,j}), \qquad m_{e,n_m}=r_{e,n_m}$. Because $0<z_{e,j}<1$ and the last fraction takes the remaining stick,
 $m_{e,j}\ge0$ and $\sum_{j=1}^{n_m}m_{e,j}=1$ automatically. The bias
 $\log(n_m-j)$ makes $y=0$ correspond to equal fractions:
 
@@ -174,15 +162,7 @@ design the analysis sees.
 ## Mass and the material budget
 
 Different materials have different densities, so the budget constraint is on
-mass rather than on volume. For elements of volume $v_e$, the total mass is $M(m) = \sum_e v_e\sum_j \varrho_j m_{e,j}$, and a normalized average mass density is
-
-$$
-\overline{\varrho}(m)
-= \frac{\sum_e v_e\sum_j \varrho_j m_{e,j}}
-       {\sum_e v_e}.
-$$
-
-The normalized constraint $\overline{\varrho}\le\bar M$ is independent of the
+mass rather than on volume. For elements of volume $v_e$, the total mass is $M(m) = \sum_e v_e\sum_j \varrho_j m_{e,j}$, and a normalized average mass density is $\overline{\varrho}(m) = \frac{\sum_e v_e\sum_j \varrho_j m_{e,j}} {\sum_e v_e}$. The normalized constraint $\overline{\varrho}\le\bar M$ is independent of the
 mesh size for a uniformly scaled mesh, whereas the unnormalized total mass
 grows with the domain. With unit element volumes the normalized mass is the
 mean of the per-element physical densities, as in the tutorial's
@@ -204,14 +184,7 @@ constraint value and the actual phase fractions at the end.
 Filtering each material fraction with the same linear density filter
 preserves the partition of unity (each element's fractions sum to one): if
 $P$ is a row-stochastic filter matrix (each row is nonnegative and sums to one)
-and $m_e$ has $\sum_j m_{e,j}=1$, then
-
-$$
-\sum_j (Pm)_{i,j} = \sum_e P_{i,e}\sum_j m_{e,j}
-= \sum_e P_{i,e} = 1 \qquad\text{for each row }i.
-$$
-
-The filtered field is therefore a valid fraction field, and the stiffness and
+and $m_e$ has $\sum_j m_{e,j}=1$, then $\sum_j (Pm)_{i,j} = \sum_e P_{i,e}\sum_j m_{e,j} = \sum_e P_{i,e} = 1 \qquad\text{for each row }i$. The filtered field is therefore a valid fraction field, and the stiffness and
 mass interpolations can be applied directly. The tutorial filters the fraction
 matrix and then interpolates, which is the correct order: interpolating first
 and filtering the stiffness would filter a nonlinear function of the phases

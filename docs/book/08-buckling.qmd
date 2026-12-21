@@ -24,13 +24,7 @@ structures.
 Consider an elastic structure under a load scaled by a factor $c$. The
 incremental equilibrium equation for a small displacement perturbation
 $\delta u$ around the prebuckling state (the equilibrium state before buckling)
-is
-
-$$
-\left(K(\rho) + c\,K_\sigma\bigl(u(\rho),\rho\bigr)\right)\delta u = 0,
-$$
-
-where $K(\rho)$ is the usual elastic stiffness matrix and $K_\sigma$ is the
+is $\left(K(\rho) + c\,K_\sigma\bigl(u(\rho),\rho\bigr)\right)\delta u = 0$, where $K(\rho)$ is the usual elastic stiffness matrix and $K_\sigma$ is the
 **geometric stiffness** or **stress stiffness** matrix. It accounts for the
 change in potential energy caused by the second-order effect of the existing
 stress field acting on the rotation of material lines. For a tensile stress
@@ -157,15 +151,7 @@ $g\times n_e$ gradient matrix of the element shape functions (with $g$ the
 number of gradient/component rows in the chosen ordering), and $\Psi(\sigma)$
 is the block-diagonal matrix repeating the $d\times d$ (or $g\times g$)
 stress tensor blocks so that the component formula below is recovered. The
-element geometric stiffness is
-
-$$
-K_{\sigma,e}^0
-= \int_{\Omega_e} G(\xi)^{\mathsf T}\Psi(\sigma(u))\,
-  G(\xi)\,d\Omega .
-$$
-
-In component form, for displacement components $a,b\in\{1,\dots,d\}$ and
+element geometric stiffness is $K_{\sigma,e}^0 = \int_{\Omega_e} G(\xi)^{\mathsf T}\Psi(\sigma(u))\, G(\xi)\,d\Omega$. In component form, for displacement components $a,b\in\{1,\dots,d\}$ and
 basis functions $A,B$,
 
 $$
@@ -259,14 +245,7 @@ $$
 The first two terms are explicit design derivatives of the element matrices
 at fixed displacement. The last term is the displacement dependence. Using
 $du/d\rho_e=-K^{-1}(\partial K/\partial\rho_e)u$, it can be written as an
-adjoint contribution. Let
-
-$$
-g_u = c\,\left(\frac{\partial K_\sigma}{\partial u}\right)^{\mathsf T}
-      (vv^{\mathsf T}) .
-$$
-
-More generally, write the adjoint right-hand side as
+adjoint contribution. Let $g_u = c\,\left(\frac{\partial K_\sigma}{\partial u}\right)^{\mathsf T} (vv^{\mathsf T})$. More generally, write the adjoint right-hand side as
 $g_u=c(\partial K_\sigma/\partial u)^{\mathsf T}W$, where
 $W=vv^{\mathsf T}$ for a simple eigenvalue, $W=\sum_i w_i v_i v_i^{\mathsf T}/\lambda_0$
 (with the aggregate sign) for a KS aggregate, and
@@ -329,15 +308,7 @@ inequalities by one smooth aggregate. Normalize the eigenvalues by a positive
 scale $\lambda_0$ (for example an initial eigenvalue of $S$ or a design load
 scale) and define $g_i=-\lambda_i/\lambda_0$, so that stability is
 $g_i\le0$ for all $i$ and $\max_i g_i$ is $-\lambda_1/\lambda_0$. The
-Kreisselmeier--Steinhauser (KS) aggregate [@KreisselmeierSteinhauser1979] is
-$$
-\mathrm{KS}_\gamma(g)
-=\frac{1}{\gamma}
-  \log\sum_{i=1}^m e^{\gamma g_i},
-\qquad \gamma>0.
-$$
-
-It satisfies the two-sided bound
+Kreisselmeier--Steinhauser (KS) aggregate [@KreisselmeierSteinhauser1979] is $\mathrm{KS}_\gamma(g) =\frac{1}{\gamma} \log\sum_{i=1}^m e^{\gamma g_i}, \qquad \gamma>0$. It satisfies the two-sided bound
 
 $$
 \max_i g_i
@@ -458,14 +429,7 @@ For a simple eigenvalue $\lambda_i$ with normalized eigenvector $v_i$
 $K_\sigma$ and the displacement dependence through $u(\rho)$. The
 displacement part is handled by an adjoint equation; it is important not to
 differentiate only the element matrices at fixed $u$. For an aggregated
-constraint based on $g_i=-\lambda_i/\lambda_0$ with the KS weights
-$$
-w_i
-=\frac{\exp(\gamma g_i)}{\sum_{j=1}^m\exp(\gamma g_j)},
-\qquad \sum_{i=1}^m w_i=1,
-$$
-
-the derivative is
+constraint based on $g_i=-\lambda_i/\lambda_0$ with the KS weights $w_i =\frac{\exp(\gamma g_i)}{\sum_{j=1}^m\exp(\gamma g_j)}, \qquad \sum_{i=1}^m w_i=1$, the derivative is
 
 $$
 \frac{d\,\mathrm{KS}_\gamma(g)}{d\rho_e}

@@ -145,15 +145,7 @@ paper, not part of the original method.
 
 Equation (10) of the paper limits how many elements change per iteration,
 separately for additions and removals. With $N_d$ design variables, the caps
-are
-
-$$
-\sum_{x_e^k=0}\Delta x_e \le \beta_a N_d,
-\qquad
-\sum_{x_e^k=1}\Delta x_e \ge -\beta_r N_d .
-$$
-
-The fractions $\beta_a$ and $\beta_r$ control how fast material is added and
+are $\sum_{x_e^k=0}\Delta x_e \le \beta_a N_d, \qquad \sum_{x_e^k=1}\Delta x_e \ge -\beta_r N_d$. The fractions $\beta_a$ and $\beta_r$ control how fast material is added and
 removed. The paper's listing uses $\beta_a=\beta_r=0.1$, which is also the
 default in the original `TOBSAlg` options. The [TOBS tutorial](../tutorials/tobs.html)
 uses an 80×50 cantilever with $N_d=4{,}000$ elements and starts from a fully

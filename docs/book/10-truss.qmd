@@ -45,14 +45,7 @@ For member $e$ with endpoint coordinates $x_1$ and $x_2$, the length is $L_e = \
 orthogonal to $r_e$ to form a local coordinate frame. TopOpt.jl's
 `compute_local_axes(end_vert_u, end_vert_v)` returns the $d\times d$ matrix
 $R_e$ whose columns are the local axes expressed in the global system. The
-transformation convention is
-
-$$
-K_e^{\mathrm{global}} = R_e^{\mathrm{block}}\,K_e^{\mathrm{local}}
-  (R_e^{\mathrm{block}})^{\mathsf T},
-$$
-
-where $R_e^{\mathrm{block}}=\operatorname{diag}(R_e,R_e)$ for the two end
+transformation convention is $K_e^{\mathrm{global}} = R_e^{\mathrm{block}}\,K_e^{\mathrm{local}} (R_e^{\mathrm{block}})^{\mathsf T}$, where $R_e^{\mathrm{block}}=\operatorname{diag}(R_e,R_e)$ for the two end
 nodes. The source documents that the columns of `R` are the axes, so the
 global transform is applied as $RKR^{\mathsf T}$ rather than $R^{\mathsf T}KR$;
 this is a common sign/transpose trap in truss implementations.
@@ -81,15 +74,7 @@ $$
 $$
 
 where $u_e$ stacks the two nodal displacement vectors. The global element
-stiffness is the rank-one matrix
-
-$$
-K_e^0
-= \frac{E_eA_e^0}{L_e}\,\gamma_e\gamma_e^{\mathsf T}
-\quad\text{(unscaled reference area).}
-$$
-
-With a design scale $\rho_e$ applied to the member area or stiffness,
+stiffness is the rank-one matrix $K_e^0 = \frac{E_eA_e^0}{L_e}\,\gamma_e\gamma_e^{\mathsf T} \quad\text{(unscaled reference area).}$ With a design scale $\rho_e$ applied to the member area or stiffness,
 $K_e(\rho_e)=g(\rho_e)K_e^0$; for the linear penalty typically used in truss
 experiments $g(\rho_e)=\rho_e$ (up to the chosen floor/order). The interpolation
 machinery is the same as in [From Density to Stiffness](02-material.qmd), and
@@ -166,15 +151,7 @@ equilibrium gives $(k_1+k_2)u=F, \qquad c=Fu=\frac{F^2}{k_1+k_2}$. This worked e
 $k_e=EA^0\rho_e/L$, without the density floor or SIMP penalty of the
 finite-element solver. At $\rho_1=\rho_2=0.5$ the stiffnesses are
 $k_1=k_2=0.5$, so $c=1$ and the volume is $1$. The sensitivity with respect
-to one bar is
-
-$$
-\frac{\partial c}{\partial\rho_1}
-= -\frac{F^2}{(k_1+k_2)^2}\cdot\frac{EA^0}{L}
-= -1,
-$$
-
-and the same holds for bar 2. Because $c$ depends only on $\rho_1+\rho_2$,
+to one bar is $\frac{\partial c}{\partial\rho_1} = -\frac{F^2}{(k_1+k_2)^2}\cdot\frac{EA^0}{L} = -1$, and the same holds for bar 2. Because $c$ depends only on $\rho_1+\rho_2$,
 parallel bars have a non-unique optimum: moving area between them leaves the
 compliance unchanged, and the volume constraint also depends only on
 $\rho_1+\rho_2$. Designs of this kind need a symmetry-breaking constraint or a second objective
@@ -243,15 +220,7 @@ in a material with different tensile and compressive limits. The singularity
 problem is especially clear in trusses: if a bar is removed, its area goes to
 zero while its end displacements and strain can remain finite, so the
 microscopic stress can remain nonzero at zero area. The ε-relaxation of
-@ChengGuo1997 is standard:
-
-$$
-g_e(\rho)
-= \rho_e\left(\frac{|\sigma_e|}{\sigma_{\lim}}-1\right)
-  -\varepsilon \le0 ,
-$$
-
-with $\rho_e$ the bar-area design variable (without a floor) and continuation
+@ChengGuo1997 is standard: $g_e(\rho) = \rho_e\left(\frac{|\sigma_e|}{\sigma_{\lim}}-1\right) -\varepsilon \le0$, with $\rho_e$ the bar-area design variable (without a floor) and continuation
 on $\varepsilon\to0$. At $\rho_e=0$ the constraint is $-\varepsilon\le0$ and
 the bar can be removed. The [truss stress tutorial](../tutorials/truss_stress.html)
 solves the classic 10-bar benchmark (a standard ten-bar truss ground

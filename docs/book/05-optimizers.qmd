@@ -135,13 +135,7 @@ progressive characterizations:
 - If $f$ is continuously differentiable, $f$ is convex if and only if $f(y)\ge f(x)+\nabla f(x)^{\mathsf T}(y-x) \qquad\text{for all }x,y$, so the graph lies above every tangent hyperplane.
 - If $f$ is twice continuously differentiable, $f$ is convex if and only if
   $\nabla^2 f(x)\succeq0$ for all $x$ in its domain.
-- A function is **strongly convex** with modulus $m>0$ if
-  $$
-  f(\theta x+(1-\theta)y)
-  \le \theta f(x)+(1-\theta)f(y)
-     -\frac{m}{2}\theta(1-\theta)\|x-y\|^2,
-  $$
-  or, for a twice differentiable function, $\nabla^2 f(x)\succeq m I$. Strong
+- A function is **strongly convex** with modulus $m>0$ if $f(\theta x+(1-\theta)y) \le \theta f(x)+(1-\theta)f(y) -\frac{m}{2}\theta(1-\theta)\|x-y\|^2$, or, for a twice differentiable function, $\nabla^2 f(x)\succeq m I$. Strong
   convexity gives a unique minimizer and linear convergence for many
   first-order methods.
 
@@ -161,15 +155,7 @@ Cones provide a common language for structured constraints and duality. A
 $x\in K$ and $\theta\ge0$ imply $\theta x\in K$. The nonnegative orthant,
 the second-order cone $\{(y,t):\|y\|_2\le t\}$, and the cone of positive
 semidefinite matrices are standard examples. For a cone $K$, the **dual
-cone** and **polar cone** are
-
-$$
-K^*=\{y: y^{\mathsf T}x\ge0\ \forall x\in K\},
-\qquad
-K^\circ=\{y: y^{\mathsf T}x\le0\ \forall x\in K\}=-K^*.
-$$
-
-For a convex set $C$, the normal cone $N_C(x)=(C-x)^\circ$ is the polar cone
+cone** and **polar cone** are $K^*=\{y: y^{\mathsf T}x\ge0\ \forall x\in K\}, \qquad K^\circ=\{y: y^{\mathsf T}x\le0\ \forall x\in K\}=-K^*$. For a convex set $C$, the normal cone $N_C(x)=(C-x)^\circ$ is the polar cone
 of the tangent cone of $C$ at $x$. First-order optimality of minimizing a
 smooth $f$ over $C$ is
 $\nabla f(x)\in -N_C(x)$. For an active inequality constraint
@@ -243,14 +229,7 @@ could not be a local minimizer.
 
 The separating-hyperplane (Farkas) lemma states that the absence of such a
 descent direction is equivalent to the existence of nonnegative multipliers
-$\lambda_i\ge0$ and unrestricted $\mu_j$ with
-
-$$
-\nabla f_0(x)+\sum_{i\in\mathcal A(x)}\lambda_i\nabla f_i(x)
-+\sum_{j=1}^p\mu_j\nabla h_j(x)=0,
-$$
-
-where $\mathcal A(x)$ is the active set; inactive constraints receive zero
+$\lambda_i\ge0$ and unrestricted $\mu_j$ with $\nabla f_0(x)+\sum_{i\in\mathcal A(x)}\lambda_i\nabla f_i(x) +\sum_{j=1}^p\mu_j\nabla h_j(x)=0$, where $\mathcal A(x)$ is the active set; inactive constraints receive zero
 multiplier, which is complementary slackness. Bounds are just two additional
 inequalities, $l_k-x_k\le0$ and $x_k-u_k\le0$, with multipliers $\nu_k$ and
 $\omega_k$. This is the algebraic form of the normal-cone condition $\nabla f_0(x)\in -N_{\mathcal F}(x)$.
@@ -374,15 +353,7 @@ There are two complementary ways to read this.
 The **relaxation view** makes the bound concrete. For $g_i(x)\le0$ and
 $\lambda_i\ge0$, a point that violates a constraint contributes a positive
 term $\lambda_i g_i(x)$ to $\mathcal L$, while a feasible point contributes a
-nonpositive term. Thus for every primal feasible $x$,
-
-$$
-\mathcal L(x,\lambda,\mu)
-=f_0(x)+\sum_i\lambda_i g_i(x)+\sum_j\mu_j h_j(x)
-\le f_0(x).
-$$
-
-Minimizing over all $x$ (including infeasible ones) can only lower the value,
+nonpositive term. Thus for every primal feasible $x$, $\mathcal L(x,\lambda,\mu) =f_0(x)+\sum_i\lambda_i g_i(x)+\sum_j\mu_j h_j(x) \le f_0(x)$. Minimizing over all $x$ (including infeasible ones) can only lower the value,
 so $d(\lambda,\mu)=\inf_x\mathcal L(x,\lambda,\mu)\le f_0(x)$ for every
 feasible $x$. This is weak duality, and it holds even for nonconvex problems
 and even if the minimizer of $\mathcal L$ violates the constraints.
@@ -442,16 +413,7 @@ A^{\mathsf T}y\ge c.
 $$
 
 Weak duality is a one-line chain: for any primal-feasible $x$ and
-dual-feasible $y$,
-
-$$
-c^{\mathsf T}x
-\le x^{\mathsf T}A^{\mathsf T}y
-=(Ax)^{\mathsf T}y
-\le b^{\mathsf T}y,
-$$
-
-because $x\ge0$, $A^{\mathsf T}y\ge c$, $Ax\le b$, and $y\ge0$
+dual-feasible $y$, $c^{\mathsf T}x \le x^{\mathsf T}A^{\mathsf T}y =(Ax)^{\mathsf T}y \le b^{\mathsf T}y$, because $x\ge0$, $A^{\mathsf T}y\ge c$, $Ax\le b$, and $y\ge0$
 [@BurkeDuality; @MIT15053Duality]. At an optimal pair every inequality in
 the chain is tight, which is complementary slackness:
 $y_i(b_i-a_i^{\mathsf T}x)=0$ and
@@ -476,15 +438,7 @@ $$
 V(\rho)-V^\ast\le0,\qquad l\le\rho\le u.
 $$
 
-Relaxing only the volume constraint gives
-
-$$
-\mathcal L(\rho,\lambda)
-=c(\rho)+\lambda\bigl(V(\rho)-V^\ast\bigr),
-\qquad \lambda\ge0,
-$$
-
-and the dual function is the minimum of this penalized objective over the box
+Relaxing only the volume constraint gives $\mathcal L(\rho,\lambda) =c(\rho)+\lambda\bigl(V(\rho)-V^\ast\bigr), \qquad \lambda\ge0$, and the dual function is the minimum of this penalized objective over the box
 bounds. Because $c(\rho)$ is nonconvex under SIMP penalization, the resulting
 lower bound need not be tight: its gap measures how much the nonconvexity and
 penalization cost relative to a convex relaxation; in the binary 0-1 limit it
@@ -540,15 +494,7 @@ equality constraints enter through unrestricted multipliers and vanish at
 feasible points. For $\lambda\ge0$, define the **dual function** $d(\lambda)=\inf_{x\in\mathcal X}\mathcal L(x,\lambda)$, where $\mathcal X=\{x: l\le x\le u\}$ retains the box bounds (the
 inequalities being dualized are excluded from $\mathcal X$). For any feasible
 $x$ and any $\lambda\ge0$, $\mathcal L(x,\lambda)=f_0(x)+\sum_i\lambda_i f_i(x)\le f_0(x)$, because each term satisfies $\lambda_i\ge0$ and $f_i(x)\le0$. Taking the
-infimum over $\mathcal X$ can only decrease the value, so
-
-$$
-d(\lambda)\le f_0(x)\quad\text{for every feasible }x
-\quad\Longrightarrow\quad
-d(\lambda)\le f_0^*,
-$$
-
-where $f_0^*$ is the primal optimal value. This is **weak duality**.
+infimum over $\mathcal X$ can only decrease the value, so $d(\lambda)\le f_0(x)\quad\text{for every feasible }x \quad\Longrightarrow\quad d(\lambda)\le f_0^*$, where $f_0^*$ is the primal optimal value. This is **weak duality**.
 Maximizing the best lower bound gives the **dual problem**
 
 $$
@@ -671,15 +617,7 @@ rigorous lower bound, but equality with the primal optimum requires strict
 feasibility or another regularity condition.
 
 The practical value of a dual solution is a **certificate**. If $x$ is any
-primal feasible point and $(\lambda,\mu)$ is dual feasible, then
-
-$$
-d(\lambda,\mu)\le f_0^*\le f_0(x),
-\qquad
-f_0(x)-f_0^*\le f_0(x)-d(\lambda,\mu).
-$$
-
-Thus the primal-dual gap $f_0(x)-d(\lambda,\mu)$ bounds how far any feasible
+primal feasible point and $(\lambda,\mu)$ is dual feasible, then $d(\lambda,\mu)\le f_0^*\le f_0(x), \qquad f_0(x)-f_0^*\le f_0(x)-d(\lambda,\mu)$. Thus the primal-dual gap $f_0(x)-d(\lambda,\mu)$ bounds how far any feasible
 candidate can be from the optimum. When strong duality holds, a zero gap
 certifies global optimality; when there is a duality gap, the bound is still
 valid but may be conservative. It is essential that $x$ be primal feasible
@@ -924,18 +862,7 @@ separable structure makes its dual subproblem inexpensive.
 For a scalar function $f_i$ and a variable $x_j$, let $\sigma_j>0$ be a move
 half-width and place the asymptotes at $L_j=x_j^k-\sigma_j,\qquad U_j=x_j^k+\sigma_j$. (Some formulations move $L_j$ and $U_j$ independently; the symmetric
 half-width notation matches NonconvexMMA's implementation and makes the
-derivative matching transparent.) The MMA approximation is
-
-$$
-\widetilde f_i(x)
-= r_i + \sum_{j=1}^{n}
-  \left(
-    \frac{p_{ij}}{U_j-x_j}
-    + \frac{q_{ij}}{x_j-L_j}
-\right),
-$$
-
-with
+derivative matching transparent.) The MMA approximation is $\widetilde f_i(x) = r_i + \sum_{j=1}^{n} \left( \frac{p_{ij}}{U_j-x_j} + \frac{q_{ij}}{x_j-L_j} \right)$, with
 
 $$
 p_{ij}
@@ -973,16 +900,7 @@ negative parts gives the first terms in $p_{ij}$ and $q_{ij}$.
 The lift terms $\rho_i\sigma_j/4$ in both $p_{ij}$ and $q_{ij}$ are equal and
 cancel in the first derivative at $x^k$:
 $(\rho_i\sigma_j/4)/\sigma_j^2-(\rho_i\sigma_j/4)/\sigma_j^2=0$. They do not
-cancel in the second derivative:
-
-$$
-\frac{d^2\widetilde f_i}{dx_j^2}
-= \frac{2p_{ij}}{(U_j-x_j)^3}
-  + \frac{2q_{ij}}{(x_j-L_j)^3}
-> 0
-$$
-
-on $L_j<x_j<U_j$ because $p_{ij},q_{ij}\ge0$ and at least one is positive
+cancel in the second derivative: $\frac{d^2\widetilde f_i}{dx_j^2} = \frac{2p_{ij}}{(U_j-x_j)^3} + \frac{2q_{ij}}{(x_j-L_j)^3} > 0$ on $L_j<x_j<U_j$ because $p_{ij},q_{ij}\ge0$ and at least one is positive
 when $\rho_i>0$. The term is strictly convex in coordinate $j$ when
 $p_{ij}+q_{ij}>0$; the full $n$-variable approximation is strictly convex only
 when this holds for every coordinate, and for $\rho_i=0$ a coordinate with
@@ -1051,18 +969,7 @@ Q_j=\sum_{i=0}^m \lambda_i q_{ij},\qquad
 R=\sum_{i=0}^m \lambda_i r_i .
 $$
 
-Then the Lagrangian of the subproblem is
-
-$$
-\mathcal L(x,\lambda)
-= R + \sum_{j=1}^n
-  \left(
-    \frac{P_j}{U_j-x_j}
-    + \frac{Q_j}{x_j-L_j}
-  \right).
-$$
-
-For fixed $\lambda$, the Lagrangian separates completely in the variables
+Then the Lagrangian of the subproblem is $\mathcal L(x,\lambda) = R + \sum_{j=1}^n \left( \frac{P_j}{U_j-x_j} + \frac{Q_j}{x_j-L_j} \right)$. For fixed $\lambda$, the Lagrangian separates completely in the variables
 $x_j$. The $j$-th term $\phi_j(x_j)=\frac{P_j}{U_j-x_j}+\frac{Q_j}{x_j-L_j}$ has first and second derivatives
 
 $$
@@ -1090,24 +997,10 @@ $$
 The interior formula follows by setting $\phi_j'=0$:
 $\sqrt{P_j}/(U_j-x_j)=\sqrt{Q_j}/(x_j-L_j)$, then cross-multiplying to obtain
 $x_j(\sqrt{P_j}+\sqrt{Q_j})=\sqrt{P_j}L_j+\sqrt{Q_j}U_j$. The dual function
-is
-
-$$
-d(\lambda)=\min_{\alpha\le x\le\beta}\mathcal L(x,\lambda)
-=R+\sum_{j=1}^n\phi_j(x_j^*(\lambda)).
-$$
-
-It is concave in $\lambda$ as the pointwise infimum of affine functions, and
+is $d(\lambda)=\min_{\alpha\le x\le\beta}\mathcal L(x,\lambda) =R+\sum_{j=1}^n\phi_j(x_j^*(\lambda))$. It is concave in $\lambda$ as the pointwise infimum of affine functions, and
 for a feasible convex subproblem satisfying Slater's condition strong duality
 holds. By the envelope theorem, its gradient is the vector of approximate
-constraint values at the primal minimizer:
-
-$$
-\frac{\partial d}{\partial\lambda_i}
-=\widetilde f_i(x^*(\lambda)),\qquad i=1,\dots,m.
-$$
-
-This is the gradient used by the dual optimizer. At a maximizer over
+constraint values at the primal minimizer: $\frac{\partial d}{\partial\lambda_i} =\widetilde f_i(x^*(\lambda)),\qquad i=1,\dots,m$. This is the gradient used by the dual optimizer. At a maximizer over
 $\lambda\ge0$, $\lambda_i\ge0$ and either $\lambda_i=0$ or
 $\widetilde f_i(x(\lambda))=0$; together with stationarity of
 $\mathcal L$ in $x$, these are the KKT conditions of the convex approximation.
@@ -1173,15 +1066,7 @@ In the implementation, `MMA02` decreases $\rho$ at the start of each outer
 iteration by $\rho_i\leftarrow\max(\rho_i/10,10^{-5})$ and, at an inner
 iterate, checks whether the exact function values exceed the approximation.
 If $f_i(x)>\widetilde f_i(x)$, it increases $\rho_i\leftarrow\min\!\bigl(10\rho_i,\;1.1(\rho_i+(f_i(x)-\widetilde f_i(x))/w)\bigr)$,
-where
-
-$$
-w=\frac12\sum_{j=1}^n
-\frac{(x_j-x_j^{\text{prev}})^2}
-     {\sigma_j^2-(x_j-x_j^{\text{prev}})^2},
-$$
-
-and the approximation is updated using the new $\rho_i$. When all exact
+where $w=\frac12\sum_{j=1}^n \frac{(x_j-x_j^{\text{prev}})^2} {\sigma_j^2-(x_j-x_j^{\text{prev}})^2}$, and the approximation is updated using the new $\rho_i$. When all exact
 values are below the approximation, the model is conservative and the inner
 iteration stops. The denominator is positive because trial steps stay within
 the asymptotes; the formula is a practical damping of the violation measured
@@ -1313,16 +1198,7 @@ block counts and bound/slack indices.
 
 The log-barrier method, going back to Fiacco and McCormick
 [@FiaccoMcCormick1968], keeps iterates strictly inside bounds
-$l<x<u$ when the initial point is interior. For $\mu>0$, the barrier term is
-
-$$
--\mu\left(
-  \sum_{i\in\mathcal I_l}\log(x_i-l_i)
-  +\sum_{i\in\mathcal I_u}\log(u_i-x_i)
-\right).
-$$
-
-It tends to $+\infty$ as any coordinate approaches a finite bound, so it
+$l<x<u$ when the initial point is interior. For $\mu>0$, the barrier term is $-\mu\left( \sum_{i\in\mathcal I_l}\log(x_i-l_i) +\sum_{i\in\mathcal I_u}\log(u_i-x_i) \right)$. It tends to $+\infty$ as any coordinate approaches a finite bound, so it
 prevents the optimizer from ever reaching a finite bound in a finite step.
 As $\mu\downarrow0$, barrier minimizers trace the **central path** toward a
 KKT point; for convex problems satisfying Slater's condition the central path
@@ -1383,14 +1259,7 @@ $$
 
 Let $e_l,e_u$ be the indicator vectors of the one-sided sets
 $\mathcal I_l\setminus\mathcal I_u$ and $\mathcal I_u\setminus\mathcal I_l$.
-The barrier gradient is $-z_l+z_u+\kappa_d\mu(e_l-e_u)$, so stationarity is
-
-$$
-\nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u
-+\kappa_d\mu(e_l-e_u)=0 .
-$$
-
-The signs matter: the lower-bound multiplier enters with a minus sign and the
+The barrier gradient is $-z_l+z_u+\kappa_d\mu(e_l-e_u)$, so stationarity is $\nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u +\kappa_d\mu(e_l-e_u)=0$. The signs matter: the lower-bound multiplier enters with a minus sign and the
 upper-bound multiplier with a plus sign, matching the Lagrangian sign
 convention above. The extra $\kappa_d\mu$ term is a constant perturbation on
 one-sided variables and contributes no Hessian curvature.
@@ -1655,15 +1524,7 @@ $$
 
 Let $\tau_j=\max\{\tau_{\min},1-\mu_j\}$ for a fixed
 $\tau_{\min}\in(0,1)$. The **fraction-to-the-boundary rule** chooses the
-largest $\alpha_k^{\max}\in(0,1]$ satisfying
-
-$$
-\tau_j l+(1-\tau_j)x_k
-\le x_k+\alpha d_k^x
-\le \tau_j u+(1-\tau_j)x_k .
-$$
-
-This is equivalent to keeping at least a fraction $1-\tau_j$ of the distance
+largest $\alpha_k^{\max}\in(0,1]$ satisfying $\tau_j l+(1-\tau_j)x_k \le x_k+\alpha d_k^x \le \tau_j u+(1-\tau_j)x_k$. This is equivalent to keeping at least a fraction $1-\tau_j$ of the distance
 to each bound and, since $\tau_j>0$, prevents any component from reaching its
 bound in one step. The multiplier step is limited analogously so that
 $z_{l,k}+\alpha d_k^{z_l}\ge(1-\tau_j)z_{l,k}$ and
@@ -1699,14 +1560,7 @@ holds for some $\eta_\phi\in(0,0.5)$ and the trial pair
 $(\theta(x_k(\alpha_{k,l})),\phi_{\mu_j}(x_k(\alpha_{k,l})))$ is not in the
 filter set $\mathcal F_k$. If $\theta(x_k)>\theta^{\min}$ or the switching
 conditions fail, a step is accepted if it makes sufficient progress on
-feasibility or objective without entering the filter: $\theta(x_k(\alpha_{k,l}))\le(1-\gamma_\theta)\theta(x_k)$, or
-
-$$
-\phi_{\mu_j}(x_k(\alpha_{k,l}))
-\le\phi_{\mu_j}(x_k)-\gamma_\phi\theta(x_k),
-$$
-
-together with $(\theta(x_k(\alpha_{k,l})),
+feasibility or objective without entering the filter: $\theta(x_k(\alpha_{k,l}))\le(1-\gamma_\theta)\theta(x_k)$, or $\phi_{\mu_j}(x_k(\alpha_{k,l})) \le\phi_{\mu_j}(x_k)-\gamma_\phi\theta(x_k)$, together with $(\theta(x_k(\alpha_{k,l})),
 \phi_{\mu_j}(x_k(\alpha_{k,l})))\notin\mathcal F_k$, for constants
 $\gamma_\theta,\gamma_\phi\in(0,1)$. The filter set is initialized as $\mathcal F_0=\{(\theta,\phi)\in\mathbb R^2:\theta\ge\theta^{\max}\}$ for some $\theta^{\max}>0$, and after an iteration $k$ in which either the switching conditions or the Armijo
 rule failed, it is updated to
@@ -2083,12 +1937,7 @@ and shifted linear solves, never a factorization. The main estimators are:
   Lanczos iteration builds a tridiagonal projection of a symmetric matrix) on
   $X$ starting from a probe $z$, obtaining Ritz pairs $(\theta_i,\hat q_i)$
   (eigenvalue/eigenvector approximations of the projected matrix) that define
-  Gauss quadrature for the spectral measure of $X$ induced by $z$:
-  $$
-  z^{\mathsf T}\log(X)z
-  \approx \sum_{i=1}^m (z^{\mathsf T}\hat q_i)^2\log\theta_i.
-  $$
-  Averaging over unit-normalized probes (with the factor $n$ that gives
+  Gauss quadrature for the spectral measure of $X$ induced by $z$: $z^{\mathsf T}\log(X)z \approx \sum_{i=1}^m (z^{\mathsf T}\hat q_i)^2\log\theta_i$. Averaging over unit-normalized probes (with the factor $n$ that gives
   $\mathbb E[zz^{\mathsf T}]=I$, or with covariance-$I$ probes without it)
   estimates $\operatorname{tr}\log X$; the quadrature is exact when the
   Lanczos space captures the spectrum
@@ -2272,24 +2121,10 @@ constraints $g_i(x)+s_i=0$, or a smooth approximation.
 
 The multiplier update follows from the equality update on the slack: at the
 minimizing slack, $g_i+s_i=t^*(g_i)=\max(g_i,-\lambda_i/c)$, so
-$\lambda_i\leftarrow\lambda_i+c(g_i+s_i)$ becomes $\lambda_i^+=\max(0,\lambda_i+c g_i(x))$. Define the projected multiplier set
-
-$$
-Y=\mathbb R^E\times\mathbb R_+^I
-=\{(\mu,\lambda):\mu\in\mathbb R^E,\ \lambda_i\ge0\}.
-$$
-
-Let $G(x)=(h_1(x),\dots,h_E(x),g_1(x),\dots,g_I(x))$ be the combined
+$\lambda_i\leftarrow\lambda_i+c(g_i+s_i)$ becomes $\lambda_i^+=\max(0,\lambda_i+c g_i(x))$. Define the projected multiplier set $Y=\mathbb R^E\times\mathbb R_+^I =\{(\mu,\lambda):\mu\in\mathbb R^E,\ \lambda_i\ge0\}$. Let $G(x)=(h_1(x),\dots,h_E(x),g_1(x),\dots,g_I(x))$ be the combined
 constraint vector, and let $\operatorname{proj}_Y$ be componentwise projection
 onto $Y$: equality components are unchanged and inequality components are
-replaced by positive parts. Then
-
-$$
-(\mu_{k+1},\lambda_{k+1})
-=\operatorname{proj}_Y\!\left((\mu_k,\lambda_k)+c_k\,G(x_k)\right),
-$$
-
-i.e. $\mu_{k+1}=\mu_k+c_k h(x_k)$ and
+replaced by positive parts. Then $(\mu_{k+1},\lambda_{k+1}) =\operatorname{proj}_Y\!\left((\mu_k,\lambda_k)+c_k\,G(x_k)\right)$, i.e. $\mu_{k+1}=\mu_k+c_k h(x_k)$ and
 $\lambda_{i,k+1}=\max(0,\lambda_{i,k}+c_k g_i(x_k))$. For inequalities,
 $G(x_k)$ contains $g_i(x_k)$ itself, not $\max(g_i(x_k),0)$; the projection
 after adding $c_k g_i$ produces the positive part.

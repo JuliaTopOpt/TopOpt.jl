@@ -45,15 +45,7 @@ $$
 This has the same form as the elasticity weak form, $a_k(T,v) = \ell_T(v)$, where the bilinear form uses the scalar conductivity instead of the
 fourth-order elasticity tensor, and the linear form collects volumetric heat
 sources and boundary heat fluxes. In the finite-element discretization, $K(\rho)\,T = Q$, where $K$ is the conductance matrix, $T$ is the nodal temperature vector, and
-$Q$ is the heat-load vector. The element conductance matrix is
-
-$$
-K_e^{\mathrm{thermal}}(\rho_e)
-= \int_{\Omega_e} k(\rho_e)\,
-  (\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx,
-$$
-
-with one scalar degree of freedom per node. This is the finite-element
+$Q$ is the heat-load vector. The element conductance matrix is $K_e^{\mathrm{thermal}}(\rho_e) = \int_{\Omega_e} k(\rho_e)\, (\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx$, with one scalar degree of freedom per node. This is the finite-element
 analogue of the elasticity element matrix with the strain-displacement matrix
 replaced by the temperature-gradient matrix.
 
@@ -157,27 +149,13 @@ conductivity in a high-gradient thermal element reduces thermal compliance.
 For nonzero prescribed temperatures, the correct gradient is not obtained by
 substituting $T$ for the adjoint. TopOpt.jl solves the condensed adjoint
 system $K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}}$, with the boundary-condition-applied/condensed matrix and the prescribed-temperature
-right-hand-side entries zeroed, and evaluates
-
-$$
-\frac{\partial J_T}{\partial\rho_e}
-= g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e .
-$$
-
-The sign and the extra solve come from the Dirichlet lift: the adjoint of
+right-hand-side entries zeroed, and evaluates $\frac{\partial J_T}{\partial\rho_e} = g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$. The sign and the extra solve come from the Dirichlet lift: the adjoint of
 $Q^{\mathsf T}T$ with respect to the free temperatures is not the temperature
 itself when nonzero temperatures are prescribed. `ThermalComplianceFun`
 performs the extra solve lazily on the first nonzero pullback and uses the
 homogeneous shortcut (no extra solve) only when all prescribed temperatures are
 zero. The `TemperatureFun` reverse rule similarly solves an adjoint system for
-the incoming temperature cotangent and returns
-
-$$
-\frac{dT}{d\rho_e}
-= -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e
-$$
-
-with $K\lambda=\bar T$. The full element conductivity matrix is used so the
+the incoming temperature cotangent and returns $\frac{dT}{d\rho_e} = -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$ with $K\lambda=\bar T$. The full element conductivity matrix is used so the
 Dirichlet lift contributes correctly.
 
 A practical check is to differentiate `ThermalComplianceFun` with a

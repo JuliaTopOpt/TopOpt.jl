@@ -156,14 +156,7 @@ $$
 \frac{du}{d\rho_e}.
 $$
 
-Differentiating the residual gives
-
-$$
-K\frac{du}{d\rho_e} + \frac{\partial K}{\partial\rho_e}u
-- \frac{\partial f}{\partial\rho_e} = 0,
-$$
-
-so
+Differentiating the residual gives $K\frac{du}{d\rho_e} + \frac{\partial K}{\partial\rho_e}u - \frac{\partial f}{\partial\rho_e} = 0$, so
 
 $$
 \frac{du}{d\rho_e}
@@ -201,15 +194,7 @@ $$
 
 It is useful to see the same result from a Lagrangian because the idea
 generalizes to any constrained adjoint problem. Treat $u$ and $\rho$ as
-independent variables and define
-
-$$
-\mathcal L(\rho,u,\lambda)
-= J(\rho,u)
-  - \lambda^{\mathsf T}\bigl(K(\rho)u-f(\rho)\bigr),
-$$
-
-where $\lambda$ is a vector of multipliers for the equilibrium equation.
+independent variables and define $\mathcal L(\rho,u,\lambda) = J(\rho,u) - \lambda^{\mathsf T}\bigl(K(\rho)u-f(\rho)\bigr)$, where $\lambda$ is a vector of multipliers for the equilibrium equation.
 At a feasible solution $K(\rho)u=f(\rho)$, the last term is zero, so
 $\mathcal L=J$. For a variation $\delta u$ that keeps $\rho$ fixed, the
 first variation of $\mathcal L$ is
@@ -287,16 +272,7 @@ $$
 = -u^{\mathsf T}\frac{\partial K}{\partial\rho_e}u .
 $$
 
-For $K(\rho)=\sum_e g(\rho_e)K_e^0$ with $g(\rho)=x_{\min}+(1-x_{\min})\rho^p$,
-
-$$
-\frac{\partial K}{\partial\rho_e}
-= g'(\rho_e)K_e^0,
-\qquad
-g'(\rho_e)=p(1-x_{\min})\rho_e^{p-1},
-$$
-
-so
+For $K(\rho)=\sum_e g(\rho_e)K_e^0$ with $g(\rho)=x_{\min}+(1-x_{\min})\rho^p$, $\frac{\partial K}{\partial\rho_e} = g'(\rho_e)K_e^0, \qquad g'(\rho_e)=p(1-x_{\min})\rho_e^{p-1}$, so
 
 $$
 \boxed{
@@ -308,14 +284,7 @@ $$
 }
 $$
 
-The element expression equals
-
-$$
-\frac{\partial c}{\partial \rho_e}
-= -g'(\rho_e)\int_{D_e}\varepsilon(u):C_0:\varepsilon(u)\,dx,
-$$
-
-twice the strain-energy integral (the unhalved elastic bilinear energy),
+The element expression equals $\frac{\partial c}{\partial \rho_e} = -g'(\rho_e)\int_{D_e}\varepsilon(u):C_0:\varepsilon(u)\,dx$, twice the strain-energy integral (the unhalved elastic bilinear energy),
 weighted by the derivative of the interpolation.
 The sign is negative: adding material to an element with positive strain
 energy lowers compliance. The optimizer adds material where the energy is
@@ -337,17 +306,7 @@ $$
 
 for the penalized element load, and the adjoint contribution contains
 $\lambda^{\mathsf T}\partial f/\partial\rho_e$ with $\lambda=u$. Combining
-the explicit and implicit load terms gives the factor of two:
-
-$$
-\frac{\partial c}{\partial \rho_e}
-= g'(\rho_e)\left(
-    2f_e^{\mathsf T}u_e
-    - u_e^{\mathsf T}K_e^0u_e
-  \right).
-$$
-
-The first term comes from the explicit dependence of the compliance on the
+the explicit and implicit load terms gives the factor of two: $\frac{\partial c}{\partial \rho_e} = g'(\rho_e)\left( 2f_e^{\mathsf T}u_e - u_e^{\mathsf T}K_e^0u_e \right)$. The first term comes from the explicit dependence of the compliance on the
 load (and the matching adjoint load term); the second is the usual stiffness
 term. When $f_e=0$, the formula reduces to the fixed-load result. `ComplianceFun`
 detects whether element body loads are nonzero and includes this term;
@@ -376,17 +335,7 @@ For the vector-valued `DisplacementFun` (which returns the displacement
 vector), the reverse rule receives a cotangent $\bar u$ from the downstream
 objective and solves the adjoint system with
 that cotangent as the right-hand side. The pullback returns one scalar
-cotangent per element,
-
-$$
-\bar\rho_e
-= g'(\rho_e)\left(
-    \sum_a \lambda_a^{\mathsf T}f_e^{a}
-    - \lambda_e^{\mathsf T}K_e^0u_e
-  \right),
-$$
-
-where $\lambda$ solves $K\lambda=\bar u$ and the first sum collects any
+cotangent per element, $\bar\rho_e = g'(\rho_e)\left( \sum_a \lambda_a^{\mathsf T}f_e^{a} - \lambda_e^{\mathsf T}K_e^0u_e \right)$, where $\lambda$ solves $K\lambda=\bar u$ and the first sum collects any
 penalized element loads using the **adjoint** $\lambda$, not the incoming
 cotangent $\bar u$. The full element stiffness matrix is used in the
 bilinear form, including entries associated with prescribed displacements,
@@ -476,14 +425,7 @@ volume matches the physical field used by the stiffness.
 ## Through the filter and projection
 
 When a filter or projection sits between the raw design and the physics, the
-chain rule applies to every response:
-
-$$
-\frac{dJ}{dx_i}
-= \sum_e \frac{dJ}{d\rho_e}\frac{\partial\rho_e}{\partial x_i}.
-$$
-
-TopOpt.jl supplies explicit pullbacks for `DensityFilterFun` and
+chain rule applies to every response: $\frac{dJ}{dx_i} = \sum_e \frac{dJ}{d\rho_e}\frac{\partial\rho_e}{\partial x_i}$. TopOpt.jl supplies explicit pullbacks for `DensityFilterFun` and
 `SensFilterFun`; `DensityFilterFun` is a forward linear map $y=Px$ with
 pullback $P^{\mathsf T}$, whereas `SensFilterFun` is a sensitivity-heuristic
 whose forward call is the identity and whose pullback applies a smoothing
@@ -524,15 +466,7 @@ nonhomogeneous Dirichlet case are different.
 - **Homogeneous Dirichlet conditions.** The prescribed temperatures are zero,
   the free system is $K_{ff}T_f=Q_f$, and $J=Q_f^{\mathsf T}T_f=T_f^{\mathsf T}K_{ff}T_f$.
   The adjoint vector is the temperature itself, and for a design-independent
-  heat load the sensitivity is
-
-  $$
-  \frac{\partial J}{\partial\rho_e}
-  = -\frac{\partial g(\rho_e)}{\partial\rho_e}\,
-    T_e^{\mathsf T}K_e^0T_e .
-  $$
-
-  This is the direct thermal analogue of the structural compliance formula.
+  heat load the sensitivity is $\frac{\partial J}{\partial\rho_e} = -\frac{\partial g(\rho_e)}{\partial\rho_e}\, T_e^{\mathsf T}K_e^0T_e$. This is the direct thermal analogue of the structural compliance formula.
 
 - **Nonhomogeneous Dirichlet conditions.** If some nodal temperatures are
   prescribed to nonzero values, $Q^{\mathsf T}T$ is not equal to
@@ -542,14 +476,7 @@ nonhomogeneous Dirichlet case are different.
   freedom, but the adjoint is no longer $-T$. TopOpt.jl's
   `ThermalComplianceFun` solves an extra condensed adjoint system $K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}}$, using the boundary-condition-applied/condensed matrix with the
 prescribed-temperature right-hand-side entries zeroed, and evaluates the
-gradient as
-
-  $$
-  \frac{\partial J}{\partial\rho_e}
-  = g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e .
-  $$
-
-  When the prescribed temperatures are zero, this formula reduces to the
+gradient as $\frac{\partial J}{\partial\rho_e} = g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$. When the prescribed temperatures are zero, this formula reduces to the
   homogeneous expression. The sign and the factor of two are easy to get
   wrong if the quadratic energy form is used in place of the heat-flux work,
   so it is important to check which boundary conditions a heat problem has
@@ -557,29 +484,13 @@ gradient as
 
 For `TemperatureFun`, the response is the nodal temperature vector; its
 reverse rule solves the adjoint system with the incoming temperature cotangent
-and returns
-
-$$
-\frac{dT}{d\rho_e}
-= -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e,
-$$
-
-where $\lambda$ solves $K\lambda=\bar T$. The full element conductivity matrix,
+and returns $\frac{dT}{d\rho_e} = -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$, where $\lambda$ solves $K\lambda=\bar T$. The full element conductivity matrix,
 including prescribed-temperature entries, is used so the Dirichlet lift is
 handled correctly.
 
 ## Mean compliance, block compliance, and trace estimators
 
-For a multi-load problem with $L$ load scenarios, the **mean compliance** is
-
-$$
-\bar c(\rho)
-= \frac{1}{L}\sum_{i=1}^{L} f_i^{\mathsf T}u_i(\rho),
-\qquad
-K(\rho)u_i=f_i .
-$$
-
-If the loads are fixed, each scenario has its own forward displacement, and
+For a multi-load problem with $L$ load scenarios, the **mean compliance** is $\bar c(\rho) = \frac{1}{L}\sum_{i=1}^{L} f_i^{\mathsf T}u_i(\rho), \qquad K(\rho)u_i=f_i$. If the loads are fixed, each scenario has its own forward displacement, and
 the derivative is the average of the per-scenario compliance derivatives:
 
 $$
@@ -623,14 +534,7 @@ The SVD and trace implementations exploit two different cost structures:
   analysis are in @Tarek2021thesis (Chapter 3) and @TarekRay2021.
 
 - **Trace estimation.** When the load matrix has high rank, the mean
-  compliance can be written as a trace,
-
-  $$
-  \bar c(\rho) = \frac{1}{L}\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)
-  \quad\text{for equal weights,}
-  $$
-
-  and estimated with random probe vectors $v_k$ by the Hutchinson trace
+  compliance can be written as a trace, $\bar c(\rho) = \frac{1}{L}\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr) \quad\text{for equal weights,}$ and estimated with random probe vectors $v_k$ by the Hutchinson trace
   estimator (random probes whose average outer product is the identity) or
   deterministic Hadamard columns (Bekas et al., an orthogonal $\pm1$ probe
   set). For a probe vector $v$ and solution
@@ -685,30 +589,8 @@ $$
 $$
 
 and the adjoint solves $K\lambda=\partial J/\partial u$. For a weighted
-p-norm of relaxed von Mises stresses,
-
-$$
-J_\sigma(\rho,u)
-= \left(\sum_{e\in\mathcal A_\sigma}
-       (\rho_e^q s_e(u))^p\right)^{1/p},
-$$
-
-the explicit derivative with respect to the density weight is
-
-$$
-\frac{\partial J_\sigma}{\partial\rho_e}\Big|_u
-= q\,J_\sigma^{1-p}\rho_e^{qp-1}s_e^p,
-$$
-
-and the displacement derivative uses the von Mises gradient through the
-element-average stress map
-
-$$
-\frac{\partial s_e}{\partial u_e}
-= \frac{1}{s_e}S_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0S_eu_e
-$$
-
-(where $S_e$ is the averaged strain-displacement operator used by
+p-norm of relaxed von Mises stresses, $J_\sigma(\rho,u) = \left(\sum_{e\in\mathcal A_\sigma} (\rho_e^q s_e(u))^p\right)^{1/p}$, the explicit derivative with respect to the density weight is $\frac{\partial J_\sigma}{\partial\rho_e}\Big|_u = q\,J_\sigma^{1-p}\rho_e^{qp-1}s_e^p$, and the displacement derivative uses the von Mises gradient through the
+element-average stress map $\frac{\partial s_e}{\partial u_e} = \frac{1}{s_e}S_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0S_eu_e$ (where $S_e$ is the averaged strain-displacement operator used by
 `StressTensorFun`, or the corresponding quadrature-point operator in the
 level-set Gauss-point path), with $V_{\mathrm{vm}}$ defined in
 [Stress Constraints](07-stress.qmd) including the plane-stress, plane-strain,
@@ -895,15 +777,7 @@ therefore paid only when the optimizer actually asks for it.
 
 A closely related approach is to write the discrete residual or energy
 functional and let AD produce the tangent or the adjoint right-hand side. For a residual
-$R(U,\rho)=0$, the implicit derivative is
-
-$$
-\frac{dU}{d\rho}
-= -\left(\frac{\partial R}{\partial U}\right)^{-1}
-  \frac{\partial R}{\partial\rho}.
-$$
-
-For a scalar energy $\Pi(U,\rho)$ whose stationary point is the equilibrium,
+$R(U,\rho)=0$, the implicit derivative is $\frac{dU}{d\rho} = -\left(\frac{\partial R}{\partial U}\right)^{-1} \frac{\partial R}{\partial\rho}$. For a scalar energy $\Pi(U,\rho)$ whose stationary point is the equilibrium,
 the first variation with respect to $U$ is the residual and the second
 variation is the tangent. Differentiating the energy directly gives both the
 residual and the Hessian without hand-deriving each term. This is especially
@@ -928,14 +802,7 @@ the field variables.
 
 Every new response or custom composition should be checked against a finite
 difference at a smooth design point. For a scalar function $f$ and a
-direction $d$,
-
-$$
-\frac{f(x+\epsilon d)-f(x-\epsilon d)}{2\epsilon}
-\approx \nabla f(x)^{\mathsf T}d
-$$
-
-with $\epsilon$ chosen relative to the scale of $x$ (and not so small that
+direction $d$, $\frac{f(x+\epsilon d)-f(x-\epsilon d)}{2\epsilon} \approx \nabla f(x)^{\mathsf T}d$ with $\epsilon$ chosen relative to the scale of $x$ (and not so small that
 round-off dominates). Check:
 
 - a scalar compliance and a volume constraint, with homogeneous and

@@ -75,15 +75,7 @@ TopOpt.jl's `DensityFilterFun` constructs the filter in two stages:
 1. **Cell-to-node average.** Each node value is the volume-weighted average of
    the densities of the elements incident to that node. If $\mathcal E(n)$ is
    the set of cells touching node $n$ and $v_e$ is the cell volume, the
-   node value is
-
-   $$
-   \rho^{\mathrm{node}}_n
-   = \frac{\sum_{e\in\mathcal E(n)} v_e\,\rho_e}
-          {\sum_{e\in\mathcal E(n)} v_e}.
-   $$
-
-   In matrix form this is multiplication by a sparse node-by-cell matrix $A$
+   node value is $\rho^{\mathrm{node}}_n = \frac{\sum_{e\in\mathcal E(n)} v_e\,\rho_e} {\sum_{e\in\mathcal E(n)} v_e}$. In matrix form this is multiplication by a sparse node-by-cell matrix $A$
    with entries $A_{n,e}=v_e/\sum_{e'\in\mathcal E(n)}v_{e'}$ for $e\in\mathcal E(n)$.
 
 2. **Node-to-cell average.** For each cell $i$, the nodes within the
@@ -250,14 +242,7 @@ $$
 $$
 
 It satisfies $\Pi_\beta(0.5)=0.5$ and $\Pi_\beta(1-x)=1-\Pi_\beta(x)$, and
-its derivative is
-
-$$
-\Pi'_\beta(x)
-= (\beta+1)\,\Pi_\beta(x)\bigl(1-\Pi_\beta(x)\bigr).
-$$
-
-The derivative at the midpoint is $(\beta+1)/4$ (the logistic coefficient is
+its derivative is $\Pi'_\beta(x) = (\beta+1)\,\Pi_\beta(x)\bigl(1-\Pi_\beta(x)\bigr)$. The derivative at the midpoint is $(\beta+1)/4$ (the logistic coefficient is
 $\beta+1$), so increasing $\beta$ sharpens the transition symmetrically around
 0.5. Unlike the one-sided exponential Heaviside, the sigmoid thresholds at
 the midpoint and preserves symmetry. The API default is
@@ -471,15 +456,7 @@ and @WangLazarovSigmund2011 gave a systematic projection, continuation, and
 robust-formulation framework.
 
 A robust morphology formulation uses a **threshold projection** with a
-nominal threshold $\eta$, plus eroded and dilated variants:
-
-$$
-\Pi_{\beta,\eta}(x)
-= \frac{\tanh(\beta\eta)+\tanh(\beta(x-\eta))}
-       {\tanh(\beta\eta)+\tanh(\beta(1-\eta))},
-$$
-
-with $\eta=0.5$ nominal, $\eta<0.5$ dilated, and $\eta>0.5$ eroded. A larger
+nominal threshold $\eta$, plus eroded and dilated variants: $\Pi_{\beta,\eta}(x) = \frac{\tanh(\beta\eta)+\tanh(\beta(x-\eta))} {\tanh(\beta\eta)+\tanh(\beta(1-\eta))}$, with $\eta=0.5$ nominal, $\eta<0.5$ dilated, and $\eta>0.5$ eroded. A larger
 threshold removes more solid material and a smaller threshold adds it. The
 robust optimization problem enforces performance for the eroded, nominal, and
 dilated designs simultaneously, or minimizes the worst-case compliance over

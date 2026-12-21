@@ -332,16 +332,7 @@ $$
 $$
 
 The unit normal pointing into the solid is $n = \frac{\nabla \phi}{|\nabla \phi|}$, and the outward normal pointing from solid into void is $\nu = -n$. A signed
-distance satisfies the Eikonal equation
-
-$$
-|\nabla \phi| = 1
-\quad \text{a.e. in } D,
-\qquad
-\phi = 0 \text{ on } \Gamma.
-$$
-
-The implicit interface and its evolution by PDE are the framework of
+distance satisfies the Eikonal equation $|\nabla \phi| = 1 \quad \text{a.e. in } D, \qquad \phi = 0 \text{ on } \Gamma$. The implicit interface and its evolution by PDE are the framework of
 @OsherSethian1988 and @OsherFedkiw2003. In the finite-dimensional analysis
 below, $u$ is the displacement vector, $f$ is the load vector, $K$ is the
 stiffness matrix, and $\alpha_e \in [0,1]$ is the material area fraction of
@@ -356,13 +347,7 @@ index $a$; and nodal signed-distance values $\phi_a$.
 Differentiate the signed distance along a curve $x(t)$ that stays on a level
 set $\phi(x(t)) = c$. Then $\frac{d}{dt}\phi(x(t)) = \nabla\phi \cdot \dot{x} = 0$, so $\nabla\phi$ is orthogonal to every level set and is parallel to the normal.
 Normalizing gives $n = \nabla\phi/|\nabla\phi|$ and $\nu = -n$. For a signed
-distance, the mean curvature convention used in this chapter is
-
-$$
-\kappa = \nabla \cdot n = \nabla \cdot \frac{\nabla\phi}{|\nabla\phi|}.
-$$
-
-In the Hamilton–Jacobi formulation, the important geometric property is that
+distance, the mean curvature convention used in this chapter is $\kappa = \nabla \cdot n = \nabla \cdot \frac{\nabla\phi}{|\nabla\phi|}$. In the Hamilton–Jacobi formulation, the important geometric property is that
 $|\nabla\phi|$ converts a normal boundary speed into the time derivative of $\phi$.
 
 ### Transport equation
@@ -371,14 +356,7 @@ Let $x(t)$ be a point on the moving interface $\Gamma(t)$ and suppose the
 interface point moves with velocity $\dot{x} = V_n \nu + V_t \tau = -V_n n + V_t \tau$, where $\nu$ is the outward normal, $n$ is the inward normal, $\tau$ is tangent
 to $\Gamma$, and $V_n$ is the outward normal speed. Because $\phi(x(t),t)=0$
 for all $t$, the chain rule gives $\frac{\partial \phi}{\partial t} + \nabla\phi \cdot \dot{x} = 0$. Using $\nabla\phi = |\nabla\phi|\,n$, $\nabla\phi \cdot \nu = -|\nabla\phi|$
-and $\nabla\phi \cdot \tau = 0$,
-
-$$
-\frac{\partial \phi}{\partial t}
-- V_n |\nabla\phi| = 0,
-$$
-
-or equivalently, with the inward normal speed $v = -V_n$ along $n$,
+and $\nabla\phi \cdot \tau = 0$, $\frac{\partial \phi}{\partial t} - V_n |\nabla\phi| = 0$, or equivalently, with the inward normal speed $v = -V_n$ along $n$,
 
 $$
 \boxed{\frac{\partial \phi}{\partial t} + v\,|\nabla\phi| = 0.}
@@ -400,38 +378,16 @@ H(t) =
 \end{cases}
 $$
 
-For a cell $D_e$, the exact geometric area fraction is
-
-$$
-\alpha_e = \frac{|D_e \cap \Omega|}{|D_e|}
-= \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx,
-$$
-
-and the total material volume is $V(\phi) = \int_D H(\phi(x))\,dx \approx \sum_e \alpha_e |D_e|$. The boundary method computes $\alpha_e$ geometrically from the zero contour.
+For a cell $D_e$, the exact geometric area fraction is $\alpha_e = \frac{|D_e \cap \Omega|}{|D_e|} = \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx$, and the total material volume is $V(\phi) = \int_D H(\phi(x))\,dx \approx \sum_e \alpha_e |D_e|$. The boundary method computes $\alpha_e$ geometrically from the zero contour.
 The parameterized method replaces the discontinuous $H$ by a smooth
 approximation $H_b$ with bandwidth $b>0$ and evaluates the integral by
-quadrature. The distributional derivative of the indicator is $\frac{dH}{dt}(t) = \delta(t)$, where $\delta$ is the Dirac distribution, because for every test function $\psi$,
-
-$$
-\int_{-\infty}^{\infty} H'(t)\psi(t)\,dt
-= -\int_{0}^{\infty}\psi'(t)\,dt = \psi(0).
-$$
-
-This identity is the exact mathematical link between the sharp-interface
+quadrature. The distributional derivative of the indicator is $\frac{dH}{dt}(t) = \delta(t)$, where $\delta$ is the Dirac distribution, because for every test function $\psi$, $\int_{-\infty}^{\infty} H'(t)\psi(t)\,dt = -\int_{0}^{\infty}\psi'(t)\,dt = \psi(0)$. This identity is the exact mathematical link between the sharp-interface
 boundary sensitivity and the diffuse-interface nodal sensitivity derived later.
 
 ## Shared structural model and level-set-specific sensitivities
 
 All level-set formulations in this chapter use the linear ersatz-material
-stiffness model
-
-$$
-K_e(\alpha_e) = \alpha_e K_e^0,
-\qquad
-K(\alpha) = \sum_e \alpha_e K_e^0,
-$$
-
-where $K_e^0$ is the full-solid element stiffness and $\alpha_e\in[0,1]$ is
+stiffness model $K_e(\alpha_e) = \alpha_e K_e^0, \qquad K(\alpha) = \sum_e \alpha_e K_e^0$, where $K_e^0$ is the full-solid element stiffness and $\alpha_e\in[0,1]$ is
 the element area fraction. In TopOpt.jl this is `LinearPenaltyFun` with
 `xmin = 0`; the boundary drivers use a small positive floor $\alpha_{\min}$
 (for example $10^{-3}$ for compliance and $10^{-6}$ for stress) so that the
@@ -442,15 +398,7 @@ volume sensitivity, and the chain rule through filters and projections are
 derived in [Sensitivities](04-sensitivities.qmd). The von Mises stress
 definition, the weighted p-norm objective, and its adjoint sensitivity are
 derived in [Stress Constraints](07-stress.qmd). The same density derivatives
-appear in every level-set path:
-
-$$
-g_c(\alpha) = -\varepsilon(u):C_0:\varepsilon(u),
-\qquad
-g_V(\alpha) = 1,
-$$
-
-with the stress derivative $g_\sigma(\alpha)$ given by the explicit-weight
+appear in every level-set path: $g_c(\alpha) = -\varepsilon(u):C_0:\varepsilon(u), \qquad g_V(\alpha) = 1$, with the stress derivative $g_\sigma(\alpha)$ given by the explicit-weight
 plus adjoint stress/strain expression in [Stress Constraints](07-stress.qmd).
 The discussions in those chapters cover arbitrary element-density
 representations; the present chapter introduces only the level-set-specific
@@ -506,24 +454,8 @@ change according to the normal boundary velocity. To derive that relation
 directly, let $\Omega_t$ be obtained by moving points with velocity
 $V = V_n \nu$ and let $J(\Omega) = \tilde J(\alpha(\Omega))$ be a shape
 functional that depends on the design only through the material distribution.
-For a smooth perturbation,
-
-$$
-\delta \alpha(x)
-= \frac{d}{dt}\mathbf{1}_{\Omega_t}(x)\Big|_{t=0}
-= V_n(x)\,\delta_\Gamma(x),
-$$
-
-where $\delta_\Gamma$ is the surface delta distribution on $\Gamma$. Hence for
-any smooth density derivative $g(x)=\delta J/\delta\alpha(x)$,
-
-$$
-\frac{dJ}{dt}
-= \int_D g(x)\,\delta\alpha(x)\,dx
-= \int_\Gamma g(x)\,V_n(x)\,ds.
-$$
-
-This is the Hadamard/shape-derivative formula in material-distribution form;
+For a smooth perturbation, $\delta \alpha(x) = \frac{d}{dt}\mathbf{1}_{\Omega_t}(x)\Big|_{t=0} = V_n(x)\,\delta_\Gamma(x)$, where $\delta_\Gamma$ is the surface delta distribution on $\Gamma$. Hence for
+any smooth density derivative $g(x)=\delta J/\delta\alpha(x)$, $\frac{dJ}{dt} = \int_D g(x)\,\delta\alpha(x)\,dx = \int_\Gamma g(x)\,V_n(x)\,ds$. This is the Hadamard/shape-derivative formula in material-distribution form;
 for the standard shape-calculus derivation and its use in level-set topology
 optimization see @AllaireJouveToader2004 and @Allaire2002. Applying it to the
 three objectives gives:
@@ -569,15 +501,7 @@ the outer boundary (positive inside) is $d_D(x,y) = \min(x,\;L_x-x,\;y,\;L_y-y)$
 the signed distance to the circle is
 $d_j(x,y) = \|(x,y)-c_j\| - r_j$: positive outside the hole, negative inside.
 The signed distance to the boundary of the material region is the minimum of
-the outer-boundary distance and all hole distances:
-
-$$
-\phi_0(x,y) = \min\!\left(
-d_D(x,y),\;\min_j\left[\sqrt{(x-c_{x,j})^2+(y-c_{y,j})^2}-r_j\right]
-\right).
-$$
-
-This is exactly the formula implemented by `initial_signed_distance`: the grid
+the outer-boundary distance and all hole distances: $\phi_0(x,y) = \min\!\left( d_D(x,y),\;\min_j\left[\sqrt{(x-c_{x,j})^2+(y-c_{y,j})^2}-r_j\right] \right)$. This is exactly the formula implemented by `initial_signed_distance`: the grid
 nodes are visited in x-fastest order and `min` is taken with
 `hypot(x-hx,y-hy)-hr` for each hole. `OpenLSTO.LevelSet` stores the same field in
 its own x-fastest node numbering. When the problem grid has cell sizes
@@ -590,24 +514,8 @@ field and the FE mesh.
 ### Grid ordering and permutation to Ferrite cells
 
 The level-set grid has $(n_x+1)(n_y+1)$ nodes and $n_x n_y$ cells. Level-set
-node/cell ordering is x-fastest:
-
-$$
-\mathrm{index}(i_x,i_y) = i_y(n_x+1)+i_x+1,
-\qquad
-\mathrm{cell}(i_x,i_y)=i_y n_x+i_x+1.
-$$
-
-Ferrite uses its own cell and node order. For every Ferrite cell $c$, the
-centroid $(c_x,c_y)$ is converted to integer level-set coordinates
-
-$$
-i_x = \operatorname{round}(c_x/s_x - \tfrac12),
-\qquad
-i_y = \operatorname{round}(c_y/s_y - \tfrac12),
-$$
-
-and the permutation entry stores $i_y n_x+i_x+1$. The implementation checks
+node/cell ordering is x-fastest: $\mathrm{index}(i_x,i_y) = i_y(n_x+1)+i_x+1, \qquad \mathrm{cell}(i_x,i_y)=i_y n_x+i_x+1$. Ferrite uses its own cell and node order. For every Ferrite cell $c$, the
+centroid $(c_x,c_y)$ is converted to integer level-set coordinates $i_x = \operatorname{round}(c_x/s_x - \tfrac12), \qquad i_y = \operatorname{round}(c_y/s_y - \tfrac12)$, and the permutation entry stores $i_y n_x+i_x+1$. The implementation checks
 that the mapped indices are in range, unique, and one-to-one, and throws if any
 check fails. `to_ferrite_cells(problem, v)` returns `v[perm]`, and
 `to_level_set_cells(problem, v)` performs the inverse scatter. The
@@ -619,22 +527,7 @@ map, so its outputs are always in Ferrite cell order.
 The zero contour of the piecewise-linear nodal field is extracted cell by cell
 with marching squares. For a cell with nodal values $\phi_a$ and an edge
 connecting nodes $a$ and $b$ whose signs differ, the level set varies linearly
-along the edge:
-
-$$
-\phi(s) = (1-s)\phi_a + s\phi_b = 0
-\quad\Longrightarrow\quad
-s = \frac{\phi_a}{\phi_a-\phi_b}.
-$$
-
-The cut point is
-
-$$
-x_\Gamma = (1-s)x_a + s x_b
-= x_a + \frac{\phi_a}{\phi_a-\phi_b}(x_b-x_a),
-$$
-
-which is exactly the interpolation `d = sd[n1]/(sd[n1]-sd[n2])` in
+along the edge: $\phi(s) = (1-s)\phi_a + s\phi_b = 0 \quad\Longrightarrow\quad s = \frac{\phi_a}{\phi_a-\phi_b}$. The cut point is $x_\Gamma = (1-s)x_a + s x_b = x_a + \frac{\phi_a}{\phi_a-\phi_b}(x_b-x_a)$, which is exactly the interpolation `d = sd[n1]/(sd[n1]-sd[n2])` in
 `discretise!`. Nodes with $|\phi|<10^{-6}$ are flagged as boundary nodes,
 nodes with $\phi<0$ as outside, and nodes with $\phi>0$ as inside. A cell with
 no outside nodes is fully inside ($\alpha_e=1$); a cell with no inside nodes
@@ -669,14 +562,7 @@ sum over cells of $\alpha_e|D_e|$.
 The material area of a cut cell is computed geometrically. The cell polygon is
 formed by its inside vertices and the cut points on its edges; for a
 quadrilateral with vertices ordered around the cell center $(x_i,y_i)$, the
-shoelace formula gives
-
-$$
-A = \frac12\left|\sum_{i=1}^m (x_i y_{i+1}-x_{i+1}y_i)\right|,
-\qquad x_{m+1}=x_1,\; y_{m+1}=y_1.
-$$
-
-If the cell is marked as center-outside, the solid fraction is $1-A/|D_e|$;
+shoelace formula gives $A = \frac12\left|\sum_{i=1}^m (x_i y_{i+1}-x_{i+1}y_i)\right|, \qquad x_{m+1}=x_1,\; y_{m+1}=y_1$. If the cell is marked as center-outside, the solid fraction is $1-A/|D_e|$;
 otherwise it is $A/|D_e|$. The code sorts polygon vertices by polar angle
 around the cell center and removes duplicate coordinates. The fitted cut-cell
 area is used directly; clamping to $[0,1]$ occurs in the separate
@@ -722,17 +608,7 @@ $$
 
 for Gauss points within radius $r=2$ of the boundary point. Because the
 quadratic field is linear in $c$, the stationarity condition
-$\partial\Phi/\partial c=0$ gives the normal equations
-
-$$
-M c = b,
-\qquad
-M = \sum_q w_q^2\,r_q r_q^\top,
-\qquad
-b = \sum_q w_q^2\,g_q r_q.
-$$
-
-The boundary value is $p(0,0)=c_1=(M^{-1}b)_1$. The factor
+$\partial\Phi/\partial c=0$ gives the normal equations $M c = b, \qquad M = \sum_q w_q^2\,r_q r_q^\top, \qquad b = \sum_q w_q^2\,g_q r_q$. The boundary value is $p(0,0)=c_1=(M^{-1}b)_1$. The factor
 $w_q^2=\alpha_{e(q)}^2/d_q^2$ downweights far points and void elements; only
 points with $d_q<r$ contribute, and fewer than ten contributing points returns
 zero. For stress, two right-hand sides are used in the same matrix solve
@@ -818,23 +694,7 @@ $$
 within a $1.5$-cell support around boundary point $j$, excluding fixed/support
 nodes; `perturbation` sets $\delta$ (default $0.15$). The affected cell area fractions are recomputed
 with the same geometric area-fraction map (including the compliance or stress
-floor), and the local derivative is
-
-$$
-q_{ej}
-= \frac{\alpha_e^{(\mathrm{pert})}-\alpha_e}{\delta}
-\approx \frac{\partial\alpha_e}{\partial\Omega_j}.
-$$
-
-The boundary-point shape and volume sensitivities are then
-
-$$
-s_{J,j}=\sum_e g_e\,q_{ej},
-\qquad
-s_{V,j}=\operatorname{clamp}\!\left(\sum_e q_{ej},-1.5,-0.5\right).
-$$
-
-This is the discrete chain rule
+floor), and the local derivative is $q_{ej} = \frac{\alpha_e^{(\mathrm{pert})}-\alpha_e}{\delta} \approx \frac{\partial\alpha_e}{\partial\Omega_j}$. The boundary-point shape and volume sensitivities are then $s_{J,j}=\sum_e g_e\,q_{ej}, \qquad s_{V,j}=\operatorname{clamp}\!\left(\sum_e q_{ej},-1.5,-0.5\right)$. This is the discrete chain rule
 $dJ/d\Omega_j=\sum_e(\partial J/\partial\alpha_e)
 (\partial\alpha_e/\partial\Omega_j)$ with the local perturbation
 approximation of $\partial\alpha_e/\partial\Omega_j$
@@ -945,15 +805,7 @@ descending sign convention (positive $s_{J,i}$ increases the objective) and
 let the volume sensitivity be $s_{V,i}=-1$ for the least-squares mapping or
 the locally perturbed value from the previous subsection for the
 local-perturbation mapping. The specialization uses the regularized linearized
-velocity law
-
-$$
-z_i = \lambda_f\,s_{1,i} + \lambda_g\,s_{2,i},
-\qquad
-v_i = -\min(z_i,\,d_{\mathrm{dom},i}),
-$$
-
-where $s_{1,i}$ is the normalized objective sensitivity,
+velocity law $z_i = \lambda_f\,s_{1,i} + \lambda_g\,s_{2,i}, \qquad v_i = -\min(z_i,\,d_{\mathrm{dom},i})$, where $s_{1,i}$ is the normalized objective sensitivity,
 $s_{2,i}=s_{V,i}$ ($-1$ for the weighted least-squares mapping and the clamped
 local-perturbation value for the local-perturbation mapping),
 $\lambda_g$ is the move limit (`lambda_g = moveLimit` for compliance and
@@ -1015,14 +867,7 @@ $|A(\lambda)-A_{\mathrm{target}}|/A_{\mathrm{mesh}}<10^{-3}$ holds on two
 consecutive iterations, and detects the saturated case in which every boundary
 point is clamped at its box bound; that saturated response has zero area slope
 and is accepted after the check that all points are actually clamped. The resulting velocities are
-then scaled if their maximum magnitude exceeds the move limit:
-
-$$
-v_i \leftarrow v_i\,\frac{\text{move limit}}{\max_j |v_j|}
-\quad\text{if}\quad \max_j|v_j|>\text{move limit}.
-$$
-
-This scaling is the discrete CFL/move-limit condition. With grid spacing
+then scaled if their maximum magnitude exceeds the move limit: $v_i \leftarrow v_i\,\frac{\text{move limit}}{\max_j |v_j|} \quad\text{if}\quad \max_j|v_j|>\text{move limit}$. This scaling is the discrete CFL/move-limit condition. With grid spacing
 $h=1$ and `timeStep=1.0`, the interface moves by at most one move-limit
 fraction of a cell per iteration. In a general CFL formulation for
 $\phi_t+v|\nabla\phi|=0$, the explicit scheme requires
@@ -1089,18 +934,7 @@ $$
 w_j=\frac{\alpha_j}{\alpha_1+\alpha_2+\alpha_3},
 $$
 
-with $\varepsilon=10^{-6}$, and the reconstructed derivative is
-
-$$
-D\phi =
-\frac{
-w_1(2v_1-7v_2+11v_3)
-+w_2(5v_3-v_2+2v_4)
-+w_3(2v_3+5v_4-v_5)
-}{6}.
-$$
-
-The three linear stencils are third-order accurate and the smoothness
+with $\varepsilon=10^{-6}$, and the reconstructed derivative is $D\phi = \frac{ w_1(2v_1-7v_2+11v_3) +w_2(5v_3-v_2+2v_4) +w_3(2v_3+5v_4-v_5) }{6}$. The three linear stencils are third-order accurate and the smoothness
 indicators suppress oscillatory contributions when the stencil crosses a
 curvature change or a topological feature; this is the Hamilton–Jacobi WENO
 reconstruction of @JiangPeng2000 in the level-set framework of
@@ -1124,14 +958,7 @@ an automatic reinitialization resets the counter.
 The boundary velocity is defined on the interface, but the Hamilton–Jacobi
 update needs a velocity at every narrow-band grid node. The method first maps
 boundary velocities to nodes by inverse-squared-distance weighting. For a
-boundary point $b$ with velocity $v_b$ and nearby node $i$,
-
-$$
-v_i = \frac{\sum_{b\in \mathcal{N}(i)} v_b/r_{ib}^2}
-           {\sum_{b\in \mathcal{N}(i)} 1/r_{ib}^2},
-$$
-
-where $r_{ib}$ is the distance from node $i$ to boundary point $b$; an exact
+boundary point $b$ with velocity $v_b$ and nearby node $i$, $v_i = \frac{\sum_{b\in \mathcal{N}(i)} v_b/r_{ib}^2} {\sum_{b\in \mathcal{N}(i)} 1/r_{ib}^2}$, where $r_{ib}$ is the distance from node $i$ to boundary point $b$; an exact
 coincidence $r_{ib}^2<10^{-6}$ sets $v_i=v_b$ directly. The fast-marching
 method (FMM) follows @Sethian1996 and @AdalsteinssonSethian1995; the velocity
 extension along normals is the approach of @AdalsteinssonSethian1999. The FMM
@@ -1139,14 +966,7 @@ then extends this nodal velocity along normals by solving the stationary
 advection equation $\nabla v \cdot \nabla \phi = 0$, or equivalently keeps $v$ constant along the characteristic curves orthogonal
 to the level sets. In the fast-marching sweep, a newly accepted node receives
 the velocity of its closest frozen neighbor along the x- and y-directions,
-weighted by the distance differences:
-
-$$
-v_i = \frac{\Delta x_i\,v_{i-x}+\Delta y_i\,v_{i-y}}
-           {\Delta x_i+\Delta y_i}.
-$$
-
-This is the discrete characteristic interpolation used by
+weighted by the distance differences: $v_i = \frac{\Delta x_i\,v_{i-x}+\Delta y_i\,v_{i-y}} {\Delta x_i+\Delta y_i}$. This is the discrete characteristic interpolation used by
 `finalise_velocity!`. It requires at least one frozen neighbor with nonzero
 distance difference; a zero denominator is a fatal error.
 
@@ -1156,15 +976,7 @@ unvisited nodes. For each direction (x and y), the upwind quadratic
 approximation uses the nearest frozen neighbor and, when available, the next
 frozen neighbor in the same direction. If $a$ is the nearest distance and $b$
 the next, the second-order one-sided derivative is $D^- d \approx \frac{3d - 4a + b}{2h}$, and setting this equal to the upwind slope gives the quadratic equation. With
-$h=1$, define
-
-$$
-\tau = \frac{4a-b}{3},
-\qquad
-(D^-d)^2 \approx \frac94(d-\tau)^2 = \left(\frac{3d-3\tau}{2}\right)^2.
-$$
-
-Summing the squares over active directions gives $\sum_{\text{active dir.}} \frac94(d-\tau_k)^2 = 1$, which is assembled as the quadratic
+$h=1$, define $\tau = \frac{4a-b}{3}, \qquad (D^-d)^2 \approx \frac94(d-\tau)^2 = \left(\frac{3d-3\tau}{2}\right)^2$. Summing the squares over active directions gives $\sum_{\text{active dir.}} \frac94(d-\tau_k)^2 = 1$, which is assembled as the quadratic
 
 $$
 a_q d^2 + b_q d + c_q = 0,
@@ -1185,16 +997,7 @@ with the quadratic formula and chooses the root matching the sign of the
 original signed distance (positive root for positive nodes and negative root
 for negative nodes). The initial frozen nodes are the exact zeros and the
 nodes whose sign changes along an incident edge; their distance is initialized
-from the edge crossing fractions
-
-$$
-d_x = \frac{\phi_i}{\phi_i-\phi_j},
-\qquad
-d_i = \frac{\operatorname{sgn}(\phi_i)}
-          {\sqrt{1/d_x^2+1/d_y^2}},
-$$
-
-where a missing direction contributes zero to the denominator. This is the
+from the edge crossing fractions $d_x = \frac{\phi_i}{\phi_i-\phi_j}, \qquad d_i = \frac{\operatorname{sgn}(\phi_i)} {\sqrt{1/d_x^2+1/d_y^2}}$, where a missing direction contributes zero to the denominator. This is the
 formula in `initialise_frozen!`; it gives the intersection of two edge distance
 estimates and preserves the sign of the original field. The narrow band is the
 set of nodes with $|\phi|<\text{band width}$; nodes with
@@ -1230,13 +1033,7 @@ algorithm is:
    a fixed-weight accumulation rather than a count-normalized average, and it
    regularizes the sensitivity field used to drive the secondary level set.
 3. **Secondary level-set update.** On available nodes, update with the raw
-   objective and volume multipliers $\lambda_f,\lambda_g$:
-
-   $$
-   h_\phi \leftarrow h_\phi + \lambda_f\tilde{s}_1 + \lambda_g\tilde{s}_2.
-   $$
-
-   The driver stores `lambdas = -[lambda_f, lambda_g]` and subtracts
+   objective and volume multipliers $\lambda_f,\lambda_g$: $h_\phi \leftarrow h_\phi + \lambda_f\tilde{s}_1 + \lambda_g\tilde{s}_2$. The driver stores `lambdas = -[lambda_f, lambda_g]` and subtracts
    `lambdas[j]*sensitivity[j]`, which is the same update. When a
    hole was inserted on the previous iteration, the secondary field is reset
    to $h_{\mathrm{bar}}=h$ before this update and the detection branch is
@@ -1271,15 +1068,7 @@ Parameterized level-set methods replace the free level-set function by a
 finite set of design variables [@WangWang2006]; diffuse-interface and
 parameterized formulations are reviewed in @vanDijk2013 and @SigmundMaute2013.
 `SignedDistanceDensityMap` treats the nodal signed-distance values as a
-finite-dimensional design vector
-
-$$
-\boldsymbol{\phi} = (\phi_1,\ldots,\phi_N)^\top,
-\qquad
-N = \prod_{d=1}^{\dim}(n_d+1),
-$$
-
-on a rectilinear grid. On element $e$, the continuous field is the
+finite-dimensional design vector $\boldsymbol{\phi} = (\phi_1,\ldots,\phi_N)^\top, \qquad N = \prod_{d=1}^{\dim}(n_d+1)$, on a rectilinear grid. On element $e$, the continuous field is the
 shape-function interpolant $\phi_h(x) = \sum_{a=1}^{n_{\mathrm{local}}} N_a(\xi(x))\,\phi_{e,a}$, where $N_a$ are the bilinear (2D) or trilinear (3D) nodal shape functions. The
 element area fraction is the quadrature average of the smooth Heaviside $H_b(t) = \frac12\left(1+\tanh\frac{t}{b}\right), \qquad b>0$, over the cell:
 
@@ -1310,16 +1099,7 @@ topological changes where two zero contours merge or split.
 
 ### Role of the bandwidth and smooth Heaviside
 
-The sharp geometric area fraction is
-
-$$
-\alpha_e^{(0)}
-= \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx,
-\qquad
-H(t)=\mathbf{1}_{t>0}.
-$$
-
-For a continuous bilinear or trilinear nodal interpolant $\phi_h$, the cell
+The sharp geometric area fraction is $\alpha_e^{(0)} = \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx, \qquad H(t)=\mathbf{1}_{t>0}$. For a continuous bilinear or trilinear nodal interpolant $\phi_h$, the cell
 area fraction $\alpha_e^{(0)}(\phi)$ is continuous in the nodal values. The
 pointwise derivative of the indicator is the Dirac distribution
 $dH/dt=\delta(t)$, and where the zero contour is regular the derivative with
@@ -1505,15 +1285,7 @@ $$
 $$
 
 with the representation mapping applied to both objective and constraint. The
-signed-distance box is
-
-$$
-|\phi_a| \le \phi_{\mathrm{bound}},
-\qquad
-\phi_{\mathrm{bound}} = 4b \text{ by default},
-$$
-
-or an explicit positive value supplied to the representation. Standard
+signed-distance box is $|\phi_a| \le \phi_{\mathrm{bound}}, \qquad \phi_{\mathrm{bound}} = 4b \text{ by default}$, or an explicit positive value supplied to the representation. Standard
 Nonconvex optimization with MMA [@Svanberg1987] operates on the nodal
 variables directly; no PDE transport, velocity extension, fast marching, or
 reinitialization appears in this path.
@@ -1522,32 +1294,8 @@ reinitialization appears in this path.
 
 The finite-dimensional chain rule has a precise continuum limit. For a nodal
 perturbation $\delta\phi_h(x)$ that interpolates to a smooth field
-$\delta\phi(x)$, the induced area-fraction variation is
-
-$$
-\delta\alpha_e
-= \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q).
-$$
-
-As the mesh is refined and the measure converges,
-
-$$
-\delta J
-= \int_D g_{\alpha}(x)\,
-  H_b'(\phi(x))\,\delta\phi(x)\,dx
-+ o(b),
-$$
-
-where $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
-(for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that
-
-$$
-H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b),
-\qquad
-\int_{-\infty}^{\infty}H_b'(t)\,dt = 1.
-$$
-
-For any test function $\psi$,
+$\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the measure converges, $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$, where $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
+(for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. For any test function $\psi$,
 
 $$
 \int_{-\infty}^{\infty} H_b'(t)\psi(t)\,dt
@@ -1567,15 +1315,7 @@ $$
 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds
 $$
 
-gives
-
-$$
-\delta J
-= \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds
-\quad (b\to 0^+).
-$$
-
-When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
+gives $\delta J = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds \quad (b\to 0^+)$. When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
 outward with normal speed $V_n$, a signed-distance field with positive values
 inside changes according to $\delta\phi = V_n\,\delta t$ at a fixed point
 (outward motion raises $\phi$; equivalently $\partial_t\phi=V_n$ for a signed
@@ -1738,18 +1478,7 @@ and let $\Pi_0$ denote the sharp geometric map obtained by replacing $H_b$ with
 the indicator $H$ and evaluating the exact cut-cell area. The map
 `DensityRepresentation` is the identity parameterization
 $\Pi_{\mathrm{density}}(\alpha)=\alpha$ (followed by the domain mask). Every
-objective and constraint only sees the composition
-
-$$
-\tilde J_\theta(\theta)
-= J(\Pi_b(\theta))
-= J(\alpha),
-\qquad
-\tilde V_\theta(\theta)
-= V(\Pi_b(\theta)),
-$$
-
-where $J$ and $V$ are the same density-based functions (`ComplianceFun`,
+objective and constraint only sees the composition $\tilde J_\theta(\theta) = J(\Pi_b(\theta)) = J(\alpha), \qquad \tilde V_\theta(\theta) = V(\Pi_b(\theta))$, where $J$ and $V$ are the same density-based functions (`ComplianceFun`,
 `VolumeFun`, `StressPNormFun`, and so on) in all representations. The linear
 ersatz/area-fraction model is shared by the level-set formulations in
 @WangWangGuo2003, @AllaireJouveToader2004, and @Kambampati2018OpenLSTO. This
@@ -1874,14 +1603,7 @@ $$
 + o(\|\delta\phi_h\|)
 $$
 
-in the discrete quadrature sum, or in the continuum mesh-refinement form
-
-$$
-\delta J_b
-= \int_D g_\alpha(x)\,H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b).
-$$
-
-Using $H_b'(t)=\tfrac{1}{2b}\operatorname{sech}^2(t/b)$, the substitution
+in the discrete quadrature sum, or in the continuum mesh-refinement form $\delta J_b = \int_D g_\alpha(x)\,H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$. Using $H_b'(t)=\tfrac{1}{2b}\operatorname{sech}^2(t/b)$, the substitution
 $u=t/b$ gives, for every smooth test function $\psi$,
 
 $$
@@ -1900,23 +1622,8 @@ $$
 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds
 $$
 
-yields the sharp variation
-
-$$
-\delta J_0
-= \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds.
-$$
-
-Now take any smooth velocity field $V$ that moves the interface. Since
-$\phi(x(t),t)=0$ along interface trajectories,
-
-$$
-\phi_t+\nabla\phi\cdot V=0
-\quad\Longrightarrow\quad
-\delta\phi=V_n\,|\nabla\phi|
-$$
-
-at $\Gamma$, where $V_n=V\cdot\nu$ is the outward normal component with
+yields the sharp variation $\delta J_0 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds$. Now take any smooth velocity field $V$ that moves the interface. Since
+$\phi(x(t),t)=0$ along interface trajectories, $\phi_t+\nabla\phi\cdot V=0 \quad\Longrightarrow\quad \delta\phi=V_n\,|\nabla\phi|$ at $\Gamma$, where $V_n=V\cdot\nu$ is the outward normal component with
 $\nu=-\nabla\phi/|\nabla\phi|$. Substituting into the sharp variation gives $\delta J_0 = \int_\Gamma g_\alpha(x)\,V_n(x)\,ds$, which is the Hadamard shape derivative of the material-distribution
 functional. For a tangential perturbation of the level-set function, $\delta\phi$ changes the parametrization of $\Gamma$ but the
 normal derivative in the coarea formula; adding a tangential component
@@ -1926,16 +1633,7 @@ shape derivative depends only on $V_n$. Thus:
 **Proposition (gradient limit).** Under the hypotheses above (smooth
 $\phi$ with regular zero set, smooth $g_\alpha$, and a mesh refinement that
 resolves the band), the diffuse-map first variation converges to the
-Hadamard boundary shape derivative:
-
-$$
-\delta J_b
-\xrightarrow{b\to0^+}
-\int_\Gamma g_\alpha\,V_n\,ds.
-\qquad\square
-$$
-
-This is an equivalence of **integrals and gradients**, not of finite-$b$
+Hadamard boundary shape derivative: $\delta J_b \xrightarrow{b\to0^+} \int_\Gamma g_\alpha\,V_n\,ds. \qquad\square$ This is an equivalence of **integrals and gradients**, not of finite-$b$
 optimization iterates. The finite-bandwidth map spreads $g_\alpha\delta(\phi)$
 into the band of width $O(b)$: its nodal gradient has amplitude $O(1/b)$
 near the interface and total mass equal to the sharp boundary integral. In the
@@ -1977,24 +1675,10 @@ $$
 $$
 
 Introduce the Lagrange multiplier $\lambda$ for the volume equality. The
-integrand is $G V_n+\frac{1}{2\tau}V_n^2+\lambda V_n$, and its pointwise stationarity condition is
-
-$$
-G+\frac{1}{\tau}V_n+\lambda=0
-\quad\Longrightarrow\quad
-V_n=-\tau(G+\lambda).
-$$
-
-If the volume change is not fixed but penalized through a move-limit bias
+integrand is $G V_n+\frac{1}{2\tau}V_n^2+\lambda V_n$, and its pointwise stationarity condition is $G+\frac{1}{\tau}V_n+\lambda=0 \quad\Longrightarrow\quad V_n=-\tau(G+\lambda)$. If the volume change is not fixed but penalized through a move-limit bias
 $\lambda_g$, the same formula appears with the scalar $\lambda$ chosen to meet
 the target area. With box/domain trust-region limits, the pointwise solution is
-clipped:
-
-$$
-V_n=\operatorname{clip}\!\big(-\tau(G+\lambda),\,-v_{\max},\,v_{\max}\big).
-$$
-
-This trust-region law is a specialization of the general linearized
+clipped: $V_n=\operatorname{clip}\!\big(-\tau(G+\lambda),\,-v_{\max},\,v_{\max}\big)$. This trust-region law is a specialization of the general linearized
 boundary-velocity subproblem, not equivalent to it: it handles one volume
 target through a single scalar multiplier and a pointwise quadratic penalty,
 whereas the general subproblem permits multiple linearized constraints and a
@@ -2004,16 +1688,7 @@ regularized velocity law derived in the boundary section. In the code, the
 stored boundary compliance field is $G=g_\alpha|_\Gamma$ (negative for
 compliance), the descent-signed driver field is $s_1=-G$, and $s_2=-1$. The
 current code computes the inward velocity (ignoring the domain clamp and
-normalization)
-
-$$
-v_{\text{driver}}
-=-\big(\lambda_f s_1+\lambda_g s_2\big)
-=\lambda_f G+\lambda_g
-=-V_n,
-$$
-
-so the outward normal velocity satisfies
+normalization) $v_{\text{driver}} =-\big(\lambda_f s_1+\lambda_g s_2\big) =\lambda_f G+\lambda_g =-V_n$, so the outward normal velocity satisfies
 $V_n=-\lambda_f(G+\lambda)$ with $\lambda=\lambda_g/\lambda_f$. The move
 limit acts as the uniform bias/trust-region term, and the Newton iteration
 chooses the scalar multiplier that targets the area change
@@ -2347,13 +2022,7 @@ method.
 
 ### `SignedDistanceDensityMap` and `DensityRepresentation`
 
-`SignedDistanceDensityMap` is the callable mapping
-
-$$
-\boldsymbol{\phi}\longmapsto PseudoDensities(\alpha(\boldsymbol{\phi})),
-$$
-
-together with its derivative, problem, mask, and default box bound. It is a
+`SignedDistanceDensityMap` is the callable mapping $\boldsymbol{\phi}\longmapsto PseudoDensities(\alpha(\boldsymbol{\phi}))$, together with its derivative, problem, mask, and default box bound. It is a
 design representation in the sense of `AbstractDesignRepresentation`: it
 provides `design_dimension` (number of nodes), a callable forward map, and a
 ChainRules `rrule`. It is deliberately separate from `DensityRepresentation`,

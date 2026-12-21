@@ -38,27 +38,12 @@ problems), $x_{\min}$ is a small **void floor** (often $10^{-3}$ when it is
 applied inside the stiffness interpolation), and the factor $1-x_{\min}$
 makes $g(1)=1$. `FEASolver` defaults are `xmin=1e-3` and `penalty=PowerPenaltyFun(1)`;
 compliance examples explicitly pass `PowerPenaltyFun(3.0)`. The stiffness matrix can be written in terms of the
-dimensionless factor as
-
-$$
-K(\rho) = \sum_e g(\rho_e)\,K_e^0,
-\qquad
-g(\rho) = x_{\min} + (1-x_{\min})\rho^p .
-$$
-
-The solid matrix $K_e^0$ already contains the solid Young's modulus $E_0$ and
+dimensionless factor as $K(\rho) = \sum_e g(\rho_e)\,K_e^0, \qquad g(\rho) = x_{\min} + (1-x_{\min})\rho^p$. The solid matrix $K_e^0$ already contains the solid Young's modulus $E_0$ and
 the geometry. The same interpolation is used for the thermal conductivity in
 [Heat Conduction](09-heat.qmd) and for the stiffness of a truss member in
 [Truss Optimization](10-truss.qmd).
 
-TopOpt.jl applies the penalty and the floor in the order
-
-$$
-g(\rho_e) = \text{density}\bigl(P(\rho_e), x_{\min}\bigr)
-  = x_{\min} + (1-x_{\min})P(\rho_e)
-$$
-
-by default, where $P$ is an `AbstractPenalty` object such as
+TopOpt.jl applies the penalty and the floor in the order $g(\rho_e) = \text{density}\bigl(P(\rho_e), x_{\min}\bigr) = x_{\min} + (1-x_{\min})P(\rho_e)$ by default, where $P$ is an `AbstractPenalty` object such as
 `PowerPenaltyFun(3.0)`. The package preference
 `PENALTY_BEFORE_INTERPOLATION` controls this ordering. When it is `false`, the
 floor is applied first and the penalty is applied to the floored density: $g(\rho_e) = P\bigl(x_{\min} + (1-x_{\min})\rho_e\bigr)$. The two orders give different stiffnesses for the same design and different
@@ -196,14 +181,7 @@ P'_{\mathrm{rat}}(x)
 = \frac{1+p}{\bigl(1+p(1-x)\bigr)^2},
 $$
 
-with second derivative
-
-$$
-P''_{\mathrm{rat}}(x)
-  = \frac{2p(1+p)}{\bigl(1+p(1-x)\bigr)^3}.
-$$
-
-This is the **RAMP** (Rational Approximation of Material Properties) law of
+with second derivative $P''_{\mathrm{rat}}(x) = \frac{2p(1+p)}{\bigl(1+p(1-x)\bigr)^3}$. This is the **RAMP** (Rational Approximation of Material Properties) law of
 @StolpeSvanberg2001, written with the parameter $p\ge0$ in the denominator.
 For $p=0$ it is linear; as $p$ increases, the curve moves below the diagonal
 and penalizes intermediate densities. Compared with the power law of the same
@@ -341,22 +319,8 @@ columns of the stiffness matrix for a shadow degree of freedom are zero, and
 the matrix has a zero eigenvalue with standard basis vector $e_i$. For a small
 positive $x_{\min}$ and the penalty-first interpolation, the diagonal entry
 at a shadow degree of freedom is approximately $K_{ii} \approx x_{\min}\sum_e K_{e,ii}$, where the sum runs over the elements that touch the degree of freedom. Using
-the eigenexpansion of the inverse, $u = K^{-1}f = \sum_j \frac{1}{\lambda_j}v_jv_j^{\mathsf T}f$, the contribution of the nearly zero mode is
-
-$$
-u \approx \frac{f_i}{x_{\min}\sum_e K_{e,ii}}e_i + \text{finite terms}.
-$$
-
-If the load has a nonzero component $f_i$ on the shadow degree of freedom, the
-displacement and compliance grow like $1/x_{\min}$:
-
-$$
-c = f^{\mathsf T}u
-\approx \sum_{i\in I}\frac{f_i^2}{x_{\min}\sum_e K_{e,ii}}
-  + \text{finite terms}.
-$$
-
-With $x_{\min}>0$, a design that leaves a loaded node unsupported is not
+the eigenexpansion of the inverse, $u = K^{-1}f = \sum_j \frac{1}{\lambda_j}v_jv_j^{\mathsf T}f$, the contribution of the nearly zero mode is $u \approx \frac{f_i}{x_{\min}\sum_e K_{e,ii}}e_i + \text{finite terms}$. If the load has a nonzero component $f_i$ on the shadow degree of freedom, the
+displacement and compliance grow like $1/x_{\min}$: $c = f^{\mathsf T}u \approx \sum_{i\in I}\frac{f_i^2}{x_{\min}\sum_e K_{e,ii}} + \text{finite terms}$. With $x_{\min}>0$, a design that leaves a loaded node unsupported is not
 infeasible in the linear algebra; it is simply very compliant. The optimizer
 may still choose it if the volume saving outweighs the compliance penalty,
 especially when $x_{\min}$ is not small enough. A small $x_{\min}$ makes the
@@ -369,14 +333,7 @@ structure whose rigid-body mode $v_j$ is orthogonal to the support reactions.
 With the default penalty-first interpolation, when $x_{\min}=0$ the piece has
 a zero eigenvalue; for small $x_{\min}$ the Rayleigh quotient of the mode is
 proportional to $x_{\min}$ times the stiffness of the void elements it moves. If the load has a component $v_j^{\mathsf T}f$
-along the mode, the compliance has a term
-
-$$
-\frac{(v_j^{\mathsf T}f)^2}
-     {x_{\min}\,v_j^{\mathsf T}K_{\mathrm{void}}v_j}.
-$$
-
-A tensile or compressive load on a floating piece, or a non-orthogonal force
+along the mode, the compliance has a term $\frac{(v_j^{\mathsf T}f)^2} {x_{\min}\,v_j^{\mathsf T}K_{\mathrm{void}}v_j}$. A tensile or compressive load on a floating piece, or a non-orthogonal force
 on a mechanism, therefore produces a large compliance at small $x_{\min}$.
 
 Combining the shadow-degree-of-freedom and rigid-body-mode terms gives the
@@ -429,16 +386,8 @@ stiffness matrix of the design with solid material everywhere on the mesh): $x_{
 are bounded by $\lambda_{\max}$, this choice makes the compliance penalty of a
 shadow or rigid-body mode scale like $1/\epsilon$ independently of the
 absolute stiffness magnitude. Indeed, since $K_{e,ii}\le\lambda_{\max}$ and
-$v_j^{\mathsf T}K_{\mathrm{void}}v_j\le\lambda_{\max}$,
-$x_{\min}=\epsilon/\lambda_{\max}$ gives the lower bound
-
-$$
-C \gtrsim \frac{1}{\epsilon}\left(
-  \sum_{i\in I} f_i^2
-  + \sum_{j\in J}(v_j^{\mathsf T}f)^2\right).
-$$
-
-The parameter $\epsilon$ has the same units as the stiffness matrix and still
+$v_j^{\mathsf T}K_{\mathrm{void}}v_j\le\lambda_{\max}$, $x_{\min}=\epsilon/\lambda_{\max}$
+gives the lower bound $C \gtrsim \frac{1}{\epsilon}\left( \sum_{i\in I} f_i^2 + \sum_{j\in J}(v_j^{\mathsf T}f)^2\right)$. The parameter $\epsilon$ has the same units as the stiffness matrix and still
 needs to be chosen relative to the loads and the feasible compliance. The
 practical recommendations are:
 
@@ -514,51 +463,14 @@ $$
 
 when $h_i$ are the constraints and $\lambda_i$ their multipliers. In the
 nested formulation, $C(\rho,p)=f^{\mathsf T}u$ with
-$K(\rho,p)u=f$. Differentiating with respect to $p$ at fixed $\rho$ gives
-
-$$
-\frac{\partial C}{\partial p}
-= -u^{\mathsf T}\frac{\partial K}{\partial p}u .
-$$
-
-For the power penalty with floor $x_{\min}$, each element contributes
-
-$$
-\frac{\partial g(\rho_e,p)}{\partial p}
-= (1-x_{\min})\rho_e^p\log\rho_e,
-$$
-
-with the limiting value taken as $0$ when $\rho_e=0$. Since
-$\log\rho_e\le0$ and $K_e^0$ is positive semidefinite,
-
-$$
-\frac{\partial C}{\partial p}
-= \sum_e (1-x_{\min})\rho_e^p(-\log\rho_e)\,
-  u_e^{\mathsf T}K_e^0u_e \ge 0 .
-$$
-
-Increasing the penalty at fixed density removes stiffness from intermediate
+$K(\rho,p)u=f$. Differentiating with respect to $p$ at fixed $\rho$ gives $\frac{\partial C}{\partial p} = -u^{\mathsf T}\frac{\partial K}{\partial p}u$. For the power penalty with floor $x_{\min}$, each element contributes $\frac{\partial g(\rho_e,p)}{\partial p} = (1-x_{\min})\rho_e^p\log\rho_e$, with the limiting value taken as $0$ when $\rho_e=0$. Since
+$\log\rho_e\le0$ and $K_e^0$ is positive semidefinite, $\frac{\partial C}{\partial p} = \sum_e (1-x_{\min})\rho_e^p(-\log\rho_e)\, u_e^{\mathsf T}K_e^0u_e \ge 0$. Increasing the penalty at fixed density removes stiffness from intermediate
 elements, so the compliance increases; the derivative is the rate of that
 increase. A first-order estimate of the compliance at a trial step
-$p+\Delta p$ is
-
-$$
-\widetilde C(p+\Delta p)
-= C(p) + \frac{\partial C}{\partial p}\Delta p .
-$$
-
-If the relative objective stopping criterion is
+$p+\Delta p$ is $\widetilde C(p+\Delta p) = C(p) + \frac{\partial C}{\partial p}\Delta p$. If the relative objective stopping criterion is
 $|C_{\text{old}}-C_{\text{new}}|/|C_{\text{old}}|\le\mathrm{tol}$ and
 we use a safety fraction $0<\beta<1$ of that tolerance, the predicted
-relative change is $\beta\,\mathrm{tol}$ when
-
-$$
-\Delta p
-= \frac{\beta\,\mathrm{tol}\,|C(p)|}
-       {\left|\partial C/\partial p\right|}.
-$$
-
-(Equivalently, with $\beta\ge1$ define
+relative change is $\beta\,\mathrm{tol}$ when $\Delta p = \frac{\beta\,\mathrm{tol}\,|C(p)|} {\left|\partial C/\partial p\right|}$. (Equivalently, with $\beta\ge1$ define
 $\Delta p=\mathrm{tol}|C(p)|/(\beta|\partial C/\partial p|)$, so the
 predicted relative change is $\mathrm{tol}/\beta\le\mathrm{tol}$. Guard
 against $\partial C/\partial p=0$; this derivative uses the default
@@ -587,14 +499,7 @@ end
 
 For a fixed base step $\Delta p_0$, the predicted relative change is
 $\Delta p_0|\partial C/\partial p|/|C|$. Hence $i$ subproblems can be skipped
-only when
-
-$$
-i\,\Delta p_0
-\le \frac{\mathrm{tol}\,|C(p)|}{|\partial C/\partial p|}.
-$$
-
-Penalty adaptation is therefore more effective for a small base step
+only when $i\,\Delta p_0 \le \frac{\mathrm{tol}\,|C(p)|}{|\partial C/\partial p|}$. Penalty adaptation is therefore more effective for a small base step
 $\Delta p_0$ and a loose tolerance, and a decreasing-tolerance schedule
 retains the cheap early stages while tightening the final solution. The
 experiments in @TarekRay2020 used three 2D problems (cantilever, half MBB,
@@ -614,16 +519,7 @@ continuous objective (continuous SIMP objective, including the floor, filter,
 and projection) is not the objective of a discrete 0/1 design; a common
 comparison also reports a discrete objective after selecting the top $100V\%$
 of elements by projected filtered density and removing the rest completely,
-and a fractionness measure
-
-$$
-\%\mathrm{frac}
-= 100\%\,
-  \frac{\sum_e 2\min(\rho_e,1-\rho_e)\,v_e}
-       {\sum_e v_e},
-$$
-
-which is zero for a binary design and largest for an all-$\rho=0.5$ design.
+and a fractionness measure $\%\mathrm{frac} = 100\%\, \frac{\sum_e 2\min(\rho_e,1-\rho_e)\,v_e} {\sum_e v_e}$, which is zero for a binary design and largest for an all-$\rho=0.5$ design.
 Rounding can violate the volume constraint, and a high projection steepness
 $\beta$ can create large slopes near zero and numerical difficulties for the
 NLP solver. The method is a heuristic built on a first-order estimate, not an
@@ -637,14 +533,7 @@ the final penalized problem.
 ## Grayness and how to measure it
 
 A useful diagnostic is the fraction of elements whose physical density lies
-in an intermediate band, for example
-
-$$
-\text{grayness}(\hat\rho)
-= \frac{1}{n}\#\{e : 0.1 < \hat\rho_e < 0.9\}.
-$$
-
-The threshold is a convention; report it with the number. Measure grayness on
+in an intermediate band, for example $\text{grayness}(\hat\rho) = \frac{1}{n}\#\{e : 0.1 < \hat\rho_e < 0.9\}$. The threshold is a convention; report it with the number. Measure grayness on
 the **physical field** that enters the stiffness and volume constraint, not on
 the raw design variables. If a density filter and projection are used, the
 physical field is the projected filtered density; a raw design that looks
