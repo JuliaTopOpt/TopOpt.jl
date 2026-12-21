@@ -66,6 +66,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("Functions/test_mean_compliance_branches.jl")
         include("Functions/test_stress_tensor_rrule.jl")
         include("Functions/test_stress_relaxation.jl")
+        include("Functions/test_stress_pnorm.jl")
         include("Functions/test_truss_stress_rrule.jl")
         include("Functions/test_correctness_regressions.jl")
         include("Functions/test_pullback_state.jl")
@@ -161,6 +162,9 @@ if ACTUAL_GROUP in ("All", "OpenLSTO_Tests")
     end
     @safetestset "LevelSet standard formulations" begin
         include("LevelSet/test_levelset_tracks.jl")
+    end
+    @safetestset "LevelSet API and 2D/3D coverage" begin
+        include("LevelSet/test_levelset_api.jl")
     end
     @safetestset "LevelSet shared-FEA drivers" begin
         include("LevelSet/test_shared_drivers.jl")

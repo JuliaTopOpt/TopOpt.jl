@@ -416,5 +416,45 @@ println(
 )
 ```
 
+## 3D level-set representation
+
+`SignedDistanceDensityMap` and `LevelSetAreaFractionsFun` support both 2D and
+3D rectilinear grids: the nodal field uses bilinear interpolation with four
+quadrature points in 2D and trilinear interpolation with eight quadrature
+points in 3D. The boundary driver above uses the 3D marching-cubes
+`compliance_minimization_3d` path; the differentiable nodal map can be used
+directly on a 3D `ElasticityProblem` as well. `initial_signed_distance` derives
+its grid dimensions from the problem but currently supports 2D; initialize a
+3D signed-distance field directly on the nodal grid.
+
+```{julia}
+#| output: false
+grid3 = RectilinearGrid((4, 2, 2), (1.0, 1.0, 1.0))
+problem3 = ElasticityProblem(
+    grid3,
+    1.0,
+    0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:3)],
+    loads = [((4.0, 1.0, 1.0), (0.0, 0.0, -1.0))],
+    planestress = false,
+)
+rep3 = LS.SignedDistanceDensityMap(problem3; bandwidth=0.5)
+n3 = design_dimension(rep3)
+sd3 = [sin(0.3 * i) for i in 1:n3]
+solver3 = FEASolver(
+    DirectSolver, problem3; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
+)
+comp3 = ComplianceFun(solver3)
+vol3 = VolumeFun(solver3)
+```
+
+```{julia}
+println(
+    "3D nodal map: n=", n3,
+    ", volume=", round(vol3(rep3(sd3)); digits=4),
+    ", compliance=", round(comp3(rep3(sd3)); digits=4),
+)
+```
+
 See the [faithful OpenLSTO tutorial](levelset.html) for the self-contained
 translation, hole nucleation, STL/VTK export, and visualization workflows.

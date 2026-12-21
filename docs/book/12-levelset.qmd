@@ -2459,6 +2459,38 @@ volume, or stress, and reverse-mode AD composes their `rrules` with the map's
 and constraint code serves both representations and why the level-set
 implementation does not need a separate compliance or volume implementation.
 
+## 2D and 3D scope
+
+The formulations cover both two and three spatial dimensions, with the
+following concrete distinctions:
+
+- **Structural model:** 2D problems use either plane stress (`planestress=true`)
+  or plane strain (`planestress=false`); 3D problems use the six-component
+  isotropic elasticity tensor and six-component von Mises quadratic form.
+- **Nodal map and Heaviside quadrature:** `SignedDistanceDensityMap` and
+  `LevelSetAreaFractionsFun` use bilinear shape functions and $4$ quadrature
+  points in 2D, and trilinear shape functions and $8$ quadrature points in 3D,
+  on a `RectilinearGrid`. The nodal design dimension is
+  $\prod_{d=1}^{\dim}(n_d+1)$, and all formulas for $\alpha_e$,
+  $A_{e,a}=\partial\alpha_e/\partial\phi_a$, the pullback, masks, and the
+  sharp-interface limit apply verbatim in both dimensions.
+- **2D boundary drivers:** `compliance_minimization` and
+  `stress_minimization` require a 2D unit-cell `RectilinearGrid` and plane
+  stress. They use marching-squares contour extraction, $2\times2$ Gauss
+  sensitivity sampling, `LevelSetSensitivityAnalysis`, and return
+  `LevelSetResult`.
+- **3D boundary driver:** `compliance_minimization_3d` requires a 3D unit-cell
+  `RectilinearGrid`, uses `OpenLSTO.LevelSet3D`, marching-cubes volume
+  fractions, the $3\times3\times3$ Gauss-point hexahedral
+  `LevelSetSensitivityAnalysis3D`, and `pin_support=:none|:soft|:hard`. It
+  returns a named tuple containing the final `level_set`, `problem`, `solver`,
+  `sensitivities`, `boundary_conditions`, `compliances`, and `areas`.
+- **Initialization:** `initial_signed_distance(nelx, nely, holes)` and the
+  problem/representation overloads are 2D; the 3D driver seeds its
+  `OpenLSTO.LevelSet3D` from `[x, y, z, r]` hole vectors. This scope is checked
+  in the 2D/3D level-set tests, reference examples, and
+  [design-representation tutorial](../tutorials/levelset_representations.html).
+
 ## Summary table
 
 | | OpenLSTO / shared-FEA boundary drivers | `SignedDistanceDensityMap` |

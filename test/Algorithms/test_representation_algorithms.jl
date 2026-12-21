@@ -58,4 +58,15 @@ using LinearAlgebra
     black = falses(getncells(problem))
     black[end] = true
     @test_throws ArgumentError beso(x0; black)
+    @test_throws ArgumentError geso(x0; black)
+    @test_throws DimensionMismatch beso(x0; white=falses(3))
+    @test_throws DimensionMismatch geso(x0; white=falses(3))
+
+    # Explicit white vectors are combined with the domain mask.
+    white = falses(getncells(problem))
+    white[1] = true
+    b_white = BESO(comp, vol, 0.5, filter; maxiter=1, tol=0.1, p=1.0, representation=rep)
+    bw = b_white(x0; white=white)
+    @test iszero(bw.topology[1])
+    @test all(iszero, bw.topology[.!mask])
 end

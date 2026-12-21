@@ -222,7 +222,12 @@ function ChainRulesCore.rrule(f::LevelSetAreaFractionsFun{T}, φ::AbstractVector
     return y, pullback
 end
 
-_hole_coords(h::Tuple) = (h[1], h[2], h[3])
+function _hole_coords(h::Tuple)
+    length(h) == 3 || throw(
+        ArgumentError("initial_signed_distance: hole must be a tuple (x, y, r); got $(h)."),
+    )
+    return (h[1], h[2], h[3])
+end
 function _hole_coords(h)
     if hasproperty(h, :coord) && hasproperty(h, :r)
         return (h.coord.x, h.coord.y, h.r)

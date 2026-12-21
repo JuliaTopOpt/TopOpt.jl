@@ -116,7 +116,7 @@ element-density representation preserving its problem and domain mask; a
 
 ## p-norm von Mises stress aggregation
   - **Function name**: `StressPNormFun`
-  - **Description**: Differentiable p-norm aggregation of element von Mises stress, `J = (Σ_e (ρ_e^q σ_vm,e)^p)^(1/p)`, where `q = weight_exponent`. The design `ρ` enters as element weights, with `area_threshold` omitting elements with `ρ_e ≤ area_threshold`. With `p = 6`, `weight_exponent = 1`, and `area_threshold = 0.1`, it reproduces OpenLSTO's p-norm stress objective on the same area fractions. It uses the adjoint of `DisplacementFun` and the element stress maps of `StressTensorFun`. Malformed parameters (`p ≤ 0`, negative `weight_exponent`, negative `area_threshold`) throw an `ArgumentError`.
+  - **Description**: Differentiable p-norm aggregation of element von Mises stress, `J = (Σ_e (ρ_e^q σ_vm,e)^p)^(1/p)`, where `q = weight_exponent`. The design `ρ` enters as element weights, with `area_threshold` omitting elements with `ρ_e ≤ area_threshold`. Works for 2D and 3D stiffness problems. With `p = 6`, `weight_exponent = 1`, and `area_threshold = 0.1`, it reproduces OpenLSTO's p-norm stress objective on the same area fractions. It uses the adjoint of `DisplacementFun` and the element stress maps of `StressTensorFun`. Malformed parameters (`p ≤ 0`, negative `weight_exponent`, negative `area_threshold`) throw an `ArgumentError`.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Scalar p-norm stress `J::Real`
   - **Constructor example**: `spf = StressPNormFun(solver; p=6.0, weight_exponent=1.0, area_threshold=0.1)`

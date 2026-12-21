@@ -98,15 +98,49 @@ same API with `StressPNormFun` as the objective. The faithful
 `compliance_minimization_3d`) remain available for the classical OpenLSTO
 boundary formulation.
 
-The shared 2D boundary drivers return a [`LevelSetResult`](@ref) containing
-the final level set, boundary discretization, problem, solver, sensitivity
-analysis, boundary conditions, and objective/area histories. Its `areas` field
-is the total material-fraction history; [`area_fractions(result)`](@ref)
-re-discretizes the final contour and returns the per-cell sharp geometric area
-fractions in level-set cell order (x-fastest). By contrast,
+The shared 2D boundary drivers return a
+[`TopOpt.LevelSet.LevelSetResult`](@ref) containing the final level set,
+boundary discretization, problem, solver, sensitivity analysis, boundary
+conditions, and objective/area histories. Its `areas` field is the total
+material-fraction history;
+[`TopOpt.LevelSet.area_fractions`](@ref) re-discretizes the final contour and
+returns the per-cell sharp geometric area fractions in level-set cell order
+(x-fastest). By contrast,
 `SignedDistanceDensityMap` evaluates a differentiable diffuse-interface map
 using quadrature of a smooth Heaviside with bandwidth `b`; it is the nodal
 optimization representation, not the sharp geometric output conversion.
+
+## 2D and 3D scope
+
+- **Nodal map and area fractions:** `SignedDistanceDensityMap`,
+  `LevelSetAreaFractionsFun`, `ComplianceFun`, `VolumeFun`, and
+  `StressPNormFun` support 2D bilinear/4-point and 3D trilinear/8-point
+  rectilinear grids. Masks exclude cells in both dimensions.
+- **2D boundary drivers:** `compliance_minimization` and
+  `stress_minimization` require a 2D unit-cell `RectilinearGrid` and the
+  2D plane-stress constitutive law; they use marching-squares geometry,
+  `LevelSetSensitivityAnalysis`, and `LevelSetResult`.
+- **3D boundary driver:** `compliance_minimization_3d` requires a 3D unit-cell
+  `RectilinearGrid`, uses `OpenLSTO.LevelSet3D`, marching-cubes volume
+  fractions, the 27-point hexahedral `LevelSetSensitivityAnalysis3D`, and
+  `pin_support=:none|:soft|:hard`; it returns a named tuple with the final
+  `level_set`, `compliances`, and `areas`.
+- **Signed-distance initialization:** `initial_signed_distance` accepts 2D
+  grid/problem/representation inputs; the 3D driver initializes its
+  `OpenLSTO.LevelSet3D` from `[x, y, z, r]` hole vectors.
+
+```julia
+grid3 = RectilinearGrid((4, 2, 2), (1.0, 1.0, 1.0))
+problem3 = ElasticityProblem(
+    grid3, 1.0, 0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:3)],
+    loads = [((4.0, 1.0, 1.0), (0.0, 0.0, -1.0))],
+    planestress = false,
+)
+rep3 = TopOpt.LevelSet.SignedDistanceDensityMap(problem3; bandwidth = 0.5)
+sd3 = [sin(0.3 * i) for i in 1:design_dimension(rep3)]
+densities3 = rep3(sd3)
+```
 
 ```@meta
 CurrentModule = TopOpt.LevelSet

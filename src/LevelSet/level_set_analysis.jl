@@ -488,14 +488,10 @@ function compute_boundary_sensitivity(
         npts = _accumulate_boundary_sensitivities!(
             sens, px, py, sens.sensitivity_component1, sens.sensitivity_component2, r
         )
-        if npts < 10
-            b1 = zero(T)
-            b2 = zero(T)
-        else
-            _solve_normal_equations!(sens.ls_normal, sens.ls_rhs, 2)
-            b1 = sens.ls_rhs[1, 1]
-            b2 = sens.ls_rhs[1, 2]
-        end
+        npts < 10 && return zero(T)
+        _solve_normal_equations!(sens.ls_normal, sens.ls_rhs, 2)
+        b1 = sens.ls_rhs[1, 1]
+        b2 = sens.ls_rhs[1, 2]
         p = T(p_norm)
         return sens.objective^(1 - p) * (b1^p + b2) / p
     end
