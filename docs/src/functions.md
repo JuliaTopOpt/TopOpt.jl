@@ -15,6 +15,26 @@ interpolated, penalized, and filtered through its type parameters, and filters
 and penalties compose with it. For example, when the analysis uses a density
 filter, call the objective as `comp(filter(PseudoDensities(x)))`.
 
+## Design representations
+
+A design representation maps an optimizer's design variables to a full
+`PseudoDensities` element-density field, so the same objectives, constraints,
+and optimizer machinery work for element-density and level-set formulations:
+
+- `DensityRepresentation(problem)` — element densities are the design
+  variables; excluded cells from `getdomainmask(problem)` are held at zero
+  density with zero gradient.
+- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth)` — nodal
+  signed-distance values are the design variables and map differentiably to
+  element area fractions, with the same domain-mask behavior.
+
+`design_dimension(rep)` returns the number of design variables. Compose a
+representation with any `AbstractFunction` by calling it on a design vector:
+`obj = x -> comp(rep(x))`, `constr = x -> vol(rep(x)) - V_max`.
+`DensityRepresentation(rep)` converts any representation to an equivalent
+element-density representation preserving its problem and domain mask; a
+`DensityRepresentation` is returned unchanged.
+
 ## Density filter
   - **Function name**: `DensityFilterFun`
   - **Description**: Density checkerboard filter with radius `rmin`. Each element's filtered density is a weighted average of neighboring element densities using the BESO weights `max(rmin - dist, 0)`. Implemented as a differentiable sparse linear operator.
@@ -49,7 +69,7 @@ filter, call the objective as `comp(filter(PseudoDensities(x)))`.
 
 ## VolumeFun
   - **Function name**: `VolumeFun`
-  - **Description**: Volume or volume fraction function depending on the value of the parameter `fraction` (default is `true`)
+  - **Description**: Volume or volume fraction function depending on the value of the parameter `fraction` (default is `true`). When the problem has a domain mask (`getdomainmask(problem)`), excluded cells are omitted from the volume and the denominator, so volume fractions are relative to the active design domain.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Volume or volume fraction `vol::Real`
   - **Constructor example**: `volf = VolumeFun(solver)`
@@ -80,7 +100,7 @@ filter, call the objective as `comp(filter(PseudoDensities(x)))`.
 
 ## Element-wise microscopic stress tensor
   - **Function name**: `StressTensorFun`
-  - **Description**: A function computing the element-wise microscopic stress tensor which is useful in stress-constrained optimization and machine learning for topology optimization. The microscopic stress tensor uses the base Young's modulus to compute the stiffness tensor and calculate the stress tensor from the strain tensor. For 2D problems the plane-strain constitutive law is used, so the returned tensor is 3×3 with a nonzero `σzz` component.
+  - **Description**: A function computing the element-wise microscopic stress tensor which is useful in stress-constrained optimization and machine learning for topology optimization. The microscopic stress tensor uses the base Young's modulus to compute the stiffness tensor and calculate the stress tensor from the strain tensor. For 2D problems the constitutive law follows `getplanestress(problem)`: plane strain gives a 3×3 tensor with nonzero `σzz`, while plane stress sets `σzz = 0`.
   - **Input(s)**: Nodal displacements as `u::DisplacementResult`, computed by `DisplacementFun`
   - **Output**: Element-wise microscopic stress tensor `σ::Vector{<:Matrix{<:Real}}`. This is a vector of symmetric 3×3 matrices, one matrix for each element.
   - **Constructor example**: `σf = StressTensorFun(solver)`
@@ -93,6 +113,14 @@ filter, call the objective as `comp(filter(PseudoDensities(x)))`.
   - **Output**: Element-wise von Mises stress values `σv::Vector{<:Real}`
   - **Constructor example**: `σvf = von_mises_stress_function(solver; stress_exponent=0.5)`
   - **Usage example**: `σv = σvf(PseudoDensities(x))`
+
+## p-norm von Mises stress aggregation
+  - **Function name**: `StressPNormFun`
+  - **Description**: Differentiable p-norm aggregation of element von Mises stress, `J = (Σ_e (ρ_e^q σ_vm,e)^p)^(1/p)`, where `q = weight_exponent`. The design `ρ` enters as element weights, with `area_threshold` omitting elements with `ρ_e ≤ area_threshold`. Works for 2D and 3D stiffness problems. With `p = 6`, `weight_exponent = 1`, and `area_threshold = 0.1`, it reproduces OpenLSTO's p-norm stress objective on the same area fractions. It uses the adjoint of `DisplacementFun` and the element stress maps of `StressTensorFun`. Malformed parameters (`p ≤ 0`, negative `weight_exponent`, negative `area_threshold`) throw an `ArgumentError`.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Scalar p-norm stress `J::Real`
+  - **Constructor example**: `spf = StressPNormFun(solver; p=6.0, weight_exponent=1.0, area_threshold=0.1)`
+  - **Usage example**: `J = spf(PseudoDensities(x))`
 
 ## ε-relaxed stress constraints
   - **Function name**: `epsilon_relaxed`

@@ -16,6 +16,9 @@ website:
     logo: logo.png
     logo-alt: "TopOpt.jl Logo"
     title: "TopOpt.jl Tutorials"
+    left:
+      - text: "Theory book"
+        href: "../book/index.html"
     right:
       - text: "Documentation"
         href: "../index.html"

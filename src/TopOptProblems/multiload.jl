@@ -36,8 +36,16 @@ struct MultiLoad{dim,T,TP<:StiffnessTopOptProblem{dim,T},TF} <:
     F::TF
 end
 @forward_property MultiLoad problem
-for F in
-    (:getE, :getν, :nnodespercell, :getcloaddict, :getdim, :getpressuredict, :getfacesets)
+for F in (
+    :getE,
+    :getν,
+    :getplanestress,
+    :nnodespercell,
+    :getcloaddict,
+    :getdim,
+    :getpressuredict,
+    :getfacesets,
+)
     @eval $F(p::MultiLoad) = $F(p.problem)
 end
 function MultiLoad(problem::StiffnessTopOptProblem, N::Int, load_rules::Vector{<:Pair})

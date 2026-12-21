@@ -17,6 +17,64 @@ into finite elements. Design variables are element densities (0 = void, 1 = soli
 ```{julia}
 #| output: false
 using TopOpt
+using LinearAlgebra
+```
+
+## Canonical problem definition
+
+`ElasticityProblem` is the canonical constructor for linear-elasticity
+problems. It takes a grid, material constants, supports as
+`(predicate, components)` pairs, point loads as `(coordinate, force)` pairs,
+and the plane-stress/plane-strain choice. The same problem object can be used
+with density-based and level-set design representations.
+
+```{julia}
+#| output: false
+grid = RectilinearGrid((40, 20), (1.0, 1.0))
+canonical_problem = ElasticityProblem(
+    grid,
+    1.0,
+    0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((40.0, 10.0), (0.0, -0.5))],
+    planestress = true,
+)
+```
+
+Optional excluded design-domain cells can be supplied with `domain_mask` and
+queried with `getdomainmask(problem)`; `getrectgrid(problem)` returns the
+underlying `RectilinearGrid` when the problem is defined on one.
+
+## Plane stress versus plane strain
+
+All 2D continuum problem constructors accept `planestress` (default `false`,
+plane strain). `getplanestress(problem)` reports the selected constitutive law.
+Both laws share the same shear modulus and only differ in the Lamé constant
+`λ`: `Eν/(1 - ν²)` for plane stress and `Eν/((1 + ν)(1 - 2ν))` for plane
+strain.
+
+```{julia}
+#| output: false
+ps_problem = PointLoadCantilever(
+    (20, 10), (1.0, 1.0), 1.0, 0.3, 1.0; planestress=true
+)
+pe_problem = PointLoadCantilever((20, 10), (1.0, 1.0), 1.0, 0.3, 1.0)
+
+function uniform_cantilever_compliance(p)
+    s = FEASolver(DirectSolver, p; xmin=0.0)
+    fill!(s.vars, 1.0)
+    s()
+    return dot(s.u, s.globalinfo.f)
+end
+
+println("plane stress: ", getplanestress(ps_problem))
+println("plane strain: ", getplanestress(pe_problem))
+println(
+    "compliance plane stress vs plane strain: ",
+    round(uniform_cantilever_compliance(ps_problem); digits=4),
+    " vs ",
+    round(uniform_cantilever_compliance(pe_problem); digits=4),
+)
 ```
 
 ## 2D and 3D Point Load Cantilever
@@ -108,6 +166,23 @@ height .          .
 
 The load is applied at the midpoint of the "lowerslab" vertical edge.
 
+`LBeam` supports two ways of defining the L shape:
+
+- `mesh=:lshape` (default) builds a conforming `LGrid` with the missing
+  upper-right corner removed from the mesh.
+- `mesh=:rectangle` builds a full `RectilinearGrid` and marks the missing
+  corner as excluded domain in `getdomainmask(problem)`. This form works with
+  both density-based and level-set design representations.
+
+```{julia}
+#| output: false
+lbeam_rect = LBeam(
+    ; length=40, height=40, upperslab=20, lowerslab=20,
+    force=1.0, mesh=:rectangle, planestress=true
+)
+println("active L-beam cells: ", count(getdomainmask(lbeam_rect)), " / ", getncells(lbeam_rect))
+```
+
 ## 2D Tie-Beam Problem
 
 The tie-beam has distributed loading on specified elements:
@@ -143,8 +218,9 @@ The `.inp` file contains nodes, elements, materials, BCs, and loads.
 
 ## Defining a custom problem type
 
-Beyond the built-in benchmarks, you can define your own continuum problem by
-subtyping `StiffnessTopOptProblem` and providing a grid, a `ConstraintHandler`,
+Most custom loads and supports can be specified directly with the canonical
+`ElasticityProblem` constructor above. For more specialized problem types, you
+can subtype `StiffnessTopOptProblem` and provide a grid, a `ConstraintHandler`,
 and a `Metadata`. The example below defines a cantilever fixed on the left and
 loaded at the top-center — a modification of `PointLoadCantilever` that
 illustrates each step: build a `RectilinearGrid`, mark node sets with

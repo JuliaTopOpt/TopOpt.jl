@@ -2,12 +2,7 @@
 title: "Truss Optimization"
 ---
 
-Continuum methods choose where material goes in a region. Truss optimization starts from a different question: given a set of nodes and a set of candidate bars, which bars should carry material? The result is a discrete structure, and its design variables are cross-sectional areas rather than densities.
-
-::: {.callout-note}
-## After this chapter you can
-Describe a ground structure, the bar model, and the difference between continuous and binary bar areas.
-:::
+Continuum methods choose where material goes in a region. Truss optimization instead starts from a fixed set of nodes and candidate bars and selects which bars carry material. The result is a discrete structure, and its design variables are cross-sectional areas rather than densities.
 
 ## Ground structure
 
@@ -15,7 +10,7 @@ The method begins with a **ground structure**: a dense set of nodes joined by ca
 
 ## The bar model
 
-A bar of length $L$, Young's modulus $E$ and cross-sectional area $a$ contributes an axial stiffness $EA/L$. The design variable is the normalized area $x_e \in [0,1]$, with physical area $a_e = a_e^0 x_e$. The stiffness matrix is assembled from the bars exactly as in the continuum case, and the same compliance and volume functions apply, with volume $\sum_e L_e a_e$.
+A bar of length $L$, Young's modulus $E$ and cross-sectional area $a$ contributes an axial stiffness $EA/L$. The design variable is the normalized area $x_e \in [0,1]$, with physical area $a_e = a_e^0 x_e$. In the finite-element solver the bar stiffness is multiplied by the same density map $\rho_e=g(x_e)$ as in the continuum case, so the stiffness uses $Ea_e^0\rho_e/L$. The stiffness matrix is assembled from the bars exactly as in the continuum case, and the same compliance and volume functions apply, with volume $\sum_e L_e a_e$.
 
 Because a bar carries only axial force, the bar stress is $\sigma_e = E\,\varepsilon_e$, and stress constraints (Chapter 7) apply member by member.
 
@@ -27,15 +22,15 @@ $$
 c = Fu = \frac{F^2}{k_1 + k_2}.
 $$
 
-At $x_1 = x_2 = 0.5$ the stiffnesses are $k_1 = k_2 = 0.5$, so $c = 1$ and the volume is $1$. The sensitivity with respect to one bar is $\partial c/\partial x_1 = -F^2/(k_1+k_2)^2 \cdot E a^0/L = -1$, and the same holds for bar 2.
+This worked example uses the idealized unfloored linear spring $k_e=Ea^0x_e/L$, without the density floor or SIMP penalty of the finite-element solver. At $x_1 = x_2 = 0.5$ the stiffnesses are $k_1 = k_2 = 0.5$, so $c = 1$ and the volume is $1$. The sensitivity with respect to one bar is $\partial c/\partial x_1 = -F^2/(k_1+k_2)^2 \cdot E a^0/L = -1$, and the same holds for bar 2.
 
-This example also shows that parallel bars have a non-unique optimum: $c$ depends only on $x_1 + x_2$, so moving area between the two bars leaves the compliance unchanged. Designs of this kind need a constraint or a second objective to be unique.
+This example also shows that parallel bars have a non-unique optimum: $c$ depends only on $x_1 + x_2$, so moving area between the two bars leaves the compliance unchanged. Designs of this kind need a symmetry-breaking constraint or a second objective to be unique; the standard volume constraint also depends only on $x_1+x_2$.
 
 ## Continuous and discrete areas
 
 With continuous areas $x_e \in [0,1]$, a bar whose area goes to zero is removed from the structure. A gradient method can drive areas to zero, but it cannot guarantee exactly zero, so the design is usually cleaned up by thresholding small areas.
 
-For an exact answer, each bar is either present or absent. That is the mixed-integer formulation below.
+For a binary design, each bar is either present or absent. This is the mixed-integer formulation below.
 
 ## Mixed-integer designs
 
@@ -43,7 +38,7 @@ The [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html) enforc
 
 ## Examples
 
-The [truss tutorial](../tutorials/truss.html) solves the 2D problem with a ground structure, the [3D truss tutorial](../tutorials/truss_3d.html) extends it to three dimensions, and the [truss problems tutorial](../tutorials/problems_truss.html) describes how to define your own ground structure from a file.
+The [truss tutorial](../tutorials/truss.html) solves the 2D problem with a ground structure, the [3D truss tutorial](../tutorials/truss_3d.html) extends it to three dimensions, and the [truss problems tutorial](../tutorials/problems_truss.html) describes how to define a ground structure from a file.
 
 ## Further reading
 

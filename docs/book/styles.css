@@ -1,0 +1,64 @@
+/* Keep wide book tables inside the article column so they do not overlap the
+   floating table of contents. */
+main.content {
+  min-width: 0;
+}
+
+main.content table,
+main.content table.table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+main.content table th,
+main.content table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+main.content table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.table-scroll > table {
+  margin-bottom: 0;
+}
+
+
+/* Keep display equations inside the article column and scroll long ones
+   instead of allowing them to overlap the floating table of contents. Leave
+   horizontal breathing room so equations never span the full content width,
+   including when the page is zoomed. */
+main.content .math.display,
+main.content .MathJax_Display,
+main.content mjx-container[display="true"],
+main.content .MathJax,
+main.content .katex-display {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  max-width: calc(100% - 2.5rem);
+  margin-left: auto;
+  margin-right: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15rem 0.75rem 0.25rem;
+}
+
+main.content mjx-container[display="true"] > mjx-math,
+main.content .MathJax_Display > .MathJax,
+main.content .katex-display > .katex {
+  max-width: 100%;
+  min-width: 0;
+}

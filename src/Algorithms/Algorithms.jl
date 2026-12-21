@@ -2,6 +2,7 @@ module Algorithms
 
 using Nonconvex, ..Functions, Parameters
 using ..TopOpt: PseudoDensities
+using ..TopOptProblems: getdomainmask
 using ..CheqFilters: AbstractCheqFilter, DensityFilterFun, SensFilterFun, gradient!
 using Parameters: @unpack, @pack!
 using ..Utilities
@@ -30,17 +31,63 @@ abstract type TopOptAlgorithm end
 # filters propagate the gradient through their cached operators directly; the
 # Zygote pullback remains a fallback for general nonlinear filters.
 function _filtered_compliance_sensitivity!(sens, comp::ComplianceFun, filter, x)
+    return _filtered_compliance_sensitivity!(sens, comp, filter, x, nothing)
+end
+
+function _evaluate_representation(comp::ComplianceFun, filter, representation, x)
+    filtered = filter(PseudoDensities(x))
+    return representation === nothing ? comp(filtered) : comp(representation(filtered.x))
+end
+
+function _filtered_compliance_sensitivity!(
+    sens, comp::ComplianceFun, filter, x, representation
+)
     if filter isa DensityFilterFun || filter isa SensFilterFun
         filtered = filter(PseudoDensities(x))
-        val = comp(filtered)
-        gradient!(sens, filter, comp.grad)
-        return val
+        if representation === nothing
+            val = comp(filtered)
+            gradient!(sens, filter, comp.grad)
+            return val
+        elseif representation isa DensityRepresentation
+            val = comp(representation(filtered.x))
+            if representation.mask === nothing
+                gradient!(sens, filter, comp.grad)
+            else
+                gradient!(sens, filter, comp.grad .* representation.mask)
+            end
+            return val
+        end
     end
-    f = z -> comp(filter(PseudoDensities(z)))
+    f = z -> begin
+        filtered = filter(PseudoDensities(z))
+        if representation === nothing
+            comp(filtered)
+        else
+            comp(representation(filtered.x))
+        end
+    end
     val, pb = Zygote.pullback(f, x)
     g = pb(one(val))[1]
     copyto!(sens, g)
     return val
+end
+
+function _effective_white(problem, white, black, nel)
+    mask = getdomainmask(problem)
+    if !isempty(black) && mask !== nothing && any(i -> black[i] && !mask[i], 1:nel)
+        throw(
+            ArgumentError(
+                "black elements must lie inside the active design domain (domain_mask is false on a black element).",
+            ),
+        )
+    end
+    mask === nothing && return white
+    length(white) == 0 && return BitVector(.!mask)
+    length(white) == nel ||
+        throw(DimensionMismatch("white must have length $nel (got $(length(white)))"))
+    white_eff = BitVector(white)
+    white_eff .|= .!mask
+    return white_eff
 end
 
 # Set black elements to solid (`1`) and white elements to void (`0`) in both

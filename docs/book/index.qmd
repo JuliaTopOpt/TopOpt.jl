@@ -12,9 +12,9 @@ idea is implemented in TopOpt.jl. Each chapter states the theory first, in the
 notation the package uses, and then points to a runnable tutorial that puts the
 idea into code.
 
-## How to read it
+## Reading guide
 
-- **Chapters 2 to 14** build the theory, in order: the problem, material interpolation, filters, sensitivities, the optimizers, stress and buckling constraints, binary optimization with TOBS, the level-set method, heat conduction, trusses, multi-material design, and stochastic and reliability-based design. You need derivatives and the matrix equation $Ku=f$. Background terms such as KKT conditions, convex approximations, eigenvalues and MILP are defined in the [glossary](glossary.qmd).
+- **Chapters 2 to 14** build the theory, in order: the problem, material interpolation, filters, sensitivities, the optimizers, stress and buckling constraints, binary optimization with TOBS, the level-set method, heat conduction, trusses, multi-material design, and stochastic and reliability-based design. The theory assumes familiarity with derivatives and the matrix equation $Ku=f$. Background terms such as KKT conditions, convex approximations, eigenvalues and MILP are defined in the [glossary](glossary.qmd).
 - **Chapter 15** gives the checks to make on a result.
 - **Chapter 16** maps each topic to the tutorials that demonstrate it.
 - The tutorials are the executable examples. They live in the
@@ -26,23 +26,24 @@ idea into code.
 |---|---|
 | $\rho_e$ | design variable of element $e$ (raw density) |
 | $\tilde\rho_e$, $\hat\rho_e$ | filtered density, then projected density |
-| $x_e$ | design variable in the binary (TOBS) and truss chapters; the area fraction of a bar |
+| $x_e$ | binary element variable in TOBS (Chapter 9); normalized bar area in trusses (Chapter 12) |
 | $E(\rho)$ | effective element stiffness, SIMP penalized |
 | $K(\rho)$, $u$, $f$ | stiffness matrix, displacement, load |
 | $c = f^{\mathsf T}u$ | compliance (objective) |
 | $V_f$ | volume fraction, the ratio of solid volume to domain volume |
-| $V^\ast = V_f \sum_e v_e$ | allowed material volume |
+| $V^\ast = V_f^{\mathrm{target}} \sum_e v_e$ | allowed material volume (target volume fraction times domain volume) |
 | $p$, $x_{\min}$ | SIMP exponent and void floor (minimum density) |
-| $r_{\min}$ | filter radius, in element-size units |
-| $\beta$, $\eta$ | projection steepness and threshold (Chapter 4) |
+| $r_{\min}$ | filter radius, in mesh coordinate units (element sizes on unit-element-size meshes) |
+| $\beta$, $\eta$ | projection steepness and threshold in the literature tanh form (Chapter 4); `HeavisideProjectionFun` uses $\beta$ only and `SigmoidProjectionFun` uses a fixed 0.5 threshold |
 | $\pi_i$ | probability of load scenario $i$ (Chapter 14) |
 | $\beta_a$, $\beta_r$ | TOBS caps on additions and removals (Chapter 9) |
-| $\varepsilon$ | stress relaxation (Chapter 7) and TOBS target relaxation (Chapter 9) |
+| $\varepsilon$ | stress relaxation (Chapter 7) |
+| $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters (Chapter 9) |
 | $E$ | Young's modulus (Chapter 3), or a random modulus in Chapter 14 |
 | $p$ in $\|\sigma\|_p$ | exponent of the $p$-norm aggregate, distinct from the SIMP penalty (Chapter 7) |
-| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 14) |
+| $\beta_t$, $\beta_{\rm rel}$ | target and computed reliability index (Chapter 14; abbreviated $\beta$ in the RBTO tutorial) |
 | $\varrho_j$ | density of material $j$ (Chapter 13) |
 
-Start with [Chapter 2](01-problem.qmd).
+The theory begins with [Chapter 2](01-problem.qmd).
 
-The [TopOpt.jl documentation](../index.html) describes the package, and the [tutorials](../tutorials/index.html) run each method in code. Both are in the navigation bar above.
+The [TopOpt.jl documentation](../index.html) describes the package, and the [tutorials](../tutorials/index.html) run each method in code. Both are available from the navigation bar.

@@ -25,7 +25,7 @@ function element_kσ(
             "element_kσ: expected $ndof_pc displacement components, got $(length(u_e))."
         ),
     )
-    λ = T(E * ν / ((1 + ν) * (1 - 2 * ν)))
+    λ = T(getplanestress(sp) ? E * ν / (1 - ν^2) : E * ν / ((1 + ν) * (1 - 2 * ν)))
     two_mu = T(E / (1 + ν))
     workspace = _ElementKσWorkspace(T, xdim, n_basefuncs)
     u_local = Vector{T}(u_e)
@@ -184,7 +184,7 @@ function get_Kσs(
     end
     E = getE(sp)
     ν = getν(sp)
-    λ = T(E * ν / ((1 + ν) * (1 - 2 * ν)))
+    λ = T(getplanestress(sp) ? E * ν / (1 - ν^2) : E * ν / ((1 + ν) * (1 - 2 * ν)))
     two_mu = T(E / (1 + ν))
     workspace = _ElementKσWorkspace(T, xdim, n_basefuncs)
     u_local = Vector{T}(undef, ndof_pc)

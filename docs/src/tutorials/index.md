@@ -9,16 +9,20 @@ copied into `docs/build/tutorials/`; browse the tutorial sources in
 
 - Density-based methods: SIMP, continuation SIMP, BESO, GESO, TOBS,
   penalties, projected filters, and compliance-constrained volume minimization
+- Level-set design representations, canonical problems, domain masks,
+  representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with
+  the faithful OpenLSTO translation
 - Heat conduction: conductivity tree and heat sink benchmarks
 - Stress and buckling: global stress, local stress, and buckling constraints
 - Stochastic and reliability-based topology optimization
 - Truss optimization in 2D and 3D, including stress and mixed-integer designs
 - Solvers, preconditioners, Abaqus INP import, and VTK export
-- Problem types and custom problem definitions
+- Problem types, plane stress/strain, both L-beam mesh modes, and custom
+  problem definitions
 
 ## Theory
 
-The methods behind these tutorials are explained in the [theory book](../book/index.html). Each tutorial also links to the chapter that covers its method:
+The methods behind these tutorials are explained in the <a href="../book/index.html">theory book</a>. Each tutorial also links to the chapter that covers its method:
 
 ```@raw html
 <ul>
@@ -29,7 +33,7 @@ The methods behind these tutorials are explained in the [theory book](../book/in
 <li>Stress constraints (local, global, truss): <a href="../book/07-stress.html">Chapter 7</a></li>
 <li>Buckling constraints: <a href="../book/08-buckling.html">Chapter 8</a></li>
 <li>TOBS: <a href="../book/06-tobs.html">Chapter 9</a></li>
-<li>Level-set method: <a href="../book/12-levelset.html">Chapter 10</a></li>
+<li>Level-set method and design representation: <a href="../book/12-levelset.html">Chapter 10</a></li>
 <li>Heat conduction: <a href="../book/09-heat.html">Chapter 11</a></li>
 <li>Truss optimization: <a href="../book/10-truss.html">Chapter 12</a></li>
 <li>Multi-material design: <a href="../book/11-multimaterial.html">Chapter 13</a></li>

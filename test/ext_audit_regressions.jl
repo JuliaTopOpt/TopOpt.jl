@@ -90,6 +90,21 @@ end
         visible=true,
     )
     @test fig isa Makie.Figure
+
+    # The static viewer calls every problem visualizer with this shared keyword
+    # bundle; heat plots must accept it without forwarding UI/arrow keywords to
+    # Makie.mesh!.
+    fig = visualize(
+        problem;
+        topology=topology,
+        interactive=false,
+        undeformed_mesh_color=RGBAf(0.6, 0.6, 0.6, 0.85),
+        draw_legend=false,
+        load_arrow_color=RGBAf(0.72, 0.12, 0.1, 1.0),
+        support_arrow_color=RGBAf(0.72, 0.5, 0.02, 1.0),
+        lighting=:none,
+    )
+    @test fig isa Makie.Figure
     @test_throws ArgumentError visualize(problem; topology=ones(ncells - 1))
     bad_topology = ones(ncells)
     bad_topology[1] = NaN
@@ -97,6 +112,37 @@ end
     @test_throws ArgumentError visualize(
         problem; topology=topology, cell_colors=ones(ncells - 1)
     )
+end
+
+@testset "Tutorial static-viewer keyword compatibility" begin
+    static_kw = (;
+        interactive=false,
+        undeformed_mesh_color=RGBAf(0.6, 0.6, 0.6, 0.85),
+        draw_legend=false,
+        load_arrow_color=RGBAf(0.72, 0.12, 0.1, 1.0),
+        support_arrow_color=RGBAf(0.72, 0.5, 0.02, 1.0),
+        lighting=:none,
+    )
+
+    continuum_2d = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    continuum_3d = PointLoadCantilever((4, 2, 2), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0)
+    heat_2d = HeatConductionProblem((4, 2), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0)
+
+    ins_dir = joinpath(@__DIR__, "truss_topopt_problems", "instances", "ground_meshes")
+    truss_problems = map(("tim_2d.json", "tim_3d.json")) do filename
+        node_points, elements, mats, crosssecs, fixities, load_cases = load_truss_json(
+            joinpath(ins_dir, filename)
+        )
+        return TrussProblem(
+            node_points, elements, load_cases["0"], fixities, mats, crosssecs
+        )
+    end
+
+    for problem in (continuum_2d, continuum_3d, heat_2d, truss_problems...)
+        topology = ones(getncells(problem))
+        fig = visualize(problem; topology, static_kw...)
+        @test fig isa Makie.Figure
+    end
 end
 
 @testset "Makie static CSS color helper preserves alpha" begin

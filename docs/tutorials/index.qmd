@@ -9,7 +9,7 @@ format:
 ![](logo.png){.page-logo}
 
 ::: {.hero-section}
-Interactive, executable examples that walk through complete topology optimization workflows — from problem setup to visualization.
+Interactive, executable examples that walk through complete topology optimization workflows — from problem setup to visualization. The theory behind them is in the [Topology Optimization with TopOpt.jl](../book/index.html) book.
 :::
 
 ## Start here
@@ -78,9 +78,15 @@ The dual of compliance minimization: least material for a required stiffness, on
 
 ::: {.tutorial-grid}
 ::: {.tutorial-card}
+[**Level-Set as a Design Representation**](levelset_representations.html)
+
+Canonical `ElasticityProblem` construction, `DensityRepresentation` and `SignedDistanceDensityMap` on the same problem with explicit objective and constraint definitions, L-beam domain masks, representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with OpenLSTO.
+:::
+
+::: {.tutorial-card}
 [**Level-Set Topology Optimization (OpenLSTO)**](levelset.html)
 
-Boundary-based optimization with a signed-distance level set: compliance minimization on a cantilever and p-norm stress minimization on an L-beam, using the OpenLSTO port.
+The faithful self-contained OpenLSTO translation: boundary optimization with a signed-distance level set, compliance minimization, L-beam p-norm stress minimization, hole nucleation, 3D designs, and VTK/TXT export.
 :::
 :::
 
@@ -210,7 +216,7 @@ Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, a
 ::: {.tutorial-card}
 [**Continuum Problem Types**](problems_continuum.html)
 
-Standard benchmarks: point load cantilever (2D/3D), Half MBB, L-beam, tie-beam, INP import, and defining a custom problem type.
+Canonical `ElasticityProblem` construction, plane stress/strain, standard benchmarks (point load cantilever, Half MBB, L-beam in both mesh modes, tie-beam), INP import, and defining a custom problem type.
 :::
 
 ::: {.tutorial-card}

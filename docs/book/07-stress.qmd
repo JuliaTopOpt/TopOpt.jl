@@ -4,11 +4,6 @@ title: "Stress Constraints"
 
 Minimum compliance keeps a structure stiff on average, but it says nothing about where the material is overloaded. A design can be stiff and still concentrate stress at a few points until it yields. Stress constraints limit the peak stress, and they are harder to handle than compliance for two reasons. The constraint is local, so there is one for every element. And the stress has a singularity that breaks naive gradient methods.
 
-::: {.callout-note}
-## After this chapter you can
-Formulate local, relaxed-local, p-norm and KS stress constraints, and choose one for a given design.
-:::
-
 ## The stress measure
 
 For a linear elastic element the microscopic stress is $\sigma = C_0 : \varepsilon$, where $C_0$ is the elasticity tensor of solid material and $\varepsilon$ the strain. A von Mises measure $\sigma^{vm}_e$ reduces the tensor to a scalar that can be compared with a yield limit $\sigma_{\lim}$.
@@ -20,16 +15,16 @@ The obvious constraint $\sigma^{vm}_e \le \sigma_{\lim}$ on the microscopic stre
 The fix is to constrain the **relaxed stress**
 
 $$
-\tilde\sigma_e = \rho_e^{\,q}\,\sigma^{vm}_e, \qquad q < 1 .
+\tilde\sigma_e = \rho_e^{\,q}\,\sigma^{vm}_e, \qquad q > 0 .
 $$
 
-The exponent $q$ (the tutorials use $q = 0.5$) makes the relaxed stress vanish with the element density, so a void element is automatically unstressed. The price is that the relaxed measure is only an approximation of the physical stress. It differs by a factor $\rho_e^{-q}$ in intermediate elements, which is why designs are checked with the physical stress afterwards.
+The exponent $q$ (the tutorials use $q = 0.5$, typically paired with SIMP stiffness exponent $p = 3$ and $q < p$) makes the relaxed stress vanish with the element density, so a void element is automatically unstressed. The price is that the relaxed measure is only an approximation of the physical stress: in intermediate elements the physical stress is larger by a factor $\rho_e^{-q}$. This is why designs are checked with the physical stress afterwards.
 
 ## Local and global formulations
 
 - **Local.** One constraint per element, $\tilde\sigma_e/\sigma_{\lim} - 1 \le 0$. This is the strictest form and the most expensive, because the constraint Jacobian has one row per element. TopOpt.jl also provides an $\varepsilon$-relaxed local form, $\rho_e(\sigma_e/\sigma_{\lim} - 1) - \varepsilon \le 0$, which relaxes the constraint in void elements and is continued toward $\varepsilon = 0$.
 
-- **Global, $p$-norm.** The $\ell_p$ norm $\bigl(\sum_e |\sigma_e|^{p}\bigr)^{1/p}$ aggregates stress magnitudes, which are nonnegative for von Mises stresses. It satisfies $\max_e \sigma_e \le \|\sigma\|_p \le N^{1/p}\max_e \sigma_e$, so it is an upper bound on the peak that tightens as $p$ grows. It is defined for nonnegative values only.
+- **Global, $p$-norm.** The $\ell_p$ norm $\bigl(\sum_e |\sigma_e|^{p}\bigr)^{1/p}$ aggregates stress magnitudes, which are nonnegative for von Mises stresses. It satisfies $\max_e \sigma_e \le \|\sigma\|_p \le N^{1/p}\max_e \sigma_e$, so it is an upper bound on the peak that tightens as $p$ grows. The upper-bound interpretation applies to nonnegative stress magnitudes; for signed values a $p$-norm does not bound the signed maximum in the intended way. The p-norm aggregation follows @DuysinxSigmund1998 and @Le2010.
 
 - **Global, Kreisselmeier–Steinhauser (KS) [@KreisselmeierSteinhauser1979].** The KS function is the smooth maximum
 
@@ -37,17 +32,126 @@ $$
 \mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_e e^{\gamma g_e},
 $$
 
-which satisfies $\max_e g_e \le \mathrm{KS}_\gamma(g) \le \max_e g_e + \log(N)/\gamma$. It accepts signed values, so it is the right aggregate for signed constraint functions, and the package uses it for that reason.
+which satisfies $\max_e g_e \le \mathrm{KS}_\gamma(g) \le \max_e g_e + \log(N)/\gamma$. It accepts signed values, so it is suitable for signed constraint functions; the stress documentation and tutorials recommend evaluating it through `StatsFuns.logsumexp`.
 
-The $p$-norm and KS are different functions. Use the $p$-norm for stresses, which are nonnegative, when a single formula is enough; use KS when the values can be negative or when a tight bound on the maximum matters. The stress limit is usually calibrated from a reference design, for example a multiple of the peak relaxed stress of the solid design, so that the limit is attainable.
+The $p$-norm and KS are different functions. The $p$-norm is appropriate for nonnegative stress magnitudes when one formula is sufficient; KS is appropriate when values can be signed or when a tighter bound on the maximum matters. The stress limit is usually calibrated from a reference design, for example a multiple of the peak relaxed stress of the solid design, so that the limit is attainable.
+
+## p-norm stress sensitivity
+
+This section derives the adjoint sensitivity of the weighted p-norm stress objective used by `StressPNormFun`. The compliance and volume sensitivities are derived in [Sensitivities](04-sensitivities.qmd).
+
+For plane stress, the von Mises quadratic form is
+
+$$
+V_{\mathrm{vm}} =
+\begin{pmatrix}
+1 & -\tfrac12 & 0\\
+-\tfrac12 & 1 & 0\\
+0 & 0 & 3
+\end{pmatrix},
+\qquad
+\sigma_{\mathrm{vm}}^2
+= \sigma^\top V_{\mathrm{vm}}\sigma
+= \sigma_{xx}^2 - \sigma_{xx}\sigma_{yy}
+  + \sigma_{yy}^2 + 3\sigma_{xy}^2 .
+$$
+
+The six-component 3D von Mises quadratic form extends the same construction to 3D stress vectors. Let $s_e(u)$ be the element von Mises stress obtained from the element strain $B_eu_e$ (or the element-average strain in the implementation), and let
+
+$$
+S(\rho,u) = \sum_{e\in\mathcal{A}_\sigma}(\rho_e^q s_e(u))^p,
+\qquad
+J_\sigma(\rho,u) = S^{1/p},
+$$
+
+where $p>0$ is the p-norm exponent, $q\ge 0$ is the weight exponent, and
+$\mathcal{A}_\sigma=\{e:\rho_e>\rho_{\mathrm{thr}}\}$ is the active set set by the implementation threshold. OpenLSTO and the shared boundary drivers use $\rho_{\mathrm{thr}}=0.1$.
+
+The explicit derivative with respect to $\rho_e$ at fixed displacement is
+
+$$
+\frac{\partial J_\sigma}{\partial \rho_e}\Big|_u
+= q\,J_\sigma^{1-p}\,\rho_e^{qp-1}\,s_e^p
+\quad (q=1 \text{ gives } J_\sigma^{1-p}\rho_e^{p-1}s_e^p).
+$$
+
+The derivative through the displacement follows from
+
+$$
+\frac{\partial s_e}{\partial \varepsilon}
+= \frac{1}{s_e}C^\top V_{\mathrm{vm}}\sigma
+= \frac{1}{s_e}C^\top V_{\mathrm{vm}}C\varepsilon,
+\qquad
+\frac{\partial s_e}{\partial u_e}
+= \frac{1}{s_e}B_e^\top C^\top V_{\mathrm{vm}}CB_eu_e,
+$$
+
+and the chain rule gives
+
+$$
+\frac{\partial J_\sigma}{\partial u}
+= J_\sigma^{1-p}
+\sum_{e\in\mathcal{A}_\sigma}
+\rho_e^{qp}s_e^{p-2}
+B_e^\top C^\top V_{\mathrm{vm}}CB_eu_e .
+$$
+
+Let the stress adjoint $\lambda_\sigma$ solve
+
+$$
+K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}.
+$$
+
+Then, using $du/d\rho_e=-K^{-1}K_e^0u$ and symmetry of $K$, the total
+sensitivity is
+
+$$
+\boxed{
+\frac{\partial J_\sigma}{\partial \rho_e}
+=
+q\,J_\sigma^{1-p}\rho_e^{qp-1}s_e^p
+-\lambda_{\sigma,e}^\top K_e^0u_e .
+}
+$$
+
+The first term is the explicit stress-weight derivative; the second is the
+adjoint stress/strain term. In pointwise continuum form,
+
+$$
+\frac{\delta J_\sigma}{\delta \rho(x)}
+=
+\begin{cases}
+q\,J_\sigma^{1-p}\rho^{qp-1}s^p
+-\varepsilon(u):C_0:\varepsilon(\lambda_\sigma),
+& \rho>\rho_{\mathrm{thr}},\\
+0, & \rho\le\rho_{\mathrm{thr}}.
+\end{cases}
+$$
+
+The finite-element implementation evaluates these expressions at Gauss points
+and combines them with the stress tensor maps of `StressTensorFun`. The
+level-set boundary drivers use the same two-component sensitivity structure,
+with their boundary sampling convention documented in
+[The Level-Set Method](12-levelset.qmd).
 
 ## In TopOpt.jl
 
-The [local stress tutorial](../tutorials/local_stress.html) builds the element-wise constraints, and the [global stress tutorial](../tutorials/global_stress.html) builds the aggregated form. For trusses, where each member has one stress, the [truss stress tutorial](../tutorials/truss_stress.html) computes the axial stress of every bar and optimizes both compliance-only and stress-constrained designs.
+`StressPNormFun(solver; p, weight_exponent, area_threshold)` implements the
+weighted p-norm objective and its reverse-mode gradient for 2D and 3D
+structural problems. `von_mises_stress_function(solver; stress_exponent)` gives
+element-wise microscopic or relaxed von Mises stresses, and `epsilon_relaxed`
+builds the element-wise $\varepsilon$-relaxed constraint values.
+
+The [local stress tutorial](../tutorials/local_stress.html) builds the
+element-wise constraints, and the [global stress tutorial](../tutorials/global_stress.html)
+builds the aggregated form. For trusses, where each member has one stress, the
+[truss stress tutorial](../tutorials/truss_stress.html) computes the axial stress
+of every bar and optimizes both compliance-only and stress-constrained designs.
 
 ## Further reading
 
-- @DuysinxBendsoe1998 and @DuysinxSigmund1998: local stress constraints and their relaxation.
+- @DuysinxBendsoe1998: local stress constraints and their relaxation.
+- @DuysinxSigmund1998: p-norm aggregation of local stress constraints.
 - @ChengGuo1997: the $\varepsilon$-relaxation of stress constraints.
 - @YangChen1996: stress-based topology optimization with KS aggregation.
 - @StolpeSvanberg2001b: the trajectories of the $\varepsilon$-relaxation as $\varepsilon$ changes.
@@ -57,7 +161,8 @@ The [local stress tutorial](../tutorials/local_stress.html) builds the element-w
 
 ::: {.callout-tip}
 ## Key points
-- Constrain the relaxed stress $\rho^q\sigma$, not the raw stress, to avoid singular optima.
+- The relaxed stress $\rho^q\sigma$ is constrained rather than the raw microscopic stress, avoiding singular optima.
 - Local constraints are strict and numerous; global aggregates are smooth and cheap.
-- Check the final design with the physical stress.
+- Final designs are checked with the physical stress.
+- The p-norm sensitivity is the explicit weight derivative plus an adjoint stress/strain term.
 :::

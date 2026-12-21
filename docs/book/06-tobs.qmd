@@ -4,11 +4,6 @@ title: "Binary Optimization with TOBS"
 
 The methods in the previous chapters produce grey material that is then made crisp by a filter or projection. A different route works directly with binary variables, $x_e \in \{0,1\}$, where each element is either solid or void. This chapter explains the TOBS method of Sivapuram and Picelli (2018), which the NonconvexTOBS.jl package implements as `TOBSAlg`.
 
-::: {.callout-note}
-## After this chapter you can
-Explain the linearized binary subproblem, its target relaxation and caps, and when TOBS applies.
-:::
-
 ## The binary problem
 
 A binary optimization problem has the form
@@ -59,7 +54,7 @@ $$
 
 The fractions $\beta_a$ and $\beta_r$ control how fast material is added and removed. The paper's listing uses $\beta_a = \beta_r = 0.1$, which is also the NonconvexTOBS.jl default.
 
-As an illustration, take the paper's $160 \times 100$ cantilever, which has $N_d = 16{,}000$ elements, and $\beta_r = 0.1$. Each step can remove up to 1,600 elements. Starting from a fully solid design and reaching the volume limit of 0.5 means removing about 8,000 elements, so at least five removal steps are needed. This is a back-of-envelope count, not a measured run.
+As an illustration, take the paper's $160 \times 100$ cantilever, which has $N_d = 16{,}000$ elements, and $\beta_r = 0.1$. Each step can remove up to 1,600 elements. Starting from a fully solid design and reaching the volume limit of 0.5 means removing about 8,000 elements, so at least five removal steps are needed. This is an approximate count, not a measured run.
 
 ## The loop
 
@@ -78,9 +73,9 @@ The paper does not state a stopping rule. The implementation stops when a subpro
 
 ## Strict positivity
 
-The relaxation in Equation (4) is written in terms of the current value $g$: the thresholds $(1\pm\varepsilon)g$ and the targets $-\varepsilon_1 g$ and $\varepsilon_2 g$ are relative to $g$. For that relative scale to be meaningful, $g$ must be positive. If $g$ were zero or negative, the thresholds would not bracket the bound in the intended way. `TOBSAlg` therefore checks the sign of the current constraint value $g$ at run time and rejects $g \le 0$ with an error. This is a separate check from the bound, which is the right-hand side and must be nonzero, as described below.
+The relaxation in Equation (4) is written in terms of the current value $g$: the thresholds $(1-\varepsilon_1)g$ and $(1+\varepsilon_2)g$ and the targets $-\varepsilon_1 g$ and $\varepsilon_2 g$ are relative to $g$. For that relative scale to be meaningful, $g$ must be positive. If $g$ were zero or negative, the thresholds would not bracket the bound in the intended way. `TOBSAlg` therefore checks the sign of the current constraint value $g$ at run time and rejects $g \le 0$ with an error. This is a separate check from the bound, which is the right-hand side and must be nonzero, as described below.
 
-Constraints whose values can be negative are supported by the generalized method `GTOBSAlg`, which uses the magnitude $|g|$ for the relaxation. That is an extension of the paper, not part of the original method.
+Constraints whose values can be negative are supported by the generalized method `GTOBSAlg`. With its target relaxation enabled it uses the magnitude $|g|$ for the relaxation; this is an extension of the paper, not part of the original method.
 
 ## In NonconvexTOBS.jl
 

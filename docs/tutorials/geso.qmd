@@ -112,3 +112,11 @@ display_app(fig)
 
 The result shows a truss-like structure optimized for minimum compliance under
 the 50% volume constraint.
+
+## Design representations and excluded domains
+
+`GESO` accepts an optional `representation` keyword (default
+`DensityRepresentation(problem)`) and treats excluded cells from
+`getdomainmask(problem)` as fixed void outside the volume denominator. The
+[Level-Set as a Design Representation](levelset_representations.html)
+tutorial includes a masked L-beam example.

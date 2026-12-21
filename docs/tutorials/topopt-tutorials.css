@@ -50,8 +50,10 @@ body {
   box-shadow: var(--shadow-sm) !important;
   padding: 0.25rem 1rem !important;
 }
-.navbar .navbar-brand {
+.navbar .navbar-brand,
+.navbar .navbar-brand:visited {
   color: var(--gray-900) !important;
+  background-color: transparent !important;
   font-weight: 700 !important;
   font-size: 1.25rem !important;
   display: flex !important;
@@ -64,8 +66,10 @@ body {
   height: 34px !important;
   width: auto !important;
 }
-.navbar .nav-link {
+.navbar .nav-link,
+.navbar .nav-link:visited {
   color: var(--gray-600) !important;
+  background-color: transparent !important;
   font-weight: 500 !important;
   font-size: 1rem !important;
   padding: 0.4rem 0.75rem !important;
@@ -87,8 +91,10 @@ body {
   border-right: 1px solid var(--gray-200) !important;
   font-size: 0.85rem !important;
 }
-.sidebar .sidebar-item-text {
+.sidebar .sidebar-item-text,
+.sidebar .sidebar-item-text:visited {
   color: var(--gray-600) !important;
+  background-color: transparent !important;
   padding: 0.3rem 0.75rem !important;
   border-radius: 6px !important;
   transition: all 0.15s ease !important;
@@ -252,16 +258,19 @@ body:not(:has(.tutorial-grid)) .margin-sidebar {
 .tutorial-card > p:first-child {
   margin: 0 0 0.5rem !important;
 }
-.tutorial-card a {
+.tutorial-card a,
+.tutorial-card a:visited {
   font-weight: 700 !important;
   color: var(--gray-900) !important;
+  background-color: transparent !important;
   font-size: 1rem !important;
   line-height: 1.4 !important;
   text-decoration: none !important;
   position: static;
   padding-left: 0;
 }
-.tutorial-card:hover a {
+.tutorial-card:hover a,
+.tutorial-card:hover a:visited {
   color: var(--purple-600) !important;
 }
 /* Stretched link: the whole card is clickable */
@@ -356,8 +365,17 @@ h2 {
 }
 
 /* ── Links ── */
-a { color: var(--purple-600) !important; }
-a:hover { color: var(--purple-700) !important; }
+:root { color-scheme: light; }
+a,
+a:link,
+a:visited {
+  color: var(--purple-600) !important;
+  background-color: transparent !important;
+}
+a:hover,
+a:focus {
+  color: var(--purple-700) !important;
+}
 
 /* ── Code blocks ── */
 pre {
@@ -415,9 +433,11 @@ nav[role="doc-toc"] ul {
 nav[role="doc-toc"] li {
   margin: 0 !important;
 }
-nav[role="doc-toc"] a {
+nav[role="doc-toc"] a,
+nav[role="doc-toc"] a:visited {
   display: block !important;
   color: var(--gray-600) !important;
+  background-color: transparent !important;
   font-size: 0.82rem !important;
   font-weight: 400 !important;
   line-height: 1.5 !important;

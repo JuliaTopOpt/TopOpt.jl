@@ -21,6 +21,7 @@ export VolumeFun,
     BlockComplianceFun,
     AbstractFunction,
     von_mises_stress_function,
+    StressPNormFun,
     generate_scenarios,
     hutch_rand!,
     hadamard!,
@@ -51,7 +52,10 @@ export VolumeFun,
     FixedElementProjectorFun,
     get_fixed_element_projector,
     get_free_variables,
-    get_free_variable_count
+    get_free_variable_count,
+    AbstractDesignRepresentation,
+    DensityRepresentation,
+    design_dimension
 
 """
     AbstractFunction{T}
@@ -71,6 +75,7 @@ include("block_compliance.jl")
 
 # stress
 include("stress_tensor.jl")
+include("stress_pnorm.jl")
 
 # ε-relaxation of stress constraints
 include("stress_relaxation.jl")
@@ -98,5 +103,8 @@ include("temperature.jl")
 
 # Fixed element projection for black/white handling
 include("fixed_element.jl")
+
+# Design-variable -> element-density representations
+include("design_representation.jl")
 
 end

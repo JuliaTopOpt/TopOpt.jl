@@ -26,6 +26,7 @@ abstract type AbstractTopOptProblem end
 include("grids.jl")
 include("metadata.jl")
 include("problem_types.jl")
+include("elasticity_problem.jl")
 include("multiload.jl")
 include("elementmatrix.jl")
 include("matrices_and_vectors.jl")
@@ -40,6 +41,8 @@ export PointLoadCantilever,
     HalfMBB,
     LBeam,
     TieBeam,
+    ElasticityProblem,
+    RectilinearGrid,
     InpStiffness,
     StiffnessTopOptProblem,
     HeatTransferTopOptProblem,
@@ -56,6 +59,9 @@ export PointLoadCantilever,
     ElementFEAInfo,
     YoungsModulus,
     PoissonRatio,
+    getplanestress,
+    getrectgrid,
+    getdomainmask,
     assemble,
     assemble_f!,
     buckling,

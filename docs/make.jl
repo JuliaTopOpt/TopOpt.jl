@@ -13,6 +13,7 @@ makedocs(;
     pages=[
         "Home" => "index.md",
         "Tutorials" => "tutorials/index.md",
+        "Theory book" => "book.md",
         "Problem types" => [
             "Continuum" => "reference/TopOptProblems.md",
             "Truss" => "reference/TrussTopOptProblems.md",
@@ -25,6 +26,7 @@ makedocs(;
             "Algorithms" => "reference/Algorithms.md",
             "Utilities" => "reference/Utilities.md",
             "Level-set (OpenLSTO)" => "reference/OpenLSTO.md",
+            "Level-set (standard optimization)" => "reference/LevelSet.md",
         ],
         "Bibliography" => "bibliography.md",
     ],

@@ -2,20 +2,15 @@
 title: "Optimizers"
 ---
 
-With a model of the design, the physics and the sensitivities in hand, an optimizer chooses the next design. This chapter groups the optimizers in TopOpt.jl into three families and says what each one assumes.
-
-::: {.callout-note}
-## After this chapter you can
-Compare gradient-based and evolutionary optimizers, and choose one for a given problem.
-:::
+Given a design representation, physics model, and sensitivities, an optimizer chooses the next design. This chapter groups gradient-based, evolutionary, and sequential binary optimizers available in TopOpt.jl and its Nonconvex companion packages and states the assumptions of each family.
 
 ## Three families
 
 | Family | Examples | Design | Idea |
 |---|---|---|---|
-| Gradient-based | MMA (`MMA87`), IPOPT | continuous $\rho\in[0,1]$ | Move $\rho$ along the sensitivities, while respecting a local model of the constraints. |
-| Evolutionary | BESO, GESO | binary or near-binary | Remove elements with low sensitivity and add elements with high sensitivity, keeping the material budget. |
-| Sequential binary | TOBS (`TOBSAlg`) | binary 0/1 | Linearize the problem and solve a binary linear program at each step. Chapter 9 covers it. |
+| Gradient-based | MMA (`MMA87`), `IpoptAlg` from NonconvexIpopt | continuous $\rho\in[0,1]$ | Move $\rho$ along the sensitivities, while respecting a local model of the constraints. |
+| Evolutionary | BESO, GESO | binary 0/1 | Remove elements with low sensitivity and add elements with high sensitivity, keeping the material budget. |
+| Sequential binary | TOBS (`TOBSAlg` from NonconvexTOBS) | binary 0/1 | Linearize the problem and solve a binary linear program at each step. Chapter 9 covers it. |
 
 ## Gradient-based methods
 
@@ -33,9 +28,9 @@ The third family, TOBS, is the subject of Chapter 9. It is distinct because each
 
 ## Choosing an optimizer
 
-- Use gradient-based methods for the largest problems and for many constraints, with filters and projections for crisp designs.
-- Use BESO or GESO when a binary result is required and the constraint is a simple volume.
-- Use TOBS when you want binary designs with explicit constraint handling and a mixed-integer subproblem at each step.
+- Gradient-based methods suit the largest problems and many constraints, with filters and projections for crisp designs.
+- BESO and GESO suit binary results with a simple volume constraint.
+- TOBS suits binary designs with explicit constraint handling and a mixed-integer subproblem at each step.
 
 ## Further reading
 

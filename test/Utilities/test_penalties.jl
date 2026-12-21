@@ -2,6 +2,7 @@ using TopOpt, Test, LinearAlgebra, Zygote, ForwardDiff
 using TopOpt:
     PowerPenaltyFun,
     RationalPenaltyFun,
+    LinearPenaltyFun,
     SinhPenaltyFun,
     HeavisideProjectionFun,
     SigmoidProjectionFun,
@@ -10,7 +11,30 @@ using TopOpt:
     setpenalty!,
     getpenalty,
     getprevpenalty
+using TopOpt.Utilities: get_ρ_dρ, _penalty_value_and_derivative
 using TopOpt.FEA: HeatTransfer
+
+@testset "LinearPenaltyFun" begin
+    lp = LinearPenaltyFun()
+    @test lp isa LinearPenaltyFun{Float64}
+    @test LinearPenaltyFun(Float32) isa LinearPenaltyFun{Float32}
+    @test lp(0.5) == 0.5
+    @test ForwardDiff.derivative(lp, 0.5) == 1.0
+    @test Zygote.gradient(x -> lp(x), 0.3)[1] == 1.0
+
+    x = PseudoDensities([0.1, 0.5, 0.9])
+    px = lp(x)
+    @test px isa PseudoDensities
+    @test px.x ≈ x.x
+    @test get_ρ_dρ(0.5, lp, 0.0) == (0.5, 1.0)
+    @test _penalty_value_and_derivative(lp, 0.5) == (0.5, 1.0)
+
+    lp_copy = copy(lp)
+    @test lp_copy isa LinearPenaltyFun{Float64}
+    @test lp_copy == lp
+    @test_throws ArgumentError setpenalty!(lp, 2.0)
+    @test_throws ArgumentError setpenalty!(lp, "bad")
+end
 
 @testset "PowerPenaltyFun" begin
     # Test construction

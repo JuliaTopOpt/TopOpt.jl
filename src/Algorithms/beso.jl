@@ -18,6 +18,7 @@ struct BESO{
     To2<:MVector{<:Any,T},
     Tr<:BESOResult{T},
     Tp<:AbstractPenalty{T},
+    Trep,
 } <: TopOptAlgorithm
     comp::Tc
     vol::Tv1
@@ -32,6 +33,7 @@ struct BESO{
     tol::T
     sens_tol::T
     result::Tr
+    representation::Trep
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::BESO)
     return println(io, "TopOpt BESO algorithm")
@@ -48,6 +50,7 @@ function BESO(
     er=0.02,
     sens_tol=tol / 100,
     k=10,
+    representation=nothing,
 )
     comp.solver === vol.solver || throw(
         ArgumentError(
@@ -64,6 +67,13 @@ function BESO(
     setpenalty!(penalty, p)
     solver = comp.solver
     nel = Ferrite.getncells(solver.problem.ch.dh.grid)
+    rep =
+        representation === nothing ? DensityRepresentation(solver.problem) : representation
+    design_dimension(rep) == nel || throw(
+        ArgumentError(
+            "BESO operates on element-density design variables; representation has dimension $(design_dimension(rep)); expected $nel.",
+        ),
+    )
     topology = zeros(T, nel)
     result = BESOResult(topology, T(NaN), T(NaN), false, 0)
     # BESO now works with full design variables
@@ -80,6 +90,7 @@ function BESO(
         typeof(obj_trace),
         typeof(result),
         typeof(penalty),
+        typeof(rep),
     }(
         comp,
         vol,
@@ -94,6 +105,7 @@ function BESO(
         T(tol),
         T(sens_tol),
         result,
+        rep,
     )
 end
 
@@ -122,7 +134,8 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         ),
     )
 
-    # Validate black and white vectors
+    # Validate black and white vectors, and include domain-mask cells as fixed
+    # void so representations with excluded cells stay untouched.
     if !isempty(black)
         length(black) == nel ||
             throw(DimensionMismatch("black must have length $nel (got $(length(black)))"))
@@ -131,6 +144,7 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         length(white) == nel ||
             throw(DimensionMismatch("white must have length $nel (got $(length(white)))"))
     end
+    white = _effective_white(solver.problem, white, black, nel)
     free_indices = Int[]
     sizehint!(free_indices, nel)
     for i in 1:nel
@@ -169,7 +183,9 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
         for j in max(2, k - iter + 2):k
             obj_trace[j - 1] = obj_trace[j]
         end
-        obj_trace[k] = _filtered_compliance_sensitivity!(sens, b.comp, b.filter, vars)
+        obj_trace[k] = _filtered_compliance_sensitivity!(
+            sens, b.comp, b.filter, vars, b.representation
+        )
         rmul!(sens, -1)
         if iter > 1
             @. sens = (sens + old_sens) / 2
@@ -197,7 +213,7 @@ function (b::BESO)(x0=copy(b.comp.solver.vars); black=BitVector(), white=BitVect
 
     # Evaluate the returned topology: `obj_trace[k]` belongs to the design
     # from before the last update.
-    objval = b.comp(b.filter(PseudoDensities(topology)))
+    objval = _evaluate_representation(b.comp, b.filter, b.representation, topology)
     converged = change <= tol
     fevals = iter + 1
     @pack! b.result = change, objval, converged, fevals

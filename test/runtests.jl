@@ -33,6 +33,8 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("topopt_problems/test_io.jl")
         include("topopt_problems/test_grids.jl")
         include("topopt_problems/test_assembly.jl")
+        include("topopt_problems/test_elasticity_problem.jl")
+        include("topopt_problems/test_plane_stress.jl")
         include("topopt_problems/test_show.jl")
         include("topopt_problems/element_stiffness_matrix.jl")
         include("topopt_problems/test_elementmatrix.jl")
@@ -64,6 +66,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("Functions/test_mean_compliance_branches.jl")
         include("Functions/test_stress_tensor_rrule.jl")
         include("Functions/test_stress_relaxation.jl")
+        include("Functions/test_stress_pnorm.jl")
         include("Functions/test_truss_stress_rrule.jl")
         include("Functions/test_correctness_regressions.jl")
         include("Functions/test_pullback_state.jl")
@@ -110,6 +113,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_2")
         include("Algorithms/test_beso.jl")
         include("Algorithms/test_geso.jl")
         include("Algorithms/test_algorithms_audit.jl")
+        include("Algorithms/test_representation_algorithms.jl")
     end
     @safetestset "Integration" begin
         include("integration/test_end_to_end.jl")
@@ -155,6 +159,24 @@ if ACTUAL_GROUP in ("All", "OpenLSTO_Tests")
     end
     @safetestset "OpenLSTO features" begin
         include("OpenLSTO/test_features.jl")
+    end
+    @safetestset "LevelSet standard formulations" begin
+        include("LevelSet/test_levelset_tracks.jl")
+    end
+    @safetestset "LevelSet API and 2D/3D coverage" begin
+        include("LevelSet/test_levelset_api.jl")
+    end
+    @safetestset "LevelSet shared-FEA drivers" begin
+        include("LevelSet/test_shared_drivers.jl")
+    end
+    @safetestset "LevelSet sensitivity and stress variants" begin
+        include("LevelSet/test_levelset_variants.jl")
+    end
+    @safetestset "LevelSet ParaLeSTO reference" begin
+        include("LevelSet/test_paralesto_reference.jl")
+    end
+    @safetestset "LevelSet OpenLSTO parity" begin
+        include("LevelSet/test_openlsto_parity.jl")
     end
 end
 

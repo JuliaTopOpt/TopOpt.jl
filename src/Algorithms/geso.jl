@@ -19,6 +19,7 @@ struct GESO{
     Tvols<:AbstractVector{T},
     Tord<:AbstractVector{Int},
     Tpen<:AbstractPenalty{T},
+    Trep,
 } <: TopOptAlgorithm
     comp::Tc
     vol::Tv
@@ -44,6 +45,7 @@ struct GESO{
     tol::T
     sens_tol::T
     result::GESOResult{T,Vector{T}}
+    representation::Trep
 end
 function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::GESO)
     return println(io, "TopOpt GESO algorithm")
@@ -65,6 +67,7 @@ function GESO(
     sens_tol=tol / 100,
     string_length=4,
     k=10,
+    representation=nothing,
 )
     comp.solver === vol.solver || throw(
         ArgumentError(
@@ -87,6 +90,13 @@ function GESO(
     )
     # GESO now works with full design variables
     nvars = nel
+    rep =
+        representation === nothing ? DensityRepresentation(solver.problem) : representation
+    design_dimension(rep) == nel || throw(
+        ArgumentError(
+            "GESO operates on element-density design variables; representation has dimension $(design_dimension(rep)); expected $nel.",
+        ),
+    )
     vars = zeros(T, nvars)
 
     topology = zeros(T, nel)
@@ -109,6 +119,7 @@ function GESO(
         typeof(var_volumes),
         typeof(order),
         typeof(penalty),
+        typeof(rep),
     }(
         comp,
         vol,
@@ -134,6 +145,7 @@ function GESO(
         T(tol),
         T(sens_tol),
         result,
+        rep,
     )
 end
 
@@ -396,6 +408,7 @@ function (b::GESO)(
         length(white) == nel ||
             throw(DimensionMismatch("white must have length $nel (got $(length(white)))"))
     end
+    white = _effective_white(solver.problem, white, black, nel)
     fixed_mask = falses(nel)
     for i in 1:nel
         isb = !isempty(black) && black[i]
@@ -452,7 +465,9 @@ function (b::GESO)(
         for j in max(2, k - iter + 2):k
             obj_trace[j - 1] = obj_trace[j]
         end
-        obj_trace[k] = _filtered_compliance_sensitivity!(sens, b.comp, b.filter, vars)
+        obj_trace[k] = _filtered_compliance_sensitivity!(
+            sens, b.comp, b.filter, vars, b.representation
+        )
         rmul!(sens, -1)
         if iter > 1
             @. sens = (sens + old_sens) / 2
@@ -505,7 +520,7 @@ function (b::GESO)(
 
     # Evaluate the returned topology: `obj_trace[k]` belongs to the design
     # from before the last update.
-    objval = b.comp(b.filter(PseudoDensities(topology)))
+    objval = _evaluate_representation(b.comp, b.filter, b.representation, topology)
     b.result.objval = objval
     b.result.change = change
     b.result.converged = change <= tol

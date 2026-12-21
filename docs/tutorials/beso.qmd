@@ -138,3 +138,11 @@ display_app(fig)
 The visualization shows the final material distribution — a truss-like structure
 that efficiently transfers the load from the center to the supports while using
 only 50% of the available material volume.
+
+## Design representations and excluded domains
+
+`BESO` accepts an optional `representation` keyword (default
+`DensityRepresentation(problem)`) and respects excluded cells from
+`getdomainmask(problem)`, treating them as fixed void and excluding them from
+the volume fraction. The [Level-Set as a Design Representation](levelset_representations.html)
+tutorial provides a masked L-beam example with both BESO and GESO.

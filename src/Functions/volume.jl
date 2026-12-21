@@ -57,7 +57,12 @@ end
 
 function VolumeFun(solver::AbstractFEASolver; fraction=true)
     T = eltype(solver.vars)
-    cellvolumes = solver.elementinfo.cellvolumes
+    domain_mask = TopOptProblems.getdomainmask(solver.problem)
+    cellvolumes = if domain_mask === nothing
+        solver.elementinfo.cellvolumes
+    else
+        solver.elementinfo.cellvolumes .* domain_mask
+    end
     grad = copy(cellvolumes)
     total_volume = sum(cellvolumes)
     if fraction

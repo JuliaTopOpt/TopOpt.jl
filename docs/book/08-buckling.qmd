@@ -2,34 +2,29 @@
 title: "Buckling Constraints"
 ---
 
-A slender member under compression can fail by buckling long before its material yields. Stiffness alone does not guard against this, so buckling constraints ask that the structure remain stable under the applied load.
-
-::: {.callout-note}
-## After this chapter you can
-Write the stability condition $K + cK_\sigma \succeq 0$, explain why it is a semidefinite constraint, and interpret the load factor $c$.
-:::
+A slender member under compression can fail by buckling long before its material yields. Stiffness alone does not guard against this, so buckling constraints require the structure to remain stable under the applied load.
 
 ## The stability condition
 
-Buckling is a loss of stiffness under compression. A linear buckling analysis adds a **geometric stiffness** $K_\sigma$, which depends on the axial forces in the structure and therefore on the displacement field. For a load scaled by a factor $c$, the structure is stable while the combined stiffness stays positive semidefinite,
+Buckling is a loss of stiffness under compression. A linear buckling analysis adds a **geometric stiffness** $K_\sigma$, which depends on the internal forces or stresses in the structure (for a truss bar, the axial force) and therefore on the displacement field. For a load scaled by a factor $c$, the structure is stable while the combined stiffness stays positive semidefinite,
 
 $$
 K(\rho) + c\,K_\sigma\bigl(u(\rho), \rho\bigr) \succeq 0 .
 $$
 
-Here $c$ is a load factor: $c = 1$ asks for stability under the applied load, and $c > 1$ asks for a margin. Compression makes $K_\sigma$ negative, so the matrix loses positive definiteness as $c$ grows. The critical load factor $\lambda_{\rm cr}$ is the smallest positive $c$ at which $K + cK_\sigma$ becomes singular. The geometric stiffness of a truss bar is the standard axial-force term, and the semidefinite form of the stability condition was used for truss design by @Kocvara2002.
+$c$ is a load factor: $c = 1$ requires stability under the applied load, and $c > 1$ requires a margin. Compression makes $K_\sigma$ negative, so the matrix loses positive definiteness as $c$ grows. The critical load factor $\lambda_{\rm cr}$ is the smallest positive $c$ at which $K + cK_\sigma$ becomes singular. The geometric stiffness of a truss bar is the standard axial-force term, and the semidefinite form of the stability condition was used for truss design by @Kocvara2002.
 
-## Why it is a semidefinite constraint
+## The semidefinite stability constraint
 
-The condition is a matrix inequality, not a set of scalar inequalities. The constraint is satisfied when every eigenvalue of $K + cK_\sigma$ is non-negative. Its gradient is not a simple vector, so the constraint is handled by a dedicated method: the semidefinite barrier (`SDPBarrierAlg` from the NonconvexSemidefinite.jl package), which turns the matrix inequality into a log-barrier term. It takes a user-chosen subsolver; the tutorials use IPOPT.
+The condition is a matrix inequality, not a set of scalar inequalities. The constraint is satisfied when every eigenvalue of $K + cK_\sigma$ is non-negative. Its gradient is not a simple vector, so the constraint is handled by a dedicated method: the semidefinite barrier (`SDPBarrierAlg` from the NonconvexSemidefinite.jl package), which turns the matrix inequality into a log-barrier term. It takes a selectable subsolver; the tutorials use IPOPT.
 
 ## The buckling sensitivity
 
-The eigenvalue that limits stability is differentiated with respect to the design, which requires the derivative of $K_\sigma$ with respect to both $\rho$ and $u$. The truss example in the tutorial computes these derivatives through the element geometric stiffness, so you do not write them by hand.
+The semidefinite barrier differentiates the log-determinant barrier of $K+cK_\sigma$, equivalently a weighted sum over all eigenvalues. This requires derivatives of $K_\sigma$ with respect to both $\rho$ and $u$; `TrussElementKσFun`, `ContinuumElementKσFun`, and their reverse-mode rules provide these element derivatives.
 
 ## A worked comparison
 
-The [buckling tutorial](../tutorials/buckling.html) optimizes a truss for compliance, then adds the buckling constraint with $c = 1$, and compares the two designs. The paper uses $c = 5$, a larger margin, because at $c = 1$ the compliance-only and buckling-constrained designs can look almost identical. Members that the compliance-only design removes can be needed for stability, so the two topologies can differ. Compare the designs and the eigenvalues of $K + cK_\sigma$ to see the effect.
+The [buckling tutorial](../tutorials/buckling.html) optimizes a truss for compliance, then adds the buckling constraint with $c = 1$, and compares the two designs. Kočvara (2002) [@Kocvara2002] uses $c = 5$, a larger margin, because at $c = 1$ the compliance-only and buckling-constrained designs can look almost identical. Members that the compliance-only design removes can be needed for stability, so the two topologies can differ. Comparing the designs and the eigenvalues of $K + cK_\sigma$ shows the effect.
 
 ## Further reading
 

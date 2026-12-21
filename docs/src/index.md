@@ -53,9 +53,12 @@ algorithms drive the optimization. Every feature links to its reference page.
 
 ### Optimization domains
 
-- **Continuum structural** (2D/3D linear elasticity): `PointLoadCantilever`,
-  `HalfMBB`, `LBeam`, `TieBeam`, and arbitrary meshes imported from
-  Abaqus/FreeCAD `.inp` files via `InpStiffness`
+- **Continuum structural** (2D/3D linear elasticity): canonical
+  `ElasticityProblem` construction with arbitrary supports/loads and optional
+  domain masks, plane stress or plane strain constitutive laws, plus the
+  `PointLoadCantilever`, `HalfMBB`, `LBeam` (conforming `LGrid` or
+  full-rectangle masked domain), `TieBeam` presets and arbitrary meshes
+  imported from Abaqus/FreeCAD `.inp` files via `InpStiffness`
   ([`TopOptProblems`](reference/TopOptProblems.md))
 - **Structural truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`,
   with stress and buckling constraints
@@ -72,11 +75,16 @@ algorithms drive the optimization. Every feature links to its reference page.
 ### Optimization methods
 
 - **Density-based**: SIMP and RAMP, with continuation
-- **BESO** and **GESO** evolutionary algorithms ([`Algorithms`](reference/Algorithms.md))
+- **BESO** and **GESO** evolutionary algorithms, including optional
+  element-density design representations and excluded-domain masks
+  ([`Algorithms`](reference/Algorithms.md))
 - **TOBS**: binary topology optimization via sequential integer programming
-- **Level-set**: 2D and 3D level-set topology optimization, with hole
-  nucleation, stress minimization, and marching-cubes boundary discretization
-  ([`OpenLSTO`](reference/OpenLSTO.md))
+- **Level-set**: `SignedDistanceDensityMap` as a differentiable design
+  representation on shared problems, plus the faithful OpenLSTO translation
+  and shared-FEA reference drivers with hole nucleation, stress minimization,
+  and marching-cubes geometry
+  ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md),
+  <a href="book/12-levelset.html">theory book, Chapter 10</a>)
 - Gradient-based optimization through
   [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl): MMA, Ipopt,
   NLopt, augmented Lagrangian, nonlinear SDP (buckling), and Juniper
@@ -90,18 +98,21 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 - **Objectives**: `ComplianceFun`, `ThermalComplianceFun`, `VolumeFun`,
   `MeanComplianceFun`, `BlockComplianceFun`
 - **Responses**: `DisplacementFun`, `TemperatureFun`, `StressTensorFun`,
-  `von_mises_stress_function`, `epsilon_relaxed`, `TrussStressFun`
+  `von_mises_stress_function`, `StressPNormFun`, `epsilon_relaxed`,
+  `TrussStressFun`
 - **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`,
   `ContinuumElementKσFun`
-- **Parametrization**: `NeuralNetworkFun`, `MaterialInterpolationFun`,
-  `MultiMaterialVariablesFun`, `FixedElementProjectorFun`
+- **Parametrization**: `AbstractDesignRepresentation`,
+  `DensityRepresentation`, `SignedDistanceDensityMap`, `NeuralNetworkFun`,
+  `MaterialInterpolationFun`, `MultiMaterialVariablesFun`,
+  `FixedElementProjectorFun`
 
 ### Filters and penalties
 
 - `DensityFilterFun`, `SensFilterFun`, `ProjectedDensityFilterFun`
   ([`CheqFilters`](reference/CheqFilters.md))
-- Power, rational and hyperbolic-sine penalties, and Heaviside/sigmoid
-  projections ([`Utilities`](reference/Utilities.md))
+- Power, rational, hyperbolic-sine, and linear penalties, and
+  Heaviside/sigmoid projections ([`Utilities`](reference/Utilities.md))
 
 ### Linear system solvers
 
@@ -169,11 +180,11 @@ Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
 ## Where to go next
 
 ```@raw html
-<p>For the theory behind the methods, read the <a href="book/index.html">theory book</a>, which links each concept to the tutorials.</p>
+<p>For the theory behind the methods, read the <a href="book/index.html">theory book</a>, which links each concept to the tutorials. In particular, <a href="book/12-levelset.html">Chapter 10</a> explains how the Hamilton–Jacobi level-set boundary method relates to the differentiable design representation.</p>
 ```
 
 The [Tutorials](tutorials/index.md) walk through complete, commented examples
 — compliance and volume minimization, stress-constrained and
 buckling-constrained optimization, heat sinks, multi-material
-parametrization, trusses, and level-set optimization. The
-sidebar lists the full API reference, grouped by module.
+parametrization, trusses, and level-set optimization. The sidebar lists the
+full API reference, grouped by module.

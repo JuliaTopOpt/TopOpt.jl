@@ -6,13 +6,14 @@ for each element from the nodal displacements using the base Young's modulus.
 Call as `σ = σf(u)` where `u` is the displacement vector (e.g. from
 `DisplacementFun`). Returns a vector of symmetric matrices, one per element.
 
-For 2D problems the stress is computed with the plane-strain constitutive
-law (σzz = λ·(εxx + εyy) ≠ 0), consistent with the stiffness matrix assembly.
-The returned tensor is 3×3 for 2D and 3D problems. The per-cell stress maps are
-linear in the element nodal displacements and are precomputed from the mesh
-geometry and constitutive constants in the constructor; evaluation is
-`S_e * u_e`. See [Bathe1996](@cite) §4.2 for the plane-strain formulation and
-[DuysinxBendsoe1998](@cite) for stress-constrained topology optimization.
+For 2D problems the constitutive law follows `getplanestress(problem)`: plane
+strain gives `σzz = λ·(εxx + εyy) ≠ 0`, while plane stress gives `σzz = 0`,
+both consistent with the stiffness matrix assembly. The returned tensor is
+3×3 for 2D and 3D problems. The per-cell stress maps are linear in the element
+nodal displacements and are precomputed from the mesh geometry and constitutive
+constants in the constructor; evaluation is `S_e * u_e`. See
+[Bathe1996](@cite) §4.2 and [DuysinxBendsoe1998](@cite) for stress-constrained
+topology optimization.
 """
 struct StressTensorFun{T,Tp,Ts,Tc1,Tcc,Tc2,Tm} <: AbstractFunction{T}
     problem::Tp
@@ -22,13 +23,14 @@ struct StressTensorFun{T,Tp,Ts,Tc1,Tcc,Tc2,Tm} <: AbstractFunction{T}
     cellcache::Tcc
     cells::Tc2
     stress_maps::Tm
+    planestress::Bool
     λ::T
     two_mu::T
     _::T
 end
 
 function _element_stress_map!(
-    S::AbstractMatrix{T}, cellvalues, λ::T, two_mu::T, dim::Int
+    S::AbstractMatrix{T}, cellvalues, λ::T, two_mu::T, dim::Int, planestress::Bool=false
 ) where {T}
     nbasefuncs = getnbasefunctions(cellvalues)
     nquad = getnquadpoints(cellvalues)
@@ -49,7 +51,13 @@ function _element_stress_map!(
                 localdof = dim * (a - 1) + c
                 tr = ∇ϕ[c]
                 for j in 1:3, i in 1:3
-                    σij = i == j ? λ * tr : zero(T)
+                    σij = if planestress && i == 3 && j == 3
+                        zero(T)
+                    elseif i == j
+                        λ * tr
+                    else
+                        zero(T)
+                    end
                     if i <= dim && j <= dim
                         εij = (i == c ? ∇ϕ[j] : zero(T)) + (j == c ? ∇ϕ[i] : zero(T))
                         σij += two_mu * (εij / 2)
@@ -97,14 +105,15 @@ function StressTensorFun(solver)
     cells = [getcells(dh.grid, i) for i in 1:ncells]
     E = TopOptProblems.getE(problem)
     ν = TopOptProblems.getν(problem)
-    λ = convert(T, E * ν / ((1 + ν) * (1 - 2 * ν)))
+    planestress = TopOptProblems.getplanestress(problem)
+    λ = convert(T, planestress ? E * ν / (1 - ν^2) : E * ν / ((1 + ν) * (1 - 2 * ν)))
     two_mu = convert(T, E / (1 + ν))
     stress_maps = Vector{Matrix{T}}(undef, ncells)
     for cellidx in 1:ncells
         Ferrite.reinit!(cellcache, cellidx)
         reinit!(cellvalues, cellcache)
         S = zeros(T, 9, n)
-        _element_stress_map!(S, cellvalues, λ, two_mu, dim)
+        _element_stress_map!(S, cellvalues, λ, two_mu, dim, planestress)
         stress_maps[cellidx] = S
     end
     return StressTensorFun(
@@ -115,6 +124,7 @@ function StressTensorFun(solver)
         cellcache,
         cells,
         stress_maps,
+        planestress,
         λ,
         two_mu,
         zero(T),
@@ -358,15 +368,22 @@ struct ElementStressTensorKernelFun{T,Tc} <: AbstractFunction{T}
     a::Int
     cellvalues::Tc
     dim::Int
+    planestress::Bool
 end
-function ElementStressTensorKernelFun(E, ν, q_point, a, cellvalues, dim)
+function ElementStressTensorKernelFun(
+    E, ν, q_point, a, cellvalues, dim, planestress::Bool=false
+)
     T = promote_type(typeof(float(E)), typeof(float(ν)))
     Et = convert(T, E)
     νt = convert(T, ν)
-    λ = Et * νt / ((one(T) + νt) * (one(T) - 2 * νt))
+    λ = if planestress
+        Et * νt / (one(T) - νt^2)
+    else
+        Et * νt / ((one(T) + νt) * (one(T) - 2 * νt))
+    end
     two_mu = Et / (one(T) + νt)
     return ElementStressTensorKernelFun{T,typeof(cellvalues)}(
-        Et, νt, λ, two_mu, q_point, a, cellvalues, dim
+        Et, νt, λ, two_mu, q_point, a, cellvalues, dim, planestress
     )
 end
 
@@ -391,7 +408,7 @@ function (f::ElementStressTensorKernelFun)(u::DisplacementResult)
         εij = (u_vec[i] * ∇ϕ[j] + ∇ϕ[i] * u_vec[j]) / 2
         σ[i, j] = (i == j ? convert(T, λ) * tr : zero(T)) + convert(T, two_mu) * εij
     end
-    dim == 2 && (σ[3, 3] = convert(T, λ) * tr)
+    dim == 2 && !f.planestress && (σ[3, 3] = convert(T, λ) * tr)
     return σ
 end
 
@@ -409,7 +426,11 @@ function ChainRulesCore.rrule(f::ElementStressTensorKernelFun, u::DisplacementRe
         )
         dim = f.dim
         T = promote_type(eltype(Δ), eltype(u.u), typeof(f.λ), typeof(f.two_mu))
-        trΔ = Δ[1, 1] + Δ[2, 2] + Δ[3, 3]
+        trΔ = if dim == 2 && !f.planestress
+            Δ[1, 1] + Δ[2, 2] + Δ[3, 3]
+        else
+            sum(Δ[i, i] for i in 1:dim)
+        end
         Δu = zeros(T, dim)
         for k in 1:dim
             s = zero(T)
@@ -430,6 +451,7 @@ function tensor_kernel(f::StressTensorFun, quad, basef)
         basef,
         f.cellvalues,
         TopOptProblems.getdim(f.problem),
+        TopOptProblems.getplanestress(f.problem),
     )
 end
 function tensor_kernel(f::ElementStressTensorFun, quad, basef)
@@ -440,19 +462,17 @@ end
     von_mises(σ::AbstractMatrix)
 
 Compute the von Mises equivalent stress from a 3×3 symmetric stress tensor.
-For 2D problems, the stress tensor from `StressTensorFun` / `ElementStressTensorKernel`
-includes the plane-strain out-of-plane component `σzz = λ·(εxx + εyy)`, so
-the full 3D von Mises formula is used:
+The full 3D formula is used:
 
 ```
 σ_vm = sqrt(½[(σxx-σyy)² + (σyy-σzz)² + (σzz-σxx)²] + 3(σxy² + σyz² + σzx²))
 ```
 
-This is consistent with the plane-strain constitutive law used in the
-stiffness matrix assembly. Using the plane-stress von Mises formula (which
-assumes `σzz = 0`) with a plane-strain stress tensor would overestimate the
-von Mises stress by up to ~33% for typical Poisson's ratios. See
-[Bathe1996](@cite) §4.2 and [DuysinxBendsoe1998](@cite).
+For plane-strain 2D problems the stress tensor includes
+`σzz = λ·(εxx + εyy)`, so the out-of-plane term contributes. For plane-stress
+2D problems `σzz = 0`, and the same formula reduces to the plane-stress von
+Mises expression. See [Bathe1996](@cite) §4.2 and
+[DuysinxBendsoe1998](@cite).
 """
 function von_mises(σ::AbstractMatrix)
     if size(σ) == (3, 3)
@@ -461,7 +481,7 @@ function von_mises(σ::AbstractMatrix)
     else
         throw(
             ArgumentError(
-                "Unsupported stress tensor size $(size(σ)). Expected 3×3 (plane strain 2D or full 3D).",
+                "Unsupported stress tensor size $(size(σ)). Expected 3×3 (2D plane stress/plane strain or full 3D).",
             ),
         )
     end
