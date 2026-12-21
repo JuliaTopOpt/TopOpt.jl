@@ -2,16 +2,78 @@
 title: "Sensitivities"
 ---
 
-Gradient-based optimizers need the derivative of the objective with respect to every design variable. For a mesh with $n$ elements, a naive finite difference costs $n$ finite element solves per iteration, which is unaffordable. This chapter shows that compliance sensitivities cost one solve, because of the *adjoint* idea.
+Gradient-based optimizers need the derivative of the objective with respect to every design variable. For a mesh with $n$ elements, a naive finite difference costs $n$ finite element solves per iteration, which is unaffordable. This chapter derives the finite-element compliance and volume sensitivities and shows why one linear solve gives the gradient for all elements through the *adjoint* method. The stress sensitivity is derived in [Stress Constraints](07-stress.qmd); the level-set-specific sensitivity maps are derived in [The Level-Set Method](12-levelset.qmd).
 
-::: {.callout-note}
-## After this chapter you can
-Derive the compliance sensitivity, apply the chain rule through a filter, and explain why, for compliance, the adjoint vector is the displacement itself, so the gradient needs no extra solve.
-:::
+## Finite-element model
+
+The weak form of linear elasticity is: find $u \in \mathcal{V}_0$ such that
+
+$$
+a_\rho(u,v) = l(v) \quad \forall v \in \mathcal{V}_0,
+$$
+
+where
+
+$$
+a_\rho(u,v) = \int_D \rho(x)\,\varepsilon(v) : C_0 : \varepsilon(u)\,dx,
+\qquad
+l(v) = \int_D b\cdot v\,dx + \int_{\partial_N D} t\cdot v\,ds ,
+$$
+
+and $\varepsilon(u)=\tfrac12(\nabla u+\nabla u^\top)$, $\sigma=C_0:\varepsilon(u)$.
+For 2D plane stress, the Voigt constitutive matrix is
+
+$$
+C_{\mathrm{ps}} =
+\frac{E}{1-\nu^2}
+\begin{pmatrix}
+1 & \nu & 0\\
+\nu & 1 & 0\\
+0 & 0 & \frac{1-\nu}{2}
+\end{pmatrix}.
+$$
+
+For plane strain, $\lambda=E\nu/((1+\nu)(1-2\nu))$ and $\mu=E/(2(1+\nu))$
+give the normal-block entries $\lambda+2\mu$ and $\mu$ for shear; the 3D
+isotropic tensor uses the same Lamé constants with six strain and stress
+components.
+
+On element $e$, the strain-displacement matrix $B_e$ satisfies
+$\varepsilon(u_h)=B_eu_e$, and the solid element stiffness is
+
+$$
+K_e^0 = \int_{D_e} B_e(x)^\top C_0 B_e(x)\,dx .
+$$
+
+The interpolated stiffness factor is
+
+$$
+g(\rho) = x_{\min} + (1-x_{\min})\rho^p ,
+$$
+
+so the global stiffness matrix is
+
+$$
+K(\rho) = \sum_e g(\rho_e)\,K_e^0 ,
+$$
+
+where $K_e^0$ is the full-solid element stiffness (it already contains $E_0$).
+The discrete equilibrium is $K(\rho)u=f$. In TopOpt.jl this corresponds to
+`PowerPenaltyFun(p)` with the default `xmin=0.001`; a solver built without a
+penalty argument uses `PowerPenaltyFun(1)`, the linear interpolation. The
+interpolation ordering is controlled by `PENALTY_BEFORE_INTERPOLATION`, whose
+default applies the penalty before the $x_{\min}$ interpolation as written
+above.
+
+For design-independent external loads, $f$ is fixed. Penalized body forces,
+when present, also depend on $\rho_e$; that case adds the load-dependence term
+described below.
 
 ## The derivative of compliance
 
-Start from the compliance $c = f^{\mathsf T}u$ with $K(\rho)u = f$. Differentiate both sides with respect to a density $\rho_e$. Since $f$ does not depend on the design,
+Start from the compliance $c = f^{\mathsf T}u$ with $K(\rho)u = f$. For a
+design-independent load vector $f$, differentiate both sides with respect to a
+density $\rho_e$:
 
 $$
 \begin{aligned}
@@ -20,49 +82,250 @@ K\,\frac{\partial u}{\partial \rho_e} &= -\,\frac{\partial K}{\partial \rho_e}\,
 \end{aligned}
 $$
 
-The second line is the derivative of the equilibrium. Introduce the adjoint vector $\lambda$ solving $K\lambda = f$. Because $K$ is symmetric and $f = Ku$, $\lambda = u$. Then
+The second line is the derivative of the equilibrium. Introduce the adjoint
+vector $\lambda$ solving $K\lambda = f$. Because $K$ is symmetric and $f = Ku$,
+$\lambda = u$. Then
 
 $$
 f^{\mathsf T}\frac{\partial u}{\partial \rho_e}
   = \lambda^{\mathsf T}K\,\frac{\partial u}{\partial \rho_e}
   = -\,\lambda^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u
-  = -\,u^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u ,
+  = -\,u^{\mathsf T}\frac{\partial K}{\partial \rho_e}\,u .
 $$
 
-so $\partial c/\partial\rho_e = -u^{\mathsf T}(\partial K/\partial\rho_e)\,u$. The stiffness depends on $\rho_e$ only through the element term $E_e(\rho_e)K_e^{0}$, so $\partial K/\partial\rho_e = E'(\rho_e)K_e^{0}$, and with the SIMP law of Chapter 3 this gives
+Since $\partial K/\partial\rho_e = g'(\rho_e)K_e^0$,
+
+$$
+\boxed{
+\frac{\partial c}{\partial \rho_e}
+  = -\,g'(\rho_e)\,u_e^{\mathsf T}K_e^0u_e
+  = -\,p(1-x_{\min})\rho_e^{p-1}\,u_e^{\mathsf T}K_e^0u_e ,
+}
+$$
+
+where $u_e$ is the element displacement vector. The element expression equals
+the strain-energy integral
 
 $$
 \frac{\partial c}{\partial \rho_e}
-  = -\,p\,(1 - x_{\min})\,\rho_e^{\,p-1}\; u_e^{\mathsf T} K_e^{0}\, u_e ,
+= -g'(\rho_e)\int_{D_e}\varepsilon(u):C_0:\varepsilon(u)\,dx,
+\qquad
+g'(\rho_e) = p(1-x_{\min})\rho_e^{p-1}.
 $$
 
-where $u_e$ is the part of the displacement belonging to element $e$, and $K_e^{0}$ is the full-material element stiffness from Chapter 3 (it already contains $E_0$).
+For a pointwise density field $\rho(x)$, the continuous sensitivity density is
+$-\varepsilon(u):C_0:\varepsilon(u)$ at fixed displacement, and the discrete
+element derivative follows by integrating with $g'(\rho_e)$.
 
-The derivation never needs $\partial u/\partial\rho_e$ itself. That is the adjoint idea: the implicit dependence of $u$ on the design is absorbed by the equilibrium. Because the adjoint vector is $\lambda = u$, the gradient for all elements comes from the one displacement field already computed for the objective. A constraint whose value is not compliance has a different adjoint vector and needs one extra solve.
+When penalized element body forces $f_e$ are present, the load also depends on
+the design, and the kernel adds $2\,g'(\rho_e)\,f_e^{\mathsf T}u_e$. The
+general formula becomes
 
-## What the formula says
+$$
+\frac{\partial c}{\partial \rho_e}
+= g'(\rho_e)\left(2f_e^{\mathsf T}u_e - u_e^{\mathsf T}K_e^0u_e\right),
+$$
 
-- **The sign is negative.** An element with strain energy $u_e^{\mathsf T}K_e^{0}u_e > 0$ lowers the compliance when it gains material. The optimizer adds material where the energy is high.
-- **The cost is one pass.** The displacement $u$ is already computed for the objective. The derivatives for all elements follow from $u$ and the element matrices, which is about as expensive as one matrix-vector product.
-- **The gradient is cheap, so the optimizer can use many variables.** This is why gradient methods work on meshes with tens of thousands of elements.
+which reduces to the expression above when $f_e=0$. `ComplianceFun` detects
+body-force loads and includes this term.
 
-## Through the filter
+The derivation never needs $\partial u/\partial\rho_e$ itself. The implicit
+dependence of $u$ on the design is absorbed by the equilibrium, and because
+$\lambda = u$, the gradient for all elements follows from the one displacement
+field already computed for the objective. A response constraint whose value
+depends on $u$ through a different functional has a different adjoint vector
+and requires one extra linear solve; explicit constraints such as volume need
+none.
 
-When a filter or projection sits between the design and the physics, the chain rule applies. The sensitivity with respect to $\rho$ is the sensitivity with respect to the physical density $\hat\rho$ multiplied by the derivative of the filter and projection. TopOpt.jl implements these derivatives by hand, as chain rules for each filter and projection, so `comp(filter(PseudoDensities(x)))` is differentiated end to end without you writing them.
+## Volume sensitivity
+
+For element volumes $v_e$, the material volume and volume fraction are
+
+$$
+V(\rho) = \sum_e v_e\rho_e,
+\qquad
+V_f(\rho) = \frac{V(\rho)}{V_{\mathrm{active}}},
+\qquad
+V_{\mathrm{active}} = \sum_{e\in\mathcal{A}} v_e ,
+$$
+
+where $\mathcal{A}$ is the active element set when a domain mask is present.
+Therefore
+
+$$
+\frac{\partial V}{\partial \rho_e} = v_e,
+\qquad
+\frac{\partial V_f}{\partial \rho_e}
+= \frac{v_e\,\mathbf{1}_{e\in\mathcal{A}}}{V_{\mathrm{active}}}.
+$$
+
+With a mask, excluded cells have $\rho_e=0$ and are omitted from both the
+volume and the denominator. The boundary-evolution form of the volume
+sensitivity, $dV/dt=\int_\Gamma V_n\,ds$, is derived in
+[The Level-Set Method](12-levelset.qmd).
+
+## Interpretation of the formula
+
+- **The sign is negative.** An element with strain energy
+  $u_e^{\mathsf T}K_e^{0}u_e > 0$ lowers the compliance when it gains material.
+  The optimizer adds material where the energy is high.
+- **The cost is one pass.** The displacement $u$ is already computed for the
+  objective. The derivatives for all elements follow from $u$ and the element
+  matrices, which is about as expensive as one matrix-vector product.
+- **The gradient is cheap, so the optimizer can use many variables.** This is
+  why gradient methods work on meshes with tens of thousands of elements.
+
+## Through the filter and projection
+
+When a filter or projection sits between the design and the physics, the chain
+rule applies: the sensitivity with respect to the raw design is the sensitivity
+with respect to the physical density multiplied by the derivative of the filter
+and projection. TopOpt.jl supplies explicit pullbacks for `DensityFilterFun`
+and `SensFilterFun`; the scalar `HeavisideProjectionFun` and
+`SigmoidProjectionFun` maps are differentiated through their definitions by
+Zygote's automatic differentiation. The composition
+`comp(filter(PseudoDensities(x)))` is therefore differentiated end to end.
+
+The volume constraint must be evaluated on the same filtered and projected
+field as the physics; for example, `obj(x) = comp(filter(PseudoDensities(x)))`
+and `constr(x) = vol(filter(PseudoDensities(x))) - V`.
+
+## Derivatives and automatic differentiation
+
+The hand-derived adjoint formulas above are one way to obtain sensitivities.
+Automatic differentiation (AD) instead propagates derivative rules through the
+evaluation of a program [@GriewankWalther2008; @Baydin2018]. TopOpt.jl uses a
+hybrid strategy that combines closed-form reverse-mode rules for finite-element
+building blocks, forward-mode differentiation for small local Jacobians, and
+generic AD for user-composed objectives and constraints.
+
+### Forward and reverse modes
+
+For a function $y=f(x)$ with input $x\in\mathbb{R}^n$ and output
+$y\in\mathbb{R}^m$, the derivative is the Jacobian
+$J=\partial y/\partial x\in\mathbb{R}^{m\times n}$. For a composition
+
+$$
+v = f_k\bigl(f_{k-1}(\cdots f_1(u)\cdots)\bigr),
+$$
+
+the chain rule gives
+
+$$
+\frac{\partial v}{\partial u}
+= \frac{\partial v}{\partial f_{k-1}}
+  \frac{\partial f_{k-1}}{\partial f_{k-2}}
+  \cdots
+  \frac{\partial f_1}{\partial u}.
+$$
+
+Forward-mode AD propagates a directional derivative from inputs to outputs,
+computing a Jacobian-vector product $Jd$ at cost proportional to one function
+evaluation for each input direction. Reverse-mode AD propagates a cotangent
+from outputs to inputs, computing a vector-Jacobian product $w^\top J$ at cost
+proportional to one function evaluation for each output. In topology
+optimization the design dimension $n$ is large and the number of scalar
+objectives and constraints is small, so reverse mode is the natural default:
+one backward pass gives the gradient with respect to all design variables.
+Forward mode is preferable for small local maps with few inputs and several
+outputs, such as an element-level constitutive or geometric map.
+
+### Semi-automatic differentiation
+
+TopOpt.jl does not differentiate through the sparse linear solve as a generic
+algorithm. Instead, each PDE-based building block supplies a derivative
+propagation rule that encodes its adjoint or closed-form derivative:
+
+- `ComplianceFun`, `DisplacementFun`, `TemperatureFun`, and
+  `ThermalComplianceFun` provide reverse rules based on the corresponding
+  adjoint or closed-form formulas;
+- `VolumeFun`, `MeanComplianceFun`, `BlockComplianceFun`, and
+  `StressPNormFun` provide reverse rules for scalar or per-scenario outputs;
+- `DensityFilterFun` and `SensFilterFun` provide explicit reverse rules for
+  the linear filter operators;
+- stress tensors, element stiffness matrices, geometric stiffness matrices,
+  assembly helpers, boundary-condition helpers, and the fixed-element
+  projector provide rules that preserve the sparsity and element-level
+  structure;
+- level-set maps such as `LevelSetAreaFractionsFun` and
+  `SignedDistanceDensityMap` provide reverse rules for their geometric maps.
+
+The same mechanism is shared across Julia AD systems through
+`ChainRulesCore.jl` [@ChainRulesCorejl]. A reverse rule returns the primal
+value and a pullback that maps a cotangent $\bar y$ to the cotangent
+$\bar x$. For a composition of functions, the pullbacks compose in reverse
+order:
+
+$$
+\bar x = J_1^\top J_2^\top \cdots J_k^\top \bar v
+\quad\text{for}\quad
+\bar v = \frac{\partial \ell}{\partial v}.
+$$
+
+Because the rules are attached to the primitive building blocks, they can be
+nested arbitrarily inside a user objective or constraint, and the AD system
+automatically applies the chain rule between them.
+
+Where forward-mode differentiation is more efficient, TopOpt.jl uses
+`ForwardDiff.jl` [@RevelsLubinPapamarkou2016] for small element-wise
+Jacobians. Examples include local stress tensor maps, geometric stiffness
+maps, and the element-wise stick-breaking transformation `tounit` used by
+multi-material variables. Some local derivative code uses
+`DifferentiationInterface.jl` [@DifferentiationInterfacejl] to provide a
+backend-agnostic interface. A single reverse rule can therefore combine a
+forward-mode local Jacobian with a reverse-mode propagation step. The
+combination of hand-derived reverse rules, forward-mode local derivatives,
+and generic AD through the remaining expression is what distinguishes
+*semi-automatic differentiation* from fully manual sensitivity code or fully
+generic differentiation through the PDE solver.
+
+The `PseudoDensities{I,P,F}` wrapper carries compile-time flags recording
+whether the data have been interpolated (`I`), penalized (`P`), or filtered
+(`F`). These flags let functions dispatch on the current stage of a
+formulation and keep transformations from being applied twice or in an
+ambiguous order. The wrapper itself also has a `ChainRulesCore.rrule`, so it
+composes with the surrounding derivative rules. A typical differentiated
+expression is
+
+```julia
+obj(x) = comp(filter(PseudoDensities(x)))
+g = Zygote.gradient(obj, x)[1]
+```
+
+Here `filter` and `comp` contribute their reverse rules, the filter/projection
+chain rule supplies the derivative from physical density to raw density, and
+the generic AD system composes the result with any additional differentiable
+Julia operations in `obj`. `Nonconvex.jl` uses Zygote through its default
+`AutoZygote` backend [@Zygote2018] when optimizing a `Model`.
+
+The derivative rules are tested against central finite differences in the
+package test suite. The tests check scalar compliance and volume gradients,
+stress and geometric stiffness derivatives, filter and projection pullbacks,
+and composed objectives, including 2D and 3D problems and level-set maps.
 
 ## In TopOpt.jl
 
-`ComplianceFun(solver)` returns the compliance as a scalar. Its gradient is supplied by a reverse rule that uses the closed-form expression above, so calling a gradient-based optimizer on the function requires no extra code. The same holds for `VolumeFun`, whose derivative is the element volume times the chain rule of the filter.
+`ComplianceFun(solver)` returns the compliance as a scalar. It requires a
+`StiffnessTopOptProblem` and homogeneous Dirichlet boundary conditions; the
+constructor rejects nonzero prescribed displacements because the closed-form
+gradient would be wrong. Its reverse rule uses the expression above, so a
+gradient-based optimizer needs no additional derivative code.
+
+`VolumeFun(solver)` returns the volume fraction `V/total_volume` by default;
+`VolumeFun(solver; fraction=false)` returns the absolute volume. Its
+derivative is the element volume, normalized by the active total volume in the
+default fraction mode, multiplied by the chain rule through the filter or
+projection.
 
 ::: {.callout-tip}
 ## Key points
-- Compliance sensitivity: $\partial c/\partial\rho_e = -p(1-x_{\min})\rho_e^{p-1}u_e^{\mathsf T}K_e^{0}u_e$.
-- One finite element solve gives the gradient for all elements (the adjoint method).
-- The sign tells the optimizer where material helps.
+- Compliance sensitivity: $\partial c/\partial\rho_e = -p(1-x_{\min})\rho_e^{p-1}u_e^{\mathsf T}K_e^{0}u_e$ for design-independent external loads.
+- One finite element solve gives the gradient for all elements through the adjoint method.
+- The sign indicates that material in a high-strain-energy element lowers compliance.
+- The volume derivative is the element volume, normalized by the active volume for a volume fraction.
 :::
 
 ## Further reading
 
 - @BendsoeSigmund2003 and @SigmundMaute2013: derivation of compliance sensitivities and the adjoint method.
 - @Sigmund2001: a compact implementation of the same sensitivity formulas.
-

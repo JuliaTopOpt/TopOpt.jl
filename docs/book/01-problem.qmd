@@ -1,17 +1,12 @@
 ---
-title: "The Question and the Standard Problem"
+title: "The Standard Problem"
 ---
 
-Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, we want the arrangement that makes the structure as stiff as possible. The density formulation goes back to @BendsoeKikuchi1988, who used a homogenization model of microstructure, and to @Bendsoe1989, who posed the design as a material distribution problem. Textbook treatments are given by @BendsoeSigmund2003 and @ChristensenKlarbring2008, and a survey of the field by @SigmundMaute2013. The answer is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
-
-::: {.callout-note}
-## After this chapter you can
-Define the minimum compliance problem, name its four ingredients, and identify the compliance $f^{\mathsf T}u$ and the volume limit in the formulation.
-:::
+Topology optimization asks where material should go. Given a fixed region, a set of loads and supports, and a limited amount of material, the goal is the arrangement that makes the structure as stiff as possible. The density formulation goes back to @BendsoeKikuchi1988, who used a homogenization model of microstructure, and to @Bendsoe1989, who posed the design as a material distribution problem. Textbook treatments are given by @BendsoeSigmund2003 and @ChristensenKlarbring2008, and a survey of the field by @SigmundMaute2013. The result is a *topology*: a description of which parts of the region are solid and which are empty. This chapter sets up the problem that every later chapter builds on.
 
 ## Four ingredients
 
-Every method in this book answers the question with the same four ingredients:
+Every method in this book uses the same four ingredients:
 
 1. a **design**: one number $\rho_e$ for each element $e$ of a mesh, saying how much material the element contains;
 2. a **physics model**: a finite element solve that turns the design into a displacement field $u$;
@@ -61,11 +56,11 @@ $$
 \begin{bmatrix} 0 \\ F \end{bmatrix} .
 $$
 
-Solving gives $u_3 = F\,(1/k_1 + 1/k_2)$, so the compliance is $c = F u_3 = F^2(1/k_1 + 1/k_2)$. Increasing either stiffness lowers $c$, and $\partial c/\partial k_1 = -F^2/k_1^2$, which is negative, as expected. The continuum method works the same way: each element contributes a block of $K$, the assembled $K$ is solved for $u$, and the compliance is $f^{\mathsf T}u$. Textbooks that treat this in depth include @Bathe1996 and @CookMalkusPlesha1989.
+Solving gives $u_3 = F\,(1/k_1 + 1/k_2)$, so the compliance is $c = F u_3 = F^2(1/k_1 + 1/k_2)$. Increasing either stiffness lowers $c$, and $\partial c/\partial k_1 = -F^2/k_1^2$, which is negative for positive stiffness. The continuum method works the same way: each element contributes a block of $K$, the assembled $K$ is solved for $u$, and the compliance is $f^{\mathsf T}u$. Textbooks that treat this in depth include @Bathe1996 and @CookMalkusPlesha1989.
 
-## Where the code lives
+## Software entry points
 
-In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume is `VolumeFun(solver)`. The solver, which performs the finite element work, is `FEASolver`. The tutorial [SIMP](../tutorials/simp.html) solves this problem in code, in 3D.
+In TopOpt.jl the compliance is `ComplianceFun(solver)` and the volume fraction is `VolumeFun(solver)`; `VolumeFun(solver; fraction=false)` returns the absolute volume. The finite-element solver is constructed by the `FEASolver` factory, which returns a `GenericFEASolver`. The [SIMP tutorial](../tutorials/simp.html) implements this problem in 3D.
 
 ## Further reading
 

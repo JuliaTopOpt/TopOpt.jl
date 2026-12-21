@@ -2,40 +2,35 @@
 title: "Reading a Result"
 ---
 
-An optimizer always returns a design, but a design is not automatically a good one. This chapter lists the checks to make before trusting a result, and where the common failures come from.
-
-::: {.callout-note}
-## After this chapter you can
-Apply four checks to a result and read the compliance and volume numbers in context.
-:::
+An optimizer returns a design regardless of its quality. This chapter lists the checks used to assess a result and the common sources of failure.
 
 ## Four checks
 
-1. **Is it nearly binary?** Grey elements mean the projection is too weak or the penalty too small. Increase the projection steepness $\beta$ or the penalty exponent $p$, and re-run.
-2. **Does the detail change with the mesh?** If the result depends on the mesh size, the filter radius is too small in element units. Refine the mesh and check that the same features appear.
-3. **Did the constraint end on its bound?** A volume fraction well below the limit means the optimizer stopped early, or the objective prefers less material. Check the convergence history.
-4. **Does the result depend on the starting design?** Topology optimization has many local optima. Repeat with a second starting design, or use continuation, before accepting a single run.
+1. **Near-binary design.** Grey elements indicate that the projection is too weak or the penalty too small. Increasing the projection steepness $\beta$ or the penalty exponent $p$ and re-running tests whether the design sharpens.
+2. **Mesh dependence.** If the result depends on the mesh size, the filter radius is too small in element units. Refining the mesh and checking whether the same features appear reveals this sensitivity.
+3. **Constraint activity.** A volume fraction well below the limit indicates that the optimizer stopped early or that the objective prefers less material; the convergence history distinguishes the two.
+4. **Starting-design dependence.** Topology optimization has many local optima. Repeating with a second starting design or using continuation checks whether a single run is representative.
 
 ## Checks for each topic
 
-- **Stress (Chapter 7):** check the physical stress of the final design, not only the relaxed stress used in the optimization.
-- **Buckling (Chapter 8):** check the smallest eigenvalue of $K + cK_\sigma$. It should be non-negative, and close to zero when the constraint is active.
-- **Heat (Chapter 11):** check that the design connects the heat source to the sink. A disconnected branch carries no heat and contributes only volume.
-- **Trusses (Chapter 12):** check for members with small but non-zero area. Thresholding them changes the compliance, so recompute it after cleaning up.
-- **Multi-material (Chapter 13):** check the material fractions at each element. A mixture that never resolves into one material may need a stronger penalty.
-- **Level sets (Chapter 10):** check that the boundary is smooth and that the topology did not change because of the starting design.
-- **Stochastic and reliability (Chapter 14):** compare the estimator with a full average, and check the reliability index with a Monte Carlo estimate.
+- **Stress (Chapter 7):** the physical stress of the final design should be checked in addition to the relaxed stress used in the optimization.
+- **Buckling (Chapter 8):** the smallest eigenvalue of $K + cK_\sigma$ should be non-negative and close to zero when the constraint is active.
+- **Heat (Chapter 11):** the design should connect the heat source to the sink. A disconnected branch carries no heat and contributes only volume.
+- **Trusses (Chapter 12):** members with small but non-zero area require attention. Thresholding them changes the compliance, so compliance should be recomputed after cleanup.
+- **Multi-material (Chapter 13):** material fractions at each element should resolve toward one material; a mixture that does not may need a stronger penalty.
+- **Level sets (Chapter 10):** the boundary should be smooth, and the topology should not depend on the starting design.
+- **Stochastic and reliability (Chapter 14):** the estimator is compared with a full average, and the reliability index with a Monte Carlo estimate.
 
 ## Reading the numbers
 
-The compliance is only meaningful relative to the same problem. Compare designs at the same mesh, load, support and volume. A compliance of 42 and a compliance of 417 may describe the same structure on different meshes or with different units.
+Compliance is meaningful only relative to the same problem. Comparisons require the same mesh, load, support, and volume. A compliance of 42 and a compliance of 417 can describe the same structure on different meshes or with different units.
 
 ## Further reading
 
-For textbook treatments of SIMP, filters and projections, see @BendsoeSigmund2003 and @ChristensenKlarbring2008. For interpolation schemes, see @BendsoeSigmund1999. For a survey, see @SigmundMaute2013. The projection-based black-and-white filters are developed by @Sigmund2007, and the normalized Heaviside form by @WangLazarovSigmund2011. For critical reviews of the field, see @Rozvany2008 and @Deaton2014.
+For textbook treatments of SIMP, filters and projections, see @BendsoeSigmund2003 and @ChristensenKlarbring2008. For interpolation schemes, see @BendsoeSigmund1999. For a survey, see @SigmundMaute2013. The morphology-based black-and-white filters are developed by @Sigmund2007, and the normalized Heaviside form by @WangLazarovSigmund2011. For critical reviews of the field, see @Rozvany2008 and @Deaton2014.
 
 ::: {.callout-tip}
 ## Key points
-- Check binary-ness, mesh dependence, constraint activity and starting-design sensitivity.
-- Compare compliances only for the same problem setup.
+- Results are assessed for binary-ness, mesh dependence, constraint activity, and starting-design sensitivity.
+- Compliance comparisons require the same problem setup.
 :::

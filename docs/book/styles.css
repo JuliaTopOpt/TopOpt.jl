@@ -33,3 +33,28 @@ main.content table code {
 .table-scroll > table {
   margin-bottom: 0;
 }
+
+
+/* Keep display equations inside the article column and scroll long ones
+   instead of allowing them to overlap the floating table of contents. */
+main.content .math.display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.25rem;
+}
+
+main.content .MathJax_Display,
+main.content mjx-container[display="true"],
+main.content .MathJax {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.25rem;
+}
+
+main.content mjx-container[display="true"] > mjx-math,
+main.content .MathJax_Display > .MathJax {
+  min-width: 0;
+}

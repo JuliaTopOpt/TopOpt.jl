@@ -2,30 +2,25 @@
 title: "Examples in the Software"
 ---
 
-Each chapter of this book has tutorials that run its ideas in code. The tutorials are executable, so you can change a parameter and see the result. The table lists every tutorial by the chapter that explains its method. Chapter 15 covers the checks to make on any of them.
+Each chapter of this book has tutorials that implement its concepts in code. The tutorials are executable, so parameters can be changed to observe the result. The table lists each tutorial by the chapter that explains its method; [Reading a Result](14-reading.qmd) lists the checks that apply to any result.
 
 | Chapter | Topic | Tutorials |
 |---|---|---|
-| 2 | Minimum compliance with a volume limit | [SIMP](../tutorials/simp.html), [Simultaneous optimization](../tutorials/simultaneous.html), [Fixed elements](../tutorials/fixed_elements.html) |
+| 2 | Minimum compliance with a volume limit | [SIMP](../tutorials/simp.html), [Fixed elements](../tutorials/fixed_elements.html) |
 | 2 | Dual problem: minimum volume with a compliance limit | [Volume minimization](../tutorials/volume_minimization.html) |
 | 3 | Penalty families and continuation | [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
 | 4 | Density filter and projection | [Projected density filter](../tutorials/projected_filter.html) |
-| 5 | Sensitivities | [SIMP](../tutorials/simp.html), [Iterative solvers](../tutorials/iterative_solvers.html) |
-| 6 | Evolutionary and gradient-based optimizers | [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
-| 9 | Sequential binary linearization | [TOBS](../tutorials/tobs.html) |
+| 5 | Sensitivities | [SIMP](../tutorials/simp.html) |
+| 6 | Evolutionary and gradient-based optimizers | [Simultaneous optimization](../tutorials/simultaneous.html), [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
 | 7 | Stress constraints | [Local stress](../tutorials/local_stress.html), [Global stress](../tutorials/global_stress.html), [Truss stress](../tutorials/truss_stress.html) |
 | 8 | Buckling constraints | [Buckling](../tutorials/buckling.html) |
+| 9 | Sequential binary linearization | [TOBS](../tutorials/tobs.html) |
+| 10 | Level-set method | [Level set](../tutorials/levelset.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
 | 11 | Heat conduction | [Heat tree](../tutorials/heat_tree.html), [Heat sink](../tutorials/heat_sink.html) |
 | 12 | Truss optimization | [Truss](../tutorials/truss.html), [3D truss](../tutorials/truss_3d.html), [Mixed-integer truss](../tutorials/mixed_integer_truss.html), [Truss problems](../tutorials/problems_truss.html) |
 | 13 | Multi-material design | [Multi-material](../tutorials/multimaterial.html) |
-| 10 | Level-set method | [Level set](../tutorials/levelset.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
 | 14 | Stochastic and reliability-based design | [Stochastic](../tutorials/stochastic.html), [Reliability-based (RBTO)](../tutorials/rbto.html) |
-| — | Problem definitions and input/output | [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html) |
-
-::: {.callout-note}
-## After this chapter you can
-Map each topic to a tutorial and run a complete compliance loop in code.
-:::
+| — | Problem definitions, input/output, and linear solvers | [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html), [Iterative solvers](../tutorials/iterative_solvers.html) |
 
 ## A complete loop in code
 

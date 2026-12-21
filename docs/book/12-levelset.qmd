@@ -30,18 +30,7 @@ ersatz-material stiffness, and the same adjoint sensitivities. They differ in
 how the area fractions are obtained from the level-set field, in how the
 level-set values are updated, and in how topology changes are produced.
 
-::: {.callout-note}
-## After this chapter you can
-Derive the signed-distance geometry and the level-set transport equation;
-derive compliance, volume, and p-norm stress sensitivities from the adjoint
-equations; derive the marching-squares area fractions, boundary velocity
-optimization, WENO update, fast-marching reinitialization, and hole-nucleation
-step; derive the quadrature/Heaviside map and its reverse-mode gradient; and
-prove how the parameterized gradient tends to the boundary shape derivative in
-the sharp-interface limit.
-:::
-
-## What is shared with density-based optimization and what is level-set specific
+## Shared density machinery and level-set-specific concepts
 
 This section summarizes the concepts that are new in the level-set formulations
 or that are used differently from density-based topology optimization. The
@@ -222,8 +211,7 @@ are:
    builds an element-density representation on the same problem and mask for
    element-density algorithms (for example BESO/GESO); it discards the nodal
    signed-distance map. Evaluating the map itself on a nodal vector is
-   `sdm(phi)`, which returns the diffuse `PseudoDensities` field. These are not
-   interchangeable operations.
+   `sdm(phi)`, which returns the diffuse `PseudoDensities` field. The two operations have different purposes.
 
 ### Side-by-side summary
 
@@ -413,157 +401,77 @@ $\psi$,
 
 $$
 \int_{-\infty}^{\infty} H'(t)\psi(t)\,dt
-= \int_{0}^{\infty}\psi'(t)\,dt = \psi(0).
+= -\int_{0}^{\infty}\psi'(t)\,dt = \psi(0).
 $$
 
 This identity is the exact mathematical link between the sharp-interface
 boundary sensitivity and the diffuse-interface nodal sensitivity derived later.
 
-## Structural model and adjoint derivatives
+## Shared structural model and level-set-specific sensitivities
 
-### Linear elasticity and finite-element matrices
-
-For an isotropic linear-elastic material, the strain tensor is
-$\varepsilon(u) = \tfrac12(\nabla u + \nabla u^\top)$ and the stress is
-$\sigma(u) = C_0 : \varepsilon(u)$, where $C_0$ is the solid elasticity
-tensor. In Voigt notation for 2D plane stress,
-
-$$
-C_{\mathrm{ps}} =
-\frac{E}{1-\nu^2}
-\begin{pmatrix}
-1 & \nu & 0\\
-\nu & 1 & 0\\
-0 & 0 & \frac{1-\nu}{2}
-\end{pmatrix},
-\qquad
-\varepsilon_{\mathrm{Voigt}} =
-\begin{pmatrix}
-\varepsilon_{xx}\\
-\varepsilon_{yy}\\
-\gamma_{xy}
-\end{pmatrix},
-\qquad
-\sigma_{\mathrm{Voigt}} =
-C_{\mathrm{ps}}\varepsilon_{\mathrm{Voigt}}.
-$$
-
-For plane strain, the same matrix is used with Lamé constants
-$\lambda = E\nu/((1+\nu)(1-2\nu))$ and $\mu = E/(2(1+\nu))$; the shear modulus
-is unchanged and the normal-block coefficient is
-$\lambda+2\mu$ instead of $E/(1-\nu^2)$. In 3D the same construction uses the
-six-component strain and stress vectors and the isotropic 3D elasticity matrix.
-
-The weak form of the equilibrium problem is: find $u \in \mathcal{V}_0$ such
-that
-
-$$
-a_\alpha(u,v) = l(v)
-\quad \forall v \in \mathcal{V}_0,
-$$
-
-where
-
-$$
-a_\alpha(u,v) = \int_D \alpha(x)\,\varepsilon(v) : C_0 : \varepsilon(u)\,dx,
-\qquad
-l(v) = \int_D b\cdot v\,dx + \int_{\partial_N D} t\cdot v\,ds.
-$$
-
-The discrete displacement is $u_h(x) = \sum_i N_i(x) u_i$. On an element $e$,
-the strain-displacement matrix is $B_e(x)$ with
-$\varepsilon(u_h) = B_e u_e$. The solid element stiffness is
-
-$$
-K_e^0 = \int_{D_e} B_e(x)^\top C_0 B_e(x)\,dx,
-$$
-
-and the ersatz-material model used by every level-set path is
+All level-set formulations in this chapter use the linear ersatz-material
+stiffness model
 
 $$
 K_e(\alpha_e) = \alpha_e K_e^0,
 \qquad
-K(\alpha) = \sum_e \alpha_e K_e^0.
+K(\alpha) = \sum_e \alpha_e K_e^0,
 $$
 
-With $\alpha_e \in [0,1]$, the stiffness varies linearly with area fraction.
-In TopOpt.jl this is `LinearPenaltyFun` with `xmin = 0`; the boundary drivers
-use a small positive floor $\alpha_{\min}$ (for example $10^{-3}$ for
-compliance and $10^{-6}$ for stress) so that the tangent stiffness remains
-nonsingular when elements are nearly void. The ``FEA solve`` is
+where $K_e^0$ is the full-solid element stiffness and $\alpha_e\in[0,1]$ is
+the element area fraction. In TopOpt.jl this is `LinearPenaltyFun` with
+`xmin = 0`; the boundary drivers use a small positive floor $\alpha_{\min}$
+(for example $10^{-3}$ for compliance and $10^{-6}$ for stress) so that the
+tangent stiffness remains nonsingular when elements are nearly void.
+
+The general finite-element setting, the compliance adjoint derivation, the
+volume sensitivity, and the chain rule through filters and projections are
+derived in [Sensitivities](04-sensitivities.qmd). The von Mises stress
+definition, the weighted p-norm objective, and its adjoint sensitivity are
+derived in [Stress Constraints](07-stress.qmd). The same density derivatives
+appear in every level-set path:
 
 $$
-K(\alpha)u = f,
+g_c(\alpha) = -\varepsilon(u):C_0:\varepsilon(u),
+\qquad
+g_V(\alpha) = 1,
 $$
 
-where $f$ is independent of the design. Supported degrees of freedom are
-eliminated or constrained by the finite-element constraint handler.
+with the stress derivative $g_\sigma(\alpha)$ given by the explicit-weight
+plus adjoint stress/strain expression in [Stress Constraints](07-stress.qmd).
+The discussions in those chapters cover arbitrary element-density
+representations; the present chapter introduces only the level-set-specific
+maps that turn nodal signed-distance values into $\alpha$ and propagate these
+density derivatives back to the level-set design variables.
 
-### Compliance sensitivity: complete derivation
+### Level-set-specific changes to density sensitivity
 
-The compliance objective is
+The differences are confined to the parameterization and to the form in which
+the density sensitivity is used:
 
-$$
-J_c(\alpha,u) = f^\top u = u^\top K(\alpha) u
-= \sum_e \alpha_e\, u_e^\top K_e^0 u_e
-= \int_D \alpha(x)\,\varepsilon(u) : C_0 : \varepsilon(u)\,dx.
-$$
+1. **Area fractions.** The boundary method computes the geometric cut-cell
+   fraction $\alpha_e^{(0)}$ from the zero contour, while
+   `SignedDistanceDensityMap` computes the smooth quadrature average
+   $\alpha_e^{(b)}$ of $H_b(\phi_h)$. Both produce a density field
+   $\alpha\in[0,1]^E$ consumed by the same structural model.
+2. **Boundary sensitivity sampling.** The boundary method evaluates the
+   pointwise density sensitivity on the interface and converts it to a
+   Hadamard shape derivative; this sampling and the resulting normal-velocity
+   update are specific to the boundary formulation.
+3. **Nodal chain rule.** `SignedDistanceDensityMap` applies the chain rule
+   with the derivative
+   $A_{e,a}=\partial\alpha_e/\partial\phi_a$ of the quadrature/Heaviside
+   map, propagating the density gradient $g_\alpha$ back to nodal
+   signed-distance variables.
 
-Because $u$ depends on $\alpha$ through the equilibrium equation, differentiate
-$K u = f$ with respect to one design variable $\alpha_e$:
-
-$$
-K\,\frac{\partial u}{\partial \alpha_e}
-+ \frac{\partial K}{\partial \alpha_e}u = 0
-\quad\Longrightarrow\quad
-\frac{\partial u}{\partial \alpha_e}
-= -K^{-1} K_e^0 u.
-$$
-
-Differentiating $J_c = f^\top u$ and using symmetry of $K$:
-
-$$
-\begin{aligned}
-\frac{\partial J_c}{\partial \alpha_e}
-&= f^\top \frac{\partial u}{\partial \alpha_e}
-= (Ku)^\top \frac{\partial u}{\partial \alpha_e}\\
-&= u^\top K \frac{\partial u}{\partial \alpha_e}
-= -u^\top K_e^0 u\\
-&= -u_e^\top K_e^0 u_e\\
-&= -\int_{D_e} \varepsilon(u_e) : C_0 : \varepsilon(u_e)\,dx.
-\end{aligned}
-$$
-
-Thus the **element sensitivity** is
-
-$$
-\boxed{\frac{\partial J_c}{\partial \alpha_e}
-= -u_e^\top K_e^0 u_e
-= -\int_{D_e} \varepsilon(u) : C_0 : \varepsilon(u)\,dx.}
-$$
-
-Two observations are useful. First, if $W_e = \tfrac12 u_e^\top K_e^0 u_e$ is
-the element strain energy, then
-$\partial J_c/\partial \alpha_e = -2W_e$. Second, the adjoint vector for
-compliance is the displacement itself: solving $K\lambda=f$ gives
-$\lambda=u$, so no additional linear solve is needed. The negative sign says
-that adding material in a high-strain-energy element decreases compliance.
-
-The pointwise density derivative used in continuum shape sensitivity is
-
-$$
-\frac{\delta J_c}{\delta \alpha(x)}
-= -\varepsilon(u) : C_0 : \varepsilon(u),
-$$
-
-which is the density of the element expression above. In a finite-element
-implementation the Gauss-point value is
-$-\varepsilon(u(x_q)) : C_0 : \varepsilon(u(x_q))$.
+The faithful OpenLSTO translation stores its Gauss-point sensitivity fields
+with one implementation convention:
 
 ::: {.callout-note}
 ## Implementation convention in the faithful OpenLSTO translation
 `OpenLSTO.compute_compliance_sensitivities!` and the shared analyzer
-`LevelSetSensitivityAnalysis` store the Gauss-point value
+`LevelSetSensitivityAnalysis` skip elements with $\alpha_e\le0.1$ and store the
+Gauss-point value
 
 $$
 g_{c,e}(x_q) = -\alpha_e\;\varepsilon(u) : C_0 : \varepsilon(u),
@@ -575,169 +483,15 @@ the faithful translation and its boundary least-squares fit. On a sharp
 interface almost all active boundary elements have $\alpha_e \approx 1$, so the
 extra factor is $1$ in the sharp-interface limit; it is **not** the same as the
 element-density derivative used by `ComplianceFun` in the parameterized
-representation, where the factor is absent. The shared driver deliberately
-reproduces the upstream stored field so that its parity checks against
+representation, where the factor is absent. The shared driver reproduces the
+upstream stored field so that its parity checks against
 `TopOpt.OpenLSTO` are exact.
 :::
 
-### Volume constraint
-
-The material volume and volume fraction are
-
-$$
-V(\alpha) = \sum_e \alpha_e |D_e|,
-\qquad
-V_f(\alpha) = \frac{V(\alpha)}{V_{\mathrm{active}}},
-\qquad
-V_{\mathrm{active}} = \sum_{e \in \mathcal{A}} |D_e|,
-$$
-
-where $\mathcal{A}$ is the set of active cells when a domain mask is present.
-For an unmasked problem every cell is active. Excluded cells have
-$\alpha_e=0$ and are omitted from the denominator, so
-
-$$
-\frac{\partial V}{\partial \alpha_e} = |D_e|,
-\qquad
-\frac{\partial V_f}{\partial \alpha_e} =
-\frac{|D_e|\,\mathbf{1}_{e\in\mathcal{A}}}{V_{\mathrm{active}}}.
-$$
-
-The corresponding pointwise derivative is
-$\delta V/\delta \alpha(x)=1$. In the boundary formulation, moving the outward
-normal boundary by $V_n\,dt$ adds a strip of area $V_n\,dt\,ds$, so
-
-$$
-\frac{dV}{dt} = \int_\Gamma V_n\,ds.
-$$
-
-This is the volume sensitivity per unit boundary length that drives the
-Lagrange-multiplier velocity update below.
-
-### p-norm von Mises stress objective and adjoint
-
-For plane stress, define the von Mises quadratic form
-
-$$
-V_{\mathrm{vm}} =
-\begin{pmatrix}
-1 & -\tfrac12 & 0\\
--\tfrac12 & 1 & 0\\
-0 & 0 & 3
-\end{pmatrix}.
-$$
-
-With $\sigma = (\sigma_{xx},\sigma_{yy},\sigma_{xy})^\top$,
-
-$$
-\sigma_{\mathrm{vm}}^2
-= \sigma^\top V_{\mathrm{vm}}\sigma
-= \sigma_{xx}^2 - \sigma_{xx}\sigma_{yy}
-  + \sigma_{yy}^2 + 3\sigma_{xy}^2,
-\qquad
-\sigma_{\mathrm{vm}} = \sqrt{\sigma^\top V_{\mathrm{vm}}\sigma}.
-$$
-
-In 3D the same construction uses the six-component von Mises quadratic form.
-Let $s_e(u)$ be the element von Mises stress, obtained from the element strain
-$B_e u_e$ (or from the element-average strain in the implementation). The
-weighted p-norm stress aggregate is
-
-$$
-S(\alpha,u) = \sum_{e \in \mathcal{A}_\sigma} (\alpha_e^{q} s_e(u))^p,
-\qquad
-J_\sigma(\alpha,u) = S^{1/p},
-$$
-
-where $p>0$ is the p-norm exponent, $q\ge 0$ is the weight exponent, and
-$\mathcal{A}_\sigma=\{e:\alpha_e>\alpha_{\mathrm{thr}}\}$ is the active set
-imposed by the implementation threshold. (In OpenLSTO and the shared drivers,
-$\alpha_{\mathrm{thr}}=0.1$.) The p-norm aggregation and its use in
-stress-constrained topology optimization follow @DuysinxSigmund1998 and
-@Le2010; the relaxation of local stress constraints is discussed in
-@DuysinxBendsoe1998.
-
-The explicit derivative of $S$ with respect to the weight $\alpha_e$ is
-
-$$
-\frac{\partial S}{\partial \alpha_e}\Big|_u
-= p\,\alpha_e^{qp-1}\,s_e^p
-= p\,\alpha_e^{-1}(\alpha_e^q s_e)^p,
-$$
-
-and since $\partial S^{1/p}/\partial S = \tfrac1p S^{1/p-1}$,
-
-$$
-\frac{\partial J_\sigma}{\partial \alpha_e}\Big|_u
-= q\,J_\sigma^{1-p}\,\alpha_e^{qp-1}\,s_e^p
-\quad (q=1 \text{ gives } J_\sigma^{1-p}\alpha_e^{p-1}s_e^p).
-$$
-
-The explicit derivative with respect to displacement is
-
-$$
-\begin{aligned}
-\frac{\partial s_e}{\partial \varepsilon}
-&= \frac{1}{s_e}\,V_{\mathrm{vm}}\,\sigma
-  = \frac{1}{s_e}\,V_{\mathrm{vm}} C \varepsilon,\\
-\frac{\partial s_e}{\partial u_e}
-&= \frac{1}{s_e}\,B_e^\top C^\top V_{\mathrm{vm}} C B_e u_e,\\
-\frac{\partial J_\sigma}{\partial u}
-&= J_\sigma^{1-p}
-   \sum_{e\in\mathcal{A}_\sigma}
-   \alpha_e^{qp}\,s_e^{p-1}\frac{\partial s_e}{\partial u}\\
-&= J_\sigma^{1-p}
-   \sum_{e\in\mathcal{A}_\sigma}
-   \alpha_e^{qp}\,s_e^{p-2}
-   B_e^\top C^\top V_{\mathrm{vm}} C B_e u_e.
-\end{aligned}
-$$
-
-Let the stress adjoint $\lambda_\sigma$ solve
-
-$$
-K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}.
-$$
-
-Then the total derivative with respect to an element area fraction is
-
-$$
-\boxed{
-\frac{dJ_\sigma}{d\alpha_e}
-=
-\frac{\partial J_\sigma}{\partial \alpha_e}\Big|_u
-- \lambda_{\sigma,e}^\top K_e^0 u_e.
-}
-$$
-
-The derivation is the same as for compliance: differentiating $Ku=f$ gives
-$du/d\alpha_e=-K^{-1}K_e^0u$, and the adjoint absorbs the implicit
-displacement derivative. In the pointwise continuum form,
-
-$$
-\frac{\delta J_\sigma}{\delta \alpha(x)}
-=
-\begin{cases}
-J_\sigma^{1-p}q\,\alpha^{qp-1}s^p
--\varepsilon(u):C_0:\varepsilon(\lambda_\sigma), & \alpha>\alpha_{\mathrm{thr}},\\
-0, & \alpha\le\alpha_{\mathrm{thr}}.
-\end{cases}
-$$
-
-The first term is the explicit stress-weight derivative; the second is the
-adjoint stress/strain term. This two-part structure is why the boundary
-implementation stores two Gauss-point fields for stress:
-`sensitivity_component1` for the explicit von Mises weight and
-`sensitivity_component2` for the adjoint stress/strain product.
-
-In `StressPNormFun`, the parameterized implementation differentiates the same
-per-element objective with the same chain rule and threshold. Its gradient with
-respect to element densities is passed through the representation map by
-automatic differentiation as derived later.
-
 ### Shape derivative on a moving boundary
 
-The finite-element derivatives above are derivatives with respect to element
+The density sensitivities from [Sensitivities](04-sensitivities.qmd) and
+[Stress Constraints](07-stress.qmd) are derivatives with respect to element
 area fractions. When the material boundary itself moves, the area fractions
 change according to the normal boundary velocity. To derive that relation
 directly, let $\Omega_t$ be obtained by moving points with velocity
@@ -787,7 +541,7 @@ evaluated on the zero contour by a weighted least-squares fit of Gauss-point
 fields. The parameterized implementation uses the same chain rule in the
 opposite order: it differentiates the discrete area-fraction map first and
 then applies the discrete FE adjoint, which gives the same sharp-interface
-limit as shown in the final section.
+limit as shown in [Connections, limits, and special cases](#connections-limits-and-special-cases).
 
 ## Boundary-evolution formulation
 
@@ -926,8 +680,10 @@ $$
 
 If the cell is marked as center-outside, the solid fraction is $1-A/|D_e|$;
 otherwise it is $A/|D_e|$. The code sorts polygon vertices by polar angle
-around the cell center, removes duplicate coordinates, and clamps the result to
-$[0,1]$. Fully inside and outside cells have exact fractions $1$ and $0$.
+around the cell center and removes duplicate coordinates. The fitted cut-cell
+area is used directly; clamping to $[0,1]$ occurs in the separate
+`hole_cut_area` routine. Fully inside and outside cells have fractions $1$ and
+$0$.
 
 ### Boundary sensitivity sampling by weighted least squares
 
@@ -982,21 +738,28 @@ $$
 g_{c,e}(x_q) = -\alpha_e\,\varepsilon(u):C_0:\varepsilon(u),
 $$
 
-and the least-squares fit returns $b_c(x_\Gamma)$. The boundary driver then sets
-the first boundary sensitivity to $-b_c$, so a positive boundary sensitivity
-corresponds to a direction that increases compliance when the boundary moves
-outward; the descent law below uses the opposite sign.
+and the least-squares fit returns $b_c(x_\Gamma)$. The driver sets the first
+boundary sensitivity to $-b_c$, a positive value. Outward motion $V_n>0$
+decreases compliance, because $dJ_c/dt=\int_\Gamma g_\alpha V_n\,ds$ with
+negative $g_\alpha$; the positive stored sensitivity corresponds to decreasing
+compliance for outward motion (or increasing compliance for the driver's
+positive inward velocity).
 
 For stress, the two Gauss-point component fields are
 
 $$
 g_{1,e}(x_q) = \alpha_e\,s_e(x_q),
 \qquad
-g_{2,e}(x_q) = \alpha_e\,\varepsilon(u(x_q)):C_0:\varepsilon(\lambda_\sigma(x_q)),
+g_{2,e}(x_q) = \alpha_e\,\varepsilon(u(x_q)):C_0:\varepsilon(u_{\mathrm{adj}}(x_q)),
 $$
 
-where $\lambda_\sigma$ is the adjoint displacement obtained from the stress
-pseudo-load. The least-squares fits give $b_1(x_\Gamma)$ and
+where the implementation solves $K u_{\mathrm{adj}}=f_{\mathrm{adj}}$ with
+$f_{\mathrm{adj}}=-p\sum_e s_e^{p-2}\lambda_e$ and
+$\lambda_e=B_e^\top C^\top V_{\mathrm{vm}}CB_eu_e$ (the OpenLSTO stored
+convention; $u_{\mathrm{adj}}$ has opposite sign and different scaling from
+the normalized stress adjoint $\lambda_\sigma$ defined in
+[Stress Constraints](07-stress.qmd)). The least-squares fits give
+$b_1(x_\Gamma)$ and
 $b_2(x_\Gamma)$, and the boundary stress sensitivity is
 
 $$
@@ -1142,11 +905,11 @@ Each one-sided derivative is the fifth-order Hamilton–Jacobi WENO
 reconstruction. For five consecutive differences
 
 $$
-v_1=\phi_{i+1}-\phi_i,\quad
+v_1=\phi_{i+3}-\phi_{i+2},\quad
 v_2=\phi_{i+2}-\phi_{i+1},\quad
-v_3=\phi_{i+3}-\phi_{i+2},\quad
-v_4=\phi_{i+4}-\phi_{i+3},\quad
-v_5=\phi_{i+5}-\phi_{i+4},
+v_3=\phi_{i+1}-\phi_i,\quad
+v_4=\phi_i-\phi_{i-1},\quad
+v_5=\phi_{i-1}-\phi_{i-2},
 $$
 
 the smoothness indicators are
@@ -1189,7 +952,7 @@ reconstruction of @JiangPeng2000 in the level-set framework of
 @OsherSethian1988 and @OsherFedkiw2003. Near boundaries the stencil is
 mirrored or repeated so that five samples are always available; the corner
 cases where the zero contour passes diagonally through a grid corner use the
-direct diagonal formula `|φ - φ_opposite|/√2` before WENO is applied. The
+direct diagonal formula `|φ - φ_opposite|√2` before WENO is applied. The
 explicit update is
 
 $$
@@ -1200,9 +963,10 @@ $$
 followed by the domain-boundary clamp that keeps domain nodes from becoming
 positive when they are constrained to the boundary. If a mine node (a node
 near the edge of the narrow band) has $|\phi|<1$ after the update, the field is
-reinitialized immediately; otherwise reinitialization is scheduled after a
-fixed number of iterations (20 in the compliance driver, every second
-iteration in the stress driver).
+reinitialized immediately. Otherwise the compliance driver triggers a
+scheduled reinitialization when its counter reaches 20, while the stress
+driver's counter triggers it on each non-automatic update after the first;
+an automatic reinitialization resets the counter.
 
 ### Velocity extension and fast marching
 
@@ -1287,9 +1051,11 @@ b_q=-\frac{9}{2}\sum_k \tau_k,
 c_q=\frac94\sum_k \tau_k^2-1,
 $$
 
-where $N_{\mathrm{dir}}$ is the number of active directions. If only the
-nearest frozen neighbor is available in a direction, the first-order form
-replaces $a$ by $1$ and $\tau$ by that neighbor. The code solves the quadratic
+where $N_{\mathrm{dir}}$ is the number of active directions. Each direction
+with two frozen neighbors contributes the second-order coefficients above; if
+only the nearest frozen neighbor $d_1$ is available in a direction, its
+first-order contribution is added as $a_q\mathrel{+}=1$,
+$b_q\mathrel{+}=-2d_1$, and $c_q\mathrel{+}=d_1^2$. The code solves the quadratic
 with the quadratic formula and chooses the root matching the sign of the
 original signed distance (positive root for positive nodes and negative root
 for negative nodes). The initial frozen nodes are the exact zeros and the
@@ -1376,8 +1142,10 @@ fields, following the M2DO/OpenLSTO implementation
 
    measures the newly created hole area relative to the current material
    area. While $\rho_{\mathrm{hole}}$ exceeds `new_hole_area_limit`, the
-   secondary field is lowered by $0.005\min_i h_{\phi,i}$. Then every
-   available node with $h_{\phi,i}\le h_{\mathrm{bar}}$ and
+   secondary field is shifted by $h_\phi\leftarrow h_\phi-0.005\min_i h_{\phi,i}$;
+   because the minimum is negative in this loop, the shift raises the field
+   and shrinks the candidate hole. Then every available node with
+   $\rho_{\mathrm{hole}}>10^{-3}$, $h_{\phi,i}\le h_{\mathrm{bar}}$, and
    $h_{\phi,i}<\phi_i$ is updated by $\phi_i\leftarrow h_{\phi,i}$, and the
    primary level set is reinitialized. This inserts a compact hole when the
    volume constraint is far from met and limits its initial size.
@@ -1385,9 +1153,11 @@ fields, following the M2DO/OpenLSTO implementation
 The area routine `hole_area_fractions` splits each quadrilateral into four
 triangles around its center and clips each triangle against the half-plane
 $s\ge 0$ by linear edge interpolation, using the interpolated center value to
-resolve ambiguous saddle cells. This is a different geometric routine from
-marching-squares `compute_area_fractions!`, but both compute the same signed
-area fraction for the same piecewise-linear field in the nondegenerate case.
+resolve ambiguous saddle cells. This differs from marching-squares
+`compute_area_fractions!`, which constructs the cell polygon from the nodal
+sign classification. The two routines use different geometric triangulations
+and interpolation conventions, so they do not produce identical area fractions
+for the same nodal field in cut cells.
 
 ## Differentiable nodal parameterization
 
@@ -1433,7 +1203,7 @@ The implementation uses two-point Gauss quadrature per dimension:
 $n_q=4$ in 2D with normalized weights $w_q=1/4$, and $n_q=8$ in 3D with
 $w_q=1/8$. Because the weights sum to one, $\alpha_e$ is an area fraction in
 $[0,1]$; in the reference cell it is the average of $H_b$ over the cell. The
-default bandwidth is $b=\tfrac12\min(\Delta x,\Delta y)$; the bandwidth keyword
+default bandwidth is $b=\tfrac12\min_d\Delta x_d$; the bandwidth keyword
 scales the physical width of the diffuse interface.
 
 The Heaviside satisfies
@@ -1467,26 +1237,30 @@ $$
 H(t)=\mathbf{1}_{t>0}.
 $$
 
-As a function of a nodal design vector $\phi_a$, this map is discontinuous:
-if a single nodal value crosses zero, the area fraction can jump. Its
-derivative is zero almost everywhere and a Dirac distribution on the zero
-contour,
+For a continuous bilinear or trilinear nodal interpolant $\phi_h$, the cell
+area fraction $\alpha_e^{(0)}(\phi)$ is continuous in the nodal values. The
+pointwise derivative of the indicator is the Dirac distribution
+$dH/dt=\delta(t)$, and where the zero contour is regular the derivative with
+respect to a nodal value is the finite contour integral
 
 $$
-\frac{d}{dt}H(t)=\delta(t).
+\frac{\partial\alpha_e^{(0)}}{\partial\phi_a}
+=
+\frac{1}{|D_e|}\int_{\Gamma\cap D_e}
+\frac{N_a}{|\nabla\phi|}\,ds .
 $$
 
-A fixed finite-element grid cannot represent that distribution as a nodal
-derivative, and an optimizer using nodal variables would see zero gradient for
-almost every node between topology events. Even at a topology event, the
-gradient is infinite or undefined. The boundary method avoids this difficulty
-because it does not differentiate a discontinuous density map with respect to
-nodal variables: it computes the boundary shape derivative directly and moves
-boundary points. The parameterized method instead makes the geometry-to-density
-map differentiable in a finite-dimensional space.
+This identity follows from the coarea formula derived later in this section.
+The sharp map is therefore differentiable at regular interfaces, but its
+derivative is concentrated on the zero contour, it is undefined where
+$\nabla\phi=0$ or where contours merge or split, and fixed-grid Gauss
+quadrature cannot accurately integrate a distribution supported on the moving
+interface. The smooth Heaviside $H_b$ removes these singular events from the
+nodal map by spreading the derivative over a band of width $O(b)$; the sharp
+boundary method instead computes the contour integral and the shape derivative
+directly and moves boundary points.
 
-The smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ has three properties that
-are needed simultaneously:
+The smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ has three properties:
 
 1. **Consistency with the sharp geometry.** For every $t\ne0$,
    $H_b(t)\to H(t)$ as $b\to0^+$. It satisfies $H_b(0)=\tfrac12$ and maps solid
@@ -1498,7 +1272,11 @@ are needed simultaneously:
    $$
    Every nodal value whose support intersects the transition band receives a
    nonzero sensitivity, and the chain rule through the quadrature map is
-   well-defined everywhere, including when contours merge or split.
+   smooth, including when contours merge or split. The boundary method instead
+   uses the contour derivative formula above where the interface is regular,
+   and updates the interface directly so that topological events are handled
+   by reinitialization and hole nucleation rather than by a finite-bandwidth
+   regularization.
 3. **A controlled regularization scale.** The transition occurs over a physical
    distance of order $b$ in the argument $t$, and
    $\int_{-\infty}^{\infty}H_b'(t)\,dt=1$. Hence $H_b'$ behaves like a smooth
@@ -1510,7 +1288,7 @@ The keyword `bandwidth` is $b$. Its default in `LevelSetAreaFractionsFun` is
 half the smallest cell size,
 
 $$
-b = \frac12\min(\Delta x,\Delta y),
+b = \frac12\min_{d\in\{1,\dots,\dim\}}\Delta x_d,
 $$
 
 which places roughly a few quadrature samples across the transition of $H_b$
@@ -1526,8 +1304,9 @@ is a physical length, not a dimensionless smoothing parameter. It controls:
 - **Resolution of the diffuse interface.** If $b$ is much smaller than the cell
   size $h$, the transition lies between quadrature points and the fixed-grid
   quadrature can miss it, producing weak or noisy gradients and effectively
-  approximating the non-differentiable sharp map. A practical rule is
-  $b\gtrsim h$, with the default $b=h/2$ balancing resolution and locality.
+  approximating the sharp-map derivative concentration. A practical range is
+  $b$ between about $h/2$ and a few cell sizes; the default $b=h/2$ balances
+  resolution and locality.
 - **Sharpness versus grey transition material.** If $b$ is much larger than
   $h$, the analysis contains a broad band of intermediate area fractions. That
   is legitimate ersatz material, but it smears the interface and limits how
@@ -1547,8 +1326,8 @@ provide. The field $\phi$ is free to evolve away from $|\nabla\phi|=1$; the
 profile of $\alpha_e$ is determined by $\phi/b$, not by a reinitialized signed
 distance.
 
-It is useful to distinguish this smooth Heaviside from the density-based
-projection called `HeavisideProjectionFun`. In SIMP density optimization, a
+The smooth Heaviside differs from the density-based projection called
+`HeavisideProjectionFun`. In SIMP density optimization, a
 filtered density is passed through an additional one-sided projection such as
 
 $$
@@ -1744,9 +1523,9 @@ $$
 
 When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
 outward with normal speed $V_n$, a signed-distance field with positive values
-inside changes according to $\delta\phi = V_n\,\delta t$ (the interface moves
-toward larger $\phi$, so $\phi$ increases at a fixed point; equivalently
-$\partial_t\phi=V_n$ for a signed distance). Substituting
+inside changes according to $\delta\phi = V_n\,\delta t$ at a fixed point
+(outward motion raises $\phi$; equivalently $\partial_t\phi=V_n$ for a signed
+distance). Substituting
 $\delta\phi=V_n\,\delta t$ gives
 
 $$
@@ -1781,9 +1560,9 @@ uses hole nucleation to create new components.
 
 ## Connections, limits, and special cases
 
-The derivations above show three related but distinct objects; the comparison
-between sharp level-set, parameterized level-set, and density formulations is
-also discussed in the reviews @vanDijk2013 and @SigmundMaute2013:
+Three related but distinct objects arise here; the comparison between sharp
+level-set, parameterized level-set, and density formulations is also discussed
+in the reviews @vanDijk2013 and @SigmundMaute2013:
 
 1. the **sharp-interface boundary evolution** of the Hamilton–Jacobi method,
    with the faithful `TopOpt.OpenLSTO` implementation and the shared-FEA
@@ -1795,12 +1574,12 @@ also discussed in the reviews @vanDijk2013 and @SigmundMaute2013:
    optimizes one independent area fraction per element.
 
 They all share the same reduced structural model $J(\alpha)$ and volume
-functional $V(\alpha)$ derived in the structural section. Their differences are
-in the parameterization $\theta\mapsto\alpha$, in the inner product and
-constraints used by the update, and in how topology changes are generated. The
-following subsections make those statements precise and state where a
-relationship is an exact algebraic equivalence, a limiting statement, a formal
-algorithmic limit, or only a shared model.
+functional $V(\alpha)$ derived in [Sensitivities](04-sensitivities.qmd) and
+[Stress Constraints](07-stress.qmd). The formulations differ in the
+parameterization $\theta\mapsto\alpha$, in the inner product and constraints
+used by the update, and in how topology changes are generated. The following
+subsections state where a relationship is an exact algebraic equivalence, a
+limiting statement, a formal algorithmic limit, or only a shared model.
 
 ### Common reduced model and representation hierarchy
 
@@ -1848,7 +1627,7 @@ The image relations are
 $$
 \operatorname{Im}(\Pi_b)\subseteq\mathcal{D},
 \qquad
-\operatorname{Im}(\Pi_{\mathrm{geom}})\subseteq\mathcal{D},
+\operatorname{Im}(\Pi_0)\subseteq\mathcal{D},
 \qquad
 \operatorname{Im}(\Pi_b)\to\operatorname{Im}(\Pi_0)
 \quad(b\to 0)
@@ -1882,7 +1661,8 @@ $$
 $$
 
 **Proposition (area-fraction sharp-interface limit).** Suppose $\phi$ is
-continuous on $\overline{D_e}$. Then
+continuous on $\overline{D_e}$ and the zero set $\{\phi=0\}$ has Lebesgue
+measure zero. Then
 
 $$
 \alpha_e^{(b)}\longrightarrow\alpha_e^{(0)}
@@ -1906,29 +1686,22 @@ $$
 If $\Gamma\cap D_e$ is smooth and separated from $\partial D_e$, a stronger
 rate follows from the coarea/tubular-coordinate representation. Write points in
 a tubular neighborhood of $\Gamma$ as $x=\gamma(\sigma)+s\nu(\sigma)$, where
-$s$ is the normal coordinate, $\gamma(\sigma)$ is arc-length along $\Gamma$,
-and $\nu$ is the outward unit normal. Then $dx=J(s,\sigma)\,ds\,d\sigma$ with
-$J(s,\sigma)=1+O(s)$. For a signed-distance field $\phi=s$ near $\Gamma$,
+$s$ is the outward normal coordinate, $\gamma(\sigma)$ is arc-length along
+$\Gamma$, and $\nu$ is the outward unit normal. With the chapter's sign
+convention (positive inside), a signed-distance field is $\phi=-s$ near
+$\Gamma$. Then $dx=J(s,\sigma)\,ds\,d\sigma$ with $J(s,\sigma)=1+O(s)$, and
 
 $$
 \frac{1}{|D_e|}\int_{D_e}
 \big(H_b(\phi)-H(\phi)\big)\psi(x)\,dx
 =
 \frac{1}{|D_e|}\int_{\Gamma\cap D_e}\int
-\big(H_b(s)-H(s)\big)
+\big(H_b(-s)-H(-s)\big)
 \psi(\gamma+s\nu)\,J(s,\sigma)\,ds\,d\sigma .
 $$
 
-The kernel $H_b(s)-H(s)$ is odd in $s$:
-
-$$
-H_b(-s)-H(-s)
-= \left(1-H_b(s)\right)-0
-= -\left(H_b(s)-1\right)
-= -\left(H_b(s)-H(s)\right),
-$$
-
-because $H(s)=1$ for $s>0$ and $H(s)=0$ for $s<0$. Hence its integral against
+The kernel $H_b(\phi)-H(\phi)$ is odd in the outward coordinate $s$ because
+$H_b(-s)-H(-s)=-(H_b(s)-H(s))$ for $s>0$. Hence its integral against
 a constant coefficient vanishes exactly, and expanding
 $\psi(\gamma+s\nu)J(s,\sigma)=\psi(\gamma)J(0,\sigma)+O(s)$ leaves only the
 odd-moment term of $O(s)$, whose integral against the kernel of width $O(b)$
@@ -1946,19 +1719,18 @@ only continuous, the dominated-convergence statement still holds without the
 rate.
 
 For the boundary implementation, $\alpha_e^{(0)}$ is computed not by the
-integral formula but by marching-squares polygon clipping. For a continuous
-piecewise-linear nodal field, the cut polygon is exactly the region
-$\{\phi_h>0\}$ up to the diagonal-saddle interpolation convention, so the
-geometric routine and the exact cell integral agree to machine precision in
-the nondegenerate case. Thus the two area-fraction constructions meet at
+integral formula but by marching-squares polygon clipping. Its cut polygon is
+a polygonal approximation to the exact bilinear cut area; it reflects the
+marching-squares sign classification and saddle convention rather than
+coinciding exactly with the integral in general. Thus the two area-fraction constructions meet at
 $\Pi_0$: the boundary method evaluates $\Pi_0$ geometrically, while the
 differentiable map evaluates the smooth approximation $\Pi_b$, and both
 converge to the same sharp field as $b\to0$.
 
 ### Gradient convergence and the normal/tangential decomposition
 
-Let $g_\alpha(x)=\delta J/\delta\alpha(x)$ be a density sensitivity field at
-fixed displacement (for compliance, $g_\alpha=-\varepsilon:C_0:\varepsilon$).
+Let $g_\alpha(x)=\delta J/\delta\alpha(x)$ be the reduced (adjoint) density
+sensitivity field (for compliance, $g_\alpha=-\varepsilon:C_0:\varepsilon$).
 The coarea identity used below is the distributional form of the Hadamard
 shape derivative [@AllaireJouveToader2004; @Allaire2002]. For a smooth nodal
 perturbation $\delta\phi_h$ of the diffuse map, the first variation is
@@ -2022,8 +1794,7 @@ $$
 $$
 
 which is the Hadamard shape derivative of the material-distribution
-functional. If instead we perturb the level-set function in a tangential
-direction, $\delta\phi$ changes the parametrization of $\Gamma$ but the
+functional. For a tangential perturbation of the level-set function, $\delta\phi$ changes the parametrization of $\Gamma$ but the
 normal derivative in the coarea formula; adding a tangential component
 $V_t\tau$ to $V$ contributes $\nabla\phi\cdot V_t\tau=0$ to $\phi_t$, so the
 shape derivative depends only on $V_n$. Thus:
@@ -2274,7 +2045,7 @@ Then at every iteration $k$, the shared-FEA driver and `TopOpt.OpenLSTO`
 produce:
 
 - the same boundary points, segments, lengths, and geometric area fractions;
-- the same nodal material area-fraction vector up to cell-order permutation;
+- the same element material area-fraction vector up to cell-order permutation;
 - the same stiffness matrix and load vector up to DOF-order permutation, hence
   the same displacement $u$ and adjoint $\lambda_\sigma$;
 - the same objective, Gauss-point sensitivity fields, weighted least-squares
@@ -2372,8 +2143,8 @@ TopOpt's shared `StiffnessTopOptProblem`/`FEASolver` and
 the OpenLSTO level-set geometry, boundary, fast-marching, and velocity
 extension primitives. The shared drivers require a `RectilinearGrid` with unit
 cell sizes and 2D plane stress for the 2D boundary drivers; the 3D driver
-requires a 3D unit-cell `RectilinearGrid`. These guards make the comparison
-with the faithful translation exact.
+requires a 3D unit-cell `RectilinearGrid`. These guards make the two
+implementations comparable under the same discretization.
 
 The shared 2D analyzer computes element area fractions from the same geometric
 boundary, floors them at $\alpha_{\min}$ before the FEA solve, and evaluates the

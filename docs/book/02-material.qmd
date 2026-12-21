@@ -2,12 +2,7 @@
 title: "From Density to Stiffness"
 ---
 
-The design variable $\rho_e$ is a density, but the finite element model needs a stiffness. This chapter explains how the two are connected, and why the connection is chosen to push the design toward solid and void.
-
-::: {.callout-note}
-## After this chapter you can
-Write the SIMP stiffness law, explain why intermediate densities are penalized, and set the penalty and void floor in TopOpt.jl.
-:::
+The design variable $\rho_e$ is a density, but the finite element model needs a stiffness. This chapter explains how the two are connected and how the penalized interpolation favors solid-void designs.
 
 ## The SIMP law
 
@@ -19,22 +14,34 @@ $$
 
 where $E_0$ is the stiffness of solid material, $p$ is the penalty exponent (typically 3), and $x_{\min}$ (for example 0.001) is a small density that keeps the stiffness matrix invertible when an element is void.
 
-The stiffness matrix is assembled from the element stiffnesses: $K(\rho) = \sum_e E_e(\rho_e)\,K_e^{0}$, where $K_e^{0}$ is the element matrix at full material.
+The dimensionless interpolation factor is
 
-## Why a power law?
+$$
+g(\rho) = x_{\min} + (1-x_{\min})\rho^p,
+$$
+
+so the global stiffness matrix is
+
+$$
+K(\rho) = \sum_e g(\rho_e)\,K_e^0,
+$$
+
+where $K_e^0$ is the element stiffness at full solid material and already contains $E_0$. The weak form and element matrices are summarized in [Sensitivities](04-sensitivities.qmd).
+
+## Role of the power law
 
 The optimizer must choose between solid and void, but intermediate densities are not physical. A design with every element at $\rho = 0.5$ is a thin, grey, weak material, not a structure.
 
 The power law makes intermediate densities expensive in stiffness while they cost full volume:
 
-| density $\rho$ | volume used | stiffness kept with $p=3$ |
+| density $\rho$ | volume used | stiffness ratio $\rho^3$ |
 |---|---|---|
 | 0.25 | 25% | 1.6% |
 | 0.50 | 50% | 12.5% |
 | 0.75 | 75% | 42.2% |
 | 1.00 | 100% | 100% |
 
-A grey element at 50% density carries only 12.5% of the stiffness of a solid one. The optimizer therefore prefers densities near 0 or 1. The penalty must be large enough to do this, but too large makes the problem hard, because the landscape acquires many local optima. The choice of $p$ is a trade-off, which the [penalties tutorial](../tutorials/penalties.html) explores.
+The table reports $\rho^3$; with nonzero $x_{\min}$ the actual stiffness factors are slightly larger, for example about 1.66%, 12.59%, and 42.25% for $x_{\min}=0.001$. The optimizer therefore prefers densities near 0 or 1. The penalty must be large enough to do this, but too large makes the problem hard, because the landscape acquires many local optima. The choice of $p$ is a trade-off, which the [penalties tutorial](../tutorials/penalties.html) explores.
 
 ## The minimum density
 
@@ -42,7 +49,7 @@ The lower bound $x_{\min}$ matters for the solver. A void element with $\rho = 0
 
 ## In TopOpt.jl
 
-`PowerPenaltyFun(p)` implements $\rho^p$. `FEASolver(DirectSolver, problem; xmin=...)` sets $x_{\min}$, and `TopOpt.setpenalty!(solver, p)` changes the exponent. **The default penalty is linear**, `PowerPenaltyFun(1)`, so a solver built without a penalty argument does not penalize intermediate densities. Pass `penalty=PowerPenaltyFun(3.0)` (or call `setpenalty!`) to get the SIMP behaviour described above. By default the penalty is applied before the $x_{\min}$ interpolation, which gives the formula in this chapter.
+`PowerPenaltyFun(p)` implements $\rho^p$. `FEASolver(DirectSolver, problem; xmin=...)` sets $x_{\min}$, and `TopOpt.setpenalty!(solver, p)` changes the exponent. **The default penalty is linear**, `PowerPenaltyFun(1)`, so a solver built without a penalty argument does not penalize intermediate densities. Supplying `penalty=PowerPenaltyFun(3.0)` (or calling `setpenalty!`) selects the SIMP behavior described above. By default the penalty is applied before the $x_{\min}$ interpolation, which gives the formula in this chapter.
 
 ::: {.callout-tip}
 ## Key points

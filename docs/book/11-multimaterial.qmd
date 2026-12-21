@@ -4,11 +4,6 @@ title: "Multi-Material Design"
 
 Many structures are built from more than one material: a stiff material where the loads are high and a cheap or light one elsewhere. Multi-material topology optimization decides both where material goes and which material is used. The design now has several choices per element, plus void.
 
-::: {.callout-note}
-## After this chapter you can
-Parametrize material fractions with stick-breaking, interpolate their properties, and write a mass constraint.
-:::
-
 ## Fractions that sum to one
 
 For $n_m$ candidate materials, each element carries a vector of fractions $m_{e,1},\dots,m_{e,n_m}$ with
@@ -17,7 +12,7 @@ $$
 m_{e,j} \ge 0, \qquad \sum_{j=1}^{n_m} m_{e,j} = 1 .
 $$
 
-A naive design variable per material would need an extra constraint to keep the fractions on the simplex. The package avoids the constraint with a **stick-breaking** parametrization. Each element has $n_m - 1$ unconstrained real variables $y_{e,j}$, $j = 1,\dots,n_m - 1$, which are mapped to fractions by a logistic function with a bias that depends on the material index:
+A naive design variable per material would need an extra constraint to keep the fractions on the simplex. The package avoids the constraint with a **stick-breaking** parametrization. Each element has $n_m - 1$ variables $y_{e,j}$ unconstrained with respect to the simplex (subject only to optional box bounds), $j = 1,\dots,n_m - 1$, which are mapped to fractions by a logistic function with a bias that depends on the material index:
 
 $$
 z_{e,j} = \frac{1}{1 + e^{-(y_{e,j} - \log(n_m - j))}},
@@ -27,7 +22,7 @@ m_{e,j} = z_{e,j}\, r_{e,j},
 r_{e,j+1} = r_{e,j} - m_{e,j}, \quad r_{e,1} = 1 ,
 $$
 
-where $r_{e,j}$ is the stick still unassigned. The last fraction takes what remains, $m_{e,n_m} = r_{e,n_m}$. The fractions are nonnegative and sum to one automatically, and the bias $\log(n_m - j)$ makes an equal split the neutral starting point. For $n_m = 3$ and $y = 0$, $z_1 = 1/3$ and $z_2 = 1/2$, so all three fractions equal $1/3$. The optimizer works on the unconstrained $y$, which keeps the problem smooth. The stick-breaking construction is a convenient choice of the package rather than a result from the literature.
+where $r_{e,j}$ is the stick still unassigned. The last fraction takes what remains, $m_{e,n_m} = r_{e,n_m}$. The fractions are nonnegative and sum to one automatically, and the bias $\log(n_m - j)$ makes an equal split the neutral starting point. For $n_m = 3$ and $y = 0$, $z_1 = 1/3$ and $z_2 = 1/2$, so all three fractions equal $1/3$. The optimizer works on $y$ without simplex constraints, which keeps the problem smooth; box bounds are still used for numerical stability. The stick-breaking construction is a convenient choice of the package rather than a result from the literature.
 
 ## Interpolating material properties
 
@@ -37,7 +32,7 @@ $$
 E_e = \sum_{j} m_{e,j}^3\, E_j ,
 $$
 
-so intermediate mixtures carry less stiffness than their volume share suggests. The density of element $e$ is the mass-weighted sum $\sum_j m_{e,j}\varrho_j$. The penalty and the mixing rule are modelling choices, and the [multi-material tutorial](../tutorials/multimaterial.html) gives the exact form used in code.
+so intermediate mixtures carry less stiffness than their volume share suggests. The density of element $e$ is the mass-weighted sum $\sum_j m_{e,j}\varrho_j$. The penalty and the mixing rule are modeling choices, and the [multi-material tutorial](../tutorials/multimaterial.html) gives the exact form used in code.
 
 ## Mass and the material budget
 
@@ -51,7 +46,7 @@ The left side is the average mass density of the design, so the bound $\bar M$ d
 
 ## Filters for fractions
 
-Filters act on each material fraction, and a projection can push them toward one material per element. Because the fractions interact through the penalty, the filtered fractions are interpolated after filtering, as in the single-material case.
+Filters act on each material fraction. Because the fractions interact through the penalty, the filtered fractions are interpolated after filtering, as in the single-material case. A componentwise projection does not preserve $\sum_j m_{e,j}=1$; a simplex-preserving projection would require renormalization or a projected parameterization.
 
 ## Further reading
 
@@ -61,6 +56,6 @@ Filters act on each material fraction, and a projection can push them toward one
 ::: {.callout-tip}
 ## Key points
 - Stick-breaking maps unconstrained variables to fractions that sum to one.
-- Interpolate the fractions with a penalty to get the element stiffness.
-- Constrain mass, not volume, when the materials differ in density.
+- The fractions are interpolated with a penalty to obtain the element stiffness.
+- The constraint is on mass, not volume, when the materials differ in density.
 :::

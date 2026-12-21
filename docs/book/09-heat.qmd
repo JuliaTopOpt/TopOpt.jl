@@ -2,12 +2,7 @@
 title: "Heat Conduction"
 ---
 
-Topology optimization applies just as well to heat flow. The same density-based machinery designs a conductor that carries heat from a source to a sink, and the result is a branching structure that looks like a tree or a heat sink.
-
-::: {.callout-note}
-## After this chapter you can
-Write the steady heat conduction problem, define thermal compliance, and state the conductivity law.
-:::
+Topology optimization also applies to heat flow. The same density-based machinery designs a conductor that carries heat from a source to a sink, and the result is a branching structure that looks like a tree or a heat sink.
 
 ## The governing equation
 
@@ -21,7 +16,7 @@ with boundary conditions: a prescribed temperature on some edges, and a prescrib
 
 ## Thermal compliance
 
-The objective is the thermal analogue of compliance, the "temperature work" $c = f^{\mathsf T}T$ (or equivalently $\int q\,T$). Minimizing it makes the conductor transfer heat as efficiently as possible: a small compliance means the temperatures stay low where the heat is injected.
+The objective is the thermal analogue of compliance, the "temperature work" $c = f^{\mathsf T}T$, where $f$ is the external heat-flux/source load vector (zero on prescribed-temperature degrees of freedom). For homogeneous temperatures and loads it equals $\int q\,T$, while with nonzero prescribed temperatures the flux load and the full equilibrium residual differ. Minimizing it makes the conductor transfer heat as efficiently as possible: a small compliance means the temperatures stay low where the heat is injected.
 
 ## Conductivity interpolation
 
