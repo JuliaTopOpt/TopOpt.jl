@@ -237,7 +237,7 @@ multiple materials and void—but with different numerical trade-offs:
   changes (interface merging/splitting/nucleation) need the level-set
   machinery. The TopOpt.jl level-set drivers do not implement the full
   multi-phase shape derivative, but the mathematical construction is described
-  in [The Level-Set Method](12-levelset.qmd).
+  in [Level-Set Method: Nodal Parameterization](12c-nodal-map.qmd).
 
 ## Reliability and material uncertainty
 

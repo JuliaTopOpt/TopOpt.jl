@@ -17,7 +17,7 @@ This chapter defines the standard problem, distinguishes the nested and
 simultaneous formulations, explains why the discrete problem is relaxed and
 penalized, and lists the problem ingredients and software entry points used in
 the rest of the book. The finite-element discretization is developed in
-[Finite-Element Analysis and Linear Solvers](fea.qmd).
+[Finite-Element Analysis](fea.qmd).
 
 ## Four ingredients
 
@@ -296,7 +296,7 @@ Compliance is a natural objective for several reasons:
 - its adjoint equation is especially simple. With homogeneous Dirichlet
   supports and a design-independent load, the adjoint vector equals the
   displacement $u$, so one forward solve gives the gradient with respect to
-  all elements (Chapter 7);
+  all elements (Chapter 13);
 - it has a clear physical interpretation in linear elasticity, and the same
   mathematical structure covers heat conduction (thermal compliance).
 
@@ -393,7 +393,7 @@ a node or creates an unsupported rigid-body mode. The floor $x_{\min}>0$ in
 the SIMP interpolation, the domain mask, and the fixed-element projector all
 work to keep the discrete problem well posed. A design that still becomes
 singular should be reported rather than silently regularized. The
-[solver failure behavior](fea.qmd) in Chapter 2 explains why TopOpt.jl warns
+[solver failure behavior](fea-solvers.qmd) in Chapter 3 explains why TopOpt.jl warns
 when a direct factorization fails.
 
 ### Simultaneous analysis and design (SAND)
@@ -437,7 +437,7 @@ struggle to maintain the PDE constraint accurately. For this reason, MMA is
 usually applied to the NAND formulation (which has only inequality constraints
 and box bounds), while SAND is used with an interior-point, augmented
 Lagrangian, or Newton solver; these optimizer families are described in
-[Optimizers](05-optimizers.qmd). A SAND implementation of SIMP has the same ingredients: the
+[Optimizers: Other Algorithms and Practical Guide](05f-algorithms-practice.qmd). A SAND implementation of SIMP has the same ingredients: the
 density filter becomes an equality constraint, slack variables and log
 barriers handle the bounds, Lagrange multipliers enforce equilibrium, and a
 merit-function line search balances objective decrease against constraint
@@ -474,7 +474,7 @@ There are two levels of approximation to keep separate:
    projections restore a length scale and regularize the discretization.
 
 The finite-element discretization is detailed in
-[Finite-Element Analysis and Linear Solvers](fea.qmd). The key point for this
+[Finite-Element Analysis](fea.qmd). The key point for this
 chapter is that the optimized design is a discrete approximation; a result on
 one mesh should not be compared directly with a result on another mesh
 without checking convergence and the filter radius.
@@ -715,7 +715,7 @@ Before optimizing, check the following:
    member spacing, and molding direction.
 
 These checks do not replace the numerical verification in
-[Finite-Element Analysis and Linear Solvers](fea.qmd) and
+[Finite-Element Analysis](fea.qmd) and
 [Reading a Result](14-reading.qmd); they catch model errors before the
 optimizer spends time on an ill-posed problem.
 

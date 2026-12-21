@@ -143,7 +143,7 @@ attention.
 ## FEA-level checks
 
 The design checks assume the finite-element solution is correct. The
-[FEA chapter](fea.qmd) gives the full verification procedure; the short list
+[FEA verification sub-chapter](fea-verification.qmd) gives the full verification procedure; the short list
 is:
 
 1. **Residual and solver status.** Check $\|Ku-f\|$ on the free DOFs, the
@@ -204,7 +204,7 @@ is:
 
 ## Topic-specific checks
 
-### Stress (Chapter 9)
+### Stress (Chapter 20)
 
 - Re-evaluate the **microscopic** von Mises stress on solid elements (for
   example densities above 0.5) and compare with $\sigma_{\lim}$. The relaxed
@@ -222,7 +222,7 @@ is:
 - For ε-relaxation, check that every local relaxed constraint is satisfied and
   report the maximum physical stress on thin members; the allowed stress is $\sigma_{\lim}(1+\varepsilon/\rho_e)$.
 
-### Buckling (Chapter 10)
+### Buckling (Chapter 21)
 
 - Compute the eigenvalues of $K+cK_\sigma$ on the **free subspace** (or with
   the prescribed-DOF convention used by the optimizer). Check that the minimum
@@ -246,7 +246,7 @@ is:
   linearized SDP constraint is a design tool, not a full stability
   certification.
 
-### Heat conduction (Chapter 12)
+### Heat conduction (Chapter 23)
 
 - Check that the boundary temperatures are reproduced and that the heat
   sources/sinks are as intended.
@@ -259,7 +259,7 @@ is:
   independence. A heat tree should converge to a branching structure; fine
   unphysical branches on refinement indicate insufficient filtering.
 
-### Truss optimization (Chapter 13)
+### Truss optimization (Chapter 24)
 
 - Check support/load connectivity; a node held only by zero or near-zero area
   bars is a mechanism.
@@ -277,7 +277,7 @@ is:
 - Report the ground-structure definition (nodes, candidate bars, connectivity
   rule) because the result is optimal only within that candidate set.
 
-### Multi-material design (Chapter 14)
+### Multi-material design (Chapter 25)
 
 - Verify that every element's phase fractions are nonnegative and sum to one
   within tolerance after filtering.
@@ -292,7 +292,7 @@ is:
 - Refine the mesh and check that phase boundaries and material distribution
   converge; report any remaining mesh-scale mixtures.
 
-### Level-set method (Chapter 6)
+### Level-set method (Chapters 8–12)
 
 - Check the final contour and area fractions against the physical geometry:
   the area fraction is in `[0,1]`, cut cells shrink with refinement, and the
@@ -320,7 +320,7 @@ is:
   versus Gauss-point p-norm) must be reported, because the stress fields are
   different.
 
-### Stochastic and reliability-based design (Chapter 15)
+### Stochastic and reliability-based design (Chapter 26)
 
 - Compare exact, SVD, trace, and diagonal estimates at the same design on a
   small test. The exact SVD result should match the exact mean/statistics to

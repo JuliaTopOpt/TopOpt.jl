@@ -34,7 +34,7 @@ Tutorials by the chapter that develops their theory:
 
 ## Density-based complete loop
 
-The pieces from [Finite-Element Analysis and Linear Solvers](fea.qmd) and
+The pieces from [Finite-Element Analysis](fea.qmd) and
 [The Standard Problem](01-problem.qmd) through
 [From Density to Stiffness](02-material.qmd),
 [Filters and Projections](03-filters.qmd), and

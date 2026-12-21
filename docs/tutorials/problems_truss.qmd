@@ -3,7 +3,7 @@ title: "Truss Problem Types"
 toc: true
 ---
 
-> **Theory:** Chapter 13, [Truss Optimization](../book/10-truss.html), explains the method behind this tutorial.
+> **Theory:** Chapter 24, [Truss Optimization](../book/10-truss.html), explains the method behind this tutorial.
 
 ## Description
 

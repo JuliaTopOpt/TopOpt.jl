@@ -3,7 +3,7 @@ title: "Level-Set as a Design Representation"
 toc: true
 ---
 
-> **Theory:** Chapter 6, [The Level-Set Method](../book/12-levelset.html), explains the method behind this tutorial.
+> **Theory:** Chapters 8–12, [The Level-Set Method](../book/12-levelset.html), explains the method behind this tutorial.
 
 ## Description
 

@@ -3,7 +3,7 @@ title: "Projected Density Filter for Crisp Black/White Designs"
 toc: true
 ---
 
-> **Theory:** Chapter 5, [Filters and Projections](../book/03-filters.html), explains the method behind this tutorial.
+> **Theory:** Chapter 7, [Filters and Projections](../book/03-filters.html), explains the method behind this tutorial.
 
 ## Description
 

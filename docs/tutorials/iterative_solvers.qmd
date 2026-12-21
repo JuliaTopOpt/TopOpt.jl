@@ -3,7 +3,7 @@ title: "Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers"
 toc: true
 ---
 
-> **Theory:** Chapter 2, [Finite-Element Analysis and Linear Solvers](../book/fea.html), explains direct, iterative, and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the `Preconditioners.jl` families.
+> **Theory:** Chapter 3, [Finite-Element Analysis: Linear Solvers and Solver Interface](../book/fea-solvers.html), explains direct, iterative, and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the `Preconditioners.jl` families.
 
 
 ## Description
@@ -83,7 +83,7 @@ through `FEASolver(...; preconditioner=...)`. The built-in
 `DiagonalPreconditioner` (Jacobi) is the cheapest useful choice. The same
 interface accepts the other `Preconditioners.jl` types, such as the
 limited-memory `CholeskyPreconditioner` and Ruge–Stuben or smoothed-aggregation
-`AMGPreconditioner`; see the preconditioner section of Chapter 2 for their
+`AMGPreconditioner`; see the preconditioner section of Chapter 3 for their
 construction, costs, and caveats.
 
 ```{julia}

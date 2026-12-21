@@ -24,7 +24,7 @@ section below explains the mechanism; here the AD terms name the derivative
 rules attached to the response primitives.
 
 The finite-element model and the meaning of the element matrices are
-developed in [Finite-Element Analysis and Linear Solvers](fea.qmd). The
+developed in [Finite-Element Analysis](fea.qmd). The
 stress and buckling chapters derive their particular response functions in
 [Stress Constraints](07-stress.qmd) and [Buckling Constraints](08-buckling.qmd).
 The level-set-specific shape derivative is derived in
@@ -119,7 +119,7 @@ $\int_\Gamma g_\Gamma V_n\,ds$ under the standard signed-distance relation
 $\delta\phi=V_n|\nabla\phi|$ (with $|\nabla\phi|\approx1$ for a signed
 distance); for finite $b$ it is a diffuse approximation that is
 differentiable at topology events and can be optimized with the method of
-moving asymptotes (MMA), described in [Optimizers](05-optimizers.qmd), or
+moving asymptotes (MMA), described in [Optimizers: Gradient, SQP, and MMA](05b-gradient-sqp-mma.qmd), or
 another gradient-based solver. The shape derivative and the nodal map
 are therefore two discretizations of the same geometric sensitivity, and
 both use the same adjoint field $\lambda$ from the finite-element solve.
@@ -793,7 +793,7 @@ auxiliary variable that converts a constrained objective into a linear
 objective; see [Optimizers](05-optimizers.qmd)) in a minimax formulation and
 the multipliers in reliability methods
 ([Stochastic and Reliability-Based Design](13-stochastic.qmd)) and augmented
-Lagrangian methods ([Optimizers](05-optimizers.qmd)) play the same role as
+Lagrangian methods ([Optimizers: Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd)) play the same role as
 those nonlocal unknowns. The adjoint
 formula in this chapter is the reduced-space version obtained after eliminating
 the field variables.

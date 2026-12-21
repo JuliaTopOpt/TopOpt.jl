@@ -1,0 +1,594 @@
+---
+title: "Finite-Element Analysis: Linear Solvers and Solver Interface"
+---
+
+This sub-chapter explains how the assembled sparse system is solved: direct
+factorizations, conjugate gradients, preconditioners, matrix-free operators,
+and the TopOpt.jl solver interface. It uses $K$ and $f$ for the global
+stiffness matrix and load vector, $K_e^0$ for the solid element stiffness, and
+the solver notation introduced below.
+
+## Linear solvers
+
+After assembly and boundary conditioning, every design iteration needs to
+solve the sparse linear system $K u = f$. For a topology problem with $n_{\mathrm{dof}}$ degrees of freedom, $K$ is
+symmetric positive definite (SPD) with homogeneous supports. It is sparse: an
+entry is nonzero only when the corresponding shape functions share an element,
+so the number of nonzeros is $O(n_{\mathrm{dof}})$ for a quasi-uniform mesh.
+The matrix should never be explicitly inverted; even when the inverse is
+mathematically well defined, it is dense and requires $O(n_{\mathrm{dof}}^2)$
+storage.
+
+### Direct solvers: Cholesky and QR
+
+A direct solver factors $K$ into triangular factors and solves the resulting
+triangular systems. For a symmetric positive-definite matrix, the Cholesky
+factorization is $K = L L^{\mathsf T}$, where $L$ is lower triangular. The solve is two triangular substitutions: $Ly = f, \qquad L^{\mathsf T}u = y$. For a dense $n\times n$ matrix, Cholesky costs about $n^3/3$ floating-point
+operations and $O(n^2)$ storage. For a sparse matrix, fill-in determines the
+actual cost. A good ordering of the unknowns can keep the factor much sparser
+than $K^{-1}$, but the worst-case time and storage remain $O(n^3)$ and
+$O(n^2)$. On moderate meshes, sparse Cholesky is usually the fastest and most
+robust choice; on large three-dimensional meshes, the memory required by the
+factor becomes the limiting resource first. @Davis2006 gives the sparse
+direct-method background.
+
+TopOpt.jl's `DirectSolver` uses a sparse Cholesky factorization by default and
+can use a QR factorization when `qr=true` is passed to the solver. Cholesky
+requires positive definiteness; if the factor is not successful, the solver
+warns that the global matrix is not positive definite and returns the failure
+rather than silently continuing with a wrong solution. QR is more expensive
+but does not require positive definiteness and is useful when a problem class
+or an experimental matrix may have an indefinite or rank-deficient tangent.
+The direct solver reuses its factorization when only the right-hand side
+changes, which is important for adjoint solves and for the multi-load methods
+of [Stochastic and Reliability-Based Design](13-stochastic.qmd).
+
+### Iterative solvers: conjugate gradient
+
+When a factorization is too large, a Krylov method solves the system using
+only matrix-vector products $v\mapsto Kv$. The conjugate-gradient (CG) method
+is the standard Krylov method for symmetric positive-definite systems. It
+comes from minimizing the quadratic $\phi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$, whose gradient is $\nabla\phi(u)=Ku-f=-r$, with residual
+$r=f-Ku$. A steepest-descent step would search along the current residual;
+CG instead searches along directions that are mutually $K$-orthogonal
+($p_i^{\mathsf T}Kp_j=0$ for $i\neq j$), which lets it accumulate information
+from previous directions instead of undoing it.
+
+To derive the step length, minimize $\phi(u_k+\alpha p_k)$ along a search
+direction $p_k$:
+
+$$
+\frac{d}{d\alpha}\phi(u_k+\alpha p_k)
+=p_k^{\mathsf T}(Ku_k-f)+\alpha p_k^{\mathsf T}Kp_k
+=-p_k^{\mathsf T}r_k+\alpha p_k^{\mathsf T}Kp_k=0,
+$$
+
+so the exact line-search step is
+$\alpha_k=p_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. If the search directions
+are constructed as $p_0=r_0,\qquad p_k=r_k+\beta_{k-1}p_{k-1}$, then the previous direction satisfies $p_{k-1}^{\mathsf T}r_k=0$ by the
+orthogonality properties of CG, so
+$p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k$ and
+$\alpha_k=r_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. The new residual follows
+from the residual definition: $u_{k+1}=u_k+\alpha_kp_k, \qquad r_{k+1}=r_k-\alpha_kKp_k$. Requiring the new search direction to be $K$-orthogonal to the previous one,
+$p_{k+1}^{\mathsf T}Kp_k=0$ with
+$p_{k+1}=r_{k+1}+\beta_kp_k$, gives
+
+$$
+0=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k
+=\frac{1}{\alpha_k}r_{k+1}^{\mathsf T}(r_k-r_{k+1})
+  +\beta_kp_k^{\mathsf T}Kp_k .
+$$
+
+Using $r_{k+1}^{\mathsf T}r_k=0$ (successive residuals are orthogonal) and
+$p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k$, this simplifies to $\beta_k=\frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k}$. Collecting the recurrences:
+
+$$
+\begin{aligned}
+r_0 &= f-Ku_0,\qquad p_0=r_0,\\
+\alpha_k &= \frac{r_k^{\mathsf T}r_k}{p_k^{\mathsf T}Kp_k},\\
+u_{k+1} &= u_k+\alpha_kp_k,\\
+r_{k+1} &= r_k-\alpha_kKp_k,\\
+\beta_k &= \frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k},\\
+p_{k+1} &= r_{k+1}+\beta_kp_k .
+\end{aligned}
+$$
+
+In exact arithmetic, CG minimizes $\phi$ over the Krylov subspace
+$\operatorname{span}\{r_0,Kr_0,\dots,K^kr_0\}$ and terminates in at most
+$n_{\mathrm{dof}}$ iterations; in floating point, the orthogonality is
+gradually lost and the useful iteration count depends on the spectrum. Each
+iteration costs one matrix-vector product and a few vector operations, so the
+memory is $O(n_{\mathrm{dof}})$ for the vectors plus the matrix storage. The
+error in the $K$-norm satisfies the bound
+
+$$
+\|u-u_k\|_K
+\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k
+  \|u-u_0\|_K,
+\qquad
+\|e\|_K^2=e^{\mathsf T}Ke,
+$$
+
+where $\kappa=\lambda_{\max}(K)/\lambda_{\min}(K)$. Here an eigenvalue
+$\lambda$ and nonzero eigenvector $v$ of a square matrix $A$ satisfy
+$Av=\lambda v$; for symmetric positive-definite $K$ the eigenvalues are real
+and positive. For a well-conditioned
+system $\kappa$ is modest and CG converges quickly; for the very ill-conditioned
+stiffness matrices produced at low densities it can take many iterations,
+which is why preconditioning is important. @Saad2003 is the standard reference
+for Krylov methods and preconditioning.
+
+TopOpt.jl provides two iterative backends:
+
+- `CGAssemblySolver` assembles the global sparse matrix and runs CG with an
+  optional preconditioner;
+- `CGMatrixFreeSolver` applies the scaled element matrices directly, avoiding
+  global assembly for the default identity and diagonal preconditioners. It
+  supports both homogeneous and inhomogeneous Dirichlet conditions by applying
+  the same boundary scaling to the matrix-free operator and its diagonal.
+
+### Preconditioners: accelerating iterative solvers
+
+The convergence bound above makes the practical problem clear: the stiffness
+matrix of a refined mesh, and especially the stiffness matrix at low SIMP
+densities, can have a very large condition number. Preconditioning replaces
+$K$ by an equivalent system whose solver-relevant condition number is much
+smaller. @Tarek2023Preconditioners summarizes the idea: multiply the original
+system by a suitable matrix so that the iterative solver converges faster and
+more reliably, with fewer iterations and less work. A good preconditioner is
+easy to build, cheap to apply, and effective at reducing the condition number.
+The preconditioner is used only through its action on a vector; its inverse is
+never formed explicitly.
+
+#### Preconditioned systems and preconditioned CG
+
+Let $P$ be a symmetric positive-definite matrix that approximates $K$. Instead
+of $Ku=f$, consider the equivalent preconditioned system $P^{-1}Ku=P^{-1}f$. The product $P^{-1}K$ is generally not symmetric in the Euclidean inner product
+even though both factors are symmetric. Symmetry is restored by factoring $P$
+as $P=P^{1/2}P^{1/2}$ and writing $\tilde K\tilde u=\tilde f, \qquad \tilde K=P^{-1/2}KP^{-1/2},\quad \tilde u=P^{1/2}u,\quad \tilde f=P^{-1/2}f$. The matrices $P^{-1}K$ and $\tilde K$ are similar, so they have the same
+eigenvalues, and $\tilde K$ is symmetric positive definite when $K$ and $P$
+are. This is the setting of the preconditioned conjugate-gradient (PCG)
+method. We never form $P^{1/2}$ or $P^{-1}$: each iteration applies the
+preconditioner to a vector, $z_k=P^{-1}r_k$, and uses the recurrences
+
+$$
+\begin{aligned}
+r_0 &= f-Ku_0,\qquad z_0=P^{-1}r_0,\qquad p_0=z_0,\\
+\alpha_k &= \frac{r_k^{\mathsf T}z_k}{p_k^{\mathsf T}Kp_k},\\
+u_{k+1} &= u_k+\alpha_kp_k,\\
+r_{k+1} &= r_k-\alpha_kKp_k,\\
+z_{k+1} &= P^{-1}r_{k+1},\\
+\beta_k &= \frac{r_{k+1}^{\mathsf T}z_{k+1}}{r_k^{\mathsf T}z_k},\\
+p_{k+1} &= z_{k+1}+\beta_kp_k .
+\end{aligned}
+$$
+
+These recurrences are exactly ordinary CG applied to $\tilde K$ in the
+transformed variables. The preconditioned residual $z_k$ replaces the residual
+in the search direction, and the inner product $r_k^{\mathsf T}z_k$ is the
+squared norm of the transformed residual. The extra work per iteration is one
+preconditioner application plus a few inner products. With $P=K$,
+$P^{-1}K=I$ and PCG terminates in one step; with $P=I$ it reduces to ordinary
+CG. For CG, $P$ must be symmetric positive definite. An indefinite or
+nonsymmetric preconditioner requires a compatible Krylov method such as
+MINRES (minimum residual) or GMRES (generalized minimal residual), or a
+symmetric reformulation.
+
+#### Why preconditioning reduces the iteration count
+
+The CG convergence bound in the previous subsection follows from a polynomial
+approximation argument, which also shows exactly where the preconditioner
+enters. Let $e_k=u-u_k$. Because the CG iterates lie in
+$u_0+\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\}$ and
+$r_0=Ke_0$, the error can be written as $e_k=p_k(K)e_0$ for a polynomial $p_k$ of degree at most $k$ satisfying $p_k(0)=1$. CG
+minimizes $\phi$, which is equivalent to minimizing the $K$-norm of the error,
+so it chooses the best such polynomial:
+
+$$
+\|e_k\|_K
+=\min_{p_k(0)=1}\|p_k(K)e_0\|_K
+\le
+\min_{p_k(0)=1}\max_{\lambda\in[\alpha,\beta]}|p_k(\lambda)|\,
+\|e_0\|_K,
+$$
+
+where $\alpha=\lambda_{\min}(K)$ and $\beta=\lambda_{\max}(K)$. The minimax
+problem on the interval $[\alpha,\beta]$ is solved by a shifted and scaled
+Chebyshev polynomial $T_k$: let
+
+$$
+x(\lambda)=\frac{2\lambda-(\alpha+\beta)}{\beta-\alpha}
+\in[-1,1],
+\qquad
+p_k(\lambda)=\frac{T_k(x(\lambda))}
+{T_k\!\left(-\frac{\alpha+\beta}{\beta-\alpha}\right)}.
+$$
+
+Then $p_k(0)=1$ and $|p_k(\lambda)|\le |T_k((\beta+\alpha)/(\beta-\alpha))|^{-1}$
+on $[\alpha,\beta]$. With $\kappa=\beta/\alpha$, set
+$z=(\kappa+1)/(\kappa-1)$ and
+$\rho=(\sqrt{\kappa}-1)/(\sqrt{\kappa}+1)$, so that
+$z+\sqrt{z^2-1}=\rho^{-1}$. The Chebyshev representation
+$T_k(z)=\frac12[(z+\sqrt{z^2-1})^k+(z-\sqrt{z^2-1})^k]$ gives
+$T_k(z)\ge\frac12\rho^{-k}$, hence
+
+$$
+\max_{\lambda\in[\alpha,\beta]}|p_k(\lambda)|
+\le \frac{1}{T_k(z)}
+\le 2\rho^k.
+$$
+
+Therefore
+
+$$
+\|e_k\|_K
+\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k\|e_0\|_K,
+\qquad
+\kappa=\frac{\lambda_{\max}(K)}{\lambda_{\min}(K)}.
+$$
+
+For PCG, the same derivation applies to $\tilde K$, whose eigenvalues are those
+of $P^{-1}K$:
+
+$$
+\|e_k\|_K
+\le 2\left(\frac{\sqrt{\kappa_P}-1}{\sqrt{\kappa_P}+1}\right)^k\|e_0\|_K,
+\qquad
+\kappa_P=\frac{\lambda_{\max}(P^{-1}K)}{\lambda_{\min}(P^{-1}K)}.
+$$
+
+Thus the condition number that controls convergence is $\kappa_P$, not
+$\kappa(K)$. If $P$ and $K$ are spectrally equivalent, $\alpha P\preceq K\preceq\beta P$, then the transformed eigenvalues lie in $[\alpha,\beta]$, so
+$\kappa_P\le\beta/\alpha$. A good preconditioner makes $P^{-1}K$ close to the
+identity: its eigenvalues are clustered near one instead of spread over many
+orders of magnitude.
+
+For a target reduction $\varepsilon$, the bound requires
+
+$$
+k\ge\frac{\ln(2/\varepsilon)}{\ln(1/\rho_P)}
+=\frac{\ln(2/\varepsilon)}{2\operatorname{artanh}(\kappa_P^{-1/2})}
+\approx\frac12\sqrt{\kappa_P}\,\ln(2/\varepsilon)
+\qquad(\kappa_P\gg1).
+$$
+
+The iteration count grows like $\sqrt{\kappa_P}$. Halving $\kappa_P$ reduces
+the worst-case iteration count by about a factor of $\sqrt{2}$; reducing it by
+a factor of 100 typically saves about a factor of 10 in iterations. The bound
+is worst-case and CG often superconverges when eigenvalues cluster or the
+right-hand side has few components in extremal eigenvectors, but the square-root
+dependence on conditioning is the basic reason preconditioning is decisive for
+large problems. Conditioning also affects finite-precision behavior: lost
+orthogonality and a residual norm that understates the energy-norm error are
+both more pronounced when the spectrum is wide.
+
+This argument also explains the geometry of the problem. For an unpreconditioned
+one-dimensional bar with $n$ interior degrees of freedom, the stiffness matrix
+is the tridiagonal matrix
+$K=\operatorname{tridiag}(-1,2,-1)$, with eigenvalues
+$\lambda_j=4\sin^2(j\pi/(2(n+1)))$ and condition number $\kappa(K)\approx\frac{4(n+1)^2}{\pi^2}=O(h^{-2})$, where $h=1/(n+1)$ is the mesh spacing. Jacobi preconditioning uses
+$P=\operatorname{diag}(K)=2I$, so $\kappa_P=\kappa(K)/2$: it gains only a
+constant factor and the iteration count still grows like $O(n)$ for a fixed
+tolerance. An incomplete factorization captures more of the coupling, and a
+multilevel preconditioner builds a coarse-grid hierarchy to address the
+low-frequency modes that Jacobi cannot see; on model elliptic problems these
+methods reduce or remove the mesh dependence of the iteration count
+[@Saad2003].
+
+In topology optimization there are two additional sources of ill-conditioning.
+First, SIMP interpolation with a small `xmin` and a penalty exponent produces
+large stiffness contrasts across elements. Diagonal scaling removes much of the
+simple row and column scale mismatch, but low-density regions can still contain
+nearly decoupled or nearly singular modes with tiny eigenvalues. Second, every
+design iteration changes the matrix, so a preconditioner must be refreshed or
+updated; within one design, however, the same matrix is used for the forward
+solve, the adjoint solve, and any additional load cases. The setup cost can
+therefore be amortized across all right-hand sides that share the same
+stiffness matrix.
+
+Preconditioning is not free, and minimizing $\kappa_P$ is not the only goal.
+If one CG iteration costs $C_{\mathrm{matvec}}$ for $Kp$ and
+$C_{\mathrm{apply}}$ for $P^{-1}r$, and setup costs $C_{\mathrm{setup}}$, the
+total cost is approximately
+
+$$
+C_{\mathrm{total}}
+\approx C_{\mathrm{setup}}
++k(\varepsilon,\kappa_P)\bigl(C_{\mathrm{matvec}}+C_{\mathrm{apply}}\bigr).
+$$
+
+The extreme case $P=K$ has $\kappa_P=1$ and needs one iteration, but applying
+$P^{-1}$ is an exact solve, so the total cost is that of a direct method.
+Conversely, $P=I$ has negligible setup and application cost but pays in
+iterations. The practical choice balances all three terms; @Tarek2023Preconditioners
+states the design goal as a preconditioner that is easy to compute, cheap to
+apply, and effective at reducing the condition number.
+
+#### Preconditioner families and Preconditioners.jl
+
+Like Krylov solvers, preconditioners range from almost trivial to nearly as
+expensive as a direct factorization. The main families are summarized below.
+
+| Preconditioner | Construction | Setup and application | Typical effect |
+|---|---|---|---|
+| Identity | $P=I$ | none | baseline CG |
+| Diagonal (Jacobi) | $P=\operatorname{diag}(K)$ | read diagonal; one divide per unknown | fixes row/column scaling and simple coefficient contrasts; does not remove mesh-dependent coupling |
+| Limited-memory incomplete Cholesky / $LDL^{\mathsf T}$ | incomplete triangular factorization of $K$ with limited fill | factorization setup; triangular solves per iteration | much better clustering on elliptic and stiffness problems; more expensive and less parallel than Jacobi |
+| Algebraic multigrid (AMG) | build coarse levels and transfer operators from the matrix graph; apply a V- or W-cycle | more expensive setup; $O(n)$-style hierarchy work per application | removes low-frequency modes and can give mesh-independent iteration counts on suitable elliptic problems |
+| Block or saddle-point | partition the matrix and approximate block inverses or a Schur complement | depends on the block approximation | required for Karush–Kuhn–Tucker (KKT)/saddle-point systems from interior-point or augmented-Lagrangian optimization, or SAND formulations, which are not SPD |
+
+The diagonal preconditioner is the simplest useful choice: $P^{-1}=\operatorname{diag}(K)^{-1}$. It is also the cheapest to keep matrix-free because it needs only the diagonal.
+More sophisticated preconditioners use the same algebra: incomplete Cholesky
+builds a sparse approximate factor $\tilde L$ and applies
+$P^{-1}=(\tilde L\tilde L^{\mathsf T})^{-1}$ by two triangular solves;
+AMG applies a multilevel cycle that approximates $K^{-1}$ by recursively
+smoothing and correcting on coarser levels. Both reduce $\kappa_P$ by
+addressing error components that diagonal scaling leaves untouched.
+
+`Preconditioners.jl` provides a common Julia interface for these families and
+wraps specialized implementations rather than reimplementing them
+[@Tarek2023Preconditioners]. Its main types are:
+
+- `DiagonalPreconditioner(A)`: stores and applies the diagonal scaling;
+- `CholeskyPreconditioner(A, memory)` (default `memory=2`): a limited-memory
+  incomplete $LDL^{\mathsf T}$ factorization built with
+  `LimitedLDLFactorizations.lldl`; the constructor checks positive definiteness
+  and raises an error if the factorization is not positive definite;
+- `AMGPreconditioner{RugeStuben}(A)` and
+  `AMGPreconditioner{SmoothedAggregation}(A)`: algebraic multigrid hierarchy
+  and V-cycle wrappers around `AlgebraicMultigrid.jl`, using the Ruge–Stuben
+  or smoothed-aggregation coarsening strategy, respectively;
+  `AMGPreconditioner(A)` uses Ruge–Stuben by default.
+
+All of them support `UpdatePreconditioner!(P, A)` so an existing object can be
+rebuilt when the matrix changes, and all expose the action of $P^{-1}$ through
+`ldiv!` so they can be passed to `IterativeSolvers.jl` (or to TopOpt.jl's
+solver loop) without changing the Krylov iteration. The same
+`UpdatePreconditioner!` hook lets a caller rebuild the factors while keeping
+the same preconditioner object. @Tarek2023Preconditioners describes this
+combination of `Preconditioners.jl` and `IterativeSolvers.jl` as a flexible
+framework for preconditioned linear systems and eigenvalue problems; in
+TopOpt.jl the eigensolver discussion in [Buckling Constraints](08-buckling.qmd)
+uses the same idea when a preconditioner accelerates the locally optimal block
+preconditioned conjugate-gradient (LOBPCG) eigensolver.
+
+TopOpt.jl accepts any `Preconditioners.jl`-compatible object through the
+`preconditioner` keyword:
+
+```julia
+const Preconditioners = TopOpt.FEA.Preconditioners
+P = Preconditioners.DiagonalPreconditioner(ones(ndof))  # ndof = number of DOFs
+solver = FEASolver(CGAssemblySolver, problem; xmin=0.01, preconditioner=P)
+```
+
+A custom preconditioner only needs to define `size(P)`, `ldiv!(y, P, b)` to
+apply $P^{-1}b$, and `Preconditioners.UpdatePreconditioner!(P, K)` to build or
+refresh it from the assembled matrix. TopOpt.jl calls the update step when a
+new matrix is assembled and reuses the preconditioner while the design and
+matrix are unchanged, including for adjoint and multi-load solves. For
+`CGMatrixFreeSolver`, the identity and `DiagonalPreconditioner` paths preserve
+assembly-free operation; a matrix-based preconditioner such as incomplete
+Cholesky or AMG triggers an on-demand global assembly for preconditioner setup
+while the CG matrix-vector product remains matrix-free. The custom Jacobi
+example in the
+[iterative solvers tutorial](../tutorials/iterative_solvers.html) shows the
+minimal interface.
+
+As with any acceleration, a preconditioner must be checked. A preconditioner
+that is not symmetric positive definite can break CG, an inconsistent
+`UpdatePreconditioner!` can leave stale factors after a design change, and
+aggressive AMG coarsening can fail on nonsymmetric or highly heterogeneous
+operators. Compare a preconditioned iterative solve against `DirectSolver` on
+a smaller problem, monitor both the residual and the energy criterion, and fail
+fast when the linear solve does not reach its tolerance.
+
+### Convergence criteria
+
+The default CG stopping test in TopOpt.jl uses
+$\|r_k\|_2 \le \max(\sqrt{\epsilon}\,\|r_0\|_2,\,
+\mathrm{abstol})$ with default `abstol = 1e-7` (the `abstol`/`reltol`
+convention of `IterativeSolvers.cg_iterator!`), with a user-scalable relative
+tolerance when configured. When the absolute floor dominates, scaling the
+load does not make the effective tolerance strictly relative; users needing
+strict relative control should set `abstol` accordingly. In general the
+residual norm should be interpreted relative to the problem scale, and a good
+preconditioner often matters more than the Krylov method; the iterative
+solvers in TopOpt.jl handle assembly, boundary values, and stopping criteria
+through the shared solver interface described above.
+
+For very stiff or badly scaled systems, a small residual norm can still
+correspond to a large error in the energy norm, because the smallest and
+largest eigenvalues span many orders of magnitude. TopOpt.jl provides
+`EnergyCriteria`, which tests the relative change of the current energy and
+the correction term (not an error norm or the drop in potential energy):
+
+$$
+|E_k-E_{k-1}|\le\mathrm{tol}\,E_k,
+\qquad
+|r_k^{\mathsf T}x_k|\le\mathrm{tol}\,E_k,
+\qquad
+E_k=x_k^{\mathsf T}Kx_k=f^{\mathsf T}x_k-r_k^{\mathsf T}x_k .
+$$
+
+The energy criterion is combined with the residual test. A non-finite or
+negative energy is rejected with `DomainError`, and an exact zero-energy state
+returns `false` so that the residual criterion or iteration limit decides
+termination.
+
+### Choosing a solver
+
+The choice depends on problem size, conditioning, and the number of right-hand
+sides:
+
+| Solver | Factorization or product | Memory | Strength | Main cost |
+|---|---|---|---|---|
+| `DirectSolver` | sparse Cholesky (or QR) | factor fill | robust; reuses factor for adjoints and multiple loads | factor memory and fill-in |
+| `CGAssemblySolver` | sparse matvec + preconditioner | matrix + vectors | large sparse systems; flexible preconditioning | iterations depending on conditioning |
+| `CGMatrixFreeSolver` | element-wise operator | element cache + vectors | avoids global assembly for identity/diagonal preconditioners; element-level parallelism | one element loop per matvec |
+
+The three backends share the same `FEASolver` interface, so changing the
+linear solver is a one-line change. The
+[iterative solvers tutorial](../tutorials/iterative_solvers.html) compares
+them on a 3D cantilever and demonstrates a custom preconditioner, an energy
+criterion, and a user-defined `AbstractLinearSolver`.
+
+### Scaling beyond a direct factorization
+
+For very large three-dimensional problems, even a sparse factorization or a
+single-level Krylov method may be too expensive. Two extensions are useful
+context for the TopOpt.jl solver design:
+
+- **Matrix-free operator evaluation.** Iterative methods need only
+  matrix-vector products, so the element loop can be fused with the operator
+  application and the global matrix never materialized. TopOpt.jl's
+  `CGMatrixFreeSolver` implements this idea for the elasticity and conduction
+  operators; its default diagonal preconditioner also preserves the
+  matrix-free path, while matrix-based preconditioners assemble on demand for
+  setup.
+- **Multilevel preconditioning and geometric multigrid.** A hierarchy of
+  meshes can be used to build a preconditioner whose condition number is
+  nearly independent of the mesh size [@Saad2003]. TopOpt.jl currently
+  exposes single-level CG with user-supplied preconditioners rather than
+  selecting an algebraic or geometric multigrid preconditioner automatically.
+  Because `Preconditioners.jl` wraps `AlgebraicMultigrid.jl`, the
+  `AMGPreconditioner{RugeStuben}` and `AMGPreconditioner{SmoothedAggregation}`
+  types are available through `TopOpt.FEA.Preconditioners` and plug into the
+  same interface; the matrix-free path assembles the matrix on demand for
+  their setup.
+
+The matrix-free path is not only a memory optimization. It also lets the
+assembly and the linear solve share the same element data, which is useful
+when an adjoint solve must reuse the forward operator. The trade-off is that
+the global matrix is not available for inspection or for a direct
+factorization, so a matrix-free run should be checked against a direct or
+assembled run on a smaller problem before it is trusted.
+
+### Automatic differentiation of residuals and energies
+
+The finite-element solver is only one half of the sensitivity problem. The
+other half is differentiating the discrete equations with respect to the
+design. In a linear problem with a fixed load, the adjoint formula is
+elementary. In nonlinear elasticity or multi-physics, it is often cleaner to
+write the discrete residual $R(U,\rho)=0$ and differentiate it with respect
+to $U$ and $\rho$. The implicit function theorem gives
+
+$$
+\frac{\partial U}{\partial \rho}
+= -\left(\frac{\partial R}{\partial U}\right)^{-1}
+  \frac{\partial R}{\partial \rho},
+$$
+
+so the tangent matrix is the same operator that a Newton solver would use.
+A residual-based AD approach and differentiating a discrete energy functional
+give the same tangent at a stationary point. In TopOpt.jl, the analogous
+semi-automatic approach is described in [Sensitivities](04-sensitivities.qmd):
+explicit reverse rules are supplied for the finite-element primitives, while
+the surrounding objective or constraint is differentiated by automatic
+differentiation (AD).
+This is a deliberate hybrid: it avoids differentiating through the sparse
+factorization, but still lets a user compose new objectives and constraints
+without writing every derivative by hand.
+
+## The TopOpt.jl solver interface
+
+A TopOpt.jl problem object describes the mesh, material, boundary conditions,
+loads, and metadata. The factory
+
+```julia
+solver = FEASolver(DirectSolver, problem; xmin=0.001,
+                   penalty=PowerPenaltyFun(3.0))  # SIMP-style power penalty
+```
+
+constructs a `GenericFEASolver{T,Physics,Solver}`. The two type parameters
+after the scalar type encode two independent dispatch axes:
+
+- **Physics tag:** `LinearElasticity` (structural mechanics with `dim` degrees
+  of freedom per node) or `HeatTransfer` (heat conduction with one degree of
+  freedom per node). `Physics` is a stored type tag; element matrices, loads,
+  and assembly dispatch primarily on the problem subtype
+  (`StiffnessTopOptProblem` vs `HeatTransferTopOptProblem`) through
+  `ElementFEAInfo`/`make_Kes_and_fes`/`assemble!`/`physics_type`.
+- **Linear solver:** `DirectSolver`, `CGAssemblySolver`, or
+  `CGMatrixFreeSolver`.
+
+The solver-type axis controls `solve_system!` and matrix-free dispatch; adding
+a new physics model requires a new problem subtype with corresponding
+`physics_type`, element-matrix, assembly, and load methods, while a new linear
+solver implements `solve_system!`. The stored type has additional internal
+trailing parameters beyond the three shown. The generic solver stores:
+
+- `problem`, `globalinfo` (assembled matrix, factor, vectors), and
+  `elementinfo` (element matrices, cell values, cell DOFs, volumes);
+- `u`, `lhs`, and `rhs` for solution and right-hand-side workspaces;
+- `vars`, `penalty`, `prev_penalty`, and `xmin` for the design and material
+  interpolation;
+- solver-specific fields for CG iteration limits, tolerances, preconditioners,
+  convergence criteria, and the matrix-free element cache.
+
+Calling the solver evaluates the forward solve and stores the displacement in
+`solver.u`. The solver fields `K_assembled`, `K_assembled_vars`, and related
+snapshots record what design produced the current matrix. Adjoint pullbacks use
+those snapshots to restore the forward operator before solving an adjoint
+system, so a gradient remains correct even if another forward evaluation has
+changed `solver.vars` in the meantime. This is a fail-fast design: restoring a
+mismatched design or penalty state raises an error rather than silently solving
+with the wrong matrix.
+
+For one-shot evaluation of a final or rounded design, `simulate(problem,
+topology; round=true, hard=true, xmin=0.001, safe=true)` builds a direct
+solver, optionally rounds the topology to 0/1, solves the forward problem, and
+returns a `LinearElasticityResult` with fields `comp` and `u`. Because the
+default `round=true` and `hard=true` create a binary topology with a zero
+stiffness floor on void elements, the rounded design must still have a valid
+support/load path; otherwise the factorization can be singular. Use
+`simulate` to recompute the compliance of a cleaned binary or thresholded
+design, and use the full solver/objective functions when a differentiable
+gradient is needed.
+
+The `PseudoDensities{I,P,F}` wrapper carries compile-time flags for
+interpolation, penalization, and filtering. Functions such as
+`ComplianceFun`, `VolumeFun`, `ThermalComplianceFun`, and `StressPNormFun`
+operate on `PseudoDensities` and preserve the flag discipline. The wrapper is
+discussed further in [Sensitivities](04-sensitivities.qmd).
+
+### Problems and metadata
+
+A continuum problem provides:
+
+- a Ferrite grid or rectilinear grid and a `DofHandler` (the Ferrite object
+  that enumerates degrees of freedom and builds the cell-to-DOF map);
+- a `ConstraintHandler` with supports and possible inhomogeneous values;
+- material constants and the plane-stress/plane-strain flag;
+- load data: concentrated nodal loads, pressure facesets, and body loads;
+- optional `domain_mask` for excluded cells;
+- `Metadata` with cell-node, cell-DOF, and node mapping tables.
+
+The canonical constructor is `ElasticityProblem(grid, E, ν; supports, loads,
+planestress, domain_mask)`. Convenience constructors in TopOpt.jl include
+`PointLoadCantilever`, `HalfMBB`, `LBeam`, and `TieBeam`. The
+[continuum problems tutorial](../tutorials/problems_continuum.html) shows both
+the canonical and benchmark interfaces. Heat-conduction problems use
+`HeatConductionProblem` and the `HeatTransferTopOptProblem` abstract type;
+truss problems use `TrussProblem` and `TrussGrid` (the truss geometry and
+connectivity type). Imported Abaqus meshes use `InpStiffness`, which builds
+the same grid, constraint-handler, and metadata structures from an Abaqus
+input (`.inp`) file.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $K$, $K_e^0$, $f$ | global stiffness matrix, solid element stiffness matrix, and load vector |
+| $K_\sigma$ | geometric (stress) stiffness matrix |
+| $\kappa(K)$, $\lambda_{\max}$, $\lambda_{\min}$ | condition number and extreme eigenvalues |
+| $P$, $P^{-1}$ | preconditioner and its inverse action |
+| $r_k$, $p_k$, $z_k$ | residual, search direction, and preconditioned residual in CG/PCG |
+| $\alpha_k$, $\beta_k$ | CG step length and search-direction update coefficient |
+
+::: {.callout-tip}
+
+## Key points
+- Direct sparse Cholesky is robust and reusable; CG and matrix-free CG trade factorization memory for iterations and need preconditioning.
+- A preconditioner $P$ solves the equivalent SPD system with $\tilde K=P^{-1/2}KP^{-1/2}$, whose CG error bound depends on $\kappa(P^{-1}K)$; a good preconditioner clusters the eigenvalues near one while remaining cheap to set up and apply.
+- TopOpt.jl selects physics and linear-solver behavior through its solver interface; custom solvers and preconditioner hooks reuse the same problem and assembly data.
+:::

@@ -477,7 +477,7 @@ treats all modes simultaneously and requires no *a priori* mode count. In
 TopOpt.jl the buckling tutorial uses `SDPBarrierAlg` from
 `NonconvexSemidefinite.jl` with `IpoptAlg` as the sub-solver, as described
 above. The `NonconvexInteriorPoint` package discussed in
-[Optimizers](05-optimizers.qmd) provides a native interior-point alternative
+[Optimizers: Native Interior-Point Solver](05d-native-ipm.qmd) provides a native interior-point alternative
 with per-constraint PSD barrier oracles and matrix-free or trace-estimated
 log-determinant evaluation for large sparse SDPs; `SDPBarrierAlg` remains
 the barrier meta-algorithm with a general NLP sub-solver. The SDP barrier's

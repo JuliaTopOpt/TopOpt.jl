@@ -130,33 +130,39 @@ already available, Julia can call it instead of reimplementing it.
 
 ## Reading guide
 
-- **Chapters 2 and 3** build the FEA and problem foundations: finite-element
-  analysis, linear solvers, the standard compliance problem, design
-  representations (density and level-set), and the nested and simultaneous
-  formulations (eliminating the state equation versus retaining it as an
-  equality constraint).
-- **Chapters 4 and 5** develop material interpolation and penalization,
+- **Chapters 2–4** build the finite-element foundations: the strong and weak
+  forms, Galerkin discretization, boundary conditions, direct and iterative
+  solvers, the TopOpt.jl solver interface, physics variants, and verification
+  checks.
+- **Chapter 5** develops the standard compliance problem and design
+  representations (density and level-set), including the nested and
+  simultaneous formulations (eliminating the state equation versus retaining
+  it as an equality constraint).
+- **Chapters 6 and 7** develop material interpolation and penalization,
   density/sensitivity filtering, projections, length-scale control, and
   manufacturing constraints. Material interpolation is shared with the
   nodal level-set area-fraction formulation, while element-density filtering
   and projection are density-specific; the sharp boundary method uses
   signed-distance regularization and geometric manufacturing constraints.
-- **Chapter 6** develops the level-set representation in full: signed-distance
-  geometry, zero-contour extraction by marching squares/cubes and the
-  resulting element area fractions, boundary shape derivatives, Hamilton–Jacobi
-  evolution, velocity extension, reinitialization, hole nucleation, and the
-  differentiable nodal map. It is a core design chapter,
+- **Chapters 8–12** develop the level-set representation in full:
+  signed-distance geometry, zero-contour extraction by marching squares/cubes
+  and the resulting element area fractions, boundary shape derivatives,
+  Hamilton–Jacobi evolution, velocity extension, reinitialization, hole
+  nucleation, and the differentiable nodal map. This is a core design part,
   not an appendix.
-- **Chapters 7 and 8** derive the common adjoint sensitivities and the
-  optimizer families, including gradient-based nonlinear programming methods,
+- **Chapter 13** derives the common adjoint sensitivities.
+- **Chapters 14–19** cover the optimizer families, including nonlinear-program
+  optimality conditions, gradient-based methods, MMA, Ipopt, the native
+  interior-point solver, augmented Lagrangian and semidefinite barriers,
   level-set boundary velocity optimization, evolutionary bi-directional and
-  genetic structural optimization (BESO/GESO), and sequential binary topology
-  optimization of binary structures (TOBS).
-- **Chapters 9 to 15** extend the framework to stress constraints, buckling
+  genetic structural optimization (BESO/GESO), sequential binary topology
+  optimization (TOBS), simultaneous analysis and design, and practical
+  selection and diagnostics.
+- **Chapters 20–26** extend the framework to stress constraints, buckling
   stability (including spurious modes), binary optimization, heat conduction,
   trusses, multi-material design, and stochastic/reliability-based design.
-- **Chapter 16** gives the checks to make on a result.
-- **Chapter 17** maps each topic to the tutorials that demonstrate it.
+- **Chapter 27** gives the checks to make on a result.
+- **Chapter 28** maps each topic to the tutorials that demonstrate it.
 - The tutorials are the executable examples. They live in the
   [TopOpt.jl tutorial site](../tutorials/index.html).
 
@@ -164,7 +170,7 @@ The theory assumes familiarity with derivatives and the matrix equation
 $Ku=f$. The main concepts are introduced where they arise:
 Karush–Kuhn–Tucker (KKT) conditions and convex approximations in
 [Optimizers](05-optimizers.qmd), eigenvalues in
-[Finite-Element Analysis and Linear Solvers](fea.qmd) and
+[Finite-Element Analysis](fea.qmd) and
 [Buckling Constraints](08-buckling.qmd), mixed-integer linear programming
 (MILP) in [Binary Optimization with TOBS](06-tobs.qmd), Hamilton–Jacobi
 transport in [The Level-Set Method](12-levelset.qmd), and singular optima in
@@ -172,6 +178,6 @@ transport in [The Level-Set Method](12-levelset.qmd), and singular optima in
 short definitions for reference. Each chapter introduces its notation as it is
 used and ends with a Notation section summarizing its symbols.
 
-The theory begins with [Chapter 2](fea.qmd), followed by [Chapter 3](01-problem.qmd).
+The theory begins with Chapters 2–4 on finite-element analysis, starting at [Chapter 2](fea.qmd), followed by [Chapter 5](01-problem.qmd) on the standard problem.
 
 The [TopOpt.jl documentation](../index.html) describes the package, and the [tutorials](../tutorials/index.html) run each method in code. Both are available from the navigation bar.
