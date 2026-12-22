@@ -6,7 +6,7 @@
 # TopOpt.jl
 
 [![Actions Status](https://github.com/JuliaTopOpt/TopOpt.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/juliatopopt/TopOpt.jl/actions)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7631277.svg)](https://doi.org/10.5281/zenodo.7631277)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.7631277-blue.svg)](https://doi.org/10.5281/zenodo.7631277)
 [![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://topopt.dev/stable)
 [![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://topopt.dev/dev)
 [![codecov](https://codecov.io/gh/juliatopopt/TopOpt.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/juliatopopt/TopOpt.jl)
