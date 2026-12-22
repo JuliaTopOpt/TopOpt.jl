@@ -14,7 +14,7 @@ citation:
     - name: "The TopOpt.jl contributors"
   issued: 2026
   doi: 10.5281/zenodo.7631277
-  url: https://topopt.dev/stable/book/
+  url: https://topopt.dev/v0.17.1/book/
 ---
 
 # Preface {.unnumbered}
