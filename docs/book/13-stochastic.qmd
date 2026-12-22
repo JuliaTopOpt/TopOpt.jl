@@ -101,6 +101,8 @@ convex, positively homogeneous, and translation equivariant (adding a constant
 to the response adds that constant to the objective), but for $\kappa>1$ it can
 fail monotonicity and is not generally coherent.
 
+![Mean, VaR, and CVaR on an illustrative lognormal loss distribution with $\eta=0.9$. The shaded tail beyond $\mathrm{VaR}_{0.9}$ has conditional mean $\mathrm{CVaR}_{0.9}$; the mean, VaR quantile, and CVaR tail average are distinct summaries.](figures/13-stochastic/risk_measures.png){#fig-risk-measures}
+
 The thesis @Tarek2021thesis notes that topology-optimization papers often call the
 mean-plus-variance or mean-plus-standard-deviation formulation "robust
 topology optimization", whereas the optimization literature reserves
@@ -250,6 +252,12 @@ $\max(L,n_{\mathrm{dof}})\epsilon$ for dense $F$, relative to the largest
 singular value; $\epsilon$ is machine epsilon, the gap between 1 and the next
 representable floating-point number.
 
+::: {#fig-exact-svd-compliance}
+{{< video figures/13-stochastic/exact_svd_compliance.mp4 >}}
+
+**Exact SVD-based mean-compliance evaluation (animation).** Factoring the load matrix $F=USV^{\mathsf T}$ and truncating to numerical rank $r$ replaces $L$ load-case solves with $r$ reduced solves for $Q$; the final frames summarize how the same reduced solutions recover every scenario compliance and the weighted gradient. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 ### Sensitivity for a scalar function of the compliances
 
 For a risk-averse objective $J=\phi(c_1,\dots,c_L)$ (for example the mean, the
@@ -272,10 +280,12 @@ solves is $r$ rather than $L$. The derivation and complexity table are in
 Chapter 3 of @Tarek2021thesis and in @TarekRay2021. The comparison uses
 $n_E$, the number of elements, and is:
 
+::: {.table-scroll}
 | Method | Linear solves | SVD | Additional work (dense) | Additional work (sparse loaded) |
 |---|---|---|---|---|
 | Exact naive | $L$ | no | $O(L(n_{\mathrm{dof}}+n_E))$ | $O(L(n_{\mathrm{loaded}}+n_E))$ |
 | Exact SVD | $r$ | yes | $O(Lr n_{\mathrm{dof}}+(n_E+L)r^2)$ | $O(Lr n_{\mathrm{loaded}}+(n_E+L)r^2)$ |
+:::
 
 When $F$ is low rank (as in the thesis experiments, where the load matrix had
 rank about 10), the SVD method gives the exact mean/statistics and gradient
@@ -585,6 +595,8 @@ currently ignores body loads in both exact and approximate modes rather than
 rejecting them; use it only with design-independent loads until a body-load
 path or fail-fast guard is added.
 
+![Estimator choices for finite-scenario compliance. Exact methods solve all $L$ systems (or $r$ with an exact SVD); trace probes estimate only the mean; diagonal probes estimate each scenario compliance with $2n_v$ solves for value plus gradient, with possible bias in variance or standard deviation.](figures/13-stochastic/estimator_choice.png){#fig-estimator-choice}
+
 ## Reliability analysis and FORM
 
 Reliability-based design constrains the probability that a performance measure
@@ -671,6 +683,8 @@ solve but reduce how often or how accurately it must be solved (see the survey
 single-loop RBTO formulations reformulate the reliability constraint to avoid
 the nested solve entirely (discussed in @Nguyen2010). The two approaches
 should not be conflated.
+
+![FORM geometry in standard normal space for an illustrative limit state with failure $G<0$. Left (RIA): the most probable point $u^\ast$ is the closest point on $G=0$ with $\beta_{\mathrm{rel}}=\|u^\ast\|$ and linearized failure probability $\Phi(-\beta_{\mathrm{rel}})$; right (PMA): the worst point on the target sphere $\|u\|=\beta_t$ has $G_p<0$, so the target is not met.](figures/13-stochastic/form_pma_geometry.png){#fig-form-pma-geometry}
 
 The **first-order second-moment method (FOSM)** is the simpler moment-based
 alternative (using the mean and variance of the response): it linearizes the

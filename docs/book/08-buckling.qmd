@@ -67,6 +67,8 @@ $\lambda_{\mathrm{cr}}\ge5$, so the design load is at most one fifth of the
 critical load. The safety margin is a design choice, not a property of the
 mathematical model.
 
+![Stability margin of $S(c)=K+cK_\sigma$ (illustrative eigenvalue). The design is stable while the smallest eigenvalue is nonnegative, so $\lambda_{\mathrm{cr}}=3.5$ meets the design load $c=1$ but fails a required safety margin of $c=5$.](figures/08-buckling/stability_margin.png){#fig-stability-margin}
+
 ### Why the condition is semidefinite
 
 The condition is a matrix inequality, not a finite list of scalar
@@ -141,6 +143,8 @@ so a bar's elastic stiffness acts along $r$ while its geometric stiffness acts
 in the transverse plane. This separation is exactly what makes a truss
 buckle: a compressive bar retains axial stiffness but loses transverse
 stiffness as the compressive force grows.
+
+![Geometric stiffness of a bar (schematic). Elastic stiffness acts along the bar axis, while the geometric stiffness is transverse and proportional to the axial force $N$: compression softens transverse modes and tension stiffens them.](figures/08-buckling/geometric_stiffness.png){#fig-geometric-stiffness}
 
 ### Continuum element
 
@@ -315,6 +319,8 @@ start from an unstable design. This section explains the eigenvalue-aggregation
 and LOBPCG route and compares it with the SDP barrier route used by the
 buckling tutorial; the LOBPCG route is included for comparison and is not
 currently a built-in TopOpt.jl workflow.
+
+![Two routes to enforce a stable stiffness matrix (schematic). Left: aggregate the lowest $m$ eigenvalues with a KS function; finite smoothing adds a conservative positive bias to the aggregate. Right: the log-determinant barrier $B(S)=-\mu\log\det S$ requires $S$ positive definite and diverges as $\lambda_{\min}\to0^+$.](figures/08-buckling/sdp_vs_eigenvalue_aggregation.png){#fig-sdp-eigenvalue-aggregation}
 
 ### Eigenvalue constraints and smooth aggregation
 
@@ -508,6 +514,7 @@ the block size/tolerance may be inadequate.
 
 The two approaches can be summarized as follows.
 
+::: {.table-scroll}
 | Aspect | Eigenvalue aggregation + LOBPCG | SDP barrier ($S(x)\succeq0$; barrier $-\mu\log\det S$) |
 |---|---|---|
 | Constraint form | $m$ scalar inequalities or one KS/$p$-norm aggregate on lowest eigenvalues | Matrix inequality $S(x)\succeq0$ |
@@ -517,6 +524,7 @@ The two approaches can be summarized as follows.
 | Smoothness | KS aggregate smooth in eigenvalues; single eigenvalue nonsmooth at crossings; finite-$m$, finite-$\gamma$ bias | Barrier is smooth on $S\succ0$; becomes ill-conditioned as $S$ approaches singular |
 | Optimality/coverage | Only modes included in aggregate are enforced; missing a lower mode invalid; needs final verification | Enforces full matrix cone when solved accurately |
 | Practical role | Large sparse models where many modes are needed and matrix factorizations are too expensive | Moderate-size matrices or reduced-order models (low-dimensional surrogate models); global SDP formulation; barrier meta-algorithms |
+:::
 
 The SDP route is attractive when the stability matrix dimension is moderate
 or when a reduced-order model is available: the log-determinant barrier
@@ -611,6 +619,12 @@ physical loss of stability. Spurious modes are common enough in truss and
 continuum buckling optimization that they should be checked explicitly; a
 minimum eigenvalue near zero is not, by itself, evidence that the structure is
 at the buckling limit.
+
+::: {#fig-spurious-eigenmodes}
+{{< video figures/08-buckling/spurious_eigenmodes.mp4 >}}
+
+**Common sources of spurious low eigenvalues (schematic animation).** Missing supports, disconnected components, low-density bridges, and mismatched boundary conditions can produce small eigenvalues of $S=K+cK_\sigma$ that are not physical buckling modes. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 The main sources of spurious or misinterpreted eigenvalues are the following.
 

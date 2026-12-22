@@ -115,6 +115,8 @@ area is used directly; clamping (limiting the fraction) to $[0,1]$ occurs in
 the separate `hole_cut_area` routine used during hole nucleation. Fully inside
 and outside cells have fractions $1$ and $0$.
 
+![Marching squares (schematic on a small nodal grid): piecewise-linear zero crossings give boundary points and segments; cell shading is the solid area fraction $\alpha_e$, and the highlighted point $j$ has tributary length $L_j=\tfrac12(\ell_1+\ell_2)$.](figures/12b-boundary-evolution/marching_squares_boundary.png){#fig-marching-squares}
+
 ### Boundary sensitivity mapping variants
 
 The shared boundary drivers accept
@@ -135,6 +137,8 @@ objective that approximates the maximum stress. The two options are
 independent, so the full ParaLeSTO variant uses
 `sensitivity_mapping=:local_perturbation` together with
 `stress_aggregation=:gauss_point`.
+
+![Two boundary-sensitivity mappings (schematic): OpenLSTO fits Gauss-point fields to a boundary point within radius $r$ by weighted least squares (left), while ParaLeSTO maps exact element sensitivities through a local perturbation of nodal $\phi$ within a 1.5-cell support (right).](figures/12b-boundary-evolution/sensitivity_mapping_variants.png){#fig-sensitivity-mapping-variants}
 
 #### OpenLSTO variant: weighted least squares
 
@@ -478,6 +482,8 @@ $\Delta t \le C h / \max|v|$, where $C$ is a dimensionless safety factor
 (typically of order one); here the velocity rescaling enforces that condition
 and the periodic reinitialization removes accumulated distance drift.
 
+![Scalar velocity update (illustrative data): the predicted area $A(\lambda)$ meets the target $A_{\mathrm{target}}$ at $\lambda_f$ by a Newton step (left), and pointwise velocities are clipped by move limits and domain bounds before CFL rescaling (right).](figures/12b-boundary-evolution/velocity_newton_clamp.png){#fig-velocity-newton-clamp}
+
 ### Hamilton–Jacobi WENO update
 
 The level-set field is advanced by the first-order Hamilton–Jacobi equation
@@ -564,6 +570,12 @@ update, the field is reinitialized immediately. Otherwise the compliance driver 
 scheduled reinitialization when its counter reaches 20, while the stress
 driver's counter triggers it on each non-automatic update after the first;
 an automatic reinitialization resets the counter.
+
+::: {#fig-weno-upwind-stencil}
+{{< video figures/12b-boundary-evolution/weno_upwind_stencil.mp4 >}}
+
+**Hamilton–Jacobi WENO reconstruction (animation).** The loop shows five differences, three candidate stencils, adaptive smoothness weights, and the Godunov upwind derivative (schematic). Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 ### Velocity extension and fast marching
 

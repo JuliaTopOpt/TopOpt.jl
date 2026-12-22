@@ -201,6 +201,8 @@ that. As $\mu\to0$, the perturbed complementarity equations (the smoothed
 forms of the complementary slackness conditions) become
 $z_{l_i}(x_i-l_i)=0$ and $z_{u_i}(u_i-x_i)=0$.
 
+![Left: barrier objective $\phi_\mu$ for the illustrative example $\min_x\tfrac12(x-1)^2$ with bounds $0\le x\le1$ at $\mu=0.1,0.03,0.01$, with dots at the minimizers. Right: the central path stays strictly inside the bounds and moves toward the active bound $u=1$ as $\mu\downarrow0$.](figures/05c-ipopt/interior_point_barrier.png){#fig-ipopt-barrier-central-path}
+
 ### Optimality error, scaling, and barrier updates
 
 Ipopt solves the barrier problem approximately for fixed $\mu$, then decreases
@@ -342,6 +344,8 @@ the positive diagonal barrier term $\Sigma_k$; the second block row is
 $A_kd_k^x-\delta_cI\,d_k^\lambda=-c(x_k)$ (reducing to
 $A_kd_k^x=-c(x_k)$ when $\delta_c=0$).
 
+![Block reduction of the primal-dual Newton system. Eliminating the bound-multiplier steps $d_k^{z_l},d_k^{z_u}$ using rows 3–4 and $X_{l,k}^{-1},X_{u,k}^{-1}$ yields the symmetric $2\times2$ system with $\Sigma_k=X_{l,k}^{-1}Z_{l,k}+X_{u,k}^{-1}Z_{u,k}$.](figures/05c-ipopt/newton_system_reduction.png){#fig-ipopt-newton-reduction}
+
 When $\delta_w=\delta_c=0$ this is the exact linearization of the primal-dual
 KKT equations. Two things can make it singular or produce a non-descent step
 (a step that does not decrease the objective): for nonconvex problems $W_k$
@@ -433,6 +437,8 @@ A trial point is rejected if it is no better in feasibility and no better in
 barrier objective than a previously accepted point; this prevents cycling
 between points that alternately decrease violation and objective. The filter
 is reset whenever $\mu$ is decreased.
+
+![Filter line search in constraint-violation/barrier-objective space $(\theta,\phi)$ with $\theta=\|c\|_1$ (illustrative schematic). Trial points inside the shaded filter region $\mathcal F_k$ fail the sufficient-progress test and are rejected; accepted steps make enough progress in $\theta$ or $\phi$.](figures/05c-ipopt/filter_line_search.png){#fig-ipopt-filter-line-search}
 
 If backtracking (including SOC steps) fails to find an acceptable trial step
 larger than a lower bound $\alpha_k^{\min}$ derived from the switching

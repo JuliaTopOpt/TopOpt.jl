@@ -79,6 +79,12 @@ changing one changes the number.
 
 ## The four basic design checks
 
+::: {#fig-verification-dashboard}
+{{< video figures/14-reading/verification_dashboard.mp4 >}}
+
+**Four basic checks on a returned design (illustrative animation).** Grayness on the physical field, mesh dependence, constraint feasibility, and starting-design dependence each reveal result issues the final figure can hide. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 ### 1. Near-binary design (or the intended diffuse interface)
 
 Measure grayness on the **physical field** that enters the stiffness and the
@@ -496,6 +502,12 @@ The optimization history is often more informative than the final image:
   motivated by reducing this cost; a comparison should report solves or
   elapsed (wall-clock) time under the same hardware and tolerance, not just
   final objective.
+
+::: {#fig-optimization-history}
+{{< video figures/14-reading/optimization_history.mp4 >}}
+
+**Illustrative optimization histories (animation).** An oscillatory objective with a continuation jump, an initially infeasible constraint path approaching zero violation, and grayness that is high during continuation but lower in the final physical field. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 ## Reproducible reporting template
 

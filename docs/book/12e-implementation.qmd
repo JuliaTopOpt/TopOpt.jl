@@ -10,6 +10,12 @@ reading.
 
 ## Implementations and result types
 
+::: {#fig-implementation-map}
+{{< video figures/12e-implementation/implementation_map.mp4 >}}
+
+**Level-set implementations and result types (animation).** The loop visits the self-contained OpenLSTO port, the shared-FEA boundary drivers, and `SignedDistanceDensityMap`, then summarizes their outputs. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 ### `TopOpt.OpenLSTO` and the shared-FEA drivers
 
 `TopOpt.OpenLSTO` is a faithful, self-contained Julia translation that follows

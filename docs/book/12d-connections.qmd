@@ -102,6 +102,8 @@ representation is not a special case of the nodal map, and the nodal map is
 not a special case of the element-density map. They are two different
 parameterizations with the same reduced objective.
 
+![Three parameterizations, one reduced model (schematic): sharp boundary evolution, the diffuse nodal map, and element density all produce $\alpha\in[0,1]^E$ for the same stiffness, objective, volume, and adjoint functions.](figures/12d-connections/representation_hierarchy.png){#fig-representation-hierarchy}
+
 ### Convergence of the diffuse map to the sharp geometric map
 
 Smooth Heaviside and diffuse-interface approximations of a level set are
@@ -180,6 +182,8 @@ differentiable map evaluates the quadrature sum of $H_b$. On a fixed grid the
 latter approaches the Gauss-point step fraction (the sum of quadrature weights
 at points where $\phi_h>0$) as $b\to0$ and converges to the geometric cut-cell
 fraction under simultaneous mesh/quadrature refinement and a resolved $b$.
+
+![Diffuse-to-sharp convergence. For a resolved oblique interface in one cell, the area fraction $\alpha_e^{(b)}$ converges to the sharp value $\alpha_e^{(0)}$ with error $O(b^2)$ as $b\to0$. (Illustrative log-log plot.)](figures/12d-connections/diffuse_sharp_limit.png){#fig-diffuse-sharp-limit}
 
 ### Gradient convergence and the normal/tangential decomposition
 
@@ -370,6 +374,8 @@ finite-dimensional space of nodal values.
   only in the common sharp-interface starting model and in the limiting
   representation of the gradient; their finite-$b$ iterates and their
   discrete topology updates are different algorithms.
+
+![Shape-space versus nodal step. Boundary evolution moves $\Gamma$ by a clipped normal velocity and reinitializes $|\nabla\phi|=1$; the nodal map updates nodal values under box bounds with a diffuse bandwidth $b$. (Schematic.)](figures/12d-connections/shape_vs_nodal_step.png){#fig-shape-vs-nodal-step}
 
 ### Element-density representation as an elementwise relaxation
 

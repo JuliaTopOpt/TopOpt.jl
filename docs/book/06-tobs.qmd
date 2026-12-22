@@ -133,6 +133,8 @@ Interpretation:
   $\varepsilon_2$ of its current value, preventing an unnecessarily large
   change.
 
+![Target relaxation of the constraint change $\Delta g$ for $g>0$ (illustrative $\varepsilon_1=0.25$, $\varepsilon_2=0.35$). The ratio $\Delta g/g$ is flat at $-\varepsilon_1$ when the bound is strongly violated, follows $\bar g/g-1$ near the current value, and is flat at $+\varepsilon_2$ when comfortably feasible; TOBSAlg requires $g>0$, while GTOBSAlg uses $|g|$.](figures/06-tobs/tobs_target_relaxation.png){#fig-tobs-target-relaxation}
+
 The original paper's cantilever example uses $\varepsilon_1=\varepsilon_2=0.01$.
 The target relaxation is relative to $g$. For it to make sense in the paper's
 positive-constraint setting, $g$ must be positive; if $g\le0$, the intervals
@@ -184,6 +186,8 @@ iteration on a strongly violated volume constraint, requiring on the order of
 `maxiter=100`), not the five iterations that the 10% removal cap alone might
 suggest.
 
+![Schematic constraint decay from $g_0=1$ toward the bound $\bar g=0.50$. Target relaxation $(1-\varepsilon_1)^k$ with $\varepsilon_1=0.01$ crosses at $k\approx69$, while the 10% removal cap alone ($1-k\beta_r$, $\beta_r=0.1$) crosses at $k=5$, so the target relaxation is the active rate limiter.](figures/06-tobs/tobs_iteration_count.png){#fig-tobs-iteration-count}
+
 The package also supports a combined move limit. In `GTOBSOptions`,
 `movelimit` bounds the total number of flipped variables (variables that change
 from 0 to 1 or from 1 to 0) as a fraction of $n$, using extra auxiliary
@@ -194,6 +198,8 @@ omitted direction is uncapped, and `movelimit` is ignored whenever either beta
 cap is provided. With neither provided, the default combined `movelimit=0.1`
 applies. The cap ensures that each MILP is a local step and that the
 linearization remains relevant to the nonlinear problem.
+
+![Move caps on a schematic $10\times10$ binary design ($N_d=100$ cells). Plus signs mark candidate additions ($\Delta x_e=+1$ from void) and minus signs candidate removals ($\Delta x_e=-1$ from solid); with $\beta_a=\beta_r=0.1$, at most 10 of 100 cells can be added or removed per iteration.](figures/06-tobs/tobs_move_caps.png){#fig-tobs-move-caps}
 
 ## The TOBS loop
 
@@ -303,6 +309,7 @@ isotropic material with penalization), usually paired with MMA (method of
 moving asymptotes), all choose a material distribution over a fixed mesh, but
 they differ in how they handle the discrete solid/void choice:
 
+::: {.table-scroll}
 | Method | Design variable | Update | Guarantee |
 |---|---|---|---|
 | SIMP + MMA | continuous density, penalized | gradient-based nonlinear program (NLP) | local Karush–Kuhn–Tucker (KKT, first-order optimality) point of the continuous relaxation (problem without the 0/1 restriction) |
@@ -310,6 +317,7 @@ they differ in how they handle the discrete solid/void choice:
 | GESO | binary topology with per-element bit strings (genotypes) | sensitivity classes + genetic crossover/mutation | stochastic heuristic |
 | TOBS | binary design | sequential binary linear program solved by MILP | optimal for each linearized subproblem when the MILP finishes within `timeLimit` (otherwise the best incumbent found, subject to the algorithm's acceptance rule) |
 | Juniper/Ipopt | binary/integer NLP | branch-and-bound with the Ipopt solver | binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations |
+:::
 
 TOBS is useful when a crisp binary design and explicit constraint handling are
 more important than the continuous-density representation of SIMP. It still

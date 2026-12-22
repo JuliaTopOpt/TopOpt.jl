@@ -114,22 +114,6 @@ Cite the software entry together with both TopOpt.jl conference papers:
 }
 ```
 
-**The journal paper** (for the methods behind TopOpt.jl):
-
-- [Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization](https://doi.org/10.1016/j.cma.2020.112880)
-
-```bibtex
-@article{TarekRay2020,
-  title={Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization},
-  author={Tarek, Mohamed and Ray, Tapabrata},
-  journal={Computer Methods in Applied Mechanics and Engineering},
-  volume={363},
-  pages={112880},
-  year={2020},
-  doi={10.1016/j.cma.2020.112880}
-}
-```
-
 The book also has a **Cite** button on every page, which builds these entries with your edition and key and copies them.
 
 Machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and [`CITATION.bib`](CITATION.bib).

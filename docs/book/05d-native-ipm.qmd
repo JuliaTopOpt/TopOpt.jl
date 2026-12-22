@@ -143,6 +143,8 @@ equality/inequality multiplier gradient terms). The unslacked default
 eliminates the inequality block and keeps only equality constraints in the
 KKT matrix.
 
+![Unslacked primal barrier (left; state $x$ only) versus the condensed slacked Newton system for state $(x,s)$ (right). The unslacked system keeps only equality rows $J_E$; slacks add explicit inequality blocks $J_I$ and the diagonal term $-\operatorname{diag}(s_i^2/\mu)$.](figures/05d-native-ipm/primal_vs_slacked.png){#fig-native-primal-vs-slacked}
+
 ### Barrier choices and semidefinite constraints
 
 `BarrierSelection` chooses per constraint category (`ineq_type`, `box_type`,
@@ -171,6 +173,8 @@ and Nemirovskii for convex problems [@NesterovNemirovskii1994]. The other
 barriers concentrate curvature near the boundary; they approach the same KKT
 limit as $\mu\to0$ under the usual regularity assumptions, but their
 finite-$\mu$ central paths and iterates differ from the log barrier.
+
+![Scalar barriers for positive slack distance $t$---$-\log t$ (:log), $1/t$ (:inv), and $1/(2t^2)$ (:quad)---shown as barrier value (left) and curvature $\phi''(t)$ (right). All three diverge as $t\to0^+$; the inverse barriers concentrate curvature more sharply near the boundary, while the log barrier is the self-concordant default.](figures/05d-native-ipm/barrier_choices.png){#fig-native-barrier-choices}
 
 For a matrix-valued constraint $X(x)\succeq0$ (a `PSDCone` set constraint,
 where $\succeq0$ means $X(x)$ is symmetric positive semidefinite with all
@@ -401,6 +405,12 @@ direct factorization. The accuracy of the final solution should be verified
 with a higher-accuracy barrier evaluation or an exact oracle on the returned
 design, since randomized estimates trade exact KKT residuals for
 scalability.
+
+::: {#fig-native-trace-logdet}
+{{< video figures/05d-native-ipm/trace_logdet.mp4 >}}
+
+**Trace-mode log-determinant barrier (animation).** The SPD oracle supplies matrix-vector products and shifted solves, randomized probes estimate $\operatorname{tr}\log X=\log\det X$, and the resulting barrier terms feed the KKT Newton loop. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 ### Options and comparison with Ipopt
 

@@ -1,6 +1,8 @@
 project:
   type: book
   output-dir: _book
+  resources:
+    - "figures/**/*_poster.png"
 
 book:
   title: "Topology Optimization with TopOpt.jl"
@@ -66,3 +68,5 @@ format:
     include-after-body:
       - review-loader.html
       - cite-widget.html
+      - toc-widget.html
+      - video-widget.html

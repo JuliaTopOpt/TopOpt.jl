@@ -202,6 +202,12 @@ The update has the following structure:
    second half) is below `tol` and the target volume is reached, or when
    `maxiter` is exceeded.
 
+::: {#fig-beso-update}
+{{< video figures/05f-algorithms-practice/beso_update.mp4 >}}
+
+**BESO update (illustrative animation).** The temporary volume target falls geometrically with rate $\mathrm{er}=0.1$ toward $V_{\mathrm{target}}=0.50$; bisection then selects the top-sensitivity cells $S_e=-\partial c/\partial x_e$ to meet that target. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 The final objective is re-evaluated on the returned topology. `BESOResult`
 contains `topology`, `objval` (objective value), `change` (final relative
 objective change), `converged`, and `fevals` (function evaluations). BESO is
@@ -261,6 +267,12 @@ each iteration:
   are excluded;
 - the moving-average objective change is checked with the same window logic
   as BESO.
+
+::: {#fig-geso-classes}
+{{< video figures/05f-algorithms-practice/geso_classes.mp4 >}}
+
+**GESO sensitivity classes and genetic updates (schematic animation).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 `GESO` is stochastic; the tutorial seeds the global random-number generator
 with `Random.seed!(42)` for reproducibility. The `GESO` algorithm object
@@ -353,6 +365,7 @@ rather than by nesting a black-box NLP solver around the PDE solve.
 
 ## Choosing an optimizer
 
+::: {.table-scroll}
 | Algorithm | Handles | Derivative need | Main strength | Main limitation |
 |---|---|---|---|---|
 | `MMA87` | inequalities, bounds | first-order (gradients) | fast separable dual subproblems, standard for density topology optimization | no nonlinear equalities or semidefinite programming (SDP) constraints; local; heuristics |
@@ -367,6 +380,7 @@ rather than by nesting a black-box NLP solver around the PDE solve.
 | `JuniperIpoptAlg` | mixed-integer nonlinear program (MINLP) | gradient + branch-and-bound | binary-feasible branch-and-bound incumbent (local continuous relaxations) | exponential worst-case cost; not global for nonconvex relaxations |
 | Level-set boundary drivers | volume-constrained boundary shape | shape gradient/velocity | crisp boundary, hole nucleation, shape derivatives | specialized drivers; not a general NLP model; CFL/velocity/reinitialization steps |
 | Nodal `SignedDistanceDensityMap` + `MMA87` | box bounds + volume | density-function adjoint + map pullback | same NLP stack as density, smooth topology changes | diffuse interface; bandwidth tuning |
+:::
 
 Practical selection guidance:
 

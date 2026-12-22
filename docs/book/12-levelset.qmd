@@ -46,6 +46,12 @@ fractions are obtained from the field, how the values are updated, and how
 topology changes (the number and connectivity of holes and members) are
 produced.
 
+::: {#fig-levelset-methods-overview}
+{{< video figures/12-levelset/levelset_methods_overview.mp4 >}}
+
+**Two level-set formulations (animation).** Boundary evolution moves a sharp zero contour using shape sensitivities and Hamilton–Jacobi transport, while the nodal map optimizes nodal signed distances through a smooth Heaviside map; both share the same finite-element and adjoint machinery. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 The boundary-evolution method has two sensitivity variants in the shared
 `TopOpt.LevelSet` drivers, where a sensitivity is the derivative of the
 objective or a constraint with respect to boundary motion. The default
@@ -434,6 +440,8 @@ $\phi_a$.
 
 ## Implicit boundary and signed-distance geometry
 
+![A signed-distance level set (schematic): $\phi>0$ is solid, $\phi<0$ is void, and the zero contour $\Gamma$ is the material boundary; grid colors show sign and distance magnitude. A signed-distance function satisfies $|\nabla\phi|=1$.](figures/12-levelset/signed_distance_field.png){#fig-signed-distance-field}
+
 ### The normal and curvature
 
 Differentiate the signed distance along a curve $x(t)$ that stays on a level
@@ -462,6 +470,8 @@ The tangential speed $V_t$ disappears from the equation: moving points along
 the interface does not change the represented set $\Omega$. This is why the
 level-set evolution needs only a scalar normal velocity at each boundary point.
 
+![Normal versus tangential boundary motion (schematic). Left: moving boundary points along the normal with speed $V_n$ changes $\Omega$. Right: tangential motion slides points along the same contour and leaves $\Omega$ unchanged; only the normal component enters the transport equation.](figures/12-levelset/normal_velocity_transport.png){#fig-normal-velocity-transport}
+
 ### Material region, area fractions, and the Heaviside limit
 
 The indicator of the solid—the function equal to 1 in solid and 0 in void—is
@@ -488,6 +498,8 @@ $\int_{-\infty}^{\infty} H'(t)\psi(t)\,dt =
 -\int_{0}^{\infty}\psi'(t)\,dt = \psi(0)$. This identity is the exact
 mathematical link between the sharp-interface boundary sensitivity and the
 diffuse-interface nodal sensitivity derived later.
+
+![Cut-cell area fractions and the smooth Heaviside map (schematic cut cell): the solid fraction $\alpha_e$ is the polygon area on the $\phi_h>0$ side of the zero contour. Right: the sharp indicator and $H_b(t)=\frac12(1+\tanh(t/b))$ for two bandwidths; smaller $b$ narrows the diffuse interface.](figures/12-levelset/cut_cell_heaviside.png){#fig-cut-cell-heaviside}
 
 ## Shared structural model and level-set-specific sensitivities
 
@@ -626,6 +638,8 @@ order: it differentiates the discrete area-fraction map first and then applies
 the discrete finite-element adjoint, which gives the same sharp-interface
 limit (the limit as the diffuse interface becomes sharp) as shown in
 [Connections, limits, and special cases](12d-connections.qmd#connections-limits-and-special-cases).
+
+![Shape derivative on a moving boundary (schematic): the local density sensitivity $g$ is integrated against the normal velocity over $\Gamma$, $dJ/dt=\int_\Gamma g(x)V_n(x)\,ds$.](figures/12-levelset/shape_derivative.png){#fig-shape-derivative}
 
 ## Notation
 

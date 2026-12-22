@@ -50,6 +50,8 @@ the element geometry. The same interpolation is used for the thermal conductivit
 [Heat Conduction](09-heat.qmd) and for the stiffness of a truss member in
 [Truss Optimization](10-truss.qmd).
 
+![Density-to-stiffness interpolation $g(\rho)=\rho^3$ without the void floor: a density of 0.50 uses half the volume but delivers only 12.5% of the solid stiffness.](figures/02-material/density_to_stiffness.png){#fig-density-interpolation}
+
 TopOpt.jl applies the penalty and the floor in the order $g(\rho_e) = \text{density}\bigl(P(\rho_e), x_{\min}\bigr) = x_{\min} + (1-x_{\min})P(\rho_e)$ by default, where $P$ is a penalty object (a subtype of the abstract type `AbstractPenalty`) such as
 `PowerPenaltyFun(3.0)`. The package preference (a package-wide setting)
 `PENALTY_BEFORE_INTERPOLATION` controls this ordering; it defaults to `true`.
@@ -86,6 +88,8 @@ $0.5$, and $0.75$. The table makes the trade-off concrete. A density of 0.5
 costs half the material budget but provides only an eighth of the solid
 stiffness. The optimizer therefore prefers to concentrate material in a
 smaller number of solid elements rather than distribute it as gray material.
+
+![Stiffness factor $g(\rho)=\rho^p$ for $p=1,2,3$; at $\rho=0.50$, $p=3$ gives 0.125 while linear interpolation gives 0.50.](figures/02-material/power_law.png){#fig-power-law}
 
 The choice of $p$ is a trade-off between two effects:
 
@@ -185,6 +189,8 @@ estimate [@TarekRay2020].
 The package implements several scalar penalty functions. Each is a subtype of
 the parameterized abstract type `AbstractPenalty{T}` (where `T` is the numeric
 type) and is applied elementwise to a density in $[0,1]$.
+
+![Power, RAMP, and sinh penalties with $p=3$ compared with the linear law (dashed); all three nonlinear laws lie below the diagonal and penalize intermediate densities.](figures/02-material/penalty_families.png){#fig-penalty-families}
 
 ### Power penalty: `PowerPenaltyFun(p)`
 
@@ -330,6 +336,8 @@ described in [Filters and Projections](03-filters.qmd)), or inside
 `ProjectedPenaltyFun`; the
 composition order must be stated explicitly when a result is reported.
 
+![Penalty and projection do different jobs: the power penalty $P(\rho)=\rho^3$ (left) versus the Heaviside projection $\Pi_\beta(x)$ for $\beta=2,5,10$ (right); the dashed diagonal is the identity.](figures/02-material/penalty_vs_projection.png){#fig-penalty-vs-projection}
+
 ## The minimum density and the stiffness floor
 
 A void element with $\rho=0$ and no floor has $g=0$, so it contributes no
@@ -352,6 +360,8 @@ a common default, but @TarekRay2020 and @Tarek2021thesis show that the role of
 $x_{\min}$ is more specific than "prevent a singular matrix": it acts as a
 penalty on two kinds of nearly infeasible designs (designs that violate or
 nearly violate the intended load path or connectivity).
+
+![The void floor $x_{\min}$ gives void elements stiffness $g(0)=x_{\min}$ under penalty-first interpolation (left); the compliance of a loaded shadow degree of freedom or floating mode scales as $1/x_{\min}$ (right, log-log axes).](figures/02-material/stiffness_floor.png){#fig-stiffness-floor}
 
 ### Shadow degrees of freedom
 
@@ -488,6 +498,12 @@ the tutorial's continuation sweep from $p=1$ to $p=5$ on cantilever, MBB,
 L-beam, and tie-beam problems is a useful baseline; see
 [Continuation SIMP](../tutorials/csimp.html).
 
+::: {#fig-continuation-simp}
+{{< video figures/02-material/continuation_simp.mp4 >}}
+
+**Continuation SIMP (animation).** Each stage represents a solve at a larger penalty $p$ and warm-starts from the previous design, pushing gray densities toward 0 or 1; the fields are schematic, not a numerical solve. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 The subproblem tolerance can also be continued. In **decreasing-tolerance
 CSIMP**, an initial loose tolerance is tightened across the penalty stages so
 that early problems are solved cheaply and later problems more accurately: $\mathrm{tol}_{k+1} = \max(\theta\,\mathrm{tol}_k,\ \mathrm{tol}_{\min}), \qquad 0<\theta\le1$, where $\mathrm{tol}_{\min}$ is the smallest allowed tolerance.
@@ -615,6 +631,10 @@ the **physical field** that enters the stiffness and volume constraint, not on
 the raw design variables. If a density filter and projection are used, the
 physical field is the projected filtered density; a raw design that looks
 binary but projects to a wide transition band is not binary in the analysis.
+
+The figure below marks the gray cells in one illustrative field.
+
+![Grayness is the fraction of elements whose physical density lies strictly in $(0.1,0.9)$. On this illustrative 40-element field, 24 cells are in the gray band, so grayness is 60%; the threshold is a convention and must be reported.](figures/02-material/grayness.png){#fig-grayness}
 
 Grayness is not the only quality measure. A design can have low grayness and
 still have poor compliance, a poor load path, or a stress concentration. The

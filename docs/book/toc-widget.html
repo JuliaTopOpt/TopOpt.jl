@@ -1,0 +1,65 @@
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden>Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>

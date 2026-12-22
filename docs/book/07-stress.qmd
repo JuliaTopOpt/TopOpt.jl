@@ -125,6 +125,8 @@ There are two principal ways to remove the singularity:
    $\varepsilon\to0$ by continuation (solving a sequence of problems with
    decreasing $\varepsilon$).
 
+![Two relaxation strategies that make low-density elements feasible (illustrative curves). Left: qp-relaxation caps the relaxed stress $\rho_e^q\sigma_e$ with $q=0.5$; right: ε-relaxation allows stress up to $1+\varepsilon/\rho_e$ with $\varepsilon=0.06$; shaded regions are feasible, and the microscopic stress remains the physical check.](figures/07-stress/stress_relaxation.png){#fig-stress-relaxation}
+
 A third, less common route is the **damage approach** of @Verbart2015, in
 which a stress violation degrades the material stiffness where the stress
 exceeds the allowable value, so the optimizer is encouraged to remove
@@ -344,6 +346,8 @@ KS. This is the normalized lower-bound KS approach in the
 [global stress tutorial](../tutorials/global_stress.html), and it is the
 aggregation-side counterpart of Verbart's unified relaxation idea.
 
+![Smooth aggregates of 12 illustrative element stresses ($p=8$, $\gamma=10$). The p-norm and KS aggregates lie above the true maximum (KS is a smooth upper bound), and the p-mean lies below it; the bars and dashed lines share the same stress scale.](figures/07-stress/stress_aggregation.png){#fig-stress-aggregation}
+
 For an aggregate of **signed** constraints (for example the ε-relaxed local
 constraints $g_e$, which are negative when satisfied and positive when
 violated), use KS or another signed-safe smooth maximum. The
@@ -499,6 +503,8 @@ g'(\rho_e)\,\lambda_{\sigma,e}^{\mathsf T}K_e^0u_e .
 }
 $$
 
+![The two parts of the p-norm stress gradient. The explicit term differentiates the density weight at fixed displacement; the adjoint term solves $K\lambda_\sigma=\partial J_\sigma/\partial u$ for the dependence on $u$, adding one linear solve.](figures/07-stress/stress_sensitivity.png){#fig-stress-sensitivity}
+
 In pointwise continuum form, for a density field $\rho(x)$ and stress
 magnitude $s(x)$ at position $x$ (so $\delta J_\sigma/\delta\rho$ is the
 functional derivative with respect to the density field),
@@ -581,6 +587,12 @@ Two geometric sources of spurious stress peaks deserve special attention:
   the L-bracket stress-constrained design; the rounded corner should not be
   dismissed as an artifact, but its absolute peak still depends on mesh
   resolution and its convergence as the mesh is refined should be checked.
+
+::: {#fig-stress-calibration}
+{{< video figures/07-stress/stress_calibration.mp4 >}}
+
+**Calibrating and checking a stress limit (schematic animation).** The stages set the stress limit from the all-solid L-bracket peak, optimize with relaxed and aggregated stress, and verify microscopic stress and connectivity. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 The stress-constrained L-bracket tutorial compares three approaches on the
 same problem:

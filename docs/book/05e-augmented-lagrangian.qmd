@@ -68,6 +68,8 @@ is therefore $\mu\leftarrow\mu+c h(x(\mu))$, exactly the multiplier update.
 The quadratic term makes the dual continuously differentiable and lets
 practical convergence occur at moderate finite penalty parameters.
 
+![Dual view on the convex example $\min_x\tfrac12(x-2)^2$ subject to $x=1$ (illustrative). Left: smoothed dual $d_c(\mu)$ for $c=1,3,10$, all maximized at $\mu^*=1$. Right: pure-penalty violation $h(x_c)=1/(1+c)$ vanishes only as $c\to\infty$, while the multiplier update ($\mu=1$) is exactly feasible for every finite $c$.](figures/05e-augmented-lagrangian/penalty_vs_auglag.png){#fig-auglag-dual-view}
+
 ### Rockafellar's penalty for inequalities
 
 Inequality constraints need care; a naive penalty on the positive part,
@@ -98,6 +100,8 @@ in the constant region, so $\psi$ is twice differentiable near the solution.
 If strict complementarity fails or a globally smooth Hessian is required, use
 a formulation with explicit slacks $s_i\ge0$ and only equality constraints
 $g_i(x)+s_i=0$, or a smooth approximation.
+
+![Rockafellar/PHR penalty versus the naive positive-part penalty for $\lambda=0.8$, $c=2$ (illustrative). Left: the PHR term is flat for $\lambda+cg\le0$ and joins the active branch smoothly at the switch (dot). Right: the projected multiplier update $\lambda^+=\max(0,\lambda+cg)$; its slope jump at the switch makes $\psi$ $C^1$ but not $C^2$.](figures/05e-augmented-lagrangian/rockafellar_penalty.png){#fig-auglag-rockafellar}
 
 The multiplier update follows from the equality update on the slack: at the
 minimizing slack, $g_i+s_i=t^*(g_i)=\max(g_i,-\lambda_i/c)$, so
@@ -527,6 +531,8 @@ $S\succ0$, the initial matrix (or a relaxed/slacked formulation) must be
 strictly positive definite. Log-determinant barriers are
 self-concordant, so the polynomial-complexity results for convex conic
 programming apply [@NesterovNemirovskii1994].
+
+![Log-det barrier for $S(x)\succeq0$ (illustrative). Left: barrier along $S(x)=\operatorname{diag}(x,2x)$ for $\mu=0.5,0.2,0.05$, diverging as $x\downarrow0$. Right: level sets of $-\log\det S$ in the eigenvalue plane; the barrier grows toward the PSD boundary $\lambda_i=0$ and keeps the iterate strictly positive definite.](figures/05e-augmented-lagrangian/sdp_logdet_barrier.png){#fig-auglag-sdp-logdet}
 
 TopOpt.jl re-exports `NonconvexSemidefinite.jl`, which provides `BarrierAlg`
 (also exported as `SDPBarrierAlg`) and `BarrierOptions` (`SDPBarrierOptions`). The barrier meta-algorithm wraps a conventional

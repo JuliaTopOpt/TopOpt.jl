@@ -57,6 +57,8 @@ with one scalar degree of freedom per node. This is the finite-element
 analog of the elasticity element matrix with the strain-displacement matrix
 replaced by the temperature-gradient matrix.
 
+![Steady heat conduction boundary conditions and equations (schematic): top flux $q_N$, volumetric source $q(x)$, prescribed-temperature sink $T_D$, and insulated sides. The strong form $-\nabla\cdot(k\nabla T)=q$ gives the finite-element system $K(\rho)T=Q$ with one scalar temperature DOF per node.](figures/09-heat/heat_boundary_problem.png){#fig-heat-boundary-problem}
+
 TopOpt.jl implements heat conduction with the same `GenericFEASolver` as
 elasticity, using the `HeatTransfer` physics tag. Heat problems use the
 `HeatTransferTopOptProblem` family; the canonical problem type is
@@ -177,6 +179,8 @@ objective) and returns $\frac{dT}{d\rho_e} = -g'(\rho_e)\,\lambda_e^{\mathsf T}K
 cotangent. The full element conductivity matrix is used so the Dirichlet lift
 contributes correctly.
 
+![Thermal compliance and the Dirichlet lift (illustrative magnitudes). $J_T=Q^{\mathsf T}T$ is the work of external sources and fluxes, while the quadratic form $T^{\mathsf T}KT$ also includes energy from nonzero prescribed temperatures.](figures/09-heat/thermal_compliance_lift.png){#fig-thermal-compliance-lift}
+
 A practical check is to differentiate `ThermalComplianceFun` with a
 finite difference on a small problem with nonzero temperatures at both
 Dirichlet boundaries. A gradient that ignores the Dirichlet lift will disagree
@@ -236,6 +240,8 @@ This problem differs from the heat tree in two important ways:
    the resulting topology depends on the relative strength of the flux and
    the boundary-temperature difference, as well as on the volume budget.
 
+![Two heat-conduction benchmarks (schematic layouts). Left: uniform top flux to a cold bottom sink with insulated sides (heat tree). Right: a hot left boundary ($T_D=100$) plus top flux feed a cold right boundary ($T_D=0$), with an insulated bottom (heat sink).](figures/09-heat/heat_benchmarks.png){#fig-heat-benchmarks}
+
 The heat-sink tutorial visualizes the filtered design and inspects the
 temperature field directly from `solver.u` (thermal solves store the
 temperature vector in the same solution field `u` used for displacements in
@@ -288,6 +294,8 @@ removed, the derivative of the boundary term must be included in the
 sensitivity. A fixed heat flux and a fixed convection coefficient on a fixed
 boundary are design-independent; a convection patch that disappears with the
 material is not.
+
+![Fixed versus design-dependent convection (schematic). A fixed wetted surface $\Gamma_c$ gives design-independent boundary terms; removing material changes $\Gamma_c$, so the boundary operator and load depend on the design and add a sensitivity term.](figures/09-heat/design_dependent_convection.png){#fig-design-dependent-convection}
 
 ### Thermal constraints in casting and manufacturing
 

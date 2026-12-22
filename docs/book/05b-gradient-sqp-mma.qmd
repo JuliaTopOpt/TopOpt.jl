@@ -46,6 +46,8 @@ storage for an $n\times n$ matrix and a factorization whose cost grows
 proportional to $n^3$ for dense $H$; in topology optimization exact Hessians
 are generally unavailable or too large.
 
+![Gradient descent versus Newton on an ill-conditioned quadratic (illustrative, $\kappa=20$). Gradient steps zigzag along the shallow direction, while the Newton step reaches the minimum in one step at the cost of curvature information.](figures/05b-gradient-sqp-mma/gd_vs_newton.png){#fig-gd-vs-newton}
+
 **Quasi-Newton** methods construct an approximation $B_k\approx H$ from
 gradient differences. Given a step $s_k=x_{k+1}-x_k$ and gradient change
 $y_k=g_{k+1}-g_k$, the **secant condition** is $B_{k+1}s_k=y_k$ (the
@@ -141,6 +143,8 @@ $$
 \text{s.t.}\quad & h(x_k)+A_k d=0 .
 \end{aligned}
 $$
+
+![One SQP step (schematic). At $x_k$ on $h(x)=0$, the constraint is linearized to $h(x_k)+A_kd=0$ and the objective is replaced by a quadratic model; the QP step $d$ updates $x_{k+1}=x_k+d$, and the linearization is repeated.](figures/05b-gradient-sqp-mma/sqp_geometry.png){#fig-sqp-geometry}
 
 Thus SQP solves a sequence of quadratic subproblems with linearized
 constraints and multiplier estimate $\mu_{k+1}$. Inequality constraints
@@ -251,6 +255,8 @@ approximations; and the asymptote distance controls curvature and step size.
 Asymptotes far from $x^k$ give a nearly linear model, while close asymptotes
 give a strongly curved, conservative model.
 
+![The separable convex MMA model for $f(x)=x^2$ at $x^k=1$, $\sigma=1$ (illustrative). Left: the model matches value and slope at $x^k$ and diverges toward the active asymptote $U=2$. Right: the lift parameter $\rho>0$ raises the model away from $x^k$ on both sides without changing its value or slope there.](figures/05b-gradient-sqp-mma/mma_approximation.png){#fig-mma-approximation}
+
 At outer iteration $k$, the MMA subproblem is
 
 $$
@@ -358,6 +364,8 @@ problem scales and with tolerance continuation (gradually tightening the
 convergence tolerances during a run), and scaling the objective and
 constraints to comparable magnitudes is usually more important than tuning
 these heuristics.
+
+![Moving asymptote update (schematic). After iteration 2, oscillating step signs tighten $\sigma$ by a factor $0.7$ (left), while same-sign steps widen it by $1.2$ (right).](figures/05b-gradient-sqp-mma/mma_asymptotes.png){#fig-mma-asymptotes}
 
 ### MMA87 and MMA02
 
