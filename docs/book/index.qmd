@@ -3,6 +3,15 @@ title: "Topology Optimization with TopOpt.jl"
 author: "The TopOpt.jl contributors"
 date: today
 number-sections: false
+google-scholar: true
+citation:
+  type: book
+  title: "Topology Optimization with TopOpt.jl"
+  author:
+    - name: "The TopOpt.jl contributors"
+  issued: 2026
+  doi: 10.5281/zenodo.7631277
+  url: https://topopt.dev/stable/book/
 ---
 
 # Preface {.unnumbered}
