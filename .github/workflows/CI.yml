@@ -242,7 +242,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: mohdibntarek/tahrir
-          ref: 5635bb43000b508b049d83202b68342c42ebf141
+          ref: bca9b6c02e367135a16e1970e905779c480de3f2
           path: .tahrir
           persist-credentials: false
       - name: Build Tahrir review bundle
@@ -291,7 +291,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: mohdibntarek/tahrir
-          ref: 5635bb43000b508b049d83202b68342c42ebf141
+          ref: bca9b6c02e367135a16e1970e905779c480de3f2
           path: .tahrir
           persist-credentials: false
       - name: Build Tahrir review bundle
