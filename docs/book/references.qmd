@@ -1,6 +1,5 @@
 ---
 title: "References"
-bibliography: ../biblio/ref.bib
 ---
 
 ::: {#refs}

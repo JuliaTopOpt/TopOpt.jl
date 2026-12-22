@@ -226,7 +226,53 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
-  # Render the theory book (Quarto book project in docs/book)
+  # Build Tahrir review artifacts for the tutorials website (separate
+  # manifest/project from the theory book).
+  tutorial-review:
+    name: "tutorial: Tahrir review artifacts"
+    needs: tutorials
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.11'
+      - name: Checkout Tahrir
+        uses: actions/checkout@v6
+        with:
+          repository: mohdibntarek/tahrir
+          ref: 49832e469d404728180691e437676423ea03a899  # v0.1.0
+          path: .tahrir
+          persist-credentials: false
+      - name: Build Tahrir review bundle
+        working-directory: .tahrir
+        run: |
+          bun install --frozen-lockfile
+          bun run --filter '@tahrir/review' build
+      - name: Download rendered tutorial pages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tutorial-*
+          path: docs/tutorials/artifacts
+      - name: Build tutorial Tahrir review artifacts
+        run: |
+          python3 docs/tutorials/build_tahrir_previews.py \
+            --artifacts-dir docs/tutorials/artifacts \
+            --out-dir docs/tutorials/_site/review \
+            --bundle .tahrir/packages/review/dist/tahrir-review.js \
+            --notices .tahrir/THIRD_PARTY_NOTICES \
+            --repo "$GITHUB_REPOSITORY" \
+            --branch master
+      - name: Upload tutorial Tahrir review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-review
+          path: docs/tutorials/_site/review
+          retention-days: 1
+
+  # Render the theory book (Quarto book project in docs/book) with Tahrir
+  # review artifacts.
   book:
     name: "book: Render book"
     runs-on: ubuntu-latest
@@ -236,9 +282,33 @@ jobs:
         uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: '1.10.18'  # pinned (same reason as the docs-build job)
-      - name: Render book
-        working-directory: docs/book
-        run: quarto render --to html 2>&1 | tee render-book.log
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.11'
+      - name: Checkout Tahrir
+        uses: actions/checkout@v6
+        with:
+          repository: mohdibntarek/tahrir
+          ref: 49832e469d404728180691e437676423ea03a899  # v0.1.0
+          path: .tahrir
+          persist-credentials: false
+      - name: Build Tahrir review bundle
+        working-directory: .tahrir
+        run: |
+          bun install --frozen-lockfile
+          bun run --filter '@tahrir/review' build
+      - name: Render book and Tahrir review artifacts
+        run: |
+          set -o pipefail
+          env -u GITHUB_TOKEN -u GH_TOKEN -u ACTIONS_RUNTIME_TOKEN \
+            bun .tahrir/scripts/build-review-previews.mjs \
+            --book-dir docs/book \
+            --repo "$GITHUB_REPOSITORY" \
+            --branch master \
+            --repo-prefix docs/book \
+            --no-execute \
+            --timeout-minutes 20 2>&1 | tee render-book.log
       - name: Upload rendered book
         uses: actions/upload-artifact@v4
         with:
@@ -285,8 +355,8 @@ jobs:
   # so a partial site is never deployed.
   assemble-site:
     name: "assemble: Final site"
-    needs: [tutorials, docs-build, book]
-    if: ${{ !cancelled() && needs.docs-build.result == 'success' && needs.tutorials.result == 'success' && needs.book.result == 'success' }}
+    needs: [tutorials, tutorial-review, docs-build, book]
+    if: ${{ !cancelled() && needs.docs-build.result == 'success' && needs.tutorials.result == 'success' && needs.tutorial-review.result == 'success' && needs.book.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -300,6 +370,11 @@ jobs:
         with:
           pattern: tutorial-*
           path: docs/tutorials/artifacts
+      - name: Download tutorial Tahrir review artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tutorial-review
+          path: docs/tutorial-review-download
       - name: Download rendered book
         uses: actions/download-artifact@v4
         with:
@@ -356,6 +431,13 @@ jobs:
             done
           done
           echo "Copied $(ls docs/build/tutorials/*.html | wc -l) tutorial HTML files"
+      - name: Install tutorial Tahrir review artifacts
+        run: |
+          manifest=$(find docs/tutorial-review-download -name manifest.json -print -quit)
+          [ -n "$manifest" ] || { echo "Missing tutorial Tahrir review manifest"; exit 1; }
+          rm -rf docs/build/tutorials/review
+          cp -r "$(dirname "$manifest")" docs/build/tutorials/review
+          echo "Installed tutorial Tahrir review artifacts from $(dirname "$manifest")"
       - name: Upload final site
         uses: actions/upload-artifact@v4
         with:

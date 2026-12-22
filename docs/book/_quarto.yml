@@ -60,3 +60,5 @@ format:
     css: styles.css
     toc: true
     number-sections: true
+    include-before-body: review-banner.html
+    include-after-body: review-loader.html
