@@ -1,5 +1,30 @@
 # Release notes
 
+## 0.17.3
+
+### Added
+
+- Added automatic branch/release display and PR gating to the Tahrir review
+  window: PR creation from a non-default branch or release page asks the
+  reviewer to switch to the default branch first.
+- Tahrir PR creation now merges reviewer edits with the latest base-branch
+  content, syncs forks with upstream, and reports conflicts instead of
+  overwriting newer changes.
+- Tutorials now include the same local review fallback and review source
+  metadata as the theory book.
+
+### Changed
+
+- Moved the theory book disclaimer into the Cite popup and added a close
+  button; restyled the Cite popup after the Tahrir window.
+- The book Cite button now shows the release version and appears only in
+  release builds; review UI remains limited to dev and PR builds.
+
+### Fixed
+
+- Fixed TeX math rendering in ipynb previews by protecting math spans from
+  Markdown escaping so matrices and standalone `=` lines render correctly.
+
 ## 0.17.2
 
 ### Added
