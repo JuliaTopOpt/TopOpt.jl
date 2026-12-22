@@ -3,6 +3,7 @@
 #cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 9rem);overflow:auto;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:1rem;font:14px/1.4 system-ui,sans-serif;display:none}
 #cite-panel.open{display:block}
 #cite-panel h2{font-size:1.05rem;margin:0 2rem .4rem 0}
+#cite-version{font-weight:400;color:#555;font-size:.9em}
 #cite-panel label{display:block;margin:.55rem 0 .15rem;font-weight:600}
 #cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:.3rem;font:inherit}
 #cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;margin-top:.6rem;padding:.4rem}
@@ -17,7 +18,7 @@
 <button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
 <div id="cite-panel" role="dialog" aria-labelledby="cite-title">
   <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
-  <h2 id="cite-title">How to cite</h2>
+  <h2 id="cite-title">How to cite <span id="cite-version"></span></h2>
   <label for="cite-type">What are you citing?</label>
   <select id="cite-type">
     <option value="book">The book</option>
@@ -58,6 +59,10 @@
   var copy = document.getElementById("cite-copy");
   var status = document.getElementById("cite-status");
   var close = document.getElementById("cite-close");
+  var versionEl = document.getElementById("cite-version");
+  var versionLabel = "v" + VERSION;
+  fab.textContent = "Cite " + versionLabel;
+  if (versionEl) versionEl.textContent = versionLabel;
 
   function chapterInfo() {
     var h1 = document.querySelector("main h1") || document.querySelector("h1");
