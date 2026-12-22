@@ -57,7 +57,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
-  url={https://topopt.dev/v0.17.1/book/index.html}
+  url={https://topopt.dev/v0.17.2/book/index.html}
 }
 ```
 
@@ -72,7 +72,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
-  url={https://topopt.dev/v0.17.1/book/02-material.html}
+  url={https://topopt.dev/v0.17.2/book/02-material.html}
 }
 ```
 
@@ -82,7 +82,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 @software{TopOptjl,
   title={TopOpt.jl},
   author={Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph},
-  version={0.17.1},
+  version={0.17.2},
   year={2026},
   license={MIT},
   doi={10.5281/zenodo.7631277},
