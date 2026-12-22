@@ -51,6 +51,8 @@ bandwidth, $H_b'$ is smooth and positive everywhere, so the map
 $\boldsymbol{\phi}\mapsto\alpha$ is differentiable everywhere, including at
 topological changes where two zero contours merge or split.
 
+![Quadrature Heaviside map on one element. Bilinear nodal values define $\phi_h$; four Gauss points of weight $1/4$ sample $H_b$, and their average gives the element area fraction $\alpha_e$. (Schematic with illustrative values.)](figures/12c-nodal-map/nodal_quadrature_map.png){#fig-nodal-quadrature-map}
+
 ### Role of the bandwidth and smooth Heaviside
 
 The sharp geometric area fraction is $\alpha_e^{(0)} = \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx, \qquad H(t)=\mathbf{1}_{t>0}$, where $\mathbf{1}_{t>0}$ is the indicator that equals $1$ for $t>0$ and $0$ otherwise. For a continuous bilinear or trilinear nodal interpolant $\phi_h$, the cell
@@ -156,6 +158,8 @@ nucleation. Thus
 that makes the nodal parameterization differentiable on a fixed grid, not
 additional requirements of the level-set method itself.
 
+![Bandwidth effect. Smaller $b$ sharpens the smooth Heaviside $H_b$ and concentrates $H_b'$ near the interface, narrowing the nodal sensitivity band; $b$ is a physical width. (Illustrative curves.)](figures/12c-nodal-map/bandwidth_sharp_limit.png){#fig-bandwidth-sharp-limit}
+
 ### Derivatives of the map
 
 Differentiate $\alpha_e$ with respect to the nodal value $\phi_{e,a}$. The
@@ -211,6 +215,8 @@ $$
 Thus masked cells receive exactly zero density and zero gradient, and excluded
 cells do not contribute to volume because `VolumeFun` also masks the cell
 volumes and denominator.
+
+![Reverse-mode nodal pullback (schematic): four element cotangents $\bar\alpha_e$ scatter through $H_b'$ and quadrature weights into their shared node, accumulating $g_\phi=A^{\mathsf T}g_\alpha$.](figures/12c-nodal-map/reverse_mode_pullback.png){#fig-reverse-mode-pullback}
 
 ### Composition with density-based objectives and gradient
 

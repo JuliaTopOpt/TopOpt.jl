@@ -197,6 +197,12 @@ stress objective, and demonstrates bi-directional evolutionary structural
 optimization (BESO) and genetic evolutionary structural optimization (GESO)
 alongside a density-based design.
 
+::: {#fig-workflow-map}
+{{< video figures/15-examples/workflow_map.mp4 >}}
+
+**Three executable optimization loops (animation).** Density-based design, sharp boundary evolution, and the nodal level-set map share problem definitions, FEA solvers, and response functions while differing in design representation and update step. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 ## Problem definitions and I/O
 
 ### Continuum problems

@@ -47,6 +47,8 @@ assembly, boundary conditions, solver, and compliance objective are the same.
 The truss chapter derives the element matrix, local axes, and axial stress in
 detail.
 
+![Schematic of three element types in one FEA framework: linear elasticity (vector displacement, two DOFs per node), heat conduction (scalar temperature, one DOF per node), and a two-node truss bar (axial extension only). All use the same assembly and linear-solve framework.](figures/fea-verification/shared_framework.png){#fig-shared-framework}
+
 ## Geometric stiffness and buckling
 
 Linear elasticity alone cannot distinguish a compressed slender member from a
@@ -131,6 +133,8 @@ checks also help diagnose a broken derivative or a badly conditioned problem.
    `DirectSolver`, `CGAssemblySolver`, and `CGMatrixFreeSolver` agree to the
    requested tolerance. The iterative solvers should reduce the residual and
    the direct solver should report a successful factorization.
+
+![Two FEA verification checks. Left: in a patch test, prescribed boundary displacements from a linear field $u(x)=Ax+b$ must be reproduced exactly at the interior node (schematic deformation). Right: manufactured-solution error under refinement (illustrative convergence) falls as $h^2$ in $L^2$ and as $h$ in $H^1$ for linear elements.](figures/fea-verification/verification_checks.png){#fig-verification-checks}
 
 TopOpt.jl's test suite uses these checks at the element, function, and
 end-to-end levels. The [Reading a Result](14-reading.qmd) chapter adds

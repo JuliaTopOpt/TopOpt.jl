@@ -57,16 +57,7 @@ are the derivatives of the objective and constraints with respect to the design
 variables; they tell the optimizer how a small change in each variable affects
 the result.
 
-```{mermaid}
-%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
-flowchart LR
-    A["Design ρ<br/>(one number per element)"] --> B["Filter, projection, and penalty<br/>ρ → physical stiffness"]
-    B --> C["Finite element solve<br/>K(ρ) u = f"]
-    C --> D["Objective and constraints<br/>e.g. compliance, volume, stress"]
-    D --> E["Sensitivities<br/>∂objective/∂ρ"]
-    E --> F["Optimizer<br/>(MMA, BESO, TOBS, ...)"]
-    F -->|"update ρ"| A
-```
+![Topology optimization loop. The optimizer updates the density field $\rho$; filtering, projection, and penalty map $\rho$ to physical stiffness; the finite-element solve computes $u$; objective and constraints are evaluated; and sensitivities drive the next update.](figures/01-problem/optimization_loop.png){#fig-optimization-loop}
 
 The loop repeats until the design stops changing, the constraints are satisfied
 within a feasibility tolerance (a small allowed violation), or an iteration
@@ -235,6 +226,8 @@ used. This is why the book introduces both representations before filters and
 sensitivities: every later chapter states whether its theory applies to the
 density field, to a moving boundary, or to both.
 
+![Three material representations: element densities with SIMP (left), a sharp level set with geometric cut-cell fractions (middle), and a nodal level-set map with a smooth Heaviside (right). All three feed the same density-based solver and objective/constraint functions.](figures/01-problem/representations.png){#fig-representations}
+
 #### A map of the representations
 
 The table uses `PseudoDensities` for TopOpt.jl's type-tracked density array
@@ -246,6 +239,7 @@ linear solve, while a *shape derivative* is a derivative with respect to
 boundary motion; both are derived later in [Sensitivities](04-sensitivities.qmd)
 and [The Level-Set Method](12-levelset.qmd).
 
+::: {.table-scroll}
 | Concept | Density-based | Sharp boundary level set | Nodal level-set map |
 |---|---|---|---|
 | Design variables | element densities $\rho_e$ | level-set values $\phi$ on a grid | nodal values $\phi_a$ |
@@ -255,6 +249,7 @@ and [The Level-Set Method](12-levelset.qmd).
 | Topology change | element densities cross 0/1 | boundary merge/split plus topological-derivative hole nucleation | contours merge/split/nucleate through smooth nodal updates |
 | Objective/constraint evaluation | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same functions on area-fraction `PseudoDensities` | same functions composed with `rep(phi)`, where `rep = TopOpt.LevelSet.SignedDistanceDensityMap(...)` |
 | Sensitivity | element-density derivative plus adjoint (one linear solve); filter/projection chain rule | boundary shape derivative plus adjoint (or a discrete-adjoint mapping that converts element-density gradients to boundary changes) | chain rule $A^{\mathsf T}g_\alpha$, where $g_\alpha$ is the gradient with respect to area fractions and $A_{ea}=\partial\alpha_e/\partial\phi_a$ is their derivative with respect to nodal values |
+:::
 
 ## Sizing, shape, and topology optimization
 
@@ -283,6 +278,8 @@ the structure as a finite collection of components connected at nodes, as in
 a truss ground structure. The density and level-set methods in this book are
 mostly continuum methods, while [Truss Optimization](10-truss.qmd) treats the
 discrete case. The same design-loop and adjoint ideas apply to both.
+
+![Sizing changes member dimensions, shape optimization moves an existing boundary, and topology optimization can nucleate, merge, or split boundaries.](figures/01-problem/sizing_shape_topology.png){#fig-sizing-shape-topology}
 
 ## The standard problem: minimum compliance
 
@@ -395,6 +392,8 @@ share the same FEA and sensitivity machinery. The
 [volume minimization tutorial](../tutorials/volume_minimization.html)
 demonstrates the formulation for a continuum cantilever (a beam fixed at one
 end and loaded at the free end) and 2D and 3D trusses.
+
+![Two formulations on an illustrative volume–compliance frontier: minimize compliance under a volume budget (left) and minimize volume under a compliance limit (right). They are not literal Lagrangian duals.](figures/01-problem/standard_problem_tradeoff.png){#fig-standard-problem-tradeoff}
 
 ### General constrained form
 
@@ -526,6 +525,12 @@ violation. The [simultaneous tutorial](../tutorials/simultaneous.html)
 implements this idea with `AssembleKFun` and an augmented Lagrangian method. The existence of both formulations is a useful reminder:
 the PDE constraint is not an optional extra, and different implementations
 choose where to eliminate it.
+
+::: {#fig-nested-vs-simultaneous}
+{{< video figures/01-problem/nested_vs_simultaneous.mp4 >}}
+
+**Nested versus simultaneous formulations (schematic animation).** NAND optimizes $\rho$ only and solves the equilibrium equation inside the objective; SAND optimizes $(\rho,u)$ jointly and enforces equilibrium as an equality constraint. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 ## Continuous relaxation and discretization
 
@@ -693,6 +698,8 @@ custom checks that the mesh is connected and that loaded nodes are supported
 (these are tutorial checks, not package-level validation that raises an
 immediate error).
 
+![Fixed solid cells are pinned to 1, fixed void cells to 0 while remaining in the analysis mesh at the void floor, and masked cells are excluded from the design domain and volume normalization; only free cells are design variables.](figures/01-problem/fixed_regions_masks.png){#fig-fixed-regions-masks}
+
 ## Boundary conditions, loads, and benchmark problems
 
 A well-posed (well-defined and stable) structural topology problem needs enough
@@ -750,6 +757,10 @@ reporting a compliance value, state the mesh, element type, material
 constants, load, supports, volume fraction, density floor, penalty, filter
 radius, and optimizer settings. Two compliance values are comparable only
 when those model choices match.
+
+![Benchmark schematics (not to scale). Point-load cantilever: fixed left edge and downward point load at the right-edge midpoint. HalfMBB: symmetry boundary on the left ($u_x=0$), roller at the bottom-right node ($u_y=0$), and downward load at the top-left corner.](figures/01-problem/benchmarks_cantilever_mbb.png){#fig-benchmarks-cantilever-mbb}
+
+![Benchmark schematics (not to scale). L-beam: fixed top edge of the left arm and load at the right edge of the lower slab. Tie-beam: fixed left edge with distributed face pressures on the right and bottom faces.](figures/01-problem/benchmarks_lbeam_tiebeam.png){#fig-benchmarks-lbeam-tiebeam}
 
 ### Plane stress and plane strain
 

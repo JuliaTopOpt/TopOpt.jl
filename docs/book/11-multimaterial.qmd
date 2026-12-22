@@ -68,6 +68,8 @@ variable and divides by their sum so the results sum to one). The order
 of the materials matters because the first material uses the first stick
 fraction and the last material takes the remainder.
 
+![Stick-breaking recursion for three phases at $y=0$: the first cut removes $m_1=1/3$ and the second splits the remaining $2/3$ into $m_2=m_3=1/3$. The last phase takes the remainder, so fractions are nonnegative and sum to one without an equality constraint.](figures/11-multimaterial/stick_breaking.png){#fig-stick-breaking}
+
 ### Forward evaluation and pullback
 
 The forward map `tounit` takes a vector of length $n_m-1$ per element (or a
@@ -146,6 +148,8 @@ nonlinear penalty were applied to the mass interpolation as well, the mass
 constraint would no longer equal the physical mixture mass; use a linear law
 for the physical density unless a specific microstructure model justifies
 otherwise.
+
+![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
 
 ### Stiffness and mass from the same fractions
 
@@ -229,6 +233,12 @@ the simplex. If phase interfaces must be crisp geometrically, the density
 fraction method needs a phase-field formulation (a diffuse-interface model
 with a smooth indicator field for each phase) or a level-set formulation rather
 than a simple componentwise projection.
+
+::: {#fig-filter-simplex}
+{{< video figures/11-multimaterial/filter_preserves_simplex.mp4 >}}
+
+**Filtering preserves the simplex; componentwise projection does not (animation).** A row-stochastic filter keeps every element's three stacked phase fractions nonnegative and summing to one, while componentwise projection breaks the row sum and overflows the unit boxes (red outlines). Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 ## Multi-phase level-set alternative
 

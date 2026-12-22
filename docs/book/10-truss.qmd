@@ -40,6 +40,8 @@ type, `TrussGrid` is the underlying grid abstraction, and
 `TrussFEAMaterial`/`TrussFEACrossSec` hold the per-member material and
 cross-sectional area data.
 
+![Ground-structure schematic (illustrative, not a numerical solution): left, candidate bars connect a 4×3 node grid with left supports and a right-node load; right, the active subset after optimization, with thickness sketching remaining area.](figures/10-truss/truss_ground_structure.png){#fig-truss-ground-structure}
+
 ## The bar model
 
 ### Geometry and local axes
@@ -96,6 +98,8 @@ displacement between its nodes; the transverse displacement components at a
 node must be restrained by other bars or supports. This is the source of the
 zero-energy modes, also called mechanisms (deformations that produce no
 elastic strain energy), discussed in [Buckling Constraints](08-buckling.qmd).
+
+![Geometry and stiffness of a truss bar (illustrative). Only relative axial extension $\Delta_e=r_e\cdot(u_2-u_1)$ stores strain energy, so the rank-one stiffness has a single spring mode; transverse motion requires other bars or supports.](figures/10-truss/truss_bar_model.png){#fig-truss-bar-model}
 
 ### Volume
 
@@ -180,6 +184,8 @@ material, and the optimizer chooses one arbitrarily if the objective and
 constraints do not distinguish them. A converged objective value does not
 imply a unique topology.
 
+![Non-unique optimum for two parallel bars (illustrative): both bars share extension $u$ under load $F$, so compliance depends only on $k_1+k_2$. Along the volume budget $\rho_1+\rho_2=1$ (units $F=E=A^0=L=1$), all marked designs have the same compliance and volume, so a symmetry-breaking constraint or second objective is needed for uniqueness.](figures/10-truss/truss_redundant_optimum.png){#fig-truss-redundant-optimum}
+
 ## Continuous and discrete areas
 
 With continuous areas $\rho_e\in[0,1]$, a bar whose area goes toward zero is
@@ -260,6 +266,8 @@ checked on members with meaningful area, and a post-cleanup analysis should be
 run after thresholding. The tutorial uses `keep_best=true` (retain the best
 feasible iterate found) for the stress run because the ε-relaxed problem can
 make plain MMA cycle between feasible and infeasible iterates.
+
+![$\varepsilon$-relaxation at fixed stress ratio $|\sigma_e|/\sigma_{\lim}=2$ (illustrative): left, $g_e(\rho)=\rho-\varepsilon$ is feasible at $\rho=0$; right, the allowed stress ratio $1+\varepsilon/\rho$ grows as $\rho\to0$, so thin bars can satisfy the relaxed constraint while their microscopic stress exceeds $\sigma_{\lim}$.](figures/10-truss/truss_stress_relaxation.png){#fig-truss-stress-relaxation}
 
 ### Geometric stiffness and buckling
 

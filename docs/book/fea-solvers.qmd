@@ -39,6 +39,8 @@ robust choice; on large three-dimensional meshes, the memory required by the
 factor becomes the limiting resource first. @Davis2006 gives the sparse
 direct-method background.
 
+![Sparse Cholesky fill-in for a scalar $8\times8$ mesh (64 DOF) stiffness (illustrative, row-major ordering). $K$ has 288 of 4096 nonzeros; its lower Cholesky factor $L$ has 519 nonzeros, of which 343 are fill-in (light purple) beyond the lower-triangle pattern of $K$.](figures/fea-solvers/sparse_cholesky.png){#fig-sparse-cholesky}
+
 TopOpt.jl's `DirectSolver` uses a sparse Cholesky factorization by default and
 can use a QR factorization when `qr=true` is passed to the solver. QR factors
 $K=QR$ with an orthogonal matrix $Q$ ($Q^{\mathsf T}Q=I$) and an upper-triangular
@@ -135,6 +137,8 @@ stiffness matrices produced at low densities it can take many iterations,
 which is why preconditioning (replacing $K$ by an easier equivalent system,
 explained next) is important. @Saad2003 is the standard reference
 for Krylov methods and preconditioning.
+
+![Steepest descent versus conjugate gradient on an illustrative 2-D quadratic with $\kappa\approx2.6$. Steepest descent (orange dashed) zig-zags; CG (blue) uses $K$-orthogonal directions and reaches $u^\ast$ in two steps.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
 
 TopOpt.jl provides two iterative backends:
 
@@ -296,6 +300,8 @@ large problems. Conditioning also affects finite-precision behavior: lost
 orthogonality and a residual norm that understates the energy-norm error are
 both more pronounced when the spectrum is wide.
 
+![Schematic effect of preconditioning on the eigenvalue spectrum (illustrative). The spectrum of $K$ spans many decades, while that of $P^{-1}K$ is clustered near $1$, reducing the condition number and the CG iteration count.](figures/fea-solvers/preconditioning_spectrum.png){#fig-preconditioning-spectrum}
+
 This argument also explains the geometry of the problem. For an unpreconditioned
 one-dimensional bar with $n$ interior degrees of freedom, the stiffness matrix
 is the tridiagonal matrix (nonzero only on the main diagonal and the two
@@ -352,6 +358,7 @@ apply, and effective at reducing the condition number.
 Like Krylov solvers, preconditioners range from almost trivial to nearly as
 expensive as a direct factorization. The main families are summarized below.
 
+::: {.table-scroll}
 | Preconditioner | Construction | Setup and application | Typical effect |
 |---|---|---|---|
 | Identity | $P=I$ | none | baseline CG |
@@ -359,6 +366,7 @@ expensive as a direct factorization. The main families are summarized below.
 | Limited-memory incomplete Cholesky / $LDL^{\mathsf T}$ | incomplete triangular factorization of $K=LDL^{\mathsf T}$ ($L$ unit lower triangular, $D$ diagonal) with limited fill | factorization setup; triangular solves per iteration | much better clustering on elliptic and stiffness problems; more expensive and less parallel than Jacobi |
 | Algebraic multigrid (AMG) | build coarse levels and transfer operators from the matrix graph (unknowns as vertices, nonzeros as edges); apply a V- or W-cycle | more expensive setup; $O(n)$-style hierarchy work per application | removes low-frequency modes and can give mesh-independent iteration counts on suitable elliptic problems |
 | Block or saddle-point | partition the matrix by variable group and approximate block inverses or a Schur complement (the block left after eliminating one group) | depends on the block approximation | required for Karush–Kuhn–Tucker (KKT) systems from constrained optimization methods such as interior-point or augmented-Lagrangian algorithms, or SAND (simultaneous analysis and design) formulations; these saddle-point matrices are not SPD |
+:::
 
 The diagonal preconditioner is the simplest useful choice: $P^{-1}=\operatorname{diag}(K)^{-1}$. It is also the cheapest to keep matrix-free because it needs only the diagonal.
 More sophisticated preconditioners use the same algebra: incomplete Cholesky
@@ -480,11 +488,13 @@ termination.
 The choice depends on problem size, conditioning, and the number of right-hand
 sides:
 
+::: {.table-scroll}
 | Solver | Factorization or product | Memory | Strength | Main cost |
 |---|---|---|---|---|
 | `DirectSolver` | sparse Cholesky (or QR) | factor fill | robust; reuses factor for adjoints and multiple loads | factor memory and fill-in |
 | `CGAssemblySolver` | sparse matrix-vector product (matvec) + preconditioner | matrix + vectors | large sparse systems; flexible preconditioning | iterations depending on conditioning |
 | `CGMatrixFreeSolver` | element-wise operator | element cache + vectors | avoids global assembly for identity/diagonal preconditioners; parallelizable across elements | one element loop per matvec |
+:::
 
 The three backends share the same `FEASolver` interface, so changing the
 linear solver is a one-line change. The

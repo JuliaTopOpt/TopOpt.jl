@@ -57,6 +57,8 @@ error. This is a deliberate check that raises an error early, because a
 filter with an empty neighborhood would otherwise silently leave the design
 unchanged and impose no length scale.
 
+![Unfiltered element densities can form a checkerboard (left) that exploits finite-element error; neighborhood averaging produces a smooth field (right) whose transition width is controlled by the filter radius. (Schematic.)](figures/03-filters/checkerboard.png){#fig-checkerboard}
+
 ## The density filter
 
 The **density filter** [@Bourdin2001] replaces the design field $\rho$ by a
@@ -79,6 +81,8 @@ implementation), and the weight $w_{ij}$ is largest at zero distance and
 decreases linearly to zero at $r_{\min}$. The exact operator in TopOpt.jl is
 a two-stage average built from the mesh adjacency (which cells share which
 nodes), which is why the chapter describes both stages explicitly.
+
+![The density filter's linear hat kernel (schematic): neighbors within $r_{\min}$ receive weights that decrease linearly to zero at $r_{\min}$, and dot size indicates the relative weight around cell $i$. Rows are normalized, so each filtered density is a weighted average rather than a sum.](figures/03-filters/density_filter_kernel.png){#fig-density-filter-kernel}
 
 ### The two-stage operator
 
@@ -119,6 +123,12 @@ no neighboring nodes are found at all or if the node-cell adjacency is empty.
 `FilterMetadata` also checks that the number of cells matches the solver and
 that a supplied metadata object was built for the same radius, so an
 out-of-date filter cannot be silently applied to a different mesh or radius.
+
+::: {#fig-two-stage-operator}
+{{< video figures/03-filters/two_stage_operator.mp4 >}}
+
+**The two-stage density filter operator $P=BA$ (animation).** Stage A averages incident cells at nodes (one solid cell produces 0.25 at its four corners), and stage B averages neighboring nodes back at each cell. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 ### Applying the filter and its derivative
 
@@ -229,6 +239,12 @@ while the sensitivity filter uses the operator on the gradient only. The
 use the sensitivity filter; the [SIMP tutorial](../tutorials/simp.html) and
 the density-based examples use the density filter.
 
+::: {#fig-density-vs-sensitivity}
+{{< video figures/03-filters/density_vs_sensitivity.mp4 >}}
+
+**Density filter versus sensitivity filter (animation).** The density filter smooths the field entering the finite-element solve, objective, and volume constraint; the sensitivity filter leaves the design and physics unchanged and smooths only the gradient passed to the optimizer. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
 ## Projection: pushing gray to black and white
 
 A density filter alone leaves a smooth transition band of intermediate
@@ -279,6 +295,8 @@ its derivative is $\Pi'_\beta(x) = (\beta+1)\,\Pi_\beta(x)\bigl(1-\Pi_\beta(x)\b
 the midpoint and preserves symmetry. The projected filter tutorial compares
 `HeavisideProjectionFun(8.0)` and `SigmoidProjectionFun(8.0)` and shows the
 effect on grayness.
+
+![Exponential Heaviside projections (left, $\beta=2,5,10$) are one-sided and meet 0 and 1 exactly; sigmoid projections (right, $\beta=4,8,16$) are symmetric about 0.5. The dashed diagonal is the identity.](figures/03-filters/projection_maps.png){#fig-projection-maps}
 
 ### The normalized tanh projection
 
@@ -331,6 +349,12 @@ grayness drops as $\beta$ increases, but a binary-looking design is not
 automatically a good design: check compliance, constraint feasibility (whether
 the volume constraint is satisfied), and mesh dependence in
 [Reading a Result](14-reading.qmd).
+
+::: {#fig-projection-continuation}
+{{< video figures/03-filters/projection_continuation.mp4 >}}
+
+**Continuation on $\beta$ (animation).** One smooth filtered transition is projected with sigmoid $\beta=4,8,16$; increasing $\beta$ narrows the gray transition band and lowers grayness. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 ### Composition order
 
@@ -533,6 +557,8 @@ threshold parameter, so the robust morphology formulation is not a built-in
 filter option. It is nevertheless the conceptual reference for interpreting
 a projected design and for making a stronger length-scale guarantee than a
 single density filter provides.
+
+![Robust morphology via threshold offsets (schematic): the filtered profile is intersected by thresholds $\eta=0.60$ (eroded), $0.50$ (nominal), and $0.40$ (dilated) on the left, giving the solid intervals on the right. A larger threshold removes solid and a smaller threshold adds it.](figures/03-filters/robust_morphology.png){#fig-robust-morphology}
 
 ## Manufacturing constraints and multi-phase interfaces
 

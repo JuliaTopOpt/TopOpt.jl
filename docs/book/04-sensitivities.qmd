@@ -39,12 +39,12 @@ stress and buckling chapters derive their particular response functions in
 The level-set-specific shape derivative is derived in
 [The Level-Set Method](12-levelset.qmd).
 
-## Two sensitivity routes from one adjoint
+## Three sensitivity routes from one adjoint
 
-TopOpt.jl's two design paradigms (density-based design and level-set design)
-lead to two seemingly different sensitivity formulas that share the same
-adjoint finite-element solve---the extra linear system whose solution
-$\lambda$ is used in the derivative formulas below.
+TopOpt.jl's density-based and level-set design paradigms lead to seemingly
+different sensitivity formulas that share the same adjoint finite-element
+solve---the extra linear system whose solution $\lambda$ is used in the
+derivative formulas below.
 
 ### Element-density (or area-fraction) derivatives
 
@@ -74,6 +74,8 @@ of solid material. This is the element strain-energy term used by both the
 density-based compliance function and the level-set boundary drivers. The
 difference is what the design variable represents and how the area fractions
 respond to a design change.
+
+![One adjoint solve $K\lambda=\partial J/\partial u$ feeds the density, sharp-boundary, and nodal level-set sensitivity routes (schematic). The three representations differ only in how a design change maps to the physical field.](figures/04-sensitivities/sensitivity_routes.png){#fig-sensitivity-routes}
 
 ### Boundary shape derivatives
 
@@ -271,6 +273,8 @@ adjoint system is solved once, no matter how many design variables there are,
 and then the element contributions give the derivative with respect to every
 element.
 
+![Finite differences require one re-solve per design variable, while the adjoint method reuses the factored stiffness $K$ for one additional solve and yields every element derivative at once (schematic).](figures/04-sensitivities/adjoint_workflow.png){#fig-adjoint-workflow}
+
 For a nested formulation, $\lambda$ is a function of the same design and must
 be evaluated at the current forward state. Because a change in the design can
 change $K$, the forward and adjoint states must correspond to the same
@@ -325,6 +329,8 @@ weighted by the derivative of the interpolation.
 The sign is negative: adding material to an element with positive strain
 energy lowers compliance. The optimizer adds material where the energy is
 high and removes it where the energy is low.
+
+![Compliance sensitivity weights each element by its strain energy (illustrative mesh; actual values come from the FEA solve). For fixed-load compliance, $\partial c/\partial\rho_e=-g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$, so material is valuable where element energy is high.](figures/04-sensitivities/compliance_energy.png){#fig-compliance-energy}
 
 ### Compliance with a design-dependent load
 
@@ -618,6 +624,12 @@ and estimated with random probe vectors $v_k$ by the Hutchinson trace
   systematic offset) details are in
   [Stochastic and Reliability-Based Design](13-stochastic.qmd) and in
   @TarekRay2022 and @Tarek2021thesis.
+
+::: {#fig-multiload-estimators}
+{{< video figures/04-sensitivities/multiload_estimators.mp4 >}}
+
+**Multi-load sensitivities via rank or probes (animation).** Low-rank load matrices replace $L$ scenario solves with $r$ reduced SVD solves; for many loads, $n_v$ trace probes replace the scenario solves (schematic). Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
 
 `BlockComplianceFun` returns the vector of per-scenario compliances. Its
 reverse rule accepts a vector cotangent $w$ and computes the derivative of

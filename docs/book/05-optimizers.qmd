@@ -216,6 +216,8 @@ complexity (the work grows only polynomially with problem size and accuracy,
 not exponentially) in the problem dimension and required accuracy, governed by
 the self-concordant barrier parameter [@NesterovNemirovskii1994; @Wright1997].
 
+![A two-dimensional cone $K$, its dual $K^*$, and its polar $K^\circ=-K^*$ (schematic). The dual cone collects $y$ with $y^{\mathsf T}x\ge0$ on $K$; the polar cone flips that sign.](figures/05-optimizers/cones_duality.png){#fig-cones-duality}
+
 ### The Lagrangian and the KKT conditions
 
 For the general problem above, define the **Lagrangian** with multipliers
@@ -284,6 +286,8 @@ $\lambda_i\ge0$ and unrestricted $\mu_j$ with $\nabla f_0(x)+\sum_{i\in\mathcal 
 multiplier, which is complementary slackness. Bounds are just two additional
 inequalities, $l_k-x_k\le0$ and $x_k-u_k\le0$, with multipliers $\nu_k$ and
 $\omega_k$. This is the algebraic form of the normal-cone condition $\nabla f_0(x)\in -N_{\mathcal F}(x)$, where $\mathcal F$ is the feasible set.
+
+![KKT stationarity at an active constraint (schematic): at $x^*$ the objective contours are tangent to the feasible boundary $g_1(x)=0$, and $-\nabla f_0(x^*)=\lambda\nabla g_1(x^*)$ with $\lambda>0$.](figures/05-optimizers/kkt_geometry.png){#fig-kkt-geometry}
 
 ### Regularity and constraint qualifications
 
@@ -449,6 +453,8 @@ for an arbitrary $\lambda$ need not be feasible. For $\lambda=1$,
 $x(1)=1/2$ violates $x\ge1$, yet $d(1)=3/4$ is still a valid lower bound on
 the optimal value $1$.
 
+![Weak and strong duality for $\min x^2$ subject to $x\ge1$. Every $\lambda\ge0$ gives a lower bound $d(\lambda)\le f_0^*=1$; at $\lambda^*=2$ the relaxed minimizer is primal feasible and the gap closes.](figures/05-optimizers/duality_example.png){#fig-duality-example}
+
 #### Linear programming and shadow prices
 
 For a linear program (LP)—an optimization problem with a linear objective and
@@ -529,6 +535,7 @@ reflects the integer design choice. Nevertheless, the dual has concrete uses:
 
 #### Primal versus dual at a glance
 
+::: {.table-scroll}
 | Aspect | Primal | Dual |
 |---|---|---|
 | Optimization | minimize $f_0(x)$ | maximize $d(\lambda,\mu)$ |
@@ -538,6 +545,7 @@ reflects the integer design choice. Nevertheless, the dual has concrete uses:
 | Strong duality | primal and dual values equal | same statement |
 | When tight | convex problem with a constraint qualification | strong duality / saddle point |
 | Typical algorithm | projected descent (gradient steps projected back onto the bounds), SQP, level-set velocity | MMA dual solve, augmented Lagrangian dual update, primal-dual IPM |
+:::
 
 This is why the same word "dual" appears in several superficially different
 places in this book: the linear-programming dual and shadow prices, the
@@ -617,12 +625,14 @@ The dual variable domain is chosen to guarantee that the Lagrangian term is
 nonpositive on every primal feasible point, so the relaxation is always a
 lower bound. The standard multiplier signs are:
 
+::: {.table-scroll}
 | Primal constraint | Multiplier domain | Condition ensuring lower bound |
 |---|---|---|
 | $f_i(x)\le0$ | $\lambda_i\ge0$ | $\lambda_i f_i(x)\le0$ |
 | $f_i(x)\ge0$ | $\lambda_i\le0$ (or use $-f_i\le0$ with $\lambda_i\ge0$) | $\lambda_i f_i(x)\le0$ |
 | $h_j(x)=0$ | $\mu_j\in\mathbb R$ | $\mu_j h_j(x)=0$ |
 | $x\in C$, $C$ a cone, relaxed | $\lambda\in C^\circ$ (polar cone) | $\langle\lambda,x\rangle\le0$ for all $x\in C$ |
+:::
 
 The last row is the conic analog of the nonnegative multiplier sign: for a
 constraint $x\in C$ relaxed with a multiplier $\lambda$, the term
@@ -762,6 +772,8 @@ reformulations appear throughout the literature.
   $-\epsilon\le h(x)\le\epsilon$ as a modeling approximation. A relaxed
   constraint has a larger feasible set and should not be confused with the
   exact requirement.
+
+![Epigraph and slack-variable reformulations (illustrative). Minimizing $t$ over $t\ge f_0(x)$ leaves the minimizers unchanged; replacing $g_i(x)\le0$ by $g_i(x)+s_i=0$, $s_i\ge0$ expresses the slack $s_i=-g_i(x)$.](figures/05-optimizers/reformulations.png){#fig-reformulations}
 
 ### Scaling
 
