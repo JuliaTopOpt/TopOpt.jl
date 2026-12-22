@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use TopOpt.jl, please cite it using the metadata below."
+title: "TopOpt.jl"
+version: 0.16.9
+date-released: "2026-12-18"
+doi: 10.5281/zenodo.7631277
+license: MIT
+repository-code: "https://github.com/JuliaTopOpt/TopOpt.jl"
+url: "https://juliatopopt.github.io/TopOpt.jl"
+abstract: "TopOpt.jl is a Julia package for topology optimization of continuum and truss structures, including linear elasticity, heat conduction, stress and buckling constraints, and several optimizers."
+keywords:
+  - topology optimization
+  - Julia
+  - finite element analysis
+  - structural optimization
+authors:
+  - family-names: Tarek
+    given-names: Mohamed
+  - family-names: Huang
+    given-names: Yijiang
+  - family-names: Pereira
+    given-names: Lucas
+  - family-names: Beckett
+    given-names: Joseph

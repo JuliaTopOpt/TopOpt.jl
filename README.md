@@ -6,6 +6,7 @@
 # TopOpt.jl
 
 [![Actions Status](https://github.com/JuliaTopOpt/TopOpt.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/juliatopopt/TopOpt.jl/actions)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7631277.svg)](https://doi.org/10.5281/zenodo.7631277)
 [![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://juliatopopt.github.io/TopOpt.jl/stable)
 [![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://juliatopopt.github.io/TopOpt.jl/dev)
 [![codecov](https://codecov.io/gh/juliatopopt/TopOpt.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/juliatopopt/TopOpt.jl)
@@ -43,12 +44,61 @@ The mathematics behind the methods is explained in a book that links each chapte
 [Topology Optimization with TopOpt.jl](https://juliatopopt.github.io/TopOpt.jl/stable/book/index.html)
 ([dev](https://juliatopopt.github.io/TopOpt.jl/dev/book/index.html)).
 
-## Citation
+## How to cite
 
-If you use TopOpt.jl in your research, please cite the following journal paper
-and conference publications.
+The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the software and the theory book. Use the entry that matches what you cite.
 
-- [Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization](https://doi.org/10/gg55cc)
+**The book** (default):
+
+```bibtex
+@book{TopOptBook,
+  title={Topology Optimization with TopOpt.jl},
+  author={{The TopOpt.jl contributors}},
+  edition={1},
+  year={2026},
+  doi={10.5281/zenodo.7631277},
+  url={https://juliatopopt.github.io/TopOpt.jl/stable/book/index.html}
+}
+```
+
+**A chapter of the book.** Use `@incollection` and give the chapter number. This example cites Chapter 3, *From Density to Stiffness*:
+
+```bibtex
+@incollection{TopOptBookCh3,
+  title={From Density to Stiffness},
+  author={{The TopOpt.jl contributors}},
+  booktitle={Topology Optimization with TopOpt.jl},
+  chapter={3},
+  edition={1},
+  year={2026},
+  doi={10.5281/zenodo.7631277},
+  url={https://juliatopopt.github.io/TopOpt.jl/stable/book/02-material.html}
+}
+```
+
+**The software:**
+
+```bibtex
+@software{TopOptjl,
+  title={TopOpt.jl},
+  author={Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph},
+  version={0.16.9},
+  year={2026},
+  license={MIT},
+  doi={10.5281/zenodo.7631277},
+  url={https://github.com/JuliaTopOpt/TopOpt.jl}
+}
+```
+
+The book also has a **Cite** button on every page, which builds these entries with your edition and key and copies them.
+
+Machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and [`CITATION.bib`](CITATION.bib).
+
+### Papers
+
+For the methods and the package, the following journal paper and conference publications are also appropriate.
+
+- [Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization](https://doi.org/10.1016/j.cma.2020.112880)
 
 ```bibtex
 @article{TarekRay2020,
@@ -58,7 +108,7 @@ and conference publications.
   volume={363},
   pages={112880},
   year={2020},
-  doi={10/gg55cc}
+  doi={10.1016/j.cma.2020.112880}
 }
 ```
 
@@ -83,6 +133,8 @@ and conference publications.
   year={2021}
 }
 ```
+
+A standard citation file is provided as [`CITATION.bib`](CITATION.bib).
 
 A standard citation file is provided as [`CITATION.bib`](CITATION.bib).
 
