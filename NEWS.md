@@ -1,5 +1,29 @@
 # Release notes
 
+## 0.17.2
+
+### Added
+
+- Added static Manim illustrations across the theory book, plus controlled MP4
+  animations with poster frames, looping player controls, and a four-second hold
+  on the final frame.
+- Added responsive controls for the floating table of contents and horizontal
+  scrolling for wide tables, and made the book's Review button fall back to
+  local editing and issue-reporting links when Tahrir artifacts are unavailable.
+
+### Changed
+
+- Updated citation guidance in README and citation metadata to cite the
+  software archive together with the two TopOpt.jl conference papers.
+- Replaced the theory book's Mermaid diagrams with static figures so rendered
+  previews and CI builds do not depend on browser rasterization.
+
+### Fixed
+
+- Fixed Tahrir review previews for book chapters that reference relative
+  figures, and hardened the book preview CI job against orphaned Quarto
+  processes and timeouts.
+
 ## 0.17.1
 
 ### Fixed
