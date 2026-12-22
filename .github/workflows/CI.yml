@@ -527,5 +527,5 @@ jobs:
         uses: thollander/actions-comment-pull-request@v3
         with:
           message: |
-            📖 PR preview docs: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/preview/PR${{ github.event.pull_request.number }}/
+            📖 PR preview docs: https://topopt.dev/preview/PR${{ github.event.pull_request.number }}/
           comment_tag: preview-docs

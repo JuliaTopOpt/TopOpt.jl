@@ -7,8 +7,8 @@
 
 [![Actions Status](https://github.com/JuliaTopOpt/TopOpt.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/juliatopopt/TopOpt.jl/actions)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7631277.svg)](https://doi.org/10.5281/zenodo.7631277)
-[![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://juliatopopt.github.io/TopOpt.jl/stable)
-[![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://juliatopopt.github.io/TopOpt.jl/dev)
+[![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://topopt.dev/stable)
+[![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://topopt.dev/dev)
 [![codecov](https://codecov.io/gh/juliatopopt/TopOpt.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/juliatopopt/TopOpt.jl)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![Code Style: Blue](https://img.shields.io/badge/code%20style-Blue-4473c9.svg)](https://github.com/invenia/BlueStyle)
@@ -23,26 +23,26 @@
 
 ## Installation
 
-See the [installation section of the documentation](https://juliatopopt.github.io/TopOpt.jl/stable/#installation)
-([dev](https://juliatopopt.github.io/TopOpt.jl/dev/#installation)).
+See the [installation section of the documentation](https://topopt.dev/stable/#installation)
+([dev](https://topopt.dev/dev/#installation)).
 
 ## Features
 
 The full list of features is maintained in one place, the
-[documentation](https://juliatopopt.github.io/TopOpt.jl/stable/#features)
-([dev](https://juliatopopt.github.io/TopOpt.jl/dev/#features)).
+[documentation](https://topopt.dev/stable/#features)
+([dev](https://topopt.dev/dev/#features)).
 
 ## Tutorials
 
 Executable, commented tutorials are hosted on the documentation site:
-[TopOpt.jl Tutorials](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/)
-([dev](https://juliatopopt.github.io/TopOpt.jl/dev/tutorials/)).
+[TopOpt.jl Tutorials](https://topopt.dev/stable/tutorials/)
+([dev](https://topopt.dev/dev/tutorials/)).
 
 ## Theory book
 
 The mathematics behind the methods is explained in a book that links each chapter to the tutorials that run it:
-[Topology Optimization with TopOpt.jl](https://juliatopopt.github.io/TopOpt.jl/stable/book/index.html)
-([dev](https://juliatopopt.github.io/TopOpt.jl/dev/book/index.html)).
+[Topology Optimization with TopOpt.jl](https://topopt.dev/stable/book/index.html)
+([dev](https://topopt.dev/dev/book/index.html)).
 
 ## How to cite
 
@@ -57,7 +57,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
-  url={https://juliatopopt.github.io/TopOpt.jl/stable/book/index.html}
+  url={https://topopt.dev/stable/book/index.html}
 }
 ```
 
@@ -72,7 +72,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
-  url={https://juliatopopt.github.io/TopOpt.jl/stable/book/02-material.html}
+  url={https://topopt.dev/stable/book/02-material.html}
 }
 ```
 
@@ -133,8 +133,6 @@ For the methods and the package, the following journal paper and conference publ
   year={2021}
 }
 ```
-
-A standard citation file is provided as [`CITATION.bib`](CITATION.bib).
 
 A standard citation file is provided as [`CITATION.bib`](CITATION.bib).
 

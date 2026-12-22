@@ -106,10 +106,11 @@ main.content table .katex-display > .katex {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
-  gap: 0.35rem 0.65rem;
+  gap: 0.35rem 1rem;
   box-sizing: border-box;
   width: 100%;
   padding: 0.55rem 1rem;
+  margin-bottom: 1rem;
   border-bottom: 1px solid #e6c15a;
   background: #fff8e1;
   color: #4a3b00;

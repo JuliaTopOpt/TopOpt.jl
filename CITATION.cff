@@ -6,7 +6,7 @@ date-released: "2026-12-18"
 doi: 10.5281/zenodo.7631277
 license: MIT
 repository-code: "https://github.com/JuliaTopOpt/TopOpt.jl"
-url: "https://juliatopopt.github.io/TopOpt.jl"
+url: "https://topopt.dev/"
 abstract: "TopOpt.jl is a Julia package for topology optimization of continuum and truss structures, including linear elasticity, heat conduction, stress and buckling constraints, and several optimizers."
 keywords:
   - topology optimization
