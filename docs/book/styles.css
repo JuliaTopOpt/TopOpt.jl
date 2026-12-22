@@ -39,10 +39,11 @@ main.content table code {
    instead of allowing them to overlap the floating table of contents. Leave
    horizontal breathing room so equations never span the full content width,
    including when the page is zoomed. */
+/* MathJax also assigns the `.MathJax` class to inline containers, so only
+   target display-math containers here. */
 main.content .math.display,
 main.content .MathJax_Display,
 main.content mjx-container[display="true"],
-main.content .MathJax,
 main.content .katex-display {
   display: block;
   box-sizing: border-box;
