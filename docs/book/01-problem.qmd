@@ -57,16 +57,7 @@ are the derivatives of the objective and constraints with respect to the design
 variables; they tell the optimizer how a small change in each variable affects
 the result.
 
-```{mermaid}
-%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
-flowchart LR
-    A["Design ρ<br/>(one number per element)"] --> B["Filter, projection, and penalty<br/>ρ → physical stiffness"]
-    B --> C["Finite element solve<br/>K(ρ) u = f"]
-    C --> D["Objective and constraints<br/>e.g. compliance, volume, stress"]
-    D --> E["Sensitivities<br/>∂objective/∂ρ"]
-    E --> F["Optimizer<br/>(MMA, BESO, TOBS, ...)"]
-    F -->|"update ρ"| A
-```
+![Topology optimization loop. The optimizer updates the density field $\rho$; filtering, projection, and penalty map $\rho$ to physical stiffness; the finite-element solve computes $u$; objective and constraints are evaluated; and sensitivities drive the next update.](figures/01-problem/optimization_loop.png){#fig-optimization-loop}
 
 The loop repeats until the design stops changing, the constraints are satisfied
 within a feasibility tolerance (a small allowed violation), or an iteration

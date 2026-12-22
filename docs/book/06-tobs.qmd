@@ -203,19 +203,7 @@ linearization remains relevant to the nonlinear problem.
 
 ## The TOBS loop
 
-```{mermaid}
-%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
-flowchart TB
-    S["Start: binary design x⁰"] --> L["Evaluate f and g; linearize<br/>gradients at xᵏ"]
-    L --> M["Solve binary LP with<br/>target Δg and move caps"]
-    M --> F{"MILP feasible?"}
-    F -- "yes" --> U["Update xᵏ⁺¹ = xᵏ + Δx"]
-    F -- "no" --> R["Feasibility restoration /<br/>relax move limits"]
-    U --> C{"Converged or<br/>maxiter?"}
-    R --> C
-    C -- "no" --> L
-    C -- "yes" --> O["Return final iterate<br/>and reported violation"]
-```
+![TOBS loop. The current binary design $x^k$ is evaluated and linearized; a binary LP with target change $\Delta g$ and move caps yields a candidate step; feasible steps update the design, while infeasible steps trigger feasibility restoration or relaxed move limits; iterations continue until convergence or an iteration limit.](figures/06-tobs/tobs_loop.png){#fig-tobs-loop width=45%}
 
 `TOBSAlg` stops when the subproblem returns no change (zero binary step) or
 when an iteration limit is reached; it returns the **final iterate**, stores
