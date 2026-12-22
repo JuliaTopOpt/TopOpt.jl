@@ -16,6 +16,7 @@ main.content table td {
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: normal;
+  min-width: 0;
 }
 
 main.content table code {
@@ -60,6 +61,40 @@ main.content .katex-display {
 main.content mjx-container[display="true"] > mjx-math,
 main.content .MathJax_Display > .MathJax,
 main.content .katex-display > .katex {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Keep math inside table cells. MathJax inline containers do not break
+   internally, so let an oversized formula scroll inside its cell rather than
+   spill into adjacent columns. */
+main.content table .math.inline,
+main.content table mjx-container:not([display="true"]) {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+}
+
+main.content table .math.display,
+main.content table .MathJax_Display,
+main.content table mjx-container[display="true"],
+main.content table .katex-display {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+main.content table mjx-container[display="true"] > mjx-math,
+main.content table .MathJax_Display > .MathJax,
+main.content table .katex-display > .katex {
   max-width: 100%;
   min-width: 0;
 }
