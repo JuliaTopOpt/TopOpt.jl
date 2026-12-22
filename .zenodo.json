@@ -2,7 +2,7 @@
   "title": "JuliaTopOpt/TopOpt.jl",
   "description": "TopOpt.jl is a Julia package for topology optimization of continuum and truss structures, including linear elasticity, heat conduction, stress and buckling constraints, and several optimizers. The theory book is at https://topopt.dev/stable/book/index.html. When citing TopOpt.jl, cite this archive together with the two TopOpt.jl conference papers (WCSMO13, 2019; WCSMO14, 2021).",
   "upload_type": "software",
-  "license": "MIT",
+  "license": "mit",
   "keywords": [
     "topology optimization",
     "Julia",
