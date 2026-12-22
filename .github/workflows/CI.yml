@@ -242,7 +242,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: mohdibntarek/tahrir
-          ref: 49832e469d404728180691e437676423ea03a899  # v0.1.0
+          ref: 5635bb43000b508b049d83202b68342c42ebf141
           path: .tahrir
           persist-credentials: false
       - name: Build Tahrir review bundle
@@ -276,6 +276,7 @@ jobs:
   book:
     name: "book: Render book"
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - name: Install Quarto
@@ -290,7 +291,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: mohdibntarek/tahrir
-          ref: 49832e469d404728180691e437676423ea03a899  # v0.1.0
+          ref: 5635bb43000b508b049d83202b68342c42ebf141
           path: .tahrir
           persist-credentials: false
       - name: Build Tahrir review bundle
@@ -300,15 +301,23 @@ jobs:
           bun run --filter '@tahrir/review' build
       - name: Render book and Tahrir review artifacts
         run: |
-          set -o pipefail
-          env -u GITHUB_TOKEN -u GH_TOKEN -u ACTIONS_RUNTIME_TOKEN \
+          # Quarto's launcher forks its bundled Deno runtime; run Bun in its
+          # own session and kill that process group after it exits so a
+          # timed-out preview build cannot leave an orphan holding stdout open.
+          setsid env -u GITHUB_TOKEN -u GH_TOKEN -u ACTIONS_RUNTIME_TOKEN \
             bun .tahrir/scripts/build-review-previews.mjs \
             --book-dir docs/book \
             --repo "$GITHUB_REPOSITORY" \
             --branch master \
             --repo-prefix docs/book \
             --no-execute \
-            --timeout-minutes 20 2>&1 | tee render-book.log
+            --timeout-minutes 20 &
+          pid=$!
+          set +e
+          wait "$pid"
+          status=$?
+          kill -KILL -- "-$pid" 2>/dev/null || true
+          exit "$status"
       - name: Upload rendered book
         uses: actions/upload-artifact@v4
         with:
