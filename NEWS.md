@@ -1,5 +1,87 @@
 # Release notes
 
+## 0.17.0
+
+### Breaking changes
+
+- Removed the unused `Einsum` dependency (#365). Code that relied on TopOpt's
+  transitive `Einsum` dependency must declare it directly.
+
+### Added
+
+- Added plane-stress and plane-strain support across continuum problem types,
+  stiffness assembly, stress tensors, and buckling stiffness (#369).
+- Added `LinearPenaltyFun` and `StressPNormFun` (#369).
+- Added canonical `ElasticityProblem` construction with support/load
+  specifications, optional domain masks, and `LBeam` support for conforming
+  `mesh=:lshape` and masked `mesh=:rectangle` grids (#369).
+- Added `AbstractDesignRepresentation`, `DensityRepresentation`, and
+  `TopOpt.LevelSet.LevelSetRepresentation`, with mask-aware `VolumeFun`, so
+  density-based and level-set formulations share the same problems, FEA,
+  objectives, constraints, and optimizer composition (#369).
+- Added the `TopOpt.LevelSet` module with `LevelSetAreaFractionsFun`,
+  `SignedDistanceDensityMap`, signed-distance initialization, grid permutation
+  helpers, shared-FEA 2D/3D boundary-evolution drivers, and
+  `:gauss_least_squares` and `:local_perturbation` sensitivity mappings (#369).
+- Made `BESO` and `GESO` accept element-density design representations and
+  respect domain masks (#369).
+- `CGMatrixFreeSolver` now skips global stiffness assembly for the default
+  identity and `DiagonalPreconditioner` paths, assembling only loads and
+  matrix-free boundary conditions. Matrix-free element operators are cached
+  and `mul!` is allocation-free after setup (#365).
+- `MeanComplianceFun` supports nonzero penalized element body loads for exact
+  mean compliance and rejects unsupported body-load estimator combinations
+  instead of returning inconsistent gradients (#365).
+- Added extensive regression and branch coverage tests across FEA, functions,
+  filters, algorithms, OpenLSTO, extensions, and the new level-set and
+  design-representation APIs (#365, #369, #371).
+
+### Fixed
+
+- Fixed direct-solver safe-mode diagonal repair, matrix-free cache handling
+  for non-static element matrices, custom penalty conversion, dense
+  `GlobalFEAInfo` assembly guards, stale boundary-condition snapshots, and
+  `apply_inhomogeneous=false` consistency across assembled/matrix-free solvers
+  (#365).
+- Corrected `TrussStressFun` documentation/rrule convention, `ElementKFun`
+  constructor side effects, probe-matrix validation and mutation, filter
+  `gradient!` support for matrix cotangents, and parameter-aware neural
+  predictions (#365).
+- Fixed `SinhPenaltyFun` zero-exponent handling, multiple-SubDofHandler
+  metadata errors, `RectilinearTopology` Float32 output, and `PseudoDensities`
+  broadcasting/type behavior (#365).
+- Resolved TopOpt-owned JET inference errors in type allocation, element-matrix
+  diagonal dispatch, INP set parsing, and Hadamard/coordinate helpers (#371).
+- Fixed level-set integration caveats and expanded 2D/3D level-set, shared
+  driver, design-representation, and OpenLSTO parity coverage (#369).
+- Optimized OpenLSTO FEA reassembly, boundary-sensitivity scans, fast marching,
+  level-set/marching-cubes workspaces, hole clipping, and optimizer loops
+  (#365).
+- Reduced Flux neural-network evaluation overhead via batched centroid calls,
+  corrected Makie geometry/color/keyword handling, and fixed Flux
+  train/predict scaling consistency (#365).
+
+### Changed
+
+- Element assembly now uses exact default quadrature orders, cached
+  `metadata.cell_dofs`, single-pass volume accumulation, zero-load fast paths,
+  and closed-form two-node truss stiffness (#365).
+- Mean/block compliance, stress tensor/Kσ pullbacks, thermal compliance,
+  filters, BESO/GESO, and solver pullbacks use cached/batched/analytic paths
+  and avoid redundant factorizations or allocations (#365).
+- Documentation and tutorials now pass the Documenter build and all Quarto
+  tutorial execution jobs after fixing matrix filter gradients and docstrings
+  (#365).
+- Expanded the theory book with the complete topology-optimization curriculum,
+  level-set theory, FEA and verification chapters, worked optimizer
+  derivations, glossary, and tutorial cross-links (#370, #372).
+- Moved documentation to `https://topopt.dev`, integrated Tahrir review
+  manifests and the hosted gateway for the book and tutorials, and added
+  citation metadata, how-to-cite guidance, and Zenodo release policy (#373,
+  #374).
+- Updated the TOBS tutorial for `TOBSAlg` with an RHS bound and
+  NonconvexTOBS 0.4 (#368).
+
 ## 0.16.9
 
 ### Added
