@@ -1,7 +1,7 @@
 # TopOpt.jl Tutorials
 
 The executable Quarto tutorials are assembled into the online documentation at
-[TopOpt.jl Tutorials](https://juliatopopt.github.io/TopOpt.jl/stable/tutorials/).
+[TopOpt.jl Tutorials](https://topopt.dev/stable/tutorials/).
 
 When viewing a local Documenter build, the fully rendered tutorial pages are not
 copied into `docs/build/tutorials/`; browse the tutorial sources in
