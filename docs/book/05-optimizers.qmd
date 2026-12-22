@@ -280,13 +280,9 @@ The KKT conditions are first-order and do not distinguish minima from maxima
 or saddle points. Let $\nabla^2_{xx}\mathcal L$ be the Hessian of the
 Lagrangian and define the **critical cone** as the set of directions $d$
 satisfying
-
-$$
-\nabla h_j(x)^{\mathsf T}d=0\ \forall j,\qquad
-\nabla f_i(x)^{\mathsf T}d\le0\ \text{for active }i,\qquad
-\lambda_i\nabla f_i(x)^{\mathsf T}d=0\ \text{for active }i.
-$$
-
+$\nabla h_j(x)^{\mathsf T}d=0$ for all $j$,
+$\nabla f_i(x)^{\mathsf T}d\le0$ for active $i$, and
+$\lambda_i\nabla f_i(x)^{\mathsf T}d=0$ for active $i$.
 A second-order necessary condition for a local minimizer is
 $d^{\mathsf T}\nabla^2_{xx}\mathcal L\,d\ge0$ for every $d$ in the critical
 cone. A second-order sufficient condition is the strict inequality

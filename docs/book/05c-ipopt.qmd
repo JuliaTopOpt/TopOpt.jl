@@ -347,27 +347,10 @@ $l=0,1,2,\dots$, and accepts the first acceptable trial point.
 
 Acceptance uses a **filter method**. Let the constraint violation be
 $\theta(x)=\|c(x)\|_1$ and the barrier objective be $\phi_{\mu_j}(x)$, and
-let $x_k(\alpha_{k,l})=x_k+\alpha_{k,l}d_k^x$. The **switching conditions**
-
-$$
-\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x<0,
-\qquad
-\alpha_{k,l}[-\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x]^{S_\phi}
->\delta[\theta(x_k)]^{S_\theta},
-$$
-
-with constants $\delta>0$, $S_\theta>1$, and $S_\phi\ge1$ say that the trial
+let $x_k(\alpha_{k,l})=x_k+\alpha_{k,l}d_k^x$. The **switching conditions** $\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x<0, \qquad \alpha_{k,l}[-\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x]^{S_\phi} >\delta[\theta(x_k)]^{S_\theta}$, with constants $\delta>0$, $S_\theta>1$, and $S_\phi\ge1$ say that the trial
 step is a strong descent direction relative to current infeasibility. If
 $\theta(x_k)\le\theta^{\min}$ for some $\theta^{\min}>0$ and the switching
-conditions hold, a trial step is accepted when the Armijo condition
-
-$$
-\phi_{\mu_j}(x_k(\alpha_{k,l}))
-\le\phi_{\mu_j}(x_k)
-+\eta_\phi\alpha_{k,l}\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x
-$$
-
-holds for some $\eta_\phi\in(0,0.5)$ and the trial pair
+conditions hold, a trial step is accepted when the Armijo condition $\phi_{\mu_j}(x_k(\alpha_{k,l})) \le\phi_{\mu_j}(x_k) +\eta_\phi\alpha_{k,l}\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x$ holds for some $\eta_\phi\in(0,0.5)$ and the trial pair
 $(\theta(x_k(\alpha_{k,l})),\phi_{\mu_j}(x_k(\alpha_{k,l})))$ is not in the
 filter set $\mathcal F_k$. If $\theta(x_k)>\theta^{\min}$ or the switching
 conditions fail, a step is accepted if it makes sufficient progress on

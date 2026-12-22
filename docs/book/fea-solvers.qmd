@@ -55,15 +55,7 @@ CG instead searches along directions that are mutually $K$-orthogonal
 from previous directions instead of undoing it.
 
 To derive the step length, minimize $\phi(u_k+\alpha p_k)$ along a search
-direction $p_k$:
-
-$$
-\frac{d}{d\alpha}\phi(u_k+\alpha p_k)
-=p_k^{\mathsf T}(Ku_k-f)+\alpha p_k^{\mathsf T}Kp_k
-=-p_k^{\mathsf T}r_k+\alpha p_k^{\mathsf T}Kp_k=0,
-$$
-
-so the exact line-search step is
+direction $p_k$: $\frac{d}{d\alpha}\phi(u_k+\alpha p_k) =p_k^{\mathsf T}(Ku_k-f)+\alpha p_k^{\mathsf T}Kp_k =-p_k^{\mathsf T}r_k+\alpha p_k^{\mathsf T}Kp_k=0$, so the exact line-search step is
 $\alpha_k=p_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. If the search directions
 are constructed as $p_0=r_0,\qquad p_k=r_k+\beta_{k-1}p_{k-1}$, then the previous direction satisfies $p_{k-1}^{\mathsf T}r_k=0$ by the
 orthogonality properties of CG, so
@@ -71,15 +63,7 @@ $p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k$ and
 $\alpha_k=r_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. The new residual follows
 from the residual definition: $u_{k+1}=u_k+\alpha_kp_k, \qquad r_{k+1}=r_k-\alpha_kKp_k$. Requiring the new search direction to be $K$-orthogonal to the previous one,
 $p_{k+1}^{\mathsf T}Kp_k=0$ with
-$p_{k+1}=r_{k+1}+\beta_kp_k$, gives
-
-$$
-0=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k
-=\frac{1}{\alpha_k}r_{k+1}^{\mathsf T}(r_k-r_{k+1})
-  +\beta_kp_k^{\mathsf T}Kp_k .
-$$
-
-Using $r_{k+1}^{\mathsf T}r_k=0$ (successive residuals are orthogonal) and
+$p_{k+1}=r_{k+1}+\beta_kp_k$, gives $0=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k =\frac{1}{\alpha_k}r_{k+1}^{\mathsf T}(r_k-r_{k+1}) +\beta_kp_k^{\mathsf T}Kp_k$. Using $r_{k+1}^{\mathsf T}r_k=0$ (successive residuals are orthogonal) and
 $p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k$, this simplifies to $\beta_k=\frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k}$. Collecting the recurrences:
 
 $$
@@ -99,17 +83,7 @@ $n_{\mathrm{dof}}$ iterations; in floating point, the orthogonality is
 gradually lost and the useful iteration count depends on the spectrum. Each
 iteration costs one matrix-vector product and a few vector operations, so the
 memory is $O(n_{\mathrm{dof}})$ for the vectors plus the matrix storage. The
-error in the $K$-norm satisfies the bound
-
-$$
-\|u-u_k\|_K
-\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k
-  \|u-u_0\|_K,
-\qquad
-\|e\|_K^2=e^{\mathsf T}Ke,
-$$
-
-where $\kappa=\lambda_{\max}(K)/\lambda_{\min}(K)$. Here an eigenvalue
+error in the $K$-norm satisfies the bound $\|u-u_k\|_K \le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k \|u-u_0\|_K, \qquad \|e\|_K^2=e^{\mathsf T}Ke$, where $\kappa=\lambda_{\max}(K)/\lambda_{\min}(K)$. Here an eigenvalue
 $\lambda$ and nonzero eigenvector $v$ of a square matrix $A$ satisfy
 $Av=\lambda v$; for symmetric positive-definite $K$ the eigenvalues are real
 and positive. For a well-conditioned
@@ -182,17 +156,7 @@ enters. Let $e_k=u-u_k$. Because the CG iterates lie in
 $u_0+\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\}$ and
 $r_0=Ke_0$, the error can be written as $e_k=p_k(K)e_0$ for a polynomial $p_k$ of degree at most $k$ satisfying $p_k(0)=1$. CG
 minimizes $\phi$, which is equivalent to minimizing the $K$-norm of the error,
-so it chooses the best such polynomial:
-
-$$
-\|e_k\|_K
-=\min_{p_k(0)=1}\|p_k(K)e_0\|_K
-\le
-\min_{p_k(0)=1}\max_{\lambda\in[\alpha,\beta]}|p_k(\lambda)|\,
-\|e_0\|_K,
-$$
-
-where $\alpha=\lambda_{\min}(K)$ and $\beta=\lambda_{\max}(K)$. The minimax
+so it chooses the best such polynomial: $\|e_k\|_K =\min_{p_k(0)=1}\|p_k(K)e_0\|_K \le \min_{p_k(0)=1}\max_{\lambda\in[\alpha,\beta]}|p_k(\lambda)|\, \|e_0\|_K$, where $\alpha=\lambda_{\min}(K)$ and $\beta=\lambda_{\max}(K)$. The minimax
 problem on the interval $[\alpha,\beta]$ is solved by a shifted and scaled
 Chebyshev polynomial $T_k$: let
 
@@ -211,33 +175,9 @@ $\rho=(\sqrt{\kappa}-1)/(\sqrt{\kappa}+1)$, so that
 $z+\sqrt{z^2-1}=\rho^{-1}$. The Chebyshev representation
 $T_k(z)=\frac12[(z+\sqrt{z^2-1})^k+(z-\sqrt{z^2-1})^k]$ gives
 $T_k(z)\ge\frac12\rho^{-k}$, hence
-
-$$
-\max_{\lambda\in[\alpha,\beta]}|p_k(\lambda)|
-\le \frac{1}{T_k(z)}
-\le 2\rho^k.
-$$
-
-Therefore
-
-$$
-\|e_k\|_K
-\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k\|e_0\|_K,
-\qquad
-\kappa=\frac{\lambda_{\max}(K)}{\lambda_{\min}(K)}.
-$$
-
-For PCG, the same derivation applies to $\tilde K$, whose eigenvalues are those
-of $P^{-1}K$:
-
-$$
-\|e_k\|_K
-\le 2\left(\frac{\sqrt{\kappa_P}-1}{\sqrt{\kappa_P}+1}\right)^k\|e_0\|_K,
-\qquad
-\kappa_P=\frac{\lambda_{\max}(P^{-1}K)}{\lambda_{\min}(P^{-1}K)}.
-$$
-
-Thus the condition number that controls convergence is $\kappa_P$, not
+$\max_{\lambda\in[\alpha,\beta]}|p_k(\lambda)|\le\frac{1}{T_k(z)}\le2\rho^k$.
+Therefore $\|e_k\|_K \le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k\|e_0\|_K, \qquad \kappa=\frac{\lambda_{\max}(K)}{\lambda_{\min}(K)}$. For PCG, the same derivation applies to $\tilde K$, whose eigenvalues are those
+of $P^{-1}K$: $\|e_k\|_K \le 2\left(\frac{\sqrt{\kappa_P}-1}{\sqrt{\kappa_P}+1}\right)^k\|e_0\|_K, \qquad \kappa_P=\frac{\lambda_{\max}(P^{-1}K)}{\lambda_{\min}(P^{-1}K)}$. Thus the condition number that controls convergence is $\kappa_P$, not
 $\kappa(K)$. If $P$ and $K$ are spectrally equivalent, $\alpha P\preceq K\preceq\beta P$, then the transformed eigenvalues lie in $[\alpha,\beta]$, so
 $\kappa_P\le\beta/\alpha$. A good preconditioner makes $P^{-1}K$ close to the
 identity: its eigenvalues are clustered near one instead of spread over many
@@ -289,15 +229,7 @@ stiffness matrix.
 Preconditioning is not free, and minimizing $\kappa_P$ is not the only goal.
 If one CG iteration costs $C_{\mathrm{matvec}}$ for $Kp$ and
 $C_{\mathrm{apply}}$ for $P^{-1}r$, and setup costs $C_{\mathrm{setup}}$, the
-total cost is approximately
-
-$$
-C_{\mathrm{total}}
-\approx C_{\mathrm{setup}}
-+k(\varepsilon,\kappa_P)\bigl(C_{\mathrm{matvec}}+C_{\mathrm{apply}}\bigr).
-$$
-
-The extreme case $P=K$ has $\kappa_P=1$ and needs one iteration, but applying
+total cost is approximately $C_{\mathrm{total}} \approx C_{\mathrm{setup}} +k(\varepsilon,\kappa_P)\bigl(C_{\mathrm{matvec}}+C_{\mathrm{apply}}\bigr)$. The extreme case $P=K$ has $\kappa_P=1$ and needs one iteration, but applying
 $P^{-1}$ is an exact solve, so the total cost is that of a direct method.
 Conversely, $P=I$ has negligible setup and application cost but pays in
 iterations. The practical choice balances all three terms; @Tarek2023Preconditioners
@@ -400,17 +332,7 @@ For very stiff or badly scaled systems, a small residual norm can still
 correspond to a large error in the energy norm, because the smallest and
 largest eigenvalues span many orders of magnitude. TopOpt.jl provides
 `EnergyCriteria`, which tests the relative change of the current energy and
-the correction term (not an error norm or the drop in potential energy):
-
-$$
-|E_k-E_{k-1}|\le\mathrm{tol}\,E_k,
-\qquad
-|r_k^{\mathsf T}x_k|\le\mathrm{tol}\,E_k,
-\qquad
-E_k=x_k^{\mathsf T}Kx_k=f^{\mathsf T}x_k-r_k^{\mathsf T}x_k .
-$$
-
-The energy criterion is combined with the residual test. A non-finite or
+the correction term (not an error norm or the drop in potential energy): $|E_k-E_{k-1}|\le\mathrm{tol}\,E_k, \qquad |r_k^{\mathsf T}x_k|\le\mathrm{tol}\,E_k, \qquad E_k=x_k^{\mathsf T}Kx_k=f^{\mathsf T}x_k-r_k^{\mathsf T}x_k$. The energy criterion is combined with the residual test. A non-finite or
 negative energy is rejected with `DomainError`, and an exact zero-energy state
 returns `false` so that the residual criterion or iteration limit decides
 termination.
@@ -470,15 +392,7 @@ other half is differentiating the discrete equations with respect to the
 design. In a linear problem with a fixed load, the adjoint formula is
 elementary. In nonlinear elasticity or multi-physics, it is often cleaner to
 write the discrete residual $R(U,\rho)=0$ and differentiate it with respect
-to $U$ and $\rho$. The implicit function theorem gives
-
-$$
-\frac{\partial U}{\partial \rho}
-= -\left(\frac{\partial R}{\partial U}\right)^{-1}
-  \frac{\partial R}{\partial \rho},
-$$
-
-so the tangent matrix is the same operator that a Newton solver would use.
+to $U$ and $\rho$. The implicit function theorem gives $\frac{\partial U}{\partial \rho} = -\left(\frac{\partial R}{\partial U}\right)^{-1} \frac{\partial R}{\partial \rho}$, so the tangent matrix is the same operator that a Newton solver would use.
 A residual-based AD approach and differentiating a discrete energy functional
 give the same tangent at a stationary point. In TopOpt.jl, the analogous
 semi-automatic approach is described in [Sensitivities](04-sensitivities.qmd):

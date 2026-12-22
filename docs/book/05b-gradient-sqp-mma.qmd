@@ -31,30 +31,12 @@ optimization exact Hessians are generally unavailable or too large.
 **Quasi-Newton** methods construct an approximation $B_k\approx H$ from
 gradient differences. Given a step $s_k=x_{k+1}-x_k$ and gradient change
 $y_k=g_{k+1}-g_k$, the **secant condition** is $B_{k+1}s_k=y_k$. The Broyden–Fletcher–Goldfarb–Shanno (BFGS) rank-two update satisfying this
-condition is
-
-$$
-B_{k+1}
-= B_k
-  -\frac{B_k s_k s_k^{\mathsf T}B_k}{s_k^{\mathsf T}B_k s_k}
-  +\frac{y_k y_k^{\mathsf T}}{y_k^{\mathsf T}s_k}.
-$$
-
-It is easy to verify the secant condition by multiplying both sides by $s_k$:
+condition is $B_{k+1} = B_k -\frac{B_k s_k s_k^{\mathsf T}B_k}{s_k^{\mathsf T}B_k s_k} +\frac{y_k y_k^{\mathsf T}}{y_k^{\mathsf T}s_k}$. It is easy to verify the secant condition by multiplying both sides by $s_k$:
 the first term subtracts $B_ks_k$ and the second adds $y_k$. The BFGS update
 preserves symmetry and positive definiteness when $y_k^{\mathsf T}s_k>0$, a curvature condition maintained
 by a Wolfe line search (sufficient decrease plus a curvature condition) near a
 strict minimum. The inverse update (a rank-two update, equivalently two
-Sherman–Morrison/Woodbury rank-one updates, costing $O(n^2)$ per step) is
-
-$$
-H_{k+1}
-=(I-\rho_k s_k y_k^{\mathsf T})H_k(I-\rho_k y_k s_k^{\mathsf T})
-+\rho_k s_k s_k^{\mathsf T},
-\qquad \rho_k=\frac{1}{y_k^{\mathsf T}s_k}.
-$$
-
-**L-BFGS** (limited-memory BFGS) stores only the last $m$ pairs
+Sherman–Morrison/Woodbury rank-one updates, costing $O(n^2)$ per step) is $H_{k+1} =(I-\rho_k s_k y_k^{\mathsf T})H_k(I-\rho_k y_k s_k^{\mathsf T}) +\rho_k s_k s_k^{\mathsf T}, \qquad \rho_k=\frac{1}{y_k^{\mathsf T}s_k}$. **L-BFGS** (limited-memory BFGS) stores only the last $m$ pairs
 $(s_i,y_i)$ and applies a two-loop recursion to compute $H_k g_k$ in $O(mn)$ operations without storing an
 $n\times n$ matrix. A quasi-Newton method can also use SR1 (symmetric rank
 one) updates, which do not enforce positive definiteness and can approximate
@@ -192,18 +174,7 @@ when $\rho_i>0$. The term is strictly convex in coordinate $j$ when
 $p_{ij}+q_{ij}>0$; the full $n$-variable approximation is strictly convex only
 when this holds for every coordinate, and for $\rho_i=0$ a coordinate with
 $g_{ij}=0$ is flat, so the dual minimizer is nonunique there. The lift term also has a transparent value interpretation near
-$x^k$: with $x_j=x_j^k+\delta$, its contribution to $\widetilde f_i$ is
-
-$$
-\frac{\rho_i}{2}
-\left(
-  \frac{\sigma_j^2}{\sigma_j^2-\delta^2}-1
-\right)
-= \frac{\rho_i}{2}\frac{\delta^2}{\sigma_j^2-\delta^2}
-\ge 0 .
-$$
-
-Thus increasing $\rho_i$ raises the approximation away from $x^k$ without
+$x^k$: with $x_j=x_j^k+\delta$, its contribution to $\widetilde f_i$ is $\frac{\rho_i}{2} \left( \frac{\sigma_j^2}{\sigma_j^2-\delta^2}-1 \right) = \frac{\rho_i}{2}\frac{\delta^2}{\sigma_j^2-\delta^2} \ge 0$. Thus increasing $\rho_i$ raises the approximation away from $x^k$ without
 changing its value or gradient there, making the model more conservative; this
 is the mechanism of the globally convergent MMA02 update. The approximation
 has the following properties: it interpolates value and gradient at $x^k$; it
@@ -235,17 +206,7 @@ The subproblem is convex and its Lagrangian is separable across variables.
 Introduce multipliers $\lambda_i\ge0$ for the constraints
 $\widetilde f_i(x)\le0$ ($i=1,\dots,m$) and set the objective weight
 $\lambda_0=1$. Define $P_j=\sum_{i=0}^m \lambda_i p_{ij}$, $Q_j=\sum_{i=0}^m \lambda_i q_{ij}$, and $R=\sum_{i=0}^m \lambda_i r_i$. Then the Lagrangian of the subproblem is $\mathcal L(x,\lambda) = R + \sum_{j=1}^n \left( \frac{P_j}{U_j-x_j} + \frac{Q_j}{x_j-L_j} \right)$. For fixed $\lambda$, the Lagrangian separates completely in the variables
-$x_j$. The $j$-th term $\phi_j(x_j)=\frac{P_j}{U_j-x_j}+\frac{Q_j}{x_j-L_j}$ has first and second derivatives
-
-$$
-\phi_j'(x_j)=\frac{P_j}{(U_j-x_j)^2}
-  -\frac{Q_j}{(x_j-L_j)^2},
-\qquad
-\phi_j''(x_j)=\frac{2P_j}{(U_j-x_j)^3}
-  +\frac{2Q_j}{(x_j-L_j)^3}>0,
-$$
-
-so it is strictly convex on $[\alpha_j,\beta_j]\subset(L_j,U_j)$ whenever
+$x_j$. The $j$-th term $\phi_j(x_j)=\frac{P_j}{U_j-x_j}+\frac{Q_j}{x_j-L_j}$ has first and second derivatives $\phi_j'(x_j)=\frac{P_j}{(U_j-x_j)^2} -\frac{Q_j}{(x_j-L_j)^2}, \qquad \phi_j''(x_j)=\frac{2P_j}{(U_j-x_j)^3} +\frac{2Q_j}{(x_j-L_j)^3}>0$, so it is strictly convex on $[\alpha_j,\beta_j]\subset(L_j,U_j)$ whenever
 $P_j,Q_j\ge0$ and not both zero (the case $P_j=Q_j=0$ gives a constant term
 and can be fixed to any feasible value). Its minimizer on the box follows
 from the sign of the derivative at the endpoints:

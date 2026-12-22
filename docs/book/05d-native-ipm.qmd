@@ -148,14 +148,7 @@ inverse and of the log-determinant, the gradients in matrix space are
 $X^{-1}$, $X^{-2}$, and $X^{-3}$ with the appropriate signs; the pullback
 to $x$ is assembled from the adjoint of the constraint map
 $X(\cdot)$ as, for the log-determinant, $\nabla_x\!\left(-\log\det X(x)\right)_i=-\left\langle X(x)^{-1},\frac{\partial X(x)}{\partial x_i}\right\rangle_F$, where $\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)$ is the
-Frobenius inner product. The matrix-space Hessian action for the inverse barriers is
-
-$$
-D_X^2\!\left(\frac{\operatorname{tr}(X^{-q})}{q}\right)[Y]
-=\sum_{k=0}^{q}X^{-(k+1)}YX^{-(q+1-k)},\qquad q=1,2,
-$$
-
-with the log-det matrix-space Hessian
+Frobenius inner product. The matrix-space Hessian action for the inverse barriers is $D_X^2\!\left(\frac{\operatorname{tr}(X^{-q})}{q}\right)[Y] =\sum_{k=0}^{q}X^{-(k+1)}YX^{-(q+1-k)},\qquad q=1,2$, with the log-det matrix-space Hessian
 $D_X^2(-\log\det X)[Y,Z]=\langle X^{-1}YX^{-1},Z\rangle$. Pulling back to
 design variables $x$ also includes the second-derivative term
 $\langle D_X\psi,\partial^2X/\partial x_i\partial x_j\rangle$ when $X(x)$

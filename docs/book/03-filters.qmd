@@ -52,17 +52,7 @@ design.
 
 The **density filter** [@Bourdin2001] replaces the design field $\rho$ by a
 smoothed field $\tilde\rho$ before the stiffness and volume are evaluated: $\tilde\rho = P\rho$, where $P$ is a sparse matrix whose rows are normalized. A simple weighted
-average has the form
-
-$$
-\tilde\rho_i
-= \frac{\sum_j w_{ij}\,v_j\,\rho_j}
-       {\sum_j w_{ij}\,v_j},
-\qquad
-w_{ij} = \max(0,\ r_{\min}-\operatorname{dist}(i,j)).
-$$
-
-Here $v_j$ is the volume of element $j$ and $\operatorname{dist}(i,j)$ is a
+average has the form $\tilde\rho_i = \frac{\sum_j w_{ij}\,v_j\,\rho_j} {\sum_j w_{ij}\,v_j}, \qquad w_{ij} = \max(0,\ r_{\min}-\operatorname{dist}(i,j))$. Here $v_j$ is the volume of element $j$ and $\operatorname{dist}(i,j)$ is a
 distance between element centers (or a center-to-node distance in the
 implementation). The exact operator in TopOpt.jl is a two-stage average built
 from the mesh adjacency, which is why the chapter describes both stages
@@ -82,15 +72,7 @@ TopOpt.jl's `DensityFilterFun` constructs the filter in two stages:
    filter radius of the cell center are collected. Each node receives the
    distance weight $w_{in} = \max(0,\ r_{\min}-\lVert x_n-x_i^{\mathrm{center}}\rVert)$.
 
-   The cell density is the normalized weighted average of those node values:
-
-   $$
-   \tilde\rho_i
-   = \frac{\sum_{n\in\mathcal N(i)} w_{in}\,\rho^{\mathrm{node}}_n}
-          {\sum_{n\in\mathcal N(i)} w_{in}}.
-   $$
-
-   This is multiplication by a sparse cell-by-node matrix $B$ with normalized
+   The cell density is the normalized weighted average of those node values: $\tilde\rho_i = \frac{\sum_{n\in\mathcal N(i)} w_{in}\,\rho^{\mathrm{node}}_n} {\sum_{n\in\mathcal N(i)} w_{in}}$. This is multiplication by a sparse cell-by-node matrix $B$ with normalized
    rows. Combining the two stages gives the linear operator $P = B A, \qquad \tilde\rho = P\rho$. The implementation constructs sparse $A$ and $B$ and multiplies them once to
 build $P$; only the product is cached in a `FilterMetadata` object and can be
 reused between a density filter and a sensitivity filter on the same mesh and
@@ -155,16 +137,7 @@ Two consequences of applying the chain rule are worth stating:
 ## The sensitivity filter
 
 A **sensitivity filter** [@Sigmund1997; @Sigmund2001] leaves the design field
-unchanged and smooths only the gradient:
-
-$$
-\widehat{\nabla f}_i
-= \frac{\sum_j w_{ij}\,\rho_j\,(\nabla f)_j}
-       {\sum_j w_{ij}\,\rho_j}
-\quad\text{or a normalized linear form,}
-$$
-
-with a local weighting kernel of radius $r_{\min}$. In TopOpt.jl,
+unchanged and smooths only the gradient: $\widehat{\nabla f}_i = \frac{\sum_j w_{ij}\,\rho_j\,(\nabla f)_j} {\sum_j w_{ij}\,\rho_j} \quad\text{or a normalized linear form,}$ with a local weighting kernel of radius $r_{\min}$. In TopOpt.jl,
 `SensFilterFun(solver; rmin)` is a design-independent linear operator built from the same two-stage
 $P=BA$ cell-node adjacency as the density filter: its forward call is the
 identity on the design field (it only sets the `PseudoDensities` stage flag),
@@ -213,16 +186,7 @@ steepness parameter grows. TopOpt.jl implements two projections.
 
 ### Exponential Heaviside projection
 
-`HeavisideProjectionFun(β)` implements $\Pi_\beta(x) = 1 - e^{-\beta x} + x e^{-\beta}$. The map sends $0\mapsto0$ and $1\mapsto1$. Its derivatives are
-
-$$
-\Pi'_\beta(x) = \beta e^{-\beta x} + e^{-\beta} > 0,
-\qquad
-\Pi''_\beta(x) = -\beta^2 e^{-\beta x} < 0
-\quad\text{on }(0,1).
-$$
-
-The map is increasing and concave, with no interior inflection point. As
+`HeavisideProjectionFun(β)` implements $\Pi_\beta(x) = 1 - e^{-\beta x} + x e^{-\beta}$. The map sends $0\mapsto0$ and $1\mapsto1$. Its derivatives are $\Pi'_\beta(x) = \beta e^{-\beta x} + e^{-\beta} > 0, \qquad \Pi''_\beta(x) = -\beta^2 e^{-\beta x} < 0 \quad\text{on }(0,1)$. The map is increasing and concave, with no interior inflection point. As
 $\beta$ grows, the transition moves toward $x=0$: most of the interval is
 pushed toward 1, and the effective threshold is small. For example,
 $\Pi_{10}(0.5)\approx0.993$ and $\Pi_{10}(0.25)\approx0.918$. This one-sided
@@ -233,15 +197,7 @@ midpoint. The default projection in `ProjectedDensityFilterFun` is
 
 ### Sigmoid projection
 
-`SigmoidProjectionFun(β)` implements the symmetric map
-
-$$
-\Pi_\beta(x)
-= \frac{1}{1+\exp\!\bigl(-(\beta+1)(x-0.5)\bigr)}
-= \frac{1}{1+\exp\!\bigl((\beta+1)(-x+0.5)\bigr)} .
-$$
-
-It satisfies $\Pi_\beta(0.5)=0.5$ and $\Pi_\beta(1-x)=1-\Pi_\beta(x)$, and
+`SigmoidProjectionFun(β)` implements the symmetric map $\Pi_\beta(x) = \frac{1}{1+\exp\!\bigl(-(\beta+1)(x-0.5)\bigr)} = \frac{1}{1+\exp\!\bigl((\beta+1)(-x+0.5)\bigr)}$. It satisfies $\Pi_\beta(0.5)=0.5$ and $\Pi_\beta(1-x)=1-\Pi_\beta(x)$, and
 its derivative is $\Pi'_\beta(x) = (\beta+1)\,\Pi_\beta(x)\bigl(1-\Pi_\beta(x)\bigr)$. The derivative at the midpoint is $(\beta+1)/4$ (the logistic coefficient is
 $\beta+1$), so increasing $\beta$ sharpens the transition symmetrically around
 0.5. Unlike the one-sided exponential Heaviside, the sigmoid thresholds at
@@ -252,15 +208,7 @@ effect on grayness.
 
 ### The normalized tanh projection
 
-The literature tanh projection of @WangLazarovSigmund2011 uses a threshold $\eta$:
-
-$$
-\Pi_{\beta,\eta}(x)
-= \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(x-\eta)\bigr)}
-       {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
-$$
-
-It maps $0\mapsto0$ and $1\mapsto1$, and at the threshold $x=\eta$
+The literature tanh projection of @WangLazarovSigmund2011 uses a threshold $\eta$: $\Pi_{\beta,\eta}(x) = \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(x-\eta)\bigr)} {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)}$. It maps $0\mapsto0$ and $1\mapsto1$, and at the threshold $x=\eta$
 its value is
 $\Pi_{\beta,\eta}(\eta)=\tanh(\beta\eta)/(\tanh(\beta\eta)+
 \tanh(\beta(1-\eta)))$, which equals $0.5$ only when $\eta=0.5$; when
@@ -377,15 +325,7 @@ velocity machinery described in [The Level-Set Method](12-levelset.qmd).
 ### The nodal level-set map: bandwidth is not a filter radius
 
 `SignedDistanceDensityMap` maps nodal signed-distance values $\phi_a$ to
-element area fractions through the smooth Heaviside
-
-$$
-H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
-\qquad
-\alpha_e(\phi)=\sum_q w_q H_b\bigl(\phi_h(x_q)\bigr).
-$$
-
-Here $b$ is a physical **bandwidth** in mesh coordinate units. It controls the
+element area fractions through the smooth Heaviside $H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right), \qquad \alpha_e(\phi)=\sum_q w_q H_b\bigl(\phi_h(x_q)\bigr)$. Here $b$ is a physical **bandwidth** in mesh coordinate units. It controls the
 width of the diffuse interface and the smoothness of the map: as $b\to0$, the
 map approaches the sharp indicator of $\{\phi>0\}$; for finite $b$, the map is
 differentiable even when contours merge or split, so an ordinary NLP

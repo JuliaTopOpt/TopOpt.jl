@@ -114,26 +114,7 @@ $\Gamma_N$. A traction-free part of the boundary is the special case $\bar t=0$.
 In two dimensions, the three independent strain components are normally
 collected in Voigt order as $\varepsilon=(\varepsilon_{xx},\varepsilon_{yy},2\varepsilon_{xy})^{\mathsf T}$.
 For **plane stress**, $\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$. From the
-three-dimensional normal stress relation $0=\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy}) +(\lambda+2\mu)\varepsilon_{zz}$, the out-of-plane strain is
-
-$$
-\varepsilon_{zz}
-=-\frac{\lambda}{\lambda+2\mu}
-  (\varepsilon_{xx}+\varepsilon_{yy})
-=-\frac{\nu}{1-\nu}(\varepsilon_{xx}+\varepsilon_{yy}).
-$$
-
-Substituting this into $\sigma_{xx}$ and $\sigma_{yy}$ gives
-
-$$
-\sigma_{xx}
-=\frac{E}{1-\nu^2}(\varepsilon_{xx}+\nu\varepsilon_{yy}),
-\qquad
-\sigma_{yy}
-=\frac{E}{1-\nu^2}(\nu\varepsilon_{xx}+\varepsilon_{yy}),
-$$
-
-and the shear relation is
+three-dimensional normal stress relation $0=\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy}) +(\lambda+2\mu)\varepsilon_{zz}$, the out-of-plane strain is $\varepsilon_{zz} =-\frac{\lambda}{\lambda+2\mu} (\varepsilon_{xx}+\varepsilon_{yy}) =-\frac{\nu}{1-\nu}(\varepsilon_{xx}+\varepsilon_{yy})$. Substituting this into $\sigma_{xx}$ and $\sigma_{yy}$ gives $\sigma_{xx} =\frac{E}{1-\nu^2}(\varepsilon_{xx}+\nu\varepsilon_{yy}), \qquad \sigma_{yy} =\frac{E}{1-\nu^2}(\nu\varepsilon_{xx}+\varepsilon_{yy})$, and the shear relation is
 $\sigma_{xy}=2\mu\varepsilon_{xy}=\mu\gamma_{xy}$ with engineering shear
 strain $\gamma_{xy}=2\varepsilon_{xy}$. In Voigt order
 $(\varepsilon_{xx},\varepsilon_{yy},\gamma_{xy})$, the constitutive matrix is
@@ -150,15 +131,7 @@ $$
 
 For **plane strain**, the out-of-plane normal strain vanishes:
 $\varepsilon_{zz}=\varepsilon_{xz}=\varepsilon_{yz}=0$. The normal stresses
-follow directly from the three-dimensional isotropic law:
-
-$$
-\sigma_{xx}=(\lambda+2\mu)\varepsilon_{xx}+\lambda\varepsilon_{yy},
-\qquad
-\sigma_{yy}=\lambda\varepsilon_{xx}+(\lambda+2\mu)\varepsilon_{yy},
-$$
-
-and $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ is nonzero
+follow directly from the three-dimensional isotropic law: $\sigma_{xx}=(\lambda+2\mu)\varepsilon_{xx}+\lambda\varepsilon_{yy}, \qquad \sigma_{yy}=\lambda\varepsilon_{xx}+(\lambda+2\mu)\varepsilon_{yy}$, and $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ is nonzero
 even though $\varepsilon_{zz}=0$. In the same Voigt order the in-plane matrix
 is
 
@@ -189,41 +162,15 @@ six-component Voigt representation.
 ## Weak form
 
 Multiply equilibrium by a test function $v$ that vanishes on $\Gamma_D$,
-integrate over $\Omega$, and integrate by parts using the divergence theorem:
-
-$$
-\int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx
-=
-\int_\Omega b\cdot v\,dx
-+
-\int_{\Gamma_N}\bar t\cdot v\,ds .
-$$
-
-The boundary integral over $\Gamma_D$ vanishes because $v=0$ there, and the
+integrate over $\Omega$, and integrate by parts using the divergence theorem: $\int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx = \int_\Omega b\cdot v\,dx + \int_{\Gamma_N}\bar t\cdot v\,ds$. The boundary integral over $\Gamma_D$ vanishes because $v=0$ there, and the
 boundary integral over $\Gamma_N$ uses the traction condition
 $\sigma n=\bar t$. The resulting variational problem is: find
-$u\in\mathcal U$ such that $a(u,v) = \ell(v) \qquad\text{for all }v\in\mathcal V$, where $\mathcal U = \{u : u=\bar u \text{ on }\Gamma_D\}, \qquad \mathcal V = \{v : v=0 \text{ on }\Gamma_D\}$, and
-
-$$
-a(u,v) = \int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx,
-\qquad
-\ell(v) = \int_\Omega b\cdot v\,dx + \int_{\Gamma_N}\bar t\cdot v\,ds .
-$$
-
-The bilinear form $a$ is symmetric and, for a positive-definite material and
+$u\in\mathcal U$ such that $a(u,v) = \ell(v) \qquad\text{for all }v\in\mathcal V$, where $\mathcal U = \{u : u=\bar u \text{ on }\Gamma_D\}, \qquad \mathcal V = \{v : v=0 \text{ on }\Gamma_D\}$, and $a(u,v) = \int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx, \qquad \ell(v) = \int_\Omega b\cdot v\,dx + \int_{\Gamma_N}\bar t\cdot v\,ds$. The bilinear form $a$ is symmetric and, for a positive-definite material and
 sufficient Dirichlet support, coercive on $\mathcal V$. The linear form
 $\ell$ collects the body and surface loads.
 
 For a topology-optimization design field $\rho(x)$, the stiffness bilinear form
-is weighted by the material density:
-
-$$
-a_\rho(u,v)
-= \int_\Omega \rho(x)\,\varepsilon(v):C:\varepsilon(u)\,dx
-= \int_\Omega \varepsilon(v):C(\rho(x)):\varepsilon(u)\,dx .
-$$
-
-The density can enter through a SIMP or RAMP (rational approximation of
+is weighted by the material density: $a_\rho(u,v) = \int_\Omega \rho(x)\,\varepsilon(v):C:\varepsilon(u)\,dx = \int_\Omega \varepsilon(v):C(\rho(x)):\varepsilon(u)\,dx$. The density can enter through a SIMP or RAMP (rational approximation of
 material properties) interpolation, a filtered and projected field, or an area
 fraction from a level-set representation (the interpolation is developed in
 [From Density to Stiffness](02-material.qmd)). The weak
@@ -293,15 +240,7 @@ strain-displacement matrix built from gradients of the element shape
 functions.
 
 If the same basis is used for the test space, choosing $v=N_i$ for every free
-degree of freedom turns $a(u_h,v)=\ell(v)$ into the linear system $K(\rho)\,u = f$, where $K(\rho) = \sum_e \rho_e K_e^0, \qquad K_e^0 = \int_{\Omega_e} B_e^{\mathsf T} C_0 B_e\,dx$, and
-
-$$
-f = \sum_e \int_{\Omega_e} N_e^{\mathsf T} b\,dx
-  + \sum_e \int_{\partial\Omega_e\cap\Gamma_N} N_e^{\mathsf T}\bar t\,ds
-  + f_{\mathrm{point}} .
-$$
-
-Here $K_e^0$ is the solid element stiffness matrix, already containing the
+degree of freedom turns $a(u_h,v)=\ell(v)$ into the linear system $K(\rho)\,u = f$, where $K(\rho) = \sum_e \rho_e K_e^0, \qquad K_e^0 = \int_{\Omega_e} B_e^{\mathsf T} C_0 B_e\,dx$, and $f = \sum_e \int_{\Omega_e} N_e^{\mathsf T} b\,dx + \sum_e \int_{\partial\Omega_e\cap\Gamma_N} N_e^{\mathsf T}\bar t\,ds + f_{\mathrm{point}}$. Here $K_e^0$ is the solid element stiffness matrix, already containing the
 material tensor $C_0$ and the element volume. For SIMP, $\rho_e$ is replaced
 by the interpolated factor $g(\rho_e)$ discussed in
 [From Density to Stiffness](02-material.qmd).
@@ -338,11 +277,7 @@ where the last row multiplies the engineering shear strain
 $\gamma_{xy}=2\varepsilon_{xy}$. For plane stress and plane strain the same
 $B$ is used, with the corresponding constitutive matrix $C$. In three
 dimensions the six-row $B_a$ matrix uses the three Cartesian gradients and
-the three engineering shear strains. The element stiffness is then
-
-$$
-K_e^0 = \int_{\hat\Omega_e} B(\xi)^{\mathsf T} C_0 B(\xi)\,|\det J_e(\xi)|\,d\xi .
-$$
+the three engineering shear strains. The element stiffness is then $K_e^0 = \int_{\hat\Omega_e} B(\xi)^{\mathsf T} C_0 B(\xi)\,|\det J_e(\xi)|\,d\xi$.
 
 ### Numerical quadrature
 
@@ -557,15 +492,7 @@ preconditioners assemble on demand for preconditioner setup).
 
 The equilibrium equation is the stationarity condition of the total potential
 energy $\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$. Differentiating with respect to $u$ gives $\nabla\Pi(u)=Ku-f=0$, which is
-$Ku=f$. Because $K$ is symmetric, at equilibrium
-
-$$
-\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u
-=\frac12u^{\mathsf T}Ku-u^{\mathsf T}Ku
-=-\frac12u^{\mathsf T}Ku .
-$$
-
-The compliance is $c=f^{\mathsf T}u=u^{\mathsf T}Ku=2\,\text{strain energy}
+$Ku=f$. Because $K$ is symmetric, at equilibrium $\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u =\frac12u^{\mathsf T}Ku-u^{\mathsf T}Ku =-\frac12u^{\mathsf T}Ku$. The compliance is $c=f^{\mathsf T}u=u^{\mathsf T}Ku=2\,\text{strain energy}
 =-2\Pi(u)$. For a positive-definite $K$, $\Pi$ is a convex quadratic with a
 unique minimizer; this is also why a symmetric positive-definite linear system
 can be solved by minimizing a quadratic functional, the basis of the

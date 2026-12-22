@@ -57,23 +57,12 @@ probability distribution for the uncertain data [@ShapiroDentchevaRuszczynski200
 @ChoiGrandhiCanfield2007]. A probabilistic or **chance constraint** is $\mathbb P\bigl(g(x;f)\le0\bigr)\ge\eta$, or, equivalently, $\mathbb P\bigl(g(x;f)>0\bigr)\le1-\eta$, where
 $\eta\in(0,1)$ is the reliability/probability level. The objective may be
 deterministic, or it may be a statistic of a random response: mean, variance,
-standard deviation, a quantile, or a weighted combination. Risk measures such
-as the **value at risk** (VaR) and **conditional value at risk** (CVaR)
+standard deviation, a quantile, or a weighted combination. The **value at
+risk** (VaR) and **conditional value at risk** (CVaR) are risk measures that
 generalize the chance constraint:
-
-$$
-\operatorname{VaR}_\eta(z)
-= \inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\},
-$$
-
-$$
-\operatorname{CVaR}_\eta(z)
-= \inf_\beta\left\{
-  \beta+\frac{1}{1-\eta}\,
-  \mathbb E\bigl[(z-\beta)_+\bigr]\right\},
-$$
-
-and CVaR is a coherent risk measure (a risk measure satisfying
+$\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$ and
+$\operatorname{CVaR}_\eta(z)=\inf_\beta\left\{\beta+\frac{1}{1-\eta}\,
+\mathbb E\bigl[(z-\beta)_+\bigr]\right\}$. CVaR is a coherent risk measure (a risk measure satisfying
 monotonicity, translation invariance, positive homogeneity, and subadditivity)
 with $\operatorname{CVaR}_\eta\ge\operatorname{VaR}_\eta$. The weighted mean-plus-standard-deviation objective
 $\mu+\kappa\sigma$ is a common RAO objective in topology optimization, but it
@@ -126,18 +115,7 @@ probability.
 Suppose the load is uncertain, represented by $L$ scenarios $f_1,\dots,f_L$
 with probabilities $\pi_i\ge0$, $\sum_i\pi_i=1$. The symbol $\pi_i$ is used
 here so that $p$ keeps its meaning as the SIMP penalty. For a design $\rho$,
-the **mean compliance** is
-
-$$
-\bar c(\rho)
-= \sum_{i=1}^L \pi_i\, c_i(\rho),
-\qquad
-c_i(\rho)=f_i^{\mathsf T}u_i(\rho),
-\qquad
-K(\rho)u_i=f_i .
-$$
-
-With equal scenario weights, $\pi_i=1/L$. TopOpt.jl's `MultiLoad` problem
+the **mean compliance** is $\bar c(\rho) = \sum_{i=1}^L \pi_i\, c_i(\rho), \qquad c_i(\rho)=f_i^{\mathsf T}u_i(\rho), \qquad K(\rho)u_i=f_i$. With equal scenario weights, $\pi_i=1/L$. TopOpt.jl's `MultiLoad` problem
 stores the load matrix $F=[f_1,\dots,f_L]$ and `MeanComplianceFun` returns the
 arithmetic average over its columns (assuming equal weights; for weighted scenarios replace $f_i$ by
 $\sqrt{L\pi_i}\,f_i$ so the arithmetic mean of the resulting compliances is
@@ -161,27 +139,9 @@ expensive when $L$ is large.
 ### Exact SVD-based method
 
 Let the columns of $F$ be the scenarios (equal weights for now). The sum of
-compliances is $\sum_{i=1}^L f_i^{\mathsf T}K^{-1}f_i = \operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)$. Take the thin singular value decomposition
-
-$$
-F=U S V^{\mathsf T},
-\qquad
-U^{\mathsf T}U=I,\quad V^{\mathsf T}V=I,\quad S=\operatorname{diag}(s_1,s_2,\dots),
-$$
-
-and retain the $r$ singular values above a relative tolerance. Define the
+compliances is $\sum_{i=1}^L f_i^{\mathsf T}K^{-1}f_i = \operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)$. Take the thin singular value decomposition $F=U S V^{\mathsf T}, \qquad U^{\mathsf T}U=I,\quad V^{\mathsf T}V=I,\quad S=\operatorname{diag}(s_1,s_2,\dots)$, and retain the $r$ singular values above a relative tolerance. Define the
 reduced load basis $US$ (an $n_{\mathrm{dof}}\times r$ matrix), solve $Q=K^{-1}U S$, and recover the per-scenario compliances from the reduced solutions and the
-right singular vectors $V$. Since $K^{-1}F = K^{-1}USV^{\mathsf T} = QV^{\mathsf T}$, the full compliance matrix is $F^{\mathsf T}K^{-1}F = (USV^{\mathsf T})^{\mathsf T}(QV^{\mathsf T}) = V S U^{\mathsf T}Q V^{\mathsf T}$, so the $i$-th compliance is its $i$-th diagonal entry:
-
-$$
-c_i
-= \bigl(V S U^{\mathsf T}Q V^{\mathsf T}\bigr)_{ii},
-\qquad
-\mathbf c
-= \operatorname{diag}\bigl(V S U^{\mathsf T}Q V^{\mathsf T}\bigr).
-$$
-
-Thus one can evaluate the per-scenario compliance vector from the reduced
+right singular vectors $V$. Since $K^{-1}F = K^{-1}USV^{\mathsf T} = QV^{\mathsf T}$, the full compliance matrix is $F^{\mathsf T}K^{-1}F = (USV^{\mathsf T})^{\mathsf T}(QV^{\mathsf T}) = V S U^{\mathsf T}Q V^{\mathsf T}$, so the $i$-th compliance is its $i$-th diagonal entry: $c_i = \bigl(V S U^{\mathsf T}Q V^{\mathsf T}\bigr)_{ii}, \qquad \mathbf c = \operatorname{diag}\bigl(V S U^{\mathsf T}Q V^{\mathsf T}\bigr)$. Thus one can evaluate the per-scenario compliance vector from the reduced
 solutions $Q$ and the matrices $V,S,U$ without solving the original $L$
 systems. The mean compliance is
 
@@ -208,14 +168,8 @@ standard deviation, or mean plus a multiple of the standard deviation), let
 the weights be $w_i = \frac{\partial\phi}{\partial c_i}$. Then the derivative with respect to the design is the weighted sum of the
 per-scenario compliance derivatives: $\frac{dJ}{d\rho_e} = \sum_{i=1}^L w_i\,\frac{\partial c_i}{\partial\rho_e}$. For fixed design-independent loads, the per-scenario derivative is
 $-g'(\rho_e)u_{i,e}^{\mathsf T}K_e^0u_{i,e}$. In the SVD representation,
-define
-
-$$
-X = V^{\mathsf T}\operatorname{diag}(w) V
-\quad\text{(with $V$ the retained right singular vectors)}
-$$
-
-and, for each element $e$, $\mathbf Y_e = Q^{\mathsf T}K_e^0Q$. Then the weighted sensitivity is $\frac{d(\mathbf c^{\mathsf T}w)}{d\rho_e} = -g'(\rho_e)\, \operatorname{tr}\bigl(X\,\mathbf Y_e\bigr)$ (exact up to solver and SVD truncation tolerance). For equal mean weights $w_i=1/L$, this gives the mean-compliance
+define $X=V^{\mathsf T}\operatorname{diag}(w)V$, where $V$ contains the retained
+right singular vectors, and, for each element $e$, $\mathbf Y_e = Q^{\mathsf T}K_e^0Q$. Then the weighted sensitivity is $\frac{d(\mathbf c^{\mathsf T}w)}{d\rho_e} = -g'(\rho_e)\, \operatorname{tr}\bigl(X\,\mathbf Y_e\bigr)$ (exact up to solver and SVD truncation tolerance). For equal mean weights $w_i=1/L$, this gives the mean-compliance
 gradient. Evaluating $X$ costs $O(Lr^2)$; evaluating each $\mathbf Y_e$ and its
 trace costs $O(r^2)$ per element once $Q$ is cached; the number of linear
 solves is $r$ rather than $L$. The derivation and complexity table are in
@@ -261,17 +215,7 @@ handled in two equivalent ways:
 The thesis solves the maximum-compliance-constrained problem with an
 **augmented Lagrangian** method. Introduce multipliers $\lambda_i\ge0$ for the
 compliance constraints and a penalty coefficient $r>0$; the augmented
-Lagrangian is $L(\rho;\lambda,r) = g(\rho) + \sum_{i=1}^L \left[ \lambda_i(c_i(\rho)-C_t) + r\max(c_i(\rho)-C_t,0)^2 \right]$, where $g(\rho)$ is the design objective (volume). Its gradient is
-
-$$
-\nabla_\rho L
-= \nabla_\rho g
-  + \nabla_\rho(\mathbf c^{\mathsf T}w),
-\qquad
-w_i = \lambda_i + 2r\max(c_i(\rho)-C_t,0),
-$$
-
-so evaluating $\nabla_\rho(\mathbf c^{\mathsf T}w)$ with the SVD or block
+Lagrangian is $L(\rho;\lambda,r) = g(\rho) + \sum_{i=1}^L \left[ \lambda_i(c_i(\rho)-C_t) + r\max(c_i(\rho)-C_t,0)^2 \right]$, where $g(\rho)$ is the design objective (volume). Its gradient is $\nabla_\rho L = \nabla_\rho g + \nabla_\rho(\mathbf c^{\mathsf T}w), \qquad w_i = \lambda_i + 2r\max(c_i(\rho)-C_t,0)$, so evaluating $\nabla_\rho(\mathbf c^{\mathsf T}w)$ with the SVD or block
 pullback gives the entire AL gradient without forming the $L\times n$ Jacobian.
 Each inner subproblem minimizes $L$ over box bounds; then the multipliers and
 penalty are updated. In the thesis implementation, the compliance constraints
@@ -300,50 +244,12 @@ distribution beyond the empirical scenarios.
 
 ### Hutchinson trace estimator
 
-For equal scenario weights,
-
-$$
-\bar c(\rho)
-= \frac{1}{L}\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)
-= \frac{1}{L}\operatorname{tr}(A),
-\qquad
-A=F^{\mathsf T}K^{-1}F .
-$$
-
-The **Hutchinson estimator** [@Hutchinson1990] uses random probe vectors $v$
+For equal scenario weights, $\bar c(\rho) = \frac{1}{L}\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr) = \frac{1}{L}\operatorname{tr}(A), \qquad A=F^{\mathsf T}K^{-1}F$. The **Hutchinson estimator** [@Hutchinson1990] uses random probe vectors $v$
 whose entries are independent with mean zero and unit variance, commonly
-Rademacher $\pm1$ values:
-
-$$
-\operatorname{tr}(A)
-\approx \frac{1}{n_v}\sum_{k=1}^{n_v} v_k^{\mathsf T}A v_k,
-\qquad
-\mathbb E\bigl[v^{\mathsf T}Av\bigr]
-= \operatorname{tr}(A).
-$$
-
-Substituting $A=F^{\mathsf T}K^{-1}F$ and defining
-$z_k=K^{-1}F v_k$ gives
-
-$$
-\bar c(\rho)
-\approx \frac{1}{L n_v}
-  \sum_{k=1}^{n_v} (Fv_k)^{\mathsf T}K^{-1}(Fv_k)
-= \frac{1}{L n_v}
-  \sum_{k=1}^{n_v} (Fv_k)^{\mathsf T}z_k .
-$$
-
-Because $K$ is symmetric, $(Fv_k)^{\mathsf T}z_k = z_k^{\mathsf T}Kz_k$
+Rademacher $\pm1$ values: $\operatorname{tr}(A) \approx \frac{1}{n_v}\sum_{k=1}^{n_v} v_k^{\mathsf T}A v_k, \qquad \mathbb E\bigl[v^{\mathsf T}Av\bigr] = \operatorname{tr}(A)$. Substituting $A=F^{\mathsf T}K^{-1}F$ and defining
+$z_k=K^{-1}F v_k$ gives $\bar c(\rho) \approx \frac{1}{L n_v} \sum_{k=1}^{n_v} (Fv_k)^{\mathsf T}K^{-1}(Fv_k) = \frac{1}{L n_v} \sum_{k=1}^{n_v} (Fv_k)^{\mathsf T}z_k$. Because $K$ is symmetric, $(Fv_k)^{\mathsf T}z_k = z_k^{\mathsf T}Kz_k$
 (up to the numerical solution of the linear system). The estimator uses $n_v$
-linear solves instead of $L$. The gradient for fixed loads is
-
-$$
-\frac{\partial\bar c}{\partial\rho_e}
-\approx -\frac{g'(\rho_e)}{L n_v}
-  \sum_{k=1}^{n_v} z_{k,e}^{\mathsf T}K_e^0z_{k,e},
-$$
-
-so the same cached probe solutions give the gradient with $O(n_v n_E)$
+linear solves instead of $L$. The gradient for fixed loads is $\frac{\partial\bar c}{\partial\rho_e} \approx -\frac{g'(\rho_e)}{L n_v} \sum_{k=1}^{n_v} z_{k,e}^{\mathsf T}K_e^0z_{k,e}$, so the same cached probe solutions give the gradient with $O(n_v n_E)$
 element work. The variance of a single Hutchinson estimate decreases like
 $1/n_v$; the error scales like $O(1/\sqrt{n_v})$, and the random error of one
 draw is not monotone in $n_v$. The thesis notes that the Rademacher
@@ -366,15 +272,9 @@ mean.
 Instead of random probes, one can use columns of a **Hadamard matrix**, whose
 entries are $\pm1$ and whose columns are mutually orthogonal. For a complete
 square Hadamard matrix of order $L$ (with $L$ a power of two), the set of
-columns forms a basis and the trace estimate is exact:
-
-$$
-\frac{1}{L}\sum_{k=1}^L v_k^{\mathsf T}Av_k
-= \operatorname{tr}(A)
-\quad\text{when the $v_k$ are an orthogonal $\pm1$ basis.}
-$$
-
-If only an incomplete subset of columns is used, the probes remain mutually
+columns forms a basis and the trace estimate is exact,
+$\frac{1}{L}\sum_{k=1}^L v_k^{\mathsf T}Av_k=\operatorname{tr}(A)$ when the
+$v_k$ form an orthogonal $\pm1$ basis. If only an incomplete subset of columns is used, the probes remain mutually
 orthogonal but do not form a complete basis, so the trace estimate is
 generally not exact (a deterministic truncation/aliasing error) and nonlinear
 variance/standard-deviation estimates can be biased. The thesis's experiments with 10 Hadamard
@@ -410,15 +310,7 @@ $$
 The same $n_v$ solves give an estimated compliance for every scenario, from
 which the mean, variance, standard deviation, or any scalar function of
 $\mathbf c$ can be formed. For a scalar objective $\phi(\mathbf c)$ with
-weights $w_i=\partial\phi/\partial c_i$, the directional derivative is
-
-$$
-\frac{d\phi}{d\rho_e}
-= \sum_i w_i\frac{\partial c_i}{\partial\rho_e}
-= \nabla_\rho\bigl(\mathbf c^{\mathsf T}w\bigr).
-$$
-
-Differentiating the diagonal estimator, the thesis derives
+weights $w_i=\partial\phi/\partial c_i$, the directional derivative is $\frac{d\phi}{d\rho_e} = \sum_i w_i\frac{\partial c_i}{\partial\rho_e} = \nabla_\rho\bigl(\mathbf c^{\mathsf T}w\bigr)$. Differentiating the diagonal estimator, the thesis derives
 
 $$
 \nabla_\rho(\mathbf c^{\mathsf T}w)
@@ -433,16 +325,7 @@ $$
 where the weighted probes $D_wv_k$ require $n_v$ additional linear solves
 after the $n_v$ solves for $\mathbf z_k$ (so $2n_v$ solves for value plus
 gradient). For element stiffness $\partial K/\partial\rho_e=g'(\rho_e)K_e^0$,
-this is
-
-$$
-\frac{\partial\phi}{\partial\rho_e}
-\approx -\frac{g'(\rho_e)}{n_v}
-  \sum_{k=1}^{n_v}
-  \mathbf t_{k,e}^{\mathsf T}K_e^0\mathbf z_{k,e}.
-$$
-
-The cost is $2n_v$ solves and $O(n_v n_E)$ element work for the gradient,
+this is $\frac{\partial\phi}{\partial\rho_e} \approx -\frac{g'(\rho_e)}{n_v} \sum_{k=1}^{n_v} \mathbf t_{k,e}^{\mathsf T}K_e^0\mathbf z_{k,e}$. The cost is $2n_v$ solves and $O(n_v n_E)$ element work for the gradient,
 independent of $L$ except for the matrix-products $Fv_k$ and $F D_wv_k$ (which
 exploit sparsity of $F$). TopOpt.jl's `BlockComplianceFun(...;
 method=:approx, nv=...)` implements this diagonal estimator and its pullback;

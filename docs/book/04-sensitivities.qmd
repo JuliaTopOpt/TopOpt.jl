@@ -89,26 +89,7 @@ subproblems, and the Hamilton–Jacobi update are in
 
 The nodal parameterization `SignedDistanceDensityMap` replaces an infinite-
 dimensional boundary by a finite vector of nodal values $\phi_a$. Its area
-fractions are
-
-$$
-\alpha_e(\phi)
-= \sum_q w_q H_b\bigl(\phi_h(x_q)\bigr),
-\qquad
-H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right).
-$$
-
-The chain rule gives
-
-$$
-\frac{dJ}{d\phi_a}
-= \sum_e \frac{dJ}{d\alpha_e}
-       \frac{\partial\alpha_e}{\partial\phi_a}
-= \sum_e g_{\alpha,e}
-       \sum_q w_q H_b'(\phi_h(x_q))\,N_{q,a},
-$$
-
-where $N_{q,a}$ is the nodal shape function of the level-set grid at
+fractions are $\alpha_e(\phi) = \sum_q w_q H_b\bigl(\phi_h(x_q)\bigr), \qquad H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right)$. The chain rule gives $\frac{dJ}{d\phi_a} = \sum_e \frac{dJ}{d\alpha_e} \frac{\partial\alpha_e}{\partial\phi_a} = \sum_e g_{\alpha,e} \sum_q w_q H_b'(\phi_h(x_q))\,N_{q,a}$, where $N_{q,a}$ is the nodal shape function of the level-set grid at
 quadrature point $q$. In matrix form this is $A^{\mathsf T}g_\alpha$, with
 $(A)_{e,a}=\partial\alpha_e/\partial\phi_a$. The `SignedDistanceDensityMap` reverse rule implements this pullback,
 including the domain mask (masked cells zero their contribution);
@@ -147,24 +128,7 @@ loads are independent of $\rho$.
 
 A scalar response $J(\rho,u)$ depends on the design both explicitly and through
 the equilibrium displacement. Its total derivative with respect to a
-parameter $\rho_e$ is
-
-$$
-\frac{dJ}{d\rho_e}
-= \frac{\partial J}{\partial \rho_e}
-  + \left(\frac{\partial J}{\partial u}\right)^{\mathsf T}
-\frac{du}{d\rho_e}.
-$$
-
-Differentiating the residual gives $K\frac{du}{d\rho_e} + \frac{\partial K}{\partial\rho_e}u - \frac{\partial f}{\partial\rho_e} = 0$, so
-
-$$
-\frac{du}{d\rho_e}
-= K^{-1}\left(\frac{\partial f}{\partial\rho_e}
-- \frac{\partial K}{\partial\rho_e}u\right).
-$$
-
-If one introduced the adjoint vector $\lambda$ solving $K\lambda = g_J, \qquad g_J := \frac{\partial J}{\partial u}$, then, using the symmetry of $K$,
+parameter $\rho_e$ is $\frac{dJ}{d\rho_e} = \frac{\partial J}{\partial \rho_e} + \left(\frac{\partial J}{\partial u}\right)^{\mathsf T} \frac{du}{d\rho_e}$. Differentiating the residual gives $K\frac{du}{d\rho_e} + \frac{\partial K}{\partial\rho_e}u - \frac{\partial f}{\partial\rho_e} = 0$, so $\frac{du}{d\rho_e} = K^{-1}\left(\frac{\partial f}{\partial\rho_e} - \frac{\partial K}{\partial\rho_e}u\right)$. If one introduced the adjoint vector $\lambda$ solving $K\lambda = g_J, \qquad g_J := \frac{\partial J}{\partial u}$, then, using the symmetry of $K$,
 
 $$
 \begin{aligned}
@@ -253,26 +217,8 @@ functions and block pullbacks are useful in multi-load problems.
 
 ### Special case: compliance with a design-independent load
 
-For compliance with a fixed load,
-
-$$
-J(\rho,u) = f^{\mathsf T}u,
-\qquad
-\frac{\partial J}{\partial u} = f,
-\qquad
-\frac{\partial J}{\partial\rho}=0 .
-$$
-
-The adjoint equation is $K\lambda=f$, so $\lambda=u$: the adjoint vector is
-simply the displacement. The formula becomes
-
-$$
-\frac{dJ}{d\rho_e}
-= u^{\mathsf T}\left(-\frac{\partial K}{\partial\rho_e}u\right)
-= -u^{\mathsf T}\frac{\partial K}{\partial\rho_e}u .
-$$
-
-For $K(\rho)=\sum_e g(\rho_e)K_e^0$ with $g(\rho)=x_{\min}+(1-x_{\min})\rho^p$, $\frac{\partial K}{\partial\rho_e} = g'(\rho_e)K_e^0, \qquad g'(\rho_e)=p(1-x_{\min})\rho_e^{p-1}$, so
+For compliance with a fixed load, $J(\rho,u) = f^{\mathsf T}u, \qquad \frac{\partial J}{\partial u} = f, \qquad \frac{\partial J}{\partial\rho}=0$. The adjoint equation is $K\lambda=f$, so $\lambda=u$: the adjoint vector is
+simply the displacement. The formula becomes $\frac{dJ}{d\rho_e} = u^{\mathsf T}\left(-\frac{\partial K}{\partial\rho_e}u\right) = -u^{\mathsf T}\frac{\partial K}{\partial\rho_e}u$. For $K(\rho)=\sum_e g(\rho_e)K_e^0$ with $g(\rho)=x_{\min}+(1-x_{\min})\rho^p$, $\frac{\partial K}{\partial\rho_e} = g'(\rho_e)K_e^0, \qquad g'(\rho_e)=p(1-x_{\min})\rho_e^{p-1}$, so
 
 $$
 \boxed{
@@ -296,15 +242,7 @@ When the load itself depends on the design, the explicit derivative is
 nonzero. A common case is a penalized body force
 $f_e(\rho_e)=g(\rho_e)f_e^0$, using the same interpolation factor $g$ as
 stiffness.
-The compliance is still $c=f(\rho)^{\mathsf T}u$, so
-
-$$
-\frac{\partial c}{\partial \rho_e}\Big|_u
-= \left(\frac{\partial f}{\partial \rho_e}\right)^{\mathsf T}u
-= g'(\rho_e)f_e^{\mathsf T}u_e
-$$
-
-for the penalized element load, and the adjoint contribution contains
+The compliance is still $c=f(\rho)^{\mathsf T}u$, so $\frac{\partial c}{\partial \rho_e}\Big|_u = \left(\frac{\partial f}{\partial \rho_e}\right)^{\mathsf T}u = g'(\rho_e)f_e^{\mathsf T}u_e$ for the penalized element load, and the adjoint contribution contains
 $\lambda^{\mathsf T}\partial f/\partial\rho_e$ with $\lambda=u$. Combining
 the explicit and implicit load terms gives the factor of two: $\frac{\partial c}{\partial \rho_e} = g'(\rho_e)\left( 2f_e^{\mathsf T}u_e - u_e^{\mathsf T}K_e^0u_e \right)$. The first term comes from the explicit dependence of the compliance on the
 load (and the matching adjoint load term); the second is the usual stiffness
@@ -321,17 +259,7 @@ is tied to the density is not.
 ### Displacement and temperature responses
 
 A displacement response $J(\rho,u)=w^{\mathsf T}u$ for a fixed vector $w$ has
-$g_J=w$ and no explicit design derivative. The adjoint solves $K\lambda=w$, and the design derivative is
-
-$$
-\frac{dJ}{d\rho_e}
-= \lambda^{\mathsf T}\left(
-    \frac{\partial f}{\partial\rho_e}
-    - \frac{\partial K}{\partial\rho_e}u
-  \right).
-$$
-
-For the vector-valued `DisplacementFun` (which returns the displacement
+$g_J=w$ and no explicit design derivative. The adjoint solves $K\lambda=w$, and the design derivative is $\frac{dJ}{d\rho_e} = \lambda^{\mathsf T}\left( \frac{\partial f}{\partial\rho_e} - \frac{\partial K}{\partial\rho_e}u \right)$. For the vector-valued `DisplacementFun` (which returns the displacement
 vector), the reverse rule receives a cotangent $\bar u$ from the downstream
 objective and solves the adjoint system with
 that cotangent as the right-hand side. The pullback returns one scalar
@@ -351,18 +279,7 @@ finite-element model.
 
 ### Weak form and discrete model
 
-The weak form of linear elasticity is: find $u\in\mathcal V$ such that $a_\rho(u,v)=\ell(v) \qquad\text{for all }v\in\mathcal V$, where
-
-$$
-a_\rho(u,v)
-= \int_D \varepsilon(v):C(\rho(x)):\varepsilon(u)\,dx,
-\qquad
-\ell(v)
-= \int_D b\cdot v\,dx
-+ \int_{\partial_N D}t\cdot v\,ds .
-$$
-
-For isotropic linear elasticity with SIMP interpolation, $C(\rho)=C_0\bigl(x_{\min}+(1-x_{\min})\rho^p\bigr)$, or, in the discrete element view, $K(\rho)=\sum_e g(\rho_e)K_e^0$. For element $e$, the strain-displacement matrix satisfies
+The weak form of linear elasticity is: find $u\in\mathcal V$ such that $a_\rho(u,v)=\ell(v) \qquad\text{for all }v\in\mathcal V$, where $a_\rho(u,v) = \int_D \varepsilon(v):C(\rho(x)):\varepsilon(u)\,dx, \qquad \ell(v) = \int_D b\cdot v\,dx + \int_{\partial_N D}t\cdot v\,ds$. For isotropic linear elasticity with SIMP interpolation, $C(\rho)=C_0\bigl(x_{\min}+(1-x_{\min})\rho^p\bigr)$, or, in the discrete element view, $K(\rho)=\sum_e g(\rho_e)K_e^0$. For element $e$, the strain-displacement matrix satisfies
 $\varepsilon(u_h)=B_eu_e$, and the solid element stiffness is $K_e^0=\int_{D_e}B_e(x)^{\mathsf T}C_0B_e(x)\,dx$. The discrete equilibrium is $K(\rho)u=f$. In TopOpt.jl this corresponds to
 `PowerPenaltyFun(p)` with the default `xmin=0.001`; a solver built without a
 penalty argument uses `PowerPenaltyFun(1)`, the linear interpolation. The
@@ -374,27 +291,8 @@ gradient remains consistent with the forward assembly.
 
 ### Volume sensitivity
 
-For element volumes $v_e$, the absolute material volume and volume fraction are
-
-$$
-V(\rho)=\sum_e v_e\rho_e,
-\qquad
-V_f(\rho)=\frac{V(\rho)}{V_{\mathrm{active}}},
-\qquad
-V_{\mathrm{active}}=\sum_{e\in\mathcal A}v_e ,
-$$
-
-where $\mathcal A$ is the active element set when a domain mask is present.
-The derivatives with respect to physical densities are
-
-$$
-\frac{\partial V}{\partial\rho_e}=v_e,
-\qquad
-\frac{\partial V_f}{\partial\rho_e}
-= \frac{v_e\,\mathbf 1_{e\in\mathcal A}}{V_{\mathrm{active}}}.
-$$
-
-With a mask, `VolumeFun` zeroes the cell volumes and gradient of excluded
+For element volumes $v_e$, the absolute material volume and volume fraction are $V(\rho)=\sum_e v_e\rho_e, \qquad V_f(\rho)=\frac{V(\rho)}{V_{\mathrm{active}}}, \qquad V_{\mathrm{active}}=\sum_{e\in\mathcal A}v_e$, where $\mathcal A$ is the active element set when a domain mask is present.
+The derivatives with respect to physical densities are $\frac{\partial V}{\partial\rho_e}=v_e, \qquad \frac{\partial V_f}{\partial\rho_e} = \frac{v_e\,\mathbf 1_{e\in\mathcal A}}{V_{\mathrm{active}}}$. With a mask, `VolumeFun` zeroes the cell volumes and gradient of excluded
 cells; representations such as `DensityRepresentation` and
 `SignedDistanceDensityMap` additionally force excluded densities to zero. `VolumeFun(solver)` returns the
 volume fraction by default and uses `fraction=false` for the absolute volume.
@@ -406,15 +304,7 @@ $dV/dt=\int_\Gamma V_n\,ds$, is derived in
 
 When a density filter or projection is present, the physical density is a
 function of the raw design $x$, and the volume derivative with respect to $x$
-is the chain rule:
-
-$$
-\frac{\partial V_f}{\partial x_i}
-= \sum_e \frac{\partial V_f}{\partial \rho_e}
-       \frac{\partial \rho_e}{\partial x_i}.
-$$
-
-For a density filter, $\partial\rho_e/\partial x_i=P_{ei}$ and the adjoint
+is the chain rule: $\frac{\partial V_f}{\partial x_i} = \sum_e \frac{\partial V_f}{\partial \rho_e} \frac{\partial \rho_e}{\partial x_i}$. For a density filter, $\partial\rho_e/\partial x_i=P_{ei}$ and the adjoint
 action is $P^{\mathsf T}\nabla_\rho V_f$. For a projection
 $\rho=\Pi(\tilde\rho)$, the derivative includes $\Pi'(\tilde\rho_e)$. For the
 composition `filter` followed by `projection`, the reverse rule applies
@@ -491,16 +381,7 @@ handled correctly.
 ## Mean compliance, block compliance, and trace estimators
 
 For a multi-load problem with $L$ load scenarios, the **mean compliance** is $\bar c(\rho) = \frac{1}{L}\sum_{i=1}^{L} f_i^{\mathsf T}u_i(\rho), \qquad K(\rho)u_i=f_i$. If the loads are fixed, each scenario has its own forward displacement, and
-the derivative is the average of the per-scenario compliance derivatives:
-
-$$
-\frac{\partial\bar c}{\partial\rho_e}
-= -\frac{1}{L}\sum_{i=1}^{L}
-  g'(\rho_e)\,
-  u_{i,e}^{\mathsf T}K_e^0u_{i,e}.
-$$
-
-When element body forces are present, each scenario also has the
+the derivative is the average of the per-scenario compliance derivatives: $\frac{\partial\bar c}{\partial\rho_e} = -\frac{1}{L}\sum_{i=1}^{L} g'(\rho_e)\, u_{i,e}^{\mathsf T}K_e^0u_{i,e}$. When element body forces are present, each scenario also has the
 $2f_{i,e}^{\mathsf T}u_{i,e}$ load term, and the factor is applied before
 averaging. `MeanComplianceFun` implements this exact computation with
 `method=:exact`; `method=:exact_svd` uses the singular value decomposition
@@ -579,16 +460,7 @@ stress and buckling chapters; the common structure is summarized here.
 
 For an element-average stress measure $s_e(u)$ (as computed by
 `StressTensorFun`) and a scalar response $J(\rho,u)$, the stress chain rule
-gives
-
-$$
-\frac{\partial J}{\partial u}
-= \sum_e \frac{\partial J}{\partial s_e}
-        \frac{\partial s_e}{\partial u_e}
-  + \text{explicit terms from design weighting},
-$$
-
-and the adjoint solves $K\lambda=\partial J/\partial u$. For a weighted
+gives $\frac{\partial J}{\partial u} = \sum_e \frac{\partial J}{\partial s_e} \frac{\partial s_e}{\partial u_e} + \text{explicit terms from design weighting}$, and the adjoint solves $K\lambda=\partial J/\partial u$. For a weighted
 p-norm of relaxed von Mises stresses, $J_\sigma(\rho,u) = \left(\sum_{e\in\mathcal A_\sigma} (\rho_e^q s_e(u))^p\right)^{1/p}$, the explicit derivative with respect to the density weight is $\frac{\partial J_\sigma}{\partial\rho_e}\Big|_u = q\,J_\sigma^{1-p}\rho_e^{qp-1}s_e^p$, and the displacement derivative uses the von Mises gradient through the
 element-average stress map $\frac{\partial s_e}{\partial u_e} = \frac{1}{s_e}S_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0S_eu_e$ (where $S_e$ is the averaged strain-displacement operator used by
 `StressTensorFun`, or the corresponding quadrature-point operator in the
@@ -662,17 +534,7 @@ generic AD for user-composed objectives and constraints.
 
 For a function $y=f(x)$ with input $x\in\mathbb R^n$ and output
 $y\in\mathbb R^m$, the derivative is the Jacobian
-$J=\partial y/\partial x\in\mathbb R^{m\times n}$. For a composition $v=f_k(f_{k-1}(\cdots f_1(u)\cdots))$, the chain rule gives
-
-$$
-\frac{\partial v}{\partial u}
-= \frac{\partial v}{\partial f_{k-1}}
-  \frac{\partial f_{k-1}}{\partial f_{k-2}}
-  \cdots
-  \frac{\partial f_1}{\partial u}.
-$$
-
-Forward-mode AD propagates a directional derivative from inputs to outputs,
+$J=\partial y/\partial x\in\mathbb R^{m\times n}$. For a composition $v=f_k(f_{k-1}(\cdots f_1(u)\cdots))$, the chain rule gives $\frac{\partial v}{\partial u} = \frac{\partial v}{\partial f_{k-1}} \frac{\partial f_{k-1}}{\partial f_{k-2}} \cdots \frac{\partial f_1}{\partial u}$. Forward-mode AD propagates a directional derivative from inputs to outputs,
 computing a Jacobian-vector product $Jd$ at cost proportional to one function
 evaluation for each input direction. Reverse-mode AD propagates a cotangent
 from outputs to inputs, computing a vector-Jacobian product $w^{\mathsf T}J$
@@ -708,15 +570,7 @@ The same mechanism is shared across Julia AD systems through
 `ChainRulesCore.jl` [@ChainRulesCorejl]. A reverse rule returns the primal
 value and a pullback that maps a cotangent $\bar y$ to the cotangent
 $\bar x$. For a composition of functions, the pullbacks compose in reverse
-order:
-
-$$
-\bar x = J_1^{\mathsf T}J_2^{\mathsf T}\cdots J_k^{\mathsf T}\bar v
-\quad\text{for}\quad
-\bar v=\frac{\partial\ell}{\partial v}.
-$$
-
-Because the rules are attached to the primitive building blocks, they can be
+order: $\bar x = J_1^{\mathsf T}J_2^{\mathsf T}\cdots J_k^{\mathsf T}\bar v \quad\text{for}\quad \bar v=\frac{\partial\ell}{\partial v}$. Because the rules are attached to the primitive building blocks, they can be
 nested arbitrarily inside a user objective or constraint, and the AD system
 automatically applies the chain rule between them.
 

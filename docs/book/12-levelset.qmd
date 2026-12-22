@@ -310,17 +310,7 @@ The important distinctions in API use are therefore:
 Let $D \subset \mathbb{R}^d$, $d \in \{2,3\}$, be the design domain. The
 structural material occupies a subset $\Omega \subset D$, and its boundary is
 $\Gamma = \partial \Omega \cap D$ together with the domain boundary parts that
-carry supports or loads. The level-set function is
-
-$$
-\phi : D \to \mathbb{R},
-\qquad
-\Omega = \{ x \in D : \phi(x) > 0 \},
-\qquad
-\Gamma = \{ x \in D : \phi(x) = 0 \}.
-$$
-
-Positive $\phi$ is solid and negative $\phi$ is void. When $\phi$ is a signed
+carry supports or loads. The level-set function is $\phi : D \to \mathbb{R}, \qquad \Omega = \{ x \in D : \phi(x) > 0 \}, \qquad \Gamma = \{ x \in D : \phi(x) = 0 \}$. Positive $\phi$ is solid and negative $\phi$ is void. When $\phi$ is a signed
 distance, its magnitude is the distance to $\Gamma$:
 
 $$

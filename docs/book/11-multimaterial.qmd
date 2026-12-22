@@ -32,15 +32,7 @@ parameterization.
 
 Each element has $n_m-1$ design variables $y_{e,1},\dots,y_{e,n_m-1}$,
 unconstrained with respect to the simplex (only optional box bounds). For
-$j=1,\dots,n_m-1$, define
-
-$$
-z_{e,j}
-= \frac{1}{1+\exp\!\bigl(-(y_{e,j}-\log(n_m-j))\bigr)}
-= \operatorname{logistic}\!\bigl(y_{e,j}-\log(n_m-j)\bigr),
-$$
-
-and form the fractions recursively with a remaining stick $r_{e,j}$: $r_{e,1}=1, \qquad m_{e,j}=z_{e,j}\,r_{e,j}, \qquad r_{e,j+1}=r_{e,j}(1-z_{e,j}), \qquad m_{e,n_m}=r_{e,n_m}$. Because $0<z_{e,j}<1$ and the last fraction takes the remaining stick,
+$j=1,\dots,n_m-1$, define $z_{e,j} = \frac{1}{1+\exp\!\bigl(-(y_{e,j}-\log(n_m-j))\bigr)} = \operatorname{logistic}\!\bigl(y_{e,j}-\log(n_m-j)\bigr)$, and form the fractions recursively with a remaining stick $r_{e,j}$: $r_{e,1}=1, \qquad m_{e,j}=z_{e,j}\,r_{e,j}, \qquad r_{e,j+1}=r_{e,j}(1-z_{e,j}), \qquad m_{e,n_m}=r_{e,n_m}$. Because $0<z_{e,j}<1$ and the last fraction takes the remaining stick,
 $m_{e,j}\ge0$ and $\sum_{j=1}^{n_m}m_{e,j}=1$ automatically. The bias
 $\log(n_m-j)$ makes $y=0$ correspond to equal fractions:
 
@@ -72,15 +64,7 @@ and multiplying a dense $(n_m-1)\times n_m$ Jacobian. Let
 $s_j=r_{e,j}$ be the stick before stage $j$, and $z_j$ the logistic value.
 The forward recursion computes $z_j$ and all $s_{j+1}=s_j(1-z_j)$. Given a
 cotangent $\Delta m_j$ on the fractions, the backward recursion starts with
-$\lambda_{s,n_m}=\Delta m_{n_m}$ and proceeds from $j=n_m-1$ down to $1$:
-
-$$
-\lambda_{s,j} = \Delta m_j z_j + \lambda_{s,j+1}(1-z_j),
-\qquad
-\lambda_{z,j} = s_j(\Delta m_j - \lambda_{s,j+1}),
-$$
-
-and the cotangent with respect to $y_j$ is $\frac{d\ell}{dy_j} = z_j(1-z_j)\,\lambda_{z,j}$. This is exactly the chain rule for the stick recursion; the `rrule` for
+$\lambda_{s,n_m}=\Delta m_{n_m}$ and proceeds from $j=n_m-1$ down to $1$: $\lambda_{s,j} = \Delta m_j z_j + \lambda_{s,j+1}(1-z_j), \qquad \lambda_{z,j} = s_j(\Delta m_j - \lambda_{s,j+1})$, and the cotangent with respect to $y_j$ is $\frac{d\ell}{dy_j} = z_j(1-z_j)\,\lambda_{z,j}$. This is exactly the chain rule for the stick recursion; the `rrule` for
 `tounit` returns a $n_{\mathrm{ell}}\times(n_m-1)$ cotangent matching the
 input matrix. The implementation supports vectors and matrices (not general N-dimensional
 arrays); matrix forward/backward rules preserve row axes, while vector outputs

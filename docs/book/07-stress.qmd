@@ -258,18 +258,9 @@ or a few smooth aggregates. The two standard aggregates are the p-norm/p-mean
 and the Kreisselmeier–Steinhauser (KS) function.
 
 Let $s_e\ge0$ be a stress magnitude (for example the relaxed von Mises
-stress). The $\ell_p$ norm is $\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p}, \qquad p>0$, and the **p-mean** is $s_{\mathrm{PN}} = \left(\frac{1}{N}\sum_{e=1}^{N}s_e^p\right)^{1/p} = \frac{\|s\|_p}{N^{1/p}}$. For nonnegative entries, the following bounds hold:
-
-$$
-\max_e s_e
-\;\le\; \|s\|_p
-\;\le\; N^{1/p}\max_e s_e ,
-\qquad
-\frac{1}{N^{1/p}}\max_e s_e
-\;\le\; s_{\mathrm{PN}}
-\;\le\; \max_e s_e .
-$$
-
+stress). The $\ell_p$ norm is $\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p}, \qquad p>0$, and the **p-mean** is $s_{\mathrm{PN}} = \left(\frac{1}{N}\sum_{e=1}^{N}s_e^p\right)^{1/p} = \frac{\|s\|_p}{N^{1/p}}$. For nonnegative entries, the bounds
+$\max_e s_e\le\|s\|_p\le N^{1/p}\max_e s_e$ and
+$\frac{1}{N^{1/p}}\max_e s_e\le s_{\mathrm{PN}}\le\max_e s_e$ hold.
 Thus the unnormalized norm is an upper bound on the maximum, tightening as
 $p$ grows; the p-mean is a lower bound, also tightening as $p$ grows. The
 upper-bound interpretation requires nonnegative stress magnitudes. For signed
@@ -297,13 +288,7 @@ aggregated constraint value.
 
 The **KS function** [@KreisselmeierSteinhauser1979; @YangChen1996] of values
 $g_e$ is $\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_{e=1}^{N}\exp(\gamma g_e), \qquad \gamma>0$, with the bounds
-
-$$
-\max_e g_e
-\;\le\; \mathrm{KS}_\gamma(g)
-\;\le\; \max_e g_e + \frac{\log N}{\gamma} .
-$$
-
+$\max_e g_e\le\mathrm{KS}_\gamma(g)\le\max_e g_e+\frac{\log N}{\gamma}$.
 Unlike the p-norm of magnitudes, KS accepts signed values and is a true
 smooth upper bound on the maximum. Constraining
 $\mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim})\le1$ therefore certifies
@@ -313,16 +298,7 @@ the few largest stresses, which can make the aggregate hard for a gradient
 optimizer to follow. The tutorial finds $\gamma=10$ workable on its L-bracket
 while $\gamma=20$ is too sharp for MMA to remain feasible.
 
-The **lower-bound KS** of @Verbart2017 subtracts the worst-case slack:
-
-$$
-\Psi_{\mathrm{KS}}^L(\tilde\sigma)
-= \mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim})
-  - \frac{\log N}{\gamma}
-\le \max_e\frac{\tilde\sigma_e}{\sigma_{\lim}} .
-$$
-
-Multiplying it by an adaptive factor $c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L$,
+The **lower-bound KS** of @Verbart2017 subtracts the worst-case slack: $\Psi_{\mathrm{KS}}^L(\tilde\sigma) = \mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim}) - \frac{\log N}{\gamma} \le \max_e\frac{\tilde\sigma_e}{\sigma_{\lim}}$. Multiplying it by an adaptive factor $c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L$,
 updated between chunks, turns the lower bound into a much tighter constraint
 $c_{\mathrm{KS}}\Psi_{\mathrm{KS}}^L\le1$ than the conservative upper-bound
 KS. This is the normalized lower-bound KS approach in the
@@ -425,16 +401,7 @@ stress $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ enters the
 3D von Mises formula and its in-plane strain derivative must be included; in
 3D the six-component Voigt form is used with the same engineering-shear
 convention as the constitutive matrix. For each active
-element,
-
-$$
-\frac{\partial J_\sigma}{\partial s_e}
-= \frac{1}{p}S^{1/p-1}\,
-  p\rho_e^{qp}s_e^{p-1}
-= J_\sigma^{1-p}\,\rho_e^{qp}s_e^{p-1},
-$$
-
-so the full displacement derivative is
+element, $\frac{\partial J_\sigma}{\partial s_e} = \frac{1}{p}S^{1/p-1}\, p\rho_e^{qp}s_e^{p-1} = J_\sigma^{1-p}\,\rho_e^{qp}s_e^{p-1}$, so the full displacement derivative is
 
 $$
 \frac{\partial J_\sigma}{\partial u}

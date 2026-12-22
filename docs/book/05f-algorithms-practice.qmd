@@ -21,17 +21,7 @@ In the sharp boundary-evolution method, the design is the material boundary
 $\Gamma$, and a small boundary displacement is described by a normal velocity
 $V_n$ along $\Gamma$. The shape sensitivity from
 [Sensitivities](04-sensitivities.qmd) linearizes the objective and active
-constraints in the boundary-point normal displacements:
-
-$$
-f(\Gamma+\delta\Gamma)
-\approx f(\Gamma)+\int_\Gamma g_f V_n\,ds,
-\qquad
-g_i(\Gamma+\delta\Gamma)
-\approx g_i(\Gamma)+\int_\Gamma g_{g_i} V_n\,ds .
-$$
-
-A general boundary-velocity subproblem minimizes the linearized objective
+constraints in the boundary-point normal displacements: $f(\Gamma+\delta\Gamma) \approx f(\Gamma)+\int_\Gamma g_f V_n\,ds, \qquad g_i(\Gamma+\delta\Gamma) \approx g_i(\Gamma)+\int_\Gamma g_{g_i} V_n\,ds$. A general boundary-velocity subproblem minimizes the linearized objective
 subject to the linearized constraints, CFL/move bounds on $|V_n|$, and
 domain-boundary constraints. It is a small continuous linear program or
 quadratic program in the boundary-point velocities, not in one variable per
