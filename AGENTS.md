@@ -226,18 +226,32 @@ needed for manual API uploads.
 Release procedure:
 
 1. Bump the package version in `Project.toml`, update `NEWS.md`, and update the
-   software version/date in `CITATION.cff`, `CITATION.bib`, and README/software
-   metadata where present. Keep `CITATION.cff`'s `doi` and `CITATION.bib`'s DOI
-   set to the concept DOI; leave `.zenodo.json` without a version DOI.
-2. Merge the version-bump change into `master`.
-3. Publish a GitHub Release with tag `vX.Y.Z`; Zenodo archives that release and
-   creates a new version DOI linked to the concept DOI.
-4. Verify the Zenodo record and concept DOI. The version DOI may be reported in
+   software version/date in `CITATION.cff`, `CITATION.bib`, README/software
+   metadata, and the book Cite widget where present. Keep `CITATION.cff`'s `doi`
+   and `CITATION.bib`'s DOI set to the concept DOI; leave `.zenodo.json` without
+   a version DOI.
+2. Merge the version-bump PR into `master`.
+3. Comment `@JuliaRegistrator register` on the merge commit (or last commit on
+   `master`) with a `Release notes:` block. For breaking releases (pre-1.0:
+   minor bump; post-1.0: major bump), the notes must contain the word
+   "breaking" or "changelog" (case-insensitive), or AutoMerge blocks the
+   registry PR.
+4. Watch the `JuliaRegistries/General` PR titled `New version: TopOpt vX.Y.Z`.
+   Address AutoMerge/maintainer comments with a new commit and re-comment
+   `@JuliaRegistrator register` to retry; the PR normally auto-merges after its
+   checks pass.
+5. After the General PR merges, TagBot automatically creates the `vX.Y.Z` tag
+   and published GitHub Release using the registration release notes. That
+   published release triggers Zenodo to archive the tag and create a new
+   version DOI linked to the concept DOI. Do not manually tag while TagBot is
+   active.
+6. Verify the Zenodo record and concept DOI. The version DOI may be reported in
    release notes or a generated release-specific citation file, but must not be
    committed back into the archived release or static citation files.
-5. Enabling Zenodo GitHub integration does not retroactively archive existing
-   releases; create a release or upload a record manually if an older version
-   needs a DOI.
+7. Enabling Zenodo GitHub integration does not retroactively archive existing
+   releases; a failed or missing release needs a fresh release, manual upload,
+   or Zenodo support. When both `.zenodo.json` and `CITATION.cff` exist, Zenodo
+   uses `.zenodo.json` only, so keep `.zenodo.json` valid and complete.
 
 Keep the book and software citation identifiers consistent with their actual
 Zenodo records. If the book is archived separately, use its own concept DOI

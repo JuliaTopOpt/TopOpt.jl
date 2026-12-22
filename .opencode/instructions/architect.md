@@ -7,9 +7,13 @@ this repository.
 
 TopOpt.jl is a topology optimization framework for Julia, built on finite
 element analysis (FEA) with automatic differentiation support. It targets
-continuum and truss problems and heat transfer. Density-based (SIMP-style)
-formulations use the Nonconvex.jl ecosystem; `BESO` and `GESO` are implemented
-in `TopOpt.Algorithms`.
+continuum (plane stress, plane strain, and 3D) and truss problems, heat
+transfer, density/design-representation formulations, and level-set methods.
+Density-based (SIMP-style) formulations use the Nonconvex.jl ecosystem;
+`BESO` and `GESO` are implemented in `TopOpt.Algorithms`. `TopOpt.LevelSet`
+provides composable level-set formulations on the shared FEA and function API,
+while `TopOpt.OpenLSTO` remains a faithful translation of the C++ OpenLSTO
+reference.
 
 - **Language**: Julia (≥ 1.10, the current LTS); prefer lower bounds in
   `[compat]` compatible with the LTS where possible.
@@ -22,8 +26,22 @@ in `TopOpt.Algorithms`.
 
 - **Modular design**: clear separation between problem definition
   (`TopOptProblems`, `TrussTopOptProblems`), FEA solvers (`FEA`), differentiable
-  functions (`Functions`), filters (`CheqFilters`), and algorithms
-  (`Algorithms`).
+  functions (`Functions`), design representations, filters (`CheqFilters`),
+  algorithms (`Algorithms`), and level-set methods (`LevelSet`).
+- **Shared design representations**: `AbstractDesignRepresentation` maps design
+  variables to an element density/area-fraction field. `DensityRepresentation`
+  and `TopOpt.LevelSet.LevelSetRepresentation` compose with the same problems,
+  FEA, objectives, constraints, and optimizers; `VolumeFun` respects domain
+  masks, and `BESO`/`GESO` accept element-density representations.
+- **Canonical continuum problems**: `ElasticityProblem` constructs plane-stress,
+  plane-strain, or 3D problems with support/load specifications and optional
+  domain masks; `LBeam` supports conforming `mesh=:lshape` and masked
+  `mesh=:rectangle` grids. Stress tensors, assembly, and buckling stiffness
+  follow the problem's plane-stress/plane-strain setting.
+- **Level-set formulations**: `TopOpt.LevelSet` provides
+  `LevelSetAreaFractionsFun`, `SignedDistanceDensityMap`, shared-FEA 2D/3D
+  boundary-evolution drivers, and `:gauss_least_squares` / `:local_perturbation`
+  sensitivity mappings while reusing TopOpt's FEA and function composition.
 - **PseudoDensities**: a type-tracked array that tracks interpolation (I),
   penalization (P), and filtering (F) state via type parameters. Preserve this
   design in new code.

@@ -129,8 +129,8 @@ element-density representation preserving its problem and domain mask; a
   - **Output**: Constraint values `g::Vector{<:Real}`, one per element
   - **Usage example**: `g = epsilon_relaxed(σv, x̃, σlim, 0.1)`
 
-See [`STRESS_CONSTRAINED_TO.md`](https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/STRESS_CONSTRAINED_TO.md) for a review of
-stress-constrained topology optimization (singularity, relaxation,
+See [Stress Constraints](book/07-stress.html) in the theory book for a review
+of stress-constrained topology optimization (singularity, relaxation,
 aggregation) and how these functions fit into it.
 
 ## Buckling-constrained optimization

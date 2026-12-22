@@ -41,6 +41,19 @@ questions about this repository.
   Nonconvex.jl framework with MMA variants and related algorithm wrappers.
   `BESO` and `GESO` are TopOpt's own heuristic algorithms in
   `TopOpt.Algorithms`.
+- **Design representations and level sets**: `AbstractDesignRepresentation`,
+  `DensityRepresentation`, and `TopOpt.LevelSet.LevelSetRepresentation` let
+  density-based and level-set formulations share problems, FEA, objectives,
+  constraints, and optimizers. `TopOpt.OpenLSTO` remains the faithful reference
+  translation, and `TopOpt.LevelSet` provides shared-FEA level-set drivers,
+  including `:gauss_least_squares` and `:local_perturbation` sensitivity
+  mappings.
+- **Stress constraints**: `StressTensorFun`, `von_mises_stress_function`
+  (`stress_exponent` for qp-relaxed stress), `epsilon_relaxed`, and
+  `StressPNormFun` implement local/global stress formulations; the theory is in
+  `docs/book/07-stress.qmd`.
+- **Plane stress/strain**: continuum problem types carry the plane-stress
+  setting used by stiffness assembly, stress tensors, and buckling stiffness.
 
 ## Julia development context
 

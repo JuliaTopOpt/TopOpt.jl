@@ -200,8 +200,8 @@ display_app(fig)
 The reported design satisfies the relaxed element-wise stress bound on the
 solid elements. This verifies the relaxed measure only: the microscopic
 stress and pointwise quadrature values are not certified by this check. See
-[`STRESS_CONSTRAINED_TO.md`](https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/STRESS_CONSTRAINED_TO.md)
-for the theory and the comparison with global aggregation approaches.
+[Stress Constraints](../book/07-stress.html) in the theory book for the theory
+and the comparison with global aggregation approaches.
 
 ## Hyper-parameter guide
 
