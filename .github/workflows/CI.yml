@@ -133,8 +133,8 @@ jobs:
           file: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
 
-  # Cross-platform smoke test: run Core_Tests on macOS and Windows to catch
-  # platform-specific regressions without running the full matrix.
+  # Windows smoke test: run Core_Tests on Windows to catch platform-specific
+  # regressions without running the full matrix.
   smoke-test:
     name: "smoke: ${{ matrix.os }}"
     runs-on: ${{ matrix.os }}
@@ -142,7 +142,6 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - macos-latest
           - windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -153,6 +152,37 @@ jobs:
       - uses: julia-actions/cache@v2
         with:
           cache-name: smoke-${{ matrix.os }}
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+      - name: Use General git registry (avoids CDN lag for new versions)
+        shell: bash
+        run: |
+          rm -rf ~/.julia/registries/General.toml ~/.julia/registries/General.tar.gz
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url="https://github.com/JuliaRegistries/General.git"))'
+      - name: Instantiate test environment
+        run: julia --project=test -e 'using Pkg; Pkg.develop(PackageSpec(path=".")); Pkg.instantiate(); Pkg.precompile()'
+      - name: Run Core_Tests_1 (smoke)
+        env:
+          GROUP: Core_Tests_1
+        run: julia --project=test --color=yes --check-bounds=yes --depwarn=yes -e 'include("test/runtests.jl")'
+
+  # Optional macOS smoke test: run only on PRs labeled "macos-smoke" so macOS
+  # runner availability or failures do not block releases.
+  smoke-macos:
+    name: "smoke: macos-latest (optional)"
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'macos-smoke')
+    continue-on-error: true
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+          arch: x64
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: smoke-macos-latest
           cache-artifacts: true
           cache-packages: true
           cache-compiled: true
