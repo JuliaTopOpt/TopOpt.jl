@@ -4,6 +4,8 @@
 
 # Rendered HTML (built from .qmd)
 *.html
+!review-banner.html
+!review-loader.html
 
 # Quarto cache and freeze (execution results)
 /.quarto/
