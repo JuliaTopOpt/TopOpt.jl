@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -148,6 +149,24 @@ def check_rendered_pages(artifacts_dir: Path | None, tutorials_dir: Path, qmds: 
         )
 
 
+def valid_ref_name(value: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9._/+-]{1,200}", value)) and not value.endswith(("/", ".")) and ".." not in value and "//" not in value
+
+
+def source_ref_from_env(env: dict[str, str]) -> dict[str, str]:
+    event = env.get("GITHUB_EVENT_NAME", "").strip()
+    head_ref = env.get("GITHUB_HEAD_REF", "").strip()
+    if event in ("pull_request", "pull_request_target") and head_ref and valid_ref_name(head_ref):
+        return {"branch": head_ref}
+    ref_type = env.get("GITHUB_REF_TYPE", "").strip()
+    ref_name = env.get("GITHUB_REF_NAME", "").strip()
+    if ref_type == "tag" and ref_name and valid_ref_name(ref_name):
+        return {"release": ref_name}
+    if ref_type == "branch" and ref_name and valid_ref_name(ref_name):
+        return {"branch": ref_name}
+    return {}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tutorials-dir", type=Path, default=Path("docs/tutorials"))
@@ -216,6 +235,7 @@ def main() -> None:
         },
         "chapters": chapters,
     }
+    manifest.update(source_ref_from_env(os.environ))
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"Tutorial review artifacts ready in {out_dir}")
 
