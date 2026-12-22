@@ -98,3 +98,30 @@ main.content table .katex-display > .katex {
   max-width: 100%;
   min-width: 0;
 }
+
+/* Persistent notice on every book page pointing readers to the Tahrir review
+   window. */
+.tahrir-disclaimer-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem 0.65rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid #e6c15a;
+  background: #fff8e1;
+  color: #4a3b00;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-align: center;
+  position: relative;
+  z-index: 1050;
+}
+
+@media (forced-colors: active) {
+  .tahrir-disclaimer-banner {
+    border-bottom: 1px solid CanvasText;
+  }
+}

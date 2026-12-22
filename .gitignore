@@ -29,3 +29,7 @@ docs/tutorials/*.stl
 # The tutorials Manifest is committed so the CI tutorial jobs resolve the
 # exact environment the tutorials were verified against.
 !docs/tutorials/Manifest.toml
+
+# Tahrir checkouts and book render output
+/.tahrir/
+docs/book/_book/
