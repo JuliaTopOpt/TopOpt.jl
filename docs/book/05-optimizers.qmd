@@ -1,47 +1,741 @@
 ---
-title: "Optimizers"
+title: "Optimizers: Problems and Optimality"
 ---
 
-Given a design representation, physics model, and sensitivities, an optimizer chooses the next design. This chapter groups gradient-based, evolutionary, and sequential binary optimizers available in TopOpt.jl and its Nonconvex companion packages and states the assumptions of each family.
+Given a design representation, a physics model, and gradients, an optimizer
+produces the next design. Topology optimization problems are large, nonconvex,
+equality- and inequality-constrained nonlinear programs, and no single
+algorithm is best for every formulation. This sub-chapter introduces the
+standard nonlinear-programming formulation, convexity and cones, Lagrangians
+and duality, and the KKT and second-order conditions that define a solution.
+The algorithm families and practical selection guidance follow in the
+remaining optimizer sub-chapters.
 
-## Three families
+## The nonlinear program
 
-| Family | Examples | Design | Idea |
-|---|---|---|---|
-| Gradient-based | MMA (`MMA87`), `IpoptAlg` from NonconvexIpopt | continuous $\rho\in[0,1]$ | Move $\rho$ along the sensitivities, while respecting a local model of the constraints. |
-| Evolutionary | BESO, GESO | binary 0/1 | Remove elements with low sensitivity and add elements with high sensitivity, keeping the material budget. |
-| Sequential binary | TOBS (`TOBSAlg` from NonconvexTOBS) | binary 0/1 | Linearize the problem and solve a binary linear program at each step. Chapter 9 covers it. |
+There is no single universal standard form in nonlinear programming; each
+algorithm below has a form that suits its mechanics. We therefore use the
+general problem
 
-## Gradient-based methods
+$$
+\begin{aligned}
+\min_{x\in\mathbb R^n}\quad & f_0(x) \\
+\text{s.t.}\quad
+  & f_i(x) \le 0, && i=1,\dots,m, \\
+  & h_j(x) = 0, && j=1,\dots,p, \\
+  & l_k \le x_k \le u_k, && k=1,\dots,n.
+\end{aligned}
+$$
 
-The **method of moving asymptotes** (MMA) [@Svanberg1987] is the workhorse of density-based topology optimization. At each iteration it builds a convex approximation of the objective and constraints from the current values and sensitivities, and minimizes that approximation within moving bounds. The bounds adapt to how well the approximation predicted the last step.
+The decision vector $x$ has components $x_k$, and $l_k,u_k$ are finite or
+infinite lower and upper bounds. The vector $x$ may be raw densities, filtered
+variables, nodal level-set values, material fractions, or truss areas. The
+objective may be compliance, volume, an aggregated stress, a weighted
+mean/standard-deviation risk measure, or a volume with a compliance
+constraint. Constraints may be scalar (volume, compliance bound, p-norm
+stress) or vector-valued (one local stress constraint per element, one
+compliance constraint per load scenario).
 
-Gradient-based methods give smooth designs that filters and projections make crisp, and they handle many constraints. They can stop at local optima, and their result depends on the starting design and on the filter settings. The [SIMP tutorial](../tutorials/simp.html) uses MMA.
+Each algorithm uses a different subset or transformation of this form:
+the method of moving asymptotes (MMA) uses $f_0$ and $f_i\le0$ with box bounds
+and no equality constraints; the interior-point method used by Ipopt (an
+open-source primal-dual interior-point solver) handles equalities, inequalities
+(via slacks), and bounds; augmented Lagrangian methods fold selected constraint
+groups into the objective while keeping box bounds in the inner problem; and
+sequential quadratic programming (SQP) solves a sequence of quadratic programs
+with linearized equality and inequality constraints. Two formulations are equivalent for optimization when
+their optimal solutions map to one another with the same optimal value.
 
-## Evolutionary methods
+The bounds $l_k\le x_k\le u_k$ are handled separately by most algorithms
+because they are simple and often active at the solution. The physics
+equilibrium $K(x)u=f$ is usually eliminated in the nested formulation, so
+$f_0$, $f_i$, and $h_j$ are functions of $x$ alone; in the simultaneous
+formulation it is an additional equality constraint with $u$ as a variable.
 
-**BESO** (bi-directional evolutionary structural optimization) keeps the design binary. It computes a sensitivity for each element and changes the elements whose sensitivity is extreme. A material budget keeps the volume fixed, and a sensitivity filter smooths the criterion. **GESO** adds a genetic-style search, which can escape some local optima at higher cost. Both are heuristics: they converge to a design, but not necessarily to a global optimum. The [BESO tutorial](../tutorials/beso.html) and the [GESO tutorial](../tutorials/geso.html) show them in code.
+TopOpt.jl builds on Nonconvex.jl's model interface:
 
-## Sequential binary linearization
+```julia
+model = Model(obj)                       # objective
+addvar!(model, lower, upper)             # box bounds; integer=true for discrete variables
+add_ineq_constraint!(model, g)           # g(x) ≤ 0; vector g is allowed
+add_eq_constraint!(model, h)             # h(x) = 0
+add_sd_constraint!(model, S)             # S(x) ⪰ 0 for semidefinite constraints
+result = optimize(model, algorithm, x0; options=options)
+```
 
-The third family, TOBS, is the subject of Chapter 9. It is distinct because each step is an exact binary optimization of a linearized model, solved by a mixed-integer solver.
+The result contains the minimizer, objective value, constraint values, and
+convergence information. The algorithms differ in which constraints they can
+handle, what derivative information they use, and how they ensure convergence
+or feasibility.
 
-## Choosing an optimizer
+For the two design paradigms introduced in
+[The Standard Problem](01-problem.qmd), the optimizer families are:
 
-- Gradient-based methods suit the largest problems and many constraints, with filters and projections for crisp designs.
-- BESO and GESO suit binary results with a simple volume constraint.
-- TOBS suits binary designs with explicit constraint handling and a mixed-integer subproblem at each step.
+1. **Density/NLP optimizers** — `MMA87`/`MMA02` (original and globally
+   convergent variants of MMA), `IpoptAlg` (interior-point solver),
+   `AugLagAlg` (augmented Lagrangian), and related methods optimize continuous
+   element densities (or nodal level-set values) in a Nonconvex.jl model.
+2. **Level-set boundary evolution** — the Hamilton–Jacobi drivers in
+   `TopOpt.LevelSet` and `TopOpt.OpenLSTO` do not call a generic NLP solver
+   on element densities. They compute a normal boundary velocity from shape
+   sensitivities and advance the signed-distance field, with velocity
+   extension, reinitialization, and optional hole nucleation.
+3. **Evolutionary methods** — `BESO` and `GESO` (bi-directional and genetic
+   evolutionary structural optimization; see the evolutionary-methods section)
+   update binary element topologies directly.
+4. **Sequential binary methods** — `TOBSAlg`/`GTOBSAlg` (topology optimization
+   of binary structures and its generalized variant) solve a sequence of binary
+   linear programs; branch-and-bound (a search tree over integer variables)
+   with Juniper (the NonconvexJuniper mixed-integer branch-and-bound solver)
+   and Ipopt solves exact mixed-integer truss models.
 
-## Further reading
+The differentiable nodal level-set map `SignedDistanceDensityMap` belongs to
+the first family: once nodal $\phi$ values are mapped to area fractions, an
+ordinary Nonconvex model with `MMA87` (or another optimizer) applies. The
+sharp boundary-evolution drivers belong to the second family and have their
+own velocity/transport iteration.
 
-- @Svanberg1987: the method of moving asymptotes.
-- @Svanberg2002: the conservative convex separable approximation (CCSA) method, a related globally convergent method.
-- @XieSteven1997: evolutionary structural optimization; @HuangXie2010: BESO and its review.
-- @SigmundMaute2013: a review of topology optimization approaches, including gradient-based and discrete methods.
+Convex and conic optimization have a mature theory and many efficient
+algorithms, which explains the large research literature devoted to them.
+Nonconvex nonlinear programming nevertheless remains central in engineering
+and physics because most physical models contain nonlinear equality
+constraints, such as nonlinear equilibrium equations or, in SAND form, the
+finite-element state equation. The classical SUMT (sequential unconstrained
+minimization technique) work of @FiaccoMcCormick1968 addressed generic
+nonlinear equality-constrained problems, and modern solvers such as Ipopt and
+Knitro (a commercial local NLP solver with interior-point and trust-region
+methods) are mature local solvers [@WachterBiegler2006;
+@ByrdNocedalWaltz2006]. What is genuinely hard for nonconvex problems is
+guaranteeing a global optimum: nonconvex continuous optimization contains
+NP-hard problems, and global methods may require exponential time in the worst
+case. The algorithms in this chapter are local methods, and their output
+should be judged by feasibility, KKT residual, sensitivity to initialization,
+and engineering quality rather than by a global optimality claim. This
+chapter complements the accessible presentation in @Tarek2021popular and the
+standard references [@NocedalWright2006; @Fletcher1987; @Wright1997] with
+direct derivations.
+
+## Optimality conditions
+
+### Convexity, cones, and duality of sets
+
+A set $C$ is **convex** if for every $x,y\in C$ and every $\theta\in[0,1]$,
+$\theta x+(1-\theta)y\in C$; geometrically, the segment between any two
+points of $C$ lies in $C$. The intersection of convex sets is convex or
+empty.
+
+Function convexity can be defined through the epigraph. The epigraph of
+$f:\mathbb R^n\to\mathbb R\cup\{+\infty\}$ is
+$\operatorname{epi} f=\{(x,t): f(x)\le t\}$, and $f$ is **convex** if and only
+if $\operatorname{epi} f$ is a convex set; in particular every sublevel set
+$\{x: f(x)\le c\}$ of a convex function is convex. The converse is false:
+functions with convex sublevel sets are quasiconvex, not necessarily convex.
+This definition does not require differentiability [@Rockafellar1970]. In the smooth setting there are useful
+progressive characterizations:
+
+- If $f$ is continuously differentiable, $f$ is convex if and only if $f(y)\ge f(x)+\nabla f(x)^{\mathsf T}(y-x) \qquad\text{for all }x,y$, so the graph lies above every tangent hyperplane.
+- If $f$ is twice continuously differentiable, $f$ is convex if and only if
+  $\nabla^2 f(x)\succeq0$ for all $x$ in its domain.
+- A function is **strongly convex** with modulus $m>0$ if $f(\theta x+(1-\theta)y) \le \theta f(x)+(1-\theta)f(y) -\frac{m}{2}\theta(1-\theta)\|x-y\|^2$, or, for a twice differentiable function, $\nabla^2 f(x)\succeq m I$. Strong
+  convexity gives a unique minimizer and linear convergence for many
+  first-order methods.
+
+A constraint $f_i(x)\le0$ is convex when $f_i$ is convex; a constraint
+$f_i(x)\ge0$ is convex when $f_i$ is concave because it is equivalent to
+$-f_i(x)\le0$. A linear equality $a^{\mathsf T}x=b$ has a hyperplane as its
+feasible set and is convex. A nonlinear equality $h(x)=0$ generally defines a
+curved manifold and is not a convex constraint; its feasible set is usually
+nonconvex. A problem with a convex minimization objective and convex
+constraints is a **convex program**; under mild assumptions local optimality
+is global optimality. Maximizing a convex function over a convex set is
+NP-hard in general, so convex programming is minimization of a convex
+function (equivalently maximization of a concave one).
+
+Cones provide a common language for structured constraints and duality. A
+**convex cone** is a convex set closed under nonnegative scaling:
+$x\in K$ and $\theta\ge0$ imply $\theta x\in K$. The nonnegative orthant,
+the second-order cone $\{(y,t):\|y\|_2\le t\}$, and the cone of positive
+semidefinite matrices are standard examples. For a cone $K$, the **dual
+cone** and **polar cone** are
+
+$$
+K^*=\{y: y^{\mathsf T}x\ge0\ \forall x\in K\}, \qquad K^\circ=\{y: y^{\mathsf T}x\le0\ \forall x\in K\}=-K^*.
+$$
+
+For a convex set $C$, the normal cone $N_C(x)=(C-x)^\circ$ is the polar cone
+of the tangent cone of $C$ at $x$. First-order optimality of minimizing a
+smooth $f$ over $C$ is
+$\nabla f(x)\in -N_C(x)$. For an active inequality constraint
+$g_i(x)\le0$, the outward normal is $\nabla g_i(x)$, so the normal-cone
+condition becomes the KKT stationarity condition with nonnegative multipliers.
+Constraint qualifications ensure that the specific active constraint normals
+can generate the whole normal cone; this is the geometric reason regularity is
+needed. A conic constraint $x\in K$ or an affine image of a cone is handled by
+conic algorithms when $K$ has efficient self-concordant barriers (convex
+barriers whose derivatives are controlled by a single self-concordance
+parameter). Nesterov and Nemirovskii showed that if a convex problem admits a
+self-concordant barrier, interior-point methods have polynomial-time worst-case
+complexity in the problem dimension and required accuracy, governed by the
+self-concordant barrier parameter [@NesterovNemirovskii1994; @Wright1997].
+
+### The Lagrangian and the KKT conditions
+
+For the general problem above, define the **Lagrangian** with multipliers
+$\lambda_i\ge0$ for the inequalities, $\mu_j\in\mathbb R$ for the equalities,
+and $\nu_k,\omega_k\ge0$ for the lower and upper bounds:
+
+$$
+\mathcal L(x,\lambda,\mu,\nu,\omega)
+= f_0(x)
+  + \sum_{i=1}^m \lambda_i f_i(x)
+  + \sum_{j=1}^p \mu_j h_j(x)
+  - \sum_{k=1}^n \nu_k(x_k-l_k)
+  + \sum_{k=1}^n \omega_k(x_k-u_k).
+$$
+
+The signs of the bound terms are chosen so that $\nu_k,\omega_k\ge0$ for the
+constraints $l_k-x_k\le0$ and $x_k-u_k\le0$. At a point $x$ satisfying a
+constraint qualification, the first-order **Karush–Kuhn–Tucker (KKT)
+conditions** are
+
+$$
+\boxed{
+\begin{aligned}
+&\text{stationarity:} && \nabla_x\mathcal L = 0, \\
+&\text{primal feasibility:} && f_i(x)\le0,\quad h_j(x)=0,\quad l_k\le x_k\le u_k, \\
+&\text{dual feasibility:} && \lambda_i\ge0,\quad \nu_k\ge0,\quad \omega_k\ge0, \\
+&\text{complementarity:} && \lambda_i f_i(x)=0,\quad
+   \nu_k(x_k-l_k)=0,\quad \omega_k(x_k-u_k)=0.
+\end{aligned}
+}
+$$
+
+The last line is **complementary slackness**: an inactive inequality has zero
+multiplier, and a constraint with a positive multiplier is active. For a
+lower bound, $x_k>l_k$ forces $\nu_k=0$; at $x_k=l_k$, $\nu_k\ge0$ may be
+positive. Equality multipliers are unrestricted in sign because feasible
+motions tangent to an equality are allowed in both directions.
+
+The KKT conditions are first-order necessary conditions at a regular local
+minimizer. They are not sufficient in general. For a convex problem, any
+feasible KKT point with multipliers is sufficient for global optimality;
+constraint qualifications are needed for necessity, strong duality (the
+statement that the best dual lower bound equals the primal optimum, derived
+below), and existence of multipliers, not for sufficiency once multipliers
+exist.
+
+### Why the KKT conditions hold
+
+At a feasible point, an inequality $f_i(x)\le0$ is **active** if
+$f_i(x)=0$ and inactive if $f_i(x)<0$. A small step $d$ remains feasible to
+first order when $\nabla f_i(x)^{\mathsf T}d\le0$ for every active inequality
+and $\nabla h_j(x)^{\mathsf T}d=0$ for every equality. If a feasible
+direction had $\nabla f_0(x)^{\mathsf T}d<0$, moving a small amount in that
+direction would decrease the objective while remaining feasible, so $x$
+could not be a local minimizer.
+
+The separating-hyperplane (Farkas) lemma states that the absence of such a
+descent direction is equivalent to the existence of nonnegative multipliers
+$\lambda_i\ge0$ and unrestricted $\mu_j$ with $\nabla f_0(x)+\sum_{i\in\mathcal A(x)}\lambda_i\nabla f_i(x) +\sum_{j=1}^p\mu_j\nabla h_j(x)=0$, where $\mathcal A(x)$ is the active set; inactive constraints receive zero
+multiplier, which is complementary slackness. Bounds are just two additional
+inequalities, $l_k-x_k\le0$ and $x_k-u_k\le0$, with multipliers $\nu_k$ and
+$\omega_k$. This is the algebraic form of the normal-cone condition $\nabla f_0(x)\in -N_{\mathcal F}(x)$.
+
+### Regularity and constraint qualifications
+
+The Farkas argument requires that the active constraint gradients generate
+the normal cone; this is a **constraint qualification (CQ)** (defined here;
+the term is used earlier only with this meaning). Common CQs are:
+
+- **Linear constraint qualification (LCQ):** all constraints are affine.
+- **Linear independence constraint qualification (LICQ):** the gradients of
+  all active inequalities, all equalities, and the active bounds are linearly
+  independent.
+- **Mangasarian–Fromovitz constraint qualification (MFCQ):** the equality
+  gradients are linearly independent and there is a direction $d$ with
+  $\nabla h_j(x)^{\mathsf T}d=0$ for every $j$ and
+  $\nabla f_i(x)^{\mathsf T}d<0$ for every active inequality (with the
+  analogous strict sign for active bounds).
+- **Slater's condition** for a convex problem: all equality constraints are
+  affine and there exists a feasible point satisfying every nonlinear
+  inequality strictly (all inequalities strictly in the standard form).
+
+Regularity is not automatic. The standard example is
+
+$$
+\min_{x\in\mathbb R}\ x \qquad\text{subject to } x^2\le0.
+$$
+
+The only feasible point is $x=0$, the global minimizer, and the constraint
+gradient is $2x=0$ there. Stationarity requires $1+\lambda\cdot0=0$, which is
+impossible for any $\lambda\ge0$: the KKT conditions do not hold at a
+nonregular optimum. LICQ and MFCQ fail because the feasible set has empty
+interior. A related failure is dependent active gradients: for constraints
+$x_1\le0$ and $2x_1\le0$ at $x_1=0$, the gradients are parallel, LICQ fails,
+and the multipliers are nonunique even though optimality holds. Equality
+constraints such as $Ax=b$ define an affine subspace whose **relative
+interior** in that subspace is nonempty even though its interior in
+$\mathbb R^n$ is empty. This is why interior-point methods treat equalities
+separately from inequalities and why MMA's standard convergence analysis,
+which assumes a feasible interior, does not apply directly to nonlinear
+equality constraints.
+
+### Second-order conditions
+
+The KKT conditions are first-order and do not distinguish minima from maxima
+or saddle points. Let $\nabla^2_{xx}\mathcal L$ be the Hessian of the
+Lagrangian and define the **critical cone** as the set of directions $d$
+satisfying
+$\nabla h_j(x)^{\mathsf T}d=0$ for all $j$,
+$\nabla f_i(x)^{\mathsf T}d\le0$ for active $i$, and
+$\lambda_i\nabla f_i(x)^{\mathsf T}d=0$ for active $i$.
+A second-order necessary condition for a local minimizer is
+$d^{\mathsf T}\nabla^2_{xx}\mathcal L\,d\ge0$ for every $d$ in the critical
+cone. A second-order sufficient condition is the strict inequality
+$d^{\mathsf T}\nabla^2_{xx}\mathcal L\,d>0$ for every nonzero $d$ in the
+critical cone, which together with KKT and regularity guarantees an isolated
+local minimizer. The strict condition is not part of the first-order KKT
+system; first-order algorithms rely on descent and globalization (the line
+search, trust-region, or filter mechanism that controls step acceptance)
+instead of explicitly checking curvature, and nonconvex optimization results
+can be KKT saddle points.
+
+### Duality in plain terms: relaxation, prices, and bounds
+
+Duality starts with a simple question: if the **primal** problem (the
+optimization problem we actually want to solve) is hard because of its
+constraints, can we replace the constraints by a penalty or a price and solve
+an easier problem instead? The answer is yes, and the resulting problem is
+called the **dual**. The crucial point is that the dual does not approximate
+the primal answer from above or below arbitrarily: every feasible dual
+solution gives a provable lower bound on the optimal primal value, and under
+the right conditions the best lower bound equals the optimum.
+
+There are two complementary ways to read this.
+
+- **Resource-price view.** Think of each constraint as a scarce resource or a
+  requirement. Assign it a price $\lambda_i$; relaxing $g_i(x)\le0$ is allowed
+  if we pay (or receive) $\lambda_i g_i(x)$. The dual problem chooses the
+  prices that give the strongest possible lower bound. In economics these are
+  **shadow prices**; in structural and electrical networks the primal/dual
+  pairs can be seen as forces/displacements or currents/voltages
+  [@Freund2004MIT; @MIT15053Duality; @VanRoyMason]. In topology
+  optimization, write the volume constraint as $V(\rho)-V^\ast\le0$ with
+  multiplier $\lambda\ge0$. At an optimum, increasing the allowed volume
+  $V^\ast$ by one unit lowers the optimal compliance by approximately
+  $\lambda^\ast$: the multiplier is the shadow price of material volume. In
+  the same way, the multiplier of a stress or stability constraint measures
+  how much the optimal compliance improves per unit relaxation of that
+  constraint.
+- **Game / minimax view.** The primal player chooses a design $x$; the dual
+  player chooses multipliers $\lambda\ge0$ and $\mu$. The Lagrangian
+  $\mathcal L(x,\lambda,\mu)$ is the payoff. The primal minimizes, the dual
+  maximizes, and weak duality says that whichever player moves second has an
+  advantage:
+  $$
+  \max_{\lambda\ge0,\mu}\ \min_x\ \mathcal L(x,\lambda,\mu)
+  \;\le\;
+  \min_x\ \max_{\lambda\ge0,\mu}\ \mathcal L(x,\lambda,\mu).
+  $$
+  The right-hand side is the primal optimal value $f_0^\ast$ (or $+\infty$
+  if the primal is infeasible): for a fixed $x$, the inner maximum over
+  $\lambda\ge0,\mu$ equals $f_0(x)$ when all constraints are satisfied and
+  $+\infty$ when any constraint is violated. The left-hand side is the best
+  dual lower bound. This inequality holds for any function and is just the
+  minimax inequality; strong duality is the statement that it is an equality.
+  Geometrically, equality means there is a saddle point or a supporting
+  hyperplane separating the feasible objective values, which is why convexity
+  and a constraint qualification enter the theorem
+  [@Freund2004MIT; @Bertsekas2012MIT; @Rockafellar1970]. For a mixed-integer
+  problem with finitely many feasible designs, the dual value equals the
+  optimum of the convex relaxation that allows convex combinations of
+  feasible designs, so a positive duality gap measures the cost of
+  integrality relative to that relaxation; this is the bound used inside
+  branch-and-bound for discrete problems [@Freund2004MIT].
+
+The **relaxation view** makes the bound concrete. For $g_i(x)\le0$ and
+$\lambda_i\ge0$, a point that violates a constraint contributes a positive
+term $\lambda_i g_i(x)$ to $\mathcal L$, while a feasible point contributes a
+nonpositive term. Thus for every primal feasible $x$, $\mathcal L(x,\lambda,\mu) =f_0(x)+\sum_i\lambda_i g_i(x)+\sum_j\mu_j h_j(x) \le f_0(x)$. Minimizing over all $x$ (including infeasible ones) can only lower the value,
+so $d(\lambda,\mu)=\inf_x\mathcal L(x,\lambda,\mu)\le f_0(x)$ for every
+feasible $x$. This is weak duality, and it holds even for nonconvex problems
+and even if the minimizer of $\mathcal L$ violates the constraints.
+
+#### A worked one-dimensional example
+
+Consider
+$$
+\min_{x\in\mathbb R}\ x^2
+\qquad\text{subject to}\qquad
+1-x\le0 \quad (x\ge1).
+$$
+The primal optimum is clearly $x^*=1$, with value $1$. Introduce a multiplier
+$\lambda\ge0$ for the constraint and form $\mathcal L(x,\lambda)=x^2+\lambda(1-x)$. For fixed $\lambda$, minimizing the convex quadratic in $x$ gives
+$2x-\lambda=0$, so $x(\lambda)=\lambda/2$ and
+
+$$
+d(\lambda)=\mathcal L(\lambda/2,\lambda)=\frac{\lambda^2}{4}+\lambda-\frac{\lambda^2}{2}=\lambda-\frac{\lambda^2}{4}.
+$$
+
+This dual function is concave in $\lambda$. Maximizing over $\lambda\ge0$ gives
+$d'(\lambda)=1-\lambda/2=0$, hence $\lambda^*=2$, and
+$d(\lambda^*)=1$. At $\lambda^*=2$ the relaxed minimizer is
+$x(2)=1$, which is primal feasible; the dual value $1$ equals the primal value
+$1$, and there is no duality gap. The multiplier also has a **shadow-price**
+meaning: replacing the constraint by $1-x\le b$, the optimal value is
+$(1-b)^2$, so $\frac{d}{db}f_0^\ast(0)=-2=-\lambda^\ast$. Increasing $b$
+relaxes the constraint and lowers the minimum; the sensitivity is the
+negative of the multiplier because $b$ enters on the right-hand side of
+$1-x\le b$ with a minus sign in the Lagrangian. Complementary slackness
+holds: $\lambda^\ast g(x^\ast)=2\cdot0=0$.
+
+This example also shows a warning: the minimizer of $\mathcal L(x,\lambda)$
+for an arbitrary $\lambda$ need not be feasible. For $\lambda=1$,
+$x(1)=1/2$ violates $x\ge1$, yet $d(1)=3/4$ is still a valid lower bound on
+the optimal value $1$.
+
+#### Linear programming and shadow prices
+
+For a linear program in inequality form,
+
+$$
+\max_{x\ge0}\ c^{\mathsf T}x
+\quad\text{subject to}\quad
+Ax\le b,
+$$
+
+the same recipe gives the dual linear program
+
+$$
+\min_{y\ge0}\ b^{\mathsf T}y
+\quad\text{subject to}\quad
+A^{\mathsf T}y\ge c.
+$$
+
+Weak duality is a one-line chain: for any primal-feasible $x$ and
+dual-feasible $y$, $c^{\mathsf T}x \le x^{\mathsf T}A^{\mathsf T}y =(Ax)^{\mathsf T}y \le b^{\mathsf T}y$, because $x\ge0$, $A^{\mathsf T}y\ge c$, $Ax\le b$, and $y\ge0$
+[@BurkeDuality; @MIT15053Duality]. At an optimal pair every inequality in
+the chain is tight, which is complementary slackness:
+$y_i(b_i-a_i^{\mathsf T}x)=0$ and
+$x_j((A^{\mathsf T}y)_j-c_j)=0$. The dual variables are the shadow prices
+of the capacities $b_i$: $y_i$ is the marginal change in optimal profit per
+unit increase in $b_i$ [@VanRoyMason]. A linear program has the special
+property that if either the primal or the dual has a finite optimal value,
+then so does the other and the two values coincide; if one is unbounded, the
+other is infeasible [@BurkeDuality]. The dual of the dual returns the
+original primal [@BurkeDuality]. For mixed-integer linear programs such as
+the MILP subproblems in `TOBSAlg`, the LP relaxation supplies the lower bound
+used inside branch-and-bound, and a gap between the relaxed and integer
+optima does not violate weak duality.
+
+#### What duality means in topology optimization
+
+In a density-based compliance problem, write the primal as
+
+$$
+\min_{\rho}\ c(\rho)
+\qquad\text{s.t.}\qquad
+V(\rho)-V^\ast\le0,\qquad l\le\rho\le u.
+$$
+
+Relaxing only the volume constraint gives $\mathcal L(\rho,\lambda) =c(\rho)+\lambda\bigl(V(\rho)-V^\ast\bigr), \qquad \lambda\ge0$, and the dual function is the minimum of this penalized objective over the box
+bounds. Because $c(\rho)$ is nonconvex under SIMP penalization, the resulting
+lower bound need not be tight: its gap measures how much the nonconvexity and
+penalization cost relative to a convex relaxation; in the binary 0-1 limit it
+also reflects the integer design choice. Nevertheless, the dual has concrete
+uses:
+
+- **Shadow prices and sensitivity.** The optimal multiplier is the marginal
+  change in compliance per unit volume change; in an active volume constraint
+  it tells how much stiffness one extra unit of material is worth.
+- **Closed-form dual algorithms.** MMA replaces the true objective and
+  constraints by separable convex approximations; their dual has one variable
+  per inequality constraint and a closed-form inner primal solution
+  $x^\ast(\lambda)$ (see below). Solving the dual is cheap once the physics
+  gradient has been evaluated once.
+- **Linear programming relaxations.** The MILP solver behind `TOBSAlg` uses
+  LP duality to compute bounds and multipliers; branch-and-bound relies on
+  the dual lower bound to discard regions of the search tree that cannot
+  contain a better integer solution.
+- **Primal-dual algorithms.** Interior-point methods (IPM; Ipopt and `IPMAlg`)
+  solve primal and dual KKT conditions simultaneously with a barrier;
+  augmented Lagrangian methods perform an outer dual ascent on a
+  shifted/smoothed objective; a semidefinite-programming (SDP) barrier treats
+  a matrix inequality $S(x)\succeq0$ with a matrix dual multiplier.
+- **Certificates.** A feasible primal design and a feasible dual multiplier
+  with nearly equal objective values bound the remaining suboptimality even
+  when neither is exact.
+
+#### Primal versus dual at a glance
+
+| Aspect | Primal | Dual |
+|---|---|---|
+| Optimization | minimize $f_0(x)$ | maximize $d(\lambda,\mu)$ |
+| Variables | design variables $x$ | constraint multipliers $\lambda\ge0$, $\mu$ |
+| Constraints | original inequalities, equalities, bounds | multiplier sign/domain constraints (and possibly implicit dual constraints) |
+| Guarantee | feasible point gives an upper bound $f_0(x)$ | dual-feasible point gives a lower bound $d(\lambda,\mu)$ |
+| Strong duality | primal and dual values equal | same statement |
+| When tight | convex problem with a constraint qualification | strong duality / saddle point |
+| Typical algorithm | projected descent, SQP, level-set velocity | MMA dual solve, augmented Lagrangian dual update, primal-dual IPM |
+
+This is why the same word "dual" appears in several superficially different
+places in this book: the linear-programming dual and shadow prices, the
+Lagrange multipliers in KKT conditions, MMA's separable dual, and the
+primal-dual barrier in Ipopt are all instances of the same relaxation/game
+construction. The standard constructive recipe, multiplier signs, cone
+polarity, and optimality certificates are collected in the next subsection,
+and the formal weak-duality argument follows after it.
+
+### Formal weak duality and the dual function
+
+The price argument above can be made algebraic without any convexity assumption. The Lagrangian defines a lower bound on the optimal value. To keep the
+notation light, first consider only inequality constraints and box bounds;
+equality constraints enter through unrestricted multipliers and vanish at
+feasible points. For $\lambda\ge0$, define the **dual function** $d(\lambda)=\inf_{x\in\mathcal X}\mathcal L(x,\lambda)$, where $\mathcal X=\{x: l\le x\le u\}$ retains the box bounds (the
+inequalities being dualized are excluded from $\mathcal X$). For any feasible
+$x$ and any $\lambda\ge0$, $\mathcal L(x,\lambda)=f_0(x)+\sum_i\lambda_i f_i(x)\le f_0(x)$, because each term satisfies $\lambda_i\ge0$ and $f_i(x)\le0$. Taking the
+infimum over $\mathcal X$ can only decrease the value, so $d(\lambda)\le f_0(x)\quad\text{for every feasible }x \quad\Longrightarrow\quad d(\lambda)\le f_0^*$, where $f_0^*$ is the primal optimal value. This is **weak duality**.
+Maximizing the best lower bound gives the **dual problem**
+
+$$
+\max_{\lambda\ge0}\ d(\lambda)
+=\max_{\lambda\ge0}\ \min_{x\in\mathcal X}\ \mathcal L(x,\lambda).
+$$
+
+The dual function is concave in $\lambda$ because it is the pointwise infimum
+of affine functions of $\lambda$, even when the primal problem is nonconvex.
+Weak duality always holds; strong duality (the maximum dual value equals
+$f_0^\ast$) holds for convex problems satisfying a constraint qualification
+such as Slater's condition. For nonconvex problems the duality gap
+$f_0^\ast-\max_{\lambda\ge0}d(\lambda)$ can be positive, but the dual still
+gives a valid lower bound. The sign of a multiplier is tied to the direction
+of the constraint: for a $\le$ constraint the multiplier must be nonnegative
+so the Lagrangian stays a lower bound; for an equality the multiplier is
+unrestricted. The dual viewpoint underlies MMA's separable subproblems and
+augmented Lagrangian dual updates.
+
+A primal-dual pair $(x^\ast,\lambda^\ast,\mu^\ast)$ is a **saddle point** of
+the Lagrangian if $x^\ast$ minimizes it in $x$ and the multipliers maximize
+it at the same point:
+
+$$
+\mathcal L(x^\ast,\lambda,\mu)
+\le \mathcal L(x^\ast,\lambda^\ast,\mu^\ast)
+\le \mathcal L(x,\lambda^\ast,\mu^\ast)
+\qquad\forall x\in\mathcal X,\ \lambda\ge0,\ \mu\in\mathbb R.
+$$
+
+This is equivalent to four conditions holding together: $x^\ast$ minimizes
+$x\mapsto\mathcal L(x,\lambda^\ast,\mu^\ast)$ (so its value is the dual
+function at the multipliers), $x^\ast$ is primal feasible, complementary
+slackness holds, and the primal and dual values agree with no gap
+[@Freund2004MIT]. Under convexity and a constraint qualification, a KKT point
+is a saddle point and a global optimum. In a nonconvex problem a KKT point
+need not be a global minimum or even a saddle point with respect to all
+directions, so the explicit gap certificate
+$f_0(x)-d(\lambda,\mu)$ is more informative than stationarity alone.
+
+### A duality recipe, multiplier domains, and optimality certificates
+
+The survey appendix of @Khamis2023 summarizes duality in a useful,
+algorithm-oriented way. The general recipe is:
+
+1. Form the Lagrangian function by adding the relaxed constraints to the
+   objective with multipliers.
+2. Form the Lagrangian relaxation: minimize over the primal variables subject
+   only to the constraints retained in $\mathcal X$ (usually bounds).
+3. Define the Lagrangian dual function $d(\lambda,\mu)=\inf_{x\in\mathcal X}
+   \mathcal L(x,\lambda,\mu)$.
+4. Maximize $d$ over the dual feasible multiplier domain.
+5. Simplify the dual, often by evaluating the inner infimum in closed form;
+   this may produce additional implicit equality or inequality constraints on
+   the dual variables.
+
+The dual variable domain is chosen to guarantee that the Lagrangian term is
+nonpositive on every primal feasible point, so the relaxation is always a
+lower bound. The standard multiplier signs are:
+
+| Primal constraint | Multiplier domain | Condition ensuring lower bound |
+|---|---|---|
+| $g_i(x)\le0$ | $\lambda_i\ge0$ | $\lambda_i g_i(x)\le0$ |
+| $g_i(x)\ge0$ | $\lambda_i\le0$ (or use $-g_i\le0$ with $\lambda_i\ge0$) | $\lambda_i g_i(x)\le0$ |
+| $h_j(x)=0$ | $\mu_j\in\mathbb R$ | $\mu_j h_j(x)=0$ |
+| $x\in C$, $C$ a cone, relaxed | $\lambda\in C^\circ$ (polar cone) | $\langle\lambda,x\rangle\le0$ for all $x\in C$ |
+
+The last row is the conic analogue of the nonnegative multiplier sign: for a
+constraint $x\in C$ relaxed with a multiplier $\lambda$, the term
+$\langle\lambda,x\rangle$ is nonpositive on $C$ exactly when
+$\lambda\in C^\circ=-C^\ast$, where
+$C^\ast=\{y:\langle y,x\rangle\ge0\ \forall x\in C\}$ is the dual cone
+[@Rockafellar1970; @WikipediaDualCone2025]. Box bounds can either remain in
+$\mathcal X$ or be dualized with lower/upper multipliers $\nu_k,\omega_k\ge0$
+using the terms $\nu_k(l_k-x_k)$ and $\omega_k(x_k-u_k)$ in the Lagrangian
+above.
+
+#### Conic duality in standard form
+
+The sign convention is easiest to see by keeping the cone constraint in the
+domain and dualizing an affine equality. Consider the standard conic primal
+[@Freund2004MIT; @AndersonDaddio2016]
+
+$$
+\min_x\ c^{\mathsf T}x
+\quad\text{subject to}\quad
+Ax=b,\qquad x\in K,
+$$
+
+where $K$ is a closed convex cone. The multiplier $y$ of $Ax=b$ is
+unrestricted, and the Lagrangian is
+$\mathcal L(x,y)=c^{\mathsf T}x+y^{\mathsf T}(b-Ax)$ with $x\in K$. Its
+infimum over $K$ is finite only when $c-A^{\mathsf T}y\in K^\ast$, in which
+case the infimum is $b^{\mathsf T}y$: if $c-A^{\mathsf T}y\notin K^\ast$,
+some $x\in K$ has $(c-A^{\mathsf T}y)^{\mathsf T}x<0$, and scaling $x$ sends
+the infimum to $-\infty$. Hence the dual problem is
+
+$$
+\max_{y,s}\ b^{\mathsf T}y
+\quad\text{subject to}\quad
+A^{\mathsf T}y+s=c,\qquad s\in K^\ast.
+$$
+
+Weak duality follows from
+$c^{\mathsf T}x-b^{\mathsf T}y=s^{\mathsf T}x\ge0$ for primal- and
+dual-feasible points. For the nonnegative orthant and the positive
+semidefinite (PSD) matrix cone (with the trace inner product), $K^\ast=K$, so
+these cones are self-dual; for
+a general cone $K$ the dual cone may be different, and the polar cone is
+$K^\circ=-K^\ast$ (the opposite sign convention)
+[@WikipediaDualCone2025; @Freund2004MIT].
+
+Strong duality for this conic pair requires a constraint qualification, in
+particular a Slater point (a feasible point strictly inside $K$, or in the
+relative interior of $K$ when equalities restrict the feasible set).
+Without one, even a self-dual cone can have a nonzero duality gap
+[@AndersonDaddio2016]. The same caveat applies to the semidefinite
+compliance and buckling formulations in this book: the conic dual provides a
+rigorous lower bound, but equality with the primal optimum requires strict
+feasibility or another regularity condition.
+
+The practical value of a dual solution is a **certificate**. If $x$ is any
+primal feasible point and $(\lambda,\mu)$ is dual feasible, then $d(\lambda,\mu)\le f_0^*\le f_0(x), \qquad f_0(x)-f_0^*\le f_0(x)-d(\lambda,\mu)$. Thus the primal-dual gap $f_0(x)-d(\lambda,\mu)$ bounds how far any feasible
+candidate can be from the optimum. When strong duality holds, a zero gap
+certifies global optimality; when there is a duality gap, the bound is still
+valid but may be conservative. It is essential that $x$ be primal feasible
+for the upper bound and that $(\lambda,\mu)$ be dual feasible for the lower
+bound: the minimizer of the inner Lagrangian relaxation need not satisfy the
+relaxed constraints. In a barrier or augmented Lagrangian method the
+multipliers and primal iterates are updated simultaneously toward such a
+certificate; in a pure dual method one must separately verify or recover
+primal feasibility.
+
+The dual is sometimes preferable to the primal, but not universally. If the
+inner minimization has a closed-form solution and the primal can be recovered
+cheaply from the dual multipliers, solving the dual alone can be much cheaper
+than solving the primal. This is exactly the structure of MMA: its dual
+dimension is the number of inequality constraints, and the paired
+separable variables have a closed-form primal formula $x^*(\lambda)$. The
+cost flips when the number of constraints is large: thousands of local stress
+constraints produce thousands of dual variables, so aggregation, augmented
+Lagrangian group updates, or primal-dual methods become attractive. More
+generally, the dual variables scale with the number of relaxed constraints,
+not necessarily with the number of design variables. The survey's appendix
+illustrates the same principle on linear programs and entropy-regularized
+optimal transport (a transport problem smoothed by an entropy term): the
+entropy-regularized dual is an unconstrained smooth maximization over
+row/column potentials with a closed-form primal recovery (the Sinkhorn
+iteration, an alternating-scaling algorithm), while the unregularized dual has local constraints
+per pair and variables scaling like the sum of the support sizes
+[@Khamis2023, Appendix C]. That optimal-transport example is not part of
+TopOpt.jl, but it is a useful reminder that "solve the dual and recover the
+primal" is an algorithmic choice that depends on closed-form inner solves,
+strong duality, and the relative dimensions of primal variables and
+constraints.
+
+### Reformulations
+
+There is no single standard form that every algorithm prefers, but a few
+reformulations appear throughout the literature.
+
+- **Epigraph variable for a general or minimax objective.** Any scalar
+  objective can be made linear by introducing $t$:
+  $\min_x f_0(x)$ becomes $\min_{x,t} t$ subject to $f_0(x)-t\le0$. For
+  fixed $x$, the smallest feasible $t$ is $f_0(x)$, so the formulations have
+  the same minimizers. In particular, $\min_x\max_i g_i(x)$ becomes
+  $\min_{x,t}t$ subject to $g_i(x)-t\le0$, turning a nonsmooth minimax
+  objective into a linear objective with additional smooth inequalities.
+  Robust minimax compliance and minimax stress use this construction.
+- **Slack variables for inequalities.** Introduce $s_i$ and replace
+  $f_i(x)\le0$ by $f_i(x)+s_i=0$, $s_i\ge0$. If $x$ is feasible then
+  $s_i=-f_i(x)\ge0$ is feasible, and conversely $s_i\ge0$ implies
+  $f_i(x)\le0$; the objectives agree, so the formulations are equivalent.
+  Interior-point methods use this to replace inequalities by equalities with
+  strictly positive slacks and complementarity $s_i z_i=\mu$. Slacks do not
+  remove the equality constraints; they move inequalities into nonnegativity
+  and complementarity.
+- **Equality constraints, interior, and nullspace parametrization.** An
+  equality $h(x)=0$ generally defines a lower-dimensional manifold with empty
+  interior in $\mathbb R^n$ (though it has a nonempty relative interior in
+  that manifold). Writing it as $0\le h(x)\le0$ does not restore a
+  full-dimensional interior. For affine equalities $Ax=b$, choose a
+  particular solution $x_0$ (for example $x_0=A^+b$) and a matrix $N$ whose
+  columns form a basis of the nullspace of $A$, so $AN=0$. Every feasible
+  $x$ has the form $x=x_0+Ny,\qquad y\in\mathbb R^{n-\operatorname{rank}(A)}$. Substituting into the objective, inequalities, and bounds eliminates the
+  equality and gives a problem in $y$; when the original feasible set has
+  interior points satisfying the inequalities strictly, the reduced problem
+  can have a nonempty interior. Similar parametrizations work for some
+  nonlinear manifolds, such as a sphere. For a general nonlinear equality,
+  MMA's theoretical assumptions are not satisfied; one must use Ipopt,
+  augmented Lagrangian, or SQP, or relax the equality to
+  $-\epsilon\le h(x)\le\epsilon$ as a modeling approximation. A relaxed
+  constraint has a larger feasible set and should not be confused with the
+  exact requirement.
+
+### Scaling
+
+Scaling is a modeling decision whose effect on numerical optimization is
+often comparable to the choice of algorithm. A diagonal variable scaling
+$x=D\tilde x$ with $D_{kk}>0$, an objective scaling $\tilde f_0=\gamma_0 f_0$
+with $\gamma_0>0$, and constraint scalings $\tilde f_i=\gamma_i f_i$ with
+$\gamma_i>0$ preserve minimizers and feasible sets. In practice choose $D$ so
+scaled variables have comparable ranges, and choose $\gamma_0,\gamma_i$ so
+that the objective and constraints have $O(1)$ values and gradients near the
+initial design. For example, divide compliance by its initial value, divide a
+stress constraint by the stress limit, scale the volume constraint to $O(1)$,
+and scale each constraint group so its gradient norm is comparable to the
+others.
+
+Scaling matters because the KKT stationarity condition
+$\nabla f_0+\sum_i\lambda_i\nabla f_i=0$ sets the relative size of
+multipliers: a constraint gradient $10^6$ times larger than another produces
+a multiplier $10^{-6}$ times smaller, so dual iterations need many steps to
+resolve both scales. The Hessian and reduced KKT matrices in Newton and
+quasi-Newton methods also become ill-conditioned when rows and variables
+differ by many orders of magnitude, and line-search or KKT tolerances applied
+to unscaled quantities can stop prematurely. Simpler rescaling before
+optimization is usually more predictable than adjusting solver tolerances.
+The best scaling can depend on the design point, so dynamic rescaling must
+be implemented carefully to keep gradients consistent and report physical
+units at the end. For topology optimization, compliance scales with modulus
+and mesh size while a volume fraction does not, and the infinity norm of a
+volume gradient shrinks with the number of elements; scaling these to
+comparable magnitude is often essential. MMA's `auto_scale` option attempts
+this automatically, but explicit and documented scaling is preferable.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $x$, $f_0$, $f_i$, $h_j$, $l$, $u$ | design vector, objective, inequalities, equalities, and bounds |
+| $\mathcal L$ | Lagrangian of the optimization problem |
+| $\lambda_i$, $\mu_j$, $\nu_k$, $\omega_k$ | inequality, equality, lower-bound, and upper-bound multipliers |
+| $d(\lambda,\mu)$, $f_0^\ast$ | dual function and primal optimal value |
+| $\mathcal A(x)$, $\nabla^2_{xx}\mathcal L$ | active set and Hessian of the Lagrangian |
+| $K$, $K^\ast$, $K^\circ$, $N_C(x)$ | cone, dual cone, polar cone, and normal cone used in convex/KKT geometry |
 
 ::: {.callout-tip}
+
 ## Key points
-- Gradient-based (MMA): continuous, smooth, many constraints.
-- Evolutionary (BESO, GESO): binary, heuristic, volume-driven.
-- Sequential binary (TOBS): binary, solves a linearized binary program each step.
+- The Lagrangian defines the KKT conditions: stationarity, primal and dual feasibility, and complementary slackness. They are necessary at a regular local optimum and sufficient for a convex problem with a constraint qualification; second-order conditions are separate.
+- Convexity, cone geometry, duality, and constraint qualifications determine when a KKT point is a global optimum and when a dual certificate closes the duality gap.
+- Reformulating a problem (epigraph, slacks, nullspace elimination, scaling) changes the algorithm-facing form without changing the mathematical optimum when done correctly.
 :::

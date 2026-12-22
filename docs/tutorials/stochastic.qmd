@@ -3,7 +3,7 @@ title: "Stochastic Compliance Minimization with Trace Estimation"
 toc: true
 ---
 
-> **Theory:** Chapter 14, [Stochastic and Reliability-Based Design](../book/13-stochastic.html), explains the method behind this tutorial.
+> **Theory:** Chapter 26, [Stochastic and Reliability-Based Design](../book/13-stochastic.html), explains the method behind this tutorial.
 
 ## Description
 
@@ -172,8 +172,9 @@ println("hadamard nv=$(n_scenarios): $(round(est, digits=3))  (rel. err $(round(
 
 `BlockComplianceFun` returns a vector of compliance values, one per scenario.
 This lets us form arbitrary statistics. Minimizing the mean alone is the
-standard robust formulation; adding a multiple of the standard deviation
-penalizes designs that perform unevenly across the load distribution.
+standard stochastic (risk-neutral) compliance formulation; adding a multiple
+of the standard deviation is a risk-averse formulation that penalizes designs
+performing unevenly across the load distribution.
 
 ```{julia}
 #| output: false
@@ -272,12 +273,21 @@ augmented Lagrangian method, where the per-scenario compliances from
 `BlockComplianceFun` enter the augmented Lagrangian function
 
 $$
-L(\bm{x}; \bm\lambda, r) = V(\bm{x}) + \sum_i \left[\lambda_i (C_i - C_t) + r\,\max(C_i - C_t, 0)^2\right].
+\mathcal L_r(\boldsymbol{x}; \boldsymbol{\lambda})
+= V(\boldsymbol{x}) + \sum_i \left[
+  \lambda_i g_i(\boldsymbol{x})
+  + \frac{r}{2}\max(g_i(\boldsymbol{x}),0)^2
+\right],
+\qquad g_i=C_i/C_t-1,
 $$
 
-Each subproblem minimizes this function over the box `0 ≤ x ≤ 1`, then the
-multipliers and penalty are updated (`λ ← λ + ρ·c`, `ρ ← γρ`). The compliance
-threshold `C_t` is calibrated from the solid design's worst-case compliance.
+or the shifted Powell–Hestenes–Rockafellar form
+$\frac{1}{2r}(\max(0,\lambda_i+r g_i)^2-\lambda_i^2)$ used by current
+`NonconvexAugLagLab`; the inequality multiplier update is projected,
+$\lambda_i\leftarrow\max(0,\lambda_i+r g_i)$, and $r\leftarrow\gamma r$
+when feasibility progress is insufficient. Each subproblem minimizes over the
+box `0 ≤ x ≤ 1`. The compliance threshold `C_t` is set to twice the maximum
+scenario compliance of the uniform all-solid design (`C_t = 2 * maximum(Cfun(ones(...)))`).
 `NonconvexAugLagLab` provides this method as a built-in solver: the
 per-scenario vector constraint folds into the augmented Lagrangian and the
 multiplier/penalty loop runs automatically.
@@ -330,14 +340,14 @@ cloaddict = Dict(n => [v[1], v[2], 0.0] for (n, v) in load_vecs)
 
 ```{julia}
 #| label: fig-stochastic-mean
-#| fig-cap: "Robust design minimizing mean compliance over random tip loads"
+#| fig-cap: "Stochastic design minimizing mean compliance over random tip loads"
 fig1 = visualize(problem.problem; static=true, topology=filter(PseudoDensities(x_mean)).x, cloaddict=cloaddict)
 display_app(fig1)
 ```
 
 ```{julia}
 #| label: fig-stochastic-meanstd
-#| fig-cap: "Design minimizing mean + 0.25·std, trading a bit of average stiffness for consistency across the load distribution"
+#| fig-cap: "Risk-averse design minimizing mean + 0.25·std, trading average stiffness for consistency across scenarios"
 fig2 = visualize(problem.problem; static=true, topology=filter(PseudoDensities(x_meanstd)).x, cloaddict=cloaddict)
 display_app(fig2)
 ```

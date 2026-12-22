@@ -3,7 +3,7 @@ title: "Heat Sink: Thermal Compliance with Temperature BCs"
 toc: true
 ---
 
-> **Theory:** Chapter 11, [Heat Conduction](../book/09-heat.html), explains the method behind this tutorial.
+> **Theory:** Chapter 23, [Heat Conduction](../book/09-heat.html), explains the method behind this tutorial.
 
 ## Description
 

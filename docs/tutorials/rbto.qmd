@@ -3,7 +3,7 @@ title: "Reliability-based topology optimization (RBTO)"
 toc: true
 ---
 
-> **Theory:** Chapter 14, [Stochastic and Reliability-Based Design](../book/13-stochastic.html), explains the method behind this tutorial.
+> **Theory:** Chapter 26, [Stochastic and Reliability-Based Design](../book/13-stochastic.html), explains the method behind this tutorial.
 
 ## Description
 
@@ -31,8 +31,8 @@ map over per-cell variables (`tounit`), interpolated with
 
 ```{julia}
 #| output: false
-using ReliabilityOptimization, Test, ChainRulesCore
-using TopOpt, Zygote, FiniteDifferences, Nonconvex
+using ReliabilityOptimization, Test
+using TopOpt, Nonconvex
 using Distributions, LinearAlgebra, Statistics, Random
 ```
 
@@ -184,8 +184,8 @@ println("FORM beta = ", round(form_beta(ystar), digits = 3),
 
 At the RBTO design the FORM index meets the target by construction, and the
 Monte Carlo estimate of `P_f` agrees with it within the combined uncertainty
-of the sampling (a binomial standard error of about `2e-4` at
-`n = 100 000`) and the FORM linearization. If the Monte Carlo index lands
+of the sampling (a binomial standard error of about `1e-4` at
+`n = 100 000` (a 95% confidence half-width is about `2e-4`)) and the FORM linearization. If the Monte Carlo index lands
 slightly below the FORM value, that gap is reported rather than rounded
 away: the design procedure enforces the FORM acceptance tolerance.
 

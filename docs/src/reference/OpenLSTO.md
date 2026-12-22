@@ -12,7 +12,7 @@ The faithful translation remains unchanged and is used as a reference. The
 workflows on TopOpt's shared problems and FEA solver, plus the
 `DensityRepresentation` and `SignedDistanceDensityMap` design parameterizations
 for use with standard density-based objectives, constraints, and optimizers.
-See <a href="../book/12-levelset.html">Chapter 10 of the theory book</a> for
+See <a href="../book/12d-connections.html">Chapter 11 of the theory book</a> for
 how the Hamilton–Jacobi boundary method relates to the design parameterization.
 
 ```@meta

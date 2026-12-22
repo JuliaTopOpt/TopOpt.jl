@@ -14,11 +14,11 @@ function _level_set_material_constants(E, ν)
         Et / (one(T) - νt^2) * T[
             one(T) νt zero(T)
             νt one(T) zero(T)
-            zero(T) zero(T) (one(T) - νt)/2
+            zero(T) zero(T) (one(T) - νt) / 2
         ]
     V3 = T[
-        one(T) -one(T)/2 zero(T)
-        -one(T)/2 one(T) zero(T)
+        one(T) -one(T) / 2 zero(T)
+        -one(T) / 2 one(T) zero(T)
         zero(T) zero(T) T(3)
     ]
     return Et, νt, Cps, V3

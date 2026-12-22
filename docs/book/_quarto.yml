@@ -16,15 +16,33 @@ book:
         href: https://github.com/JuliaTopOpt/TopOpt.jl
   chapters:
     - index.qmd
+    - part: "Finite-Element Analysis"
+      chapters:
+        - fea.qmd
+        - fea-solvers.qmd
+        - fea-verification.qmd
     - 01-problem.qmd
     - 02-material.qmd
     - 03-filters.qmd
+    - part: "The Level-Set Method"
+      chapters:
+        - 12-levelset.qmd
+        - 12b-boundary-evolution.qmd
+        - 12c-nodal-map.qmd
+        - 12d-connections.qmd
+        - 12e-implementation.qmd
     - 04-sensitivities.qmd
-    - 05-optimizers.qmd
+    - part: "Optimizers"
+      chapters:
+        - 05-optimizers.qmd
+        - 05b-gradient-sqp-mma.qmd
+        - 05c-ipopt.qmd
+        - 05d-native-ipm.qmd
+        - 05e-augmented-lagrangian.qmd
+        - 05f-algorithms-practice.qmd
     - 07-stress.qmd
     - 08-buckling.qmd
     - 06-tobs.qmd
-    - 12-levelset.qmd
     - 09-heat.qmd
     - 10-truss.qmd
     - 11-multimaterial.qmd

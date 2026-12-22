@@ -3,6 +3,9 @@ title: "Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers"
 toc: true
 ---
 
+> **Theory:** Chapter 3, [Finite-Element Analysis: Linear Solvers and Solver Interface](../book/fea-solvers.html), explains direct, iterative, and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the `Preconditioners.jl` families.
+
+
 ## Description
 
 For large 3D problems a direct factorization becomes expensive in time and
@@ -77,7 +80,11 @@ Conjugate gradient convergence depends on the conditioning of the stiffness
 matrix. A preconditioner clusters the eigenvalues so CG converges in fewer
 iterations. TopOpt.jl passes any `Preconditioners.jl`-compatible preconditioner
 through `FEASolver(...; preconditioner=...)`. The built-in
-`DiagonalPreconditioner` (Jacobi) is the cheapest useful choice.
+`DiagonalPreconditioner` (Jacobi) is the cheapest useful choice. The same
+interface accepts the other `Preconditioners.jl` types, such as the
+limited-memory `CholeskyPreconditioner` and Ruge–Stuben or smoothed-aggregation
+`AMGPreconditioner`; see the preconditioner section of Chapter 3 for their
+construction, costs, and caveats.
 
 ```{julia}
 #| output: false
