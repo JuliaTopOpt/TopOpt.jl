@@ -2,18 +2,21 @@
 title: "Level-Set Method: Implementation and Scope"
 ---
 
-This closing level-set sub-chapter summarizes the implementation structure,
-result types, 2D/3D scope, and API map for both the boundary-evolution drivers
-and the `SignedDistanceDensityMap` parameterization, and lists further reading.
+This closing level-set sub-chapter summarizes how both the boundary-evolution
+drivers and the `SignedDistanceDensityMap` parameterization are implemented,
+what their driver functions return, which problems they support in 2D and 3D,
+which functions and files provide the implementation, and lists further
+reading.
 
 ## Implementations and result types
 
 ### `TopOpt.OpenLSTO` and the shared-FEA drivers
 
-`TopOpt.OpenLSTO` is a faithful, self-contained translation of the C++
-OpenLSTO/M2DO method. Its level-set mesh, fast marching, boundary
-discretization, WENO transport, hole nucleation, finite-element assembly, and
-output routines are independent of the rest of TopOpt.jl. The
+`TopOpt.OpenLSTO` is a faithful, self-contained Julia translation that follows
+the original C++ OpenLSTO code (an open-source level-set topology optimization
+code from the M2DO project) closely. Its level-set mesh, fast marching,
+boundary discretization, WENO transport, hole nucleation, finite-element
+assembly, and output routines are independent of the rest of TopOpt.jl. The
 `TopOpt.LevelSet` boundary drivers
 (`compliance_minimization`, `stress_minimization`, and
 `compliance_minimization_3d`) replace the self-contained FEA and hand-coded
@@ -21,43 +24,56 @@ array-layout sensitivity with TopOpt's shared
 `StiffnessTopOptProblem`/`FEASolver` and
 `LevelSetSensitivityAnalysis`/`LevelSetSensitivityAnalysis3D`, while reusing
 the OpenLSTO level-set geometry, boundary, fast-marching, and velocity
-extension primitives. With their default options
+extension routines. With their default options
 (`sensitivity_mapping=:gauss_least_squares` and
 `stress_aggregation=:element_average`) they implement the same level-set
 boundary algorithm as the faithful translation. The shared drivers require a
-`RectilinearGrid` with unit cell sizes and 2D plane stress for the 2D boundary
-drivers; the 3D driver requires a 3D unit-cell `RectilinearGrid`. These guards
-make the two implementations comparable under the same discretization.
+`RectilinearGrid` whose cells are unit squares (side length 1) and 2D plane
+stress for the 2D boundary drivers; the 3D driver requires a 3D
+`RectilinearGrid` whose cells are unit cubes. These restrictions make the two
+implementations comparable under the same discretization.
 
 The shared 2D analyzer computes element area fractions from the same geometric
-boundary, floors them at $\alpha_{\min}$ before the FEA solve, and evaluates the
-same Gauss-point fields. For compliance it stores the OpenLSTO convention
-$-α_e\varepsilon:C_0:\varepsilon$; for stress it stores the two component fields
-$\alpha_e s_e$ and $\alpha_e\varepsilon:C_0:\varepsilon(u_{\mathrm{adj}})$ and
-combines them with the $J_\sigma^{1-p}(b_1^p+b_2)/p$ boundary formula. The
-least-squares fit uses $\alpha_e/d$ weights and a 6-term quadratic basis, with
-the same radius, minimum-point, and normal-equation solve as the faithful
-implementation. This is why the shared and faithful drivers agree to the
-tolerances tested in `test_shared_drivers.jl` and `test_openlsto_parity.jl`.
+boundary, clamps them from below at $\alpha_{\min}$ (a small positive floor)
+before the FEA solve, and evaluates the same Gauss-point fields. For compliance
+it stores the OpenLSTO convention $-α_e\varepsilon:C_0:\varepsilon$; for stress
+it stores the two Gauss-point component fields $\alpha_e s_e$ (the
+density-weighted von Mises equivalent stress, a scalar measure computed from
+the stress tensor) and
+$\alpha_e\varepsilon:C_0:\varepsilon(u_{\mathrm{adj}})$ (the adjoint
+stress/strain term), and combines them with the
+$J_\sigma^{1-p}(b_1^p+b_2)/p$ boundary formula, where $J_\sigma$ is the p-norm
+stress objective and $b_1,b_2$ are the fitted boundary values of the two
+fields. The least-squares fit uses $\alpha_e/d$ weights (where $d$ is the
+distance from the boundary point to the Gauss point) and a 6-term quadratic
+basis, with the same fit radius, minimum number of contributing points, and
+normal-equation solve as the faithful implementation. This is why the shared
+and faithful drivers agree to the tolerances tested in `test_shared_drivers.jl`
+and `test_openlsto_parity.jl`.
 
 The same analyzer also stores exact element-density derivatives
 `sens.element_sensitivities` for compliance and for both stress aggregations.
-`compute_gauss_point_stress_sensitivities!` evaluates the thesis/ParaLeSTO
-Gauss-point p-norm stress and its discrete adjoint, with configurable
-`weight_exponent` and `area_threshold`. `level_set_sensitivity_mapping.jl`
-builds the per-boundary-point local perturbation map in 2D and 3D and applies
-the ParaLeSTO chain rule to those element sensitivities. The ParaLeSTO variant
-is implemented from the published equations and the Apache-2.0-licensed
-OpenVDB/VDB-LSTO wrapper; the GPL-3.0-licensed 2D `lsm_2d` sources are not
+`compute_gauss_point_stress_sensitivities!` evaluates the Gauss-point p-norm
+stress of the ParaLeSTO formulation and the thesis extension by Jauregui
+[@Jauregui2026] together with its discrete adjoint (the gradient obtained by
+differentiating the discretized equations), with configurable density-weight
+exponent (`weight_exponent`) and active area-fraction cutoff (`area_threshold`).
+`level_set_sensitivity_mapping.jl` builds the per-boundary-point local
+perturbation map in 2D and 3D and applies the ParaLeSTO chain rule to those
+element sensitivities. The ParaLeSTO variant is implemented from the published
+equations and the open-source (Apache-2.0 licensed) OpenVDB/VDB-LSTO wrapper;
+a separate open-source (GPL-3.0 licensed) 2D implementation, `lsm_2d`, is not
 incorporated. Its tests in `test_levelset_variants.jl` check the local
-perturbation map against an independent full-grid forward perturbation,
-finite-difference the element sensitivities, and exercise both 2D/3D drivers.
+perturbation map against an independent full-grid forward perturbation, compare
+the element sensitivities against finite differences (small numerical
+perturbations), and run both the 2D and 3D drivers.
 
 ### Shared driver results and output densities
 
-The shared-FEA boundary drivers return the final geometry and diagnostic
-histories together with the scalar objective. `LevelSetResult` is the return
-container for the shared 2D drivers. Its fields are:
+The shared-FEA boundary drivers return the final geometry and per-iteration
+histories used for diagnostics together with the scalar objective.
+`LevelSetResult` is the return container (a data structure holding named
+fields) for the shared 2D drivers. Its fields are:
 
 - `level_set`: the final `OpenLSTO.LevelSet` (nodal signed-distance field,
   velocity, narrow band, and mesh);
@@ -68,40 +84,45 @@ container for the shared 2D drivers. Its fields are:
 - `sensitivities`: the final `LevelSetSensitivityAnalysis`;
 - `boundary_conditions`: the load and support specification in problem node
   indices, so downstream code can draw the actual loads and supports rather
-  than reconstructing them from the FE matrix; this is the same
-  `OpenLSTO.LevelSetBoundaryConditions` metadata type used by the faithful
-  result, whose `visualize` method reads it;
+  than reconstructing them from the finite-element matrix; this is the same
+  `OpenLSTO.LevelSetBoundaryConditions` metadata type (bookkeeping data, not
+  part of the physics) used by the faithful result, whose `visualize` method
+  reads it;
 - `objectives`: per-iteration objective values (compliance or p-norm stress);
 - `areas`: per-iteration total material area fractions.
 
 The OpenLSTO `LevelSetBoundaryConditions` type is reused for the boundary
 condition field; it is metadata, not a mathematical object. The
 `TopOpt.LevelSet` module does not define a second identical type. The faithful
-`OpenLSTO.LevelSetResult` stores the OpenLSTO `StationaryStudy` and
-`SensitivityAnalysis`, whereas the shared result stores the TopOpt `problem`,
-`FEASolver`, and `LevelSetSensitivityAnalysis`. The 3D shared driver returns a
-named tuple because its final level set is an `OpenLSTO.LevelSet3D`, which has
-no 2D `LevelSetBoundary`.
+`OpenLSTO.LevelSetResult` stores the OpenLSTO study object
+(`StationaryStudy`) and its own `SensitivityAnalysis`, whereas the shared
+result stores the TopOpt `problem`, `FEASolver`, and
+`LevelSetSensitivityAnalysis`. The 3D shared driver returns a named tuple (a
+simple collection of named fields) because its final level set is an
+`OpenLSTO.LevelSet3D`, which has no 2D `LevelSetBoundary`.
 
 `area_fractions(result)` serves a different purpose from `result.areas`.
 `result.areas` records the per-iteration total material fraction
 $A(\phi)/A_{\mathrm{mesh}}$, where $A(\phi)$ is the area enclosed by the zero
-contour. `area_fractions(result)` re-discretizes the final level set with
-marching squares and returns the **per-cell geometric material fraction** in
-the level-set cell order (x-fastest). It is computed from the final geometry,
-not from the floored stiffness vector used in the last FEA solve, so the output
-is the physical geometric density field used by continuum visualizers and
-post-processing tools. It is an output adapter, not a separate optimization
-method.
+contour and $A_{\mathrm{mesh}}$ is the total area of the mesh.
+`area_fractions(result)` re-extracts the zero contour from the final level set
+with marching squares and returns the **per-cell geometric material fraction**
+in the level-set cell order (x-fastest). It is computed from the final geometry, not from the
+floored stiffness vector used in the last FEA solve, so the output is the
+physical geometric density field used by visualization and post-processing
+tools. It is an output utility, not a separate optimization method.
 
 ### `SignedDistanceDensityMap` and `DensityRepresentation`
 
-`SignedDistanceDensityMap` is the callable mapping $\boldsymbol{\phi}\longmapsto PseudoDensities(\alpha(\boldsymbol{\phi}))$, together with its derivative, problem, mask, and default box bound. It is a
-design representation in the sense of `AbstractDesignRepresentation`: it
+`SignedDistanceDensityMap` is a callable object (one that can be applied like
+a function) that maps
+$\boldsymbol{\phi}\longmapsto PseudoDensities(\alpha(\boldsymbol{\phi}))$,
+together with its derivative, problem, domain mask, and default box bounds. It
+is a design representation in the sense of `AbstractDesignRepresentation`: it
 provides `design_dimension` (number of nodes), a callable forward map, and a
-ChainRules `rrule`. It is deliberately separate from `DensityRepresentation`,
-which has one design variable per element and no nodal interpolation or
-Heaviside smoothing. `DensityRepresentation` is the element-wise limit of the
+ChainRules `rrule` (a reverse-mode differentiation rule). It is deliberately
+separate from `DensityRepresentation`, which has one design variable per
+element and no nodal interpolation or Heaviside smoothing. `DensityRepresentation` is the element-wise limit of the
 same linear stiffness model and is the representation used by BESO/GESO; it
 can also be built from a `SignedDistanceDensityMap` with
 `DensityRepresentation(sdm)`, which preserves the problem and domain mask but
@@ -114,10 +135,11 @@ and the other differentiable building blocks) accept `PseudoDensities` and do
 not contain any level-set-specific code. For a level-set design, the map
 `SignedDistanceDensityMap` produces those `PseudoDensities` through the smooth
 Heaviside quadrature; the existing density functions then evaluate compliance,
-volume, or stress, and reverse-mode AD composes their `rrules` with the map's
-`rrule` to obtain the nodal gradient. This separation is why the same objective
-and constraint code serves both representations and why the level-set
-implementation does not need a separate compliance or volume implementation.
+volume, or stress, and reverse-mode automatic differentiation (AD) chains
+their reverse-mode rules (`rrules`) with the map's `rrule` to obtain the nodal
+gradient. This separation is why the same objective and constraint code serves
+both representations and why the level-set implementation does not need a
+separate compliance or volume implementation.
 
 ## 2D and 3D scope
 
@@ -128,14 +150,18 @@ following concrete distinctions:
   either plane stress (`planestress=true`) or plane strain
   (`planestress=false`); the 2D OpenLSTO-compatible boundary drivers require
   plane stress. 3D problems use the six-component isotropic elasticity tensor
-  and six-component von Mises quadratic form.
+  and the six-component quadratic form that yields the von Mises equivalent
+  stress from the stress vector.
 - **Nodal map and Heaviside quadrature:** `SignedDistanceDensityMap` and
   `LevelSetAreaFractionsFun` use bilinear shape functions and $4$ quadrature
   points in 2D, and trilinear shape functions and $8$ quadrature points in 3D,
   on a `RectilinearGrid`. The nodal design dimension is
-  $\prod_{d=1}^{\dim}(n_d+1)$, and all formulas for $\alpha_e$,
-  $A_{e,a}=\partial\alpha_e/\partial\phi_a$, the pullback, masks, and the
-  sharp-interface limit apply verbatim in both dimensions.
+  $\prod_{d=1}^{\dim}(n_d+1)$, where $n_d$ is the number of cells along
+  spatial direction $d$ and $\dim$ is the number of spatial dimensions (2 or
+  3), and all formulas for $\alpha_e$,
+  $A_{e,a}=\partial\alpha_e/\partial\phi_a$, the pullback (reverse-mode
+  derivative), masks, and the sharp-interface limit apply verbatim in both
+  dimensions.
 - **2D boundary drivers:** `compliance_minimization` and
   `stress_minimization` require a 2D unit-cell `RectilinearGrid` and plane
   stress. They use marching-squares contour extraction,
@@ -144,16 +170,19 @@ following concrete distinctions:
   supported; the stress driver additionally supports
   `stress_aggregation=:element_average` and `:gauss_point`.
 - **3D boundary driver:** `compliance_minimization_3d` requires a 3D unit-cell
-  `RectilinearGrid`, uses `OpenLSTO.LevelSet3D`, marching-cubes volume
-  fractions, the $3\times3\times3$ Gauss-point hexahedral
-  `LevelSetSensitivityAnalysis3D`, and `pin_support=:none|:soft|:hard`. It
-  supports both `sensitivity_mapping` values and returns a named tuple
-  containing the final `level_set`, `problem`, `solver`, `sensitivities`,
-  `boundary_conditions`, `compliances`, and `areas`.
+  `RectilinearGrid`, uses `OpenLSTO.LevelSet3D`, marching-cubes (the 3D analog
+  of marching squares) volume fractions, the $3\times3\times3$ Gauss-point
+  hexahedral `LevelSetSensitivityAnalysis3D`, and
+  `pin_support=:none|:soft|:hard` (how the 3D support is imposed: no extra
+  pin support, a soft penalty, or a hard fixed face). It supports both
+  `sensitivity_mapping` values and returns a named tuple containing the final
+  `level_set`, `problem`, `solver`, `sensitivities`, `boundary_conditions`,
+  `compliances`, and `areas`.
 - **Initialization:** `initial_signed_distance(nelx, nely, holes)` and the
-  problem/representation overloads are 2D; the 3D driver seeds its
-  `OpenLSTO.LevelSet3D` from `[x, y, z, r]` hole vectors. This scope is checked
-  in the 2D/3D level-set tests, reference examples, and
+  versions that accept a problem or a `SignedDistanceDensityMap` are 2D; the
+  3D driver seeds its `OpenLSTO.LevelSet3D` from `[x, y, z, r]` hole vectors
+  giving each spherical hole's center and radius. This scope is checked in the
+  2D/3D level-set tests, reference examples, and
   [design-representation tutorial](../tutorials/levelset_representations.html).
 
 ## Summary table
@@ -163,19 +192,20 @@ following concrete distinctions:
 |---|---|---|
 | Design description | implicit signed-distance field $\phi$; boundary $\Gamma=\{\phi=0\}$ | nodal parameter vector $\phi$; zero contour $\{\phi_h=0\}$ |
 | Area fractions | geometric marching-squares polygon area | quadrature average of $H_b(\phi_h)$ |
-| Sensitivity | `:gauss_least_squares`: weighted quadratic least squares of Gauss-point fields; `:local_perturbation`: exact element sensitivities mapped through local level-set perturbations | chain rule $A^\top \partial J/\partial\alpha$ with the discrete adjoint of the density function |
-| Stress aggregation | `:element_average` (OpenLSTO, $q=1$, threshold $0.1$) or `:gauss_point` (thesis/ParaLeSTO, Gauss-point p-norm, default $q=1$, threshold $0$) | `StressPNormFun` on the diffuse density map |
-| Update | pointwise regularized normal velocity with scalar volume-multiplier solve; Hamilton–Jacobi WENO step with extended velocity; FMM reinitialization | standard constrained optimizer (for example MMA) on nodal variables |
+| Sensitivity | `:gauss_least_squares`: weighted quadratic least squares of Gauss-point fields; `:local_perturbation`: exact element sensitivities mapped through local level-set perturbations | chain rule $A^\top \partial J/\partial\alpha$ with the density-function gradient from its discrete adjoint |
+| Stress aggregation | `:element_average` (OpenLSTO, density-weight exponent $q=1$, active-area threshold $0.1$) or `:gauss_point` (Jauregui/ParaLeSTO, Gauss-point p-norm, default $q=1$, threshold $0$) | `StressPNormFun` on the diffuse density map |
+| Update | pointwise regularized normal velocity with scalar volume-multiplier solve; Hamilton–Jacobi WENO step with extended velocity; fast-marching (FMM) reinitialization | standard constrained optimizer (for example MMA) on nodal variables |
 | Distance constraint | maintained by reinitialization | none; $\phi$ is a free nodal variable and $b$ sets the diffuse width |
 | Topology change | boundary motion; secondary-level-set hole nucleation for the OpenLSTO mapping only | smooth nodal updates through positive $H_b$ |
 | Volume constraint | single-volume specialization: multiplier $\lambda_f$ solved by Newton on predicted boundary area, with move limit and clamps; local perturbation maps its own volume sensitivity | differentiable `VolumeFun` constraint in the optimizer |
-| Result | `LevelSetResult` with final level set, boundary, solver, sensitivity, BCs, histories; `area_fractions(result)` for per-cell output | the representation itself plus the optimizer result; densities obtained by calling the map on `result.minimizer` |
+| Result | `LevelSetResult` with final level set, boundary, solver, sensitivity, boundary conditions, histories; `area_fractions(result)` for per-cell output | the representation itself plus the optimizer result; densities obtained by calling the map on the optimized design vector `result.minimizer` |
 :::
 
 ## Implementation map in TopOpt.jl
 
 - `src/LevelSet/area_fractions.jl`: `LevelSetAreaFractionsFun`,
-  `initial_signed_distance`, the quadrature Heaviside map, and its `rrule`.
+  `initial_signed_distance`, the quadrature Heaviside map, and its
+  reverse-mode rule (`rrule`).
 - `src/LevelSet/mapping.jl`: cell/node permutations, `to_ferrite_cells`,
   `to_level_set_cells`, and `_require_rect_grid`.
 - `src/LevelSet/representation.jl`: `SignedDistanceDensityMap`, its
@@ -199,11 +229,12 @@ following concrete distinctions:
   2D/3D driver tests for both sensitivity variants.
 - `test/ParaLeSTO/local_perturbation_driver.cpp` and
   `.github/workflows/paralesto.yml`: optional external comparison engine built
-  from the pinned Apache-2.0 ParaLeSTO `para_lsm` core (Eigen only). The
-  workflow runs the compiled engine as a separate process and compares its
-  local-perturbation coefficients with the production Julia mapping configured
-  with the same nodal-ratio volume-fraction map; the regular test suite also
-  checks the generated reference fixture in
+  from a fixed version of the open-source (Apache-2.0 licensed) ParaLeSTO
+  `para_lsm` core, using only the Eigen C++ linear algebra library. The GitHub
+  Actions workflow runs the compiled engine as a separate process and compares
+  its local-perturbation coefficients with the Julia implementation configured
+  with the same volume-fraction map based on nodal ratios; the regular test
+  suite also checks the stored reference data in
   `test/ParaLeSTO/reference_local_perturbation.txt`.
 - `src/OpenLSTO/`: the faithful self-contained OpenLSTO translation, including
   its own FEA, level-set mesh, WENO update, fast marching, hole nucleation,
@@ -228,7 +259,7 @@ following concrete distinctions:
 - @AdalsteinssonSethian1995, @Sethian1996, @AdalsteinssonSethian1999,
   @JiangPeng2000: fast marching, velocity extension, and WENO discretization.
 - @Yamada2010: level-set topology optimization with a fictitious interface
-  energy.
+  energy (a diffuse-interface regularization).
 - @Allaire2002: shape optimization by the homogenization method.
 - @BendsoeSigmund2003: density-based topology optimization and adjoint
   sensitivities for comparison.
@@ -246,7 +277,7 @@ following concrete distinctions:
 ::: {.callout-tip}
 
 ## Key points
-- `LevelSetResult` is the shared 2D driver\'s result container; `area_fractions(result)` recomputes the final per-cell geometric densities; `LevelSetBoundaryConditions` is metadata and reuses the OpenLSTO definition.
+- `LevelSetResult` is the shared 2D driver's result container; `area_fractions(result)` recomputes the final per-cell geometric densities; `LevelSetBoundaryConditions` is metadata and reuses the OpenLSTO definition.
 - `SignedDistanceDensityMap` is the callable signed-distance-to-density representation; density-based functions operate on its `PseudoDensities` output and need no level-set-specific code.
 - Both 2D and 3D scopes are covered, with distinct driver entry points and result fields documented in the implementation map.
 :::

@@ -30,9 +30,12 @@ parameterization.
 
 ### Stick-breaking logistic map
 
-Each element has $n_m-1$ design variables $y_{e,1},\dots,y_{e,n_m-1}$,
-unconstrained with respect to the simplex (only optional box bounds). For
-$j=1,\dots,n_m-1$, define
+Picture a unit-length stick cut into $n_m$ pieces: at each stage a fraction of
+the remaining stick is cut off for one phase, and the last phase receives what
+is left. Each element has $n_m-1$ design variables $y_{e,1},\dots,y_{e,n_m-1}$,
+unconstrained with respect to the simplex (only optional box bounds). The
+logistic function $\operatorname{logistic}(t)=1/(1+e^{-t})$ maps any real
+number to $(0,1)$. For $j=1,\dots,n_m-1$, define
 
 $$
 z_{e,j}
@@ -40,7 +43,8 @@ z_{e,j}
 = \operatorname{logistic}\!\bigl(y_{e,j}-\log(n_m-j)\bigr),
 $$
 
-and form the fractions recursively with a remaining stick $r_{e,j}$:
+and form the fractions recursively, where $r_{e,j}$ is the length of the stick
+remaining before stage $j$:
 
 $$
 r_{e,1}=1, \qquad m_{e,j}=z_{e,j}\,r_{e,j}, \qquad r_{e,j+1}=r_{e,j}(1-z_{e,j}), \qquad m_{e,n_m}=r_{e,n_m}.
@@ -57,8 +61,10 @@ $\log(n_m-j)$ makes $y=0$ correspond to equal fractions:
 
 The bias thus centers the optimizer's initial zero vector at an equal mix of
 all phases, which is a neutral starting point for a multi-material problem.
-TopOpt.jl uses a sequential stick-breaking logistic map with a log-bias; this
-is a package implementation choice and is not a multinomial softmax. The order
+TopOpt.jl uses a sequential stick-breaking logistic map with the logarithmic
+offset $\log(n_m-j)$ shown above; this is a package implementation choice and
+is not a multinomial softmax (a common alternative that exponentiates each
+variable and divides by their sum so the results sum to one). The order
 of the materials matters because the first material uses the first stick
 fraction and the last material takes the remainder.
 
@@ -86,12 +92,12 @@ $$
 \lambda_{z,j} = s_j(\Delta m_j - \lambda_{s,j+1}),
 $$
 
-and the cotangent with respect to $y_j$ is $\frac{d\ell}{dy_j} = z_j(1-z_j)\,\lambda_{z,j}$. This is exactly the chain rule for the stick recursion; the `rrule` for
+and the cotangent with respect to $y_j$ is $\frac{d\ell}{dy_j} = z_j(1-z_j)\,\lambda_{z,j}$, where $\ell$ is the scalar objective being differentiated. This is exactly the chain rule for the stick recursion; the `rrule` for
 `tounit` returns a $n_{\mathrm{ell}}\times(n_m-1)$ cotangent matching the
 input matrix. The implementation supports vectors and matrices (not general N-dimensional
 arrays); matrix forward/backward rules preserve row axes, while vector outputs
 use plain 1-based vectors, so the rule works inside a filter or a larger
-objective on those supported forms. The copybook formulation has no division by a sum and no
+objective on those supported forms. This formulation has no division by a sum and no
 subtraction of a maximum exponent (unlike a naive softmax), so it remains
 well defined for large negative or positive $y$ within box bounds. Still,
 extreme $y$ values saturate the logistic to exact 0 or 1 and can make the
@@ -108,15 +114,16 @@ Efield = interp1(x)
 ```
 
 with `Es` a vector of length $n_m$ (including the void modulus as the first
-entry) and `x` a `PseudoDensities`/`MultiMaterialVariablesFun` input whose
-fractions are produced by `tounit` (a plain fraction matrix is not accepted by
-`MaterialInterpolationFun`; wrap it or use `tounit(MultiMaterialVariablesFun(...))`).
+entry) and `x` a `PseudoDensities` fraction field produced by `tounit` (or a
+`MultiMaterialVariablesFun`, which `MaterialInterpolationFun` converts with
+`tounit`). A plain fraction matrix is not accepted; wrap it in `PseudoDensities`
+or pass `tounit(MultiMaterialVariablesFun(...))`.
 The `MaterialInterpolationFun` stores the material values and a penalty object;
 it applies the penalty elementwise to each fraction and sums: $E_e(m_e) = \sum_{j=1}^{n_m} P(m_{e,j})\,E_j$, where $P$ is the chosen penalty (in the tutorial, $P(m)=m^3$ for stiffness and
 $P(m)=m$ for mass). The void phase is represented by a small modulus such as
 $E_{\mathrm{void}}=10^{-5}$ rather than a separate zero-stiffness branch, so
 all phases use the same formula. The power penalty is the multi-material
-analogue of SIMP: intermediate mixtures have stiffness less than the
+analog of SIMP: intermediate mixtures have stiffness less than the
 volume-weighted average of the constituent moduli, so the optimizer prefers
 each element to select one material (or void) rather than a mixture. The
 interpolation order and floor are handled by the same penalty machinery as in
@@ -157,6 +164,9 @@ constr = y -> begin
 end
 ```
 
+Here `comp` evaluates the compliance for a stiffness field, `filter` is the
+density filter, `nmats` is $n_m$, `ncells` is $n_{\mathrm{ell}}$, and `.x`
+accesses the underlying vector of element values in a `PseudoDensities` field.
 The filter is applied to the matrix of fractions (`filter(x)`); because each
 row of the filter matrix sums to one and the fraction rows sum to one, the
 filtered fractions also sum to one. The stiffness interpolation uses the
@@ -170,14 +180,15 @@ design the analysis sees.
 Different materials have different densities, so the budget constraint is on
 mass rather than on volume. For elements of volume $v_e$, the total mass is $M(m) = \sum_e v_e\sum_j \varrho_j m_{e,j}$, and a normalized average mass density is $\overline{\varrho}(m) = \frac{\sum_e v_e\sum_j \varrho_j m_{e,j}} {\sum_e v_e}$. The normalized constraint $\overline{\varrho}\le\bar M$ is independent of the
 mesh size for a uniformly scaled mesh, whereas the unnormalized total mass
-grows with the domain. With unit element volumes the normalized mass is the
+grows with the domain; here $\bar M$ is the allowed average mass density. With
+unit element volumes the normalized mass is the
 mean of the per-element physical densities, as in the tutorial's
 `sum(_rho.x)/ncells - 0.4`. If elements have variable volumes or a domain
 mask, weight by $v_e$ and normalize over the active domain; `VolumeFun`
 applies the same active-domain convention for a single-material volume
 constraint.
 
-The penalty exponent affects the stiffness/thickness trade-off but the mass
+The penalty exponent affects the stiffness/mass trade-off but the mass
 constraint should represent physical mass. With a linear mass interpolation,
 a design with a small fraction of stiff material in an element has the
 corresponding partial mass; the stiffness penalty discourages such mixtures
@@ -189,22 +200,23 @@ constraint value and the actual phase fractions at the end.
 
 Filtering each material fraction with the same linear density filter
 preserves the partition of unity (each element's fractions sum to one): if
-$P$ is a row-stochastic filter matrix (each row is nonnegative and sums to one)
-and $m_e$ has $\sum_j m_{e,j}=1$, then $\sum_j (Pm)_{i,j} = \sum_e P_{i,e}\sum_j m_{e,j} = \sum_e P_{i,e} = 1 \qquad\text{for each row }i$. The filtered field is therefore a valid fraction field, and the stiffness and
+$P$ is a row-stochastic filter matrix (each row is nonnegative and sums to one;
+here $P$ denotes the filter matrix, not the penalty function above) and $m_e$ has $\sum_j m_{e,j}=1$, then $\sum_j (Pm)_{i,j} = \sum_e P_{i,e}\sum_j m_{e,j} = \sum_e P_{i,e} = 1 \qquad\text{for each row }i$. The filtered field is therefore a valid fraction field, and the stiffness and
 mass interpolations can be applied directly. The tutorial filters the fraction
 matrix and then interpolates, which is the correct order: interpolating first
 and filtering the stiffness would filter a nonlinear function of the phases
 and could lose the partition-of-unity/physical-phase interpretation.
 
-A componentwise projection applied to fractions does **not** generally
-preserve $\sum_j m_{e,j}=1$. A sigmoid or Heaviside applied to each fraction
-changes the sum, and normalizing afterward changes the spatial smoothing and
-the derivative in a non-obvious way. If a projected multi-material design is
-wanted, options include:
+A projection applied separately to each fraction (componentwise) does **not**
+generally preserve $\sum_j m_{e,j}=1$. A sigmoid or Heaviside applied to each
+fraction changes the sum, and normalizing afterward changes the spatial
+smoothing and the derivative in a non-obvious way. If a projected multi-material
+design is wanted, options include:
 
 - a simplex-preserving projection or renormalization with its derivative
   included in the sensitivity;
-- a different parameterization with a single softmax/argmax-type map;
+- a different parameterization with a single softmax/argmax-type map
+  (exponentiate-and-normalize, or pick the largest entry);
 - a multi-phase level-set representation where interfaces are geometric and
   each phase's region is explicit (see below);
 - no post-projection, relying on the penalty to concentrate fractions and
@@ -233,8 +245,8 @@ properties.
 Both approaches describe the same physical question—how to distribute
 multiple materials and void—but with different numerical trade-offs:
 
-- **Density fraction / stick-breaking:** one design variable per phase minus
-  one per element; no explicit interface; differentiable through the penalty
+- **Density fraction / stick-breaking:** $n_m-1$ design variables per element
+  (one fewer than the number of phases); no explicit interface; differentiable through the penalty
   and filter; crisp phases require a strong penalty and possibly projection;
   mass constraint is a linear function of fractions.
 - **Multi-phase level set:** explicit geometry and interface; crisp phases
@@ -247,7 +259,8 @@ multiple materials and void—but with different numerical trade-offs:
 
 ## Reliability and material uncertainty
 
-The [RBTO tutorial](../tutorials/rbto.html) uses the same stick-breaking and
+The [reliability-based topology optimization (RBTO) tutorial](../tutorials/rbto.html)
+uses the same stick-breaking and
 `MaterialInterpolationFun` machinery with two materials (void with a
 deterministic small modulus and solid with a log-normally distributed
 Young's modulus, a positive distribution whose logarithm is normal). Note that the current RBTO tutorial writes its mass
@@ -263,9 +276,11 @@ property vector in `MaterialInterpolationFun` is a function of the random
 variables. The mass constraint uses the deterministic physical densities; the
 reliability constraint concerns compliance under the random solid modulus.
 See [Stochastic and Reliability-Based Design](13-stochastic.qmd) for the
-first-order reliability method (FORM, a linearized limit-state approximation),
-the reliability index, RBTO, and the Monte Carlo verification (a
-random-sampling estimate of the failure probability).
+first-order reliability method (FORM, which approximates the safe-versus-failed
+boundary linearly), the reliability index (a scalar safety measure,
+approximately the number of standard deviations to failure), RBTO, and the
+Monte Carlo verification (a random-sampling estimate of the failure
+probability).
 
 ## Verification checklist for multi-material results
 
@@ -293,8 +308,8 @@ random-sampling estimate of the failure probability).
    remain controlled by the filter/penalty, not develop mesh-scale artifacts.
 7. **Reliability/tutorial case.** If a random material property is used,
    verify the reliability index with a Monte Carlo estimate and check that
-   the deterministic nominal design is not silently substituted for the
-   stochastic one.
+   the deterministic (nominal, uncertainty-free) design is not silently
+   substituted for the reliability-based design.
 
 ## In TopOpt.jl
 
@@ -308,8 +323,9 @@ random-sampling estimate of the failure probability).
 - `element_densities(x, densities)` computes the weighted-sum physical density
   from a fraction field and a density vector.
 - `DensityFilterFun` accepts matrix-valued `PseudoDensities` and filters each
-  phase fraction with the same operator; `LinearPenaltyFun` is used when a
-  linear (e.g. mass) interpolation is required.
+  phase fraction with the same operator; `LinearPenaltyFun` (equivalently,
+  `PowerPenaltyFun(1.0)`) is used when a linear (e.g. mass) interpolation is
+  required.
 - `VolumeFun` is for single-material volume fractions; multi-material mass is
   computed by interpolating the fractions with physical densities and
   summing/normalizing element masses.
@@ -354,6 +370,7 @@ stick-breaking representation with a random solid modulus.
 | $n_m$ | number of material phases including void |
 | $m_{e,j}$ | fraction of material $j$ in element $e$ |
 | $\varrho_j$, $\varrho_e$, $\bar\varrho$ | phase density, element physical density, and averaged density |
+| $\bar M$ | allowed average mass density (mass budget) |
 | $y_{e,j}$, $z_{e,j}$, $r_{e,j}$ | stick-breaking design variable, logistic factor, and remaining stick |
 | $E_j$, $E_e(m_e)$ | phase modulus and element interpolated modulus |
 | $P(m)$ | material interpolation penalty |

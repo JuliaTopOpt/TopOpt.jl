@@ -3,18 +3,20 @@ title: "Heat Conduction"
 ---
 
 Topology optimization also applies to heat flow. The same density-based
-machinery designs a conductor that carries heat from a source to a sink, and
-the result is often a branching structure that looks like a tree or a heat
-sink. The finite-element structure is the same as in linear elasticity with a
-scalar temperature field instead of a vector displacement and conductivity
-instead of elastic stiffness. The mathematical analogy is useful because it
-lets the same filters, penalties, optimizers, and adjoint code work for both
-physics models.
+machinery designs a conductor that carries heat from a source to a sink (a
+region held at a fixed temperature that absorbs heat), and the result is often
+a branching, tree-like conducting structure. The finite-element structure is
+the same as in linear elasticity with a scalar temperature field instead of a
+vector displacement and conductivity instead of elastic stiffness. The
+mathematical analogy is useful because it lets the same filters, penalties,
+optimizers, and adjoint code work for both physics models.
 
 ## The governing equation
 
-Steady heat conduction in a material with conductivity $k(x)$ and volumetric
-heat source $q(x)$ satisfies
+Steady heat conduction (temperature no longer changing in time) in a material
+with conductivity $k(x)$ (how readily the material conducts heat), volumetric
+heat source $q(x)$ (heat generated per unit volume), and temperature field
+$T(x)$ satisfies
 
 $$
 -\nabla\cdot\bigl(k(x)\nabla T(x)\bigr)=q(x)
@@ -52,15 +54,15 @@ K_e^{\mathrm{thermal}}(\rho_e) = \int_{\Omega_e} k(\rho_e)\, (\nabla N_e)^{\math
 $$
 
 with one scalar degree of freedom per node. This is the finite-element
-analogue of the elasticity element matrix with the strain-displacement matrix
+analog of the elasticity element matrix with the strain-displacement matrix
 replaced by the temperature-gradient matrix.
 
 TopOpt.jl implements heat conduction with the same `GenericFEASolver` as
-elasticity, using the `HeatTransfer` physics tag. Heat problems are
-`HeatTransferTopOptProblem` subtypes; the canonical concrete type is
+elasticity, using the `HeatTransfer` physics tag. Heat problems use the
+`HeatTransferTopOptProblem` family; the canonical problem type is
 `HeatConductionProblem`, with `HeatTree` and `SideHeatFluxRectangle` as
 convenience constructors returning `HeatConductionProblem` (these benchmark
-geometries are defined in the heat-sink section below). `FEASolver(DirectSolver, problem)` infers the
+geometries are defined in the heat-tree section below). `FEASolver(DirectSolver, problem)` infers the
 `HeatTransfer` physics from the problem type and uses the same assembly and
 linear-solver backends as the structural solver.
 
@@ -101,31 +103,35 @@ The same arguments about the penalty apply:
 
 Thermal topology optimization with SIMP-type conductivity is treated in
 @BendsoeSigmund2003 and @Iga2009. The heat conduction problem is often easier
-to optimize than elasticity because the scalar state and the absence of
-rotational modes simplify the physics, but it has its own issues with
+to optimize than elasticity because the state is a single scalar (temperature)
+with no rotational or shear deformation modes, so the physics is simpler, but
+it has its own issues with
 boundary-condition interpretation and design-dependent convection (heat
 transfer through a boundary by fluid flow, modeled by a convective boundary
 condition and derived in the design-dependent heat transfer section below).
 
 ## Thermal compliance
 
-The natural objective is the **thermal compliance**, the thermal analogue of
+The natural objective is the **thermal compliance**, the thermal analog of
 structural compliance. Let $T$ be the temperature field and $Q$ the heat-load
 vector on the free degrees of freedom. Define $J_T(\rho,T) = Q^{\mathsf T}T$. This is the work done by the heat source and boundary fluxes. It is positive
 for a positive-definite conductance matrix and positive heat injection; it
 decreases when material is added in a region that carries heat from the source
 to the sink, and it increases when that path is removed.
 
-When all Dirichlet temperatures are zero, the discrete equation is
-$K_{ff}T_f=Q_f$, and $J_T = Q_f^{\mathsf T}T_f = T_f^{\mathsf T}K_{ff}T_f$. The equality holds because $Q_f=K_{ff}T_f$ and $K$ is symmetric. The element
-strain-energy analogue is $T_e^{\mathsf T}K_e^0T_e$, the sum of squared
-temperature gradients weighted by conductivity.
+When all Dirichlet temperatures are zero, the discrete equation on the free
+(unprescribed) degrees of freedom is $K_{ff}T_f=Q_f$, and $J_T = Q_f^{\mathsf T}T_f = T_f^{\mathsf T}K_{ff}T_f$, where the subscript $f$ denotes the free
+block of the conductance matrix and vectors. The equality holds because
+$Q_f=K_{ff}T_f$ and $K$ is symmetric. The element strain-energy analog is
+$T_e^{\mathsf T}K_e^0T_e$, where $K_e^0$ is the solid (full-density) element
+conductance matrix and $T_e$ is the element temperature vector; it is the sum
+of squared temperature gradients weighted by conductivity.
 
 When some Dirichlet temperatures are nonzero, $Q^{\mathsf T}T$ is **not equal**
 to $T^{\mathsf T}KT$. The latter includes the energy associated with the
-prescribed-temperature lift (the flux that the Dirichlet boundary would have
-to supply), while the thermal compliance is the work of the external heat
-sources and fluxes. Using $T^{\mathsf T}KT$ in this case gives the wrong
+prescribed-temperature contribution (the Dirichlet lift: the flux that the
+Dirichlet boundary would have to supply), while the thermal compliance is the
+work of the external heat sources and fluxes. Using $T^{\mathsf T}KT$ in this case gives the wrong
 objective and the wrong gradient. TopOpt.jl's `ThermalComplianceFun` evaluates
 $J=Q^{\mathsf T}T$ with the heat-flux/source vector $Q$ (`fixedload`), not the
 quadratic energy form. For the supported formulation, heat fluxes and point sources are expected on
@@ -145,24 +151,31 @@ $$
 \qquad g(\rho)=x_{\min}+(1-x_{\min})P(\rho),
 $$
 
-when the Dirichlet temperatures are homogeneous, where $K_e^0$ is the solid
-conductance matrix (already containing $k_0$), $k(\rho)=k_0g(\rho)$, and
-$T_e$ is the element temperature vector. This is the direct thermal analogue
+when the Dirichlet temperatures are homogeneous (all zero), where $K_e^0$ is
+the solid conductance matrix (already containing $k_0$) and
+$k(\rho)=k_0g(\rho)$. This is the direct thermal analog
 of the compliance sensitivity $-g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$; do not
 double-count $k_0$. The sign is negative: adding
 conductivity in a high-gradient thermal element reduces thermal compliance.
 
 For nonzero prescribed temperatures, the correct gradient is not obtained by
-substituting $T$ for the adjoint. TopOpt.jl solves the condensed adjoint
-system $K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}}$, with the boundary-condition-applied/condensed matrix and the prescribed-temperature
-right-hand-side entries zeroed, and evaluates $\frac{\partial J_T}{\partial\rho_e} = g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$. The sign and the extra solve come from the Dirichlet lift: the adjoint of
-$Q^{\mathsf T}T$ with respect to the free temperatures is not the temperature
-itself when nonzero temperatures are prescribed. `ThermalComplianceFun`
-performs the extra solve lazily on the first nonzero pullback and uses the
-homogeneous shortcut (no extra solve) only when all prescribed temperatures are
-zero. The `TemperatureFun` reverse rule similarly solves an adjoint system for
-the incoming temperature cotangent and returns $\frac{dT}{d\rho_e} = -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$ with $K\lambda=\bar T$. The full element conductivity matrix is used so the
-Dirichlet lift contributes correctly.
+substituting $T$ for the adjoint temperature vector $\lambda$. TopOpt.jl solves
+the condensed adjoint system $K_{\mathrm{cond}}\lambda = -Q_{\mathrm{cond}}$,
+where $K_{\mathrm{cond}}$ is the conductance matrix with the
+prescribed-temperature degrees of freedom held at zero (the condensed system)
+and $Q_{\mathrm{cond}}$ is the heat load with its prescribed-temperature
+entries set to zero, and evaluates $\frac{\partial J_T}{\partial\rho_e} = g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$, where $\lambda_e$ is the element
+adjoint vector. The sign and the extra solve come from the Dirichlet lift: the
+derivative of $Q^{\mathsf T}T$ with respect to the free temperatures is not the
+temperature itself when nonzero temperatures are prescribed.
+`ThermalComplianceFun` performs the extra solve lazily (only when the gradient
+is first requested) on the first nonzero pullback and uses the homogeneous
+shortcut (no extra solve) only when all prescribed temperatures are zero. The
+`TemperatureFun` reverse rule similarly solves an adjoint system for the
+incoming temperature cotangent (the derivative propagated back from the
+objective) and returns $\frac{dT}{d\rho_e} = -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$ with $K\lambda=\bar T$, where $\bar T$ is that incoming
+cotangent. The full element conductivity matrix is used so the Dirichlet lift
+contributes correctly.
 
 A practical check is to differentiate `ThermalComplianceFun` with a
 finite difference on a small problem with nonzero temperatures at both
@@ -186,7 +199,7 @@ from the bottom sink toward the top heat input: branches merge as they carry
 more heat toward the sink, and every point of the domain is connected to the
 sink by a conducting path. The tutorial starts with a moderate density and
 runs a continuation/optimization loop with `DensityFilterFun`; the result is a
-near-binary tree. The same benchmark is discussed as a thermal analogue of
+near-binary tree. The same benchmark is discussed as a thermal analog of
 the compliance cantilever in @BendsoeSigmund2003.
 
 The `HeatTree` problem constructor accepts the mesh size, element sizes, and
@@ -227,10 +240,10 @@ The heat-sink tutorial visualizes the filtered design and inspects the
 temperature field directly from `solver.u` (thermal solves store the
 temperature vector in the same solution field `u` used for displacements in
 structural solves); the
-[IO tutorial](../tutorials/io_workflows.html) demonstrates `TemperatureFun`
+[input/output (IO) tutorial](../tutorials/io_workflows.html) demonstrates `TemperatureFun`
 and `save_mesh` with a temperature field; `cell_temperature` is an available
-helper but is not used by these tutorials (both helpers are defined in the
-API section below). The final design should be
+helper but is not used by these tutorials (both `TemperatureFun` and
+`cell_temperature` are described in the implementation section below). The final design should be
 checked for conduction paths from every heat source to the sink, for correct
 boundary temperatures, and for a thermal compliance that is lower than the
 uniform-material baseline at the same volume fraction.
@@ -269,7 +282,7 @@ thermal functions cover conduction with fixed boundary conditions; a custom
 design-dependent convection model would require a boundary assembly and its
 own adjoint contribution.
 
-Convection is also the thermal analogue of a design-dependent boundary load
+Convection is also the thermal analog of a design-dependent boundary load
 in elasticity: if the boundary conductance or flux changes when material is
 removed, the derivative of the boundary term must be included in the
 sensitivity. A fixed heat flux and a fixed convection coefficient on a fixed
@@ -294,7 +307,10 @@ framework; the thesis provides the casting-specific formulations.
 
 ## Implementation and verification
 
-The TopOpt.jl heat-conduction API mirrors the structural API:
+The TopOpt.jl heat-conduction API mirrors the structural API. The example
+below builds a $60\times20$ mesh with unit element sizes and unit conductivity,
+holds the left boundary at $T=100$ and the right at $T=0$, and applies a heat
+flux on the top edge:
 
 ```julia
 problem = HeatConductionProblem(
@@ -402,8 +418,8 @@ Useful checks for a thermal result include:
 - The heat-tree and heat-sink tutorials show distributed and boundary heat
   inputs with different Dirichlet conditions.
 - Design-dependent convection and casting thermal constraints require
-  additional boundary/shape sensitivity terms beyond the fixed-BC conduction
-  model.
+  additional boundary/shape sensitivity terms beyond the fixed boundary
+  condition conduction model.
 - Verify boundary temperatures, heat balance, conduction-path connectivity,
   grayness, and mesh/filter independence.
 :::

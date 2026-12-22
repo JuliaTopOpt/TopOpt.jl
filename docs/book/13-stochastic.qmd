@@ -6,11 +6,22 @@ A structure designed for one load is rarely the structure it will face in
 service. Loads vary in magnitude, direction, and location; material properties
 vary from batch to batch and point to point; boundary conditions and geometry
 deviate from the nominal model. This chapter explains how to design against
-such uncertainty. It covers the taxonomy of optimization under uncertainty,
-finite-scenario compliance optimization, exact SVD and randomized trace/
-diagonal estimators, risk-averse objectives, maximum-compliance constraints,
-first-order and second-order reliability methods, reliability-based topology
-optimization (RBTO), and system/multiscale reliability perspectives.
+such uncertainty.
+
+It first separates the main formulations: set-based robust optimization
+(designing for a whole set of possible data), probability-based stochastic and
+risk-averse optimization (optimizing the mean or another risk measure of a
+random response), and reliability-based design optimization, which constrains
+the probability of failure; reliability-based topology optimization (RBTO)
+applies that constraint to a material layout. For a finite list of load cases
+(scenarios), the chapter then shows how compliance, the work of the applied
+loads (lower means stiffer), can be evaluated exactly with a singular value
+decomposition (SVD) or approximately with randomized trace and diagonal
+estimators, which estimate matrix statistics from a few linear solves. It also
+covers risk-averse objectives, maximum-compliance constraints, first-order and
+second-order reliability methods (FORM and SORM, which approximate the failure
+probability), and extensions to system reliability and structures under random
+dynamic excitations.
 
 The finite-scenario algorithms in this chapter follow the thesis of
 @Tarek2021thesis and the papers @TarekRay2021 and @TarekRay2022. The
@@ -36,7 +47,9 @@ not a probability distribution [@BenTalNemirovski2001;
 - a convex polytope or a discrete set combined with a continuous bound.
 
 Robust optimization requires the design to be feasible for every data point in
-the set. The worst-case objective can be written with an epigraph variable:
+the set. Let $x$ be the design, $u\in\mathcal U$ the uncertain data, and $t$ an
+auxiliary scalar that bounds the worst-case value. Writing the worst-case
+problem with this epigraph variable gives
 
 $$
 \min_{x,t}\; t
@@ -44,31 +57,49 @@ $$
 f_i(x;u)-t\le0\ \ \forall u\in\mathcal U,\quad i=1,\dots,m,
 $$
 
-where the remaining constraints are also required for all $u\in\mathcal U$.
-For minimax compliance, $t$ bounds $\max_i c_i(x)$. The robust constraint is a
-semi-infinite set of constraints (infinitely many constraints indexed by a
-continuous uncertainty set) or a finite set; for a finite scenario set it is
-simply one constraint per scenario.
+where $f_i$ are the constraint (or objective) expressions and the remaining
+constraints are also required for all $u\in\mathcal U$. For minimax
+compliance, $t$ bounds $\max_i c_i(x)$, the largest of the scenario compliances
+defined below. The robust constraint is a semi-infinite set of constraints
+(infinitely many constraints indexed by a continuous uncertainty set) or a
+finite set; for a finite scenario set it is simply one constraint per
+scenario.
 
 ### Stochastic and risk-averse optimization
 
 Stochastic optimization (SO) and risk-averse optimization (RAO) assume a
 probability distribution for the uncertain data [@ShapiroDentchevaRuszczynski2009;
-@ChoiGrandhiCanfield2007]. A probabilistic or **chance constraint** is $\mathbb P\bigl(g(x;f)\le0\bigr)\ge\eta$, or, equivalently, $\mathbb P\bigl(g(x;f)>0\bigr)\le1-\eta$, where
-$\eta\in(0,1)$ is the reliability/probability level. The objective may be
-deterministic, or it may be a statistic of a random response: mean, variance,
-standard deviation, a quantile, or a weighted combination. The **value at
-risk** (VaR) and **conditional value at risk** (CVaR) are risk measures that
+@ChoiGrandhiCanfield2007]. A probabilistic or **chance constraint** is
+$\mathbb P\bigl(g(x;f)\le0\bigr)\ge\eta$, or, equivalently,
+$\mathbb P\bigl(g(x;f)>0\bigr)\le1-\eta$, where $g$ is a constraint or
+performance function, $f$ is the uncertain data, $\mathbb P$ denotes
+probability, and $\eta\in(0,1)$ is the reliability/probability level. The
+objective may be deterministic, or it may be a statistic of a random response:
+mean, variance (the expected squared deviation from the mean), standard
+deviation (the square root of the variance), a quantile (a value below which a
+given fraction of outcomes fall), or a weighted combination.
+
+The **value at risk** (VaR) and **conditional value at risk** (CVaR) are risk
+measures (functions that summarize the tail of a loss distribution) that
 generalize the chance constraint:
 $\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$ and
 $\operatorname{CVaR}_\eta(z)=\inf_\beta\left\{\beta+\frac{1}{1-\eta}\,
-\mathbb E\bigl[(z-\beta)_+\bigr]\right\}$. CVaR is a coherent risk measure (a risk measure satisfying
-monotonicity, translation invariance, positive homogeneity, and subadditivity)
-with $\operatorname{CVaR}_\eta\ge\operatorname{VaR}_\eta$. The weighted mean-plus-standard-deviation objective
-$\mu+\kappa\sigma$ is a common RAO objective in topology optimization, but it
-is not the same as CVaR; it is convex, positively homogeneous, and translation
-equivariant, but for $\kappa>1$ it can fail monotonicity and is not generally
-coherent.
+\mathbb E\bigl[(z-\beta)_+\bigr]\right\}$, where $z$ is a random response or
+loss, $\beta$ is a threshold, $\mathbb E$ denotes expectation, and
+$(z-\beta)_+=\max(z-\beta,0)$. CVaR is a coherent risk measure—one satisfying
+monotonicity (larger losses are never assigned smaller risk), translation
+invariance (adding a constant to the loss adds that constant to the risk),
+positive homogeneity (scaling the loss by a positive factor scales the risk by
+the same factor), and subadditivity (the risk of a sum of losses is no larger
+than the sum of their separate risks)—with
+$\operatorname{CVaR}_\eta\ge\operatorname{VaR}_\eta$. The weighted
+mean-plus-standard-deviation objective
+$\mu+\kappa\sigma$ is a common RAO objective in topology optimization, where
+$\mu$ and $\sigma$ are the mean and standard deviation of the response and
+$\kappa\ge0$ weights the variability, but it is not the same as CVaR; it is
+convex, positively homogeneous, and translation equivariant (adding a constant
+to the response adds that constant to the objective), but for $\kappa>1$ it can
+fail monotonicity and is not generally coherent.
 
 The thesis @Tarek2021thesis notes that topology-optimization papers often call the
 mean-plus-variance or mean-plus-standard-deviation formulation "robust
@@ -81,25 +112,37 @@ referring to published "robust TO" papers.
 
 ### Reliability-based design optimization (RBDO/RBTO)
 
-RBDO/RBTO is the branch of probabilistic design concerned with a reliability
-constraint such as $P_f = \mathbb P\bigl(G(x,z)<0\bigr)\le P_f^{\mathrm{target}}, \qquad \beta_{\mathrm{rel}}\ge\beta_t$, where $G$ is the **limit state** (negative means failure), $z$ is a vector of
-random variables, $\beta_{\mathrm{rel}}$ is the reliability index (the signed
-distance from the origin to the limit-state surface in standard normal space;
-for a linear limit state it is the mean-to-standard-deviation ratio),
-$\Phi$ is the standard normal cumulative distribution function, $\beta_t$ is
-the target reliability index, and $P_f^{\mathrm{target}}=\Phi(-\beta_t)$ for a
-standard normal response under the first-order approximation (developed in
-[Reliability analysis and FORM](#reliability-analysis-and-form) below). RBDO is classically associated with sizing and
-shape optimization; RBTO applies the same reliability constraint to a
-topology design. @MauteFrangopol2003 applied reliability-based design to
-microelectromechanical systems (MEMS) by topology optimization; @TuChoiPark1999
-developed the performance-measure approach (PMA; see
-[Reliability analysis and FORM](#reliability-analysis-and-form) below) used in
-reliability analysis.
+RBDO (reliability-based design optimization) and RBTO (reliability-based
+topology optimization) are the branches of probabilistic design concerned with
+a reliability constraint such as
+
+$$
+P_f = \mathbb P\bigl(G(x,z)<0\bigr)\le P_f^{\mathrm{target}},
+\qquad
+\beta_{\mathrm{rel}}\ge\beta_t,
+$$
+
+where $G$ is the **limit state** (negative means failure), $z$ is a vector of
+random variables, $P_f$ is the failure probability, $\beta_{\mathrm{rel}}$ is
+the reliability index (the signed distance from the origin to the limit-state
+surface after transforming the random variables to independent standard normal
+variables, as in the next section; for a linear limit state it is the
+mean-to-standard-deviation ratio), $\Phi$ is the standard normal cumulative
+distribution function (the cumulative probability of a mean-zero,
+unit-variance normal variable), $\beta_t$ is the target reliability index, and
+$P_f^{\mathrm{target}}=\Phi(-\beta_t)$ for a standard normal response under the
+first-order approximation (developed in
+[Reliability analysis and FORM](#reliability-analysis-and-form) below). RBDO is
+classically associated with sizing and shape optimization; RBTO applies the
+same reliability constraint to a topology design. @MauteFrangopol2003 applied
+reliability-based design to microelectromechanical systems (MEMS) by topology
+optimization; @TuChoiPark1999 developed the performance-measure approach (PMA;
+see [Reliability analysis and FORM](#reliability-analysis-and-form) below)
+used in reliability analysis.
 
 ### Aleatory versus epistemic uncertainty
 
-@DerKiureghian2009 distinguish **aleatory** uncertainty (inherent randomness,
+@DerKiureghian2009 distinguishes **aleatory** uncertainty (inherent randomness,
 such as load or material variability that cannot be reduced by more data) from
 **epistemic** uncertainty (lack of knowledge or modeling uncertainty that could
 be reduced by measurement or better models). In a topology-optimization
@@ -107,8 +150,8 @@ workflow, load variability and material randomness are usually treated as
 aleatory; a missing load case, an uncertain boundary condition, or a modeling
 idealization may be epistemic. A reliability analysis with a probability
 distribution for an epistemic variable should be interpreted carefully: the
-result depends on a subjective distribution and may not be a true frequency
-probability.
+result depends on a subjective distribution and may not be a probability in the
+long-run frequency sense.
 
 ## Mean compliance over finite load scenarios
 
@@ -126,12 +169,14 @@ c_i(\rho)=f_i^{\mathsf T}u_i(\rho),
 K(\rho)u_i=f_i .
 $$
 
-With equal scenario weights, $\pi_i=1/L$. TopOpt.jl's `MultiLoad` problem
-stores the load matrix $F=[f_1,\dots,f_L]$ and `MeanComplianceFun` returns the
-arithmetic average over its columns (assuming equal weights; for weighted scenarios replace $f_i$ by
+Here $u_i$ is the displacement under the scenario load $f_i$ and $c_i$ is the
+compliance for that scenario. With equal scenario weights, $\pi_i=1/L$.
+TopOpt.jl's `MultiLoad` problem stores the load matrix $F=[f_1,\dots,f_L]$ and
+`MeanComplianceFun` returns the arithmetic average over its columns (assuming
+equal weights; for weighted scenarios replace $f_i$ by
 $\sqrt{L\pi_i}\,f_i$ so the arithmetic mean of the resulting compliances is
-$\sum_i\pi_i c_i$; per-scenario `BlockComplianceFun` values are then scaled
-by $L\pi_i$, not physical compliances, so use explicit weights where
+$\sum_i\pi_i c_i$; the per-scenario values returned by `BlockComplianceFun`
+are then $L\pi_i c_i$, not physical compliances, so use explicit weights where
 available). Minimizing $\bar c$ gives a design that is good on
 average over the scenarios. Each scenario has its own load vector and
 displacement, but the stiffness matrix $K(\rho)$ is common to all scenarios.
@@ -150,7 +195,10 @@ expensive when $L$ is large.
 ### Exact SVD-based method
 
 Let the columns of $F$ be the scenarios (equal weights for now). The sum of
-compliances is $\sum_{i=1}^L f_i^{\mathsf T}K^{-1}f_i = \operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)$. Take the thin singular value decomposition
+compliances is $\sum_{i=1}^L f_i^{\mathsf T}K^{-1}f_i =
+\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)$, where $\operatorname{tr}$
+is the trace (the sum of the diagonal entries). Take the thin singular value
+decomposition
 
 $$
 F=U S V^{\mathsf T},
@@ -158,9 +206,14 @@ F=U S V^{\mathsf T},
 U^{\mathsf T}U=I,\quad V^{\mathsf T}V=I,\quad S=\operatorname{diag}(s_1,s_2,\dots),
 $$
 
-and retain the $r$ singular values above a relative tolerance. Define the
-reduced load basis $US$ (an $n_{\mathrm{dof}}\times r$ matrix), solve $Q=K^{-1}U S$, and recover the per-scenario compliances from the reduced solutions and the
-right singular vectors $V$. Since $K^{-1}F = K^{-1}USV^{\mathsf T} = QV^{\mathsf T}$, the full compliance matrix is
+and retain the $r$ singular values above a relative tolerance. The number $r$
+of retained singular values is the numerical rank of the load matrix (the
+number of independent load directions it contains). Define the reduced load
+basis $US$ (an $n_{\mathrm{dof}}\times r$ matrix, where $n_{\mathrm{dof}}$ is
+the number of free degrees of freedom), solve $Q=K^{-1}U S$, and recover the
+per-scenario compliances from the reduced solutions and the right singular
+vectors $V$. Since $K^{-1}F = K^{-1}USV^{\mathsf T} = QV^{\mathsf T}$, the full
+compliance matrix is
 
 $$
 F^{\mathsf T}K^{-1}F = (USV^{\mathsf T})^{\mathsf T}(QV^{\mathsf T}) = V S U^{\mathsf T}Q V^{\mathsf T},
@@ -194,17 +247,19 @@ method=:exact_svd, rtol=...)`; the default tolerance is
 $\max(L,n_{\mathrm{loaded}})\epsilon$ for sparse $F$ (where $n_{\mathrm{loaded}}$
 is the number of rows with nonzero load entries) and
 $\max(L,n_{\mathrm{dof}})\epsilon$ for dense $F$, relative to the largest
-singular value.
+singular value; $\epsilon$ is machine epsilon, the gap between 1 and the next
+representable floating-point number.
 
 ### Sensitivity for a scalar function of the compliances
 
 For a risk-averse objective $J=\phi(c_1,\dots,c_L)$ (for example the mean, the
 standard deviation, or mean plus a multiple of the standard deviation), let
 the weights be $w_i = \frac{\partial\phi}{\partial c_i}$. Then the derivative with respect to the design is the weighted sum of the
-per-scenario compliance derivatives: $\frac{dJ}{d\rho_e} = \sum_{i=1}^L w_i\,\frac{\partial c_i}{\partial\rho_e}$. For fixed design-independent loads, the per-scenario derivative is
-$-g'(\rho_e)u_{i,e}^{\mathsf T}K_e^0u_{i,e}$. In the SVD representation,
+per-scenario compliance derivatives: $\frac{dJ}{d\rho_e} = \sum_{i=1}^L w_i\,\frac{\partial c_i}{\partial\rho_e}$. For fixed loads that do not depend on the design, the per-scenario derivative is
+$-g'(\rho_e)u_{i,e}^{\mathsf T}K_e^0u_{i,e}$. Here $e$ indexes an element density, $g(\rho_e)$ is the SIMP stiffness-interpolation factor from [From Density to Stiffness](02-material.qmd), $g'(\rho_e)$ is its derivative, $K_e^0$ is the fully solid element stiffness matrix, and $u_{i,e}$ is the element displacement vector for scenario $i$. In the SVD representation,
 define $X=V^{\mathsf T}\operatorname{diag}(w)V$, where $V$ contains the retained
-right singular vectors, and, for each element $e$, $\mathbf Y_e = Q^{\mathsf T}K_e^0Q$. Then the weighted sensitivity is
+right singular vectors and $\operatorname{diag}(w)$ is the diagonal matrix
+with entries $w_i$, and, for each element $e$, $\mathbf Y_e = Q^{\mathsf T}K_e^0Q$. Then the weighted sensitivity is
 
 $$
 \frac{d(\mathbf c^{\mathsf T}w)}{d\rho_e} = -g'(\rho_e)\, \operatorname{tr}\bigl(X\,\mathbf Y_e\bigr)
@@ -214,7 +269,8 @@ $$
 gradient. Evaluating $X$ costs $O(Lr^2)$; evaluating each $\mathbf Y_e$ and its
 trace costs $O(r^2)$ per element once $Q$ is cached; the number of linear
 solves is $r$ rather than $L$. The derivation and complexity table are in
-Chapter 3 of @Tarek2021thesis and in @TarekRay2021. The comparison is:
+Chapter 3 of @Tarek2021thesis and in @TarekRay2021. The comparison uses
+$n_E$, the number of elements, and is:
 
 | Method | Linear solves | SVD | Additional work (dense) | Additional work (sparse loaded) |
 |---|---|---|---|---|
@@ -231,10 +287,11 @@ expensive and the randomized estimators below are preferable.
 The **sample variance** and **standard deviation** of the scenario
 compliances use the $L-1$ sample convention (matching Julia `Statistics.std`),
 not the population $1/L$ convention; the two conventions give different
-objective values and gradient weights: $\sigma_c^2 = \frac{1}{L-1}\sum_{i=1}^L (c_i-\bar c)^2, \qquad \sigma_c = \sqrt{\sigma_c^2}$. For the smooth case $\sigma_c>0$, $\frac{\partial\sigma_c}{\partial c_i} = \frac{c_i-\bar c}{(L-1)\sigma_c}$, and the weights for $\mu_c+\kappa\sigma_c$ are
+objective values and gradient weights: $\sigma_c^2 = \frac{1}{L-1}\sum_{i=1}^L (c_i-\bar c)^2, \qquad \sigma_c = \sqrt{\sigma_c^2}$. For the smooth case $\sigma_c>0$, $\frac{\partial\sigma_c}{\partial c_i} = \frac{c_i-\bar c}{(L-1)\sigma_c}$, and the weights for $\mu_c+\kappa\sigma_c$ (with $\mu_c=\bar c$ and risk weight $\kappa\ge0$) are
 $w_i = 1/L + \kappa(c_i-\bar c)/((L-1)\sigma_c)$. At $\sigma_c=0$ the
-standard deviation is nonsmooth; a small smoothing or a variance-based
-objective may be needed. The thesis's 2D/3D experiments minimize mean and
+standard deviation is nonsmooth because its derivative divides by $\sigma_c$;
+a small smoothing replacing it with a smooth approximation, or a
+variance-based objective, may be needed. The thesis's 2D/3D experiments minimize mean and
 mean-plus-$2\sigma$ compliance under a volume constraint and observe that the
 mean-std design generally has a lower standard deviation and higher mean than
 the mean-only design, though nonconvexity means the trend is not guaranteed for
@@ -254,34 +311,38 @@ handled in two equivalent ways:
    preferred.
 
 The thesis solves the maximum-compliance-constrained problem with an
-**augmented Lagrangian** method. Introduce multipliers $\lambda_i\ge0$ for the
-compliance constraints and a penalty coefficient $r>0$; the augmented
-Lagrangian is
+**augmented Lagrangian** (AL) method. Introduce nonnegative Lagrange
+multipliers $\lambda_i\ge0$ (constraint prices) for the compliance constraints
+and a penalty coefficient $r>0$; the augmented Lagrangian is
 
 $$
-L(\rho;\lambda,r) = g(\rho) + \sum_{i=1}^L \left[ \lambda_i(c_i(\rho)-C_t) + r\max(c_i(\rho)-C_t,0)^2 \right],
+L(\rho;\lambda,r) = V(\rho) + \sum_{i=1}^L \left[ \lambda_i(c_i(\rho)-C_t) + r\max(c_i(\rho)-C_t,0)^2 \right],
 $$
 
-where $g(\rho)$ is the design objective (volume). Its gradient is
+where $V(\rho)$ is the design objective (volume). Its gradient is
 
 $$
 \nabla_\rho L
-= \nabla_\rho g
+= \nabla_\rho V
   + \nabla_\rho(\mathbf c^{\mathsf T}w),
 \qquad
 w_i = \lambda_i + 2r\max(c_i(\rho)-C_t,0),
 $$
 
-so evaluating $\nabla_\rho(\mathbf c^{\mathsf T}w)$ with the SVD or block
-pullback gives the entire AL gradient without forming the $L\times n$ Jacobian.
-Each inner subproblem minimizes $L$ over box bounds; then the multipliers and
-penalty are updated. In the thesis implementation, the compliance constraints
-are scaled by the maximum compliance of the full ground-mesh design (the
-all-solid design on the full mesh), a trust
-region of 0.1 is used, the initial quadratic penalty is 0.1 with a growth
-factor of 3, and 10 dual iterations with up to 50 primal iterations each are
-used. The tutorial uses `NonconvexAugLagLab`'s `AugLagAlg()` with a vector
-constraint `Cfun(x)./C_t .- 1` and warm starts from the mean-only design.
+so evaluating $\nabla_\rho(\mathbf c^{\mathsf T}w)$ with the SVD formula or the
+reverse rule (pullback) of `BlockComplianceFun` gives the entire AL gradient
+without forming the $L\times n$ Jacobian (the matrix of derivatives of all $L$
+scenario compliances with respect to the $n$ design variables). Each inner
+subproblem minimizes $L$ over box bounds (separate lower and upper limits on
+each design variable); then the multipliers and penalty are updated. In the
+thesis implementation, the compliance constraints are scaled by the maximum
+compliance of the full ground-mesh design (the all-solid design on the full
+mesh), a trust region of 0.1 is used (a limit on the allowed step size in the
+inner solve), the initial quadratic penalty is 0.1 with a growth factor of 3,
+and 10 dual iterations (multiplier and penalty updates) with up to 50 primal
+(design) iterations each are used. The tutorial uses `NonconvexAugLagLab`'s
+`AugLagAlg()` with a vector constraint `Cfun(x)./C_t .- 1` and warm starts from
+the mean-only design (using the previous design as the starting point).
 
 The tutorial checks that the resulting design supports every loaded node and
 that the solid region is connected; a maximum-compliance design with a
@@ -313,7 +374,8 @@ $$
 
 The **Hutchinson estimator** [@Hutchinson1990] uses random probe vectors $v$
 whose entries are independent with mean zero and unit variance, commonly
-Rademacher $\pm1$ values:
+Rademacher values ($+1$ and $-1$ with equal probability). With $n_v$
+independent probes,
 
 $$
 \operatorname{tr}(A)
@@ -345,9 +407,10 @@ $$
 $$
 
 so the same cached probe solutions give the gradient with $O(n_v n_E)$
-element work. The variance of a single Hutchinson estimate decreases like
-$1/n_v$; the error scales like $O(1/\sqrt{n_v})$, and the random error of one
-draw is not monotone in $n_v$. The thesis notes that the Rademacher
+element work. The variance of the averaged Hutchinson estimate decreases like
+$1/n_v$, so the error scales like $O(1/\sqrt{n_v})$; because the probes are
+random, the error of one particular run need not be smaller than that of
+another run with fewer probes. The thesis notes that the Rademacher
 distribution minimizes the variance among the usual independent-entry probe
 distributions. In TopOpt.jl, `hutch_rand!` fills an array with Rademacher
 $\pm1$ values and `MeanComplianceFun(...; method=:trace, nv=...)` uses the
@@ -371,33 +434,39 @@ columns forms a basis and the trace estimate is exact,
 $\frac{1}{L}\sum_{k=1}^L v_k^{\mathsf T}Av_k=\operatorname{tr}(A)$ when the
 $v_k$ form an orthogonal $\pm1$ basis. If only an incomplete subset of columns is used, the probes remain mutually
 orthogonal but do not form a complete basis, so the trace estimate is
-generally not exact (a deterministic truncation/aliasing error) and nonlinear
-variance/standard-deviation estimates can be biased. The thesis's experiments with 10 Hadamard
-columns on $R=10$ random test designs observed a noticeable bias for the standard deviation
-estimator and applied a bias-correction factor (see below), while the
-Rademacher and Hadamard estimates both improved as the number of probes grew.
+generally not exact (a deterministic truncation, or aliasing, error) and
+nonlinear variance/standard-deviation estimates can be biased (systematically
+shifted on average rather than merely noisy). The thesis's experiments with
+10 Hadamard columns on $R=10$ random test designs observed a noticeable bias
+for the standard deviation estimator and applied a bias-correction factor (see
+below), while the Rademacher and Hadamard estimates both improved as the number
+of probes grew.
 
 The TopOpt.jl API enforces Hadamard probes as a **complete square** basis: the
-`hadamard!` sampler requires `nv == nrows` and `nrows` a power of two. Any
-other shape (including `nv < n_scenarios` or a non-power-of-two scenario
-count) is rejected with an `ArgumentError` instead of silently returning a
-biased estimator. The tutorial notes that the Hadamard estimator is exact only
-in this complete-square case and recommends Hutchinson for other sizes or
-probe counts. This is a deliberate fail-fast policy; a user who wants the
-thesis's incomplete-Hadamard-plus-bias-correction experiment must construct the
-probe matrix and correction explicitly.
+probe matrix has one row per scenario and one column per probe, and the
+`hadamard!` sampler requires `nv == nrows` (so the number of probes equals the
+number of scenarios) and `nrows` a power of two. Any other shape (including
+`nv < n_scenarios` or a non-power-of-two scenario count) is rejected with an
+`ArgumentError` instead of silently returning a biased estimator. The tutorial
+notes that the Hadamard estimator is exact only in this complete-square case
+and recommends Hutchinson for other sizes or probe counts. This is a deliberate
+fail-fast policy (rejecting unsupported input immediately rather than
+returning a doubtful estimate); a user who wants the thesis's
+incomplete-Hadamard-plus-bias-correction experiment must construct the probe
+matrix and correction explicitly.
 
 ### Diagonal estimator for per-scenario compliances
 
-To estimate the whole compliance vector $\mathbf c$, not just its mean, use a
-**diagonal estimator** [@Bekas2007]:
+To estimate the whole compliance vector $\mathbf c$ (the vector of diagonal
+entries of $A$), not just its mean, use a **diagonal estimator** [@Bekas2007]:
 
 $$
 \operatorname{diag}(A) = \mathbb E\bigl[D_v A v\bigr] \approx \frac{1}{n_v}\sum_{k=1}^{n_v} D_{v_k} A v_k,
 $$
 
-where $D_v=\operatorname{diag}(v)$. With $A=F^{\mathsf T}K^{-1}F$, the
-compliance vector is the diagonal of $A$, so
+where $D_v=\operatorname{diag}(v)$ is the diagonal matrix with entries $v$.
+With $A=F^{\mathsf T}K^{-1}F$, the compliance vector is the diagonal of $A$,
+so
 
 $$
 \mathbf c
@@ -411,7 +480,8 @@ $$
 The same $n_v$ solves give an estimated compliance for every scenario, from
 which the mean, variance, standard deviation, or any scalar function of
 $\mathbf c$ can be formed. For a scalar objective $\phi(\mathbf c)$ with
-weights $w_i=\partial\phi/\partial c_i$, the directional derivative is
+weights $w_i=\partial\phi/\partial c_i$, the derivative with respect to an
+element density is
 
 $$
 \frac{d\phi}{d\rho_e}
@@ -429,6 +499,7 @@ $$
   \mathbf z_k,
 \qquad
 \mathbf t_k=K^{-1}F D_w v_k ,
+\qquad D_w=\operatorname{diag}(w),
 $$
 
 where the weighted probes $D_wv_k$ require $n_v$ additional linear solves
@@ -447,8 +518,10 @@ The cost is $2n_v$ solves and $O(n_v n_E)$ element work for the gradient,
 independent of $L$ except for the matrix-products $Fv_k$ and $F D_wv_k$ (which
 exploit sparsity of $F$). TopOpt.jl's `BlockComplianceFun(...;
 method=:approx, nv=...)` implements this diagonal estimator and its pullback;
-the reverse rule accepts a vector cotangent $w$ and computes the same
-$t_k,z_k$ pair energy. The tutorial builds the per-scenario mean/standard-deviation objective with
+the reverse rule accepts a vector cotangent $w$ (the derivatives of a scalar
+objective with respect to the per-scenario compliances) and computes the same
+$t_k,z_k$ products. The tutorial builds the per-scenario
+mean/standard-deviation objective with
 `BlockComplianceFun(...; method=:exact)`; it does not currently include a
 diagonal-probe comparison.
 
@@ -479,7 +552,8 @@ must multiply the objective and gradient consistently.
   or when a baseline for comparing estimators is needed.
 - **Exact SVD** (`method=:exact_svd`): the best default for moderate $L$ if
   the load matrix is low rank or sparse; it gives the exact answer with $r$
-  solves and handles mean, standard deviation, and block sensitivities.
+  solves and handles the mean, standard deviation, and weighted combinations
+  of the per-scenario compliances.
 - **Hutchinson trace** (`method=:trace, nv=...`): use for large $L$ when only
   the mean compliance is needed and a controlled approximation is acceptable.
   Fix the probes during optimization.
@@ -493,43 +567,51 @@ must multiply the objective and gradient consistently.
   diagonal estimator on $F$; no SVD compression is performed.
 - **SVD + trace** (`MeanComplianceFun...; method=:approx_svd` or `:svd_trace`):
   combines a rank reduction of $F$ with trace/diagonal probes on the reduced
-  modes when the load matrix has a moderate-rank component plus residual
-  modes; these SVD+trace methods apply to `MeanComplianceFun`, not to
-  `BlockComplianceFun`.
+  modes when the load matrix has a moderately low-rank part plus smaller
+  remaining singular directions; these SVD+trace methods apply to
+  `MeanComplianceFun`, not to `BlockComplianceFun`.
 
 For fixed design-independent loads the trace and diagonal estimators are
-unbiased and converge as $n_v$ grows. When the probe matrix is a complete
-square orthogonal basis (for example a complete Hadamard basis of order equal
-to the number of scenarios), the trace and diagonal estimates are exact; a
-random Hutchinson sample at $n_v=L$ is not generally exact. Only `MeanComplianceFun(method=:exact)` supports nonzero element body loads;
-the SVD and approximate mean estimators reject problems with
-`has_body_force=true` (the flag reporting whether a problem includes element
-body loads) with an `ArgumentError`. `BlockComplianceFun` currently ignores body loads in both
-exact and approximate modes rather than rejecting them; use it only with
-design-independent loads until a body-load path or fail-fast guard is added.
+unbiased (their expected value equals the true value) and converge as $n_v$
+grows. When the probe matrix is a complete square orthogonal basis (for
+example a complete Hadamard basis of order equal to the number of scenarios),
+the trace and diagonal estimates are exact; a random Hutchinson sample at
+$n_v=L$ is not generally exact. Only `MeanComplianceFun(method=:exact)`
+supports nonzero element body loads (loads distributed throughout the element
+volumes, such as self-weight); the SVD and approximate mean estimators reject
+problems with `has_body_force=true` (the flag reporting whether a problem
+includes element body loads) with an `ArgumentError`. `BlockComplianceFun`
+currently ignores body loads in both exact and approximate modes rather than
+rejecting them; use it only with design-independent loads until a body-load
+path or fail-fast guard is added.
 
 ## Reliability analysis and FORM
 
 Reliability-based design constrains the probability that a performance measure
 exceeds a limit. The **first-order reliability method (FORM)** approximates the
-limit state linearly near the most probable point, as developed in this
-section; a standard example is a compliance limit state $G(\rho,E) = C_{\mathrm{lim}} - C(\rho,E)$, where $E$ is a random material property (for example a log-normally
-distributed Young's modulus) and failure is $G<0$ (compliance above the
-limit). The failure probability is $P_f=\mathbb P(G<0)$. Define the equivalent-normal
-reliability index by $\beta_{\mathrm{rel}}=-\Phi^{-1}(P_f)$; under FORM,
-linearizing the limit state at the most probable point gives
-$P_f\approx\Phi(-\beta_{\mathrm{rel}})$. The target reliability
-constraint is $\beta_{\mathrm{rel}}\ge\beta_t$ or, equivalently,
-$P_f\le\Phi(-\beta_t)$ for a target $\beta_t$ (for example $\beta_t=3$ gives
-$P_f\approx1.35\times10^{-3}$ under the normal approximation).
+limit state linearly near the most probable point (the closest point on the
+failure boundary in standard normal coordinates, defined below). A standard
+example is a compliance limit state
+$G(\rho,E) = C_{\mathrm{lim}} - C(\rho,E)$, where $E$ is a random material
+property (for example a log-normally distributed Young's modulus, meaning a
+positive, right-skewed variable obtained by exponentiating a normal variable)
+and failure is $G<0$ (compliance above the limit). The failure probability is
+$P_f=\mathbb P(G<0)$. Define the equivalent-normal reliability index by
+$\beta_{\mathrm{rel}}=-\Phi^{-1}(P_f)$; under FORM, linearizing the limit state
+at the most probable point gives $P_f\approx\Phi(-\beta_{\mathrm{rel}})$. The
+target reliability constraint is $\beta_{\mathrm{rel}}\ge\beta_t$ or,
+equivalently, $P_f\le\Phi(-\beta_t)$ for a target $\beta_t$ (for example
+$\beta_t=3$ gives $P_f\approx1.35\times10^{-3}$ under the normal
+approximation).
 
 ### Standard normal space and the Most Probable Point
 
 Transform the random vector $z$ to independent standard normal variables
 $u$ (for a single lognormal modulus, $u\in\mathbb R$ and
-$E=\exp(\mu+\sigma u)$ with $\mu,\sigma$ chosen so the mean and coefficient of
-variation, the ratio $\sigma/\mu$ of standard deviation to mean, match the
-intended distribution). Write the limit state as
+$E=\exp(\mu+\sigma u)$, with $\mu$ and $\sigma$ chosen so that the lognormal
+mean and coefficient of variation match the intended distribution; the
+coefficient of variation is the ratio of the distribution's standard deviation
+to its mean). Write the limit state as
 $G(\rho,u)$. FORM [@HasoferLind1974; @TuChoiPark1999] approximates $G$ linearly around the
 **most probable point (MPP)** $u^\ast$, the point on the limit-state surface
 $G(\rho,u)=0$ closest to the origin in standard normal space; the reliability
@@ -545,8 +627,9 @@ G(\rho,u)=0 .
 $$
 
 Then the first-order reliability index is $\beta_{\mathrm{rel}}=\|u^\ast\|_2$.
-At the KKT point, $\nabla_u G(\rho,u^\ast)$ is parallel to $u^\ast$, so the
-unit normal to the limit-state surface in the direction of the MPP is
+At the constrained optimum (the KKT point),
+$\nabla_u G(\rho,u^\ast)$ is parallel to $u^\ast$, so the unit normal to the
+limit-state surface in the direction of the MPP is
 $\boldsymbol\alpha = u^\ast/\|u^\ast\|$ (up to sign). The linearized limit
 state at the MPP has the form
 $\tilde G(u)=\nabla_u G(\rho,u^\ast)^{\mathsf T}(u-u^\ast)$. Under this
@@ -554,8 +637,9 @@ linearization, the zero set is a hyperplane at signed distance
 $\beta_{\mathrm{rel}}=\|u^\ast\|$ from the origin, and the failure probability
 is $P_f\approx\Phi(-\beta_{\mathrm{rel}})$. Equivalently, if the limit state
 is written as $G(\rho,u)=g_0(\rho)-\boldsymbol\alpha^{\mathsf T}u$ with
-$\|\boldsymbol\alpha\|=1$, then the mean and standard deviation of the
-linearized state are $g_0(\rho)$ and $1$, and
+$\|\boldsymbol\alpha\|=1$, then—because a unit-norm combination of independent
+standard normal variables is standard normal—the mean and standard deviation
+of the linearized state are $g_0(\rho)$ and $1$, and
 $\beta_{\mathrm{rel}}=g_0(\rho)$; for a general nonlinear limit state these
 quantities are evaluated at the MPP. The gradient of $\beta_{\mathrm{rel}}$
 with respect to the design can be computed from the KKT/adjoint conditions of
@@ -581,19 +665,22 @@ problem is an optimization over a sphere, and its gradient requires only the
 partial derivative of $G$ at the MPP rather than differentiating the
 constraint surface. Both RIA and PMA convert RBTO into a bi-level
 optimization: an outer design optimization and an inner reliability analysis.
-Approximate/decoupled double-loop methods (which keep a nested inner
-reliability solve; see the survey @ValdebenitoSchueller2010 and the PMA method
-@TuChoiPark1999) and single-loop RBTO formulations (which avoid the nested
-solve; discussed in @Nguyen2010) reduce the cost of the inner reliability
-problem; they should not be conflated.
+Approximate or decoupled double-loop methods keep a nested inner reliability
+solve but reduce how often or how accurately it must be solved (see the survey
+@ValdebenitoSchueller2010 and the PMA method @TuChoiPark1999), whereas
+single-loop RBTO formulations reformulate the reliability constraint to avoid
+the nested solve entirely (discussed in @Nguyen2010). The two approaches
+should not be conflated.
 
 The **first-order second-moment method (FOSM)** is the simpler moment-based
-alternative: it linearizes the limit state at the mean point and computes a
-reliability index from the linearized moments, rather than at the most
-probable point. The **second-order reliability method (SORM)** uses a second-order Taylor
+alternative (using the mean and variance of the response): it linearizes the
+limit state at the mean point and computes a reliability index from the
+linearized moments, rather than at the most probable point. The
+**second-order reliability method (SORM)** uses a second-order Taylor
 approximation of $G$ at the MPP and the principal curvatures of the
-limit-state surface; the second-order second-moment (SOSM) approximation
-accounts for curvature in the failure probability. SORM is more accurate for
+limit-state surface (its curvatures in the principal directions); the
+second-order second-moment (SOSM) approximation accounts for curvature in the
+failure probability. SORM is more accurate for
 strongly nonlinear limit states but requires second derivatives and is more
 expensive; @Nguyen2010 developed SORM-based component and system RBDO
 procedures and compared them with FORM. @ChoiGrandhiCanfield2007 and
@@ -607,49 +694,59 @@ compliance-limit-state cantilever benchmark:
 
 1. **Problem.** The solid Young's modulus is log-normally distributed with a
    10% coefficient of variation; void has a deterministic small modulus; the
-   design uses a two-material stick-breaking parameterization and a density
-   filter. The limit state is $G(y,u)=C_{\mathrm{lim}}-C(y,E(u))$, where
-   $C_{\mathrm{lim}}=1.2\,C_{\mathrm{det}}$ is set relative to the deterministic
-   design's compliance.
-2. **Deterministic design.** First minimize nominal compliance under a 40%
-   volume fraction. The resulting design has a FORM reliability index below
-   the target $\beta_t=3$, so it does not satisfy the reliability requirement.
+   design uses a two-material stick-breaking parameterization (a smooth map
+   from unconstrained variables to two nonnegative material fractions summing
+   to one) and a density filter. The limit state is
+   $G(y,u)=C_{\mathrm{lim}}-C(y,E(u))$, where $y$ denotes the design variables,
+   $C_{\mathrm{lim}}=1.2\,C_{\mathrm{det}}$, and $C_{\mathrm{det}}$ is the
+   deterministic design's compliance.
+2. **Deterministic design.** First minimize nominal (deterministic) compliance
+   under a 40% volume fraction. The resulting design has a FORM reliability
+   index below the target $\beta_t=3$, so it does not satisfy the reliability
+   requirement.
 3. **Reliability analysis.** The tutorial uses the external
    `ReliabilityOptimization` package's
    `RandomFunction(limitstate, u; method=FORM(RIA()))` (a callable that
    evaluates the limit state and its reliability approximation) and computes the
-   reliability index from the returned mean and covariance (for a scalar
-   limit state, $\beta=\mu_g/\sigma_g$). The tutorial uses $u\in\mathbb R^2$ with independent
-   standard-normal components and $\sigma=[0,\sigma_{\mathrm{solid}}]$;
-   only $u_2$ affects the solid modulus, while $u_1$ is a dummy component
-   because the void modulus is deterministic.
+   reliability index from the returned mean $\mu_g$ and covariance of the
+   linearized limit-state value; for a scalar limit state the covariance is the
+   variance $\sigma_g^2$, giving $\beta=\mu_g/\sigma_g$. The tutorial uses
+   $u\in\mathbb R^2$ with independent standard-normal components and
+   $\sigma=[0,\sigma_{\mathrm{solid}}]$, where $\sigma_{\mathrm{solid}}$ is the
+   log-scale standard deviation of the solid modulus; only $u_2$ affects the
+   solid modulus, while $u_1$ is a dummy component because the void modulus is
+   deterministic.
 4. **RBTO minimum volume.** Sweep volume fractions and re-optimize compliance
-   warm-started from the deterministic design, then bisect on the volume
-   fraction for the smallest volume whose reliability index reaches
+   warm-started from the deterministic design (using the previous design as the
+   starting point), then bisect on the volume fraction (repeatedly halving the
+   search interval) for the smallest volume whose reliability index reaches
    $\beta_t=3$. The bisection accepts a reliability index no more than 0.02
    below the target ($\beta\ge2.98$), and an outer loop adds material and
    re-solves if the endpoint misses the target. The tutorial reports a
    reliable design with volume fraction just above 0.40, a small material
    premium for reliability.
 5. **Monte Carlo verification.** Monte Carlo sampling estimates a probability
-   by averaging over random realizations; here, sample $10^5$ realizations of the random
-   modulus, evaluate the limit state, estimate $P_f$, and convert to
+   by averaging over random realizations (independent random sample values);
+   here, sample $10^5$ realizations of the random modulus, evaluate the limit
+   state, estimate $P_f$, and convert to
    $\beta_{\mathrm{MC}}=\Phi^{-1}(1-P_f)$ (using the normal quantile). Compare
    with the FORM index and report the discrepancy rather than rounding it
-   away; at $10^5$ samples the binomial standard error is
-   $\sqrt{p(1-p)/n}\approx1.0$–$1.2\times10^{-4}$ for
-   $p\approx10^{-3}$ (a 95% confidence half-width is about
-   $2\times10^{-4}$). The tutorial accepts $\beta\ge2.98$ (within the
-   documented 0.02 tolerance of the target), and the Monte Carlo index agrees
-   within sampling and linearization error.
+   away; because the number of failures among $n$ independent samples follows a
+   binomial distribution (the count of successes in $n$ independent yes/no
+   trials), the standard error of the estimated probability (its standard
+   deviation over repeated sampling) is
+   $\sqrt{p(1-p)/n}\approx1.0$–$1.2\times10^{-4}$ for $p\approx10^{-3}$ (a 95%
+   confidence half-width is about $2\times10^{-4}$). The tutorial accepts
+   $\beta\ge2.98$ (within the documented 0.02 tolerance of the target), and
+   the Monte Carlo index agrees within sampling and linearization error.
 
 The RBTO design differs from the deterministic design primarily in volume
 (and may differ in topology); for a single global random solid modulus,
 compliance is approximately proportional to $1/E_{\mathrm{solid}}$ for any
 fixed topology, so the reliability constraint mainly demands a stiffer/lower-
-compliance design rather than a spatially varying redistribution of
-sensitivity. Any topology change should be verified by an explicit
-deterministic-versus-RBTO comparison. A reliability analysis is
+compliance design rather than redistributing material differently to reduce
+sensitivity in particular regions. Any topology change should be verified by
+an explicit deterministic-versus-RBTO comparison. A reliability analysis is
 only as meaningful as the limit state and distributions; the FORM result is a
 first-order approximation, and the Monte Carlo check is essential, especially
 when the compliance is a nonlinear function of the random modulus or when
@@ -669,18 +766,18 @@ failure event can be a series system (failure if any component fails), a
 parallel system (failure if all components fail), or a general combination.
 The thesis uses a matrix-based system reliability (MSR) method to compute the
 system failure probability and its parameter sensitivities from the component
-event probabilities and their dependence structure, enabling a single-loop
-system RBDO approach. It also develops SORM-based component and system RBDO
-to improve accuracy for nonlinear limit states. In topology optimization,
-@Nguyen2010 introduces **multiresolution topology optimization (MTOP)**: the
-displacement field is solved on a relatively coarse finite-element mesh, the
-density field is represented on a fine mesh, and the design variables may live
-on a moderately fine mesh. This decouples the expensive FEA resolution from
-the resolution of the material distribution and is especially useful when a
-fine topology is needed with many design variables and expensive
-reliability constraints. TopOpt.jl's single-mesh density methods do not
-implement MTOP, but the idea is a natural extension of the separation between
-multiscale design and design representation discussed in this book (see also
+event probabilities and their dependence (correlation) structure, enabling a
+single-loop system RBDO approach. It also develops SORM-based component and
+system RBDO to improve accuracy for nonlinear limit states. In topology
+optimization, @Nguyen2010 introduces **multiresolution topology optimization
+(MTOP)**: the displacement field is solved on a relatively coarse
+finite-element mesh, the density field is represented on a fine mesh, and the
+design variables may live on a moderately fine mesh. This decouples the
+expensive FEA resolution from the resolution of the material distribution and
+is especially useful when a fine topology is needed with many design variables
+and expensive reliability constraints. TopOpt.jl's single-mesh density methods
+do not implement MTOP, but the idea is a natural extension of separating the
+expensive physics analysis from the design representation (see also
 [Multi-Material Design](11-multimaterial.qmd)).
 
 ### Random excitations and first-passage reliability
@@ -691,11 +788,11 @@ Two ingredients are especially relevant beyond static RBTO:
 
 - **Stochastic response and sensitivity.** A random excitation is represented
   by a discrete stochastic process (a sequence of random variables indexed by
-  time); the stochastic response (for example a
-  dynamic displacement or a quadratic response measure) is computed and
-  differentiated with respect to the design to drive gradient-based topology
-  optimization. This requires a stochastic finite-element/dynamic analysis
-  coupled to an adjoint or direct sensitivity.
+  time); the stochastic response (for example a dynamic displacement or a
+  squared, energy-like response measure) is computed and differentiated with
+  respect to the design to drive gradient-based topology optimization. This
+  requires a stochastic finite-element/dynamic analysis coupled to an adjoint
+  or direct sensitivity.
 - **First-passage reliability.** For a time-dependent response, failure can
   occur if the response exceeds a threshold at any time in an interval; the
   probability of at least one failure is a **first-passage probability**, not a
@@ -743,8 +840,9 @@ the time-dependent failure event.
    objective and gradient consistently, and verify the final design with the
    exact or a large-probe average.
 6. **Check the estimated risk measure is finite and positive.** A standard
-   deviation estimate can be biased or zero at a uniform design or for a small
-   probe set; use a smoothing or a few probes and check the objective history.
+   deviation estimate can be biased or zero at a uniform design (all densities
+   equal) or for a small probe set; use a smooth approximation or a few probes
+   and check the objective history.
 7. **Verify the RBTO with Monte Carlo.** Compare the FORM reliability index
    with a Monte Carlo estimate of $P_f$ and report both; examine the failure
    probability's binomial uncertainty and the linearization error. Check that
@@ -762,17 +860,19 @@ the time-dependent failure event.
 
 - `MultiLoad(problem, N, load_rules)` and
   `MultiLoad(problem, N, dist=Distributions.Uniform(-2,2))` (using the external
-  `Distributions.jl` package) generate a wrapped stiffness
-  problem whose load matrix $F$ has $N$ scenario columns. `RandomMagnitudeFun`,
+  `Distributions.jl` package) generate a wrapper around a stiffness problem
+  whose load matrix $F$ has $N$ scenario columns. `RandomMagnitudeFun`,
   `random_direction`, `generate_random_loads`, and `find_nearest_dofs` build
-  load distributions on surface/unconstrained DOFs. `generate_scenarios` is a
-  simpler sparse-matrix helper for perturbed loads at a single DOF.
+  load distributions on surface/unconstrained degrees of freedom (DOFs).
+  `generate_scenarios` is a simpler sparse-matrix helper for perturbed loads at
+  a single DOF.
 - `MeanComplianceFun(problem, solver; method=:exact_svd, nv, V, sample_once,
   sample_method, rtol)` returns the mean compliance and its gradient. Methods:
   `:exact`, `:exact_svd`, `:trace`/`:approx`, `:approx_svd`/`:svd_trace`.
   `sample_method` can be `:hutch` (Hutchinson random probes),
-  `:hadamard` (complete-square Hadamard probes), the structured variants
-  `:hadamard2`/`:hadamard3`, or a callable probe sampler.
+  `:hadamard` (complete-square Hadamard probes), `:hadamard2` or `:hadamard3`
+  (currently the same complete-square sampler as `:hadamard`), or a callable
+  probe sampler.
 - `BlockComplianceFun(problem, solver; method=:exact, ...)` returns the
   per-scenario compliance vector and supports exact, exact-SVD, and a plain
   diagonal/probe approximation (the `:approx_svd`/`:svd_trace` aliases do not
@@ -786,9 +886,9 @@ the time-dependent failure event.
 - The reliability tutorial uses `ReliabilityOptimization`, `RandomFunction`,
   and `FORM(RIA())` (external package) together with TopOpt's solver,
   `MaterialInterpolationFun`, `tounit`, `MultiMaterialVariablesFun`,
-  `ComplianceFun`, and `DensityFilterFun`. The RBTO tutorial uses `Distributions` for the lognormal/normal
-  distributions and Monte Carlo check; its unused `Zygote`/`FiniteDifferences`
-  imports are being removed (no derivative checks currently run there).
+  `ComplianceFun`, and `DensityFilterFun`. The RBTO tutorial uses
+  `Distributions` for the lognormal/normal distributions and Monte Carlo check;
+  no derivative checks currently run there.
 
 See the [stochastic tutorial](../tutorials/stochastic.html) for a complete
 workflow with exact, SVD, Hutchinson, Hadamard, block-compliance mean/std, and
@@ -801,9 +901,10 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
 - `src/TopOptProblems/multiload.jl`: `MultiLoad`, random load rules,
   surface-DOF discovery, and scenario generation helpers.
 - `src/Functions/mean_compliance.jl`: `MeanComplianceFun`, exact/SVD/trace/SVD
-  trace methods and reverse rules.
+  trace methods and reverse-mode derivative rules.
 - `src/Functions/block_compliance.jl`: `BlockComplianceFun`, exact/SVD/
-  diagonal-estimation methods and vector-cotangent pullbacks.
+  diagonal-estimation methods and reverse-mode derivative rules for vector
+  outputs.
 - `src/Functions/trace.jl`: probe samplers, SVD load factorization,
   diagonal-estimation data structures, and method type definitions.
 - `test/`: multi-load exact/SVD/trace/Hadamard/diagonal estimator tests,
@@ -814,11 +915,13 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
 
 ## Further reading
 
-- @Tarek2021thesis, @TarekRay2021, and @TarekRay2022: adaptive continuation,
-  exact SVD methods, randomized trace/diagonal estimators, bias correction,
+- @Tarek2021thesis, @TarekRay2021, and @TarekRay2022: adaptive continuation
+  (adjusting the SIMP penalty schedule as optimization proceeds), exact SVD
+  methods, randomized trace/diagonal estimators, bias correction,
   mean/standard-deviation objectives, maximum-compliance augmented Lagrangian,
   and the nonlinear-programming/uncertainty background.
-- @TarekRay2020: adaptive continuation SIMP and the $x_{\min}$ analysis.
+- @TarekRay2020: adaptive continuation SIMP and the $x_{\min}$ (void-floor)
+  analysis.
 - @Hutchinson1990: the stochastic trace estimator.
 - @Bekas2007: the diagonal estimator and Hadamard probes.
 - @BenTalNemirovski1997 and @BenTalNemirovski2001: robust truss design via
@@ -845,12 +948,13 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
 | $L$, $f_i$, $\pi_i$ | number of load scenarios, scenario load, and scenario probability |
 | $u_i$, $c_i$, $\bar c$ | scenario displacement, scenario compliance, and mean compliance |
 | $K(\rho)$, $F=[f_1,\dots,f_L]$ | stiffness matrix and load matrix |
+| $n_{\mathrm{dof}}$, $n_E$, $n_{\mathrm{loaded}}$ | number of free degrees of freedom, elements, and nonzero loaded rows |
 | $U$, $S$, $V$, $Q$, $r$ | SVD factors, reduced solutions, and retained rank |
 | $A=F^{\mathsf T}K^{-1}F$ | compliance trace matrix |
 | $v_k$, $z_k$, $n_v$ | probe vectors, probe solutions, and number of probes |
-| $D_v$, $\mathbf c$, $w_i$ | probe diagonal matrix, per-scenario compliance vector, and objective weights |
+| $D_v$, $D_w$, $\mathbf c$, $w_i$ | probe diagonal matrix, weight diagonal matrix, per-scenario compliance vector, and objective weights |
 | $\phi$, $J$ | scalar risk-averse objective and its function of scenario compliances |
-| $\mu$, $\sigma$, $\kappa$ | mean, standard deviation, and risk weight in mean-plus-standard-deviation objectives |
+| $\mu$, $\sigma$, $\kappa$ | mean, standard deviation, and risk weight in mean-plus-standard-deviation objectives (for a lognormal modulus, $\mu$ and $\sigma$ are log-scale parameters) |
 | $G(\rho,z)$, $C_{\lim}$, $C$ | limit state, compliance limit, and compliance |
 | $P_f$, $\beta_{\mathrm{rel}}$, $\beta_t$, $\Phi$ | failure probability, reliability index, target index, and standard normal CDF |
 | $u$, $u^\ast$ | standard normal variables and most probable point |
@@ -865,11 +969,12 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
   epistemic uncertainty.
 - For a finite load matrix, the exact mean compliance is a trace; an SVD
   reduces the solves from $L$ scenarios to the numerical rank $r$. A scalar
-  risk measure of the compliance vector uses a weighted block sensitivity.
+  risk measure of the compliance vector uses a weighted sensitivity of the
+  per-scenario compliances.
 - Maximum compliance is a minimax or a set of per-scenario constraints,
   conveniently handled by an epigraph or an augmented Lagrangian with
   weighted compliance gradients.
-- Hutchinson trace and Bekas diagonal estimators reduce the number of solves
+- Hutchinson trace and diagonal estimators reduce the number of solves
   to $n_v$ probes; fix the probes during optimization, check bias (especially
   for standard deviation), and use complete-square Hadamard probes only when
   the API's orthogonality condition is satisfied.

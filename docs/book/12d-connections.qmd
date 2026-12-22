@@ -4,10 +4,14 @@ title: "Level-Set Method: Connections, Limits, and Special Cases"
 
 This sub-chapter compares the sharp boundary-evolution method, the diffuse
 nodal parameterization, and density-based topology optimization. It derives
-their common reduced model, the sharp-interface and gradient-convergence
-limits, the shape-space gradient-flow interpretation, the element-density
-relaxation, and the algebraic equivalence of the faithful and shared-FEA
-boundary drivers. It uses the level-set and structural symbols introduced in
+their common reduced model (the objective and volume viewed as functions of
+element area fractions after the finite-element solve), the limits in which
+the smooth nodal map recovers sharp geometry and boundary shape gradients, the
+interpretation of the boundary update as steepest descent over shapes, the
+element-density relaxation (independent area fractions per element), and the
+algebraic equivalence (the same discrete iterates under exact arithmetic) of
+the faithful and shared-FEA boundary drivers. It uses the level-set and
+structural symbols introduced in
 [Level-Set Method: Foundations and Structural Model](12-levelset.qmd).
 
 ## Connections, limits, and special cases
@@ -17,8 +21,9 @@ level-set, parameterized level-set, and density formulations is also discussed
 in the reviews @vanDijk2013 and @SigmundMaute2013:
 
 1. the **sharp-interface boundary evolution** of the Hamilton–Jacobi method,
-   with the faithful `TopOpt.OpenLSTO` implementation and the shared-FEA
-   boundary drivers;
+   with the faithful `TopOpt.OpenLSTO` implementation (the direct Julia
+   translation of the OpenLSTO/M2DO code) and the shared-FEA boundary drivers
+   (which reuse TopOpt's finite-element solver);
 2. the **differentiable nodal map** `SignedDistanceDensityMap`, which replaces
    the sharp interface by the smooth Heaviside $H_b$ and optimizes nodal
    values directly;
@@ -27,16 +32,22 @@ in the reviews @vanDijk2013 and @SigmundMaute2013:
 
 They all share the same reduced structural model $J(\alpha)$ and volume
 functional $V(\alpha)$ derived in [Sensitivities](04-sensitivities.qmd) and
-[Stress Constraints](07-stress.qmd). The formulations differ in the
-parameterization $\theta\mapsto\alpha$, in the inner product and constraints
-used by the update, and in how topology changes are generated. The following
-subsections state where a relationship is an exact algebraic equivalence, a
-limiting statement, a formal algorithmic limit, or only a shared model.
+[Stress Constraints](07-stress.qmd): once the finite-element equilibrium is
+solved for a given area-fraction vector $\alpha$, the compliance objective and
+material volume can be evaluated as functions of $\alpha$ alone. The
+formulations differ in the parameterization $\theta\mapsto\alpha$ (how design
+variables produce area fractions), in the inner product and constraints used
+by the update (the inner product defines the step size), and in how topology
+changes are generated. The following subsections state where a relationship
+is an exact algebraic equivalence, a limiting statement (as a smoothing or
+mesh parameter goes to zero), a formal algorithmic limit, or only a shared
+model.
 
 ### Common reduced model and representation hierarchy
 
-Let $\mathcal{D}=[0,1]^E$ be the space of element area-fraction vectors and let
-$\Pi_b$ denote the nodal area-fraction map
+Let $\mathcal{D}=[0,1]^E$ be the space of element area-fraction vectors, where
+$E$ is the number of elements, and let $\Pi_b$ denote the nodal
+area-fraction map
 
 $$
 \Pi_b:\mathbb{R}^N\to[0,1]^E,
@@ -46,14 +57,18 @@ $$
   H_b\!\left(\sum_a N_{q,a}\phi_{e,a}\right),
 $$
 
-and let $\Pi_0$ denote the sharp geometric map obtained by replacing $H_b$ with
-the indicator $H$ and evaluating the exact cut-cell area. The map
-`DensityRepresentation` is the identity parameterization
+where $N$ is the number of grid nodes, $w_q$ are normalized quadrature
+weights, $N_{q,a}$ are shape-function values, and $\phi_{e,a}$ are the nodal
+values on element $e$. Let $\Pi_0$ denote the sharp geometric map obtained by
+replacing $H_b$ with the indicator $H$ and evaluating the exact cut-cell area.
+The map `DensityRepresentation` is the identity parameterization
 $\Pi_{\mathrm{density}}(\alpha)=\alpha$ (followed by the domain mask). Every
-objective and constraint only sees the composition
+objective and constraint only sees the composition of the density-based
+function with the chosen map: for a design vector $\theta$ with area fractions
+$\alpha=\Pi(\theta)$,
 
 $$
-\tilde J_\theta(\theta) = J(\Pi_b(\theta)) = J(\alpha), \qquad \tilde V_\theta(\theta) = V(\Pi_b(\theta)),
+\tilde J(\theta) = J(\Pi(\theta)) = J(\alpha), \qquad \tilde V(\theta) = V(\Pi(\theta)) = V(\alpha),
 $$
 
 where $J$ and $V$ are the same density-based functions (`ComplianceFun`,
@@ -73,10 +88,12 @@ The image relations are
 $\operatorname{Im}(\Pi_b)\subseteq\mathcal{D}$,
 $\operatorname{Im}(\Pi_0)\subseteq\mathcal{D}$, and
 $\operatorname{Im}(\Pi_b)\to\operatorname{Im}(\Pi_0)$ as $b\to0$
-for the continuum integral definition of $\Pi_b$; for the implemented fixed
-quadrature, discrete convergence to geometric cut-cell fractions requires
-mesh/quadrature refinement as well (see below). Thus `DensityRepresentation` is the
-unconstrained elementwise relaxation of the density field: it allows every
+for the continuum integral definition of $\Pi_b$, where
+$\operatorname{Im}(\Pi)$ is the set of density fields a map can produce; for
+the implemented fixed quadrature, discrete convergence to geometric cut-cell
+fractions requires mesh/quadrature refinement as well (see below). Thus
+`DensityRepresentation` is the elementwise relaxation of the density field: it
+drops the smooth nodal-image restriction and allows every
 $\alpha\in\mathcal{D}$, whereas `SignedDistanceDensityMap` produces only
 density fields that are smoothed nodal-level-set images. The nodal map is
 therefore a **structured, smooth parameterization** whose density fields lie in
@@ -104,13 +121,16 @@ $$
 
 **Proposition (area-fraction sharp-interface limit).** Suppose $\phi$ is
 continuous on $\overline{D_e}$ and the zero set $\{\phi=0\}$ has Lebesgue
-measure zero. Then $\alpha_e^{(b)}\longrightarrow\alpha_e^{(0)} \quad\text{as }b\to0^+$. *Proof.* For every $x$ with $\phi(x)\ne0$, the pointwise limit
+measure zero (that is, it is a curve or surface, not a region of positive
+area). Then $\alpha_e^{(b)}\longrightarrow\alpha_e^{(0)} \quad\text{as }b\to0^+$. *Proof.* For every $x$ with $\phi(x)\ne0$, the pointwise limit
 $H_b(\phi(x))\to H(\phi(x))$ holds because
 $H_b(t)\to\tfrac12(1+\operatorname{sgn}t)=H(t)$ for $t\ne0$. Assume the zero
 set $\{\phi=0\}$ has Lebesgue measure zero in $D_e$ (in particular, this holds
-in the generic regular case $\nabla\phi\ne0$ on the zero set away from
-$\partial D_e$). The functions $H_b(\phi)$ are bounded by $1$ on the bounded
-cell $D_e$, so dominated convergence gives
+in the generic regular case $\nabla\phi\ne0$ on the zero set, away from the
+cell boundary $\partial D_e$). The functions $H_b(\phi)$ are bounded by $1$ on
+the bounded cell $D_e$, so the dominated convergence theorem (the integral of
+the limit equals the limit of the integrals when the integrands are uniformly
+bounded) gives
 
 $$
 \lim_{b\to0^+}\frac{1}{|D_e|}\int_{D_e}H_b(\phi(x))\,dx
@@ -119,12 +139,14 @@ $$
 $$
 
 If $\Gamma\cap D_e$ is smooth and separated from $\partial D_e$, a stronger
-rate follows from the coarea/tubular-coordinate representation. Write points in
-a tubular neighborhood of $\Gamma$ as $x=\gamma(\sigma)+s\nu(\sigma)$, where
+rate follows from the coarea/tubular-coordinate representation, which uses
+local coordinates normal and tangent to the interface. Write points in a
+tubular neighborhood of $\Gamma$ as $x=\gamma(\sigma)+s\nu(\sigma)$, where
 $s$ is the outward normal coordinate, $\gamma(\sigma)$ is arc-length along
 $\Gamma$, and $\nu$ is the outward unit normal. With the chapter's sign
 convention (positive inside), a signed-distance field is $\phi=-s$ near
-$\Gamma$. Then $dx=J(s,\sigma)\,ds\,d\sigma$ with $J(s,\sigma)=1+O(s)$, and
+$\Gamma$. Then $dx=j(s,\sigma)\,ds\,d\sigma$, where $j(s,\sigma)=1+O(s)$ is the
+Jacobian factor of the coordinate change (not the objective $J$), and
 
 $$
 \frac{1}{|D_e|}\int_{D_e}
@@ -132,20 +154,21 @@ $$
 =
 \frac{1}{|D_e|}\int_{\Gamma\cap D_e}\int
 \big(H_b(-s)-H(-s)\big)
-\psi(\gamma+s\nu)\,J(s,\sigma)\,ds\,d\sigma .
+\psi(\gamma+s\nu)\,j(s,\sigma)\,ds\,d\sigma .
 $$
 
 The kernel $H_b(\phi)-H(\phi)$ is odd in the outward coordinate $s$ because
 $H_b(-s)-H(-s)=-(H_b(s)-H(s))$ for $s>0$. Hence its integral against
 a constant coefficient vanishes exactly, and expanding
-$\psi(\gamma+s\nu)J(s,\sigma)=\psi(\gamma)J(0,\sigma)+O(s)$ leaves only the
-odd-moment term of $O(s)$, whose integral against the kernel of width $O(b)$
-is $O(b^2)$. Consequently, for smooth data and a resolved interface, $\alpha_e^{(b)} = \alpha_e^{(0)} + O(b^2)$, while the quadrature error in $\Pi_b$ adds the usual quadrature error
-(stationary for smooth $H_b$, and requiring $b$ to be resolvable by the grid;
-in practice the default $b=h/2$ to a few cell sizes is used, while much smaller
-$b$ under-resolves the transition on a fixed grid). If $\phi$ is
-only continuous, the dominated-convergence statement still holds without the
-rate.
+$\psi(\gamma+s\nu)j(s,\sigma)=\psi(\gamma)j(0,\sigma)+O(s)$ leaves a
+first-order term of size $O(b)$ across the band of width $O(b)$, whose
+integral is $O(b^2)$. Consequently, for smooth data and a resolved interface,
+$\alpha_e^{(b)} = \alpha_e^{(0)} + O(b^2)$, while the quadrature approximation
+in $\Pi_b$ adds its own error; the quadrature converges as the grid is refined
+for smooth $H_b$, but it requires $b$ to be resolvable by the grid (in practice
+the default $b=h/2$ to a few cell sizes is used, while much smaller $b$
+under-resolves the transition on a fixed grid). If $\phi$ is only continuous,
+the dominated-convergence statement still holds without the rate.
 
 For the boundary implementation, $\alpha_e^{(0)}$ is computed not by the
 integral formula but by marching-squares polygon clipping. Its cut polygon is
@@ -154,9 +177,9 @@ marching-squares sign classification and saddle convention rather than
 coinciding exactly with the integral in general. The continuum integral definitions of $\Pi_b$ and $\Pi_0$ coincide as
 $b\to0$; the boundary method evaluates $\Pi_0$ geometrically, while the
 differentiable map evaluates the quadrature sum of $H_b$. On a fixed grid the
-latter approaches the Gauss-point step fraction as $b\to0$ and converges to the
-geometric cut-cell fraction under simultaneous mesh/quadrature refinement and
-a resolved $b$.
+latter approaches the Gauss-point step fraction (the sum of quadrature weights
+at points where $\phi_h>0$) as $b\to0$ and converges to the geometric cut-cell
+fraction under simultaneous mesh/quadrature refinement and a resolved $b$.
 
 ### Gradient convergence and the normal/tangential decomposition
 
@@ -164,7 +187,8 @@ Let $g_\alpha(x)=\delta J/\delta\alpha(x)$ be the reduced (adjoint) density
 sensitivity field (for compliance, $g_\alpha=-\varepsilon:C_0:\varepsilon$).
 The coarea identity used below is the distributional form of the Hadamard
 shape derivative [@AllaireJouveToader2004; @Allaire2002]. For a smooth nodal
-perturbation $\delta\phi_h$ of the diffuse map, the first variation is
+perturbation $\delta\phi_h$ of the diffuse map, the first variation (the
+directional derivative with respect to $\delta\phi_h$) is
 
 $$
 \delta J_b
@@ -174,7 +198,10 @@ $$
 + o(\|\delta\phi_h\|)
 $$
 
-in the discrete quadrature sum, or in the continuum mesh-refinement form $\delta J_b = \int_D g_\alpha(x)\,H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$. Using $H_b'(t)=\tfrac{1}{2b}\operatorname{sech}^2(t/b)$, the substitution
+where $o(\|\delta\phi_h\|)$ denotes terms smaller than linear order. In the
+continuum mesh-refinement form, the same variation is
+$\delta J_b = \int_D g_\alpha(x)\,H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$.
+Using $H_b'(t)=\tfrac{1}{2b}\operatorname{sech}^2(t/b)$, the substitution
 $u=t/b$ gives, for every smooth test function $\psi$,
 
 $$
@@ -196,34 +223,38 @@ $$
 yields the sharp variation $\delta J_0 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds$. Now take any smooth velocity field $V$ that moves the interface. Since
 $\phi(x(t),t)=0$ along interface trajectories, $\phi_t+\nabla\phi\cdot V=0 \quad\Longrightarrow\quad \delta\phi=V_n\,|\nabla\phi|$ at $\Gamma$, where $V_n=V\cdot\nu$ is the outward normal component with
 $\nu=-\nabla\phi/|\nabla\phi|$. Substituting into the sharp variation gives $\delta J_0 = \int_\Gamma g_\alpha(x)\,V_n(x)\,ds$, which is the Hadamard shape derivative of the material-distribution
-functional. For a tangential perturbation of the level-set function, $\delta\phi$ changes the parametrization of $\Gamma$ but the
-normal derivative in the coarea formula; adding a tangential component
-$V_t\tau$ to $V$ contributes $\nabla\phi\cdot V_t\tau=0$ to $\phi_t$, so the
-shape derivative depends only on $V_n$. Thus:
+functional. Tangential motion changes only the parametrization of $\Gamma$,
+not the represented set; consistently, adding a tangential component $V_t\tau$
+to $V$ contributes $\nabla\phi\cdot V_t\tau=0$ to $\phi_t$, so the shape
+derivative depends only on $V_n$. Thus:
 
 **Proposition (gradient limit).** Under the hypotheses above (smooth
-$\phi$ with regular zero set, smooth $g_\alpha$, and a mesh refinement that
-resolves the band), the diffuse-map first variation converges to the
+$\phi$ with regular zero set, meaning $\nabla\phi\ne0$ on $\Gamma$; smooth
+$g_\alpha$; and a mesh refinement that resolves the band, the region of width
+$O(b)$ around $\Gamma$), the diffuse-map first variation converges to the
 Hadamard boundary shape derivative: $\delta J_b \xrightarrow{b\to0^+} \int_\Gamma g_\alpha\,V_n\,ds. \qquad\square$ This is an equivalence of **integrals and gradients**, not of finite-$b$
-optimization iterates. The finite-bandwidth map spreads $g_\alpha\delta(\phi)$
-into the band of width $O(b)$: its nodal gradient has amplitude $O(1/b)$
-near the interface and total mass equal to the sharp boundary integral. In the
-discrete nodal map, a node whose support is farther than a few $b$ from the
-interface sees an exponentially small $H_b'$ and therefore a tiny gradient;
-increasing $b$ widens the active band, while $b\to0$ concentrates it on the
-zero contour. This is why $b$ acts as a smoothing/regularization length in the
-parameterized problem, and why the map is not a drop-in replacement for the
-sharp geometric area-fraction routine at fixed $b$.
+optimization iterates. At a fixed bandwidth $b>0$, the map spreads
+$g_\alpha\delta(\phi)$ into the band of width $O(b)$: its nodal gradient has
+amplitude $O(1/b)$ near the interface and integral equal to the sharp boundary
+integral. In the discrete nodal map, a node whose support (the region where
+its shape function is nonzero) is farther than a few $b$ from the interface
+sees an exponentially small $H_b'$ and therefore a tiny gradient; increasing
+$b$ widens the active band, while $b\to0$ concentrates it on the zero contour.
+This is why $b$ acts as a smoothing/regularization length in the parameterized
+problem, and why the map is not a drop-in replacement for the sharp geometric
+area-fraction routine at fixed $b$.
 
 ### The boundary method as a shape-space gradient flow
 
 The preceding limit becomes an algorithm when a descent rule for $V_n$ is
 chosen. This section derives the regularized boundary velocity law used by
 the shared drivers for both sensitivity variants as a trust-region
-specialization of the general linearized boundary-velocity subproblem, and
-shows that Hamilton–Jacobi transport is the level-set form of steepest
-descent in shape space. It also identifies the exact point where the
-parameterized method differs. The shape-space steepest-descent view and the
+specialization (a step obtained by minimizing a linearized objective plus a
+quadratic penalty that limits the step size) of the general linearized
+boundary-velocity subproblem, and shows that Hamilton–Jacobi transport is the
+level-set form of steepest descent in shape space (the space whose points are
+material regions, with a boundary velocity describing how a point moves). It
+also identifies the exact point where the parameterized method differs. The shape-space steepest-descent view and the
 normal-velocity transport equation are developed in @WangWangGuo2003 and
 @AllaireJouveToader2004; the fast-marching and WENO discretizations are those
 of @Sethian1996, @AdalsteinssonSethian1995, @AdalsteinssonSethian1999, and
@@ -232,10 +263,16 @@ of @Sethian1996, @AdalsteinssonSethian1995, @AdalsteinssonSethian1999, and
 adjoint and ParaLeSTO realizations are described in @Kambampati2021 and
 @Jauregui2026.
 
-Let $J$ be any objective with Hadamard derivative $DJ[V]=\int_\Gamma G(x)\,V_n(x)\,ds, \qquad G=g_\alpha|_\Gamma$, and let the volume constraint have derivative $DV[V]=\int_\Gamma V_n(x)\,ds$ because adding a normal strip of thickness $V_n\,dt$ changes volume by
+Let $J$ be any objective with Hadamard derivative (the directional derivative
+under boundary motion)
+$DJ[V]=\int_\Gamma G(x)\,V_n(x)\,ds, \qquad G=g_\alpha|_\Gamma$, where
+$g_\alpha|_\Gamma$ is the density sensitivity restricted to $\Gamma$, and let
+the volume constraint have derivative $DV[V]=\int_\Gamma V_n(x)\,ds$ because
+adding a normal strip of thickness $V_n\,dt$ changes volume by
 $\int_\Gamma V_n\,dt\,ds$. Consider the trust-region gradient step at unit
-time step: minimize the linearized objective plus a quadratic velocity penalty
-subject to a prescribed volume change $\Delta A$:
+time step, with step-size parameter $\tau>0$: minimize the linearized
+objective plus a quadratic velocity penalty subject to a prescribed volume
+change $\Delta A$:
 
 $$
 \min_{V_n}\;
@@ -245,11 +282,20 @@ $$
 \int_\Gamma V_n\,ds=\Delta A.
 $$
 
-Introduce the Lagrange multiplier $\lambda$ for the volume equality. The
-integrand is $G V_n+\frac{1}{2\tau}V_n^2+\lambda V_n$, and its pointwise stationarity condition is $G+\frac{1}{\tau}V_n+\lambda=0 \quad\Longrightarrow\quad V_n=-\tau(G+\lambda)$. If the volume change is not fixed but penalized through a move-limit bias
-$\lambda_g$, the same formula appears with the scalar $\lambda$ chosen to meet
-the target area. With box/domain trust-region limits, the pointwise solution is
-clipped: $V_n=\operatorname{clip}\!\big(-\tau(G+\lambda),\,-v_{\max},\,v_{\max}\big)$. This trust-region law is a specialization of the general linearized
+Introduce the Lagrange multiplier $\lambda$ for the volume equality (a scalar
+unknown that enforces the constraint). The integrand is
+$G V_n+\frac{1}{2\tau}V_n^2+\lambda V_n$, and setting its derivative with
+respect to $V_n$ to zero gives
+$G+\frac{1}{\tau}V_n+\lambda=0 \quad\Longrightarrow\quad V_n=-\tau(G+\lambda)$.
+If the volume change is not fixed but penalized through a move-limit weight
+(bias) $\lambda_g$, the same formula appears with the scalar $\lambda$ chosen
+to meet the target area. With box limits (per-point lower and upper bounds)
+and limits from the design-domain boundary, the pointwise solution is clipped
+(truncated to an interval):
+$V_n=\operatorname{clip}\!\big(-\tau(G+\lambda),\,-v_{\max},\,v_{\max}\big)$,
+where $v_{\max}>0$ is the maximum allowed speed and
+$\operatorname{clip}(a,-v_{\max},v_{\max})=\min(v_{\max},\max(-v_{\max},a))$.
+This trust-region law is a specialization of the general linearized
 boundary-velocity subproblem, not equivalent to it: it handles one volume
 target through a single scalar multiplier and a pointwise quadratic penalty,
 whereas the general subproblem permits multiple linearized constraints and a
@@ -257,12 +303,14 @@ general optimizer over the boundary-point velocities. With the uniform
 move-limit bias and clipping used by the OpenLSTO drivers, it yields the
 regularized velocity law derived in the boundary section. In the code, the
 stored boundary compliance field is $G=g_\alpha|_\Gamma$ (negative for
-compliance), the descent-signed driver field is $s_1=-G$, and $s_2=-1$. The
-current code computes the inward velocity (ignoring the domain clamp and
-normalization) $v_{\text{driver}} =-\big(\lambda_f s_1+\lambda_g s_2\big) =\lambda_f G+\lambda_g =-V_n$, so the outward normal velocity satisfies
+compliance); the driver uses the signed fields $s_1=-G$ for the objective and
+$s_2=-1$ for the volume, with signs chosen so that positive values drive
+descent. The current code computes the inward velocity (ignoring the domain
+clamp and normalization) $v_{\text{driver}} =-\big(\lambda_f s_1+\lambda_g s_2\big) =\lambda_f G+\lambda_g =-V_n$, so the outward normal velocity satisfies
 $V_n=-\lambda_f(G+\lambda)$ with $\lambda=\lambda_g/\lambda_f$. The move
-limit acts as the uniform bias/trust-region term, and the Newton iteration
-chooses the scalar multiplier that targets the area change
+limit acts as the uniform bias/trust-region term, and the scalar Newton
+iteration (a root-finding iteration on the single multiplier) chooses the
+scalar multiplier that targets the area change
 $\int_\Gamma V_n\,ds=\Delta A$, equivalently
 $\int_\Gamma v_{\text{driver}}\,ds=-\Delta A$, subject to the active clamps
 (the stress driver accepts a fully saturated clamp state when that target
@@ -279,34 +327,42 @@ $$
 $$
 
 and the WENO scheme realizes this transport. Reinitialization after transport
-projects the field back onto the signed-distance manifold $|\nabla\phi|=1$;
+projects the field back onto the signed-distance condition $|\nabla\phi|=1$;
 this projection is an implementation device for maintaining a well-conditioned
-implicit boundary, not a change to the geometric set $\{\phi=0\}$. Hole
-nucleation is an additional nonlocal topological step not present in a pure
-shape gradient flow.
+(numerically well-behaved) implicit boundary, not a change to the geometric
+set $\{\phi=0\}$. Hole nucleation (inserting a new hole inside solid material)
+is an additional nonlocal topological step not present in a pure shape
+gradient flow.
 
-The relation to the parameterized method is now precise:
+The relation to the parameterized method is now precise. The two methods
+differ in how they measure the size of a design step: the boundary method
+works in shape space, where a step is a boundary velocity and its size is
+measured by an integral over $\Gamma$, while the nodal method works in the
+finite-dimensional space of nodal values.
 
 - If one takes the diffuse map with $b\to0$, keeps the same objective and
   volume constraint, and uses a **shape-space** metric whose Riesz
-  representative (the vector representing the derivative functional under the
-  chosen inner product) is the normal boundary velocity, the resulting steepest
-  descent is $V_n=-\tau(G+\lambda)$ above, whose level-set form is
-  Hamilton–Jacobi transport followed by reinitialization. In this formal limit
-  the boundary
-  method is the sharp-interface, shape-metric projection of the same
-  continuum stationarity condition.
+  representative (the boundary velocity representing the derivative functional
+  under the chosen inner product, that is, the direction of steepest descent
+  for that measure of step size) is the normal boundary velocity, the
+  resulting steepest descent is $V_n=-\tau(G+\lambda)$ above, whose level-set
+  form is Hamilton–Jacobi transport followed by reinitialization. In this
+  formal limit the boundary method is the sharp-interface, shape-metric
+  projection of the same continuum optimality condition.
 - If instead one keeps $b>0$ and optimizes nodal values in the finite
-  **Euclidean nodal metric** with a general NLP solver (MMA), one obtains the
+  **Euclidean nodal metric** (the usual sum-of-squares inner product on the
+  vector of nodal values) with a general NLP solver (MMA), one obtains the
   `SignedDistanceDensityMap` problem. Its gradient is the chain-rule vector
   $g_\phi=A^\top g_\alpha$; its step rule is determined by MMA and box
-  constraints, not by a normal-velocity transport equation. It does not
-  enforce $|\nabla\phi|=1$, and it has no separate hole-nucleation rule: new
-  components and topology changes are generated by smooth nodal updates
-  through $H_b$. Therefore the parameterized method is not the boundary method
-  with a different mesh or a different linear solver; it is an unconstrained
-  diffuse formulation with a different function-space metric and a different
-  topology-change mechanism.
+  constraints (simple lower and upper bounds on each nodal value), not by a
+  normal-velocity transport equation. It does not enforce $|\nabla\phi|=1$,
+  and it has no separate hole-nucleation rule: new components and topology
+  changes are generated by smooth nodal updates through $H_b$. Therefore the
+  parameterized method is not the boundary method with a different mesh or a
+  different linear solver; it is a diffuse formulation with a different
+  measure of step size and a different topology-change mechanism, subject to
+  box bounds and a volume constraint rather than to the signed-distance
+  condition.
 - Conversely, the boundary method is not a special case of an arbitrary
   nodal-optimizer run: it imposes the signed-distance constraint by
   reinitialization, uses the geometric sharp map $\Pi_0$, and includes the
@@ -315,23 +371,25 @@ The relation to the parameterized method is now precise:
   representation of the gradient; their finite-$b$ iterates and their
   discrete topology updates are different algorithms.
 
-### Element-density representation as an unconstrained relaxation
+### Element-density representation as an elementwise relaxation
 
 The density-based formulation and its relation to level-set methods are
 reviewed in @BendsoeSigmund2003, @vanDijk2013, and @SigmundMaute2013; finite
 sets of design variables in parameterized level-set methods are discussed in
 @WangWang2006. `DensityRepresentation` uses
 $\Pi_{\mathrm{density}}(\alpha)=\alpha$ and allows every
-$\alpha_e\in[0,1]$ independently. Its optimization problem is the
-unconstrained (up to a volume constraint) problem over the full box $\mathcal{D}$:
+$\alpha_e\in[0,1]$ independently. Its optimization problem is the elementwise
+problem over the full box $\mathcal{D}$, with only box bounds and one volume
+constraint:
 
 $$
 \min_{\alpha\in[0,1]^E}\; J(\alpha),
 \qquad
-\sum_e\alpha_e|D_e|\le V_{\max}.
+\sum_e\alpha_e|D_e|\le V_{\max},
 $$
 
-The nodal map has the different problem
+where $V_{\max}$ is the maximum allowed material volume. The nodal map has the
+different problem
 
 $$
 \min_{\phi}\; J(\Pi_b(\phi)),
@@ -343,12 +401,12 @@ with box bounds on $\phi$ and no independent per-cell variables. The nodal map
 therefore lies inside the element-density domain but is not a subset of the
 element-density *parameterization*: its design variables are nodal
 signed-distance values, and its density field is constrained to be a smooth
-nodal interpolation followed by the monotone Heaviside. Conversely,
+nodal interpolation followed by the nondecreasing Heaviside. Conversely,
 `DensityRepresentation` is not a special case of the nodal map because it can
 represent arbitrary independent gray/void/solid cell patterns that no
 continuous bilinear/trilinear level-set interpolation with a small bandwidth
-can represent. Both are special cases of the general design-representation
-interface $\alpha=\Pi(\theta)$ and share the same density objective $J(\alpha)$.
+can represent. Both are special cases of the general design-representation map
+$\alpha=\Pi(\theta)$ and share the same density objective $J(\alpha)$.
 
 There is nevertheless a precise limit statement connecting the sharp nodal map
 to geometric element fractions: as $b\to0$ and the mesh is refined, $\Pi_b$
@@ -381,16 +439,18 @@ in `TopOpt.LevelSet` with
 implement the **same boundary algorithm** with different finite-element
 backends; the faithful translation follows the OpenLSTO/M2DO method described
 in @Kambampati2018OpenLSTO, @Kambampati2020, and @Jauregui2023. Under matching
-discretization assumptions, their iterates are algebraically identical; the
-only differences are floating-point operation order, linear-solver stopping
-tolerances, and the explicit guards/floors that are set to the same values.
+discretization assumptions, their iterates (successive optimization steps) are
+algebraically identical; the only differences are floating-point operation
+order, linear-solver stopping tolerances, and the explicit safety checks and
+area-fraction floors that are set to the same values.
 
 **Proposition (boundary-driver equivalence).** Assume:
 
 1. the same 2D unit-cell rectangular grid with the same dimensions and
    plane-stress material constants;
-2. the same initial signed-distance field (same holes and reinitialization),
-   same move limit, bandwidth, area target, and stopping parameters;
+2. the same initial signed-distance field (same holes and reinitialization
+   settings), same move limit, narrow-band width (`band_width`), area target,
+   and stopping parameters;
 3. the same supports, loads, and prescribed boundary conditions, mapped to the
    same nodal degrees of freedom;
 4. the shared driver uses `sensitivity_mapping=:gauss_least_squares` and
@@ -404,64 +464,73 @@ Then at every iteration $k$, the shared-FEA driver and `TopOpt.OpenLSTO`
 produce:
 
 - the same boundary points, segments, lengths, and geometric area fractions;
-- the same element material area-fraction vector up to cell-order permutation;
-- the same stiffness matrix and load vector up to DOF-order permutation, hence
-  the same displacement $u$ and stored stress-adjoint displacement $u_{\mathrm{adj}}$;
+- the same element material area-fraction vector up to cell-order permutation
+  (differing only in the order in which cells are listed);
+- the same stiffness matrix and load vector up to DOF-order permutation
+  (differing only in the ordering of degrees of freedom), hence the same
+  displacement $u$ and stored stress-adjoint displacement $u_{\mathrm{adj}}$;
 - the same objective, Gauss-point sensitivity fields, weighted least-squares
   boundary sensitivities, and boundary velocities;
 - the same time step, transported level-set values, reinitialization trigger,
   and hole-nucleation decisions.
 
-*Proof.* The statement is proved by induction on the iteration index. At
-iteration $1$, both drivers call the same OpenLSTO level-set primitives on the
-same initial level set: `discretise!`, `compute_area_fractions!`, and the
-narrow-band/FMM routines. Thus the geometry and the geometric
-$\alpha_e$ are identical. The shared analyzer floors the same elements with
-the same floor and maps the x-fastest level-set cell vector to Ferrite cell
-order using a bijection; this is a permutation of the same $\alpha_e$. The
-finite-element stiffness of each element is $\alpha_e K_e^0$ with the same
-plane-stress $C_{\mathrm{ps}}$ and the same bilinear $B_e$ quadrature; the
-global matrices agree after the DOF permutation induced by the two node
-orders. The load vectors and Dirichlet elimination agree after the same
-permutation, so the unique discrete equilibrium gives
-$u_{\text{shared}}=P u_{\text{OpenLSTO}}$ (with the analogous relation for any
-adjoint solve). The compliance objective is $f^\top u$, and the compliance
-Gauss-point fields are $-\alpha_e\varepsilon:C:\varepsilon$ in both
-implementations; the stress fields are the same
-$\alpha_e s_e$ and $\alpha_e\varepsilon:C:\varepsilon(u_{\mathrm{adj}})$
-because $u$ and $u_{\mathrm{adj}}$ agree. The least-squares normal equations use
-the same Gauss-point offsets, radius, $6$-term basis, and $\alpha_e/d$
-weights, so their first coefficients (the boundary sensitivities) agree. The
-Newton volume multiplier solves the same scalar area equation with the same
-target area and bounds, hence gives the same boundary velocities. The velocity
-extension, WENO gradient, explicit update, and reinitialization condition are
-the same OpenLSTO routines. Finally, the hole-nucleation tests (`h_index`,
-`hole_map!`, secondary-field update, area-clamping loop) use the same
-sensitivities and the same level-set geometry, so they trigger identically.
-This proves the induction step from iteration $k$ to $k+1$. $\square$
+*Proof.* The statement is proved by induction on the iteration index $k$:
+first check $k=1$, then show that agreement at one iteration implies agreement
+at the next. At iteration $1$, both drivers call the same low-level OpenLSTO
+level-set routines on the same initial level set: `discretise!`,
+`compute_area_fractions!`, and the narrow-band/FMM routines. Thus the geometry
+and the geometric $\alpha_e$ are identical. The shared analyzer floors the
+same elements with the same floor and maps the x-fastest level-set cell vector
+to Ferrite cell order using a one-to-one mapping; this is a permutation of the
+same $\alpha_e$. The finite-element stiffness of each element is
+$\alpha_e K_e^0$ with the same plane-stress $C_{\mathrm{ps}}$ and the same
+bilinear strain-displacement matrix $B_e$ and quadrature; the global matrices
+agree after the DOF permutation induced by the two node orders. The load
+vectors and Dirichlet elimination agree after the same permutation, so the
+unique discrete equilibrium gives
+$u_{\text{shared}}=P u_{\text{OpenLSTO}}$, where $P$ is the permutation matrix
+induced by the node ordering (with the analogous relation for any adjoint
+solve). The compliance objective is $f^\top u$, and the compliance Gauss-point
+fields are $-\alpha_e\varepsilon:C_0:\varepsilon$ in both implementations; the
+stress fields are the same $\alpha_e s_e$, where $s_e$ is the Gauss-point von
+Mises stress field, and
+$\alpha_e\varepsilon:C_0:\varepsilon(u_{\mathrm{adj}})$ because $u$ and
+$u_{\mathrm{adj}}$ agree. The least-squares normal equations use the same
+Gauss-point offsets, radius, $6$-term basis, and $\alpha_e/d$ weights, so
+their first coefficients (the boundary sensitivities) agree. The Newton volume
+multiplier solves the same scalar area equation with the same target area and
+bounds, hence gives the same boundary velocities. The velocity extension, WENO
+gradient, explicit update, and reinitialization condition are the same
+OpenLSTO routines. Finally, the hole-nucleation routines (candidate-node
+indexing via `h_index`, hole insertion via `hole_map!`, secondary-field
+update, and area-clamping loop) use the same sensitivities and the same
+level-set geometry, so they trigger identically. This proves the induction step
+from iteration $k$ to $k+1$. $\square$
 
 In floating-point arithmetic the two drivers can differ at the level of
 rounding and iterative-solver tolerance because the DOF permutation changes
 summation order and the shared path uses the shared solver's linear algebra;
-this is why the parity tests compare objective, area, and sensitivity arrays
-with numerical tolerances rather than bitwise equality. The shared 2D and 3D
-drivers additionally require unit-cell `RectilinearGrid` problems so that the
-shared FEA geometry and the OpenLSTO level-set mesh represent the same cells;
-the 3D driver replaces the 2D marching-squares/plane-stress pair with the
-marching-cubes/hexahedral pair but uses the same equivalence argument with the
-3D fields. Away from those hypotheses—different grids, materials, floors,
-thresholds, or linear-algebra tolerances—only the common reduced model and
-sensitivity formulas remain equivalent, not the discrete trajectories.
+this is why the consistency tests (called parity tests in the test suite)
+compare objective, area, and sensitivity arrays with numerical tolerances
+rather than bitwise equality. The shared 2D and 3D drivers additionally
+require unit-cell `RectilinearGrid` problems so that the shared FEA geometry
+and the OpenLSTO level-set mesh represent the same cells; the 3D driver
+replaces the 2D marching-squares/plane-stress pair with the
+marching-cubes/hexahedral (brick-element) pair but uses the same equivalence
+argument with the 3D fields. Away from those hypotheses—different grids,
+materials, floors, thresholds, or linear-algebra tolerances—only the common
+reduced model and sensitivity formulas remain equivalent, not the actual
+sequences of iterates.
 
 The ParaLeSTO variants are deliberately **not** covered by this proposition.
 They map exact element sensitivities to the boundary by local perturbations
 rather than least-squares sampling, use perturbed volume sensitivities and
 (default in the Gauss-point path) a different stress aggregation, and are not
-intended to reproduce `TopOpt.OpenLSTO` iterates bit-for-bit. They target the
+intended to reproduce `TopOpt.OpenLSTO` iterates bitwise. They target the
 discrete-adjoint algorithmic variant described in @Kambampati2021 and
-@Jauregui2026 on the same shared dense-grid geometry; bitwise parity with
-upstream ParaLeSTO would additionally require its OpenVDB data structure,
-marching-cubes/volume-fraction map, and transport implementation.
+@Jauregui2026 on the same shared dense-grid geometry; bitwise parity with the
+original ParaLeSTO implementation would additionally require its OpenVDB data
+structure, marching-cubes/volume-fraction map, and transport implementation.
 
 ### Summary of the relationships
 
@@ -470,10 +539,10 @@ marching-cubes/volume-fraction map, and transport implementation.
   compliance, volume, and p-norm stress functionals for a given $\alpha$.
 - **Faithful vs shared-FEA OpenLSTO drivers:** the same Hamilton–Jacobi
   boundary algorithm with `sensitivity_mapping=:gauss_least_squares` and
-  `stress_aggregation=:element_average`; under matched grid, BCs, floors,
-  thresholds, and arithmetic they are algebraically equivalent by induction
-  over iterations. The shared path is a backend replacement, not a different
-  method.
+  `stress_aggregation=:element_average`; under matched grid, boundary
+  conditions, floors, thresholds, and arithmetic they are algebraically
+  equivalent by induction over iterations. The shared path is a backend
+  replacement, not a different method.
 - **OpenLSTO vs ParaLeSTO sensitivity variants:** the OpenLSTO variant maps
   Gauss-point continuous-style fields to the boundary by weighted least
   squares; the ParaLeSTO variant composes exact discrete-adjoint element
@@ -490,15 +559,16 @@ marching-cubes/volume-fraction map, and transport implementation.
 - **Boundary method vs parameterized optimizer:** neither is a special case of
   the other as a discrete algorithm: the boundary method enforces the signed
   distance by reinitialization and uses hole nucleation, while the nodal map
-  drops the eikonal constraint, uses a finite bandwidth, and lets MMA and
-  smooth nodal updates change topology.
+  drops the signed-distance (eikonal) constraint $|\nabla\phi|=1$, uses a
+  finite bandwidth, and lets MMA and smooth nodal updates change topology.
 - **Nodal map vs element-density representation:** the nodal map produces
   density fields in the element-density domain but restricts them to smooth
   Heaviside images of nodal signed distances; `DensityRepresentation` is the
-  unconstrained elementwise relaxation of the same density field problem.
+  independent elementwise relaxation of the same density field problem.
 - **Topology change:** smooth boundary motion in the sharp method cannot create
-  a hole, so the boundary method adds a topological-derivative-inspired
-  nucleation step; the diffuse map has positive $H_b'$ everywhere and changes
+  a hole, so the boundary method adds a nucleation step inspired by the
+  topological derivative (the sensitivity of the objective to inserting a
+  small hole); the diffuse map has positive $H_b'$ everywhere and changes
   topology through smooth nodal updates. This difference is genuine, not a
   numerical artifact, and persists even when the common structural model is
   identical.
@@ -508,16 +578,18 @@ marching-cubes/volume-fraction map, and transport implementation.
 | Symbol | Meaning |
 |---|---|
 | $D$, $\Omega$, $\Gamma$, $\phi$ | design domain, solid region, boundary, and level-set field |
+| $\mathcal{D}$, $E$, $N$ | element area-fraction space $[0,1]^E$, number of elements, and number of grid nodes |
+| $\Pi_b$, $\Pi_0$, $\Pi_{\mathrm{density}}$ | diffuse nodal map, sharp geometric map, and identity element-density map |
 | $\alpha_e$, $H_b(t)$, $b$ | element area fraction, smooth Heaviside map, and bandwidth |
 | $A_{e,a}$, $N_{q,a}$, $w_q$ | nodal-to-area-fraction map, shape functions, and quadrature weights |
-| $g_\Gamma$, $g_{\alpha,e}$ | boundary shape sensitivity and element area-fraction sensitivity |
+| $g_\alpha$, $G$, $g_{\alpha,e}$ | continuum density sensitivity field, its boundary restriction, and element area-fraction sensitivity |
 | $u$, $u_{\mathrm{adj}}$, $C_0$ | displacement, adjoint displacement, and solid elasticity tensor |
-| $V_n$, $\lambda_f$ | normal boundary velocity and volume multiplier |
+| $V_n$, $\tau$, $\lambda$, $\lambda_f$, $\lambda_g$ | normal boundary velocity, trust-region step size, Lagrange multiplier for the volume constraint, driver volume multiplier, and move-limit weight |
 
 ::: {.callout-tip}
 
 ## Key points
 - As $b\to0$, $H_b\'\to\delta$, so the nodal chain rule becomes the boundary shape derivative $\int_\Gamma g_\alpha V_n\,ds$; the formulations share the same sharp-interface limit but differ in regularization, update algorithm, and topology-change mechanism.
-- The boundary method is a shape-space gradient flow regularized by velocity extension and reinitialization, while the nodal map is an unconstrained finite-dimensional relaxation that approaches the geometric problem as the diffuse interface narrows.
+- The boundary method is a shape-space gradient flow regularized by velocity extension and reinitialization, while the nodal map is a box- and volume-constrained finite-dimensional relaxation that approaches the geometric problem as the diffuse interface narrows.
 - The faithful OpenLSTO translation and the shared-FEA boundary drivers implement the same discrete boundary-evolution algorithm up to mesh/assembly conventions; density-based optimization is a further relaxation of the same area-fraction model.
 :::

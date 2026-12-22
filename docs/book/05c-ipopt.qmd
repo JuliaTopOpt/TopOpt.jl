@@ -2,23 +2,31 @@
 title: "Optimizers: Interior-Point Methods (Ipopt)"
 ---
 
-This sub-chapter describes Ipopt, the mature primal-dual interior-point
-optimizer accessed through NonconvexIpopt.jl as `IpoptAlg`. Throughout,
-$\mu>0$ is the barrier parameter, $x$ the design vector, $c(x)=0$ the
-equality constraints, and $l\le x\le u$ the bounds; slacks represent general
-inequalities.
+This sub-chapter describes Ipopt (Interior Point Optimizer), the mature
+primal-dual interior-point optimizer accessed through the NonconvexIpopt.jl
+wrapper package as `IpoptAlg`. An interior-point method updates the design
+variables together with the constraint multipliers (the "dual" variables)
+while keeping iterates strictly inside the bounds. Throughout, $\mu>0$ is the
+barrier parameter that controls how strongly iterates are pushed away from the
+bounds, $x$ the design vector, $c(x)=0$ the equality constraints with
+multiplier vector $\lambda$ (the role played by $\mu$ in the previous
+sub-chapter), and $l\le x\le u$ the bounds; slack variables (extra nonnegative
+variables) represent general inequalities.
 
 ## Interior-point methods: Ipopt
 
 The interior-point optimizer Ipopt [@WachterBiegler2006; @Wright1997;
 @NocedalWright2006] is accessed through NonconvexIpopt.jl as `IpoptAlg` with
-`IpoptOptions`. It solves smooth nonlinear programs with equality constraints,
-inequality constraints, and box bounds. It is a good choice when:
+`IpoptOptions`. It solves smooth (differentiable) nonlinear programs with
+equality constraints, inequality constraints, and box bounds. It is a good
+choice when:
 
-- the problem has equality constraints, including a SAND formulation;
+- the problem has equality constraints, including a SAND (simultaneous analysis
+  and design) formulation;
 - the constraints include many nonlinear inequalities, such as local stress
-  constraints;
-- a second-order method or a limited-memory quasi-Newton method is desired;
+  constraints (one stress bound per finite element);
+- a second-order method (one that uses second derivatives, the Hessian) or a
+  limited-memory quasi-Newton method is desired;
 - the problem is medium-sized and a robust general-purpose local solver is
   worth the per-iteration cost.
 
@@ -29,15 +37,18 @@ problem and primal-dual system, and finally explains the globalization steps.
 Readers interested mainly in usage can read the overview and skip the
 detailed Newton algebra.
 
-**In brief.** Ipopt replaces inequalities with slacks, keeps bounds and
-slacks strictly interior using a logarithmic barrier [@FiaccoMcCormick1968;
-@Wright1997], and drives the barrier parameter $\mu$ to zero. For each $\mu$
-it solves the perturbed KKT conditions by a regularized Newton or quasi-Newton
-method, with a backtracking filter line search (a step acceptance rule that
-maintains a frontier of objective and constraint-violation pairs not dominated
-by earlier iterates), second-order correction (an extra Newton step that
-cancels the leading quadratic constraint error), and a feasibility restoration
-fallback (a phase that temporarily minimizes constraint violation).
+**In brief.** Ipopt replaces inequalities with slack variables, keeps bounds
+and slacks strictly interior using a logarithmic barrier (a penalty term that
+grows to infinity near any bound) [@FiaccoMcCormick1968; @Wright1997], and
+drives the barrier parameter $\mu$ to zero. For each $\mu$ it solves the
+barrier-perturbed KKT conditions (the optimality conditions modified by $\mu$)
+by a Newton or quasi-Newton method with small diagonal regularization terms
+that keep the linear systems well conditioned, with a backtracking filter line
+search (a step acceptance rule that maintains a frontier of objective and
+constraint-violation pairs not dominated by earlier iterates), second-order
+correction (SOC; an extra Newton step that cancels the leading quadratic
+constraint error), and a feasibility restoration fallback (a phase that
+temporarily minimizes constraint violation).
 
 ### Problem form used by Ipopt
 
@@ -71,13 +82,14 @@ symbol $c(x)$ denotes the full equality-plus-slack equality row set, and the
 counts $E$ and multiplier vectors include those rows. Equivalent formulations
 keep the inequalities as extra bounds with their own multipliers; all
 Newton, optimality-error, filter, and SOC formulas apply with the matching
-block counts and bound/slack indices.
+dimensions and bound/slack index sets.
 
 ### Barrier problem and central path
 
 The log-barrier method, going back to Fiacco and McCormick
 [@FiaccoMcCormick1968], keeps iterates strictly inside bounds
-$l<x<u$ when the initial point is interior. For $\mu>0$, the barrier term is $-\mu\left( \sum_{i\in\mathcal I_l}\log(x_i-l_i) +\sum_{i\in\mathcal I_u}\log(u_i-x_i) \right)$. It tends to $+\infty$ as any coordinate approaches a finite bound, so it
+$l<x<u$ (every coordinate satisfies $l_i<x_i<u_i$) when the initial point is
+interior. For $\mu>0$, the barrier term is $-\mu\left( \sum_{i\in\mathcal I_l}\log(x_i-l_i) +\sum_{i\in\mathcal I_u}\log(u_i-x_i) \right)$. It tends to $+\infty$ as any coordinate approaches a finite bound, so it
 prevents the optimizer from ever reaching a finite bound in a finite step.
 As $\mu\downarrow0$, barrier minimizers trace the **central path** toward a
 KKT point; for convex problems satisfying Slater's condition the central path
@@ -135,10 +147,12 @@ z_{u_i}=
 $$
 
 Let $e_l,e_u$ be the indicator vectors of the one-sided sets
-$\mathcal I_l\setminus\mathcal I_u$ and $\mathcal I_u\setminus\mathcal I_l$.
+$\mathcal I_l\setminus\mathcal I_u$ and $\mathcal I_u\setminus\mathcal I_l$
+(vectors with entry $1$ on the set and $0$ elsewhere).
 The barrier gradient is $-z_l+z_u+\kappa_d\mu(e_l-e_u)$, so stationarity is $\nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u +\kappa_d\mu(e_l-e_u)=0$. The signs matter: the lower-bound multiplier enters with a minus sign and the
-upper-bound multiplier with a plus sign, matching the Lagrangian sign
-convention above. The extra $\kappa_d\mu$ term is a constant perturbation on
+upper-bound multiplier with a plus sign, matching the Lagrangian convention
+(lower-bound terms enter with a minus sign and upper-bound terms with a plus
+sign). The extra $\kappa_d\mu$ term is a constant perturbation on
 one-sided variables and contributes no Hessian curvature.
 
 Let $\mathbf{1}_l,\mathbf{1}_u$ be the indicator vectors of $\mathcal I_l,\mathcal I_u$.
@@ -182,13 +196,16 @@ The bounds and nonnegativity conditions appear explicitly because the barrier
 terms were replaced by their gradients. A Newton step from
 $x_i>l_i,z_{l_i}>0$ could make both $x_i-l_i$ and $z_{l_i}$ negative
 simultaneously, flipping the sign of the product; the fraction-to-the-boundary
-rule prevents that. As $\mu\to0$, the perturbed complementarity equations
-become $z_{l_i}(x_i-l_i)=0$ and $z_{u_i}(u_i-x_i)=0$.
+rule, which limits each step so bounds and multipliers stay positive, prevents
+that. As $\mu\to0$, the perturbed complementarity equations (the smoothed
+forms of the complementary slackness conditions) become
+$z_{l_i}(x_i-l_i)=0$ and $z_{u_i}(u_i-x_i)=0$.
 
 ### Optimality error, scaling, and barrier updates
 
 Ipopt solves the barrier problem approximately for fixed $\mu$, then decreases
-$\mu$ and warm-starts the next problem from the current iterate. The
+$\mu$ and warm-starts the next problem (uses the current iterate as its
+starting point). The
 optimality error for a given $\mu$ is defined term by term:
 
 $$
@@ -202,20 +219,22 @@ E_\mu(x,\lambda,z_l,z_u)=
 \right\}.
 $$
 
-Each term measures a different residual: the first is the scaled
+Here $\|\cdot\|_\infty$ is the infinity norm, the maximum absolute component
+of a vector. Each term measures a different residual: the first is the scaled
 stationarity (dual feasibility) residual in the infinity norm, the second is
 the equality feasibility violation in the infinity norm, and the third and
 fourth are scaled complementarity residuals for lower and upper bounds. (The
-filter violation below separately uses the $\ell_1$ norm.) The scaling
-factors $s_d,s_c\ge1$ below use the equality-constrained counts $E+n$ as a
-representative convention; in the general slacked formulation all finite
-bound and slack multiplier components must be counted consistently. $E_0$ denotes the same expression with $\mu=0$, the KKT
+filter violation below separately uses the $\ell_1$ norm, writing
+$\|\cdot\|_1$ for the sum of absolute component values.) The scaling factors $s_d,s_c\ge1$ below use $E+n$ (the
+number of equality rows plus the number of design variables) for
+definiteness; in the general slacked formulation all finite bound and slack
+multiplier components must be counted consistently. $E_0$ denotes the same expression with $\mu=0$, the KKT
 error of the original problem; the algorithm terminates when $E_0$ is below
 the user tolerance $\operatorname{tol}$.
 
 Multipliers can become very large when active constraint gradients are nearly
-linearly dependent, making an unscaled stationarity residual large even for a
-good solution. Ipopt chooses $s_d=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|\lambda\|_1+\|z_l\|_1+\|z_u\|_1}{E+n}\right\}$ and $s_c=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|z_l\|_1+\|z_u\|_1}{n}\right\}$, with $s_{\max}\ge1$. When the average multiplier magnitude is below
+linearly dependent (for example, nearly parallel), making an unscaled
+stationarity residual large even for a good solution. Ipopt chooses $s_d=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|\lambda\|_1+\|z_l\|_1+\|z_u\|_1}{E+n}\right\}$ and $s_c=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|z_l\|_1+\|z_u\|_1}{n}\right\}$, for a constant $s_{\max}\ge1$. When the average multiplier magnitude is below
 $s_{\max}$ the factor is $1$; when it exceeds $s_{\max}$ the residual is
 divided by the average divided by $s_{\max}$. This is a convergence-test
 safeguard, not a substitute for modeling a badly scaled problem.
@@ -228,9 +247,10 @@ $$
 $$
 
 with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$; the power term gives
-superlinear decrease when $\mu$ is small, and the floor
-$\operatorname{tol}/10$ avoids oversolving the final barrier problem. Other
-strategies include monotone schedules
+superlinear (faster-than-linear) decrease when $\mu$ is small, and the floor
+$\operatorname{tol}/10$ avoids solving the final barrier problem more
+accurately than needed. Other
+strategies include monotone (steadily decreasing) schedules
 $\mu_{j+1}=\kappa_\mu\mu_j$, adaptive schedules based on the ratio of
 complementarity to stationarity residuals (predictor-corrector methods, which
 alternate predictor and corrector steps for the primal-dual variables and
@@ -285,7 +305,9 @@ X_{u,k}Z_{u,k}\mathbf{1}_u-\mu_j\mathbf{1}_u
 \end{pmatrix},
 $$
 
-where $\delta_w,\delta_c\ge0$ are regularization parameters. The first-row
+where $\delta_w,\delta_c\ge0$ are regularization parameters (small diagonal
+terms added to the primal and dual blocks to keep the linear system well
+behaved). The first-row
 signs reflect $-z_l+z_u$, and the last row has $-Z_{u,k}$ because
 $\partial(u_i-x_i)/\partial x_i=-1$ on finite upper bounds. The fourth row is
 therefore not $Z_{u,k}d_k^x$ but $-Z_{u,k}d_k^x$; keeping these signs
@@ -293,9 +315,10 @@ consistent is essential for a correct Newton direction.
 
 On finite-bound indices $X_{l,k}$ and $X_{u,k}$ are positive diagonal
 matrices, so we multiply the third and fourth block rows by the diagonal
-inverses $X_{l,k}^{-1}$ and $X_{u,k}^{-1}$ on finite-bound sides (no
-pseudoinverse is needed; masks $I_l,I_u$ mark finite-bound indices, with
-unbounded-side entries omitted): $X_{l,k}^{-1}Z_{l,k}d_k^x+d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l$ and $-X_{u,k}^{-1}Z_{u,k}d_k^x+d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u$. Hence $d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l-X_{l,k}^{-1}Z_{l,k}d_k^x$ and $d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u+X_{u,k}^{-1}Z_{u,k}d_k^x$. Substituting into the first row eliminates the third and fourth blocks and
+inverses $X_{l,k}^{-1}$ and $X_{u,k}^{-1}$ on finite-bound sides (these
+inverses are taken only on finite-bound indices marked by the masks
+$I_l,I_u$; unbounded-side entries are omitted, so every inverted diagonal
+entry is nonzero): $X_{l,k}^{-1}Z_{l,k}d_k^x+d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l$ and $-X_{u,k}^{-1}Z_{u,k}d_k^x+d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u$. Hence $d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l-X_{l,k}^{-1}Z_{l,k}d_k^x$ and $d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u+X_{u,k}^{-1}Z_{u,k}d_k^x$. Substituting into the first row eliminates the third and fourth blocks and
 yields the symmetric reduced system
 
 $$
@@ -320,8 +343,9 @@ $A_kd_k^x-\delta_cI\,d_k^\lambda=-c(x_k)$ (reducing to
 $A_kd_k^x=-c(x_k)$ when $\delta_c=0$).
 
 When $\delta_w=\delta_c=0$ this is the exact linearization of the primal-dual
-KKT equations. Two things can make it singular or produce a non-descent step:
-for nonconvex problems $W_k$ can be indefinite, and nearly dependent active
+KKT equations. Two things can make it singular or produce a non-descent step
+(a step that does not decrease the objective): for nonconvex problems $W_k$
+can be indefinite, and nearly dependent active
 constraint gradients make the saddle-point matrix nearly singular even if
 $W_k$ is positive definite. Positive primal regularization $\delta_w$ and
 dual regularization $-\delta_cI$ adjust the matrix inertia (the numbers of
@@ -330,17 +354,22 @@ inertia-controlling procedure [@WachterBiegler2006].
 Other solvers use different globalization strategies: Knitro's trust-region
 approach solves related barrier/trust-region subproblems
 [@ByrdGilbertNocedal2000; @ByrdNocedalWaltz2006]. If the matrix remains too
-ill-conditioned even with large regularization, Ipopt temporarily switches to
-a feasibility restoration phase rather than taking an unreliable Newton step.
+ill-conditioned even with large regularization (numerically ill-conditioned,
+so small changes in the data cause large changes in the solution), Ipopt
+temporarily switches to a feasibility restoration phase rather than taking an
+unreliable Newton step.
 
 The reduced system is symmetric indefinite (a saddle-point system) and is the
 form factored by sparse direct solvers, often with a symmetric indefinite
-$LDL^{\mathsf T}$ factorization. For very large problems, iterative solvers
+$LDL^{\mathsf T}$ factorization (a product $LDL^{\mathsf T}$ with $L$ unit
+lower triangular and $D$ diagonal, the indefinite analog of Cholesky
+factorization). For very large problems, iterative solvers
 can be used, but the reduced matrix becomes poorly conditioned as $\mu$ shrinks
 and variables approach bounds; good preconditioners for interior-point
 saddle-point systems remain an active research subject [@Bergamaschi2004Gondzio].
 The original $4\times4$ nonsymmetric system is rarely used in efficient
-implementations because the reduced form has better symmetry and sparsity.
+implementations because the reduced form has better symmetry and sparsity
+(fewer nonzero entries).
 
 ### Step sizes, line search, and filter
 
@@ -348,8 +377,8 @@ Given a search direction, two step sizes $\alpha_k,\alpha_k^z\in(0,1]$ update
 primal and multiplier variables: $x_{k+1}=x_k+\alpha_k d_k^x$, $\lambda_{k+1}=\lambda_k+\alpha_k d_k^\lambda$, $z_{l,k+1}=z_{l,k}+\alpha_k^z d_k^{z_l}$, and $z_{u,k+1}=z_{u,k}+\alpha_k^z d_k^{z_u}$. Let $\tau_j=\max\{\tau_{\min},1-\mu_j\}$ for a fixed
 $\tau_{\min}\in(0,1)$. The **fraction-to-the-boundary rule** chooses the
 largest $\alpha_k^{\max}\in(0,1]$ satisfying $\tau_j l+(1-\tau_j)x_k \le x_k+\alpha d_k^x \le \tau_j u+(1-\tau_j)x_k$. This is equivalent to keeping at least a fraction $1-\tau_j$ of the distance
-to each bound and, since $\tau_j>0$, prevents any component from reaching its
-bound in one step. The multiplier step is limited analogously so that
+to each bound and, since $\tau_j<1$ (so $1-\tau_j>0$), prevents any component
+from reaching its bound in one step. The multiplier step is limited analogously so that
 $z_{l,k}+\alpha d_k^{z_l}\ge(1-\tau_j)z_{l,k}$ and
 $z_{u,k}+\alpha d_k^{z_u}\ge(1-\tau_j)z_{u,k}$; in both cases the maximum can
 be computed in closed form as the minimum over components with negative
@@ -369,7 +398,9 @@ $$
 $$
 
 with constants $\delta>0$, $S_\theta>1$, and $S_\phi\ge1$ say that the trial
-step is a strong descent direction relative to current infeasibility. If
+step is a strong descent direction relative to current infeasibility (it
+decreases the barrier objective, and the predicted decrease dominates the
+current constraint violation). If
 $\theta(x_k)\le\theta^{\min}$ for some $\theta^{\min}>0$ and the switching
 conditions hold, a trial step is accepted when the Armijo condition
 
@@ -417,15 +448,17 @@ large.
 
 When the first rejected trial step has constraint violation at least as large
 as at the current point, a **second-order correction (SOC)** step cancels the
-leading quadratic infeasibility of the linearization by re-solving the same
-full KKT matrix (Section 13) with the modified constraint right-hand side $c_k^{\text{soc}}=\alpha_{k,0}c(x_k)+c(x_k+\alpha_{k,0}d_k^x)$, which is equivalent to solving for an additive correction
+leading quadratic constraint error that a linearization ignores (the error
+from the curvature of the constraints) by re-solving the same KKT matrix from
+the Newton-system section with the modified constraint right-hand side
+$c_k^{\text{soc}}=\alpha_{k,0}c(x_k)+c(x_k+\alpha_{k,0}d_k^x)$, which is equivalent to solving for an additive correction
 $A_kd_k^{\text{soc}}=-c(x_k+\alpha_{k,0}d_k^x)$ using the current Jacobian.
 The corrected direction has the form
 $d_k^{\text{cor}}=\alpha_{k,0}d_k^x+d_k^{\text{soc}}$; apply the
 fraction-to-the-boundary rule again to get $\alpha_k^{\text{soc}}$ and test
-$x_k^{\text{soc}}=x_k+\alpha_k^{\text{soc}}d_k^{\text{cor}}$. The KKT
-factorization is reused, which makes the correction inexpensive; in general
-the rectangular Jacobian $A_k$ itself is not factored. If
+$x_k^{\text{soc}}=x_k+\alpha_k^{\text{soc}}d_k^{\text{cor}}$. The
+factorization of the KKT matrix is reused, which makes the correction
+inexpensive; in general the rectangular Jacobian $A_k$ itself is not factored. If
 the corrected point is still rejected, the correction can be repeated while
 the violation decreases by a sufficient fraction $\kappa_{\text{soc}}\in(0,1)$
 and the number of SOC steps is below $p^{\max}$; otherwise the original
@@ -438,7 +471,7 @@ acceptance criteria under controlled conditions (Section 3.2 of
 @WachterBiegler2006); they do not replace the filter framework.
 
 After a successful step, each multiplier component $z_{l_i}$ and $z_{u_i}$
-then gets clamped to an interval that prevents extreme deviations:
+is then clamped (restricted) to an interval that prevents extreme deviations:
 
 $$
 z_{l_i}\in
@@ -455,9 +488,10 @@ $$
 
 and analogously for $z_{u_i}$ using $u_i-x_i$ and
 $\mathcal I_u\setminus\mathcal I_l$. This safeguard is needed in the global
-convergence proof [@WachterBiegler2006]; a large value such as
-$\kappa_\Sigma=10^{10}$ makes it minimally interfere with the Newton or
-quasi-Newton update in normal iterations.
+convergence proof (global convergence here means convergence from any starting
+point to a stationary point, not global optimality) [@WachterBiegler2006]; a
+large value such as $\kappa_\Sigma=10^{10}$ makes it minimally interfere with
+the Newton or quasi-Newton update in normal iterations.
 
 ### Using Ipopt in TopOpt.jl
 
@@ -465,14 +499,19 @@ quasi-Newton update in normal iterations.
 `first_order=true` (L-BFGS Hessian) for large problems, `print_level=0` in
 tutorials, and a modest `max_iter`. When the Hessian is available, a
 second-order method can use it; otherwise the quasi-Newton approximation makes
-derivative information first-order. The `symbolic=true` option triggers symbolic preprocessing/sparsity detection;
-`sparse` is an experimental, only partially wired wrapper flag and is not a
-direct Ipopt sparsity option. Ipopt is used in stress,
-buckling, mixed-integer (as a continuous relaxation inside Juniper), and some
-SAND workflows in TopOpt.jl; it is not the default for compliance minimization
-because MMA's separable structure is much cheaper per iteration for a single
-volume constraint. Its convergence test is scale-dependent, so scaling the
-objective and constraints or choosing a sensible `tol` matters. An Ipopt
+derivative information first-order. The `symbolic=true` option triggers
+symbolic preprocessing and sparsity detection (analyzing the derivative
+structure once in advance to speed up repeated evaluations); `sparse` is an
+experimental, only partially implemented option in the NonconvexIpopt wrapper
+and is not a direct Ipopt sparsity option. Ipopt is used in stress,
+buckling (stability under compressive load), mixed-integer (as a continuous
+relaxation, with integer variables relaxed to continuous ones, inside
+Juniper), and some SAND workflows in TopOpt.jl; it is not the default for
+compliance minimization because MMA's separable structure is much cheaper per
+iteration for a single volume constraint. Its convergence test is
+scale-dependent (changing the units of the objective or constraints changes
+the tested residual), so scaling the objective and constraints or choosing a
+sensible `tol` matters. An Ipopt
 "converged" status means its internal KKT residual and feasibility measures
 met the tolerance, not that the design is globally optimal.
 
@@ -481,6 +520,7 @@ met the tolerance, not that the design is globally optimal.
 | Symbol | Meaning |
 |---|---|
 | $\mu$ | barrier parameter in interior-point methods |
+| $\lambda$ | equality-constraint multiplier vector |
 | $c(x)$, $A_k$, $W_k$ | equality constraint vector, its Jacobian, and Lagrangian Hessian in Ipopt |
 | $z_l$, $z_u$, $X_l$, $Z_l$, $X_u$, $Z_u$ | bound multipliers and diagonal bound/multiplier matrices |
 | $\mathbf{1}_l$, $\mathbf{1}_u$ | indicator vectors for finite lower and upper bounds |

@@ -3,36 +3,44 @@ title: "Finite-Element Analysis: Physics Variants and Verification"
 ---
 
 This sub-chapter shows how the same finite-element framework covers heat
-conduction, trusses, and geometric stiffness, and closes with verification
-checks, the implementation map, and further reading. It uses $T$, $k$, and $q$
-for temperature, conductivity, and volumetric heat source, and $A$ for truss
-member area in addition to the symbols from the previous FEA sub-chapters.
+conduction, trusses, and geometric stiffness (the extra stiffness contributed
+by the internal stress state), and closes with checks that verify the
+finite-element implementation, a map of the relevant source files, and further
+reading. It uses $T$, $k$, and $q$ for temperature, thermal conductivity, and
+volumetric heat source, and $A$ for truss member area, in addition to the
+symbols from the previous FEA sub-chapters.
 
 ## Heat conduction and trusses in the same framework
 
-Steady heat conduction with conductivity $k$ and volumetric heat source $q$
-satisfies $-\nabla\cdot(k\nabla T)=q$. With temperature $T$ analogous to displacement, conductivity $k$ analogous to
+Steady heat conduction (the temperature no longer changes in time) with
+thermal conductivity $k$ (how readily the material conducts heat) and
+volumetric heat source $q$ (heat generated per unit volume) satisfies
+$-\nabla\cdot(k\nabla T)=q$. With temperature $T$ analogous to displacement, conductivity $k$ analogous to
 elastic stiffness, and heat flux analogous to traction, the weak form is $\int_\Omega k\,\nabla v\cdot\nabla T\,dx = \int_\Omega qv\,dx + \int_{\Gamma_N} q_N v\,ds$. Here $q_N$ is the prescribed inward normal flux (positive heating the
 domain), so $q_N=-(-k\nabla T\cdot n)=k\nabla T\cdot n$; the sign convention
-matches `HeatConductionProblem`'s `heatflux`. The finite-element matrix is $K_e^{\mathrm{thermal}} = \int_{\Omega_e} k(\rho_e)(\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx$, with one scalar degree of freedom per node. The body-force analogy is formal:
+matches `HeatConductionProblem`'s `heatflux`. The finite-element matrix is $K_e^{\mathrm{thermal}} = \int_{\Omega_e} k(\rho_e)(\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx$, with one scalar degree of freedom per node. The analogy between a heat source and a structural body force is only partial:
 in TopOpt, structural self-weight element loads are penalized while thermal
 `heatflux`/`cload` loads are deliberately unpenalized; `HeatConductionProblem`
-exposes surface `heatflux`, nodal `cload`, and `Tfix`, not a volumetric heat
+exposes surface heat flux (`heatflux`), concentrated nodal heat loads
+(`cload`), and prescribed nodal temperatures (`Tfix`), not a volumetric heat
 source `q(x)`. TopOpt.jl reuses the same
 `GenericFEASolver` with the `HeatTransfer` physics tag, the same global
-assembly and linear-solver machinery, and the same adjoint pattern. The
-thermal chapter develops the temperature, thermal-compliance, and
+assembly and linear-solver machinery, and the same adjoint (backward-solve)
+pattern for gradients. The thermal chapter develops the temperature,
+thermal compliance (the heat-transfer analog of structural compliance), and
 Dirichlet-lift details; the point here is that the FEA architecture is shared
 rather than duplicated.
 
 A truss element is a one-dimensional bar with two nodes. Its axial stiffness
 is $EA/L$. With unit bar direction $r$ from node 1 to node 2 and
-$\gamma=(-r;r)$, the axial extension is
+$\gamma=(-r;r)$ (the two nodal direction vectors stacked into one column),
+the axial extension is
 $\Delta_e=r\cdot(u_2-u_1)=\gamma^{\mathsf T}u_e$, and the global element
 stiffness is $K_e=(EA/L)\gamma\gamma^{\mathsf T}$, a $2d\times2d$ matrix of
-rank one along the bar direction. Equivalently $K_{\mathrm{global}}=R_{\mathrm{block}}K_{\mathrm{local}}R_{\mathrm{block}}^{\mathsf T}$
-with $R_{\mathrm{block}}=\operatorname{diag}(R,R)$, where $R$ maps local to
-global nodal displacement components. The matrix is assembled with the same
+rank one (its only independent deformation mode is axial stretching along the
+bar). Equivalently $K_{\mathrm{global}}=R_{\mathrm{block}}K_{\mathrm{local}}R_{\mathrm{block}}^{\mathsf T}$
+with $R_{\mathrm{block}}=\operatorname{diag}(R,R)$, where $R$ is the rotation
+matrix mapping local to global nodal displacement components. The matrix is assembled with the same
 global DOF map as a continuum element. Because the bar carries only axial force, the truss
 element matrix and its stress are simpler than the continuum element, but the
 assembly, boundary conditions, solver, and compliance objective are the same.
@@ -42,39 +50,50 @@ detail.
 ## Geometric stiffness and buckling
 
 Linear elasticity alone cannot distinguish a compressed slender member from a
-stretched one. A linearized buckling analysis adds a **geometric stiffness**
-matrix $K_\sigma$ assembled from the internal stress state. For a load scaled
-by $c$, the tangent stiffness is $K(\rho)+cK_\sigma(u(\rho),\rho)$. The structure is stable at load level $c$ when this matrix is positive
-semidefinite on the free degrees of freedom. For a truss bar, the geometric
-stiffness is proportional to the axial force and to the transverse geometric
-projection; for a continuum element it is assembled from the stress tensor and
+stretched one. **Buckling** is the loss of stability in which a compressed
+member deflects sideways under load. A linearized buckling analysis adds a
+**geometric stiffness** matrix $K_\sigma$ assembled from the internal stress
+state. For a load scaled by $c$, the tangent stiffness (the stiffness relating
+a small incremental load to the resulting incremental displacement about the
+loaded state) is $K(\rho)+cK_\sigma(u(\rho),\rho)$. The structure is stable at load level $c$ when this matrix is positive
+semidefinite on the free degrees of freedom (its eigenvalues are nonnegative,
+so no small perturbation lowers the energy). For a truss bar, the geometric
+stiffness is proportional to the axial force and to the bar's transverse
+orientation (how the bar projects onto directions perpendicular to its axis);
+for a continuum (solid) element it is assembled from the stress tensor and
 shape-function gradients. TopOpt.jl provides `TrussElementKσFun` and
-`ContinuumElementKσFun` with reverse-mode rules, plus
+`ContinuumElementKσFun` with reverse-mode differentiation rules (backward-mode
+rules for computing gradients), plus
 `apply_boundary_with_zerodiag!` and `apply_boundary_with_meandiag!` for the
-matrix conditioning described above. The full stability formulation is in
-[Buckling Constraints](08-buckling.qmd).
+matrix conditioning described in the previous sub-chapter. The full stability
+formulation is in [Buckling Constraints](08-buckling.qmd).
 
 ## Verifying an FEA implementation
 
 Before an optimizer is trusted, the FEA layer should pass basic checks. These
 checks also help diagnose a broken derivative or a badly conditioned problem.
 
-1. **Patch test.** Apply a constant strain field to a patch of elements. A
-   conforming element should reproduce the exact linear displacement field
-   under the corresponding boundary conditions. This tests shape functions,
-   quadrature, constitutive matrices, and assembly. A manufactured-solution
-   test is the quantitative version of this idea: choose a smooth exact field
-   $u^\ast$, compute the corresponding body force and boundary data
-   analytically, solve on a sequence of meshes, and measure the error in the
-   $L^2$ and $H^1$ norms. The error should decrease
+1. **Patch test.** Apply a constant strain field to a small group of elements
+   (a patch). A conforming element (one whose shape functions join
+   continuously across element edges) should reproduce the exact linear
+   displacement field under the corresponding boundary conditions. This tests
+   shape functions, quadrature, constitutive matrices, and assembly. A
+   manufactured-solution test is the quantitative version of this idea: choose
+   a smooth exact field $u^\ast$, compute the corresponding body force and
+   boundary data analytically, solve on a sequence of meshes, and measure the
+   error in the $L^2$ norm (root-mean-square error of the solution) and the
+   $H^1$ norm (which also measures the error in the solution's spatial
+   gradients). The error should decrease
    at the expected rate as the mesh is refined. Use a quadrature rule for the
    error norm that is accurate enough and not specially tuned to
-   superconvergent points.
+   superconvergent points (special locations where the discrete solution happens
+   to be unusually accurate).
 2. **Rigid-body modes.** With insufficient supports, the stiffness matrix has
    zero-energy modes corresponding to translations and rotations. With proper
-   supports, the factor should be positive definite. A singular or nearly
-   singular matrix indicates missing supports, disconnected material, or a
-   density floor that is too small.
+   supports, the factorization should succeed and the global stiffness matrix
+   should be positive definite. A singular (noninvertible) or nearly singular
+   matrix indicates missing supports, disconnected material, or a minimum
+   density floor (`xmin`) that is too small.
 3. **Equilibrium residual.** After solving, check $\|Ku-f\|$ on the free
    degrees of freedom. For an iterative solver, compare the residual with the
    requested relative tolerance and with the energy criterion. For the
@@ -87,20 +106,27 @@ checks also help diagnose a broken derivative or a badly conditioned problem.
    boundary-condition mistake.
 5. **Mesh convergence and mesh independence of the design.** Refine the mesh
    while keeping the physical geometry, loads, and boundary conditions fixed.
-   Stresses at a point load or a sharp re-entrant corner are singular and do
-   not converge pointwise; integrated quantities such as compliance and
-   strain energy should converge. In topology optimization, also check that
-   the optimized design does not develop finer and finer features as the mesh
-   is refined; the filter radius is a physical length and should be held fixed in physical units as the mesh is refined (not scaled proportionally
-   with $h$). Compare cost and accuracy on a sequence of refined meshes.
+   Stresses at a point load or a sharp re-entrant (inward-pointing) corner are
+   singular (unbounded as the mesh is refined) and do not converge pointwise;
+   integrated quantities such as compliance and strain energy should converge.
+   In topology optimization, also check that the optimized design does not
+   develop finer and finer features as the mesh is refined; the filter radius
+   (the width over which the density field is smoothed) is a physical length
+   and should be held fixed in physical units as the mesh is refined (not
+   scaled proportionally with the mesh spacing $h$). Compare cost and accuracy
+   on a sequence of refined meshes.
 6. **Derivative consistency.** Compare a reverse-mode gradient with central
-   finite differences of the corresponding objective at a smooth design
-   point. Test with a filter and projection in the chain, not only with the
-   bare objective, and test both homogeneous and inhomogeneous Dirichlet
-   conditions where the objective supports them. For nonlinear or coupled
-   formulations, differentiating the discrete residual or the energy
-   functional directly with AD is an alternative to hand-linearizing every
-   term.
+   finite differences of the corresponding objective at a smooth design point
+   (a point where the objective is differentiable), evaluating the objective at
+   small positive and negative perturbations of each design variable. Test with
+   a filter and projection in the chain (the smoothing and thresholding steps
+   that map design variables to densities), not only with the bare objective,
+   and test both homogeneous and inhomogeneous Dirichlet conditions where the
+   objective supports them. For nonlinear or coupled formulations (where the
+   response depends nonlinearly on displacement or spans more than one physics
+   field), differentiating the discrete residual or the energy functional
+   directly with automatic differentiation (AD) is an alternative to deriving
+   the linearization by hand.
 7. **Solver agreement.** On a small problem, check that
    `DirectSolver`, `CGAssemblySolver`, and `CGMatrixFreeSolver` agree to the
    requested tolerance. The iterative solvers should reduce the residual and
@@ -114,18 +140,19 @@ optimization-level checks on top of the FEA checks.
 
 - `src/TopOptProblems/`: grid, problem, DOF/metadata, element-matrix, load,
   and assembly types; `ElasticityProblem` and benchmark constructors;
-  `MultiLoad` (multi-load-case assembly); buckling assembly; Abaqus `.inp`
-  parsing and VTK (visualization) export.
-- `src/FEA/solvers_api.jl`: abstract physics-tag type `AbstractPhysics`,
-  `LinearElasticity`,
+  `MultiLoad` (multi-load-case assembly); buckling assembly; Abaqus (a
+  commercial finite-element package) `.inp` input-file parsing and VTK
+  (Visualization Toolkit) export.
+- `src/FEA/solvers_api.jl`: abstract physics-tag type `AbstractPhysics` (a
+  type-level label used for dispatch), `LinearElasticity`,
   `HeatTransfer`, the three linear-solver tag types, `GenericFEASolver`, the
-  `FEASolver` factory, forward solve, adjoint state snapshots, and matrix-free
-  element cache.
+  `FEASolver` factory, forward solve, saved adjoint state snapshots for
+  gradient solves, and the matrix-free element cache.
 - `src/FEA/matrix_free_operator.jl` and `matrix_free_apply_bcs.jl`: matrix-free
   element application and boundary handling.
 - `src/FEA/convergence_criteria.jl`: residual and energy convergence tests.
 - `src/Functions/assemble_K.jl`, `element_k.jl`, `element_ksigma.jl`: assembly
-  and element operators with reverse rules.
+  and element operators with reverse-mode differentiation rules.
 - `src/Functions/compliance.jl`, `compute_element_energy.jl`,
   `displacement.jl`, `thermal_compliance.jl`, `temperature.jl`: response
   functions built on the solver.
@@ -162,6 +189,7 @@ optimization-level checks on top of the FEA checks.
 | Symbol | Meaning |
 |---|---|
 | $T$, $k$, $q$ | temperature, thermal conductivity, and volumetric heat source |
+| $q_N$ | prescribed inward normal heat flux on $\Gamma_N$ |
 | $K$, $f$ | global stiffness/conductivity matrix and load vector |
 | $K_\sigma$ | geometric (stress) stiffness matrix |
 | $\lambda_{\max}$, $\lambda_{\min}$ | extreme eigenvalues used in stability and conditioning checks |
@@ -172,5 +200,5 @@ optimization-level checks on top of the FEA checks.
 ## Key points
 - The same solver framework covers linear elasticity, heat conduction, and trusses through physics and linear-solver dispatch.
 - Linear elasticity alone cannot distinguish compression from tension; a geometric stiffness matrix adds the stress-state effect needed for buckling analysis.
-- Verification should include patch tests, convergence under refinement, energy/reciprocity checks, and conditioning diagnostics before trusting an optimized design.
+- Verification should include patch tests, convergence under refinement, equilibrium and energy checks, singularity/conditioning checks, derivative consistency, and solver agreement before trusting an optimized design.
 :::
