@@ -4,8 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with
 code in this repository.
 
 - **Agent meta instructions**: [`AGENTS.md`](AGENTS.md) is the source of truth
-  for stance, Memory Bank protocol, Julia development and style guide, and
-  devops rules. It also links the topic-specific guidance under
+  for stance, Memory Bank protocol, Julia development and style guide, devops
+  rules, and the release/Zenodo DOI policy. It also links the topic-specific guidance under
   `.opencode/instructions/`:
   - [`.opencode/instructions/code.md`](.opencode/instructions/code.md) — code
     guidance
