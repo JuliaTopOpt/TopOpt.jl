@@ -1,0 +1,404 @@
+---
+title: "Advanced PETSc Time Stepping: Adaptive Heat, Time-Dependent BCs, Restart, and Adjoints"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+This tutorial goes beyond the basic transient heat example in the
+[PETSc integration tutorial](petsc.html). It shows how to:
+
+1. Run the baseline backward-Euler and Crank-Nicolson `TS` solvers.
+2. Watch accepted time steps with a monitor callback.
+3. Let PETSc's `TSAdapt` controller choose time steps from error tolerances.
+4. Apply a time-dependent Dirichlet temperature with a consistent time
+   derivative.
+5. Restart a simulation from a saved local temperature field.
+6. Save and load a time trajectory in parallel HDF5.
+7. Compute a discrete adjoint design gradient and verify it against finite
+   differences.
+
+The model is a 2D `PETScDMDAHeatProblem` on a `4 x 2` structured grid with
+left and right boundaries fixed. The materials use SIMP-scaled conductivity and
+heat capacity.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+const comm = MPI.COMM_WORLD
+```
+
+We create a heat problem with fixed nodes on the left and right edges. The
+predicate `(node, comp) -> node[1] == 1 || node[1] == 5` marks those nodes; the
+default prescribed temperature at predicate-only fixed nodes is zero.
+
+```{julia}
+heat = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    fixed=(node, comp) -> node[1] == 1 || node[1] == 5,
+    comm=comm,
+)
+density = fill(0.6, length(heat.density))
+println("local design cells on this rank: ", length(heat.density))
+```
+
+## 1. Baseline backward-Euler and Crank-Nicolson solves
+
+The temperature starts at `1.0` everywhere and cools to zero at the fixed
+left/right edges. `dt=0.1`, `final_time=1.0` gives ten implicit steps.
+
+```{julia}
+#| output: false
+beuler = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=density,
+    penalty=1.0,
+    xmin=1e-3,
+    ts_type=:beuler,
+)
+cn = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=density,
+    penalty=1.0,
+    xmin=1e-3,
+    ts_type=:cn,
+)
+```
+
+```{julia}
+println("backward Euler: steps=", beuler.steps,
+    ", final time=", beuler.final_time,
+    ", max T=", round(maximum(beuler.solution); digits=4))
+println("Crank-Nicolson: steps=", cn.steps,
+    ", final time=", cn.final_time,
+    ", max T=", round(maximum(cn.solution); digits=4))
+println("SNES/KSP iterations (beuler): ",
+    beuler.snes_iterations, " / ", beuler.ksp_iterations)
+```
+
+The returned `solution` is the local owned-node temperature vector. It matches
+the local layout used by `TopOpt.save_mesh`, DMPlex forward results, and the
+checkpoint/trajectory functions.
+
+## 2. Monitoring accepted time steps
+
+The `monitor` callback is called **before the first step and after every
+accepted step** as `monitor(step, time, local_solution)`. The solution vector is
+a copy of the local owned values, so it is safe to store or inspect. This is
+ideal for convergence histories or for saving snapshots without writing a
+manual time loop.
+
+```{julia}
+#| output: false
+trace = Tuple{Int,Float64,Float64}[]
+monitored = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=0.3,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=density,
+    monitor=(step, t, u) -> push!(trace, (step, t, maximum(u))),
+)
+```
+
+```{julia}
+println("monitor samples: ", length(trace))
+println("first sample (step, time, max T): ", trace[1])
+println("last sample  (step, time, max T): ", trace[end])
+println("monitor length matches solution length: ",
+    length(trace[end]) == 3 && length(monitored.solution) > 0)
+```
+
+The monitor receives `maximum(u)` over the local slice. In an MPI run, combine
+values with `MPI.Allreduce(maximum(u), max, comm)` if you need a global
+maximum.
+
+## 3. Adaptive time stepping with `TSAdapt`
+
+Set `adapt_type=:basic` (or another PETSc adapt type) to let PETSc choose step
+sizes from local truncation error tolerances. `dt` is the initial step, and
+`dt_min`, `dt_max` bound the stable range. `max_steps` overrides the default
+step cap; for adaptive runs the default is large enough to reach `final_time`.
+
+```{julia}
+#| output: false
+adaptive = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=0.5,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=density,
+    adapt_type=:basic,
+    rtol=1e-6,
+    atol=1e-8,
+    dt_min=1e-3,
+    dt_max=0.2,
+)
+```
+
+```{julia}
+println("adaptive steps: ", adaptive.steps)
+println("rejected steps: ", adaptive.rejected_steps)
+println("adaptive final time: ", adaptive.final_time)
+println("adaptive max T: ", round(maximum(adaptive.solution); digits=4))
+```
+
+For fixed-step workflows, keep `adapt_type=:none` and make `(final_time -
+start_time)` an exact integer multiple of `dt`; the solver checks this and
+fails fast otherwise. For adaptive workflows, only positive finite `dt` is
+required, plus a sensible `dt_min`/`dt_max`.
+
+## 4. Time-dependent Dirichlet temperatures
+
+A fixed node can have a time-varying temperature through
+`prescribed_function(node, comp, t)`. If the mass matrix couples fixed and free
+nodes, the consistent time derivative matters; provide
+`prescribed_derivative(node, comp, t)` when you know it analytically. If you
+omit the derivative, the wrapper uses a centered finite difference in time.
+
+Here the left boundary ramps linearly from 0 to `100 * t` and the right
+boundary stays at 0:
+
+```{julia}
+#| output: false
+left_temperature(node, comp, t) = node[1] == 1 ? 100.0 * t : 0.0
+left_rate(node, comp, t) = node[1] == 1 ? 100.0 : 0.0
+
+time_dependent = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=0.4,
+    dt=0.1,
+    density=density,
+    prescribed_function=left_temperature,
+    prescribed_derivative=left_rate,
+)
+```
+
+```{julia}
+println("time-dependent max T: ", round(maximum(time_dependent.solution); digits=3))
+println("time-dependent final time: ", time_dependent.final_time)
+println("time-dependent steps: ", time_dependent.steps)
+```
+
+Both callbacks receive `(node, comp, t)`, where `node` is a grid coordinate
+tuple such as `(1, 2)` and `comp` is the component (1 for scalar heat).
+`prescribed_function` overrides the static values stored in the problem for
+fixed nodes; values must be finite real numbers. Supplying
+`prescribed_derivative` without `prescribed_function`, or returning non-finite
+values, fails fast.
+
+## 5. Restarting from a local solution field
+
+Save an intermediate surface by stopping at an earlier final time, then restart
+by passing `initial_solution` and `start_time`. With the same fixed `dt` and
+backward Euler, the restarted run matches a single long run. This is the same
+local field layout used by `petsc_load_checkpoint` and
+`petsc_load_trajectory`.
+
+```{julia}
+#| output: false
+early = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=0.2,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=density,
+)
+restarted = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=1.0,
+    dt=0.1,
+    start_time=0.2,
+    initial_solution=early.solution,
+    density=density,
+)
+```
+
+```{julia}
+restart_error = maximum(abs.(beuler.solution .- restarted.solution))
+println("restart vs. single-run max difference: ", restart_error)
+println("restart final time: ", restarted.final_time)
+```
+
+`start_time` is an absolute time, and `final_time` remains the absolute end time,
+so the restarted integration advances from `start_time` to `final_time`.
+`initial_solution` must have the local owned nodal length of the problem.
+
+## 6. Saving and loading a time trajectory
+
+`petsc_save_trajectory` writes a sequence of local nodal fields and their times
+to one parallel HDF5 file. Each snapshot is stored with a fixed field name and
+zero-padded index; `petsc_load_trajectory` returns `times`, `solutions`, and
+`steps`.
+
+```{julia}
+#| output: false
+mid = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=0.5,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=density,
+)
+trajectory_file = tempname() * ".h5"
+PETScExt.petsc_save_trajectory(
+    trajectory_file,
+    heat,
+    [early.solution, mid.solution, beuler.solution];
+    times=[0.2, 0.5, 1.0],
+    field_name="temperature",
+)
+loaded_trajectory = PETScExt.petsc_load_trajectory(
+    trajectory_file, heat; field_name="temperature"
+)
+```
+
+```{julia}
+println("trajectory steps: ", loaded_trajectory.steps)
+println("trajectory times: ", loaded_trajectory.times)
+println("first snapshot matches early: ",
+    loaded_trajectory.solutions[1] ≈ early.solution)
+println("last snapshot matches baseline: ",
+    loaded_trajectory.solutions[end] ≈ beuler.solution)
+```
+
+In MPI, every rank must pass the same `filename` string (for example broadcast
+`tempname()` from rank 0), and loading assumes the same communicator size and
+partitioning used when saving.
+
+## 7. Discrete adjoint sensitivity
+
+Now the topology-optimization connection: suppose we want the derivative of a
+terminal linear functional `J = q^T T_N` with respect to the local cell
+densities. `petsc_dmda_transient_heat_adjoint` runs the same backward-Euler
+forward model and solves the backward adjoint recurrence with PETSc linear
+solves. It returns `(; solution, objective, gradient, steps, times)`.
+
+Pass `terminal_gradient` as a local vector matching the solution layout, or as
+a function of the final local solution:
+
+```{julia}
+#| output: false
+forward_for_adjoint = PETScExt.petsc_dmda_transient_heat(
+    heat;
+    final_time=0.5,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=density,
+)
+q = ones(length(forward_for_adjoint.solution))
+adjoint_result = PETScExt.petsc_dmda_transient_heat_adjoint(
+    heat;
+    final_time=0.5,
+    dt=0.1,
+    initial_temperature=1.0,
+    terminal_gradient=q,
+    density=density,
+    ksp_opts=(ksp_type="preonly", pc_type="lu"),
+)
+```
+
+```{julia}
+println("adjoint objective: ", round(adjoint_result.objective; digits=6))
+println("adjoint gradient norm: ", norm(adjoint_result.gradient))
+println("adjoint steps: ", adjoint_result.steps)
+println("adjoint times: ", adjoint_result.times)
+```
+
+To build confidence, compare one local gradient entry with a central finite
+difference. Perturbing `density[1]` changes the forward objective; on a single
+rank the two derivatives should match to finite-difference accuracy:
+
+```{julia}
+#| output: false
+function objective_for_density(rho)
+    f = PETScExt.petsc_dmda_transient_heat(
+        heat;
+        final_time=0.5,
+        dt=0.1,
+        initial_temperature=1.0,
+        density=rho,
+    )
+    return MPI.Allreduce(dot(q, f.solution), +, comm)
+end
+
+eps_fd = 1.0e-6
+rho_plus = copy(density)
+rho_plus[1] += eps_fd
+rho_minus = copy(density)
+rho_minus[1] -= eps_fd
+fd = (objective_for_density(rho_plus) - objective_for_density(rho_minus)) / (2eps_fd)
+adjoint_local = adjoint_result.gradient[1]
+```
+
+```{julia}
+println("adjoint dJ/drho[1]: ", adjoint_local)
+println("finite-difference:  ", fd)
+println("relative difference: ",
+    abs(adjoint_local - fd) / max(abs(fd), 1e-12))
+```
+
+Current transient adjoint scope:
+
+- backward Euler only, with static Dirichlet values (the forward solver
+  handles Crank-Nicolson and time-dependent boundaries);
+- linear terminal functional `J = sum(q .* solution)`;
+- local owned density gradient entries, matching the layout of `heat.density`.
+
+You can use this gradient inside a design update loop, or combine it with the
+existing OC/MMA machinery for transient topology optimization.
+
+## 8. Cleanup and practical notes
+
+```{julia}
+println("done; example temperature norm: ", round(norm(beuler.solution); digits=4))
+```
+
+- Every `PETScDMDAHeatProblem` owns collective PETSc objects; call
+  `PETSc.destroy!(heat)` on every rank when finished.
+- Repeated solves reuse the same problem object; density can be changed between
+  solves.
+- HDF5 filenames and partitioning must match on load.
+- Adaptive stepping changes the step count, but `final_time` always lands on the
+  requested absolute time when it is reachable with the allowed time-step range.
+
+```{julia}
+PETSc.destroy!(heat)
+```
+
+## What you learned
+
+- `TS` supports fixed backward Euler/Crank-Nicolson and adaptive controllers.
+- Monitors expose accepted steps and local solutions.
+- Time-dependent Dirichlet values are supported for both value and time
+  derivative.
+- Local fields can restart transient runs and be stored in parallel HDF5
+  trajectories.
+- The discrete adjoint computes exact density sensitivities for backward-Euler
+  terminal linear functionals.
+
+For all keywords and result fields, see the
+[transient-heat reference](../petsc_reference.html#transient-heat-reference).

@@ -42,10 +42,12 @@ Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 [weakdeps]
 Flux = "587475ba-b771-5e3f-ad9e-33799f191a9c"
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+PETSc = "ace2c81b-2b5f-4b1e-a30d-d662738edfe0"
 
 [extensions]
 TopOptFluxExt = "Flux"
 TopOptMakieExt = "Makie"
+TopOptPETScExt = "PETSc"
 
 [compat]
 ChainRulesCore = "1"
@@ -68,6 +70,7 @@ NonconvexMMA = "1"
 NonconvexPercival = "0.1.6 - 0.3"
 NonconvexSemidefinite = "0.1 - 0.4"
 Parameters = "0.12"
+PETSc = "0.6"
 Pkg = "1"
 Preconditioners = "0.6"
 Preferences = "1"

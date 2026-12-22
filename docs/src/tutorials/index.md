@@ -16,7 +16,7 @@ copied into `docs/build/tutorials/`; browse the tutorial sources in
 - Stress and buckling: global stress, local stress, and buckling constraints
 - Stochastic and reliability-based topology optimization
 - Truss optimization in 2D and 3D, including stress and mixed-integer designs
-- Solvers, preconditioners, Abaqus INP import, and VTK export
+- Solvers, preconditioners, PETSc integration, Abaqus INP import, and VTK export
 - Problem types, plane stress/strain, both L-beam mesh modes, and custom
   problem definitions
 

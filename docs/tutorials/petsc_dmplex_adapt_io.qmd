@@ -1,0 +1,351 @@
+---
+title: "DMPlex Labels, Adaptivity, Repartitioning, and HDF5 I/O"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+This tutorial focuses on the mesh-level and I/O tools added to
+`TopOptPETScExt` for distributed unstructured (`DMPlex`) workflows. You will
+learn how to:
+
+1. Inspect built-in `DMLabel`s on a distributed DMPlex problem.
+2. Create and query custom labels for regions, boundaries, or adaptation flags.
+3. Refine a problem's DM and redistribute/repartition the mesh with PETSc.
+4. Adapt a `DMPlex` mesh using `DMAdaptLabel` flags.
+5. Save and load arbitrary named fields in parallel HDF5.
+6. Save and load time-trajectory snapshots in parallel HDF5.
+7. Export a distributed design/field to VTK from rank 0.
+
+We use the familiar cantilever continuum problem converted to a
+`PETScDMPlexProblem`. The tutorial runs on one process by default; the same
+collective calls work when launched with MPI.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+const comm = MPI.COMM_WORLD
+```
+
+```{julia}
+#| output: false
+continuum = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+dprob = PETScExt.PETScDMPlexProblem(continuum; comm=comm)
+dmplex_forward = PETScExt.petsc_dmplex_forward(
+    dprob;
+    penalty=1.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+```
+
+```{julia}
+println("local cells on this rank: ", length(dprob.density),
+    " of ", dprob.total_cells)
+println("forward compliance: ", dmplex_forward.compliance)
+println("local solution length: ", length(dmplex_forward.solution))
+```
+
+## 1. Reading built-in and custom labels
+
+A `DMLabel` attaches integer values to mesh points (cells, faces, edges,
+vertices). DMPlex automatically provides labels such as `"depth"` (topological
+dimension) and `"celltype"`. These are useful for selecting boundary facets,
+cell strata, or refinement regions.
+
+```{julia}
+label_names = PETScExt.petsc_dm_labels(dprob)
+println("labels on the DMPlex problem: ", label_names)
+
+depth_cells = PETScExt.petsc_dm_label_stratum(dprob, "depth", 0)
+println("number of local domain/cell points with depth 0: ", length(depth_cells))
+println("first few cell points: ", depth_cells[1:min(end, 5)])
+```
+
+`petsc_dm_label_stratum(prob_or_dm, name, value)` returns **local mesh point
+indices** (0-based PETSc point numbers), not Ferrite cell IDs. To associate a
+label with physical design regions, either map points through the problem's
+cell/vertex numbering or use the original Ferrite-cell masks accepted by
+`petsc_dmplex_optimize!`.
+
+Let us create a custom label on a local cell point and read it back:
+
+```{julia}
+#| output: false
+cell_point = depth_cells[1]
+PETScExt.petsc_dm_set_label!(dprob, "tutorial_regions", cell_point, 7)
+value = PETScExt.petsc_dm_label_value(dprob, "tutorial_regions", cell_point)
+region_points = PETScExt.petsc_dm_label_stratum(dprob, "tutorial_regions", 7)
+```
+
+```{julia}
+println("custom label value at point ", cell_point, ": ", value)
+println("points in stratum 7: ", region_points)
+println("label now present: ", "tutorial_regions" in PETScExt.petsc_dm_labels(dprob))
+```
+
+Label values are arbitrary integers. PETSc's adaptivity convention uses
+special `DMAdaptFlag` values (`DM_ADAPT_KEEP`, `DM_ADAPT_REFINE`,
+`DM_ADAPT_COARSEN`), which we use in Section 3.
+
+## 2. Refining and repartitioning a distributed DM
+
+`petsc_dm_refine(prob_or_dm)` calls PETSc `DMRefine` and returns a **new owned
+DM handle** (or `nothing` when the DM does not support uniform refinement).
+`petsc_dmplex_repartition(prob_or_dm; overlap)` calls `DMPlexDistribute` to
+redistribute cells over the communicator and returns another owned DM.
+
+```{julia}
+#| output: false
+refined_dm = PETScExt.petsc_dm_refine(dprob)
+repartition_dm = PETScExt.petsc_dmplex_repartition(dprob; overlap=0)
+```
+
+```{julia}
+println("refined DM type: ", typeof(refined_dm))
+println("repartitioned DM type: ", typeof(repartition_dm))
+println("returned DMs are independent handles: ",
+    refined_dm !== nothing && repartition_dm !== nothing)
+PETSc.destroy!(refined_dm)
+PETSc.destroy!(repartition_dm)
+```
+
+These helpers return PETSc DM objects; they do **not** rebuild the TopOpt
+Ferrite problem metadata or migrate design densities automatically. Treat them
+as building blocks for a custom adaptive workflow:
+
+1. adapt/refine/repartition the PETSc DM;
+2. construct new TopOpt problem metadata for the adapted mesh;
+3. transfer densities/solution fields to the new cell/vertex layout;
+4. build a new `PETScDMPlexProblem` wrapper around the new mesh.
+
+Overlap must be nonnegative; negative overlap fails fast. Returned DMs are owned
+and must be destroyed with `PETSc.destroy!` on every rank.
+
+## 3. Label-based DMPlex adaptivity
+
+`petsc_dm_adapt_label(prob_or_dm, label_name)` calls PETSc `DMAdaptLabel`. It
+reads a label whose values are `DM_ADAPT_REFINE`, `DM_ADAPT_COARSEN`, or
+`DM_ADAPT_KEEP` (available as `PETSc.LibPETSc.DM_ADAPT_*`) and returns an
+adapted DM. You can either label points beforehand or pass `points` and
+`values` keywords to assign them in one call.
+
+Here we build a small standalone PETSc box DMPlex, mark one cell for
+refinement, and adapt it:
+
+```{julia}
+#| output: false
+box_dm = PETSc.DMPlex(
+    PETSC_LIB,
+    comm;
+    dim=2,
+    simplex=false,
+    faces=[2, 2],
+    setup=true,
+)
+box_cells = PETScExt.petsc_dm_label_stratum(box_dm, "depth", 0)
+adapt_label = "tutorial_adapt"
+adapt_values = fill(Int(PETSc.LibPETSc.DM_ADAPT_KEEP), length(box_cells))
+adapt_values[1] = Int(PETSc.LibPETSc.DM_ADAPT_REFINE)
+adapted_dm = PETScExt.petsc_dm_adapt_label(
+    box_dm,
+    adapt_label;
+    points=box_cells,
+    values=adapt_values,
+)
+```
+
+```{julia}
+println("box cells before adaptation: ", length(box_cells))
+println("adapted DM created: ", adapted_dm !== nothing)
+println("labels on adapted DM include depth: ",
+    "depth" in PETScExt.petsc_dm_labels(adapted_dm))
+```
+
+```{julia}
+#| output: false
+PETSc.destroy!(adapted_dm)
+PETSc.destroy!(box_dm)
+```
+
+Adaptation is collective across the communicator. The returned adapted DM is
+owned by the caller; destroy it explicitly. For `PETScDMPlexProblem` inputs the
+function adapts the underlying `prob.dm` and still returns a new PETSc DM; the
+TopOpt wrapper itself is not mutated.
+
+## 4. Parallel HDF5: arbitrary named fields
+
+The checkpoint functions store the density plus one nodal field. When you need
+multiple named distributed vectors (for diagnostics, multiple load cases, or
+custom fields), use:
+
+- `petsc_save_fields_hdf5(filename, prob; fields, global_sizes=nothing)`
+- `petsc_load_fields_hdf5(filename, prob, names; local_sizes)`
+
+`fields` is a `NamedTuple` or dictionary of local vectors. By default each
+field's global size is the MPI sum of local lengths; override `global_sizes` if
+your vectors are not simply partitioned across ranks. On load, `local_sizes`
+must give the local vector length for each dataset on this rank.
+
+```{julia}
+#| output: false
+fields_file = tempname() * ".h5"
+field_sizes = (
+    density=length(dprob.density),
+    displacement=length(dmplex_forward.solution),
+)
+PETScExt.petsc_save_fields_hdf5(
+    fields_file,
+    dprob;
+    fields=(;
+        density=copy(dprob.density),
+        displacement=copy(dmplex_forward.solution),
+    ),
+)
+loaded_fields = PETScExt.petsc_load_fields_hdf5(
+    fields_file,
+    dprob,
+    ("density", "displacement");
+    local_sizes=field_sizes,
+)
+```
+
+```{julia}
+println("loaded field keys: ", keys(loaded_fields))
+println("density round trip: ",
+    loaded_fields.density ≈ dprob.density)
+println("displacement round trip: ",
+    loaded_fields.displacement ≈ dmplex_forward.solution)
+println("file exists: ", isfile(fields_file))
+```
+
+The vector layout is the same local owned layout used by forward/optimizer
+results. Loading assumes the same communicator size and partitioning used to
+write the file. In MPI, all ranks must pass the same filename (broadcast a
+single `tempname()` from rank 0 rather than calling `tempname()` independently).
+
+## 5. Parallel HDF5: time trajectories
+
+A trajectory is an ordered collection of nodal snapshots with times. Each
+snapshot is stored under a zero-padded dataset name such as
+`temperature_0001`, `temperature_0002`, with `times` and `steps` metadata.
+
+```{julia}
+#| output: false
+trajectory_file = tempname() * ".h5"
+PETScExt.petsc_save_trajectory(
+    trajectory_file,
+    dprob,
+    [dmplex_forward.solution, dmplex_forward.solution];
+    times=[0.0, 0.5],
+    field_name="temperature",
+)
+trajectory = PETScExt.petsc_load_trajectory(
+    trajectory_file, dprob; field_name="temperature"
+)
+```
+
+```{julia}
+println("trajectory steps: ", trajectory.steps)
+println("trajectory times: ", trajectory.times)
+println("snapshot lengths: ", length.(trajectory.solutions))
+println("snapshots round trip: ",
+    all(s -> s ≈ dmplex_forward.solution, trajectory.solutions))
+```
+
+The trajectory functions also work for `PETScDMDAProblem` and
+`PETScDMDAHeatProblem`; the `petsc_advanced_transient` tutorial uses them to
+save transient heat snapshots.
+
+## 6. Checkpoints and distributed VTK export
+
+For the common case of a density plus one nodal field, the existing checkpoint
+API is a concise shortcut:
+
+```{julia}
+#| output: false
+checkpoint_file = tempname() * ".h5"
+PETScExt.petsc_save_checkpoint(
+    checkpoint_file,
+    dprob,
+    dprob.density;
+    field=dmplex_forward.solution,
+    field_name="displacement",
+)
+restored_checkpoint = PETScExt.petsc_load_checkpoint(
+    checkpoint_file, dprob; field_name="displacement"
+)
+```
+
+```{julia}
+println("checkpoint density match: ",
+    restored_checkpoint.density ≈ dprob.density)
+println("checkpoint field match: ",
+    restored_checkpoint.field ≈ dmplex_forward.solution)
+```
+
+Distributed VTK export uses `TopOpt.save_mesh`. The extension gathers the
+design and nodal field on rank 0, writes a VTK file, and returns the path on rank
+0 (`String[]` on other ranks). Passing a forward result automatically includes
+the first load-case field.
+
+```{julia}
+#| output: false
+vtk_path = mktempdir() do dir
+    paths = save_mesh(
+        joinpath(dir, "dmplex_design"),
+        dprob,
+        dmplex_forward;
+        field_name="displacement",
+    )
+    isempty(paths) ? "(no path on this rank)" : join(basename.(paths), ", ")
+end
+```
+
+```{julia}
+println("VTK file written on this rank: ", vtk_path)
+```
+
+`save_mesh` accepts either a local density vector or a result from
+`petsc_dmplex_forward` / `petsc_dmda_forward`. For geometry-only output, omit
+the result or pass a local density vector. In MPI, call it collectively; only
+rank 0 returns a nonempty path.
+
+## 7. Cleanup
+
+```{julia}
+PETSc.destroy!(dprob)
+println("DMPlex problem destroyed: ", dprob.active == false)
+```
+
+## What you learned
+
+- Inspect, query, and create `DMLabel`s on DMDA/DMPlex wrappers and raw DM
+  handles.
+- Use `petsc_dm_refine`, `petsc_dmplex_repartition`, and
+  `petsc_dm_adapt_label`; returned DMs are owned and must be destroyed.
+- Save/load named distributed vectors with `petsc_save_fields_hdf5` and
+  `petsc_load_fields_hdf5`.
+- Save/load time trajectories with `petsc_save_trajectory` and
+  `petsc_load_trajectory`.
+- Reuse `petsc_save_checkpoint`/`petsc_load_checkpoint` for density plus one
+  field, and `save_mesh` for VTK output.
+
+For signatures, keywords, and return fields see the
+[HDF5/I/O reference](../petsc_reference.html#hdf5-and-vtk-io) and
+[DMPlex reference](../petsc_reference.html#dmplex-dm-operations).

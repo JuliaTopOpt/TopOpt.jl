@@ -19,6 +19,10 @@ makedocs(;
             "Truss" => "reference/TrussTopOptProblems.md",
         ],
         "Differentiable functions" => "functions.md",
+        "PETSc extension" => [
+            "Overview and guide" => "petsc.md",
+            "API reference and recipes" => "petsc_reference.md",
+        ],
         "API Reference" => [
             "FEA solvers" => "reference/FEA.md",
             "Functions" => "reference/Functions.md",

@@ -1,0 +1,382 @@
+---
+title: "Production PETSc Workflows: Loads, Stress, Nonlinearity, Multi-Material, Adjoints, and Adaptation"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## What this tutorial covers
+
+This tutorial shows the practical features added on top of the core PETSc
+extension:
+
+1. Solver presets, PETSc options files, and option prefixes.
+2. Distributed body forces and surface tractions on DMDA and DMPlex.
+3. Distributed stress recovery and von Mises postprocessing.
+4. Nonlinear St. Venant-Kirchhoff elasticity with SNES and adjoint gradients.
+5. Native PETSc `TSAdjoint` transient sensitivities.
+6. Exact multi-material optimization and reusable volume-constraint callbacks.
+7. DMDA/DMPlex field transfer and adaptive DMPlex field migration.
+
+The grids are intentionally small so the tutorial runs quickly.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+const comm = MPI.COMM_WORLD
+
+println("PETSc extension loaded")
+```
+
+## 1. Solver presets and PETSc options
+
+Named presets return a `NamedTuple` that can be passed as `ksp_opts` anywhere
+the extension accepts solver options. The `:cg_mg` preset enables PETSc
+geometric multigrid on a DMDA matrix.
+
+```{julia}
+#| output: false
+mg_opts = PETScExt.petsc_solver_preset(:cg_mg)
+prob = PETScExt.PETScDMDAProblem((4, 3), (1.0, 1.0), 1.0, 0.3; comm)
+fill!(prob.density, 0.5)
+result = PETScExt.petsc_dmda_forward(
+    prob; density=prob.density, penalty=3.0, ksp_opts=mg_opts
+)
+```
+
+```{julia}
+println("preset options: ", mg_opts)
+println("compliance:     ", round(result.compliance; digits=4))
+
+PETScExt.petsc_set_option!("topopt_tutorial_flag", "42")
+println("global option:  ",
+    get(PETSc.global_options(PETSC_LIB), "topopt_tutorial_flag", "missing"))
+PETScExt.petsc_clear_option!("topopt_tutorial_flag")
+
+options_path = tempname()
+write(options_path, "-ksp_rtol 1e-9\n")
+PETScExt.petsc_load_options_file(options_path)
+println("loaded options file: ", basename(options_path))
+```
+
+`PETScExt.petsc_options_prefix!(prob, "topopt_")` sets a DM options prefix, and
+`petsc_apply_options!` applies PETSc `SetFromOptions` to a TopOpt solver with
+cached KSP or to a raw PETSc KSP/SNES/TS/PC/Mat/Vec object.
+
+## 2. Body forces and surface tractions
+
+DMDA problems accept `body_force` and `tractions`. Structural body forces are
+scaled by the SIMP stiffness factor; external tractions and thermal sources are
+not density scaled. Use `face=:left/:right/:bottom/:top` (plus
+`:front/:back` in 3D), or pass a predicate receiving the face center and
+outward normal.
+
+```{julia}
+#| output: false
+fixed = (node, comp) -> node[1] == 1
+loaded = PETScExt.PETScDMDAProblem(
+    (3, 2),
+    (1.0, 1.0),
+    1.0,
+    0.3;
+    comm,
+    fixed,
+    tractions=[(face=:right, value=(0.0, -1.0))],
+    body_force=x -> (0.0, -0.1),
+)
+fill!(loaded.density, 0.5)
+loaded_result = PETScExt.petsc_dmda_forward(loaded; penalty=3.0)
+```
+
+```{julia}
+println("loaded compliance: ", round(loaded_result.compliance; digits=4))
+println("gradient entries:  ", length(loaded_result.gradient))
+println("volume fraction:   ", round(loaded_result.volume_fraction; digits=3))
+```
+
+A scalar `pressure` keyword applies `-p * normal` for structural faces:
+
+```{julia}
+#| output: false
+pressure_prob = PETScExt.PETScDMDAProblem(
+    (3, 2),
+    (1.0, 1.0),
+    1.0,
+    0.3;
+    comm,
+    fixed,
+    tractions=[(face=:right, pressure=1.0)],
+)
+fill!(pressure_prob.density, 1.0)
+pressure_result = PETScExt.petsc_dmda_forward(pressure_prob; penalty=1.0)
+println("pressure compliance: ", round(pressure_result.compliance; digits=4))
+```
+
+DMPlex supports the same concepts with faceset names from the Ferrite grid
+(for example `"right"` or `"boundary"`) or a predicate:
+
+```{julia}
+#| output: false
+base_problem = PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 0.0)
+dmplex_loaded = PETScExt.PETScDMPlexProblem(
+    base_problem;
+    comm,
+    tractions=[(face="right", value=(0.0, -1.0))],
+    body_force=x -> (0.0, -0.1),
+)
+fill!(dmplex_loaded.density, 0.5)
+dmplex_loaded_result = PETScExt.petsc_dmplex_forward(dmplex_loaded; penalty=3.0)
+println("DMPlex loaded compliance: ",
+    round(dmplex_loaded_result.compliance; digits=4))
+```
+
+## 3. Distributed stress recovery
+
+`petsc_dmda_stress` and `petsc_dmplex_stress` return local owned-cell average
+stress matrices, Voigt vectors, von Mises values, and cell centroids. If a
+solution is not supplied, the function first performs a forward solve.
+
+```{julia}
+#| output: false
+dmda_stress = PETScExt.petsc_dmda_stress(prob; penalty=3.0)
+dmplex_stress = PETScExt.petsc_dmplex_stress(dmplex_loaded; penalty=3.0)
+```
+
+```{julia}
+println("DMDA stress range:   ", round.(extrema(dmda_stress.von_mises); digits=4))
+println("DMPlex stress range: ", round.(extrema(dmplex_stress.von_mises); digits=4))
+println("DMDA first centroid: ", dmda_stress.centroids[1])
+```
+
+## 4. Nonlinear St. Venant-Kirchhoff elasticity
+
+`petsc_dmda_nonlinear_elasticity` solves finite-strain Q1 St. Venant-Kirchhoff
+elasticity with PETSc SNES and computes the compliance sensitivity by solving
+the consistent tangent adjoint system.
+
+```{julia}
+#| output: false
+nl_prob = PETScExt.PETScDMDAProblem(
+    (3, 2), (1.0, 1.0), 1.0, 0.3; comm, force=1.0e-3
+)
+fill!(nl_prob.density, 0.5)
+nonlinear = PETScExt.petsc_dmda_nonlinear_elasticity(
+    nl_prob;
+    density=nl_prob.density,
+    penalty=3.0,
+    snes_rtol=1.0e-9,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-9),
+)
+linear = PETScExt.petsc_dmda_forward(nl_prob; density=nl_prob.density, penalty=3.0)
+```
+
+```{julia}
+println("nonlinear compliance: ", round(nonlinear.compliance; digits=6))
+println("linear compliance:    ", round(linear.compliance; digits=6))
+println("relative difference:  ",
+    round(abs(nonlinear.compliance - linear.compliance) / linear.compliance; sigdigits=3))
+println("SNES iterations:      ", nonlinear.iterations)
+println("gradient norm:        ", round(norm(nonlinear.gradient); digits=4))
+```
+
+The same finite-strain SNES/adjoint formulation is available on unstructured
+DMPlex meshes and through the TopOpt/Nonconvex adapter:
+
+```{julia}
+#| output: false
+dnl_prob = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((3, 2), (1.0, 1.0), 1.0, 0.3, 1.0e-3); comm
+)
+fill!(dnl_prob.density, 0.5)
+dmplex_nonlinear = PETScExt.petsc_dmplex_nonlinear_elasticity(
+    dnl_prob;
+    density=dnl_prob.density,
+    penalty=3.0,
+    snes_rtol=1.0e-9,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-9),
+)
+dmplex_nl_fun = PETScExt.PETScNonlinearComplianceFun(dnl_prob; penalty=3.0)
+nl_value, nl_pullback = TopOpt.ChainRulesCore.rrule(
+    dmplex_nl_fun, TopOpt.PseudoDensities(copy(dnl_prob.density))
+)
+```
+
+```{julia}
+println("DMPlex nonlinear compliance: ",
+    round(dmplex_nonlinear.compliance; digits=6))
+println("DMPlex nonlinear iterations: ", dmplex_nonlinear.iterations)
+println("DMPlex Nonconvex value: ", round(nl_value; digits=6))
+```
+
+## 5. Native PETSc `TSAdjoint` sensitivities
+
+The transient heat adjoint can use PETSc's native `TSAdjoint` implementation
+for backward Euler and Crank-Nicolson with static Dirichlet values.
+
+```{julia}
+#| output: false
+heat = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    comm,
+    fixed=(node, comp) -> node[1] == 1 || node[1] == 5,
+)
+fill!(heat.density, 1.0)
+q = ones(length(PETScExt._dmda_owned_nodes(heat)))
+manual_adjoint = PETScExt.petsc_dmda_transient_heat_adjoint(
+    heat;
+    final_time=0.3,
+    dt=0.1,
+    ts_type=:cn,
+    initial_temperature=1.0,
+    terminal_gradient=q,
+    penalty=1.0,
+)
+native_adjoint = PETScExt.petsc_dmda_transient_heat_adjoint_ts(
+    heat;
+    final_time=0.3,
+    dt=0.1,
+    ts_type=:cn,
+    initial_temperature=1.0,
+    terminal_gradient=q,
+    penalty=1.0,
+)
+```
+
+```{julia}
+println("manual objective: ", manual_adjoint.objective)
+println("native objective: ", native_adjoint.objective)
+println("gradient difference: ",
+    maximum(abs.(manual_adjoint.gradient .- native_adjoint.gradient)))
+println("native steps: ", native_adjoint.steps)
+
+g_td(node, comp, t) = node[1] == 1 ? 10.0 * t : 0.0
+gd_td(node, comp, t) = node[1] == 1 ? 10.0 : 0.0
+td_adjoint = PETScExt.petsc_dmda_transient_heat_adjoint_ts(
+    heat;
+    final_time=0.3,
+    dt=0.1,
+    ts_type=:cn,
+    initial_temperature=0.0,
+    terminal_gradient=q,
+    penalty=1.0,
+    prescribed_function=g_td,
+    prescribed_derivative=gd_td,
+)
+println("time-dependent native gradient norm: ",
+    round(norm(td_adjoint.gradient); digits=5))
+```
+
+## 6. Multi-material optimization and volume callbacks
+
+`petsc_tao_volume_constraints` returns reusable exact volume/regional constraint
+callbacks for `petsc_tao_minimize`. `petsc_tao_dmda_multimaterial_optimize!`
+uses TopOpt's stick-breaking logistic parametrization with `nmats - 1` design
+variables per local owned cell and exact mass constraints.
+
+```{julia}
+#| output: false
+mm_prob = PETScExt.PETScDMDAProblem((3, 2), (1.0, 1.0), 1.0, 0.3; comm)
+fill!(mm_prob.density, 0.5)
+volume_callbacks = PETScExt.petsc_tao_volume_constraints(
+    mm_prob; volume_fraction=0.5
+)
+multi = PETScExt.petsc_tao_dmda_multimaterial_optimize!(
+    mm_prob;
+    Es=[1.0e-3, 1.0, 2.0],
+    densities=[0.0, 0.6, 1.0],
+    volume_fraction=0.4,
+    max_iter=3,
+    penalty=3.0,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1.0e-8),
+)
+```
+
+```{julia}
+println("multi-material compliance: ", round(multi.compliance; digits=4))
+println("material fractions size:   ", size(multi.material_fractions))
+println("fraction row sums:         ",
+    extrema(sum(multi.material_fractions; dims=2)))
+println("physical volume fraction:  ", round(multi.volume_fraction; digits=4))
+println("volume callback count:     ", volume_callbacks.nconstraints)
+```
+
+## 7. Adaptive DMPlex field migration
+
+`petsc_dmplex_adapt_transfer` maps densities and nodal fields from an existing
+`PETScDMPlexProblem` onto a raw adapted/refined DM by physical coordinates.
+`petsc_dmplex_rebuild_problem` builds a new `PETScDMPlexProblem` on a rebuilt
+TopOpt mesh and performs the migration in one call.
+
+```{julia}
+#| output: false
+src = PETScExt.PETScDMPlexProblem(
+    PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0); comm
+)
+fill!(src.density, 0.4)
+src_forward = PETScExt.petsc_dmplex_forward(src; penalty=1.0)
+refined_dm = PETScExt.petsc_dm_refine(src)
+migrated = PETScExt.petsc_dmplex_adapt_transfer(
+    src, refined_dm; density=src.density, field=src_forward.solution
+)
+rebuilt = PETScExt.petsc_dmplex_rebuild_problem(
+    PointLoadCantilever((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0);
+    comm,
+    transfer_from=src,
+    density=src.density,
+    field=src_forward.solution,
+)
+```
+
+```{julia}
+println("refined local density length: ", length(migrated.density))
+println("refined density range:        ", extrema(migrated.density))
+println("migrated field entries:       ", length(migrated.field))
+println("rebuilt density match:        ", rebuilt.density ≈ src.density)
+```
+
+## Cleanup
+
+```{julia}
+PETSc.destroy!(prob)
+PETSc.destroy!(loaded)
+PETSc.destroy!(pressure_prob)
+PETSc.destroy!(dmplex_loaded)
+PETSc.destroy!(nl_prob)
+PETSc.destroy!(dnl_prob)
+PETSc.destroy!(heat)
+PETSc.destroy!(mm_prob)
+PETSc.destroy!(refined_dm)
+PETSc.destroy!(src)
+PETSc.destroy!(rebuilt.problem)
+```
+
+## What you learned
+
+- Solver presets, options files, and prefixes configure PETSc without hand-written
+  option dictionaries.
+- DMDA and DMPlex support distributed body forces, surface tractions, pressure,
+  and thermal sources with consistent sensitivities.
+- Stress recovery returns local owned-cell stresses and von Mises values.
+- Nonlinear St. Venant-Kirchhoff elasticity works with SNES and adjoint gradients on DMDA and DMPlex meshes.
+- Native `TSAdjoint` matches the manual transient heat adjoint.
+- Multi-material optimization and reusable volume callbacks use distributed TAO.
+- Adaptive DMPlex field migration is available for refined and repartitioned
+  meshes.
+
+See the [PETSc extension reference](../petsc_reference.html) and
+[guide](../petsc.html) for all keywords, result fields, and troubleshooting.

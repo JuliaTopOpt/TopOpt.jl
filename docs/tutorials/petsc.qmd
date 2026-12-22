@@ -1,0 +1,1020 @@
+---
+title: "PETSc Integration: Solvers, Distributed Grids, and Filters"
+toc: true
+julia:
+  env:
+    - JULIA_PROJECT=../../test/petsc
+---
+
+## Description
+
+This tutorial introduces the optional PETSc.jl extension of TopOpt.jl. PETSc
+provides scalable linear and nonlinear solvers, distributed vectors and
+matrices, and parallel mesh infrastructure. The extension is loaded when both
+`TopOpt` and `PETSc` are available:
+
+```julia
+using Pkg
+Pkg.add("PETSc") # not executed in the tutorial build
+```
+
+is the one-time installation step. This tutorial runs in a single Julia process;
+the last section shows how to launch the distributed backends with MPI.
+
+We will cover, in order:
+
+1. Using `PETScSolver`, `PETScMatrixFreeSolver`, and `PETScSNESSolver` with the
+   existing TopOpt `FEASolver` API.
+2. Inspecting, reusing, and cleaning up cached PETSc solver state.
+3. Solving and optimizing structured elasticity and heat problems on a PETSc
+   `DMDA`.
+4. Applying distributed Helmholtz/cell-graph filters and regional volume
+   constraints.
+5. Converting an existing TopOpt continuum problem to a distributed PETSc
+   `DMPlex` and solving/optimizing it.
+6. Using the PETSc TAO backend for bound-constrained, constrained, and
+   distributed optimization.
+7. Solving transient heat conduction with PETSc `TS`, including adaptive time
+   stepping, time-dependent boundaries, restart, and adjoint gradients.
+8. Using field splits, direct-solver queries, DMPlex labels/adaptivity, HDF5
+   trajectories, `PetscSF` communication, logging, and nonlinear SNES solves.
+9. Running MPI jobs and handling common lifecycle issues.
+
+The extension uses PETSc-owned memory and MPI objects. You do not need to
+write PETSc C-style loops: TopOpt problems, objectives, and design densities
+remain in the usual Julia API.
+
+## Setup: load TopOpt and PETSc
+
+```{julia}
+#| output: false
+using TopOpt
+using PETSc
+using LinearAlgebra
+using SparseArrays
+
+PETScExt = Base.get_extension(TopOpt, :TopOptPETScExt)
+@assert PETScExt !== nothing "Load PETSc after TopOpt to enable TopOptPETScExt"
+
+const PETSC_LIB = PETSc.petsclibs[1]
+PETSc.isinitialized(PETSC_LIB) || PETSc.initialize(PETSC_LIB)
+const MPI = PETSc.MPI
+```
+
+`Base.get_extension` returns the extension module. `using TopOptPETScExt` is
+not valid because extensions are not standalone packages. The extension
+initializes PETSc lazily for its solvers, but initializing explicitly here lets
+us inspect the PETSc library and communicator.
+
+## Part 1: PETSc solvers behind TopOpt's FEASolver API
+
+TopOpt's `FEASolver` accepts any `AbstractLinearSolver` type. We compare the
+built-in direct solver with the PETSc assembled KSP backend, PETSc matrix-free
+`MatShell` backend, and PETSc SNES backend on a small 2D cantilever:
+
+```{julia}
+#| output: false
+problem = PointLoadCantilever((6, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+x0 = fill(0.5, TopOpt.getncells(problem))
+
+direct = FEASolver(DirectSolver, problem; xmin=0.01)
+direct.vars .= x0
+direct()
+
+petsc_ksp_solver = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+petsc_ksp_solver.vars .= x0
+petsc_ksp_solver()
+
+petsc_mf_solver = FEASolver(
+    PETScExt.PETScMatrixFreeSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+petsc_mf_solver.vars .= x0
+petsc_mf_solver()
+
+petsc_snes_solver = FEASolver(
+    PETScExt.PETScSNESSolver,
+    problem;
+    xmin=0.01,
+    snes_type="newtonls",
+    snes_rtol=1e-10,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+petsc_snes_solver.vars .= x0
+petsc_snes_solver()
+```
+
+```{julia}
+println("relative displacement differences from DirectSolver:")
+println("  PETSc KSP:        ", norm(petsc_ksp_solver.u - direct.u) / norm(direct.u))
+println("  PETSc matrix-free:", norm(petsc_mf_solver.u - direct.u) / norm(direct.u))
+println("  PETSc SNES:       ", norm(petsc_snes_solver.u - direct.u) / norm(direct.u))
+```
+
+All three solvers reach the same discrete solution. The KSP and matrix-free
+backends pass options directly to PETSc; the SNES backend solves the current
+linear system as `K u = f` through a residual callback and is the integration
+point for future nonlinear physics.
+
+### Option prefixes, diagnostics, and cached state
+
+PETSc options can be namespaced with `petsc_prefix`. The extension prefixes
+unprefixed option keywords automatically:
+
+```{julia}
+#| output: false
+prefixed = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    petsc_prefix="tutorial_",
+    options_at=:construction,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+prefixed.vars .= 0.6
+prefixed()
+```
+
+`petsc_ksp` returns the cached PETSc `KSP` object (and `petsc_snes` returns the
+cached SNES object). Solving again with an updated design reuses that object;
+changing options or sparsity rebuilds it:
+
+```{julia}
+ksp_before = PETScExt.petsc_ksp(prefixed)
+prefixed.vars .= 0.7
+prefixed()
+ksp_after = PETScExt.petsc_ksp(prefixed)
+println("same KSP reused for updated design: ", ksp_before === ksp_after)
+println("SNES cached on KSP solver: ", PETScExt.petsc_snes(prefixed))
+println("SNES cached on SNES solver: ", PETScExt.petsc_snes(petsc_snes_solver) !== nothing)
+```
+
+Release cached state explicitly when desired:
+
+```{julia}
+#| output: false
+PETScExt.destroy_petsc_state!(petsc_ksp_solver)
+PETScExt.destroy_petsc_state!(petsc_mf_solver)
+PETScExt.destroy_petsc_state!(petsc_snes_solver)
+PETScExt.destroy_petsc_state!(prefixed)
+```
+
+After cleanup, a later solve would recreate the cached state automatically.
+These serial `FEASolver` PETSc backends require a single MPI rank. The same serial backends
+also work with TopOpt truss problems such as `PointLoadCantileverTruss`.
+
+### Field splits, direct solver queries, logging, and nonlinear SNES
+
+Cached PETSc solvers can be reconfigured with field splits, and the available
+direct factorization packages can be queried:
+
+```{julia}
+#| output: false
+println("available direct solvers: ", PETScExt.petsc_available_direct_solvers())
+println("UMFPACK available: ", PETScExt.petsc_direct_solver_available("umfpack"))
+
+fs_solver = FEASolver(
+    PETScExt.PETScSolver,
+    problem;
+    xmin=0.01,
+    ksp_type="cg",
+    pc_type="jacobi",
+    ksp_rtol=1e-10,
+)
+fs_solver.vars .= x0
+fs_solver()
+n_dofs = length(fs_solver.u)
+fs_config = PETScExt.petsc_field_split!(
+    fs_solver,
+    [collect(1:2:n_dofs), collect(2:2:n_dofs)];
+    names=["x", "y"],
+    split_type=:additive,
+    sub_ksp_type=:preonly,
+    sub_pc_type=:lu,
+)
+fs_solver()
+```
+
+```{julia}
+println("field-split displacement error: ",
+    norm(fs_solver.u - direct.u) / norm(direct.u))
+println("field-split PC type: ",
+    PETSc.type_name(PETScExt.petsc_pc(fs_solver)))
+PETScExt.petsc_log_stage(() -> fs_solver(), "tutorial_fieldsplit_solve")
+log_path = PETScExt.petsc_log_view(tempname() * ".txt")
+println("PETSc log written: ", isfile(log_path))
+```
+
+`petsc_snes_solve` is a generic nonlinear SNES adapter accepting residual,
+Jacobian, or matrix-free Jacobian-vector callbacks:
+
+```{julia}
+#| output: false
+nl_residual!(F, x) = (F .= x .^ 3 .+ x .- [2.0, -3.0])
+nl_jacobian(x) = sparse(Diagonal(3 .* x .^ 2 .+ 1.0))
+nl_result = PETScExt.petsc_snes_solve(
+    nl_residual!, zeros(2); jacobian=nl_jacobian
+)
+nl_mf_result = PETScExt.petsc_snes_solve(nl_residual!, zeros(2))
+```
+
+```{julia}
+println("nonlinear SNES solution: ", round.(nl_result.x; digits=6))
+println("matrix-free SNES agreement: ",
+    norm(nl_mf_result.x - nl_result.x))
+println("fixed-sparsity Jacobian residual check: ",
+    norm(nl_jacobian(nl_result.x) * nl_result.x - nl_result.x .^ 3 .- nl_result.x .+ [2.0, -3.0]))
+```
+
+## Part 2: Distributed structured elasticity on DMDA
+
+`PETScDMDAProblem` builds a distributed structured Q1 problem on a PETSc `DMDA`.
+The same API handles linear elasticity and scalar heat conduction. The
+default cantilever constructor fixes the left face and applies a downward
+point load at the right-face midpoint:
+
+```{julia}
+#| output: false
+dmda_prob = PETScExt.PETScDMDAProblem(
+    (6, 4), (1.0, 1.0), 1.0, 0.3;
+    comm=MPI.COMM_WORLD,
+)
+
+dmda_forward = PETScExt.petsc_dmda_forward(
+    dmda_prob;
+    density=dmda_prob.density,
+    penalty=1.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+```
+
+```{julia}
+println("local owned cells: ", length(dmda_prob.density), " of ", prod(dmda_prob.nels), " total")
+println("compliance: ", dmda_forward.compliance)
+println("volume fraction: ", dmda_forward.volume_fraction)
+println("finite local sensitivities: ", all(isfinite, dmda_forward.gradient))
+```
+
+### Custom fixed DOFs and point loads
+
+We can supply our own homogeneous fixed DOFs and point loads instead of using
+the cantilever preset. Nodes are grid coordinates from `1` to `nels[d]+1`;
+components are `1:2` for 2D elasticity and `1` for heat:
+
+```{julia}
+#| output: false
+custom_elastic = PETScExt.PETScDMDAProblem(
+    (4, 2), (1.0, 1.0), 1.0, 0.3;
+    fixed=(node, comp) -> node[1] == 1,
+    loads=[((5, 2), 2, -1.0)],
+    comm=MPI.COMM_WORLD,
+)
+custom_result = PETScExt.petsc_dmda_forward(custom_elastic; penalty=1.0, xmin=1e-3)
+```
+
+```{julia}
+println("custom elasticity compliance: ", custom_result.compliance)
+```
+
+`fixed` can be a predicate, a collection of `(node, comp)` pairs, or a
+dictionary mapping `(node, comp)` pairs to zero. `loads` can use
+`(node, comp, value)` tuples, named tuples, or a `Dict`. Invalid indices,
+loads on fixed DOFs, and non-Boolean predicates fail with descriptive errors.
+
+### Multiple load cases
+
+Pass `load_cases` to solve several right-hand sides with one matrix and combine
+their compliance values with `load_weights`:
+
+```{julia}
+#| output: false
+multi_problem = PETScExt.PETScDMDAProblem(
+    (4, 2), (1.0, 1.0), 1.0, 0.3;
+    fixed=(node, comp) -> node[1] == 1,
+    load_cases=[
+        [((5, 2), 2, -1.0)],
+        [((5, 2), 1, 1.0)],
+    ],
+    comm=MPI.COMM_WORLD,
+)
+multi_result = PETScExt.petsc_dmda_forward(
+    multi_problem;
+    penalty=1.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+```
+
+```{julia}
+println("per-case compliance: ", multi_result.compliance_by_case)
+println("weighted compliance: ", multi_result.compliance)
+```
+
+With no explicit weights, multiple load cases use uniform average weights and
+a single load case uses weight one.
+
+### Heat conduction and filtering
+
+`PETScDMDAHeatProblem` uses the same structured grid with one temperature DOF
+per node. Here the bottom edge is held at zero temperature and a point heat
+source is applied near the top:
+
+```{julia}
+#| output: false
+heat_problem = PETScExt.PETScDMDAHeatProblem(
+    (4, 4), (1.0, 1.0), 1.0;
+    fixed=(node, comp) -> node[2] == 1,
+    loads=[((3, 5), 1, 1.0)],
+    comm=MPI.COMM_WORLD,
+)
+heat_forward = PETScExt.petsc_dmda_forward(
+    heat_problem;
+    density=heat_problem.density,
+    penalty=1.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+heat_inhomogeneous = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    fixed=merge(
+        Dict(((1, y), 1) => 100.0 for y in 1:3),
+        Dict(((5, y), 1) => 0.0 for y in 1:3),
+    ),
+    loads=[((3, 2), 1, 1.0)],
+    comm=MPI.COMM_WORLD,
+)
+heat_inhomogeneous_forward = PETScExt.petsc_dmda_forward(
+    heat_inhomogeneous;
+    penalty=3.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+```
+
+The density filter solves `(1 - rmin² ∇²) ρ̃ = ρ` with natural Neumann
+boundary conditions. `rmin` is a physical length in the coordinate units, and
+the operator is SPD so the same call also acts as the transpose filter for
+sensitivities:
+
+```{julia}
+#| output: false
+dmda_filter = PETScExt.PETScDMDAFilter(dmda_prob; rmin=0.5)
+filtered_design = similar(dmda_prob.density)
+PETScExt.apply!(filtered_design, dmda_filter, dmda_prob.density)
+```
+
+```{julia}
+println("heat compliance: ", heat_forward.compliance)
+println("inhomogeneous heat compliance: ", heat_inhomogeneous_forward.compliance)
+println("filtered local density length: ", length(filtered_design))
+println("filter preserves constant local density: ",
+    begin
+        y = similar(dmda_prob.density)
+        PETScExt.apply!(y, dmda_filter, ones(length(dmda_prob.density)))
+        maximum(abs.(y .- 1.0)) < 1e-10
+    end)
+```
+
+### Optimization and regional constraints
+
+`petsc_dmda_optimize!` runs a compact distributed optimality-criteria optimizer
+with a global volume constraint. It accepts `filter_rmin` (creating an internal
+filter) or an existing `filter`, plus optional disjoint regional volume caps:
+
+```{julia}
+#| output: false
+dmda_opt = PETScExt.petsc_dmda_optimize!(
+    dmda_prob;
+    volume_fraction=0.5,
+    max_iter=5,
+    penalty=3.0,
+    xmin=1e-3,
+    filter_rmin=0.5,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("global volume fraction: ", dmda_opt.volume_fraction)
+println("compliance history: ", round.(dmda_opt.history; digits=2))
+```
+
+Regional constraints use masks of cells (`CartesianIndex` indices in 2D/3D).
+The masks must be disjoint and the global volume constraint remains active:
+
+```{julia}
+#| output: false
+regional_opt = PETScExt.petsc_dmda_optimize!(
+    dmda_prob;
+    volume_fraction=0.5,
+    max_iter=4,
+    penalty=3.0,
+    xmin=1e-3,
+    constraints=[(mask=cell -> cell[1] <= 3, volume_fraction=0.4)],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("regional volume fractions: ", regional_opt.region_volume_fractions)
+println("case compliance values: ", regional_opt.case_compliances)
+```
+
+The optimizer starts from a uniform global volume fraction, so with regional
+constraints the first history value corresponds to the uniform design and the
+first update projects it toward the regional targets. An update that cannot
+satisfy the constraints within the move limits fails fast with an error.
+
+```{julia}
+#| output: false
+PETSc.destroy!(dmda_filter)
+PETSc.destroy!(heat_problem)
+PETSc.destroy!(heat_inhomogeneous)
+PETSc.destroy!(dmda_prob)
+PETSc.destroy!(custom_elastic)
+PETSc.destroy!(multi_problem)
+```
+
+## Part 3: Distributed unstructured DMPlex from a TopOpt problem
+
+`PETScDMPlexProblem` converts an existing continuum TopOpt problem on a linear
+Q1 Ferrite grid into a distributed PETSc `DMPlex`. Cells and coordinates come
+from the TopOpt problem; the DMPlex adapter distributes cells, maps local cell
+DOFs back to TopOpt elements, and exposes owned-cell design densities and
+sensitivities:
+
+```{julia}
+#| output: false
+unstructured_problem = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+dprob = PETScExt.PETScDMPlexProblem(unstructured_problem; comm=MPI.COMM_WORLD)
+dmplex_forward = PETScExt.petsc_dmplex_forward(
+    dprob;
+    penalty=1.0,
+    xmin=1e-3,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+```
+
+```{julia}
+println("DMPlex local cells: ", length(dprob.density), " of ", dprob.total_cells)
+println("DMPlex compliance: ", dmplex_forward.compliance)
+println("cell IDs on this rank: ", dprob.local_cell_ids)
+println("finite local DMPlex gradient: ", all(isfinite, dmplex_forward.gradient))
+```
+
+The adapter also builds a distributed cell-graph Helmholtz filter from Ferrite
+facet adjacency and cell centers, and a distributed OC optimizer:
+
+```{julia}
+#| output: false
+dmplex_filter = PETScExt.PETScDMPlexFilter(dprob; rmin=0.5)
+dmplex_filtered = similar(dprob.density)
+PETScExt.apply!(dmplex_filtered, dmplex_filter, dprob.density)
+
+dmplex_opt = PETScExt.petsc_dmplex_optimize!(
+    dprob;
+    volume_fraction=0.5,
+    max_iter=4,
+    penalty=3.0,
+    xmin=1e-3,
+    filter_rmin=0.5,
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("DMPlex filtered density length: ", length(dmplex_filtered))
+println("DMPlex optimization history: ", round.(dmplex_opt.history; digits=2))
+println("DMPlex final volume fraction: ", dmplex_opt.volume_fraction)
+```
+
+For structural multi-load problems, wrap the TopOpt problem in `MultiLoad` with
+one column of the global load matrix `F` per load case. The DMPlex forward solve
+then returns per-case compliances and their weighted sum, and the optimizer
+accepts the same `load_weights` plus regional constraints keyed by original
+Ferrite cell ids:
+
+```{julia}
+#| output: false
+ndofs = TopOpt.TopOptProblems.ndofs(unstructured_problem.ch.dh)
+load_node, load_force = first(
+    TopOpt.TopOptProblems.getcloaddict(unstructured_problem)
+)
+load_dofs = unstructured_problem.metadata.node_dofs[:, load_node]
+F = zeros(ndofs, 2)
+F[load_dofs, 1] .= load_force
+F[load_dofs[1], 2] = 1.0
+multi_unstructured = MultiLoad(unstructured_problem, F)
+multi_dprob = PETScExt.PETScDMPlexProblem(multi_unstructured; comm=MPI.COMM_WORLD)
+
+multi_forward = PETScExt.petsc_dmplex_forward(
+    multi_dprob;
+    penalty=1.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+multi_opt = PETScExt.petsc_dmplex_optimize!(
+    multi_dprob;
+    volume_fraction=0.5,
+    max_iter=4,
+    penalty=3.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    constraints=[(mask=cellid -> cellid <= 4, volume_fraction=0.4)],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("DMPlex weighted compliance: ", round(multi_forward.compliance; digits=2))
+println("DMPlex per-case compliance: ", round.(multi_forward.compliance_by_case; digits=2))
+println("DMPlex regional volume fraction: ", multi_opt.region_volume_fractions)
+```
+
+Heat-transfer problems support nonzero Dirichlet temperatures and multi-load
+columns through the `load_matrix` keyword. Here the columns are the assembled
+heat-load vectors for two heat-flux magnitudes, and the DMPlex optimizer uses
+the thermal-compliance adjoint gradient automatically:
+
+```{julia}
+#| output: false
+heat_unstructured = HeatConductionProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    Tleft=100.0,
+    Tright=0.0,
+    heatflux=Dict("top" => 1.0),
+)
+Q_heat = TopOpt.TopOptProblems.ElementFEAInfo(heat_unstructured).fixedload
+heat_multi_dprob = PETScExt.PETScDMPlexProblem(
+    heat_unstructured;
+    comm=MPI.COMM_WORLD,
+    load_matrix=hcat(Q_heat, 2 .* Q_heat),
+)
+heat_multi_forward = PETScExt.petsc_dmplex_forward(
+    heat_multi_dprob;
+    penalty=3.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-10),
+)
+heat_multi_opt = PETScExt.petsc_dmplex_optimize!(
+    heat_multi_dprob;
+    volume_fraction=0.5,
+    max_iter=3,
+    penalty=3.0,
+    xmin=1e-3,
+    load_weights=[0.7, 0.3],
+    ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-8),
+)
+```
+
+```{julia}
+println("DMPlex heat per-case compliance: ", round.(heat_multi_forward.compliance_by_case; digits=2))
+println("DMPlex heat optimization history: ", round.(heat_multi_opt.history; digits=2))
+```
+
+Distributed density fields and solution components can be exported to VTK with
+`save_mesh` or saved as distributed PETSc HDF5 checkpoints with
+`PETScExt.petsc_save_checkpoint`/`PETScExt.petsc_load_checkpoint`. Both VTK methods gather
+owned-cell densities in original cell order and write the file on rank 0; in
+this serial tutorial they write temporary files:
+
+```{julia}
+#| output: true
+mktempdir() do tmpdir
+    dmda_export = PETScExt.PETScDMDAProblem(
+        (4, 2), (1.0, 1.0), 1.0, 0.3; comm=MPI.COMM_WORLD
+    )
+    dmda_final = PETScExt.petsc_dmda_forward(
+        dmda_export;
+        penalty=1.0,
+        xmin=1e-3,
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-9),
+    )
+    dmda_vtk = save_mesh(
+        joinpath(tmpdir, "dmda_design"), dmda_export, dmda_final
+    )
+    PETSc.destroy!(dmda_export)
+    heat_final = PETScExt.petsc_dmplex_forward(
+        heat_multi_dprob;
+        density=heat_multi_dprob.density,
+        penalty=3.0,
+        xmin=1e-3,
+        load_weights=[0.7, 0.3],
+        ksp_opts=(; ksp_type="cg", pc_type="jacobi", ksp_rtol=1e-9),
+    )
+    dmplex_vtk = save_mesh(
+        joinpath(tmpdir, "dmplex_heat_design"), heat_multi_dprob, heat_final
+    )
+    println("DMDA VTK file: ", basename.(dmda_vtk))
+    println("DMPlex VTK file: ", basename.(dmplex_vtk))
+
+    checkpoint = joinpath(tmpdir, "heat_checkpoint.h5")
+    PETScExt.petsc_save_checkpoint(checkpoint, heat_multi_dprob, heat_final)
+    restored = PETScExt.petsc_load_checkpoint(
+        checkpoint, heat_multi_dprob; field_name="temperature"
+    )
+    println("checkpoint density matches: ",
+        restored.density ≈ heat_multi_dprob.density)
+    println("checkpoint temperature matches: ",
+        restored.field ≈ heat_final.solution)
+end
+```
+
+### Labels, refinement, repartitioning, and HDF5 fields
+
+DMPlex labels, refinement, repartitioning, arbitrary named HDF5 fields, and
+trajectories are available on distributed problems:
+
+```{julia}
+#| output: false
+label_names = PETScExt.petsc_dm_labels(dprob)
+depth_cells = PETScExt.petsc_dm_label_stratum(dprob, "depth", 0)
+PETScExt.petsc_dm_set_label!(dprob, "regions", depth_cells[1], 7)
+refined_dm = PETScExt.petsc_dm_refine(dprob)
+repart_dm = PETScExt.petsc_dmplex_repartition(dprob; overlap=0)
+
+fields_path = tempname() * ".h5"
+PETScExt.petsc_save_fields_hdf5(
+    fields_path,
+    dprob;
+    fields=(; density=copy(dprob.density), compliance=fill(dmplex_forward.compliance, length(dprob.density))),
+)
+loaded_fields = PETScExt.petsc_load_fields_hdf5(
+    fields_path,
+    dprob,
+    ("density", "compliance");
+    local_sizes=(density=length(dprob.density), compliance=length(dprob.density)),
+)
+trajectory_path = tempname() * ".h5"
+PETScExt.petsc_save_trajectory(
+    trajectory_path,
+    dprob,
+    [dmplex_forward.solution, dmplex_forward.solution];
+    times=[0.0, 1.0],
+    field_name="temperature",
+)
+loaded_trajectory = PETScExt.petsc_load_trajectory(
+    trajectory_path, dprob; field_name="temperature"
+)
+```
+
+```{julia}
+println("DMPlex labels include depth: ", "depth" in label_names)
+println("custom label value: ", PETScExt.petsc_dm_label_value(dprob, "regions", depth_cells[1]))
+println("refined/repartitioned DMs created: ",
+    refined_dm !== nothing, " / ", repart_dm !== nothing)
+println("HDF5 field round trip: ", loaded_fields.density ≈ dprob.density)
+println("HDF5 trajectory steps/times: ",
+    loaded_trajectory.steps, " / ", loaded_trajectory.times)
+PETSc.destroy!(refined_dm)
+PETSc.destroy!(repart_dm)
+```
+
+Adaptation via `DMAdaptLabel` is available on a raw DMPlex as well:
+
+```{julia}
+#| output: false
+adapt_dm = PETSc.DMPlex(
+    PETSC_LIB, MPI.COMM_WORLD; dim=2, simplex=false, faces=[2, 2], setup=true
+)
+adapt_cells = PETScExt.petsc_dm_label_stratum(adapt_dm, "depth", 0)
+PETScExt.petsc_dm_set_label!(
+    adapt_dm, "adapt", adapt_cells[1], Int(PETSc.LibPETSc.DM_ADAPT_REFINE)
+)
+adapted_dm = PETScExt.petsc_dm_adapt_label(adapt_dm, "adapt")
+PETSc.destroy!(adapted_dm)
+PETSc.destroy!(adapt_dm)
+println("DMPlex label-based adaptation executed")
+```
+
+The DMPlex adapter currently supports linear Q1 continuum elasticity and heat
+problems. Homogeneous structural Dirichlet BCs and homogeneous or nonzero
+heat-transfer Dirichlet BCs are supported; affine constraints and structural
+nonzero Dirichlet values fail fast. Destroy the filter and problems when
+finished:
+
+```{julia}
+#| output: false
+PETSc.destroy!(dmplex_filter)
+PETSc.destroy!(dprob)
+PETSc.destroy!(multi_dprob)
+PETSc.destroy!(heat_multi_dprob)
+```
+
+## Part 4: TAO optimization backend
+
+`PETScExt.petsc_tao_minimize` calls PETSc's TAO optimizers through a serial
+bound-constrained wrapper. The callback receives the current design copy `x`,
+fills its gradient `g`, and returns the objective. Here we minimize compliance
+with a quadratic penalty on exceeding a target volume fraction:
+
+```{julia}
+#| output: false
+problem_tao = PointLoadCantilever((4, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver_tao = FEASolver(
+    DirectSolver, problem_tao; xmin=0.01, penalty=PowerPenaltyFun(3.0)
+)
+comp_tao = ComplianceFun(solver_tao)
+vol_tao = VolumeFun(solver_tao)
+N_tao = length(solver_tao.vars)
+tao_weight = 1.0e3
+tao_vfrac = 0.5
+tao_fg = (x, g) -> begin
+    c = comp_tao(PseudoDensities(x))
+    v = vol_tao(PseudoDensities(x))
+    g .= comp_tao.grad
+    if v > tao_vfrac
+        g .+= 2 * tao_weight * (v - tao_vfrac) .* vol_tao.grad
+    end
+    return c + tao_weight * max(zero(v), v - tao_vfrac)^2
+end
+x0_tao = fill(0.5, N_tao)
+tao_f0 = tao_fg(x0_tao, zeros(N_tao))
+tao_result = PETScExt.petsc_tao_minimize(
+    tao_fg,
+    x0_tao;
+    lower=0.01,
+    upper=1.0,
+    tao_type="blmvm",
+    gatol=1e-2,
+    grtol=1e-3,
+    gttol=1e-3,
+    max_iter=8,
+    max_funcs=100,
+    set_from_options=false,
+)
+```
+
+```{julia}
+println("TAO objective: ", round(tao_f0; digits=2), " -> ", round(tao_result.minimum; digits=2))
+println("TAO iterations: ", tao_result.iterations)
+println("TAO volume fraction: ", round(vol_tao(PseudoDensities(tao_result.x)); digits=3))
+```
+
+The penalty is a smooth approximation to the volume constraint. TAO can also
+handle exact equality/inequality constraints with Jacobian callbacks, Hessians,
+monitors, and distributed bound-constrained local vectors:
+
+```{julia}
+#| output: false
+tao_quad_fg(x, g) = (g .= 2 .* x; sum(abs2, x))
+tao_con(x) = [sum(x) - 1.0]
+tao_jac(x) = sparse(ones(1, 4))
+tao_constrained = PETScExt.petsc_tao_minimize(
+    tao_quad_fg,
+    fill(0.5, 4);
+    constraints=tao_con,
+    constraint_jacobian=tao_jac,
+    constraint_lower=[0.0],
+    constraint_upper=[0.0],
+    tao_type="almm",
+    max_iter=50,
+)
+tao_monitored_objectives = Float64[]
+tao_monitored = PETScExt.petsc_tao_minimize(
+    tao_quad_fg,
+    fill(0.5, 4);
+    constraints=tao_con,
+    constraint_jacobian=tao_jac,
+    tao_type="almm",
+    max_iter=10,
+    monitor=(x, f, evals) -> push!(tao_monitored_objectives, f),
+)
+tao_dist_fg = (x, g) -> begin
+    g .= 2 .* (x .- 1.0)
+    return MPI.Allreduce(sum(abs2, x .- 1.0), +, MPI.COMM_WORLD)
+end
+tao_distributed = PETScExt.petsc_tao_minimize(
+    tao_dist_fg, zeros(3); comm=MPI.COMM_WORLD, lower=0.0, upper=1.0, max_iter=30
+)
+```
+
+```{julia}
+println("constrained TAO minimizer: ", round.(tao_constrained.x; digits=4))
+println("constrained TAO violation: ", round(tao_constrained.constraint_norm; sigdigits=3))
+println("TAO monitor evaluations: ", length(tao_monitored_objectives))
+println("distributed TAO minimizer: ", round.(tao_distributed.x; digits=4))
+```
+
+The penalty is a smooth approximation to the volume constraint; exact
+callbacks use local rows with global design columns on distributed
+communicators, and Hessian callbacks are available via explicit `hessian`
+matrices or matrix-free `hessian_vector!` products.
+
+## Part 5: Transient heat with PETSc TS
+
+PETSc's `TS` package integrates the transient heat equation on a
+`PETScDMDAHeatProblem`. Here a 4×2 strip with cold left and right edges starts
+at uniform temperature 1 and cools down under implicit backward Euler:
+
+```{julia}
+#| output: false
+transient_problem = PETScExt.PETScDMDAHeatProblem(
+    (4, 2),
+    (1.0, 1.0),
+    1.0;
+    fixed=(node, comp) -> node[1] == 1 || node[1] == 5,
+    comm=MPI.COMM_WORLD,
+)
+fill!(transient_problem.density, 1.0)
+transient_result = PETScExt.petsc_dmda_transient_heat(
+    transient_problem;
+    final_time=1.0,
+    dt=0.1,
+    initial_temperature=1.0,
+    capacity=1.0,
+    penalty=1.0,
+    xmin=1e-3,
+    ts_type=:beuler,
+)
+```
+
+```{julia}
+println("TS steps: ", transient_result.steps, ", final time: ", transient_result.final_time)
+println("maximum temperature after cooling: ", round(maximum(transient_result.solution); digits=3))
+```
+
+Adaptive time stepping, monitors, time-dependent Dirichlet values, restart, and
+discrete adjoint gradients are exposed through the same solver:
+
+```{julia}
+#| output: false
+transient_monitored = Tuple{Int,Float64}[]
+transient_adaptive = PETScExt.petsc_dmda_transient_heat(
+    transient_problem;
+    final_time=0.5,
+    dt=0.1,
+    initial_temperature=1.0,
+    density=transient_problem.density,
+    adapt_type=:basic,
+    rtol=1e-6,
+    atol=1e-8,
+    dt_min=1e-3,
+    dt_max=0.2,
+    monitor=(step, t, u) -> push!(transient_monitored, (step, t)),
+)
+prescribed_temperature(node, comp, t) = node[1] == 1 ? 100.0 * t : 0.0
+prescribed_rate(node, comp, t) = node[1] == 1 ? 100.0 : 0.0
+transient_time_dependent = PETScExt.petsc_dmda_transient_heat(
+    transient_problem;
+    final_time=0.4,
+    dt=0.1,
+    density=transient_problem.density,
+    prescribed_function=prescribed_temperature,
+    prescribed_derivative=prescribed_rate,
+)
+transient_restarted = PETScExt.petsc_dmda_transient_heat(
+    transient_problem;
+    final_time=1.0,
+    dt=0.1,
+    start_time=0.5,
+    initial_solution=transient_adaptive.solution,
+    density=transient_problem.density,
+)
+transient_adjoint = PETScExt.petsc_dmda_transient_heat_adjoint(
+    transient_problem;
+    final_time=0.5,
+    dt=0.1,
+    initial_temperature=1.0,
+    terminal_gradient=ones(length(transient_result.solution)),
+    density=transient_problem.density,
+    ksp_opts=(ksp_type="preonly", pc_type="lu"),
+)
+trajectory_heat_path = tempname() * ".h5"
+PETScExt.petsc_save_trajectory(
+    trajectory_heat_path,
+    transient_problem,
+    [transient_result.solution, transient_result.solution];
+    times=[0.0, 1.0],
+    field_name="temperature",
+)
+transient_trajectory = PETScExt.petsc_load_trajectory(
+    trajectory_heat_path, transient_problem; field_name="temperature"
+)
+```
+
+```{julia}
+println("adaptive steps/final time: ",
+    transient_adaptive.steps, " / ", transient_adaptive.final_time)
+println("monitor samples: ", length(transient_monitored))
+println("time-dependent max temperature: ",
+    round(maximum(transient_time_dependent.solution); digits=2))
+println("restart final time: ", transient_restarted.final_time)
+println("adjoint objective/gradient norm: ",
+    round(transient_adjoint.objective; digits=3), " / ",
+    round(norm(transient_adjoint.gradient); digits=3))
+println("trajectory steps: ", transient_trajectory.steps)
+PETSc.destroy!(transient_problem)
+```
+
+## Part 6: Star-forest communication and tied constraints
+
+`PetscSF` communicates arbitrary root/leaf maps across ranks and is the building
+block for periodic BCs, tied DOFs, and multi-point constraints. On a single rank
+we can also use the tied-DOF elimination helper:
+
+```{julia}
+#| output: false
+sf = PETScExt.petsc_sf_graph(collect(0:1), zeros(Int, 2), [1, 0])
+sf_roots = [10.0, 20.0]
+sf_leaves = [0.0, 0.0]
+PETScExt.petsc_sf_bcast!(sf_leaves, sf, sf_roots)
+sf_sum = [1.0, 2.0]
+PETScExt.petsc_sf_reduce!(sf_sum, sf, [3.0, 4.0]; op=:sum)
+PETSc.destroy!(sf)
+K_tie = sparse([2.0 -1.0 0.0; -1.0 2.0 -1.0; 0.0 -1.0 2.0])
+K_reduced, f_reduced, dof_map = PETScExt.petsc_tie_constraints(
+    K_tie, [1.0, 2.0, 3.0]; master_to_slaves=Dict(1 => [3])
+)
+```
+
+```{julia}
+println("SF broadcast leaves: ", sf_leaves)
+println("SF reduced roots: ", sf_sum)
+println("tied system size/map: ", size(K_reduced), " / ", dof_map)
+```
+
+## Part 7: Running the distributed examples with MPI
+
+The DMDA and DMPlex examples above use `MPI.COMM_WORLD`, so they can also run
+with multiple MPI ranks. Save a script (for example `petsc_dmda.jl`) that calls
+the same sequence on every rank, then launch it with PETSc's MPI wrapper:
+
+```julia
+using PETSc
+cmd = `$(PETSc.MPI.mpiexec()) -n 4 $(Base.julia_cmd()) --project=. petsc_dmda.jl`
+run(cmd)
+```
+
+Key MPI rules:
+
+- Every rank must execute the same constructor, solve, filter, optimizer, and
+  collective `PETSc.destroy!` calls.
+- Communicate through `MPI.COMM_WORLD` (or the same communicator on all ranks).
+- Each rank owns a subset of cells and local density entries; global volume,
+  compliance, and dual updates use `Allreduce`.
+- The serial `FEASolver` PETSc backends (`PETScSolver`,
+  `PETScMatrixFreeSolver`, `PETScSNESSolver`) are single-rank and fail fast if
+  launched on multiple ranks. Use `PETScDMDAProblem`/`PETScDMPlexProblem` for
+  distributed runs.
+
+## Next tutorials in this series
+
+Each advanced feature area has its own focused, executable tutorial:
+
+- [PETSc Solver Controls: Field Splits, Direct Solvers, Logging, and Nonlinear SNES](petsc_solver_controls.html)
+- [Constrained and Distributed Optimization with PETSc TAO](petsc_constrained_tao.html)
+- [Advanced PETSc Time Stepping: Adaptive Heat, Time-Dependent BCs, Restart, and Adjoints](petsc_advanced_transient.html)
+- [DMPlex Labels, Adaptivity, Repartitioning, and HDF5 I/O](petsc_dmplex_adapt_io.html)
+- [PetscSF and Tied Constraints](petsc_sf_constraints.html)
+
+For complete keyword tables, result fields, recipes, and error messages, see
+the [PETSc extension reference and recipes](../petsc_reference.html).
+
+## Cleanup and troubleshooting
+
+The extension's cached serial KSP/SNES state is released with
+`PETScExt.destroy_petsc_state!(solver)`. Distributed filters and problems own
+PETSc objects and should be released with `PETSc.destroy!` on every rank.
+
+Common beginner mistakes:
+
+- Calling `using TopOptPETScExt` instead of
+  `Base.get_extension(TopOpt, :TopOptPETScExt)`.
+- Forgetting `using PETSc`; the extension only loads when both packages are
+  loaded.
+- Running a serial PETSc `FEASolver` backend with `mpiexec -n 2`; switch to a
+  distributed problem type or use one rank.
+- Assuming a region mask can overlap another region mask; make regional masks
+  disjoint.
+- Treating a failed KSP/SNES solve as a zero answer: PETSc throws
+  `PETSc.ConvergenceError` on non-convergence; inspect the reason or adjust
+  solver/preconditioner options.
+
+For the complete reference of every keyword, return field, and fail-fast
+condition, see the [PETSc extension documentation](../petsc.html).
+
+[← Back to tutorials](index.html)
