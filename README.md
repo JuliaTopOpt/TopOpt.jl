@@ -82,7 +82,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 @software{TopOptjl,
   title={TopOpt.jl},
   author={Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph},
-  version={0.16.9},
+  version={0.17.0},
   year={2026},
   license={MIT},
   doi={10.5281/zenodo.7631277},
