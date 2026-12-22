@@ -46,7 +46,7 @@ The mathematics behind the methods is explained in a book that links each chapte
 
 ## How to cite
 
-The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the software and the theory book. Use the entry that matches what you cite.
+The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the software and the theory book. Use the entry that matches what you cite. When citing the TopOpt.jl software, cite the Zenodo archive together with the two conference papers below.
 
 **The book** (default):
 
@@ -90,27 +90,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 }
 ```
 
-The book also has a **Cite** button on every page, which builds these entries with your edition and key and copies them.
-
-Machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and [`CITATION.bib`](CITATION.bib).
-
-### Papers
-
-For the methods and the package, the following journal paper and conference publications are also appropriate.
-
-- [Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization](https://doi.org/10.1016/j.cma.2020.112880)
-
-```bibtex
-@article{TarekRay2020,
-  title={Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization},
-  author={Tarek, Mohamed and Ray, Tapabrata},
-  journal={Computer Methods in Applied Mechanics and Engineering},
-  volume={363},
-  pages={112880},
-  year={2020},
-  doi={10.1016/j.cma.2020.112880}
-}
-```
+Cite the software entry together with both TopOpt.jl conference papers:
 
 - TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language
 
@@ -134,7 +114,25 @@ For the methods and the package, the following journal paper and conference publ
 }
 ```
 
-A standard citation file is provided as [`CITATION.bib`](CITATION.bib).
+**The journal paper** (for the methods behind TopOpt.jl):
+
+- [Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization](https://doi.org/10.1016/j.cma.2020.112880)
+
+```bibtex
+@article{TarekRay2020,
+  title={Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization},
+  author={Tarek, Mohamed and Ray, Tapabrata},
+  journal={Computer Methods in Applied Mechanics and Engineering},
+  volume={363},
+  pages={112880},
+  year={2020},
+  doi={10.1016/j.cma.2020.112880}
+}
+```
+
+The book also has a **Cite** button on every page, which builds these entries with your edition and key and copies them.
+
+Machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and [`CITATION.bib`](CITATION.bib).
 
 ## Contribute
 

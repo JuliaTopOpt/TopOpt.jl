@@ -30,7 +30,7 @@
     <button id="cite-copy" type="button">Copy BibTeX</button>
     <span id="cite-status" aria-live="polite"></span>
   </div>
-  <p class="note">All three entries share the DOI of the TopOpt.jl Zenodo archive (10.5281/zenodo.7631277).</p>
+  <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
 </div>
 <script>
 (function () {
@@ -121,6 +121,20 @@
         "  license={MIT},",
         "  doi={" + DOI + "},",
         "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
         "}"
       ];
     }

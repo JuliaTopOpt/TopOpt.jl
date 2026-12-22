@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use TopOpt.jl, please cite it using the metadata below."
+message: "If you use TopOpt.jl, cite the Zenodo archive together with the two conference papers listed in references; TarekRay2020 covers the methods."
 title: "TopOpt.jl"
 version: 0.16.9
 date-released: "2026-12-18"
@@ -22,3 +22,34 @@ authors:
     given-names: Lucas
   - family-names: Beckett
     given-names: Joseph
+
+references:
+  - type: conference-paper
+    title: "TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language"
+    authors:
+      - family-names: Tarek
+        given-names: Mohamed
+    year: 2019
+    collection-title: "Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization"
+  - type: conference-paper
+    title: "TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More"
+    authors:
+      - family-names: Huang
+        given-names: Yijiang
+      - family-names: Tarek
+        given-names: Mohamed
+    year: 2021
+    collection-title: "Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization"
+    url: "https://web.mit.edu/yijiangh/www/papers/topopt_jl_WCSMO2021.pdf"
+  - type: article
+    title: "Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization"
+    authors:
+      - family-names: Tarek
+        given-names: Mohamed
+      - family-names: Ray
+        given-names: Tapabrata
+    year: 2020
+    journal: "Computer Methods in Applied Mechanics and Engineering"
+    volume: 363
+    start: 112880
+    doi: "10.1016/j.cma.2020.112880"
