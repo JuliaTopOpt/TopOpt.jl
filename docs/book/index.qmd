@@ -14,7 +14,7 @@ citation:
     - name: "The TopOpt.jl contributors"
   issued: 2026
   doi: 10.5281/zenodo.7631277
-  url: https://topopt.dev/v0.17.2/book/
+  url: https://topopt.dev/v0.17.1/book/
 ---
 
 # Preface {.unnumbered}
@@ -100,6 +100,8 @@ and shape-sensitivity structure, and explains the density, filter, level-set,
 and optimizer machinery in parallel.
 
 ## Why this book uses Julia
+
+Test!!!
 
 Topology optimization is a numerical workflow with two competing demands. On
 one hand, it is exploratory: a new material interpolation (a rule for how
