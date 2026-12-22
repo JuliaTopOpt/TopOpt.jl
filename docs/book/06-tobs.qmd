@@ -45,7 +45,16 @@ geometry while the outer variables remain 0/1.
 
 At the current design $x^k$, define the step $\Delta x = x - x^k$. Because
 $x^k$ is binary, each component satisfies $\Delta x_e \in \{-x_e^k,\ 1-x_e^k\}$, meaning that element $e$ can stay unchanged, be removed (if it was solid), or
-be added (if it was void). The objective and constraint are linearized: $f(x^k+\Delta x) \approx f(x^k) + \nabla f(x^k)^{\mathsf T}\Delta x, \qquad g_i(x^k+\Delta x) \approx g_i(x^k) + \nabla g_i(x^k)^{\mathsf T}\Delta x$. Dropping the constant $f(x^k)$ gives the binary linear subproblem of
+be added (if it was void). The objective and constraint are linearized:
+
+$$
+f(x^k+\Delta x) \approx f(x^k) + \nabla f(x^k)^{\mathsf T}\Delta x,
+\qquad
+g_i(x^k+\Delta x)
+\approx g_i(x^k) + \nabla g_i(x^k)^{\mathsf T}\Delta x .
+$$
+
+Dropping the constant $f(x^k)$ gives the binary linear subproblem of
 Sivapuram and Picelli (their Eq. (2)):
 
 $$

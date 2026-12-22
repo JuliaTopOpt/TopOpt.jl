@@ -156,7 +156,13 @@ Cones provide a common language for structured constraints and duality. A
 $x\in K$ and $\theta\ge0$ imply $\theta x\in K$. The nonnegative orthant,
 the second-order cone $\{(y,t):\|y\|_2\le t\}$, and the cone of positive
 semidefinite matrices are standard examples. For a cone $K$, the **dual
-cone** and **polar cone** are $K^*=\{y: y^{\mathsf T}x\ge0\ \forall x\in K\}, \qquad K^\circ=\{y: y^{\mathsf T}x\le0\ \forall x\in K\}=-K^*$. For a convex set $C$, the normal cone $N_C(x)=(C-x)^\circ$ is the polar cone
+cone** and **polar cone** are
+
+$$
+K^*=\{y: y^{\mathsf T}x\ge0\ \forall x\in K\}, \qquad K^\circ=\{y: y^{\mathsf T}x\le0\ \forall x\in K\}=-K^*.
+$$
+
+For a convex set $C$, the normal cone $N_C(x)=(C-x)^\circ$ is the polar cone
 of the tangent cone of $C$ at $x$. First-order optimality of minimizing a
 smooth $f$ over $C$ is
 $\nabla f(x)\in -N_C(x)$. For an active inequality constraint
@@ -365,7 +371,13 @@ $$
 $$
 The primal optimum is clearly $x^*=1$, with value $1$. Introduce a multiplier
 $\lambda\ge0$ for the constraint and form $\mathcal L(x,\lambda)=x^2+\lambda(1-x)$. For fixed $\lambda$, minimizing the convex quadratic in $x$ gives
-$2x-\lambda=0$, so $x(\lambda)=\lambda/2$ and $d(\lambda)=\mathcal L(\lambda/2,\lambda)=\frac{\lambda^2}{4}+\lambda-\frac{\lambda^2}{2}=\lambda-\frac{\lambda^2}{4}$. This dual function is concave in $\lambda$. Maximizing over $\lambda\ge0$ gives
+$2x-\lambda=0$, so $x(\lambda)=\lambda/2$ and
+
+$$
+d(\lambda)=\mathcal L(\lambda/2,\lambda)=\frac{\lambda^2}{4}+\lambda-\frac{\lambda^2}{2}=\lambda-\frac{\lambda^2}{4}.
+$$
+
+This dual function is concave in $\lambda$. Maximizing over $\lambda\ge0$ gives
 $d'(\lambda)=1-\lambda/2=0$, hence $\lambda^*=2$, and
 $d(\lambda^*)=1$. At $\lambda^*=2$ the relaxed minimizer is
 $x(2)=1$, which is primal feasible; the dual value $1$ equals the primal value

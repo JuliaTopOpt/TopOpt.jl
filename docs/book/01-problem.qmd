@@ -95,7 +95,17 @@ before it, for example `comp(filter(PseudoDensities(x)))`.
 ### Sharp boundary-evolution level-set representation
 
 A **level-set** representation describes the material region implicitly by a
-scalar function $\phi(x)$: $\Omega_{\mathrm{solid}} = \{x:\phi(x)>0\}, \qquad \Gamma = \{x:\phi(x)=0\}, \qquad \Omega_{\mathrm{void}} = \{x:\phi(x)<0\}$. On a fixed grid, each element is assigned an area fraction $\alpha_e$ equal
+scalar function $\phi(x)$:
+
+$$
+\Omega_{\mathrm{solid}} = \{x:\phi(x)>0\},
+\qquad
+\Gamma = \{x:\phi(x)=0\},
+\qquad
+\Omega_{\mathrm{void}} = \{x:\phi(x)<0\}.
+$$
+
+On a fixed grid, each element is assigned an area fraction $\alpha_e$ equal
 to the fraction of its area (or volume in 3D) on the $\phi>0$ side. For a
 cut element, this is a geometric quantity computed from the zero contour by
 mesh contour-extraction algorithms (marching squares in 2D, marching cubes in
@@ -123,7 +133,16 @@ TopOpt.jl also provides `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandw
 finite-dimensional parameterization in which the design variables are nodal
 level-set values $\phi_a$ on a rectilinear grid. The nodal field is
 interpolated with bilinear or trilinear shape functions, and each element
-area fraction is obtained by quadrature of a smooth Heaviside: $\alpha_e(\phi) = \sum_{q} w_q\,H_b\bigl(\phi_h(x_q)\bigr), \qquad H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right)$, where $b$ is a physical **bandwidth** (not the filter radius $r_{\min}$, which
+area fraction is obtained by quadrature of a smooth Heaviside:
+
+$$
+\alpha_e(\phi)
+= \sum_{q} w_q\,H_b\bigl(\phi_h(x_q)\bigr),
+\qquad
+H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
+$$
+
+where $b$ is a physical **bandwidth** (not the filter radius $r_{\min}$, which
 controls the minimum length scale, and not the projection steepness $\beta$,
 which sharpens filtered densities toward 0/1; both are developed in
 [Filters and Projections](03-filters.qmd)). The map is differentiable everywhere,

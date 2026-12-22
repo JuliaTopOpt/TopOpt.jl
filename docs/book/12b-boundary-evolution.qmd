@@ -20,7 +20,13 @@ the outer boundary (positive inside) is $d_D(x,y) = \min(x,\;L_x-x,\;y,\;L_y-y)$
 the signed distance to the circle is
 $d_j(x,y) = \|(x,y)-c_j\| - r_j$: positive outside the hole, negative inside.
 The signed distance to the boundary of the material region is the minimum of
-the outer-boundary distance and all hole distances: $\phi_0(x,y) = \min\!\left( d_D(x,y),\;\min_j\left[\sqrt{(x-c_{x,j})^2+(y-c_{y,j})^2}-r_j\right] \right)$. This is exactly the formula implemented by `initial_signed_distance`: the grid
+the outer-boundary distance and all hole distances:
+
+$$
+\phi_0(x,y) = \min\!\left( d_D(x,y),\;\min_j\left[\sqrt{(x-c_{x,j})^2+(y-c_{y,j})^2}-r_j\right] \right).
+$$
+
+This is exactly the formula implemented by `initial_signed_distance`: the grid
 nodes are visited in x-fastest order and `min` is taken with
 `hypot(x-hx,y-hy)-hr` for each hole. `OpenLSTO.LevelSet` stores the same field in
 its own x-fastest node numbering. When the problem grid has cell sizes
@@ -34,7 +40,13 @@ field and the FE mesh.
 
 The level-set grid has $(n_x+1)(n_y+1)$ nodes and $n_x n_y$ cells. Level-set
 node/cell ordering is x-fastest: $\mathrm{index}(i_x,i_y) = i_y(n_x+1)+i_x+1, \qquad \mathrm{cell}(i_x,i_y)=i_y n_x+i_x+1$. Ferrite uses its own cell and node order. For every Ferrite cell $c$, the
-centroid $(c_x,c_y)$ is converted to integer level-set coordinates $i_x = \operatorname{round}(c_x/s_x - \tfrac12), \qquad i_y = \operatorname{round}(c_y/s_y - \tfrac12)$, and the permutation entry stores $i_y n_x+i_x+1$. The implementation checks
+centroid $(c_x,c_y)$ is converted to integer level-set coordinates
+
+$$
+i_x = \operatorname{round}(c_x/s_x - \tfrac12), \qquad i_y = \operatorname{round}(c_y/s_y - \tfrac12),
+$$
+
+and the permutation entry stores $i_y n_x+i_x+1$. The implementation checks
 that the mapped indices are in range, unique, and one-to-one, and throws if any
 check fails. `to_ferrite_cells(problem, v)` returns `v[perm]`, and
 `to_level_set_cells(problem, v)` performs the inverse scatter. The
@@ -117,7 +129,15 @@ r(\xi,\eta) =
 p(\xi,\eta) = c^\top r(\xi,\eta).
 $$
 
-The coefficients $c$ minimize $\Phi(c) = \sum_q w_q^2\big(p(\xi_q,\eta_q)-g_q\big)^2, \qquad w_q = \frac{\alpha_{e(q)}}{\sqrt{\xi_q^2+\eta_q^2}}$, for Gauss points within radius $r=2$ of the boundary point. Because the
+The coefficients $c$ minimize
+
+$$
+\Phi(c) = \sum_q w_q^2\big(p(\xi_q,\eta_q)-g_q\big)^2,
+\qquad
+w_q = \frac{\alpha_{e(q)}}{\sqrt{\xi_q^2+\eta_q^2}},
+$$
+
+for Gauss points within radius $r=2$ of the boundary point. Because the
 quadratic field is linear in $c$, the stationarity condition
 $\partial\Phi/\partial c=0$ gives the normal equations $M c = b, \qquad M = \sum_q w_q^2\,r_q r_q^\top, \qquad b = \sum_q w_q^2\,g_q r_q$. The boundary value is $p(0,0)=c_1=(M^{-1}b)_1$. The factor
 $w_q^2=\alpha_{e(q)}^2/d_q^2$ downweights far points and void elements; only
@@ -136,7 +156,15 @@ negative $g_\alpha$; the positive stored sensitivity corresponds to decreasing
 compliance for outward motion (or increasing compliance for the driver's
 positive inward velocity).
 
-For stress, the two Gauss-point component fields are $g_{1,e}(x_q) = \alpha_e\,s_e(x_q), \qquad g_{2,e}(x_q) = \alpha_e\,\varepsilon(u(x_q)):C_0:\varepsilon(u_{\mathrm{adj}}(x_q))$, where the implementation solves $K u_{\mathrm{adj}}=f_{\mathrm{adj}}$ with
+For stress, the two Gauss-point component fields are
+
+$$
+g_{1,e}(x_q) = \alpha_e\,s_e(x_q),
+\qquad
+g_{2,e}(x_q) = \alpha_e\,\varepsilon(u(x_q)):C_0:\varepsilon(u_{\mathrm{adj}}(x_q)),
+$$
+
+where the implementation solves $K u_{\mathrm{adj}}=f_{\mathrm{adj}}$ with
 $f_{\mathrm{adj}}=-p\sum_e T_{\mathrm{vm},e}^{p-2}\lambda_e$. Here
 $B_{\mathrm{int},e}=\sum_q B_{e,q}\det J_q$ is the integrated
 strain-displacement matrix (the shared code absorbs the Voigt ordering into
@@ -185,10 +213,31 @@ fitting Gauss-point fields.
 
 With the chapter's positive-inside convention, the driver uses the inward
 velocity $v=-V_n$ (`boundary.points[i].velocity`); a positive inward velocity
-shrinks the structure. The localized nodal perturbation is $\phi_i^{(\mathrm{pert})} = \phi_i - \delta\max\!\left(0,\;1.5-r_{ij}\right), \qquad r_{ij}=\|x_i-x_{\Gamma,j}\|$, within a $1.5$-cell support around boundary point $j$, excluding fixed/support
+shrinks the structure. The localized nodal perturbation is
+
+$$
+\phi_i^{(\mathrm{pert})}
+= \phi_i - \delta\max\!\left(0,\;1.5-r_{ij}\right),
+\qquad
+r_{ij}=\|x_i-x_{\Gamma,j}\|,
+$$
+
+within a $1.5$-cell support around boundary point $j$, excluding fixed/support
 nodes; `perturbation` sets $\delta$ (default $0.15$). The affected cell area fractions are recomputed
 with the same geometric area-fraction map (including the compliance or stress
-floor), and the local derivative is $q_{ej} = \frac{\alpha_e^{(\mathrm{pert})}-\alpha_e}{\delta} \approx \frac{\partial\alpha_e}{\partial\Omega_j}$. The boundary-point shape and volume sensitivities are then $s_{J,j}=\sum_e g_e\,q_{ej}, \qquad s_{V,j}=\operatorname{clamp}\!\left(\sum_e q_{ej},-1.5,-0.5\right)$. This is the discrete chain rule
+floor), and the local derivative is
+
+$$
+q_{ej} = \frac{\alpha_e^{(\mathrm{pert})}-\alpha_e}{\delta} \approx \frac{\partial\alpha_e}{\partial\Omega_j}.
+$$
+
+The boundary-point shape and volume sensitivities are then
+
+$$
+s_{J,j}=\sum_e g_e\,q_{ej}, \qquad s_{V,j}=\operatorname{clamp}\!\left(\sum_e q_{ej},-1.5,-0.5\right).
+$$
+
+This is the discrete chain rule
 $dJ/d\Omega_j=\sum_e(\partial J/\partial\alpha_e)
 (\partial\alpha_e/\partial\Omega_j)$ with the local perturbation
 approximation of $\partial\alpha_e/\partial\Omega_j$
@@ -199,7 +248,18 @@ and the FE problem is not re-solved for each boundary point because the
 element sensitivities already contain the discrete adjoint.
 
 For stress, `stress_aggregation=:gauss_point` defines the p-norm directly at
-the $2\times2$ Gauss points of each 2D cell: $J_\sigma = \left( \sum_e\sum_{g=1}^{4} w_g\,\det J\, \left(\alpha_e^{q}\,\sigma_{\mathrm{vm},eg}\right)^p \right)^{1/p}$. The default weighting is `stress_weight_exponent` $q=1$ and
+the $2\times2$ Gauss points of each 2D cell:
+
+$$
+J_\sigma =
+\left(
+\sum_e\sum_{g=1}^{4}
+w_g\,\det J\,
+\left(\alpha_e^{q}\,\sigma_{\mathrm{vm},eg}\right)^p
+\right)^{1/p}.
+$$
+
+The default weighting is `stress_weight_exponent` $q=1$ and
 `stress_area_threshold` $=0$, which corresponds to the density-dependent
 stress integral of Eq. (3.7) without a hard cutoff. ParaLeSTO's C++
 stress relaxation (which regularizes stress at low density; see
@@ -297,9 +357,28 @@ is the signed distance from the point to the domain boundary. This pointwise
 form treats one scalar volume multiplier and applies the clamps directly; it
 is a particular specialization of the general linearized subproblem above,
 not the general subproblem itself. The corresponding L-beam stress
-implementation replaces the domain clamp by box bounds: $z_i = \operatorname{clamp}(\lambda_g s_{2,i}+\lambda_f s_{1,i}, \text{lower}_i,\text{upper}_i), \qquad v_i = -z_i$. The scalar $\lambda_f$ is the Lagrange multiplier for the volume constraint.
+implementation replaces the domain clamp by box bounds:
+
+$$
+z_i = \operatorname{clamp}(\lambda_g s_{2,i}+\lambda_f s_{1,i},
+                         \text{lower}_i,\text{upper}_i),
+\qquad
+v_i = -z_i.
+$$
+
+The scalar $\lambda_f$ is the Lagrange multiplier for the volume constraint.
 Its update is derived by linearizing the area change. Before the solve, the
-target material area is set to $A_{\mathrm{target}} = \max\left( A_{\max} A_{\mathrm{mesh}},\; A_\Gamma + \sum_i L_i\,\theta\,(-\lambda_g) \right)$, where $A_\Gamma$ is the current area, $A_{\max}$ is the requested volume
+target material area is set to
+
+$$
+A_{\mathrm{target}}
+= \max\left(
+A_{\max} A_{\mathrm{mesh}},\;
+A_\Gamma + \sum_i L_i\,\theta\,(-\lambda_g)
+\right),
+$$
+
+where $A_\Gamma$ is the current area, $A_{\max}$ is the requested volume
 fraction, $\theta=0.5$ in the compliance driver and $\theta=0.25$ in the stress
 driver. The second term prevents a single update from shrinking the area by
 more than a fraction of the move limit; the maximum enforces the target volume
@@ -331,7 +410,13 @@ $|A(\lambda)-A_{\mathrm{target}}|/A_{\mathrm{mesh}}<10^{-3}$ holds on two
 consecutive iterations, and detects the saturated case in which every boundary
 point is clamped at its box bound; that saturated response has zero area slope
 and is accepted after the check that all points are actually clamped. The resulting velocities are
-then scaled if their maximum magnitude exceeds the move limit: $v_i \leftarrow v_i\,\frac{\text{move limit}}{\max_j |v_j|} \quad\text{if}\quad \max_j|v_j|>\text{move limit}$. This scaling is the discrete CFL/move-limit condition. With grid spacing
+then scaled if their maximum magnitude exceeds the move limit:
+
+$$
+v_i \leftarrow v_i\,\frac{\text{move limit}}{\max_j |v_j|} \quad\text{if}\quad \max_j|v_j|>\text{move limit}.
+$$
+
+This scaling is the discrete CFL/move-limit condition. With grid spacing
 $h=1$ and `timeStep=1.0`, the interface moves by at most one move-limit
 fraction of a cell per iteration. In a general CFL formulation for
 $\phi_t+v|\nabla\phi|=0$, the explicit scheme requires
@@ -345,9 +430,38 @@ The level-set field is advanced by the first-order Hamilton–Jacobi equation $\
 approximations of $\partial_x\phi$, and similarly for $y$. The Godunov upwind
 approximation of $|\nabla\phi|$ for a speed $v$ with sign $\operatorname{sgn}(v)$
 is obtained by taking positive derivatives from the upwind side and negative
-derivatives from the downwind side: $|\nabla\phi| \approx \sqrt{ \max(D_x^-\phi,0)^2 + \min(D_x^+\phi,0)^2 + \max(D_y^-\phi,0)^2 + \min(D_y^+\phi,0)^2 }$ for $v>0$ (with the signs reversed for $v<0$). The implementation computes
-one-sided differences in the velocity sign convention and combines them with $g^2 = \sum_{\text{positive one-sided derivatives}} (D\phi)^2 + \sum_{\text{negative one-sided derivatives}} (D\phi)^2, \qquad |\nabla\phi|=g$. Each one-sided derivative is the fifth-order Hamilton–Jacobi WENO
-reconstruction. For five consecutive differences $v_1=\phi_{i+3}-\phi_{i+2},\quad v_2=\phi_{i+2}-\phi_{i+1},\quad v_3=\phi_{i+1}-\phi_i,\quad v_4=\phi_i-\phi_{i-1},\quad v_5=\phi_{i-1}-\phi_{i-2}$, the smoothness indicators are
+derivatives from the downwind side:
+
+$$
+|\nabla\phi| \approx
+\sqrt{
+\max(D_x^-\phi,0)^2 + \min(D_x^+\phi,0)^2
++ \max(D_y^-\phi,0)^2 + \min(D_y^+\phi,0)^2
+}
+$$
+
+for $v>0$ (with the signs reversed for $v<0$). The implementation computes
+one-sided differences in the velocity sign convention and combines them with
+
+$$
+g^2 = \sum_{\text{positive one-sided derivatives}} (D\phi)^2
+    + \sum_{\text{negative one-sided derivatives}} (D\phi)^2,
+\qquad
+|\nabla\phi|=g.
+$$
+
+Each one-sided derivative is the fifth-order Hamilton–Jacobi WENO
+reconstruction. For five consecutive differences
+
+$$
+v_1=\phi_{i+3}-\phi_{i+2},\quad
+v_2=\phi_{i+2}-\phi_{i+1},\quad
+v_3=\phi_{i+1}-\phi_i,\quad
+v_4=\phi_i-\phi_{i-1},\quad
+v_5=\phi_{i-1}-\phi_{i-2},
+$$
+
+the smoothness indicators are
 
 $$
 \begin{aligned}
@@ -411,7 +525,25 @@ unvisited nodes. For each direction (x and y), the upwind quadratic
 approximation uses the nearest frozen neighbor and, when available, the next
 frozen neighbor in the same direction. If $a$ is the nearest distance and $b$
 the next, the second-order one-sided derivative is $D^- d \approx \frac{3d - 4a + b}{2h}$, and setting this equal to the upwind slope gives the quadratic equation. With
-$h=1$, define $\tau = \frac{4a-b}{3}, \qquad (D^-d)^2 \approx \frac94(d-\tau)^2 = \left(\frac{3d-3\tau}{2}\right)^2$. Summing the squares over active directions gives $\sum_{\text{active dir.}} \frac94(d-\tau_k)^2 = 1$, which is assembled as the quadratic $a_q d^2 + b_q d + c_q = 0, \quad a_q=\frac94 N_{\mathrm{dir}}, \quad b_q=-\frac{9}{2}\sum_k \tau_k, \quad c_q=\frac94\sum_k \tau_k^2-1$, where $N_{\mathrm{dir}}$ is the number of active directions. Each direction
+$h=1$, define
+
+$$
+\tau = \frac{4a-b}{3}, \qquad (D^-d)^2 \approx \frac94(d-\tau)^2 = \left(\frac{3d-3\tau}{2}\right)^2.
+$$
+
+Summing the squares over active directions gives $\sum_{\text{active dir.}} \frac94(d-\tau_k)^2 = 1$, which is assembled as the quadratic
+
+$$
+a_q d^2 + b_q d + c_q = 0,
+\quad
+a_q=\frac94 N_{\mathrm{dir}},
+\quad
+b_q=-\frac{9}{2}\sum_k \tau_k,
+\quad
+c_q=\frac94\sum_k \tau_k^2-1,
+$$
+
+where $N_{\mathrm{dir}}$ is the number of active directions. Each direction
 with two frozen neighbors contributes the second-order coefficients above; if
 only the nearest frozen neighbor $d_1$ is available in a direction, its
 first-order contribution is added as $a_q\mathrel{+}=1$,
@@ -420,7 +552,13 @@ with the quadratic formula and chooses the root matching the sign of the
 original signed distance (positive root for positive nodes and negative root
 for negative nodes). The initial frozen nodes are the exact zeros and the
 nodes whose sign changes along an incident edge; their distance is initialized
-from the edge crossing fractions $d_x = \frac{\phi_i}{\phi_i-\phi_j}, \qquad d_i = \frac{\operatorname{sgn}(\phi_i)} {\sqrt{1/d_x^2+1/d_y^2}}$, where a missing direction contributes zero to the denominator. This is the
+from the edge crossing fractions
+
+$$
+d_x = \frac{\phi_i}{\phi_i-\phi_j}, \qquad d_i = \frac{\operatorname{sgn}(\phi_i)} {\sqrt{1/d_x^2+1/d_y^2}},
+$$
+
+where a missing direction contributes zero to the denominator. This is the
 formula in `initialise_frozen!`; it gives the intersection of two edge distance
 estimates and preserves the sign of the original field. The narrow band is the
 set of nodes with $|\phi|<\text{band width}$; nodes with

@@ -48,7 +48,15 @@ $\lambda_{\mathrm{cr}}$. The critical factor is the smallest positive $c$ for
 which the matrix is singular, i.e. the solution of the generalized eigenvalue
 problem (a generalized eigenproblem has the form $Av=\lambda Bv$ with a
 matrix $B$ on the right-hand side, in contrast to the standard problem
-$Av=\lambda v$) $K\phi = -\lambda_{\mathrm{cr}}\,K_\sigma\phi \qquad\text{or}\qquad (K + \lambda_{\mathrm{cr}}K_\sigma)\phi = 0$. The eigenvector $\phi$ is the buckling mode shape. At the design load $c=1$,
+$Av=\lambda v$)
+
+$$
+K\phi = -\lambda_{\mathrm{cr}}\,K_\sigma\phi
+\qquad\text{or}\qquad
+(K + \lambda_{\mathrm{cr}}K_\sigma)\phi = 0 .
+$$
+
+The eigenvector $\phi$ is the buckling mode shape. At the design load $c=1$,
 the structure is stable if $\lambda_{\mathrm{cr}}\ge1$; a margin factor
 $c=5$ requires $\lambda_{\mathrm{cr}}\ge5$, or equivalently that the design
 load is at most one fifth of the critical load. The safety margin is a design
@@ -109,7 +117,15 @@ force, which can be added for a more accurate postbuckling model (the
 behavior after the critical load) but is not part of the linearized matrix used
 here.
 
-The density-scaled truss elastic stiffness is $K_e(\rho_e) = \rho_e\,\frac{EA}{L}\,\gamma\gamma^{\mathsf T}, \qquad K_e^0=\frac{EA}{L}\gamma\gamma^{\mathsf T}$, so a bar's elastic stiffness acts along $r$ while its geometric stiffness acts
+The density-scaled truss elastic stiffness is
+
+$$
+K_e(\rho_e) = \rho_e\,\frac{EA}{L}\,\gamma\gamma^{\mathsf T},
+\qquad
+K_e^0=\frac{EA}{L}\gamma\gamma^{\mathsf T},
+$$
+
+so a bar's elastic stiffness acts along $r$ while its geometric stiffness acts
 in the transverse plane. This separation is exactly what makes a truss
 buckle: a compressive bar retains axial stiffness but loses transverse
 stiffness as the compressive force grows.
@@ -313,7 +329,15 @@ avoid a two-loop mode-tracking optimization; Ferrari and Sigmund
 and discussed the need to account for many modes and aggregation effects.
 
 A useful structural observation is that the KS aggregate of the eigenvalues
-of a symmetric matrix is a spectral function: formally, $\frac{1}{\gamma}\log\sum_{i=1}^m e^{-\gamma\lambda_i/\lambda_0} \approx \frac{1}{\gamma}\log\operatorname{tr} \exp\!\left(-\frac{\gamma}{\lambda_0}S\right)$ when all eigenvalues are included. The matrix exponential is analytic even
+of a symmetric matrix is a spectral function: formally,
+
+$$
+\frac{1}{\gamma}\log\sum_{i=1}^m e^{-\gamma\lambda_i/\lambda_0}
+\approx \frac{1}{\gamma}\log\operatorname{tr}
+  \exp\!\left(-\frac{\gamma}{\lambda_0}S\right)
+$$
+
+when all eigenvalues are included. The matrix exponential is analytic even
 at repeated eigenvalues, so this spectral aggregate is differentiable as a
 function of the matrix $S$ (though its evaluation requires solving or
 approximating the eigenproblem). This mitigates the mode-switching
@@ -402,7 +426,16 @@ For a simple eigenvalue $\lambda_i$ with normalized eigenvector $v_i$
 $K_\sigma$ and the displacement dependence through $u(\rho)$. The
 displacement part is handled by an adjoint equation; it is important not to
 differentiate only the element matrices at fixed $u$. For an aggregated
-constraint based on $g_i=-\lambda_i/\lambda_0$ with the KS weights $w_i =\frac{\exp(\gamma g_i)}{\sum_{j=1}^m\exp(\gamma g_j)}, \qquad \sum_{i=1}^m w_i=1$, the derivative is $\frac{d\,\mathrm{KS}_\gamma(g)}{d\rho_e} = \sum_{i=1}^m w_i \frac{dg_i}{d\rho_e} = -\frac{1}{\lambda_0} \sum_{i=1}^m w_i \frac{d\lambda_i}{d\rho_e}$. The weights sum to one and automatically shift toward the currently most
+constraint based on $g_i=-\lambda_i/\lambda_0$ with the KS weights $w_i =\frac{\exp(\gamma g_i)}{\sum_{j=1}^m\exp(\gamma g_j)}, \qquad \sum_{i=1}^m w_i=1$, the derivative is
+
+$$
+\frac{d\,\mathrm{KS}_\gamma(g)}{d\rho_e}
+= \sum_{i=1}^m w_i \frac{dg_i}{d\rho_e}
+= -\frac{1}{\lambda_0}
+  \sum_{i=1}^m w_i \frac{d\lambda_i}{d\rho_e}.
+$$
+
+The weights sum to one and automatically shift toward the currently most
 critical modes; if several eigenvalues are equal, the weights are equal and
 the derivative is a symmetric combination of their derivatives. If the
 eigenvectors are only approximate, the Rayleigh-quotient eigenvalue error is
@@ -686,7 +719,15 @@ in compression has negative geometric stiffness; a bar with no force has no
 geometric stiffness at all.
 
 The orientation of the generalized eigenproblem is another source of
-misinterpretation. The physical critical-load problem is $K\phi = -\lambda_{\mathrm{cr}}K_\sigma\phi \qquad\text{equivalently}\qquad (K+\lambda_{\mathrm{cr}}K_\sigma)\phi=0$. A mode with $K_\sigma\phi=0$ has no finite critical load factor (infinite
+misinterpretation. The physical critical-load problem is
+
+$$
+K\phi = -\lambda_{\mathrm{cr}}K_\sigma\phi
+\qquad\text{equivalently}\qquad
+(K+\lambda_{\mathrm{cr}}K_\sigma)\phi=0 .
+$$
+
+A mode with $K_\sigma\phi=0$ has no finite critical load factor (infinite
 buckling load), so it is not a critical mode. If one instead solves the
 reverse problem $K_\sigma\phi=\mu K\phi$, such a mode appears as $\mu=0$, which
 is the reciprocal of an infinite load factor, not a zero critical load. Treat

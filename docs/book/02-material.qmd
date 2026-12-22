@@ -159,7 +159,13 @@ The package implements several scalar penalty functions. Each is an
 
 ### Power penalty: `PowerPenaltyFun(p)`
 
-$P_{\mathrm{pow}}(x) = x^p, \qquad P'_{\mathrm{pow}}(x) = p x^{p-1}, \qquad P''_{\mathrm{pow}}(x) = p(p-1)x^{p-2}$. This is the classic SIMP power law. For $p>1$, $P''>0$ on $(0,1)$, so the
+$$
+P_{\mathrm{pow}}(x) = x^p,
+\qquad P'_{\mathrm{pow}}(x) = p x^{p-1},
+\qquad P''_{\mathrm{pow}}(x) = p(p-1)x^{p-2}.
+$$
+
+This is the classic SIMP power law. For $p>1$, $P''>0$ on $(0,1)$, so the
 penalty is convex; for $p=1$ it is linear. At $x=0$ the derivative is zero for
 $p>1$, which is convenient numerically and gives zero stiffness sensitivity
 for a perfectly void element, but it also flattens the landscape near the
@@ -168,7 +174,14 @@ change it during continuation.
 
 ### Rational penalty: `RationalPenaltyFun(p)`
 
-$P_{\mathrm{rat}}(x) = \frac{x}{1+p(1-x)}, \qquad P'_{\mathrm{rat}}(x) = \frac{1+p}{\bigl(1+p(1-x)\bigr)^2}$, with second derivative $P''_{\mathrm{rat}}(x) = \frac{2p(1+p)}{\bigl(1+p(1-x)\bigr)^3}$. This is the **RAMP** (Rational Approximation of Material Properties) law of
+$$
+P_{\mathrm{rat}}(x) = \frac{x}{1+p(1-x)},
+\qquad
+P'_{\mathrm{rat}}(x)
+= \frac{1+p}{\bigl(1+p(1-x)\bigr)^2},
+$$
+
+with second derivative $P''_{\mathrm{rat}}(x) = \frac{2p(1+p)}{\bigl(1+p(1-x)\bigr)^3}$. This is the **RAMP** (Rational Approximation of Material Properties) law of
 @StolpeSvanberg2001, written with the parameter $p\ge0$ in the denominator.
 For $p=0$ it is linear; as $p$ increases, the curve moves below the diagonal
 and penalizes intermediate densities. Compared with the power law of the same
@@ -180,7 +193,15 @@ penalized stiffness is not simply a power of the density.
 
 ### Hyperbolic-sine penalty: `SinhPenaltyFun(p)`
 
-$P_{\sinh}(x) = \frac{\sinh(px)}{\sinh(p)}, \qquad P'_{\sinh}(x) = \frac{p\cosh(px)}{\sinh(p)}, \qquad P''_{\sinh}(x) = \frac{p^2\sinh(px)}{\sinh(p)}$. The normalization makes $P(0)=0$ and $P(1)=1$. For $p>0$, it is convex and
+$$
+P_{\sinh}(x) = \frac{\sinh(px)}{\sinh(p)},
+\qquad
+P'_{\sinh}(x) = \frac{p\cosh(px)}{\sinh(p)},
+\qquad
+P''_{\sinh}(x) = \frac{p^2\sinh(px)}{\sinh(p)}.
+$$
+
+The normalization makes $P(0)=0$ and $P(1)=1$. For $p>0$, it is convex and
 smooth and lies below the diagonal on $(0,1)$. The parameter must be
 nonzero; TopOpt.jl throws an `ArgumentError` if `p=0`. The cache for
 $1/\sinh(p)$ is updated when `p` is changed, so `setpenalty!` keeps the value
@@ -313,7 +334,16 @@ on a mechanism, therefore produces a large compliance at small $x_{\min}$.
 Combining the shadow-degree-of-freedom and rigid-body-mode terms gives the
 eigenvalue estimate of @TarekRay2020. Let $I$ be the shadow degrees of freedom
 and $J$ the rigid-body modes of disconnected or hinged pieces; then for small
-$x_{\min}$ the compliance is bounded below, up to positive cross terms, by $C \gtrsim \sum_{i\in I}\frac{f_i^2}{x_{\min}\sum_e K_{e,ii}} + \sum_{j\in J}\frac{(v_j^{\mathsf T}f)^2} {x_{\min}\,v_j^{\mathsf T}K_{\mathrm{void}}v_j}$. The first term penalizes a load component on an unsupported node; the second
+$x_{\min}$ the compliance is bounded below, up to positive cross terms, by
+
+$$
+C \gtrsim
+\sum_{i\in I}\frac{f_i^2}{x_{\min}\sum_e K_{e,ii}}
++ \sum_{j\in J}\frac{(v_j^{\mathsf T}f)^2}
+     {x_{\min}\,v_j^{\mathsf T}K_{\mathrm{void}}v_j}.
+$$
+
+The first term penalizes a load component on an unsupported node; the second
 penalizes any load component along a floating or hinge-like rigid-body mode.
 This is the precise sense in which compliance minimization penalizes
 disconnected designs: a load-bearing piece that is held only by void-level
@@ -325,7 +355,16 @@ $p$, so the $1/x_{\min}$ barrier applies at every penalty; increasing $p$
 makes small positive densities carry negligible stiffness, so a disconnected
 or nearly disconnected load path cannot hide behind a slightly gray bridge.
 With the floor-first ordering, $g(0)=x_{\min}^{p}$, so the same eigenvalue
-bound holds with $x_{\min}$ replaced by $x_{\min}^{p}$: $C \gtrsim \sum_{i\in I}\frac{f_i^2}{x_{\min}^{p}\sum_e K_{e,ii}} + \sum_{j\in J}\frac{(v_j^{\mathsf T}f)^2} {x_{\min}^{p}\,v_j^{\mathsf T}K_{\mathrm{void}}v_j}$. Increasing $p$ then lowers the void stiffness itself and strengthens the
+bound holds with $x_{\min}$ replaced by $x_{\min}^{p}$:
+
+$$
+C \gtrsim
+\sum_{i\in I}\frac{f_i^2}{x_{\min}^{p}\sum_e K_{e,ii}}
++ \sum_{j\in J}\frac{(v_j^{\mathsf T}f)^2}
+     {x_{\min}^{p}\,v_j^{\mathsf T}K_{\mathrm{void}}v_j}.
+$$
+
+Increasing $p$ then lowers the void stiffness itself and strengthens the
 disconnected-mode penalty to order $1/x_{\min}^{p}$. Thus a small floor and a
 sufficiently high penalty both make compliance a strong barrier against
 load-bearing disconnected designs. This is a quantitative penalty, not a
@@ -403,10 +442,25 @@ predicted change is below the current tolerance.
 To derive the estimate, let $C^\ast(p)$ be the optimal compliance for penalty
 $p$ in the volume-constrained problem. The constraints (volume and bounds) do
 not depend on $p$. For a differentiable KKT solution, the envelope theorem
-gives $\frac{dC^\ast}{dp} = \frac{\partial C}{\partial p} - \sum_i \lambda_i\frac{\partial h_i}{\partial p} = \frac{\partial C}{\partial p}$ when $h_i$ are the constraints and $\lambda_i$ their multipliers. In the
+gives
+
+$$
+\frac{dC^\ast}{dp}
+= \frac{\partial C}{\partial p}
+  - \sum_i \lambda_i\frac{\partial h_i}{\partial p}
+= \frac{\partial C}{\partial p}
+$$
+
+when $h_i$ are the constraints and $\lambda_i$ their multipliers. In the
 nested formulation, $C(\rho,p)=f^{\mathsf T}u$ with
 $K(\rho,p)u=f$. Differentiating with respect to $p$ at fixed $\rho$ gives $\frac{\partial C}{\partial p} = -u^{\mathsf T}\frac{\partial K}{\partial p}u$. For the power penalty with floor $x_{\min}$, each element contributes $\frac{\partial g(\rho_e,p)}{\partial p} = (1-x_{\min})\rho_e^p\log\rho_e$, with the limiting value taken as $0$ when $\rho_e=0$. Since
-$\log\rho_e\le0$ and $K_e^0$ is positive semidefinite, $\frac{\partial C}{\partial p} = \sum_e (1-x_{\min})\rho_e^p(-\log\rho_e)\, u_e^{\mathsf T}K_e^0u_e \ge 0$. Increasing the penalty at fixed density removes stiffness from intermediate
+$\log\rho_e\le0$ and $K_e^0$ is positive semidefinite,
+
+$$
+\frac{\partial C}{\partial p} = \sum_e (1-x_{\min})\rho_e^p(-\log\rho_e)\, u_e^{\mathsf T}K_e^0u_e \ge 0.
+$$
+
+Increasing the penalty at fixed density removes stiffness from intermediate
 elements, so the compliance increases; the derivative is the rate of that
 increase. A first-order estimate of the compliance at a trial step
 $p+\Delta p$ is $\widetilde C(p+\Delta p) = C(p) + \frac{\partial C}{\partial p}\Delta p$. If the relative objective stopping criterion is

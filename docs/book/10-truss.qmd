@@ -45,7 +45,13 @@ For member $e$ with endpoint coordinates $x_1$ and $x_2$, the length is $L_e = \
 orthogonal to $r_e$ to form a local coordinate frame. TopOpt.jl's
 `compute_local_axes(end_vert_u, end_vert_v)` returns the $d\times d$ matrix
 $R_e$ whose columns are the local axes expressed in the global system. The
-transformation convention is $K_e^{\mathrm{global}} = R_e^{\mathrm{block}}\,K_e^{\mathrm{local}} (R_e^{\mathrm{block}})^{\mathsf T}$, where $R_e^{\mathrm{block}}=\operatorname{diag}(R_e,R_e)$ for the two end
+transformation convention is
+
+$$
+K_e^{\mathrm{global}} = R_e^{\mathrm{block}}\,K_e^{\mathrm{local}} (R_e^{\mathrm{block}})^{\mathsf T},
+$$
+
+where $R_e^{\mathrm{block}}=\operatorname{diag}(R_e,R_e)$ for the two end
 nodes. The source documents that the columns of `R` are the axes, so the
 global transform is applied as $RKR^{\mathsf T}$ rather than $R^{\mathsf T}KR$;
 this is a common sign/transpose trap in truss implementations.
@@ -91,7 +97,16 @@ For a member of reference area $A_e^0$, length $L_e$, and scale $\rho_e$,
 the physical volume is $A_e^0 L_e \rho_e$. TopOpt.jl's truss element
 information computes each cell volume (the line element's integrated volume
 weight, i.e. $A_eL_e$ for the reference member) and `VolumeFun` uses those
-cell volumes: $V(\rho)=\sum_e A_e^0L_e\,\rho_e, \qquad V_f(\rho)=\frac{V(\rho)}{\sum_e A_e^0L_e} \quad\text{(or active-domain normalization when masked).}$ If all members have the same length and reference area, the normalized volume
+cell volumes:
+
+$$
+V(\rho)=\sum_e A_e^0L_e\,\rho_e,
+\qquad
+V_f(\rho)=\frac{V(\rho)}{\sum_e A_e^0L_e}
+\quad\text{(or active-domain normalization when masked).}
+$$
+
+If all members have the same length and reference area, the normalized volume
 equals the average of the $\rho_e$ values, as in the simple tutorial
 constraint `sum(x)/length(x)`. When member lengths or areas differ, as in a
 general ground structure or the buckling tutorial, the volume fraction must
@@ -103,7 +118,16 @@ scale is $A_e^0L_e$.
 
 ### Axial stress
 
-For a linear elastic bar, the axial strain is $\varepsilon_e = \frac{\Delta_e}{L_e} = \frac{\gamma_e^{\mathsf T}u_e}{L_e}, \qquad \sigma_e = E_e\varepsilon_e$. In a physical linear-area bar model, $N_e=A_e^0\rho_e\sigma_e$; for the
+For a linear elastic bar, the axial strain is
+
+$$
+\varepsilon_e = \frac{\Delta_e}{L_e}
+= \frac{\gamma_e^{\mathsf T}u_e}{L_e},
+\qquad
+\sigma_e = E_e\varepsilon_e .
+$$
+
+In a physical linear-area bar model, $N_e=A_e^0\rho_e\sigma_e$; for the
 implemented penalized stiffness interpolation, the axial force is
 $N_e=g(\rho_e)E_eA_e^0\varepsilon_e$, so the simple area formula requires
 $g(\rho)=\rho$ (no floor). The stress depends on the member's end displacements

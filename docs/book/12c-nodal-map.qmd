@@ -20,14 +20,29 @@ parameterized formulations are reviewed in @vanDijk2013 and @SigmundMaute2013.
 `SignedDistanceDensityMap` treats the nodal signed-distance values as a
 finite-dimensional design vector $\boldsymbol{\phi} = (\phi_1,\ldots,\phi_N)^\top, \qquad N = \prod_{d=1}^{\dim}(n_d+1)$, on a rectilinear grid. On element $e$, the continuous field is the
 shape-function interpolant $\phi_h(x) = \sum_{a=1}^{n_{\mathrm{local}}} N_a(\xi(x))\,\phi_{e,a}$, where $N_a$ are the bilinear (2D) or trilinear (3D) nodal shape functions. The
-element area fraction is the quadrature average of the smooth Heaviside $H_b(t) = \frac12\left(1+\tanh\frac{t}{b}\right), \qquad b>0$, over the cell: $\alpha_e(\boldsymbol{\phi}) = \sum_{q=1}^{n_q} w_q\,H_b(\phi_h(x_q)) = \sum_{q=1}^{n_q} w_q\,H_b\!\left(\sum_a N_{q,a}\phi_{e,a}\right)$. The implementation uses two-point Gauss quadrature per dimension:
+element area fraction is the quadrature average of the smooth Heaviside $H_b(t) = \frac12\left(1+\tanh\frac{t}{b}\right), \qquad b>0$, over the cell:
+
+$$
+\alpha_e(\boldsymbol{\phi})
+= \sum_{q=1}^{n_q} w_q\,H_b(\phi_h(x_q))
+= \sum_{q=1}^{n_q} w_q\,H_b\!\left(\sum_a N_{q,a}\phi_{e,a}\right).
+$$
+
+The implementation uses two-point Gauss quadrature per dimension:
 $n_q=4$ in 2D with normalized weights $w_q=1/4$, and $n_q=8$ in 3D with
 $w_q=1/8$. Because the weights sum to one, $\alpha_e$ is an area fraction in
 $[0,1]$; in the reference cell it is the average of $H_b$ over the cell. The
 default bandwidth is $b=\tfrac12\min_d\Delta x_d$; the bandwidth keyword
 scales the physical width of the diffuse interface.
 
-The Heaviside satisfies $H_b(-t) = 1-H_b(t), \qquad \lim_{b\to 0^+} H_b(t) = H(t)\quad(t\ne 0)$, and its derivative is $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2\!\left(\frac tb\right) = \frac{1}{2b}\left(1-\tanh^2\!\left(\frac tb\right)\right)\ge 0$. At $t=0$, $H_b(0)=\tfrac12$, which gives the diffuse mid-interface. For a fixed
+The Heaviside satisfies $H_b(-t) = 1-H_b(t), \qquad \lim_{b\to 0^+} H_b(t) = H(t)\quad(t\ne 0)$, and its derivative is
+
+$$
+H_b'(t) = \frac{1}{2b}\operatorname{sech}^2\!\left(\frac tb\right)
+= \frac{1}{2b}\left(1-\tanh^2\!\left(\frac tb\right)\right)\ge 0.
+$$
+
+At $t=0$, $H_b(0)=\tfrac12$, which gives the diffuse mid-interface. For a fixed
 bandwidth, $H_b'$ is smooth and positive everywhere, so the map
 $\boldsymbol{\phi}\mapsto\alpha$ is differentiable everywhere, including at
 topological changes where two zero contours merge or split.
@@ -38,7 +53,16 @@ The sharp geometric area fraction is $\alpha_e^{(0)} = \frac{1}{|D_e|}\int_{D_e}
 area fraction $\alpha_e^{(0)}(\phi)$ is continuous in the nodal values. The
 pointwise derivative of the indicator is the Dirac distribution
 $dH/dt=\delta(t)$, and where the zero contour is regular the derivative with
-respect to a nodal value is the finite contour integral $\frac{\partial\alpha_e^{(0)}}{\partial\phi_a} = \frac{1}{|D_e|}\int_{\Gamma\cap D_e} \frac{N_a}{|\nabla\phi|}\,ds$. This identity follows from the coarea formula derived later in this section.
+respect to a nodal value is the finite contour integral
+
+$$
+\frac{\partial\alpha_e^{(0)}}{\partial\phi_a}
+=
+\frac{1}{|D_e|}\int_{\Gamma\cap D_e}
+\frac{N_a}{|\nabla\phi|}\,ds .
+$$
+
+This identity follows from the coarea formula derived later in this section.
 The sharp map is therefore differentiable at regular interfaces, but its
 derivative is concentrated on the zero contour, it is undefined where
 $\nabla\phi=0$ or where contours merge or split, and fixed-grid Gauss
@@ -164,8 +188,15 @@ The `rrule` in `area_fractions.jl` performs exactly these steps:
 If a domain mask is present, the representation's forward map multiplies the
 area fractions by the mask and its pullback multiplies the density cotangent by
 the same mask before the area-fraction pullback:
-$\alpha_e^{\mathrm{masked}}=m_e\alpha_e$ and
-$\frac{\partial J}{\partial \alpha_e^{\mathrm{raw}}}=m_e\frac{\partial J}{\partial \alpha_e^{\mathrm{masked}}}$.
+
+$$
+\begin{aligned}
+\alpha_e^{\mathrm{masked}} &= m_e\alpha_e,\\
+\frac{\partial J}{\partial \alpha_e^{\mathrm{raw}}}
+&= m_e\frac{\partial J}{\partial \alpha_e^{\mathrm{masked}}}.
+\end{aligned}
+$$
+
 Thus masked cells receive exactly zero density and zero gradient, and excluded
 cells do not contribute to volume because `VolumeFun` also masks the cell
 volumes and denominator.
@@ -215,9 +246,27 @@ reinitialization appears in this path.
 The finite-dimensional chain rule has a precise continuum limit. For a nodal
 perturbation $\delta\phi_h(x)$ that interpolates to a smooth field
 $\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the measure converges, $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$, where $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
-(for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. For any test function $\psi$, $\int_{-\infty}^{\infty} H_b'(t)\psi(t)\,dt = \frac12\int_{-\infty}^{\infty} \operatorname{sech}^2(u)\,\psi(bu)\,du \;\longrightarrow\; \psi(0) \quad (b\to 0^+)$, because $\int \operatorname{sech}^2(u)\,du=2$. Therefore
+(for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. For any test function $\psi$,
+
+$$
+\int_{-\infty}^{\infty} H_b'(t)\psi(t)\,dt
+= \frac12\int_{-\infty}^{\infty}
+  \operatorname{sech}^2(u)\,\psi(bu)\,du
+\;\longrightarrow\;
+\psi(0)
+\quad (b\to 0^+),
+$$
+
+because $\int \operatorname{sech}^2(u)\,du=2$. Therefore
 $H_b'(\phi)\to\delta(\phi)$ in the distributional sense, and the
-coarea formula $\int_D g_\alpha(x)\,\delta(\phi(x))\,\psi(x)\,dx = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds$ gives $\delta J = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds \quad (b\to 0^+)$. When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
+coarea formula
+
+$$
+\int_D g_\alpha(x)\,\delta(\phi(x))\,\psi(x)\,dx
+= \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds
+$$
+
+gives $\delta J = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds \quad (b\to 0^+)$. When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
 outward with normal speed $V_n$, a signed-distance field with positive values
 inside changes according to $\delta\phi = V_n\,\delta t$ at a fixed point
 (outward motion raises $\phi$; equivalently $\partial_t\phi=V_n$ for a signed

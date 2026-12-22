@@ -36,11 +36,27 @@ limiting statement, a formal algorithmic limit, or only a shared model.
 ### Common reduced model and representation hierarchy
 
 Let $\mathcal{D}=[0,1]^E$ be the space of element area-fraction vectors and let
-$\Pi_b$ denote the nodal area-fraction map $\Pi_b:\mathbb{R}^N\to[0,1]^E, \qquad [\Pi_b(\boldsymbol{\phi})]_e = \sum_q w_q H_b\!\left(\sum_a N_{q,a}\phi_{e,a}\right)$, and let $\Pi_0$ denote the sharp geometric map obtained by replacing $H_b$ with
+$\Pi_b$ denote the nodal area-fraction map
+
+$$
+\Pi_b:\mathbb{R}^N\to[0,1]^E,
+\qquad
+[\Pi_b(\boldsymbol{\phi})]_e
+= \sum_q w_q
+  H_b\!\left(\sum_a N_{q,a}\phi_{e,a}\right),
+$$
+
+and let $\Pi_0$ denote the sharp geometric map obtained by replacing $H_b$ with
 the indicator $H$ and evaluating the exact cut-cell area. The map
 `DensityRepresentation` is the identity parameterization
 $\Pi_{\mathrm{density}}(\alpha)=\alpha$ (followed by the domain mask). Every
-objective and constraint only sees the composition $\tilde J_\theta(\theta) = J(\Pi_b(\theta)) = J(\alpha), \qquad \tilde V_\theta(\theta) = V(\Pi_b(\theta))$, where $J$ and $V$ are the same density-based functions (`ComplianceFun`,
+objective and constraint only sees the composition
+
+$$
+\tilde J_\theta(\theta) = J(\Pi_b(\theta)) = J(\alpha), \qquad \tilde V_\theta(\theta) = V(\Pi_b(\theta)),
+$$
+
+where $J$ and $V$ are the same density-based functions (`ComplianceFun`,
 `VolumeFun`, `StressPNormFun`, and so on) in all representations. The linear
 ersatz/area-fraction model is shared by the level-set formulations in
 @WangWangGuo2003, @AllaireJouveToader2004, and @Kambampati2018OpenLSTO. This
@@ -94,7 +110,15 @@ $H_b(t)\to\tfrac12(1+\operatorname{sgn}t)=H(t)$ for $t\ne0$. Assume the zero
 set $\{\phi=0\}$ has Lebesgue measure zero in $D_e$ (in particular, this holds
 in the generic regular case $\nabla\phi\ne0$ on the zero set away from
 $\partial D_e$). The functions $H_b(\phi)$ are bounded by $1$ on the bounded
-cell $D_e$, so dominated convergence gives $\lim_{b\to0^+}\frac{1}{|D_e|}\int_{D_e}H_b(\phi(x))\,dx = \frac{1}{|D_e|}\int_{D_e}H(\phi(x))\,dx. \qquad\square$ If $\Gamma\cap D_e$ is smooth and separated from $\partial D_e$, a stronger
+cell $D_e$, so dominated convergence gives
+
+$$
+\lim_{b\to0^+}\frac{1}{|D_e|}\int_{D_e}H_b(\phi(x))\,dx
+= \frac{1}{|D_e|}\int_{D_e}H(\phi(x))\,dx.
+\qquad\square
+$$
+
+If $\Gamma\cap D_e$ is smooth and separated from $\partial D_e$, a stronger
 rate follows from the coarea/tubular-coordinate representation. Write points in
 a tubular neighborhood of $\Gamma$ as $x=\gamma(\sigma)+s\nu(\sigma)$, where
 $s$ is the outward normal coordinate, $\gamma(\sigma)$ is arc-length along
@@ -140,10 +164,36 @@ Let $g_\alpha(x)=\delta J/\delta\alpha(x)$ be the reduced (adjoint) density
 sensitivity field (for compliance, $g_\alpha=-\varepsilon:C_0:\varepsilon$).
 The coarea identity used below is the distributional form of the Hadamard
 shape derivative [@AllaireJouveToader2004; @Allaire2002]. For a smooth nodal
-perturbation $\delta\phi_h$ of the diffuse map, the first variation is $\delta J_b = \sum_e g_{\alpha,e}\,\delta\alpha_e = \sum_e g_{\alpha,e}\sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q) + o(\|\delta\phi_h\|)$ in the discrete quadrature sum, or in the continuum mesh-refinement form $\delta J_b = \int_D g_\alpha(x)\,H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$. Using $H_b'(t)=\tfrac{1}{2b}\operatorname{sech}^2(t/b)$, the substitution
-$u=t/b$ gives, for every smooth test function $\psi$, $\int_{-\infty}^{\infty} H_b'(t)\psi(t)\,dt = \frac12\int_{-\infty}^{\infty} \operatorname{sech}^2(u)\,\psi(bu)\,du \xrightarrow{b\to0^+}\psi(0)$, because $\int_{-\infty}^{\infty}\operatorname{sech}^2(u)\,du=2$. Therefore
+perturbation $\delta\phi_h$ of the diffuse map, the first variation is
+
+$$
+\delta J_b
+= \sum_e g_{\alpha,e}\,\delta\alpha_e
+= \sum_e g_{\alpha,e}\sum_q
+  w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)
++ o(\|\delta\phi_h\|)
+$$
+
+in the discrete quadrature sum, or in the continuum mesh-refinement form $\delta J_b = \int_D g_\alpha(x)\,H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$. Using $H_b'(t)=\tfrac{1}{2b}\operatorname{sech}^2(t/b)$, the substitution
+$u=t/b$ gives, for every smooth test function $\psi$,
+
+$$
+\int_{-\infty}^{\infty} H_b'(t)\psi(t)\,dt
+= \frac12\int_{-\infty}^{\infty}
+  \operatorname{sech}^2(u)\,\psi(bu)\,du
+\xrightarrow{b\to0^+}\psi(0),
+$$
+
+because $\int_{-\infty}^{\infty}\operatorname{sech}^2(u)\,du=2$. Therefore
 $H_b'(\phi)\to\delta(\phi)$ in the distributional sense, and the coarea
-formula $\int_D g_\alpha(x)\,\delta(\phi(x))\,\psi(x)\,dx = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds$ yields the sharp variation $\delta J_0 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds$. Now take any smooth velocity field $V$ that moves the interface. Since
+formula
+
+$$
+\int_D g_\alpha(x)\,\delta(\phi(x))\,\psi(x)\,dx
+= \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds
+$$
+
+yields the sharp variation $\delta J_0 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds$. Now take any smooth velocity field $V$ that moves the interface. Since
 $\phi(x(t),t)=0$ along interface trajectories, $\phi_t+\nabla\phi\cdot V=0 \quad\Longrightarrow\quad \delta\phi=V_n\,|\nabla\phi|$ at $\Gamma$, where $V_n=V\cdot\nu$ is the outward normal component with
 $\nu=-\nabla\phi/|\nabla\phi|$. Substituting into the sharp variation gives $\delta J_0 = \int_\Gamma g_\alpha(x)\,V_n(x)\,ds$, which is the Hadamard shape derivative of the material-distribution
 functional. For a tangential perturbation of the level-set function, $\delta\phi$ changes the parametrization of $\Gamma$ but the
@@ -307,7 +357,17 @@ the nodal representation approaches the geometric level-set representation
 used by the boundary method. `DensityRepresentation` is the corresponding
 elementwise relaxation: it drops the smooth nodal/interface constraint and
 allows each element fraction to vary independently. In that sense the three
-objects form the chain $\text{geometric level set } \;\xleftarrow[\;h\to0,\;b\to0\;]{}\; \text{diffuse nodal map } \;\subset\; \text{element-density relaxation}$, where the last inclusion denotes image containment of density fields, not
+objects form the chain
+
+$$
+\text{geometric level set }
+\;\xleftarrow[\;h\to0,\;b\to0\;]{}\;
+\text{diffuse nodal map }
+\;\subset\;
+\text{element-density relaxation},
+$$
+
+where the last inclusion denotes image containment of density fields, not
 containment of design variables. The first arrow is the area-fraction and
 gradient convergence proved above; the second is the identity
 parameterization $\Pi_{\mathrm{density}}$.

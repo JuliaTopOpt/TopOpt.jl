@@ -4,6 +4,7 @@ title: "Glossary"
 
 Terms used across the chapters, in alphabetical order. Each entry points to
 the chapter where the idea is developed.
+
 - **Adjoint method**: computing the gradient of a scalar response with respect
   to all design variables by solving one linear adjoint system with the same
   operator as the forward FEA, then contracting with element derivatives. For
@@ -388,7 +389,12 @@ the chapter where the idea is developed.
 - **Volume fraction**: the ratio of material volume to the total (or active)
   domain volume; normalized by the active domain when a mask is present
   (Chapter 5).
-- **von Mises stress**: equivalent stress $\sigma_{\mathrm{vm}}^2=\tfrac12[(\sigma_{xx}-\sigma_{yy})^2+(\sigma_{yy}-\sigma_{zz})^2+(\sigma_{zz}-\sigma_{xx})^2]+3(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2)$,
+- **von Mises stress**: equivalent stress
+  $$
+  \sigma_{\mathrm{vm}}^2=\tfrac12\bigl[(\sigma_{xx}-\sigma_{yy})^2
+  +(\sigma_{yy}-\sigma_{zz})^2+(\sigma_{zz}-\sigma_{xx})^2\bigr]
+  +3(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2),
+  $$
   reducing to the quadratic form in plane stress; used for stress constraints
   (Chapter 20).
 - **Weak form**: integral form of the governing equations obtained by

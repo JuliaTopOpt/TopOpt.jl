@@ -152,7 +152,13 @@ the SIMP exponent.
 ### ε-relaxation: relaxed constraint
 
 The **ε-relaxation** of @ChengGuo1997 and @DuysinxBendsoe1998 keeps the
-microscopic stress but relaxes the constraint: $g_e(\rho) = \rho_e\left(\frac{\sigma_e}{\sigma_{\lim}}-1\right)-\varepsilon \le0, \qquad \varepsilon>0$. The density multiplying the constraint coefficient is the raw or filtered
+microscopic stress but relaxes the constraint:
+
+$$
+g_e(\rho) = \rho_e\left(\frac{\sigma_e}{\sigma_{\lim}}-1\right)-\varepsilon \le0, \qquad \varepsilon>0.
+$$
+
+The density multiplying the constraint coefficient is the raw or filtered
 design density (in TopOpt.jl's `epsilon_relaxed`, pass the density without the
 $x_{\min}$ floor so that at $\rho_e=0$ the constraint is exactly
 $-\varepsilon\le0$ and the relaxation is independent of the void floor). For
@@ -298,7 +304,16 @@ the few largest stresses, which can make the aggregate hard for a gradient
 optimizer to follow. The tutorial finds $\gamma=10$ workable on its L-bracket
 while $\gamma=20$ is too sharp for MMA to remain feasible.
 
-The **lower-bound KS** of @Verbart2017 subtracts the worst-case slack: $\Psi_{\mathrm{KS}}^L(\tilde\sigma) = \mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim}) - \frac{\log N}{\gamma} \le \max_e\frac{\tilde\sigma_e}{\sigma_{\lim}}$. Multiplying it by an adaptive factor $c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L$,
+The **lower-bound KS** of @Verbart2017 subtracts the worst-case slack:
+
+$$
+\Psi_{\mathrm{KS}}^L(\tilde\sigma)
+= \mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim})
+  - \frac{\log N}{\gamma}
+\le \max_e\frac{\tilde\sigma_e}{\sigma_{\lim}} .
+$$
+
+Multiplying it by an adaptive factor $c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L$,
 updated between chunks, turns the lower bound into a much tighter constraint
 $c_{\mathrm{KS}}\Psi_{\mathrm{KS}}^L\le1$ than the conservative upper-bound
 KS. This is the normalized lower-bound KS approach in the
@@ -351,7 +366,13 @@ density relaxation. For an exponent $p>0$, a weight exponent $q\ge0$, and an
 active set $\mathcal A_\sigma=\{e:\rho_e>\rho_{\mathrm{thr}}\}$ set by
 the implementation threshold (the element-average/OpenLSTO boundary path uses
 $\rho_{\mathrm{thr}}=0.1$, while the shared Gauss-point path defaults to
-$0$), define $S(\rho,u) = \sum_{e\in\mathcal A_\sigma} \bigl(\rho_e^q\,s_e(u)\bigr)^p, \qquad J_\sigma(\rho,u)=S^{1/p}$. Here $p$ is the p-norm exponent, distinct from the SIMP penalty, and $q$ is
+$0$), define
+
+$$
+S(\rho,u) = \sum_{e\in\mathcal A_\sigma} \bigl(\rho_e^q\,s_e(u)\bigr)^p, \qquad J_\sigma(\rho,u)=S^{1/p}.
+$$
+
+Here $p$ is the p-norm exponent, distinct from the SIMP penalty, and $q$ is
 the stress weight exponent (`weight_exponent`), distinct from the qp stress
 relaxation exponent. With $q=1$ the weighting is linear in density. The
 objective is differentiated through both the explicit density weight and the
@@ -401,7 +422,16 @@ stress $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ enters the
 3D von Mises formula and its in-plane strain derivative must be included; in
 3D the six-component Voigt form is used with the same engineering-shear
 convention as the constitutive matrix. For each active
-element, $\frac{\partial J_\sigma}{\partial s_e} = \frac{1}{p}S^{1/p-1}\, p\rho_e^{qp}s_e^{p-1} = J_\sigma^{1-p}\,\rho_e^{qp}s_e^{p-1}$, so the full displacement derivative is
+element,
+
+$$
+\frac{\partial J_\sigma}{\partial s_e}
+= \frac{1}{p}S^{1/p-1}\,
+  p\rho_e^{qp}s_e^{p-1}
+= J_\sigma^{1-p}\,\rho_e^{qp}s_e^{p-1},
+$$
+
+so the full displacement derivative is
 
 $$
 \frac{\partial J_\sigma}{\partial u}

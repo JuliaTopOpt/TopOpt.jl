@@ -94,7 +94,13 @@ A variable that is bounded on only one side can make the pure log barrier
 unbounded below for the opposite side: for a lower bound only,
 $-\mu\log(x_i-l_i)\to-\infty$ as $x_i\to+\infty$, so the barrier subproblem
 could be unbounded when the objective is bounded below. Ipopt adds linear
-damping terms $+\kappa_d\mu\sum_{i\in\mathcal I_l\setminus\mathcal I_u}(x_i-l_i)+\kappa_d\mu\sum_{i\in\mathcal I_u\setminus\mathcal I_l}(u_i-x_i)$ with $\kappa_d>0$ (Wachter–Biegler Section 3.7), while keeping the log-barrier coefficients at $\mu$. (A smaller log
+damping terms
+
+$$
++\kappa_d\mu\sum_{i\in\mathcal I_l\setminus\mathcal I_u}(x_i-l_i)+\kappa_d\mu\sum_{i\in\mathcal I_u\setminus\mathcal I_l}(u_i-x_i)
+$$
+
+with $\kappa_d>0$ (Wachter–Biegler Section 3.7), while keeping the log-barrier coefficients at $\mu$. (A smaller log
 coefficient would still diverge to $-\infty$; the linear terms are what
 prevent that, and they vanish relative to the log barrier as $\mu\to0$.) The
 barrier subproblem is
@@ -215,7 +221,13 @@ divided by the average divided by $s_{\max}$. This is a convergence-test
 safeguard, not a substitute for modeling a badly scaled problem.
 
 The barrier parameter is decreased only after the barrier problem is solved
-to sufficient accuracy. One update rule is $\mu_j=\max\left\{\frac{\operatorname{tol}}{10},\ \min\left\{\kappa_\mu\mu_{j-1},\ \mu_{j-1}^{\theta_\mu}\right\}\right\}$, with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$; the power term gives
+to sufficient accuracy. One update rule is
+
+$$
+\mu_j=\max\left\{\frac{\operatorname{tol}}{10},\ \min\left\{\kappa_\mu\mu_{j-1},\ \mu_{j-1}^{\theta_\mu}\right\}\right\},
+$$
+
+with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$; the power term gives
 superlinear decrease when $\mu$ is small, and the floor
 $\operatorname{tol}/10$ avoids oversolving the final barrier problem. Other
 strategies include monotone schedules
@@ -347,10 +359,27 @@ $l=0,1,2,\dots$, and accepts the first acceptable trial point.
 
 Acceptance uses a **filter method**. Let the constraint violation be
 $\theta(x)=\|c(x)\|_1$ and the barrier objective be $\phi_{\mu_j}(x)$, and
-let $x_k(\alpha_{k,l})=x_k+\alpha_{k,l}d_k^x$. The **switching conditions** $\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x<0, \qquad \alpha_{k,l}[-\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x]^{S_\phi} >\delta[\theta(x_k)]^{S_\theta}$, with constants $\delta>0$, $S_\theta>1$, and $S_\phi\ge1$ say that the trial
+let $x_k(\alpha_{k,l})=x_k+\alpha_{k,l}d_k^x$. The **switching conditions**
+
+$$
+\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x<0,
+\qquad
+\alpha_{k,l}[-\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x]^{S_\phi}
+>\delta[\theta(x_k)]^{S_\theta},
+$$
+
+with constants $\delta>0$, $S_\theta>1$, and $S_\phi\ge1$ say that the trial
 step is a strong descent direction relative to current infeasibility. If
 $\theta(x_k)\le\theta^{\min}$ for some $\theta^{\min}>0$ and the switching
-conditions hold, a trial step is accepted when the Armijo condition $\phi_{\mu_j}(x_k(\alpha_{k,l})) \le\phi_{\mu_j}(x_k) +\eta_\phi\alpha_{k,l}\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x$ holds for some $\eta_\phi\in(0,0.5)$ and the trial pair
+conditions hold, a trial step is accepted when the Armijo condition
+
+$$
+\phi_{\mu_j}(x_k(\alpha_{k,l}))
+\le\phi_{\mu_j}(x_k)
++\eta_\phi\alpha_{k,l}\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x
+$$
+
+holds for some $\eta_\phi\in(0,0.5)$ and the trial pair
 $(\theta(x_k(\alpha_{k,l})),\phi_{\mu_j}(x_k(\alpha_{k,l})))$ is not in the
 filter set $\mathcal F_k$. If $\theta(x_k)>\theta^{\min}$ or the switching
 conditions fail, a step is accepted if it makes sufficient progress on
