@@ -1,5 +1,22 @@
 # Release notes
 
+## 0.17.1
+
+### Fixed
+
+- Widened the docs and tutorial environments to accept TopOpt 0.17 and fixed
+  the stress theory cross-reference so the documentation build completes.
+- Fixed the README DOI badge by using a static Shields.io badge, because the
+  Zenodo badge endpoint returns 403 to automated image fetches.
+
+### Changed
+
+- Stable documentation is also published under immutable versioned paths
+  (`https://topopt.dev/vX.Y.Z/`), and book/chapter citation URLs now point to
+  the versioned book path.
+- Removed the superseded `STRESS_CONSTRAINED_TO.md` notes and refreshed the
+  agent/instruction documentation for current architecture and release flow.
+
 ## 0.17.0
 
 ### Breaking changes

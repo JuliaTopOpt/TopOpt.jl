@@ -39,7 +39,8 @@
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.17.0";
+  var VERSION = "0.17.1";
+  var BOOK_ROOT = SITE + "/v0.17.1/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");
@@ -63,13 +64,15 @@
   }
 
   function bookRoot() {
-    var href = window.location.href.split("#")[0];
-    var i = href.indexOf("/book/");
-    return i >= 0 ? href.slice(0, i) + "/book/" : SITE + "/stable/book/";
+    return BOOK_ROOT;
   }
 
-  function pageUrl() {
-    return window.location.href.split("#")[0];
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
   }
 
   function defaultKey(t, info) {
@@ -108,7 +111,7 @@
         "  edition={" + ed + "},",
         "  year={" + yr + "},",
         "  doi={" + DOI + "},",
-        "  url={" + pageUrl() + "}",
+        "  url={" + bookPageUrl() + "}",
         "}"
       ]);
     } else {

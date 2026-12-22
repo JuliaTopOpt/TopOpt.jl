@@ -496,6 +496,12 @@ jobs:
           publish_dir: docs/build/
           destination_dir: stable
           keep_files: true
+      - name: Deploy to GitHub Pages (versioned)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: docs/build/
+          destination_dir: ${{ github.ref_name }}
 
   # Deploy PR preview docs to GitHub Pages (same-repository pull requests only)
   deploy-preview:
