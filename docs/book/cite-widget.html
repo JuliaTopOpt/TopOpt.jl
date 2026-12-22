@@ -2,16 +2,21 @@
 #cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;padding:.55rem .95rem;border:0;border-radius:999px;background:#2b5f8a;color:#fff;font:600 14px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
 #cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 9rem);overflow:auto;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:1rem;font:14px/1.4 system-ui,sans-serif;display:none}
 #cite-panel.open{display:block}
-#cite-panel h2{font-size:1.05rem;margin:0 0 .4rem}
+#cite-panel h2{font-size:1.05rem;margin:0 2rem .4rem 0}
 #cite-panel label{display:block;margin:.55rem 0 .15rem;font-weight:600}
 #cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:.3rem;font:inherit}
 #cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;margin-top:.6rem;padding:.4rem}
 #cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.5rem}
 #cite-panel button{padding:.35rem .75rem;cursor:pointer}
 #cite-panel .note{font-size:12px;color:#555;margin-top:.4rem}
+#cite-close{position:absolute;top:.35rem;right:.45rem;width:2rem;height:2rem;padding:0;border:0;border-radius:999px;background:transparent;color:#555;font:400 1.5rem/1 system-ui,sans-serif;cursor:pointer}
+#cite-close:hover,#cite-close:focus-visible{background:#eef2f7;color:#111}
+#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border-top:1px solid #e6c15a;border-radius:6px;background:#fff8e1;color:#4a3b00}
+@media (forced-colors: active){#cite-close:hover,#cite-close:focus-visible{border:1px solid CanvasText}#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
 </style>
 <button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
 <div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
   <h2 id="cite-title">How to cite</h2>
   <label for="cite-type">What are you citing?</label>
   <select id="cite-type">
@@ -31,6 +36,7 @@
     <span id="cite-status" aria-live="polite"></span>
   </div>
   <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+  <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
 </div>
 <script>
 (function () {
@@ -51,6 +57,7 @@
   var out = document.getElementById("cite-out");
   var copy = document.getElementById("cite-copy");
   var status = document.getElementById("cite-status");
+  var close = document.getElementById("cite-close");
 
   function chapterInfo() {
     var h1 = document.querySelector("main h1") || document.querySelector("h1");
@@ -151,6 +158,7 @@
   }
 
   fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  close.addEventListener("click", function () { setOpen(false); fab.focus(); });
   [type, edition, year, key].forEach(function (el) {
     el.addEventListener("input", build);
     el.addEventListener("change", build);
