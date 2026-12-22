@@ -4,7 +4,9 @@ project:
 
 book:
   title: "Topology Optimization with TopOpt.jl"
-  author: "The TopOpt.jl contributors"
+  author:
+    - Mohamed Tarek
+    - The TopOpt.jl contributors
   navbar:
     left:
       - text: "Documentation"

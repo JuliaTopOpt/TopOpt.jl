@@ -53,7 +53,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 ```bibtex
 @book{TopOptBook,
   title={Topology Optimization with TopOpt.jl},
-  author={{The TopOpt.jl contributors}},
+  author={Tarek, Mohamed and {The TopOpt.jl contributors}},
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
@@ -66,7 +66,7 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 ```bibtex
 @incollection{TopOptBookCh3,
   title={From Density to Stiffness},
-  author={{The TopOpt.jl contributors}},
+  author={Tarek, Mohamed and {The TopOpt.jl contributors}},
   booktitle={Topology Optimization with TopOpt.jl},
   chapter={3},
   edition={1},
