@@ -83,10 +83,14 @@ The **value at risk** (VaR) and **conditional value at risk** (CVaR) are risk
 measures (functions that summarize the tail of a loss distribution) that
 generalize the chance constraint:
 $\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$ and
-$\operatorname{CVaR}_\eta(z)=\inf_\beta\left\{\beta+\frac{1}{1-\eta}\,
-\mathbb E\bigl[(z-\beta)_+\bigr]\right\}$, where $z$ is a random response or
-loss, $\beta$ is a threshold, $\mathbb E$ denotes expectation, and
-$(z-\beta)_+=\max(z-\beta,0)$. CVaR is a coherent risk measure—one satisfying
+$\operatorname{CVaR}_\eta(z)=\inf_t\left\{t+\frac{1}{1-\eta}\,
+\mathbb E\bigl[(z-t)_+\bigr]\right\}$, where $z$ is a random response or
+loss, $t$ is a threshold, $\mathbb E$ denotes expectation, and
+$(z-t)_+=\max(z-t,0)$. This Rockafellar–Uryasev form is what makes CVaR
+practical to optimize: $t$ becomes one extra design variable, the objective
+is convex in $(t,z)$, and with $N$ samples the expectation becomes an average
+of $N$ hinge terms, which can be smoothed or handled with slack variables.
+(TopOpt.jl does not currently provide a built-in CVaR objective.) CVaR is a coherent risk measure—one satisfying
 monotonicity (larger losses are never assigned smaller risk), translation
 invariance (adding a constant to the loss adds that constant to the risk),
 positive homogeneity (scaling the loss by a positive factor scales the risk by
@@ -417,7 +421,21 @@ $$
 $$
 
 so the same cached probe solutions give the gradient with $O(n_v n_E)$
-element work. The variance of the averaged Hutchinson estimate decreases like
+element work. For a single Rademacher probe the variance is known exactly,
+
+$$
+\operatorname{Var}\bigl(v^{\mathsf T}Av\bigr)=2\sum_{i\neq j}A_{ij}^2
+\qquad(A\text{ symmetric}),
+$$
+
+because the diagonal terms $v_i^2A_{ii}=A_{ii}$ are deterministic and only
+the off-diagonal products $v_iv_jA_{ij}$ fluctuate. Hutchinson is therefore
+*exact* when the scenario-coupling matrix $A=F^{\mathsf T}K^{-1}F$ is
+diagonal (load cases that do no work on each other's displacements) and
+worst when the scenarios are strongly coupled. Once the number of probes
+reaches the numerical rank $r$ of $F$, the exact SVD method is cheaper and has
+no error, so randomized probes only pay off for $n_v\ll r$. The variance of
+the averaged Hutchinson estimate decreases like
 $1/n_v$, so the error scales like $O(1/\sqrt{n_v})$; because the probes are
 random, the error of one particular run need not be smaller than that of
 another run with fewer probes. The thesis notes that the Rademacher
@@ -433,7 +451,11 @@ evaluation, the optimizer sees noise unrelated to the design and its line
 search/convergence can fail. The gradient and value for a fixed set of probes
 are consistent with a fixed randomized objective (a "sample average" over
 probes), although the objective is still a noisy approximation of the true
-mean.
+mean. This is a **sample-average approximation**: the optimizer converges to
+the optimum of a *different* deterministic problem, defined by the particular
+probes drawn. With few probes, that design can differ visibly from the
+exact-mean design. Compare the two (and the exact mean compliance of the
+probe-optimized design) before trusting a small $n_v$.
 
 ### Hadamard deterministic probes
 
@@ -621,9 +643,15 @@ approximation).
 Transform the random vector $z$ to independent standard normal variables
 $u$ (for a single lognormal modulus, $u\in\mathbb R$ and
 $E=\exp(\mu+\sigma u)$, with $\mu$ and $\sigma$ chosen so that the lognormal
-mean and coefficient of variation match the intended distribution; the
-coefficient of variation is the ratio of the distribution's standard deviation
-to its mean). Write the limit state as
+mean $m$ and coefficient of variation $V$ match the intended distribution;
+the coefficient of variation is the ratio of the distribution's standard
+deviation to its mean). The matching parameters are
+
+$$
+\sigma^2=\ln(1+V^2),\qquad \mu=\ln m-\tfrac12\sigma^2,
+$$
+
+so a 10% coefficient of variation gives $\sigma\approx0.0998$. Write the limit state as
 $G(\rho,u)$. FORM [@HasoferLind1974; @TuChoiPark1999] approximates $G$ linearly around the
 **most probable point (MPP)** $u^\ast$, the point on the limit-state surface
 $G(\rho,u)=0$ closest to the origin in standard normal space; the reliability
@@ -724,7 +752,12 @@ compliance-limit-state cantilever benchmark:
    evaluates the limit state and its reliability approximation) and computes the
    reliability index from the returned mean $\mu_g$ and covariance of the
    linearized limit-state value; for a scalar limit state the covariance is the
-   variance $\sigma_g^2$, giving $\beta=\mu_g/\sigma_g$. The tutorial uses
+   variance $\sigma_g^2$, giving $\beta=\mu_g/\sigma_g$. Strictly, an index
+computed from the mean and variance of the limit state *linearized at the mean
+point* is the mean-value first-order second-moment (FOSM) index. The
+MPP-based FORM index $\|u^\ast\|$ of the previous section linearizes at the
+most probable point instead, and the two differ whenever $G$ is nonlinear in
+$u$. The tutorial uses
    $u\in\mathbb R^2$ with independent standard-normal components and
    $\sigma=[0,\sigma_{\mathrm{solid}}]$, where $\sigma_{\mathrm{solid}}$ is the
    log-scale standard deviation of the solid modulus; only $u_2$ affects the
@@ -753,6 +786,28 @@ compliance-limit-state cantilever benchmark:
    confidence half-width is about $2\times10^{-4}$). The tutorial accepts
    $\beta\ge2.98$ (within the documented 0.02 tolerance of the target), and
    the Monte Carlo index agrees within sampling and linearization error.
+
+::: {.callout-note}
+## With one random modulus, RBTO reduces to a deterministic constraint
+
+If the void modulus is negligible, compliance scales exactly as
+$C(y,E)=C_1(y)/E$, where $C_1$ is the compliance at unit modulus. With
+$E=\exp(\mu+\sigma u)$, the limit state $G=C_{\mathrm{lim}}-C_1(y)e^{-\mu-\sigma u}$
+is monotone in the single variable $u$, so failure is exactly the event
+$u<u^\ast$ with $e^{\mu+\sigma u^\ast}=C_1(y)/C_{\mathrm{lim}}$. MPP-based FORM
+is then *exact*, and the reliability constraint $\beta\ge\beta_t$ is
+equivalent to
+
+$$
+C_1(y)\le C_{\mathrm{lim}}\,e^{\mu-\beta_t\sigma},
+$$
+
+a deterministic compliance limit evaluated at the modulus $\beta_t$ log-standard
+deviations below the median. This is a useful sanity check for the tutorial,
+and it shows why the reliable design mostly differs in volume. Problems with
+spatially varying random fields, several random loads, or stress limit states
+are where reliability analysis genuinely changes the design.
+:::
 
 The RBTO design differs from the deterministic design primarily in volume
 (and may differ in topology); for a single global random solid modulus,
@@ -998,4 +1053,35 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
   and verifies the result with Monte Carlo.
 - System reliability and random-excitation RBTO extend the same ideas to
   multiple dependent failure events and first-passage probabilities.
+:::
+
+## Exercises
+
+1. **Hutchinson is unbiased.** For a random vector $v$ with independent
+   entries of mean zero and variance one, show $\mathbb E[v^{\mathsf T}Av]=\operatorname{tr}A$.
+   For Rademacher entries, derive $\operatorname{Var}(v^{\mathsf T}Av)=2\sum_{i\ne j}A_{ij}^2$.
+2. **Rank-one loads by hand.** Let $F=f\,w^{\mathsf T}$, so that every
+   scenario is a multiple $w_i f$ of one load. Show that one solve
+   $q=K^{-1}f$ gives every scenario compliance $c_i=w_i^2\,f^{\mathsf T}q$, and
+   check this against the SVD formula of this chapter.
+3. **Linear limit state.** For $G=a_0+a_1u_1+a_2u_2$ with independent
+   standard normal $u$, find the MPP and show $\beta=a_0/\sqrt{a_1^2+a_2^2}$.
+   Why is FORM exact here?
+4. **FORM versus Monte Carlo (coding).** For the lognormal modulus of the RBTO
+   tutorial, compute $P_f$ exactly from the monotone limit state (see the
+   callout above), with FORM, with the mean-value FOSM index, and with
+   $10^5$ Monte Carlo samples. Which methods agree, and why?
+5. **Sample-average approximation (coding).** Optimize the multi-load
+   tutorial problem with `method=:trace` and $n_v=2$, $4$, $16$ fixed probes.
+   Evaluate the *exact* mean compliance of each result and compare it with
+   the exact-mean optimum.
+
+::: {.callout-note collapse="true"}
+## Hints
+
+1. $\mathbb E[v_iv_j]=\delta_{ij}$; for the variance, expand
+   $(\sum_{ij}v_iv_jA_{ij})^2$ and use $v_i^2=1$. 2. $F$ has rank one, with
+   $U=f/\|f\|$, $S=\|f\|\|w\|$, $V=w/\|w\|$. 3. The limit state is a plane;
+   the MPP is the foot of the perpendicular from the origin. 4. Exact and FORM
+   coincide; FOSM linearizes the nonlinear $e^{-\sigma u}$ at $u=0$.
 :::
