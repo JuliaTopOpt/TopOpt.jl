@@ -6,14 +6,81 @@ This closing level-set sub-chapter summarizes how both the boundary-evolution
 drivers and the `SignedDistanceDensityMap` parameterization are implemented,
 what their driver functions return, which problems they support in 2D and 3D,
 which functions and files provide the implementation, and lists further
-reading.
+reading. It is reference material: read the decision guide below first, then
+look up the section for the path you chose.
+
+## Which level-set path should I use?
+
+```{mermaid}
+%%| label: fig-levelset-decision
+%%| fig-cap: "Choosing a level-set path in TopOpt.jl."
+flowchart TD
+    A{"Do you want to use a general optimizer<br/>(MMA, Ipopt) and AD-composed objectives?"}
+    A -- yes --> N["SignedDistanceDensityMap<br/>(nodal map, 2D or 3D)"]
+    A -- no --> B{"2D or 3D?"}
+    B -- 3D --> C3["compliance_minimization_3d<br/>(compliance only)"]
+    B -- 2D --> C{"Objective?"}
+    C -- compliance --> D["compliance_minimization"]
+    C -- p-norm stress --> S["stress_minimization"]
+    D --> M{"Sensitivity mapping"}
+    S --> M
+    C3 --> M
+    M -- "reproduce OpenLSTO" --> G[":gauss_least_squares<br/>(default)"]
+    M -- "exact discrete adjoint" --> P[":local_perturbation<br/>(ParaLeSTO style)"]
+    D -. "reference / parity checks" .-> O["TopOpt.OpenLSTO<br/>(self-contained port)"]
+```
+
+In short: choose the nodal map when you want TopOpt's usual optimizer
+workflow (constraints, MMA or Ipopt, any differentiable objective) and accept
+a diffuse interface; choose a boundary driver when you want a crisp boundary
+and the classical Hamilton–Jacobi update with hole nucleation; use
+`TopOpt.OpenLSTO` mainly to compare with the original C++ code.
 
 ## Implementations and result types
 
-::: {#fig-implementation-map}
+```{mermaid}
+%%| label: fig-implementation-map
+%%| fig-cap: "Level-set implementations, the shared building blocks they reuse, and what each returns."
+flowchart LR
+    subgraph OL["TopOpt.OpenLSTO (self-contained port)"]
+        OLG["level-set mesh, FMM, WENO,<br/>hole nucleation, boundary"]
+        OLF["own FEA and sensitivities"]
+        OLR["OpenLSTO.LevelSetResult"]
+    end
+    subgraph LS["TopOpt.LevelSet boundary drivers"]
+        D2["compliance_minimization<br/>stress_minimization"]
+        D3["compliance_minimization_3d"]
+        SA["LevelSetSensitivityAnalysis(3D)"]
+        R2["LevelSetResult (struct)"]
+        R3["named tuple"]
+    end
+    subgraph NM["Nodal map"]
+        SD["SignedDistanceDensityMap"]
+        PD["PseudoDensities"]
+    end
+    FEA["shared FEA:<br/>StiffnessTopOptProblem, FEASolver"]
+    FUN["ComplianceFun, VolumeFun,<br/>StressPNormFun, ..."]
+    OLG --> D2
+    OLG --> D3
+    FEA --> SA
+    SA --> D2
+    SA --> D3
+    D2 --> R2
+    D3 --> R3
+    SD --> PD --> FUN
+    FEA --> FUN
+    OLG --> OLR
+    OLF --> OLR
+```
+
+::: {.callout-note collapse="true"}
+
+## Animated version of the implementation map
+
 {{< video figures/12e-implementation/implementation_map.mp4 >}}
 
-**Level-set implementations and result types (animation).** The loop visits the self-contained OpenLSTO port, the shared-FEA boundary drivers, and `SignedDistanceDensityMap`, then summarizes their outputs. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+The animation visits the self-contained OpenLSTO port, the shared-FEA boundary
+drivers, and `SignedDistanceDensityMap`, then summarizes their outputs.
 :::
 
 ### `TopOpt.OpenLSTO` and the shared-FEA drivers
@@ -107,6 +174,34 @@ result stores the TopOpt `problem`, `FEASolver`, and
 simple collection of named fields) because its final level set is an
 `OpenLSTO.LevelSet3D`, which has no 2D `LevelSetBoundary`.
 
+::: {.callout-warning}
+
+## Porting a 2D script to 3D: the result fields differ
+
+The 2D result stores the objective history in `objectives`; the 3D named tuple
+calls it `compliances` and has no `boundary` field, and `area_fractions` is
+defined only for the 2D `LevelSetResult`.
+
+```julia
+# 2D shared driver
+r2 = compliance_minimization(problem2d; max_iterations=100)
+r2.objectives[end]        # final compliance
+r2.areas[end]             # final material fraction
+r2.boundary               # OpenLSTO.LevelSetBoundary
+area_fractions(r2)        # per-cell geometric densities
+
+# 3D shared driver
+r3 = compliance_minimization_3d(problem3d; max_iterations=100)
+r3.compliances[end]       # final compliance (not `objectives`)
+r3.areas[end]             # final material fraction
+r3.level_set.volumefraction_vector  # per-cell volume fractions
+```
+
+Both drivers take a unit-cell `RectilinearGrid` stiffness problem as the
+positional argument; see the docstrings for the remaining keywords (`holes`,
+`max_vol`, `move_limit`, and so on).
+:::
+
 `area_fractions(result)` serves a different purpose from `result.areas`.
 `result.areas` records the per-iteration total material fraction
 $A(\phi)/A_{\mathrm{mesh}}$, where $A(\phi)$ is the area enclosed by the zero
@@ -179,8 +274,15 @@ following concrete distinctions:
   `RectilinearGrid`, uses `OpenLSTO.LevelSet3D`, marching-cubes (the 3D analog
   of marching squares) volume fractions, the $3\times3\times3$ Gauss-point
   hexahedral `LevelSetSensitivityAnalysis3D`, and
-  `pin_support=:none|:soft|:hard` (how the 3D support is imposed: no extra
-  pin support, a soft penalty, or a hard fixed face). It supports both
+  `pin_support=:none|:soft|:hard`, which controls how strongly material is
+  kept next to the clamped face $x=0$ (@fig-pin-support): `:none` adds
+  nothing beyond the finite-element supports; `:soft` gives boundary points
+  with $x\le2$ a very large positive boundary sensitivity ($10^5$), so the
+  velocity law pushes them outward; `:hard` marks the level-set nodes on the
+  planes $x=0$ and $x=1$ as fixed solid, so they are never updated. Without
+  one of the latter two, the boundary can retreat from the clamped face and
+  leave the support disconnected. The load region near the far bottom edge is
+  always biased the same way as `:soft`. It supports both
   `sensitivity_mapping` values and returns a named tuple containing the final
   `level_set`, `problem`, `solver`, `sensitivities`, `boundary_conditions`,
   `compliances`, and `areas`.
@@ -190,6 +292,8 @@ following concrete distinctions:
   giving each spherical hole's center and radius. This scope is checked in the
   2D/3D level-set tests, reference examples, and
   [design-representation tutorial](../tutorials/levelset_representations.html).
+
+![What each `pin_support` option protects in the 3D cantilever driver (side view, schematic). The load region is always biased to stay solid.](figures/12e-implementation/pin_support_options.png){#fig-pin-support}
 
 ## Summary table
 
@@ -285,5 +389,6 @@ following concrete distinctions:
 ## Key points
 - `LevelSetResult` is the shared 2D driver's result container; `area_fractions(result)` recomputes the final per-cell geometric densities; `LevelSetBoundaryConditions` is metadata and reuses the OpenLSTO definition.
 - `SignedDistanceDensityMap` is the callable signed-distance-to-density representation; density-based functions operate on its `PseudoDensities` output and need no level-set-specific code.
-- Both 2D and 3D scopes are covered, with distinct driver entry points and result fields documented in the implementation map.
+- Both 2D and 3D scopes are covered, with distinct driver entry points and result fields documented in the implementation map; the 3D driver returns a named tuple with `compliances` instead of `objectives`.
+- Choose the nodal map for the usual optimizer workflow and AD-composed objectives, and a boundary driver for crisp boundaries with the Hamilton–Jacobi update and hole nucleation.
 :::

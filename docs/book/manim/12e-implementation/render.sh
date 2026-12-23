@@ -24,6 +24,17 @@ render_anim() {
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-render_anim implementation_map ImplementationMap
+render_static() {
+    local name="$1" scene="$2"
+    local media="$MEDIA/static-$scene"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
+        -o "$scene" "$HERE/figures.py" "$scene"
+    local png
+    png="$(find "$media/images" -name "$scene.png" -print -quit)"
+    cp "$png" "$OUT/$name.png"
+}
 
-echo "Wrote animation to $OUT"
+render_anim implementation_map ImplementationMap
+render_static pin_support_options PinSupportOptions
+
+echo "Wrote figures to $OUT"

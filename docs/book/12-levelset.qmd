@@ -60,6 +60,20 @@ optimization, and from each other, are collected at the end in
 [Implementation variants in TopOpt.jl](#implementation-variants-in-topopt.jl);
 they are reference material and can be skipped on a first reading.
 
+The level-set material is spread over five sub-chapters, longer than the
+density-based chapters, because it covers two formulations and their
+connections. It is not the core of TopOpt.jl; pick a depth:
+
+| Sub-chapter | What it covers | Minimal path | Deep dive |
+|---|---|:-:|:-:|
+| **12 Foundations (you are here)** | implicit boundaries, transport, shared structural model, shape derivative | ✓ | ✓ |
+| [12b Boundary evolution](12b-boundary-evolution.qmd) | Hamilton–Jacobi update, velocity law, reinitialization, hole nucleation | | ✓ |
+| [12c Nodal map](12c-nodal-map.qmd) | smooth Heaviside, area fractions, nodal gradients, bandwidth | ✓ | ✓ |
+| [12d Connections](12d-connections.qmd) | limits, steepest descent in shape space, equivalences | | ✓ |
+| [12e Implementation](12e-implementation.qmd) | which path to use, result types, 2D/3D scope, file map | decision guide and summary table | ✓ |
+
+: Reading paths through the level-set sub-chapters. {#tbl-levelset-reading}
+
 ## Notation and problem setting
 
 ::: {.callout-note}
