@@ -349,6 +349,7 @@ driver, hits any reachable target $\Delta A$. Points with very negative $G$
 $G$ move inward.
 
 ![Left: per-point quadratic models for three boundary sensitivities $G$ at $\lambda=0.2$, $\tau=1$; the clip projects each vertex onto the allowed band $|V|\le v_{\max}=1$. Right: the resulting total area change as a function of $\lambda$ for a sampled boundary; the multiplier is the root of $\int_\Gamma V_n\,ds=\Delta A$, and the flat ends correspond to every point clipped.](figures/12d-connections/trust_region_velocity.png){#fig-trust-region-velocity}
+
 This trust-region law is a specialization of the general linearized
 boundary-velocity subproblem, not equivalent to it: it handles one volume
 target through a single scalar multiplier and a pointwise quadratic penalty,
