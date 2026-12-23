@@ -55,7 +55,11 @@ export VolumeFun,
     get_free_variable_count,
     AbstractDesignRepresentation,
     DensityRepresentation,
-    design_dimension
+    design_dimension,
+    PerimeterFun,
+    SymmetricDensityRepresentation,
+    grayness,
+    checkerboard_measure
 
 """
     AbstractFunction{T}
@@ -106,5 +110,10 @@ include("fixed_element.jl")
 
 # Design-variable -> element-density representations
 include("design_representation.jl")
+
+# Manufacturability regularization, symmetry, and diagnostics
+include("perimeter.jl")
+include("symmetry_representation.jl")
+include("diagnostics.jl")
 
 end
