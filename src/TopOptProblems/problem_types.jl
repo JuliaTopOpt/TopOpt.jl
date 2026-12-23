@@ -1020,12 +1020,14 @@ getfacesets(p::TieBeam) = getdh(p).grid.facetsets
 
 An abstract heat transfer topology optimization problem for steady-state heat conduction.
 
-Governing equation: -∇·(k(ρ)∇T) = q    in Ω
-                   T = T_D            on Γ_D (Dirichlet BC)
-                   k∇T·n = q_N        on Γ_N (Neumann BC)
+Governing equation: -∇·(k(ρ)∇T) = q       in Ω
+                   T = T_D               on Γ_D (Dirichlet BC)
+                   k∇T·n = q_N           on Γ_N (Neumann BC)
+                   -k∇T·n = h(T - T∞)    on Γ_c (optional Robin BC)
 
 SIMP interpolation: k(ρ) = k_min + ρ^p (k_0 - k_min)
-Heat source q is NOT penalized (external input, not a material property).
+Heat source q and convective boundary terms are NOT penalized (external
+inputs, not material properties).
 
 Mathematical note: For thermal compliance J = Q^T T, the gradient is:
     dJ/dx_e = -T_e^T Ke T_e · dρ_e/dx_e
@@ -1039,6 +1041,7 @@ All subtypes must have:
 - `metadata`: Metadata with cell-node-dof relationships
 - `k`: thermal conductivity
 - `heatfluxdict`: surface heat flux on boundaries (Dict{String,Float64})
+- optional `convectiondict`: faceset => (h, T∞) Robin boundary data
 """
 abstract type HeatTransferTopOptProblem{dim,T} <: AbstractTopOptProblem end
 

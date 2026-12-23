@@ -1,8 +1,6 @@
-using TopOpt, Test, LinearAlgebra, SparseArrays, Random, FiniteDifferences, Zygote
+using TopOpt, Test, LinearAlgebra, SparseArrays, FiniteDifferences, Zygote
 using TopOpt: ndofs, PseudoDensities
 using TopOpt.TopOptProblems: getconvectiondict, assemble_convection_matrix
-
-Random.seed!(42)
 
 @testset "Convection (Robin) boundary conditions" begin
     @testset "Constructor, accessor, and validation" begin
@@ -21,22 +19,22 @@ Random.seed!(42)
         problem_empty = HeatConductionProblem((2, 2), (1.0, 1.0), 1.0)
         @test isempty(getconvectiondict(problem_empty))
 
-        @test_throws ArgumentError HeatConductionProblem(
+        @test_throws "Unknown faceset \"unknown\" in convection" HeatConductionProblem(
             (2, 2), (1.0, 1.0), 1.0; convection=Dict("unknown" => (10.0, 20.0))
         )
-        @test_throws ArgumentError HeatConductionProblem(
+        @test_throws "must be an (h, T∞) tuple" HeatConductionProblem(
             (2, 2), (1.0, 1.0), 1.0; convection=Dict("top" => (10.0,))
         )
-        @test_throws ArgumentError HeatConductionProblem(
+        @test_throws "must be finite and nonnegative" HeatConductionProblem(
             (2, 2), (1.0, 1.0), 1.0; convection=Dict("top" => (-1.0, 20.0))
         )
-        @test_throws ArgumentError HeatConductionProblem(
+        @test_throws "must be finite and nonnegative" HeatConductionProblem(
             (2, 2), (1.0, 1.0), 1.0; convection=Dict("top" => (Inf, 20.0))
         )
-        @test_throws ArgumentError HeatConductionProblem(
+        @test_throws "ambient temperature T∞" HeatConductionProblem(
             (2, 2), (1.0, 1.0), 1.0; convection=Dict("top" => (10.0, NaN))
         )
-        @test_throws ArgumentError HeatConductionProblem(
+        @test_throws "convection boundary with h > 0" HeatConductionProblem(
             (2, 2),
             (1.0, 1.0),
             1.0;

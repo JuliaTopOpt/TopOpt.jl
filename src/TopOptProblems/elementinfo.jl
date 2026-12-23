@@ -20,7 +20,7 @@ An instance of the `ElementFEAInfo` type stores element information such as:
 - `metadata`: that stores degree of freedom (dof) to node mapping, dof to cell mapping, etc.
 - `cells`: the cell connectivities,
 - `convectionmatrix`: the constant Robin boundary conductance matrix before Dirichlet condensation,
-- `convectionmatrix_bc`: the same matrix with prescribed DOF rows and columns removed.
+- `convectionmatrix_bc`: the same matrix with rows and columns for prescribed DOFs zeroed.
 """
 struct ElementFEAInfo{
     dim,
