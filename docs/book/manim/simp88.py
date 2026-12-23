@@ -80,12 +80,15 @@ def halfmbb_bc(nelx, nely):
 
 def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
          maxit=100, record_every=1, emin=1e-9, filt="density", tol=0.01,
-         move=0.2, x0=None, return_x=False):
+         move=0.2, x0=None, return_x=False, return_info=False):
     """Run SIMP and return (snapshots, compliances[, x]).
 
     snapshots: list of (iteration, xPhys as (nely, nelx) array).
     x0: optional starting design (flat, element order); default uniform volfrac.
     return_x: also return the final design variables (for warm starts).
+    return_info: return (snapshots, compliances, info) where info has keys
+        x, xPhys, lam (final OC volume multiplier), ce (solid element energies
+        u_e^T K_e^0 u_e at the last analysis), dc (filtered compliance gradient).
     """
     KE = element_stiffness()
     edof = _edof(nelx, nely)
@@ -136,6 +139,8 @@ def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
             break
     if snaps[-1][0] != it:
         snaps.append((it, xPhys.reshape(nelx, nely).T.copy()))
+    if return_info:
+        return snaps, comps, dict(x=x, xPhys=xPhys, lam=lmid, ce=ce, dc=dc)
     if return_x:
         return snaps, comps, x
     return snaps, comps
