@@ -693,7 +693,8 @@ function _penalized_meandiag(solver::GenericFEASolver{T,Physics}) where {T,Physi
     ndofs_total = length(solver.u)
     ndofs_total > 0 ||
         throw(ArgumentError("Cannot compute meandiag for a solver with zero DOFs."))
-    total = zero(T)
+    R = elementinfo.convectionmatrix
+    total = nnz(R) == 0 ? zero(T) : sumdiag(R)
     for i in eachindex(elementinfo.Kes)
         px = convert(T, TopOptProblems._element_density(vars[i], penalty, xmin))
         total += px * sumdiag(rawmatrix(elementinfo.Kes[i]))

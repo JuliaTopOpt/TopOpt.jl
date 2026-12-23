@@ -131,6 +131,35 @@ using TopOpt.TopOptProblems: getconvectiondict, assemble_convection_matrix
         end
     end
 
+    @testset "Custom right-hand sides preserve prescribed temperatures" begin
+        Tair = 60.0
+        width = 0.1
+        convection = Dict("top" => (10.0, Tair))
+        for Solver in (DirectSolver, CGAssemblySolver, CGMatrixFreeSolver)
+            @testset "$Solver" begin
+                problem = HeatConductionProblem(
+                    (2, 2),
+                    (width / 2, width / 2),
+                    1.0;
+                    Tleft=Tair,
+                    Tright=Tair,
+                    convection=convection,
+                )
+                solver = FEASolver(Solver, problem; abstol=1e-10)
+                solver()
+                Q = copy(solver.elementinfo.fixedload)
+                solver(; rhs=Q, assemble_f=false)
+                @test solver.lhs ≈ solver.u atol = 1e-8
+
+                rhs_matrix = hcat(Q, Q)
+                lhs_matrix = zeros(length(Q), 2)
+                solver(; rhs=rhs_matrix, lhs=lhs_matrix, assemble_f=false)
+                @test lhs_matrix[:, 1] ≈ solver.u atol = 1e-8
+                @test lhs_matrix[:, 2] ≈ solver.u atol = 1e-8
+            end
+        end
+    end
+
     @testset "Heat flux and convection loads add" begin
         problem = HeatConductionProblem(
             (2, 2),
