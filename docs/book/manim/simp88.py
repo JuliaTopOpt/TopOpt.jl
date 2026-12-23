@@ -119,7 +119,7 @@ def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
         elif filt == "sensitivity":
             dc = (H @ (x * dc)) / Hs / np.maximum(1e-3, x)
         l1, l2 = 0.0, 1e9
-        while (l2 - l1) / (l1 + l2) > 1e-3:
+        while (l2 - l1) > 1e-3 * (l1 + l2) and l2 > 1e-300:   # no division: safe when the multiplier tends to 0
             lmid = 0.5 * (l1 + l2)
             xnew = np.clip(x * np.sqrt(np.maximum(-dc, 0) / dv / lmid),
                            np.maximum(0, x - move), np.minimum(1, x + move))
