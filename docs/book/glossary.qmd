@@ -308,7 +308,9 @@ entry where the term is defined.
 - **Line search / trust region**: two globalization strategies: a line search
   picks a step length along a fixed direction until a decrease condition holds;
   a trust region limits the step size and accepts or shrinks it by comparing
-  predicted and actual decrease ([MMA](05b-gradient-sqp-mma.qmd)).
+  predicted and actual decrease; Steihaug–Toint truncated CG solves the
+  trust-region subproblem with Hessian-vector products only
+  ([Gradient, SQP, and MMA](05b-gradient-sqp-mma.qmd)).
 - **Linear solver**: an algorithm solving $Ku=f$; see direct solver, CG,
   matrix-free solver, and preconditioner ([FEA solvers](fea-solvers.qmd)).
 - **Load factor ($c$)**: in buckling, the multiplier on the reference load at

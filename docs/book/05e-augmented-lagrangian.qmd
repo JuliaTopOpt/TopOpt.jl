@@ -417,7 +417,8 @@ above use $\mu$):
   would destroy positive definiteness, and trust-region steps use
   Steihaug--Toint truncated conjugate gradients (a trust-region
   conjugate-gradient solver that stops at the trust-region boundary or on
-  negative curvature) [@Steihaug1983; @Toint1981; @ConnGouldToint2000] or
+  negative curvature; see
+  [Trust-region methods and Newton–CG](05b-gradient-sqp-mma.qmd)) [@Steihaug1983; @Toint1981; @ConnGouldToint2000] or
   the projected conjugate-gradient TRON method for bound-constrained
   subproblems [@LinMore1999]. Backtracking (Armijo), strong Wolfe (sufficient
   decrease plus curvature), and trust-region line-search variants are
