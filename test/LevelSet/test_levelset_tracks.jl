@@ -124,7 +124,7 @@ end
 
     @testset "differentiable level-set area fractions" begin
         problem = cantilever_problem(; nelx=8, nely=4)
-        af = LS.LevelSetAreaFractionsFun(problem; bandwidth=0.5)
+        af = LS.LevelSetAreaFractionsFun(problem; interface_width=0.5)
         sd = LS.initial_signed_distance(8, 4, ((3, 2, 1), (6, 2, 1)))
         α = af(sd)
         @test α isa PseudoDensities
@@ -219,7 +219,7 @@ end
         @test sum(sum, values(getcloaddict(rect))) ≈ -1.0
 
         rep_d = DensityRepresentation(rect)
-        rep_ls = LS.SignedDistanceDensityMap(rect; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(rect; interface_width=0.5)
         @test design_dimension(rep_d) == 400
         @test design_dimension(rep_ls) == 21 * 21
         @test_throws ArgumentError LS.SignedDistanceDensityMap(lshape)
@@ -302,7 +302,7 @@ end
             DirectSolver, prob_s; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
         )
         spf_s = StressPNormFun(solver_s; p=6.0, weight_exponent=1.0, area_threshold=0.0)
-        af_s = LS.LevelSetAreaFractionsFun(prob_s; bandwidth=1.0)
+        af_s = LS.LevelSetAreaFractionsFun(prob_s; interface_width=1.0)
         sd = LS.initial_signed_distance(10, 10, ((3, 7, 1.5), (7, 7, 1.5)))
         for iy in 0:10, ix in 0:10
             if ix > 4 && iy < 5
@@ -347,7 +347,7 @@ end
             ones(n_d);
             maxiter=3,
         )
-        rep_ls = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
+        rep_ls = LS.SignedDistanceDensityMap(problem; interface_width=0.5)
         x0, lower, upper = levelset_initial_design(rep_ls, solver, ((9, 3, 1.5),), 0.4)
         rl = solve_representation(
             rep_ls, solver, stress, constraint, x0, lower, upper; maxiter=3

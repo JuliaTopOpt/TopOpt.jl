@@ -24,7 +24,7 @@ and optimizer machinery work for element-density and level-set formulations:
 - `DensityRepresentation(problem)` — element densities are the design
   variables; excluded cells from `getdomainmask(problem)` are held at zero
   density with zero gradient.
-- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth)` — nodal
+- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)` — nodal
   signed-distance values are the design variables and map differentiably to
   element area fractions, with the same domain-mask behavior.
 

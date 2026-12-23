@@ -39,7 +39,7 @@ class TrussGroundStructure(Scene):
         self.camera.background_color = BG
         head = header(
             "Ground structure: candidates and active bars",
-            "Member areas select which candidate bars carry load (schematic)",
+            "29 candidates on a 4 × 3 grid; the optimal layout for one load, solved exactly as a linear program (computed)",
         )
 
         cols, rows = 4, 3
@@ -65,23 +65,12 @@ class TrussGroundStructure(Scene):
         def node_pos(c, r, xc):
             return np.array([xc + (c - 1.5) * sx, cy + (1 - r) * sy, 0.0])
 
-        active_edges = [
-            ((0, 0), (1, 0)),
-            ((1, 0), (2, 0)),
-            ((2, 0), (3, 0)),
-            ((0, 2), (1, 2)),
-            ((1, 2), (2, 2)),
-            ((2, 2), (3, 2)),
-            ((0, 0), (0, 2)),
-            ((0, 0), (1, 1)),
-            ((0, 2), (1, 1)),
-            ((1, 1), (2, 0)),
-            ((1, 1), (2, 2)),
-            ((2, 0), (3, 1)),
-            ((2, 2), (3, 1)),
-            ((3, 0), (3, 1)),
-            ((3, 2), (3, 1)),
-        ]
+        from truss_data import ground_4x3, plastic_layout
+        g_nodes, g_bars, g_fixed, g_f = ground_4x3()
+        N, A, V, _ = plastic_layout(g_nodes, g_bars, g_fixed, g_f)
+        amax = A.max()
+        active = [(e, N[e], A[e]) for e in range(len(g_bars)) if A[e] > 1e-6 * amax]
+        node_cr = lambda k: (int(round(g_nodes[k, 0])), 2 - int(round(g_nodes[k, 1])))   # (c, r) with r = 0 on top
 
         # Left panel: all candidate bars.
         xl = centers[0]
@@ -107,18 +96,14 @@ class TrussGroundStructure(Scene):
         # Right panel: active members after optimization.
         xr = centers[1]
         right_t = T("Active subset", 22, INK, BOLD).move_to([xr, 1.50, 0])
-        right_s = T("thickness sketches remaining member area", 15, MUTED).move_to([xr, 1.12, 0])
+        right_s = T("line width proportional to the optimal area", 15, MUTED).move_to([xr, 1.12, 0])
         right_graph = VGroup()
-        active_nodes = {node for edge in active_edges for node in edge}
-        for a, b in active_edges:
-            right_graph.add(
-                Line(
-                    node_pos(*a, xr),
-                    node_pos(*b, xr),
-                    color=BLUE,
-                    stroke_width=2.4 if (a, b) in [((3, 0), (3, 1)), ((3, 2), (3, 1))] else 5.2,
-                )
-            )
+        active_nodes = set()
+        for e, n_e, a_e in active:
+            ca, cb = node_cr(g_bars[e, 0]), node_cr(g_bars[e, 1])
+            active_nodes |= {ca, cb}
+            right_graph.add(Line(node_pos(*ca, xr), node_pos(*cb, xr), color=BLUE if n_e > 0 else ROSE,
+                                 stroke_width=1.5 + 9.0 * a_e / amax))
         for c, r in active_nodes:
             right_graph.add(Dot(node_pos(c, r, xr), radius=0.065, color=INK))
         right_load = arrow(
@@ -130,7 +115,7 @@ class TrussGroundStructure(Scene):
         )
         right_load_lab = T("F", 19, ORANGE, BOLD).move_to([xr + 1.5 * sx + 0.28, cy + 0.38, 0])
         right_sup = VGroup(support_marker(node_pos(0, 0, xr)), support_marker(node_pos(0, 2, xr)))
-        right_count = T("15 active bars", 17, MUTED).move_to([xr, -1.88, 0])
+        right_count = M(f"{len(active)} active bars:  <span foreground='{BLUE}'>tension</span>,  <span foreground='{ROSE}'>compression</span>;  volume {V:.0f}", 16, MUTED).move_to([xr, -1.88, 0])
 
         self.add(
             head,
@@ -456,3 +441,196 @@ class TrussRedundantOptimum(Scene):
             dots,
             same_label,
         )
+
+
+# ---------------------------------------------------------------------------
+# Computed additions
+# ---------------------------------------------------------------------------
+
+
+class TrussRefinement(Scene):
+    """Ground-structure refinement toward a Michell-type layout."""
+
+    def construct(self):
+        from truss_data import cantilever_case, plastic_layout
+        self.camera.background_color = BG
+        self.add(header("Richer ground structures approach a Michell layout",
+                        "13 × 9 nodes, left column pinned, unit load at the right; minimum-volume layout by LP (computed)"))
+        res = []
+        for k, lev in enumerate((1, 2, 4)):
+            nodes, bars, fixed, f = cantilever_case(13, 9, lev)
+            N, A, V, L = plastic_layout(nodes, bars, fixed, f)
+            res.append((lev, len(bars), N, A, V, nodes, bars))
+        V1 = res[0][4]
+        for k, (lev, nb, N, A, V, nodes, bars) in enumerate(res):
+            cx = -4.45 + 4.45 * k
+            self.add(rounded_panel([cx, -0.45, 0], 4.25, 5.7))
+            self.add(T(f"connectivity level {lev}", 17, INK, BOLD).move_to([cx, 1.95, 0]))
+            self.add(M(f"{nb} candidate bars", 14, MUTED).move_to([cx, 1.6, 0]))
+            s = 3.5 / 12
+            org = np.array([cx - 1.75, -0.45 - 4 * s, 0])
+            P = lambda q: org + np.array([q[0] * s, q[1] * s, 0])
+            amax = A.max()
+            grp = VGroup()
+            for e in np.argsort(A):
+                if A[e] < 1e-4 * amax:
+                    continue
+                grp.add(Line(P(nodes[bars[e, 0]]), P(nodes[bars[e, 1]]), color=BLUE if N[e] > 0 else ROSE,
+                             stroke_width=0.8 + 6.0 * A[e] / amax))
+            self.add(grp)
+            self.add(Line(P((0, -0.3)), P((0, 8.3)), color=INK, stroke_width=4))
+            tip = P((12, 4))
+            self.add(arrow(tip + UP * 0.02, tip + DOWN * 0.5, color=ORANGE, stroke_width=3.5, tip_length=0.12))
+            nact = int((A > 1e-4 * amax).sum())
+            self.add(VGroup(M(f"{nact} active bars", 14, INK),
+                            M(f"volume {V:.2f}  ({100 * (V / V1 - 1):+.1f}% vs level 1)" if k else f"volume {V:.2f}", 14, INK))
+                     .arrange(DOWN, buff=0.08).move_to([cx, -2.55, 0]))
+        self.add(M(f"<span foreground='{BLUE}'>tension</span>  /  <span foreground='{ROSE}'>compression</span>;  line width ∝ area.  "
+                   "Longer candidate bars let the layout form the curved, crossing tension and compression families of Michell's solution.",
+                   13, MUTED).move_to([0, -3.6, 0]))
+
+
+class TrussConvexity(Scene):
+    """Two-bar compliance contours for p = 1 (convex) and p = 3 (nonconvex)."""
+
+    def construct(self):
+        from truss_data import compliance_contour, two_bar_compliance
+        self.camera.background_color = BG
+        self.add(header("Linear truss compliance is convex; penalization breaks it",
+                        "two bars meeting at a loaded node; compliance c(ρ<sub>1</sub>, ρ<sub>2</sub>) with stiffness ∝ ρ<sup>p</sup> (computed)"))
+        for k, p in enumerate((1.0, 3.0)):
+            cx = -3.55 + 7.1 * k
+            self.add(rounded_panel([cx, -0.45, 0], 6.7, 5.7))
+            self.add(M(f"p = {p:g}", 18, INK, BOLD).move_to([cx, 1.95, 0]))
+            c2p, axes = make_plot_axes(origin=(cx - 2.9, -2.2), width=3.3, height=3.3, xlim=(0, 1), ylim=(0, 1),
+                                       xticks=[0, 0.5, 1], yticks=[0, 0.5, 1], x_label="ρ<sub>1</sub>", y_label="ρ<sub>2</sub>",
+                                       tick_font=12, label_font=15, x_label_buff=0.4, y_label_buff=0.4)
+            self.add(axes)
+            cmin = two_bar_compliance(1, 1, p)
+            for lv in cmin * np.array([1.25, 1.6, 2.2, 3.2, 5.0, 8.0]):
+                pts = compliance_contour(lv, p)
+                if len(pts) > 1:
+                    self.add(VMobject(color=MUTED, stroke_width=2).set_points_smoothly([c2p(a, b) for a, b in pts]))
+            self.add(DashedLine(c2p(0.05, 0.95), c2p(0.95, 0.05), color=ORANGE, stroke_width=3))
+            # compliance along the volume line rho1 + rho2 = 1
+            t = np.linspace(0.02, 0.98, 97)
+            cl = np.array([two_bar_compliance(a, 1 - a, p) for a in t])
+            q2p, ax2 = make_plot_axes(origin=(cx + 1.0, -2.2), width=1.85, height=3.3, xlim=(0, 1),
+                                      ylim=(0, float(np.percentile(cl, 90))), xticks=[0, 0.5, 1], yticks=[],
+                                      x_label="ρ<sub>1</sub> on the line", y_label="c", tick_font=12, label_font=14,
+                                      x_label_buff=0.4, y_label_buff=0.25)
+            self.add(ax2)
+            ok = cl <= np.percentile(cl, 90)
+            self.add(VMobject(color=ORANGE, stroke_width=3.5).set_points_as_corners([q2p(a, b) for a, b in zip(t[ok], cl[ok])]))
+            i = int(np.argmin(cl))
+            self.add(Dot(q2p(t[i], cl[i]), radius=0.06, color=ROSE), Dot(c2p(t[i], 1 - t[i]), radius=0.07, color=ROSE))
+            note = ("convex: c along the line curves upward\neverywhere; one minimum" if p == 1
+                    else "nonconvex: c along the line bends the\nother way near both ends (concave there)")
+            self.add(M(note, 13, MUTED).move_to([cx, -3.05, 0]))
+        self.add(M("grey: compliance contours;  dashed orange: equal-volume line ρ<sub>1</sub> + ρ<sub>2</sub> = 1;  red dot: best design on it",
+                   13, INK).move_to([0, -3.75, 0]))
+
+
+class TrussMechanism(Scene):
+    """A node held by two collinear bars is a mechanism under a transverse load."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Why ground structures need diagonals",
+                        "a node held by two collinear bars has no transverse stiffness (computed 2 × 2 stiffness)"))
+        for k, (title, sup) in enumerate([("two collinear bars: a mechanism", [(-1, 0), (1, 0)]),
+                                          ("add a diagonal bar: stable", [(-1, 0), (1, 0), (-1, -1)])]):
+            cx = -3.55 + 7.1 * k
+            self.add(rounded_panel([cx, -0.45, 0], 6.7, 5.7))
+            self.add(T(title, 18, INK, BOLD).move_to([cx, 1.95, 0]))
+            Kn = np.zeros((2, 2))
+            s = 1.6
+            c = np.array([cx, 0.55, 0])
+            for q in sup:
+                d = -np.array(q, float)
+                e = d / np.linalg.norm(d)
+                Kn += np.outer(e, e) / np.linalg.norm(d)
+                self.add(Line(c + s * np.array([*q, 0]), c, color=BLUE, stroke_width=6))
+                self.add(Triangle(color=INK, fill_opacity=1).scale(0.13).move_to(c + s * np.array([*q, 0]) + DOWN * 0.12))
+            self.add(Dot(c, radius=0.09, color=INK))
+            self.add(arrow(c + UP * 0.9, c + UP * 0.12, color=ORANGE, stroke_width=4, tip_length=0.13))
+            w, V = np.linalg.eigh(Kn)
+            ok = w[0] > 1e-9
+            self.add(VGroup(M("nodal stiffness eigenvalues (EA = 1, horizontal bars of length 1):", 14, INK),
+                            M(f"{w[0]:.3f}  and  {w[1]:.3f}", 15, INK, BOLD),
+                            M("transverse direction has zero stiffness:\nK is singular, the vertical load cannot be carried" if not ok
+                              else "both directions are stiff:\nK is positive definite", 14, ROSE if not ok else GREEN))
+                     .arrange(DOWN, buff=0.1).move_to([cx, -2.45, 0]))
+
+
+def _threshold():
+    import os
+    import tempfile
+    path = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-10-threshold.npz"
+    if path.exists():
+        return dict(np.load(path, allow_pickle=True))
+    from truss_data import threshold_study
+    d = threshold_study()
+    np.savez(path, **d)
+    return d
+
+
+class TrussThreshold(Scene):
+    """Bar-area histogram of a continuous minimum-compliance truss, and what
+    thresholding does to the layout and the compliance."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        d = _threshold()
+        A, nodes, bars, c0 = d["A"], d["nodes"], d["bars"], float(d["c"])
+        rel, cthr, nthr = d["rel"], d["c_thr"], d["n_thr"]
+        self.add(header("Thresholding: which small bars carry load?",
+                        "13 × 9 nodes, level 2 (748 bars), p = 1, volume 40, optimality criteria; areas then cut at t · A<sub>max</sub> (computed)"))
+        self.add(rounded_panel([-4.55, -0.45, 0], 4.3, 5.7))
+        self.add(T("bar areas", 16, INK, BOLD).move_to([-4.55, 1.95, 0]))
+        la = np.log10(A / A.max())
+        bins = np.arange(-10, 0.01, 0.5)
+        H = np.histogram(np.clip(la, -9.99, 0), bins)[0]
+        c2p, ax = make_plot_axes(origin=(-6.3, -1.9), width=3.5, height=3.2, xlim=(-10, 0), ylim=(0, np.log10(H.max() + 1) * 1.05),
+                                 xticks=[-10, -8, -6, -4, -2, 0], yticks=[0, 1, 2],
+                                 ytick_labels=["1", "10", "100"], x_label="log<sub>10</sub>(A / A<sub>max</sub>)",
+                                 y_label="bars", tick_font=11, label_font=13, x_label_buff=0.4, y_label_buff=0.45)
+        self.add(ax)
+        for b0, h in zip(bins[:-1], H):
+            if h:
+                y = np.log10(h + 1)
+                self.add(Rectangle(width=c2p(0.5, 0)[0] - c2p(0, 0)[0], height=c2p(0, y)[1] - c2p(0, 0)[1],
+                                   stroke_width=0.5, stroke_color=BG, fill_color=BLUE, fill_opacity=0.8)
+                         .move_to([(c2p(b0, 0)[0] + c2p(b0 + 0.5, 0)[0]) / 2, (c2p(0, 0)[1] + c2p(0, y)[1]) / 2, 0]))
+        for t, col in ((1e-3, GREEN), (3e-2, ROSE)):
+            self.add(DashedLine(c2p(np.log10(t), 0), c2p(np.log10(t), 2.9), color=col, stroke_width=2))
+        self.add(M(f"{int((A < 1e-8 * A.max()).sum())} bars at the floor (A = 10⁻⁹)", 12, MUTED).move_to(c2p(-5.9, 2.85)))
+        self.add(M("bar count is log-scaled", 11, MUTED).move_to([-4.55, -2.85, 0]))
+        cases = [(1e-3, GREEN), (3e-2, ROSE)]
+        for k, (t, col) in enumerate(cases):
+            cx = -0.05 + 4.45 * k
+            i = int(np.argmin(np.abs(rel - t)))
+            ct, n = float(cthr[i]), int(nthr[i])
+            self.add(rounded_panel([cx, -0.45, 0], 4.3, 5.7))
+            self.add(M(f"cut at t = {t:g}", 16, col, BOLD).move_to([cx, 1.95, 0]))
+            s = 3.6 / 12
+            org = np.array([cx - 1.8, -0.2 - 4 * s, 0])
+            P = lambda q: org + np.array([q[0] * s, q[1] * s, 0])
+            keep = A >= t * A.max()
+            grp = VGroup()
+            for e in np.argsort(A):
+                if A[e] < 1e-6 * A.max():
+                    continue
+                if keep[e]:
+                    grp.add(Line(P(nodes[bars[e, 0]]), P(nodes[bars[e, 1]]), color=INK, stroke_width=0.6 + 5.0 * A[e] / A.max()))
+                elif A[e] >= 1e-4 * A.max():
+                    grp.add(Line(P(nodes[bars[e, 0]]), P(nodes[bars[e, 1]]), color=col, stroke_width=1.6))
+            self.add(grp, Line(P((0, -0.3)), P((0, 8.3)), color=INK, stroke_width=4))
+            tip = P((12, 4))
+            self.add(arrow(tip + UP * 0.02, tip + DOWN * 0.5, color=ORANGE, stroke_width=3.5, tip_length=0.12))
+            self.add(VGroup(M(f"{n} bars kept; removed bars with A ≥ 10<sup>−4</sup>A<sub>max</sub> in colour", 11, MUTED),
+                            M(f"compliance {c0:.2f} → {ct:.2f}  ({100 * (ct / c0 - 1):+.2f}%)", 14, col, BOLD))
+                     .arrange(DOWN, buff=0.1).move_to([cx, -2.55, 0]))
+        rows = "   ".join(f"t = {t:g}: {('mechanism' if not np.isfinite(c) else f'{100 * (c / c0 - 1):+.1f}%')}"
+                          for t, c in zip(rel, cthr))
+        self.add(M("compliance change: " + rows, 12, INK).move_to([0, -3.62, 0]))

@@ -26,7 +26,12 @@ function swiss_cheese_holes(width::Integer, height::Integer)
     # and rejects 75-wide meshes entirely.
     nx = round(Int, w / 30, RoundNearestTiesAway)
     ny = round(Int, h / 30, RoundNearestTiesAway)
-    nx > 2 && ny > 2 || error("LevelSetMesh is too small for Swiss cheese initialisation.")
+    nx > 2 && ny > 2 || error(
+        "LevelSetMesh ($(w)×$(h)) is too small for the default Swiss cheese " *
+        "initialisation, which needs a mesh of at least 75×75 elements. Pass " *
+        "`holes = LevelSetHole[]` to start from a solid domain, or a vector of " *
+        "`LevelSetHole(x, y, r)` to choose the initial holes.",
+    )
     n1 = nx * ny
     n2 = (nx - 1) * (ny - 1)
     holes = Vector{LevelSetHole}(undef, n1 + n2)

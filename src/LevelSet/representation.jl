@@ -1,5 +1,5 @@
 """
-    SignedDistanceDensityMap(problem::StiffnessTopOptProblem; bandwidth=nothing,
+    SignedDistanceDensityMap(problem::StiffnessTopOptProblem; interface_width=nothing,
         mask=getdomainmask(problem), phi_bound=nothing)
 
 Differentiable map from nodal signed-distance design variables to
@@ -9,7 +9,7 @@ outputs are in Ferrite cell order and are computed by
 [`LevelSetAreaFractionsFun`](@ref). If the problem has a domain mask, excluded
 cells are forced to zero density and receive zero gradient. `phi_bound` is the
 half-width of the signed-distance box used by optimization drivers; it defaults
-to four interface bandwidths.
+to four interface widths.
 """
 struct SignedDistanceDensityMap{T,TProb,TAF,TM} <: AbstractDesignRepresentation
     problem::TProb
@@ -20,13 +20,13 @@ end
 
 function SignedDistanceDensityMap(
     problem::StiffnessTopOptProblem;
-    bandwidth=nothing,
+    interface_width=nothing,
     mask=TopOptProblems.getdomainmask(problem),
     phi_bound=nothing,
 )
     _require_rect_grid(problem)
     T = TopOptProblems.floattype(problem)
-    af = LevelSetAreaFractionsFun(problem; bandwidth)
+    af = LevelSetAreaFractionsFun(problem; interface_width)
     mask_t = if mask === nothing
         nothing
     else
@@ -37,7 +37,7 @@ function SignedDistanceDensityMap(
         )
         BitVector(mask)
     end
-    phi_bound_t = T(phi_bound === nothing ? 4 * af.bandwidth : phi_bound)
+    phi_bound_t = T(phi_bound === nothing ? 4 * af.interface_width : phi_bound)
     phi_bound_t > 0 || throw(
         ArgumentError(
             "SignedDistanceDensityMap: phi_bound must be positive, got $phi_bound."

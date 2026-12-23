@@ -80,7 +80,7 @@ end
 
     @testset "2D SignedDistanceDensityMap and map errors" begin
         problem = api_cantilever_problem()
-        rep = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
+        rep = LS.SignedDistanceDensityMap(problem; interface_width=0.5)
         n = design_dimension(rep)
         @test n == 9 * 5
         @test occursin("signed-distance-to-density", sprint(show, MIME("text/plain"), rep))
@@ -92,11 +92,11 @@ end
         @test_throws "phi_bound must be positive" LS.SignedDistanceDensityMap(
             problem; phi_bound=0.0
         )
-        @test_throws "bandwidth must be positive" LS.LevelSetAreaFractionsFun(
-            problem; bandwidth=0.0
+        @test_throws "interface_width must be positive" LS.LevelSetAreaFractionsFun(
+            problem; interface_width=0.0
         )
-        @test_throws "bandwidth must be positive" LS.SignedDistanceDensityMap(
-            problem; bandwidth=0.0
+        @test_throws "interface_width must be positive" LS.SignedDistanceDensityMap(
+            problem; interface_width=0.0
         )
 
         _, pb = ChainRulesCore.rrule(rep, sd)
@@ -104,7 +104,7 @@ end
         @test_throws DimensionMismatch ChainRulesCore.rrule(rep, sd[1:(end - 1)])
 
         mask = falses(design_dimension(DensityRepresentation(problem)))
-        masked = LS.SignedDistanceDensityMap(problem; bandwidth=0.5, mask=mask)
+        masked = LS.SignedDistanceDensityMap(problem; interface_width=0.5, mask=mask)
         @test all(iszero, masked(sd).x)
         @test all(iszero, Zygote.gradient(z -> sum(masked(z).x), sd)[1])
 
@@ -139,14 +139,14 @@ end
         values = collect(1.0:16.0)
         @test LS.to_level_set_cells(p3, LS.to_ferrite_cells(p3, values)) ≈ values
         @test_throws "only supports 2D" LS.initial_signed_distance(p3, [(2, 1, 1, 1)])
-        rep3 = LS.SignedDistanceDensityMap(p3; bandwidth=0.5)
+        rep3 = LS.SignedDistanceDensityMap(p3; interface_width=0.5)
         @test_throws "only supports 2D" LS.initial_signed_distance(rep3, [(2, 1, 1, 1)])
         @test design_dimension(DensityRepresentation(p3)) == 16
     end
 
     @testset "3D LevelSetAreaFractionsFun and SignedDistanceDensityMap" begin
         p3 = api_cantilever3d_problem()
-        af = LS.LevelSetAreaFractionsFun(p3; bandwidth=0.5)
+        af = LS.LevelSetAreaFractionsFun(p3; interface_width=0.5)
         @test af.n_nodes == 5 * 3 * 3
         @test af.n_cells == 16
         φ = [sin(0.37i) for i in 1:af.n_nodes]
@@ -164,7 +164,7 @@ end
         @test_throws DimensionMismatch af(φ[1:(end - 1)])
         @test_throws DimensionMismatch ChainRulesCore.rrule(af, φ[1:(end - 1)])
 
-        rep3 = LS.SignedDistanceDensityMap(p3; bandwidth=0.5)
+        rep3 = LS.SignedDistanceDensityMap(p3; interface_width=0.5)
         @test design_dimension(rep3) == af.n_nodes
         @test length(rep3(φ).x) == af.n_cells
         g3 = Zygote.gradient(x -> sum(rep3(x).x), φ)[1]

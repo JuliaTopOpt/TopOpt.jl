@@ -440,3 +440,108 @@ class SimplexStiffness(Scene):
         b1 = T("0", 13, MUTED).next_to(bar, UP, buff=0.06)
         b0 = T("1", 13, MUTED).next_to(bar, DOWN, buff=0.06)
         self.add(head, g, bar, b1, b0)
+
+
+class SimplexFilterProjection(Scene):
+    """Three elements' fraction vectors on the simplex: filtering keeps them on it,
+    componentwise projection does not."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Filtering stays on the simplex; projection leaves it",
+                        "3 neighbouring elements, 3 phases; filter weights ½ (self), ¼, ¼; tanh projection η = 0.5, β = 8 (computed)"))
+        m = np.array([[0.6, 0.3, 0.1], [0.4, 0.35, 0.25], [0.1, 0.2, 0.7]])
+        W = np.array([[0.5, 0.25, 0.25], [0.25, 0.5, 0.25], [0.25, 0.25, 0.5]])
+        mf = W @ m
+        beta, eta = 8.0, 0.5
+        proj = lambda x: (np.tanh(beta * eta) + np.tanh(beta * (x - eta))) / (np.tanh(beta * eta) + np.tanh(beta * (1 - eta)))
+        mp = proj(m)
+        self.add(rounded_panel([-3.3, -0.45, 0], 6.4, 5.7), rounded_panel([3.3, -0.45, 0], 6.4, 5.7))
+        self.add(T("the simplex m₁ + m₂ + m₃ = 1", 16, INK, BOLD).move_to([-3.3, 1.95, 0]))
+        V = [np.array([-5.6, -2.6, 0]), np.array([-1.0, -2.6, 0]), np.array([-3.3, 1.4, 0])]
+        P = lambda q: q[0] * V[0] + q[1] * V[1] + q[2] * V[2]
+        self.add(Polygon(*V, color=INK, stroke_width=2.5, fill_color="#EFF6FF", fill_opacity=1))
+        for k, lab in enumerate(["phase 1", "phase 2", "phase 3"]):
+            self.add(M(lab, 13, MUTED).next_to(V[k], [DOWN, DOWN, UP][k], buff=0.1))
+        cols = [BLUE, ORANGE, PURPLE]
+        for i in range(3):
+            self.add(Dot(P(m[i]), radius=0.08, color=cols[i]))
+            self.add(Dot(P(mf[i]), radius=0.08, color=cols[i]).set_fill(opacity=0).set_stroke(cols[i], 3))
+            self.add(Arrow(P(m[i]), P(mf[i]), buff=0.1, color=cols[i], stroke_width=2.5, tip_length=0.12))
+        self.add(M("filled: original, open: filtered. Filtering takes convex\ncombinations, so the points stay in the triangle.", 11, MUTED).move_to([-3.3, -3.0, 0]))
+        # right: table of sums
+        self.add(T("fraction vectors and their sums", 16, INK, BOLD).move_to([3.3, 1.95, 0]))
+        rows = [M("element", 13, INK, BOLD), M("original", 13, INK, BOLD), M("filtered", 13, INK, BOLD), M("projected", 13, INK, BOLD)]
+        fmt = lambda v: "(" + ", ".join(f"{x:.2f}" for x in v) + ")"
+        grid = [rows]
+        for i in range(3):
+            grid.append([M(str(i + 1), 13, cols[i], BOLD), M(fmt(m[i]), 12, INK), M(fmt(mf[i]), 12, INK), M(fmt(mp[i]), 12, ROSE)])
+            grid.append([M("sum", 11, MUTED), M(f"{m[i].sum():.2f}", 12, INK), M(f"{mf[i].sum():.2f}", 12, GREEN, BOLD),
+                         M(f"{mp[i].sum():.2f}", 12, ROSE, BOLD)])
+        tbl = VGroup(*[VGroup(*r) for r in grid])
+        xs = [0.75, 2.0, 3.55, 5.15]
+        for r, row in enumerate(tbl):
+            for c, cell in enumerate(row):
+                cell.move_to([xs[c], 1.25 - 0.5 * r, 0])
+        self.add(tbl)
+        self.add(M("No projected vector sums to one: the sums are 0.87, 0.27\nand 0.97, so element 2 loses three quarters of its material.", 12, MUTED).move_to([3.3, -2.75, 0]))
+
+
+# ---------------------------------------------------------------------------
+# A real three-phase run in TopOpt.jl (multimaterial_run.jl)
+# ---------------------------------------------------------------------------
+
+PHASE_RGB = np.array([[255, 255, 255], [245, 158, 11], [30, 41, 59]], float)   # void, soft, stiff
+
+
+def _mm_load(name):
+    path = Path(__file__).resolve().parent / "julia_out" / f"mm_{name}.txt"
+    with open(path) as fh:
+        head = fh.readline()
+    a = np.loadtxt(path)
+    comp = float(head.split("compliance=")[1].split()[0])
+    nx, ny = int(round(a[:, 0].max() + 0.5)), int(round(a[:, 1].max() + 0.5))
+    img = np.zeros((ny, nx, 3))
+    ix, iy = np.floor(a[:, 0]).astype(int), np.floor(a[:, 1]).astype(int)
+    img[ny - 1 - iy, ix] = a[:, 2:] @ PHASE_RGB
+    return a[:, 2:], img, comp
+
+
+class MultiMaterialRun(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("A real three-phase cantilever: void, soft, stiff",
+                        "TopOpt.jl, 80 × 20, E = (10⁻⁵, 1, 4), p = 3, r<sub>min</sub> = 2, mass ≤ 0.4, MMA from y = 0 (computed)"))
+        cases = [("tutorial", "soft density 0.5 (tutorial): soft E/ϱ = 2 &lt; stiff 4", 117),
+                 ("lightsoft", "soft density 0.2: soft E/ϱ = 5 &gt; stiff 4", 39)]
+        cols = [GRID, ORANGE, INK]
+        for r, (name, lab, its) in enumerate(cases):
+            cy = 0.85 - 2.85 * r
+            m, img, comp = _mm_load(name)
+            self.add(rounded_panel([0, cy - 0.1, 0], 13.4, 2.65))
+            self.add(M(lab, 14, INK, BOLD).move_to([-2.9, cy + 0.95, 0]))
+            rgba = np.concatenate([img, np.full(img.shape[:2] + (1,), 255.0)], axis=-1).astype(np.uint8)
+            im = ImageMobject(np.kron(rgba, np.ones((6, 6, 1), dtype=np.uint8)))
+            im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+            im.width = 7.2
+            im.move_to([-2.9, cy - 0.15, 0])
+            self.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im)
+            mean = m.mean(axis=0)
+            self.add(M(f"compliance {comp:.1f}, {its} MMA iterations;  mean fractions void {mean[0]:.2f}, soft {mean[1]:.2f}, stiff {mean[2]:.2f}",
+                       12, MUTED).move_to([-2.9, cy - 1.15, 0]))
+            # histograms of each phase fraction
+            c2p, ax = make_plot_axes(origin=(2.6, cy - 0.95), width=3.6, height=1.65, xlim=(0, 1), ylim=(0, 1),
+                                     xticks=[0, 0.5, 1], yticks=[], x_label="phase fraction in an element",
+                                     tick_font=11, label_font=12, x_label_buff=0.42)
+            self.add(ax)
+            bins = np.linspace(0, 1, 21)
+            H = [np.histogram(m[:, k], bins)[0] for k in range(3)]
+            top = max(h.max() for h in H)
+            for k in range(3):
+                pts = []
+                for i, h in enumerate(H[k]):
+                    y = np.log1p(h) / np.log1p(top)
+                    pts += [c2p(bins[i], y), c2p(bins[i + 1], y)]
+                self.add(VMobject(color=cols[k] if k else "#94A3B8", stroke_width=2.5).set_points_as_corners([c2p(0, 0)] + pts + [c2p(1, 0)]))
+            self.add(M(f'count (log):  <span foreground="#94A3B8">void</span>,  <span foreground="{ORANGE}">soft</span>,  <span foreground="{INK}">stiff</span>',
+                       12, MUTED, BOLD).move_to([4.4, cy + 0.95, 0]))

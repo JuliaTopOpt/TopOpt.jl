@@ -5,9 +5,9 @@
 #
 #     α_e(φ) = Σ_q w_q H(φ_q(φ)),  H(t) = (1 + tanh(t / b)) / 2.
 #
-# `bandwidth` b controls the diffuse interface width in physical coordinates.
+# `interface_width` b controls the diffuse interface width in physical coordinates.
 # The sharp-interface limit b -> 0 recovers an indicator of {φ > 0}; a finite
-# bandwidth makes the map smooth and differentiable everywhere, including at
+# interface width makes the map smooth and differentiable everywhere, including at
 # contour/topology events, so standard gradient-based optimizers can use it.
 
 function _level_set_cell_nodes(problem::StiffnessTopOptProblem)
@@ -96,18 +96,18 @@ function _level_set_quadrature(::Val{3})
 end
 
 """
-    LevelSetAreaFractionsFun(problem::StiffnessTopOptProblem; bandwidth=nothing)
+    LevelSetAreaFractionsFun(problem::StiffnessTopOptProblem; interface_width=nothing)
 
 Differentiable mapping from nodal signed-distance values `φ` (in level-set node
 order, x-fastest) to `PseudoDensities` of element area fractions in Ferrite
 cell order. Positive `φ` is solid. The area fraction of each element is a
 Gauss-quadrature average of
-`H(φ_q) = (1 + tanh(φ_q / bandwidth)) / 2` of the bilinear/trilinear nodal
-field. `bandwidth` defaults to half the smallest cell size.
+`H(φ_q) = (1 + tanh(φ_q / interface_width)) / 2` of the bilinear/trilinear nodal
+field. `interface_width` defaults to half the smallest cell size.
 """
 struct LevelSetAreaFractionsFun{T,TProb,TM,TW,TN}
     problem::TProb
-    bandwidth::T
+    interface_width::T
     cell_nodes::TM
     quad_N::TN
     quad_w::TW
@@ -116,21 +116,21 @@ struct LevelSetAreaFractionsFun{T,TProb,TM,TW,TN}
     n_cells::Int
 end
 
-function LevelSetAreaFractionsFun(problem::StiffnessTopOptProblem; bandwidth=nothing)
+function LevelSetAreaFractionsFun(problem::StiffnessTopOptProblem; interface_width=nothing)
     dim = TopOptProblems.getdim(problem)
     dim in (2, 3) || throw(
         ArgumentError("LevelSetAreaFractionsFun: only 2D and 3D grids are supported.")
     )
     T = TopOptProblems.floattype(problem)
     rect_grid = _require_rect_grid(problem)
-    b = if bandwidth === nothing
+    b = if interface_width === nothing
         T(0.5) * minimum(rect_grid.sizes)
     else
-        T(bandwidth)
+        T(interface_width)
     end
     b > zero(T) || throw(
         ArgumentError(
-            "LevelSetAreaFractionsFun: bandwidth must be positive, got $bandwidth."
+            "LevelSetAreaFractionsFun: interface_width must be positive, got $interface_width.",
         ),
     )
     quad_N, quad_w = _level_set_quadrature(Val(dim))
@@ -152,7 +152,7 @@ function _level_set_area_fractions(f::LevelSetAreaFractionsFun{T}, φ) where {T}
     α_ls = Vector{T}(undef, f.n_cells)
     nlocal = size(f.cell_nodes, 1)
     nquad = size(f.quad_N, 1)
-    invb = inv(f.bandwidth)
+    invb = inv(f.interface_width)
     half = convert(T, 0.5)
     for e in axes(f.cell_nodes, 2)
         α = zero(T)
@@ -198,7 +198,7 @@ function ChainRulesCore.rrule(f::LevelSetAreaFractionsFun{T}, φ::AbstractVector
         grad = zeros(Tout, f.n_nodes)
         nlocal = size(f.cell_nodes, 1)
         nquad = size(f.quad_N, 1)
-        invb = inv(f.bandwidth)
+        invb = inv(f.interface_width)
         half = convert(Tout, 0.5)
         for e in 1:(f.n_cells)
             g = g_ls[e]

@@ -95,6 +95,34 @@ end
     println("✓ getfacesets(::TieBeam) returns Dict with $(length(facesets)) entries")
 end
 
+# The column top of the tie-beam carries a roller (u_y = 0, u_x free), as in the
+# docstring diagram; it was dropped by an earlier refactor.
+@testset "TieBeam top roller" begin
+    using Ferrite: Ferrite, getfacetset, celldofs
+    for celltype in (:Linear, :Quadratic)
+        problem = TieBeam(Float64; celltype=celltype, refine=1, force=1.0)
+        ch = problem.ch
+        grid = ch.dh.grid
+        top = getfacetset(grid, "toproller")
+        @test !isempty(top)
+        ytop = maximum(n.x[2] for n in grid.nodes)
+        prescribed = Set(ch.prescribed_dofs)
+        nx = 0
+        ny = 0
+        for fi in top
+            cell = grid.cells[fi[1]]
+            dofs = celldofs(ch.dh, fi[1])
+            for (k, nid) in enumerate(Ferrite.get_node_ids(cell))
+                abs(grid.nodes[nid].x[2] - ytop) < 1e-12 || continue
+                nx += dofs[2k - 1] in prescribed
+                ny += dofs[2k] in prescribed
+            end
+        end
+        @test ny > 0
+        @test nx == 0
+    end
+end
+
 # Test for HeatTransferTopOptProblem accessor functions
 @testset "HeatTransferTopOptProblem accessor functions" begin
     # Create a HeatConductionProblem using the correct constructor
