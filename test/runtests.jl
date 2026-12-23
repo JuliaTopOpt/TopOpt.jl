@@ -43,6 +43,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("topopt_problems/test_pressure.jl")
         include("topopt_problems/test_visualize.jl")
         include("topopt_problems/test_audit_fixes.jl")
+        include("topopt_problems/test_convection.jl")
     end
     @safetestset "Functions" begin
         include("Functions/test_common_fns.jl")

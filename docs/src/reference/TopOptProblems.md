@@ -133,8 +133,11 @@ InpStiffness
 
 `HeatTransferTopOptProblem` is an abstract type for heat-conduction topology
 optimization. Its concrete subtype is `HeatConductionProblem` (rectilinear
-grid). `HeatTree` and `SideHeatFluxRectangle` are convenience constructors
-that return a `HeatConductionProblem` with standard boundary conditions.
+grid), which supports temperature (Dirichlet), heat-flux (Neumann), concentrated
+heat-source, and fixed convective (Robin) boundary conditions through the
+`convection` keyword mapping faceset names to `(h, T∞)` pairs. `HeatTree` and
+`SideHeatFluxRectangle` are convenience constructors that return a
+`HeatConductionProblem` with standard boundary conditions.
 
 ```@docs
 HeatTransferTopOptProblem
@@ -201,6 +204,7 @@ The following accessors apply to heat-transfer problems only:
 ```@docs
 getk
 getheatfluxdict
+getconvectiondict
 ```
 
 ## Material accessors
@@ -242,6 +246,7 @@ This means that all the problems above are described in the language and types o
 ```@docs
 assemble
 assemble_f!
+assemble_convection_matrix
 ```
 
 ### `ElementFEAInfo`

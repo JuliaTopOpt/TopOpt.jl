@@ -219,7 +219,7 @@ end-to-end demonstration.
 
 ## Thermal compliance
   - **Function name**: `ThermalComplianceFun`
-  - **Description**: Thermal compliance function for heat-conduction problems. Applies the penalty and interpolation, solves the heat-transfer FEA system, and calculates the thermal compliance `J = Qᵀ T`. Used as the objective in heat-sink and heat-tree topology optimization.
+  - **Description**: Thermal compliance function for heat-conduction problems. Applies the penalty and interpolation, solves the heat-transfer FEA system, and calculates the thermal compliance `J = Qᵀ T`. `Q` includes non-penalized heat fluxes, concentrated heat sources, and fixed convective ambient boundary loads, and the system matrix includes the fixed convective boundary conductance. Used as the objective in heat-sink, heat-tree, and convection topology optimization.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Thermal compliance value `J::Real`
   - **Constructor example**: `comp = ThermalComplianceFun(solver)`

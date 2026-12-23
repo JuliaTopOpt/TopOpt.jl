@@ -32,6 +32,34 @@ function matrix_free_apply2f!(
         px=px,
     )
 
+    # Convective (Robin) boundaries also couple free rows to prescribed
+    # temperatures; subtract those columns and restore the prescribed rows.
+    if !applyzero && any(x -> !iszero(x), values)
+        R = elementinfo.convectionmatrix
+        if nnz(R) > 0
+            size(R) == (length(f), length(f)) || throw(
+                DimensionMismatch(
+                    "matrix_free_apply2f!: convection matrix has size $(size(R)); expected ($(length(f)), $(length(f))).",
+                ),
+            )
+            rows = rowvals(R)
+            vals = nonzeros(R)
+            for ind in eachindex(values)
+                v = convert(T, values[ind])
+                iszero(v) && continue
+                d = prescribed_dofs[ind]
+                1 <= d <= length(f) || throw(BoundsError(f, d))
+                for ptr in nzrange(R, d)
+                    f[rows[ptr]] -= v * vals[ptr]
+                end
+            end
+            for ind in eachindex(values)
+                d = prescribed_dofs[ind]
+                f[d] = M * values[ind]
+            end
+        end
+    end
+
     return nothing
 end
 

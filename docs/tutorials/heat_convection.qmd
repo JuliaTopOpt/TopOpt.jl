@@ -1,0 +1,236 @@
+---
+title: "Heat Conduction with Convection (Robin) Boundary Conditions"
+toc: true
+---
+
+> **Theory:** Chapter 23, [Heat Conduction](../book/09-heat.html), derives the weak form and design sensitivity with convective boundary conditions.
+
+## Description
+
+Many thermal designs lose heat to a surrounding fluid by convection rather than
+through a fixed-temperature sink. Newton's law of cooling gives the convective
+(Robin) boundary condition
+
+$$
+-k\nabla T\cdot n = h(T - T_\infty) \qquad\text{on }\Gamma_c,
+$$
+
+where $h$ is the heat-transfer coefficient and $T_\infty$ is the ambient
+temperature. In the weak form this adds a boundary conductance matrix
+$\int_{\Gamma_c} h N^{\mathsf T} N\,ds$ to the left side and an ambient load
+$\int_{\Gamma_c} h T_\infty N\,ds$ to the right side.
+
+This tutorial shows how to pass `convection` to `HeatConductionProblem`,
+verifies the Robin equilibrium and Zygote gradient, and optimizes a
+convectively cooled heat sink. The convection coefficient and ambient
+temperature are fixed here, so the boundary terms are design-independent and
+the thermal compliance adjoint is unchanged. Design-dependent convection would
+require an additional boundary sensitivity term.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt, LinearAlgebra, FiniteDifferences, Zygote
+using WGLMakie
+WGLMakie.activate!(; resize_to=:parent)
+using Bonito
+if haskey(ENV, "QUARTO_PROJECT_DIR")
+    Bonito.Page(exportable=true, offline=true)
+else
+    Bonito.browser_display()
+end
+display_app(app) = display(app)
+```
+
+`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed for `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
+
+## Define the Problem
+
+Heat flux enters through the bottom edge, the left and right edges are held at
+$T = 20$, and the top edge loses heat by convection with $h = 10$ and
+$T_\infty = 20$:
+
+```{julia}
+#| output: true
+nels = (40, 20)
+sizes = (1.0, 1.0)
+k = 1.0
+V = 0.4
+heatflux = Dict("bottom" => 50.0)
+convection = Dict("top" => (10.0, 20.0))
+
+problem = HeatConductionProblem(
+    nels,
+    sizes,
+    k;
+    Tleft=20.0,
+    Tright=20.0,
+    heatflux=heatflux,
+    convection=convection,
+)
+
+println("Elements: ", getncells(problem))
+println("Convection BCs: ", getconvectiondict(problem))
+```
+
+The boundary conditions:
+
+- **Bottom edge**: Distributed heat flux (50 W/m² into the domain)
+- **Left and right edges**: Fixed temperature $T = 20$
+- **Top edge**: Convection to ambient air at $T_\infty = 20$ with $h = 10$
+
+## Verify the Robin Terms
+
+A uniform temperature field at the ambient temperature must satisfy the
+discrete equilibrium exactly when the right-hand side includes the ambient load
+$h T_\infty$ and the convection matrix is assembled before the Dirichlet
+constraints are applied:
+
+```{julia}
+#| output: true
+Tair = 60.0
+width = 0.1
+equilibrium = HeatConductionProblem(
+    (2, 2),
+    (width / 2, width / 2),
+    1.0;
+    Tleft=Tair,
+    Tright=Tair,
+    convection=Dict("top" => (10.0, Tair)),
+)
+eq_solver = FEASolver(DirectSolver, equilibrium)
+eq_solver()
+println(
+    "Robin equilibrium maximum deviation from T∞: ",
+    maximum(abs.(eq_solver.u .- Tair)),
+)
+```
+
+The ambient boundary load is `sum(eq_solver.elementinfo.fixedload)`, which
+equals $h \cdot \text{width} \cdot T_\infty$. The thermal compliance gradient is
+assembled with the existing adjoint rule; it remains valid because the Robin
+matrix and load do not depend on the design density. A small inhomogeneous
+Dirichlet problem verifies the gradient against finite differences:
+
+```{julia}
+#| output: true
+small_problem = HeatConductionProblem(
+    (3, 2),
+    (1.0, 1.0),
+    1.0;
+    Tleft=100.0,
+    Tright=0.0,
+    heatflux=Dict("bottom" => 2.0),
+    convection=Dict("top" => (5.0, 20.0)),
+)
+small_solver = FEASolver(
+    DirectSolver, small_problem; xmin=0.01, penalty=PowerPenaltyFun(3.0)
+)
+small_comp = ThermalComplianceFun(small_solver)
+small_f = x -> small_comp(PseudoDensities(x))
+x_small = fill(0.6, length(small_solver.vars))
+gz = Zygote.gradient(small_f, x_small)[1]
+fd = FiniteDifferences.grad(
+    FiniteDifferences.central_fdm(5, 1), small_f, x_small
+)[1]
+println("Relative gradient error: ", norm(gz .- fd) / norm(fd))
+```
+
+## FEA Solver and Objective
+
+```{julia}
+#| output: false
+solver = FEASolver(
+    DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(1.0)
+)
+comp = ThermalComplianceFun(solver)
+vol = VolumeFun(solver; fraction=true)
+filter = DensityFilterFun(solver; rmin=2.0)
+
+f = x -> comp(filter(PseudoDensities(x)))
+g = x -> [vol(filter(PseudoDensities(x))) - V]
+```
+
+Thermal compliance $J = Q^{\mathsf T}T$ includes the non-penalized heat flux
+and convective ambient load in $Q$, while the convection conductance is part of
+the global system matrix. Minimizing $J$ places high-conductivity material
+where it conducts heat from the bottom flux toward the fixed-temperature sides
+and the convectively cooled top edge.
+
+As in the heat-tree tutorial, we use the standard SIMP continuation from a
+linear penalty to $p=3$ so the final design is close to binary and the
+optimizer converges without starting from a highly penalized landscape.
+
+## Run Optimization
+
+```{julia}
+#| output: true
+x0 = fill(V, length(solver.vars))
+
+println("Starting topology optimization...")
+println("VolumeFun constraint: $V")
+println("Number of design variables: $(length(x0))")
+println("Initial objective value (thermal compliance): $(f(x0))")
+
+model = Model(f)
+addvar!(model, zeros(length(x0)), ones(length(x0)))
+add_ineq_constraint!(model, g)
+alg = MMA87()
+ps = [1.0, 2.0, 3.0]
+x = x0
+for p in ps
+    global x, result
+    setpenalty!(solver, p)
+    options = MMAOptions(; tol=Tolerance(; kkt=5e-3), maxiter=60)
+    result = optimize(model, alg, x; options=options)
+    x = result.minimizer
+    println(
+        "Penalty p=$p: objective=$(f(x)), iterations=$(result.iter), " *
+        "iteration budget exhausted=$(result.maxiter_reached)",
+    )
+end
+```
+
+## Inspect Results
+
+```{julia}
+#| output: true
+x_opt = result.minimizer
+x_phys = filter(PseudoDensities(x_opt)).x
+
+solver.vars .= x_phys
+solver()
+T_max = maximum(solver.u)
+T_min = minimum(solver.u)
+println("Temperature range: [$T_min, $T_max]")
+
+println("\nDesign statistics:")
+println("  Raw design grayness: $(sum(4 .* x_opt .* (1 .- x_opt)) / length(x_opt))")
+println("  Filtered maximum density: $(maximum(x_phys))")
+println("  Filtered minimum density: $(minimum(x_phys))")
+println("  Filtered mean density: $(sum(x_phys) / length(x_phys))")
+```
+
+The objective and volume constraint analyze the filtered physical density
+`x_phys`, so the solve and statistics above evaluate that same field rather
+than the raw design variables. The raw design is nearly binary after the
+continuation, while the filtered density transitions smoothly across a thin
+layer of width controlled by `rmin`.
+
+## Visualization
+
+```{julia}
+#| label: fig-heat-convection
+#| fig-cap: "Convectively cooled heat sink: conduction paths from the bottom heat flux toward the fixed-temperature sides and the convective top edge"
+fig = visualize(problem; static=true, topology=x_phys)
+display_app(fig)
+
+```
+
+The optimal design forms conduction paths from the bottom heat flux toward the
+cold side boundaries and the convective top boundary. If the wetted boundary
+itself changed with the topology, the boundary operator and ambient load would
+depend on the design and an additional adjoint boundary term would be required;
+see the convection section of [Heat Conduction](../book/09-heat.html) for that
+distinction.

@@ -57,8 +57,9 @@ algorithms drive the optimization. Every feature links to its reference page.
 - **Structural truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`,
   with stress and buckling constraints
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
-- **Heat conduction on continuum meshes** (2D/3D): `HeatConductionProblem`,
-  `HeatTree`, and `SideHeatFluxRectangle`
+- **Heat conduction on continuum meshes** (2D/3D): `HeatConductionProblem`
+  with Dirichlet, Neumann heat-flux, and fixed convective (Robin) boundary
+  conditions, plus `HeatTree` and `SideHeatFluxRectangle`
   ([`TopOptProblems`](reference/TopOptProblems.md))
 - Linear 2D/3D and quadratic 2D quadrilateral elements for generated grids;
   imported `.inp` meshes support linear and quadratic triangles,

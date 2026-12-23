@@ -104,6 +104,12 @@ Thermal compliance minimization with the classic branching tree benchmark and th
 
 Asymmetric temperature BCs (T=100 left, T=0 right), distributed flux from top, and Zygote gradient verification.
 :::
+
+::: {.tutorial-card}
+[**Heat Conduction with Convection (Robin) BCs**](heat_convection.html)
+
+Convective cooling `h(T - T∞)` on a boundary, Robin equilibrium and gradient verification, and a convectively cooled heat-sink optimization.
+:::
 :::
 
 ## Stress and buckling
