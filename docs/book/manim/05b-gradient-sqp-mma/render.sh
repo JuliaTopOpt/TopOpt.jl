@@ -26,5 +26,7 @@ render_static gd_vs_newton GradientVsNewton
 render_static sqp_geometry SQPGeometry
 render_static mma_approximation MMAApproximation
 render_static mma_asymptotes MMAAsymptotes
+render_static trust_region_steps TrustRegionSteps
+render_static trust_region_run TrustRegionRun
 
 echo "Wrote figures to $OUT"

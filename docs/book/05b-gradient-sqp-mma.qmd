@@ -118,6 +118,115 @@ L-BFGS is used to avoid a dense Hessian; for the compliance FEA system the
 same quadratic model underlies the conjugate-gradient method derived in
 [Finite-Element Analysis: Linear Solvers and Solver Interface](fea-solvers.qmd).
 
+## Trust-region methods and Newton–CG
+
+A line search fixes a direction first and then chooses how far to go. A
+**trust-region method** reverses the order: it first decides how far the local
+model can be trusted and then finds the best step inside that distance. This
+is the other standard way to globalize Newton's method, and its
+conjugate-gradient version is the natural choice when the Hessian is only
+available through Hessian-vector products, as in large topology-optimization
+problems.
+
+**The subproblem.** At the iterate $x_k$ with gradient $g$ and Hessian (or
+Hessian approximation) $B$, the step solves
+$$
+\min_{d}\; m(d)=f(x_k)+g^{\mathsf T}d+\tfrac12 d^{\mathsf T}Bd
+\quad\text{subject to}\quad \|d\|\le\Delta_k ,
+$$
+where $\Delta_k>0$ is the **trust radius**. Because the feasible set is a
+ball, this problem has a minimizer even when $B$ is indefinite or singular,
+which is exactly where a pure Newton step $-B^{-1}g$ fails. Its KKT conditions
+characterize the exact solution: $d^\ast$ is optimal if and only if there is a
+$\lambda\ge0$ with
+$$
+(B+\lambda I)\,d^\ast=-g,\qquad
+\lambda\,(\Delta_k-\|d^\ast\|)=0,\qquad
+B+\lambda I\succeq0 .
+$$
+So the step is a Newton step on a shifted Hessian. If the Newton step is
+inside the ball and $B$ is positive definite, $\lambda=0$ and the step is the
+Newton step. Otherwise $\lambda>0$ shifts every eigenvalue up until the step
+just reaches the boundary. As $\Delta_k$ shrinks, $\lambda$ grows and $d^\ast$
+turns from the Newton direction toward the steepest-descent direction $-g$.
+
+**Accepting the step and adapting the radius.** The method compares the
+actual reduction with the reduction the model predicted,
+$$
+\rho_k=\frac{f(x_k)-f(x_k+d)}{m(0)-m(d)} .
+$$
+A value near 1 means the model was accurate; a small or negative value means
+it was not. A typical rule is: accept the step if $\rho_k>\eta$ (for example
+$\eta=0.1$); shrink the radius, $\Delta_{k+1}=\tfrac14\Delta_k$, if
+$\rho_k<\tfrac14$; enlarge it, $\Delta_{k+1}=2\Delta_k$, if $\rho_k>\tfrac34$
+and the step reached the boundary; otherwise keep it. A rejected step costs
+one function evaluation and no line search: the next subproblem is simply
+solved in a smaller ball.
+
+**Cheap approximate steps.** Solving the subproblem exactly needs
+factorizations of $B+\lambda I$, which is too expensive for large $n$.
+Global convergence only requires a step that reduces the model at least as
+much as the **Cauchy point**, the minimizer of $m$ along $-g$ inside the
+ball:
+$$
+d_{\mathrm C}=-\tau\frac{\Delta_k}{\|g\|}\,g,\qquad
+\tau=\begin{cases}1, & g^{\mathsf T}Bg\le0,\\
+\min\!\left(1,\ \dfrac{\|g\|^3}{\Delta_k\,g^{\mathsf T}Bg}\right), & \text{otherwise.}\end{cases}
+$$
+The Cauchy point is a steepest-descent step with the right length; on its own
+it inherits the slow convergence of gradient descent. The **dogleg** method
+(for positive-definite $B$) follows the path from $0$ to $d_{\mathrm C}$ and
+then toward the Newton step, stopping where the path leaves the ball.
+
+**Steihaug–Toint truncated CG.** The method that scales to large problems
+applies conjugate gradients to the Newton system $Bd=-g$, starting from
+$d_0=0$, and stops early in three situations
+[@Steihaug1983; @Toint1981; @ConnGouldToint2000]:
+
+1. the residual $\|Bd_j+g\|$ is small enough, giving an inexact Newton step
+   inside the ball;
+2. the next CG iterate would leave the ball, in which case the method moves
+   along the current CG direction to the boundary and stops;
+3. a direction of nonpositive curvature appears, $p_j^{\mathsf T}Bp_j\le0$,
+   in which case the model decreases without bound along $p_j$, so the method
+   follows $p_j$ to the boundary and stops.
+
+Three facts make this work. The first CG step from $d_0=0$ is along $-g$ with
+the Cauchy step length, so the method always achieves at least the Cauchy
+decrease. The CG iterates grow monotonically in norm, so once one leaves the
+ball the later ones would too, and stopping at the boundary loses little.
+And only products $Bp$ are needed, never $B$ itself: in topology optimization
+a Hessian-vector product costs about two extra linear solves with the
+stiffness matrix (a second-order adjoint), or one forward-over-reverse
+automatic-differentiation pass, or a finite difference of two gradients. The
+result is Newton–CG: far from the solution it takes cautious, roughly
+steepest-descent steps; near a minimum with a well-scaled radius it takes full
+Newton steps and converges quadratically (superlinearly if CG is truncated
+with a tolerance that tends to zero).
+
+@fig-trust-region-steps compares the three steps on a single model, and
+@fig-trust-region-run shows a complete run.
+
+![The trust-region subproblem on two quadratic models with $\Delta=1$ (computed). Left: a convex model whose Newton point lies outside the ball; the Cauchy point (orange) reduces the model to $-1.32$, the Steihaug–Toint CG path (blue) reaches the boundary at $-1.99$, close to the exact solution (purple square, $-2.02$). Right: an indefinite model whose Newton point is a saddle, not a minimizer; CG detects negative curvature on its second direction and follows it to the boundary.](figures/05b-gradient-sqp-mma/trust_region_steps.png){#fig-trust-region-steps}
+
+![A Newton trust-region run with Steihaug–Toint CG steps on the Rosenbrock function $f=100(x_2-x_1^2)^2+(1-x_1)^2$ from $(-1.2,1)$ (computed). The iterates follow the curved valley; three steps with $\rho<0.1$ are rejected and the radius is cut, after which it grows again when the model proves accurate. The method reaches $(1,1)$ to machine precision in 24 iterations, the last few being full Newton steps.](figures/05b-gradient-sqp-mma/trust_region_run.png){#fig-trust-region-run}
+
+| | Line search | Trust region |
+|---|---|---|
+| Order of decisions | direction, then step length | step length (radius), then direction |
+| Indefinite Hessian | needs a modification ($B+\delta I$) to get a descent direction | handled naturally; negative curvature is exploited |
+| Rejected trial | backtrack along the same direction | re-solve the subproblem in a smaller ball |
+| Large-scale version | Newton–CG with a line search (stop CG on negative curvature) | Steihaug–Toint truncated CG |
+| Used in this book by | Ipopt, the native IPM, L-BFGS inner solvers | the augmented-Lagrangian inner solver's Newton mode (`linesearch=:trustregion`, see [Optimizers: Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd)) |
+
+: Line-search and trust-region globalization. {#tbl-ls-vs-tr}
+
+MMA itself is neither: its move limits and moving asymptotes play the role of
+a trust region, but the step is taken from a separable convex model rather
+than a quadratic one, and GCMMA's conservative inner loop, which raises the
+model's curvature until the predicted and actual values agree, is the MMA
+counterpart of the ratio test.
+
 ## Sequential quadratic programming
 
 Sequential quadratic programming (SQP) is the natural Newton-like method for
@@ -591,3 +700,5 @@ Its limitations are:
 5. **Conservativeness.** Show that for $\rho=0$ and $f(x)=x^2$ at $x^k=1$, $\sigma=1$ the model $\widetilde f(x)=-1+2/(2-x)$ satisfies $\widetilde f(x)\ge f(x)$ on $(0,2)$. *Hint:* multiply by $2-x>0$ and factor.
 6. **From MMA to OC.** Take the objective model $\sum_j q_j/x_j$ with $q_j=-(x_j^k)^2\,\partial c/\partial x_j>0$ and the linear constraint $\sum_j v_jx_j\le V$. Minimize the Lagrangian $\sum_j q_j/x_j+\lambda\sum_j v_jx_j$ over each $x_j$ and show that $x_j=x_j^k\sqrt{-\partial c/\partial x_j/(\lambda v_j)}$, the optimality-criteria update.
 7. **Iteration limits.** You run `MMA02` with `maxiter=50` and it stops after 20 outer iterations. Explain why, and which option you would change to allow 50 design updates.
+8. **Trust-region step by hand.** For $B=\operatorname{diag}(1,4)$ and $g=(-2,-4)$, compute the Newton step, the Cauchy point for $\Delta=1$, and the exact trust-region step by finding $\lambda$ from $\|(B+\lambda I)^{-1}g\|=1$. Which of the three reduces the model most, and why must the exact step reduce it at least as much as the Cauchy point?
+9. **Negative curvature.** For $B=\operatorname{diag}(2,-1)$ and $g=(-1,0)$, show that the Newton point $-B^{-1}g$ is a saddle point of the model, not a minimizer, and find the exact trust-region step for $\Delta=1$ (this is the "hard case" when $g$ has no component along the negative eigenvector: explain why).
