@@ -25,5 +25,13 @@ render_static() {
 render_static representation_hierarchy RepresentationHierarchy
 render_static diffuse_sharp_limit DiffuseSharpLimit
 render_static shape_vs_nodal_step ShapeVsNodalStep
+render_static nodal_image_set NodalImageSet
+render_static trust_region_velocity TrustRegionVelocity
+render_static tangential_vs_normal TangentialVsNormal
+render_static metric_directions MetricDirections
+render_static nodal_image_set NodalImageSet
+render_static trust_region_velocity TrustRegionVelocity
+render_static tangential_vs_normal TangentialVsNormal
+render_static metric_directions MetricDirections
 
 echo "Wrote figures to $OUT"

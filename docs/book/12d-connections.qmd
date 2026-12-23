@@ -13,6 +13,11 @@ algebraic equivalence (the same discrete iterates under exact arithmetic) of
 the faithful and shared-FEA boundary drivers. It uses the level-set and
 structural symbols introduced in
 [Level-Set Method: Foundations and Structural Model](12-levelset.qmd).
+[The Nodal Level-Set Map](12c-nodal-map.qmd) states the working formulas
+(the $\operatorname{sech}^2$ kernel, the coarea formula, the dead zone) with
+short justifications; this sub-chapter gives the limit statements and their
+proofs. A reader who only wants to use the level-set tools can skip it on a
+first pass.
 
 ## Connections, limits, and special cases
 
@@ -107,6 +112,21 @@ not a special case of the element-density map. They are two different
 parameterizations with the same reduced objective.
 
 ![Three parameterizations, one reduced model (schematic): sharp boundary evolution, the diffuse nodal map, and element density all produce $\alpha\in[0,1]^E$ for the same stiffness, objective, volume, and adjoint functions.](figures/12d-connections/representation_hierarchy.png){#fig-representation-hierarchy}
+
+"Image containment, not parameter containment" is easiest to see on the
+smallest example: two 1D elements whose three nodes carry
+$\phi_0,\phi_1,\phi_2$. @fig-nodal-image-set plots every pair
+$(\alpha_1,\alpha_2)$ the diffuse map can produce when the nodal values stay
+in $[-4b,4b]$. Almost the whole square is reached, but not the corners
+$(1,0)$ and $(0,1)$: a fully solid element next to a fully void one needs the
+shared value $\phi_1$ to be far above zero for the first element and far
+below zero for the second. The element-density representation reaches those
+corners trivially (the two numbers are independent), and so does the sharp
+map (put the interface exactly on the shared node). On a real mesh the same
+coupling is what makes the nodal map produce smooth boundaries rather than
+arbitrary cell patterns.
+
+![The image of the diffuse nodal map for two 1D elements sharing a node (computed with two Gauss points per element, $b=h$, and bounds $|\phi_a|\le4b$). The reachable set covers most of $[0,1]^2$ but excludes the neighbourhoods of the solid-next-to-void corners; element density and the sharp map reach the whole square.](figures/12d-connections/nodal_image_set.png){#fig-nodal-image-set}
 
 ### Convergence of the diffuse map to the sharp geometric map
 
@@ -243,7 +263,9 @@ $\nu=-\nabla\phi/|\nabla\phi|$. Substituting into the sharp variation gives $\de
 functional. Tangential motion changes only the parametrization of $\Gamma$,
 not the represented set; consistently, adding a tangential component $V_t\tau$
 to $V$ contributes $\nabla\phi\cdot V_t\tau=0$ to $\phi_t$, so the shape
-derivative depends only on $V_n$. Thus:
+derivative depends only on $V_n$ (@fig-tangential-vs-normal). Thus:
+
+![Tangential velocity (left) slides points along $\Gamma$ without changing the region, so its shape derivative is zero; normal velocity (right) moves the boundary and changes the area by $\Delta t\int_\Gamma V_n\,ds$. This is why every shape derivative in this chapter has the form $\int_\Gamma G\,V_n\,ds$.](figures/12d-connections/tangential_vs_normal.png){#fig-tangential-vs-normal}
 
 **Proposition (gradient limit).** Under the hypotheses above (smooth
 $\phi$ with regular zero set, meaning $\nabla\phi\ne0$ on $\Gamma$; smooth
@@ -312,6 +334,21 @@ and limits from the design-domain boundary, the pointwise solution is clipped
 $V_n=\operatorname{clip}\!\big(-\tau(G+\lambda),\,-v_{\max},\,v_{\max}\big)$,
 where $v_{\max}>0$ is the maximum allowed speed and
 $\operatorname{clip}(a,-v_{\max},v_{\max})=\min(v_{\max},\max(-v_{\max},a))$.
+
+@fig-trust-region-velocity shows why this is the whole story. The
+subproblem has no coupling between boundary points except through the single
+scalar $\lambda$, so each point minimizes its own one-dimensional parabola
+$(G+\lambda)V+V^2/(2\tau)$. The unconstrained minimizer is the vertex
+$-\tau(G+\lambda)$; with a box $|V|\le v_{\max}$ the minimizer of a
+convex parabola over an interval is the vertex projected onto the interval,
+which is exactly the clip. The total area change $\int_\Gamma V_n\,ds$ is then
+a continuous, nonincreasing function of $\lambda$ (strictly decreasing while
+any point is unclipped), so one scalar root-find, the Newton iteration in the
+driver, hits any reachable target $\Delta A$. Points with very negative $G$
+(where adding material helps most) move outward fastest; points with positive
+$G$ move inward.
+
+![Left: per-point quadratic models for three boundary sensitivities $G$ at $\lambda=0.2$, $\tau=1$; the clip projects each vertex onto the allowed band $|V|\le v_{\max}=1$. Right: the resulting total area change as a function of $\lambda$ for a sampled boundary; the multiplier is the root of $\int_\Gamma V_n\,ds=\Delta A$, and the flat ends correspond to every point clipped.](figures/12d-connections/trust_region_velocity.png){#fig-trust-region-velocity}
 This trust-region law is a specialization of the general linearized
 boundary-velocity subproblem, not equivalent to it: it handles one volume
 target through a single scalar multiplier and a pointwise quadratic penalty,
@@ -360,6 +397,32 @@ differ in how they measure the size of a design step: the boundary method
 works in shape space, where a step is a boundary velocity and its size is
 measured by an integral over $\Gamma$, while the nodal method works in the
 finite-dimensional space of nodal values.
+
+**Steepest descent depends on the inner product.** In $\mathbb{R}^n$ the
+"gradient" is usually taken to be the vector of partial derivatives, but
+that silently assumes the Euclidean inner product $\langle u,v\rangle=u^\mathsf{T}v$.
+If step size is measured instead by $\langle u,v\rangle_M=u^\mathsf{T}Mv$ with a
+symmetric positive definite $M$, then the direction that decreases $f$ fastest
+per unit step is $-M^{-1}\nabla f$, because the gradient is defined by
+$\langle g_M,v\rangle_M=\nabla f^\mathsf{T}v$ for all $v$. The vector $g_M=M^{-1}\nabla f$ is
+called the *Riesz representative* of the derivative in that inner product.
+The derivative (how fast $f$ changes along each direction) is the same; only
+the direction called "steepest" changes. Shape gradients are the
+infinite-dimensional version of this statement. @fig-metric-directions shows
+the same compliance derivative represented three ways in 1D:
+
+- in $L^2(\Gamma)$ (the boundary method), the descent direction is a normal
+  velocity $V_n=-\tau G$ that lives on the boundary only;
+- in the Euclidean metric on nodal values (the nodal map with MMA), it is
+  $g_\phi=A^\mathsf{T}g_\alpha$, smeared over the nodes within a few bandwidths;
+- in an $H^1$ (Sobolev) metric, common in shape optimization, it is the
+  solution of $(1-\ell^2\partial^2)V=-G\,\delta_\Gamma$, a smooth bump of length
+  scale $\ell$; velocity extension in the boundary method plays a similar
+  smoothing role.
+
+![One derivative, three steepest-descent directions for an interface at $x=10.3h$: a boundary velocity in $L^2(\Gamma)$, nodal gradients $A^\mathsf{T}g_\alpha$ in the Euclidean nodal metric for $b=h/2$ and $b=2h$, and an $H^1$-smoothed velocity for two length scales.](figures/12d-connections/metric_directions.png){#fig-metric-directions}
+
+With this vocabulary:
 
 - If one takes the diffuse map with $b\to0$, keeps the same objective and
   volume constraint, and uses a **shape-space** metric whose Riesz
@@ -501,6 +564,15 @@ produce:
 - the same time step, transported level-set values, reinitialization trigger,
   and hole-nucleation decisions.
 
+In words: the shared-FEA driver is the same algorithm with a different
+finite-element backend, so with identical inputs it produces identical
+iterates up to a renumbering of cells and degrees of freedom. The proof below
+walks through the driver internals and is mainly useful to maintainers.
+
+::: {.callout-note collapse="true"}
+
+## Proof (for maintainers)
+
 *Proof.* The statement is proved by induction on the iteration index $k$:
 first check $k=1$, then show that agreement at one iteration implies agreement
 at the next. At iteration $1$, both drivers call the same low-level OpenLSTO
@@ -533,6 +605,7 @@ indexing via `h_index`, hole insertion via `hole_map!`, secondary-field
 update, and area-clamping loop) use the same sensitivities and the same
 level-set geometry, so they trigger identically. This proves the induction step
 from iteration $k$ to $k+1$. $\square$
+:::
 
 In floating-point arithmetic the two drivers can differ at the level of
 rounding and iterative-solver tolerance because the DOF permutation changes
@@ -560,6 +633,21 @@ original ParaLeSTO implementation would additionally require its OpenVDB data
 structure, marching-cubes/volume-fraction map, and transport implementation.
 
 ### Summary of the relationships
+
+| | Boundary evolution (OpenLSTO, shared drivers) | Diffuse nodal map | Element density |
+|---|---|---|---|
+| Design variables | level-set field $\phi$ on the grid | nodal values $\phi_a$ in $[-4b,4b]$ | one $\alpha_e\in[0,1]$ per element |
+| Map to $\alpha$ | sharp $\Pi_0$ (marching squares/cubes) | smooth $\Pi_b$ (Gauss points, $H_b$) | identity |
+| Step metric | $L^2(\Gamma)$ boundary velocity | Euclidean on nodal values (MMA) | Euclidean on $\alpha$ (MMA, OC) |
+| Update | Hamilton–Jacobi transport + reinitialization | general NLP step | general NLP step |
+| Topology change | hole nucleation step | smooth nodal updates near interfaces | free |
+| Signed distance enforced | yes (reinitialization) | no | not applicable |
+| Gradient source | least squares or perturbation at boundary points | $A^\mathsf{T}g_\alpha$ (AD pullback) | $g_\alpha$ |
+| TopOpt.jl API | `TopOpt.OpenLSTO`, `TopOpt.LevelSet` drivers | `SignedDistanceDensityMap` | `DensityRepresentation` |
+
+: How the three level-set-related representations compare. {#tbl-ls-comparison}
+
+The same relationships in words:
 
 - **Same reduced model:** all implementations solve the same linear
   ersatz-material stiffness model $K=\sum_e\alpha_eK_e^0$ and the same
@@ -622,4 +710,15 @@ structure, marching-cubes/volume-fraction map, and transport implementation.
 - As $b\to0$, $H_b'\to\delta$, so the nodal chain rule becomes the boundary shape derivative $\int_\Gamma g_\alpha V_n\,ds$; the formulations share the same sharp-interface limit but differ in regularization, update algorithm, and topology-change mechanism.
 - The boundary method is a shape-space gradient flow regularized by velocity extension and reinitialization, while the nodal map is a box- and volume-constrained finite-dimensional relaxation that approaches the geometric problem as the diffuse interface narrows.
 - The faithful OpenLSTO translation and the shared-FEA boundary drivers implement the same discrete boundary-evolution algorithm up to mesh/assembly conventions; density-based optimization is a further relaxation of the same area-fraction model.
+- "Steepest descent" depends on how step size is measured: the boundary method, the nodal map, and Sobolev smoothing use the same derivative with different inner products.
+- The velocity law $V_n=\operatorname{clip}(-\tau(G+\lambda))$ is the exact solution of a per-point quadratic model with one scalar multiplier for the area target.
 :::
+
+## Exercises
+
+1. **Velocity law by KKT.** Derive $V_n=\operatorname{clip}(-\tau(G+\lambda),-v_{\max},v_{\max})$ from the trust-region subproblem with the box constraint $|V_n|\le v_{\max}$, writing the KKT conditions pointwise.
+2. **Tangential motion.** For the unit disk and the velocity field $V=(-y,x)$, show that the area is unchanged to first order, and that $\int_\Gamma V_n\,ds=0$.
+3. **Two metrics.** Take $f(x)=\tfrac12(x_1^2+10x_2^2)$ at $x=(1,1)$. Compute the steepest-descent direction for $M=I$ and for $M=\operatorname{diag}(1,10)$, and explain why the second points at the minimizer.
+4. **Image of the nodal map.** For the two-element example of @fig-nodal-image-set, show that $(\alpha_1,\alpha_2)=(1-\varepsilon,\varepsilon)$ cannot be reached for small $\varepsilon$ when $|\phi_a|\le4b$, and estimate the smallest reachable $\varepsilon$.
+5. **Odd kernel.** Show that $\int_{-\infty}^{\infty}(H_b(s)-H(s))\,ds=0$ and $\int_{-\infty}^{\infty}s\,(H_b(s)-H(s))\,ds=O(b^2)$, and connect this to the $O(b^2)$ area-fraction error.
+6. **Monotone root-find.** Show that $\lambda\mapsto\int_\Gamma\operatorname{clip}(-\tau(G+\lambda))\,ds$ is nonincreasing, and give the range of $\Delta A$ for which a root exists.
