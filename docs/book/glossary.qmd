@@ -127,6 +127,11 @@ entry where the term is defined.
   increasing the SIMP penalty $p$, the projection steepness $\beta$, or the
   level-set regularization, and/or decreasing a tolerance; helps avoid poor
   local minima and sharpens designs ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd)).
+- **Convection (Robin) boundary condition**: a boundary heat-transfer condition
+  $-k\nabla T\cdot n=h(T-T_\infty)$, with heat-transfer coefficient $h$ and
+  ambient temperature $T_\infty$; it contributes a boundary conductance matrix
+  and an ambient boundary load, which are design-independent when $h$ and
+  $T_\infty$ are fixed on a fixed boundary ([Heat](09-heat.qmd)).
 - **Convex approximation**: a simple convex, often separable (a sum of
   one-variable terms) model of the objective and constraints built at the
   current design and solved to produce the next iterate, as in MMA
