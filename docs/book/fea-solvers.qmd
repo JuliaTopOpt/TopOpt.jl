@@ -808,7 +808,8 @@ gradient is needed.
 
 The `PseudoDensities{I,P,F}` wrapper carries compile-time flags for
 interpolation, penalization, and filtering—type parameters that record whether
-these transformations have been applied so they are not applied twice.
+these transformations have been applied. They are labels for the reader and
+for dispatch, not guards: the library does not stop you from filtering twice.
 Functions such as
 `ComplianceFun`, `VolumeFun`, `ThermalComplianceFun`, and `StressPNormFun`
 operate on `PseudoDensities` and preserve the flag discipline. The wrapper is
