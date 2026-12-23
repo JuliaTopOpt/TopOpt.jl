@@ -37,6 +37,16 @@ MeanComplianceFun
 BlockComplianceFun
 ```
 
+## Eigenfrequency
+
+`EigenfrequencyFun` evaluates a selected vibration mode of the generalized
+eigenproblem formed from the stiffness and consistent mass matrices. Its
+formulation is inspired by openCFS's eigenfrequency optimization.
+
+```@docs
+EigenfrequencyFun
+```
+
 ## DisplacementFun and stress
 
 ```@docs

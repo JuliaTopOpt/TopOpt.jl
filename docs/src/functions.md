@@ -225,6 +225,15 @@ end-to-end demonstration.
   - **Constructor example**: `comp = ThermalComplianceFun(solver)`
   - **Usage example**: `J = comp(PseudoDensities(x))`
 
+## Eigenfrequency
+
+- **Function name**: `EigenfrequencyFun`
+- **Description**: Differentiable eigenfrequency objective for linear-elasticity problems, inspired by openCFS's eigenfrequency optimization. For a design `x`, it assembles the reduced stiffness and consistent mass matrices on the free DOFs, solves the generalized symmetric eigenproblem `Kff φ = λ Mff φ`, normalizes the selected mode shape so `φᵀ Mff φ = 1`, and returns the requested quantity: the eigenvalue `λ` (`quantity=:eigenvalue`), angular frequency `sqrt(λ)` (`:angular_frequency`, default), or cyclic frequency `sqrt(λ)/(2π)` (`:frequency`). The element mass matrices use the same interpolation and quadrature as stiffness and are built by `element_mass_matrices`; the mass material factor uses `mass_penalty` (default `LinearPenaltyFun`) and the base `mass_density`. The analytic gradient is propagated through a ChainRules `rrule`. Only homogeneous Dirichlet boundary conditions and a positive definite reduced mass matrix are supported; invalid modes, quantities, densities, or non-SPD mass matrices fail fast with `ArgumentError`.
+- **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+- **Output**: Selected modal quantity `::Real`
+- **Constructor example**: `eigf = EigenfrequencyFun(solver; mode=1, mass_penalty=PowerPenaltyFun(2.0), mass_density=1.0, quantity=:angular_frequency)`
+- **Usage example**: `ω = eigf(PseudoDensities(x))`
+
 ## Multi-load mean compliance
   - **Function name**: `MeanComplianceFun`
   - **Description**: Mean compliance over multiple load cases. Wraps `ComplianceFun` for each load case and returns the average. Useful when a structure must be optimized against several load scenarios. Supported `method` values are `:exact`, `:exact_svd`, `:trace`/`:approx`, and `:approx_svd`/`:svd_trace`. The `sample_method=:hadamard` sampler requires `nv` to equal the number of sample-matrix rows (the number of load cases for `:trace`, or the SVD rank for `:approx_svd`) and that row count to be a power of two; other shapes throw an `ArgumentError`.
