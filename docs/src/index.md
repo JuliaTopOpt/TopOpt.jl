@@ -78,7 +78,7 @@ algorithms drive the optimization. Every feature links to its reference page.
   and shared-FEA reference drivers with hole nucleation, stress minimization,
   and marching-cubes geometry
   ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md),
-  [theory book, Chapters 8–12](book/12-levelset.html))
+  [theory book, Chapters 8–12](https://topopt.dev/stable/book/12-levelset.html))
 - Gradient-based optimization through
   [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl): MMA, Ipopt,
   NLopt, augmented Lagrangian, nonlinear SDP (buckling), and Juniper
@@ -173,7 +173,9 @@ Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
 
 ## Where to go next
 
-For the theory behind the methods, read the [theory book](book/index.html), which links each concept to the tutorials. In particular, [Chapter 11](book/12d-connections.html) explains how the Hamilton–Jacobi level-set boundary method relates to the differentiable design representation.
+```@raw html
+<p>For the theory behind the methods, read the <a href="book/index.html">theory book</a>, which links each concept to the tutorials. In particular, <a href="book/12d-connections.html">Chapter 11</a> explains how the Hamilton–Jacobi level-set boundary method relates to the differentiable design representation.</p>
+```
 
 The [Tutorials](tutorials/index.md) walk through complete, commented examples
 — compliance and volume minimization, stress-constrained and
