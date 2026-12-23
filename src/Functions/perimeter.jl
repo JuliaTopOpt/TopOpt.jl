@@ -79,7 +79,7 @@ function _build_perimeter_graph(grid, mask_t, ::Type{T}) where {T}
         fv = get!(facetvalues_cache, typeof(cell)) do
             ip = Ferrite.geometric_interpolation(cell)
             refshape = Ferrite.getrefshape(ip)
-            FacetValues(Float64, FacetQuadratureRule{refshape}(2), ip, ip)
+            return FacetValues(Float64, FacetQuadratureRule{refshape}(2), ip, ip)
         end
         for (facet_idx, nodes) in enumerate(cell_facets)
             key = Tuple(sort!(collect(nodes)))
