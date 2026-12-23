@@ -178,6 +178,15 @@ below. The matrix $M$ is 6-by-6 and is solved by standard Gaussian elimination
 with pivoting (row swaps for numerical stability); a zero, NaN, or infinite
 pivot is a fatal error.
 
+The inverse-distance weight is singular when a Gauss point coincides with
+the boundary point ($d_q=0$ gives $w_q=\infty$). The implementation has no
+special guard for this case; it relies on the coincidence being a
+measure-zero event, and if it does happen, the infinite weight produces a NaN
+pivot and the fatal error above. Inverse distance (rather than, say, a
+Gaussian kernel) is inherited from OpenLSTO. It makes the fit interpolate the
+nearest samples strongly, which favors locality at the price of this
+singularity.
+
 #### Compliance and stress boundary sensitivities in the OpenLSTO variant
 
 For compliance, the Gauss-point field is the stored strain-energy field
@@ -230,7 +239,13 @@ Mises weight contribution and the adjoint stress/strain contribution at the
 boundary point using the stored-field normalization
 $g_{1,e}=\alpha_es_e$, $g_{2,e}=\alpha_e\varepsilon(u):C_0:
 \varepsilon(u_{\mathrm{adj}})$, which carries an $\alpha_e/p$ normalization
-relative to the pointwise integrand in the shape derivative; the two
+relative to the pointwise integrand in the shape derivative. Note that the
+formula fits first and raises to a power afterwards: $b_1$ is the
+least-squares fit of $\alpha_es_e$, and $b_1^p$ is *not* the fit of
+$(\alpha s)^p$. The formula is therefore a heuristic recovery of the
+continuous p-norm shape derivative
+$J_\sigma^{1-p}\bigl(s^p/p+\varepsilon(u):C_0:\varepsilon(u_{\mathrm{adj}})\bigr)\big|_\Gamma$,
+up to the stored-field normalization, not an exact discretization of it; the two
 aggregation paths should therefore be compared through their stored-field
 conventions. The shared analyzer computes the same two fields from TopOpt's
 shared FEA solution, and the shared and OpenLSTO-translation drivers agree
@@ -418,9 +433,23 @@ z_i = \operatorname{clamp}(\lambda_g s_{2,i}+\lambda_f s_{1,i},
 v_i = -z_i.
 $$
 
-The scalar $\lambda_f$ is the Lagrange multiplier for the volume constraint (a
-scalar weight adjusted to enforce that constraint); its value is chosen by the
-scalar root solve below. That update is derived by linearizing the area
+**What the two scalars mean.** It is tempting to call $\lambda_f$ "the volume
+multiplier", and the code's comments do. But look at where it appears: it
+multiplies the *objective* sensitivity $s_1$, while $\lambda_g$ multiplies
+the volume sensitivity. Compare with the trust-region law
+$V_n=-\tau(G+\lambda)$ derived in
+[Connections, Limits, and Special Cases](12d-connections.qmd), where $\tau$ is
+a step size and $\lambda$ is the true volume multiplier. With $s_1=-G$ and
+$s_2=-1$, the driver's law is $V_n=-\lambda_f\,(G+\lambda_g/\lambda_f)$. So
+
+- $\lambda_f$ plays the role of the **step size** $\tau$, and
+- $\lambda_g/\lambda_f$ plays the role of the **volume multiplier** $\lambda$.
+
+Because $\lambda_g$ is fixed to the move limit, the root solve below, which
+adjusts only $\lambda_f$, moves the step size and the effective multiplier
+together along a one-parameter family until the predicted area meets the
+target. In this book we keep the code's names, but read $\lambda_f$ as "step
+size / inverse multiplier", not as a multiplier. That update is derived by linearizing the area
 change. Before the solve, the target material area is set
 to
 
@@ -552,7 +581,13 @@ w_j=\frac{\alpha_j}{\alpha_1+\alpha_2+\alpha_3},
 $$
 
 with $\varepsilon=10^{-6}$, and the reconstructed derivative is $D\phi = \frac{ w_1(2v_1-7v_2+11v_3) +w_2(5v_3-v_2+2v_4) +w_3(2v_3+5v_4-v_5) }{6}$. The three linear stencils (the small sets of neighboring nodes
-used by each candidate formula) are third-order accurate, and the smoothness
+used by each candidate formula) are third-order accurate, and their weighted
+combination is fifth-order accurate *in smooth regions* (where the weights
+approach the optimal linear weights $0.1$, $0.6$, $0.3$). @JiangPeng2000
+recommend scaling $\varepsilon$ with the data, roughly
+$10^{-6}\max_k v_k^2$. A fixed $\varepsilon=10^{-6}$ works for a unit grid with
+$\phi$ of order the grid spacing, but behaves differently if $\phi$ is
+rescaled. and the smoothness
 indicators suppress oscillatory contributions when the stencil crosses a
 curvature change or a topological feature; this is the Hamilton–Jacobi WENO
 reconstruction of @JiangPeng2000 in the level-set framework of
@@ -560,9 +595,13 @@ reconstruction of @JiangPeng2000 in the level-set framework of
 mirrored or repeated so that five samples are always available; the corner
 cases where the zero contour passes diagonally through a grid corner use the
 direct diagonal expression `|φ - φ_opposite|√2` before WENO is applied; this
-reproduces the upstream OpenLSTO corner convention verbatim (note that a
-unit-grid diagonal gradient would normally divide by $\sqrt2$ rather than
-multiply by it). The
+reproduces the upstream OpenLSTO corner convention verbatim. This is very
+likely an upstream bug rather than a deliberate convention: a unit-grid
+diagonal difference would normally *divide* by $\sqrt2$, so multiplying by it
+makes $|\nabla\phi|$, and hence the local boundary speed, too large by a factor
+of 2 at these corner nodes. It only affects the rare nodes where the zero
+contour passes diagonally through a grid corner, and it is kept so that the
+port matches OpenLSTO's results, but treat it as a known discrepancy. The
 explicit update is $\phi_i \leftarrow \phi_i - \Delta t\,\,|\nabla\phi|_i\,v_i$, followed by the domain-boundary clamp that keeps domain nodes from becoming
 positive when they are constrained to the boundary. If a mine node (a
 warning-marker node near the edge of the narrow band) has $|\phi|<1$ after the
@@ -719,7 +758,7 @@ for the same nodal field in cut cells.
 | $V_n$, $n$, $\nu$, $\kappa$ | normal velocity, inward normal, outward normal, and curvature |
 | $g_\Gamma$, $g_{\alpha,e}$ | boundary shape sensitivity density and element area-fraction sensitivity |
 | $F_{\mathrm{ext}}$ | extension velocity used off the boundary |
-| $\lambda_f$ | volume multiplier in the boundary-velocity subproblem |
+| $\lambda_f$ | driver scalar on the objective sensitivity; acts as the step size $\tau$ (the effective volume multiplier is $\lambda_g/\lambda_f$) |
 | `band_width`, `bandwidth` | narrow-band width in grid cells and physical diffuse-interface width $b$ |
 | `sensitivity_mapping` | choice of OpenLSTO Gauss least-squares or local-perturbation velocity mapping |
 

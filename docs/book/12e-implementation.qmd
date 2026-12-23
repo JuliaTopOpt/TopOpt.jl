@@ -203,7 +203,7 @@ following concrete distinctions:
 | Update | pointwise regularized normal velocity with scalar volume-multiplier solve; Hamilton–Jacobi WENO step with extended velocity; fast-marching (FMM) reinitialization | standard constrained optimizer (for example MMA) on nodal variables |
 | Distance constraint | maintained by reinitialization | none; $\phi$ is a free nodal variable and $b$ sets the diffuse width |
 | Topology change | boundary motion; secondary-level-set hole nucleation for the OpenLSTO mapping only | smooth nodal updates through positive $H_b$ |
-| Volume constraint | single-volume specialization: multiplier $\lambda_f$ solved by Newton on predicted boundary area, with move limit and clamps; local perturbation maps its own volume sensitivity | differentiable `VolumeFun` constraint in the optimizer |
+| Volume constraint | single-volume specialization: scalar $\lambda_f$ (step size; effective multiplier $\lambda_g/\lambda_f$) solved by Newton on predicted boundary area, with move limit and clamps; local perturbation maps its own volume sensitivity | differentiable `VolumeFun` constraint in the optimizer |
 | Result | `LevelSetResult` with final level set, boundary, solver, sensitivity, boundary conditions, histories; `area_fractions(result)` for per-cell output | the representation itself plus the optimizer result; densities obtained by calling the map on the optimized design vector `result.minimizer` |
 :::
 
