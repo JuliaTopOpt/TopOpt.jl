@@ -526,3 +526,280 @@ class MetricDirections(Scene):
         sl3 = T("(1 − ℓ²∂²) V = −G δ_Γ:  e^(−|x − x₀|/ℓ)", 13, PURPLE).move_to([4.75, 1.25, 0])
         foot = T("Each direction is normalized to peak 1.", 14, MUTED).move_to([0, -3.2, 0])
         self.add(head, panels, a1, spike, sl, a2, bars, bl, sl2, a3, hcurves, hl, sl3, foot)
+
+
+# ---------------------------------------------------------------------------
+# 8. Same-problem experiment (computed with parity_data/parity.jl, parity2.jl)
+# ---------------------------------------------------------------------------
+
+PD = Path(__file__).resolve().parent / "parity_data"
+NELX, NELY = 40, 20
+
+
+def _hex_rgb(h):
+    h = h.lstrip("#")
+    return np.array([int(h[k:k + 2], 16) for k in (0, 2, 4)], float)
+
+
+def _cmap_image(field, lo, hi, colors, scale=8):
+    """Nearest-neighbour RGB image of a 2-D field (row 0 = bottom)."""
+    f = np.clip((np.asarray(field, float) - lo) / (hi - lo), 0, 1)[::-1]
+    cs = np.array([_hex_rgb(c) for c in colors])
+    t = f * (len(cs) - 1)
+    k = np.minimum(t.astype(int), len(cs) - 2)
+    w = (t - k)[..., None]
+    rgb = cs[k] * (1 - w) + cs[k + 1] * w
+    rgb = np.kron(rgb, np.ones((scale, scale, 1)))
+    return ImageMobject(rgb.astype(np.uint8))
+
+
+DENS = ["#F8FAFC", "#1E293B"]
+DIVG = ["#B91C1C", "#FCA5A5", "#F8FAFC", "#93C5FD", "#1D4ED8"]
+
+
+def _alpha(name):
+    """Element fractions stored in level-set (x-fastest) order -> (NELY, NELX)."""
+    return np.loadtxt(PD / f"{name}.csv", delimiter=",").reshape(NELY, NELX)
+
+
+def _design(field, center, width, colors=DENS, lo=0.0, hi=1.0):
+    im = _cmap_image(field, lo, hi, colors)
+    im.stretch_to_fit_width(width).stretch_to_fit_height(width * field.shape[0] / field.shape[1])
+    im.move_to([center[0], center[1], 0])
+    frame = Rectangle(width=im.width, height=im.height, stroke_color=AXIS, stroke_width=1.2).move_to(im)
+    return Group(im, frame)
+
+
+def _summary_rows():
+    rows = {}
+    for fn in ("summary.txt", "summary2.txt"):
+        p = PD / fn
+        if not p.exists():
+            continue
+        for line in p.read_text().splitlines():
+            tok = line.split()
+            if not tok or "C_lin=" not in line or "iterate" in line:
+                continue
+            import re
+            vals = {k: v for k, v in re.findall(r"([A-Za-z_]+)=\s*([-+0-9.eE]+)", line)}
+            rows[tok[0]] = vals
+    return rows
+
+
+class SameProblemDesigns(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "One cantilever, six optimizer runs: final designs",
+            "40 × 20 cantilever, volume ≤ 0.5, nine initial holes; all scored by one linear-stiffness FE model",
+        )
+        rows = _summary_rows()
+        spec = [
+            ("boundary_gauss", "shared_gauss_alpha", "Boundary evolution (Gauss LS)", BLUE),
+            ("boundary_lp", "shared_lp_alpha", "Boundary evolution (local perturbation)", BLUE),
+            ("simp_p3", "simp_alpha", "SIMP p = 3, filter r = 2", TEAL),
+            ("nodal_b05", "nodal_b05_alpha", "Nodal map, b = h/2, linear stiffness", ORANGE),
+            ("nodal_b2", "nodal_b2_alpha", "Nodal map, b = 2h, linear stiffness", ORANGE),
+            ("nodal_b05_p3", "nodal_b05_p3_alpha", "Nodal map, b = h/2, stiffness α³", PURPLE),
+        ]
+        xs = [-4.55, 0.0, 4.55]
+        ys = [1.05, -1.95]
+        W = 4.0
+        mobs = Group()
+        for i, (key, fn, title, col) in enumerate(spec):
+            cx, cy = xs[i % 3], ys[i // 3]
+            mobs.add(rounded_panel([cx, cy - 0.05, 0], 4.42, 2.85))
+            mobs.add(T(title, 15, col, BOLD).move_to([cx, cy + 1.12, 0]))
+            mobs.add(_design(_alpha(fn), [cx, cy + 0.0, 0], W))
+            r = rows[key]
+            mobs.add(M(
+                f"C<sub>lin</sub> = {float(r['C_lin']):.2f}   C<sub>thr</sub> = {float(r['C_thr']):.2f}   gray = {float(r['gray']):.2f}",
+                14, INK).move_to([cx, cy - 1.2, 0]))
+        foot = M(
+            "C<sub>lin</sub>: compliance with E<sub>e</sub> = α<sub>e</sub>E (x<sub>min</sub> = 10<sup>−3</sup>);  "
+            "C<sub>thr</sub>: compliance after rounding α<sub>e</sub> &gt; 0.5 to solid;  "
+            "gray = mean 4α(1 − α)",
+            14, MUTED).move_to([0, -3.62, 0])
+        self.add(head, mobs, foot)
+
+
+class SameProblemHistories(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "How the runs get there",
+            "Iteration 0 is the common nine-hole start; boundary runs: 60 steps; MMA runs: until converged",
+        )
+        H = {k: np.loadtxt(PD / f"{k}_hist.csv", delimiter=",") for k in
+             ("shared_gauss", "shared_lp", "nodal_b05", "nodal_b2", "simp")}
+        series = [
+            ("shared_gauss", "boundary, Gauss LS", BLUE, False),
+            ("shared_lp", "boundary, local perturbation", "#60A5FA", True),
+            ("nodal_b05", "nodal, b = h/2", ORANGE, False),
+            ("nodal_b2", "nodal, b = 2h", AMBER, True),
+            ("simp", "SIMP p = 3", TEAL, False),
+        ]
+        panels = VGroup(rounded_panel([-3.5, -0.45, 0], 6.6, 5.0), rounded_panel([3.5, -0.45, 0], 6.6, 5.0))
+        t1 = M("objective (own model): compliance", 18, INK, BOLD).move_to([-3.5, 1.75, 0])
+        t2 = T("material volume fraction", 18, INK, BOLD).move_to([3.5, 1.75, 0])
+        c1, a1 = make_plot_axes(origin=(-6.0, -2.3), width=5.4, height=3.6, xlim=(0, 70), ylim=(10, 30),
+                                xticks=[0, 20, 40, 60], yticks=[10, 15, 20, 25, 30], x_label="iteration",
+                                label_font=16, tick_font=13, x_label_buff=0.45)
+        c2, a2 = make_plot_axes(origin=(1.0, -2.3), width=5.4, height=3.6, xlim=(0, 70), ylim=(0.2, 0.9),
+                                xticks=[0, 20, 40, 60], yticks=[0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+                                x_label="iteration", label_font=16, tick_font=13, x_label_buff=0.45)
+        curves = VGroup()
+
+        def poly(c2p, x, y, lo, hi, col, dashed):
+            pts = [c2p(xi, min(max(yi, lo), hi)) for xi, yi in zip(x, y)]
+            m = VMobject(stroke_color=col, stroke_width=3.0).set_points_as_corners(pts)
+            return DashedVMobject(m, num_dashes=max(20, 3 * len(pts)), dashed_ratio=0.6) if dashed else m
+
+        for key, lab, col, dsh in series:
+            h = H[key]
+            it = np.arange(len(h))
+            if key != "simp":  # SIMP's own objective is the penalized compliance; not comparable
+                curves.add(poly(c1, it, h[:, 0], 10, 30, col, dsh))
+            curves.add(poly(c2, it, h[:, 1], 0.2, 0.9, col, dsh))
+        tgt = DashedLine(c2(0, 0.5), c2(70, 0.5), color=MUTED, stroke_width=1.6, dash_length=0.08)
+        tgl = T("target 0.5", 13, MUTED).next_to(c2(70, 0.5), UP, buff=0.06).shift(LEFT * 0.4)
+        ov = H["nodal_b05"][1, 0]
+        ovl = M(f"MMA iterate 1: C = {ov:.0f} (off scale), volume {H['nodal_b05'][1, 1]:.2f}", 13, ORANGE)
+        ovl.move_to(c1(36, 28.6))
+        ova = Arrow(ovl.get_left() + LEFT * 0.05, c1(1, 29.9), buff=0.05, color=ORANGE, stroke_width=2.2,
+                    max_tip_length_to_length_ratio=0.15)
+        note = M("SIMP omitted: its objective uses α³", 13, TEAL).move_to(c1(50, 11.2))
+        leg = legend_block([legend_row(lab, col, dsh, font_size=13) for _, lab, col, dsh in series], (5.05, 0.75), buff=0.06)
+        self.add(head, panels, t1, t2, a1, a2, curves, tgt, tgl, ovl, ova, note, leg)
+
+
+class OneActualStep(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "One actual step of each method, from the same start",
+            "Computed on the 40 × 20 cantilever: element fractions before and after the first update, and their change",
+        )
+        b0, b1 = _alpha("boundary_alpha_it0"), _alpha("boundary_alpha_it1")
+        n0, n1 = _alpha("nodal_b05_iterate0_alpha"), _alpha("nodal_b05_iterate1_alpha")
+        W = 3.6
+        xs = [-4.4, -0.3, 4.1]
+        mobs = Group()
+        for row, (y, a0, a1, name, col) in enumerate([
+            (1.0, b0, b1, "Boundary evolution: move-limited normal velocity, then reinitialize", BLUE),
+            (-1.95, n0, n1, "Nodal map b = h/2 with MMA: all 861 nodal values move at once", ORANGE),
+        ]):
+            mobs.add(rounded_panel([0, y - 0.05, 0], 13.4, 2.75))
+            mobs.add(T(name, 16, col, BOLD).move_to([0, y + 1.05, 0]))
+            d = a1 - a0
+            mx = np.abs(d).max()
+            mobs.add(_design(a0, [xs[0], y - 0.1, 0], W))
+            mobs.add(_design(a1, [xs[1], y - 0.1, 0], W))
+            mobs.add(_design(d, [xs[2], y - 0.1, 0], W, DIVG, -1.0, 1.0))
+            mobs.add(M(f"start: volume {a0.mean():.3f}", 13, MUTED).next_to(mobs[-3], DOWN, buff=0.08))
+            mobs.add(M(f"after one step: volume {a1.mean():.3f}", 13, MUTED).next_to(mobs[-3], DOWN, buff=0.08))
+            mobs.add(M(f"Δα: {np.count_nonzero(np.abs(d) > 1e-3)} of 800 cells change, max |Δα| = {mx:.2f}", 13, MUTED)
+                     .next_to(mobs[-3], DOWN, buff=0.08))
+            mobs.add(T("→", 26, MUTED).move_to([(xs[0] + xs[1]) / 2, y - 0.1, 0]))
+        cb = Group()
+        for k, (lab, c) in enumerate([("Δα = −1", DIVG[0]), ("0", DIVG[2]), ("+1", DIVG[4])]):
+            sq = Square(0.16, fill_color=c, fill_opacity=1, stroke_color=AXIS, stroke_width=0.8)
+            cb.add(VGroup(sq, T(lab, 12, MUTED).next_to(sq, RIGHT, buff=0.06)))
+        cb.arrange(RIGHT, buff=0.3).move_to([4.1, -3.6, 0])
+        self.add(head, mobs, cb)
+
+
+class NodalDeadZone(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Where the nodal gradient vanishes",
+            "Nodal map b = h/2 on the cantilever: nodal values φ<sub>a</sub> (left) and log<sub>10</sub>|∂C/∂φ<sub>a</sub>| (right)",
+        )
+        nx1, ny1 = NELX + 1, NELY + 1
+        phi = np.loadtxt(PD / "nodal_b05_phi.csv").reshape(ny1, nx1)
+        g0 = np.abs(np.loadtxt(PD / "nodal_b05_grad_it0.csv")).reshape(ny1, nx1)
+        g1 = np.abs(np.loadtxt(PD / "nodal_b05_grad_final.csv")).reshape(ny1, nx1)
+        phi0 = np.clip(np.loadtxt(PD / "sd0.csv"), -2, 2).reshape(ny1, nx1)
+        pb = 2.0
+        W = 3.6
+        xs = [-3.7, 3.7]
+        mobs = Group()
+        for row, (y, ph, g, lab) in enumerate([(1.0, phi0, g0, "start (clipped signed distance)"),
+                                               (-1.95, phi, g1, "final MMA iterate")]):
+            mobs.add(rounded_panel([0, y - 0.05, 0], 13.4, 2.75))
+            mobs.add(T(lab, 16, INK, BOLD).move_to([0, y + 0.2, 0]))
+            mobs.add(_design(ph, [xs[0], y + 0.05, 0], W, ["#B45309", "#FDE68A", "#F8FAFC", "#BFDBFE", "#1D4ED8"], -pb, pb))
+            lg = np.log10(np.maximum(g, 1e-12) / g.max())
+            mobs.add(_design(lg, [xs[1], y + 0.05, 0], W, ["#0F172A", "#475569", "#CBD5E1", "#FDE68A", "#E11D48"], -6, 0))
+            nb = int(np.count_nonzero(np.abs(ph) >= pb * (1 - 1e-6)))
+            nd = int(np.count_nonzero(g < 1e-3 * g.max()))
+            mobs.add(M(f"{nb} of 861 nodes at the bound |φ<sub>a</sub>| = 4b = 2", 13, MUTED)
+                     .move_to([xs[0], y - 1.08, 0]))
+            mobs.add(M(f"{nd} of 861 nodes with |g<sub>a</sub>| &lt; 10<sup>−3</sup> max|g|", 13, MUTED)
+                     .move_to([xs[1], y - 1.08, 0]))
+        k1 = Group(*[VGroup(Square(0.16, fill_color=c, fill_opacity=1, stroke_color=AXIS, stroke_width=0.8),
+                            M(l, 12, MUTED)).arrange(RIGHT, buff=0.06)
+                     for l, c in [("φ = −2 (void)", "#B45309"), ("0", "#F8FAFC"), ("+2 (solid)", "#1D4ED8")]]
+                   ).arrange(RIGHT, buff=0.25).move_to([xs[0], -3.62, 0])
+        k2 = Group(*[VGroup(Square(0.16, fill_color=c, fill_opacity=1, stroke_color=AXIS, stroke_width=0.8),
+                            M(l, 12, MUTED)).arrange(RIGHT, buff=0.06)
+                     for l, c in [("≤ 10<sup>−6</sup> max", "#0F172A"), ("10<sup>−3</sup>", "#CBD5E1"),
+                                  ("max |g|", "#E11D48")]]).arrange(RIGHT, buff=0.25).move_to([xs[1], -3.62, 0])
+        self.add(head, mobs, k1, k2)
+
+
+class RepresentationHierarchy1D(Scene):
+    """Same 1-D boundary, three parameterizations, one alpha vector each (computed)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Three parameterizations, one reduced model",
+            "A bar of 10 cells whose material ends at x₀ = 4.3h: each representation produces element fractions α<sub>e</sub>",
+        )
+        E, x0, b = 10, 4.3, 0.5
+        gp = np.array([0.5 - 0.5 / np.sqrt(3), 0.5 + 0.5 / np.sqrt(3)])
+        Hb = lambda t: 0.5 * (1 + np.tanh(t / b))
+        sharp = np.clip(x0 - np.arange(E), 0, 1)
+        nodes = np.arange(E + 1, dtype=float)
+        phin = x0 - nodes
+        diffuse = np.array([np.mean(Hb(phin[e] + (phin[e + 1] - phin[e]) * gp)) for e in range(E)])
+        dens = np.array([1.0, 0.95, 1.0, 0.6, 0.3, 0.25, 0.0, 0.2, 0.0, 0.0])
+        rows = [
+            ("Sharp level set  Π<sub>0</sub>", BLUE, "φ = x₀ − x, α<sub>e</sub> = length of {φ &gt; 0} in the cell", sharp, "step"),
+            ("Diffuse nodal map  Π<sub>b</sub> (b = h/2)", AMBER, "nodal φ<sub>a</sub>, α<sub>e</sub> = mean of H<sub>b</sub>(φ<sub>h</sub>) at 2 Gauss points", diffuse, "ramp"),
+            ("Element density  Π<sub>density</sub>", TEAL, "one free α<sub>e</sub> ∈ [0, 1] per cell (an arbitrary example)", dens, "free"),
+        ]
+        mobs = VGroup()
+        ys = [1.55, -0.25, -2.05]
+        for (ttl, col, sub, a, kind), y in zip(rows, ys):
+            mobs.add(rounded_panel([-0.9, y - 0.05, 0], 11.6, 1.65))
+            mobs.add(M(ttl, 17, col, BOLD).move_to([-4.4, y + 0.5, 0]))
+            mobs.add(M(sub, 13, MUTED).move_to([-4.4, y + 0.15, 0]))
+            c2p, ax = make_plot_axes(origin=(-1.0, y - 0.6), width=5.3, height=1.0, xlim=(0, 10), ylim=(0, 1),
+                                     xticks=[0, 5, 10], yticks=[0, 1], tick_font=11, label_font=12)
+            mobs.add(ax)
+            if kind == "step":
+                mobs.add(VMobject(stroke_color=col, stroke_width=3).set_points_as_corners(
+                    [c2p(0, 1), c2p(x0, 1), c2p(x0, 0), c2p(10, 0)]))
+                mobs.add(T("indicator of {φ > 0}", 11, col).move_to(c2p(7.3, 0.75)))
+            elif kind == "ramp":
+                mobs.add(plot_curve(c2p, lambda x: Hb(x0 - x), (0, 10), col, stroke_width=3))
+                mobs.add(M("H<sub>b</sub>(φ<sub>h</sub>(x))", 11, col).move_to(c2p(7.3, 0.75)))
+            for e in range(E):
+                h = a[e]
+                if h > 1e-3:
+                    mobs.add(Rectangle(width=0.3, height=max(h, 1e-3) * 1.0, fill_color=col, fill_opacity=0.35,
+                                       stroke_width=0).move_to(c2p(e + 0.5, h / 2)))
+            for e in range(E):
+                mobs.add(T(f"{a[e]:.2f}", 10, INK).move_to(c2p(e + 0.5, 1.0) + np.array([0, 0.13, 0])))
+        model = rounded_panel([6.0, -0.3, 0], 1.6, 4.8, fill=GREEN_BG, stroke=GREEN_STROKE)
+        mt = VGroup(T("same", 15, GREEN, BOLD), T("FE model", 15, GREEN, BOLD), T("K(α)u = f", 14, INK),
+                    T("objective", 13, MUTED), T("volume", 13, MUTED), T("adjoint", 13, MUTED)).arrange(DOWN, buff=0.12).move_to(model)
+        arrows = VGroup(*[Arrow([4.75, y - 0.05, 0], [5.15, -0.3 + (y + 0.3) * 0.6, 0], buff=0, color=MUTED, stroke_width=2.5,
+                                tip_length=0.14, max_tip_length_to_length_ratio=0.5) for y in ys])
+        alab = M("α ∈ [0,1]<sup>10</sup>", 13, MUTED).move_to([4.3, 2.6, 0])
+        foot = M(f"Volume Σα<sub>e</sub>h: sharp {sharp.sum():.2f}, diffuse {diffuse.sum():.2f}, density {dens.sum():.2f}. "
+                 "Only the density row can take values that no interface would produce.", 14, MUTED).move_to([0, -3.35, 0])
+        self.add(head, mobs, model, mt, arrows, alab, foot)

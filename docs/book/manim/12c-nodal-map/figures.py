@@ -63,18 +63,20 @@ class NodalQuadratureMap(Scene):
         BR = np.array([xc + half, yc - half, 0])
         TR = np.array([xc + half, yc + half, 0])
         TL = np.array([xc - half, yc + half, 0])
-        corner_vals = np.array([0.8, 0.3, -0.4, -0.6])
-        b_demo = 0.55
-        _, gpts, _, Hq = bilinear_gauss(corner_vals, b_demo)
+        corner_vals = np.array([-0.9, -0.6, 0.3, 0.8])  # BL, BR, TR, TL: same cell as the cut-cell figure
+        b_demo = 0.5  # b = h/2 for a unit cell
+        alpha_q, gpts, phiq, Hq = bilinear_gauss(corner_vals, b_demo)
 
-        s_left = 0.8 / (0.8 - (-0.6))
-        s_right = 0.3 / (0.3 - (-0.4))
+        s_left = 0.9 / (0.9 + 0.8)
+        s_right = 0.6 / (0.6 + 0.3)
         left_cut = BL + s_left * (TL - BL)
         right_cut = BR + s_right * (TR - BR)
-        solid_poly = Polygon(BL, BR, right_cut, left_cut, fill_color="#DBEAFE", fill_opacity=1, stroke_width=0)
+        solid_poly = Polygon(left_cut, right_cut, TR, TL, fill_color="#DBEAFE", fill_opacity=1, stroke_width=0)
+        void_poly = Polygon(BL, BR, right_cut, left_cut, fill_color="#FEF3C7", fill_opacity=1, stroke_width=0)
         cell_border = Polygon(BL, BR, TR, TL, fill_opacity=0, stroke_color=INK, stroke_width=2.8)
         zero_line = Line(left_cut, right_cut, color=ROSE, stroke_width=4.4)
         gamma_lab = M("Γ", 22, ROSE, BOLD).move_to([right_cut[0] + 0.24, right_cut[1] + 0.02, 0])
+        alpha_geo = 1 - (s_left + s_right) / 2
 
         node_dots = VGroup(
             *[
@@ -83,12 +85,11 @@ class NodalQuadratureMap(Scene):
             ]
         )
         val_labels = VGroup(
-            M("+0.8", 20, BLUE, BOLD).next_to(BL, DOWN + LEFT, buff=0.12),
-            M("+0.3", 20, BLUE, BOLD).next_to(BR, DOWN + RIGHT, buff=0.12),
-            M("−0.4", 20, AMBER, BOLD).next_to(TR, UP + RIGHT, buff=0.12),
-            M("−0.6", 20, AMBER, BOLD).next_to(TL, UP + LEFT, buff=0.12),
+            M("−0.9", 20, AMBER, BOLD).next_to(BL, DOWN + LEFT, buff=0.12),
+            M("−0.6", 20, AMBER, BOLD).next_to(BR, DOWN + RIGHT, buff=0.12),
+            M("+0.3", 20, BLUE, BOLD).next_to(TR, UP + RIGHT, buff=0.12),
+            M("+0.8", 20, BLUE, BOLD).next_to(TL, UP + LEFT, buff=0.12),
         )
-
         q_dots = VGroup()
         for (xi, eta), hq in zip(gpts, Hq):
             qx = xc + xi * half
@@ -98,17 +99,24 @@ class NodalQuadratureMap(Scene):
             dot.set_stroke(color=BG, width=2.4)
             q_dots.add(dot)
         xq_lab = M("x<sub>q</sub>", 18, INK, BOLD).next_to(q_dots[3], UP, buff=0.09)
+        q_vals = VGroup(*[
+            M(f"H<sub>b</sub> = {hq:.2f}", 13, INK).next_to(q_dots[k], DOWN if k < 2 else UP, buff=0.07)
+            for k, hq in enumerate(Hq)
+        ])
 
         formula = VGroup(
             M("α<sub>e</sub> = Σ<sub>q</sub> w<sub>q</sub> H<sub>b</sub>(φ<sub>h</sub>(x<sub>q</sub>))", 24, INK, BOLD),
             M("H<sub>b</sub>(t) = ½ (1 + tanh(t / b))", 19, MUTED),
-            M("4 Gauss points, w<sub>q</sub> = 1/4", 17, MUTED),
-        ).arrange(DOWN, buff=0.22)
+            M("4 Gauss points, w<sub>q</sub> = 1/4, b = h/2", 17, MUTED),
+            M(f"quadrature α<sub>e</sub> = {alpha_q:.3f}", 20, BLUE, BOLD),
+            M(f"geometric (marching squares) α<sub>e</sub> = {alpha_geo:.3f}", 17, ROSE),
+        ).arrange(DOWN, buff=0.2)
         formula.move_to([2.15, -0.20, 0])
 
         self.add(
             head,
             panel,
+            void_poly,
             solid_poly,
             cell_border,
             zero_line,
@@ -116,7 +124,7 @@ class NodalQuadratureMap(Scene):
             node_dots,
             val_labels,
             q_dots,
-            xq_lab,
+            q_vals,
             formula,
         )
 
@@ -283,3 +291,341 @@ class ReverseModePullback(Scene):
             node_lab,
             notes,
         )
+
+
+# ---------------------------------------------------------------------------
+# Computed figures added for the learner review
+# ---------------------------------------------------------------------------
+
+GQ = 0.5 / np.sqrt(3.0)  # Gauss offsets from the cell centre in units of h
+
+
+def alpha_shift(x0, b):
+    """Area fraction of a unit cell for the straight interface phi = x0 - x
+    (solid to the left of x = x0) with four Gauss points."""
+    xq = np.array([0.5 - GQ, 0.5 + GQ])
+    return float(np.mean(H_b(x0 - xq, b)))
+
+
+class GaussStaircase(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "The bandwidth must be resolved by the four Gauss points",
+            "A straight interface φ = x₀ − x slides across one cell of width h; solid lies to the left of x₀",
+        )
+        bs = [(0.01, INK, "b → 0 (b = 0.01h)"), (0.25, ROSE, "b = h/4"), (0.5, BLUE, "b = h/2 (default)"), (2.0, TEAL, "b = 2h")]
+        lp = rounded_panel([-3.55, -0.5, 0], 6.75, 5.5)
+        rp = rounded_panel([3.55, -0.5, 0], 6.75, 5.5)
+        # left: H_b across the cell with the Gauss sample locations, interface at x0 = 0.35
+        x0 = 0.35
+        c2p, ax = make_plot_axes(origin=(-6.2, -2.1), width=5.4, height=3.2, xlim=(-0.5, 1.5), ylim=(0, 1.05),
+                                 xticks=[-0.5, 0, 0.5, 1, 1.5], yticks=[0, 0.5, 1], x_label="x / h",
+                                 y_label="H<sub>b</sub>(x₀ − x)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
+        g = VGroup(ax)
+        g.add(Rectangle(width=c2p(1, 0)[0] - c2p(0, 0)[0], height=3.2, fill_color="#F1F5F9", fill_opacity=1,
+                        stroke_width=0).move_to((c2p(0, 0) + c2p(1, 1.05)) / 2))
+        g.add(ax.copy())
+        for xq in (0.5 - GQ, 0.5 + GQ):
+            g.add(DashedLine(c2p(xq, 0), c2p(xq, 1.05), color=AXIS, stroke_width=1.5, dash_length=0.06))
+        for b, col, lab in bs[1:]:
+            g.add(plot_curve(c2p, lambda x, b=b: H_b(x0 - x, b), (-0.5, 1.5), col, stroke_width=3.2))
+            for xq in (0.5 - GQ, 0.5 + GQ):
+                g.add(Dot(c2p(xq, H_b(x0 - xq, b)), radius=0.06, color=col))
+        g.add(DashedLine(c2p(x0, 0), c2p(x0, 1.05), color=ROSE, stroke_width=1.2, dash_length=0.04))
+        g.add(M("x₀", 14, ROSE).move_to(c2p(x0, 1.12)))
+        g.add(T("cell", 13, MUTED).move_to(c2p(0.5, 0.06)))
+        g.add(M("Gauss points at x = h/2 ± h/(2√3)", 14, MUTED).move_to([-3.55, -2.95, 0]))
+        g.add(T("What the Gauss points see (x₀ = 0.35h)", 18, INK, BOLD).move_to([-3.55, 1.9, 0]))
+        # right: alpha vs x0
+        c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=3.2, xlim=(-0.25, 1.25), ylim=(0, 1.05),
+                                  xticks=[0, 0.5, 1], yticks=[0, 0.25, 0.5, 0.75, 1], x_label="interface position x₀ / h",
+                                  y_label="α<sub>e</sub>", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
+        r = VGroup(ax2)
+        r.add(VMobject().set_points_as_corners([c2q(-0.25, 0), c2q(0, 0), c2q(1, 1), c2q(1.25, 1)]).set_stroke(PURPLE, 6, opacity=0.35))
+        errs = {}
+        xx = np.linspace(-0.25, 1.25, 601)
+        for b, col, lab in bs:
+            a = [alpha_shift(x, b) for x in xx]
+            r.add(VMobject().set_points_as_corners([c2q(x, y) for x, y in zip(xx, a)]).set_stroke(col, 3))
+            inside = (xx >= 0) & (xx <= 1)
+            errs[b] = max(abs(np.array(a)[inside] - xx[inside]))
+        r.add(M("α<sub>e</sub> as the interface slides", 18, INK, BOLD).move_to([3.55, 1.9, 0]))
+        rows = [legend_row("geometric fraction x₀/h", PURPLE)]
+        rows += [legend_row(f"{lab}: max error {errs[b]:.2f}", col) for b, col, lab in bs]
+        r.add(VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.05).scale(0.7).move_to([4.75, -1.25, 0]))
+        notes = VGroup(
+            M("As b → 0, α<sub>e</sub> becomes a staircase, here with values 0, ½, 1 (an oblique interface can also give ¼ and ¾), with zero slope between jumps.", 14, MUTED),
+            M("b = 2h is smooth but far from the geometric fraction: the interface is spread over several cells.", 14, MUTED),
+        ).arrange(DOWN, buff=0.08).move_to([0, -3.7, 0])
+        self.add(head, lp, rp, g, r, notes)
+
+
+class ScaleAndProjection(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Only φ/b matters; H_b maps geometry, not density",
+            "Left: one zero contour, two scalings. Right: H<sub>b</sub> next to the density projections of the filters chapter",
+        )
+        lp = rounded_panel([-3.55, -0.65, 0], 6.85, 5.8)
+        rp = rounded_panel([3.55, -0.65, 0], 6.85, 5.8)
+        b = 0.5
+        c2p, ax = make_plot_axes(origin=(-6.2, -2.1), width=5.4, height=3.2, xlim=(-3, 3), ylim=(0, 1.05),
+                                 xticks=[-3, -2, -1, 0, 1, 2, 3], yticks=[0, 0.5, 1], x_label="x (cells), interface at x = 0",
+                                 y_label="H<sub>b</sub>(φ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
+        L = VGroup(ax, T("Same Γ, φ = −x versus φ = −3x, b = h/2", 17, INK, BOLD).move_to([-3.55, 1.9, 0]))
+        L.add(plot_curve(c2p, lambda x: H_b(-x, b), (-3, 3), BLUE, 3.4))
+        L.add(plot_curve(c2p, lambda x: H_b(-3 * x, b), (-3, 3), ROSE, 3.4))
+        w1 = 2 * b * np.arctanh(0.8)
+        L.add(VGroup(legend_row(f"φ = −x: 10–90 % width {w1:.2f} cells", BLUE),
+                     legend_row(f"φ = −3x: 10–90 % width {w1 / 3:.2f} cells", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.72).move_to([-3.4, 1.45, 0]))
+        L.add(M("Scaling the nodal values by 3 sharpens the interface by 3 without moving it:", 13, MUTED).move_to([-3.55, -2.85, 0]))
+        L.add(M("an optimizer can use this hidden degree of freedom (or flatten φ to create gray).", 13, MUTED).move_to([-3.55, -3.15, 0]))
+        c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=3.2, xlim=(0, 1), ylim=(0, 1.05),
+                                  xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1], x_label="input ρ (density) or ½ + t (signed distance)",
+                                  y_label="output", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.5)
+        R = VGroup(ax2, M("H<sub>b</sub> versus density projections (β = 8)", 17, INK, BOLD).move_to([3.55, 1.9, 0]))
+        beta, eta = 8.0, 0.5
+        guest = lambda r: 1 - np.exp(-beta * r) + r * np.exp(-beta)
+        wls = lambda r: (np.tanh(beta * eta) + np.tanh(beta * (r - eta))) / (np.tanh(beta * eta) + np.tanh(beta * (1 - eta)))
+        R.add(plot_curve(c2q, guest, (0, 1), AMBER, 3.2))
+        R.add(plot_curve(c2q, wls, (0, 1), TEAL, 3.2))
+        R.add(plot_curve(c2q, lambda r: H_b(r - 0.5, 1 / beta), (0, 1), BLUE, 3.0, dashed=True, num_dashes=30))
+        R.add(VGroup(legend_row("Guest: 1 − e<sup>−βρ</sup> + ρe<sup>−β</sup>", AMBER), legend_row("tanh projection, η = ½", TEAL),
+                     legend_row("H<sub>b</sub>(ρ − ½), b = 1/β", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.72).move_to([5.0, -1.3, 0]))
+        R.add(M("Same tanh shape, different job: H<sub>b</sub> turns a signed distance into an area fraction;", 13, MUTED).move_to([3.55, -2.85, 0]))
+        R.add(M("the projections push an already filtered density toward 0 or 1.", 13, MUTED).move_to([3.55, -3.15, 0]))
+        self.add(head, lp, rp, L, R)
+
+
+def patch_alpha(phi, b):
+    """2 x 2 patch of unit cells, nodal phi (3 x 3, row 0 bottom); returns 2 x 2 alpha (row 0 bottom)."""
+    out = np.zeros((2, 2))
+    for j in range(2):
+        for i in range(2):
+            cv = np.array([phi[j, i], phi[j, i + 1], phi[j + 1, i + 1], phi[j + 1, i]])
+            out[j, i] = bilinear_gauss(cv, b)[0]
+    return out
+
+
+class PullbackNumbers(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        b = 0.5
+        phi = np.array([[0.9, 0.5, 0.1], [0.6, 0.2, -0.3], [0.3, -0.2, -0.7]])  # row 0 bottom
+        abar = np.array([[-1.2, -0.8], [-0.5, -0.3]])  # dJ/dalpha_e (compliance-like, negative)
+        a0 = patch_alpha(phi, b)
+        eps = 1e-6
+        ph = phi.copy(); ph[1, 1] += eps
+        A_col = (patch_alpha(ph, b) - a0) / eps  # d alpha_e / d phi_centre (finite difference)
+        # analytic column from the quadrature rule
+        g = 1 / np.sqrt(3)
+        A_an = np.zeros((2, 2))
+        for j in range(2):
+            for i in range(2):
+                cv = np.array([phi[j, i], phi[j, i + 1], phi[j + 1, i + 1], phi[j + 1, i]])
+                # local index of the centre node in this cell
+                loc = {(0, 0): 2, (0, 1): 3, (1, 0): 1, (1, 1): 0}[(j, i)]
+                s = 0.0
+                for xi, et in [(-g, -g), (g, -g), (g, g), (-g, g)]:
+                    N = np.array([(1 - xi) * (1 - et), (1 + xi) * (1 - et), (1 + xi) * (1 + et), (1 - xi) * (1 + et)]) / 4
+                    s += 0.25 * H_b_prime(N @ cv, b) * N[loc]
+                A_an[j, i] = s
+        g_c = float((abar * A_an).sum())
+        Jf = lambda p: float((abar * patch_alpha(p, b)).sum())
+        g_fd = (Jf(ph) - Jf(phi)) / eps
+        head = header(
+            "Forward and reverse through the nodal map, with numbers",
+            "2 × 2 cells sharing the centre node a, b = h/2; J is linear in α with cotangents ᾱ<sub>e</sub> = ∂J/∂α<sub>e</sub>",
+        )
+        out = VGroup()
+        sz = 1.75
+        for k, (ttl, sub) in enumerate([("Forward: nudge φ<sub>a</sub>", "column a of A: ∂α<sub>e</sub>/∂φ<sub>a</sub>"),
+                                        ("Reverse: gather the cotangents", "g<sub>a</sub> = Σ<sub>e</sub> ᾱ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub>")]):
+            cx = -3.6 + 7.2 * k
+            out.add(rounded_panel([cx, -0.45, 0], 6.6, 5.3))
+            out.add(M(ttl, 18, INK, BOLD).move_to([cx, 1.9, 0]))
+            out.add(M(sub, 15, MUTED).move_to([cx, 1.55, 0]))
+            org = np.array([cx - sz, -2.2, 0])
+            P = lambda i, j, org=org: org + np.array([i * sz, j * sz, 0])
+            for j in range(2):
+                for i in range(2):
+                    sq = Square(side_length=sz, stroke_color=INK, stroke_width=1.5, fill_color=interpolate_color(ManimColor("#FEF3C7"), ManimColor("#BFDBFE"), a0[j, i]), fill_opacity=1).move_to(P(i + 0.5, j + 0.5))
+                    out.add(sq)
+                    if k == 0:
+                        out.add(M(f"α = {a0[j, i]:.3f}", 13, INK).move_to(P(i + 0.5, j + 0.62)))
+                        out.add(M(f"∂α/∂φ<sub>a</sub> = {A_an[j, i]:.3f}", 12, BLUE, BOLD).move_to(P(i + 0.5, j + 0.32)))
+                    else:
+                        out.add(M(f"ᾱ = {abar[j, i]:+.1f}", 13, ROSE, BOLD).move_to(P(i + 0.5, j + 0.62)))
+                        out.add(M(f"× {A_an[j, i]:.3f}", 13, INK).move_to(P(i + 0.5, j + 0.32)))
+                        c = P(i + 0.5, j + 0.5)
+                        out.add(arrow(c + 0.45 * (P(1, 1) - c), P(1, 1) + 0.2 * (c - P(1, 1)) / np.linalg.norm(c - P(1, 1)), color=TEAL, stroke_width=3, tip_length=0.1))
+            for j in range(3):
+                for i in range(3):
+                    out.add(T(f"{phi[j, i]:+.1f}", 12, BLUE if phi[j, i] > 0 else AMBER, BOLD).move_to(P(i, j) + np.array([-0.2, -0.15, 0])))
+            out.add(Dot(P(1, 1), radius=0.09, color=ORANGE))
+            out.add(T("a", 16, ORANGE, BOLD).move_to(P(1, 1) + np.array([0.18, 0.18, 0])))
+        out.add(M(f"Σ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub> = {A_an.sum():.3f}; finite-difference check: max error {abs(A_col - A_an).max():.1e}", 13.5, INK).move_to([-3.6, -2.8, 0]))
+        out.add(M(f"g<sub>a</sub> = {g_c:.4f}   (finite difference of J: {g_fd:.4f})", 16, TEAL, BOLD).move_to([3.6, -2.8, 0]))
+        notes = VGroup(
+            M("Nodal values are printed at the grid nodes (blue +, amber −).", 14, MUTED),
+            M("Reverse mode never forms A: it multiplies each cell's cotangent by its local entries and adds them at the node.", 14, MUTED),
+        ).arrange(DOWN, buff=0.07).move_to([0, -3.6, 0])
+        self.add(head, out, notes)
+
+
+class CoareaStrip(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        a, c = 1.6, 0.9
+        f = lambda X, Y: 1 - (X / a) ** 2 - (Y / c) ** 2
+        n = 1201
+        xs = np.linspace(-2.2, 2.2, n)
+        ys = np.linspace(-1.5, 1.5, int(n * 3 / 4.4))
+        X, Y = np.meshgrid(xs, ys)
+        F = f(X, Y)
+        dA = (xs[1] - xs[0]) * (ys[1] - ys[0])
+        dt_num = 0.01
+        strip_area = float(((F > 0) & (F < dt_num)).sum() * dA) / dt_num
+        th = np.linspace(0, 2 * np.pi, 20001)
+        px, py = a * np.cos(th), c * np.sin(th)
+        ds = np.hypot(np.gradient(px, th), np.gradient(py, th)) * (th[1] - th[0])
+        grad = np.hypot(2 * px / a ** 2, 2 * py / c ** 2)
+        line_int = float((ds / grad).sum())
+        perim = float(ds.sum())
+        head = header(
+            "Coarea formula: area = length × thickness",
+            "The strip {t &lt; φ &lt; t + dt} is thin where φ is steep and thick where it is flat; its thickness is dt / |∇φ|",
+        )
+        S = 1.75
+        org = np.array([-3.0, -0.25, 0])
+        to_s = lambda x, y: org + np.array([x * S, y * S, 0])
+        g = VGroup()
+        tt = np.linspace(0, 2 * np.pi, 300)
+        dt = 0.18
+        for k, t in enumerate([0.0, dt]):
+            s = np.sqrt(1 - t)
+            g.add(VMobject().set_points_as_corners([to_s(a * s * np.cos(u), c * s * np.sin(u)) for u in tt]).set_stroke(ROSE if t == 0 else INK, 3 if t == 0 else 2))
+        outer = [to_s(a * np.cos(u), c * np.sin(u)) for u in tt]
+        inner = [to_s(a * np.sqrt(1 - dt) * np.cos(u), c * np.sqrt(1 - dt) * np.sin(u)) for u in tt[::-1]]
+        g.add(Polygon(*(outer + inner), fill_color=ORANGE, fill_opacity=0.35, stroke_width=0))
+        for u, lab in [(0.0, "flat side: thick"), (np.pi / 2, "steep side: thin")]:
+            p0 = to_s(a * np.cos(u), c * np.sin(u))
+            g.add(Dot(p0, radius=0.05, color=INK))
+            gx, gy = 2 * a * np.cos(u) / a ** 2, 2 * c * np.sin(u) / c ** 2
+            if u == 0:
+                lm = VGroup(M(f"{lab},", 14, INK), M(f"|∇φ| = {np.hypot(gx, gy):.2f}", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+                g.add(lm.next_to(p0, RIGHT, buff=0.15))
+            else:
+                g.add(M(f"{lab}, |∇φ| = {np.hypot(gx, gy):.2f}", 14, INK).move_to(p0 + np.array([0, 0.35, 0])))
+        g.add(M("φ = 1 − x²/1.6² − y²/0.9²  (not a signed distance)", 15, MUTED).move_to([-2.6, -2.25, 0]))
+        g.add(M(f"Γ = {{φ = 0}} (red), φ = {dt} (black); strip shaded", 14, MUTED).move_to([-2.6, -2.6, 0]))
+        rp = rounded_panel([4.45, -0.4, 0], 4.7, 4.4)
+        box = VGroup(
+            T("Numerical check (dt = 0.01)", 17, INK, BOLD),
+            M(f"strip area / dt = {strip_area:.4f}", 16, ORANGE, BOLD),
+            M(f"∫<sub>Γ</sub> ds / |∇φ| = {line_int:.4f}", 16, ROSE, BOLD),
+            M(f"perimeter ∫<sub>Γ</sub> ds = {perim:.4f}", 15, MUTED),
+            M("so ∫ g δ(φ) dx = ∫<sub>Γ</sub> g / |∇φ| ds;", 15, INK),
+            M("for a signed distance |∇φ| = 1 and the", 15, INK),
+            M("strip measure is the arc length.", 15, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([4.45, -0.4, 0])
+        self.add(head, g, rp, box)
+
+
+class OneDNodalMap(Scene):
+    """The whole nodal map in 1D: nodal values -> piecewise-linear phi_h -> H_b -> Gauss samples -> alpha_e."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        b = 0.5
+        nodes = np.arange(9, dtype=float)
+        phi = np.array([-1.6, -0.9, -0.2, 0.45, 1.3, 1.0, 0.35, -0.3, -1.1])
+        xq_loc = np.array([0.5 - GQ, 0.5 + GQ])
+        head = header(
+            "The nodal map in one dimension",
+            "Nodal values φ<sub>a</sub> → piecewise-linear φ<sub>h</sub> → H<sub>b</sub>(φ<sub>h</sub>) → two Gauss samples per cell → α<sub>e</sub>; b = h/2",
+        )
+        c2p, ax = make_plot_axes(origin=(-6.0, 0.05), width=11.5, height=2.2, xlim=(0, 8), ylim=(-1.8, 1.6),
+                                 xticks=list(range(9)), yticks=[-1, 0, 1], y_label="φ", tick_font=12, label_font=16, y_label_buff=0.45)
+        g = VGroup(ax, DashedLine(c2p(0, 0), c2p(8, 0), color=AXIS, stroke_width=1.2, dash_length=0.06))
+        g.add(VMobject().set_points_as_corners([c2p(x, y) for x, y in zip(nodes, phi)]).set_stroke(INK, 3))
+        for x, y in zip(nodes, phi):
+            g.add(Dot(c2p(x, y), radius=0.07, color=BLUE if y > 0 else AMBER))
+        c2q, ax2 = make_plot_axes(origin=(-6.0, -3.0), width=11.5, height=2.1, xlim=(0, 8), ylim=(0, 1.05),
+                                  xticks=list(range(9)), yticks=[0, 0.5, 1], x_label="x / h", y_label="H<sub>b</sub>, α<sub>e</sub>",
+                                  tick_font=12, label_font=16, x_label_buff=0.4, y_label_buff=0.5)
+        g.add(ax2)
+        xx = np.linspace(0, 8, 801)
+        ph = np.interp(xx, nodes, phi)
+        alphas = []
+        for e in range(8):
+            xq = e + xq_loc
+            hq = H_b(np.interp(xq, nodes, phi), b)
+            al = hq.mean()
+            alphas.append(al)
+            g.add(Rectangle(width=c2q(1, 0)[0] - c2q(0, 0)[0] - 0.04, height=c2q(0, al)[1] - c2q(0, 0)[1], fill_color="#BFDBFE",
+                            fill_opacity=0.8, stroke_width=0).move_to((c2q(e, 0) + c2q(e + 1, al)) / 2))
+            g.add(T(f"{al:.2f}", 13, BLUE, BOLD).move_to(c2q(e + 0.5, min(al, 0.88) + 0.12)))
+            for x, h in zip(xq, hq):
+                g.add(Dot(c2q(x, h), radius=0.055, color=ROSE))
+        g.add(VMobject().set_points_as_corners([c2q(x, y) for x, y in zip(xx, H_b(ph, b))]).set_stroke(ROSE, 2.5))
+        g.add(VGroup(legend_row("H<sub>b</sub>(φ<sub>h</sub>(x))", ROSE), legend_row("α<sub>e</sub> = mean of the two samples (bars)", "#93C5FD")).arrange(RIGHT, buff=0.5).scale(0.8).move_to([0, -0.55, 0]))
+        notes = M("Only cells within a few b of a zero crossing have 0 &lt; α<sub>e</sub> &lt; 1, and only their nodes receive a sizeable gradient.", 14, MUTED).move_to([0, -3.85, 0])
+        self.add(head, g, notes)
+
+
+class ExtensionSketches(Scene):
+    """Schematic sketches of the literature extensions (not implemented in TopOpt.jl)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Geometry behind the level-set extensions (schematic)",
+            "Manufacturing constraints and multi-phase level sets from the literature; not implemented in TopOpt.jl",
+        )
+        out = VGroup()
+        cs = [(-4.7, 0.55), (0.0, 0.55), (4.7, 0.55), (-2.35, -2.55), (2.35, -2.55)]
+        titles = ["maximum thickness", "minimum thickness", "minimum member distance", "molding direction", "multi-phase: 2 level sets, 4 phases"]
+        for (cx, cy), t in zip(cs, titles):
+            out.add(rounded_panel([cx, cy, 0], 4.45, 2.85))
+            out.add(T(t, 16, INK, BOLD).move_to([cx, cy + 1.15, 0]))
+        # max thickness: thick blob, skeleton, inscribed circle
+        cx, cy = cs[0]
+        blob = RoundedRectangle(width=3.2, height=1.5, corner_radius=0.7, fill_color="#BFDBFE", fill_opacity=1, stroke_color=INK, stroke_width=2).move_to([cx, cy - 0.15, 0])
+        out.add(blob, Line([cx - 0.85, cy - 0.15, 0], [cx + 0.85, cy - 0.15, 0], color=PURPLE, stroke_width=3))
+        out.add(Circle(radius=0.75, color=ROSE, stroke_width=2.5).move_to([cx + 0.85, cy - 0.15, 0]))
+        out.add(M("2 max d<sub>Ω</sub> &gt; t<sub>max</sub>", 14, ROSE).move_to([cx, cy - 1.15, 0]))
+        # min thickness: thin bar
+        cx, cy = cs[1]
+        out.add(Polygon([cx - 1.6, cy - 0.6, 0], [cx - 0.3, cy - 0.05, 0], [cx + 0.3, cy - 0.05, 0], [cx + 1.6, cy - 0.6, 0],
+                        [cx + 1.6, cy + 0.3, 0], [cx + 0.3, cy + 0.05, 0], [cx - 0.3, cy + 0.05, 0], [cx - 1.6, cy + 0.3, 0],
+                        fill_color="#BFDBFE", fill_opacity=1, stroke_color=INK, stroke_width=2))
+        out.add(Circle(radius=0.12, color=ROSE, stroke_width=2.5).move_to([cx, cy, 0]))
+        out.add(M("thin neck: skeleton value d<sub>Ω</sub> &lt; t<sub>min</sub>/2", 14, ROSE).move_to([cx, cy - 1.15, 0]))
+        # min member distance: two members close
+        cx, cy = cs[2]
+        out.add(RoundedRectangle(width=1.2, height=1.6, corner_radius=0.3, fill_color="#BFDBFE", fill_opacity=1, stroke_color=INK, stroke_width=2).move_to([cx - 0.8, cy - 0.15, 0]))
+        out.add(RoundedRectangle(width=1.2, height=1.6, corner_radius=0.3, fill_color="#BFDBFE", fill_opacity=1, stroke_color=INK, stroke_width=2).move_to([cx + 0.75, cy - 0.15, 0]))
+        out.add(DoubleArrow([cx - 0.2, cy - 0.15, 0], [cx + 0.15, cy - 0.15, 0], buff=0, color=ROSE, stroke_width=2.5, tip_length=0.1))
+        out.add(M("gap: void-side d<sub>Ω</sub> &lt; ℓ<sub>min</sub>/2", 14, ROSE).move_to([cx, cy - 1.15, 0]))
+        # molding: undercut shadow
+        cx, cy = cs[3]
+        shape = Polygon([cx - 1.5, cy - 0.7, 0], [cx + 1.5, cy - 0.7, 0], [cx + 1.5, cy - 0.1, 0], [cx + 0.6, cy - 0.1, 0], [cx + 0.6, cy + 0.5, 0],
+                        [cx - 0.2, cy + 0.5, 0], [cx - 0.2, cy + 0.15, 0], [cx - 0.9, cy + 0.15, 0], [cx - 0.9, cy - 0.1, 0], [cx - 1.5, cy - 0.1, 0],
+                        fill_color="#BFDBFE", fill_opacity=1, stroke_color=INK, stroke_width=2)
+        out.add(shape)
+        out.add(Polygon([cx - 0.9, cy - 0.1, 0], [cx - 0.2, cy - 0.1, 0], [cx - 0.2, cy + 0.15, 0], [cx - 0.9, cy + 0.15, 0], fill_color=ROSE, fill_opacity=0.25, stroke_width=0))
+        out.add(arrow([cx + 1.9, cy - 0.5, 0], [cx + 1.9, cy + 0.6, 0], color=TEAL, stroke_width=3))
+        out.add(M("mold pull d", 13, TEAL).move_to([cx + 1.9, cy + 0.8, 0]))
+        out.add(M("undercut (red): n·d &lt; 0 on a face hidden from d", 14, ROSE).move_to([cx, cy - 1.15, 0]))
+        # multi-phase Vese-Chan
+        cx, cy = cs[4]
+        c1 = Circle(radius=0.7, fill_color="#BFDBFE", fill_opacity=0.7, stroke_color=BLUE, stroke_width=2.5).move_to([cx - 0.35, cy - 0.15, 0])
+        c2 = Circle(radius=0.7, fill_color="#FDE68A", fill_opacity=0.7, stroke_color=AMBER, stroke_width=2.5).move_to([cx + 0.35, cy - 0.15, 0])
+        out.add(c1, c2)
+        out.add(M("φ₁&gt;0", 12, BLUE).move_to([cx - 0.75, cy - 0.15, 0]), M("φ₂&gt;0", 12, AMBER).move_to([cx + 0.75, cy - 0.15, 0]),
+                M("both", 12, INK).move_to([cx, cy - 0.15, 0]), M("neither", 12, MUTED).move_to([cx + 1.6, cy + 0.5, 0]))
+        out.add(M("sign pairs (±, ±) give 2<sup>n</sup> phases from n fields", 14, INK).move_to([cx, cy - 1.15, 0]))
+        self.add(head, out)

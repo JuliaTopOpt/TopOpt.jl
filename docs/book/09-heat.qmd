@@ -128,6 +128,15 @@ The same arguments about the penalty apply:
   the objective rewards distributing conducting material along many paths from
   the distributed source to the sink.
 
+Why is a gray element a bad buy? @fig-heat-conductivity-bounds compares the
+conductivity that a mixture of solid and void can actually have with what the
+interpolation assigns to it. Before looking, predict: does SIMP with $p=3$
+lie above or below the best isotropic mixture?
+
+![Effective conductivity of a two-phase material with $k_{\mathrm{solid}}=1$ and $k_{\mathrm{void}}=0.01$ (formulas, plotted). A laminate with layers along the flux (parallel) reaches the arithmetic mean, the upper bound; layers across the flux (series) give the harmonic mean, the lower bound. The Hashin–Shtrikman upper bound is the best any isotropic 2D mixture can do. At $\rho=0.5$ the four values are 0.505, 0.342, 0.134 (SIMP, $p=3$) and 0.020. SIMP with $p=3$ lies below the isotropic bound, so an intermediate density gives less conductivity per unit volume than solid material arranged well; that is what drives the optimizer to 0/1, and it also means a SIMP gray element is physically realizable as some microstructure.](figures/09-heat/heat_conductivity_bounds.png){#fig-heat-conductivity-bounds}
+
+![Left: temperature and heat flux $q=-k\nabla T$ in a solid 40 × 20 plate under the heat-tree boundary conditions (computed). The flux enters uniformly at the top and leaves at the cold bottom edge; the arrows are straight and the temperature varies linearly from 20 at the top to 0, as in a one-dimensional bar, with $J_T=800$. Right: optimized 80 × 40 designs at volume 0.3 from the NumPy code of @fig-heat-benchmarks. With $p=1$ the uniform starting field is already optimal for this nearly one-dimensional problem, since any arrangement of vertical material with the same volume conducts equally well, and nothing moves (100% gray). The continuation $p=1\to2\to3$ produces a near-binary design (20% gray). The two $J_T$ values are not comparable because each is evaluated with its own interpolation. The penalty, not the physics, is what makes conduction designs black and white.](figures/09-heat/heat_plate_penalty.png){#fig-heat-plate-penalty}
+
 Thermal topology optimization with SIMP-type conductivity is treated in
 @BendsoeSigmund2003 and @Iga2009. The heat conduction problem is often easier
 to optimize than elasticity because the state is a single scalar (temperature)
@@ -232,7 +241,7 @@ misleading, because $T$ is a vector; see the pullback notation in
 [The Nodal Level-Set Map](12c-nodal-map.qmd).) The full element conductivity matrix is used so the Dirichlet lift
 contributes correctly.
 
-![Thermal compliance and the Dirichlet lift (illustrative magnitudes). $J_T=Q^{\mathsf T}T$ is the work of external sources and fluxes, while the quadratic form $T^{\mathsf T}KT$ also includes energy from nonzero prescribed temperatures.](figures/09-heat/thermal_compliance_lift.png){#fig-thermal-compliance-lift}
+![Thermal compliance and the Dirichlet lift, computed for the two-element bar of the callout above ($k_1=k_2=1$, $T_0=100$, $T_2=0$, $Q=10$ at the middle node, so $T_1=55$). $J_T=Q^{\mathsf T}T=550$ is the work of the external flux, while $T^{\mathsf T}KT=5050$ also contains the boundary term $T_D^{\mathsf T}r_D=100\cdot45=4500$ from the heat that the hot boundary supplies. For the heat-sink design of @fig-heat-benchmarks the two numbers are $1.409\times10^7$ and $1.380\times10^7$: there the boundary term is negative, because the hot edge absorbs heat from the even hotter top edge. Use $Q^{\mathsf T}T$, not $T^{\mathsf T}KT$, whenever $T_D\neq0$.](figures/09-heat/thermal_compliance_lift.png){#fig-thermal-compliance-lift}
 
 A practical check is to differentiate `ThermalComplianceFun` with a
 finite difference on a small problem with nonzero temperatures at both
@@ -257,6 +266,12 @@ build many short parallel conductors instead, so expect a comb-like pattern
 whose number of "teeth" depends on the volume fraction and filter radius. To
 reproduce the classic tree, use a volumetric source and restrict the
 Dirichlet boundary to a short segment.
+
+::: {#fig-volume-to-point}
+{{< video figures/09-heat/volume_to_point_tree.mp4 >}}
+
+**The classic volume-to-point tree (computed with the NumPy code `manim/09-heat/heat88.py`).** A 60 × 60 square generates heat uniformly and loses it only through a 6-element sink ($T=0$) at the middle of its left edge; all other edges are insulated. Volume fraction 0.3, filter radius 1.5, $k_{\min}=10^{-3}$ and the penalty continuation $p=1\to2\to3$ (40 + 40 + 120 OC iterations). The left panel shows the filtered design every 5 iterations, the right panel the thermal compliance on a log scale, which jumps each time the penalty is raised. The final frame shows the temperature field. Branches merge toward the sink because the heat each branch must carry grows as it approaches the sink, so a small sink is what turns the comb of @fig-heat-benchmarks into a tree.
+:::
 
 The volume fraction constrains the amount of high-conductivity material. The
 objective is thermal compliance. In the classic setting, the optimal design forms a branching tree from the
@@ -305,7 +320,7 @@ This problem differs from the heat tree in two important ways:
    counterexample above). Look at the temperature field of the result, not
    only the density, to see which of these the optimizer chose.
 
-![Two heat-conduction benchmarks (schematic layouts, not computed designs; the tutorials state the exact boundary conditions used). Left: uniform top flux to a cold bottom sink with insulated sides (heat tree). Right: a hot left boundary ($T_D=100$) plus top flux feed a cold right boundary ($T_D=0$), with an insulated bottom (heat sink).](figures/09-heat/heat_benchmarks.png){#fig-heat-benchmarks}
+![Two heat-conduction benchmarks, computed with a NumPy density-filtered SIMP code (`manim/09-heat/heat88.py`) using the tutorials' boundary conditions, $k_{\min}=10^{-3}$, $r_{\min}=2$ and the penalty continuation $p=1\to2\to3$; the TopOpt.jl tutorials use MMA, so their designs differ in detail. Left: uniform top flux to a cold bottom edge with insulated sides. Because the whole bottom edge is a sink, the optimizer grows a distributing layer under the flux and vertical conduction columns, not a single tree. Right: top flux 100 with a hot left edge ($T_D=100$), a cold right edge ($T_D=0$) and an insulated bottom. The top edge runs far hotter than 100, so the hot edge also acts as a sink and the material band connects to both sides.](figures/09-heat/heat_benchmarks.png){#fig-heat-benchmarks}
 
 The heat-sink tutorial visualizes the filtered design and inspects the
 temperature field directly from `solver.u` (thermal solves store the
@@ -361,6 +376,11 @@ boundary are design-independent; a convection patch that disappears with the
 material is not.
 
 ![Fixed versus design-dependent convection (schematic). A fixed wetted surface $\Gamma_c$ gives design-independent boundary terms; removing material changes $\Gamma_c$, so the boundary operator and load depend on the design and add a sensitivity term.](figures/09-heat/design_dependent_convection.png){#fig-design-dependent-convection}
+
+@fig-heat-fin-convection computes the effect on a fin. Before looking,
+predict: does removing a surface element always lower the heat removed?
+
+![A fin with design-dependent convection (computed with `manim/09-heat/fin_data.py`, a NumPy bilinear-element model on a $40\times30$ grid: $k=1$ in the solid, bottom edge at $T=1$, convection with coefficient $h$ to $T_\infty=0$ on every edge between solid and fluid). Left: temperature with a fin two elements wide, $h=0.05$; the fin raises the heat removed $Q$ from 1.975 to 2.172 (10%). Middle: the change in $Q$ when one boundary element is flipped and the problem is re-solved, so the wetted surface moves with the design; this is the discrete version of the extra boundary sensitivity term. Removing fin elements near the root lowers $Q$ (by up to 0.0136): the fin loses both conduction and wetted area. Notching the flat top of the plate or adding a bump raises $Q$ (up to 0.070), because on a pixel grid every notch adds exposed edges; a design-dependent convection model on a voxel boundary rewards roughness unless the boundary is smoothed or its length is controlled. Right: with a thick fin (six elements) and $h=0.5$ the fin lowers $Q$ (7.808 against 7.930 without it): with a Biot number $ht/(2k)=1.5$ above 1, conduction along the fin is the bottleneck and the cold fin insulates the base area it covers (the classical rule is that a fin pays off only when $ht/(2k)\ll1$). The sign of the boundary term depends on the design and on $h$, which is why it cannot be left out of the sensitivity.](figures/09-heat/heat_fin_convection.png){#fig-heat-fin-convection}
 
 ### Thermal constraints in casting and manufacturing
 

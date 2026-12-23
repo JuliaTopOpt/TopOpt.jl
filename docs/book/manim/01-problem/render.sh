@@ -42,6 +42,11 @@ render_static fixed_regions_masks FixedRegionsMasks
 render_static benchmarks_cantilever_mbb BenchmarksCantileverMBB
 render_static benchmarks_lbeam_tiebeam BenchmarksLBeamTieBeam
 render_anim cantilever_evolution CantileverEvolution
-render_static two_spring_nonconvexity TwoSpringNonconvexity
+render_anim two_spring_sweep TwoSpringSweep
+render_static benchmark_gallery BenchmarkGallery
+render_static forward_backward_loop ForwardBackwardLoop
+render_static enumeration Enumeration
+render_static microstructures Microstructures
+render_static wellposedness WellPosedness
 
 echo "Wrote figures to $OUT"

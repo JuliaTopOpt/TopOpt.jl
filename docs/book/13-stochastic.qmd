@@ -35,6 +35,8 @@ random-excitation extensions are informed by the theses of @Nguyen2010 and
 The literature uses several terms that are sometimes conflated. It is useful
 to separate them.
 
+![Four formulations for an uncertain load on the same cantilever (schematic). Nominal: one known load, one solve per design. Robust: the load lies in a bounded set and the design is judged by the worst member of the set (red), which needs an inner maximization. Stochastic: the load is random and the objective is a statistic of the response such as $E[c]+\kappa\,\mathrm{std}[c]$, which needs expectations (exact SVD or trace estimators for load scenarios). Reliability-based: the load is random and a probability of failure is constrained, which needs an inner most-probable-point search (FORM, PMA) or sampling. The sections below follow this order.](figures/13-stochastic/uncertainty_taxonomy.png){#fig-uncertainty-taxonomy}
+
 ### Robust optimization (set-based uncertainty)
 
 In robust optimization, the uncertain data belong to a **set** $\mathcal U$,
@@ -106,6 +108,17 @@ to the response adds that constant to the objective), but for $\kappa>1$ it can
 fail monotonicity and is not generally coherent.
 
 ![Mean, VaR, and CVaR on an illustrative lognormal loss distribution with $\eta=0.9$. The shaded tail beyond $\mathrm{VaR}_{0.9}$ has conditional mean $\mathrm{CVaR}_{0.9}$; the mean, VaR quantile, and CVaR tail average are distinct summaries.](figures/13-stochastic/risk_measures.png){#fig-risk-measures}
+
+The choice of risk measure changes the design. Before looking at
+@fig-mean-vs-cvar, predict: will the CVaR-optimal design have a lower or a
+higher *mean* compliance than the mean-optimal design?
+
+![Mean-optimal versus CVaR-optimal design of a two-bar truss (computed by sampling, 200,000 load directions). Two bars at $\pm45^\circ$ share a fixed volume with areas $(a,1-a)$; a unit load acts at the free node in a random direction (85% near $-20^\circ$, 15% near $+34^\circ$). Left: the compliance distributions. The mean-optimal split $a=0.605$ has mean 2.71 but $\mathrm{CVaR}_{0.9}=3.54$; the CVaR-optimal split $a=0.5$ is isotropic, its compliance is 2.83 for every direction, so its mean and CVaR are both 2.83. Right: mean and $\mathrm{CVaR}_{0.9}$ as functions of $a$. A lighter tail is bought with a slightly worse mean.](figures/13-stochastic/mean_vs_cvar.png){#fig-mean-vs-cvar}
+
+@fig-mean-std-pareto does the same for the mean-plus-standard-deviation
+objective, sweeping $\kappa$.
+
+![Mean–standard-deviation trade-off for the same two-bar truss and the same 200,000 sampled load directions (computed). Grey: mean and standard deviation of the compliance for every area split $a\in[0.35,0.8]$; blue: the splits that minimize $\mathrm{mean}+\kappa\,\mathrm{std}$ for some $\kappa\ge0$, the Pareto front. $\kappa=0$ gives $a=0.607$ (mean 2.71, standard deviation 0.35); $\kappa=0.25$ gives $a=0.570$ (2.72, 0.22); every $\kappa\ge0.75$ gives the symmetric split $a=0.5$, whose compliance 2.83 is the same for every load direction. A small weight on the spread already buys most of the robustness; past $\kappa\approx0.75$ the design stops changing.](figures/13-stochastic/mean_std_pareto.png){#fig-mean-std-pareto}
 
 The thesis @Tarek2021thesis notes that topology-optimization papers often call the
 mean-plus-variance or mean-plus-standard-deviation formulation "robust
@@ -200,6 +213,17 @@ expensive when $L$ is large.
 
 ### Exact SVD-based method
 
+The singular value decomposition (SVD) factors any matrix as a rotation, a
+stretch along the coordinate axes, and another rotation, as animated in
+@fig-svd-rotate-stretch. Dropping the smallest stretches gives the best
+low-rank approximation; that is the operation the method below relies on.
+
+::: {#fig-svd-rotate-stretch}
+{{< video figures/13-stochastic/svd_rotate_stretch.mp4 >}}
+
+**The SVD as rotate, stretch, rotate (computed for a $2\times2$ matrix).** The unit circle and the right singular vectors $v_1,v_2$ are mapped by $V^{\mathsf T}$ (a rotation onto the axes), $S$ (stretching by the singular values) and $U$ (a rotation onto the left singular vectors), giving the ellipse $A\cdot$circle. Truncating to rank one drops the smaller singular value and collapses the ellipse to a segment; the relative error in the 2-norm is $\sigma_2/\sigma_1$. A load matrix with only a few large singular values can be replaced by a few load patterns with little error.
+:::
+
 Let the columns of $F$ be the scenarios (equal weights for now). The sum of
 compliances is $\sum_{i=1}^L f_i^{\mathsf T}K^{-1}f_i =
 \operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr)$, where $\operatorname{tr}$
@@ -259,8 +283,13 @@ representable floating-point number.
 ::: {#fig-exact-svd-compliance}
 {{< video figures/13-stochastic/exact_svd_compliance.mp4 >}}
 
-**Exact SVD-based mean-compliance evaluation (animation).** Factoring the load matrix $F=USV^{\mathsf T}$ and truncating to numerical rank $r$ replaces $L$ load-case solves with $r$ reduced solves for $Q$; the final frames summarize how the same reduced solutions recover every scenario compliance and the weighted gradient. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Exact SVD-based mean-compliance evaluation (animation).** The matrix widths are drawn to scale for the rank-3 example of @fig-load-rank-spectrum ($n=1680$ free DOFs, $L=100$ scenarios, $r=3$; heights are not to scale): $U$ and $Q$ are three columns wide where $F$ is a hundred. Factoring the load matrix $F=USV^{\mathsf T}$ and truncating to numerical rank $r$ replaces $L$ load-case solves with $r$ reduced solves for $Q$; the final frames summarize how the same reduced solutions recover every scenario compliance and the weighted gradient. The saving is exactly $L-r$ solves, so it depends entirely on the rank of $F$.
 :::
+
+Whether the SVD helps depends on the loads, not on the method.
+@fig-load-rank-spectrum compares two load matrices with 100 scenarios each.
+
+![Singular values of two 100-scenario load matrices on a 40 × 20 cantilever (computed). Red: every scenario is a random combination of the same 3 point loads; three singular values are of order 10 and the rest are at the level of rounding error ($10^{-16}$), far below the TopOpt.jl default cut-off $\max(L,n_{\mathrm{dof}})\,\epsilon\approx4\times10^{-13}$ (dashed), so $r=3$ and the SVD needs 3 solves instead of 100. Blue: 100 independent unit point loads at different nodes; all singular values equal 1, $r=100$, and the SVD saves nothing. The SVD pays off only when the scenarios are combinations of a few load patterns.](figures/13-stochastic/load_rank_spectrum.png){#fig-load-rank-spectrum}
 
 ### Sensitivity for a scalar function of the compliances
 
@@ -617,6 +646,8 @@ currently ignores body loads in both exact and approximate modes rather than
 rejecting them; use it only with design-independent loads until a body-load
 path or fail-fast guard is added.
 
+![Trace estimation, computed. Left: Hutchinson's estimator with a $3\times3$ matrix; each Rademacher probe gives $v^{\mathsf T}Av=\sum_iA_{ii}+\sum_{i\ne j}v_iv_jA_{ij}$ (grey dots), whose off-diagonal part has mean zero, so the running mean (orange) approaches $\operatorname{tr}A=9$. Right: relative error of the mean compliance of 100 independent load scenarios on a 40 × 20 cantilever versus the number of linear solves. Hutchinson's root-mean-square error over 200 trials falls from 103% with one probe to 15% with 64, close to the $1/\sqrt{n_v}$ slope (dashed); deterministic Hadamard probes are more accurate here but not monotone (0.7% at 64 probes); the exact answer needs 100 solves because the load matrix has full rank. Random probes are worth it only when a few-percent error is acceptable or $L$ is much larger than the number of probes.](figures/13-stochastic/hutchinson_error.png){#fig-hutchinson-error}
+
 ![Estimator choices for finite-scenario compliance. Exact methods solve all $L$ systems (or $r$ with an exact SVD); trace probes estimate only the mean; diagonal probes estimate each scenario compliance with $2n_v$ solves for value plus gradient, with possible bias in variance or standard deviation.](figures/13-stochastic/estimator_choice.png){#fig-estimator-choice}
 
 ## Reliability analysis and FORM
@@ -713,6 +744,14 @@ the nested solve entirely (discussed in @Nguyen2010). The two approaches
 should not be conflated.
 
 ![FORM geometry in standard normal space for an illustrative limit state with failure $G<0$. Left (RIA): the most probable point $u^\ast$ is the closest point on $G=0$ with $\beta_{\mathrm{rel}}=\|u^\ast\|$ and linearized failure probability $\Phi(-\beta_{\mathrm{rel}})$; right (PMA): the worst point on the target sphere $\|u\|=\beta_t$ has $G_p<0$, so the target is not met.](figures/13-stochastic/form_pma_geometry.png){#fig-form-pma-geometry}
+
+![From physical variables to FORM and Monte Carlo (computed). A lognormal load $P$ (median 1, log-standard deviation 0.25) acts against a normal resistance $R$ (mean 2, standard deviation 0.2); failure is $G=R-P<0$. Left: samples in physical space, red when they fail; the limit state is the straight line $R=P$. Middle: the same limit state in standard normal space, $u_1=(\ln P)/0.25$, $u_2=(R-2)/0.2$, where it becomes curved. The HL-RF iteration (orange) converges in about four steps to the most probable point $u^\ast$, the closest point of the limit state to the origin, at distance $\beta=2.555$; the dashed line is the FORM tangent. Right: the Monte Carlo estimate of $P_f$ against the number of samples with its 95% band, the exact value $P_f=0.00563$ (1-D quadrature) and the FORM value $\Phi(-\beta)=0.00532$, 5.6% low because the curved limit state bends away from the failure region, which is therefore larger than the half-plane beyond the tangent. The Monte Carlo band narrows only like $1/\sqrt N$: about $\pm26\%$ at $10^4$ samples and $\pm2.6\%$ at $10^6$.](figures/13-stochastic/form_monte_carlo.png){#fig-form-monte-carlo}
+
+::: {#fig-hlrf-search}
+{{< video figures/13-stochastic/hlrf_search.mp4 >}}
+
+**The HL-RF search and PMA (computed; same limit state as @fig-form-monte-carlo).** Each step linearizes $G$ at the current point (dashed teal line) and jumps to the point of that line closest to the origin. From $u=0$ the iterates settle at $u^\ast$ after about four steps with $\beta=2.555$ and $\Phi(-\beta)=0.0053$. The last act fixes a target $\beta_t=3$ instead (PMA): it searches the circle $\|u\|=3$ for the smallest $G$, finds $G<0$, and so reports that the design misses the target, without computing $\beta$. RIA measures the distance to the limit state; PMA checks the limit state at a fixed distance.
+:::
 
 The **first-order second-moment method (FOSM)** is the simpler moment-based
 alternative (using the mean and variance of the response): it linearizes the
