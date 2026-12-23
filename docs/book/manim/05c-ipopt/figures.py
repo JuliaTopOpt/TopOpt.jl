@@ -420,3 +420,182 @@ class ComplementarityCentralPath(Scene):
         self.add(head, left_panel, right_panel, ltitle, axes_l, Lset, hyps, leg_l, note_l,
                  rtitle, axes_r, poly, path, it, opt, opt_lab, ctr, ctr_lab, cdir, cdir_lab,
                  leg_r, note_r)
+
+
+# ---------------------------------------------------------------------------
+# 5. Computed examples: KKT inertia, filter run, Maratos effect
+# ---------------------------------------------------------------------------
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
+import ipopt_data as ID  # noqa: E402
+from plotkit import contour_lines  # noqa: E402
+
+
+def _symlog(e, s=100.0):
+    return np.sign(e) * np.log10(1.0 + np.abs(e) * s)
+
+
+class KKTInertia(Scene):
+    """Spy plot of a SAND KKT matrix and its eigenvalues before and after the delta_w correction."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        d = ID.sand_kkt(n=8, ysign=1.0)
+        hist = ID.inertia_correction(d)
+        K, nx, m = d["K"], d["nx"], d["m"]
+        N = nx + m
+        self.add(header("Inertia of the KKT matrix and the δ_w correction",
+                        "SAND model of 8 springs in series (17 primal variables, 9 equality constraints); computed"))
+        # left: spy plot
+        size = 4.3; h = size / N; x0, y0 = -6.55, 1.65
+        cells = VGroup()
+        for i in range(N):
+            for j in range(N):
+                v = K[i, j]
+                if abs(v) > 1e-12:
+                    col = ORANGE if v > 0 else BLUE
+                    op = 0.35 + 0.65 * min(1.0, np.log10(1 + abs(v) * 100) / 4.3)
+                    cells.add(Square(h * 0.92, stroke_width=0, fill_color=col, fill_opacity=op).move_to([x0 + (j + 0.5) * h, y0 - (i + 0.5) * h, 0]))
+        frame = Rectangle(width=size, height=size, stroke_color=AXIS, stroke_width=1.5).move_to([x0 + size / 2, y0 - size / 2, 0])
+        lines = VGroup(Line([x0 + nx * h, y0, 0], [x0 + nx * h, y0 - size, 0], color=INK, stroke_width=1.6),
+                       Line([x0, y0 - nx * h, 0], [x0 + size, y0 - nx * h, 0], color=INK, stroke_width=1.6))
+        lab = VGroup(M("W + Σ", 15, INK, BOLD).move_to([x0 + nx * h / 2, y0 + 0.22, 0]), M("Jᵀ", 15, INK, BOLD).move_to([x0 + (nx + m / 2) * h, y0 + 0.22, 0]),
+                     M("J", 15, INK, BOLD).move_to([x0 - 0.25, y0 - (nx + m / 2) * h, 0]), M("0", 15, MUTED).move_to([x0 + (nx + m / 2) * h, y0 - (nx + m / 2) * h, 0]))
+        self.add(cells, frame, lines, lab)
+        self.add(M("ρ (8), u (8), slack (1) | constraints (9)", 13, MUTED).move_to([x0 + size / 2, y0 - size - 0.25, 0]))
+        self.add(legend_block([legend_row("positive entry", ORANGE), legend_row("negative entry", BLUE)], (0, 0)).arrange(RIGHT, buff=0.4).move_to([x0 + size / 2, y0 - size - 0.65, 0]))
+        # right: sorted eigenvalues before / after
+        c2p, ax = make_plot_axes((-1.3, -2.45), 5.0, 4.0, (0, N + 1), (-2.2, 5.3), [1, 9, 17, 26], [_symlog(-1), _symlog(-0.01), 0, _symlog(0.01), _symlog(1), _symlog(100)],
+                                 ytick_labels=["−1", "−0.01", "0", "0.01", "1", "100"], x_label="eigenvalue index (sorted)", y_label="eigenvalue",
+                                 tick_font=12, label_font=15)
+        self.add(ax, DashedLine(c2p(0, 0), c2p(N + 1, 0), color=AXIS, stroke_width=1.5))
+        self.add(M("sorted eigenvalues (symmetric log scale)", 15, INK, BOLD).move_to(c2p(13.5, 6.0)))
+        e0 = np.sort(hist[0][4]); e1 = np.sort(hist[-1][4])
+        for k, (e, col) in enumerate(((e0, ROSE), (e1, GREEN))):
+            for i, v in enumerate(e):
+                self.add(Dot(c2p(i + 1 + (k - 0.5) * 0.3, _symlog(v)), radius=0.045, color=col))
+        self.add(DashedLine(c2p(m + 0.5, -2.2), c2p(m + 0.5, 5.3), color=MUTED, stroke_width=1.2),
+                 M("required: 9 negative | 17 positive", 13, MUTED).move_to(c2p(13.5, 5.05)))
+        self.add(legend_block([legend_row(f"δ_w = 0: {hist[0][1]} positive, {hist[0][2]} negative", ROSE, font_size=14),
+                               legend_row(f"δ_w = {hist[-1][0]:.2f}: {hist[-1][1]} positive, {hist[-1][2]} negative", GREEN, font_size=14)], (0, 0)).arrange(RIGHT, buff=0.5).move_to([1.3, -3.7, 0]))
+        # far right: trial sequence
+        rows = [M("δ_w trial   inertia (+, −, 0)", 14, INK, BOLD)]  # noqa
+        for dl, p, q, z, _ in hist:
+            ok = (p, q, z) == (nx, m, 0)
+            rows.append(M(f"{dl:<10.4g}   ({p}, {q}, {z})" + ("  ✓" if ok else ""), 14, GREEN if ok else INK))
+        tab = VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.3, 0.6, 0])
+        note = VGroup(M("Multiplier estimate y = +u", 13, MUTED), M("(wrong sign, as at a point far", 13, MUTED),
+                      M("from stationarity) makes W", 13, MUTED), M("indefinite on the null space of J.", 13, MUTED),
+                      M(f"{len(hist)} factorizations until the", 13, MUTED), M("inertia is (17, 9, 0).", 13, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).next_to(tab, DOWN, buff=0.25, aligned_edge=LEFT)
+        VGroup(tab, note).move_to([5.3, 0.4, 0])
+        self.add(tab, note)
+
+
+class FilterRun(Scene):
+    """A computed filter run: iterates in x and the filter staircase in (theta, phi)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        r = ID.filter_run()
+        acc = r["accepted"]
+        self.add(header("A filter run versus an ℓ₁ merit test",
+                        "min (x₁−2)² + (x₂−1)²  s.t.  x₁² + x₂² = 1 from (0.2, 2.6); Newton–KKT steps, simplified filter (computed)"))
+        # left: x space
+        lim = ((-0.5, 4.2), (-0.3, 2.9))
+        c2p, ax = make_plot_axes((-6.6, -2.45), 4.6, 3.6, lim[0], lim[1], [0, 1, 2, 3, 4], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        fz = lambda X, Y: (X - 2) ** 2 + (Y - 1) ** 2
+        self.add(ax, contour_lines(c2p, fz, lim[0], lim[1], [0.5, 1.5, 3, 5, 8], n=110))
+        th = np.linspace(-0.3, np.pi * 0.95, 120)
+        self.add(VMobject(stroke_color=INK, stroke_width=2.4).set_points_smoothly([c2p(np.cos(t), np.sin(t)) for t in th]))
+        P = [a[2] for a in acc]
+        self.add(VMobject(stroke_color=PURPLE, stroke_width=2.6).set_points_as_corners([c2p(*q) for q in P]))
+        for k, q in enumerate(P[:6]):
+            self.add(Dot(c2p(*q), radius=0.05, color=PURPLE))
+            self.add(M(str(k) if k < 4 else "", 13, PURPLE).next_to(c2p(*q), UR if k in (0, 1, 2) else DL, buff=0.04))
+        self.add(M("4, 5, …", 13, PURPLE).next_to(c2p(*P[4]), LEFT, buff=0.08))
+        self.add(M("iterates (circle = constraint)", 15, INK, BOLD).move_to([-4.3, 1.75, 0]))
+        # right: (log theta, phi)
+        lo, hi = -5, 2
+        L = lambda t: np.log10(max(t, 10.0 ** lo))
+        c2q, axq = make_plot_axes((-1.15, -2.45), 4.3, 3.6, (lo, hi), (0, 6.5), [-4, -2, 0, 2], [0, 2, 4, 6],
+                                  xtick_labels=["10⁻⁴", "10⁻²", "1", "10²"], x_label="θ = |c(x)|  (log scale)", y_label="φ = f(x)", tick_font=12, label_font=15, y_label_buff=0.3)
+        self.add(axq)
+        pts = [(a[0], a[1]) for a in acc if a[0] > 10.0 ** lo]
+        filt = [(t, p) for t, p in r["filter"] if t > 10.0 ** lo]
+        # forbidden region: union of {theta >= th_j and phi >= ph_j}
+        for t, p in filt:
+            self.add(Polygon(c2q(L(t), p), c2q(hi, p), c2q(hi, 6.5), c2q(L(t), 6.5), stroke_width=0, fill_color="#FCE7EF", fill_opacity=0.55))
+        # staircase boundary
+        order = sorted(filt)
+        stair = []; best = 6.5
+        for t, p in order:
+            if p < best:
+                stair += [c2q(L(t), best), c2q(L(t), p)]; best = p
+        stair.append(c2q(hi, best))
+        self.add(VMobject(stroke_color=ROSE, stroke_width=2.6).set_points_as_corners(stair))
+        for k, (t, p) in enumerate(pts):
+            self.add(Dot(c2q(L(t), p), radius=0.055, color=PURPLE))
+            if k < 6:
+                self.add(M(str(k), 13, PURPLE).next_to(c2q(L(t), p), UL if k not in (0, 1) else RIGHT, buff=0.06))
+        # merit level set through iterate 0: phi + nu*theta = const
+        nu = 2.0
+        m0 = acc[0][1] + nu * acc[0][0]
+        ts = np.logspace(lo, np.log10(m0 / nu), 120)
+        curve = [(np.log10(t), m0 - nu * t) for t in ts if 0 <= m0 - nu * t <= 6.5]
+        self.add(DashedVMobject(VMobject().set_points_as_corners([c2q(a, b) for a, b in curve]), num_dashes=40).set_stroke(TEAL, 2.4))
+        self.add(M("filter region (rejected)", 13, ROSE).move_to(c2q(-1.8, 3.0)))
+        self.add(M("ℓ₁ merit level", 13, TEAL).move_to(c2q(-0.9, 6.15)), M("through iterate 0 (ν = 2)", 13, TEAL).move_to(c2q(-0.9, 5.7)))
+        # notes
+        m1 = acc[1][1] + nu * acc[1][0]
+        notes = VGroup(M(f"Step 0→1: θ rises {acc[0][0]:.1f} → {acc[1][0]:.1f},", 14, INK),
+                       M(f"φ falls {acc[0][1]:.2f} → {acc[1][1]:.2f}.", 14, INK),
+                       M("The filter accepts it (φ improves);", 14, INK),
+                       M(f"the ℓ₁ merit {m0:.1f} → {m1:.1f} would", 14, INK),
+                       M("reject the full step.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([5.55, 0.55, 0])
+        notes2 = VGroup(M(f"θ then falls to {acc[6][0]:.0e} by", 14, INK),
+                       M("iterate 6, with every full step", 14, INK),
+                       M("accepted (t = 1).", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(notes, DOWN, buff=0.35, aligned_edge=LEFT)
+        self.add(notes, notes2)
+
+
+class MaratosSOC(Scene):
+    """Nocedal-Wright example of the Maratos effect and the second-order correction."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        r = ID.maratos(0.3)
+        self.add(header("The Maratos effect and the second-order correction",
+                        "min 2(x₁² + x₂² − 1) − x₁  s.t.  x₁² + x₂² = 1, x* = (1, 0); full SQP step from θ = 0.3 rad (computed)"))
+        lim = ((0.55, 1.25), (-0.12, 0.45))
+        c2p, ax = make_plot_axes((-6.4, -2.5), 6.2, 5.05, lim[0], lim[1], [0.6, 0.8, 1.0, 1.2], [0, 0.2, 0.4], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        f = lambda X, Y: 2 * (X ** 2 + Y ** 2 - 1) - X
+        self.add(ax, contour_lines(c2p, f, lim[0], lim[1], [-1.0, -0.95, -0.9, -0.8, -0.6, -0.4], n=120))
+        th = np.linspace(-0.12, 0.46, 120)
+        self.add(VMobject(stroke_color=INK, stroke_width=2.6).set_points_smoothly([c2p(np.cos(t), np.sin(t)) for t in th]))
+        x, xp, xs = r["x"], r["xp"], r["xs"]
+        self.add(Arrow(c2p(*x), c2p(*xp), buff=0.05, color=ROSE, stroke_width=4, max_tip_length_to_length_ratio=0.08))
+        self.add(Arrow(c2p(*xp), c2p(*xs), buff=0.03, color=GREEN, stroke_width=4, max_tip_length_to_length_ratio=0.3))
+        self.add(Dot(c2p(*x), radius=0.07, color=INK), M("x_k", 15, INK).next_to(c2p(*x), UR, buff=0.06))
+        self.add(Dot(c2p(*xp), radius=0.07, color=ROSE), M("x_k + p", 15, ROSE).next_to(c2p(*xp), RIGHT, buff=0.1))
+        self.add(Dot(c2p(*xs), radius=0.07, color=GREEN), M("x_k + p + p̂", 15, GREEN).next_to(c2p(*xs), DR, buff=0.08))
+        self.add(Dot(c2p(1, 0), radius=0.05, color=PURPLE), M("x*", 15, PURPLE).next_to(c2p(1, 0), DL, buff=0.06))
+        self.add(M("grey: contours of f;  black: constraint circle", 13, MUTED).move_to([-3.3, -3.45, 0]))
+        # table
+        hdr = M("point          ‖x − x*‖     f          c          f + 2|c|", 14, INK, BOLD)
+        names = ["x_k", "x_k + p", "with SOC"]
+        cols = [INK, ROSE, GREEN]
+        rows = [hdr]
+        r["c"] = (abs(r["c"][0]),) + tuple(r["c"][1:])
+        for i in range(3):
+            rows.append(M(f"{names[i]:<14}{r['dist'][i]:.4f}    {r['f'][i]:+.4f}   {r['c'][i]:+.4f}   {r['merit'][i]:+.4f}", 14, cols[i]))
+        tab = VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([3.75, 1.0, 0])
+        notes = VGroup(M("The full step p cuts the distance to x*", 14, INK),
+                       M(f"from {r['dist'][0]:.3f} to {r['dist'][1]:.3f}, yet it increases both f", 14, INK),
+                       M("and |c|, so any ℓ₁ merit test rejects it and", 14, INK),
+                       M("the line search shortens a good step.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(tab, DOWN, buff=0.4, aligned_edge=LEFT)
+        notes2 = VGroup(M("The second-order correction p̂ =", 14, INK),
+                       M("−Aᵀ(AAᵀ)⁻¹ c(x_k + p) pulls the trial point", 14, INK),
+                       M(f"back to the circle (|c| = {r['c'][2]:.4f}); the merit", 14, INK),
+                       M("now decreases and the step is accepted.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(notes, DOWN, buff=0.3, aligned_edge=LEFT)
+        self.add(tab, notes, notes2)

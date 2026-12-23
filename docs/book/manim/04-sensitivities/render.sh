@@ -34,9 +34,16 @@ render_anim() {
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-render_static sensitivity_routes SensitivityRoutes
+render_static sensitivity_routes SensitivityRoutesComputed
 render_static adjoint_workflow AdjointWorkflow
+render_static adjoint_meaning AdjointMeaning
 render_static compliance_energy ComplianceEnergy
-render_anim multiload_estimators MultiLoadEstimators
+render_static selfweight_split SelfWeightSplit
+render_static adjoint_graph AdjointGraph
+render_static implicit_function ImplicitFunction
+render_static gradient_cost GradientCost
+render_static lowrank_loads LowRankLoads
+render_static gradient_check GradientCheck
+render_anim hutchinson_probes HutchinsonProbes
 
 echo "Wrote figures to $OUT"

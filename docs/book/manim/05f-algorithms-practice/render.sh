@@ -40,5 +40,8 @@ render_anim beso_run BESORun
 render_anim geso_classes GESOClasses
 render_static stopped_too_early StoppedTooEarly
 render_static history_diagnostics HistoryDiagnostics
+# data/bin_*.txt come from ../05b-gradient-sqp-mma/data/runs1.jl (TopOpt.jl BESO, GESO, SIMP+MMA87)
+render_static binary_comparison BinaryComparison
+render_static beso_averaging BESOAveraging
 
 echo "Wrote figures to $OUT"

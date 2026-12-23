@@ -22,9 +22,23 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
+render_anim() {
+    local name="$1" scene="$2"
+    local media="$MEDIA/anim-$scene"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$media" \
+        -o "$scene" "$HERE/figures.py" "$scene"
+    local mp4
+    mp4="$(find "$media" -path "*/videos/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    cp "$mp4" "$OUT/$name.mp4"
+    ffmpeg -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
+}
+
 render_static penalty_vs_auglag PenaltyVsAugLag
 render_static rockafellar_penalty RockafellarPenalty
 render_static sdp_logdet_barrier SDPLogDetBarrier
 render_static shifted_target ShiftedTarget
+render_static penalty_conditioning PenaltyConditioning
+render_static phr_family PHRFamily
+render_anim auglag_iterates AugLagAnimation
 
 echo "Wrote figures to $OUT"

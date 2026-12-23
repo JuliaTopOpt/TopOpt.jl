@@ -104,112 +104,6 @@ class ConesDuality(Scene):
 # ---------------------------------------------------------------------------
 
 
-class KKTGeometry(Scene):
-    def construct(self):
-        self.camera.background_color = BG
-        head = header(
-            "KKT stationarity at an active constraint",
-            "At a regular minimum, −∇f₀ lies in the normal cone of the active constraint",
-        )
-
-        c2p, axes = make_plot_axes(
-            origin=(-6.00, -2.25),
-            width=5.00,
-            height=4.15,
-            xlim=(-1.80, 3.00),
-            ylim=(-1.60, 2.40),
-            xticks=[],
-            yticks=[],
-            x_label="x<sub>1</sub>",
-            y_label="x<sub>2</sub>",
-            label_font=18,
-            y_label_buff=0.52,
-        )
-
-        R = 1.15
-        center_obj = np.array([1.45, 0.72])
-        norm_c = np.linalg.norm(center_obj)
-        d = center_obj / norm_c
-        x_star = R * d
-
-        # Feasible disk g1(x) = ||x||^2 - R^2 <= 0.
-        disk_pts = [
-            c2p(R * np.cos(a), R * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 100, endpoint=False)
-        ]
-        feasible = Polygon(*disk_pts, fill_color=BLUE, fill_opacity=0.08, stroke_width=0)
-        boundary = ParametricFunction(
-            lambda t: c2p(R * np.cos(t), R * np.sin(t)),
-            t_range=[0, 2 * np.pi],
-            color=BLUE,
-            stroke_width=3.2,
-        )
-
-        # Objective contours f0(x) = ||x - c||^2.
-        d_min = norm_c - R
-        contours = VGroup()
-        for rad in [d_min, d_min + 0.45, d_min + 0.90]:
-            contours.add(
-                ParametricFunction(
-                    lambda t, r=rad: c2p(center_obj[0] + r * np.cos(t), center_obj[1] + r * np.sin(t)),
-                    t_range=[0, 2 * np.pi],
-                    color=AMBER_HL,
-                    stroke_width=2.2,
-                )
-            )
-
-        feasible_lab = VGroup(
-            T("feasible set", 15, BLUE, BOLD),
-            M("g<sub>1</sub>(x) ≤ 0", 15, BLUE),
-        ).arrange(DOWN, buff=0.04).move_to(c2p(-0.42, 0.05))
-        boundary_lab = M("g<sub>1</sub>(x) = 0", 16, BLUE, BOLD).move_to(c2p(1.28, -0.93))
-        contour_lab = T("f₀ contours", 16, AMBER, BOLD).move_to(c2p(-0.72, 2.12))
-
-        x_star_pt = c2p(x_star[0], x_star[1])
-        x_dot = Dot(x_star_pt, radius=0.075, color=INK).set_stroke(BG, width=1.5)
-        x_lab = T("x*", 16, INK, BOLD).move_to(c2p(0.92, 0.16))
-
-        grad_out_end = c2p(*(x_star + 0.50 * d))
-        grad_in_end = c2p(*(x_star - 0.50 * d))
-        grad_out = arrow(x_star_pt, grad_out_end, color=ORANGE, stroke_width=4.2, tip_length=0.14)
-        grad_in = arrow(x_star_pt, grad_in_end, color=PURPLE, stroke_width=4.2, tip_length=0.14)
-        grad_out_lab = M("λ∇g<sub>1</sub>", 16, ORANGE, BOLD).move_to(c2p(1.45, 0.96))
-        grad_in_lab = M("∇f<sub>0</sub>", 16, PURPLE, BOLD).move_to(c2p(0.35, -0.55))
-
-        # Right panel: stationarity only.
-        panel = rounded_panel([3.72, -0.35, 0], 6.30, 4.90)
-        ptitle = T("Stationarity", 23, INK, BOLD).move_to([3.72, 0.45, 0])
-        equation = M("∇f<sub>0</sub>(x*) + λ∇g<sub>1</sub>(x*) = 0", 22, INK, BOLD).move_to(
-            [3.72, -0.35, 0]
-        )
-        condition = M("λ &gt; 0,     g<sub>1</sub>(x*) = 0", 19, MUTED).move_to([3.72, -1.15, 0])
-
-        self.add(
-            head,
-            axes,
-            feasible,
-            boundary,
-            contours,
-            feasible_lab,
-            boundary_lab,
-            contour_lab,
-            grad_out,
-            grad_in,
-            x_dot,
-            x_lab,
-            grad_out_lab,
-            grad_in_lab,
-            panel,
-            ptitle,
-            equation,
-            condition,
-        )
-
-
-# ---------------------------------------------------------------------------
-# 3. Worked one-dimensional duality example
-# ---------------------------------------------------------------------------
-
-
 class DualityExample(Scene):
     def construct(self):
         self.camera.background_color = BG
@@ -322,14 +216,14 @@ class Reformulations(Scene):
         self.camera.background_color = BG
         head = header(
             "Reformulations change the algorithm-facing form",
-            "Epigraph and slack variables keep the minimizers while simplifying constraints",
+            "An epigraph variable and slack variables keep the minimizers while simplifying the constraints",
         )
 
         left_panel = rounded_panel([-3.55, -0.30, 0], 6.55, 4.95)
         right_panel = rounded_panel([3.55, -0.30, 0], 6.55, 4.95)
 
-        ltitle = T("Epigraph variable", 22, INK, BOLD).move_to([-3.55, 1.66, 0])
-        lformula = M("min<sub>x,t</sub> t   subject to   f<sub>0</sub>(x) ≤ t", 18, INK, BOLD).move_to(
+        ltitle = T("Epigraph of a maximum (minimax)", 22, INK, BOLD).move_to([-3.55, 1.66, 0])
+        lformula = M("min<sub>x,t</sub> t   s.t.   f<sub>1</sub>(x) ≤ t,  f<sub>2</sub>(x) ≤ t", 18, INK, BOLD).move_to(
             [-3.55, 1.18, 0]
         )
         c2p_l, axes_l = make_plot_axes(
@@ -350,22 +244,34 @@ class Reformulations(Scene):
             y_label_buff=0.62,
         )
 
+        def fa(x):
+            return 0.9 * (x - 1.45) ** 2 + 0.3
+
+        def fb(x):
+            return 0.7 * (x - 0.55) ** 2 + 0.45
+
         def f0(x):
-            return 0.5 * (x - 1.1) ** 2 + 0.35
+            return np.maximum(fa(x), fb(x))
+
+        xs_k = np.linspace(0.5, 1.5, 20001)
+        xk = xs_k[np.argmin(np.abs(fa(xs_k) - fb(xs_k)))]
 
         xs_curve = np.linspace(-0.05, 2.10, 80)
         epi_pts = [c2p_l(x, f0(x)) for x in xs_curve]
         epi_pts.extend([c2p_l(2.10, 2.40), c2p_l(-0.05, 2.40)])
         epigraph = Polygon(*epi_pts, fill_color=BLUE, fill_opacity=0.10, stroke_width=0)
-        curve_l = plot_curve(c2p_l, f0, (-0.05, 2.10), ORANGE, stroke_width=4.0)
-        curve_lab = M("f<sub>0</sub>(x)", 16, ORANGE, BOLD).move_to(c2p_l(1.85, 1.30))
-        epi_lab = M("t ≥ f<sub>0</sub>(x)", 18, BLUE, BOLD).move_to(c2p_l(0.78, 1.78))
+        curve_l = VGroup(plot_curve(c2p_l, fa, (0.45, 2.10), ORANGE, stroke_width=3.4, dashed=True),
+                         plot_curve(c2p_l, fb, (-0.05, 1.75), PURPLE, stroke_width=3.4, dashed=True),
+                         plot_curve(c2p_l, f0, (-0.05, 2.10), INK, stroke_width=4.0))
+        curve_lab = VGroup(M("f<sub>1</sub>", 17, ORANGE, BOLD).move_to(c2p_l(2.0, 0.95)),
+                           M("f<sub>2</sub>", 17, PURPLE, BOLD).move_to(c2p_l(0.05, 1.05)))
+        epi_lab = M("t ≥ max(f<sub>1</sub>, f<sub>2</sub>)", 18, BLUE, BOLD).move_to(c2p_l(1.0, 2.05))
 
-        min_dot = Dot(c2p_l(1.1, f0(1.1)), radius=0.07, color=INK).set_stroke(BG, width=1.2)
-        min_lab = T("smallest t", 15, INK, BOLD).move_to(c2p_l(1.55, 0.12))
+        min_dot = Dot(c2p_l(xk, f0(xk)), radius=0.07, color=INK).set_stroke(BG, width=1.2)
+        min_lab = T("smallest t: at the kink", 15, INK, BOLD).move_to(c2p_l(1.0, 0.12))
 
         rtitle = T("Slack variable", 22, INK, BOLD).move_to([3.55, 1.66, 0])
-        rformula = M("g<sub>i</sub>(x) + s<sub>i</sub> = 0,   s<sub>i</sub> ≥ 0", 18, INK, BOLD).move_to(
+        rformula = M("f<sub>i</sub>(x) + s<sub>i</sub> = 0,   s<sub>i</sub> ≥ 0", 18, INK, BOLD).move_to(
             [3.55, 1.18, 0]
         )
         c2p_r, axes_r = make_plot_axes(
@@ -379,7 +285,7 @@ class Reformulations(Scene):
             xtick_labels=["0", "0.5", "1", "1.5", "2"],
             ytick_labels=["−0.5", "0", "0.5", "1"],
             x_label="x",
-            y_label="g<sub>i</sub>(x)",
+            y_label="f<sub>i</sub>(x)",
             label_font=17,
             tick_font=14,
             x_label_buff=0.45,
@@ -396,9 +302,9 @@ class Reformulations(Scene):
         slack_pts.extend([c2p_r(root2, 0.0), c2p_r(root, 0.0)])
         slack_region = Polygon(*slack_pts, fill_color=BLUE, fill_opacity=0.14, stroke_width=0)
         zero_line = Line(c2p_r(0, 0), c2p_r(2.2, 0), color=INK, stroke_width=2.2)
-        zero_lab = M("g<sub>i</sub> = 0", 15, INK, BOLD).move_to(c2p_r(1.88, 0.18))
+        zero_lab = M("f<sub>i</sub> = 0", 15, INK, BOLD).move_to(c2p_r(1.88, 0.18))
         curve_r = plot_curve(c2p_r, gfun, (0, 2.2), BLUE, stroke_width=4.0)
-        curve_r_lab = M("g<sub>i</sub>(x)", 16, BLUE, BOLD).move_to(c2p_r(0.42, 0.74))
+        curve_r_lab = M("f<sub>i</sub>(x)", 16, BLUE, BOLD).move_to(c2p_r(0.42, 0.74))
 
         xp = 1.5
         gp = gfun(xp)
@@ -472,3 +378,535 @@ class UniformEnergyDensity(Scene):
             M("<span foreground='#2563EB'>■</span>  B &lt; 1 at void elements: not worth their volume", 20, INK),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.16).move_to([0, -2.55, 0])
         self.add(rows)
+
+
+# ---------------------------------------------------------------------------
+# New computed figures (geometry and small solves done exactly in NumPy)
+# ---------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plotkit import field_image, polyline  # noqa: E402
+
+
+def clip_poly(poly, a, b):
+    """Clip polygon (list of 2-D points) to the half-plane a.x <= b."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        P, Q = np.asarray(poly[i]), np.asarray(poly[(i + 1) % n])
+        fp, fq = a @ P - b, a @ Q - b
+        if fp <= 0:
+            out.append(P)
+        if fp * fq < 0:
+            t = fp / (fp - fq)
+            out.append(P + t * (Q - P))
+    return out
+
+
+def mini_panel(center, size, lim):
+    """A square data window: returns c2p and its frame."""
+    (x0, x1), (y0, y1) = lim
+    cx, cy = center
+
+    def c2p(x, y):
+        return np.array([cx - size / 2 + (x - x0) / (x1 - x0) * size, cy - size / 2 + (y - y0) / (y1 - y0) * size, 0.0])
+
+    frame = Rectangle(width=size, height=size, stroke_color=GRID, stroke_width=1.2).move_to([cx, cy, 0])
+    return c2p, frame
+
+
+def ellipse_levels(c2p, a, Q, levels, color=GRID, width=1.6, clip=None):
+    out = VGroup()
+    w, V = np.linalg.eigh(Q)
+    t = np.linspace(0, 2 * np.pi, 160)
+    for lv in levels:
+        pts = []
+        for tt in t:
+            z = V @ (np.sqrt(lv / w) * np.array([np.cos(tt), np.sin(tt)]))
+            p = a + z
+            if clip is None or (clip[0][0] <= p[0] <= clip[0][1] and clip[1][0] <= p[1] <= clip[1][1]):
+                pts.append(c2p(*p))
+            else:
+                if len(pts) > 1:
+                    out.add(VMobject(stroke_color=color, stroke_width=width).set_points_smoothly(pts))
+                pts = []
+        if len(pts) > 1:
+            out.add(VMobject(stroke_color=color, stroke_width=width).set_points_smoothly(pts))
+    return out
+
+
+def vec(c2p, p, d, color, scale=0.35, width=4, opacity=1.0):
+    s = c2p(*p); e = c2p(*(np.asarray(p) + scale * np.asarray(d)))
+    a = Arrow(s, e, buff=0, color=color, stroke_width=width, tip_length=0.14, max_tip_length_to_length_ratio=0.35)
+    a.set_opacity(opacity)
+    return a
+
+
+class KKTGeometry(Scene):
+    """Four KKT situations computed exactly for f0 = (x-a)^T Q (x-a)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The KKT conditions as a balance of gradients",
+                        "f<sub>0</sub> = (x − a)<sup>T</sup>Q(x − a) with Q = diag(1, 2); linear constraints f<sub>i</sub>(x) = n<sub>i</sub><sup>T</sup>x − b<sub>i</sub> ≤ 0 (computed)"))
+        Q = np.diag([1.0, 2.0])
+        lim = ((-1.5, 1.5), (-1.5, 1.5))
+        size = 3.0
+        xs = [-5.25, -1.75, 1.75, 5.25]
+        y0 = 0.45
+        box = [np.array(p) for p in ((-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5))]
+        n1 = np.array([1.0, 1.0]) / np.sqrt(2); n2 = np.array([1.0, -0.35]); n2 /= np.linalg.norm(n2)
+        n3 = np.array([-0.3, 1.0]); n3 /= np.linalg.norm(n3)
+        cases = [
+            ("interior minimum", np.array([-0.3, -0.2]), [(n1, 0.8)], None),
+            ("one active constraint", np.array([1.0, 0.9]), [(n1, 0.5)], None),
+            ("corner: two active", np.array([0.9, 0.95]), [(n2, 0.0), (n3, 0.1)], None),
+            ("not a KKT point", np.array([1.2, -0.2]), [(n2, 0.0), (n3, 0.1)], "probe"),
+        ]
+        notes = []
+        for (title, a, cons, mode), cx in zip(cases, xs):
+            c2p, frame = mini_panel((cx, y0), size, lim)
+            poly = box
+            for n, b in cons:
+                poly = clip_poly(poly, n, b)
+            self.add(Polygon(*[c2p(*p) for p in poly], fill_color=BLUE, fill_opacity=0.09, stroke_width=0))
+            # optimum: solve the QP exactly by enumerating active sets
+            best = None
+            for S in ([], [0], [1], [0, 1]):
+                S = [i for i in S if i < len(cons)]
+                N = np.array([cons[i][0] for i in S]).reshape(len(S), 2)
+                bb = np.array([cons[i][1] for i in S])
+                KKT = np.block([[2 * Q, N.T], [N, np.zeros((len(S), len(S)))]]) if S else 2 * Q
+                rhs = np.r_[2 * Q @ a, bb] if S else 2 * Q @ a
+                sol = np.linalg.solve(KKT, rhs)
+                x, lam = sol[:2], -sol[2:] if S else np.zeros(0)
+                lam = -lam if S else lam
+                feas = all(n @ x <= b + 1e-9 for n, b in cons)
+                if feas and np.all(lam >= -1e-12):
+                    val = (x - a) @ Q @ (x - a)
+                    if best is None or val < best[0]:
+                        best = (val, x, S, lam)
+            _, xopt, S, lam = best
+            lv0 = (xopt - a) @ Q @ (xopt - a)
+            levels = [lv0 * s for s in (0.15, 0.45)] + [lv0] + [lv0 * s for s in (1.8, 3.2)] if lv0 > 1e-9 else [0.08, 0.3, 0.7, 1.3]
+            self.add(ellipse_levels(c2p, a, Q, levels, clip=lim))
+            for i, (n, b) in enumerate(cons):
+                # draw the line n.x = b inside the box
+                d = np.array([-n[1], n[0]]); p0 = n * b
+                seg = [p0 + t * d for t in np.linspace(-4, 4, 400)]
+                seg = [p for p in seg if -1.5 <= p[0] <= 1.5 and -1.5 <= p[1] <= 1.5]
+                self.add(Line(c2p(*seg[0]), c2p(*seg[-1]), color=INK, stroke_width=2.4))
+            self.add(Dot(c2p(*a), radius=0.045, color=MUTED))
+            if mode is None:
+                p = xopt
+                gf = -2 * Q @ (p - a)
+                self.add(Dot(c2p(*p), radius=0.07, color=INK))
+                if np.linalg.norm(gf) > 1e-9:
+                    self.add(vec(c2p, p, gf / np.linalg.norm(gf), ORANGE, 0.85))
+                for i, (n, b) in enumerate(cons):
+                    active = i in S
+                    if active:
+                        li = lam[S.index(i)]
+                        self.add(vec(c2p, p, -n, BLUE, 0.85 * li / np.linalg.norm(gf) * np.linalg.norm(n)))
+                    else:
+                        q = n * b - 0.35 * np.array([-n[1], n[0]])
+                        self.add(vec(c2p, q, -n, BLUE, 0.6, opacity=0.3))
+                if not S:
+                    notes.append(("−∇f<sub>0</sub> = 0, λ<sub>1</sub> = 0", "wall not touched: no push"))
+                elif len(S) == 1:
+                    notes.append((f"−∇f<sub>0</sub> = λ<sub>1</sub>∇f<sub>1</sub>, λ<sub>1</sub> = {lam[0]:.2f}", "contour tangent to the wall"))
+                else:
+                    notes.append((f"λ<sub>1</sub> = {lam[0]:.2f}, λ<sub>2</sub> = {lam[1]:.2f} ≥ 0", "−∇f<sub>0</sub> lies in the cone of the ∇f<sub>i</sub>"))
+            else:
+                # a point on wall 1 (not the corner): -grad f0 is outside the normal cone
+                n, b = cons[0]
+                d = np.array([-n[1], n[0]])
+                N2 = np.array([cons[0][0], cons[1][0]]); corner = np.linalg.solve(N2, [cons[0][1], cons[1][1]])
+                p = corner + 0.9 * d
+                if cons[1][0] @ p > cons[1][1]:
+                    p = corner - 0.9 * d
+                gf = -2 * Q @ (p - a)
+                self.add(Dot(c2p(*p), radius=0.07, color=ROSE))
+                self.add(vec(c2p, p, gf / np.linalg.norm(gf), ORANGE, 0.85))
+                self.add(vec(c2p, p, -n, BLUE, 0.6))
+                t = d if gf @ d > 0 else -d
+                self.add(vec(c2p, p, t, GREEN, 0.7, width=5))
+                notes.append(("−∇f<sub>0</sub> not a multiple of ∇f<sub>1</sub>", "green: feasible descent direction"))
+            self.add(frame)
+            self.add(M(title, 19, INK, BOLD).move_to([cx, y0 + size / 2 + 0.3, 0]))
+        for (l1, l2), cx in zip(notes, xs):
+            self.add(M(l1, 16, INK).move_to([cx, y0 - size / 2 - 0.3, 0]))
+            self.add(M(l2, 15, MUTED).move_to([cx, y0 - size / 2 - 0.62, 0]))
+        leg = VGroup(
+            VGroup(Line(ORIGIN, RIGHT * 0.45, color=ORANGE, stroke_width=4), M("−∇f<sub>0</sub> (descent)", 16)).arrange(RIGHT, buff=0.15),
+            VGroup(Line(ORIGIN, RIGHT * 0.45, color=BLUE, stroke_width=4), M("−λ<sub>i</sub>∇f<sub>i</sub> (wall reaction; faded: inactive wall, λ = 0)", 16)).arrange(RIGHT, buff=0.15),
+            VGroup(Square(0.25, fill_color=BLUE, fill_opacity=0.15, stroke_width=0), M("feasible set", 16)).arrange(RIGHT, buff=0.15),
+        ).arrange(RIGHT, buff=0.6).move_to([0, -2.6, 0])
+        self.add(leg)
+        self.add(M("At a KKT point the pull −∇f<sub>0</sub> is cancelled by the reactions −λ<sub>i</sub>∇f<sub>i</sub> (λ<sub>i</sub> ≥ 0) of the walls it touches.", 17, INK).move_to([0, -3.2, 0]))
+
+
+class CQFailures(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("When the KKT conditions fail at a true minimizer",
+                        "constraint qualifications fail: the active gradients cannot balance −∇f<sub>0</sub>"))
+        size = 3.4
+        xs = [-4.4, 0.0, 4.4]
+        y0 = 0.25
+        # (a) min x s.t. x^2 <= 0
+        c2p, fr = mini_panel((xs[0], y0), size, ((-1.2, 1.2), (-1.2, 1.2)))
+        self.add(fr, Line(c2p(-1.2, 0), c2p(1.2, 0), color=AXIS, stroke_width=2))
+        self.add(Dot(c2p(0, 0), radius=0.09, color=BLUE))
+        self.add(vec(c2p, (0, 0), (-1, 0), ORANGE, 0.8))
+        self.add(M("feasible set {0}", 15, BLUE).move_to(c2p(0, 0.35)))
+        self.add(M("∇f<sub>1</sub>(0) = 0", 15, MUTED).move_to(c2p(0.55, -0.4)))
+        # (b) two tangent discs, min x2
+        c2p, fr = mini_panel((xs[1], y0), size, ((-2.2, 2.2), (-2.2, 2.2)))
+        t = np.linspace(0, 2 * np.pi, 120)
+        for cx_ in (-1, 1):
+            self.add(Polygon(*[c2p(cx_ + np.cos(a), np.sin(a)) for a in t], fill_color=BLUE, fill_opacity=0.08, stroke_color=INK, stroke_width=2))
+        self.add(fr, Dot(c2p(0, 0), radius=0.08, color=INK))
+        self.add(vec(c2p, (0, 0), (-1, 0), BLUE, 0.9), vec(c2p, (0, 0), (1, 0), BLUE, 0.9))
+        self.add(vec(c2p, (0, 0), (0, -1), ORANGE, 0.9))
+        self.add(M("∇f<sub>1</sub>", 15, BLUE).move_to(c2p(-1.2, 0.35)), M("∇f<sub>2</sub>", 15, BLUE).move_to(c2p(1.2, 0.35)))
+        self.add(M("−∇f<sub>0</sub>", 15, ORANGE).move_to(c2p(0.5, -1.1)))
+        # (c) cusp: min -x1, x2 <= (1-x1)^3, x2 >= 0
+        c2p, fr = mini_panel((xs[2], y0), size, ((-0.2, 1.4), (-0.6, 1.0)))
+        xx = np.linspace(-0.2, 1.0, 80)
+        pts = [c2p(x, min((1 - x) ** 3, 1.0)) for x in xx] + [c2p(1.0, 0.0), c2p(-0.2, 0.0)]
+        self.add(Polygon(*pts, fill_color=BLUE, fill_opacity=0.10, stroke_width=0))
+        self.add(polyline(c2p, xx, np.minimum((1 - xx) ** 3, 1.0), INK, 2.4), Line(c2p(-0.2, 0), c2p(1.4, 0), color=INK, stroke_width=2.4))
+        self.add(fr, Dot(c2p(1, 0), radius=0.08, color=INK))
+        self.add(vec(c2p, (1, 0), (0, 1), BLUE, 0.5), vec(c2p, (1, 0), (0, -1), BLUE, 0.5), vec(c2p, (1, 0), (1, 0), ORANGE, 0.3))
+        self.add(M("x* = (1, 0)", 15, INK).move_to(c2p(0.75, -0.3)))
+        titles = ["min x  s.t.  x² ≤ 0", "min x<sub>2</sub>  s.t. two tangent discs", "min −x<sub>1</sub>: a cusp (Kuhn–Tucker)"]
+        notes = [["only one feasible point, gradient zero:", "1 + λ·0 = 0 has no solution"],
+                 ["feasible set is the single point 0;", "∇f<sub>1</sub>, ∇f<sub>2</sub> parallel, −∇f<sub>0</sub> ⟂ both"],
+                 ["active gradients (0, 1) and (0, −1)", "cannot produce −∇f<sub>0</sub> = (1, 0)"]]
+        for x, t_, (n1, n2) in zip(xs, titles, notes):
+            self.add(M(t_, 18, INK, BOLD).move_to([x, y0 + size / 2 + 0.3, 0]))
+            self.add(M(n1, 15, INK).move_to([x, y0 - size / 2 - 0.3, 0]), M(n2, 15, INK).move_to([x, y0 - size / 2 - 0.6, 0]))
+        self.add(M("LICQ and MFCQ fail in all three: the minimizer exists, but no multipliers do.", 17, INK).move_to([0, -3.1, 0]))
+
+
+class DualityGeometry(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Duality in pictures",
+                        "the saddle of the Lagrangian, and 𝒢 = {(g(x), f(x))} with its best supporting line (computed)"))
+        # (a) Lagrangian contours with saddle at (1, 2)
+        c2p, ax = make_plot_axes((-6.6, -1.8), 3.7, 3.7, (-0.5, 2.5), (0, 4), [0, 1, 2], [0, 2, 4], x_label="x", y_label="λ", tick_font=13, label_font=16, y_label_buff=0.42)
+        self.add(ax)
+        L = lambda x, l: x ** 2 + l * (1 - x)
+        X, Lm = np.meshgrid(np.linspace(-0.5, 2.5, 241), np.linspace(0, 4, 241))
+        Z = L(X, Lm)
+        img = field_image(np.flipud(Z), 3.7, (c2p(1.0, 2.0)[0], c2p(1.0, 2.0)[1]), cmap="div", vmax=None, frame=False)
+        # diverging around the saddle value 1
+        img = field_image(np.flipud(np.tanh(Z - 1)), 3.7, (c2p(1.0, 2.0)[0], c2p(1.0, 2.0)[1]), cmap="div", vmax=1, frame=False, scale=1)
+        self.add(img)
+        self.add(ax)
+        xs = np.linspace(-0.5, 2.5, 100)
+        self.add(polyline(c2p, xs, np.full_like(xs, 2.0), INK, 2.4, dashed=True))
+        ls = np.linspace(0, 4, 100)
+        self.add(polyline(c2p, np.full_like(ls, 1.0), ls, INK, 2.4, dashed=True))
+        self.add(Dot(c2p(1, 2), radius=0.08, color=INK))
+        self.add(M("saddle (1, 2)", 15, INK).move_to(c2p(1.75, 2.35)))
+        self.add(M("L(x, λ) = x² + λ(1 − x)", 16, INK).move_to([-4.75, 2.25, 0]))
+        self.add(M("min in x along λ = 2,  max in λ along x = 1", 14, MUTED).move_to([-4.75, -2.7, 0]))
+        self.add(M("orange: L &gt; 1,  blue: L &lt; 1", 14, MUTED).move_to([-4.75, -2.98, 0]))
+
+        def gset_panel(origin, xx, gfun, ffun, glim, flim, title, sub):
+            c2p, ax = make_plot_axes(origin, 3.9, 3.7, glim, flim, [glim[0], 0, glim[1]], [0, flim[1]],
+                                     xtick_labels=[f"{glim[0]:g}", "0", f"{glim[1]:g}"], ytick_labels=["0", f"{flim[1]:g}"],
+                                     x_label="g(x)", y_label="f(x)", tick_font=13, label_font=16, y_label_buff=0.5)
+            self.add(ax)
+            G = gfun(xx); F = ffun(xx)
+            ok = (G >= glim[0]) & (G <= glim[1]) & (F >= flim[0]) & (F <= flim[1])
+            self.add(polyline(c2p, G[ok], F[ok], GRID, 4))
+            feas = ok & (G <= 0)
+            self.add(polyline(c2p, G[feas], F[feas], BLUE, 4.5))
+            self.add(DashedLine(c2p(0, flim[0]), c2p(0, flim[1]), color=MUTED, stroke_width=1.6))
+            # best supporting line: maximize d(lambda) = min (F + lam G)
+            lams = np.linspace(0, 10, 20001)
+            dvals = np.array([np.min(F + l * G) for l in lams])
+            k = np.argmax(dvals); lam, dstar = lams[k], dvals[k]
+            fstar = F[G <= 0].min()
+            gg = np.linspace(glim[0], glim[1], 400)
+            ff = dstar - lam * gg
+            okl = (ff >= flim[0]) & (ff <= flim[1])
+            self.add(polyline(c2p, gg[okl], ff[okl], ORANGE, 3))
+            self.add(M("f*", 15, BLUE).next_to(c2p(0, fstar), LEFT, buff=0.1), M("d*", 15, ORANGE).next_to(c2p(0, dstar), LEFT, buff=0.1))
+            self.add(Dot(c2p(0, dstar), radius=0.08, color=ORANGE), Dot(c2p(0, fstar), radius=0.08, color=BLUE))
+            self.add(M(title, 16, INK).move_to([origin[0] + 1.95, 2.25, 0]))
+            self.add(M(sub.format(lam=lam, d=dstar, f=fstar), 14, MUTED).move_to([origin[0] + 1.95, -2.7, 0]))
+            return c2p, lam, dstar, fstar
+
+        xx = np.linspace(-0.6, 2.6, 3201)
+        gset_panel((-1.85, -1.8), xx, lambda x: 1 - x, lambda x: x ** 2, (-1.5, 1.5), (-0.5, 4),
+                   "convex: min x² s.t. 1 − x ≤ 0", "λ* = {lam:.2f}: d* = f* = {f:.3f}, no gap")
+        xx = np.linspace(-1.25, 1.25, 4000)
+        f2 = lambda x: x ** 4 - x ** 2 + 0.2 * x
+        c2p, lam, ds, fs = gset_panel((3.1, -1.8), xx, lambda x: -x, f2, (-1.3, 1.3), (-0.5, 0.6),
+                                       "nonconvex: f = x⁴ − x² + 0.2x, g = −x", "λ* = {lam:.2f}: d* = {d:.3f} &lt; f* = {f:.3f}")
+        self.add(Brace(Line(c2p(0, ds), c2p(0, fs)), RIGHT, buff=0.05, color=ROSE))
+        self.add(M("gap", 15, ROSE).move_to(c2p(0.33, (ds + fs) / 2)))
+        self.add(M("Blue: feasible part of 𝒢 (g ≤ 0). Orange: the best line f + λg = d with 𝒢 above it; its intercept at g = 0 is the dual value.", 15, INK).move_to([0, -3.4, 0]))
+
+
+class ConvexNonconvex(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Penalization makes the design problem nonconvex",
+                        "two bars in parallel carry one load, k = ρ<sub>1</sub><sup>p</sup> + 0.8 ρ<sub>2</sub><sup>p</sup>, compliance c = 1/k, volume ρ<sub>1</sub> + ρ<sub>2</sub> = 1 (computed)"))
+        c2p, ax = make_plot_axes((-6.2, -2.2), 4.2, 4.2, (0, 1), (0, 1), [0, 0.5, 1], [0, 0.5, 1], x_label="ρ<sub>1</sub>", y_label="ρ<sub>2</sub>", tick_font=13, label_font=16, y_label_buff=0.5)
+        R1, R2 = np.meshgrid(np.linspace(0.02, 1, 160), np.linspace(0.02, 1, 160))
+        C = 1 / (R1 ** 3 + 0.8 * R2 ** 3)
+        img = field_image(np.flipud(np.log10(C)), 4.2, (c2p(0.5, 0.5)[0], c2p(0.5, 0.5)[1]), vmin=0, vmax=3, frame=False, scale=1)
+        self.add(img, ax)
+        self.add(Line(c2p(0, 1), c2p(1, 0), color=ORANGE, stroke_width=4))
+        self.add(M("ρ<sub>1</sub> + ρ<sub>2</sub> = 1", 16, ORANGE).move_to(c2p(0.62, 0.55)))
+        self.add(M("log₁₀ c for p = 3 (dark = flexible)", 15, MUTED).move_to([-4.1, 2.35, 0]))
+        c2p2, ax2 = make_plot_axes((0.2, -2.2), 5.6, 4.2, (0, 1), (0.9, 4.7), [0, 0.5, 1], [1, 2, 3, 4], x_label="t = ρ<sub>1</sub> on the volume line (ρ<sub>2</sub> = 1 − t)", y_label="compliance c", tick_font=13, label_font=16)
+        self.add(ax2)
+        t = np.linspace(0, 1, 400)
+        for p, col in ((1, BLUE), (3, ROSE)):
+            c = 1 / (t ** p + 0.8 * (1 - t) ** p)
+            self.add(polyline(c2p2, t, np.minimum(c, 4.7), col, 4))
+        self.add(Dot(c2p2(0, 1.25), radius=0.08, color=ROSE), Dot(c2p2(1, 1.0), radius=0.08, color=ROSE))
+        self.add(M("p = 1: convex, one minimum at t = 1", 16, BLUE).move_to(c2p2(0.5, 1.4)))
+        self.add(M("p = 3: two minima,", 14, ROSE).move_to(c2p2(0.5, 2.3)))
+        self.add(M("local at t = 0 (c = 1.25)", 14, ROSE).move_to(c2p2(0.5, 2.05)))
+        self.add(M("global at t = 1 (c = 1)", 14, ROSE).move_to(c2p2(0.5, 1.8)))
+        self.add(M("A gradient method started near t = 0 stops in the worse design: SIMP trades convexity for 0/1 answers.", 17, INK).move_to([0, -3.25, 0]))
+
+
+import opt_data as OD  # noqa: E402
+
+
+def zoo_background(c2p, lim, levels=(0.15, 0.5, 1.0, 1.7, 2.6, 3.7)):
+    g = VGroup()
+    t = np.linspace(0, np.pi / 2, 100)
+    r = np.sqrt(2)
+    pts = [c2p(0, 0)] + [c2p(r * np.cos(a), r * np.sin(a)) for a in t]
+    g.add(Polygon(*pts, fill_color=BLUE, fill_opacity=0.08, stroke_width=0))
+    g.add(VMobject(stroke_color=INK, stroke_width=2.2).set_points_smoothly([c2p(r * np.cos(a), r * np.sin(a)) for a in t]))
+    g.add(ellipse_levels(c2p, OD.A2, np.diag(OD.WT), levels, clip=lim))
+    g.add(Dot(c2p(*OD.A2), radius=0.04, color=MUTED))
+    return g
+
+
+def path_mob(c2p, P, color, width=3.0, r=0.05):
+    g = VGroup(VMobject(stroke_color=color, stroke_width=width).set_points_as_corners([c2p(*p) for p in P]))
+    for p in P:
+        g.add(Dot(c2p(*p), radius=r, color=color))
+    return g
+
+
+class OptimizerZoo(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        xs_, lam_ = OD.solution()
+        self.add(header("Five optimizers on one problem",
+                        "min (x₁ − 1.8)² + 2(x₂ − 1.6)²  s.t.  x₁² + x₂² ≤ 2,  0 ≤ x ≤ 2, from x⁰ = (0.25, 0.3) (computed)"))
+        lim = ((0, 2), (0, 2))
+        size = 2.35
+        cols = [-5.45, -2.72, 0.0, 2.72, 5.45]
+        sqp = OD.sqp()
+        mma = np.array([h["x"] for h in OD.mma2d(12)])
+        bar, mus = OD.barrier()
+        cen = OD.central_path(np.geomspace(3, 1e-4, 40))
+        al, lams = OD.auglag(r=2.0, outer=8)
+        pen = OD.penalty()
+        err = [np.linalg.norm(p - xs_) for p in mma]
+        k5 = next(i for i, e in enumerate(err) if e < 1e-3)
+        specs = [
+            ("SQP (ℓ₁ merit)", sqp, PURPLE, ["exact Hessian,", f"{len(sqp) - 1} steps to 10⁻⁸"]),
+            ("MMA87", mma, BLUE, ["convex subproblem per step;", f"error below 10⁻³ after {k5} steps"]),
+            ("log-barrier IPM", bar, TEAL, ["2 Newton steps per μ, μ ← 0.3μ", "faint teal: central path"]),
+            ("augmented Lagrangian", al, ORANGE, ["fixed r = 2; outer iterates", "approach from outside"]),
+            ("quadratic penalty", pen, ROSE, ["r = 1 … 1000; approaches", "from outside as r grows"]),
+        ]
+        cy = 0.55
+        for (title, P, col, note), cx in zip(specs, cols):
+            c2p, fr = mini_panel((cx, cy), size, lim)
+            self.add(zoo_background(c2p, lim))
+            if col == TEAL:
+                self.add(VMobject(stroke_color=TEAL, stroke_width=2, stroke_opacity=0.5).set_points_smoothly([c2p(*p) for p in cen]))
+            self.add(path_mob(c2p, P, col))
+            self.add(Dot(c2p(*xs_), radius=0.06, color=INK), fr)
+            self.add(M(title, 16, INK, BOLD).move_to([cx, cy + size / 2 + 0.22, 0]))
+            nt = VGroup(*[M(t, 13, MUTED) for t in note]).arrange(DOWN, buff=0.06)
+            self.add(nt.next_to([cx, cy - size / 2, 0], DOWN, buff=0.14))
+        txt = VGroup(
+            M(f"All five reach x* = ({xs_[0]:.4f}, {xs_[1]:.4f}) with multiplier λ* = {lam_:.4f}.", 17, INK),
+            M("SQP and MMA move along feasible or nearly feasible points; the barrier method stays strictly inside;", 17, INK),
+            M(f"the augmented Lagrangian and the penalty come from outside. AL recovers λ = {lams[-1]:.4f} at a fixed r,", 17, INK),
+            M(f"while the pure penalty still violates g by {OD.g(pen[-1]):.1e} at r = 1000.", 17, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([0, -2.75, 0])
+        self.add(txt)
+
+
+class DualitySweep(Scene):
+    """Sweep the multiplier in min x^2 s.t. x >= 1."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Sweeping the multiplier λ: the dual bound rises to f*",
+                        "min x² s.t. 1 − x ≤ 0:  L(x, λ) = x² + λ(1 − x),  x(λ) = λ/2,  d(λ) = λ − λ²/4"))
+        c2p, ax = make_plot_axes((-5.8, -2.4), 5.3, 4.3, (-1, 2.5), (-1, 4), [-1, 0, 1, 2], [0, 1, 2, 3, 4], x_label="x", y_label="L(x, λ)")
+        c2q, ax2 = make_plot_axes((0.9, -2.4), 5.3, 4.3, (0, 4), (-1, 1.5), [0, 1, 2, 3, 4], [-1, 0, 1], x_label="λ", y_label="d(λ)")
+        self.add(ax, ax2)
+        self.add(polyline(c2p, np.linspace(-1, 2.0, 100), np.linspace(-1, 2.0, 100) ** 2, GRID, 2.4, dashed=True))
+        feas = Rectangle(width=c2p(2.5, 0)[0] - c2p(1, 0)[0], height=4.3, fill_color=BLUE, fill_opacity=0.07, stroke_width=0)
+        feas.move_to([(c2p(1, 0)[0] + c2p(2.5, 0)[0]) / 2, -2.4 + 2.15, 0])
+        self.add(feas, M("feasible x ≥ 1", 15, BLUE).move_to(c2p(1.75, 3.7)), M("x²", 15, MUTED).move_to(c2p(-0.75, 0.95)))
+        self.add(DashedLine(c2q(0, 1), c2q(4, 1), color=INK, stroke_width=1.8), M("f* = 1", 15, INK).move_to(c2q(3.5, 1.2)))
+        lt = ValueTracker(0.0)
+        xs = np.linspace(-1, 2.5, 200)
+        def _lcurve():
+            yy = xs ** 2 + lt.get_value() * (1 - xs)
+            m = yy <= 4
+            return polyline(c2p, xs[m], yy[m], ORANGE, 4)
+        curve = always_redraw(_lcurve)
+        dotL = always_redraw(lambda: Dot(c2p(lt.get_value() / 2, lt.get_value() - lt.get_value() ** 2 / 4), radius=0.08, color=ORANGE))
+        ls = np.linspace(0, 4, 300)
+        trace = always_redraw(lambda: polyline(c2q, ls[ls <= lt.get_value() + 1e-9], (ls - ls ** 2 / 4)[ls <= lt.get_value() + 1e-9], ORANGE, 4) if lt.get_value() > 0.02 else Dot(c2q(0, 0), radius=0.05, color=ORANGE))
+        dotd = always_redraw(lambda: Dot(c2q(lt.get_value(), lt.get_value() - lt.get_value() ** 2 / 4), radius=0.08, color=ORANGE))
+        lab = always_redraw(lambda: M(f"λ = {lt.get_value():.2f}:  x(λ) = {lt.get_value() / 2:.2f},  d(λ) = {lt.get_value() - lt.get_value() ** 2 / 4:.3f}", 19, INK).move_to([0, 2.3, 0]))
+        self.add(curve, dotL, trace, dotd, lab)
+        self.wait(0.5)
+        self.play(lt.animate.set_value(1.0), run_time=2.5, rate_func=linear)
+        note1 = M("λ = 1: x(λ) = 0.5 is infeasible, yet d = 0.75 ≤ f* is a valid lower bound", 16, MUTED).move_to([0, -3.6, 0])
+        self.play(FadeIn(note1), run_time=0.4); self.wait(1.2)
+        self.play(lt.animate.set_value(2.0), run_time=2.5, rate_func=linear)
+        note2 = M("λ* = 2: the minimizer of L is x = 1, feasible, and d(λ*) = f* = 1: no duality gap", 16, BLUE).move_to([0, -3.6, 0])
+        self.play(FadeOut(note1), FadeIn(note2), run_time=0.4); self.wait(1.5)
+        self.play(lt.animate.set_value(3.6), run_time=2.5, rate_func=linear)
+        note3 = M("too high a price pushes x past the bound and the bound weakens again", 16, MUTED).move_to([0, -3.6, 0])
+        self.play(FadeOut(note2), FadeIn(note3), run_time=0.4); self.wait(1.0)
+        self.play(lt.animate.set_value(2.0), run_time=1.6)
+        self.play(FadeOut(note3), FadeIn(note2.copy()), run_time=0.4)
+        self.wait(2.5)
+
+
+class StandardCones(ThreeDScene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.set_camera_orientation(phi=68 * DEGREES, theta=-60 * DEGREES, zoom=0.95)
+        title = header("Three cones used in optimization",
+                       "nonnegative orthant, second-order (ice-cream) cone, and the cone of PSD matrices [[a, b], [b, c]]")
+        self.add_fixed_in_frame_mobjects(title)
+        sh = [np.array([-5.6, 0, 0]), np.array([0, 0, 0]), np.array([5.6, 0, 0])]
+        # rotate offsets into the camera plane: use the camera's right vector
+        right = np.array([np.cos(-60 * DEGREES + PI / 2), np.sin(-60 * DEGREES + PI / 2), 0])
+        offs = [k * 4.9 * right - 1.0 * OUT for k in (-1, 0, 0.8)]
+        L = 1.6
+        # orthant: three quarter-planes
+        o = offs[0]
+        faces = VGroup(
+            Polygon(o, o + [L, 0, 0], o + [L, L, 0], o + [0, L, 0]),
+            Polygon(o, o + [L, 0, 0], o + [L, 0, L], o + [0, 0, L]),
+            Polygon(o, o + [0, L, 0], o + [0, L, L], o + [0, 0, L]),
+        ).set_fill(BLUE, 0.25).set_stroke(BLUE, 1.5)
+        axes = VGroup(*[Line(o, o + 1.25 * L * e, color=INK, stroke_width=2) for e in (RIGHT, UP, OUT)])
+        self.add(faces, axes)
+        # second-order cone t >= ||y||, axis along z
+        o = offs[1]
+        soc = Surface(lambda u, v: o + np.array([u * np.cos(v), u * np.sin(v), u]), u_range=[0, L], v_range=[0, 2 * PI],
+                      resolution=(10, 32), fill_color=TEAL, fill_opacity=0.35, stroke_color=TEAL, stroke_width=0.6, checkerboard_colors=False)
+        self.add(soc, Line(o, o + [0, 0, 1.3 * L], color=INK, stroke_width=2))
+        # PSD cone: a, b, c with u=(a+c)/2 >= sqrt(((a-c)/2)^2 + b^2); plot coordinates (a, b, c) -> (x=a, y=b, z=c)
+        o = offs[2]
+
+        def psd(u, v):
+            s = u  # (a+c)/2 = s, radius s
+            a = s + s * np.cos(v); c = s - s * np.cos(v); b = s * np.sin(v)
+            return o + 0.58 * np.array([a, b, c])
+        pc = Surface(psd, u_range=[0, L], v_range=[0, 2 * PI], resolution=(10, 32), fill_color=PURPLE, fill_opacity=0.35,
+                     stroke_color=PURPLE, stroke_width=0.6, checkerboard_colors=False)
+        ax3 = VGroup(*[Line(o, o + 0.58 * 2.4 * L * e, color=INK, stroke_width=2) for e in (RIGHT, UP, OUT)])
+        self.add(pc, ax3)
+        labs = VGroup(
+            M("ℝ³₊: every coordinate ≥ 0", 18, BLUE).move_to([-3.7, -2.4, 0]),
+            M("‖y‖ ≤ t", 18, TEAL).move_to([0, -2.4, 0]),
+            M("a ≥ 0, c ≥ 0, ac ≥ b²", 18, PURPLE).move_to([4.7, -2.4, 0]),
+            M("axes a, b, c; its axis is a = c, b = 0", 15, MUTED).move_to([4.7, -2.8, 0]),
+            M("All three are self-dual (K* = K). The PSD cone is a second-order cone in disguise for 2 × 2 matrices;", 16, INK).move_to([0, -3.25, 0]),
+            M("for larger matrices it is the feasible set of the buckling constraint S(x) ⪰ 0.", 16, INK).move_to([0, -3.6, 0]),
+        )
+        self.add_fixed_in_frame_mobjects(labs)
+
+
+class ScalingRuns(Scene):
+    """Same MMA87 run with four objective scalings (TopOpt.jl data in ../05b-gradient-sqp-mma/data)."""
+
+    def construct(self):
+        import json
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05b-gradient-sqp-mma"))
+        import runs_data as RD
+        self.camera.background_color = BG
+        self.add(header("Objective scaling changes when MMA stops",
+                        "60 × 20 cantilever, V = 0.4: the same problem in different units (computed with TopOpt.jl MMA87, KKT tol 10⁻⁴)"))
+        E_SI = 210e9
+        runs = [("mma87", "E = 1 (c₀ = 1654)", BLUE, 1.0),
+                ("norm", "objective divided by c₀ (starts at 1)", TEAL, 1.0),
+                ("x1000", "objective × 1000", PURPLE, 1.0),
+                ("si", "E = 210·10⁹ (c₀ = 7.9·10⁻⁹)", ROSE, E_SI)]
+        c2p, ax = make_plot_axes((-6.1, -2.7), 7.2, 4.8, (0, 3), (np.log10(280), np.log10(1800)), [0, 1, 2, np.log10(300)],
+                                 [np.log10(v) for v in (300, 500, 1000, 1600)], xtick_labels=["1", "10", "100", ""],
+                                 ytick_labels=["300", "500", "1000", "1600"], x_label="iteration + 1 (log)",
+                                 y_label="compliance in E = 1 units (log)")
+        self.add(ax)
+        rows = []
+        for name, lab, col, fac in runs:
+            r = RD.run(name)
+            c = r["c"] * fac
+            self.add(polyline(c2p, np.log10(r["k"] + 1), np.log10(c), col, 3.0, dashed=(name == "x1000")))
+            self.add(Dot(c2p(np.log10(r["k"][-1] + 1), np.log10(c[-1])), radius=0.07, color=col))
+            rows.append(legend_row(f"{lab}: {int(r['k'][-1])} its, c = {c[-1]:.1f}", col, dashed=(name == "x1000"), font_size=15))
+        self.add(legend_block(rows, (3.9, 1.0), buff=0.12))
+        txt = VGroup(
+            M("With E = 210·10⁹ the KKT residual starts at 9·10⁻⁴", 16, INK),
+            M("and drops below the 10⁻⁴ tolerance at once:", 16, INK),
+            M("the run 'converges' at c = 736 with volume 0.38,", 16, INK),
+            M("2.5 times worse than the true optimum.", 16, INK),
+            M("Dividing by c₀ makes the tolerance act on a quantity", 16, MUTED),
+            M("of order one; ×1000 makes it so strict that the run", 16, MUTED),
+            M("hits the 300-iteration cap.", 16, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([3.9, -1.75, 0])
+        self.add(txt)
+
+
+class ShadowPrice(Scene):
+    """C*(V) from the NumPy 88-line code and the OC multiplier as its slope (shadow.json)."""
+
+    def construct(self):
+        import json
+        self.camera.background_color = BG
+        d = json.load(open(Path(__file__).resolve().parent / "shadow.json"))
+        V = np.array(sorted(float(k) for k in d))
+        C = np.array([d[str(v)]["c"] if str(v) in d else d[f"{v}"]["c"] for v in V])
+        L = np.array([d[str(v)]["lam"] * d[str(v)]["N"] for v in V])
+        self.add(header("The volume multiplier is the slope of C*(V)",
+                        "90 × 30 cantilever, NumPy 88-line SIMP (p = 3, r = 1.5), solved separately at each volume fraction (computed)"))
+        c2p, ax = make_plot_axes((-5.6, -2.6), 7.4, 4.9, (0.28, 0.62), (140, 360), [0.3, 0.4, 0.5, 0.6], [150, 200, 250, 300, 350],
+                                 x_label="volume fraction V", y_label="optimal compliance C*(V)")
+        self.add(ax)
+        self.add(polyline(c2p, V, C, BLUE, 3))
+        for v, c, l in zip(V, C, L):
+            dv = 0.018
+            self.add(Line(c2p(v - dv, c + l * dv), c2p(v + dv, c - l * dv), color=ORANGE, stroke_width=2.4))
+            self.add(Dot(c2p(v, c), radius=0.06, color=BLUE))
+        self.add(legend_block([legend_row("C*(V): one SIMP solve per point", BLUE),
+                               legend_row("tangent with slope −λ (OC multiplier × N)", ORANGE)], (-0.6, 1.9)))
+        i4 = list(V).index(0.4); i41 = list(V).index(0.41)
+        pred = -L[i4] * 0.01; obs = C[i41] - C[i4]; avg = -0.5 * (L[i4] + L[i41]) * 0.01
+        lines = [M("From V = 0.40 to 0.41", 17, INK, BOLD),
+                 M(f"predicted by λ(0.40): Δc ≈ {pred:.2f}", 16, INK),
+                 M(f"average of λ(0.40), λ(0.41): {avg:.2f}", 16, INK),
+                 M(f"re-solved at 0.41: Δc = {obs:.2f}", 16, INK),
+                 M("C*(V) is convex here, so the tangent", 15, MUTED),
+                 M("overestimates the gain from extra material.", 15, MUTED),
+                 M("Iteration caps (400) leave ~0.1 of noise.", 15, MUTED)]
+        self.add(VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.6, -0.3, 0]))
+        self.add(M("Each extra percent of material lowers the optimal compliance by about λ/100, and λ falls as V grows.", 16, INK).move_to([0, -3.6, 0]))

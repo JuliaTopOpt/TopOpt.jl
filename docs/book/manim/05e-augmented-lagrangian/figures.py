@@ -178,7 +178,7 @@ class RockafellarPenalty(Scene):
         naive_curve = plot_curve(c2p_l, naive, (-1.5, 0.75), ORANGE, stroke_width=3.4, dashed=True)
         switch_v = dashed_segment(c2p_l, g_switch, -0.24, g_switch, 0.55, color=MUTED)
         switch_dot = Dot(c2p_l(g_switch, -lam**2 / (2 * c)), color=TEAL, radius=0.065).set_stroke(BG, width=1.1)
-        switch_lab = M("switch", 14, MUTED, BOLD).move_to(c2p_l(-0.28, 0.74))
+        switch_lab = VGroup(M("switch at", 14, MUTED, BOLD), M("g = −λ/r = −0.4", 14, MUTED, BOLD)).arrange(DOWN, buff=0.05).move_to(c2p_l(-0.62, 0.70))
 
         leg_l = legend_block(
             [
@@ -226,6 +226,7 @@ class RockafellarPenalty(Scene):
         zero_dot = Dot(c2p_r(g_switch, 0), color=BLUE, radius=0.065).set_stroke(BG, width=1.1)
         active_dot = Dot(c2p_r(0, lam), color=BLUE, radius=0.07).set_stroke(BG, width=1.1)
         active_lab = M("g = 0", 14, INK, BOLD).move_to(c2p_r(-0.20, 1.04))
+        zero_lab = M("λ⁺ = 0 for g ≤ −λ/r", 14, MUTED, BOLD).move_to(c2p_r(-0.95, 0.35))
         infeas_lab_r = T("infeasible", 14, ROSE, BOLD).move_to(c2p_r(0.62, 1.35))
 
         self.add(
@@ -250,6 +251,7 @@ class RockafellarPenalty(Scene):
             zero_dot,
             active_dot,
             active_lab,
+            zero_lab,
             infeas_lab_r,
         )
 
@@ -448,3 +450,167 @@ class ShiftedTarget(Scene):
 
         self.add(head, left_panel, right_panel, ltitle, axes_l, feas, feas_lab, curves, dots, leg_l, note_l,
                  rtitle, axes_r, al_g, al10_g, pen_g, leg_r, note_r)
+
+
+class PenaltyConditioning(Scene):
+    """Quadratic penalty versus augmented Lagrangian: minimizer drift and Hessian conditioning (computed)."""
+
+    def construct(self):
+        from scipy.optimize import minimize
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
+        import opt_data as OD
+        from plotkit import field_image
+        self.camera.background_color = BG
+        xs_, lam_ = OD.solution()
+        self.add(header("Penalty versus augmented Lagrangian near x*",
+                        "min (x₁ − 1.8)² + 2(x₂ − 1.6)² s.t. g = x₁² + x₂² − 2 ≤ 0; merit functions near x* (computed)"))
+        H0 = np.diag([2.0, 4.0])
+
+        def pen(r):
+            fun = lambda x: OD.f(x) + 0.5 * r * max(OD.g(x), 0) ** 2
+            jac = lambda x: OD.df(x) + r * max(OD.g(x), 0) * OD.dg(x)
+            def hes(x):
+                gg = max(OD.g(x), 0); a = OD.dg(x)
+                return H0 + r * (np.outer(a, a) + 2 * gg * np.eye(2)) if gg > 0 else H0
+            return fun, jac, hes
+
+        def al(r, lam):
+            fun = lambda x: OD.f(x) + (max(lam + r * OD.g(x), 0) ** 2 - lam ** 2) / (2 * r)
+            jac = lambda x: OD.df(x) + max(lam + r * OD.g(x), 0) * OD.dg(x)
+            def hes(x):
+                m = max(lam + r * OD.g(x), 0); a = OD.dg(x)
+                return H0 + 2 * m * np.eye(2) + r * np.outer(a, a) if m > 0 else H0
+            return fun, jac, hes
+
+        cases = [("penalty, r = 1", pen(1.0)), ("penalty, r = 10", pen(10.0)), ("penalty, r = 1000", pen(1000.0)),
+                 (f"aug. Lagrangian, r = 2, λ = {lam_:.3f}", al(2.0, lam_))]
+        lo = np.array([0.45, 0.65]); w = 0.9
+        n = 140
+        X1, X2 = np.meshgrid(np.linspace(lo[0], lo[0] + w, n), np.linspace(lo[1], lo[1] + w, n))
+        size = 3.0
+        for i, (title, (fun, jac, hes)) in enumerate(cases):
+            res = minimize(fun, xs_, jac=jac, method="BFGS", options=dict(gtol=1e-12))
+            xm = res.x
+            ev = np.linalg.eigvalsh(hes(xm)); kappa = ev.max() / ev.min()
+            Z = np.array([[fun(np.array([a, b])) for a, b in zip(r1, r2)] for r1, r2 in zip(X1, X2)])
+            Z = np.log10(Z - Z.min() + 1e-3)[::-1]
+            cx = -5.25 + 3.5 * i; cy = 0.25
+            self.add(field_image(Z, size, (cx, cy), cmap="seq", vmin=-3, vmax=np.log10(2.0), scale=2))
+            def to_pt(p, cx=cx, cy=cy):
+                return np.array([cx - size / 2 + (p[0] - lo[0]) / w * size, cy - size / 2 + (p[1] - lo[1]) / w * size, 0])
+            th = np.linspace(0, np.pi / 2, 400)
+            arc = [np.array([np.sqrt(2) * np.cos(t), np.sqrt(2) * np.sin(t)]) for t in th]
+            arc = [p for p in arc if lo[0] <= p[0] <= lo[0] + w and lo[1] <= p[1] <= lo[1] + w]
+            self.add(VMobject(stroke_color=ORANGE, stroke_width=2.2).set_points_as_corners([to_pt(p) for p in arc]))
+            self.add(Dot(to_pt(xs_), radius=0.07, color=BG).set_stroke(INK, 2), Dot(to_pt(xm), radius=0.05, color=ROSE))
+            self.add(M(title, 16, INK, BOLD).move_to([cx, cy + size / 2 + 0.25, 0]))
+            self.add(M(f"g(x_r) = {OD.g(xm):.1e}", 15, INK).move_to([cx, cy - size / 2 - 0.25, 0]))
+            self.add(M(f"cond(∇²) = {kappa:.0f}", 15, INK).move_to([cx, cy - size / 2 - 0.55, 0]))
+        self.add(legend_block([legend_row("constraint boundary g = 0", ORANGE)], (-3.0, -2.55)))
+        self.add(M("white ring: x*;  red dot: minimizer x_r of the merit function;  shading: log₁₀(merit − min), light = low", 15, MUTED).move_to([0, -3.0, 0]))
+        self.add(M("The penalty minimizer approaches x* only as r → ∞, and the Hessian's condition number grows like r; the AL hits x* at r = 2.", 16, INK).move_to([0, -3.5, 0]))
+
+
+# ---------------------------------------------------------------------------
+# Static substitute for a lambda/r slider, and the penalty-vs-AL animation
+# ---------------------------------------------------------------------------
+
+
+def _phr(g, lam, r):
+    return (np.maximum(lam + r * g, 0.0) ** 2 - lam ** 2) / (2 * r)
+
+
+class PHRFamily(Scene):
+    """Small multiples of the PHR term: the switch g = -lambda/r moves with lambda and r."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("How λ and r move the switch of the PHR penalty",
+                        "ψ(g; λ, r) = ([λ + r g]₊² − λ²)/(2r); the flat part ends at g = −λ/r (computed)"))
+        cases = [("vary λ at r = 2", [(0.0, 2.0), (0.4, 2.0), (0.8, 2.0), (1.2, 2.0)], -5.9),
+                 ("vary r at λ = 0.8", [(0.8, 1.0), (0.8, 2.0), (0.8, 4.0)], 1.0)]
+        cols = [MUTED, BLUE, TEAL, PURPLE]
+        for title, pars, ox in cases:
+            c2p, ax = make_plot_axes((ox, -1.95), 5.0, 3.35, (-1.5, 0.6), (-0.45, 0.9), [-1.5, -1.0, -0.5, 0, 0.5], [-0.4, 0, 0.4, 0.8],
+                                     ytick_labels=["−0.4", "0", "0.4", "0.8"], x_label="g(x)", y_label="ψ", tick_font=12, label_font=15)
+            self.add(ax, Polygon(c2p(0, -0.45), c2p(0.6, -0.45), c2p(0.6, 0.9), c2p(0, 0.9), fill_color=ROSE, fill_opacity=0.06, stroke_width=0))
+            self.add(M(title, 17, INK, BOLD).move_to([ox + 2.5, 1.75, 0]))
+            rows = []
+            for (lam, r), col in zip(pars, cols if len(pars) == 4 else cols[1:]):
+                gs = np.linspace(-1.5, 0.6, 200)
+                pts = [c2p(x, y) for x, y in zip(gs, _phr(gs, lam, r)) if y <= 0.9]
+                self.add(VMobject(stroke_color=col, stroke_width=3.2).set_points_as_corners(pts))
+                gsw = -lam / r
+                self.add(Dot(c2p(gsw, -lam ** 2 / (2 * r)), radius=0.06, color=col))
+                fl = -lam ** 2 / (2 * r)
+                rows.append(legend_row(f"λ = {lam:g}, r = {r:g}: switch g = {gsw:.2f}, floor {fl:.2f}".replace("-0.00", "0").replace("-", "−"), col, font_size=13))
+            self.add(legend_block(rows, (0, 0)).move_to([ox + 2.5, -3.35, 0]))
+            self.add(M("infeasible", 13, ROSE).move_to(c2p(0.3, 0.82)))
+        self.add(M("dots: switch points (−λ/r, −λ²/(2r))", 14, MUTED).move_to([0, 2.3, 0]))
+
+
+class AugLagAnimation(Scene):
+    """min 1/2 (x-2)^2 s.t. x = 1: pure penalty with r doubling vs AL at fixed r = 3."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Penalty versus augmented Lagrangian, step by step",
+                        "min ½(x − 2)²  s.t.  h = x − 1 = 0, x* = 1, μ* = 1 (computed)"))
+        K = 8
+        r_al = 3.0
+        pen = [(2.0 ** k, (2 + 2.0 ** k) / (1 + 2.0 ** k)) for k in range(K + 1)]
+        al = []
+        mu = 0.0
+        for k in range(K + 1):
+            x = (2 + r_al - mu) / (1 + r_al)
+            al.append((mu, x))
+            mu = mu + r_al * (x - 1)
+        xl = (0.7, 2.2)
+        panels = []
+        for ox, title in ((-6.6, "quadratic penalty, r doubled each step"), (-1.9, "augmented Lagrangian, r = 3 fixed")):
+            c2p, ax = make_plot_axes((ox, -1.6), 4.0, 3.0, xl, (0, 1.6), [1.0, 1.5, 2.0], [0, 0.5, 1.0, 1.5], x_label="x",
+                                     y_label="inner objective − min" if ox < -3 else None, tick_font=12, label_font=14)
+            self.add(ax, DashedLine(c2p(1, 0), c2p(1, 1.6), color=GREEN, stroke_width=2), M("x = 1", 13, GREEN).move_to(c2p(1, 1.72)),
+                     M(title, 15, INK, BOLD).move_to([ox + 2.0, 2.05, 0]))
+            panels.append(c2p)
+        c2q, axq = make_plot_axes((3.0, -1.6), 3.6, 3.0, (0, K), (-6, 0), [0, 2, 4, 6, 8], [-6, -4, -2, 0],
+                                  ytick_labels=["10⁻⁶", "10⁻⁴", "10⁻²", "1"], x_label="outer iteration k", y_label="|h(xₖ)|", tick_font=12, label_font=14)
+        self.add(axq, M("violation", 15, INK, BOLD).move_to([4.8, 2.05, 0]))
+
+        def pen_fn(r):
+            return lambda x: 0.5 * (x - 2) ** 2 + 0.5 * r * (x - 1) ** 2
+
+        def al_fn(m):
+            return lambda x: 0.5 * (x - 2) ** 2 + m * (x - 1) + 0.5 * r_al * (x - 1) ** 2
+
+        def curve(c2p, fn, col):
+            xs = np.linspace(*xl, 160)
+            v = fn(xs) - fn(xs).min()
+            pts = [c2p(a, b) for a, b in zip(xs, v) if b <= 1.6]
+            return VMobject(stroke_color=col, stroke_width=3.4).set_points_smoothly(pts)
+
+        def readout(k):
+            r, xp = pen[k]
+            m, xa = al[k]
+            a = VGroup(M(f"k = {k}:  r = {r:g},  x = {xp:.4f}", 14, ORANGE), M(f"inner curvature 1 + r = {1 + r:g}", 14, ORANGE)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([-4.6, -2.75, 0])
+            b = VGroup(M(f"k = {k}:  μ = {m:.4f},  x = {xa:.5f}", 14, BLUE), M(f"inner curvature 1 + r = {1 + r_al:g}", 14, BLUE)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([0.1, -2.75, 0])
+            return VGroup(a, b)
+
+        cp = curve(panels[0], pen_fn(pen[0][0]), ORANGE); ca = curve(panels[1], al_fn(al[0][0]), BLUE)
+        dp = Dot(panels[0](pen[0][1], 0), radius=0.07, color=ORANGE); da = Dot(panels[1](al[0][1], 0), radius=0.07, color=BLUE)
+        ro = readout(0)
+        self.add(cp, ca, dp, da, ro)
+        lv = lambda k, x: c2q(k, max(np.log10(abs(x - 1)), -6))
+        self.add(Dot(lv(0, pen[0][1]), radius=0.05, color=ORANGE), Dot(lv(0, al[0][1]), radius=0.05, color=BLUE))
+        self.add(legend_block([legend_row("penalty", ORANGE, font_size=14), legend_row("augmented Lagrangian", BLUE, font_size=14)], (0, 0)).move_to(c2q(2.3, -5.0)))
+        self.wait(1.0)
+        for k in range(1, K + 1):
+            ncp = curve(panels[0], pen_fn(pen[k][0]), ORANGE); nca = curve(panels[1], al_fn(al[k][0]), BLUE)
+            nro = readout(k)
+            self.play(Transform(cp, ncp), Transform(ca, nca), dp.animate.move_to(panels[0](pen[k][1], 0)), da.animate.move_to(panels[1](al[k][1], 0)),
+                      Transform(ro, nro), Create(Line(lv(k - 1, pen[k - 1][1]), lv(k, pen[k][1]), color=ORANGE, stroke_width=2.6)),
+                      Create(Line(lv(k - 1, al[k - 1][1]), lv(k, al[k][1]), color=BLUE, stroke_width=2.6)), run_time=1.2)
+            self.add(Dot(lv(k, pen[k][1]), radius=0.05, color=ORANGE), Dot(lv(k, al[k][1]), radius=0.05, color=BLUE))
+            self.wait(0.4)
+        self.play(FadeIn(M(f"after {K} steps: penalty |h| = {pen[K][1] - 1:.1e} with curvature {1 + pen[K][0]:g};  AL |h| = {al[K][1] - 1:.1e} with curvature {1 + r_al:g}", 15, INK, BOLD).move_to([0, -3.55, 0])))
+        self.wait(2.0)

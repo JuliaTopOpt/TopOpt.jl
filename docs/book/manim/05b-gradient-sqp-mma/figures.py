@@ -259,7 +259,7 @@ class MMAApproximation(Scene):
         )
 
         rtitle = T("Lift raises the model", 21, INK, BOLD).move_to([3.55, 1.72, 0])
-        rsub = M("ρ = 0 vs ρ = 0.5,  same σ = 1", 16, MUTED).move_to([3.55, 1.34, 0])
+        rsub = M("MMA lift ρ<sub>MMA</sub> = 0 vs 0.5 (not a density),  same σ = 1", 16, MUTED).move_to([3.55, 1.34, 0])
         c2p_r, axes_r = make_plot_axes(
             origin=(1.20, -2.10),
             width=4.55,
@@ -305,8 +305,8 @@ class MMAApproximation(Scene):
         leg_r = legend_block(
             [
                 legend_row(M("true f", 14.5, INK), BLUE, sample_width=0.34),
-                legend_row(M("ρ = 0", 14.5, INK), ORANGE, sample_width=0.34),
-                legend_row(M("ρ = 0.5", 14.5, INK), PURPLE, sample_width=0.34),
+                legend_row(M("ρ<sub>MMA</sub> = 0", 14.5, INK), ORANGE, sample_width=0.34),
+                legend_row(M("ρ<sub>MMA</sub> = 0.5", 14.5, INK), PURPLE, sample_width=0.34),
             ],
             center=c2p_r(0.66, 3.20),
             buff=0.10,
@@ -646,3 +646,457 @@ class TrustRegionRun(Scene):
         out.add(VGroup(legend_row("Δ", TEAL, font_size=13), VGroup(Cross(scale_factor=0.07, stroke_color=ROSE, stroke_width=3), T("rejected step (ρ < 0.1): shrink Δ", 13)).arrange(RIGHT, buff=0.12)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to(c2p(n * 0.55, np.log10(1.9))))
         out.add(T("Last iterations: full Newton steps inside the region, quadratic convergence", 13, MUTED).move_to([3.55, -2.72, 0]))
         self.add(head, out)
+
+
+# ---------------------------------------------------------------------------
+# Computed TopOpt.jl runs (data/runs1.jl): 60 x 20 cantilever, V = 0.4, rmin = 2
+# ---------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
+import runs_data as RD  # noqa: E402
+from plotkit import field_image, polyline  # noqa: E402
+
+
+class MMAHistory(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        r = RD.run("mma87")
+        k, c, ch = r["k"], r["c"], r["change"]
+        self.add(header("One MMA run, iteration by iteration",
+                        "TopOpt.jl MMA87 on a 60 × 20 cantilever, V = 0.4, density filter r = 2, start ρ = 0.4 (computed)"))
+        c2p, ax = make_plot_axes((-6.0, -1.0), 5.6, 3.1, (0, 220), (2.4, 3.3), [0, 50, 100, 150, 200], [np.log10(300), np.log10(600), np.log10(1200)],
+                                 ytick_labels=["300", "600", "1200"], x_label="iteration", y_label="compliance (log)")
+        self.add(ax, polyline(c2p, k, np.log10(c), BLUE, 3.2))
+        self.add(DashedLine(c2p(0, np.log10(c[-1] * 1.01)), c2p(220, np.log10(c[-1] * 1.01)), color=MUTED, stroke_width=1.5))
+        k1 = int(np.argmax(c < 1.01 * c[-1]))
+        self.add(M(f"within 1% of the final c = {c[-1]:.1f} after {k1} iterations", 15, MUTED).move_to(c2p(118, 2.62)))
+        c2q, ax2 = make_plot_axes((-6.0, -3.55), 5.6, 1.7, (0, 220), (-4, 0), [0, 50, 100, 150, 200], [-4, -2, 0],
+                                  ytick_labels=["10⁻⁴", "10⁻²", "1"], x_label=None, y_label="max |Δρ|")
+        m = ch > 0
+        self.add(ax2, polyline(c2q, k[m], np.log10(ch[m]), ORANGE, 2.4))
+        its = [(1, "1"), (5, "5"), (20, "20"), ("final", f"{int(k[-1])} (final)")]
+        w = 3.0
+        for i, (it, lab) in enumerate(its):
+            cx = 2.3 + 3.25 * (i % 2); cy = 1.35 - 2.25 * (i // 2)
+            s = RD.snap("mma87", it)
+            kk = int(k[-1]) if it == "final" else it
+            self.add(field_image(s, w, (cx, cy), cmap="density", vmin=0, vmax=1, scale=6))
+            self.add(M(f"iteration {lab}:  c = {c[kk]:.1f}", 15, INK).move_to([cx, cy + 0.75, 0]))
+        txt = VGroup(M("The topology is set in the first ~20 iterations;", 16, INK),
+                     M("the long tail only sharpens gray edges.", 16, INK),
+                     M("max |Δρ| falls slowly and noisily: a loose change", 15, MUTED),
+                     M("tolerance stops early, a tight one runs long.", 15, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
+        self.add(txt.move_to([3.9, -2.9, 0]))
+
+
+class MMAVariants(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Same problem, different update rules",
+                        "60 × 20 cantilever, V = 0.4, r = 2; all runs from ρ = 0.4, capped at 300 iterations (computed with TopOpt.jl)"))
+        runs = [("mma87", "MMA87, s_incr = 1.2, s_decr = 0.7 (default)", BLUE, False),
+                ("mma02", "MMA02 (same defaults)", PURPLE, False),
+                ("sweep_1.05_0.7", "MMA87, s_incr = 1.05", TEAL, True),
+                ("sweep_1.5_0.7", "MMA87, s_incr = 1.5", ROSE, False),
+                ("sweep_1.2_0.5", "MMA87, s_decr = 0.5", AMBER, True),
+                ("sweep_1.2_0.9", "MMA87, s_decr = 0.9", GREEN, True)]
+        c2p, ax = make_plot_axes((-6.1, -2.6), 7.0, 4.9, (0, 300), (np.log10(285), np.log10(2100)), [0, 50, 100, 150, 200, 250, 300], [np.log10(v) for v in (300, 400, 600, 1000, 1600)],
+                                 ytick_labels=["300", "400", "600", "1000", "1600"], x_label="iteration", y_label="compliance c (log)")
+        self.add(ax)
+        rows = []
+        table = []
+        for name, lab, col, dash in runs:
+            r = RD.run(name)
+            self.add(polyline(c2p, r["k"], np.log10(r["c"]), col, 2.6, dashed=dash))
+            rows.append(legend_row(lab, col, dashed=dash, font_size=14))
+            table.append((lab.split(",")[0] if name in ("mma87", "mma02") else lab.replace("MMA87, ", ""), r["c"][-1], int(r["k"][-1])))
+        for name, lab, col in (("oc", "OC (move 0.2)", INK), ("pgrad", "projected gradient", MUTED)):
+            r = RD.raw(name)
+            self.add(polyline(c2p, r["k"], np.log10(r["f"]), col, 2.6))
+            rows.append(legend_row(lab, col, font_size=14))
+        self.add(legend_block(rows, (4.2, 0.9), buff=0.09))
+        res = [("MMA87 default", 294.72, 220), ("MMA02", 293.84, 301), ("s_incr = 1.5", 290.36, 301), ("s_decr = 0.9", 294.08, 301),
+               ("OC", 295.12, 72), ("projected gradient", 302.95, 159)]
+        lines = [M("final c (iterations)", 15, INK, BOLD)] + [M(f"{a}: {b:.2f} ({n})", 14, INK) for a, b, n in res]
+        self.add(VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([4.2, -2.1, 0]))
+        self.add(M("Faster asymptote expansion (s_incr = 1.5) or weaker damping (s_decr = 0.9) causes compliance spikes; all end at 290–303.", 16, INK).move_to([0, -3.65, 0]))
+
+
+class MMAOneD(Scene):
+    """Plain MMA87 iterations on a 1-D function, with the moving asymptotes (computed, NumPy)."""
+
+    def construct(self):
+        import opt_data as OD
+        self.camera.background_color = BG
+        H, fun = OD.mma1d(iters=12)
+        H = H[:-1]
+        self.add(header("MMA in one dimension: models and moving asymptotes",
+                        "f(x) = (x − 0.35)²(1 + 2x²) on [−1, 2], x⁰ = 1.8, σ⁰ = 0.5·(u − l), s_incr = 1.2, s_decr = 0.7 (computed)"))
+        xs = np.linspace(-1, 2, 400)
+        fy = np.array([fun(np.array([x])) for x in xs])
+        size_w, size_h = 3.05, 2.25
+        for i, k in enumerate((0, 1, 2, 5)):
+            h = H[k]
+            xk, sig = float(h["x"][0]), float(h["sig"][0]); xn = float(h["xnew"][0])
+            ox = -6.6 + 3.45 * i
+            c2p, ax = make_plot_axes((ox, -0.15), size_w, size_h, (-1, 2), (-1, 16), [-1, 0, 1, 2], [0, 8, 16],
+                                     tick_font=12, x_label=None, y_label=None)
+            mk = fy <= 16
+            self.add(ax, polyline(c2p, xs[mk], fy[mk], GRID, 3))
+            L, U = xk - sig, xk + sig
+            mx = np.linspace(max(-1, L + 0.02), min(2, U - 0.02), 300)
+            my = OD.MMA.model(h["co"][0], np.array([xk]), np.array([sig]), mx[:, None])
+            m = (my <= 16) & (my >= -1)
+            self.add(polyline(c2p, mx[m], my[m], BLUE, 3))
+            for a in (L, U):
+                if -1 <= a <= 2:
+                    self.add(DashedLine(c2p(a, -1), c2p(a, 16), color=PURPLE, stroke_width=1.6, dash_length=0.06))
+            self.add(Dot(c2p(xk, fun(np.array([xk]))), radius=0.06, color=INK))
+            self.add(Dot(c2p(xn, -0.4), radius=0.06, color=ORANGE))
+            self.add(M(f"k = {k}: x = {xk:.2f}, σ = {sig:.2f}", 15, INK, BOLD).move_to([ox + size_w / 2, 2.35, 0]))
+            self.add(M(f"→ x = {xn:.2f}", 14, ORANGE).move_to([ox + size_w / 2, -0.55, 0]))
+        self.add(legend_block([legend_row("f", GRID), legend_row("MMA model at xᵏ", BLUE),
+                               legend_row("asymptotes xᵏ ± σ", PURPLE, dashed=True)], (-4.6, -1.35)).arrange(RIGHT, buff=0.5).move_to([-2.2, -1.05, 0]))
+        c2q, ax2 = make_plot_axes((-5.8, -3.3), 6.2, 1.6, (0, 11), (-1, 2), list(range(0, 12)), [-1, 0, 1, 2],
+                                  tick_font=12, x_label="iteration k", y_label="xᵏ, σᵏ", label_font=15, x_label_buff=0.4, y_label_buff=0.6)
+        ks = np.arange(len(H))
+        xk = np.array([float(h["x"][0]) for h in H]); sg = np.array([float(h["sig"][0]) for h in H])
+        self.add(ax2, DashedLine(c2q(0, 0.35), c2q(11, 0.35), color=MUTED, stroke_width=1.4))
+        self.add(polyline(c2q, ks, xk, INK, 2.6), polyline(c2q, ks, sg, PURPLE, 2.6))
+        for k in ks:
+            self.add(Dot(c2q(k, xk[k]), radius=0.04, color=INK))
+        self.add(M("xᵏ", 15, INK).next_to(c2q(11, xk[-1]), UR, buff=0.05), M("σᵏ", 15, PURPLE).next_to(c2q(11, sg[-1]), DR, buff=0.05))
+        txt = VGroup(M("Each model is convex and matches f and f′ at xᵏ;", 15, INK),
+                     M("its minimizer overshoots the optimum x* = 0.35.", 15, INK),
+                     M("While the steps keep the same sign σ grows (k = 2);", 15, INK),
+                     M("once they alternate, σ mostly shrinks by 0.7", 15, INK),
+                     M(f"(1.80 → {sg[-1]:.3f}) and the iterates close in.", 15, INK),
+                     M("f is not monotone (0.014 → 4.09 at k = 2):", 15, MUTED),
+                     M("plain MMA has no line search.", 15, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+        self.add(txt.move_to([4.0, -2.75, 0]))
+
+
+# ---------------------------------------------------------------------------
+# Line search, BFGS, affine invariance, SQP iterates, OC bisection, 2-D MMA
+# ---------------------------------------------------------------------------
+import ls_data as LS  # noqa: E402
+from plotkit import contour_lines  # noqa: E402
+
+
+class LineSearchWolfe(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        w = LS.wolfe_profile()
+        a, phi = w["a"], w["phi"]
+        self.add(header("Line search: which step lengths are acceptable",
+                        "φ(α) = f(x⁰ + α d) for Rosenbrock at x⁰ = (−1.2, 1), d = −∇f(x⁰); c₁ = 10⁻⁴, c₂ = 0.9 (computed)"))
+        sc = 1e3
+        ymax = 30
+        c2p, ax = make_plot_axes((-5.6, -2.5), 8.2, 4.9, (0, a[-1] * sc), (0, ymax), [0, 0.5, 1.0, 1.5, 2.0, 2.5], [0, 10, 20, 30],
+                                 x_label="step length α (×10⁻³)", y_label="φ(α)")
+        self.add(ax)
+        # shading: armijo ok, strong-wolfe ok
+        def bands(mask, color, y0, y1, op):
+            g = VGroup()
+            i = 0
+            while i < len(mask):
+                if mask[i]:
+                    j = i
+                    while j + 1 < len(mask) and mask[j + 1]:
+                        j += 1
+                    r = Polygon(c2p(a[i] * sc, y0), c2p(a[j] * sc, y0), c2p(a[j] * sc, y1), c2p(a[i] * sc, y1),
+                                fill_color=color, fill_opacity=op, stroke_width=0)
+                    g.add(r); i = j + 1
+                else:
+                    i += 1
+            return g
+        okA = w["ok_armijo"]; okC = w["ok_curv"]; okS = np.abs(w["dphi"]) <= LS.C2 * abs(w["dphi0"])
+        self.add(bands(okA & okC, GREEN, 0, ymax, 0.10), bands(okA & okS, GREEN, 0, 1.6, 0.45))
+        self.add(polyline(c2p, a * sc, np.minimum(w["armijo"], ymax), ORANGE, 2.6, dashed=True))
+        tl = np.array([0, 0.25e-3]); self.add(polyline(c2p, tl * sc, w["phi0"] + w["dphi0"] * tl, MUTED, 2))
+        mph = phi <= ymax
+        self.add(polyline(c2p, a[mph] * sc, phi[mph], BLUE, 3.6))
+        for k, t in enumerate(w["bt"]):
+            ft = LS.rosen(LS.X0R + t * w["d"])
+            col = ROSE if k < len(w["bt"]) - 1 else GREEN
+            if ft > ymax:
+                self.add(Arrow(c2p(t * sc, ymax - 4), c2p(t * sc, ymax), buff=0, color=col, stroke_width=3))
+                self.add(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.0f}: rejected", 14, col).next_to(c2p(t * sc, ymax - 4), LEFT, buff=0.12))
+            else:
+                self.add(Dot(c2p(t * sc, ft), radius=0.07, color=col))
+                self.add(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.2f}: accepted", 14, col).next_to(c2p(t * sc, ft), RIGHT, buff=0.15))
+        self.add(legend_block([legend_row("φ(α)", BLUE), legend_row("Armijo line φ(0) + c₁αφ′(0)", ORANGE, dashed=True),
+                               legend_row("tangent φ(0) + αφ′(0)", MUTED),
+                               M("light green: Armijo + curvature (Wolfe)", 15, GREEN),
+                               M("dark strip: strong Wolfe |φ′| ≤ c₂|φ′(0)|", 15, GREEN)], (4.7, 1.0)))
+        txt = VGroup(M(f"φ(0) = {w['phi0']:.2f},  φ′(0) = {w['dphi0']:.0f}", 15, INK),
+                     M("Armijo rejects steps that do not decrease φ", 15, INK),
+                     M("by a fraction of the predicted amount;", 15, INK),
+                     M("the curvature test rejects steps so short", 15, INK),
+                     M("that φ is still falling steeply.", 15, INK),
+                     M("Backtracking halves α until Armijo holds.", 15, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+        self.add(txt.move_to([4.7, -1.75, 0]))
+
+
+class BFGSRosenbrock(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("GD, BFGS and Newton on the Rosenbrock valley",
+                        "f = 100(x₂ − x₁²)² + (1 − x₁)², start (−1.2, 1), Armijo backtracking from α = 1 for all three (computed)"))
+        lim = ((-1.6, 1.4), (-0.4, 1.4))
+        c2p, ax = make_plot_axes((-5.9, -2.75), 6.0, 4.7, lim[0], lim[1], [-1.5, -1, -0.5, 0, 0.5, 1], [0, 0.5, 1],
+                                 x_label="x₁", y_label="x₂", tick_font=13)
+        self.add(ax)
+        fz = lambda X, Y: np.log10(100 * (Y - X ** 2) ** 2 + (1 - X) ** 2 + 1e-12)
+        self.add(contour_lines(c2p, fz, lim[0], lim[1], [-1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5], n=120))
+        runs = [("gd", "gradient descent", ORANGE), ("bfgs", "BFGS", BLUE), ("newton", "Newton (Hessian shifted if indefinite)", PURPLE)]
+        res = {}
+        for m, lab, col in runs:
+            p, fs = LS.run(m); res[m] = (p, fs)
+            pp = p if m != "gd" else p[:400]
+            self.add(VMobject(stroke_color=col, stroke_width=2.4).set_points_as_corners([c2p(*q) for q in pp]))
+            if m != "gd":
+                for q in p:
+                    self.add(Dot(c2p(*q), radius=0.035, color=col))
+        self.add(Dot(c2p(1, 1), radius=0.07, color=INK), Dot(c2p(-1.2, 1), radius=0.06, color=INK))
+        c2q, ax2 = make_plot_axes((1.75, -2.75), 5.0, 4.7, (0, np.log10(4001)), (-21, 2), [0, 1, 2, 3], [-20, -15, -10, -5, 0],
+                                  xtick_labels=["1", "10", "100", "1000"], ytick_labels=["10⁻²⁰", "10⁻¹⁵", "10⁻¹⁰", "10⁻⁵", "1"],
+                                  x_label="iteration + 1 (log)", y_label="f(xᵏ)", tick_font=13)
+        self.add(ax2)
+        rows = []
+        for m, lab, col in runs:
+            p, fs = res[m]
+            k = np.arange(len(fs))
+            self.add(polyline(c2q, np.log10(k + 1), np.log10(np.maximum(fs, 1e-21)), col, 2.6))
+            nit = len(fs) - 1
+            tail = f"{nit} its to ‖∇f‖ &lt; 10⁻⁸" if m != "gd" else f"f = {fs[-1]:.1e} after {nit} its"
+            rows.append(legend_row(f"{lab}: {tail}", col, font_size=14))
+        self.add(legend_block(rows, (0, -3.55)).arrange(RIGHT, buff=0.4).move_to([0, -3.6, 0]).scale_to_fit_width(13.0))
+
+
+class AffineInvariance(Scene):
+    """Gradient descent depends on the coordinates; Newton does not."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        th = np.deg2rad(30)
+        R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
+        A = R @ np.diag([1.0, 20.0]) @ R.T
+        ev, V = np.linalg.eigh(A)
+        Dm = V @ np.diag(ev ** -0.5) @ V.T        # x = D y gives f = 1/2 |y|^2
+        x0 = V @ np.array([1.9, 1.9 / 20]); y0 = np.linalg.solve(Dm, x0)
+
+        def gd_exact(H, z0):
+            z = z0.copy(); P = [z.copy()]
+            for _ in range(500):
+                g = H @ z
+                if np.linalg.norm(g) < 1e-6:
+                    break
+                z = z - (g @ g) / (g @ H @ g) * g; P.append(z.copy())
+            return np.array(P)
+        self.add(header("Newton is affine-invariant, gradient descent is not",
+                        "f = ½ xᵀAx with eigenvalues 1 and 20, and the same f in y = A^(1/2) x; exact line search (computed)"))
+        panels = [("original coordinates x", A, x0, -3.55), ("rescaled coordinates y (Hessian = I)", np.eye(2), y0, 3.55)]
+        for title, H, z0, cx in panels:
+            P = gd_exact(H, z0)
+            lim = (-2.4, 2.4)
+            c2p, ax = make_plot_axes((cx - 2.6, -2.45), 5.2, 4.3, lim, (lim[0] * 0.83, lim[1] * 0.83), [lim[0] / 2, 0, lim[1] / 2], [0],
+                                     x_label=None, y_label=None, tick_font=12)
+            fz = lambda X, Y, H=H: 0.5 * (H[0, 0] * X ** 2 + 2 * H[0, 1] * X * Y + H[1, 1] * Y ** 2)
+            f0 = fz(z0[0], z0[1])
+            self.add(ax, contour_lines(c2p, fz, lim, (lim[0] * 0.83, lim[1] * 0.83), [f0 * s for s in (0.02, 0.08, 0.25, 0.55, 1.0)], n=110))
+            self.add(VMobject(stroke_color=ORANGE, stroke_width=2.6).set_points_as_corners([c2p(*q) for q in P[:40]]))
+            for q in P[:12]:
+                self.add(Dot(c2p(*q), radius=0.04, color=ORANGE))
+            newton = z0 - np.linalg.solve(H, H @ z0)
+            self.add(DashedLine(c2p(*z0), c2p(*newton), color=PURPLE, stroke_width=4, dash_length=0.12))
+            self.add(Dot(c2p(*z0), radius=0.07, color=INK), Dot(c2p(0, 0), radius=0.06, color=INK))
+            self.add(M(title, 17, INK, BOLD).move_to([cx, 2.25, 0]))
+            self.add(M(f"gradient descent: {len(P) - 1} step{'s' if len(P) > 2 else ''} to ‖∇f‖ &lt; 10⁻⁶;  Newton: 1 step", 15, INK).move_to([cx, -2.85, 0]))
+        self.add(legend_block([legend_row("gradient descent, exact line search", ORANGE), legend_row("Newton step", PURPLE)], (0, -3.4)).arrange(RIGHT, buff=0.6).move_to([0, -3.4, 0]))
+
+
+class SQPIterates(Scene):
+    def construct(self):
+        import opt_data as OD
+        self.camera.background_color = BG
+        rows = LS.sqp_trace()
+        P = np.array([r["x"] for r in rows])
+        self.add(header("SQP iterates, the QP model and the merit function",
+                        "the problem of the optimizer zoo, from (0.25, 0.3); exact Hessian of the Lagrangian, ℓ₁ merit (computed)"))
+        fz = lambda X, Y: (X - 1.8) ** 2 + 2 * (Y - 1.6) ** 2
+        # left: whole run
+        lim = ((0, 2), (0, 2))
+        c2p, ax = make_plot_axes((-6.6, -2.5), 4.2, 4.2, lim[0], lim[1], [0, 1, 2], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=12, label_font=16)
+        self.add(ax, contour_lines(c2p, fz, lim[0], lim[1], [0.2, 0.6, 1.2, 2.0, 3.0, 4.5], n=100))
+        th = np.linspace(0, np.pi / 2, 100)
+        circ = lambda c: VMobject(stroke_color=INK, stroke_width=2.4).set_points_smoothly([c(np.sqrt(2) * np.cos(t), np.sqrt(2) * np.sin(t)) for t in th])
+        self.add(circ(c2p))
+        self.add(VMobject(stroke_color=PURPLE, stroke_width=2.8).set_points_as_corners([c2p(*q) for q in P]))
+        for k, q in enumerate(P[:5]):
+            self.add(Dot(c2p(*q), radius=0.05, color=PURPLE))
+            if k < 4:
+                self.add(M(str(k), 13, PURPLE).next_to(c2p(*q), DL if k != 2 else UR, buff=0.04))
+        self.add(M("whole run", 16, INK, BOLD).move_to([-4.5, 2.1, 0]))
+        # middle: zoom at iterate 1 with QP model
+        r1 = rows[1]
+        z = ((0.7, 1.15), (0.85, 1.3))
+        c2q, axq = make_plot_axes((-1.7, -2.5), 4.2, 4.2, z[0], z[1], [0.8, 1.0], [0.9, 1.1, 1.3], x_label="x₁", y_label="x₂", tick_font=12, label_font=16)
+        self.add(axq, contour_lines(c2q, fz, z[0], z[1], [1.2, 1.3, 1.4, 1.5, 1.6], n=100))
+        xk, W, gr = r1["x"], r1["W"], OD.df(r1["x"])
+        mz = lambda X, Y: gr[0] * (X - xk[0]) + gr[1] * (Y - xk[1]) + 0.5 * (W[0, 0] * (X - xk[0]) ** 2 + 2 * W[0, 1] * (X - xk[0]) * (Y - xk[1]) + W[1, 1] * (Y - xk[1]) ** 2)
+        m_at = lambda q: mz(q[0], q[1])
+        mstar = m_at(xk + r1["d"])
+        self.add(contour_lines(c2q, mz, z[0], z[1], [mstar + s for s in (0.0, 0.02, 0.06, 0.12)], n=100, color=ORANGE, width=1.8))
+        a, c = OD.dg(xk), OD.g(xk)
+        # linearized constraint c + a.(x - xk) = 0
+        xs_ = np.array([z[0][0], z[0][1]]); ys_ = xk[1] + (-c - a[0] * (xs_ - xk[0])) / a[1]
+        self.add(DashedLine(c2q(xs_[0], ys_[0]), c2q(xs_[1], ys_[1]), color=TEAL, stroke_width=2.4))
+        th2 = np.linspace(np.arcsin(0.85 / np.sqrt(2)), np.arccos(0.7 / np.sqrt(2)), 60)
+        self.add(VMobject(stroke_color=INK, stroke_width=2.4).set_points_smoothly([c2q(np.sqrt(2) * np.cos(t), np.sqrt(2) * np.sin(t)) for t in th2]))
+        for k in (1, 2, 3, 4):
+            self.add(Dot(c2q(*P[k]), radius=0.06, color=PURPLE))
+        self.add(M("1", 14, PURPLE).next_to(c2q(*P[1]), RIGHT, buff=0.08), M("2", 14, PURPLE).next_to(c2q(*P[2]), UP, buff=0.08),
+                 M("3, 4 ≈ x*", 14, PURPLE).next_to(c2q(*P[4]), RIGHT, buff=0.25))
+        self.add(M("zoom at iterate 1", 16, INK, BOLD).move_to([0.4, 2.1, 0]))
+        # right: values
+        ks = np.arange(len(rows) - 1)
+        lines = [M("k     f(xᵏ)     g(xᵏ)     step t     λᵏ", 14, INK, BOLD)]
+        for k in range(5):
+            r = rows[k]
+            lines.append(M(f"{k}   {r['f']:.4f}   {r['g']:+.4f}   {r.get('t', 1.0):.2f}   {r['lam']:.4f}", 14, INK))
+        tab = VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to([4.9, 0.9, 0])
+        self.add(tab)
+        txt = VGroup(M("Step 0 is halved by the ℓ₁ merit test.", 14, INK),
+                     M("At iterate 1 the QP minimizes the model", 14, INK),
+                     M("(orange; here f itself, since λ¹ = 0) on the", 14, INK),
+                     M("tangent line of the constraint (teal) and", 14, INK),
+                     M("lands outside the circle, g = +0.074.", 14, INK),
+                     M("The next linearization pulls it back;", 14, INK),
+                     M("g = 0.074, 0.011, 2·10⁻⁵, 8·10⁻¹¹.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+        self.add(txt.move_to([4.85, -1.6, 0]))
+
+
+class OCBisection(Scene):
+    """One optimality-criteria update of the 88-line code, with the bisection on λ."""
+
+    def construct(self):
+        import simp88
+        from plotkit import colorbar
+        self.camera.background_color = BG
+        nelx, nely, vf, it = 60, 30, 0.5, 10
+        _, _, i9 = simp88.simp(nelx, nely, volfrac=vf, maxit=it - 1, tol=0, return_info=True)
+        _, _, i10 = simp88.simp(nelx, nely, volfrac=vf, maxit=it, tol=0, return_info=True)
+        x, dc = i9["x"], i10["dc"]
+        H, Hs = simp88._filter_matrix(nelx, nely, 1.5)
+        dv = H @ (np.ones_like(x) / Hs)
+        move = 0.2
+
+        def update(l):
+            return np.clip(x * np.sqrt(np.maximum(-dc, 0) / dv / l), np.maximum(0, x - move), np.minimum(1, x + move))
+
+        def vol(l):
+            return float(((H @ update(l)) / Hs).mean())
+        l1, l2 = 0.0, 1e9; mids = []
+        while (l2 - l1) / (l1 + l2) > 1e-3:
+            lm = 0.5 * (l1 + l2); mids.append((lm, vol(lm)))
+            if vol(lm) > vf:
+                l1 = lm
+            else:
+                l2 = lm
+        lam = lm
+        B = np.maximum(-dc, 0) / dv / lam
+        self.add(header("One optimality-criteria update and its bisection on λ",
+                        f"88-line code, 60 × 30 cantilever, V = 0.5, update {it}: ρ ← clip(ρ·B^½, ρ ± 0.2), B = −∂c/∂ρ / (λ ∂V/∂ρ) (computed)"))
+        sh = lambda v: v.reshape(nelx, nely).T
+        w = 3.3
+        self.add(field_image(sh((H @ x) / Hs), w, (-5.0, 1.0), cmap="density", vmin=0, vmax=1, scale=4))
+        self.add(field_image(sh(np.log10(B)), w, (-1.5, 1.0), cmap="div", vmin=-1, vmax=1, scale=4))
+        self.add(field_image(sh(update(lam) - x), w, (-5.0, -1.55), cmap="div", vmin=-0.2, vmax=0.2, scale=4))
+        self.add(colorbar((-5.0, -2.85), 2.4, "−0.2", "+0.2", cmap="div", size=13))
+        self.add(M(f"densities before (update {it})", 15, INK, BOLD).move_to([-5.0, 2.1, 0]))
+        self.add(M("log₁₀ B at the final λ", 15, INK, BOLD).move_to([-1.5, 2.1, 0]))
+        self.add(M("change of the design variables", 15, INK, BOLD).move_to([-5.0, -0.45, 0]))
+        self.add(colorbar((-1.5, -0.35), 2.4, "B = 0.1", "10", cmap="div", size=13))
+        self.add(M("orange: B > 1, grow;  blue: B &lt; 1, shrink", 13, MUTED).move_to([-1.5, -0.7, 0]))
+        # bisection plot
+        ls = np.logspace(-6, 9, 400)
+        vs = np.array([vol(l) for l in ls])
+        c2p, ax = make_plot_axes((1.4, -2.6), 5.1, 4.2, (-6, 9), (0, 1), [-6, -3, 0, 3, 6, 9], [0, 0.5, 1],
+                                 xtick_labels=["10⁻⁶", "10⁻³", "1", "10³", "10⁶", "10⁹"], x_label="λ (log)", y_label="volume after update",
+                                 tick_font=13)
+        self.add(ax, polyline(c2p, np.log10(ls), vs, BLUE, 3), DashedLine(c2p(-6, vf), c2p(9, vf), color=MUTED, stroke_width=1.6))
+        for k, (lm_, v_) in enumerate(mids):
+            self.add(Dot(c2p(np.log10(lm_), v_), radius=0.05, color=ORANGE if k < len(mids) - 1 else ROSE))
+        self.add(M("bisection starts at [0, 10⁹]: most steps", 13, MUTED).move_to(c2p(4.5, 0.25)))
+        self.add(M("only halve the upper bound", 13, MUTED).move_to(c2p(4.5, 0.18)))
+        self.add(M("move limits ±0.2 bound the volume", 13, MUTED).move_to(c2p(-1.2, 0.69)))
+        self.add(M(f"{len(mids)} bisection steps: λ = {lam:.3g}", 15, INK).move_to(c2p(4.2, 0.93)))
+        self.add(M("each step costs only the closed-form update,", 13, MUTED).move_to(c2p(4.2, 0.86)))
+        self.add(M("no new finite-element solve", 13, MUTED).move_to(c2p(4.2, 0.80)))
+        self.add(M(f"At the final λ, {np.mean(B > 1) * 100:.0f}% of the elements have B > 1. The updated volume decreases monotonically in λ, so bisection always finds the price that meets V = 0.5.", 15, INK).move_to([0, -3.6, 0]).scale_to_fit_width(13.4))
+
+
+class MMATwoD(Scene):
+    """MMA on the 2-D test problem: separable models, approximate constraint, asymptotes (animation)."""
+
+    def construct(self):
+        import opt_data as OD
+        self.camera.background_color = BG
+        H = OD.mma2d(8)
+        mma = OD.MMA([OD.f, OD.g], [OD.df, OD.dg], OD.LB, OD.UB)
+        self.add(header("MMA in two dimensions",
+                        "min (x₁ − 1.8)² + 2(x₂ − 1.6)² s.t. x₁² + x₂² ≤ 2, 0 ≤ x ≤ 2; NonconvexMMA's MMA87 rules in NumPy (computed)"))
+        lim = (-0.25, 2.25)
+        c2p, ax = make_plot_axes((-6.2, -3.1), 5.6, 5.6, lim, lim, [0, 1, 2], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=13)
+        fz = lambda X, Y: (X - 1.8) ** 2 + 2 * (Y - 1.6) ** 2
+        th = np.linspace(0, np.pi / 2, 120)
+        box = Polygon(c2p(0, 0), c2p(2, 0), c2p(2, 2), c2p(0, 2), stroke_color=GRID, stroke_width=1.5, fill_opacity=0)
+        self.add(ax, box, contour_lines(c2p, fz, lim, lim, [0.3, 1.0, 2.0, 3.5, 5.5], n=110),
+                 VMobject(stroke_color=INK, stroke_width=2.6).set_points_smoothly([c2p(np.sqrt(2) * np.cos(t), np.sqrt(2) * np.sin(t)) for t in th]))
+        xs_, lam_ = OD.solution()
+        self.add(Dot(c2p(*xs_), radius=0.06, color=INK))
+        self.add(legend_block([legend_row("true f contours", GRID), legend_row("true constraint g = 0", INK),
+                               legend_row("MMA model of f (contours)", ORANGE), legend_row("MMA model of g = 0", TEAL),
+                               legend_row("asymptotes xᵏ ± σ", PURPLE, dashed=True)], (3.6, 1.2)))
+        info = VGroup()
+        self.add(info)
+        dot = Dot(c2p(*H[0]["x"]), radius=0.08, color=BLUE)
+        trail = VGroup()
+        self.add(trail, dot)
+        layer = VGroup()
+        for k in range(5):
+            h = H[k]
+            xk, sig, co = h["x"], h["sig"], h["co"]
+
+            def model(i, X, Y, xk=xk, sig=sig, co=co):
+                P = np.stack([X, Y], -1)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    v = OD.MMA.model(co[i], xk, sig, P)
+                L, U = xk - sig, xk + sig
+                bad = (X <= L[0]) | (X >= U[0]) | (Y <= L[1]) | (Y >= U[1])
+                return np.where(bad, np.nan, v)
+            f0 = OD.f(xk)
+            mlev = [f0 * s for s in (0.25, 0.45, 0.7, 1.0)]
+            new = VGroup(contour_lines(c2p, lambda X, Y: model(0, X, Y), lim, lim, mlev, n=110, color=ORANGE, width=2.0),
+                         contour_lines(c2p, lambda X, Y: model(1, X, Y), lim, lim, [0.0], n=140, color=TEAL, width=3.0))
+            for j in range(2):
+                for a in (xk[j] - sig[j], xk[j] + sig[j]):
+                    if lim[0] < a < lim[1]:
+                        p, q = ((a, lim[0]), (a, lim[1])) if j == 0 else ((lim[0], a), (lim[1], a))
+                        new.add(DashedLine(c2p(*p), c2p(*q), color=PURPLE, stroke_width=2, dash_length=0.08))
+            txt = VGroup(M(f"iteration {k}", 20, INK, BOLD),
+                         M(f"xᵏ = ({xk[0]:.4f}, {xk[1]:.4f}),  g(xᵏ) = {OD.g(xk):+.4f}", 16, INK),
+                         M(f"σ = ({sig[0]:.2f}, {sig[1]:.2f}),  subproblem λ = {h['lam'][0]:.4f}", 16, INK),
+                         M(f"next x = ({h['xnew'][0]:.4f}, {h['xnew'][1]:.4f})", 16, BLUE)).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([3.6, -1.9, 0])
+            self.play(FadeOut(layer), FadeIn(new), FadeOut(info), FadeIn(txt), run_time=0.8)
+            layer, info = new, txt
+            self.wait(1.4)
+            seg = Line(c2p(*xk), c2p(*h["xnew"]), color=BLUE, stroke_width=3)
+            self.play(Create(seg), dot.animate.move_to(c2p(*h["xnew"])), run_time=1.0)
+            trail.add(seg, Dot(c2p(*xk), radius=0.045, color=BLUE))
+            self.wait(0.6)
+        end = VGroup(M(f"x* = ({xs_[0]:.4f}, {xs_[1]:.4f}), λ* = {lam_:.4f}", 16, INK),
+                     M("within 10⁻⁴ after 5 subproblems, every iterate feasible", 16, INK)).arrange(DOWN, buff=0.1).move_to([3.6, -3.1, 0])
+        self.play(FadeOut(layer), FadeIn(end), run_time=0.6)
+        self.wait(2.0)
