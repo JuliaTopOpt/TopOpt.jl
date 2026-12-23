@@ -30,6 +30,7 @@ include("elasticity_problem.jl")
 include("multiload.jl")
 include("elementmatrix.jl")
 include("matrices_and_vectors.jl")
+include("mass.jl")
 include("elementinfo.jl")
 include("assemble.jl")
 include("buckling.jl")
@@ -72,6 +73,7 @@ export PointLoadCantilever,
     ElementMatrix,
     rawmatrix,
     bcmatrix,
+    element_mass_matrices,
     save_mesh,
     RandomMagnitudeFun,
     MultiLoad

@@ -120,6 +120,9 @@ entry where the term is defined.
 - **Consistency/consistency check**: a check that two model quantities agree,
   such as stiffness and stress using the same plane stress/strain law ([FEA](fea.qmd), [Stress](07-stress.qmd)), or objective and mass using the same filtered/projected field
   ([Sensitivities](04-sensitivities.qmd), [Multi-Material](11-multimaterial.qmd)).
+- **Consistent mass matrix**: an element mass matrix $M_e^0$ integrating
+  $N_aN_b\delta_{ij}$ with the same interpolation and quadrature as stiffness,
+  used in the generalized eigenproblem for vibration ([Eigenfrequency](eigenfrequency.qmd)).
 - **Constraint qualification (LICQ/MFCQ)**: regularity conditions on the
   gradients of active constraints (constraints at their limit) that guarantee
   Lagrange multipliers exist for the KKT conditions; LICQ (linear independence
@@ -175,6 +178,11 @@ entry where the term is defined.
   requiring the level-set field to change at unit rate with distance; restored
   periodically by reinitialization, often using fast marching
   ([Level-Set Foundations](12-levelset.qmd), [Boundary Evolution](12b-boundary-evolution.qmd)).
+- **Eigenfrequency**: the natural vibration frequency of a structure, derived
+  from the generalized eigenproblem $K\phi=\lambda M\phi$ with
+  $\lambda=\omega^2$; `EigenfrequencyFun` returns $\lambda$, $\omega$, or
+  $f=\omega/(2\pi)$ and its analytic density gradient
+  ([Eigenfrequency](eigenfrequency.qmd)).
 - **Epigraph**: a reformulation of a minimax (minimize-the-maximum) problem
   $\min_x\max_i g_i(x)$ as $\min_{x,t}t$ subject to $g_i(x)\le t$; useful for
   robust compliance or stress ([Optimality](05-optimizers.qmd), [Stochastic](13-stochastic.qmd)).
@@ -219,6 +227,10 @@ entry where the term is defined.
   or $K\phi=-\lambda_{\mathrm{cr}}K_\sigma\phi$; solves for the critical load
   factor and buckling mode shape (the deformation pattern at buckling)
   ([Buckling](08-buckling.qmd)).
+- **Generalized eigenproblem (vibration)**: $K_{ff}\phi=\lambda M_{ff}\phi$
+  with consistent mass matrix $M_{ff}$; eigenvectors are normalized by
+  $\phi^{\mathsf T}M_{ff}\phi=1$ and $\lambda=\omega^2$
+  ([Eigenfrequency](eigenfrequency.qmd)).
 - **Geometric stiffness ($K_\sigma$)**: the stress-dependent part of stiffness,
   accounting for the effect of existing stresses on small deformations;
   compression makes it negative (softening) and can destabilize a structure

@@ -58,6 +58,7 @@ book:
     - 15-examples.qmd
     - feature-mapping.qmd
     - manufacturability.qmd
+    - eigenfrequency.qmd
     - glossary.qmd
     - references.qmd
 

@@ -33,6 +33,7 @@ Tutorials by the chapter that develops their theory:
 | [Stochastic and Reliability-Based Design](13-stochastic.qmd) | Mean/risk-averse compliance, trace estimators (randomized approximations of a matrix trace), reliability-based topology optimization (RBTO) | [Stochastic compliance minimization](../tutorials/stochastic.html), [Reliability-based topology optimization](../tutorials/rbto.html) |
 | [Feature Mapping](feature-mapping.qmd) | Capsule feature parameterization, transitions, overlap, existence variables | [Feature mapping](../tutorials/feature_mapping.html) |
 | [Manufacturability](manufacturability.qmd) | Perimeter regularization, symmetry constraints, grayness and checkerboard diagnostics | [Manufacturability](../tutorials/manufacturability.html) |
+| [Eigenfrequency](eigenfrequency.qmd) | Consistent mass matrices, generalized eigenproblem, eigenvalue sensitivities | [Eigenfrequency](../tutorials/eigenfrequency.html) |
 | [Reading a Result](14-reading.qmd) | Result verification and checks | Use the checks in [Reading a Result](14-reading.qmd) on any tutorial result. |
 
 ::: {.callout-note}

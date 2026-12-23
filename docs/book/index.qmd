@@ -143,9 +143,11 @@ chapters are referred to by title.
    [Reading a Result](14-reading.qmd) and
    [Examples in the Software](15-examples.qmd). The optional
    [Feature Mapping](feature-mapping.qmd) chapter extends design
-   representations to capsule geometry, and the
+   representations to capsule geometry, the
    [Manufacturability](manufacturability.qmd) chapter adds perimeter,
-   symmetry, and diagnostics.
+   symmetry, and diagnostics, and the
+   [Eigenfrequency](eigenfrequency.qmd) chapter extends the physics to
+   vibration.
 
 The level-set chapters are placed before the derivative chapters because they
 are a core design representation, but they *use* shape derivatives, adjoints,

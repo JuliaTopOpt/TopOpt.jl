@@ -224,10 +224,16 @@ get_Kσs
 
 ## Element matrices
 
+`element_mass_matrices` builds consistent element mass matrices with the same
+interpolation and quadrature as the stiffness assembly. Together with the
+element stiffness matrices, they support eigenfrequency analysis inspired by
+openCFS's eigenfrequency optimization.
+
 ```@docs
 ElementMatrix
 rawmatrix
 bcmatrix
+element_mass_matrices
 ```
 
 ## Mesh output

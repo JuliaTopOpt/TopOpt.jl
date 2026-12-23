@@ -48,6 +48,7 @@ export VolumeFun,
     tounit,
     ThermalComplianceFun,
     TemperatureFun,
+    EigenfrequencyFun,
     cell_temperature,
     FixedElementProjectorFun,
     get_fixed_element_projector,
@@ -103,6 +104,9 @@ include("compute_element_energy.jl")
 
 # Thermal compliance for heat transfer problems
 include("thermal_compliance.jl")
+
+# Eigenfrequency objective for linear-elasticity problems
+include("eigenfrequency.jl")
 
 # Nodal temperature function for heat transfer problems
 include("temperature.jl")
