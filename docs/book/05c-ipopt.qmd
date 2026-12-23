@@ -438,6 +438,19 @@ the inertia from the $LDL^{\mathsf T}$ factorization at no extra cost; if it
 is wrong, it increases $\delta_w$ and refactors until it has $n$ positive
 eigenvalues, here until $w+\delta_w>0$. A singular constraint Jacobian shows
 up as a zero eigenvalue instead and is fixed by $\delta_c>0$.
+
+@fig-ipopt-kkt-inertia shows the same test on a larger matrix. It is the
+KKT matrix of a SAND model of eight springs in series: densities,
+displacements and a volume slack are the 17 primal variables, and equilibrium
+plus the volume constraint give 9 equality rows. At a point where the
+equilibrium multipliers have the wrong sign, as they can far from
+stationarity, $W$ is indefinite on the null space of $J$ and the matrix has
+17 negative eigenvalues instead of 9. Raising $\delta_w$ from $10^{-4}$ by a
+factor of 8 at each refactorization restores the inertia $(17,9,0)$ at
+$\delta_w\approx3.3$, after seven factorizations.
+
+![Inertia correction on a computed SAND KKT matrix (8 springs in series, 17 primal variables, 9 equality constraints). Left: sparsity pattern of the reduced KKT matrix, with positive entries orange and negative entries blue; the blocks are $W+\Sigma$, $J^{\mathsf T}$, $J$ and $0$. Middle: sorted eigenvalues on a symmetric log scale before correction (red: 9 positive, 17 negative) and after $\delta_w=3.28$ (green: 17 positive, 9 negative). Right: the trial values of $\delta_w$ (starting at $10^{-4}$ and multiplied by 8; Ipopt uses a larger first increase) and the inertia of each factorization. The multiplier estimate here deliberately has the wrong sign, to produce an indefinite $W$. The takeaway: inertia is a cheap by-product of the $LDL^{\mathsf T}$ factorization, and a large enough diagonal shift always repairs it, at the price of extra factorizations and a more gradient-like step.](figures/05c-ipopt/kkt_inertia.png){#fig-ipopt-kkt-inertia}
+
 Other solvers use different globalization strategies: Knitro's trust-region
 approach solves related barrier/trust-region subproblems
 [@ByrdGilbertNocedal2000; @ByrdNocedalWaltz2006]. If the matrix remains too
@@ -544,6 +557,13 @@ is reset whenever $\mu$ is decreased.
 
 ![Filter line search in constraint-violation/barrier-objective space $(\theta,\phi)$ with $\theta=\|c\|_1$ (illustrative schematic). Trial points inside the shaded filter region $\mathcal F_k$ fail the sufficient-progress test and are rejected; accepted steps make enough progress in $\theta$ or $\phi$.](figures/05c-ipopt/filter_line_search.png){#fig-ipopt-filter-line-search}
 
+@fig-ipopt-filter-run shows a computed run. The first full Newton step
+almost triples the constraint violation but lowers the objective. The filter
+accepts it. An $\ell_1$ merit function would have cut it back, because its
+value rises from 17.4 to 35.7.
+
+![A computed filter run on $\min(x_1-2)^2+(x_2-1)^2$ subject to $x_1^2+x_2^2=1$ from $(0.2,2.6)$, using Newton–KKT steps and a simplified filter: no bounds, so $\phi=f$; no switching condition; no restoration phase; every accepted iterate is added to the filter. Left: the iterates in the plane. Right: the same iterates in $(\theta,\phi)$ with $\theta$ on a log scale. The shaded region is dominated by stored filter entries, and its boundary is the staircase. The dashed teal curve is the level set of the $\ell_1$ merit $\phi+2\theta$ through iterate 0. Step $0\to1$ raises $\theta$ from 5.8 to 15.9 but lowers $\phi$ from 5.80 to 3.80, so the filter accepts it while the merit test would not. Every later full step is also accepted, and $\theta$ falls to $7\times10^{-5}$ by iterate 6. The takeaway: the filter lets a step that trades feasibility for objective progress go through without choosing a penalty weight.](figures/05c-ipopt/filter_run.png){#fig-ipopt-filter-run}
+
 If backtracking (including SOC steps) fails to find an acceptable trial step
 larger than a lower bound $\alpha_k^{\min}$ derived from the switching
 constants, the algorithm enters a **feasibility restoration phase** that
@@ -567,6 +587,11 @@ method crawls with tiny steps exactly where Newton should converge fastest.
 The second-order correction adds a short step back toward the curved
 constraint, using the same factorized matrix, so the corrected point is
 nearly feasible and passes the test.
+@fig-ipopt-maratos computes this on the textbook example of
+@NocedalWright2006.
+
+![The Maratos effect, computed on $\min 2(x_1^2+x_2^2-1)-x_1$ subject to $x_1^2+x_2^2=1$, with solution $x^*=(1,0)$, from the point at angle 0.3 rad on the circle. The full SQP step $p$ (red) cuts the distance to $x^*$ from 0.299 to 0.045. It nevertheless raises $f$ from $-0.955$ to $-0.868$ and $|c|$ from 0 to 0.087, so the $\ell_1$ merit $f+2|c|$ rises from $-0.955$ to $-0.693$ and the step is rejected. The second-order correction $\hat p=-A^{\mathsf T}(AA^{\mathsf T})^{-1}c(x_k+p)$ (green), with $A$ the constraint Jacobian at $x_k$, lands at distance 0.001 from $x^*$ with $|c|=0.0019$ and merit $-0.993$, and is accepted. Ipopt computes its correction by re-solving the KKT system, but the effect is the same. The takeaway: a single cheap correction step restores the fast local convergence that the merit or filter test would otherwise destroy.](figures/05c-ipopt/maratos_soc.png){#fig-ipopt-maratos}
+
 
 ::: {.callout-note collapse="true"}
 

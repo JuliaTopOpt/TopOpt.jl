@@ -448,3 +448,98 @@ class BESORun(Scene):
                  f"Final c = {float(d['cfinal']):.1f}.", 16, INK).move_to([0, -3.45, 0])
         self.play(FadeIn(note), run_time=0.4)
         self.wait(3.0)
+
+
+class BinaryComparison(Scene):
+    """BESO, two GESO seeds and SIMP+MMA on the same half MBB beam (TopOpt.jl, data/runs1.jl)."""
+
+    def construct(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
+        from plotkit import field_image
+        self.camera.background_color = BG
+        D = Path(__file__).resolve().parent / "data"
+        self.add(header("Hard-kill and density methods on one beam",
+                        "half MBB 120 × 40, V = 0.5, filter radius 3; every c evaluated with E_min = 10⁻³ (computed with TopOpt.jl)"))
+        cases = [("bin_beso.txt", "BESO", "c = 170.4, 67 analyses"),
+                 ("bin_geso1.txt", "GESO, seed 1", "c = 174.0, 29 analyses"),
+                 ("bin_geso2.txt", "GESO, seed 2", "c = 174.2, 62 analyses"),
+                 ("bin_simp.txt", "SIMP + MMA87 (filtered densities)", "c = 196.1 gray; 171.8 after thresholding at 0.5")]
+        w = 5.6
+        for i, (f, title, note) in enumerate(cases):
+            a = np.loadtxt(D / f).reshape(40, 120)[::-1]
+            cx = -3.2 + 6.4 * (i % 2); cy = 1.05 - 2.75 * (i // 2)
+            self.add(field_image(a, w, (cx, cy), cmap="density", vmin=0, vmax=1, scale=4))
+            self.add(M(title, 17, INK, BOLD).move_to([cx, cy + w / 6 + 0.25, 0]))
+            self.add(M(note, 15, MUTED).move_to([cx, cy - w / 6 - 0.22, 0]))
+        self.add(M("The binary designs differ by about 2% (170.4 to 174.2); the thresholded SIMP design (171.8) uses volume 0.506, not 0.5.", 16, INK).move_to([0, -3.65, 0]))
+
+
+# ---------------------------------------------------------------------------
+# BESO with and without sensitivity averaging (computed)
+# ---------------------------------------------------------------------------
+
+
+class BESOAveraging(Scene):
+    def construct(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
+        from beso_data import averaging_study
+        from plotkit import field_image
+
+        self.camera.background_color = BG
+        d = averaging_study()
+        self.add(header("Why BESO averages sensitivities with the previous iteration",
+                        "80×40 cantilever, V = 0.5, er = 0.02, r<sub>min</sub> = 3; averaging on (TopOpt default) vs off (computed)"))
+        i = 50  # iteration 51 of the averaged run
+        R, A = d["raws_on"][i], d["avgs_on"][i]
+        n = int(round(d["vols_on"][i] * R.size))
+        prev = d["frames_on"][i - 1].T.ravel() > 0.5
+        grid = lambda v: v.reshape(80, 40).T[::-1]
+        lo, hi = 1e-4, float(max(R.max(), A.max()))
+        W = 3.2
+        cx = (-5.0, -1.55)
+        self.add(M(f"iteration {i + 1} of the averaged run", 16, INK, BOLD).move_to([-3.28, 2.25, 0]))
+        for k, (v, title) in enumerate(((R, "raw filtered sensitivity"), (A, "averaged (½ new + ½ previous)"))):
+            self.add(field_image(grid(np.clip(v, lo, None)), W, (cx[k], 1.0), cmap="seq", vmin=np.log10(lo), vmax=np.log10(hi), log=True, scale=6))
+            self.add(M(title, 14, INK).move_to([cx[k], 1.98, 0]))
+            th = np.sort(v)[::-1][n - 1]
+            nxt = v >= th
+            rgb = np.full((R.size, 3), 248)
+            rgb[prev & nxt] = (148, 163, 184)
+            rgb[prev & ~nxt] = (225, 29, 72)
+            rgb[~prev & nxt] = (21, 128, 61)
+            img = ImageMobject(np.kron(grid_rgb(rgb), np.ones((6, 6, 1))).astype(np.uint8))
+            img.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+            img.set_width(W).move_to([cx[k], -1.0, 0])
+            self.add(img, Rectangle(width=img.width, height=img.height, color=AXIS, stroke_width=1.4).move_to(img.get_center()))
+            rem, add = int((prev & ~nxt).sum()), int((~prev & nxt).sum())
+            self.add(M(f"next design: {rem} removed, {add} added", 14, INK).move_to([cx[k], -0.02, 0]))
+        self.add(M("sensitivity: light = low, dark = high (log scale, 10⁻⁴ to max)", 12, MUTED).move_to([-3.28, -2.45, 0]))
+        self.add(legend_block([legend_row("kept", "#94A3B8", font_size=13), legend_row("removed", ROSE, font_size=13), legend_row("added", GREEN, font_size=13)], (0, 0))
+                 .arrange(RIGHT, buff=0.35).move_to([-3.28, -2.05, 0]))
+        # right: flips and compliance histories
+        def flips(F):
+            B = F > 0.5
+            return (B[1:] != B[:-1]).reshape(len(B) - 1, -1).sum(1)
+        nmax = max(len(d["frames_on"]), len(d["frames_off"]))
+        c2p, ax = make_plot_axes((1.3, 0.35), 5.0, 1.75, (0, 80), (0, 320), [0, 20, 40, 60, 80], [0, 100, 200, 300],
+                                 x_label=None, y_label="elements flipped", tick_font=12, label_font=14, y_label_buff=0.55)
+        c2q, axq = make_plot_axes((1.3, -2.35), 5.0, 1.75, (0, 80), (35, 70), [0, 20, 40, 60, 80], [40, 50, 60, 70],
+                                  x_label="iteration", y_label="compliance", tick_font=12, label_font=14, y_label_buff=0.55)
+        self.add(ax, axq)
+        for tag, col in (("off", ORANGE), ("on", BLUE)):
+            fl = flips(d[f"frames_{tag}"])
+            self.add(VMobject(stroke_color=col, stroke_width=2.2).set_points_as_corners([c2p(j + 2, min(v, 320)) for j, v in enumerate(fl)]))
+            cs = d[f"comps_{tag}"]
+            self.add(VMobject(stroke_color=col, stroke_width=2.2).set_points_as_corners([c2q(j + 1, min(max(v, 35), 70)) for j, v in enumerate(cs)]))
+        st = {}
+        for tag in ("on", "off"):
+            fl = flips(d[f"frames_{tag}"])
+            st[tag] = (int(d[f"iters_{tag}"]), float(d[f"cfinal_{tag}"]), float(fl[39:].mean()))
+        self.add(legend_block([legend_row(f"averaging on: {st['on'][0]} iterations, c = {st['on'][1]:.2f}, {st['on'][2]:.1f} flips/iteration after it. 40", BLUE, font_size=13),
+                               legend_row(f"averaging off: {st['off'][0]} iterations, c = {st['off'][1]:.2f}, {st['off'][2]:.1f} flips/iteration after it. 40", ORANGE, font_size=13)], (0, 0))
+                 .move_to([2.3, -3.45, 0]))
+
+
+def grid_rgb(rgb):
+    return rgb.reshape(80, 40, 3).transpose(1, 0, 2)[::-1]

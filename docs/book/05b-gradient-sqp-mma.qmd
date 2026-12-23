@@ -41,6 +41,15 @@ $c_1$ of the decrease that the tangent line promises. A tiny value such as
 $c_1=10^{-4}$ (the common default) only rejects steps that make essentially no
 progress or increase $f$; a value close to one would reject almost every step
 of a curved function, because a convex function always lies above its tangent.
+@fig-line-search-wolfe shows these tests on one line of the Rosenbrock
+function. The **Wolfe conditions** add a curvature test
+$\nabla f(x+\alpha d)^{\mathsf T}d\ge c_2\,g^{\mathsf T}d$ with
+$c_1<c_2<1$, which rules out steps so short that $f$ is still falling
+steeply. The strong Wolfe version bounds $|\nabla f(x+\alpha d)^{\mathsf T}d|$
+instead.
+
+![Acceptable step lengths on one line, computed for $\phi(\alpha)=f(x^0+\alpha d)$ with the Rosenbrock function, $x^0=(-1.2,1)$, $d=-\nabla f(x^0)$, $c_1=10^{-4}$ and $c_2=0.9$. Here $\phi(0)=24.20$ and $\phi'(0)=-54227$. The light band holds the steps that satisfy both Wolfe conditions: Armijo (below the nearly flat orange line) and curvature. The dark strip marks where the strong Wolfe condition also holds. A backtracking search that starts at $\alpha=2.5\times10^{-3}$ is rejected there ($\phi=64$) and accepts the halved step $1.25\times10^{-3}$ ($\phi=9.69$). Takeaway: Armijo alone only cuts long steps; the curvature condition also rules out steps that are too short, which BFGS needs to keep its update positive definite.](figures/05b-gradient-sqp-mma/line_search_wolfe.png){#fig-line-search-wolfe}
+
 **Gradient descent** uses
 $d=-g$; for a quadratic whose Hessian has largest eigenvalue $L$ and smallest
 eigenvalue $\mu>0$ it satisfies $f(x-\alpha g)\le f(x)-\alpha\left(1-\frac{\alpha L}{2}\right)\lVert g\rVert^2$, and choosing $\alpha=1/L$ gives decrease at least $\|g\|^2/(2L)$ and energy-norm
@@ -54,6 +63,18 @@ proportional to $n^3$ for dense $H$; in topology optimization exact Hessians
 are generally unavailable or too large.
 
 ![Gradient descent with exact line search versus Newton on $f=\tfrac12(x_1^2+20x_2^2)$ ($\kappa=20$), computed. Each gradient step ends where it is tangent to a contour, so consecutive steps are orthogonal and the iterates zigzag slowly toward the minimum; the Newton step uses the curvature and lands on the minimum at once.](figures/05b-gradient-sqp-mma/gd_vs_newton.png){#fig-gd-vs-newton}
+
+```{=html}
+<div class="topopt-widget" data-widget="gd-rates"><em>Interactive widget (needs JavaScript in the online book): a slider over the condition number κ showing the worst-case iteration counts of gradient descent, CG and Newton on a quadratic.</em></div>
+```
+
+
+The reason is **affine invariance**. If $x=Dy$ for an invertible matrix $D$,
+then the Newton steps in $x$ and in $y$ map onto each other, but gradient
+steps do not. A good change of variables helps gradient descent and makes
+no difference to Newton (@fig-affine-invariance).
+
+![Affine invariance, computed on $f=\tfrac12x^{\mathsf T}Ax$ with eigenvalues 1 and 20 and axes rotated by 30°. Left: in the original coordinates, gradient descent with exact line search needs 148 steps to reach $\|\nabla f\|<10^{-6}$; Newton needs one. Right: the same function in $y=A^{1/2}x$, where the Hessian is the identity; both methods need one step. Takeaway: Newton's method does not care how the variables are scaled, while gradient descent depends on the scaling, which is why preconditioning and variable scaling matter for first-order methods.](figures/05b-gradient-sqp-mma/affine_invariance.png){#fig-affine-invariance}
 
 **Quasi-Newton** methods construct an approximation $B_k\approx H$ from
 gradient differences. Given a step $s_k=x_{k+1}-x_k$ and gradient change
@@ -84,6 +105,10 @@ C_{k+1}
 +\rho_k s_k s_k^{\mathsf T},
 \qquad \rho_k=\frac{1}{y_k^{\mathsf T}s_k}.
 $$
+
+@fig-bfgs-rosenbrock compares the three methods on the Rosenbrock function.
+
+![Gradient descent, BFGS and Newton on the Rosenbrock function from $(-1.2,1)$, all with Armijo backtracking from $\alpha=1$ (computed). Left: the iterates; right: $f(x^k)$ against the iteration count on log axes. Gradient descent creeps for about 30 iterations and then makes one long backtracked jump across the valley. It is still at $f=4.7\times10^{-6}$ after 4000 iterations. BFGS follows the curved valley and reaches $\|\nabla f\|<10^{-8}$ in 38 iterations. Newton, with the Hessian shifted where it is indefinite, needs 21. Takeaway: BFGS, which uses only gradients, gets most of Newton's speed on a curved valley where gradient descent is hopeless.](figures/05b-gradient-sqp-mma/bfgs_rosenbrock.png){#fig-bfgs-rosenbrock}
 
 **L-BFGS** (limited-memory BFGS) stores only the last $m$ pairs
 $(s_i,y_i)$ and applies a short recursion (two loops over the stored pairs) to compute $C_k g_k$ in $O(mn)$ operations without storing an
@@ -282,6 +307,11 @@ $$
 
 ![One SQP step (schematic). At $x_k$ on $h(x)=0$, the constraint is linearized to $h(x_k)+A_kd=0$ and the objective is replaced by a quadratic model; the QP step $d$ updates $x_{k+1}=x_k+d$, and the linearization is repeated.](figures/05b-gradient-sqp-mma/sqp_geometry.png){#fig-sqp-geometry}
 
+@fig-sqp-iterates shows a complete SQP run with an exact Hessian of the
+Lagrangian and an $\ell_1$ merit test.
+
+![A computed SQP run on $\min(x_1-1.8)^2+2(x_2-1.6)^2$ subject to $x_1^2+x_2^2\le2$ from $(0.25,0.3)$, with the exact Hessian of the Lagrangian and an $\ell_1$ merit line search. Left: the whole run. Middle: a zoom at iterate 1, showing the QP model contours (orange; equal to $f$ there, because $\lambda^1=0$) and the linearized constraint (teal); the QP step lands at iterate 2, just outside the circle. Right: $f$, $g$, the step length $t$ and $\lambda$ per iterate. The merit test halves step 0. After that, full steps drive the violation $g$ from 0.074 to 0.011, $2\times10^{-5}$ and $8\times10^{-11}$, and $\lambda$ converges to 0.9674. Takeaway: near the solution SQP takes full steps and converges quadratically; the merit function only matters far away.](figures/05b-gradient-sqp-mma/sqp_iterates.png){#fig-sqp-iterates}
+
 Thus SQP solves a sequence of quadratic subproblems with linearized
 constraints and multiplier estimate $\mu_{k+1}$. Inequality constraints
 $f_i(x)\le0$ are linearized as
@@ -419,7 +449,7 @@ approximations; and the asymptote distance controls curvature and step size.
 Asymptotes far from $x^k$ give a nearly linear model, while close asymptotes
 give a strongly curved, conservative model.
 
-![The separable convex MMA model for $f(x)=x^2$ at $x^k=1$, $\sigma=1$ (illustrative). Left: the model matches value and slope at $x^k$ and diverges toward the active asymptote $U=2$. Right: the lift parameter $\rho>0$ raises the model away from $x^k$ on both sides without changing its value or slope there.](figures/05b-gradient-sqp-mma/mma_approximation.png){#fig-mma-approximation}
+![The separable convex MMA model for $f(x)=x^2$ at $x^k=1$, $\sigma=1$ (illustrative). Left: the model matches value and slope at $x^k$ and diverges toward the active asymptote $U=2$. Right: the lift parameter $\rho_{\text{MMA}}>0$ (not a density) raises the model away from $x^k$ on both sides without changing its value or slope there. Takeaway: the model is exact to first order at $x^k$ and deliberately conservative away from it.](figures/05b-gradient-sqp-mma/mma_approximation.png){#fig-mma-approximation}
 
 At outer iteration $k$, the MMA subproblem is
 
@@ -537,6 +567,17 @@ these heuristics.
 
 ![Moving asymptote update (schematic). After iteration 2, oscillating step signs tighten $\sigma$ by a factor $0.7$ (left), while same-sign steps widen it by $1.2$ (right).](figures/05b-gradient-sqp-mma/mma_asymptotes.png){#fig-mma-asymptotes}
 
+@fig-mma-one-d runs these rules on a one-dimensional function, where every
+model and asymptote can be drawn.
+
+![**MMA in one dimension** (computed with a NumPy transcription of the NonconvexMMA update rules). $f(x)=(x-0.35)^2(1+2x^2)$ on $[-1,2]$ from $x^0=1.8$ with the default $s_{\text{init}}=0.5$, $s_{\text{incr}}=1.2$, $s_{\text{decr}}=0.7$. Top: at four iterations, the convex model (blue) matches $f$ (gray) in value and slope at $x^k$ (black dot) and blows up at the asymptotes $x^k\pm\sigma$ (dashed); its minimizer (orange) is the next iterate. Bottom: the iterates overshoot the optimum $x^*=0.35$ from alternating sides; $\sigma$ first grows from 1.50 to 1.80 while two steps share a sign, then mostly shrinks by 0.7 per step to 0.125 at $k=11$, and the oscillation is damped. The objective is not monotone ($f=0.014$ at $k=1$, $4.09$ at $k=2$). Takeaway: the asymptotes act as an adaptive step-size control driven only by the signs of past steps; plain MMA has no line search, which is why MMA02 (and GCMMA) add inner iterations.](figures/05b-gradient-sqp-mma/mma_one_d.png){#fig-mma-one-d}
+
+::: {#fig-mma-two-d}
+{{< video figures/05b-gradient-sqp-mma/mma_two_d.mp4 >}}
+
+**MMA in two dimensions** (computed animation with a NumPy implementation of the MMA subproblem). The problem is the one of @fig-sqp-iterates, solved from $(0.25,0.3)$. At each of the first iterations the animation shows the separable convex model of $f$ (orange contours), the model of the constraint $g=0$ (teal), the asymptotes (purple dashed), and the subproblem minimizer that becomes the next iterate. At iteration 0 the asymptote widths are $\sigma=(1,1)$ and the subproblem multiplier is 0.394; at iteration 1 it is 0.852. The iterates are within $10^{-4}$ of $x^*$ after five subproblems, and every iterate is feasible. Takeaway: each MMA model is convex and separable, so the subproblem is cheap; the constraint model is conservative enough that the iterates stay feasible while they approach the curved boundary.
+:::
+
 ### MMA87 and MMA02
 
 TopOpt.jl and NonconvexMMA provide two variants:
@@ -622,7 +663,16 @@ final iterate cycles (repeats or oscillates) or temporarily violates a constrain
 records the iteration history for diagnostics. `auto_scale` (experimental)
 rescales the objective relative to constraints during early iterations; in
 general, scaling the objective and constraints to comparable magnitudes before
-optimization is preferable and more predictable.
+optimization is preferable and more predictable (@fig-scaling-runs shows a run
+that stops after 3 iterations because the objective was in SI units).
+
+@fig-mma-history follows one TopOpt.jl `MMA87` run in detail, and
+@fig-mma-variants repeats it with `MMA02`, different asymptote parameters,
+OC and a projected gradient method.
+
+![**One MMA run, iteration by iteration** (computed with TopOpt.jl `MMA87` on a $60\times20$ `PointLoadCantilever`, $V=0.4$, density filter radius 2, SIMP $p=3$, start $\rho=0.4$). Left: compliance (log scale) and the largest design change $\max|\Delta\rho|$ per iteration. Right: filtered densities at iterations 1 ($c=1161.6$), 5 ($465.9$), 20 ($316.5$) and the last, 220 ($294.7$). The compliance is within 1% of its final value after 33 iterations; the remaining 190 iterations change $c$ by less than 3 units while $\max|\Delta\rho|$ drifts down from about $10^{-1}$ to $10^{-4}$. Takeaway: the topology is decided early, and the stopping test decides how long the run spends sharpening it.](figures/05b-gradient-sqp-mma/mma_history.png){#fig-mma-history}
+
+![**Same problem, different update rules** (computed with TopOpt.jl; problem as in @fig-mma-history, all runs capped at 300 iterations). Compliance on a log scale for `MMA87` with the default $s_{\text{incr}}=1.2$, $s_{\text{decr}}=0.7$, `MMA02`, four other $(s_{\text{incr}},s_{\text{decr}})$ pairs, an OC loop (move limit 0.2) and a projected gradient method with the largest step fixed at 0.2. Final compliances: `MMA87` default 294.72 (220 iterations), `MMA02` 293.84, $s_{\text{incr}}=1.5$ 290.36, $s_{\text{decr}}=0.9$ 294.08 (all three reached the cap), OC 295.12 (72 iterations), projected gradient 302.95 (159 iterations). Faster asymptote growth ($s_{\text{incr}}=1.5$) and weaker damping ($s_{\text{decr}}=0.9$) produce compliance spikes of up to about 1600 before settling. Takeaway: on compliance problems MMA and OC behave alike, the heuristic parameters change the path and the local minimum reached by a few percent, and a plain projected gradient is several times slower.](figures/05b-gradient-sqp-mma/mma_variants.png){#fig-mma-variants}
 
 ### MMA and optimality criteria
 
@@ -643,6 +693,13 @@ same cheap per-variable update while also handling several constraints,
 constraints with gradients of either sign, and adaptive curvature through the
 asymptotes. This is why MMA replaced OC as the default once problems moved
 beyond single-constraint compliance.
+
+The multiplier $\lambda$ in the OC update is found by bisection
+(@fig-oc-bisection). The volume after the update decreases monotonically in
+$\lambda$, and each trial costs only a closed-form update, without a new
+finite-element solve.
+
+![One optimality-criteria update of the 88-line code (computed; $60\times30$ cantilever, $V=0.5$, update 10, move limit 0.2). Left: the densities before the update, the change of the design variables, and $\log_{10}B$ at the final $\lambda$. Orange elements have $B>1$ and grow, blue ones have $B<1$ and shrink; 53% of the elements have $B>1$. Right: the volume after the update as a function of $\lambda$, with the 42 bisection trials starting from $[0,10^9]$. The move limits confine the attainable volume to roughly $[0.35,0.62]$. Bisection ends at $\lambda=0.165$. Takeaway: the volume constraint is enforced exactly at every iteration by a one-dimensional search on its price, which is cheap because the update is explicit in $\lambda$.](figures/05b-gradient-sqp-mma/oc_bisection.png){#fig-oc-bisection}
 
 ### When MMA is a good fit
 

@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from simp88 import _edof, _filter_matrix, cantilever_bc, element_stiffness  # noqa: E402
 
 
-def beso(nelx=80, nely=40, V=0.5, er=0.02, rmin=3.0, p=3.0, xmin=1e-3, k=10, tol=1e-4, maxiter=200):
+def beso(nelx=80, nely=40, V=0.5, er=0.02, rmin=3.0, p=3.0, xmin=1e-3, k=10, tol=1e-4, maxiter=200, average=True):
     KE = element_stiffness()
     edof = _edof(nelx, nely)
     iK = np.kron(edof, np.ones((8, 1), int)).ravel()
@@ -36,6 +36,7 @@ def beso(nelx=80, nely=40, V=0.5, er=0.02, rmin=3.0, p=3.0, xmin=1e-3, k=10, tol
     sens = np.zeros_like(x)
     trace = []
     frames, comps, vols, ths = [], [], [], []
+    raws, avgs = [], []
     change, it = 1.0, 0
     while (change > tol or x.mean() > V + 1e-12) and it < maxiter:
         it += 1
@@ -49,8 +50,10 @@ def beso(nelx=80, nely=40, V=0.5, er=0.02, rmin=3.0, p=3.0, xmin=1e-3, k=10, tol
         c = float((E * ce).sum())
         trace.append(c)
         sens = (H @ ((1 - xmin) * p * x ** (p - 1) * ce)) / Hs   # -dc/dx, filtered
-        if it > 1:
+        raws.append(sens.copy())
+        if it > 1 and average:
             sens = (sens + old) / 2
+        avgs.append(sens.copy())
         l1, l2 = sens.min(), sens.max()
         while (l2 - l1) / l2 > tol / 100:
             th = (l1 + l2) / 2
@@ -75,7 +78,22 @@ def beso(nelx=80, nely=40, V=0.5, er=0.02, rmin=3.0, p=3.0, xmin=1e-3, k=10, tol
     U[free] = spla.spsolve(K[free][:, free], F[free])
     cfinal = float(F @ U)
     return dict(frames=np.array(frames), comps=np.array(comps), vols=np.array(vols), cfinal=cfinal,
-                iters=it, change=change)
+                iters=it, change=change, raws=np.array(raws), avgs=np.array(avgs), ths=np.array(ths))
+
+
+def averaging_study(path=None):
+    """Run the loop with and without sensitivity averaging; cache to an npz file."""
+    path = Path(path or Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-05f-beso-avg.npz")
+    if path.exists():
+        return dict(np.load(path))
+    out = {}
+    for tag, avg in (("on", True), ("off", False)):
+        r = beso(average=avg)
+        for key in ("frames", "comps", "vols", "raws", "avgs", "ths"):
+            out[f"{key}_{tag}"] = r[key]
+        out[f"cfinal_{tag}"] = r["cfinal"]; out[f"iters_{tag}"] = r["iters"]
+    np.savez_compressed(path, **out)
+    return out
 
 
 def cached():
