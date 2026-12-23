@@ -242,8 +242,10 @@ function (o::EigenfrequencyFun{T})(x::PseudoDensities) where {T}
     free_map = o.free_map
     local_size = size(cell_dofs, 1)
 
-    Kff = zeros(T, nfree, nfree)
-    Mff = zeros(T, nfree, nfree)
+    Kff = Matrix{T}(undef, nfree, nfree)
+    Mff = Matrix{T}(undef, nfree, nfree)
+    fill!(Kff, zero(T))
+    fill!(Mff, zero(T))
     for i in axes(cell_dofs, 2)
         Ke = rawmatrix(Kes[i])
         Me = Mes0[i]
