@@ -1,0 +1,66 @@
+name: ParaLeSTO
+on:
+  pull_request:
+    branches:
+      - master
+    paths-ignore:
+      - 'docs/**'
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - 'docs/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paralesto:
+    name: "ParaLeSTO local-perturbation reference comparison"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build C++ ParaLeSTO reference
+        run: |
+          # Pin ParaLeSTO v2.2.0 and build only its Apache-2.0 para_lsm core
+          # (lsm/src), which needs Eigen only. The GPL-3.0 lsm_2d sources are
+          # not used. This separate process is a comparison engine; it is not
+          # linked into TopOpt.jl.
+          git clone --depth 1 --branch v2.2.0 \
+            https://gitlab.com/m2dO1/paralesto.git /tmp/ParaLeSTO
+          curl -sL -o /tmp/eigen.tar.gz \
+            https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz
+          tar xzf /tmp/eigen.tar.gz -C /tmp
+          mkdir -p /tmp/paralesto-eigen/include/eigen3
+          cp -r /tmp/eigen-3.4.0/Eigen /tmp/paralesto-eigen/include/eigen3/Eigen
+          g++ -std=c++17 -O2 -w -fopenmp \
+            -I/tmp/ParaLeSTO/lsm/include \
+            -I/tmp/paralesto-eigen/include \
+            -o /tmp/paralesto_local_driver \
+            "$GITHUB_WORKSPACE/test/ParaLeSTO/local_perturbation_driver.cpp" \
+            /tmp/ParaLeSTO/lsm/src/boundary.cpp \
+            /tmp/ParaLeSTO/lsm/src/lsm_3d.cpp \
+            /tmp/ParaLeSTO/lsm/src/grid_math.cpp
+          /tmp/paralesto_local_driver > "$GITHUB_WORKSPACE/reference_local_perturbation.txt"
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+          arch: x64
+
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: paralesto
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+
+      - name: Instantiate test environment
+        run: julia --project=test -e 'using Pkg; Pkg.develop(PackageSpec(path=".")); Pkg.instantiate()'
+
+      - name: Compare Julia mapping against ParaLeSTO reference
+        env:
+          PARALESTO_REFERENCE: ${{ github.workspace }}/reference_local_perturbation.txt
+        run: julia --project=test --color=yes -e 'include("test/LevelSet/test_paralesto_reference.jl")'

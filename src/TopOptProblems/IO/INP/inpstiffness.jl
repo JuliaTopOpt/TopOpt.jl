@@ -1,4 +1,9 @@
 """
+    InpStiffness{dim, N, TF, TI, Tch, GO, TInds, TMeta} <: StiffnessTopOptProblem{dim, TF}
+
+A problem defined by an imported Abaqus `.inp` file, with arbitrary
+unstructured mesh, boundary conditions, and loads.
+
 ```
 struct InpStiffness{dim, N, TF, TI, Tch <: ConstraintHandler, GO, TInds <: AbstractVector{TI}, TMeta<:Metadata} <: StiffnessTopOptProblem{dim, TF}
     inp_content::InpContent{dim, TF, N, TI}
@@ -11,7 +16,7 @@ end
 - `dim`: dimension of the problem
 - `TF`: number type for computations and coordinates
 - `N`: number of nodes in a cell of the grid
-- `inp_content`: an instance of [`InpContent`](@ref) which stores all the information from the ``.inp` file.
+- `inp_content`: an instance of `Parser.InpContent` which stores all the information from the ``.inp` file.
 - `geom_order`: a field equal to `Val{GO}` where `GO` is an integer representing the order of the finite elements. Linear elements have a `geom_order` of `Val{1}` and quadratic elements have a `geom_order` of `Val{2}`.
 - `metadata`: Metadata having various cell-node-dof relationships
 """
@@ -36,8 +41,12 @@ end
 function InpStiffness(problem::Parser.InpContent{dim,TF,N,TI}) where {dim,TF,N,TI}
     ch = Parser.inp_to_ferrite(problem)
     metadata = Metadata(ch.dh)
-    geom_order = Ferrite.getorder(ch.dh.field_interpolations[1])
-    return InpStiffness{dim,N,TF,TI,typeof(ch),geom_order,Vector{TI},typeof(metadata)}(problem, Val{geom_order}, ch, metadata)
+    geom_order = Ferrite.getorder(
+        _base_interpolation(ch.dh.subdofhandlers[1].field_interpolations[1])
+    )
+    return InpStiffness{dim,N,TF,TI,typeof(ch),geom_order,Vector{TI},typeof(metadata)}(
+        problem, Val{geom_order}, ch, metadata
+    )
 end
 
 function get_load_cells(p::InpStiffness)

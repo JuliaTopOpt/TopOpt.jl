@@ -5,18 +5,28 @@ using SparseArrays, Setfield
 using ..TopOpt.Utilities
 using ..TopOpt: PENALTY_BEFORE_INTERPOLATION
 using ..Utilities: @forward_property
+import ..Utilities: _stored_meandiag
 using Distributions: Distributions, Uniform
 
 using VTKDataTypes
 
 import Ferrite: assemble!
-const QuadraticHexahedron = Ferrite.Cell{3,20,6}
 
+"""
+    AbstractTopOptProblem
+
+Abstract supertype for all topology optimization problems (continuum
+`StiffnessTopOptProblem`, `HeatTransferTopOptProblem`, and truss
+`TrussProblem`). Every concrete subtype provides a `Ferrite.ConstraintHandler`
+(`ch`), element metadata, and the accessors in this module (`getdim`, `getdh`,
+`getncells`, ...).
+"""
 abstract type AbstractTopOptProblem end
 
 include("grids.jl")
 include("metadata.jl")
 include("problem_types.jl")
+include("elasticity_problem.jl")
 include("multiload.jl")
 include("elementmatrix.jl")
 include("matrices_and_vectors.jl")
@@ -31,22 +41,31 @@ export PointLoadCantilever,
     HalfMBB,
     LBeam,
     TieBeam,
+    ElasticityProblem,
+    RectilinearGrid,
     InpStiffness,
     StiffnessTopOptProblem,
     HeatTransferTopOptProblem,
     HeatConductionProblem,
+    HeatTree,
+    SideHeatFluxRectangle,
     AbstractTopOptProblem,
     getk,
     getpressuredict,
     getfacesets,
     getcloaddict,
+    getconvectiondict,
     getdh,
+    assemble_convection_matrix,
     GlobalFEAInfo,
     ElementFEAInfo,
     YoungsModulus,
+    PoissonRatio,
+    getplanestress,
+    getrectgrid,
+    getdomainmask,
     assemble,
     assemble_f!,
-    assemble_convection_matrix,
     buckling,
     get_Kσs,
     RaggedArray,
@@ -54,9 +73,7 @@ export PointLoadCantilever,
     rawmatrix,
     bcmatrix,
     save_mesh,
-    RandomMagnitude,
-    MultiLoad,
-    getconvectiondict,            # Add your getter
-    assemble_convection_matrix
+    RandomMagnitudeFun,
+    MultiLoad
 
 end # module

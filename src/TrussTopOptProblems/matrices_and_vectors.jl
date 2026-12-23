@@ -1,22 +1,24 @@
 using Base: @propagate_inbounds
-using ..TopOpt.TopOptProblems: getdh, getE, getν, getdensity, gettypes
+using ..TopOpt.TopOptProblems: getdh, getE, getν, getdensity, gettypes, _allocate_weights
 using LinearAlgebra: norm
-using Ferrite: getdim, getrefshape, value, getlowerdim
+using Ferrite: getdim, getrefshape, reference_shape_value
 using ChainRulesCore
 
 """
 Generate element stiffness matrices
 """
-function make_Kes_and_fes(problem::TrussProblem, quad_order=1)
-    return make_Kes_and_fes(problem, quad_order, Val{:Static})
-end
-
-function make_Kes_and_fes(problem::TrussProblem, ::Type{Val{mat_type}}) where {mat_type}
-    return make_Kes_and_fes(problem, 1, Val{mat_type})
+function make_Kes_and_fes(problem::TrussProblem, quad_order=1; cellvolumes=nothing)
+    return make_Kes_and_fes(problem, quad_order, Val{:Static}; cellvolumes=cellvolumes)
 end
 
 function make_Kes_and_fes(
-    problem::TrussProblem{xdim,T}, quad_order, ::Type{Val{mat_type}}
+    problem::TrussProblem, ::Type{Val{mat_type}}; cellvolumes=nothing
+) where {mat_type}
+    return make_Kes_and_fes(problem, 1, Val{mat_type}; cellvolumes=cellvolumes)
+end
+
+function make_Kes_and_fes(
+    problem::TrussProblem{xdim,T}, quad_order, ::Type{Val{mat_type}}; cellvolumes=nothing
 ) where {xdim,T,mat_type}
     dh = getdh(problem)
     Es = getE(problem)
@@ -25,20 +27,18 @@ function make_Kes_and_fes(
     As = getA(problem)
 
     # * Shape functions and quadrature rule
-    interpolation_space = Ferrite.default_interpolation(
-        getcelltype(problem.truss_grid.grid)
+    refshape = Ferrite.getrefshape(
+        _base_interpolation(dh.subdofhandlers[1].field_interpolations[1])
     )
-    # Lagrange{ξdim, refshape, geom_order}()
-    ξdim = getdim(interpolation_space)
-    refshape = getrefshape(dh.field_interpolations[1])
-    quadrature_rule = QuadratureRule{ξdim,refshape}(quad_order)
+    # Lagrange{refshape, geom_order}()
+    interpolation_space = Lagrange{refshape,1}()
+    ξdim = Ferrite.getrefdim(refshape)
+    quadrature_rule = QuadratureRule{refshape}(quad_order)
     cellvalues = GenericCellScalarValues(T, quadrature_rule, interpolation_space; xdim=xdim)
 
     # * A Line element's faces are not meaningful in truss problems
     # placeholder to make type right
-    facevalues = FaceScalarValues(
-        QuadratureRule{ξdim - 1,refshape}(quad_order), interpolation_space
-    )
+    facevalues = FacetValues(FacetQuadratureRule{refshape}(quad_order), interpolation_space)
 
     # * Calculate element stiffness matrices
     n_basefuncs = getnbasefunctions(cellvalues)
@@ -52,7 +52,8 @@ function make_Kes_and_fes(
         Es,
         As,
         quadrature_rule,
-        cellvalues,
+        cellvalues;
+        cellvolumes=cellvolumes,
     )
 
     # ! distributed load, not used in a truss problem
@@ -74,7 +75,7 @@ in a truss element (line element with nodes in 2D or 3D), `xdim = 2` or `3` and 
 * `ξdim` : reference domain dimension
 * `xdim` : node coordinate dimension
 """
-struct GenericCellScalarValues{ξdim,xdim,T,refshape} <: CellValues{xdim,T,refshape}
+struct GenericCellScalarValues{ξdim,xdim,T,refshape} <: AbstractCellValues
     N::Matrix{T}
     dNdx::Matrix{Vec{xdim,T}}
     dNdξ::Matrix{Vec{ξdim,T}}
@@ -83,6 +84,8 @@ struct GenericCellScalarValues{ξdim,xdim,T,refshape} <: CellValues{xdim,T,refsh
     dMdξ::Matrix{Vec{ξdim,T}}
     qr_weights::Vector{T}
 end
+
+const TrussCellScalarValues = GenericCellScalarValues
 
 function GenericCellScalarValues(
     quad_rule::QuadratureRule,
@@ -94,13 +97,23 @@ end
 
 function GenericCellScalarValues(
     ::Type{T},
-    quad_rule::QuadratureRule{ξdim,shape},
+    quad_rule::QuadratureRule{shape},
     func_interpol::Interpolation,
     geom_interpol::Interpolation=func_interpol;
-    xdim=ξdim,
-) where {ξdim,T,shape<:Ferrite.AbstractRefShape}
-    @assert getdim(func_interpol) == getdim(geom_interpol)
-    @assert getrefshape(func_interpol) == getrefshape(geom_interpol) == shape
+    xdim=Ferrite.getrefdim(shape),
+) where {T,shape<:Ferrite.AbstractRefShape}
+    Ferrite.getrefdim(getrefshape(func_interpol)) ==
+    Ferrite.getrefdim(getrefshape(geom_interpol)) || throw(
+        DimensionMismatch(
+            "TrussCellScalarValues: func_interpol and geom_interpol must have the same refdim",
+        ),
+    )
+    getrefshape(func_interpol) == getrefshape(geom_interpol) == shape || throw(
+        DimensionMismatch(
+            "TrussCellScalarValues: func_interpol and geom_interpol must both be $shape"
+        ),
+    )
+    ξdim = Ferrite.getrefdim(shape)
     n_qpoints = length(getweights(quad_rule))
     # * Function interpolation
     n_func_basefuncs = getnbasefunctions(func_interpol)
@@ -114,12 +127,12 @@ function GenericCellScalarValues(
     for (qp, ξ) in enumerate(quad_rule.points)
         for i in 1:n_func_basefuncs
             dNdξ[i, qp], N[i, qp] = Ferrite.gradient(
-                ξ -> value(func_interpol, i, ξ), ξ, :all
+                ξ -> reference_shape_value(func_interpol, ξ, i), ξ, :all
             )
         end
         for i in 1:n_geom_basefuncs
             dMdξ[i, qp], M[i, qp] = Ferrite.gradient(
-                ξ -> value(geom_interpol, i, ξ), ξ, :all
+                ξ -> reference_shape_value(geom_interpol, ξ, i), ξ, :all
             )
         end
     end
@@ -130,13 +143,17 @@ function GenericCellScalarValues(
 end
 
 # common values
-using Ferrite: getnbasefunctions, getngeobasefunctions, getnquadpoints
+using Ferrite: getnbasefunctions, getngeobasefunctions, getnquadpoints, getweights
+Ferrite.getnbasefunctions(cv::GenericCellScalarValues) = size(cv.N, 1)
+Ferrite.getngeobasefunctions(cv::GenericCellScalarValues) = size(cv.M, 1)
+Ferrite.getnquadpoints(cv::GenericCellScalarValues) = length(cv.qr_weights)
 getn_scalarbasefunctions(cv::GenericCellScalarValues) = size(cv.N, 1)
 @propagate_inbounds function shape_gradient(
     cv::GenericCellScalarValues, q_point::Int, base_func::Int
 )
     return cv.dNdx[base_func, q_point]
 end
+Ferrite.getdetJdVs(cv::GenericCellScalarValues) = cv.detJdV
 @propagate_inbounds function getdetJdV(cv::GenericCellScalarValues, q_point::Int)
     return cv.detJdV[q_point]
 end
@@ -155,7 +172,15 @@ function ChainRulesCore.rrule(::typeof(pinv), t::Vec{dim,T}) where {dim,T}
     s = sum(t .^ 2)
     TT = LinearAlgebra.Transpose{T,Vec{dim,T}}
     return TT(t / s), Δ -> begin
-        nothing, TT(Δ)
+        Δ = ChainRulesCore.unthunk(Δ)
+        # f(t) = tᵀ/s with s = Σᵢ tᵢ² has pullback ṫ = Δ̄/s − 2 t (Δ̄⋅t)/s².
+        # The cotangent Δ̄ of the row-vector output may be a `Transpose`
+        # (possibly of a plain vector); normalize it to a `Vec` so the
+        # result has the natural `Transpose{T,Vec}` cotangent type.
+        Δv = Δ isa LinearAlgebra.Transpose ? parent(Δ) : vec(Δ)
+        v = Vec{dim,T}(Tuple(collect(Δv)))
+        d = dot(v, t)
+        return nothing, TT(v / s - 2 * d / s^2 * t)
     end
 end
 
@@ -167,51 +192,71 @@ end
 `weights` : a vector of `xdim*n_basefuncs` vectors, element_id => self-weight load vector, in truss elements, they are all zeros.
 """
 function _make_Kes_and_weights(
-    dh::DofHandler{xdim,N,T},
+    dh::DofHandler,
     ::Type{Tuple{MatrixType,VectorType}},
     ::Type{Val{n_basefuncs}},
     ::Type{Val{Kesize}},
-    Es::Vector{T},
-    As::Vector{T},
+    Es,
+    As,
     quadrature_rule,
-    cellvalues::GenericCellScalarValues,
-) where {xdim,N,T,MatrixType<:StaticArray,VectorType,n_basefuncs,Kesize}
-    nel = getncells(dh.grid)
+    cellvalues::GenericCellScalarValues{ξdim,xdim,T,refshape};
+    cellvolumes=nothing,
+) where {ξdim,xdim,T,refshape,MatrixType<:AbstractMatrix{T},VectorType,n_basefuncs,Kesize}
+    n_basefuncs == 2 || throw(
+        ArgumentError(
+            "truss element assembly supports two-node linear bars only; got $n_basefuncs basis functions.",
+        ),
+    )
+    grid = dh.grid
+    cells = grid.cells
+    nel = length(cells)
+    cellvolumes !== nothing && length(cellvolumes) == nel ||
+        cellvolumes === nothing ||
+        throw(
+            DimensionMismatch(
+                "truss assembly: expected $nel cell volume entries, got $(length(cellvolumes)).",
+            ),
+        )
     Kes = Symmetric{T,MatrixType}[]
     sizehint!(Kes, nel)
-    # body_force = ρ .* g # Force per unit volume
-    weights = [zeros(VectorType) for i in 1:nel]
-    Ke_e = zeros(T, xdim, xdim)
-    fe = zeros(T, Kesize)
+    weights = _allocate_weights(VectorType, T, nel, Kesize)
     Ke_0 = Matrix{T}(undef, Kesize, Kesize)
-
-    celliterator = CellIterator(dh)
-    for (k, cell) in enumerate(celliterator)
-        Ke_0 .= 0
-        truss_reinit!(cellvalues, cell, As[k])
-        # fe = weights[k]
-        for q_point in 1:getnquadpoints(cellvalues)
-            dΩ = getdetJdV(cellvalues, q_point)
-            for b in 1:n_basefuncs
-                ∇ϕb = shape_gradient(cellvalues, q_point, b)
-                # ϕb = shape_value(cellvalues, q_point, b)
-                for d2 in 1:xdim
-                    # self weight force calculation
-                    # fe = @set fe[(b-1)*dim + d2] += ϕb * body_force[d2] * dΩ
-                    for a in 1:n_basefuncs
-                        ∇ϕa = shape_gradient(cellvalues, q_point, a)
-                        # TODO specialized KroneckerDelta struct to make dotdot more efficient
-                        Ke_e .= Es[k] * ∇ϕa ⊗ ∇ϕb * dΩ
-                        for d1 in 1:xdim
-                            #if dim*(b-1) + d2 >= dim*(a-1) + d1
-                            Ke_0[xdim * (a - 1) + d1, xdim * (b - 1) + d2] += Ke_e[d1, d2]
-                            #end
-                        end
-                    end
-                end
-            end
+    dx = Vector{T}(undef, xdim)
+    for k in 1:nel
+        cell = cells[k]
+        nodes = cell.nodes
+        length(nodes) == 2 || throw(
+            ArgumentError(
+                "truss assembly: expected 2 nodes per cell, got $(length(nodes))."
+            ),
+        )
+        x1 = grid.nodes[nodes[1]].x
+        x2 = grid.nodes[nodes[2]].x
+        length_sq = zero(T)
+        for d in 1:xdim
+            dx[d] = x2[d] - x1[d]
+            length_sq += abs2(dx[d])
         end
-        # weights[k] = fe
+        L = sqrt(length_sq)
+        isfinite(L) && L > zero(T) || throw(
+            ArgumentError(
+                "truss assembly: element $k has zero or non-finite length (L=$L)."
+            ),
+        )
+        A = As[k]
+        E = Es[k]
+        EA_L = E * A / L
+        fill!(Ke_0, zero(T))
+        for j in 1:xdim, i in 1:xdim
+            val = EA_L * (dx[i] / L) * (dx[j] / L)
+            Ke_0[i, j] += val
+            Ke_0[xdim + i, xdim + j] += val
+            Ke_0[i, xdim + j] -= val
+            Ke_0[xdim + i, j] -= val
+        end
+        if cellvolumes !== nothing
+            cellvolumes[k] = L * A
+        end
         if MatrixType <: SizedMatrix # Work around because full constructor errors
             push!(Kes, Symmetric(SizedMatrix{Kesize,Kesize,T}(Ke_0)))
         else
@@ -222,9 +267,8 @@ function _make_Kes_and_weights(
 end
 
 @inline function truss_reinit!(
-    cv::GenericCellScalarValues{ξdim,xdim,T}, ci::CellIterator{xdim,N,T}, crossec::T
-) where {ξdim,xdim,N,T}
-    Ferrite.check_compatible_geointerpolation(cv, ci)
+    cv::GenericCellScalarValues{ξdim,xdim,T}, ci::Ferrite.CellCache, crossec::T
+) where {ξdim,xdim,T}
     return truss_reinit!(cv, ci.coords, crossec)
 end
 
@@ -236,10 +280,12 @@ function truss_reinit!(
 ) where {ξdim,xdim,T}
     n_geom_basefuncs = getngeobasefunctions(cv)
     n_func_basefuncs = getn_scalarbasefunctions(cv)
-    @assert length(x) == n_geom_basefuncs
-    isa(cv, CellVectorValues) && (n_func_basefuncs *= xdim)
-
-    @inbounds for i in 1:length(cv.qr_weights)
+    length(x) == n_geom_basefuncs || throw(
+        DimensionMismatch(
+            "truss_reinit!: expected $(n_geom_basefuncs) nodal coordinates, got $(length(x))",
+        ),
+    )
+    for i in eachindex(cv.qr_weights)
         w = cv.qr_weights[i]
         dxdξ = zero(Tensor{1,xdim})
         for j in 1:n_geom_basefuncs

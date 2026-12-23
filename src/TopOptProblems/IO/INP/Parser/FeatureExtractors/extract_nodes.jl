@@ -1,49 +1,54 @@
 function extract_nodes(file, (::Type{TF})=Float64, (::Type{TI})=Int) where {TF,TI}
-    line = readline(file)
+    line = next_data_line(file)
+    line === nothing && throw(ArgumentError("Missing data row in *Node section."))
+    _is_heading(line) &&
+        throw(ArgumentError("Empty *Node section before heading $(repr(line))."))
 
-    pattern = r"(\d+)\s*,\s*(-?\d+\.?\d*(e[-\+]?\d*)?)\s*,\s*(-?\d+\.?\d*(e[-\+]?\d*)?)\s*(,\s*(-?\d+\.?\d*(e[-\+]?\d*)?))?"
-    m = match(pattern, line)
-
-    first_node_idx = parse(TI, m[1])
-    first_node_idx == TI(1) || throw("First node index is not 1.")
-
-    if m[6] isa Nothing
-        node_coords = [(parse(TF, m[2]), parse(TF, m[4]))]
-        nextline = _extract_nodes!(node_coords, file, TI(1))
+    fields = _split_fields(line)
+    length(fields) in (3, 4) || throw(
+        ArgumentError(
+            "Malformed *Node row $(repr(line)): expected node index and 2 or 3 coordinates.",
+        ),
+    )
+    first_node_idx = parse_index(TI, fields[1], "node index in *Node section")
+    first_node_idx == one(TI) ||
+        throw(ArgumentError("First node index is not 1 (got $first_node_idx)."))
+    if length(fields) == 3
+        first_coords = (parse_number(TF, fields[2]), parse_number(TF, fields[3]))
+        node_coords = NTuple{2,TF}[first_coords]
     else
-        node_coords = [(parse(TF, m[2]), parse(TF, m[4]), parse(TF, m[7]))]
-        nextline = _extract_nodes!(node_coords, file, TI(1))
+        first_coords = (
+            parse_number(TF, fields[2]),
+            parse_number(TF, fields[3]),
+            parse_number(TF, fields[4]),
+        )
+        node_coords = NTuple{3,TF}[first_coords]
     end
+    nextline = _extract_nodes!(node_coords, file, one(TI), TF)
     return node_coords, nextline
 end
 
 function _extract_nodes!(
-    node_coords::AbstractVector{NTuple{dim,TF}}, file, prev_node_idx::TI
-) where {dim,TF,TI}
-    if dim === 2
-        pattern = r"(\d+)\s*,\s*(-?\d+\.?\d*(e[-\+]?\d*)?)\s*,\s*(-?\d+\.?\d*(e[-\+]?\d*)?)"
-    elseif dim === 3
-        pattern = r"(\d+)\s*,\s*(-?\d+\.?\d*(e[-\+]?\d*)?)\s*,\s*(-?\d+\.?\d*(e[-\+]?\d*)?)\s*,\s*(-?\d+\.?\d*(e[-\+]?\d*)?)"
-    else
-        error("Dimension is not supported.")
+    node_coords::AbstractVector, file, prev_node_idx::TI, ::Type{TF}
+) where {TI,TF}
+    N = length(first(node_coords))
+    nextline = consume_section(file) do line
+        fields = _split_fields(line)
+        length(fields) == N + 1 || throw(
+            ArgumentError(
+                "Malformed *Node row $(repr(line)): expected a node index and $N coordinates.",
+            ),
+        )
+        node_idx = parse_index(TI, fields[1], "node index in *Node section")
+        expected = prev_node_idx + one(TI)
+        node_idx == expected || throw(
+            ArgumentError(
+                "Node indices are not consecutive: expected $expected, got $node_idx (row: $(repr(line))).",
+            ),
+        )
+        coords = ntuple(i -> parse_number(TF, fields[i + 1]), N)
+        push!(node_coords, coords)
+        return prev_node_idx = node_idx
     end
-
-    line = readline(file)
-    m = match(stopping_pattern, line)
-    while m isa Nothing
-        m = match(pattern, line)
-        if m != nothing
-            node_idx = parse(Int, m[1])
-            node_idx == prev_node_idx + TI(1) || throw("Node indices are not consecutive.")
-            if dim === 2
-                push!(node_coords, (parse(TF, m[2]), parse(TF, m[4])))
-            else
-                push!(node_coords, (parse(TF, m[2]), parse(TF, m[4]), parse(TF, m[6])))
-            end
-            prev_node_idx = node_idx
-        end
-        line = readline(file)
-        m = match(stopping_pattern, line)
-    end
-    return line
+    return nextline
 end

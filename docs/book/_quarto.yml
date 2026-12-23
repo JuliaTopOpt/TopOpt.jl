@@ -1,0 +1,73 @@
+project:
+  type: book
+  output-dir: _book
+  resources:
+    - "figures/**/*_poster.png"
+
+book:
+  title: "Topology Optimization with TopOpt.jl"
+  author:
+    - Mohamed Tarek
+    - The TopOpt.jl contributors
+  navbar:
+    left:
+      - text: "Documentation"
+        href: ../index.html
+      - text: "Tutorials"
+        href: ../tutorials/index.html
+    right:
+      - icon: github
+        href: https://github.com/JuliaTopOpt/TopOpt.jl
+  chapters:
+    - index.qmd
+    - primer.qmd
+    - part: "Finite-Element Analysis"
+      chapters:
+        - fea.qmd
+        - fea-solvers.qmd
+        - fea-verification.qmd
+    - 01-problem.qmd
+    - 02-material.qmd
+    - 03-filters.qmd
+    - part: "The Level-Set Method"
+      chapters:
+        - 12-levelset.qmd
+        - 12b-boundary-evolution.qmd
+        - 12c-nodal-map.qmd
+        - 12d-connections.qmd
+        - 12e-implementation.qmd
+    - 04-sensitivities.qmd
+    - ad.qmd
+    - part: "Optimizers"
+      chapters:
+        - 05-optimizers.qmd
+        - 05b-gradient-sqp-mma.qmd
+        - 05c-ipopt.qmd
+        - 05d-native-ipm.qmd
+        - 05e-augmented-lagrangian.qmd
+        - 05f-algorithms-practice.qmd
+    - 07-stress.qmd
+    - 08-buckling.qmd
+    - 06-tobs.qmd
+    - 09-heat.qmd
+    - 10-truss.qmd
+    - 11-multimaterial.qmd
+    - 13-stochastic.qmd
+    - 14-reading.qmd
+    - 15-examples.qmd
+    - glossary.qmd
+    - references.qmd
+
+bibliography: ../biblio/ref.bib
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    number-sections: true
+    include-after-body:
+      - review-loader.html
+      - cite-widget.html
+      - toc-widget.html
+      - video-widget.html

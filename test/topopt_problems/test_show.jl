@@ -8,8 +8,8 @@ using TopOpt, Test, LinearAlgebra
         E = 1.0
         ν = 0.3
         force = 1.0
-        problem = HalfMBB(Val{:Linear}, nels, sizes, E, ν, force)
-        
+        problem = HalfMBB(nels, sizes, E, ν, force)
+
         io = IOBuffer()
         show(io, MIME("text/plain"), problem)
         output = String(take!(io))
@@ -22,8 +22,8 @@ using TopOpt, Test, LinearAlgebra
         # Get element matrix from problem using ElementFEAInfo
         nels = (2, 2)
         sizes = (1.0, 1.0)
-        problem = HalfMBB(Val{:Linear}, nels, sizes, 1.0, 0.3, 1.0)
-        
+        problem = HalfMBB(nels, sizes, 1.0, 0.3, 1.0)
+
         einfo = ElementFEAInfo(problem)
         # Kes is wrapped in Symmetric, need to unwrap to get ElementMatrix
         em = parent(einfo.Kes[1])
@@ -37,8 +37,8 @@ using TopOpt, Test, LinearAlgebra
         # Create a problem to get ElementFEAInfo
         nels = (2, 2)
         sizes = (1.0, 1.0)
-        problem = HalfMBB(Val{:Linear}, nels, sizes, 1.0, 0.3, 1.0)
-        
+        problem = HalfMBB(nels, sizes, 1.0, 0.3, 1.0)
+
         einfo = ElementFEAInfo(problem)
         io = IOBuffer()
         show(io, MIME("text/plain"), einfo)
@@ -58,8 +58,8 @@ using TopOpt, Test, LinearAlgebra
         # Create a GlobalFEAInfo from a problem
         nels = (2, 2)
         sizes = (1.0, 1.0)
-        problem = HalfMBB(Val{:Linear}, nels, sizes, 1.0, 0.3, 1.0)
-        
+        problem = HalfMBB(nels, sizes, 1.0, 0.3, 1.0)
+
         ginfo = GlobalFEAInfo(problem)
         io = IOBuffer()
         show(io, MIME("text/plain"), ginfo)
@@ -73,10 +73,10 @@ using TopOpt, Test, LinearAlgebra
         K = rand(n, n)
         K = K' * K  # Make it symmetric positive definite for cholesky
         f = rand(n)
-        
+
         # Construct GlobalFEAInfo using the (K, f) constructor
         ginfo = GlobalFEAInfo(K, f)
-        
+
         # Verify the struct is created with proper fields
         @test ginfo.K === K
         @test ginfo.f === f
@@ -84,8 +84,9 @@ using TopOpt, Test, LinearAlgebra
         @test length(ginfo.f) == n
         @test eltype(ginfo.K) == eltype(K)
         @test eltype(ginfo.f) == eltype(f)
-        # Verify cholK and qrK fields are initialized
-        @test ginfo.cholK isa Cholesky
-        @test ginfo.qrK isa Factorization
+        # Factorizations are computed lazily on the first direct solve.
+        @test ginfo.cholK === nothing
+        @test ginfo.qrK === nothing
+        @test eltype(ginfo.K) == Float64
     end
 end

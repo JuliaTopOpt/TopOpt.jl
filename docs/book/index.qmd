@@ -1,0 +1,211 @@
+---
+title: "Topology Optimization with TopOpt.jl"
+author:
+  - "Mohamed Tarek"
+  - "The TopOpt.jl contributors"
+date: today
+number-sections: false
+google-scholar: true
+citation:
+  type: book
+  title: "Topology Optimization with TopOpt.jl"
+  author:
+    - name: "Mohamed Tarek"
+    - name: "The TopOpt.jl contributors"
+  issued: 2026
+  doi: 10.5281/zenodo.7631277
+  url: https://topopt.dev/v0.17.4/book/
+---
+
+# Preface {.unnumbered}
+
+::: {.callout-warning}
+## Disclaimer
+This book is a living technical reference and may contain mistakes, omissions,
+or statements that have not kept pace with the code. If you spot an error,
+ambiguity, broken reference, or mismatch between the text and TopOpt.jl,
+please open an issue at
+<https://github.com/JuliaTopOpt/TopOpt.jl/issues> with the chapter or page and
+a short description (and a reproducer if possible). Corrections and
+clarifications are welcome.
+:::
+
+This book explains the mathematics of **topology optimization**, the task of
+choosing where to put material inside a design region so that a structure
+performs as well as possible, and of **finite-element analysis (FEA)**, the
+numerical method used to predict how a candidate design behaves. Each chapter
+states the theory in the notation the package uses and then points to a
+runnable tutorial in TopOpt.jl.
+
+![The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. Chapter names are in parentheses.](figures/index/topopt_loop.png){width="35%"}
+
+TopOpt.jl supports two ways of describing a design, and the book treats both
+from the start:
+
+- **Density-based design.** Every element of a fixed mesh gets a number between
+  0 (void) and 1 (solid). The densities are smoothed (filtered), optionally
+  sharpened (projected), and mapped to stiffness with a penalty that makes
+  intermediate values uneconomical, so the optimizer is pushed toward
+  black-and-white designs.
+- **Level-set design.** The material region is the set where a function
+  $\phi$ is positive, and the boundary is its zero contour $\phi=0$. TopOpt.jl
+  provides a *sharp* boundary-evolution method, which moves the boundary with a
+  normal velocity by solving a Hamilton–Jacobi equation, and a
+  *differentiable nodal map* (`SignedDistanceDensityMap`), which turns nodal
+  values of $\phi$ into element area fractions through a smooth step function
+  so that the same solver, objectives, and optimizers as the density method
+  can be used.
+
+The two paradigms share the finite-element solver and most of the derivative
+machinery. Derivatives with respect to design variables come from the
+**adjoint method**, which needs only one extra linear solve no matter how
+many design variables there are; derivatives with respect to boundary motion
+are **shape derivatives**, and the book shows that the two are limits of one
+another. TopOpt.jl also contains `TopOpt.OpenLSTO`, a faithful Julia
+translation of the OpenLSTO boundary-evolution code
+[@Kambampati2018OpenLSTO; @Kambampati2020]. Technical terms are defined where
+they first appear and collected in the [glossary](glossary.qmd).
+
+## Why this book uses Julia
+
+Topology optimization is a numerical workflow with two competing demands. It
+is exploratory: a new material interpolation, filter, constraint, or
+optimizer variant is easiest to understand and modify in a short, readable,
+interactive language. But its inner loops, over elements, quadrature points,
+assembly, sparse matrix entries, and Krylov iterations, must run as compiled
+native code. Julia is designed for exactly this combination: high-level
+mathematical syntax, *multiple dispatch* (choosing a method from the types of
+all arguments), and just-in-time compilation of specialized native code for
+the concrete types used [@Bezanson2017Julia]. A loop over elements does not
+need to be rewritten in C to be fast, and the same generic code runs on
+`Float64` values, on the *dual numbers* used by forward-mode automatic
+differentiation (see [Automatic Differentiation](ad.qmd)), or on other
+numeric types.
+
+::: {.callout-note collapse="true"}
+## How Julia compares with other languages for this workload
+
+The comparison with alternative languages is therefore not about which
+language is universally best, but about which balance fits this book and
+TopOpt.jl:
+
+| Alternative | What it does well | Why this book uses Julia instead |
+|---|---|---|
+| Python | Very large ecosystem, readable syntax, and mature bindings to compiled numerical libraries | Pure Python element, quadrature, and assembly loops are slow; speed typically requires vectorizing with NumPy (expressing work as whole-array operations) or moving hot loops into C/C++, Cython, Numba, or another compiled extension. That splits an algorithm across languages and makes generic, differentiable element loops harder to express and modify. Julia keeps the readable high-level algorithm and compiles its loops to native code. |
+| MATLAB | Mature matrix language, optimization toolboxes, and a long history in structural optimization | MATLAB is proprietary and requires a commercial license and toolbox access for many workflows. Julia is open source, has an open package ecosystem and reproducible project environments, and can be used in teaching, continuous integration (CI), and deployment without a license server. |
+| C++ | Native performance, detailed control over memory and data layout, and mature finite-element and high-performance computing (HPC) libraries | C++ is less interactive and user-friendly for numerical exploration, has a slow compile-link-debug cycle, and requires explicit memory and resource management through raw pointers, smart pointers, or RAII (resource acquisition is initialization, where resources are released when objects go out of scope), along with careful attention to lifetimes (how long objects remain valid), aliasing (two references to the same data), templates (generic code expanded at compile time), and undefined behavior (programming errors with no guaranteed result). Julia offers native code in compiled loops, interactive evaluation, and automatic garbage collection while still allowing calls to existing C and Fortran libraries. |
+| Fortran | Excellent native performance for numerical loops, mature linear algebra and HPC libraries such as BLAS (Basic Linear Algebra Subprograms) and LAPACK (Linear Algebra PACKage), and a long legacy in computational mechanics | Fortran is not interactive: every experiment requires editing, compiling, linking, and rerunning a program, which slows derivation, debugging, and exploration of new algorithms. Its ecosystem for automatic differentiation, nonlinear optimization, visualization, and generic reusable scientific code is also much less integrated than Julia's. Julia provides compiled numerical performance together with an interactive read–eval–print loop (REPL) and extensible generic abstractions. |
+| Rust | Strong memory and thread safety without a garbage collector (automatic memory reclamation), predictable performance, and good tooling | Rust's ownership and borrowing rules (compile-time tracking of which code owns and may read or modify each value), explicit lifetime annotations (how long a reference remains valid), and lower-level type machinery make short numerical prototypes and generic finite-element or automatic-differentiation code more verbose. Julia is closer to mathematical pseudocode, is interactive, and still generates native code for the hot loops. |
+| Go | Simple language, fast compilation, garbage collection, and good concurrency support (running multiple tasks at once) | Go's scientific computing ecosystem is considerably smaller, especially for sparse linear algebra, finite elements, nonlinear optimization, eigensolvers (algorithms for eigenvalues and eigenvectors), automatic differentiation, and their interoperability. Julia has a mature, directly connected ecosystem for these tasks. |
+| Swift | Modern, safe, open-source language with good performance and strong Apple-platform tooling | Swift's scientific computing, finite-element, optimization, and automatic-differentiation ecosystem is much smaller and less mature for the breadth of problems in this book. Julia's ecosystem covers the linear algebra, meshing, optimization, and visualization components that TopOpt.jl composes. |
+| Java | Portable Java Virtual Machine (JVM) runtime, mature tooling, garbage collection, and a large enterprise ecosystem | Java's class-centric, explicitly object-oriented style and nominal type system (types identified by declared names and class hierarchies) make concise mathematical and generic numerical code verbose: algorithms must be organized around classes and methods, generic numeric code is constrained by boxing (primitive numbers treated as objects) and type erasure (generic type information removed at runtime), and the ecosystem for finite elements, automatic differentiation, and optimization is smaller. Julia's multiple dispatch, mathematical syntax, and type-specialized generic functions express numerical algorithms more directly. |
+| Kotlin | Concise modern JVM language with null safety (compile-time checks against missing values), coroutines (lightweight tasks that can pause and resume), and good Java interoperability (ability to call Java code) | Kotlin reduces Java's repetitive code but remains centered on the JVM and object-oriented ecosystem, and it has a much less mature scientific computing ecosystem for sparse linear algebra, finite elements, optimization, and automatic differentiation. Julia has a more mature, integrated scientific computing ecosystem for the workloads in this book. |
+:::
+
+The Julia ecosystem that matters here is not just a collection of unrelated
+libraries: it is the set of packages that compose directly with TopOpt.jl's
+type-generic design (code written once to work across numeric and array
+types). `LinearAlgebra` and `SparseArrays` supply dense (fully stored) and
+sparse (mostly zero) matrix operations, `IterativeSolvers` and
+`Preconditioners` supply Krylov solvers and
+preconditioners (transformations that make linear systems easier to solve and
+speed convergence), `Ferrite` supplies finite-element meshes and assembly,
+`Zygote`, `ChainRulesCore`, and (for small local derivatives) `ForwardDiff`
+supply the automatic-differentiation machinery, `Nonconvex` and its companion packages supply optimization
+algorithms, and `Makie` supplies visualization. Julia's multiple dispatch lets
+these packages share the same array, number, and problem types without adapter
+layers; that is the same mechanism TopOpt.jl uses to keep its type-tracked
+density array `PseudoDensities` (whose type labels which interpolation,
+penalization, and filtering stages are active), physics models (linear
+elasticity and heat transfer), and objective/constraint functions
+differentiable and reusable across representations.
+
+Julia also has practical advantages for the workflow this book teaches. The
+REPL, interactive code reloading with Revise.jl, notebooks, and package
+environments make it easy to inspect intermediate arrays, test a single
+sensitivity term, and compare an iterative solve with a direct factorization
+(solving a linear system by factoring its matrix). Garbage collection
+(automatic reclamation of unused memory) removes the burden of manual
+ownership management from mesh and vector data while compiled loops and
+sparse kernels retain native speed, and input errors surface as stack traces
+(error reports listing the sequence of function calls) that point directly to
+the failing function. Package environment files (`Project.toml` and
+`Manifest.toml`) record declared dependencies and exact resolved versions, so
+the tutorials and examples are reproducible.
+
+No language is ideal for every project. Julia has first-call compilation
+latency (the wait for code to compile the first time a function is called
+with given types) and occasional compilation overhead, its package ecosystem
+is younger than Python's in some domains, and some production solvers remain
+written in C++, C, or Fortran. The book uses Julia because it lets the theory,
+the examples, and the performance-critical implementation live in one
+language: readable enough to derive and modify, and compiled enough to run
+real finite-element and optimization workloads. Where a mature compiled
+library is already available, Julia can call it instead of reimplementing it.
+
+## Reading guide
+
+The book has five layers. Chapter numbers are shown in the sidebar; here the
+chapters are referred to by title.
+
+1. **Foundations.** [Mathematical Background](primer.qmd) (notation, the
+   linear algebra and calculus used later), then
+   [Finite-Element Analysis](fea.qmd), [Linear Solvers](fea-solvers.qmd), and
+   [Physics Variants and Verification](fea-verification.qmd).
+2. **The density method.** [The Standard Problem](01-problem.qmd),
+   [From Density to Stiffness](02-material.qmd), and
+   [Filters and Projections](03-filters.qmd).
+3. **The level-set method.** [The Level-Set Method](12-levelset.qmd) and its
+   four companion chapters on boundary evolution, the nodal map, connections,
+   and implementation.
+4. **Derivatives and optimizers.** [Sensitivities](04-sensitivities.qmd),
+   [Automatic Differentiation](ad.qmd), and the six optimizer chapters, from
+   [optimality conditions](05-optimizers.qmd) to the
+   [practical guide](05f-algorithms-practice.qmd).
+5. **Extensions and practice.** Stress, buckling, binary (TOBS), heat, truss,
+   multi-material, and stochastic design, then
+   [Reading a Result](14-reading.qmd) and
+   [Examples in the Software](15-examples.qmd).
+
+The level-set chapters are placed before the derivative chapters because they
+are a core design representation, but they *use* shape derivatives, adjoints,
+and optimizer vocabulary. On a first reading it is fine to skip them and come
+back after the optimizer chapters. The dependency graph below shows which
+chapters you need before which.
+
+![Chapter dependencies. An arrow A → B means A should be read before B. Dashed boxes are optional on a first reading.](figures/index/chapter_dependencies.png){width="85%"}
+
+**Suggested tracks.**
+
+- *First course in topology optimization:* Mathematical Background →
+  Finite-Element Analysis → The Standard Problem → From Density to Stiffness →
+  Filters and Projections → Sensitivities → Automatic Differentiation →
+  Optimizers (KKT conditions) → Gradient, SQP, and MMA → Reading a Result,
+  with the SIMP and projected-filter tutorials.
+- *Level-set track:* the first course up to Sensitivities, then the five
+  level-set chapters and the level-set tutorials.
+- *Advanced optimization and uncertainty track:* the first course, then
+  Ipopt, the native interior-point solver, the augmented Lagrangian chapter,
+  Stress, Buckling, and Stochastic design.
+
+**Prerequisites.** The book is written for a final-year undergraduate or
+beginning graduate student in engineering, applied mathematics, or physics.
+You will need:
+
+- multivariable calculus (gradients, the chain rule, the divergence theorem);
+- linear algebra beyond a first course: symmetric positive-definite matrices,
+  eigenvalues and eigenvectors, matrix factorizations, and the condition
+  number;
+- statics and strength of materials (stress, strain, Hooke's law);
+- basic programming (the tutorials use Julia, but the theory does not).
+
+The [Mathematical Background](primer.qmd) chapter reviews everything beyond
+this list that the book uses: index and Voigt notation, matrix calculus,
+eigenvalues and the Rayleigh quotient, the singular value decomposition,
+Schur complements, and convexity. Each chapter introduces its own notation
+and ends with a Notation table, a list of key points, and exercises with
+hints.
+
+The [TopOpt.jl documentation](../index.html) describes the package, and the
+[tutorials](../tutorials/index.html) run each method in code. Both are
+available from the navigation bar.

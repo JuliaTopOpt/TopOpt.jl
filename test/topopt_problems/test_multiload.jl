@@ -1,6 +1,7 @@
 using TopOpt
 using TopOpt.TopOptProblems
 using Test
+using Random
 
 using Ferrite
 using SparseArrays
@@ -8,9 +9,19 @@ using LinearAlgebra
 using Distributions
 
 # Import internal functions for testing
-using TopOpt.TopOptProblems: find_nearest_dofs, RandomMagnitude, random_direction,
-    generate_random_loads, get_surface_dofs, get_node_first_cells, get_node_dofs,
-    get_node_cells, getcloaddict, getfacesets, getE, getν
+using TopOpt.TopOptProblems:
+    find_nearest_dofs,
+    RandomMagnitudeFun,
+    random_direction,
+    generate_random_loads,
+    get_surface_dofs,
+    get_node_first_cells,
+    get_node_dofs,
+    get_node_cells,
+    getcloaddict,
+    getfacesets,
+    getE,
+    getν
 
 # Helper function to get node coordinates for testing
 function get_node_coords(problem, node_idx)
@@ -26,7 +37,7 @@ end
     force = 1.0
 
     @testset "find_nearest_dofs" begin
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Test finding nearest dofs to a point inside the domain
         # The point should be somewhere within the grid bounds [0, 10] x [0, 6]
@@ -53,25 +64,25 @@ end
         @test length(boundary_dofs) == 2
     end
 
-    @testset "RandomMagnitude" begin
-        # Test RandomMagnitude struct with Normal distribution
-        rm = RandomMagnitude(1.0, Normal(0.0, 1.0))
+    @testset "RandomMagnitudeFun" begin
+        # Test RandomMagnitudeFun struct with Normal distribution
+        rm = RandomMagnitudeFun(1.0, Normal(0.0, 1.0))
         @test rm.f == 1.0
         @test rm.dist isa Normal
 
-        # Test calling the RandomMagnitude function
+        # Test calling the RandomMagnitudeFun function
         # Should return a value that's scaled by f
         val = rm()
         @test isa(val, Float64)
 
         # Test with scalar multiplier
-        rm2 = RandomMagnitude(2.5, Normal(5.0, 1.0))
+        rm2 = RandomMagnitudeFun(2.5, Normal(5.0, 1.0))
         val2 = rm2()
         # The result should be 2.5 * (5.0 + rand), so roughly around 12.5
         @test val2 isa Float64
 
         # Test with array multiplier
-        rm3 = RandomMagnitude([1.0, 2.0, 3.0], Normal(0.0, 1.0))
+        rm3 = RandomMagnitudeFun([1.0, 2.0, 3.0], Normal(0.0, 1.0))
         val3 = rm3()
         @test length(val3) == 3
         @test val3 isa Vector{Float64}
@@ -95,7 +106,7 @@ end
     end
 
     @testset "get_node_first_cells" begin
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
         dh = problem.ch.dh
 
         # Call get_node_first_cells directly
@@ -127,7 +138,7 @@ end
     end
 
     @testset "get_node_dofs" begin
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
         dh = problem.ch.dh
 
         # Get node DOFs using the DofHandler (get_node_dofs takes DofHandler, not Metadata)
@@ -148,7 +159,7 @@ end
     end
 
     @testset "get_node_cells" begin
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
         dh = problem.ch.dh
 
         # Get node cells from DofHandler (get_node_cells takes DofHandler, not Metadata)
@@ -160,7 +171,7 @@ end
         # Each entry should be a vector of (cell_id, local_node_id) tuples
         for node_idx in 1:nnodes
             cells_for_node = node_cells[node_idx]
-            @test cells_for_node isa AbstractVector{<:Tuple{<:Integer, <:Integer}}
+            @test cells_for_node isa AbstractVector{<:Tuple{<:Integer,<:Integer}}
             for (cell_id, local_node_id) in cells_for_node
                 @test cell_id > 0
                 @test local_node_id > 0
@@ -174,7 +185,7 @@ end
 
     @testset "get_surface_dofs" begin
         # Create problem
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Get surface DOFs - no string argument needed
         surface_dofs = get_surface_dofs(problem)
@@ -189,21 +200,21 @@ end
 
     @testset "getcloaddict default implementation" begin
         # Test with TieBeam which uses the default StiffnessTopOptProblem fallback:
-        # getcloaddict(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{String,Vector{T}}()
-        problem = TieBeam(Val{:Linear}, Float64; refine=1, force=1.0, E=1.0, ν=0.3)
+        # getcloaddict(p::StiffnessTopOptProblem{dim,T}) where {dim,T} = Dict{Int,Vector{T}}()
+        problem = TieBeam(Float64; refine=1, force=1.0, E=1.0, ν=0.3)
 
         cload_dict = getcloaddict(problem)
-        
-        # The default implementation returns an empty Dict{String,Vector{T}}
+
+        # The default implementation returns an empty Dict{Int,Vector{T}}
         @test cload_dict isa Dict
         @test isempty(cload_dict)
-        @test eltype(keys(cload_dict)) == String
+        @test eltype(keys(cload_dict)) == Int
         @test eltype(values(cload_dict)) == Vector{Float64}
     end
 
     @testset "getcloaddict with custom implementation" begin
         # Create a basic StiffnessTopOptProblem with custom getcloaddict
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Test getcloaddict - returns a dict with load info
         cload_dict = getcloaddict(problem)
@@ -218,30 +229,28 @@ end
     end
 
     @testset "getfacesets default implementation" begin
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Test getfacesets
         facesets = getfacesets(problem)
-        @test facesets isa Dict{String, Tuple{Int, Float64}}
-
-        # May be empty depending on implementation
-        @test true  # Just verify it runs without error
+        @test facesets isa Dict{String,Set{Ferrite.FacetIndex}}
+        @test isempty(facesets)
     end
 
     @testset "MultiLoad type" begin
         # Test that MultiLoad is exported and can be referenced
-        @test isdefined(TopOpt.TopOptProblems, :MultiLoad)
+        @test isdefined(TopOptProblems, :MultiLoad)
 
         # Create a basic problem
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Create MultiLoad using load rules constructor with explicit positions
         # This bypasses the buggy generate_random_loads function
         nloads = 3
-        # Define load rules with specific positions and RandomMagnitude functions
+        # Define load rules with specific positions and RandomMagnitudeFun functions
         load_rules = [
-            (5.0, 3.0) => RandomMagnitude([0.0, -1.0], Uniform(0.5, 1.0)),
-            (2.0, 1.0) => RandomMagnitude([1.0, 0.0], Uniform(0.5, 1.0)),
+            (5.0, 3.0) => RandomMagnitudeFun([0.0, -1.0], Uniform(0.5, 1.0)),
+            (2.0, 1.0) => RandomMagnitudeFun([1.0, 0.0], Uniform(0.5, 1.0)),
         ]
         multiload = MultiLoad(problem, nloads, load_rules)
 
@@ -255,40 +264,75 @@ end
     end
 
     @testset "generate_random_loads" begin
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Test generating random loads with a distribution
         nloads = 5
         dist = Normal(0.0, 1.0)
-        
+
         # This should work correctly now (bug has been fixed)
         F = generate_random_loads(problem, nloads, dist)
-        
-        # Verify the result is a sparse matrix with correct dimensions
+
+        # Verify the result is a sparse matrix with full DOF rows (no truncation)
         @test F isa SparseMatrixCSC
-        @test size(F, 2) == nloads
-        # generate_random_loads creates loads only on surface DOFs, not all DOFs
-        @test size(F, 1) <= Ferrite.ndofs(problem.ch.dh)
-        
+        @test size(F) == (Ferrite.ndofs(problem.ch.dh), nloads)
+        @test size(F, 1) == Ferrite.ndofs(problem.ch.dh)
+
         # Each column should have some non-zero entries (loads applied)
         for i in 1:nloads
             @test nnz(F[:, i]) > 0
         end
-        
+
         # Test with uniform distribution as well
         dist2 = Uniform(-1.0, 1.0)
         F2 = generate_random_loads(problem, 3, dist2)
         @test F2 isa SparseMatrixCSC
-        @test size(F2, 2) == 3
+        @test size(F2) == (Ferrite.ndofs(problem.ch.dh), 3)
+
+        # 3D loads also have full DOF rows and 3-component directions.
+        problem3d = PointLoadCantilever((4, 2, 2), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0)
+        F3 = generate_random_loads(problem3d, 4, dist2)
+        @test size(F3) == (Ferrite.ndofs(problem3d.ch.dh), 4)
+        for j in 1:4
+            @test count(!iszero, F3[:, j]) == 3
+        end
+        dir3 = random_direction(3)
+        @test length(dir3) == 3
+        @test norm(dir3) ≈ 1.0 atol = 1e-10
+        @test_throws ArgumentError random_direction(1)
+    end
+
+    @testset "find_nearest_dofs avoids constrained DOFs" begin
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
+        prescribed = Set(problem.ch.prescribed_dofs)
+        # The constrained left edge is skipped in favor of the nearest
+        # unconstrained node.
+        dofs = find_nearest_dofs(problem, (0.0, 0.0))
+        @test length(dofs) == 2
+        @test all(d -> d ∉ prescribed, dofs)
+        @test all(d -> 1 <= d <= Ferrite.ndofs(problem.ch.dh), dofs)
+        @test_throws DimensionMismatch find_nearest_dofs(problem, (0.0,))
+    end
+
+    @testset "RandomMagnitudeFun and MultiLoad validation" begin
+        @test_throws ArgumentError RandomMagnitudeFun("bad", Normal(0.0, 1.0))
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
+        scalar_sampler = RandomMagnitudeFun(1.0, Normal(0.0, 1.0))
+        @test_throws ArgumentError MultiLoad(problem, 2, [(5.0, 3.0) => scalar_sampler])
+        bad_len_sampler = RandomMagnitudeFun([0.0, -1.0, 0.0], Normal(0.0, 1.0))
+        @test_throws DimensionMismatch MultiLoad(
+            problem, 2, [(5.0, 3.0) => bad_len_sampler]
+        )
+        @test_throws ArgumentError MultiLoad(problem, 0)
     end
 
     @testset "Integration test: Full multiload workflow" begin
         # Create a problem
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Create load rules for specific positions
-        f1 = RandomMagnitude([0.0, -1.0], Uniform(0.5, 1.5))
-        f2 = RandomMagnitude(normalize([1.0, -1.0]), Uniform(0.5, 1.5))
+        f1 = RandomMagnitudeFun([0.0, -1.0], Uniform(0.5, 1.5))
+        f2 = RandomMagnitudeFun(normalize([1.0, -1.0]), Uniform(0.5, 1.5))
 
         # Create MultiLoad with specific load positions
         nloads = 10
@@ -311,5 +355,39 @@ end
 
         # The DOFs should be valid indices
         @test all(d -> 1 <= d <= Ferrite.ndofs(problem.ch.dh), nearest_dofs)
+    end
+end
+
+@testset "get_surface_dofs grouping" begin
+    # HalfMBB constrains the whole bottom edge; the surface DOF list must
+    # drop whole *nodes* (not individual DOFs), so that the per-node grouping
+    # in `generate_random_loads` never slices across node boundaries.
+    problem = HalfMBB((8, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
+    ndofs_per_node = size(problem.metadata.node_dofs, 1)
+    dofs = TopOpt.TopOptProblems.get_surface_dofs(problem)
+    @test length(dofs) % ndofs_per_node == 0
+
+    # Each contiguous group of `ndofs_per_node` DOFs belongs to a single node
+    node_dofs = problem.metadata.node_dofs
+    for i in 1:(length(dofs) ÷ ndofs_per_node)
+        group = dofs[(ndofs_per_node * (i - 1) + 1):(ndofs_per_node * i)]
+        matching_nodes = [n for n in axes(node_dofs, 2) if node_dofs[:, n] == group]
+        @test length(matching_nodes) == 1
+    end
+
+    # No constrained DOF appears in the list
+    @test all(d -> d ∉ problem.ch.prescribed_dofs, dofs)
+
+    # The load matrix built from these DOFs only touches full nodes
+    Random.seed!(1)
+    F = TopOpt.TopOptProblems.generate_random_loads(problem, 10)
+    for j in axes(F, 2)
+        inds = findall(!iszero, F[:, j])
+        @test length(inds) % ndofs_per_node == 0
+        for i in 1:(length(inds) ÷ ndofs_per_node)
+            group = inds[(ndofs_per_node * (i - 1) + 1):(ndofs_per_node * i)]
+            matching_nodes = [n for n in axes(node_dofs, 2) if node_dofs[:, n] == group]
+            @test length(matching_nodes) == 1
+        end
     end
 end

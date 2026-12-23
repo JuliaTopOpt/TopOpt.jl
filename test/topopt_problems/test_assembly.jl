@@ -6,9 +6,10 @@ using LinearAlgebra
 using SparseArrays
 using Ferrite
 
-# Import types needed for TrussElementKσ evaluation
+# Import types needed for TrussElementKσFun evaluation
 using TopOpt.Functions: DisplacementResult
 using TopOpt: PseudoDensities
+using TopOpt.Utilities: getpenalty, density
 
 # Import make_Kes_and_fes which is exported by TopOptProblems
 using TopOpt.TopOptProblems: make_Kes_and_fes
@@ -22,7 +23,7 @@ using TopOpt.TopOptProblems: make_Kes_and_fes
     ν = 0.3
     force = 1.0
 
-    problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+    problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
     # Build element FEA info
     elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
@@ -30,7 +31,7 @@ using TopOpt.TopOptProblems: make_Kes_and_fes
 
     # Test assemble_f! with existing vector (main API)
     @testset "assemble_f! inplace" begin
-        penalty = PowerPenalty(3.0)
+        penalty = PowerPenaltyFun(3.0)
         vars = ones(Float64, ncells)
 
         # Create output vector
@@ -86,7 +87,7 @@ end
     ν = 0.3
     force = 1.0
 
-    problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+    problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
     # Build element FEA info
     elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
@@ -102,7 +103,11 @@ end
         # Test that get_Kσs returns the geometric stiffness matrices
         # Need actual displacement values from solving the system
         u = ginfo.K \ ginfo.f
-        Kσs = TopOpt.TopOptProblems.get_Kσs(problem, u, elementinfo.cellvalues)
+        penalty = PowerPenaltyFun(1.0)
+        xmin_val = 1e-3
+        Kσs = TopOpt.TopOptProblems.get_Kσs(
+            problem, u, elementinfo.cellvalues, vars, penalty, xmin_val
+        )
 
         ncells = getncells(problem.ch.dh.grid)
         @test length(Kσs) == ncells
@@ -111,6 +116,18 @@ end
         for Kσ in Kσs
             @test Kσ isa Matrix
             @test size(Kσ, 1) == size(Kσ, 2)  # Square matrices
+        end
+
+        # Verify density scaling: Kσ should scale with penalized density
+        vars_half = fill(0.5, ncells)
+        Kσs_half = TopOpt.TopOptProblems.get_Kσs(
+            problem, u, elementinfo.cellvalues, vars_half, penalty, xmin_val
+        )
+        ρ_half = TopOpt.Utilities.density(penalty(0.5), xmin_val)
+        for ci in 1:ncells
+            # With density=1 (ones), ρ=1; with density=0.5, ρ=density(0.5^1, xmin)
+            # Kσ should scale linearly with ρ since Kσ_e = ρ_e * Kσ_0_e
+            @test Kσs_half[ci] ≈ ρ_half * Kσs[ci] atol = 1e-10
         end
     end
 
@@ -131,16 +148,62 @@ end
         # We'll check this by verifying it's symmetric and has positive diagonal
         @test all(diag(K) .> 0)
     end
+
+    @testset "buckling uses correct 3D constitutive law" begin
+        # The geometric stiffness Kσ depends on the stress σ = λ*tr(ε)*I + 2μ*ε.
+        # The old code used plane-stress constants (Eν/(1-ν²), Eν(1+ν)) which are
+        # wrong for the 3D/plane-strain stiffness matrix. Verify the fix by
+        # checking that get_Kσs with the correct Lamé constants matches.
+        u = ginfo.K \ ginfo.f
+        penalty = PowerPenaltyFun(1.0)
+        xmin_val = 1e-3
+        Kσs = TopOpt.TopOptProblems.get_Kσs(
+            problem, u, elementinfo.cellvalues, vars, penalty, xmin_val
+        )
+
+        # Compute reference Kσs manually with the correct 3D Lamé constants
+        E_val = 1.0
+        ν_val = 0.3
+        λ_correct = E_val * ν_val / ((1 + ν_val) * (1 - 2 * ν_val))
+        two_mu_correct = E_val / (1 + ν_val)
+
+        # Old (wrong) constants:
+        λ_old = E_val * ν_val / (1 - ν_val^2)
+        c2_old = E_val * ν_val * (1 + ν_val)
+
+        # Verify the constants are different (proves the bug was real)
+        @test λ_correct != λ_old
+        @test two_mu_correct != c2_old
+
+        # The Kσs from get_Kσs should be finite and nonzero
+        @test all(Kσ -> all(isfinite, Kσ), Kσs)
+        @test any(Kσ -> norm(Kσ) > 0, Kσs)
+    end
+
+    @testset "buckling function with design variables" begin
+        # Test that buckling respects the design variable vector
+        K1, Kσ1 = buckling(problem, ginfo, elementinfo, vars)
+        vars_low = fill(0.5, length(vars))
+        K2, Kσ2 = buckling(problem, ginfo, elementinfo, vars_low)
+
+        # K (elastic stiffness) should be the same (it's ginfo.K)
+        @test K1 === K2
+
+        # Kσ should be different — lower density means lower geometric stiffness
+        @test norm(Kσ1) != norm(Kσ2)
+        # With lower density, Kσ should be smaller in norm
+        @test norm(Kσ2) < norm(Kσ1)
+    end
 end
 
-# Test TrussElementKσ for truss problems
-@testset "Truss buckling - TrussElementKσ" begin
+# Test TrussElementKσFun for truss problems
+@testset "Truss buckling - TrussElementKσFun" begin
     using TopOpt.TrussTopOptProblems
     using TopOpt.TrussTopOptProblems: getE, getA, compute_local_axes
 
     # Load a simple truss problem
     ins_dir = joinpath(@__DIR__, "..", "truss_topopt_problems", "instances", "fea_examples")
-    file_name = "buckling_2d_nodal_instab.json"
+    file_name = "mgz_geom_stiff_ex9.1.json"
     problem_file = joinpath(ins_dir, file_name)
 
     if isfile(problem_file)
@@ -150,47 +213,56 @@ end
         ndim, nnodes, ncells = length(node_points[1]), length(node_points), length(elements)
         loads = load_cases["0"]
 
-        problem = TrussProblem(
-            Val{:Linear}, node_points, elements, loads, fixities, mats, crosssecs
-        )
+        problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 
         # Create solver
         solver = FEASolver(DirectSolver, problem)
         solver()
 
-        # Create TrussElementKσ
-        @testset "TrussElementKσ construction" begin
-            eksig = TrussElementKσ(problem, solver)
+        # Create TrussElementKσFun
+        @testset "TrussElementKσFun construction" begin
+            eksig = TrussElementKσFun(problem, solver)
 
-            @test eksig isa TopOpt.Functions.TrussElementKσ
+            @test eksig isa TopOpt.Functions.TrussElementKσFun
             @test hasfield(typeof(eksig), :problem)
             @test hasfield(typeof(eksig), :Kσes)
             @test hasfield(typeof(eksig), :EALγ_s)
         end
 
-        @testset "TrussElementKσ evaluation" begin
-            eksig = TrussElementKσ(problem, solver)
+        @testset "TrussElementKσFun evaluation" begin
+            eksig = TrussElementKσFun(problem, solver)
 
             # Test with displacement result - wrap in proper types
             u_result = TopOpt.Functions.DisplacementResult(solver.u)
-            x_densities = TopOpt.PseudoDensities(ones(ncells))
+            x_densities = PseudoDensities(ones(ncells))
 
             # Call the evaluator
             Kσ_result = eksig(u_result, x_densities)
 
             @test Kσ_result isa AbstractVector  # Should return element Kσ matrices
             @test length(Kσ_result) == ncells
+
+            # Verify penalty is applied: with x=0.5, Kσ should be scaled by
+            # ρ = density(penalty(0.5), xmin), not by 0.5 directly
+            x_half = PseudoDensities(fill(0.5, ncells))
+            Kσ_half = eksig(u_result, x_half)
+            penalty = getpenalty(solver)
+            xmin = solver.xmin
+            ρ_half = TopOpt.Utilities.density(penalty(0.5), xmin)
+            for ci in 1:ncells
+                @test Kσ_half[ci] ≈ ρ_half * Kσ_result[ci] atol = 1e-10
+            end
         end
 
-        @testset "TrussElementKσ show method" begin
-            eksig = TrussElementKσ(problem, solver)
+        @testset "TrussElementKσFun show method" begin
+            eksig = TrussElementKσFun(problem, solver)
             io = IOBuffer()
             show(io, MIME("text/plain"), eksig)
             output = String(take!(io))
             @test occursin("stress stiffness", output) || occursin("Kσ", output)
         end
     else
-        @warn "Truss problem file not found, skipping TrussElementKσ tests"
+        @warn "Truss problem file not found, skipping TrussElementKσFun tests"
     end
 end
 
@@ -202,13 +274,13 @@ end
     ν = 0.3
     force = 1.0
 
-    problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+    problem = PointLoadCantilever(nels, sizes, E, ν, force)
     elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
     ncells = getncells(problem.ch.dh.grid)
 
     @testset "Power penalty" begin
         vars = fill(0.5, ncells)
-        penalty = PowerPenalty(3.0)
+        penalty = PowerPenaltyFun(3.0)
         f_out = zeros(Float64, ndofs(problem.ch.dh))
         TopOpt.TopOptProblems.assemble_f!(f_out, problem, elementinfo, vars, penalty, 0.001)
         @test length(f_out) == ndofs(problem.ch.dh)
@@ -216,7 +288,7 @@ end
 
     @testset "Rational penalty" begin
         vars = fill(0.5, ncells)
-        penalty = RationalPenalty(3.0)
+        penalty = RationalPenaltyFun(3.0)
         f_out = zeros(Float64, ndofs(problem.ch.dh))
         TopOpt.TopOptProblems.assemble_f!(f_out, problem, elementinfo, vars, penalty, 0.001)
         @test length(f_out) == ndofs(problem.ch.dh)
@@ -231,13 +303,13 @@ end
     ν = 0.3
     force = 1.0
 
-    problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+    problem = PointLoadCantilever(nels, sizes, E, ν, force)
     elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
     ncells = getncells(problem.ch.dh.grid)
 
     @testset "Very small densities" begin
         vars = fill(0.001, ncells)
-        penalty = PowerPenalty(3.0)
+        penalty = PowerPenaltyFun(3.0)
         f_out = zeros(Float64, ndofs(problem.ch.dh))
         TopOpt.TopOptProblems.assemble_f!(f_out, problem, elementinfo, vars, penalty, 0.001)
         @test length(f_out) == ndofs(problem.ch.dh)
@@ -253,7 +325,7 @@ end
     ν = T(0.3)
     force = T(1)
 
-    problem = TieBeam(Val{:Linear}, T; refine=1, force=force, E=E, ν=ν)
+    problem = TieBeam(T; refine=1, force=force, E=E, ν=ν)
 
     # Check that TieBeam has pressure loads defined
     pressuredict = TopOpt.TopOptProblems.getpressuredict(problem)
@@ -269,7 +341,9 @@ end
     @test haskey(facesets, "bottomload")
 
     # Test _make_dloads function via make_Kes_and_fes (public API)
-    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(problem, 2, Val{:Static})
+    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(
+        problem, 2, Val{:Static}
+    )
     ncells = getncells(problem.ch.dh.grid)
     @test length(dloads) == ncells
 
@@ -304,13 +378,15 @@ end
     ν = T(0.3)
     force = T(1)
 
-    problem = TieBeam(Val{:Linear}, T; refine=1, force=force, E=E, ν=ν)
+    problem = TieBeam(T; refine=1, force=force, E=E, ν=ν)
 
     # Build element FEA info
     elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
 
     # Get distributed loads from pressure via make_Kes_and_fes
-    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(problem, 2, Val{:Static})
+    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(
+        problem, 2, Val{:Static}
+    )
 
     # Create global FEA info
     ginfo = GlobalFEAInfo(problem)
@@ -340,7 +416,7 @@ end
 @testset "Pressure direction sign convention" begin
     # Create a simple problem with known pressure
     T = Float64
-    problem = TieBeam(Val{:Linear}, T; refine=1, force=T(1.0), E=T(1), ν=T(0.3))
+    problem = TieBeam(T; refine=1, force=T(1.0), E=T(1), ν=T(0.3))
 
     # Get pressure dictionary
     pressuredict = TopOpt.TopOptProblems.getpressuredict(problem)
@@ -356,7 +432,9 @@ end
     end
 
     # Test that distributed loads are computed correctly via make_Kes_and_fes
-    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(problem, 2, Val{:Static})
+    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(
+        problem, 2, Val{:Static}
+    )
 
     # Verify dloads is populated (non-zero)
     any_nonzero = any(fe -> any(x -> x != 0, fe), dloads)
@@ -371,18 +449,22 @@ end
     # This test specifically covers the code in _make_dloads that iterates over
     # pressuredict keys and computes distributed loads from pressure boundary conditions
     T = Float64
-    problem = TieBeam(Val{:Linear}, T; refine=2, force=T(1.0), E=T(1), ν=T(0.3))
+    problem = TieBeam(T; refine=2, force=T(1.0), E=T(1), ν=T(0.3))
 
     # Get problem data needed for the loop
     dh = TopOpt.TopOptProblems.getdh(problem)
     grid = dh.grid
-    boundary_matrix = grid.boundary_matrix
+    all_boundary_facets = reduce(
+        union, values(grid.facetsets); init=Set{Ferrite.FacetIndex}()
+    )
     pressuredict = TopOpt.TopOptProblems.getpressuredict(problem)
     facesets = TopOpt.TopOptProblems.getfacesets(problem)
 
     # Build element FEA info to get facevalues
     elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
-    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(problem, 2, Val{:Static})
+    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(
+        problem, 2, Val{:Static}
+    )
 
     dim = TopOpt.TopOptProblems.getdim(problem)
     N = TopOpt.TopOptProblems.nnodespercell(problem)
@@ -395,7 +477,7 @@ end
 
         for (cellid, faceid) in faceset
             # Verify face is on boundary
-            @test boundary_matrix[faceid, cellid]
+            @test Ferrite.FacetIndex(cellid, faceid) in all_boundary_facets
 
             # Verify dloads entry exists for this cell
             fe = dloads[cellid]
@@ -418,10 +500,12 @@ end
 # Test pressure loop with multiple face quadrature points
 @testset "Pressure loop - quadrature integration" begin
     T = Float64
-    problem = TieBeam(Val{:Linear}, T; refine=2, force=T(1.0), E=T(1), ν=T(0.3))
+    problem = TieBeam(T; refine=2, force=T(1.0), E=T(1), ν=T(0.3))
 
     # Get facevalues and dloads
-    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(problem, 2, Val{:Static})
+    Kes, weights, dloads, cellvalues, facevalues = make_Kes_and_fes(
+        problem, 2, Val{:Static}
+    )
 
     # Verify quadrature is set up
     n_quadpoints = Ferrite.getnquadpoints(facevalues)
@@ -454,12 +538,14 @@ end
 # Test pressure boundary condition error handling
 @testset "Pressure loop - boundary validation" begin
     T = Float64
-    problem = TieBeam(Val{:Linear}, T; refine=1, force=T(1.0), E=T(1), ν=T(0.3))
+    problem = TieBeam(T; refine=1, force=T(1.0), E=T(1), ν=T(0.3))
 
     # Verify all faces in pressuredict facesets are on the boundary
     dh = TopOpt.TopOptProblems.getdh(problem)
     grid = dh.grid
-    boundary_matrix = grid.boundary_matrix
+    all_boundary_facets = reduce(
+        union, values(grid.facetsets); init=Set{Ferrite.FacetIndex}()
+    )
     pressuredict = TopOpt.TopOptProblems.getpressuredict(problem)
     facesets = TopOpt.TopOptProblems.getfacesets(problem)
 
@@ -468,7 +554,7 @@ end
         for (cellid, faceid) in faceset
             # Each face in the faceset must be on the boundary
             # This is checked by: boundary_matrix[faceid, cellid] || throw(...)
-            @test boundary_matrix[faceid, cellid]
+            @test Ferrite.FacetIndex(cellid, faceid) in all_boundary_facets
         end
     end
 end

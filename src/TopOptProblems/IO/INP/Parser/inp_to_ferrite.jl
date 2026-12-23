@@ -9,11 +9,11 @@ function inpcelltype(::Type{CT}) where {CT}
         return "C3D10"
     elseif CT === Quadrilateral
         return "CPS4"
-    elseif CT === QuadraticQuadrilateral
+    elseif CT === SerendipityQuadraticQuadrilateral
         return "CPS8"
     elseif CT === Hexahedron
         return "C3D8"
-    elseif CT === Ferrite.QuadraticHexahedron
+    elseif CT === SerendipityQuadraticHexahedron
         return "C3D20"
     else
         return ""
@@ -30,57 +30,41 @@ function inp_to_ferrite(problem::InpContent)
     if _celltype == "CPS3"
         # Linear triangle
         celltype = Triangle
-        geom_order = 1
-        refshape = RefTetrahedron
         dim = 2
     elseif _celltype == "CPS6"
         # Quadratic triangle
         celltype = QuadraticTriangle
-        geom_order = 2
-        refshape = RefTetrahedron
         dim = 2
     elseif _celltype == "C3D4"
         # Linear tetrahedron
         celltype = Tetrahedron
-        geom_order = 1
-        refshape = RefTetrahedron
         dim = 3
     elseif _celltype == "C3D10"
         # Quadratic tetrahedron
         celltype = QuadraticTetrahedron
-        geom_order = 2
-        refshape = RefTetrahedron
         dim = 3
     elseif _celltype == "CPS4"
         # Linear quadrilateral
         celltype = Quadrilateral
-        geom_order = 1
-        refshape = RefCube
         dim = 2
     elseif _celltype == "CPS8" || _celltype == "CPS8R"
-        # Quadratic quadrilateral
-        celltype = QuadraticQuadrilateral
-        geom_order = 2
-        refshape = RefCube
+        # Quadratic quadrilateral (8-node serendipity)
+        celltype = SerendipityQuadraticQuadrilateral
         dim = 2
     elseif _celltype == "C3D8" || _celltype == "C3D8R"
         # Linear hexahedron
         celltype = Hexahedron
-        geom_order = 1
-        refshape = RefCube
         dim = 3
     elseif _celltype == "C3D20" || _celltype == "C3D20R"
-        # Quadratic hexahedron
-        celltype = QuadraticHexahedron
-        geom_order = 2
-        refshape = RefCube
+        # Quadratic hexahedron (20-node serendipity)
+        celltype = SerendipityQuadraticHexahedron
         dim = 3
         #elseif _celltype == "C3D6"
         # Linear wedge
         #elseif _celltype == "C3D15"
         # Quadratic wedge
     else
-        throw("Unsupported cell type $_celltype.")
+        throw(ArgumentError("Unsupported cell type $_celltype."))
     end
     cells = celltype.(problem.cells)
     nodes = Node.(problem.node_coords)
@@ -93,46 +77,26 @@ function inp_to_ferrite(problem::InpContent)
         grid.nodesets[k] = Set(problem.nodesets[k])
     end
     for k in keys(problem.facesets)
-        grid.facesets[k] = Set(problem.facesets[k])
+        grid.facetsets[k] = Set(FacetIndex.(problem.facesets[k]))
     end
-    # Define boundary faces
-    grid.boundary_matrix = extract_boundary_matrix(grid)
 
     dh = DofHandler(grid)
     # Isoparametric
-    field_interpolation = Lagrange{dim,refshape,geom_order}()
-    push!(dh, :u, dim, field_interpolation)
+    field_interpolation = Ferrite.geometric_interpolation(celltype)
+    add!(dh, :u, field_interpolation^dim)
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    T = eltype(first(problem.node_coords))
+    ch = ConstraintHandler(T, dh)
     for k in keys(problem.nodedbcs)
         vec = problem.nodedbcs[k]
-        f(x, t) = [vec[i][2] for i in 1:length(vec)]
-        components = [vec[i][1] for i in 1:length(vec)]
+        f(x, t) = [vec[i][2] for i in eachindex(vec)]
+        components = [vec[i][1] for i in eachindex(vec)]
         dbc = Dirichlet(:u, getnodeset(grid, k), f, components)
         add!(ch, dbc)
-        close!(ch)
-        update!(ch, 0.0)
     end
+    close!(ch)
+    update!(ch, zero(T))
 
     return ch
-end
-
-function extract_boundary_matrix(grid::Grid{dim}) where {dim}
-    nfaces = length(Ferrite.faces(grid.cells[1]))
-    ncells = length(grid.cells)
-    countedbefore = Dict{NTuple{dim,Int},Bool}()
-    boundary_matrix = ones(Bool, nfaces, ncells) # Assume all are boundary faces
-    for (ci, cell) in enumerate(getcells(grid))
-        for (fi, face) in enumerate(Ferrite.faces(cell))
-            sface = Ferrite.sortface(face) # TODO: faces(cell) may as well just return the sorted list
-            token = Base.ht_keyindex2!(countedbefore, sface)
-            if token > 0 # haskey(countedbefore, sface)
-                boundary_matrix[fi, ci] = 0
-            else # distribute new dofs
-                Base._setindex!(countedbefore, true, sface, -token)# countedbefore[sface] = true,  mark the face as counted
-            end
-        end
-    end
-    return sparse(boundary_matrix)
 end

@@ -6,22 +6,26 @@ using Ferrite
 using TopOpt
 using TopOpt.TopOptProblems: RectilinearGrid, Metadata
 using TopOpt.TopOptProblems:
-    left,
-    right,
-    bottom,
-    middley,
-    middlez,
-    nnodespercell,
-    nfacespercell
-using TopOpt.Utilities: @params
+    left, right, bottom, middley, middlez, nnodespercell, nfacespercell
 
-@params struct NewPointLoadCantilever{dim,T,N,M} <: StiffnessTopOptProblem{dim,T}
-    rect_grid::RectilinearGrid{dim,T,N,M}
-    E::T
-    ν::T
-    ch::ConstraintHandler{<:DofHandler{dim,<:Cell{dim,N,M},T},T}
-    load_dict::Dict{Int,Vector{T}}
-    metadata::Metadata
+struct NewPointLoadCantilever{
+    dim,
+    T,
+    N,
+    M,
+    T1<:RectilinearGrid{dim,T,N,M},
+    T2<:T,
+    T3<:T,
+    T4<:ConstraintHandler{<:DofHandler{dim,<:Cell{dim,N,M},T},T},
+    T5<:Dict{Int,Vector{T}},
+    T6<:Metadata,
+} <: StiffnessTopOptProblem{dim,T}
+    rect_grid::T1
+    E::T2
+    ν::T3
+    ch::T4
+    load_dict::T5
+    metadata::T6
 end
 # force::T
 # force_dof::Integer
@@ -39,13 +43,13 @@ function NewPointLoadCantilever(
 
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
     if CellType === :Linear || dim === 3
-        rect_grid = RectilinearGrid(Val{:Linear}, nels, T.(sizes))
+        rect_grid = RectilinearGrid(nels, T.(sizes))
     else
-        rect_grid = RectilinearGrid(Val{:Quadratic}, nels, T.(sizes))
+        rect_grid = RectilinearGrid(nels, T.(sizes); celltype=:Quadratic)
     end
 
-    if haskey(rect_grid.grid.facesets, "fixed_all")
-        pop!(rect_grid.grid.facesets, "fixed_all")
+    if haskey(rect_grid.grid.facetsets, "fixed_all")
+        pop!(rect_grid.grid.facetsets, "fixed_all")
     end
     #addfaceset!(rect_grid.grid, "fixed_all", x -> left(rect_grid, x));
     addnodeset!(rect_grid.grid, "fixed_all", x -> left(rect_grid, x))
@@ -78,7 +82,7 @@ function NewPointLoadCantilever(
 
     ch = ConstraintHandler(dh)
 
-    #dbc = Dirichlet(:u, getfaceset(rect_grid.grid, "fixed_all"), (x,t) -> zeros(T, dim), collect(1:dim))
+    #dbc = Dirichlet(:u, getfacetset(rect_grid.grid, "fixed_all"), (x,t) -> zeros(T, dim), collect(1:dim))
     dbc = Dirichlet(
         :u, getnodeset(rect_grid.grid, "fixed_all"), (x, t) -> zeros(T, dim), collect(1:dim)
     )
@@ -96,17 +100,15 @@ function NewPointLoadCantilever(
     N = nnodespercell(rect_grid)
     M = nfacespercell(rect_grid)
 
-    return NewPointLoadCantilever(
-        rect_grid, E, ν, ch, load_dict, metadata
-    )
+    return NewPointLoadCantilever(rect_grid, E, ν, ch, load_dict, metadata)
 end
 
 # used in FEA to determine default quad order
 # we don't assume the problem struct has `rect_grid` to define its grid
-TopOptProblems.nnodespercell(p::NewPointLoadCantilever) = nnodespercell(p.rect_grid)
+TopOpt.TopOptProblems.nnodespercell(p::NewPointLoadCantilever) = nnodespercell(p.rect_grid)
 
 # ! important, used for specification!
-function TopOptProblems.getcloaddict(p::NewPointLoadCantilever{dim,T}) where {dim,T}
+function TopOpt.TopOptProblems.getcloaddict(p::NewPointLoadCantilever{dim,T}) where {dim,T}
     # f = T[0, -p.force, 0]
     # fnode = Tuple(getnodeset(p.rect_grid.grid, "down_force"))[1]
     # return Dict{Int, Vector{T}}(fnode => f)

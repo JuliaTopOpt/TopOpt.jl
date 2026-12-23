@@ -1,8 +1,23 @@
 using ..TopOpt.TopOptProblems:
-    StiffnessTopOptProblem, Metadata, RectilinearGrid, left, right, middley, middlez
+    StiffnessTopOptProblem,
+    Metadata,
+    RectilinearGrid,
+    left,
+    right,
+    middley,
+    middlez,
+    _celltype_tag
 
 get_fixities_node_set_name(i) = "fixed_u$(i)"
 
+"""
+    TrussProblem(node_points, elements, loads, fixities, mats, crosssecs; celltype=:Linear)
+
+Truss topology optimization problem. Construct from node coordinates,
+element connectivity, loads, fixities, material and cross-section data.
+Use `load_truss_json` to load these from a JSON file. `celltype` selects the
+element order; only `:Linear` (axial bar elements) is currently supported.
+"""
 struct TrussProblem{
     xdim,
     T,
@@ -10,7 +25,7 @@ struct TrussProblem{
     M,
     Tt<:TrussGrid{xdim,T,N,M},
     Tm1<:Vector{<:TrussFEAMaterial{T}},
-    Tc<:ConstraintHandler{<:DofHandler{xdim,<:Ferrite.Cell{xdim,N,M},T},T},
+    Tc<:ConstraintHandler{<:DofHandler,T},
     Tm2<:Metadata,
 } <: StiffnessTopOptProblem{xdim,T}
     truss_grid::Tt # ground truss mesh
@@ -24,13 +39,40 @@ end
 gettrussgrid(sp::TrussProblem) = sp.truss_grid
 getFerritegrid(sp::TrussProblem) = sp.truss_grid.grid
 
-TopOpt.TopOptProblems.getE(sp::TrussProblem) = [m.E for m in sp.materials]
-TopOpt.TopOptProblems.getν(sp::TrussProblem) = [m.ν for m in sp.materials]
-getA(sp::TrussProblem) = [cs.A for cs in sp.truss_grid.crosssecs]
-Ferrite.getnnodes(problem::StiffnessTopOptProblem) = Ferrite.getnnodes(getdh(problem).grid)
+struct _TrussFieldVector{T,V<:AbstractVector,F} <: AbstractVector{T}
+    source::V
+end
+Base.IndexStyle(::Type{<:_TrussFieldVector}) = IndexLinear()
+Base.size(v::_TrussFieldVector) = size(v.source)
+function Base.getindex(v::_TrussFieldVector{T,V,F}, i::Integer) where {T,V,F}
+    return getfield(v.source[i], F)
+end
 
+function TopOpt.TopOptProblems.getE(sp::TrussProblem{<:Any,T}) where {T}
+    return _TrussFieldVector{T,typeof(sp.materials),:E}(sp.materials)
+end
+function TopOpt.TopOptProblems.getν(sp::TrussProblem{<:Any,T}) where {T}
+    return _TrussFieldVector{T,typeof(sp.materials),:ν}(sp.materials)
+end
+function getA(sp::TrussProblem{<:Any,T}) where {T}
+    crosssecs = sp.truss_grid.crosssecs
+    return _TrussFieldVector{T,typeof(crosssecs),:A}(crosssecs)
+end
 function TrussProblem(
-    ::Type{Val{CellType}},
+    node_points::Dict{iT,SVector{xdim,T}},
+    elements::Dict{iT,Tuple{iT,iT}},
+    loads::Dict{iT,SVector{xdim,T}},
+    supports::Dict{iT,SVector{xdim,fT}},
+    mats=TrussFEAMaterial{T}(1.0, 0.3),
+    crosssecs=TrussFEACrossSec{T}(1.0);
+    celltype::Symbol=:Linear,
+) where {xdim,T,iT,fT}
+    return _TrussProblem(
+        _celltype_tag(celltype), node_points, elements, loads, supports, mats, crosssecs
+    )
+end
+function _TrussProblem(
+    ::Val{CellType},
     node_points::Dict{iT,SVector{xdim,T}},
     elements::Dict{iT,Tuple{iT,iT}},
     loads::Dict{iT,SVector{xdim,T}},
@@ -38,23 +80,52 @@ function TrussProblem(
     mats=TrussFEAMaterial{T}(1.0, 0.3),
     crosssecs=TrussFEACrossSec{T}(1.0),
 ) where {xdim,T,iT,fT,CellType}
-    if CellType === :Linear
-        truss_grid = TrussGrid(node_points, elements; crosssecs)
-        geom_order = 1
-    else
-        @assert false "Other cell type not implemented"
+    if CellType !== :Linear
+        throw(
+            ArgumentError(
+                "TrussProblem: cell type :$CellType not implemented (only :Linear supported)",
+            ),
+        )
     end
-    # reference domain dimension for a line element
-    ξdim = 1
+    truss_grid = TrussGrid(node_points, elements; crosssecs)
     ncells = getncells(truss_grid)
 
     if mats isa Vector
-        @assert length(mats) == ncells
+        length(mats) == ncells || throw(
+            DimensionMismatch(
+                "TrussProblem: expected $(ncells) materials, got $(length(mats))"
+            ),
+        )
         mats = convert(Vector{TrussFEAMaterial{T}}, mats)
     elseif mats isa TrussFEAMaterial
         mats = [convert(TrussFEAMaterial{T}, mats) for i in 1:ncells]
     else
-        error("Invalid mats: $(mats)")
+        throw(
+            ArgumentError(
+                "TrussProblem: mats must be a TrussFEAMaterial or a Vector of TrussFEAMaterial, got $(typeof(mats)).",
+            ),
+        )
+    end
+
+    n_nodes = getnnodes(truss_grid.grid)
+    for (nodeidx, load) in loads
+        1 <= nodeidx <= n_nodes || throw(
+            ArgumentError(
+                "TrussProblem: load node index $nodeidx is outside the grid node range 1:$n_nodes.",
+            ),
+        )
+        all(isfinite, load) || throw(
+            ArgumentError(
+                "TrussProblem: load at node $nodeidx contains a non-finite component: $load.",
+            ),
+        )
+    end
+    for (nodeidx, condition) in supports
+        1 <= nodeidx <= n_nodes || throw(
+            ArgumentError(
+                "TrussProblem: support node index $nodeidx is outside the grid node range 1:$n_nodes.",
+            ),
+        )
     end
 
     # * load nodeset
@@ -84,20 +155,11 @@ function TrussProblem(
 
     # Create displacement field u
     dh = DofHandler(truss_grid.grid)
-    if CellType === :Linear
-        # truss linear
-        # interpolation_space
-        ip = Lagrange{ξdim,RefCube,geom_order}()
-        push!(dh, :u, xdim, ip)
-    else
-        # TODO truss 2-order
-        @assert false "not implemented"
-        # ip = Lagrange{2, RefCube, 2}()
-        # push!(dh, :u, xdim, ip)
-    end
+    ip = Lagrange{RefLine,1}()
+    add!(dh, :u, ip^xdim)
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     for i in 1:xdim
         dbc = Dirichlet(
             :u,
@@ -114,10 +176,6 @@ function TrussProblem(
     update!(ch, t)
 
     metadata = Metadata(dh)
-
-    # fnode = Tuple(getnodeset(truss_grid.grid, "load"))[1]
-    # node_dofs = metadata.node_dofs
-    # force_dof = node_dofs[2, fnode]
 
     return TrussProblem(truss_grid, mats, ch, loads, metadata)
 end
@@ -143,10 +201,6 @@ function TopOpt.TopOptProblems.getcloaddict(p::TrussProblem{xdim,T}) where {xdim
     return p.force
 end
 
-function default_quad_order(::TrussProblem)
-    return 1
-end
-
 #########################################
 
 """
@@ -159,7 +213,7 @@ end
 - `E`: Young's modulus
 - `ν`: Poisson's ration
 - `force`: force at the center right of the cantilever beam (positive is downward)
-- `k_connect`: k-ring of a node to connect to form the ground mesh. Defaults to 1. For example, for a 2D domain, a node will be connected to `8` neighboring nodes if `k_connect=1`, and `8+16=24` neighboring nodes if `k_connect=2`.
+- `k_connect`: k-ring of a node to connect to form the ground mesh. Defaults to 1. In `dim` dimensions a node is connected to at most `(2k_connect + 1)^dim - 1` neighboring nodes (within the domain boundary).
 
 # Returns
 - `TrussProblem`
@@ -171,35 +225,65 @@ sizes = (1.0,1.0);
 E = 1.0;
 ν = 0.3;
 force = 1.0;
-problem = PointLoadCantileverTruss(nels, sizes, E, ν, force, k_connect=2)
+problem = PointLoadCantileverTruss(nels, sizes, E, ν, force; k_connect=2)
 ```
 """
 function PointLoadCantileverTruss(
     nels::NTuple{dim,Int}, sizes::NTuple{dim}, E=1.0, ν=0.3, force=1.0; k_connect=1
 ) where {dim}
-    iseven(nels[2]) && (length(nels) < 3 || iseven(nels[3])) ||
-        throw("Grid does not have an even number of elements along the y and/or z axes.")
+    (dim == 2 || dim == 3) || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: only 2D and 3D ground meshes are supported; got $dim dimensions.",
+        ),
+    )
+    k_connect isa Integer && k_connect >= 1 || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: k_connect must be a positive integer; got $k_connect.",
+        ),
+    )
+    iseven(nels[2]) && (length(nels) < 3 || iseven(nels[3])) || throw(
+        ArgumentError(
+            "Grid does not have an even number of elements along the y and/or z axes."
+        ),
+    )
     T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
     # only for the convience of getting all the node points
-    rect_grid = RectilinearGrid(Val{:Linear}, nels, T.(sizes))
-    node_mat = hcat(map(x -> Vector(x.x), rect_grid.grid.nodes)...)
-    kdtree = KDTree(node_mat)
-    if dim == 2
-        # 4+1*4 -> 4+3*4 -> 4+5*4
-        k_ = 4 * k_connect + 4 * sum(1:2:(2 * k_connect - 1))
-    else
-        k_ = 8 * k_connect + 6 * sum(1:9:(9 * k_connect - 1))
+    rect_grid = RectilinearGrid(nels, T.(sizes))
+    grid_nodes = rect_grid.grid.nodes
+    nnodes_grid = length(grid_nodes)
+    node_mat = Matrix{T}(undef, dim, nnodes_grid)
+    for (nodeidx, node) in enumerate(grid_nodes)
+        for d in 1:dim
+            node_mat[d, nodeidx] = node.x[d]
+        end
     end
+    neighbor_count = (2 * k_connect + 1)^dim - 1
+    neighbor_count + 1 <= nnodes_grid || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: k_connect=$k_connect requires $neighbor_count neighbors plus the node itself, but the mesh has only $nnodes_grid nodes.",
+        ),
+    )
+    kdtree = KDTree(node_mat)
+    k_ = neighbor_count
     idxs, _ = knn(kdtree, node_mat, k_ + 1, true)
-    connect_mat = zeros(Int, 2, k_ * length(idxs))
+    # The kNN neighborhood is symmetric, so (i, j) and (j, i) both appear in
+    # the raw result. Build the ground structure from *unordered* member pairs
+    # so each physical member gets exactly one element (previously every
+    # member was duplicated, doubling its stiffness/volume contribution).
+    pairs = Set{Tuple{Int,Int}}()
     for (i, v) in enumerate(idxs)
-        connect_mat[1, ((i - 1) * k_ + 1):(i * k_)] = ones(Int, k_) * i
-        connect_mat[2, ((i - 1) * k_ + 1):(i * k_)] = v[2:end] # skip the point itself
+        for j in v[2:end] # skip the point itself
+            push!(pairs, (min(i, j), max(i, j)))
+        end
+    end
+    pair_vec = sort!(collect(pairs))
+    connect_mat = Matrix{Int}(undef, 2, length(pair_vec))
+    for (k, (i, j)) in enumerate(pair_vec)
+        connect_mat[1, k] = i
+        connect_mat[2, k] = j
     end
     truss_grid = TrussGrid(node_mat, connect_mat)
 
-    # reference domain dimension for a line element
-    ξdim = 1
     ncells = getncells(truss_grid)
     mats = [TrussFEAMaterial{T}(E, ν) for i in 1:ncells]
 
@@ -222,13 +306,12 @@ function PointLoadCantileverTruss(
     end
 
     # * Create displacement field u
-    geom_order = 1
     dh = DofHandler(truss_grid.grid)
-    ip = Lagrange{ξdim,RefCube,geom_order}()
-    push!(dh, :u, dim, ip)
+    ip = Lagrange{RefLine,1}()
+    add!(dh, :u, ip^dim)
     close!(dh)
 
-    ch = ConstraintHandler(dh)
+    ch = ConstraintHandler(T, dh)
     for i in 1:dim
         dbc = Dirichlet(
             :u,
@@ -246,9 +329,18 @@ function PointLoadCantileverTruss(
     metadata = Metadata(dh)
 
     loadset = getnodeset(truss_grid.grid, "force")
+    length(loadset) == 1 || throw(
+        ArgumentError(
+            "PointLoadCantileverTruss: expected exactly one midpoint load node, found $(length(loadset)).",
+        ),
+    )
     ploads = Dict{Int,SVector{dim,T}}()
     for node_id in loadset
-        ploads[node_id] = SVector{dim,T}(dim == 2 ? [0.0, force] : [0.0, 0.0, force])
+        # Positive `force` points downward along -y, matching the docstring
+        # and the continuum `PointLoadCantilever` convention.
+        f = zeros(T, dim)
+        f[2] = -T(force)
+        ploads[node_id] = SVector{dim,T}(f)
     end
 
     return TrussProblem(truss_grid, mats, ch, ploads, metadata)

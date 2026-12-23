@@ -1,62 +1,71 @@
 module Functions
 
-using ..TopOpt: dim, TopOpt, PENALTY_BEFORE_INTERPOLATION, PseudoDensities
+using ..TopOpt: TopOpt, PENALTY_BEFORE_INTERPOLATION, PseudoDensities
 using ..TopOptProblems, ..TrussTopOptProblems
 using ..TopOptProblems: initialize_K, getdh
 using ..FEA, ..CheqFilters
-using ..Utilities, ForwardDiff, LinearAlgebra
+using ..Utilities, LinearAlgebra
+using ..Utilities: get_ρ, get_ρ_dρ
 using ..TrussTopOptProblems: getA, compute_local_axes
+using IterativeSolvers: cg!
+using Preconditioners: UpdatePreconditioner!
 
 using Parameters: @unpack
-using TimerOutputs, Ferrite, StaticArrays, StatsFuns
-using SparseArrays, Statistics, ChainRulesCore, Zygote
+using Ferrite, StaticArrays, SparseArrays, Statistics, ChainRulesCore
 using Nonconvex: Nonconvex
-using Flux
-using AbstractDifferentiation: AbstractDifferentiation
-const AD = AbstractDifferentiation
 
-export Volume,
-    Compliance,
-    Displacement,
-    MeanCompliance,
-    BlockCompliance,
+export VolumeFun,
+    ComplianceFun,
+    DisplacementFun,
+    MeanComplianceFun,
+    BlockComplianceFun,
     AbstractFunction,
-    getfevals,
-    getmaxfevals,
-    maxedfevals,
     von_mises_stress_function,
-    project,
+    StressPNormFun,
     generate_scenarios,
     hutch_rand!,
     hadamard!,
-    TrussStress,
-    AssembleK,
-    TrussElementKσ,
-    ElementK,
+    TrussStressFun,
+    AssembleKFun,
+    TrussElementKσFun,
+    ContinuumElementKσFun,
+    ElementKFun,
     apply_boundary_with_zerodiag!,
     apply_boundary_with_meandiag!,
-    NeuralNetwork,
-    TrainFunction,
-    PredictFunction,
+    NeuralNetworkFun,
+    TrainFunctionFun,
+    PredictFunctionFun,
     NNParams,
     Coordinates,
-    StressTensor,
-    ElementStressTensor,
-    MaterialInterpolation,
-    MultiMaterialVariables,
+    AbstractMLModel,
+    getcentroids,
+    StressTensorFun,
+    ElementStressTensorFun,
+    epsilon_relaxed,
+    MaterialInterpolationFun,
+    MultiMaterialVariablesFun,
     element_densities,
     tounit,
-    ThermalCompliance,
-    FixedElementProjector,
+    ThermalComplianceFun,
+    TemperatureFun,
+    cell_temperature,
+    FixedElementProjectorFun,
     get_fixed_element_projector,
     get_free_variables,
-    get_free_variable_count
+    get_free_variable_count,
+    AbstractDesignRepresentation,
+    DensityRepresentation,
+    design_dimension
 
-const to = TimerOutput()
+"""
+    AbstractFunction{T}
 
+Abstract supertype for all differentiable objective/constraint functions in
+`TopOpt` (e.g. [`ComplianceFun`](@ref), [`VolumeFun`](@ref)). The parameter `T`
+is the number type of the function's inputs and outputs.
+"""
 abstract type AbstractFunction{T} <: Nonconvex.NonconvexCore.AbstractFunction end
 
-include("function_utils.jl")
 include("compliance.jl")
 include("displacement.jl")
 include("volume.jl")
@@ -66,6 +75,10 @@ include("block_compliance.jl")
 
 # stress
 include("stress_tensor.jl")
+include("stress_pnorm.jl")
+
+# ε-relaxation of stress constraints
+include("stress_relaxation.jl")
 
 # buckling
 include("apply_boundary.jl")
@@ -73,20 +86,25 @@ include("assemble_K.jl")
 include("element_ksigma.jl")
 include("element_k.jl")
 
-# TODO no rrules yet
 include("truss_stress.jl")
 
 include("neural.jl")
 
 include("interpolation.jl")
 
-# Shared element energy kernel (used by Compliance and ThermalCompliance)
+# Shared element energy kernel (used by ComplianceFun and ThermalComplianceFun)
 include("compute_element_energy.jl")
 
 # Thermal compliance for heat transfer problems
 include("thermal_compliance.jl")
 
+# Nodal temperature function for heat transfer problems
+include("temperature.jl")
+
 # Fixed element projection for black/white handling
 include("fixed_element.jl")
+
+# Design-variable -> element-density representations
+include("design_representation.jl")
 
 end

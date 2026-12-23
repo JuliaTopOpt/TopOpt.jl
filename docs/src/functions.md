@@ -2,119 +2,280 @@
 
 All the following functions are defined in a differentiable way and you can use them in the objectives or constraints in topology optimization formulation. In `TopOpt.jl`, you can build arbitrarily complex objective and constraint functions using the following building blocks as lego pieces chaining them in any arbitrary way. The gradient and jacobian of the aggregate Julia function defined is then obtained using [automatic differentiation](https://www.youtube.com/watch?v=UqymrMG-Qi4). Beside the following specific functions, arbitrary differentiable Julia functions such as `LinearAlgebra.norm` and `StatsFuns.logsumexp` are also supported which can for example be used in aggregating constraints.
 
+## Naming convention
+
+Every differentiable callable struct type uses a `Fun` suffix in its name (e.g. `VolumeFun`, `ComplianceFun`, `DensityFilterFun`, `PowerPenaltyFun`). This distinguishes them from plotting types in Makie.jl (such as `Makie.Volume`) and avoids name collisions when both `TopOpt` and a Makie backend are loaded in the same session.
+
+## Design variable inputs
+
+Unless noted otherwise, functions that depend on the design take a
+`PseudoDensities` wrapper around the design vector, e.g.
+`PseudoDensities(x)`. `PseudoDensities` tracks whether the design has been
+interpolated, penalized, and filtered through its type parameters, and filters
+and penalties compose with it. For example, when the analysis uses a density
+filter, call the objective as `comp(filter(PseudoDensities(x)))`.
+
+## Design representations
+
+A design representation maps an optimizer's design variables to a full
+`PseudoDensities` element-density field, so the same objectives, constraints,
+and optimizer machinery work for element-density and level-set formulations:
+
+- `DensityRepresentation(problem)` — element densities are the design
+  variables; excluded cells from `getdomainmask(problem)` are held at zero
+  density with zero gradient.
+- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth)` — nodal
+  signed-distance values are the design variables and map differentiably to
+  element area fractions, with the same domain-mask behavior.
+
+`design_dimension(rep)` returns the number of design variables. Compose a
+representation with any `AbstractFunction` by calling it on a design vector:
+`obj = x -> comp(rep(x))`, `constr = x -> vol(rep(x)) - V_max`.
+`DensityRepresentation(rep)` converts any representation to an equivalent
+element-density representation preserving its problem and domain mask; a
+`DensityRepresentation` is returned unchanged.
+
 ## Density filter
-  - **Function name**: `DensityFilter`
-  - **Description**: Density chequerboard filter with a parameter `rmin`
-  - **Input(s)**: Unfiltered design `x::Vector{<:Real}`
-  - **Output**: Filtered design `y::Vector{<:Real}`
-  - **Constructor example**: `flt = DensityFilter(solver, rmin = 3.0)`
-  - **Usage example**: `y = flt(x)`
+  - **Function name**: `DensityFilterFun`
+  - **Description**: Density checkerboard filter with radius `rmin`. Each element's filtered density is a weighted average of neighboring element densities using the BESO weights `max(rmin - dist, 0)`. Implemented as a differentiable sparse linear operator.
+  - **Input(s)**: Unfiltered design wrapped as `x::PseudoDensities`
+  - **Output**: Filtered design wrapped as `PseudoDensities{I,P,true}`; the filtered vector is `y.x`
+  - **Constructor example**: `flt = DensityFilterFun(solver; rmin = 3.0)`
+  - **Usage example**: `y = flt(PseudoDensities(x))`
 
 ## Sensitivity filter
-  - **Function name**: `SensFilter`
-  - **Description**: Sensitivity chequerboard filter with a parameter `rmin`
-  - **Input(s)**: Unfiltered design `x::Vector{<:Real}`
-  - **Output**: Filtered design `y::Vector{<:Real}`
-  - **Constructor example**: `flt = SensFilter(solver, rmin = 3.0)`
-  - **Usage example**: `y = flt(x)`
+  - **Function name**: `SensFilterFun`
+  - **Description**: Sensitivity checkerboard filter with radius `rmin`. The forward call returns the design unchanged; the filter is applied in the reverse-mode AD pullback, so it smooths the gradient with respect to the design without changing function values.
+  - **Input(s)**: Design wrapped as `x::PseudoDensities`
+  - **Output**: The same design values wrapped as `PseudoDensities` (gradient is filtered in the backward pass)
+  - **Constructor example**: `flt = SensFilterFun(solver; rmin = 3.0)`
+  - **Usage example**: `y = flt(PseudoDensities(x))`
 
 ## Heaviside projection
-  - **Function name**: `HeavisideProjection`
-  - **Description**: Heaviside projection function with a parameter `β` for producing near binary designs
-  - **Input(s)**: Filtered design `x::Vector{<:Real}`
-  - **Output**: Projected design `y::Vector{<:Real}`
-  - **Constructor example**: `proj = HeavisideProjection(5.0)`
+  - **Function name**: `HeavisideProjectionFun`
+  - **Description**: One-sided Heaviside projection with steepness `β`: `H_β(x) = 1 - exp(-β x) + x exp(-β)`. It fixes `H_β(0) = 0` and `H_β(1) = 1`; for large `β` it is asymmetric and maps most interior values toward 1. This is not the symmetric thresholded Heaviside projection. It works on plain arrays or `PseudoDensities`.
+  - **Input(s)**: Design `x` (array or `PseudoDensities`)
+  - **Output**: Projected design
+  - **Constructor example**: `proj = HeavisideProjectionFun(5.0)`
   - **Usage example**: `y = proj(x)`
 
-## Compliance
-  - **Function name**: `Compliance`
-  - **Description**: Compliance function which applies the penalty and interpolation, solves the finite element analysis and calculates the compliance
-  - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real}`
+## ComplianceFun
+  - **Function name**: `ComplianceFun`
+  - **Description**: Structural compliance function which applies the penalty and interpolation, solves the finite element analysis, and calculates the compliance `J = FᵀU`. Only valid for structural problems with homogeneous Dirichlet boundary conditions; the constructor throws an `ArgumentError` for inhomogeneous prescribed displacements.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Compliance value `comp::Real`
-  - **Constructor example**: `compf = Compliance(solver)`
-  - **Usage example**: `comp = compf(x)`
+  - **Constructor example**: `compf = ComplianceFun(solver)`
+  - **Usage example**: `comp = compf(PseudoDensities(x))`
 
-## Volume
-  - **Function name**: `Volume`
-  - **Description**: Volume or volume fraction function depending on the value of the parameter `fraction` (default is `true`)
-  - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real}`
-  - **Output**: Volume or volume fracton `vol::Real`
-  - **Constructor example**: `compf = Compliance(solver)`
-  - **Usage example**: `comp = compf(x)`
+## VolumeFun
+  - **Function name**: `VolumeFun`
+  - **Description**: Volume or volume fraction function depending on the value of the parameter `fraction` (default is `true`). When the problem has a domain mask (`getdomainmask(problem)`), excluded cells are omitted from the volume and the denominator, so volume fractions are relative to the active design domain.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Volume or volume fraction `vol::Real`
+  - **Constructor example**: `volf = VolumeFun(solver)`
+  - **Usage example**: `vol = volf(PseudoDensities(x))`
 
 ## Nodal displacements
-  - **Function name**: `Displacement`
-  - **Description**: Nodal displacements function which can be used to set a displacement constraint, minimize displacement or compute stresses and stress stiffness matrices
-  - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real}`
-  - **Output**: Displacements of all the nodes `u::Vector{<:Real}`
-  - **Constructor example**: `disp = Displacement(solver)`
-  - **Usage example**: `u = disp(x)`
+  - **Function name**: `DisplacementFun`
+  - **Description**: Differentiable nodal displacement function. Solves the FEA system and returns a `DisplacementResult` wrapping the nodal displacement vector. Can be used to set a displacement constraint, minimize displacement, or compute stresses and stress stiffness matrices. Supports homogeneous and inhomogeneous Dirichlet boundary conditions via an adjoint solve.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: `DisplacementResult` (array-like; access the underlying vector with `u.u`)
+  - **Constructor example**: `disp = DisplacementFun(solver)`
+  - **Usage example**: `u = disp(PseudoDensities(x))`
+
+## Nodal temperature
+  - **Function name**: `TemperatureFun`
+  - **Description**: Nodal temperature function for heat-conduction problems. Solves the thermal FEA system and returns the temperature at every node, analogous to `DisplacementFun` for linear elasticity. Works with homogeneous and inhomogeneous (prescribed) temperature boundary conditions.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Nodal temperature `T::TemperatureResult` (array-like; access the underlying vector with `T.data`)
+  - **Constructor example**: `tf = TemperatureFun(solver)`
+  - **Usage example**: `T = tf(PseudoDensities(x))`
+
+## Cell-averaged temperature
+  - **Function name**: `cell_temperature`
+  - **Description**: Averages a nodal temperature field over each cell's nodes to produce a per-cell temperature vector, suitable for coloring a heat-problem visualization with `visualize(problem; cell_colors=...)`.
+  - **Input(s)**: A `TemperatureResult` (or plain vector) and a `HeatTransferTopOptProblem`
+  - **Output**: Per-cell temperature `::Vector{<:Real}`
+  - **Usage example**: `cellT = cell_temperature(T, problem)`
 
 ## Element-wise microscopic stress tensor
-  - **Function name**: `StressTensor`
-  - **Description**: A function computing the element-wise microscopic stress tensor which is useful in stress-constrained optimization and machine learning for topology optimization. The microscopic stress tensor uses the base Young's modulus to compute the stiffness tensor and calculate the stress tensor from the strain tensor.
-  - **Input(s)**: Nodal displacements vector `u::Vector{<:Real}`. This could be computed by the `Displacement` function above.
-  - **Output**: Element-wise microscopic stress tensor `σ::Vector{<:Matrix{<:Real}}`. This is a vector of symmetric matrices, one matrix for each element.
-  - **Constructor example**: `σf = StressTensor(solver)`
-  - **Usage example**: `σ = σf(u)`
+  - **Function name**: `StressTensorFun`
+  - **Description**: A function computing the element-wise microscopic stress tensor which is useful in stress-constrained optimization and machine learning for topology optimization. The microscopic stress tensor uses the base Young's modulus to compute the stiffness tensor and calculate the stress tensor from the strain tensor. For 2D problems the constitutive law follows `getplanestress(problem)`: plane strain gives a 3×3 tensor with nonzero `σzz`, while plane stress sets `σzz = 0`.
+  - **Input(s)**: Nodal displacements as `u::DisplacementResult`, computed by `DisplacementFun`
+  - **Output**: Element-wise microscopic stress tensor `σ::Vector{<:Matrix{<:Real}}`. This is a vector of symmetric 3×3 matrices, one matrix for each element.
+  - **Constructor example**: `σf = StressTensorFun(solver)`
+  - **Usage example**: `σ = σf(disp(PseudoDensities(x)))`
 
 ## Element-wise microscopic von Mises stress
   - **Function name**: `von_mises_stress_function`
-  - **Description**: A function which applies the penalty and interpolation, solves the finite element analysis and computes the microscopic von Mises stress value for each element. The microscopic von Mises stress uses the base Young's modulus to compute the stiffness tensor and calculate the stress tensor from the strain tensor.
-  - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real`
+  - **Description**: A function which applies the penalty and interpolation, solves the finite element analysis, and computes the microscopic von Mises stress value for each element. The microscopic von Mises stress uses the base Young's modulus to compute the stiffness tensor and calculate the stress tensor from the strain tensor. With the keyword `stress_exponent = q > 0` (e.g. `q = 0.5`), the relaxed stress `σ̃_e = ρ_e^q σ_e` is returned instead, which vanishes at zero density and thereby removes the stress-singularity problem (Le et al., 2010; Bruggi, 2008).
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Element-wise von Mises stress values `σv::Vector{<:Real}`
-  - **Constructor example**: `σvf = von_mises_stress_function(solver)`
-  - **Usage example**: `σv = σvf(x)`
+  - **Constructor example**: `σvf = von_mises_stress_function(solver; stress_exponent=0.5)`
+  - **Usage example**: `σv = σvf(PseudoDensities(x))`
+
+## p-norm von Mises stress aggregation
+  - **Function name**: `StressPNormFun`
+  - **Description**: Differentiable p-norm aggregation of element von Mises stress, `J = (Σ_e (ρ_e^q σ_vm,e)^p)^(1/p)`, where `q = weight_exponent`. The design `ρ` enters as element weights, with `area_threshold` omitting elements with `ρ_e ≤ area_threshold`. Works for 2D and 3D stiffness problems. With `p = 6`, `weight_exponent = 1`, and `area_threshold = 0.1`, it reproduces OpenLSTO's p-norm stress objective on the same area fractions. It uses the adjoint of `DisplacementFun` and the element stress maps of `StressTensorFun`. Malformed parameters (`p ≤ 0`, negative `weight_exponent`, negative `area_threshold`) throw an `ArgumentError`.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Scalar p-norm stress `J::Real`
+  - **Constructor example**: `spf = StressPNormFun(solver; p=6.0, weight_exponent=1.0, area_threshold=0.1)`
+  - **Usage example**: `J = spf(PseudoDensities(x))`
+
+## ε-relaxed stress constraints
+  - **Function name**: `epsilon_relaxed`
+  - **Description**: Element-wise ε-relaxed stress constraint values `g_e = ρ_e (σ_e / σ_lim - 1) - ε` (each must be ≤ 0), the relaxation of Cheng & Guo (1997) and Duysinx & Bendsøe (1998) that makes singular optima reachable by gradient-based optimizers. Pass the raw (filtered) densities as `ρ`; the values are signed, so aggregate them with a signed-safe smooth maximum such as `logsumexp(γ .* g) / γ` (KS function), not a p-norm.
+  - **Input(s)**: element stresses `σv`, densities `ρ`, stress limit `σlim`, relaxation `ε`
+  - **Output**: Constraint values `g::Vector{<:Real}`, one per element
+  - **Usage example**: `g = epsilon_relaxed(σv, x̃, σlim, 0.1)`
+
+See [Stress Constraints](https://topopt.dev/stable/book/07-stress.html) in the theory book for a review
+of stress-constrained topology optimization (singularity, relaxation,
+aggregation) and how these functions fit into it.
+
+## Buckling-constrained optimization
+
+The following functions are building blocks for buckling-constrained topology
+optimization. The workflow is:
+
+1. Use `DisplacementFun` to solve for `u` (a `DisplacementResult`) under the current design.
+2. Use `ElementKFun` to compute per-element stiffness matrices `Kes` from the
+   design (`Kes = kesf(PseudoDensities(x))`), then `AssembleKFun` to assemble them into the global stiffness matrix
+   `K`. Apply Dirichlet BCs with `apply_boundary_with_meandiag!` (preserves
+   non-singularity).
+3. Use `TrussElementKσFun` (truss) or `ContinuumElementKσFun` (continuum) to compute per-element
+   geometric stiffness matrices `Kσs` from `u` and the design, then `AssembleKFun`
+   to assemble them into `Kσ`. Apply Dirichlet BCs with
+   `apply_boundary_with_zerodiag!`. The non-differentiable helpers `get_Kσs`
+   and `buckling` in `TopOptProblems` provide the same continuum computation
+   for analysis.
+4. Form the combined matrix `K + c·Kσ` and enforce it as a semidefinite
+   constraint (`K + c·Kσ ≽ 0`) via `Nonconvex.add_sd_constraint!` with
+   `SDPBarrierAlg`. `c` is the buckling load multiplier.
+
+See the buckling example for a complete
+end-to-end demonstration.
 
 ## Element stiffness matrices
-  - **Function name**: `ElementK`
+  - **Function name**: `ElementKFun`
   - **Description**: A function which computes the element stiffness matrices from the input design variables. The function applies the penalty and interpolation on inputs followed by computing the element stiffness matrices using a quadrature approximation of the discretized integral. This function is useful in buckling-constrained optimization.
-  - **Input(s)**: Filtered and optionally projected design `x::Vector{<:Real}`
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Element-wise stiffness matrices `Kes::Vector{<:Matrix{<:Real}}`. This is a vector of symmetric positive (semi-)definite matrices, one matrix for each element.
-  - **Constructor example**: `Kesf = ElementK(solver)`
-  - **Usage example**: `Kes = Kesf(x)`
+  - **Constructor example**: `Kesf = ElementKFun(solver)`
+  - **Usage example**: `Kes = Kesf(PseudoDensities(x))`
 
 ## Matrix assembly
-  - **Function name**: `AssembleK`
+  - **Function name**: `AssembleKFun`
   - **Description**: A function which assembles the element-wise matrices to a global sparse matrix. This function is useful in buckling-constrained optimization.
   - **Input(s)**: Element-wise matrices `Kes::Vector{<:Matrix{<:Real}}`. This is a vector of symmetric matrices, one matrix for each element.
   - **Output**: Global assembled sparse matrix `K::SparseMatrixCSC{<:Real}`.
-  - **Constructor example**: `assemble = AssembleK(problem)`
+  - **Constructor example**: `assemble = AssembleKFun(problem)`
   - **Usage example**: `K = assemble(Kes)`
 
 ## Applying Dirichlet boundary conditions with zeroing
   - **Function name**: `apply_boundary_with_zerodiag!`
-  - **Description**: A function which zeroes out the columns and rows corresponding to degrees of freedom constrained by a Dirichlet boundary condition. This function is useful in buckling-constrained optimization.
+  - **Description**: A function which zeroes out the columns and rows corresponding to degrees of freedom constrained by a Dirichlet boundary condition. This function is useful in buckling-constrained optimization. Mutates and returns the matrix.
   - **Input(s)**: Global assembled sparse matrix `Kin::SparseMatrixCSC{<:Real}` without boundary conditions applied.
-  - **Output**: Global assembled sparse matrix `Kout::SparseMatrixCSC{<:Real}` with the boundary conditions applied.
+  - **Output**: Global assembled sparse matrix with the boundary conditions applied (also mutates `Kin`).
   - **Constructor example**: NA
   - **Usage example**: `Kout = apply_boundary_with_zerodiag!(Kin, problem.ch)`
 
 ## Applying Dirichlet boundary conditions without causing singularity
   - **Function name**: `apply_boundary_with_meandiag!`
-  - **Description**: A function which zeroes out the columns and rows corresponding to degrees of freedom constrained by a Dirichlet boundary condition followed by calculating the mean diagonal and assigning it to the zeroed diagonal entries. This function applies the boundary conditions while maintaining the non-singularity of the output matrix.
+  - **Description**: A function which zeroes out the columns and rows corresponding to degrees of freedom constrained by a Dirichlet boundary condition followed by filling the zeroed diagonal entries with the mean diagonal. This function applies the boundary conditions while maintaining the non-singularity of the output matrix. Mutates and returns the matrix.
   - **Input(s)**: Global assembled sparse matrix `Kin::SparseMatrixCSC{<:Real}` without boundary conditions applied.
-  - **Output**: Global assembled sparse matrix `Kout::SparseMatrixCSC{<:Real}` with the boundary conditions applied.
+  - **Output**: Global assembled sparse matrix with the boundary conditions applied (also mutates `Kin`).
   - **Constructor example**: NA
   - **Usage example**: `Kout = apply_boundary_with_meandiag!(Kin, problem.ch)`
 
 ## Macroscopic truss element stress/geometric stiffness matrices
-  - **Function name**: `TrussElementKσ`
+  - **Function name**: `TrussElementKσFun`
   - **Description**: A function which computes the element-wise stress/geometric stiffness matrices for truss domains. This is useful in buckling-constrained truss optimization.
-  - **Input(s)**: (1) The nodal displacement vector `u::Vector{<:Real}` computed from the `Displacement` function, and (2) the filtered, penalized, optionally projected and interpolated design `ρ::Vector{<:Real}`.
+  - **Input(s)**: (1) `u::DisplacementResult` computed by `DisplacementFun`, and (2) the filtered and optionally projected design wrapped as `ρ::PseudoDensities`; penalty and interpolation are applied internally.
   - **Output**: The macroscopic element-wise stress/geometric stiffness matrices, `Kσs::Vector{<:Matrix{<:Real}}`. This is a vector of symmetric matrices, one matrix for each element.
-  - **Constructor example**: `Kσsf = TrussElementKσ(problem, solver)`
-  - **Usage example**: `Kσs = Kσsf(u, ρ)`
+  - **Constructor example**: `Kσsf = TrussElementKσFun(problem, solver)`
+  - **Usage example**: `u = disp(PseudoDensities(x)); Kσs = Kσsf(u, PseudoDensities(x))`
+
+## Continuum element stress/geometric stiffness matrices
+  - **Function name**: `ContinuumElementKσFun`
+  - **Description**: A function which computes the element-wise geometric stiffness matrices for continuous (2D/3D) domains from the nodal displacements. The constitutive law matches the stiffness assembly (3D isotropic, plane strain in 2D), and each element matrix is scaled by its penalized density. Useful in buckling-constrained continuum optimization.
+  - **Input(s)**: (1) `u::DisplacementResult` computed by `DisplacementFun`, and (2) the filtered and optionally projected design wrapped as `ρ::PseudoDensities`; penalty and interpolation are applied internally.
+  - **Output**: Element-wise geometric stiffness matrices `Kσs::Vector{<:Matrix{<:Real}}`, one symmetric matrix per element.
+  - **Constructor example**: `Kσsf = ContinuumElementKσFun(problem, solver)`
+  - **Usage example**: `u = disp(PseudoDensities(x)); Kσs = Kσsf(u, PseudoDensities(x))`
 
 ## Neural network re-parameterization
-  - **Function name**: `NeuralNetwork`
-  - **Description**: A function which re-parameterizes the design in terms of a neural network's weights and biases. The input to the neural network model is the coordinates of the centroid of an element. The output is the design variable associated with this element (from 0 to 1). The model is called once for each element in "prediction mode". When using the model in training however, the inputs to the training function will be the parameters of the model (to be optimized) and the elements' centroids' coordinates will be conditioned upon. The output of the training function will be the vector of element-wise design variables which can be passed on to any of the above functions, e.g. `Volume`, `DensityFilter`, etc. In the constructor example below, `nn` can be an almost arbitrary [`Flux.jl`](https://github.com/FluxML/Flux.jl) neural network model, `train_func` is what needs to be used to define the objective or constraints in the re-parameterized topology optimization formulation and `p0` is a vector of the neural network's initial weights and biases which can be used to initialize the optimization. The neural netowrk `nn` used must be one that can take 2 (or 3) input coordinates in the first layer for 2D (or 3D) problems and returns a scalar between 0 and 1 from the last layer. In prediction mode, this model will be called on each element using the centroid's coordinates as the input to neural network's first layer to compute the element's design variable. 
+  - **Function name**: `NeuralNetworkFun`
+  - **Description**: A function which re-parameterizes the design in terms of a neural network's weights and biases. This requires loading `Flux` so that the `TopOptFluxExt` extension is active. The input to the neural network model is the coordinates of the centroid of an element. The output is the design variable associated with this element (from 0 to 1). The model is called once for each element in "prediction mode". When using the model in training however, the inputs to the training function will be the parameters of the model (to be optimized) and the elements' centroids' coordinates will be conditioned upon. The output of the training function will be a `PseudoDensities` wrapper around the vector of element-wise design variables which can be passed on to any of the above functions, e.g. `VolumeFun`, `DensityFilterFun`, etc. In the constructor example below, `nn` can be an almost arbitrary [`Flux.jl`](https://github.com/FluxML/Flux.jl) neural network model, `train_func` is what needs to be used to define the objective or constraints in the re-parameterized topology optimization formulation and `p0` is a vector of the neural network's initial weights and biases which can be used to initialize the optimization. The neural network `nn` used must be one that can take 2 (or 3) input coordinates in the first layer for 2D (or 3D) problems and returns a scalar between 0 and 1 from the last layer. In prediction mode, this model will be called on each element using the centroid's coordinates as the input to neural network's first layer to compute the element's design variable.
   - **Input(s)**: `train_func` below takes the vector of neural network weights and biases, `p::Vector{<:Real}`, as input.
-  - **Output**: `train_func` below returns the vector of element-wise design variables, `x::Vector{<:Real}`, as outputs.
+  - **Output**: `train_func` below returns the element-wise design variables wrapped as `PseudoDensities`.
   - **Constructor example**:
   ```
-  nn_model = NeuralNetwork(nn, problem)
-  train_func = TrainFunction(nn_model)
+  nn_model = NeuralNetworkFun(nn, problem)
+  train_func = TrainFunctionFun(nn_model)
   p0 = nn_model.init_params
   ```
   - **Usage example**: `x = train_func(p)`
+
+## Thermal compliance
+  - **Function name**: `ThermalComplianceFun`
+  - **Description**: Thermal compliance function for heat-conduction problems. Applies the penalty and interpolation, solves the heat-transfer FEA system, and calculates the thermal compliance `J = Qᵀ T`. Used as the objective in heat-sink and heat-tree topology optimization.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Thermal compliance value `J::Real`
+  - **Constructor example**: `comp = ThermalComplianceFun(solver)`
+  - **Usage example**: `J = comp(PseudoDensities(x))`
+
+## Multi-load mean compliance
+  - **Function name**: `MeanComplianceFun`
+  - **Description**: Mean compliance over multiple load cases. Wraps `ComplianceFun` for each load case and returns the average. Useful when a structure must be optimized against several load scenarios. Supported `method` values are `:exact`, `:exact_svd`, `:trace`/`:approx`, and `:approx_svd`/`:svd_trace`. The `sample_method=:hadamard` sampler requires `nv` to equal the number of sample-matrix rows (the number of load cases for `:trace`, or the SVD rank for `:approx_svd`) and that row count to be a power of two; other shapes throw an `ArgumentError`.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Mean compliance value `::Real`
+  - **Constructor example**: `meancomp = MeanComplianceFun(problem, solver; method=:exact_svd)` where `problem` is a `MultiLoad`
+  - **Usage example**: `J = meancomp(PseudoDensities(x))`
+
+## Block compliance
+  - **Function name**: `BlockComplianceFun`
+  - **Description**: Per-load-case compliance vector for multi-load problems. Returns a vector of compliance values, one per load case, instead of the scalar mean. Useful when each load case has its own constraint. Supported `method` values are `:exact`, `:exact_svd`, and `:approx`; `:trace`, `:approx_svd`, and `:svd_trace` are approximate aliases.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Vector of compliance values `::Vector{<:Real}`
+  - **Constructor example**: `blockcomp = BlockComplianceFun(problem, solver; method=:exact)` where `problem` is a `MultiLoad`
+  - **Usage example**: `J = blockcomp(PseudoDensities(x))`
+
+## Truss macroscopic stress
+  - **Function name**: `TrussStressFun`
+  - **Description**: Element-wise macroscopic axial stress for truss problems. Computes the axial stress in each truss member from the solved nodal displacements and the member stiffness for the current design. Compressive stress is negative and tensile stress is positive.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Element-wise axial stresses `σ::Vector{<:Real}`
+  - **Constructor example**: `σf = TrussStressFun(solver; maxfevals=10^8)`
+  - **Usage example**: `σ = σf(PseudoDensities(x))`
+
+## Material interpolation
+  - **Function name**: `MaterialInterpolationFun`
+  - **Description**: Maps per-material fractions (or wrapped per-material decision variables) to a physical material property (e.g. Young's modulus or density) by applying `penalty` to each fraction and taking the dot product with `values`. Used in multi-material topology optimization where each cell may be one of several candidate materials (plus void).
+  - **Input(s)**: Per-cell, per-material fractions as `PseudoDensities` of size `(ncells, nmats)`, or a `MultiMaterialVariablesFun` wrapper (which is converted with `tounit`)
+  - **Output**: `PseudoDensities` of the interpolated material property
+  - **Constructor example**: `interp = MaterialInterpolationFun(Es, penalty)`
+  - **Usage example**: `_E = interp(MultiMaterialVariablesFun(y, nmats))`
+
+## Multi-material variables
+  - **Function name**: `MultiMaterialVariablesFun`
+  - **Description**: Wraps the raw per-cell, per-material decision variables and exposes them in a form `MaterialInterpolationFun` can consume. Use `tounit` to convert the result to unit-sum densities via stick-breaking logistic fractions: for a row `x` of `nmats - 1` variables and `n = nmats`, `z_i = 1 / (1 + exp(-(x_i - log(n - i))))`, `y_i = z_i * s_i` with `s_1 = 1` and `s_{i+1} = s_i * (1 - z_i)`, and the final fraction is `y_n = s_n`. This is not a softmax; the fractions still sum to one and lie in `[0, 1]`.
+  - **Input(s)**: `y::Vector{<:Real}`, `nmats::Int`
+  - **Output**: A `MultiMaterialVariablesFun` wrapper
+  - **Constructor example**: `mv = MultiMaterialVariablesFun(y, nmats)`
+  - **Usage example**: `x = tounit(mv)`
+
+## Fixed element projection
+  - **Function name**: `get_fixed_element_projector`
+  - **Description**: Builds a `FixedElementProjectorFun` that maps a reduced vector of free design variables to a full element density vector, with black (solid, density = 1) and white (void, density = 0) elements held fixed. This lets you exclude fixed elements from the optimization variables while keeping the full density vector that the solver and objective functions expect. The projector is differentiable (a `ChainRulesCore.rrule` propagates gradients only through the free elements), so it composes with the other functions on this page.
+  - **Input(s)**: A problem (e.g. `PointLoadCantilever`, `HalfMBB`) or an element count `nel::Int`, followed by `black_cells` and `white_cells` — vectors of element indices to fix solid and void.
+  - **Output**: A `FixedElementProjectorFun` `p` such that `ρ = p(x_free)` returns the full density vector.
+  - **Constructor example**:
+  ```
+  projector = get_fixed_element_projector(problem, black_cells, white_cells)
+  ```
+  - **Usage example**:
+  ```
+  x_free = fill(0.5, get_free_variable_count(projector))
+  ρ = projector(x_free)
+  ```

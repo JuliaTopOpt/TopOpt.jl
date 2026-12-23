@@ -1,6 +1,6 @@
 using Ferrite
 using Ferrite: getnbasefunctions, CellIterator
-using TopOpt.TrussTopOptProblems.TrussTopOptProblems: compute_local_axes, getE, getA
+using TopOpt.TrussTopOptProblems: compute_local_axes, getE, getA
 using TopOpt.TrussTopOptProblems: truss_reinit!
 
 """
@@ -93,35 +93,35 @@ function buckling(
     end
     Kσs = get_truss_Kσs(problem, u, einfo.cellvalues)
     # TODO replace
-    # assemble_k = TopOpt.AssembleK(problem)
+    # assemble_k = AssembleKFun(problem)
     # Kσ = assemble_k(Kσs)
 
     Kσ = deepcopy(ginfo.K)
 
     if Kσ isa Symmetric
         Kσ.data.nzval .= 0
-        assembler = Ferrite.AssemblerSparsityPattern(Kσ.data, T[], Int[], Int[])
+        # Ferrite 1.x replaced AssemblerSparsityPattern with start_assemble.
+        # Kσ is zeroed explicitly above, so disable fillzero to preserve that.
+        assembler = Ferrite.start_assemble(Kσ.data; fillzero=false)
     else
         Kσ.nzval .= 0
-        assembler = Ferrite.AssemblerSparsityPattern(Kσ, T[], Int[], Int[])
+        assembler = Ferrite.start_assemble(Kσ; fillzero=false)
     end
 
     # * assemble global geometric stiffness matrix
     global_dofs = zeros(Int, ndofs_per_cell(dh))
     Kσ_e = zeros(T, size(Kσs[1]))
-    celliteratortype = CellIterator{typeof(dh).parameters...}
-    celliterator::celliteratortype = CellIterator(dh)
+    # Ferrite 1.x changed CellIterator's type parameters, so construct it
+    # directly without a manual type annotation.
+    celliterator = CellIterator(dh)
     TK = eltype(Kσs)
     for (i, cell) in enumerate(celliterator)
         celldofs!(global_dofs, dh, i)
         Kσ_e = Kσs[i]
-        px = vars[i]
-        # if PENALTY_BEFORE_INTERPOLATION
-        #   px = density(penalty(vars[i]), xmin)
-        # else
-        #   px = penalty(density(vars[i], xmin))
-        # end
-        Kσ_e = px * Kσ_e
+        # Apply the same density interpolation as TrussElementKσFun. With the
+        # default penalty PowerPenaltyFun(1), ρ = density(x^1, xmin) = density(x, xmin).
+        ρ_e = (1 - xmin) * vars[i] + xmin
+        Kσ_e = ρ_e * Kσ_e
         Ferrite.assemble!(assembler, global_dofs, Kσ_e)
     end
 

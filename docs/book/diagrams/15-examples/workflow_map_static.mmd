@@ -1,0 +1,17 @@
+flowchart LR
+    P["Problem<br/>(PointLoadCantilever, InpStiffness, ...)"] --> S["FEASolver"]
+    subgraph D["Density-based"]
+        X["x in [0,1]^E"] --> F["DensityFilterFun / projection"]
+    end
+    subgraph N["Nodal level-set map"]
+        PH["nodal φ"] --> SD["SignedDistanceDensityMap"]
+    end
+    subgraph B["Boundary evolution"]
+        LS["level set φ"] --> DR["compliance_minimization,<br/>stress_minimization (built-in loop)"]
+    end
+    F --> PD["PseudoDensities"]
+    SD --> PD
+    PD --> R["ComplianceFun, VolumeFun,<br/>StressPNormFun, ..."]
+    S --> R
+    R --> O["Model + optimize<br/>(MMA, Ipopt, ...)"]
+    S --> DR

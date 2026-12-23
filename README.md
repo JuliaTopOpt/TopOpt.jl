@@ -1,108 +1,96 @@
 
 <p align="center">
-  <img src="https://github.com/JuliaTopOpt/TopOpt.jl/assets/19524993/585ca4eb-83df-48d4-850c-1debc3d93eff" />
+  <img src="assets/logo.png" width="400" alt="TopOpt.jl logo">
 </p>
 
 # TopOpt.jl
 
 [![Actions Status](https://github.com/JuliaTopOpt/TopOpt.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/juliatopopt/TopOpt.jl/actions)
-[![Documentation](https://img.shields.io/badge/doc-latest-blue.svg)](https://juliatopopt.github.io/TopOpt.jl/dev)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.7631277-blue.svg)](https://doi.org/10.5281/zenodo.7631277)
+[![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://topopt.dev/stable)
+[![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://topopt.dev/dev)
 [![codecov](https://codecov.io/gh/juliatopopt/TopOpt.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/juliatopopt/TopOpt.jl)
+[![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
+[![Code Style: Blue](https://img.shields.io/badge/code%20style-Blue-4473c9.svg)](https://github.com/invenia/BlueStyle)
+[![JET](https://img.shields.io/badge/%F0%9F%9B%A9%EF%B8%8F_tested_with-JET.jl-233f9a)](https://github.com/aviatesk/JET.jl)
 
-`TopOpt` is a topology optimization package written in [Julia](https://github.com/JuliaLang/julia). To learn more and see some examples, visit the [documentation](https://juliatopopt.github.io/TopOpt.jl/dev). Numerous examples can also be found in the `test/examples` and `test/wcsmo14` directories.
-
-## Installation
-
-To install `TopOpt.jl`, run:
-
-```julia
-using Pkg
-pkg"add TopOpt"
-```
-
-To additionally load the visualization submodule of `TopOpt`, you will need to install `GLMakie.jl` using:
-
-```julia
-pkg"add Makie, GLMakie"
-```
-
-To load the package, use:
-
-```julia
-using TopOpt
-```
-
-and to optionally load the visualization sub-module as part of `TopOpt`, use:
-
-```julia
-using TopOpt, Makie, GLMakie
-```
+`TopOpt` is a topology optimization package written in [Julia](https://github.com/JuliaLang/julia). It supports structural (linear elasticity) problems on continuum and truss ground meshes and heat-conduction problems on continuum meshes, in 2D and 3D, with automatic differentiation through every objective and constraint.
 
 ![gif1](https://user-images.githubusercontent.com/19524993/138464511-2685f3fe-e7c5-482e-8b06-43ab0fb82990.gif)
 ![gif2](https://user-images.githubusercontent.com/19524993/138464828-88f0ffcb-01f7-43b7-8d17-f5d201e95aa3.gif)
 ![gif3](https://user-images.githubusercontent.com/19524993/138464845-d0b289b7-0fe9-4408-be57-fe697b5d671e.gif)
 ![gif4](https://user-images.githubusercontent.com/19524993/167059067-f08502a8-c62d-4d62-a2df-e132efc5e25c.gif)
 
-## Features available
+## Installation
 
-All the following features are available in TopOpt.jl but the documentation is currently lacking! Feel free to open an issue to ask about how to use specific features.
+See the [installation section of the documentation](https://topopt.dev/stable/#installation)
+([dev](https://topopt.dev/dev/#installation)).
 
-### Optimizaton domains
+## Features
 
-- 2D and 3D truss domains
-- 2D and 3D continuum domains
-- Unstructured ground mesh
-- Linear and quadratic triangle, quadrilateral, tetrahedron and hexahedron elements in ground mesh
-- Fixed and non-design domain support
-- Concentrated and distributed loads
-- Multi-material design parameterisation
+The full list of features is maintained in one place, the
+[documentation](https://topopt.dev/stable/#features)
+([dev](https://topopt.dev/dev/#features)).
 
-### High level algorithms and penalty types
+## Tutorials
 
-The following high level topology optimization algorithms and penalty types are available.
+Executable, commented tutorials are hosted on the documentation site:
+[TopOpt.jl Tutorials](https://topopt.dev/stable/tutorials/)
+([dev](https://topopt.dev/dev/tutorials/)).
 
-- Solid isotropic material with penalization (SIMP)
-- Rational approximation of material properties (RAMP)
-- Continuation SIMP/RAMP
-- Bi-directional evolutionary structural optimization (BESO) with soft-kill
-- Topology optimization of binary structures (TOBS)
+## Theory book
 
-### Differentiable functions
+The mathematics behind the methods is explained in a book that links each chapter to the tutorials that run it:
+[Topology Optimization with TopOpt.jl](https://topopt.dev/stable/book/index.html)
+([dev](https://topopt.dev/dev/book/index.html)).
 
-There are numerous functions in `TopOpt.jl` that are defined in a differentiable way and you can use them in the objectives or constraints in topology optimization formulations. In `TopOpt.jl`, you can build arbitrarily complex objective and constraint functions using these differentiable functions as building blocks or lego pieces chaining them in any arbitrary way. The gradient and jacobian of the aggregate Julia function defined is then obtained using [automatic differentiation](https://www.youtube.com/watch?v=UqymrMG-Qi4). For a detailed account of the functions available, see the relevant section in the [documentation](https://juliatopopt.github.io/TopOpt.jl/dev/functions/).
+## How to cite
 
-### Linear system solvers
+The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the software and the theory book. Use the entry that matches what you cite. When citing the TopOpt.jl software, cite the Zenodo archive together with the two conference papers below.
 
-- Direct sparse Cholesky decomposition based linear system solver
-- Preconditioned conjugate gradient method with matrix assembly
-- Matrix-free preconditioned conjugate gradient method
+**The book** (default):
 
-### Optimization algorithms
+```bibtex
+@book{TopOptBook,
+  title={Topology Optimization with TopOpt.jl},
+  author={Tarek, Mohamed and {The TopOpt.jl contributors}},
+  edition={1},
+  year={2026},
+  doi={10.5281/zenodo.7631277},
+  url={https://topopt.dev/v0.17.4/book/index.html}
+}
+```
 
-We use [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl) for the optimization problem definition and solving. The following algorithms are all available using `Nonconvex.jl`.
+**A chapter of the book.** Use `@incollection` and give the chapter number. This example cites Chapter 3, *From Density to Stiffness*:
 
-- Method of moving asymptotes
-- All the algorithms in NLopt
-- Ipopt
-- First order augmented Lagrangian algorithm
-- Nonlinear semidefinite programming for buckling constrained optimization
-- Basic surrogate assisted optimization and Bayesian optimization
-- Integer nonlinear programming (design variables guaranteed to be integer)
-- Sequential integer linear programming in the topology optimization for binary structures (TOBS) algorithm
+```bibtex
+@incollection{TopOptBookCh3,
+  title={From Density to Stiffness},
+  author={Tarek, Mohamed and {The TopOpt.jl contributors}},
+  booktitle={Topology Optimization with TopOpt.jl},
+  chapter={3},
+  edition={1},
+  year={2026},
+  doi={10.5281/zenodo.7631277},
+  url={https://topopt.dev/v0.17.4/book/02-material.html}
+}
+```
 
-### Handling uncertainty
-- Handling load uncertainty in compliance-based topology optimization
-- Reliability-based topology optimization
+**The software:**
 
-### Visualization and post-processing
+```bibtex
+@software{TopOptjl,
+  title={TopOpt.jl},
+  author={Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph},
+  version={0.17.4},
+  year={2026},
+  license={MIT},
+  doi={10.5281/zenodo.7631277},
+  url={https://github.com/JuliaTopOpt/TopOpt.jl}
+}
+```
 
-- End-to-end topology optimization from INP file to VTK file
-- Interactive visualization of designs and deformation using [Makie.jl](https://makie.juliaplots.org/stable/)
-- Interactive visualization of designs using Dash apps and [DashVtk](https://github.com/JuliaTopOpt/DashVtk_Examples/tree/main/src/TopOptDemo)
-
-## Citation
-
-To cite this package, you can cite the following 2 conference publications.
+Cite the software entry together with both TopOpt.jl conference papers:
 
 - TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language
 
@@ -126,19 +114,16 @@ To cite this package, you can cite the following 2 conference publications.
 }
 ```
 
+The book also has a **Cite** button on every page, which builds these entries with your edition and key and copies them.
+
+Machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and [`CITATION.bib`](CITATION.bib).
+
 ## Contribute
 
-We always welcome new contributors! Feel free to open an issue or reach out to us via email if you want to collaborate. There are plenty of things to do including beginner friendly tasks and research-oriented tasks. You can help us create the best topology optimization ecosystem in the world! Some beginner-friendly ideas you could be working on include:
-- Level set design parameterization
-- Lattice design parameterization
-- Local volume constraints
-- Supporting rectilinear grids
-- Wrapping OpenLSTO_jll which is the precompiled binary for M2DOLab/OpenLSTO
-- Wrapping TopOpt_in_PETSc_jll which is the precompiled binary for topopt/TopOpt_in_PETSc
-- Robust optimization
-- Stochastic optimization
-
+We welcome new contributors! Please see the
+[open issues](https://github.com/JuliaTopOpt/TopOpt.jl/issues) for beginner-friendly
+and research-oriented tasks, or open a new issue to discuss your idea.
 
 ## Questions?
 
-If you have any questions, join us on on the #topopt channel in the [Julia slack](https://julialang.org/slack/), open an issue or shoot us an email.
+If you have any questions, join us on the #topopt channel in the [Julia slack](https://julialang.org/slack/), open an issue or shoot us an email.

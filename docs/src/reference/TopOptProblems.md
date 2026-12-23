@@ -8,7 +8,11 @@ CurrentModule = TopOpt.TopOptProblems
 
 ## Problem types
 
-### Abstract type
+```@docs
+AbstractTopOptProblem
+```
+
+### Structural problems
 
 `StiffnessTopOptProblem` is an abstract type that a number of linear elasticity, quasi-static, topology optimization problems subtype.
 
@@ -16,54 +20,216 @@ CurrentModule = TopOpt.TopOptProblems
 StiffnessTopOptProblem
 ```
 
-### Test problems
+### Canonical problem definition
 
-The following types are all concrete subtypes of `StiffnessTopOptProblem`. `PointLoadCantilever` is a cantilever beam problem with a point load as shown below. `HalfMBB` is the half Messerschmitt-Bölkow-Blohm (MBB) beam problem commonly used in topology optimization literature. `LBeam` and `TieBeam` are the common L-beam and tie-beam test problem used in topology optimization literature. The `PointLoadCantilever` and `HalfMBB` problems can be either 2D or 3D depending on the type of the inputs to the constructor. If the number of elements and sizes of elements are 2-tuples, the problem constructed will be 2D. And if they are 3-tuples, the problem constructed will be 3D. For the 3D versions, the point loads are applied at approximately the mid-depth point. The `TieBeam` and `LBeam` problems are always 2D.
+`ElasticityProblem` is the canonical constructor for linear-elasticity
+topology optimization problems. It takes a grid, material constants, support
+specifications, point loads, and the plane-stress/plane-strain choice. The same
+problem object can be used with density-based and level-set design
+representations.
+
+```julia
+grid = RectilinearGrid((40, 20), (1.0, 1.0))
+problem = ElasticityProblem(
+    grid,
+    1.0,
+    0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((40.0, 10.0), (0.0, -0.5))],
+    planestress = true,
+)
+```
+
+Excluded design-domain cells, such as the missing upper-right corner of an
+L-shaped domain, can be supplied with `domain_mask` and queried with
+`getdomainmask(problem)`. `getrectgrid(problem)` returns the underlying
+`RectilinearGrid` when the problem is defined on one.
+
+### Plane stress and plane strain
+
+All 2D continuum problem constructors accept `planestress::Bool` (default
+`false`, plane strain). `getplanestress(problem)` reports the selected law.
+Both share the same shear modulus `μ = E/(2(1 + ν))`; they differ in the Lamé
+constant `λ`:
+
+- plane strain: `λ = Eν / ((1 + ν)(1 - 2ν))`, with `σzz = λ(εxx + εyy) ≠ 0`
+  in the stress tensor;
+- plane stress: `λ = Eν / (1 - ν²)`, with `σzz = 0`; the same 3×3 von Mises
+  formula reduces to the plane-stress expression.
+
+```julia
+problem_ps = PointLoadCantilever(
+    (40, 20), (1.0, 1.0), 1.0, 0.3, 1.0; planestress=true
+)
+problem_pe = PointLoadCantilever((40, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
+getplanestress(problem_ps)   # true
+getplanestress(problem_pe)   # false
+```
+
+The constitutive choice is honored by stiffness assembly, `StressTensorFun`,
+buckling stiffness, and the level-set sensitivity analyses; `MultiLoad`
+forwards it to the underlying problem.
+
+```@docs
+ElasticityProblem
+getrectgrid
+getdomainmask
+```
+
+### Benchmark presets
+
+The following named constructors are convenient presets that build
+`StiffnessTopOptProblem` subtypes for standard benchmarks. `PointLoadCantilever`
+is a cantilever beam problem with a point load as shown below. `HalfMBB` is the
+half Messerschmitt-Bölkow-Blohm (MBB) beam problem commonly used in topology
+optimization literature. `LBeam` and `TieBeam` are the common L-beam and
+tie-beam test problems used in topology optimization literature. The
+`PointLoadCantilever` and `HalfMBB` problems can be either 2D or 3D depending on
+the type of the inputs to the constructor. If the number of elements and sizes
+of elements are 2-tuples, the problem constructed will be 2D. And if they are
+3-tuples, the problem constructed will be 3D. For the 3D versions, the point
+loads are applied at mid-depth: at the midpoint of the right face for
+`PointLoadCantilever` and at the midpoint of the top-left edge for `HalfMBB`.
+The `TieBeam` and `LBeam` problems are always 2D.
+
+`LBeam` can define the L shape in two equivalent ways: `mesh=:lshape` (default)
+builds a conforming `LGrid` with the missing upper-right corner absent from the
+mesh; `mesh=:rectangle` builds a full `RectilinearGrid` and marks the missing
+corner as excluded domain in `getdomainmask`. The second form can be used by
+both density-based and level-set representations.
+
+For `HalfMBB`, the left edge has its horizontal displacement component fixed
+(symmetry), the bottom-right node has its vertical displacement component
+fixed (roller), and the downward point load is applied at the top-left corner.
+For `TieBeam`, only the left edge is fixed in both displacement components;
+distributed face pressures are applied on the `rightload` and `bottomload`
+facesets.
 
 ```@docs
 PointLoadCantilever
-PointLoadCantilever(::Type{Val{CellType}}, nels::NTuple{dim,Int}, sizes::NTuple{dim}, E, ν, force) where {dim, CellType}
 ```
 
 ```@docs
 HalfMBB
-HalfMBB(::Type{Val{CellType}}, nels::NTuple{dim,Int}, sizes::NTuple{dim}, E, ν, force) where {dim, CellType}
 ```
 
 ```@docs
 LBeam
-LBeam(::Type{Val{CellType}}, ::Type{T}=Float64; length = 100, height = 100, upperslab = 50, lowerslab = 50, E = 1.0, ν = 0.3, force = 1.0) where {T, CellType}
 ```
 
 ```@docs
 TieBeam
-TieBeam(::Type{Val{CellType}}, ::Type{T} = Float64, refine = 1, force = T(1); E = T(1), ν = T(0.3)) where {T, CellType}
 ```
 
 ### Reading INP Files
 
-In `TopOpt.jl`, you can import a `.inp` file to an instance of the problem struct `InpStiffness`. This can be used to construct problems with arbitrary unstructured ground meshes, complex boundary condition domains and load specifications. The `.inp` file can be exported from a number of common finite element software such as: FreeCAD or ABAQUS.
+In `TopOpt.jl`, you can import a `.inp` file to an instance of the problem struct `InpStiffness`. This can be used to construct problems with arbitrary unstructured meshes, complex boundary condition domains and load specifications. The `.inp` file can be exported from a number of common finite element software such as: FreeCAD or ABAQUS.
 
 ```@docs
 InpStiffness
-InpStiffness(filepath_with_ext::AbstractString)
+```
+
+### Heat transfer problems
+
+`HeatTransferTopOptProblem` is an abstract type for heat-conduction topology
+optimization. Its concrete subtype is `HeatConductionProblem` (rectilinear
+grid). `HeatTree` and `SideHeatFluxRectangle` are convenience constructors
+that return a `HeatConductionProblem` with standard boundary conditions.
+
+```@docs
+HeatTransferTopOptProblem
 ```
 
 ```@docs
-IO.INP.Parser.InpContent
+HeatConductionProblem
+```
+
+```@docs
+HeatTree
+```
+
+```@docs
+SideHeatFluxRectangle
+```
+
+## Multi-load problems
+
+```@docs
+MultiLoad
+RandomMagnitudeFun
 ```
 
 ## Grids
 
-Grid types are defined in `TopOptProblems` because a number of topology optimization problems share the same underlying grid but apply the loads and boundary conditions at different locations. For example, the `PointLoadCantilever` and `HalfMBB` problems use the same rectilinear grid type, `RectilinearGrid`, under the hood. The `LBeam` problem uses the `LGrid` function under the hood to construct an L-shaped `Ferrite.Grid`. New problem types can be defined using the same grids but different loads or boundary conditions.
+Grid types are defined in `TopOptProblems` because a number of topology
+optimization problems share the same underlying grid but apply the loads and
+boundary conditions at different locations. For example, the
+`PointLoadCantilever` and `HalfMBB` problems use the same rectilinear grid type,
+`RectilinearGrid`, under the hood. The `LBeam` problem uses `LGrid` for
+`mesh=:lshape` and `RectilinearGrid` with a domain mask for
+`mesh=:rectangle`. New problem types can be defined using the same grids with
+different loads or boundary conditions.
 
 ```@docs
 RectilinearGrid
-RectilinearGrid(::Type{Val{CellType}}, nels::NTuple{dim,Int}, sizes::NTuple{dim,T}) where {dim, T, CellType}
 ```
 
 ```@docs
 LGrid
+```
+
+```@docs
+TieBeamGrid
+```
+
+## Problem accessors
+
+The following accessors are available on every problem type (structural and
+heat transfer):
+
+```@docs
+getdim
+floattype
+getdh
+getcloaddict
+getfacesets
+getpressuredict
+```
+
+The following accessors apply to heat-transfer problems only:
+
+```@docs
+getk
+getheatfluxdict
+```
+
+## Material accessors
+
+```@docs
+YoungsModulus
+PoissonRatio
+getplanestress
+```
+
+## Buckling analysis
+
+```@docs
+buckling
+get_Kσs
+```
+
+## Element matrices
+
+```@docs
+ElementMatrix
+rawmatrix
+bcmatrix
+```
+
+## Mesh output
+
+```@docs
+save_mesh
 ```
 
 ## Finite element backend
@@ -73,17 +239,19 @@ This means that all the problems above are described in the language and types o
 
 ## Matrices and vectors
 
+```@docs
+assemble
+assemble_f!
+```
+
 ### `ElementFEAInfo`
 
 ```@docs
 ElementFEAInfo
-ElementFEAInfo(sp, quad_order, ::Type{Val{mat_type}}) where {mat_type}
 ```
 
 ### `GlobalFEAInfo`
 
 ```@docs
 GlobalFEAInfo
-GlobalFEAInfo(::Type{T}=Float64) where {T}
-GlobalFEAInfo(sp::StiffnessTopOptProblem)
 ```

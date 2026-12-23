@@ -6,7 +6,8 @@ using Ferrite: cellid, getcoordinates, CellIterator
 using TopOpt
 using TopOpt.TopOptProblems:
     boundingbox, nnodespercell, getgeomorder, getmetadata, getdh, getE, getdim
-using TopOpt.TrussTopOptProblems: getA, default_quad_order, compute_local_axes
+using TopOpt.TrussTopOptProblems: getA, compute_local_axes
+using TopOpt.FEA: default_quad_order
 using Makie
 using CairoMakie
 # using GLMakie
@@ -21,7 +22,7 @@ u_solutions = [
 ]
 ins_dir = joinpath(@__DIR__, "instances", "fea_examples");
 
-@testset "Truss problem solve - $(problem_json[i])" for i in 1:length(problem_json)
+@testset "Truss problem solve - $(problem_json[i])" for i in eachindex(problem_json)
     # i = 3
     file_name = problem_json[i]
     problem_file = joinpath(ins_dir, file_name)
@@ -32,9 +33,7 @@ ins_dir = joinpath(@__DIR__, "instances", "fea_examples");
     ndim, nnodes, ncells = length(node_points[1]), length(node_points), length(elements)
     loads = load_cases["0"]
 
-    problem = TrussProblem(
-        Val{:Linear}, node_points, elements, loads, fixities, mats, crosssecs
-    )
+    problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 
     @test getdim(problem) == ndim
     @test Ferrite.getncells(problem) == ncells

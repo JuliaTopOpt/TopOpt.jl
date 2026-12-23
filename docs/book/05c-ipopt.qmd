@@ -1,0 +1,712 @@
+---
+title: "Optimizers: Interior-Point Methods (Ipopt)"
+---
+
+This sub-chapter describes Ipopt (Interior Point Optimizer), the mature
+primal-dual interior-point optimizer accessed through the NonconvexIpopt.jl
+wrapper package as `IpoptAlg`. An interior-point method updates the design
+variables together with the constraint multipliers (the "dual" variables)
+while keeping iterates strictly inside the bounds. Throughout, $\mu>0$ is the
+barrier parameter that controls how strongly iterates are pushed away from the
+bounds, $x$ the design vector, $c(x)=0$ the equality constraints with
+multiplier vector $\lambda$, and $l\le x\le u$ the bounds; slack variables
+(extra nonnegative variables) represent general inequalities.
+
+::: {.callout-note}
+
+## Notation in this sub-chapter
+
+This sub-chapter follows the notation of the Ipopt paper [@WachterBiegler2006]
+so that it can be read side by side with it. Several symbols therefore mean
+something different from the rest of the book:
+
+| Here | Meaning here | Elsewhere in the book |
+|---|---|---|
+| $f(x)$ | objective ($f_0$ in the other optimizer chapters) | load vector $f$ |
+| $c(x)$ | equality constraints | compliance $c$ |
+| $g(x)$ | inequality constraints (converted to $c$ with slacks) | interpolation $g(\rho)$ |
+| $\lambda$ | equality multipliers | in [Optimizers: Problems and Optimality](05-optimizers.qmd) $\lambda_i$ are inequality multipliers and $\mu_j$ equality multipliers |
+| $\mu$ | barrier parameter | equality multipliers in 05 |
+| $z_l,z_u$ | bound multipliers | --- |
+| $\phi_\mu$ | barrier objective | level-set function $\phi$ |
+
+Only within this sub-chapter do these meanings apply.
+:::
+
+**Reading guide.** The main thread (overview, barrier and central path,
+Newton system, step-size rule, and usage) reads in about fifteen minutes.
+The implementation details that make Ipopt robust (one-sided damping,
+residual scaling, the barrier-update formula, filter switching conditions,
+second-order correction, and multiplier clamping) are in collapsed
+"Deep dive" boxes and can be skipped on a first reading.
+
+## Interior-point methods: Ipopt
+
+The interior-point optimizer Ipopt [@WachterBiegler2006; @Wright1997;
+@NocedalWright2006] is accessed through NonconvexIpopt.jl as `IpoptAlg` with
+`IpoptOptions`. It solves smooth (differentiable) nonlinear programs with
+equality constraints, inequality constraints, and box bounds. It is a good
+choice when:
+
+- the problem has equality constraints, including a SAND (simultaneous analysis
+  and design) formulation;
+- the constraints include many nonlinear inequalities, such as local stress
+  constraints (one stress bound per finite element);
+- a second-order method (one that uses second derivatives, the Hessian) or a
+  limited-memory quasi-Newton method is desired;
+- the problem is medium-sized and a robust general-purpose local solver is
+  worth the per-iteration cost.
+
+Its implementation contains many safeguards and tunable options, although the
+defaults are chosen to work well across a broad class of problems. The
+exposition below first gives a short overview, then derives the barrier
+problem and primal-dual system, and finally explains the globalization steps.
+Readers interested mainly in usage can read the overview and skip the
+detailed Newton algebra.
+
+**In brief.** Ipopt replaces inequalities with slack variables, keeps bounds
+and slacks strictly interior using a logarithmic barrier (a penalty term that
+grows to infinity near any bound) [@FiaccoMcCormick1968; @Wright1997], and
+drives the barrier parameter $\mu$ to zero. For each $\mu$ it solves the
+barrier-perturbed KKT conditions (the optimality conditions modified by $\mu$)
+by a Newton or quasi-Newton method with small diagonal regularization terms
+that keep the linear systems well conditioned, with a backtracking filter line
+search (a step acceptance rule that maintains a frontier of objective and
+constraint-violation pairs not dominated by earlier iterates), second-order
+correction (SOC; an extra Newton step that cancels the leading quadratic
+constraint error), and a feasibility restoration fallback (a phase that
+temporarily minimizes constraint violation).
+
+### The picture behind interior-point methods
+
+The hard part of an inequality-constrained problem is deciding which
+constraints are active. For a bound $x\ge l$ with multiplier $z\ge0$, the KKT
+conditions require *complementarity*: $(x-l)z=0$, so either the variable sits
+on its bound ($x=l$, $z\ge0$) or the multiplier vanishes ($z=0$, $x\ge l$).
+In the $(x-l,z)$ plane this set is the L-shaped corner on the left of
+@fig-ipopt-complementarity-path. An active-set method must guess which arm of
+the L each of possibly millions of bounds lies on, which is a combinatorial
+problem. An interior-point method replaces the corner by the smooth hyperbola
+$(x-l)z=\mu$. Newton's method can follow a smooth curve, and as $\mu\to0$ the
+hyperbola hugs the corner more and more tightly, so the active set is
+identified gradually and automatically rather than guessed.
+
+The right panel shows what this means for the design variables. For each
+$\mu$ the barrier problem has a unique minimizer; for large $\mu$ it is the
+*analytic centre* of the feasible region (the point farthest from all
+boundaries in the logarithmic sense), and as $\mu$ shrinks the minimizers
+trace the **central path** to the optimal vertex. A practical method does not
+solve each barrier problem exactly: it takes one or a few damped Newton steps
+per value of $\mu$ (orange squares) and stays close enough to the path that
+the next Newton step is still effective.
+
+![Left: complementarity $(x-l)z=0$ (black L) and its smoothed versions $(x-l)z=\mu$ for decreasing $\mu$. Right: the central path (blue) of the linear program $\min -x_1-0.6x_2$ on the shaded polygon, from the analytic centre to the optimal vertex $(1,0.5)$, and path-following iterates taking one damped Newton step per $\mu$ with $\mu$ reduced by a factor $0.4$ each time (computed).](figures/05c-ipopt/complementarity_central_path.png){#fig-ipopt-complementarity-path}
+
+### Problem form used by Ipopt
+
+The general problem handled by Ipopt is
+
+$$
+\begin{aligned}
+\min_{x}\quad & f(x) \\
+\text{s.t.}\quad & c(x) = 0, \\
+& g(x) \le 0, \\
+& l \le x \le u,
+\end{aligned}
+$$
+
+where $x\in\mathbb R^n$, $c(x)\in\mathbb R^E$ are equality constraints, and
+$g(x)\in\mathbb R^I$ are inequality constraints. Each inequality is converted
+to an equality with a slack vector $s\in\mathbb R^I$:
+$g(x)+s=0$, $s\ge0$. To keep the algebra readable, the derivation below writes
+the problem with equalities $c(x)=0$ and explicit bounds $l\le x\le u$---the
+form actually represented in the Newton system---and notes where general
+inequalities enter through slacks. Let $\mathcal I_l$ be the indices with a
+finite lower bound and $\mathcal I_u$ the indices with a finite upper bound; a
+variable with $l_i=u_i$ is fixed and can be removed. A variable may be
+one-sided or two-sided bounded, but a variable with no bounds at all does not
+use the barrier terms.
+
+For the remainder of this section, general inequalities are understood to have
+been converted to equality rows $g(x)+s=0$ with nonnegative slack variables
+$s\ge0$ (which can be treated as additional bounded variables); thus the
+symbol $c(x)$ denotes the full equality-plus-slack equality row set, and the
+counts $E$ and multiplier vectors include those rows. Equivalent formulations
+keep the inequalities as extra bounds with their own multipliers; all
+Newton, optimality-error, filter, and SOC formulas apply with the matching
+dimensions and bound/slack index sets.
+
+### Barrier problem and central path
+
+The log-barrier method, going back to Fiacco and McCormick
+[@FiaccoMcCormick1968], keeps iterates strictly inside bounds
+$l<x<u$ (every coordinate satisfies $l_i<x_i<u_i$) when the initial point is
+interior. For $\mu>0$, the barrier term is $-\mu\left( \sum_{i\in\mathcal I_l}\log(x_i-l_i) +\sum_{i\in\mathcal I_u}\log(u_i-x_i) \right)$. It tends to $+\infty$ as any coordinate approaches a finite bound, so it
+prevents the optimizer from ever reaching a finite bound in a finite step.
+As $\mu\downarrow0$, barrier minimizers trace the **central path** toward a
+KKT point; for convex problems satisfying Slater's condition the central path
+converges to the primal-dual optimum [@BoydVandenberghe2004; @Wright1997].
+In an implementation the bounds are often relaxed slightly by a tolerance
+factor (`bound_relax_factor`, default $10^{-8}$) to avoid starting exactly on a
+bound or dividing by zero: $l_i$ is replaced by
+$l_i-\text{bound\_relax\_factor}\cdot\max(1,|l_i|)$ and $u_i$ by
+$u_i+\text{bound\_relax\_factor}\cdot\max(1,|u_i|)$. Conceptually this is a tiny numerical
+enlargement of the feasible box, not a change to the physical problem; the
+relaxed bounds are denoted $l$ and $u$ below.
+
+::: {.callout-note collapse="true"}
+
+## Deep dive: damping for one-sided bounds
+
+A variable that is bounded on only one side can make the pure log barrier
+unbounded below for the opposite side: for a lower bound only,
+$-\mu\log(x_i-l_i)\to-\infty$ as $x_i\to+\infty$, so the barrier subproblem
+could be unbounded when the objective is bounded below. Ipopt adds linear
+damping terms
+
+$$
++\kappa_d\mu\sum_{i\in\mathcal I_l\setminus\mathcal I_u}(x_i-l_i)+\kappa_d\mu\sum_{i\in\mathcal I_u\setminus\mathcal I_l}(u_i-x_i)
+$$
+
+with $\kappa_d>0$ (Wachter–Biegler Section 3.7), while keeping the log-barrier coefficients at $\mu$. (A smaller log
+coefficient would still diverge to $-\infty$; the linear terms are what
+prevent that, and they vanish relative to the log barrier as $\mu\to0$.)
+:::
+
+Including these damping terms (which only matter for one-sided bounds), the
+barrier subproblem is
+
+$$
+\begin{aligned}
+\min_x\quad & \phi_\mu(x)
+= f(x)
+  -\mu\sum_{i\in\mathcal I_l}\log(x_i-l_i)
+  -\mu\sum_{i\in\mathcal I_u}\log(u_i-x_i) \\
+&\quad
+  +\kappa_d\mu\sum_{i\in\mathcal I_l\setminus\mathcal I_u}(x_i-l_i)
+  +\kappa_d\mu\sum_{i\in\mathcal I_u\setminus\mathcal I_l}(u_i-x_i) \\
+\text{s.t.}\quad & c(x)=0.
+\end{aligned}
+$$
+
+Define the barrier multipliers $z_l,z_u$ componentwise by
+
+$$
+z_{l_i}=
+\begin{cases}
+\dfrac{\mu}{x_i-l_i}, & i\in\mathcal I_l,\\[2mm]
+0, & \text{otherwise},
+\end{cases}
+\qquad
+z_{u_i}=
+\begin{cases}
+\dfrac{\mu}{u_i-x_i}, & i\in\mathcal I_u,\\[2mm]
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+Let $e_l,e_u$ be the indicator vectors of the one-sided sets
+$\mathcal I_l\setminus\mathcal I_u$ and $\mathcal I_u\setminus\mathcal I_l$
+(vectors with entry $1$ on the set and $0$ elsewhere).
+The barrier gradient is $-z_l+z_u+\kappa_d\mu(e_l-e_u)$, so stationarity is $\nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u +\kappa_d\mu(e_l-e_u)=0$. The signs matter: the lower-bound multiplier enters with a minus sign and the
+upper-bound multiplier with a plus sign, matching the Lagrangian convention
+(lower-bound terms enter with a minus sign and upper-bound terms with a plus
+sign). The extra $\kappa_d\mu$ term is a constant perturbation on
+one-sided variables and contributes no Hessian curvature.
+
+Let $\mathbf{1}_l,\mathbf{1}_u$ be the indicator vectors of $\mathcal I_l,\mathcal I_u$.
+Let $Z_l,Z_u,I_l,I_u$ be diagonal matrices with diagonal $z_l,z_u,\mathbf{1}_l,\mathbf{1}_u$,
+and let $X_l,X_u$ be diagonal matrices with
+
+$$
+(X_l)_{ii}=
+\begin{cases}
+x_i-l_i, & i\in\mathcal I_l,\\
+0, & \text{otherwise},
+\end{cases}
+\qquad
+(X_u)_{ii}=
+\begin{cases}
+u_i-x_i, & i\in\mathcal I_u,\\
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+On finite-bound sides $X_l$ and $X_u$ are positive diagonal; entries for
+unbounded sides are zero and are ignored via the masks $I_l,I_u$ (these masks
+mark finite-bound indices, not necessarily KKT-active bounds). By construction
+$(X_lZ_l)_{ii}=\mu$ and $(X_uZ_u)_{ii}=\mu$ on finite sides. The first-order
+KKT system of the barrier subproblem is the single system
+
+$$
+\boxed{
+\begin{aligned}
+& \nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u
+  +\kappa_d\mu(e_l-e_u)=0, \\
+& c(x)=0, \\
+& X_l Z_l \mathbf{1}_l-\mu\mathbf{1}_l=0,\\
+& X_u Z_u \mathbf{1}_u-\mu\mathbf{1}_u=0,\\
+& l\le x\le u,\qquad z_l\ge0,\qquad z_u\ge0.
+\end{aligned}
+}
+$$
+
+The bounds and nonnegativity conditions appear explicitly because the barrier
+terms were replaced by their gradients. A Newton step from
+$x_i>l_i,z_{l_i}>0$ could make both $x_i-l_i$ and $z_{l_i}$ negative
+simultaneously, flipping the sign of the product; the fraction-to-the-boundary
+rule, which limits each step so bounds and multipliers stay positive, prevents
+that. As $\mu\to0$, the perturbed complementarity equations (the smoothed
+forms of the complementary slackness conditions) become
+$z_{l_i}(x_i-l_i)=0$ and $z_{u_i}(u_i-x_i)=0$.
+
+![Left: barrier objective $\phi_\mu$ for the illustrative example $\min_x\tfrac12(x-1)^2$ with bounds $0\le x\le1$ at $\mu=0.1,0.03,0.01$, with dots at the minimizers. Right: the central path stays strictly inside the bounds and moves toward the active bound $u=1$ as $\mu\downarrow0$.](figures/05c-ipopt/interior_point_barrier.png){#fig-ipopt-barrier-central-path}
+
+### Optimality error, scaling, and barrier updates
+
+Ipopt solves the barrier problem approximately for fixed $\mu$, then decreases
+$\mu$ and warm-starts the next problem (uses the current iterate as its
+starting point). The
+optimality error for a given $\mu$ is defined term by term:
+
+$$
+E_\mu(x,\lambda,z_l,z_u)=
+\max\left\{
+  \frac{\|\nabla f(x)+\nabla c(x)^{\mathsf T}\lambda-z_l+z_u
+    +\kappa_d\mu(e_l-e_u)\|_\infty}{s_d},
+  \|c(x)\|_\infty,
+  \frac{\|X_lZ_l\mathbf{1}_l-\mu\mathbf{1}_l\|_\infty}{s_c},
+  \frac{\|X_uZ_u\mathbf{1}_u-\mu\mathbf{1}_u\|_\infty}{s_c}
+\right\}.
+$$
+
+Here $\|\cdot\|_\infty$ is the infinity norm, the maximum absolute component
+of a vector. Each term measures a different residual: the first is the scaled
+stationarity (dual feasibility) residual in the infinity norm, the second is
+the equality feasibility violation in the infinity norm, and the third and
+fourth are scaled complementarity residuals for lower and upper bounds. (The
+filter violation below separately uses the $\ell_1$ norm, writing
+$\|\cdot\|_1$ for the sum of absolute component values.) The scaling factors $s_d,s_c\ge1$ below use $E+n$ (the
+number of equality rows plus the number of design variables) for
+definiteness; in the general slacked formulation all finite bound and slack
+multiplier components must be counted consistently. $E_0$ denotes the same expression with $\mu=0$, the KKT
+error of the original problem; the algorithm terminates when $E_0$ is below
+the user tolerance $\operatorname{tol}$.
+
+::: {.callout-note collapse="true"}
+
+## Deep dive: residual scaling and barrier-parameter updates
+
+Multipliers can become very large when active constraint gradients are nearly
+linearly dependent (for example, nearly parallel), making an unscaled
+stationarity residual large even for a good solution. Ipopt chooses $s_d=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|\lambda\|_1+\|z_l\|_1+\|z_u\|_1}{E+n}\right\}$ and $s_c=\frac{1}{s_{\max}}\max\left\{s_{\max},\frac{\|z_l\|_1+\|z_u\|_1}{n}\right\}$, for a constant $s_{\max}\ge1$. When the average multiplier magnitude is below
+$s_{\max}$ the factor is $1$; when it exceeds $s_{\max}$ the residual is
+divided by the average divided by $s_{\max}$. This is a convergence-test
+safeguard, not a substitute for modeling a badly scaled problem.
+
+The barrier parameter is decreased only after the barrier problem is solved
+to sufficient accuracy. One update rule is
+
+$$
+\mu_j=\max\left\{\frac{\operatorname{tol}}{10},\ \min\left\{\kappa_\mu\mu_{j-1},\ \mu_{j-1}^{\theta_\mu}\right\}\right\},
+$$
+
+with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$; the power term gives
+superlinear (faster-than-linear) decrease when $\mu$ is small, and the floor
+$\operatorname{tol}/10$ avoids solving the final barrier problem more
+accurately than needed. Other
+strategies include monotone (steadily decreasing) schedules
+$\mu_{j+1}=\kappa_\mu\mu_j$, adaptive schedules based on the ratio of
+complementarity to stationarity residuals (predictor-corrector methods, which
+alternate predictor and corrector steps for the primal-dual variables and
+barrier parameter), and
+schedules that decrease $\mu$ only when the current barrier error satisfies
+$E_{\mu_j}\le\kappa_\epsilon\mu_j$ for a constant $\kappa_\epsilon>0$. The adaptive strategy used in Ipopt
+is coupled to its convergence check and is one reason its defaults are robust
+across many problems.
+:::
+
+### Newton system
+
+For fixed $\mu=\mu_j$, damped Newton's method is applied to the barrier KKT
+system. Let $k$ denote the inner iteration, and let
+
+$$
+A_k=\frac{\partial c(x_k)}{\partial x}\in\mathbb R^{E\times n}
+\quad (\text{rows }\nabla c_r(x_k)^{\mathsf T}),
+\qquad
+W_k=\nabla^2_{xx}f(x_k)+\sum_{r=1}^E \lambda_{r,k}\nabla^2 c_r(x_k).
+$$
+
+$W_k$ is the Hessian of the original Lagrangian
+$\mathcal L(x,\lambda)=f(x)+c(x)^{\mathsf T}\lambda$ with respect to $x$. The
+bound terms of the original Lagrangian are linear in $x$ (or, in the barrier
+formulation, are represented by $X_l,X_u$ separately), so they contribute
+nothing to $W_k$; the barrier curvature enters the Newton matrix through the
+complementarity rows and the diagonal $\Sigma_k$ below. If the exact Hessian
+is unavailable, a quasi-Newton approximation of $W_k$ can be used---for
+example BFGS, L-BFGS, or SR1 [@NocedalWright2006]. This turns the iteration
+into a quasi-Newton method using only first-order derivative information;
+limited-memory versions avoid storing a dense $n\times n$ matrix.
+
+Linearizing the barrier KKT system gives the sparse system
+
+$$
+\begin{pmatrix}
+W_k+\delta_w I & A_k^{\mathsf T} & -I_l & +I_u \\
+A_k & -\delta_c I & 0 & 0 \\
+Z_{l,k} & 0 & X_{l,k} & 0 \\
+-Z_{u,k} & 0 & 0 & X_{u,k}
+\end{pmatrix}
+\begin{pmatrix}
+d_k^x\\ d_k^\lambda\\ d_k^{z_l}\\ d_k^{z_u}
+\end{pmatrix}
+=
+-\begin{pmatrix}
+\nabla f(x_k)+A_k^{\mathsf T}\lambda_k-z_{l,k}+z_{u,k}
+  +\kappa_d\mu_j(e_l-e_u)\\
+c(x_k)\\
+X_{l,k}Z_{l,k}\mathbf{1}_l-\mu_j\mathbf{1}_l\\
+X_{u,k}Z_{u,k}\mathbf{1}_u-\mu_j\mathbf{1}_u
+\end{pmatrix},
+$$
+
+where $\delta_w,\delta_c\ge0$ are regularization parameters (small diagonal
+terms added to the primal and dual blocks to keep the linear system well
+behaved). The first-row
+signs reflect $-z_l+z_u$, and the last row has $-Z_{u,k}$ because
+$\partial(u_i-x_i)/\partial x_i=-1$ on finite upper bounds. The fourth row is
+therefore not $Z_{u,k}d_k^x$ but $-Z_{u,k}d_k^x$; keeping these signs
+consistent is essential for a correct Newton direction.
+
+On finite-bound indices $X_{l,k}$ and $X_{u,k}$ are positive diagonal
+matrices, so we multiply the third and fourth block rows by the diagonal
+inverses $X_{l,k}^{-1}$ and $X_{u,k}^{-1}$ on finite-bound sides (these
+inverses are taken only on finite-bound indices marked by the masks
+$I_l,I_u$; unbounded-side entries are omitted, so every inverted diagonal
+entry is nonzero): $X_{l,k}^{-1}Z_{l,k}d_k^x+d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l$ and $-X_{u,k}^{-1}Z_{u,k}d_k^x+d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u$. Hence $d_k^{z_l}=-z_{l,k}+\mu_j X_{l,k}^{-1}\mathbf{1}_l-X_{l,k}^{-1}Z_{l,k}d_k^x$ and $d_k^{z_u}=-z_{u,k}+\mu_j X_{u,k}^{-1}\mathbf{1}_u+X_{u,k}^{-1}Z_{u,k}d_k^x$. Substituting into the first row eliminates the third and fourth blocks and
+yields the symmetric reduced system
+
+$$
+\begin{pmatrix}
+W_k+\delta_w I+\Sigma_k & A_k^{\mathsf T}\\
+A_k & -\delta_c I
+\end{pmatrix}
+\begin{pmatrix}
+d_k^x\\ d_k^\lambda
+\end{pmatrix}
+=-\begin{pmatrix}
+\nabla f(x_k)+A_k^{\mathsf T}\lambda_k
+ +\kappa_d\mu_j(e_l-e_u)
+ -\mu_j X_{l,k}^{-1}\mathbf{1}_l+\mu_j X_{u,k}^{-1}\mathbf{1}_u\\
+c(x_k)
+\end{pmatrix},
+$$
+
+where $\Sigma_k=X_{l,k}^{-1}Z_{l,k}+X_{u,k}^{-1}Z_{u,k}$. The reduced matrix is symmetric; its top-left block is $W_k+\delta_wI$ plus
+the positive diagonal barrier term $\Sigma_k$; the second block row is
+$A_kd_k^x-\delta_cI\,d_k^\lambda=-c(x_k)$ (reducing to
+$A_kd_k^x=-c(x_k)$ when $\delta_c=0$).
+
+![Block reduction of the primal-dual Newton system. Eliminating the bound-multiplier steps $d_k^{z_l},d_k^{z_u}$ using rows 3–4 and $X_{l,k}^{-1},X_{u,k}^{-1}$ yields the symmetric $2\times2$ system with $\Sigma_k=X_{l,k}^{-1}Z_{l,k}+X_{u,k}^{-1}Z_{u,k}$.](figures/05c-ipopt/newton_system_reduction.png){#fig-ipopt-newton-reduction}
+
+When $\delta_w=\delta_c=0$ this is the exact linearization of the primal-dual
+KKT equations. Two things can make it singular or produce a non-descent step
+(a step that does not decrease the objective): for nonconvex problems $W_k$
+can be indefinite, and nearly dependent active
+constraint gradients make the saddle-point matrix nearly singular even if
+$W_k$ is positive definite. Positive primal regularization $\delta_w$ and
+dual regularization $-\delta_cI$ adjust the matrix inertia (the numbers of
+positive, negative, and zero eigenvalues) and are chosen adaptively by Ipopt's
+inertia-controlling procedure [@WachterBiegler2006].
+
+A three-variable example shows what "correct inertia" means. Take two design
+variables, one equality constraint $x_1=0$ (so $A=[1\;0]$), and
+$W=\operatorname{diag}(1,w)$:
+
+$$
+K=\begin{pmatrix}1&0&1\\0&w&0\\1&0&0\end{pmatrix}.
+$$
+
+The constraint fixes $x_1$; the only free direction is $x_2$, along which the
+curvature is $w$. The eigenvalues are $w$ and $(1\pm\sqrt5)/2$, so for $w>0$
+the inertia is $(2,1,0)$: as many positive eigenvalues as design variables
+and as many negative ones as constraints. This is the signature of a
+minimum along the constraint surface. For $w<0$ the inertia becomes $(1,2,0)$:
+the Newton step would head toward a maximum in the $x_2$ direction. Ipopt reads
+the inertia from the $LDL^{\mathsf T}$ factorization at no extra cost; if it
+is wrong, it increases $\delta_w$ and refactors until it has $n$ positive
+eigenvalues, here until $w+\delta_w>0$. A singular constraint Jacobian shows
+up as a zero eigenvalue instead and is fixed by $\delta_c>0$.
+Other solvers use different globalization strategies: Knitro's trust-region
+approach solves related barrier/trust-region subproblems
+[@ByrdGilbertNocedal2000; @ByrdNocedalWaltz2006]. If the matrix remains too
+ill-conditioned even with large regularization (numerically ill-conditioned,
+so small changes in the data cause large changes in the solution), Ipopt
+temporarily switches to a feasibility restoration phase rather than taking an
+unreliable Newton step.
+
+The reduced system is symmetric indefinite (a saddle-point system) and is the
+form factored by sparse direct solvers, often with a symmetric indefinite
+$LDL^{\mathsf T}$ factorization (a product $LDL^{\mathsf T}$ with $L$ unit
+lower triangular and $D$ diagonal, the indefinite analog of Cholesky
+factorization). For very large problems, iterative solvers
+can be used, but the reduced matrix becomes poorly conditioned as $\mu$ shrinks
+and variables approach bounds; good preconditioners for interior-point
+saddle-point systems remain an active research subject [@Bergamaschi2004Gondzio].
+The original $4\times4$ nonsymmetric system is rarely used in efficient
+implementations because the reduced form has better symmetry and sparsity
+(fewer nonzero entries).
+
+### Step sizes, line search, and filter
+
+Given a search direction, two step sizes $\alpha_k,\alpha_k^z\in(0,1]$ update
+primal and multiplier variables: $x_{k+1}=x_k+\alpha_k d_k^x$, $\lambda_{k+1}=\lambda_k+\alpha_k d_k^\lambda$, $z_{l,k+1}=z_{l,k}+\alpha_k^z d_k^{z_l}$, and $z_{u,k+1}=z_{u,k}+\alpha_k^z d_k^{z_u}$. Let $\tau_j=\max\{\tau_{\min},1-\mu_j\}$ for a fixed
+$\tau_{\min}\in(0,1)$. The **fraction-to-the-boundary rule** chooses the
+largest $\alpha_k^{\max}\in(0,1]$ satisfying $\tau_j l+(1-\tau_j)x_k \le x_k+\alpha d_k^x \le \tau_j u+(1-\tau_j)x_k$. This is equivalent to keeping at least a fraction $1-\tau_j$ of the distance
+to each bound and, since $\tau_j<1$ (so $1-\tau_j>0$), prevents any component
+from reaching its bound in one step. The multiplier step is limited analogously so that
+$z_{l,k}+\alpha d_k^{z_l}\ge(1-\tau_j)z_{l,k}$ and
+$z_{u,k}+\alpha d_k^{z_u}\ge(1-\tau_j)z_{u,k}$; in both cases the maximum can
+be computed in closed form as the minimum over components with negative
+steps. Starting from the maximum feasible step, a **backtracking line search**
+tries the geometric sequence $\alpha_{k,l}=2^{-l}\alpha_k^{\max}$,
+$l=0,1,2,\dots$, and accepts the first acceptable trial point.
+
+For example, with $x_i=0.1$, $l_i=0$, a Newton component $d_i^x=-0.5$ and
+$\tau_j=0.99$, the full step would land at $-0.4$, outside the bound. The rule
+allows at most $\alpha^{\max}=0.99\cdot0.1/0.5=0.198$, which lands at
+$x_i=0.001$: one percent of the remaining distance is kept. Because
+$\tau_j=\max\{\tau_{\min},1-\mu_j\}$ (Ipopt's default
+$\tau_{\min}=0.99$), the kept fraction shrinks once $\mu_j<0.01$: early iterates
+are held well away from the bounds, and only late in the run, when the active
+set has been identified, can variables approach their bounds closely.
+
+Acceptance uses a **filter method**. Let the constraint violation be
+$\theta(x)=\|c(x)\|_1$ and the barrier objective be $\phi_{\mu_j}(x)$, and
+let $x_k(\alpha_{k,l})=x_k+\alpha_{k,l}d_k^x$. The idea is a two-objective
+acceptance test: a trial point is acceptable if it improves *either* the
+violation $\theta$ *or* the objective $\phi$ sufficiently compared with every
+point stored in the filter (@fig-ipopt-filter-line-search). Unlike a merit
+function, no penalty weight has to be chosen to trade the two against each
+other.
+
+::: {.callout-note collapse="true"}
+
+## Deep dive: switching conditions and the filter update
+
+The **switching conditions**
+
+$$
+\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x<0,
+\qquad
+\alpha_{k,l}[-\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x]^{S_\phi}
+>\delta[\theta(x_k)]^{S_\theta},
+$$
+
+with constants $\delta>0$, $S_\theta>1$, and $S_\phi\ge1$ say that the trial
+step is a strong descent direction relative to current infeasibility (it
+decreases the barrier objective, and the predicted decrease dominates the
+current constraint violation). If
+$\theta(x_k)\le\theta^{\min}$ for some $\theta^{\min}>0$ and the switching
+conditions hold, a trial step is accepted when the Armijo condition
+
+$$
+\phi_{\mu_j}(x_k(\alpha_{k,l}))
+\le\phi_{\mu_j}(x_k)
++\eta_\phi\alpha_{k,l}\nabla\phi_{\mu_j}(x_k)^{\mathsf T}d_k^x
+$$
+
+holds for some $\eta_\phi\in(0,0.5)$ and the trial pair
+$(\theta(x_k(\alpha_{k,l})),\phi_{\mu_j}(x_k(\alpha_{k,l})))$ is not in the
+filter set $\mathcal F_k$. If $\theta(x_k)>\theta^{\min}$ or the switching
+conditions fail, a step is accepted if it makes sufficient progress on
+feasibility or objective without entering the filter: $\theta(x_k(\alpha_{k,l}))\le(1-\gamma_\theta)\theta(x_k)$, or $\phi_{\mu_j}(x_k(\alpha_{k,l})) \le\phi_{\mu_j}(x_k)-\gamma_\phi\theta(x_k)$, together with $(\theta(x_k(\alpha_{k,l})),
+\phi_{\mu_j}(x_k(\alpha_{k,l})))\notin\mathcal F_k$, for constants
+$\gamma_\theta,\gamma_\phi\in(0,1)$. The filter set is initialized as $\mathcal F_0=\{(\theta,\phi)\in\mathbb R^2:\theta\ge\theta^{\max}\}$ for some $\theta^{\max}>0$, and after an iteration $k$ in which either the switching conditions or the Armijo
+rule failed, it is updated to
+
+$$
+\mathcal F_{k+1}
+=\mathcal F_k\cup
+\left\{
+(\theta,\phi):
+\theta\ge(1-\gamma_\theta)\theta(x_k)\ \wedge\
+\phi\ge\phi_{\mu_j}(x_k)-\gamma_\phi\theta(x_k)
+\right\}.
+$$
+
+A trial point is rejected if it is no better in feasibility and no better in
+barrier objective than a previously accepted point; this prevents cycling
+between points that alternately decrease violation and objective. The filter
+is reset whenever $\mu$ is decreased.
+:::
+
+![Filter line search in constraint-violation/barrier-objective space $(\theta,\phi)$ with $\theta=\|c\|_1$ (illustrative schematic). Trial points inside the shaded filter region $\mathcal F_k$ fail the sufficient-progress test and are rejected; accepted steps make enough progress in $\theta$ or $\phi$.](figures/05c-ipopt/filter_line_search.png){#fig-ipopt-filter-line-search}
+
+If backtracking (including SOC steps) fails to find an acceptable trial step
+larger than a lower bound $\alpha_k^{\min}$ derived from the switching
+constants, the algorithm enters a **feasibility restoration phase** that
+temporarily minimizes constraint violation with a related barrier/Newton
+method until a point is found from which the original problem can progress.
+The details are in Section 3.3 of @WachterBiegler2006. Restoration is a repair
+mechanism, not a proof of feasibility; if the original problem is infeasible,
+it may terminate with an infeasibility diagnostic or drive penalty parameters
+large.
+
+### Second-order correction and safeguards
+
+Second-order corrections exist because of the **Maratos effect**. Suppose the
+constraint is a circle, $x_1^2+x_2^2=1$, and the current point is on it. The
+Newton step uses the linearized constraint, so it moves along the tangent
+line. Even if the step is excellent (it heads straight toward the solution),
+it leaves the circle: the violation grows like the square of the step length,
+and the objective may increase slightly too. The filter or a merit function
+then sees a step that is worse in both measures and rejects it, and the
+method crawls with tiny steps exactly where Newton should converge fastest.
+The second-order correction adds a short step back toward the curved
+constraint, using the same factorized matrix, so the corrected point is
+nearly feasible and passes the test.
+
+::: {.callout-note collapse="true"}
+
+## Deep dive: the SOC formula, acceleration heuristics, and multiplier clamping
+
+When the first rejected trial step has constraint violation at least as large
+as at the current point, a **second-order correction (SOC)** step cancels the
+leading quadratic constraint error that a linearization ignores (the error
+from the curvature of the constraints) by re-solving the same KKT matrix from
+the Newton-system section with the modified constraint right-hand side
+$c_k^{\text{soc}}=\alpha_{k,0}c(x_k)+c(x_k+\alpha_{k,0}d_k^x)$, which is equivalent to solving for an additive correction
+$A_kd_k^{\text{soc}}=-c(x_k+\alpha_{k,0}d_k^x)$ using the current Jacobian.
+The corrected direction has the form
+$d_k^{\text{cor}}=\alpha_{k,0}d_k^x+d_k^{\text{soc}}$; apply the
+fraction-to-the-boundary rule again to get $\alpha_k^{\text{soc}}$ and test
+$x_k^{\text{soc}}=x_k+\alpha_k^{\text{soc}}d_k^{\text{cor}}$. The
+factorization of the KKT matrix is reused, which makes the correction
+inexpensive; in general the rectangular Jacobian $A_k$ itself is not factored. If
+the corrected point is still rejected, the correction can be repeated while
+the violation decreases by a sufficient fraction $\kappa_{\text{soc}}\in(0,1)$
+and the number of SOC steps is below $p^{\max}$; otherwise the original
+direction is restored and backtracking resumes with a shorter step. Details
+are in Section 2.4 of @WachterBiegler2006.
+
+When several trial steps are rejected because the filter is too strict or
+progress is insufficient, two accelerating heuristics temporarily relax the
+acceptance criteria under controlled conditions (Section 3.2 of
+@WachterBiegler2006); they do not replace the filter framework.
+
+After a successful step, each multiplier component $z_{l_i}$ and $z_{u_i}$
+is then clamped (restricted) to an interval that prevents extreme deviations:
+
+$$
+z_{l_i}\in
+\begin{cases}
+\left[\dfrac{\mu_j}{\kappa_\Sigma(x_i-l_i)},\;
+      \dfrac{\kappa_\Sigma\mu_j}{x_i-l_i}\right],
+  & i\in\mathcal I_l\cap\mathcal I_u,\\[2mm]
+\left[\dfrac{\mu_j}{\kappa_\Sigma(x_i-l_i)},\;
+      \dfrac{\kappa_\Sigma\mu_j}{x_i-l_i}\right],
+  & i\in\mathcal I_l\setminus\mathcal I_u,\\[2mm]
+[0,0], & \text{otherwise},
+\end{cases}
+$$
+
+and analogously for $z_{u_i}$ using $u_i-x_i$ and
+$\mathcal I_u\setminus\mathcal I_l$. This safeguard is needed in the global
+convergence proof (global convergence here means convergence from any starting
+point to a stationary point, not global optimality) [@WachterBiegler2006]; a
+large value such as $\kappa_\Sigma=10^{10}$ makes it minimally interfere with
+the Newton or quasi-Newton update in normal iterations.
+:::
+
+### Using Ipopt in TopOpt.jl
+
+`IpoptOptions` forwards options to Ipopt; common choices include
+`first_order=true` (L-BFGS Hessian, the default) for large problems,
+`print_level=0` in tutorials, and a modest `max_iter`. In topology
+optimization `first_order=true` is almost always the right choice: the exact
+Hessian of compliance with respect to $n$ densities is a dense $n\times n$
+matrix (every element's stiffness affects every displacement), so even
+$n=10^4$ means $10^8$ entries, each requiring extra solves. The L-BFGS memory
+is set with the Ipopt option `limited_memory_max_history` (default 6), which
+`IpoptOptions` forwards unchanged:
+
+```julia
+using TopOpt, NonconvexIpopt
+alg = IpoptAlg()
+options = IpoptOptions(;
+    first_order=true,                # L-BFGS Hessian approximation
+    limited_memory_max_history=20,   # stored (s, y) pairs; default 6
+    max_iter=300,
+    tol=1e-6,
+    print_level=0,
+)
+r = optimize(model, alg, x0; options=options)
+```
+
+A memory that is too small makes the curvature model forget quickly, so the
+method behaves more like gradient descent and needs more iterations; a
+larger memory costs only $O(mn)$ storage and work per iteration, which is
+negligible compared with an FEA solve. Values between 5 and 30 are typical. When the Hessian is available, a
+second-order method can use it; otherwise the quasi-Newton approximation makes
+derivative information first-order. The `symbolic=true` option triggers
+symbolic preprocessing and sparsity detection (analyzing the derivative
+structure once in advance to speed up repeated evaluations); `sparse` is an
+experimental, only partially implemented option in the NonconvexIpopt wrapper
+and is not a direct Ipopt sparsity option. Ipopt is used in stress,
+buckling (stability under compressive load), mixed-integer (as a continuous
+relaxation, with integer variables relaxed to continuous ones, inside
+Juniper), and some SAND workflows in TopOpt.jl; it is not the default for
+compliance minimization because MMA's separable structure is much cheaper per
+iteration for a single volume constraint. Its convergence test is
+scale-dependent (changing the units of the objective or constraints changes
+the tested residual), so scaling the objective and constraints or choosing a
+sensible `tol` matters. An Ipopt
+"converged" status means its internal KKT residual and feasibility measures
+met the tolerance, not that the design is globally optimal.
+
+A rule of thumb for choosing between Ipopt and MMA in topology optimization:
+
+| Situation | Usually better | Why |
+|---|---|---|
+| compliance + one volume constraint | MMA | one cheap dual variable; separable model matches the reciprocal behaviour of compliance |
+| a handful of global constraints (volume, displacement, aggregated stress) | MMA | dual stays small |
+| thousands of local constraints (one stress bound per element) | Ipopt | sparse KKT system handles many constraints; MMA's dual and dense Jacobian grow with the number of constraints |
+| equality constraints, SAND formulations | Ipopt | MMA has no native equality constraints |
+| exact second derivatives available and $n$ moderate | Ipopt | Newton-like local convergence |
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $\mu$ | barrier parameter in interior-point methods |
+| $\lambda$ | equality-constraint multiplier vector |
+| $c(x)$, $A_k$, $W_k$ | equality constraint vector, its Jacobian, and Lagrangian Hessian in Ipopt |
+| $z_l$, $z_u$, $X_l$, $Z_l$, $X_u$, $Z_u$ | bound multipliers and diagonal bound/multiplier matrices |
+| $\mathbf{1}_l$, $\mathbf{1}_u$ | indicator vectors for finite lower and upper bounds |
+| $E_\mu$, $E_0$, $s_d$, $s_c$ | barrier optimality error, $\mu=0$ KKT error, and scaling factors |
+| $\delta_w$, $\delta_c$, $\Sigma_k$ | primal/dual regularization and barrier diagonal in the reduced KKT matrix |
+| $\phi_\mu$, $\theta$, $\mathcal F_k$ | barrier objective, constraint violation, and filter set |
+| $\tau_j$, $\alpha_k^{\max}$, $\alpha_k^{\min}$ | fraction-to-boundary parameter and step bounds |
+| $d_k^x$, $d_k^\lambda$, $d_k^{z_l}$, $d_k^{z_u}$ | Newton step components |
+| $\kappa_d$ | coefficient of the one-sided bound-damping terms |
+
+::: {.callout-tip}
+
+## Key points
+- Ipopt is a primal-dual interior-point method with a barrier central path, regularized Newton or quasi-Newton systems, and a filter line search; it handles equalities, inequalities, and bounds.
+- The barrier KKT system, optimality error, scaling factors, fraction-to-the-boundary rule, and filter acceptance test are the ingredients that make the method robust on nonconvex problems.
+- Always verify the returned status against feasibility and engineering quality; a converged KKT residual certifies only a local stationary point.
+- The central idea is smoothing: complementarity $(x-l)z=0$ is replaced by $(x-l)z=\mu$, a smooth curve that Newton's method can follow, and $\mu\to0$ recovers the original problem along the central path.
+- Correct inertia ($n$ positive, $E$ negative eigenvalues in the reduced KKT matrix) means the Newton step heads for a minimum along the constraints; Ipopt enforces it with $\delta_w$.
+:::
+
+## Exercises
+
+1. **Barrier minimizer by hand.** For $\min_x x$ subject to $x\ge0$, write the barrier problem $\min x-\mu\log x$, find its minimizer $x_\mu$ and multiplier $z=\mu/x_\mu$, and check that $(x_\mu,z)$ lies on the hyperbola $xz=\mu$. What happens as $\mu\to0$?
+2. **Central path of a box.** For $\min_x\tfrac12(x-2)^2$ with $0\le x\le1$, write the stationarity condition of the barrier problem and solve it numerically for $\mu=0.1$ and $0.01$. Which bound is active in the limit, and what is its multiplier?
+3. **Fraction to the boundary.** With $x=(0.2,0.5)$, $l=0$, $u=1$, $d^x=(-1,1)$ and $\tau=0.99$, compute $\alpha^{\max}$. Which component limits the step?
+4. **Inertia.** For the matrix $K$ in the inertia example with $w=-2$, find the smallest $\delta_w$ (added to both diagonal entries of $W$) that gives inertia $(2,1,0)$.
+5. **Maratos.** Minimize $f(x)=x_1+x_2$ on the circle $x_1^2+x_2^2=2$ starting from a point on the circle near the solution $(-1,-1)$. Compute one Newton step from $(-1.1,-\sqrt{2-1.21})$ using the linearized constraint and evaluate the violation after the step.
+6. **Memory size.** Explain why the per-iteration cost of L-BFGS memory $m=20$ is negligible for a 2D compliance problem with $10^5$ elements, by comparing $4mn$ with the cost of one sparse Cholesky solve.

@@ -4,7 +4,6 @@
 
 docs/build/
 docs/site/
-docs/src/examples/
 docs/Manifest.toml
 
 .vscode
@@ -16,3 +15,21 @@ Manifest.toml
 
 examples/benchmark/iterations
 memory-bank/
+IMPROVEMENTS_SUMMARY.md
+
+# Quarto render artifacts
+docs/tutorials/*_files/
+docs/tutorials/_site/
+docs/tutorials/Manifest.toml
+
+# Tutorial-generated VTK output
+docs/tutorials/*.vtu
+docs/tutorials/*.stl
+
+# The tutorials Manifest is committed so the CI tutorial jobs resolve the
+# exact environment the tutorials were verified against.
+!docs/tutorials/Manifest.toml
+
+# Tahrir checkouts and book render output
+/.tahrir/
+docs/book/_book/

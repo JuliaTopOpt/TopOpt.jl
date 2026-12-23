@@ -8,11 +8,11 @@ using Ferrite: getncells
 
     @testset "GESO Construction" begin
         nels = (20, 10)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=100, tol=0.001, p=3.0)
 
@@ -36,11 +36,11 @@ using Ferrite: getncells
 
     @testset "GESO Result Structure" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         # Run with limited iterations for testing
         geso = GESO(comp, vol, 0.5, filter; maxiter=5, tol=0.1, p=1.0)
@@ -49,18 +49,20 @@ using Ferrite: getncells
 
         @test result isa TopOpt.Algorithms.GESOResult
         @test length(result.topology) == getncells(problem)
-        @test all(0 .<= result.topology .<= 1) || all(result.topology .== 0) || all(result.topology .== 1)
+        @test all(0 .<= result.topology .<= 1) ||
+            all(result.topology .== 0) ||
+            all(result.topology .== 1)
         @test result.fevals > 0
-        @test result.fevals <= 5  # Should not exceed maxiter
+        @test result.fevals <= 6  # maxiter loop evaluations plus the final objective evaluation
     end
 
     @testset "GESO Convergence" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         # Run with very loose tolerance to ensure quick convergence
         geso = GESO(comp, vol, 0.5, filter; maxiter=50, tol=0.1, p=1.0)
@@ -76,11 +78,11 @@ using Ferrite: getncells
 
     @testset "GESO Topology Validity" begin
         nels = (8, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=1.5)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=1.5)
 
         geso = GESO(comp, vol, 0.4, filter; maxiter=10, tol=0.05, p=1.0)
         x0 = fill(0.8, length(solver.vars))
@@ -98,13 +100,13 @@ using Ferrite: getncells
 
     @testset "GESO with different volume fractions" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         for V_target in [0.3, 0.5, 0.7]
             solver = FEASolver(DirectSolver, problem; xmin=0.001)
-            comp = Compliance(solver)
-            vol = Volume(solver)
-            filter = DensityFilter(solver; rmin=2.0)
+            comp = ComplianceFun(solver)
+            vol = VolumeFun(solver)
+            filter = DensityFilterFun(solver; rmin=2.0)
 
             geso = GESO(comp, vol, V_target, filter; maxiter=10, tol=0.1, p=1.0)
             x0 = fill(V_target, length(solver.vars))
@@ -118,11 +120,11 @@ using Ferrite: getncells
 
     @testset "GESO with LBeam problem" begin
         # Test GESO with a different problem type
-        problem = LBeam(Val{:Linear}, Float64; force=force)
+        problem = LBeam(Float64; force=force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=10, tol=0.1, p=1.0)
         x0 = fill(0.5, length(solver.vars))
@@ -134,16 +136,16 @@ using Ferrite: getncells
 
     @testset "GESO setpenalty!" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
-        solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenalty(1.0))
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
+        solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(1.0))
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=5, tol=0.1, p=1.0)
 
         # Test that penalty can be updated
-        TopOpt.setpenalty!(geso, 2.0)
+        setpenalty!(geso, 2.0)
         @test geso.penalty.p ≈ 2.0
 
         # Run with updated penalty
@@ -154,11 +156,11 @@ using Ferrite: getncells
 
     @testset "GESO with HalfMBB" begin
         nels = (10, 4)
-        problem = HalfMBB(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = HalfMBB(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=10, tol=0.1, p=1.0)
         x0 = fill(0.6, length(solver.vars))
@@ -170,11 +172,11 @@ using Ferrite: getncells
 
     @testset "GESO Result fields consistency" begin
         nels = (8, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=1.5)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=1.5)
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=5, tol=0.001, p=1.0)
         x0 = fill(0.5, length(solver.vars))
@@ -198,11 +200,11 @@ using Ferrite: getncells
     @testset "GESO internal functions" begin
         # Test internal helper functions if accessible
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=5, tol=0.1, p=1.0)
 
@@ -226,14 +228,14 @@ using Ferrite: getncells
 
     @testset "GESO show methods" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=5, tol=0.1, p=1.0)
-        
+
         @testset "GESO algorithm show" begin
             io = IOBuffer()
             show(io, MIME("text/plain"), geso)
@@ -254,11 +256,11 @@ using Ferrite: getncells
 
     @testset "GESO with black elements (fixed solid)" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         nel = getncells(problem)
         black = falses(nel)
@@ -276,15 +278,15 @@ using Ferrite: getncells
 
     @testset "GESO with white elements (fixed void)" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         nel = getncells(problem)
         white = falses(nel)
-        white[end-4:end] .= true
+        white[(end - 4):end] .= true
 
         geso = GESO(comp, vol, 0.5, filter; maxiter=10, tol=0.1, p=1.0)
         x0 = fill(0.5, length(solver.vars))
@@ -298,17 +300,17 @@ using Ferrite: getncells
 
     @testset "GESO with mixed black and white elements" begin
         nels = (12, 6)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         nel = getncells(problem)
         black = falses(nel)
         black[1:10] .= true
         white = falses(nel)
-        white[end-9:end] .= true
+        white[(end - 9):end] .= true
 
         @test !any(black .& white)
 
@@ -327,32 +329,34 @@ using Ferrite: getncells
 
     @testset "GESO black/white element validation" begin
         nels = (8, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         nel = getncells(problem)
         geso = GESO(comp, vol, 0.5, filter; maxiter=5, tol=0.1, p=1.0)
         x0 = fill(0.5, length(solver.vars))
 
         black_wrong = falses(nel + 5)
-        @test_throws AssertionError geso(x0; black=black_wrong, seed=100)
+        @test_throws DimensionMismatch geso(x0; black=black_wrong, seed=100)
 
         white_wrong = falses(nel + 5)
-        @test_throws AssertionError geso(x0; white=white_wrong, seed=101)
+        @test_throws DimensionMismatch geso(x0; white=white_wrong, seed=101)
 
         black_overlap = falses(nel)
         white_overlap = falses(nel)
         black_overlap[1:3] .= true
         white_overlap[1:3] .= true
-        @test_throws AssertionError geso(x0; black=black_overlap, white=white_overlap, seed=102)
+        @test_throws ArgumentError geso(
+            x0; black=black_overlap, white=white_overlap, seed=102
+        )
     end
 
     @testset "GESO with black elements - different volume fractions" begin
         nels = (10, 4)
-        problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nel = getncells(problem)
         black = falses(nel)
@@ -360,9 +364,9 @@ using Ferrite: getncells
 
         for V_target in [0.3, 0.5, 0.7]
             solver = FEASolver(DirectSolver, problem; xmin=0.001)
-            comp = Compliance(solver)
-            vol = Volume(solver)
-            filter = DensityFilter(solver; rmin=2.0)
+            comp = ComplianceFun(solver)
+            vol = VolumeFun(solver)
+            filter = DensityFilterFun(solver; rmin=2.0)
 
             geso = GESO(comp, vol, V_target, filter; maxiter=10, tol=0.1, p=1.0)
             x0 = fill(V_target, length(solver.vars))
@@ -374,11 +378,11 @@ using Ferrite: getncells
     end
 
     @testset "GESO with black elements on LBeam" begin
-        problem = LBeam(Val{:Linear}, Float64; force=force)
+        problem = LBeam(Float64; force=force)
         solver = FEASolver(DirectSolver, problem; xmin=0.001)
-        comp = Compliance(solver)
-        vol = Volume(solver)
-        filter = DensityFilter(solver; rmin=2.0)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
 
         nel = getncells(problem)
         black = falses(nel)
@@ -390,5 +394,54 @@ using Ferrite: getncells
 
         @test all(result.topology[black] .== 1)
         @test all(x -> x == 0 || x == 1, result.topology)
+    end
+
+    @testset "GESO vol_limit validation" begin
+        nels = (10, 4)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
+        solver = FEASolver(DirectSolver, problem; xmin=0.001)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
+
+        for bad_V in (0.0, -0.1, 1.0, 1.5)
+            @test_throws ArgumentError GESO(comp, vol, bad_V, filter)
+        end
+        # Valid interior volume fractions still construct
+        @test GESO(comp, vol, 0.5, filter) isa TopOpt.Algorithms.GESO
+    end
+
+    @testset "GESO respects x0 for free elements" begin
+        nels = (8, 4)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
+        solver = FEASolver(DirectSolver, problem; xmin=0.001)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=1.5)
+
+        geso = GESO(comp, vol, 0.5, filter; maxiter=0, tol=0.1, p=1.0)
+        x0 = fill(0.4, length(solver.vars)) # rounds to 0 for every element
+        geso(x0; seed=4242)
+
+        # With maxiter=0 the optimization loop never runs, so the state
+        # reflects the initialization: it must match the rounded x0 (all
+        # false) instead of the constructor default (all true).
+        expected = round.(x0) .> 0
+        @test geso.var_black == expected
+        for j in axes(geso.genotypes, 1)
+            @test geso.genotypes[j, :] == expected
+        end
+    end
+
+    @testset "GESO k keyword changes history length" begin
+        nels = (10, 4)
+        problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
+        solver = FEASolver(DirectSolver, problem; xmin=0.001)
+        comp = ComplianceFun(solver)
+        vol = VolumeFun(solver)
+        filter = DensityFilterFun(solver; rmin=2.0)
+
+        geso = GESO(comp, vol, 0.5, filter; k=6)
+        @test length(geso.obj_trace) == 6
     end
 end

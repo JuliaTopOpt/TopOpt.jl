@@ -24,7 +24,7 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
 #     ndim, nnodes, ncells = length(node_points[1]), length(node_points), length(elements)
 #     loads = load_cases["0"]
 
-#     problem = TrussProblem(Val{:Linear}, node_points, elements, loads, fixities, mats, crossecs);
+#     problem = TrussProblem(node_points, elements, loads, fixities, mats, crossecs);
 
 #     xmin = 0.0001 # minimum density
 #     p = 4.0 # penalty
@@ -42,7 +42,7 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
 #     # smallest_pos_eigval = 1/sparse_eigvals[1]
 #     # @test smallest_pos_eigval >= 1.0
 
-#     comp = TopOpt.Compliance(solver)
+#     comp = ComplianceFun(solver)
 #     # TODO "manual" interior point loop, adjusting the c value every iter
 #     for c in [0.1] # 10:-0.1:0.1
 #         function obj(x)
@@ -65,7 +65,7 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
 #         options = MMAOptions(
 #             maxiter=1000, tol = Tolerance(kkt = 1e-4, f = 1e-4),
 #         )
-#         TopOpt.setpenalty!(solver, p)
+#         setpenalty!(solver, p)
 #         r = Nonconvex.optimize(
 #             m, MMA87(dualoptimizer = ConjugateGradient()),
 #             x0, options = options,
@@ -96,9 +96,7 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
     ndim, nnodes, ncells = length(node_points[1]), length(node_points), length(elements)
     loads = load_cases["0"]
 
-    problem = TrussProblem(
-        Val{:Linear}, node_points, elements, loads, fixities, mats, crossecs
-    )
+    problem = TrussProblem(node_points, elements, loads, fixities, mats, crossecs)
 
     xmin = 0.0001 # minimum density
     p = 1.0 # penalty
@@ -109,11 +107,11 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
     ch = problem.ch
     dh = problem.ch.dh
 
-    comp = TopOpt.Compliance(solver)
-    dp = TopOpt.Displacement(solver)
-    assemble_k = TopOpt.AssembleK(problem)
-    element_k = ElementK(solver)
-    truss_element_kσ = TrussElementKσ(problem, solver)
+    comp = ComplianceFun(solver)
+    dp = DisplacementFun(solver)
+    assemble_k = AssembleKFun(problem)
+    element_k = ElementKFun(solver)
+    truss_element_kσ = TrussElementKσFun(problem, solver)
 
     # * comliance minimization objective
     obj = x -> comp(PseudoDensities(x))
@@ -181,7 +179,8 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
     @test_throws PosDefException cholesky(S1)
 
     @test isfinite(logdet(cholesky(S2)))
-    @test 0 < minimum(ev2) < 0.02
+    # The SDP constraint is active at the optimum; allow roundoff around zero.
+    @test -1e-8 < minimum(ev2) < 0.02
     @test maximum(ev2) ≈ 3250 rtol = 0.001
 
     fig = visualize(problem; topology=x0)

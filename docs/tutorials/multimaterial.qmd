@@ -1,0 +1,195 @@
+---
+title: "Multi-Material Topology Optimization with Stick-Breaking Logistic Parametrization"
+toc: true
+---
+
+> **Theory:** Chapter 25, [Multi-Material Design](../book/11-multimaterial.html), explains the method behind this tutorial.
+
+## Description
+
+This tutorial demonstrates multi-material topology optimization, where the
+design distributes several candidate materials (plus void) over the domain.
+Each element holds a stick-breaking logistic map over `nmats - 1` decision
+variables, ensuring material fractions are nonnegative and sum to one. Material
+interpolation maps these fractions to Young's moduli (for compliance) and
+physical densities (for mass constraints).
+
+We optimize a cantilever beam with 3 materials: void (E=1e-5), soft material
+(E=1.0), and stiff material (E=4.0), subject to a 40% mass constraint.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt, Zygote, Test
+using WGLMakie
+WGLMakie.activate!(; resize_to=:parent)
+using Bonito
+if haskey(ENV, "QUARTO_PROJECT_DIR")
+    Bonito.Page(exportable=true, offline=true)
+else
+    Bonito.browser_display()
+end
+display_app(app) = display(app)
+```
+
+`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
+
+## Define the Problem
+
+```{julia}
+#| output: false
+Es = [1e-5, 1.0, 4.0]      # Young's moduli: void, soft, stiff
+densities = [0.0, 0.5, 1.0] # physical densities for mass constraint
+nmats = 3                   # number of materials
+
+nu = 0.3  # Poisson's ratio
+f = 1.0   # downward force
+
+problem = PointLoadCantilever(
+    (160, 40),       # 160×40 mesh
+    (1.0, 1.0),      # element size
+    1.0,             # base Young's modulus
+    nu,              # Poisson's ratio
+    f,               # load
+)
+ncells = getncells(problem)
+```
+
+## FEA Solver and Filter
+
+```{julia}
+#| output: false
+solver = FEASolver(DirectSolver, problem; xmin=0.0)
+filter = DensityFilterFun(solver; rmin=4.0)
+comp = ComplianceFun(solver)
+```
+
+## Material Interpolation
+
+```{julia}
+#| output: false
+# Interpolation 1: Young's moduli for compliance (penalty=3.0)
+penalty1 = PowerPenaltyFun(3.0)
+interp1 = MaterialInterpolationFun(Es, penalty1)
+
+# Interpolation 2: Physical densities for mass constraint (penalty=1.0)
+penalty2 = PowerPenaltyFun(1.0)
+interp2 = MaterialInterpolationFun(densities, penalty2)
+```
+
+Two interpolations serve different purposes:
+
+- `interp1` maps the stick-breaking logistic material fractions to stiffness for FEA
+- `interp2` maps the fractions to physical densities for mass calculation
+
+## Objective and Constraint
+
+```{julia}
+#| output: false
+obj = y -> begin
+    x = tounit(MultiMaterialVariablesFun(y, nmats))
+    _E = interp1(filter(x))
+    return comp(_E)
+end
+
+y0 = zeros(ncells * (nmats - 1))
+
+# Sanity-check objective and gradient
+println("Initial objective: $(obj(y0))")
+grad_obj = Zygote.gradient(obj, y0)[1]
+println("Gradient norm: $(norm(grad_obj))")
+
+constr = y -> begin
+    _rhos = interp2(filter(tounit(MultiMaterialVariablesFun(y, nmats))))
+    return sum(_rhos.x) / ncells - 0.4  # 40% mass constraint
+end
+
+println("Initial constraint: $(constr(y0))")
+grad_constr = Zygote.gradient(constr, y0)[1]
+println("Constraint gradient norm: $(norm(grad_constr))")
+```
+
+The stick-breaking logistic parametrization ensures material fractions are
+nonnegative and sum to one at each element. Design variables `y` are bounded
+(−10 to 10) and transformed to material fractions via `tounit`. The density
+filter is applied to those fractions in both the objective and the mass
+constraint, matching the physical field the analysis uses.
+
+## Optimization
+
+```{julia}
+#| output: true
+model = Model(obj)
+addvar!(model, fill(-10.0, length(y0)), fill(10.0, length(y0)))
+add_ineq_constraint!(model, constr)
+
+alg = MMA87()
+options = MMAOptions(; s_init=0.1, tol=Tolerance(; kkt=1e-3))
+
+y0 = zeros(ncells * (nmats - 1))
+res = optimize(model, alg, y0; options=options)
+y = res.minimizer
+```
+
+## Verify Results
+
+```{julia}
+#| output: true
+println("Constraint value: $(constr(y))")
+frac_phys = filter(tounit(MultiMaterialVariablesFun(y, nmats))).x  # ncells × nmats
+println("Non-void fraction: $(sum(frac_phys[:, 2:3]) / size(frac_phys, 1))")
+
+# Verify constraints are satisfied at the optimizer's own tolerance
+println("Mass constraint satisfied (≤ 1e-3): $(constr(y) <= 1e-3)")
+println("Filtered material fractions sum to 1: $(all(x -> isapprox(x, 1), sum(frac_phys; dims=2)))")
+```
+
+## Visualization
+
+The `visualize` function accepts a per-cell `topology` vector (length
+`ncells`) that controls each cell's transparency, and an optional
+`cell_colors` vector (same length) mapped through a colormap. For
+multi-material designs we first convert the raw decision variables `y`
+into per-cell material fractions via `tounit`, then apply the same density
+filter used by the objective and constraint. The result is an
+`ncells × nmats` matrix of filtered material fractions whose rows sum to 1.
+Each column is one material's filtered fraction per element, which we can
+pass to `visualize` to inspect that material in isolation.
+
+```{julia}
+#| label: fig-multimaterial
+#| fig-cap: "Multi-material design: void (white), soft material (gray), stiff material (black)"
+frac_phys = filter(tounit(MultiMaterialVariablesFun(y, nmats))).x  # filtered fractions
+rhos = frac_phys * densities  # physical density per cell, used for transparency
+cell_colors = interp1(PseudoDensities(frac_phys)).x  # filtered Young's modulus
+fig = visualize(problem; static=true, topology=rhos, cell_colors=cell_colors, draw_legend=true)
+display_app(fig)
+```
+
+Here `topology=rhos` sets each cell's alpha to its filtered physical density
+(0 for void, 0.5 for soft, 1.0 for stiff), and `cell_colors` is the per-cell
+filtered Young's modulus so the colormap distinguishes the three materials.
+To inspect a single material, pass that material's filtered fraction column as
+the topology:
+
+```{julia}
+#| label: fig-multimaterial-stiff
+#| fig-cap: "Stiff material (E=4.0) distribution only"
+stiff_frac = frac_phys[:, 3]  # filtered fraction of stiff material per cell
+fig_stiff = visualize(problem; static=true, topology=stiff_frac)
+display_app(fig_stiff)
+```
+
+```{julia}
+#| label: fig-multimaterial-soft
+#| fig-cap: "Soft material (E=1.0) distribution only"
+soft_frac = frac_phys[:, 2]  # filtered fraction of soft material per cell
+fig_soft = visualize(problem; static=true, topology=soft_frac)
+display_app(fig_soft)
+```
+
+The combined view shows the filtered optimal material distribution — stiff
+material concentrates in high-stress regions, soft material in intermediate
+areas, and void where material is inefficient. The per-material figures
+isolate each phase, making it easier to verify the design.

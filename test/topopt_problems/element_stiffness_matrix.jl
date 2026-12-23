@@ -32,7 +32,7 @@ using Test
             k[8] k[3] k[2] k[5] k[4] k[7] k[6] k[1]
         ]
 
-    problem = HalfMBB(Val{:Linear}, (2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    problem = HalfMBB((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
 
     #@test ElementFEAInfo(problem).Kes[1] ≈ Ke
 end
@@ -42,10 +42,7 @@ end
 
     # Create test matrices of different sizes
     test_matrices = [
-        rand(3, 3),
-        rand(8, 8),
-        [1.0 2.0; 3.0 4.0],
-        [1.0 2.0 3.0; 4.0 5.0 6.0; 7.0 8.0 9.0],
+        rand(3, 3), rand(8, 8), [1.0 2.0; 3.0 4.0], [1.0 2.0 3.0; 4.0 5.0 6.0; 7.0 8.0 9.0]
     ]
 
     @testset "length" begin

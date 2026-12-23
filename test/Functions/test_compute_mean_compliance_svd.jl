@@ -6,7 +6,6 @@ const FDM = FiniteDifferences
 Random.seed!(42)
 
 @testset "compute_mean_compliance with TraceEstimationSVDMean" begin
-
     @testset "Basic functionality - function returns finite value" begin
         # Create a simple problem
         E = 1.0
@@ -14,11 +13,11 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         # Create multiple load cases
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -26,13 +25,13 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
-        # Create MeanCompliance with TraceEstimationSVDMean method
-        mc = MeanCompliance(problem, solver; method=:approx_svd, nv=5)
+        # Create MeanComplianceFun with TraceEstimationSVDMean method
+        mc = MeanComplianceFun(problem, solver; method=:approx_svd, nv=5)
 
         # Verify it's using TraceEstimationSVDMean
-        @test mc.method isa Functions.TraceEstimationSVDMean
+        @test mc.method isa TopOpt.Functions.TraceEstimationSVDMean
 
         # Get the method object
         ax = mc.method
@@ -42,7 +41,7 @@ Random.seed!(42)
         grad = similar(x)
 
         # Call the specific dispatch
-        val = Functions.compute_mean_compliance(mc, ax, x, grad)
+        val = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
 
         # Verify results
         @test isfinite(val)
@@ -58,10 +57,10 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -69,21 +68,21 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
-        mc = MeanCompliance(problem, solver; method=:approx_svd, nv=5)
+        mc = MeanComplianceFun(problem, solver; method=:approx_svd, nv=5)
         ax = mc.method
 
         x = fill(0.5, length(solver.vars))
         grad = similar(x)
 
         # Call via dispatch
-        val1 = Functions.compute_mean_compliance(mc, ax, x, grad)
+        val1 = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
         grad1 = copy(grad)
 
         # Call compute_approx_ec directly with same parameters
         grad .= 0
-        val2 = Functions.compute_approx_ec(mc, x, grad, ax.US, ax.V, ax.n)
+        val2 = TopOpt.Functions.compute_approx_ec(mc, x, grad, ax.US, ax.V, ax.n)
 
         # Results should match
         @test isapprox(val1, val2; rtol=1e-10)
@@ -96,10 +95,10 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -107,17 +106,17 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
         # Test with different sample counts
         for nv in [1, 3, 5]
-            mc = MeanCompliance(problem, solver; method=:approx_svd, nv=nv)
+            mc = MeanComplianceFun(problem, solver; method=:approx_svd, nv=nv)
             ax = mc.method
 
             x = fill(0.5, length(solver.vars))
             grad = similar(x)
 
-            val = Functions.compute_mean_compliance(mc, ax, x, grad)
+            val = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
 
             @test isfinite(val)
             @test val > 0
@@ -131,10 +130,10 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -142,9 +141,9 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
-        mc = MeanCompliance(problem, solver; method=:approx_svd, nv=5)
+        mc = MeanComplianceFun(problem, solver; method=:approx_svd, nv=5)
         ax = mc.method
 
         # Test with different density values
@@ -152,13 +151,13 @@ Random.seed!(42)
             x = fill(rho, length(solver.vars))
             grad = similar(x)
 
-            val = Functions.compute_mean_compliance(mc, ax, x, grad)
+            val = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
 
             @test isfinite(val)
             @test val > 0
             @test all(isfinite.(grad))
 
-            # Compliance should decrease with higher density
+            # ComplianceFun should decrease with higher density
             # (this is a physical property, not strict requirement)
         end
     end
@@ -169,10 +168,10 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -180,9 +179,9 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
-        mc = MeanCompliance(problem, solver; method=:approx_svd, nv=5)
+        mc = MeanComplianceFun(problem, solver; method=:approx_svd, nv=5)
         ax = mc.method
 
         x = fill(0.5, length(solver.vars))
@@ -191,7 +190,7 @@ Random.seed!(42)
         grad_pre = ones(length(x))
         grad = copy(grad_pre)
 
-        Functions.compute_mean_compliance(mc, ax, x, grad)
+        TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
 
         # Gradient should be updated
         @test !iszero(grad)
@@ -204,10 +203,10 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -215,19 +214,21 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
         # Exact SVD
-        mc_exact = MeanCompliance(problem, solver; method=:exact_svd)
+        mc_exact = MeanComplianceFun(problem, solver; method=:exact_svd)
         x = fill(0.5, length(solver.vars))
         grad_exact = similar(x)
-        val_exact = Functions.compute_mean_compliance(mc_exact, mc_exact.method, x, grad_exact)
+        val_exact = TopOpt.Functions.compute_mean_compliance(
+            mc_exact, mc_exact.method, x, grad_exact
+        )
 
         # Approximate SVD with many samples
-        mc_approx = MeanCompliance(problem, solver; method=:approx_svd, nv=20)
+        mc_approx = MeanComplianceFun(problem, solver; method=:approx_svd, nv=20)
         ax = mc_approx.method
         grad_approx = similar(x)
-        val_approx = Functions.compute_mean_compliance(mc_approx, ax, x, grad_approx)
+        val_approx = TopOpt.Functions.compute_mean_compliance(mc_approx, ax, x, grad_approx)
 
         # Should be reasonably close (within 30% for trace estimation)
         @test abs(val_approx - val_exact) / val_exact < 0.3
@@ -239,10 +240,10 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -250,14 +251,14 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
-        mc = MeanCompliance(problem, solver; method=:approx_svd, nv=5)
+        mc = MeanComplianceFun(problem, solver; method=:approx_svd, nv=5)
         ax = mc.method
 
         # Verify structure
         @test ax.n == nloads
-        @test size(ax.US, 1) == TopOpt.Ferrite.ndofs(base_problem.ch.dh)
+        @test size(ax.US, 1) == Ferrite.ndofs(base_problem.ch.dh)
         @test size(ax.V, 2) == 5  # nv samples
 
         # US should be sparse (from SVD)
@@ -269,7 +270,7 @@ Random.seed!(42)
         x = fill(0.5, length(solver.vars))
         grad = similar(x)
 
-        val = Functions.compute_mean_compliance(mc, ax, x, grad)
+        val = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
 
         @test isfinite(val)
     end
@@ -280,27 +281,33 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
-        nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        nloads = 4
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
-            dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
-            F[dofs, i] .= randn(2)
+            # Distinct load directions keep the 4-mode SVD basis full rank.
+            dofs = dense_load_inds[((i - 1) * 2 + 1):((i - 1) * 2 + 2)]
+            F[dofs, i] .= [1.0, 1.0]
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
         x = fill(0.5, length(solver.vars))
 
         for sample_method in [:hutch, :hadamard]
-            mc = MeanCompliance(problem, solver; method=:approx_svd, nv=5, sample_method=sample_method)
+            # Hadamard sampling requires a square power-of-two probe matrix;
+            # :approx_svd uses the retained SVD modes as probe rows.
+            nv = sample_method == :hadamard ? nloads : 5
+            mc = MeanComplianceFun(
+                problem, solver; method=:approx_svd, nv=nv, sample_method=sample_method
+            )
             ax = mc.method
             grad = similar(x)
 
-            val = Functions.compute_mean_compliance(mc, ax, x, grad)
+            val = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
 
             @test isfinite(val)
             @test val > 0
@@ -314,10 +321,10 @@ Random.seed!(42)
         force = 1.0
         nels = (4, 4)
 
-        base_problem = PointLoadCantilever(Val{:Linear}, nels, (1.0, 1.0), E, ν, force)
+        base_problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, force)
 
         nloads = 3
-        F = spzeros(TopOpt.Ferrite.ndofs(base_problem.ch.dh), nloads)
+        F = spzeros(Ferrite.ndofs(base_problem.ch.dh), nloads)
         dense_load_inds = vec(TopOpt.TopOptProblems.get_surface_dofs(base_problem))
         for i in 1:nloads
             dofs = dense_load_inds[rand(1:length(dense_load_inds), 2)]
@@ -325,23 +332,22 @@ Random.seed!(42)
         end
 
         problem = MultiLoad(base_problem, F)
-        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenalty(2.0))
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(2.0))
 
-        mc = MeanCompliance(problem, solver; method=:approx_svd, nv=5)
+        mc = MeanComplianceFun(problem, solver; method=:approx_svd, nv=5)
         ax = mc.method
 
         x = fill(0.5, length(solver.vars))
         grad = similar(x)
 
         # First call
-        val1 = Functions.compute_mean_compliance(mc, ax, x, grad)
+        val1 = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad)
 
         # Second call with same x should give same result
         grad2 = similar(x)
-        val2 = Functions.compute_mean_compliance(mc, ax, x, grad2)
+        val2 = TopOpt.Functions.compute_mean_compliance(mc, ax, x, grad2)
 
         @test isapprox(val1, val2; rtol=1e-10)
         @test isapprox(grad, grad2; rtol=1e-10)
     end
-
 end

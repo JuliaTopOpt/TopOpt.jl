@@ -21,10 +21,10 @@
     #Ferrite.Node{2,Float64}([2.0, 2.0])
 
     #Cells
-    #Ferrite.Cell{2,4,4}((1, 2, 5, 4))
-    #Ferrite.Cell{2,4,4}((2, 3, 6, 5))
-    #Ferrite.Cell{2,4,4}((4, 5, 8, 7))
-    #Ferrite.Cell{2,4,4}((5, 6, 9, 8))
+    #Ferrite.Quadrilateral((1, 2, 5, 4))
+    #Ferrite.Quadrilateral((2, 3, 6, 5))
+    #Ferrite.Quadrilateral((4, 5, 8, 7))
+    #Ferrite.Quadrilateral((5, 6, 9, 8))
 
     # 7   8   9              
     #  x--x--x      x--x--x
@@ -50,7 +50,7 @@
     # 7   5  15  13
     # 8   6  16  14
 
-    problem = HalfMBB(Val{:Linear}, (2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
+    problem = HalfMBB((2, 2), (1.0, 1.0), 1.0, 0.3, 1.0)
 
     coords = [
         (0.0, 0.0),
@@ -69,10 +69,10 @@
     end
 
     cells = [
-        Ferrite.Cell{2,4,4}((1, 2, 5, 4)),
-        Ferrite.Cell{2,4,4}((2, 3, 6, 5)),
-        Ferrite.Cell{2,4,4}((4, 5, 8, 7)),
-        Ferrite.Cell{2,4,4}((5, 6, 9, 8)),
+        Ferrite.Quadrilateral((1, 2, 5, 4)),
+        Ferrite.Quadrilateral((2, 3, 6, 5)),
+        Ferrite.Quadrilateral((4, 5, 8, 7)),
+        Ferrite.Quadrilateral((5, 6, 9, 8)),
     ]
     @test problem.ch.dh.grid.cells == cells
 
@@ -130,4 +130,6 @@
     @test problem.metadata.node_cells[8] == [(3, 3), (4, 4)]
     # Ninth node is the fourth cell's third node.
     @test problem.metadata.node_cells[9] == [(4, 3)]
+    @test length(problem.metadata.node_cells.offsets) ==
+        Ferrite.getnnodes(problem.ch.dh.grid) + 1
 end

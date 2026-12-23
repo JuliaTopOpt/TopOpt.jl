@@ -1,0 +1,33 @@
+<script>
+(function () {
+  function enhanceVideos() {
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.setAttribute("playsinline", "");
+      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+        var player = window.videojs.getPlayer(video.id);
+        if (player) {
+          player.loop(true);
+          player.muted(true);
+          player.autoplay(true);
+          if (typeof player.poster === "function") player.poster(poster);
+          var p = player.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } else if (typeof video.play === "function") {
+        var p2 = video.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      }
+    });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>

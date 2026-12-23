@@ -1,0 +1,459 @@
+---
+title: "Multi-Material Design"
+---
+
+Many structures are built from more than one material: a stiff material where
+the loads are high, a lighter or cheaper material elsewhere, and void where no
+material is needed. Multi-material topology optimization decides both where
+material goes and which material is used. The design now has several choices
+per element plus void, and the fractions must satisfy a simplex constraint
+(nonnegative fractions summing to one per element).
+This chapter develops the fraction parameterization, material interpolation,
+mass constraint, filtering, and verification, and relates the density-based
+formulation to the multi-phase level-set approach.
+
+## Fractions that sum to one
+
+For $n_m$ candidate materials (including void as one phase, often the first
+entry), each element carries a vector of material fractions
+$m_{e,1},\dots,m_{e,n_m}$ with $m_{e,j} \ge 0, \qquad \sum_{j=1}^{n_m} m_{e,j} = 1$. The fractions form a simplex per element. The stiffness and mass depend on
+the fractions, and the material fractions at the optimum should concentrate
+on one or a few phases rather than remain a fine mixture. A naive design with
+$n_m$ independent variables per element and an extra equality constraint
+$\sum_j m_{e,j}=1$ is possible but adds one linear equality constraint per
+element (thousands of equality constraints), which is inconvenient for
+density-based optimizers that are designed for box bounds and a few inequality
+constraints.
+
+TopOpt.jl avoids the per-element simplex equality with a **stick-breaking**
+parameterization.
+
+### Stick-breaking logistic map
+
+Picture a unit-length stick cut into $n_m$ pieces: at each stage a fraction of
+the remaining stick is cut off for one phase, and the last phase receives what
+is left. Each element has $n_m-1$ design variables $y_{e,1},\dots,y_{e,n_m-1}$,
+unconstrained with respect to the simplex (only optional box bounds). The
+logistic function $\operatorname{logistic}(t)=1/(1+e^{-t})$ maps any real
+number to $(0,1)$. For $j=1,\dots,n_m-1$, define
+
+$$
+z_{e,j}
+= \frac{1}{1+\exp\!\bigl(-(y_{e,j}-\log(n_m-j))\bigr)}
+= \operatorname{logistic}\!\bigl(y_{e,j}-\log(n_m-j)\bigr),
+$$
+
+and form the fractions recursively, where $r_{e,j}$ is the length of the stick
+remaining before stage $j$:
+
+$$
+r_{e,1}=1, \qquad m_{e,j}=z_{e,j}\,r_{e,j}, \qquad r_{e,j+1}=r_{e,j}(1-z_{e,j}), \qquad m_{e,n_m}=r_{e,n_m}.
+$$
+
+Because $0<z_{e,j}<1$ and the last fraction takes the remaining stick,
+$m_{e,j}\ge0$ and $\sum_{j=1}^{n_m}m_{e,j}=1$ automatically. The bias
+$\log(n_m-j)$ makes $y=0$ correspond to equal fractions:
+
+- for $n_m=3$ and $y=0$: $z_1=\operatorname{logistic}(-\log2)=1/3$,
+  so $m_1=1/3$ and $r_2=2/3$;
+  $z_2=\operatorname{logistic}(-\log1)=1/2$, so $m_2=(2/3)(1/2)=1/3$ and $r_3=1/3=m_3$;
+- in general, $z_j=1/(n_m-j+1)$ when $y=0$, and the recursion gives all $m_j=1/n_m$.
+
+The bias thus centers the optimizer's initial zero vector at an equal mix of
+all phases, which is a neutral starting point for a multi-material problem.
+TopOpt.jl uses a sequential stick-breaking logistic map with the logarithmic
+offset $\log(n_m-j)$ shown above; this is a package implementation choice and
+is not a multinomial softmax (a common alternative that exponentiates each
+variable and divides by their sum so the results sum to one). The order
+of the materials matters because the first material uses the first stick
+fraction and the last material takes the remainder.
+
+@fig-simplex-maps shows what the map does to the design space for three
+phases. Lines of constant $y_1$ fix $m_1$ and are parallel to the opposite
+edge; lines of constant $y_2$ are rays fanning out from the vertex of phase 1.
+Large $|y|$ crowds the grid against the edges and vertices (the logistic
+function saturates), and $y=0$ sits at the centroid. The two orderings give
+different pictures: the first phase is special, because a single variable
+$y_1$ controls how much of it is present, while the other phases share the
+remaining stick. A practical consequence is that the gradient with respect
+to $y_1$ moves the design straight toward or away from the phase-1 vertex.
+Placing void first (as TopOpt.jl's examples do) gives the optimizer one
+variable for "material or not" and the remaining variables for "which
+material", which tends to be a well-scaled split. The softmax map on the
+right is symmetric among phases but uses $n_m$ logits for $n_m-1$ degrees of
+freedom; fixing one logit at zero (as shown) removes the redundancy at the
+cost of making that phase the reference.
+
+![Image of a uniform grid in $(y_1,y_2)\in[-4,4]^2$ on the three-phase simplex for the stick-breaking map in TopOpt.jl's order (left), the same map with the phase order reversed (middle), and a softmax with reference logit $y_3=0$ (right); the dot is $y=0$ (computed).](figures/11-multimaterial/simplex_maps.png){#fig-simplex-maps}
+
+![Stick-breaking recursion for three phases at $y=0$: the first cut removes $m_1=1/3$ and the second splits the remaining $2/3$ into $m_2=m_3=1/3$. The last phase takes the remainder, so fractions are nonnegative and sum to one without an equality constraint.](figures/11-multimaterial/stick_breaking.png){#fig-stick-breaking}
+
+### Forward evaluation and pullback
+
+The forward map `tounit` takes a vector of length $n_m-1$ per element (or a
+matrix of size $n_{\mathrm{ell}}\times(n_m-1)$) and returns an
+$n_{\mathrm{ell}}\times n_m$ matrix of fractions, where $n_{\mathrm{ell}}$ is
+the number of elements (cells). `MultiMaterialVariablesFun`
+wraps the raw design vector (length $n_{\mathrm{ell}}(n_m-1)$) into the matrix,
+and `tounit` applies the recursion. `MaterialInterpolationFun` then applies a
+penalty to each fraction and combines the material properties.
+
+The reverse rule for the stick-breaking map is implemented with an $O(n_m)$
+forward recursion and a backward recursion per element, rather than forming
+and multiplying a dense $(n_m-1)\times n_m$ Jacobian. Let
+$s_j=r_{e,j}$ be the stick before stage $j$, and $z_j$ the logistic value.
+The forward recursion computes $z_j$ and all $s_{j+1}=s_j(1-z_j)$. Given a
+cotangent $\Delta m_j$ on the fractions, the backward recursion starts with
+$\lambda_{s,n_m}=\Delta m_{n_m}$ and proceeds from $j=n_m-1$ down to $1$:
+
+$$
+\lambda_{s,j} = \Delta m_j z_j + \lambda_{s,j+1}(1-z_j),
+\qquad
+\lambda_{z,j} = s_j(\Delta m_j - \lambda_{s,j+1}),
+$$
+
+and the cotangent with respect to $y_j$ is $\frac{d\ell}{dy_j} = z_j(1-z_j)\,\lambda_{z,j}$, where $\ell$ is the scalar objective being differentiated. This is exactly the chain rule for the stick recursion; the `rrule` for
+`tounit` returns a $n_{\mathrm{ell}}\times(n_m-1)$ cotangent matching the
+input matrix. The implementation supports vectors and matrices (not general N-dimensional
+arrays); matrix forward/backward rules preserve row axes, while vector outputs
+use plain 1-based vectors, so the rule works inside a filter or a larger
+objective on those supported forms. This formulation has no division by a sum and no
+subtraction of a maximum exponent (unlike a naive softmax), so it remains
+well defined for large negative or positive $y$ within box bounds. Still,
+extreme $y$ values saturate the logistic to exact 0 or 1 and can make the
+Jacobian tiny; the tutorial bounds $y$ to $[-10,10]$.
+
+## Interpolating material properties
+
+Each material $j$ has its own Young's modulus $E_j$ and physical density
+$\varrho_j$. In TopOpt.jl,
+
+```julia
+interp1 = MaterialInterpolationFun(Es, PowerPenaltyFun(3.0))
+Efield = interp1(x)
+```
+
+with `Es` a vector of length $n_m$ (including the void modulus as the first
+entry) and `x` a `PseudoDensities` fraction field produced by `tounit` (or a
+`MultiMaterialVariablesFun`, which `MaterialInterpolationFun` converts with
+`tounit`). A plain fraction matrix is not accepted; wrap it in `PseudoDensities`
+or pass `tounit(MultiMaterialVariablesFun(...))`.
+The `MaterialInterpolationFun` stores the material values and a penalty object;
+it applies the penalty elementwise to each fraction and sums: $E_e(m_e) = \sum_{j=1}^{n_m} P(m_{e,j})\,E_j$, where $P$ is the chosen penalty (in the tutorial, $P(m)=m^3$ for stiffness and
+$P(m)=m$ for mass). The void phase is represented by a small modulus such as
+$E_{\mathrm{void}}=10^{-5}$ rather than a separate zero-stiffness branch, so
+all phases use the same formula. The power penalty is the multi-material
+analog of SIMP: intermediate mixtures have stiffness less than the
+volume-weighted average of the constituent moduli, so the optimizer prefers
+each element to select one material (or void) rather than a mixture. The
+interpolation order and floor are handled by the same penalty machinery as in
+[From Density to Stiffness](02-material.qmd).
+
+Why this works for several phases is the same argument as for one material,
+applied to every edge of the simplex. Mass (or cost) mixes linearly, so a
+50/50 mixture of soft and stiff costs exactly the average of the two. The
+penalized stiffness of that mixture is only $(0.5^3+0.5^3)/(0.5+0.5)=25\%$
+of the linear average for $p=3$. A mixture therefore pays full price for a
+fraction of the stiffness, and the optimizer is better off using pure phases
+in the right places. @fig-simplex-stiffness shows the ratio of penalized to
+linear stiffness over the whole simplex: it equals one at the vertices and
+drops to 11% at the equal mix. The argument needs both ingredients, a linear
+mass or cost model and a sub-linear (penalized) stiffness; if mass were
+penalized in the same way, mixtures would become cheap as well and the
+incentive would disappear.
+
+![Ratio of the penalized stiffness $\sum_jm_j^pE_j$ to the linear mixture $\sum_jm_jE_j$ over the three-phase simplex with $E=(10^{-3},1,4)$ for void, soft, and stiff. Without penalty ($p=1$) every mixture is as efficient as a pure phase; with $p=3$ only the vertices keep full efficiency (computed).](figures/11-multimaterial/simplex_stiffness.png){#fig-simplex-stiffness}
+
+A second interpolation maps the fractions to physical masses. In the
+multi-material tutorial,
+
+```julia
+densities = [0.0, 0.5, 1.0]
+interp2 = MaterialInterpolationFun(densities, PowerPenaltyFun(1.0))
+mass_field = interp2(x)
+```
+
+The physical density of element $e$ is $\varrho_e = \sum_{j=1}^{n_m} m_{e,j}\,\varrho_j$ when the mass interpolation is linear (`PowerPenaltyFun(1.0)`). The density
+values are the physical mass densities of the phases (void 0, soft 0.5, stiff
+1.0 in the tutorial's dimensionless units). `element_densities(x, densities)`
+provides the same weighted-sum operation for a fraction matrix. If a
+nonlinear penalty were applied to the mass interpolation as well, the mass
+constraint would no longer equal the physical mixture mass; use a linear law
+for the physical density unless a specific microstructure model justifies
+otherwise.
+
+![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear. Penalizing each phase separately makes the curve dip to $12/27\approx0.44$ at $m=1/3$, below the soft phase itself, so adding a little stiff material first makes the element softer; this is part of the penalization, but it can slow an optimizer that starts near pure soft material. With these densities the soft phase also has the lower stiffness per mass (2 versus 4), so a compliance problem has no reason to use it; real multi-material trade-offs need phases whose stiffness-to-mass ratios compete.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
+
+### Stiffness and mass from the same fractions
+
+The objective and constraint use the **same** fraction field, processed by
+the same filter and by the appropriate interpolation:
+
+```julia
+obj = y -> begin
+    x = tounit(MultiMaterialVariablesFun(y, nmats))
+    _E = interp1(filter(x))
+    return comp(_E)
+end
+constr = y -> begin
+    _rho = interp2(filter(tounit(MultiMaterialVariablesFun(y, nmats))))
+    return sum(_rho.x) / ncells - 0.4
+end
+```
+
+Here `comp` evaluates the compliance for a stiffness field, `filter` is the
+density filter, `nmats` is $n_m$, `ncells` is $n_{\mathrm{ell}}$, and `.x`
+accesses the underlying vector of element values in a `PseudoDensities` field.
+The filter is applied to the matrix of fractions (`filter(x)`); because each
+row of the filter matrix sums to one and the fraction rows sum to one, the
+filtered fractions also sum to one. The stiffness interpolation uses the
+penalized stiffness; the mass constraint uses the linear mass law. Both use
+the filtered field. If the objective uses filtered fractions and the mass
+constraint uses raw fractions, the constraint does not bound the mass of the
+design the analysis sees.
+
+## Mass and the material budget
+
+Different materials have different densities, so the budget constraint is on
+mass rather than on volume. For elements of volume $v_e$, the total mass is $M(m) = \sum_e v_e\sum_j \varrho_j m_{e,j}$, and a normalized average mass density is $\overline{\varrho}(m) = \frac{\sum_e v_e\sum_j \varrho_j m_{e,j}} {\sum_e v_e}$. The normalized constraint $\overline{\varrho}\le\bar M$ is independent of the
+mesh size for a uniformly scaled mesh, whereas the unnormalized total mass
+grows with the domain; here $\bar M$ is the allowed average mass density. With
+unit element volumes the normalized mass is the
+mean of the per-element physical densities, as in the tutorial's
+`sum(_rho.x)/ncells - 0.4`. If elements have variable volumes or a domain
+mask, weight by $v_e$ and normalize over the active domain; `VolumeFun`
+applies the same active-domain convention for a single-material volume
+constraint.
+
+The penalty exponent affects the stiffness/mass trade-off but the mass
+constraint should represent physical mass. With a linear mass interpolation,
+a design with a small fraction of stiff material in an element has the
+corresponding partial mass; the stiffness penalty discourages such mixtures
+in the final design, but during optimization they are physically meaningful
+mixtures of the two phases in an ersatz sense. Report both the mass
+constraint value and the actual phase fractions at the end.
+
+## Filters and projections for fractions
+
+Filtering each material fraction with the same linear density filter
+preserves the partition of unity (each element's fractions sum to one): if
+$P$ is a row-stochastic filter matrix (each row is nonnegative and sums to one;
+here $P$ denotes the filter matrix, not the penalty function above) and $m_e$ has $\sum_j m_{e,j}=1$, then $\sum_j (Pm)_{i,j} = \sum_e P_{i,e}\sum_j m_{e,j} = \sum_e P_{i,e} = 1 \qquad\text{for each row }i$. The filtered field is therefore a valid fraction field, and the stiffness and
+mass interpolations can be applied directly. The tutorial filters the fraction
+matrix and then interpolates, which is the correct order: interpolating first
+and filtering the stiffness would filter a nonlinear function of the phases
+and could lose the partition-of-unity/physical-phase interpretation.
+
+A projection applied separately to each fraction (componentwise) does **not**
+generally preserve $\sum_j m_{e,j}=1$. A sigmoid or Heaviside applied to each
+fraction changes the sum, and normalizing afterward changes the spatial
+smoothing and the derivative in a non-obvious way. For example, a tanh
+projection with threshold $\eta=0.5$ and sharpness $\beta=8$ maps the
+fractions $(0.6,0.3,0.1)$ to $(0.83,0.04,0.00)$, which sum to $0.87$, and maps
+$(0.4,0.35,0.25)$ to $(0.17,0.08,0.02)$, which sum to only $0.27$: the
+element has lost three quarters of its material although no phase was
+removed by the optimizer. If a projected multi-material
+design is wanted, options include:
+
+- a simplex-preserving projection or renormalization with its derivative
+  included in the sensitivity;
+- a different parameterization with a single softmax/argmax-type map
+  (exponentiate-and-normalize, or pick the largest entry);
+- a multi-phase level-set representation where interfaces are geometric and
+  each phase's region is explicit (see below);
+- no post-projection, relying on the penalty to concentrate fractions and
+  checking the fraction distribution at the end.
+
+The density-filter and projection chapter's discussion of length scale applies
+to each phase fraction through the filter; the phase-boundary interpretation
+is different from a single density filter because the fractions compete in
+the simplex. If phase interfaces must be crisp geometrically, the density
+fraction method needs a phase-field formulation (a diffuse-interface model
+with a smooth indicator field for each phase) or a level-set formulation rather
+than a simple componentwise projection.
+
+::: {#fig-filter-simplex}
+{{< video figures/11-multimaterial/filter_preserves_simplex.mp4 >}}
+
+**Filtering preserves the simplex; componentwise projection does not (animation).** A row-stochastic filter keeps every element's three stacked phase fractions nonnegative and summing to one, while componentwise projection breaks the row sum and overflows the unit boxes (red outlines). Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
+## Multi-phase level-set alternative
+
+The thesis of @Michailidis2014 develops a multi-phase level-set formulation
+that is the geometric counterpart of the density fraction method. Each phase
+region is separated by interfaces, and the material properties are either
+piecewise constant across a sharp interface or smoothly interpolated across a
+smoothed interface using a Heaviside of the signed distance. The smoothed
+multi-material compliance shape derivative is derived and shown to converge
+to the sharp-interface problem as the smoothing width tends to zero; the
+formulation extends to more than two materials and to functionally graded
+properties.
+
+Both approaches describe the same physical question—how to distribute
+multiple materials and void—but with different numerical trade-offs:
+
+- **Density fraction / stick-breaking:** $n_m-1$ design variables per element
+  (one fewer than the number of phases); no explicit interface; differentiable through the penalty
+  and filter; crisp phases require a strong penalty and possibly projection;
+  mass constraint is a linear function of fractions.
+- **Multi-phase level set:** explicit geometry and interface; crisp phases
+  without gray interiors; requires signed-distance transport, velocity
+  extension, reinitialization, and phase-interface shape derivatives; topology
+  changes (interface merging/splitting/nucleation) need the level-set
+  machinery. The TopOpt.jl level-set drivers do not implement the full
+  multi-phase shape derivative, but the mathematical construction is described
+  in [Level-Set Method: Nodal Parameterization](12c-nodal-map.qmd).
+
+## Reliability and material uncertainty
+
+The [reliability-based topology optimization (RBTO) tutorial](../tutorials/rbto.html)
+uses the same stick-breaking and
+`MaterialInterpolationFun` machinery with two materials (void with a
+deterministic small modulus and solid with a log-normally distributed
+Young's modulus, a positive distribution whose logarithm is normal). Note that the current RBTO tutorial writes its mass
+constraint with an unfiltered `interp2(MultiMaterialVariablesFun(...))` while
+its compliance uses the filtered fractions; for a strict bound on the mass of
+the analyzed design, the mass constraint should apply the same filter as the
+stiffness field. The solid modulus is logged, perturbed by a standard normal
+vector (independent zero-mean, unit-variance normal variables), exponentiated,
+and passed to the material interpolation inside the reliability analysis. This is an example of how a material uncertainty can be
+propagated through the multi-material representation without changing the
+fraction parameterization: the design fractions are fixed, while the material
+property vector in `MaterialInterpolationFun` is a function of the random
+variables. The mass constraint uses the deterministic physical densities; the
+reliability constraint concerns compliance under the random solid modulus.
+See [Stochastic and Reliability-Based Design](13-stochastic.qmd) for the
+first-order reliability method (FORM, which approximates the safe-versus-failed
+boundary linearly), the reliability index (a scalar safety measure,
+approximately the number of standard deviations to failure), RBTO, and the
+Monte Carlo verification (a random-sampling estimate of the failure
+probability).
+
+## Verification checklist for multi-material results
+
+1. **Simplex constraint.** Check that every element's filtered/unfiltered
+   fraction row is nonnegative and sums to one within tolerance. The
+   stick-breaking map enforces this analytically, but filtering, masking, and
+   custom compositions can break it.
+2. **Mass constraint.** Recompute the physical mass with the physical
+   densities and element volumes; compare with the reported constraint value.
+   Check that the same filtered fractions are used in the mass and stiffness
+   fields.
+3. **Phase concentration.** Report the distribution of the maximum phase
+   fraction per element and the amount of mixed-phase material. A strong
+   penalty should push most elements toward one phase; residual mixtures may
+   indicate an insufficient penalty or a genuine optimum.
+4. **Material property consistency.** Verify the stiffness interpolation uses
+   the intended moduli and penalty, and the mass interpolation uses the
+   physical densities and linear law. A mismatch changes the optimal
+   material selection.
+5. **Filter and bounds.** Check that the filter radius is in mesh coordinate
+   units, the design bounds are finite and wide enough, and the filter does
+   not blur a fixed region or boundary condition into the active domain.
+6. **Mesh dependence.** Refine the mesh and check whether phase boundaries and
+   material distribution converge. Phase-interior mixtures should shrink or
+   remain controlled by the filter/penalty, not develop mesh-scale artifacts.
+7. **Reliability/tutorial case.** If a random material property is used,
+   verify the reliability index with a Monte Carlo estimate and check that
+   the deterministic (nominal, uncertainty-free) design is not silently
+   substituted for the reliability-based design.
+
+## In TopOpt.jl
+
+- `MultiMaterialVariablesFun(y, nmats)` wraps raw per-element, per-material
+  variables ($n_m-1$ per element).
+- `tounit` maps the raw variables to unit-sum fractions by the stick-breaking
+  logistic recursion; it has a reverse rule for vectors and matrices.
+- `MaterialInterpolationFun(values, penalty)` maps fractions through a penalty
+  and sums with the material values `values` (e.g. Young's moduli or physical
+  densities).
+- `element_densities(x, densities)` computes the weighted-sum physical density
+  from a fraction field and a density vector.
+- `DensityFilterFun` accepts matrix-valued `PseudoDensities` and filters each
+  phase fraction with the same operator; `LinearPenaltyFun` (equivalently,
+  `PowerPenaltyFun(1.0)`) is used when a linear (e.g. mass) interpolation is
+  required.
+- `VolumeFun` is for single-material volume fractions; multi-material mass is
+  computed by interpolating the fractions with physical densities and
+  summing/normalizing element masses.
+
+The [multi-material tutorial](../tutorials/multimaterial.html) solves a
+160×40 cantilever with void, soft ($E=1$), and stiff ($E=4$) materials,
+subject to a 40% mass constraint using `MaterialInterpolationFun`,
+`tounit`, and `DensityFilterFun`. It visualizes the combined material
+distribution and each material fraction separately. The
+[RBTO tutorial](../tutorials/rbto.html) demonstrates the two-material
+stick-breaking representation with a random solid modulus.
+
+## Implementation map in TopOpt.jl
+
+- `src/Functions/interpolation.jl`: `MultiMaterialVariablesFun`, `tounit`
+  (vector/matrix forward and reverse rules), `MaterialInterpolationFun`,
+  `element_densities`.
+- `src/Functions/fixed_element.jl`: fixed-element projector, composable with
+  multi-material fields and masks.
+- `src/CheqFilters/density_filter.jl`: linear density filtering of array
+  fields, including fraction matrices.
+- `test/`: stick-breaking partition-of-unity, finite-difference Jacobian, and
+  interpolation unit tests; multi-material and RBTO tutorial workflows are not
+  currently covered by integration tests in `test/`.
+
+## Further reading
+
+- @BendsoeSigmund1999: material interpolation schemes for multiple phases.
+- @SigmundMaute2013: review of multi-material and density-based approaches.
+- @Michailidis2014: sharp-interface and smoothed-interface multi-phase
+  level-set optimization, interface effects, and functionally graded material
+  design.
+- @AllaireJouveToader2004 and @vanDijk2013: level-set shape optimization and
+  review.
+- @Tarek2021thesis and @ValdebenitoSchueller2010: reliability-based design
+  background for random material properties.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $n_m$ | number of material phases including void |
+| $m_{e,j}$ | fraction of material $j$ in element $e$ |
+| $\varrho_j$, $\varrho_e$, $\bar\varrho$ | phase density, element physical density, and averaged density |
+| $\bar M$ | allowed average mass density (mass budget) |
+| $y_{e,j}$, $z_{e,j}$, $r_{e,j}$ | stick-breaking design variable, logistic factor, and remaining stick |
+| $E_j$, $E_e(m_e)$ | phase modulus and element interpolated modulus |
+| $P(m)$ | material interpolation penalty |
+| $v_e$, $M(m)$, $V$ | cell volume, total mass, and volume |
+| $P$ | row-stochastic linear filter matrix on fraction vectors |
+| $n_{\mathrm{ell}}$ | number of elements (cells) |
+| $E$, $\sigma$, $\beta_t$, $\beta_{\mathrm{rel}}$ | random Young's modulus, stress, target reliability index, and computed reliability index in the RBTO example |
+
+::: {.callout-tip}
+
+## Key points
+- Multi-material fractions lie on a simplex; TopOpt.jl's stick-breaking
+  logistic map enforces nonnegativity and unit sum with $n_m-1$ unconstrained
+  variables per element.
+- `MaterialInterpolationFun` applies a penalty and sums the phase properties:
+  $E_e=\sum_j P(m_{e,j})E_j$; mass uses a linear interpolation with physical
+  densities.
+- A linear density filter preserves the partition of unity when applied to the
+  fraction matrix; componentwise projection does not, so it should not be used
+  naively on fractions.
+- The constraint is on physical mass when densities differ, weighted by
+  element volumes and normalized over the active domain.
+- The density fraction formulation is complementary to the multi-phase
+  level-set formulation, which represents phase interfaces geometrically.
+- Verify simplex sums, mass consistency, phase concentration, filter radius,
+  and mesh dependence; check robust conclusions for material uncertainty.
+- Penalization favours pure phases because mass mixes linearly while
+  penalized stiffness mixes sub-linearly; an equal three-phase mix has only
+  11% of the linear stiffness for $p=3$.
+:::
+
+## Exercises
+
+1. **Equal fractions.** Show that $z_j=1/(n_m-j+1)$ at $y=0$ and that the recursion then gives $m_j=1/n_m$ for all $j$.
+2. **Pullback by finite differences.** For $n_m=3$, $y=(0.3,-0.7)$, and the scalar $\ell(m)=m_1+2m_2+4m_3$, compute $d\ell/dy$ with the backward recursion of this chapter and check it by central finite differences.
+3. **Ordering.** Compute the Jacobian $\partial m/\partial y$ at $y=0$ for $n_m=3$ in both orderings shown in @fig-simplex-maps. Which phase's fraction responds to $y_1$ alone?
+4. **Projection failure.** Apply the tanh projection with $\eta=0.5$, $\beta=16$ to $(0.5,0.3,0.2)$ and compute the sum. Propose a renormalization and write its derivative.
+5. **A bad interpolation.** Design an interpolation in which mixtures are stiffer than the linear average (for example $P(m)=m^{1/2}$), sketch the ratio of @fig-simplex-stiffness for it, and predict what kind of design the optimizer would produce.

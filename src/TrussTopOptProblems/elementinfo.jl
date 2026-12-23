@@ -1,9 +1,9 @@
 using ..TopOpt: ElementMatrix
-using ..TopOpt.TopOptProblems: make_cload, convert
+using ..TopOpt.TopOptProblems: make_cload, convert, _add_cload!
 import ..TopOpt: ElementFEAInfo
 
 """
-    ElementFEAInfo(sp, quad_order=2, ::Type{Val{mat_type}}=Val{:Static}) where {mat_type}
+    ElementFEAInfo(sp, quad_order=1, ::Type{Val{mat_type}}=Val{:Static}) where {mat_type}
 
 Constructs an instance of `ElementFEAInfo` from a stiffness **truss** problem `sp` using a Gaussian quadrature order of `quad_order`. The element matrix and vector types will be:
 1. `SMatrix` and `SVector` if `mat_type` is `:SMatrix` or `:Static`, the default,
@@ -15,8 +15,12 @@ The static matrices and vectors are more performant and GPU-compatible therefore
 function ElementFEAInfo(
     sp::TrussProblem, quad_order=1, (::Type{Val{mat_type}})=Val{:Static}
 ) where {mat_type}
+    T = TopOpt.TopOptProblems.floattype(sp)
+    cellvolumes = Vector{T}(undef, getncells(sp.ch.dh.grid))
     # weights: self-weight element load vectors, all zeros now
-    Kes, weights, cellvalues, facevalues = make_Kes_and_fes(sp, quad_order, Val{mat_type})
+    Kes, weights, cellvalues, facevalues = make_Kes_and_fes(
+        sp, quad_order, Val{mat_type}; cellvolumes=cellvolumes
+    )
     element_Kes = convert(
         Vector{<:ElementMatrix},
         Kes;
@@ -24,15 +28,12 @@ function ElementFEAInfo(
         dof_cells=sp.metadata.dof_cells,
     )
 
-    # * concentrated load
-    # ? why convert a sparse vector back to a Vector?
-    fixedload = Vector(make_cload(sp))
-    # * distributed load (if any)
-    # assemble_f!(fixedload, sp, dloads)
-
-    cellvolumes = get_cell_volumes(sp, cellvalues)
+    fixedload = zeros(T::Type, ndofs(sp.ch.dh)::Int)
+    _add_cload!(fixedload, sp)
     cells = sp.ch.dh.grid.cells
-    return ElementFEAInfo(
+    return ElementFEAInfo{
+        TopOpt.TopOptProblems.getdim(sp),TopOpt.TopOptProblems.floattype(sp)
+    }(
         element_Kes,
         weights,
         fixedload,
@@ -76,29 +77,64 @@ end
     https://people.duke.edu/~hpgavin/cee421/truss-finite-def.pdf
 """
 function compute_local_axes(end_vert_u, end_vert_v)
-    @assert length(end_vert_u) == length(end_vert_v)
-    @assert length(end_vert_u) == 2 || length(end_vert_u) == 3
+    length(end_vert_u) == length(end_vert_v) || throw(
+        DimensionMismatch(
+            "compute_local_axes: end_vert_u and end_vert_v must have the same length"
+        ),
+    )
     xdim = length(end_vert_u)
+    xdim == 2 ||
+        xdim == 3 ||
+        throw(
+            ArgumentError(
+                "compute_local_axes: expected 2D or 3D truss, got $xdim dimensions"
+            ),
+        )
+    T = float(promote_type(eltype(end_vert_u), eltype(end_vert_v)))
+    tol = sqrt(eps(real(T)))
+    all(isfinite, end_vert_u) && all(isfinite, end_vert_v) || throw(
+        ArgumentError(
+            "compute_local_axes: node coordinates must be finite; got $end_vert_u and $end_vert_v.",
+        ),
+    )
     L = norm(end_vert_u - end_vert_v)
-    @assert L > eps()
+    scale = max(norm(end_vert_u), norm(end_vert_v), one(real(T)))
+    L > tol * scale || throw(
+        ArgumentError(
+            "compute_local_axes: element length is zero or below tolerance (L=$L, tolerance=$(tol * scale)); check for coincident nodes.",
+        ),
+    )
     # by convention, the new x axis is along the element's direction
     # directional cosine of the new x axis in the global world frame
-    c_x = (end_vert_v[1] - end_vert_u[1]) / L
-    c_y = (end_vert_v[2] - end_vert_u[2]) / L
-    R = zeros(xdim, xdim)
+    c_x = T((end_vert_v[1] - end_vert_u[1]) / L)
+    c_y = T((end_vert_v[2] - end_vert_u[2]) / L)
+    R = zeros(T, xdim, xdim)
     if 3 == xdim
-        c_z = (end_vert_v[3] - end_vert_u[3]) / L
-        if abs(abs(c_z) - 1.0) < eps()
+        c_z = T((end_vert_v[3] - end_vert_u[3]) / L)
+        new_x = [c_x, c_y, c_z]
+        # local y axis = cross product with global z axis
+        new_y = -cross(new_x, T[0, 0, 1])
+        ny = norm(new_y)
+        if ny <= tol
+            # Element is (numerically) aligned with the global z axis.
+            abs(abs(c_z) - 1) <= tol || throw(
+                ArgumentError(
+                    "compute_local_axes: degenerate cross product for element direction $(new_x); |cross(new_x, ez)| = $ny.",
+                ),
+            )
             R[1, 3] = -c_z
-            R[2, 2] = 1
+            R[2, 2] = one(T)
             R[3, 1] = c_z
         else
-            # local x_axis = element's vector
-            new_x = [c_x, c_y, c_z]
-            # local y axis = cross product with global z axis
-            new_y = -cross(new_x, [0, 0, 1.0])
-            new_y /= norm(new_y)
+            new_y ./= ny
             new_z = cross(new_x, new_y)
+            nz = norm(new_z)
+            nz > tol || throw(
+                ArgumentError(
+                    "compute_local_axes: degenerate cross product for element direction $(new_x); |new_z| = $nz.",
+                ),
+            )
+            new_z ./= nz
             R[:, 1] = new_x
             R[:, 2] = new_y
             R[:, 3] = new_z

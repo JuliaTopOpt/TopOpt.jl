@@ -1,0 +1,30 @@
+flowchart LR
+    subgraph OL["TopOpt.OpenLSTO (self-contained port)"]
+        OLG["level-set mesh, FMM, WENO,<br/>hole nucleation, boundary"]
+        OLF["own FEA and sensitivities"]
+        OLR["OpenLSTO.LevelSetResult"]
+    end
+    subgraph LS["TopOpt.LevelSet boundary drivers"]
+        D2["compliance_minimization<br/>stress_minimization"]
+        D3["compliance_minimization_3d"]
+        SA["LevelSetSensitivityAnalysis(3D)"]
+        R2["LevelSetResult (struct)"]
+        R3["named tuple"]
+    end
+    subgraph NM["Nodal map"]
+        SD["SignedDistanceDensityMap"]
+        PD["PseudoDensities"]
+    end
+    FEA["shared FEA:<br/>StiffnessTopOptProblem, FEASolver"]
+    FUN["ComplianceFun, VolumeFun,<br/>StressPNormFun, ..."]
+    OLG --> D2
+    OLG --> D3
+    FEA --> SA
+    SA --> D2
+    SA --> D3
+    D2 --> R2
+    D3 --> R3
+    SD --> PD --> FUN
+    FEA --> FUN
+    OLG --> OLR
+    OLF --> OLR

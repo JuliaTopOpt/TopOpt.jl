@@ -12,7 +12,7 @@ force = 1.0
 # Cantilever beam problem tests
 @testset "Point load cantilever beam" begin
     global E, ν, force
-    problem = PointLoadCantilever(Val{:Linear}, (160, 40), (1.0, 1.0), E, ν, force)
+    problem = PointLoadCantilever((160, 40), (1.0, 1.0), E, ν, force)
     ncells = 160 * 40
     @test problem.E == E
     @test problem.ν == ν
@@ -23,39 +23,39 @@ force = 1.0
     for i in 1:2, j in 1:2
         @test boundingbox(grid)[i][j] ≈ problem.rect_grid.corners[i][j] atol = 1e-8
     end
-    @test length(grid.boundary_matrix.nzval) == 2 * 160 + 2 * 40
-    for (c, f) in grid.facesets["bottom"]
+    @test sum(length, values(grid.facetsets)) == 2 * 160 + 2 * 40
+    for (c, f) in grid.facetsets["bottom"]
         @test f == 1
         for n in grid.cells[c].nodes[[1, 2]]
             @test grid.nodes[n].x[2] == 0
         end
     end
-    for (c, f) in grid.facesets["right"]
+    for (c, f) in grid.facetsets["right"]
         @test f == 2
         for n in grid.cells[c].nodes[[2, 3]]
             @test grid.nodes[n].x[1] ≈ 160 atol = 1e-8
         end
     end
-    for (c, f) in grid.facesets["top"]
+    for (c, f) in grid.facetsets["top"]
         @test f == 3
         for n in grid.cells[c].nodes[[3, 4]]
             @test grid.nodes[n].x[2] ≈ 40 atol = 1e-8
         end
     end
-    for (c, f) in grid.facesets["left"]
+    for (c, f) in grid.facetsets["left"]
         @test f == 4
         for n in grid.cells[c].nodes[[1, 4]]
             @test grid.nodes[n].x[1] == 0
         end
     end
-    @test sum(length, getindex.((grid.facesets,), ["bottom", "right", "top", "left"])) ==
+    @test sum(length, getindex.((grid.facetsets,), ["bottom", "right", "top", "left"])) ==
         2 * 160 + 2 * 40
 end
 
 # Half MBB beam problem
 @testset "Half MBB beam" begin
     global E, ν, force
-    problem = HalfMBB(Val{:Linear}, (60, 20), (1.0, 1.0), E, ν, force)
+    problem = HalfMBB((60, 20), (1.0, 1.0), E, ν, force)
     ncells = 60 * 20
     @test problem.E == E
     @test problem.ν == ν
@@ -66,39 +66,39 @@ end
     for i in 1:2, j in 1:2
         @test boundingbox(grid)[i][j] ≈ problem.rect_grid.corners[i][j] atol = 1e-8
     end
-    @test length(grid.boundary_matrix.nzval) == 2 * 60 + 2 * 20
-    for (c, f) in grid.facesets["bottom"]
+    @test sum(length, values(grid.facetsets)) == 2 * 60 + 2 * 20
+    for (c, f) in grid.facetsets["bottom"]
         @test f == 1
         for n in grid.cells[c].nodes[[1, 2]]
             @test grid.nodes[n].x[2] == 0
         end
     end
-    for (c, f) in grid.facesets["right"]
+    for (c, f) in grid.facetsets["right"]
         @test f == 2
         for n in grid.cells[c].nodes[[2, 3]]
             @test grid.nodes[n].x[1] ≈ 60 atol = 1e-8
         end
     end
-    for (c, f) in grid.facesets["top"]
+    for (c, f) in grid.facetsets["top"]
         @test f == 3
         for n in grid.cells[c].nodes[[3, 4]]
             @test grid.nodes[n].x[2] ≈ 20 atol = 1e-8
         end
     end
-    for (c, f) in grid.facesets["left"]
+    for (c, f) in grid.facetsets["left"]
         @test f == 4
         for n in grid.cells[c].nodes[[1, 4]]
             @test grid.nodes[n].x[1] == 0
         end
     end
-    @test sum(length, getindex.((grid.facesets,), ["bottom", "right", "top", "left"])) ==
+    @test sum(length, getindex.((grid.facetsets,), ["bottom", "right", "top", "left"])) ==
         2 * 60 + 2 * 20
 end
 
 # L-beam problem
 @testset "L-beam" begin
     global E, ν, force
-    problem = LBeam(Val{:Linear}, Float64; force=force)
+    problem = LBeam(Float64; force=force)
     ncells = 100 * 50 + 50 * 50
     @test problem.E == E
     @test problem.ν == ν
@@ -110,20 +110,20 @@ end
     for i in 1:2, j in 1:2
         @test boundingbox(grid)[i][j] ≈ corners[i][j] atol = 1e-8
     end
-    @test length(grid.boundary_matrix.nzval) == 100 * 2 + 50 * 4
-    for (c, f) in grid.facesets["right"]
+    @test length(grid.facetsets["boundary"]) == 100 * 2 + 50 * 4
+    for (c, f) in grid.facetsets["right"]
         @test f == 2
         for n in grid.cells[c].nodes[[2, 3]]
             @test grid.nodes[n].x[1] ≈ 100 atol = 1e-8
         end
     end
-    for (c, f) in grid.facesets["top"]
+    for (c, f) in grid.facetsets["top"]
         @test f == 3
         for n in grid.cells[c].nodes[[3, 4]]
             @test grid.nodes[n].x[2] ≈ 100 atol = 1e-8
         end
     end
-    @test sum(length, getindex.((grid.facesets,), ["right", "top"])) == 2 * 50
+    @test sum(length, getindex.((grid.facetsets,), ["right", "top"])) == 2 * 50
 end
 
 # Half MBB beam with quadratic elements
@@ -131,39 +131,39 @@ end
     global E, ν, force
     nels = (30, 10)
     sizes = (2.0, 2.0)
-    problem = HalfMBB(Val{:Quadratic}, nels, sizes, E, ν, force)
+    problem = HalfMBB(nels, sizes, E, ν, force; celltype=:Quadratic)
     ncells = nels[1] * nels[2]
     @test problem.E == E
     @test problem.ν == ν
     @test problem.force == force
     grid = problem.ch.dh.grid
     @test length(grid.cells) == ncells
-    
+
     # Quadratic elements have 9 nodes per cell
     @test Ferrite.nnodes(grid.cells[1]) == 9
-    @test Ferrite.getorder(problem.ch.dh.field_interpolations[1]) == 2
-    
+    @test Ferrite.getorder(problem.ch.dh.subdofhandlers[1].field_interpolations[1]) == 2
+
     for i in 1:2, j in 1:2
         @test boundingbox(grid)[i][j] ≈ problem.rect_grid.corners[i][j] atol = 1e-8
     end
-    
+
     # Check facesets exist and have correct structure
-    @test haskey(grid.facesets, "bottom")
-    @test haskey(grid.facesets, "right")
-    @test haskey(grid.facesets, "top")
-    @test haskey(grid.facesets, "left")
-    
+    @test haskey(grid.facetsets, "bottom")
+    @test haskey(grid.facetsets, "right")
+    @test haskey(grid.facetsets, "top")
+    @test haskey(grid.facetsets, "left")
+
     # Verify boundary faces
-    for (c, f) in grid.facesets["bottom"]
+    for (c, f) in grid.facetsets["bottom"]
         @test f == 1
     end
-    for (c, f) in grid.facesets["right"]
+    for (c, f) in grid.facetsets["right"]
         @test f == 2
     end
-    for (c, f) in grid.facesets["top"]
+    for (c, f) in grid.facetsets["top"]
         @test f == 3
     end
-    for (c, f) in grid.facesets["left"]
+    for (c, f) in grid.facetsets["left"]
         @test f == 4
     end
 end
@@ -171,39 +171,49 @@ end
 # L-beam with quadratic elements
 @testset "L-beam quadratic elements" begin
     global E, ν, force
-    problem = LBeam(Val{:Quadratic}, Float64; length=50, height=50, upperslab=25, lowerslab=25, E=E, ν=ν, force=force)
+    problem = LBeam(
+        Float64;
+        celltype=:Quadratic,
+        length=50,
+        height=50,
+        upperslab=25,
+        lowerslab=25,
+        E=E,
+        ν=ν,
+        force=force,
+    )
     ncells = 50 * 25 + 25 * 25
     @test problem.E == E
     @test problem.ν == ν
     @test problem.force == force
     grid = problem.ch.dh.grid
     @test length(grid.cells) == ncells
-    
+
     # Quadratic elements have 9 nodes per cell
     @test Ferrite.nnodes(grid.cells[1]) == 9
-    @test Ferrite.getorder(problem.ch.dh.field_interpolations[1]) == 2
-    
+    @test Ferrite.getorder(problem.ch.dh.subdofhandlers[1].field_interpolations[1]) == 2
+
     corners = [[0.0, 0.0], [50.0, 50.0]]
     for i in 1:2, j in 1:2
         @test boundingbox(grid)[i][j] ≈ corners[i][j] atol = 1e-8
     end
-    
+
     # Check facesets exist
-    @test haskey(grid.facesets, "right")
-    @test haskey(grid.facesets, "top")
-    
+    @test haskey(grid.facetsets, "right")
+    @test haskey(grid.facetsets, "top")
+
     # Verify boundary faces
-    for (c, f) in grid.facesets["right"]
+    for (c, f) in grid.facetsets["right"]
         @test f == 2
     end
-    for (c, f) in grid.facesets["top"]
+    for (c, f) in grid.facetsets["top"]
         @test f == 3
     end
 end
 
 # Tie-beam problem
 @testset "Tie-beam" begin
-    problem = TopOptProblems.TieBeam(Val{:Quadratic}, Float64)
+    problem = TopOpt.TopOptProblems.TieBeam(Float64; celltype=:Quadratic)
     ncells = 100
     @test problem.E == 1
     @test problem.ν == 0.3
@@ -214,26 +224,26 @@ end
     for i in 1:2, j in 1:2
         @test boundingbox(grid)[i][j] ≈ corners[i][j] atol = 1e-8
     end
-    @test length(grid.boundary_matrix.nzval) == 32 * 2 + 3 * 2 + 4 * 2
-    for (c, f) in grid.facesets["bottomload"]
+    @test length(grid.facetsets["boundary"]) == 32 * 2 + 3 * 2 + 4 * 2
+    for (c, f) in grid.facetsets["bottomload"]
         @test f == 1
         for n in grid.cells[c].nodes[[1, 2]]
             @test grid.nodes[n].x[2] == 0
         end
     end
-    for (c, f) in grid.facesets["rightload"]
+    for (c, f) in grid.facetsets["rightload"]
         @test f == 2
         for n in grid.cells[c].nodes[[2, 3]]
             @test grid.nodes[n].x[1] ≈ 32 atol = 1e-8
         end
     end
-    for (c, f) in grid.facesets["toproller"]
+    for (c, f) in grid.facetsets["toproller"]
         @test f == 3
         for n in grid.cells[c].nodes[[3, 4]]
             @test grid.nodes[n].x[2] ≈ 7 atol = 1e-8
         end
     end
-    for (c, f) in grid.facesets["leftfixed"]
+    for (c, f) in grid.facetsets["leftfixed"]
         @test f == 4
         for n in grid.cells[c].nodes[[1, 4]]
             @test grid.nodes[n].x[1] == 0
@@ -241,48 +251,48 @@ end
     end
     @test sum(
         length,
-        getindex.((grid.facesets,), ["bottomload", "rightload", "toproller", "leftfixed"]),
+        getindex.((grid.facetsets,), ["bottomload", "rightload", "toproller", "leftfixed"]),
     ) == 8
-    @test Ferrite.getorder(problem.ch.dh.field_interpolations[1]) == 2
+    @test Ferrite.getorder(problem.ch.dh.subdofhandlers[1].field_interpolations[1]) == 2
     @test Ferrite.nnodes(grid.cells[1]) == 9
 end
 
 # Tie-beam accessor functions
 @testset "Tie-beam accessor functions" begin
     @testset "getdim(::TieBeam) = 2" begin
-        problem_linear = TopOptProblems.TieBeam(Val{:Linear}, Float64; refine=1)
-        problem_quad = TopOptProblems.TieBeam(Val{:Quadratic}, Float64)
-        
-        @test TopOptProblems.getdim(problem_linear) == 2
-        @test TopOptProblems.getdim(problem_quad) == 2
+        problem_linear = TopOpt.TopOptProblems.TieBeam(Float64; refine=1)
+        problem_quad = TopOpt.TopOptProblems.TieBeam(Float64; celltype=:Quadratic)
+
+        @test TopOpt.TopOptProblems.getdim(problem_linear) == 2
+        @test TopOpt.TopOptProblems.getdim(problem_quad) == 2
     end
-    
+
     @testset "nnodespercell(::TieBeam{T,N}) = N" begin
-        problem_linear = TopOptProblems.TieBeam(Val{:Linear}, Float64; refine=1)
-        problem_quad = TopOptProblems.TieBeam(Val{:Quadratic}, Float64)
-        
+        problem_linear = TopOpt.TopOptProblems.TieBeam(Float64; refine=1)
+        problem_quad = TopOpt.TopOptProblems.TieBeam(Float64; celltype=:Quadratic)
+
         # Linear elements have 4 nodes per cell
-        @test TopOptProblems.nnodespercell(problem_linear) == 4
+        @test TopOpt.TopOptProblems.nnodespercell(problem_linear) == 4
         # Quadratic elements have 9 nodes per cell
-        @test TopOptProblems.nnodespercell(problem_quad) == 9
+        @test TopOpt.TopOptProblems.nnodespercell(problem_quad) == 9
     end
-    
+
     @testset "getpressuredict(::TieBeam)" begin
         force = 2.5
-        problem = TopOptProblems.TieBeam(Val{:Linear}, Float64; refine=1, force=force)
-        
-        pd = TopOptProblems.getpressuredict(problem)
+        problem = TopOpt.TopOptProblems.TieBeam(Float64; refine=1, force=force)
+
+        pd = TopOpt.TopOptProblems.getpressuredict(problem)
         @test pd isa Dict{String,Float64}
         @test haskey(pd, "rightload")
         @test haskey(pd, "bottomload")
         @test pd["rightload"] == 2 * force
         @test pd["bottomload"] == -force
     end
-    
+
     @testset "getfacesets(::TieBeam)" begin
-        problem = TopOptProblems.TieBeam(Val{:Linear}, Float64; refine=1)
-        
-        facesets = TopOptProblems.getfacesets(problem)
+        problem = TopOpt.TopOptProblems.TieBeam(Float64; refine=1)
+
+        facesets = TopOpt.TopOptProblems.getfacesets(problem)
         @test facesets isa Dict
         @test haskey(facesets, "bottomload")
         @test haskey(facesets, "rightload")
@@ -292,55 +302,52 @@ end
 end
 
 # Heat conduction problem tests
-        # HeatTransferTopOptProblem accessor functions
+# HeatTransferTopOptProblem accessor functions
 @testset "HeatTransferTopOptProblem accessor functions" begin
     @testset "getmetadata(::HeatTransferTopOptProblem)" begin
         heatflux = Dict{String,Float64}("top" => 1.0)
         problem = HeatConductionProblem(
-            Val{:Linear}, (10, 5), (1.0, 1.0), 1.0;
-            Tleft=0.0, Tright=0.0, heatflux=heatflux
+            (10, 5), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, heatflux=heatflux
         )
-        
-        metadata = TopOptProblems.getmetadata(problem)
+
+        metadata = TopOpt.TopOptProblems.getmetadata(problem)
         @test metadata isa TopOpt.TopOptProblems.Metadata
     end
-    
+
     @testset "getpressuredict(::HeatTransferTopOptProblem)" begin
         heatflux = Dict{String,Float64}("top" => 1.0)
         problem = HeatConductionProblem(
-            Val{:Linear}, (10, 5), (1.0, 1.0), 1.0;
-            Tleft=0.0, Tright=0.0, heatflux=heatflux
+            (10, 5), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, heatflux=heatflux
         )
-        
+
         # Returns empty dict for HeatTransferTopOptProblem
-        pd = TopOptProblems.getpressuredict(problem)
+        pd = TopOpt.TopOptProblems.getpressuredict(problem)
         @test pd isa Dict{String,Float64}
         @test isempty(pd)
     end
-    
+
     @testset "getheatfluxdict(::HeatTransferTopOptProblem)" begin
         heatflux = Dict{String,Float64}("top" => 1.0)
         problem = HeatConductionProblem(
-            Val{:Linear}, (10, 5), (1.0, 1.0), 1.0;
-            Tleft=0.0, Tright=0.0, heatflux=heatflux
+            (10, 5), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, heatflux=heatflux
         )
-        
+
         # Returns the heatflux dict that was passed in
-        hd = TopOptProblems.getheatfluxdict(problem)
+        hd = TopOpt.TopOptProblems.getheatfluxdict(problem)
         @test hd isa Dict{String,Float64}
         @test hd == heatflux
     end
-    
+
     @testset "getcloaddict(::HeatTransferTopOptProblem)" begin
         heatflux = Dict{String,Float64}("top" => 1.0)
         problem = HeatConductionProblem(
-            Val{:Linear}, (10, 5), (1.0, 1.0), 1.0;
-            Tleft=0.0, Tright=0.0, heatflux=heatflux
+            (10, 5), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, heatflux=heatflux
         )
-        
-        # Returns empty dict for HeatTransferTopOptProblem
-        cd = TopOptProblems.getcloaddict(problem)
-        @test cd isa Dict{String,Vector{Float64}}
+
+        # Returns an empty Dict{Int,Vector{Float64}} (node index => heat value)
+        # for a problem with no point heat sources configured.
+        cd = TopOpt.TopOptProblems.getcloaddict(problem)
+        @test cd isa Dict{Int,Vector{Float64}}
         @test isempty(cd)
     end
 end
@@ -354,13 +361,218 @@ end
     heatflux = Dict{String,Float64}("top" => 1.0)
 
     problem = HeatConductionProblem(
-        Val{:Linear}, nels, sizes, k;
-        Tleft=0.0, Tright=0.0, heatflux=heatflux
+        nels, sizes, k; Tleft=0.0, Tright=0.0, heatflux=heatflux
     )
 
     @test problem isa HeatConductionProblem
     @test getk(problem) ≈ 1.0
     @test Ferrite.getncells(problem) == 50
+end
+
+@testset "Heat conduction problem with point heat source (cload)" begin
+    # A concentrated heat source at a node is the point-source analogue of the
+    # distributed heatflux; it is the setup that produces the branching
+    # "conductivity tree" layout in the literature.
+    nels = (8, 4)
+    nx, ny = nels
+    # Node index of the top-center node (x-major node ordering).
+    center_x = div(nx, 2) + 1
+    top_center = center_x + ny * (nx + 1)
+
+    problem = HeatConductionProblem(
+        nels,
+        (1.0, 1.0),
+        1.0;
+        Tleft=0.0,
+        Tright=0.0,
+        heatflux=Dict{String,Float64}(),
+        cload=Dict(top_center => 1.0),
+    )
+
+    @test problem isa HeatConductionProblem
+    cd = TopOpt.TopOptProblems.getcloaddict(problem)
+    @test cd isa Dict{Int,<:Vector}
+    @test haskey(cd, top_center)
+    @test cd[top_center] == [1.0]
+
+    # The point source must show up in the assembled non-penalized load Q.
+    solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+    Q = solver.elementinfo.fixedload
+    @test count(!=(0), Q) > 0
+    # The injected heat should land on the top-center DOF, which is the first
+    # DOF of the top-center node.
+    node_dofs = problem.metadata.node_dofs
+    @test Q[node_dofs[1, top_center]] ≈ 1.0
+
+    # Default (no cload) keeps the zero load, preserving old behavior.
+    problem_empty = HeatConductionProblem(
+        nels, (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, heatflux=Dict{String,Float64}()
+    )
+    @test isempty(TopOpt.TopOptProblems.getcloaddict(problem_empty))
+    solver_empty = FEASolver(DirectSolver, problem_empty; xmin=0.01)
+    @test all(==(0), solver_empty.elementinfo.fixedload)
+end
+
+@testset "Heat conduction problem with point Dirichlet BC (Tfix)" begin
+    # Tfix pins the temperature at individual nodes — a point cold sink —
+    # which is the setup for the classic branching conductivity tree.
+    nels = (8, 4)
+    nx, ny = nels
+    center_bottom = div(nx, 2) + 1
+
+    problem = HeatConductionProblem(
+        nels,
+        (1.0, 1.0),
+        1.0;
+        Tleft=nothing,
+        Tright=nothing,
+        Ttop=nothing,
+        Tbottom=nothing,
+        Tfix=Dict(center_bottom => 0.0),
+    )
+
+    # Only the one fixed node should be prescribed.
+    ch = problem.ch
+    @test length(ch.prescribed_dofs) == 1
+    node_dofs = problem.metadata.node_dofs
+    @test ch.prescribed_dofs[1] == node_dofs[1, center_bottom]
+    @test ch.inhomogeneities[1] ≈ 0.0
+
+    # Multiple fixed nodes with distinct temperatures.
+    problem2 = HeatConductionProblem(
+        nels,
+        (1.0, 1.0),
+        1.0;
+        Tleft=nothing,
+        Tright=nothing,
+        Ttop=nothing,
+        Tbottom=nothing,
+        Tfix=Dict(1 => 100.0, center_bottom => 0.0),
+    )
+    @test length(problem2.ch.prescribed_dofs) == 2
+    @test Set(problem2.ch.inhomogeneities) == Set([100.0, 0.0])
+end
+
+@testset "HeatTree convenience constructor" begin
+    # Classic heat-conduction topopt benchmark: flux on top, cold bottom,
+    # insulated sides.
+    problem = HeatTree((8, 4), (1.0, 1.0), 1.0; q=2.0)
+    @test problem isa HeatConductionProblem
+    @test TopOpt.TopOptProblems.getheatfluxdict(problem) == Dict("top" => 2.0)
+    # Only the bottom boundary is prescribed (9 nodes for 8 bottom elements).
+    @test length(problem.ch.prescribed_dofs) == 9
+    @test all(==(0), problem.ch.inhomogeneities)
+    # The problem solves.
+    solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+    solver.vars .= 1.0
+    solver()
+    @test all(isfinite, solver.u)
+    @test maximum(solver.u) > 0
+end
+
+@testset "SideHeatFluxRectangle convenience constructor" begin
+    @testset "2D linear problem" begin
+        nels = (8, 4)
+        problem = SideHeatFluxRectangle(nels, (1.0, 1.0), 1.0; flux=2.0)
+
+        @test problem isa HeatConductionProblem
+        @test TopOptProblems.getheatfluxdict(problem) == Dict("right" => 2.0)
+        @test TopOptProblems.getcloaddict(problem) == Dict{Int,Vector{Float64}}()
+        @test Ferrite.getnnodes(problem) == (nels[1] + 1) * (nels[2] + 1)
+        # Only the left boundary is held at T = 0.
+        @test length(problem.ch.prescribed_dofs) == nels[2] + 1
+        @test all(==(0), problem.ch.inhomogeneities)
+
+        solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+        solver.vars .= 1.0
+        solver()
+        @test all(isfinite, solver.u)
+        @test maximum(solver.u) > 0
+    end
+
+    @testset "3D linear problem" begin
+        nels = (4, 3, 2)
+        problem = SideHeatFluxRectangle(nels, (1.0, 1.0, 1.0), 1.0; flux=1.0)
+        @test TopOptProblems.getdim(problem) == 3
+        @test TopOptProblems.nnodespercell(problem) == 8
+        # Nodes on the left boundary plane x = 0.
+        @test length(problem.ch.prescribed_dofs) == (nels[2] + 1) * (nels[3] + 1)
+
+        solver = FEASolver(DirectSolver, problem; xmin=0.01)
+        solver()
+        @test all(isfinite, solver.u)
+    end
+
+    @testset "2D quadratic problem" begin
+        nels = (5, 3)
+        problem = SideHeatFluxRectangle(
+            nels, (1.0, 1.0), 2.5; celltype=:Quadratic, flux=10.0
+        )
+        @test TopOptProblems.nnodespercell(problem) == 9
+        @test Ferrite.getorder(problem.ch.dh.subdofhandlers[1].field_interpolations[1]) == 2
+
+        solver = FEASolver(DirectSolver, problem)
+        @test size(solver.elementinfo.Kes[1], 1) == 9
+        solver()
+        @test all(isfinite, solver.u)
+    end
+
+    @testset "Input validation" begin
+        @test_throws ArgumentError SideHeatFluxRectangle((0, 4), (1.0, 1.0))
+        @test_throws ArgumentError SideHeatFluxRectangle((4, 4), (0.0, 1.0))
+        @test_throws ArgumentError SideHeatFluxRectangle((4, 4), (1.0, 1.0), 0.0)
+        @test_throws ArgumentError SideHeatFluxRectangle((4, 4), (1.0, 1.0); flux=NaN)
+        @test_throws ArgumentError SideHeatFluxRectangle(
+            (4, 4), (1.0, 1.0); celltype=:Cubic
+        )
+        @test_throws ArgumentError SideHeatFluxRectangle(
+            (4, 4, 4), (1.0, 1.0, 1.0); celltype=:Quadratic
+        )
+    end
+end
+
+@testset "Heat problem input validation" begin
+    @test_throws ArgumentError HeatConductionProblem((0, 4), (1.0, 1.0), 1.0)
+    @test_throws ArgumentError HeatConductionProblem((4, 4), (0.0, 1.0), 1.0)
+    @test_throws ArgumentError HeatConductionProblem((4, 4), (1.0, 1.0), 0.0)
+    @test_throws ArgumentError HeatConductionProblem((4, 4), (1.0, 1.0), 1.0; Tleft=NaN)
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4), (1.0, 1.0), 1.0; heatflux=Dict("unknown" => 1.0)
+    )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4), (1.0, 1.0), 1.0; cload=Dict(10^6 => 1.0)
+    )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4), (1.0, 1.0), 1.0; Tfix=Dict(10^6 => 0.0)
+    )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4),
+        (1.0, 1.0),
+        1.0;
+        Tleft=nothing,
+        Tright=nothing,
+        Ttop=nothing,
+        Tbottom=nothing,
+    )
+    @test_throws ArgumentError HeatTree((4, 4), (1.0, 1.0), 1.0; q=NaN)
+end
+
+@testset "Unsupported 3D quadratic generated problems" begin
+    @test_throws ArgumentError PointLoadCantilever(
+        (4, 4, 4), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0; celltype=:Quadratic
+    )
+    @test_throws ArgumentError HalfMBB(
+        (4, 4, 4), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0; celltype=:Quadratic
+    )
+    @test_throws ArgumentError HeatConductionProblem(
+        (4, 4, 4),
+        (1.0, 1.0, 1.0),
+        1.0;
+        celltype=:Quadratic,
+        Tleft=0.0,
+        Tright=nothing,
+        heatflux=Dict("right" => 1.0),
+    )
 end
 
 @testset "Heat conduction problem with quadratic elements" begin
@@ -371,38 +583,35 @@ end
     heatflux = Dict{String,Float64}("top" => 10.0)
 
     problem = HeatConductionProblem(
-        Val{:Quadratic}, nels, sizes, k;
-        Tleft=100.0, Tright=0.0, heatflux=heatflux
+        nels, sizes, k; celltype=:Quadratic, Tleft=100.0, Tright=0.0, heatflux=heatflux
     )
 
     @test problem isa HeatConductionProblem
     @test problem.k == k
     @test Ferrite.getncells(problem) == nels[1] * nels[2]
-    
+
     # Quadratic elements have 9 nodes per cell
     grid = problem.ch.dh.grid
     @test Ferrite.nnodes(grid.cells[1]) == 9
-    @test Ferrite.getorder(problem.ch.dh.field_interpolations[1]) == 2
-    
+    @test Ferrite.getorder(problem.ch.dh.subdofhandlers[1].field_interpolations[1]) == 2
+
     # Check boundary facesets exist
-    @test haskey(grid.facesets, "top")
-    @test haskey(grid.facesets, "bottom")
-    @test haskey(grid.facesets, "left")
-    @test haskey(grid.facesets, "right")
-    
+    @test haskey(grid.facetsets, "top")
+    @test haskey(grid.facetsets, "bottom")
+    @test haskey(grid.facetsets, "left")
+    @test haskey(grid.facetsets, "right")
+
     # Check heatflux dict is accessible
-    @test TopOptProblems.getheatfluxdict(problem) == heatflux
-    
-    # Note: ElementFEAInfo creation for quadratic heat conduction elements
-    # requires compatible CellValues construction (see Ferrite issue #265)
-    # For now we just verify the problem structure is correct
-    
-    # Test element info can be created with default settings
-    # elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
-    # @test length(elementinfo.Kes) == nels[1] * nels[2]
-    # For quadratic quad elements, each element has 9 nodes
-    # and heat transfer is scalar field, so Ke is 9x9
-    # @test size(elementinfo.Kes[1], 1) == 9
+    @test TopOpt.TopOptProblems.getheatfluxdict(problem) == heatflux
+
+    # ElementFEAInfo now builds for quadratic heat conduction elements (the
+    # cellvalues interpolation is taken from the DofHandler instead of being
+    # hardcoded to linear Lagrange).
+    elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
+    @test length(elementinfo.Kes) == nels[1] * nels[2]
+    # Quadratic quad: 9 nodes, scalar temperature field -> 9x9 Ke.
+    @test size(elementinfo.Kes[1], 1) == 9
+    @test size(elementinfo.Kes[1], 2) == 9
 end
 
 @testset "Heat transfer element matrices" begin
@@ -412,8 +621,7 @@ end
     heatflux = Dict{String,Float64}("top" => 1.0)
 
     problem = HeatConductionProblem(
-        Val{:Linear}, nels, sizes, k;
-        Tleft=0.0, Tright=0.0, heatflux=heatflux
+        nels, sizes, k; Tleft=0.0, Tright=0.0, heatflux=heatflux
     )
 
     # Build element FEA info
@@ -435,8 +643,7 @@ end
         heatflux = Dict{String,Float64}("top" => 1.0)
 
         problem = HeatConductionProblem(
-            Val{:Linear}, nels, sizes, k;
-            Tleft=0.0, Tright=0.0, heatflux=heatflux
+            nels, sizes, k; Tleft=0.0, Tright=0.0, heatflux=heatflux
         )
 
         elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
@@ -452,7 +659,7 @@ end
 
             # Should be symmetric
             mat_Ke = Matrix(Ke)
-            @test mat_Ke ≈ mat_Ke' rtol=1e-10
+            @test mat_Ke ≈ mat_Ke' rtol = 1e-10
 
             # Should be positive semi-definite (non-negative eigenvalues)
             eigs = eigvals(mat_Ke)
@@ -475,8 +682,7 @@ end
         heatflux = Dict{String,Float64}("top" => 1.0)
 
         problem = HeatConductionProblem(
-            Val{:Linear}, nels, sizes, k;
-            Tleft=0.0, Tright=0.0, heatflux=heatflux
+            nels, sizes, k; Tleft=0.0, Tright=0.0, heatflux=heatflux
         )
 
         elementinfo = ElementFEAInfo(problem, 2, Val{:Static})
@@ -499,17 +705,17 @@ end
     sizes = (1.0, 1.0)
     E = 1.0
     ν = 0.3
-    
+
     # Create problem
-    problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, 1.0)
-    
+    problem = PointLoadCantilever(nels, sizes, E, ν, 1.0)
+
     # Verify boundary condition facesets exist
     grid = problem.ch.dh.grid
-    @test haskey(grid.facesets, "left")
-    @test haskey(grid.facesets, "right")
-    @test haskey(grid.facesets, "top")
-    @test haskey(grid.facesets, "bottom")
-    
+    @test haskey(grid.facetsets, "left")
+    @test haskey(grid.facetsets, "right")
+    @test haskey(grid.facetsets, "top")
+    @test haskey(grid.facetsets, "bottom")
+
     # Verify constraint handler has entries
     ch = problem.ch
     @test ch.dh.ndofs[] > 0  # Check dof handler has dofs (unwrap ScalarWrapper)
@@ -523,12 +729,12 @@ end
     E = 1.0
     ν = 0.3
     force = 1.0
-    
-    problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
-    
+
+    problem = PointLoadCantilever(nels, sizes, E, ν, force)
+
     # Test accessor functions
-    @test TopOptProblems.getE(problem) == E
-    @test TopOptProblems.getν(problem) == ν
+    @test TopOpt.TopOptProblems.getE(problem) == E
+    @test TopOpt.TopOptProblems.getν(problem) == ν
 end
 
 @testset "Problem type consistency" begin
@@ -537,17 +743,16 @@ end
     sizes = (1.0, 1.0)
     E = 1.0
     ν = 0.3
-    
+
     problems = [
-        PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, 1.0),
-        HalfMBB(Val{:Linear}, nels, sizes, E, ν, 1.0),
+        PointLoadCantilever(nels, sizes, E, ν, 1.0), HalfMBB(nels, sizes, E, ν, 1.0)
     ]
-    
+
     for problem in problems
         # All problems should have required fields
         @test hasfield(typeof(problem), :E)
         @test hasfield(typeof(problem), :ν)
-        
+
         # All should have a constraint handler
         @test hasfield(typeof(problem), :ch)
         @test problem.ch isa Ferrite.ConstraintHandler
@@ -559,10 +764,10 @@ end
     sizes = (1.0, 1.0)
     E = 1.0
     ν = 0.3
-    
-    problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, 1.0)
+
+    problem = PointLoadCantilever(nels, sizes, E, ν, 1.0)
     grid = problem.ch.dh.grid
-    
+
     # Test bounding box calculation
     bbox = boundingbox(grid)
     @test length(bbox) == 2
@@ -570,7 +775,7 @@ end
     @test bbox[1][2] ≈ 0.0
     @test bbox[2][1] ≈ nels[1] * sizes[1]
     @test bbox[2][2] ≈ nels[2] * sizes[2]
-    
+
     # Test cell count
     @test Ferrite.getncells(grid) == prod(nels)
 end
@@ -586,7 +791,7 @@ end
         ν = 0.3
         force = 1.0
 
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Test with default topology (should be all ones)
         topology = RectilinearTopology(problem)
@@ -601,7 +806,7 @@ end
         ν = 0.3
         force = 1.0
 
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
 
         # Create a custom topology with some zeros
         custom_topology = ones(Float64, Ferrite.getncells(problem))
@@ -627,7 +832,7 @@ end
         force = 1.0
 
         # Use HalfMBB which supports quadratic elements in 2D
-        problem = HalfMBB(Val{:Quadratic}, nels, sizes, E, ν, force)
+        problem = HalfMBB(nels, sizes, E, ν, force; celltype=:Quadratic)
 
         topology = RectilinearTopology(problem)
         @test size(topology) == (6, 10)
@@ -643,15 +848,17 @@ end
     force = 1.0
 
     @testset "PointLoadCantilever show" begin
-        problem = PointLoadCantilever(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = PointLoadCantilever(nels, sizes, E, ν, force)
         io = IOBuffer()
         show(io, MIME("text/plain"), problem)
         output = String(take!(io))
-        @test occursin("PointLoadCantilever", output) || occursin("Point", output) || output != ""
+        @test occursin("PointLoadCantilever", output) ||
+            occursin("Point", output) ||
+            output != ""
     end
 
     @testset "HalfMBB show" begin
-        problem = HalfMBB(Val{:Linear}, nels, sizes, E, ν, force)
+        problem = HalfMBB(nels, sizes, E, ν, force)
         io = IOBuffer()
         show(io, MIME("text/plain"), problem)
         output = String(take!(io))
@@ -659,7 +866,7 @@ end
     end
 
     @testset "LBeam show" begin
-        problem = LBeam(Val{:Linear}, Float64; force=force)
+        problem = LBeam(Float64; force=force)
         io = IOBuffer()
         show(io, MIME("text/plain"), problem)
         output = String(take!(io))
@@ -667,7 +874,7 @@ end
     end
 
     @testset "TieBeam show" begin
-        problem = TopOptProblems.TieBeam(Val{:Quadratic}, Float64)
+        problem = TopOpt.TopOptProblems.TieBeam(Float64; celltype=:Quadratic)
         io = IOBuffer()
         show(io, MIME("text/plain"), problem)
         output = String(take!(io))
@@ -677,8 +884,7 @@ end
     @testset "HeatConductionProblem show" begin
         heatflux = Dict{String,Float64}("top" => 1.0)
         problem = HeatConductionProblem(
-            Val{:Linear}, (10, 5), (1.0, 1.0), 1.0;
-            Tleft=0.0, Tright=0.0, heatflux=heatflux
+            (10, 5), (1.0, 1.0), 1.0; Tleft=0.0, Tright=0.0, heatflux=heatflux
         )
         io = IOBuffer()
         show(io, MIME("text/plain"), problem)

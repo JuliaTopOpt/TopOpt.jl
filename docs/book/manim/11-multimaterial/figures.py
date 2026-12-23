@@ -1,0 +1,442 @@
+"""Static and animated Manim figures for Chapter 25, "Multi-Material Design"."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from manim import *
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from book_style import *  # noqa: E402,F403
+
+PHASE_COLORS = ["#CBD5E1", "#60A5FA", "#FDBA74"]
+PHASE_STROKES = ["#94A3B8", "#3B82F6", "#F97316"]
+
+
+def stacked_bar(x0, widths, y, height, colors, labels=None, font_size=20):
+    g = VGroup()
+    x = x0
+    for i, (w, col) in enumerate(zip(widths, colors)):
+        rect = Rectangle(
+            width=w,
+            height=height,
+            fill_color=col,
+            fill_opacity=1,
+            stroke_color=BG,
+            stroke_width=1.4,
+        ).move_to([x + w / 2, y, 0])
+        g.add(rect)
+        if labels is not None and labels[i]:
+            color = INK if i == 0 else ("#0F172A" if i != 2 else "#431407")
+            g.add(T(labels[i], font_size, color, BOLD).move_to(rect.get_center()))
+        x += w
+    return g
+
+
+def fraction_stack_cell(center, fracs, cell_size=1.12, bar_width=0.74, height_scale=None):
+    values = np.asarray(fracs, dtype=float)
+    total = float(values.sum())
+    if height_scale is None:
+        height_scale = cell_size
+    g = VGroup()
+    g.add(
+        Square(side_length=cell_size, fill_color="#FFFFFF", fill_opacity=1, stroke_width=0).move_to(
+            [center[0], center[1], 0]
+        )
+    )
+    y_base = center[1] - 0.5 * height_scale * total
+    for val, col, stroke in zip(values, PHASE_COLORS, PHASE_STROKES):
+        h = float(val) * height_scale
+        if h < 1e-4:
+            continue
+        seg = Rectangle(
+            width=bar_width,
+            height=h,
+            fill_color=col,
+            fill_opacity=1,
+            stroke_color=stroke,
+            stroke_width=0.8,
+        ).move_to([center[0], y_base + h / 2, 0])
+        g.add(seg)
+        y_base += h
+    invalid = abs(total - 1.0) > 0.03
+    g.add(
+        Square(
+            side_length=cell_size,
+            fill_opacity=0,
+            stroke_color=ROSE if invalid else GRID,
+            stroke_width=3.2 if invalid else 1.5,
+        ).move_to([center[0], center[1], 0])
+    )
+    return g
+
+
+# ---------------------------------------------------------------------------
+# 1. Stick-breaking logistic map
+# ---------------------------------------------------------------------------
+
+
+class StickBreaking(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Stick-breaking parameterization of simplex fractions",
+            "Cut a unit stick recursively with n<sub>m</sub> − 1 unconstrained variables",
+        )
+
+        bar_x0 = -4.6
+        bar_w = 9.2
+        row1_y = 1.05
+        cut1_x = bar_x0 + bar_w / 3
+        row1 = VGroup()
+        row1.add(M("r<sub>1</sub> = 1", 20, MUTED, BOLD).move_to([bar_x0 + 0.55, 1.74, 0]))
+        row1.add(M("z<sub>1</sub> = 1/3", 20, BLUE, BOLD).move_to([cut1_x - 0.62, 1.74, 0]))
+        row1.add(
+            stacked_bar(
+                bar_x0,
+                [bar_w / 3, 2 * bar_w / 3],
+                row1_y,
+                0.72,
+                [PHASE_COLORS[0], "#E2E8F0"],
+                ["m₁ = 1/3", "r₂ = 2/3 remaining"],
+                font_size=22,
+            )
+        )
+
+        row2_x0 = cut1_x
+        row2_w = 2 * bar_w / 3
+        row2_y = -0.38
+        row2 = VGroup()
+        row2.add(M("z<sub>2</sub> = 1/2", 20, BLUE, BOLD).move_to([row2_x0 + row2_w / 2, 0.26, 0]))
+        row2.add(
+            stacked_bar(
+                row2_x0,
+                [row2_w / 2, row2_w / 2],
+                row2_y,
+                0.72,
+                [PHASE_COLORS[1], PHASE_COLORS[2]],
+                ["m₂ = 1/3", "m₃ = 1/3"],
+                font_size=22,
+            )
+        )
+        cut_line = DashedLine(
+            [cut1_x, 1.42, 0],
+            [cut1_x, 0.26, 0],
+            color=BLUE,
+            stroke_width=2.2,
+            dash_length=0.08,
+            dashed_ratio=0.55,
+        )
+        sum_note = M("m<sub>1</sub> + m<sub>2</sub> + m<sub>3</sub> = 1 automatically", 21, INK, BOLD).move_to([0, -1.62, 0])
+
+        content = VGroup(row1, cut_line, row2, sum_note).shift(DOWN * 0.55)
+        self.add(head, content)
+
+
+# ---------------------------------------------------------------------------
+# 2. Material interpolation: penalized stiffness, linear mass
+# ---------------------------------------------------------------------------
+
+
+class MaterialInterpolation(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Stiffness is penalized; physical mass is linear",
+            "E<sub>soft</sub> = 1, E<sub>stiff</sub> = 4; the penalized curve dips to <span foreground='#E11D48'>0.44 at m = 1/3, below E<sub>soft</sub></span> (red dot)",
+        )
+
+        left_panel = rounded_panel([-3.25, -0.35, 0], 6.1, 4.55)
+        right_panel = rounded_panel([3.25, -0.35, 0], 6.1, 4.55)
+
+        # Left: stiffness of soft-stiff mixture.
+        lt = T("Stiffness", 22, INK, BOLD).move_to([-3.25, 1.55, 0])
+        c2p, axes = make_plot_axes(
+            origin=(-5.30, -1.85),
+            width=4.35,
+            height=2.65,
+            xlim=(0, 1),
+            ylim=(0, 4.2),
+            xticks=[0, 0.5, 1],
+            yticks=[0, 1, 2, 3, 4],
+            xtick_labels=["0", "0.5", "1"],
+            ytick_labels=["0", "1", "2", "3", "4"],
+            x_label="stiff fraction m",
+            y_label="element modulus E",
+            label_font=18,
+            tick_font=15,
+            x_label_buff=0.47,
+            y_label_buff=0.74,
+        )
+        penalized = plot_curve(c2p, lambda m: (1 - m) ** 3 + 4.0 * m**3, (0, 1), BLUE, stroke_width=4.2)
+        chord = plot_curve(c2p, lambda m: (1 - m) + 4.0 * m, (0, 1), ORANGE, stroke_width=3.2, dashed=True)
+        mid_line = DashedLine(c2p(0.5, 0), c2p(0.5, 2.5), color=MUTED, stroke_width=1.8, dash_length=0.06, dashed_ratio=0.55)
+        dot_pen = Dot(c2p(0.5, 0.625), radius=0.075, color=BLUE)
+        dot_lin = Dot(c2p(0.5, 2.5), radius=0.075, color=ORANGE)
+        lab_pen = M("0.625", 16, BLUE, BOLD).next_to(dot_pen, DR, buff=0.08)
+        lab_lin = M("2.5", 16, ORANGE, BOLD).next_to(dot_lin, DR, buff=0.08)
+        legend = legend_block(
+            [
+                legend_row(M("penalized p = 3", 16, INK), BLUE, sample_width=0.36),
+                legend_row(M("linear p = 1", 16, INK), ORANGE, dashed=True, sample_width=0.36),
+            ],
+            center=c2p(0.28, 3.25),
+            buff=0.08,
+        )
+
+        # Right: linear physical density.
+        rt = T("Mass", 22, INK, BOLD).move_to([3.25, 1.55, 0])
+        c2pr, axes_r = make_plot_axes(
+            origin=(1.35, -1.85),
+            width=4.25,
+            height=2.65,
+            xlim=(0, 1),
+            ylim=(0, 1.2),
+            xticks=[0, 0.5, 1],
+            yticks=[0, 0.5, 1],
+            xtick_labels=["0", "0.5", "1"],
+            ytick_labels=["0", "0.5", "1"],
+            x_label="stiff fraction m",
+            y_label="density ϱ",
+            label_font=18,
+            tick_font=15,
+            x_label_buff=0.47,
+            y_label_buff=0.74,
+        )
+        mass_line = plot_curve(c2pr, lambda m: 0.5 * (1 - m) + 1.0 * m, (0, 1), TEAL, stroke_width=4.4)
+        soft_dot = Dot(c2pr(0, 0.5), radius=0.075, color=TEAL)
+        stiff_dot = Dot(c2pr(1, 1.0), radius=0.075, color=TEAL)
+        soft_lab = M("soft 0.5", 16, TEAL, BOLD).move_to(c2pr(0.20, 0.33))
+        stiff_lab = M("stiff 1.0", 16, TEAL, BOLD).move_to(c2pr(0.72, 1.10))
+
+        mmin = 1.0 / 3.0
+        emin = (1 - mmin) ** 3 + 4.0 * mmin**3
+        dip = VGroup(
+            Dot(c2p(mmin, emin), radius=0.07, color=ROSE),
+            DashedLine(c2p(0, 1.0), c2p(1, 1.0), color=ROSE, stroke_width=1.6, dash_length=0.06),
+        )
+        ratio = VGroup(
+            M("stiffness per mass E/ϱ:", 14, INK, BOLD),
+            M("soft 1/0.5 = 2,  stiff 4/1 = 4", 14, INK),
+            M("the soft phase is dominated here", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.05)
+        ratio.move_to(c2pr(0.6, 0.2)).align_to(c2pr(0.4, 0), LEFT)
+        extra = VGroup(dip, ratio)
+        self.add(
+            head,
+            left_panel,
+            right_panel,
+            lt,
+            axes,
+            penalized,
+            chord,
+            mid_line,
+            dot_pen,
+            dot_lin,
+            lab_pen,
+            lab_lin,
+            legend,
+            rt,
+            axes_r,
+            mass_line,
+            soft_dot,
+            stiff_dot,
+            soft_lab,
+            stiff_lab,
+            extra,
+        )
+
+
+# ---------------------------------------------------------------------------
+# 3. Filtering preserves the simplex; componentwise projection does not (animation)
+# ---------------------------------------------------------------------------
+
+
+class FilterPreservesSimplex(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Filtering preserves the simplex; projection does not",
+            None,
+        )
+        self.play(FadeIn(head), run_time=0.6)
+
+        raw = np.array(
+            [
+                [0.70, 0.20, 0.10],
+                [0.10, 0.70, 0.20],
+                [0.20, 0.10, 0.70],
+                [0.55, 0.35, 0.10],
+                [0.15, 0.55, 0.30],
+                [0.10, 0.25, 0.65],
+                [0.40, 0.40, 0.20],
+                [0.25, 0.20, 0.55],
+                [0.60, 0.10, 0.30],
+            ]
+        )
+        blocks = raw.reshape(3, 3, 3)
+        filtered_blocks = np.zeros_like(blocks)
+        for r in range(3):
+            for c in range(3):
+                vals = []
+                for rr in range(max(0, r - 1), min(3, r + 2)):
+                    for cc in range(max(0, c - 1), min(3, c + 2)):
+                        vals.append(blocks[rr, cc])
+                filtered_blocks[r, c] = np.mean(vals, axis=0)
+        projected_blocks = 1.0 / (1.0 + np.exp(-8.0 * (blocks - 0.35)))
+
+        def build_grid(data, spacing=1.78, cy=-0.48):
+            grid = VGroup()
+            for r in range(3):
+                for c in range(3):
+                    center = [(c - 1) * spacing, cy + (1 - r) * spacing, 0]
+                    grid.add(fraction_stack_cell(center, data[r, c]))
+            return grid
+
+        # Act 1: raw fractions.
+        act1 = VGroup()
+        act1.add(T("1 · Raw fractions", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
+        act1.add(build_grid(blocks))
+        act1.add(M("each element row sums to 1", 24, INK, BOLD).move_to([0, -3.42, 0]))
+        self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
+        self.wait(2.0)
+
+        # Act 2: filtered fractions.
+        act2 = VGroup()
+        act2.add(T("2 · Filter with row-stochastic P", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
+        act2.add(build_grid(filtered_blocks))
+        act2.add(M("rows still sum to 1", 24, BLUE, BOLD).move_to([0, -3.42, 0]))
+        self.play(FadeOut(act1), run_time=0.35)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.55)
+        self.wait(2.0)
+
+        # Act 3: componentwise projection.
+        act3 = VGroup()
+        act3.add(T("3 · Project each fraction separately", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
+        act3.add(build_grid(projected_blocks))
+        act3.add(M("componentwise projection leaves the simplex", 24, ROSE, BOLD).move_to([0, -3.42, 0]))
+        self.play(FadeOut(act2), run_time=0.35)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.55)
+        self.wait(4.0)
+
+
+# ---------------------------------------------------------------------------
+# 4. Parameterizations of the 3-phase simplex and the penalized stiffness
+# ---------------------------------------------------------------------------
+
+
+def _logistic(t):
+    return 1.0 / (1.0 + np.exp(-t))
+
+
+def stick3(y1, y2):
+    z1 = _logistic(y1 - np.log(2.0))
+    z2 = _logistic(y2)
+    return np.array([z1, (1 - z1) * z2, (1 - z1) * (1 - z2)])
+
+
+def stick3_reversed(y1, y2):
+    m = stick3(y1, y2)
+    return m[::-1]
+
+
+def softmax3(y1, y2):
+    w = np.exp(np.array([y1, y2, 0.0]))
+    return w / w.sum()
+
+
+class SimplexMaps(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Three ways to land on the simplex",
+            "Image of the grid −4 ≤ y₁, y₂ ≤ 4 (spacing 0.5); the dot is y = 0. Phase 1 = void, 2 = soft, 3 = stiff",
+        )
+        maps = [
+            ("stick-breaking (TopOpt.jl order)", stick3),
+            ("stick-breaking, reversed order", stick3_reversed),
+            ("softmax with reference logit y₃ = 0", softmax3),
+        ]
+        g = Group()
+        xs = [-4.6, 0.0, 4.6]
+        for (title, f), cx in zip(maps, xs):
+            V = np.array([[cx - 1.9, -2.1, 0], [cx + 1.9, -2.1, 0], [cx, 1.2, 0]])
+
+            def to_pt(m, V=V):
+                return m[0] * V[0] + m[1] * V[1] + m[2] * V[2]
+
+            tri = Polygon(*V, color=AXIS, stroke_width=2.4, fill_color=PANEL, fill_opacity=1)
+            lines = VGroup()
+            ts = np.linspace(-4, 4, 81)
+            for c in np.arange(-4, 4.01, 0.5):
+                lines.add(VMobject(color=BLUE, stroke_width=1.4, stroke_opacity=0.8).set_points_smoothly([to_pt(f(c, t)) for t in ts]))
+                lines.add(VMobject(color=ORANGE, stroke_width=1.4, stroke_opacity=0.8).set_points_smoothly([to_pt(f(t, c)) for t in ts]))
+            ctr = Dot(to_pt(f(0.0, 0.0)), color=INK, radius=0.07)
+            labs = VGroup(
+                T("1 void", 14, INK, BOLD).next_to(V[0], DOWN, buff=0.1),
+                T("2 soft", 14, INK, BOLD).next_to(V[1], DOWN, buff=0.1),
+                T("3 stiff", 14, INK, BOLD).next_to(V[2], UP, buff=0.1),
+            )
+            tt = T(title, 15.5, INK, BOLD).move_to([cx, 1.95, 0])
+            g.add(tri, lines, ctr, labs, tt)
+        leg = legend_block(
+            [legend_row(M("y₁ = const", 14, INK), BLUE, sample_width=0.34),
+             legend_row(M("y₂ = const", 14, INK), ORANGE, sample_width=0.34)],
+            center=[0, -3.15, 0], buff=0.08,
+        ).arrange(RIGHT, buff=0.6).move_to([0, -3.2, 0])
+        self.add(head, g, leg)
+
+
+class SimplexStiffness(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Penalization makes mixtures inefficient, so corners win",
+            "Ratio of penalized stiffness Σ m³ⱼ Eⱼ to the linear mixture Σ mⱼ Eⱼ over the 3-phase simplex (E = 10⁻³, 1, 4)",
+        )
+        Es = np.array([1e-3, 1.0, 4.0])
+        g = Group()
+        for cx, p, title in [(-3.3, 1.0, "p = 1 (no penalty)"), (3.3, 3.0, "p = 3")]:
+            W, Hh = 420, 365
+            img = np.full((Hh, W, 4), 255, dtype=np.uint8)
+            img[..., 3] = 0
+            # barycentric over pixel grid; vertices: void bottom-left, soft bottom-right, stiff top
+            for r in range(Hh):
+                for c in range(W):
+                    X = c / (W - 1)
+                    Y = 1 - r / (Hh - 1)
+                    m3 = Y
+                    m2 = X - 0.5 * Y
+                    m1 = 1 - m2 - m3
+                    if min(m1, m2, m3) < -1e-9:
+                        continue
+                    m = np.clip(np.array([m1, m2, m3]), 0, 1)
+                    ratio = (m**p @ Es) / (m @ Es)
+                    lo = np.array([0xFF, 0xF7, 0xED], float)
+                    hi = np.array([0x1E, 0x40, 0xAF], float)
+                    col = lo + ratio * (hi - lo)
+                    img[r, c, :3] = col.astype(np.uint8)
+                    img[r, c, 3] = 255
+            im = ImageMobject(img)
+            im.set_width(4.6)
+            im.move_to([cx, -0.55, 0])
+            V = [im.get_corner(DL), im.get_corner(DR), im.get_top()]
+            tri = Polygon(*V, color=AXIS, stroke_width=2.4)
+            labs = VGroup(
+                T("void", 14, INK, BOLD).next_to(V[0], DOWN, buff=0.1),
+                T("soft", 14, INK, BOLD).next_to(V[1], DOWN, buff=0.1),
+                T("stiff", 14, INK, BOLD).next_to(V[2], UP, buff=0.1),
+            )
+            mid = np.array([1 / 3, 1 / 3, 1 / 3])
+            rmid = (mid**p @ Es) / (mid @ Es)
+            tt = T(title, 18, INK, BOLD).move_to([cx, 2.05, 0])
+            note = T(f"equal mix: {100 * rmid:.0f}% of the linear stiffness", 14, MUTED).move_to([cx, -3.15, 0])
+            g.add(im, tri, labs, tt, note)
+        # colour bar
+        bar = Rectangle(width=0.25, height=3.0).move_to([0, -0.55, 0])
+        bar.set_fill(color=["#1E40AF", "#FFF7ED"], opacity=1).set_stroke(AXIS, 1.2)
+        b1 = T("0", 13, MUTED).next_to(bar, UP, buff=0.06)
+        b0 = T("1", 13, MUTED).next_to(bar, DOWN, buff=0.06)
+        self.add(head, g, bar, b1, b0)

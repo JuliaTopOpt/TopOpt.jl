@@ -5,7 +5,7 @@ using Ferrite
 using SparseArrays
 
 using TopOpt
-using TopOpt.TrussTopOptProblems.TrussTopOptProblems: compute_local_axes
+using TopOpt.TrussTopOptProblems: compute_local_axes
 using TopOpt.TopOptProblems: getE, getdh
 using TopOpt.TrussTopOptProblems: getA
 using Arpack
@@ -16,27 +16,29 @@ include("utils.jl")
     # Load a simple truss problem
     fea_ins_dir = joinpath(@__DIR__, "instances", "fea_examples")
     problem_file = joinpath(fea_ins_dir, "mgz_geom_stiff_ex9.1.json")
-    
-    node_points, elements, mats, crosssecs, fixities, load_cases = load_truss_json(problem_file)
+
+    node_points, elements, mats, crosssecs, fixities, load_cases = load_truss_json(
+        problem_file
+    )
     loads = load_cases["0"]
-    
-    problem = TrussProblem(Val{:Linear}, node_points, elements, loads, fixities, mats, crosssecs)
+
+    problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
     solver = FEASolver(DirectSolver, problem)
     solver()
-    
+
     # Test buckling with u argument (lines 89-93 in truss_topoptproblems.jl)
     u = solver.u
     Ke, Kg = buckling(problem, solver.globalinfo, solver.elementinfo; u=u)
-    
+
     # Verify return types and dimensions
     # The exact type depends on the problem - just check they are valid matrices
     @test !isnothing(Ke)
     @test !isnothing(Kg)
-    
+
     # Verify that the combined matrix is valid
     K = Ke + Kg
     @test size(K, 1) == size(K, 2)
-    
+
     # Test buckling without u argument (covers lines 91-92: u === undef branch)
     Ke2, Kg2 = buckling(problem, solver.globalinfo, solver.elementinfo)
     @test !isnothing(Ke2)
@@ -88,14 +90,14 @@ gm_ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
 #             # internal force based on previous configuration
 #             # assemble K based on the conf (orig + u1)
 #             updated_nodes = Dict(nid => pt + u1[2*nid-1:2*nid] for (nid, pt) in node_points)
-#             problem = TrussProblem(Val{:Linear}, updated_nodes, elements, P, fixities, mats, crosssecs);
+#             problem = TrussProblem(updated_nodes, elements, P, fixities, mats, crosssecs);
 #             solver = FEASolver(DirectSolver, problem)
 #             # trigger assembly
 #             solver()
 
-#             assemble_k = TopOpt.AssembleK(problem)
-#             element_k = ElementK(solver)
-#             truss_element_kσ = TrussElementKσ(problem, solver)
+#             assemble_k = AssembleKFun(problem)
+#             element_k = ElementKFun(solver)
+#             truss_element_kσ = TrussElementKσFun(problem, solver)
 
 #             # reaction force in global coordinate
 #             Fr = solver.globalinfo.K * u1

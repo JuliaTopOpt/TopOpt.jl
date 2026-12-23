@@ -1,0 +1,492 @@
+---
+title: "Binary Optimization with TOBS"
+---
+
+The density methods use continuous variables and push them toward 0 or 1 with
+penalties, filters, and projections. A different route works directly with
+binary variables $x_e\in\{0,1\}$, where each element is either solid or void.
+This chapter explains TOBS (Topology Optimization of Binary Structures), the
+method of Sivapuram and Picelli (2018), which the NonconvexTOBS.jl package
+implements as `TOBSAlg` and extends as the generalized variant `GTOBSAlg`. The
+method replaces the nonlinear binary problem by a sequence of binary linear
+programs (LPs), each solved by a mixed-integer linear programming (MILP)
+solver. A linear program has a linear objective and linear constraints; when
+some or all variables must be integer, the solver typically uses
+branch-and-bound, a search tree that solves relaxations with the integer
+requirement dropped and branches on fractional values.
+
+## The binary problem
+
+A binary optimization problem has the form
+
+$$
+\begin{aligned}
+\min_{x}\quad & f(x) \\
+\text{s.t.}\quad & g_i(x) \le \bar g_i \qquad i=1,\dots,m, \\
+& x_e \in \{0,1\} \qquad e=1,\dots,n .
+\end{aligned}
+$$
+
+where $f$ is the objective, $g_i$ for $i=1,\dots,m$ are inequality constraints
+with upper bounds $\bar g_i$, and $x=(x_1,\dots,x_n)$ collects the $n$ element
+variables.
+
+Exhaustive search over $2^n$ designs is impossible for a topology problem with
+thousands of elements. TOBS takes a sequential-linearization approach: at each
+iterate it replaces the objective and inequality constraints by first-order
+Taylor models—linear approximations built from the current values and
+gradients—around the current binary design and solves the resulting binary
+linear program. The feasible set of that linear program is a local
+approximation; the quality of the next design depends on the move limits (caps
+on how many variables may flip in one step), the target relaxation (the rule
+for choosing the bound on the right-hand side of each linearized constraint,
+defined below), and the accuracy of the first-order model.
+
+The binary variable is not relaxed during the optimization. The finite-element
+analysis (FEA) can still use a penalty on intermediate (gray) densities if the
+objective or a constraint is evaluated on a filtered field, but the outer
+design variables themselves are binary. In the [TOBS
+tutorial](../tutorials/tobs.html), the solver is built with a
+`DensityFilterFun` and a power penalty; the filtered binary design is what
+enters compliance, so the filter smooths the geometry and suppresses
+checkerboards while the outer variables remain 0/1. The left of
+@fig-tobs-filtered-linear shows the two fields: the binary design that the
+MILP optimizes and the filtered field, with gray edges, that the FEA sees.
+
+## One linearized step
+
+At the current design $x^k$ (iteration $k$), define the step
+$\Delta x = x - x^k$ to a candidate design $x$. Because $x^k$ is binary, each
+component satisfies $\Delta x_e \in \{-x_e^k,\ 1-x_e^k\}$, meaning that element
+$e$ can stay unchanged, be removed (if it was solid), or be added (if it was
+void). The objective and constraint are linearized:
+
+$$
+f(x^k+\Delta x) \approx f(x^k) + \nabla f(x^k)^{\mathsf T}\Delta x,
+\qquad
+g_i(x^k+\Delta x)
+\approx g_i(x^k) + \nabla g_i(x^k)^{\mathsf T}\Delta x .
+$$
+
+Here $\nabla f(x^k)$ and $\nabla g_i(x^k)$ are the gradients (vectors of
+partial derivatives) at $x^k$. Dropping the constant $f(x^k)$ gives the binary
+linear subproblem of Sivapuram and Picelli (their Eq. (2)):
+
+$$
+\begin{aligned}
+\min_{\Delta x}\quad & \nabla f(x^k)^{\mathsf T}\Delta x \\
+\text{s.t.}\quad
+& \nabla g_i(x^k)^{\mathsf T}\Delta x \le \Delta g_i, \\
+& \Delta x_e \in \{-x_e^k,\ 1-x_e^k\}.
+\end{aligned}
+$$
+
+The right-hand side $\Delta g_i$ is a **target** change in constraint $i$,
+not simply $\bar g_i-g_i(x^k)$. The target is what allows the method to make
+progress without requiring the linearized constraint to hit its bound exactly
+at every step. The objective and constraint gradients are obtained from the
+same adjoint and multi-load functions as in density-based optimization
+(gradient routines that reuse linear solves and handle several load cases);
+TOBS does not require a different sensitivity formula.
+
+### Why a linear model can be trusted for a jump of size one
+
+A flip $\Delta x_e=\pm1$ is not a small step for that variable, so why should a
+first-order Taylor model be accurate? Three facts make it work. First, each
+element is one of thousands, so its influence on compliance is small: the
+change from one flip is of order $1/n$ of the total. Second, the filter
+spreads each flip over a neighbourhood, so the physical field $\rho=Px$
+changes by a small amount at each point. Third, the move caps and the target
+relaxation allow only a small fraction of the elements to flip per
+iteration, so the combined step stays in the region where the effects of
+individual flips add up nearly linearly.
+
+@fig-tobs-filtered-linear tests this on a binary 80 × 50 cantilever. Removing
+the $k$ least important solid elements, the linear prediction agrees with the
+actual compliance increase to within 10–17% for every $k$ up to $100$ (2.5% of
+the elements). At $k=400$ (the 10% removal cap) the actual
+increase is four times the prediction, because the removed elements are no
+longer isolated: their combined removal cuts load paths, an interaction the
+first-order model cannot see. This is why the step size, not just the
+direction, must be controlled.
+
+![Left: a binary cantilever design $x$ (thresholded from a SIMP result at 50% volume) and its filtered field $\rho=Px$ with radius 3 elements, which is what the finite-element analysis sees. Right: predicted ($\nabla f\cdot\Delta x$) and actual compliance increase when the $k$ solid elements with the smallest sensitivity are removed (computed).](figures/06-tobs/tobs_filtered_linear.png){#fig-tobs-filtered-linear}
+
+### With one constraint, the binary LP is a knapsack
+
+With only a volume constraint, the subproblem has a transparent solution.
+Each removal of a solid element $e$ changes the objective by $-\partial f/\partial x_e\ge0$
+and frees volume $v_e$; each addition of a void element changes the objective
+by $\partial f/\partial x_e\le0$ and costs volume $v_e$. This is a *knapsack*
+problem: choose the items with the best value per unit weight until the
+budget $\Delta g$ is used. The greedy solution sorts elements by
+sensitivity per unit volume and draws a cut line where the cumulative
+volume change reaches $\Delta g$: add the best void elements above the line,
+remove the worst solid elements below it, subject to the caps. For equal
+element volumes the greedy choice is optimal, up to rounding at the cut line.
+This is exactly BESO's thresholding rule (see
+[Optimizers: Other Algorithms and Practical Guide](05f-algorithms-practice.qmd)),
+and both are the binary versions of the optimality-criteria comparison of
+sensitivity per unit volume with a volume price. The MILP solver becomes
+essential once there are several constraints, because then no single sort
+order is optimal.
+
+### Linearizing with a filter
+
+If the objective is $f(x)=J(Px)$, where $P$ is a linear density filter and $J$
+is a density-based objective evaluated on the filtered field $\rho=Px$, the
+gradient with respect to the binary design is
+$\nabla_x f(x^k) = P^{\mathsf T}\nabla_\rho J(Px^k)$. The same chain rule
+applies to a constraint. The tutorial's objective
+`comp(cheqfilter(PseudoDensities(x)))` and constraint
+`sum(cheqfilter(PseudoDensities(x))) / length(x)` use this composition, where
+`comp` is the compliance function and `cheqfilter` is the tutorial's filter
+object (a `DensityFilterFun` instance). The filter is continuous and linear;
+the fact that $x$ is binary does not change the chain rule, but it does mean
+that the filtered field can take intermediate (gray) values between 0 and 1
+even though the outer design is binary.
+
+## Target relaxation
+
+The linearized constraint could be infeasible (no binary step satisfies it) or
+could ask for an enormous jump if the target were set carelessly. TOBS sets a
+*target* $\Delta g$ for the constraint value; for constraint $i$ this is the
+quantity written $\Delta g_i$ above. Let $g=g_i(x^k)$ be the current value of
+the constraint function and $\bar g=\bar g_i$ its bound, so feasibility is
+$g\le\bar g$.
+Sivapuram and Picelli's Eq. (4) uses two parameters $\varepsilon_1,\varepsilon_2>0$:
+
+$$
+\Delta g =
+\begin{cases}
+-\varepsilon_1\,g , & \bar g < (1-\varepsilon_1)\,g, \\
+\bar g - g , & (1-\varepsilon_1)\,g \le \bar g \le (1+\varepsilon_2)\,g, \\
+\varepsilon_2\,g , & \bar g > (1+\varepsilon_2)\,g .
+\end{cases}
+$$
+
+Interpretation:
+
+- If the bound is far below the current value (the constraint is strongly
+  violated), the step requires reducing the constraint by a fraction
+  $\varepsilon_1$ of its current value rather than trying to reach the bound
+  in one step.
+- If the bound is near the current value, the target is the bound itself.
+- If the bound is far above the current value (the constraint is comfortably
+  feasible), the step permits the constraint to rise by a fraction
+  $\varepsilon_2$ of its current value, preventing an unnecessarily large
+  change.
+
+![Target relaxation of the constraint change $\Delta g$ for $g>0$ (illustrative $\varepsilon_1=0.25$, $\varepsilon_2=0.35$). The ratio $\Delta g/g$ is flat at $-\varepsilon_1$ when the bound is strongly violated, follows $\bar g/g-1$ near the current value, and is flat at $+\varepsilon_2$ when comfortably feasible; TOBSAlg requires $g>0$, while GTOBSAlg uses $|g|$.](figures/06-tobs/tobs_target_relaxation.png){#fig-tobs-target-relaxation}
+
+The original paper's cantilever example uses $\varepsilon_1=\varepsilon_2=0.01$.
+The target relaxation is relative to $g$. For it to make sense in the paper's
+positive-constraint setting, $g$ must be positive; if $g\le0$, the intervals
+$(1-\varepsilon_1)g$ to $(1+\varepsilon_2)g$ do not bracket a positive bound
+in the intended way. `TOBSAlg` therefore checks the sign of the current
+constraint value at run time and rejects $g\le0$ with an error. This is a
+separate check from the zero-bound check in `TOBSAlg`, which rejects an
+explicit or default zero right-hand side (the constraint's bound) because
+omitted bounds silently default to zero in the model interface; `GTOBSAlg`
+does not have that zero-bound check and relies on the model and constraint
+definition.
+
+The generalized method `GTOBSAlg` is not tied to positive constraint values.
+Only when its target relaxation is enabled (for example, with the
+`targetRelax=(ε1, ε2)` option) does it use the magnitude $|g|$ in place of
+$g$:
+
+$$
+\Delta g =
+\begin{cases}
+-\varepsilon_1 |g|, & \bar g < g-\varepsilon_1|g|, \\
+\bar g-g, & g-\varepsilon_1|g|\le\bar g\le g+\varepsilon_2|g|, \\
+\varepsilon_2 |g|, & \bar g > g+\varepsilon_2|g| .
+\end{cases}
+$$
+
+For $g>0$ this coincides with the original Eq. (4); for $g\le0$ it limits the
+change to a fraction of the current magnitude. This is an extension of the
+paper, not part of the original method.
+
+## Caps on additions and removals
+
+Equation (10) of the paper limits how many elements change per iteration,
+separately for additions and removals. With $N_d$ design variables (equal to
+$n$ in this chapter), the caps are
+$\sum_{x_e^k=0}\Delta x_e \le \beta_a N_d, \qquad \sum_{x_e^k=1}\Delta x_e \ge -\beta_r N_d$.
+Because $\Delta x_e$ is 0 or 1 for a void element and 0 or $-1$ for a solid
+element, the first sum bounds the number of additions and the second bounds
+the number of removals. The fractions $\beta_a$ and $\beta_r$ control how fast
+material is added and removed. The paper's algorithm listing uses
+$\beta_a=\beta_r=0.1$, which is also the default in the original `TOBSAlg`
+options. The [TOBS tutorial](../tutorials/tobs.html) uses an 80×50 cantilever
+with $N_d=4{,}000$ elements and starts from a fully solid design. The
+$\beta_r=0.1$ cap allows up to 400 removals per iteration, but it is an upper
+cap, not the active rate limiter: the Eq. (4) target relaxation with
+$\varepsilon_1=0.01$ limits the constraint/volume reduction to about 1% per
+iteration on a strongly violated volume constraint, requiring on the order of
+50–70 iterations to approach the 50% target (consistent with the tutorial's
+`maxiter=100`), not the five iterations that the 10% removal cap alone might
+suggest.
+
+![Schematic constraint decay from $g_0=1$ toward the bound $\bar g=0.50$. Target relaxation $(1-\varepsilon_1)^k$ with $\varepsilon_1=0.01$ crosses at $k\approx69$, while the 10% removal cap alone ($1-k\beta_r$, $\beta_r=0.1$) crosses at $k=5$, so the target relaxation is the active rate limiter.](figures/06-tobs/tobs_iteration_count.png){#fig-tobs-iteration-count}
+
+The package also supports a combined move limit. In `GTOBSOptions`,
+`movelimit` bounds the total number of flipped variables (variables that change
+from 0 to 1 or from 1 to 0) as a fraction of $n$, using extra auxiliary
+variables to represent $|\Delta x_e|$ and the constraint
+$\sum_e|\Delta x_e|\le\mathrm{movelimit}\cdot n$. For each non-`nothing`
+option among `betaAdd`/`betaRemove`, the separate direction cap is added; an
+omitted direction is uncapped, and `movelimit` is ignored whenever either beta
+cap is provided. With neither provided, the default combined `movelimit=0.1`
+applies. The cap ensures that each MILP is a local step and that the
+linearization remains relevant to the nonlinear problem.
+
+![Move caps on a schematic $10\times10$ binary design ($N_d=100$ cells). Plus signs mark candidate additions ($\Delta x_e=+1$ from void) and minus signs candidate removals ($\Delta x_e=-1$ from solid); with $\beta_a=\beta_r=0.1$, at most 10 of 100 cells can be added or removed per iteration.](figures/06-tobs/tobs_move_caps.png){#fig-tobs-move-caps}
+
+## The TOBS loop
+
+![TOBS loop. The current binary design $x^k$ is evaluated and linearized; a binary LP with target change $\Delta g$ and move caps yields a candidate step; feasible steps update the design, while infeasible steps trigger feasibility restoration or relaxed move limits; iterations continue until convergence or an iteration limit.](figures/06-tobs/tobs_loop.png){#fig-tobs-loop width=45%}
+
+`TOBSAlg` stops when the subproblem returns no change (zero binary step) or
+when an iteration limit is reached; it returns the **final iterate**, stores
+the maximum positive constraint violation
+$\max_i\max(0,g_i(x)-\bar g_i)$ in `r.error`, and warns if the design still
+violates constraints. If a MILP returns no solution, the loop stops early with
+a warning. The result contains only `minimizer`, `minimum`, and `error` (the
+returned design, objective value, and error field); callers must recompute
+constraint values from `r.minimizer`. `GTOBSAlg` uses a moving-window test on
+the relative objective change and constraint feasibility, stores a `best_sol`
+(the best design seen), and returns that **best** iterate; its `r.error` is
+the convergence measure `er`, not a maximum violation. Neither result exposes
+the MILP termination status (whether the solver proved optimality, hit the
+time limit, or returned another status), so check the solver log/options if
+that distinction matters.
+
+`GTOBSAlg` adds a more elaborate outer loop:
+
+- `pastN` (default 20) and `convParam` (default 0.001) define a moving-average
+  convergence test on the relative objective change over the last `pastN`
+  iterations.
+- `constrRelax` (default 0.9) is an alternative constraint relaxation: a
+  satisfied constraint may rise by up to its current slack (the amount by
+  which it lies below its bound), while a violated constraint must reduce its
+  violation (the amount by which it exceeds its bound) by a fraction
+  $1-\mathrm{constrRelax}$.
+- `timeStable=true` averages the objective gradient with the previous
+  iteration's gradient to damp oscillation. Without this averaging, an element
+  that was just removed has a tiny filtered sensitivity in the next iteration
+  and an element that was just added a large one, so elements near the cut
+  line can flip back and forth (the same effect discussed for BESO). The
+  symptom is an objective history that zigzags with a period of two
+  iterations and a set of elements that change in every iteration; counting
+  how many elements flipped in both of the last two iterations is a simple
+  diagnostic. If your version of `TOBSAlg` has no averaging option, use
+  `GTOBSAlg` with `timeStable=true` or a larger filter radius.
+- `relaxDecay` (default 0.9) shrinks an inflated move limit or constraint
+  relaxation back toward the configured defaults after successful steps.
+- `maxInfeasible` (default 5) is the number of consecutive infeasible MILP
+  subproblems (linearized constraints with no binary solution) before switching
+  to a **feasibility-restoration** phase. In the restoration phase the
+  linearized constraints are omitted and the subproblem minimizes the total
+  linearized constraint violation—the sum ($\ell_1$ norm) of the positive
+  parts $\max(0, g_i(x^k)+\nabla g_i(x^k)^{\mathsf T}\Delta x-\bar g_i)$ over
+  constraints—under the binary move restrictions. This prevents a single
+  infeasible linearization from terminating the whole run.
+- `targetRelax=(ε1, ε2)` selects the original target-relaxation rule,
+  replacing `constrRelax`. The bounds $\bar g_i$ are read from the model's
+  right-hand sides.
+- `timeLimit` is the time limit in seconds for each MILP solve (default 1.0).
+- `optimizer` is the JuMP optimizer type for the MILP subproblems (JuMP is a
+  Julia mathematical-programming modeling layer; the default is
+  `HiGHS.Optimizer`, the HiGHS MILP solver).
+- `maxiter` is the maximum number of outer iterations (default 200).
+
+The subproblems of the original TOBS of Sivapuram and Picelli are obtained in
+the generalized package with `targetRelax=(ε1, ε2)`, `betaAdd`, `betaRemove`,
+`timeStable=false`, and a `maxInfeasible` larger than `maxiter` (which disables
+restoration). The package's outer stopping rule and choice of returned design
+are its own and are not covered by that correspondence; this is why the
+chapter describes both the original algorithm and the package implementation
+separately.
+
+### Strict positivity and nonzero bounds
+
+Two runtime checks are easy to miss:
+
+1. **Original relaxation requires positive constraint values.** The intervals
+   in Eq. (4) are relative to $g$. `TOBSAlg` rejects a current constraint
+   value $g\le0$ with an error when its original target relaxation is active.
+   If a problem has a constraint that can take negative values, use
+   `GTOBSAlg` (which uses $|g|$) or reformulate the constraint so the relevant
+   value is positive on the domain of interest.
+2. **The bound must be nonzero.** In `TOBSAlg`, the solver reads the bound
+   $\bar g$ from the constraint's right-hand side. A zero bound leaves the
+   relative comparison meaningless and is rejected. This applies whether the
+   bound was given explicitly as `add_ineq_constraint!(m, g, gbar)` (the
+   optional third argument is the right-hand side bound) or left at its default
+   (zero). Provide the actual bound.
+
+### Time limits and MILP optimality
+
+Each MILP has a time limit (`timeLimit=1.0` by default). A large binary
+subproblem may not be solved to proven optimality within the limit; the solver
+returns the best incumbent found (the best feasible integer solution found so
+far). The TOBS iterate is therefore only as exact
+as the MILP solve. Branch-and-bound maintains two numbers while it runs: the
+objective of the best integer solution found so far (the *incumbent*) and a
+*bound* on the best possible objective, obtained from relaxations of the
+unexplored parts of the search tree. The incumbent improves and the bound
+tightens over time; the solve is proven optimal when they meet. Stopping at
+the time limit returns the incumbent, and the remaining gap between incumbent
+and bound tells how far from optimal the step could be. For the knapsack-like
+TOBS subproblems the gap usually closes quickly, but with several
+constraints and tight caps it may not. For small problems on a fast solver, a one-second limit may
+be ample; for large problems, increasing it changes both the quality and the
+runtime. The tutorial prints the result and the final objective; callers should
+recompute constraint values from `r.minimizer`. The MILP termination status is
+not part of the result object, so inspect the solver output/options if a
+proven-optimal subproblem is required.
+
+## Relationship to other binary methods
+
+TOBS, BESO (bi-directional evolutionary structural optimization), GESO
+(genetic evolutionary structural optimization), and density-based SIMP (solid
+isotropic material with penalization), usually paired with MMA (method of
+moving asymptotes), all choose a material distribution over a fixed mesh, but
+they differ in how they handle the discrete solid/void choice:
+
+::: {.table-scroll}
+| Method | Design variable | Uses gradients? | Constraint handling | Update | Guarantee / convergence notion |
+|---|---|---|---|---|---|
+| SIMP + MMA | continuous density, penalized | yes | any number of smooth inequalities | gradient-based nonlinear program (NLP) | local Karush–Kuhn–Tucker (KKT, first-order optimality) point of the continuous relaxation (problem without the 0/1 restriction) |
+| BESO | binary topology | yes (element sensitivities) | one volume target | sensitivity-ranked threshold | heuristic (no optimality guarantee); stops when the objective stalls |
+| GESO | binary topology with per-element bit strings (genotypes) | yes (to form classes) | one volume target | sensitivity classes + genetic crossover/mutation | stochastic heuristic; stops when the objective stalls |
+| TOBS | binary design | yes | several linearized inequalities | sequential binary linear program solved by MILP | optimal for each linearized subproblem when the MILP finishes within `timeLimit` (otherwise the best incumbent found, subject to the algorithm's acceptance rule); stops on a zero step or stalled objective |
+| Juniper/Ipopt | binary/integer NLP | yes (in relaxations) | general nonlinear constraints | branch-and-bound with the Ipopt solver | binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations |
+:::
+
+Which to try first? For compliance with a volume constraint, SIMP with MMA is
+the most robust starting point; if an exactly binary design is required,
+BESO is the simplest and TOBS the most flexible, because it can handle
+additional constraints through the MILP.
+
+TOBS is useful when a crisp binary design and explicit constraint handling are
+more important than the continuous-density representation of SIMP. It still
+needs a filter or other regularization to avoid checkerboards and mesh
+dependence, because the binary subproblem is built from element gradients on
+the mesh. The [MILP solver](https://github.com/jump-dev/HiGHS.jl) used by
+default is HiGHS; any JuMP-compatible MILP optimizer can be supplied through
+`TOBSOptions` or `GTOBSOptions`.
+
+## In NonconvexTOBS.jl
+
+The method is implemented in the **NonconvexTOBS.jl** package, not in
+TopOpt.jl. The tutorial uses the original `TOBSAlg` with `TOBSOptions`. Here
+`obj` and `vol` are the objective and volume-constraint functions, `n` is the
+number of elements, and `x0` is the starting (all-solid) binary design:
+
+```julia
+m = Model(obj)
+addvar!(m, zeros(n), ones(n))
+setinteger!(m, 1:n, trues(n))  # mark variables 1:n as binary
+add_ineq_constraint!(m, vol, V)   # vol(x) ≤ V; V is the right-hand side
+options = TOBSOptions(;
+    maxiter=100, betaAdd=0.1, betaRemove=0.1,
+    eps1=0.01, eps2=0.01, timeLimit=1.0,
+)
+r = optimize(m, TOBSAlg(), x0; options=options)
+```
+
+In the model setup, `addvar!` adds the variables with lower and upper bounds 0
+and 1, `setinteger!` marks all $n$ variables as integer so those bounds make
+them binary, and `add_ineq_constraint!` adds `vol(x) ≤ V` with right-hand-side
+bound `V`. `TOBSOptions` also accepts `optimizer=HiGHS.Optimizer`. The
+generalized method uses `GTOBSAlg` with `GTOBSOptions`:
+
+```julia
+options = GTOBSOptions(;
+    targetRelax=(0.01, 0.01), betaAdd=0.1, betaRemove=0.1,
+    movelimit=0.1, maxiter=200, timeLimit=1.0,
+)
+r = optimize(m, GTOBSAlg(), x0; options=options)
+```
+
+All variables must have bounds `[0,1]` and be binary. Equality constraints are
+not supported. The solver reports `minimizer`, `minimum`, and `error`; the caller should
+recompute constraint values, check binary-ness and constraint feasibility,
+and inspect solver output for MILP optimality/time-limit status. The
+[TOBS tutorial](../tutorials/tobs.html) runs the method on a 2D cantilever and
+visualizes the final binary design.
+
+## Implementation map in TopOpt.jl
+
+- The method itself lives in the separate **NonconvexTOBS.jl** package:
+  `TOBSAlg`, `TOBSOptions`, `GTOBSAlg`, `GTOBSOptions`, `TOBSResult`,
+  `GTOBSResult`, the linearized subproblem builder, target-relaxation rule,
+  move-limit and addition/removal caps, feasibility restoration, and the
+  JuMP/HiGHS MILP interface.
+- TopOpt.jl provides the solver, filters, objectives, constraints, and
+  sensitivities composed into the model; `NonconvexTOBS` is used in the
+  [TOBS tutorial](../tutorials/tobs.html).
+- `test/` TOBS tests cover options, checks that variables are binary, strict
+  positivity, target relaxation, feasibility restoration, and convergence.
+
+## Further reading
+
+- @SivapuramPicelli2018: the original TOBS paper, Eqs. (2), (4), and (10), on
+  which this chapter is based.
+- @SigmundMaute2013: a review comparing discrete/binary approaches with
+  density and level-set methods.
+- @HuangXie2010 and @LiuYiLiShen2008: BESO and GESO, the heuristic binary
+  alternatives.
+- @XieSteven1997: evolutionary structural optimization.
+- @Tarek2021thesis: a survey of binary and continuous topology optimization
+  formulations and the computational cost of zero-order (derivative-free)
+  versus first-order (gradient-based) methods.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $x_e\in\{0,1\}$, $x$, $x^k$, $\Delta x$ | binary element variables, design vector, iterate, and binary step |
+| $f(x)$, $g_i(x)$, $\bar g_i$ | objective, constraint, and constraint bound |
+| $J$, $P$ | density-based objective and linear filter matrix; the filtered physical density is $Px$ |
+| $\Delta g_i$ | target change in constraint $i$ |
+| $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters |
+| $\beta_a$, $\beta_r$ | caps on added and removed elements |
+| $n$, $m$ | number of elements and constraints |
+| $V$, $\bar V$ | material volume and its target bound in the examples |
+
+::: {.callout-tip}
+
+## Key points
+- TOBS solves a sequence of binary linear programs obtained by linearizing
+  the objective and inequalities at the current binary design.
+- Sivapuram and Picelli's Eq. (4) sets a target constraint change using
+  $\varepsilon_1,\varepsilon_2$; Eq. (10) caps additions and removals with $\beta_a,\beta_r$.
+- The original method requires positive constraint values and a nonzero bound;
+  `GTOBSAlg` generalizes the relaxation with $|g|$, adds move limits and
+  feasibility restoration, and uses target or slack relaxation.
+- Each MILP has a time limit; a suboptimal incumbent or infeasible subproblem
+  affects the result. `TOBSAlg` returns the final iterate with violation in
+  `error`; `GTOBSAlg` returns the best iterate with convergence measure `er`
+  in `error`.
+- TOBS produces crisp binary designs with explicit constraint handling; it
+  still needs filtering/regularization and careful verification.
+- The first-order model is trustworthy only for small steps: with filtering
+  and a few percent of the elements flipping per iteration, predicted and
+  actual changes agree closely; at the 10% cap they can differ by a factor
+  of four.
+- With a single volume constraint the binary LP is a knapsack solved by
+  sorting sensitivities per unit volume, which is BESO's rule.
+:::
+
+## Exercises
+
+1. **Knapsack by hand.** Six elements of equal volume have sensitivities $\partial f/\partial x_e=(-5,-4,-3,-2,-1,-0.5)$; elements 1–3 are solid and 4–6 void. With a volume target $\Delta g=-1$ element and caps of two additions and two removals, solve the binary LP by sorting, and check your answer by enumerating all feasible steps.
+2. **Target relaxation.** Show that Eq. (4) never asks for a reduction larger than $\varepsilon_1 g$, and compute the number of iterations needed to reduce a volume fraction from 1 to 0.4 with $\varepsilon_1=0.02$.
+3. **Linearization error.** Explain why removing 400 elements at once underestimates the compliance increase by a factor of four in @fig-tobs-filtered-linear, while removing 10 elements is predicted accurately. What happens to the ratio if the filter radius is increased?
+4. **Incumbent and bound.** A MILP solve stops at the time limit with incumbent objective $-2.10$ and bound $-2.25$. What is the relative gap, and what does it say about the TOBS step?
+5. **TOBS versus BESO.** The [TOBS tutorial](../tutorials/tobs.html) uses a cantilever and the [BESO tutorial](../tutorials/beso.html) a half MBB beam. Run both methods on the same problem with matched volume fraction and filter radius, and compare final compliance, iteration counts, and designs.

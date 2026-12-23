@@ -29,25 +29,25 @@ rmin = 2.0; # density filter radius
 
 nels = (96, 48, 48)
 sizes = (1.0, 1.0, 1.0)
-@timeit to "problem def" problem = NewPointLoadCantilever(
-    Val{:Linear}, nels, sizes, E, v, f
-);
+@timeit to "problem def" problem = NewPointLoadCantilever(nels, sizes, E, v, f);
 
 # Define a finite element solver
-@timeit to "penalty def" penalty = TopOpt.PowerPenalty(3.0)
-@timeit to "solver def" solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=penalty);
+@timeit to "penalty def" penalty = PowerPenaltyFun(3.0)
+@timeit to "solver def" solver = FEASolver(
+    DirectSolver, problem; xmin=xmin, penalty=penalty
+);
 
 # Define compliance objective
 @timeit to "objective def" begin
     # Define compliance objective
-    comp = Compliance(solver)
-    filter = DensityFilter(solver; rmin=rmin)
+    comp = ComplianceFun(solver)
+    filter = DensityFilterFun(solver; rmin=rmin)
     obj = x -> comp(filter(PseudoDensities(x)))
 end
 
 # Define volume constraint
 @timeit to "constraint def" begin
-    volfrac = TopOpt.Volume(solver)
+    volfrac = VolumeFun(solver)
     constr = x -> volfrac(filter(PseudoDensities(x))) - V
 end
 
@@ -75,7 +75,7 @@ output = @capture_out begin
 end;
 
 open("jl-top3d.matlab_$(nels).txt", "w") do io
-    write(io, output)
+    return write(io, output)
 end
 
 # Visualize the result using Makie.jl

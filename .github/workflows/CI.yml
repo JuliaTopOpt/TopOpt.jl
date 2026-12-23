@@ -7,9 +7,145 @@ on:
     branches:
       - master
     tags: '*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Classify changed paths so docs-only changes skip package tests and build
+  # only the affected docs component. Full CI runs for code/workflow changes
+  # and release tags.
+  changes:
+    name: "scan: Changed paths"
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.classify.outputs.tests }}
+      docs: ${{ steps.classify.outputs.docs }}
+      tutorials: ${{ steps.classify.outputs.tutorials }}
+      book: ${{ steps.classify.outputs.book }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          tests=false
+          docs=false
+          tutorials=false
+          book=false
+          full=false
+          if [ "$REF_TYPE" = "tag" ]; then
+            full=true
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            base=$PR_BASE_SHA
+            head=$PR_HEAD_SHA
+            if [ -z "$base" ] || [ -z "$head" ] || \
+               [ "$base" = "0000000000000000000000000000000000000000" ] || \
+               [ "$head" = "0000000000000000000000000000000000000000" ]; then
+              full=true
+            fi
+          elif [ "$EVENT_NAME" = "push" ]; then
+            base=$PUSH_BEFORE
+            head=$PUSH_AFTER
+            if [ -z "$base" ] || [ -z "$head" ] || \
+               [ "$base" = "0000000000000000000000000000000000000000" ] || \
+               [ "$head" = "0000000000000000000000000000000000000000" ]; then
+              full=true
+            fi
+          else
+            full=true
+          fi
+
+          if [ "$full" = false ]; then
+            git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --quiet origin "$base"
+            git cat-file -e "$head^{commit}" 2>/dev/null || git fetch --quiet origin "$head"
+            files=$(git diff --name-only "$base"..."$head")
+            if [ -z "$files" ]; then
+              full=true
+            fi
+          fi
+
+          if [ "$full" = true ]; then
+            tests=true
+            docs=true
+            tutorials=true
+            book=true
+            echo "Changed files: full CI (tag or no diff)"
+          else
+            echo "Changed files:"
+            printf '%s\n' "$files" | sed 's/^/  /'
+            while IFS= read -r file; do
+              [ -n "$file" ] || continue
+              case "$file" in
+                docs/book/*)
+                  book=true
+                  ;;
+                docs/tutorials/*)
+                  tutorials=true
+                  ;;
+                docs/biblio/*)
+                  docs=true
+                  tutorials=true
+                  book=true
+                  ;;
+                docs/src/*|docs/make.jl|docs/Project.toml|docs/Manifest.toml)
+                  docs=true
+                  ;;
+                docs/*)
+                  docs=true
+                  ;;
+                *)
+                  tests=true
+                  docs=true
+                  tutorials=true
+                  book=true
+                  ;;
+              esac
+            done <<< "$files"
+          fi
+
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          echo "tutorials=$tutorials" >> "$GITHUB_OUTPUT"
+          echo "book=$book" >> "$GITHUB_OUTPUT"
+          printf 'Selected: tests=%s docs=%s tutorials=%s book=%s\n' \
+            "$tests" "$docs" "$tutorials" "$book"
+
+  # Scan for tutorial .qmd files (outputs list for dynamic matrix)
+  scan-tutorials:
+    name: "scan: Tutorial files"
+    needs: changes
+    if: needs.changes.outputs.tutorials == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      tutorial-list: ${{ steps.scan.outputs.list }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Scan .qmd files
+        id: scan
+        run: |
+          LIST=$(find docs/tutorials -maxdepth 1 -name '*.qmd' \
+                 | xargs -n1 basename | sed 's/\.qmd$//' \
+                 | jq -R -s -c 'split("\n")[:-1]')
+          echo "list=$LIST" >> $GITHUB_OUTPUT
+
   test:
-    name: ${{matrix.group}} - Julia ${{ matrix.version }} - ${{ matrix.os }}
+    name: "test: ${{matrix.group}}"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -21,14 +157,12 @@ jobs:
         arch:
           - x64
         group:
-          - Core_Tests
-          - Examples_1
-          - Examples_2
-          - Examples_3
-          - Examples_4
+          - Core_Tests_1
+          - Core_Tests_2
+          - Aqua_Tests
           - WCSMO14_1
           - WCSMO14_2
-          - Core_Tests_Opposite_Preference
+          - OpenLSTO_Tests
     steps:
       - uses: actions/checkout@v6
       - uses: julia-actions/setup-julia@v2
@@ -36,76 +170,593 @@ jobs:
           version: ${{ matrix.version }}
           arch: ${{ matrix.arch }}
       - uses: julia-actions/cache@v2
-        env:
-          cache-name: cache-artifacts
         with:
-          path: ~/.julia/artifacts
-          key: ${{ runner.os }}-test-${{ env.cache-name }}-${{ hashFiles('**/Project.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-test-${{ env.cache-name }}-
-            ${{ runner.os }}-test-
-            ${{ runner.os }}-
-      - name: Set preference for opposite preference jobs
-        if: contains(matrix.group, 'Opposite_Preference')
+          cache-name: test
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+      - name: Use General git registry (avoids CDN lag for new versions)
         run: |
-          julia --project=. -e '
-            using Pkg
-            Pkg.instantiate()
-            using Preferences
-            # Set preference for TopOpt (UUID, name tuple format)
-            Preferences.set_preferences!(
-              (Base.UUID("a6e80f52-281a-4a51-a3c5-60a2513022d0"), "TopOpt"),
-              "penalty_before_interpolation" => "false";
-              force=true
-            )
-            println("Set penalty_before_interpolation to false")
-          '
-      - uses: julia-actions/julia-buildpkg@v1
-      - uses: julia-actions/julia-runtest@v1
+          rm -rf ~/.julia/registries/General.toml ~/.julia/registries/General.tar.gz
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url="https://github.com/JuliaRegistries/General.git"))'
+      - name: Instantiate test environment
+        run: julia --project=test -e 'using Pkg; Pkg.develop(PackageSpec(path=".")); Pkg.instantiate(); Pkg.precompile()'
+      - name: Run tests
         env:
           GROUP: ${{ matrix.group }}
+        run: julia --project=test --color=yes --check-bounds=yes --depwarn=yes --code-coverage=@. -e 'include("test/runtests.jl")'
       - uses: julia-actions/julia-processcoverage@v1
       - uses: codecov/codecov-action@v5
         with:
           file: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
-  # example for Makie-involving docs build
-  # https://github.com/JuliaPlots/GLMakie.jl/blob/master/.github/workflows/ci.yml
-  # https://github.com/JuliaPlots/GLMakie.jl/blob/master/.github/workflows/ci.yml
-  # example for no-Makie-involving docs build
-  # https://github.com/TuringLang/Turing.jl/blob/master/.github/workflows/Documentation.yml
-  docs:
-    runs-on: ${{ matrix.os }}
+
+  # Run Core_Tests with penalty_before_interpolation = false to verify
+  # the package works correctly under the opposite preference setting.
+  # Separate job with its own cache to avoid cache-key collisions.
+  test-opposite:
+    name: "test: ${{ matrix.group }} (opposite preference)"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        version: ['1',]
-        os: ['ubuntu-latest',]
+        group:
+          - Core_Tests_1
+          - Core_Tests_2
     steps:
       - uses: actions/checkout@v6
       - uses: julia-actions/setup-julia@v2
         with:
-          version: ${{ matrix.version }}
-      # - uses: actions/cache@v1
-      #   env:
-      #     cache-name: cache-artifacts
-      #   with:
-      #     path: ~/.julia/artifacts
-      #     key: ${{ runner.os }}-test-${{ env.cache-name }}-${{ hashFiles('**/Project.toml') }}
-      #     restore-keys: |
-      #       ${{ runner.os }}-test-${{ env.cache-name }}-
-      #       ${{ runner.os }}-test-
-      #       ${{ runner.os }}-
-      # - run: sudo apt-get update && sudo apt-get install -y xorg-dev mesa-utils xvfb libgl1 freeglut3-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev
-      # - run: DISPLAY=:0 xvfb-run -s '-screen 0 1024x768x24' julia --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
+          version: '1'
+          arch: x64
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: test-opposite-${{ matrix.group }}
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+      - name: Use General git registry (avoids CDN lag for new versions)
+        run: |
+          rm -rf ~/.julia/registries/General.toml ~/.julia/registries/General.tar.gz
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url="https://github.com/JuliaRegistries/General.git"))'
+      - name: Set opposite preference
+        run: |
+          julia --project=test -e '
+            using Pkg
+            Pkg.develop(PackageSpec(path="."))
+            Pkg.instantiate()
+            using Preferences
+            Preferences.set_preferences!(
+              (Base.UUID("53a1e1a5-51bb-58a9-8a02-02056cc81109"), "TopOpt"),
+              "penalty_before_interpolation" => "false";
+              force=true
+            )
+            println("Set penalty_before_interpolation to false")
+          '
+      - name: Instantiate test environment
+        run: julia --project=test -e 'using Pkg; Pkg.develop(PackageSpec(path=".")); Pkg.instantiate(); Pkg.precompile()'
+      - name: Run Core_Tests
+        env:
+          GROUP: ${{ matrix.group }}_Opposite_Preference
+        run: julia --project=test --color=yes --check-bounds=yes --depwarn=yes --code-coverage=@. -e 'include("test/runtests.jl")'
+      - uses: julia-actions/julia-processcoverage@v1
+      - uses: codecov/codecov-action@v5
+        with:
+          file: lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  # Windows smoke test: run Core_Tests on Windows to catch platform-specific
+  # regressions without running the full matrix.
+  smoke-test:
+    name: "smoke: ${{ matrix.os }}"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+          arch: x64
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: smoke-${{ matrix.os }}
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+      - name: Use General git registry (avoids CDN lag for new versions)
+        shell: bash
+        run: |
+          rm -rf ~/.julia/registries/General.toml ~/.julia/registries/General.tar.gz
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url="https://github.com/JuliaRegistries/General.git"))'
+      - name: Instantiate test environment
+        run: julia --project=test -e 'using Pkg; Pkg.develop(PackageSpec(path=".")); Pkg.instantiate(); Pkg.precompile()'
+      - name: Run Core_Tests_1 (smoke)
+        env:
+          GROUP: Core_Tests_1
+        run: julia --project=test --color=yes --check-bounds=yes --depwarn=yes -e 'include("test/runtests.jl")'
+
+  # Optional macOS smoke test: run only on PRs labeled "macos-smoke" so macOS
+  # runner availability or failures do not block releases.
+  smoke-macos:
+    name: "smoke: macos-latest (optional)"
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'macos-smoke')
+    continue-on-error: true
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+          arch: x64
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: smoke-macos-latest
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+      - name: Use General git registry (avoids CDN lag for new versions)
+        shell: bash
+        run: |
+          rm -rf ~/.julia/registries/General.toml ~/.julia/registries/General.tar.gz
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url="https://github.com/JuliaRegistries/General.git"))'
+      - name: Instantiate test environment
+        run: julia --project=test -e 'using Pkg; Pkg.develop(PackageSpec(path=".")); Pkg.instantiate(); Pkg.precompile()'
+      - name: Run Core_Tests_1 (smoke)
+        env:
+          GROUP: Core_Tests_1
+        run: julia --project=test --color=yes --check-bounds=yes --depwarn=yes -e 'include("test/runtests.jl")'
+
+  # JET.jl static analysis is handled by the separate JET Report workflow
+  # (.github/workflows/JET.yml), which posts a PR comment comparing
+  # the PR branch against master.
+
+  # One CI job per tutorial .qmd file (dynamic matrix from scan-tutorials)
+  tutorials:
+    name: "tutorial: ${{ matrix.tutorial }}"
+    needs: [changes, scan-tutorials]
+    if: needs.changes.outputs.tutorials == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tutorial: ${{ fromJSON(needs.scan-tutorials.outputs.tutorial-list) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+          arch: x64
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: tutorials
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+      - name: Use General git registry (avoids CDN lag for new versions)
+        run: |
+          rm -rf ~/.julia/registries/General.toml ~/.julia/registries/General.tar.gz
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url="https://github.com/JuliaRegistries/General.git"))'
+      - name: Install Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: '1.10.18'  # pinned (same reason as the docs-build job)
+      - name: Install tutorial dependencies
+        run: |
+          julia --project=docs/tutorials -e '
+            using Pkg
+            Pkg.develop(PackageSpec(path="."))
+            Pkg.instantiate()
+            Pkg.precompile()'
+      - name: Disable review UI on release builds
+        if: github.ref_type == 'tag'
+        run: |
+          sed -i '/include-before-body: review-banner.html/d; /include-after-body: review-loader.html/d' docs/tutorials/_quarto.yml
+      - name: Render tutorial with Quarto
+        working-directory: docs/tutorials
+        env:
+          JULIA_PROJECT: ${{ github.workspace }}/docs/tutorials
+        run: |
+          set -o pipefail
+          quarto render "${{ matrix.tutorial }}.qmd" --execute 2>&1 | tee "render-${{ matrix.tutorial }}.log"
+      - name: Upload rendered tutorial
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-${{ matrix.tutorial }}
+          path: |
+            docs/tutorials/_site/
+            docs/tutorials/render-${{ matrix.tutorial }}.log
+          if-no-files-found: warn
+          retention-days: 1
+
+  # Build Tahrir review artifacts for the tutorials website (separate
+  # manifest/project from the theory book).
+  tutorial-review:
+    name: "tutorial: Tahrir review artifacts"
+    needs: [changes, tutorials]
+    if: github.ref_type != 'tag' && needs.changes.outputs.tutorials == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.11'
+      - name: Checkout Tahrir
+        uses: actions/checkout@v6
+        with:
+          repository: mohdibntarek/tahrir
+          ref: 1b1b72353773018ce79dc3dd66e736a634cadf6f
+          path: .tahrir
+          persist-credentials: false
+      - name: Build Tahrir review bundle
+        working-directory: .tahrir
+        run: |
+          bun install --frozen-lockfile
+          bun run --filter '@tahrir/review' build
+      - name: Download rendered tutorial pages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tutorial-*
+          path: docs/tutorials/artifacts
+      - name: Build tutorial Tahrir review artifacts
+        run: |
+          python3 docs/tutorials/build_tahrir_previews.py \
+            --artifacts-dir docs/tutorials/artifacts \
+            --out-dir docs/tutorials/_site/review \
+            --bundle .tahrir/packages/review/dist/tahrir-review.js \
+            --notices .tahrir/THIRD_PARTY_NOTICES \
+            --repo "$GITHUB_REPOSITORY" \
+            --branch master
+      - name: Upload tutorial Tahrir review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-review
+          path: docs/tutorials/_site/review
+          retention-days: 1
+
+  # Render the theory book (Quarto book project in docs/book) with Tahrir
+  # review artifacts.
+  book:
+    name: "book: Render book"
+    needs: changes
+    if: needs.changes.outputs.book == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: '1.10.18'  # pinned (same reason as the docs-build job)
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.11'
+      - name: Checkout Tahrir
+        uses: actions/checkout@v6
+        with:
+          repository: mohdibntarek/tahrir
+          ref: 1b1b72353773018ce79dc3dd66e736a634cadf6f
+          path: .tahrir
+          persist-credentials: false
+      - name: Build Tahrir review bundle
+        working-directory: .tahrir
+        run: |
+          bun install --frozen-lockfile
+          bun run --filter '@tahrir/review' build
+      - name: Disable Cite widget on non-release builds
+        if: github.ref_type != 'tag'
+        run: |
+          sed -i '/^      - cite-widget\.html$/d' docs/book/_quarto.yml
+      - name: Disable review UI on release builds
+        if: github.ref_type == 'tag'
+        run: |
+          sed -i '/^      - review-loader\.html$/d' docs/book/_quarto.yml
+      - name: Render book and Tahrir review artifacts
+        run: |
+          # Quarto's launcher forks its bundled Deno runtime; run Bun in its
+          # own session and kill that process group after it exits so a
+          # timed-out preview build cannot leave an orphan holding stdout open.
+          setsid env -u GITHUB_TOKEN -u GH_TOKEN -u ACTIONS_RUNTIME_TOKEN \
+            bun .tahrir/scripts/build-review-previews.mjs \
+            --book-dir docs/book \
+            --repo "$GITHUB_REPOSITORY" \
+            --branch master \
+            --repo-prefix docs/book \
+            --no-execute \
+            --timeout-minutes 20 &
+          pid=$!
+          set +e
+          wait "$pid"
+          status=$?
+          kill -KILL -- "-$pid" 2>/dev/null || true
+          exit "$status"
+      - name: Remove book review artifacts on release builds
+        if: github.ref_type == 'tag'
+        run: rm -rf docs/book/_book/review
+      - name: Upload rendered book
+        uses: actions/upload-artifact@v4
+        with:
+          name: book
+          path: docs/book/_book/
+          retention-days: 1
+
+  # Build main docs site (parallel to tutorials, doesn't wait for them)
+  docs-build:
+    name: "docs: Build main docs"
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: docs
+          cache-artifacts: true
+          cache-packages: true
+          cache-compiled: true
+      - name: Use General git registry (avoids CDN lag for new versions)
+        run: |
+          rm -rf ~/.julia/registries/General.toml ~/.julia/registries/General.tar.gz
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url="https://github.com/JuliaRegistries/General.git"))'
       - name: Install dependencies
         run: |
           julia --project=docs -e '
             using Pkg
+            Pkg.develop(PackageSpec(path=pwd()))
             Pkg.instantiate()
-            Pkg.develop(PackageSpec(path=pwd()))'
-      - name: Build and deploy
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
+            Pkg.precompile()'
+      - name: Build docs with Documenter
         run: julia --project=docs --color=yes docs/make.jl
-        # run: DISPLAY=:0 xvfb-run -s '-screen 0 1024x768x24' julia --project=docs --color=yes docs/make.jl
+      - name: Upload docs build
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-build
+          path: docs/build/
+          retention-days: 1
+
+  # Assemble the final site when all selected docs builds succeeded, so a
+  # failed build is never deployed. Unchanged components come from the current
+  # dev deployment when CI only built part of the site.
+  assemble-site:
+    name: "assemble: Final site"
+    needs: [changes, tutorials, tutorial-review, docs-build, book]
+    if: >-
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      (needs.docs-build.result == 'success' || needs.docs-build.result == 'skipped') &&
+      (needs.tutorials.result == 'success' || needs.tutorials.result == 'skipped') &&
+      (needs.tutorial-review.result == 'success' || needs.tutorial-review.result == 'skipped') &&
+      (needs.book.result == 'success' || needs.book.result == 'skipped') &&
+      (needs.docs-build.result == 'success' ||
+       needs.tutorials.result == 'success' ||
+       needs.book.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Checkout current dev site as base
+        if: needs.docs-build.result != 'success' || needs.tutorials.result != 'success' || needs.book.result != 'success'
+        uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: .site-base
+          sparse-checkout: dev
+          persist-credentials: false
+      - name: Stage base site
+        if: needs.docs-build.result != 'success' || needs.tutorials.result != 'success' || needs.book.result != 'success'
+        run: |
+          [ -d .site-base/dev ] || { echo "Missing current dev site in gh-pages"; exit 1; }
+          rm -rf docs/build
+          mkdir -p docs/build
+          cp -a .site-base/dev/. docs/build/
+      - name: Initialize full site directory
+        if: needs.docs-build.result == 'success' && needs.tutorials.result == 'success' && needs.book.result == 'success'
+        run: |
+          rm -rf docs/build
+          mkdir -p docs/build
+      - name: Download docs build
+        if: needs.docs-build.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: docs-build
+          path: docs/docs-build-artifact
+      - name: Install main docs into site
+        if: needs.docs-build.result == 'success'
+        run: cp -a docs/docs-build-artifact/. docs/build/
+      - name: Download rendered tutorials
+        if: needs.tutorials.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tutorial-*
+          path: docs/tutorials/artifacts
+      - name: Download tutorial Tahrir review artifacts
+        if: needs.tutorial-review.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: tutorial-review
+          path: docs/tutorial-review-download
+      - name: Download rendered book
+        if: needs.book.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: book
+          path: docs/book-artifact
+      - name: Copy tutorials into docs build
+        if: needs.tutorials.result == 'success'
+        run: |
+          rm -rf docs/build/tutorials
+          mkdir -p docs/build/tutorials
+          for artifact in docs/tutorials/artifacts/tutorial-*; do
+            site="$artifact/_site"
+            [ -d "$site" ] || continue
+            for page in "$site"/*.html; do
+              [ -e "$page" ] || continue
+              name=$(basename "$page")
+              # Only the tutorial-index artifact carries the real landing
+              # page; every other artifact's index.html is a Quarto redirect
+              # stub. Overwrite the Documenter stub with the real page.
+              if [ "$name" = index.html ]; then
+                [ "$(basename "$artifact")" = tutorial-index ] || continue
+                cp "$page" "docs/build/tutorials/index.html"
+                continue
+              fi
+              target="docs/build/tutorials/$name"
+              [ ! -e "$target" ] || { echo "Tutorial page collision: $target"; exit 1; }
+              cp "$page" "$target"
+            done
+            if [ -d "$site/site_libs" ]; then
+              # Quarto can emit page-specific, content-hashed CSS (#356).
+              # Keep every asset, but require identical bytes for shared paths.
+              while IFS= read -r -d '' asset; do
+                target="docs/build/tutorials/site_libs/${asset#"$site/site_libs/"}"
+                if [ -e "$target" ]; then
+                  cmp -s "$target" "$asset" || {
+                    echo "Tutorial asset collision: $target ($asset)"
+                    exit 1
+                  }
+                else
+                  mkdir -p "$(dirname "$target")"
+                  cp "$asset" "$target"
+                fi
+              done < <(find "$site/site_libs" -type f -print0)
+            fi
+            for resource in "$site"/*; do
+              name=$(basename "$resource")
+              case "$name" in
+                *.html|site_libs|search.json) continue ;;
+              esac
+              target="docs/build/tutorials/$name"
+              if [ -e "$target" ]; then
+                diff -qr "$target" "$resource"
+              else
+                cp -r "$resource" "$target"
+              fi
+            done
+          done
+          echo "Copied $(ls docs/build/tutorials/*.html | wc -l) tutorial HTML files"
+      - name: Install tutorial Tahrir review artifacts
+        if: needs.tutorial-review.result == 'success'
+        run: |
+          manifest=$(find docs/tutorial-review-download -name manifest.json -print -quit)
+          [ -n "$manifest" ] || { echo "Missing tutorial Tahrir review manifest"; exit 1; }
+          rm -rf docs/build/tutorials/review
+          cp -r "$(dirname "$manifest")" docs/build/tutorials/review
+          echo "Installed tutorial Tahrir review artifacts from $(dirname "$manifest")"
+      - name: Install rendered book into site
+        if: needs.book.result == 'success'
+        run: |
+          rm -rf docs/build/book
+          mkdir -p docs/build/book
+          cp -a docs/book-artifact/. docs/build/book/
+      - name: Remove review artifacts on release builds
+        if: github.ref_type == 'tag'
+        run: rm -rf docs/build/book/review docs/build/tutorials/review
+      - name: Upload final site
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-site
+          path: docs/build/
+          retention-days: 7
+
+  # Deploy dev docs to GitHub Pages (on push to master)
+  deploy-dev:
+    name: "deploy: Dev docs"
+    needs: assemble-site
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download final site
+        uses: actions/download-artifact@v4
+        with:
+          name: final-site
+          path: docs/build/
+      - name: Deploy to GitHub Pages (dev)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: docs/build/
+          destination_dir: dev
+          keep_files: true
+
+  # Deploy stable docs to GitHub Pages (on tag push)
+  deploy-stable:
+    name: "deploy: Stable docs"
+    needs: assemble-site
+    if: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download final site
+        uses: actions/download-artifact@v4
+        with:
+          name: final-site
+          path: docs/build/
+      - name: Deploy to GitHub Pages (stable)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: docs/build/
+          destination_dir: stable
+          keep_files: true
+      - name: Deploy to GitHub Pages (versioned)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: docs/build/
+          destination_dir: ${{ github.ref_name }}
+
+  # Deploy PR preview docs to GitHub Pages (same-repository pull requests only)
+  deploy-preview:
+    name: "deploy: PR preview docs"
+    needs: assemble-site
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download final site
+        uses: actions/download-artifact@v4
+        with:
+          name: final-site
+          path: docs/build/
+      - name: Deploy to GitHub Pages (preview)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: docs/build/
+          destination_dir: preview/PR${{ github.event.pull_request.number }}
+          keep_files: true
+      - name: Post preview URL comment
+        uses: thollander/actions-comment-pull-request@v3
+        with:
+          message: |
+            📖 PR preview docs: https://topopt.dev/preview/PR${{ github.event.pull_request.number }}/
+          comment_tag: preview-docs

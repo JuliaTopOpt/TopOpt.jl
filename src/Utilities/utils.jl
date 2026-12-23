@@ -1,129 +1,113 @@
 """
-    @params struct_def
+    RaggedArray(vv::Vector{Vector{T}})
 
-A macro that changes all fields' types to type parameters while respecting the type bounds specificied by the user. For example:
-```
-@params struct MyType{T}
-    f1::T
-    f2::AbstractVector{T}
-    f3::AbstractVector{<:Real}
-    f4
-end
-```
-will define:
-```
-struct MyType{T, T1 <: T, T2 <: AbstractVector{T}, T3 <: AbstractVector{<:Real}, T4}
-    f1::T1
-    f2::T1
-    f3::T3
-    f4::T4
-end
-```
-The default non-parameteric constructor, e.g. `MyType(f1, f2, f3, f4)`, will always work if all the type parameters used in the type header are used in the field types. Using a type parameter in the type header that is not used in the field types such as:
-```
-struct MyType{T}
-    f1
-    f2
-end
-```
-is not recommended.
+Store a vector of variable-length vectors in a single flat `values` array with
+an `offsets` array marking where each row begins. Used to pack the per-cell
+DOF and cell connectivity tables of the FEA metadata.
 """
-macro params(struct_expr)
-    header = struct_expr.args[2]
-    fields = @view struct_expr.args[3].args[2:2:end]
-    params = []
-    for i in 1:length(fields)
-        x = fields[i]
-        T = gensym()
-        if x isa Symbol
-            push!(params, T)
-            fields[i] = :($x::$T)
-        elseif x.head == :(::)
-            abstr = x.args[2]
-            var = x.args[1]
-            push!(params, :($T <: $abstr))
-            fields[i] = :($var::$T)
-        end
-    end
-    if header isa Symbol && length(params) > 0
-        struct_expr.args[2] = :($header{$(params...)})
-    elseif header.head == :curly
-        append!(struct_expr.args[2].args, params)
-    elseif header.head == :<:
-        if struct_expr.args[2].args[1] isa Symbol
-            name = struct_expr.args[2].args[1]
-            struct_expr.args[2].args[1] = :($name{$(params...)})
-        elseif header.head == :<: && struct_expr.args[2].args[1] isa Expr
-            append!(struct_expr.args[2].args[1].args, params)
-        else
-            error("Unidentified type definition.")
-        end
-    else
-        error("Unidentified type definition.")
-    end
-    return esc(struct_expr)
-end
-
 struct RaggedArray{TO,TV}
     offsets::TO
     values::TV
 end
 
 function RaggedArray(vv::Vector{Vector{T}}) where {T}
-    offsets = [1; 1 .+ accumulate(+, collect(length(v) for v in vv))]
+    nrows = length(vv)
+    offsets = Vector{Int}(undef, nrows + 1)
+    offsets[1] = 1
+    for i in 1:nrows
+        offsets[i + 1] = offsets[i] + length(vv[i])
+    end
     values = Vector{T}(undef, offsets[end] - 1)
-    for (i, v) in enumerate(vv)
-        r = offsets[i]:(offsets[i + 1] - 1)
-        values[r] .= v
+    for i in 1:nrows
+        src = vv[i]
+        base = offsets[i] - 1
+        for (k, v) in enumerate(src)
+            values[base + k] = v
+        end
     end
     return RaggedArray(offsets, values)
 end
 
 function Base.getindex(ra::RaggedArray, i)
-    @assert 1 <= i < length(ra.offsets)
+    1 <= i < length(ra.offsets) || throw(BoundsError(ra, i))
     r = ra.offsets[i]:(ra.offsets[i + 1] - 1)
-    @assert 1 <= r.start && r.stop <= length(ra.values)
+    1 <= r.start && r.stop <= length(ra.values) || throw(BoundsError(ra, (i, r)))
     return @view ra.values[r]
 end
 function Base.getindex(ra::RaggedArray, i, j)
-    @assert 1 <= j < length(ra.offsets)
+    1 <= j < length(ra.offsets) || throw(BoundsError(ra, j))
     r = ra.offsets[j]:(ra.offsets[j + 1] - 1)
-    @assert 1 <= i <= length(r)
+    1 <= i <= length(r) || throw(BoundsError(ra, (i, j)))
     return ra.values[r[i]]
 end
 function Base.setindex!(ra::RaggedArray, v, i, j)
-    @assert 1 <= j < length(ra.offsets)
+    1 <= j < length(ra.offsets) || throw(BoundsError(ra, j))
     r = ra.offsets[j]:(ra.offsets[j + 1] - 1)
-    @assert 1 <= i <= length(r)
+    1 <= i <= length(r) || throw(BoundsError(ra, (i, j)))
     return ra.values[r[i]] = v
 end
 
-YoungsModulus(p) = getE(p)
-PoissonRatio(p) = getν(p)
+"""
+    compliance(Ke, u, dofs)
 
+Compute the local compliance `uᵀ Ke u` over the degrees of freedom `dofs`.
+"""
 function compliance(Ke, u, dofs)
+    size(Ke, 1) == length(dofs) && size(Ke, 2) == length(dofs) || throw(
+        DimensionMismatch(
+            "compliance: Ke has size $(size(Ke)), expected ($(length(dofs)), $(length(dofs))) to match dofs.",
+        ),
+    )
     comp = zero(eltype(u))
-    for i in 1:length(dofs)
-        for j in 1:length(dofs)
-            comp += u[dofs[i]] * Ke[i, j] * u[dofs[j]]
+    row_axes = axes(Ke, 1)
+    col_axes = axes(Ke, 2)
+    dof_axes = axes(dofs, 1)
+    for (i, di) in zip(row_axes, dof_axes)
+        ui = u[dofs[di]]
+        for (j, dj) in zip(col_axes, dof_axes)
+            comp += ui * Ke[i, j] * u[dofs[dj]]
         end
     end
     return comp
 end
 
+"""
+    meandiag(K::AbstractMatrix)
+
+Compute the mean of the absolute diagonal entries of `K`.
+"""
 function meandiag(K::AbstractMatrix)
+    stored = _stored_meandiag(K)
+    stored === nothing || return convert(eltype(K), abs(stored)) / size(K, 1)
     z = zero(eltype(K))
-    for i in 1:size(K, 1)
+    for i in axes(K, 1)
         z += abs(K[i, i])
     end
     return z / size(K, 1)
 end
 
+_stored_meandiag(K::Symmetric) = _stored_meandiag(parent(K))
+_stored_meandiag(::AbstractMatrix) = nothing
+
+"""
+    density(var, xmin)
+
+Map a design variable `var` ∈ [0, 1] to a physical density in `[xmin, 1]`:
+`ρ = var * (1 - xmin) + xmin`. This is the interpolation step that gives void
+(`xmin`) a small but nonzero stiffness to keep the system non-singular.
+"""
 density(var, xmin) = var * (1 - xmin) + xmin
 
+_debug_enabled() = getfield(parentmodule(@__MODULE__), :DEBUG)[]
+
+"""
+    @debug expr
+
+Evaluate `expr` only when the package-level `DEBUG` flag is enabled.
+"""
 macro debug(expr)
     return quote
-        if DEBUG[]
+        if _debug_enabled()
             $(esc(expr))
         end
     end
@@ -137,6 +121,12 @@ end
     f ∈ fieldnames(T) && return :(setfield!(c, $(QuoteNode(f)), val))
     return :(setproperty!(getfield(c, $(QuoteNode(fallback))), $(QuoteNode(f)), val))
 end
+"""
+    @forward_property T field
+
+Forward any `getproperty`/`setproperty!` access on `T` to its `field`, so
+`T` transparently exposes that field's properties.
+"""
 macro forward_property(T, field)
     quote
         function Base.getproperty(c::$(esc(T)), f::Symbol)
@@ -155,8 +145,17 @@ for TM in (:(StaticMatrix{m,m,T}), :(Symmetric{T,<:StaticMatrix{m,m,T}}))
         end
     end
 end
+function sumdiag(K::AbstractMatrix)
+    stored = _stored_meandiag(K)
+    stored === nothing || return convert(eltype(K), stored)
+    s = zero(eltype(K))
+    for i in axes(K, 1)
+        s += K[i, i]
+    end
+    return s
+end
 @doc """
-sumdiag(K::Union{StaticMatrix, Symmetric{<:Any, <:StaticMatrix}})
+sumdiag(K::AbstractMatrix)
 
-Computes the sum of the diagonal of the static matrix `K`.
+Computes the sum of the diagonal of the matrix `K` (static or dynamic).
 """ sumdiag

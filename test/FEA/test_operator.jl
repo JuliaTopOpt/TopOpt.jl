@@ -11,7 +11,7 @@ E = 1.0
 f = 1.0
 
 # Create problem
-problem = HalfMBB(Val{:Linear}, nels, sizes, E, ν, f)
+problem = HalfMBB(nels, sizes, E, ν, f)
 n_dofs = ndofs(problem.ch.dh)
 
 # Create element info and global info needed for operators
@@ -33,15 +33,14 @@ apply_zero!(b, problem.ch)
     fixed_dofs = problem.ch.prescribed_dofs
     free_dofs = setdiff(1:n_dofs, fixed_dofs)
     xmin = 0.001
-    penalty = PowerPenalty{T}(3.0)
+    penalty = PowerPenaltyFun{T}(3.0)
     conv = DefaultCriteria()
 
     # Get force vector from globalinfo
     f_vec = globalinfo.f
 
     mfree = MatrixFreeOperator(
-        f_vec, elementinfo, meandiag, x, xes,
-        fixed_dofs, free_dofs, xmin, penalty, conv
+        f_vec, elementinfo, meandiag, x, xes, fixed_dofs, free_dofs, xmin, penalty, conv
     )
 
     # Test * operator
@@ -60,7 +59,7 @@ end
 
 @testset "MatrixOperator * operator" begin
     # Assemble the global stiffness matrix
-    assemble!(globalinfo, problem, elementinfo, x, PowerPenalty{Float64}(3.0), 0.001)
+    assemble!(globalinfo, problem, elementinfo, x, PowerPenaltyFun{Float64}(3.0), 0.001)
 
     # Get the assembled matrix
     K = globalinfo.K

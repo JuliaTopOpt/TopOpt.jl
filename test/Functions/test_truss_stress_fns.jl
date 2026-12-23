@@ -33,7 +33,7 @@ using CairoMakie
 # using GLMakie
 using ColorSchemes
 
-@testset "TrussStress" begin
+@testset "TrussStressFun" begin
     # Hand calculated result.
     result_stress = [-50 * sqrt(2.0), 50.0000, -50 * sqrt(2.0)]
     # Data input
@@ -48,9 +48,7 @@ using ColorSchemes
     # Get the load case 0
     loads = load_cases["0"]
     # Assemble the problem
-    problem = TrussProblem(
-        Val{:Linear}, node_points, elements, loads, fixities, mats, crosssecs
-    )
+    problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 
     # println("This problem has ", nnodes, " nodes and ", ncells, " elements.")
 
@@ -61,7 +59,7 @@ using ColorSchemes
     # Set the solver and solve
     solver = FEASolver(DirectSolver, problem; xmin=xmin)
     # Get the stress
-    ts = TrussStress(solver)
+    ts = TrussStressFun(solver)
     σ = ts(PseudoDensities(x))
 
     # Check the result

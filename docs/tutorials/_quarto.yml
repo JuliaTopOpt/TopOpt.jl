@@ -1,0 +1,34 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+
+execute:
+  freeze: false
+
+bibliography: ../biblio/ref.bib
+
+website:
+  title: "TopOpt.jl Tutorials"
+  navbar:
+    background: light
+    logo: logo.png
+    logo-alt: "TopOpt.jl Logo"
+    title: "TopOpt.jl Tutorials"
+    left:
+      - text: "Theory book"
+        href: "../book/index.html"
+    right:
+      - text: "Documentation"
+        href: "../index.html"
+        icon: book
+
+format:
+  html:
+    toc: true
+    toc-location: left
+    css: topopt-tutorials.css
+    embed-resources: false
+    include-before-body: review-banner.html
+    include-after-body: review-loader.html

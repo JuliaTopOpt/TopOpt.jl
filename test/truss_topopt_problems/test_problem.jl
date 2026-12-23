@@ -21,9 +21,7 @@ ins_dir = joinpath(@__DIR__, "instances", "ground_meshes");
         node_points, elements, _, _, fixities, load_cases = load_truss_json(problem_file)
         loads = load_cases["0"]
     end
-    problem = TrussProblem(
-        Val{:Linear}, node_points, elements, loads, fixities, mat, crossec
-    )
+    problem = TrussProblem(node_points, elements, loads, fixities, mat, crossec)
 
     solver = FEASolver(DirectSolver, problem)
     solver()
@@ -39,9 +37,7 @@ end
     )
     loads = load_cases[string(lc_ind)]
 
-    problem = TrussProblem(
-        Val{:Linear}, node_points, elements, loads, fixities, mats, crosssecs
-    )
+    problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 
     ndim, nnodes, ncells = length(node_points[1]), length(node_points), length(elements)
     @test getE(problem) == [m.E for m in mats]
@@ -50,15 +46,15 @@ end
     xmin = 0.001 # minimum density
     rmin = 4.0 # density filter radius
 
-    penalty = TopOpt.PowerPenalty(1.0) # 1
+    penalty = PowerPenaltyFun(1.0) # 1
     solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=penalty)
     ## call solver to trigger assemble!
     solver()
 
-    # * Compliance
-    comp = TopOpt.Compliance(solver)
+    # * ComplianceFun
+    comp = ComplianceFun(solver)
     obj = x -> comp(PseudoDensities(x))
-    volfrac = TopOpt.Volume(solver)
+    volfrac = VolumeFun(solver)
     constr = x -> volfrac(PseudoDensities(x)) - V
 
     options = MMAOptions(; maxiter=3000, tol=Nonconvex.Tolerance(; kkt=0.001))
@@ -69,7 +65,7 @@ end
     addvar!(m, zeros(nelem), ones(nelem))
     add_ineq_constraint!(m, constr)
 
-    TopOpt.setpenalty!(solver, penalty.p)
+    setpenalty!(solver, penalty.p)
     result = Nonconvex.optimize(m, MMA87(), x0; options=options)
 
     println("="^10)
@@ -100,15 +96,15 @@ end # end testset
     xmin = 0.001 # minimum density
     rmin = 4.0 # density filter radius
 
-    penalty = TopOpt.PowerPenalty(1.0) # 1
+    penalty = PowerPenaltyFun(1.0) # 1
     solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=penalty)
     ## call solver to trigger assemble!
     solver()
 
-    # * Compliance
-    comp = TopOpt.Compliance(solver)
+    # * ComplianceFun
+    comp = ComplianceFun(solver)
     obj = x -> comp(PseudoDensities(x))
-    volfrac = TopOpt.Volume(solver)
+    volfrac = VolumeFun(solver)
     constr = x -> volfrac(PseudoDensities(x)) - V
 
     options = MMAOptions(; maxiter=3000, tol=Nonconvex.Tolerance(; kkt=0.001))
@@ -119,7 +115,7 @@ end # end testset
     addvar!(m, zeros(nelem), ones(nelem))
     add_ineq_constraint!(m, constr)
 
-    TopOpt.setpenalty!(solver, penalty.p)
+    setpenalty!(solver, penalty.p)
     result = Nonconvex.optimize(m, MMA87(), x0; options=options)
 
     fig = visualize(problem; topology=result.minimizer)
@@ -129,15 +125,13 @@ end # end testset
 @testset "TrussProblem show methods" begin
     ins_dir = joinpath(@__DIR__, "instances", "ground_meshes")
     problem_file = joinpath(ins_dir, "tim_2d.json")
-    
+
     node_points, elements, _, _, fixities, load_cases = load_truss_json(problem_file)
     loads = load_cases["0"]
     mat = TrussFEAMaterial(1.0, 0.3)
     crossec = TrussFEACrossSec(800.0)
-    problem = TrussProblem(
-        Val{:Linear}, node_points, elements, loads, fixities, mat, crossec
-    )
-    
+    problem = TrussProblem(node_points, elements, loads, fixities, mat, crossec)
+
     @testset "TrussProblem show" begin
         io = IOBuffer()
         show(io, MIME("text/plain"), problem)
@@ -159,6 +153,23 @@ end # end testset
         @test occursin("TrussFEACrossSec", output) || output != ""
     end
 
+    @testset "TrussFEACrossSec arithmetic" begin
+        cs = TrussFEACrossSec{Float64}(1.0)
+        @test cs + 1 == TrussFEACrossSec(2.0)
+        @test 1 + cs == TrussFEACrossSec(2.0)
+        @test cs + cs == TrussFEACrossSec(2.0)
+        @test cs - 1 == TrussFEACrossSec(0.0)
+        @test -cs == TrussFEACrossSec(-1.0)
+        @test cs - cs == TrussFEACrossSec(0.0)
+        @test cs * 2 == TrussFEACrossSec(2.0)
+        @test 2 * cs == TrussFEACrossSec(2.0)
+        @test cs / 2 == TrussFEACrossSec(0.5)
+        @test zero(cs) == TrussFEACrossSec(0.0)
+        @test one(cs) == TrussFEACrossSec(1.0)
+        @test eltype(TrussFEACrossSec{Float64}) == Float64
+        @test eltype(cs) == Float64
+    end
+
     @testset "PointLoadCantileverTruss show" begin
         problem = PointLoadCantileverTruss((6, 4), (1.0, 1.0); k_connect=1)
         io = IOBuffer()
@@ -166,4 +177,33 @@ end # end testset
         output = String(take!(io))
         @test output != ""
     end
+end
+
+@testset "PointLoadCantileverTruss ground structure" begin
+    nels = (4, 2)
+    sizes = (4.0, 2.0)
+    E = 1.0
+    ν = 0.3
+    force = 1.0
+    problem = PointLoadCantileverTruss(nels, sizes, E, ν, force; k_connect=1)
+    grid = TopOpt.TrussTopOptProblems.getFerritegrid(problem)
+
+    # The kNN neighbourhood is symmetric, so naive construction emitted every
+    # member twice ((i, j) and (j, i)); the ground structure must contain each
+    # unordered pair exactly once.
+    seen = Set{Tuple{Int,Int}}()
+    for cell in grid.cells
+        (a, b) = cell.nodes
+        @test (a, b) ∉ seen
+        push!(seen, (a, b))
+        @test (b, a) ∉ seen
+    end
+
+    # Positive `force` is downward (negative y), matching the docstring and
+    # the continuum PointLoadCantilever convention.
+    load_nodes = TopOpt.Ferrite.getnodeset(grid, "force")
+    @test length(load_nodes) == 1
+    fvec = problem.force[only(load_nodes)]
+    @test fvec[1] == 0.0
+    @test fvec[2] == -force
 end
