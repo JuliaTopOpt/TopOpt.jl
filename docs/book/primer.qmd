@@ -1,0 +1,289 @@
+---
+title: "Mathematical Background"
+---
+
+This chapter collects the mathematics that the rest of the book uses without
+re-deriving it. Skim it first, then come back when a later chapter points
+here. Every section ends with the one idea to remember.
+
+::: {.callout-tip}
+## After this chapter you can
+
+- read index (summation) notation and Voigt notation and translate between them;
+- differentiate quadratic forms, matrix inverses, and log-determinants;
+- explain what eigenvalues, the condition number, and the SVD say about a matrix, geometrically;
+- recognize a Schur complement and a generalized eigenproblem when they appear;
+- state what convexity buys you in optimization.
+:::
+
+## Notation and conventions used throughout the book
+
+Some symbols are unavoidably reused across fields (an optimization chapter and
+a level-set chapter both have a natural claim on $\phi$). The table lists the
+book-wide meaning and the places where a chapter deliberately uses a symbol
+differently. Each chapter's own Notation table is authoritative for that
+chapter.
+
+| Symbol | Book-wide meaning | Also used for (chapter) |
+|---|---|---|
+| $x$ | design variables seen by the optimizer | spatial position $x\in\Omega$ in PDE formulas |
+| $\rho$, $\tilde\rho$, $\bar\rho$ | element density; filtered density; projected density | MMA's lift parameter is written $\rho$ in some references; this book uses $\varrho$ there |
+| $g(\rho)$ | stiffness interpolation ($E=E_0\,g(\rho)$) | $g_i$ for constraint functions ($g_i\le0$) |
+| $u$, $f$, $K$ | displacement, load, stiffness matrix | $u$ is the standard-normal variable in reliability (Stochastic) |
+| $c$ | compliance $f^{\mathsf T}u$ | load factor in Buckling |
+| $\lambda$ | Lagrange multiplier (also the adjoint vector, $\lambda$ or $\lambda_{\mathrm{adj}}$) | eigenvalue in Buckling and Linear Solvers |
+| $\mu$ | barrier parameter (interior-point chapters) | the augmented-Lagrangian chapter writes multipliers as $\lambda$ |
+| $\phi$ | level-set function | barrier functions are written $B(\cdot)$, not $\phi$ |
+| $\beta$, $\eta$ | projection sharpness and threshold | reliability index $\beta_{\mathrm{rel}}$ in Stochastic |
+| $p$ | SIMP penalty exponent | p-norm exponent in Stress |
+| $\gamma$ | KS aggregation parameter | |
+
+**Sign conventions.**
+
+- Inequality constraints are written $g_i(x)\le0$.
+- The adjoint of compliance is $\lambda=-u$ with the convention
+  $K\lambda=-\partial c/\partial u$; some chapters use $K\lambda=+\partial
+  J/\partial u$ and write the gradient with the opposite sign. The final
+  gradient is the same.
+- In level-set chapters the solid is $\{\phi>0\}$, the normal $\nu$ points
+  outward from the solid, $V_n$ is the outward normal speed, and the transport
+  equation is $\partial_t\phi-V_n|\nabla\phi|=0$, equivalently
+  $\partial_t\phi+v|\nabla\phi|=0$ with $v=-V_n$.
+- Vectors are columns; $a^{\mathsf T}b$ is the dot product.
+
+## Index notation and Voigt notation
+
+In index notation a repeated index is summed. In two dimensions,
+
+$$
+\sigma_{ij}=C_{ijkl}\,\varepsilon_{kl}
+\quad\text{means}\quad
+\sigma_{11}=C_{1111}\varepsilon_{11}+C_{1112}\varepsilon_{12}+C_{1121}\varepsilon_{21}+C_{1122}\varepsilon_{22},
+$$
+
+and similarly for $\sigma_{12}$, $\sigma_{21}$, $\sigma_{22}$: sixteen
+coefficients per stress component, most of them zero or equal by symmetry.
+The **Kronecker delta** $\delta_{ij}$ is 1 if $i=j$ and 0 otherwise, so
+$\delta_{ij}v_j=v_i$.
+
+Because $\sigma$ and $\varepsilon$ are symmetric, finite-element codes store
+them as vectors. In **Voigt notation** (2D):
+
+$$
+\boldsymbol\sigma=\begin{pmatrix}\sigma_{xx}\\\sigma_{yy}\\\sigma_{xy}\end{pmatrix},
+\qquad
+\boldsymbol\varepsilon=\begin{pmatrix}\varepsilon_{xx}\\\varepsilon_{yy}\\\gamma_{xy}\end{pmatrix},
+\qquad \gamma_{xy}=2\varepsilon_{xy},
+\qquad \boldsymbol\sigma=D\,\boldsymbol\varepsilon .
+$$
+
+The factor 2 on the shear strain makes the energy come out right:
+$\sigma_{ij}\varepsilon_{ij}=\boldsymbol\sigma^{\mathsf T}\boldsymbol\varepsilon$.
+For plane stress with modulus $E$ and Poisson ratio $\nu$,
+
+$$
+D=\frac{E}{1-\nu^2}\begin{pmatrix}1&\nu&0\\\nu&1&0\\0&0&\tfrac{1-\nu}{2}\end{pmatrix}.
+$$
+
+*Remember:* index notation is a compact way to write sums; Voigt notation is
+how the code stores symmetric tensors, with a factor 2 on engineering shear
+strain.
+
+## Gradient, divergence, and the divergence theorem
+
+For a scalar field $T(x)$, $\nabla T$ is the vector of partial derivatives.
+For a vector field $q(x)$, $\nabla\cdot q=\partial_iq_i$ is the divergence,
+the net outflow per unit volume. The **divergence theorem**
+
+$$
+\int_\Omega\nabla\cdot q\,d\Omega=\int_{\partial\Omega}q\cdot n\,ds
+$$
+
+says that what flows out through the boundary is what is produced inside.
+Applied to $q=v\,k\nabla T$ it gives the integration by parts used to derive
+every weak form in this book:
+$\int_\Omega v\,\nabla\cdot(k\nabla T)\,d\Omega=\int_{\partial\Omega}v\,k\nabla T\cdot n\,ds-\int_\Omega\nabla v\cdot k\nabla T\,d\Omega$.
+
+*Remember:* integration by parts moves a derivative from the unknown onto the
+test function and produces a boundary term, which is where Neumann boundary
+conditions enter.
+
+## Matrix calculus
+
+For a vector $x\in\mathbb R^n$ and a symmetric matrix $A$:
+
+| Function | Gradient or derivative |
+|---|---|
+| $a^{\mathsf T}x$ | $a$ |
+| $\tfrac12x^{\mathsf T}Ax$ | $Ax$ |
+| $A(p)^{-1}$ | $\dfrac{d A^{-1}}{dp}=-A^{-1}\dfrac{dA}{dp}A^{-1}$ |
+| $\log\det A(p)$ | $\operatorname{tr}\!\left(A^{-1}\dfrac{dA}{dp}\right)$ |
+| $u(p)$ with $A(p)u=f$ | $\dfrac{du}{dp}=-A^{-1}\dfrac{dA}{dp}u$ |
+
+The inverse rule comes from differentiating $AA^{-1}=I$. The last line is the
+seed of the adjoint method: compliance $c=f^{\mathsf T}u$ has
+$dc/dp=-u^{\mathsf T}(dA/dp)\,u$, which needs no extra solve.
+
+**The chain rule as Jacobian products.** If $y=h(g(x))$ with Jacobians
+$J_g$ and $J_h$, then $J_y=J_h\,J_g$. When the final output is a scalar $J$,
+its gradient is $\nabla_xJ=J_g^{\mathsf T}J_h^{\mathsf T}\nabla_yJ$: a chain of
+*transposed* Jacobians applied to a vector, from the output back to the
+input. This is reverse-mode automatic differentiation, explained in
+[Automatic Differentiation](ad.qmd).
+
+*Remember:* differentiate $AA^{-1}=I$ to get the derivative of an inverse; a
+scalar's gradient through a chain of maps is a product of transposed
+Jacobians applied right to left.
+
+## Norms
+
+$\|v\|_2=\sqrt{v^{\mathsf T}v}$, $\|v\|_1=\sum|v_i|$,
+$\|v\|_\infty=\max|v_i|$, and more generally
+$\|v\|_p=(\sum|v_i|^p)^{1/p}$. As $p\to\infty$, $\|v\|_p\to\|v\|_\infty$. This
+is the basis of the p-norm stress aggregate. For a symmetric positive-definite
+matrix $K$, the **energy norm** $\|v\|_K=\sqrt{v^{\mathsf T}Kv}$ measures
+strain energy and is the norm in which the conjugate-gradient method is
+optimal.
+
+## Symmetric positive-definite matrices
+
+A symmetric matrix $A$ is **positive definite** (SPD, $A\succ0$) if
+$v^{\mathsf T}Av>0$ for every $v\neq0$, and **positive semidefinite**
+($A\succeq0$) if $v^{\mathsf T}Av\ge0$. Geometrically, the quadratic form
+$v^{\mathsf T}Av$ is a bowl for SPD, a flat-bottomed trough for semidefinite,
+and a saddle for indefinite matrices.
+
+A stiffness matrix with enough supports is SPD: every nonzero displacement
+stores positive strain energy. Without supports it is only semidefinite,
+because rigid-body motions store no energy. An SPD matrix has a **Cholesky
+factorization** $A=LL^{\mathsf T}$ with $L$ lower triangular; this is what a
+direct solver computes.
+
+*Remember:* SPD means "every deformation costs energy". Losing definiteness
+is exactly what buckling means.
+
+## Eigenvalues, the Rayleigh quotient, and the condition number
+
+An eigenpair $(\lambda,v)$ of $A$ satisfies $Av=\lambda v$. For a symmetric
+matrix, the eigenvalues are real, the eigenvectors can be chosen orthonormal,
+and $A=V\Lambda V^{\mathsf T}$. Geometrically, $A$ maps the unit sphere to an
+ellipsoid whose semi-axes point along the eigenvectors and have lengths
+$|\lambda_i|$.
+
+The **Rayleigh quotient** $R(v)=\dfrac{v^{\mathsf T}Av}{v^{\mathsf T}v}$
+lies between the smallest and largest eigenvalues. Its minimum is
+$\lambda_{\min}$, attained at the corresponding eigenvector. Eigenvalues
+appear in this book as:
+
+- **vibration and buckling modes**: the structure's preferred shapes of
+  deformation and their stiffness;
+- **definiteness tests**: $A\succ0$ if and only if $\lambda_{\min}(A)>0$;
+- **the condition number** $\kappa(A)=\lambda_{\max}/\lambda_{\min}$ (for SPD
+  $A$), which controls how much a linear solve amplifies errors and how many
+  iterations the conjugate-gradient method needs (roughly $\sqrt\kappa$). In
+  SIMP with a void floor $x_{\min}$, $\kappa(K)$ grows like $1/x_{\min}$.
+
+A **generalized eigenproblem** $Av=\lambda Bv$ has a second matrix on the
+right. It appears in buckling, $K\phi=-\lambda K_\sigma\phi$, and asks for
+which load factor the combination $K+\lambda K_\sigma$ becomes singular.
+
+*Remember:* eigenvalues are the stretch factors of the matrix along its
+special directions; the smallest one tells you how close to singular it is.
+
+## The singular value decomposition
+
+Every matrix $F\in\mathbb R^{n\times L}$ factors as $F=USV^{\mathsf T}$, with
+orthonormal columns in $U$ and $V$ and nonnegative singular values on the
+diagonal of $S$. Geometrically: rotate ($V^{\mathsf T}$), stretch ($S$),
+rotate ($U$). The number of nonzero singular values is the **rank**. If only
+$r$ of them are significant, $F$ is well approximated by its first $r$
+columns of $U$ and $V$. In the stochastic chapter, a load matrix with $L$ load
+cases but rank $r$ needs only $r$ linear solves.
+
+## Schur complements
+
+For a block matrix, eliminating the first block row gives
+
+$$
+\begin{pmatrix}A&B\\B^{\mathsf T}&C\end{pmatrix}
+\begin{pmatrix}x\\y\end{pmatrix}=\begin{pmatrix}a\\b\end{pmatrix}
+\quad\Longrightarrow\quad
+(C-B^{\mathsf T}A^{-1}B)\,y=b-B^{\mathsf T}A^{-1}a .
+$$
+
+The matrix $S=C-B^{\mathsf T}A^{-1}B$ is the **Schur complement** of $A$. The
+same elimination appears three times in this book: when prescribed
+displacements are moved to the right-hand side (Finite-Element Analysis),
+when interior-point methods reduce their Newton system (Ipopt), and when
+bound multipliers are eliminated (native interior-point solver).
+
+## Convexity
+
+A set is convex if it contains the segment between any two of its points. A
+function is convex if its graph lies below every chord, equivalently (for
+smooth functions) if its Hessian is positive semidefinite. For a convex
+problem (convex objective, convex inequality constraints, linear
+equalities), **every local minimum is a global minimum**, and the KKT
+conditions are sufficient for optimality.
+
+Topology optimization with a SIMP penalty is *not* convex, so different
+starting points and parameter schedules can give different designs. Some
+special cases are convex, for example truss compliance with linear
+interpolation (see [Truss Optimization](10-truss.qmd)), and many optimizers
+(OC, MMA) work by solving a sequence of convex approximations.
+
+*Remember:* convexity is what turns "a" local optimum into "the" optimum.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $\delta_{ij}$ | Kronecker delta |
+| $D$ | constitutive matrix in Voigt notation |
+| $A\succ0$, $A\succeq0$ | positive definite, positive semidefinite |
+| $\kappa(A)$ | condition number |
+| $R(v)$ | Rayleigh quotient |
+| $F=USV^{\mathsf T}$ | singular value decomposition |
+| $S=C-B^{\mathsf T}A^{-1}B$ | Schur complement |
+
+::: {.callout-tip}
+## Key points
+
+- Repeated indices are summed; Voigt notation stores symmetric tensors with
+  engineering shear strain $\gamma=2\varepsilon$.
+- $d(A^{-1})=-A^{-1}(dA)A^{-1}$ and $d\log\det A=\operatorname{tr}(A^{-1}dA)$
+  are the two matrix-calculus rules used most often.
+- SPD means every nonzero deformation stores energy; buckling is the loss of
+  this property.
+- Eigenvalues are stretch factors; the condition number is the ratio of the
+  largest to the smallest.
+- Schur complements appear whenever a block of unknowns is eliminated.
+- Convex problems have no spurious local minima; SIMP problems do.
+:::
+
+## Exercises
+
+1. Expand $\sigma_{ij}=\lambda\varepsilon_{kk}\delta_{ij}+2\mu\varepsilon_{ij}$
+   in 2D and write the result in Voigt form. Which matrix $D$ do you get
+   (plane strain)?
+2. Show that $\nabla_x(\tfrac12x^{\mathsf T}Ax)=\tfrac12(A+A^{\mathsf T})x$ and
+   hence $Ax$ for symmetric $A$.
+3. For $A(p)=\begin{pmatrix}2+p&1\\1&2\end{pmatrix}$ and $f=(1,0)^{\mathsf T}$,
+   compute $c(p)=f^{\mathsf T}A^{-1}f$ and $dc/dp$ directly, then with
+   $dc/dp=-u^{\mathsf T}(dA/dp)u$.
+4. Find the eigenvalues of $\begin{pmatrix}1&0\\0&100\end{pmatrix}$ and its
+   condition number. Sketch the image of the unit circle.
+5. Show that $f(\rho)=1/\rho$ is convex on $\rho>0$. Two parallel springs
+   have total stiffness $k=\rho_1^p+\rho_2^p$ and carry a unit load, so the
+   compliance is $c=1/k$. On the budget line $\rho_1+\rho_2=1$, show that $c$
+   is constant for $p=1$ and is minimized at an end point ($\rho_1=1$ or
+   $\rho_2=1$) for $p=3$.
+
+::: {.callout-note collapse="true"}
+## Hints
+
+1. $D=\begin{pmatrix}\lambda+2\mu&\lambda&0\\\lambda&\lambda+2\mu&0\\0&0&\mu\end{pmatrix}$.
+   3. $c=2/(3+2p)$, so $dc/dp=-4/(3+2p)^2$; $u=A^{-1}f=(2,-1)/(3+2p)$ and
+   $dA/dp$ has a single 1 in the top-left corner. 4. $\kappa=100$; the circle
+   becomes an ellipse with semi-axes 1 and 100.
+:::
