@@ -34,7 +34,14 @@ direction (a direction in which $f$ initially decreases); a **damped Newton**
 method adds a line search or trust region (a constrained region around the
 iterate in which the local model is trusted) and accepts a step only when it
 decreases $f$. A backtracking line search tries
-$x+\alpha d$ with $\alpha=1,\frac12,\frac14,\dots$ until the Armijo condition $f(x+\alpha d)\le f(x)+c_1\alpha g^{\mathsf T}d, \qquad 0<c_1<\tfrac12$, holds for a descent direction $g^{\mathsf T}d<0$. **Gradient descent** uses
+$x+\alpha d$ with $\alpha=1,\frac12,\frac14,\dots$ until the Armijo condition $f(x+\alpha d)\le f(x)+c_1\alpha g^{\mathsf T}d, \qquad 0<c_1<\tfrac12$, holds for a descent direction $g^{\mathsf T}d<0$. The right-hand side is the
+straight-line prediction $f(x)+\alpha g^{\mathsf T}d$ with its slope reduced by
+the factor $c_1$: the condition asks the step to achieve at least a fraction
+$c_1$ of the decrease that the tangent line promises. A tiny value such as
+$c_1=10^{-4}$ (the common default) only rejects steps that make essentially no
+progress or increase $f$; a value close to one would reject almost every step
+of a curved function, because a convex function always lies above its tangent.
+**Gradient descent** uses
 $d=-g$; for a quadratic whose Hessian has largest eigenvalue $L$ and smallest
 eigenvalue $\mu>0$ it satisfies $f(x-\alpha g)\le f(x)-\alpha\left(1-\frac{\alpha L}{2}\right)\lVert g\rVert^2$, and choosing $\alpha=1/L$ gives decrease at least $\|g\|^2/(2L)$ and energy-norm
 contraction $1-1/\kappa$ (energy norm means the norm defined by the Hessian)
@@ -80,6 +87,26 @@ $$
 
 **L-BFGS** (limited-memory BFGS) stores only the last $m$ pairs
 $(s_i,y_i)$ and applies a short recursion (two loops over the stored pairs) to compute $C_k g_k$ in $O(mn)$ operations without storing an
+$n\times n$ matrix. The recursion is the inverse update above applied $m$
+times to an initial diagonal $C^0=\gamma I$, with
+$\gamma=s_{k-1}^{\mathsf T}y_{k-1}/y_{k-1}^{\mathsf T}y_{k-1}$, without ever
+forming a matrix:
+
+```text
+q = g_k
+for i = k-1, k-2, ..., k-m          # newest to oldest
+    a_i = rho_i * s_i' q
+    q   = q - a_i * y_i
+r = gamma * q                        # apply C^0
+for i = k-m, ..., k-2, k-1          # oldest to newest
+    b = rho_i * y_i' r
+    r = r + (a_i - b) * s_i
+return r                             # r = C_k g_k; step direction d = -r
+```
+
+Each loop touches every stored vector once, so a step costs about $4mn$
+multiply-adds; with $m=10$ and $n=10^6$ design variables this is a few tens of
+megaflops and 160 MB of storage, compared with $8\,$TB for a dense
 $n\times n$ matrix. A quasi-Newton method can also use SR1 (symmetric rank
 one) updates, which do not enforce positive definiteness and can approximate
 indefinite Hessians better in some settings; Ipopt (the interior-point solver
@@ -150,7 +177,15 @@ Thus SQP solves a sequence of quadratic subproblems with linearized
 constraints and multiplier estimate $\mu_{k+1}$. Inequality constraints
 $f_i(x)\le0$ are linearized as
 $f_i(x_k)+\nabla f_i(x_k)^{\mathsf T}d\le0$ and included in the QP, along with
-linearized bounds; the QP can be solved by an active-set method (which iteratively guesses which inequalities are active and solves equality-constrained subproblems) or an interior-point method (which approaches the solution from the strict interior of the feasible set). With exact Hessians, SQP converges locally quadratically near a regular KKT point (a KKT point satisfying a constraint qualification, as defined in the previous chapter); with quasi-Newton approximations it converges superlinearly (faster than linearly but not as fast as quadratically). An indefinite $W_k$ requires modification, trust regions, or a merit function (a scalar combination of objective and constraint violation that measures progress toward feasibility and optimality); global convergence (convergence from distant starting points to a local optimum) is often obtained with an $\ell_1$ merit function $\phi_\rho(x)=f_0(x)+\rho(\|h(x)\|_1+\|\max(f(x),0)\|_1)$, where $\|\cdot\|_1$ is the sum of absolute values and $\max(f(x),0)$ applies entrywise to the inequality constraint values, with $\rho$ larger than the multipliers, or with a trust-region QP. SQP's QP
+linearized bounds; the QP can be solved by an active-set method (which iteratively guesses which inequalities are active and solves equality-constrained subproblems) or an interior-point method (which approaches the solution from the strict interior of the feasible set). With exact Hessians, SQP converges locally quadratically near a regular KKT point (a KKT point satisfying a constraint qualification, as defined in the previous chapter); with quasi-Newton approximations it converges superlinearly (faster than linearly but not as fast as quadratically). An indefinite $W_k$ requires modification, trust regions, or a merit function (a scalar combination of objective and constraint violation that measures progress toward feasibility and optimality); global convergence (convergence from distant starting points to a local optimum) is often obtained with an $\ell_1$ merit function $\phi_\rho(x)=f_0(x)+\rho(\|h(x)\|_1+\|\max(f(x),0)\|_1)$, where $\|\cdot\|_1$ is the sum of absolute values and $\max(f(x),0)$ applies entrywise to the inequality constraint values, with $\rho$ larger than the multipliers, or with a trust-region QP. The
+penalty weight $\rho$ sets the exchange rate between objective and
+violation: a step that lowers $f_0$ by $0.1$ while increasing the violation by
+$0.01$ is accepted only if $\rho<10$. Because a multiplier is exactly the rate
+at which the optimal objective improves when the constraint is relaxed, a
+$\rho$ above every multiplier guarantees that no amount of constraint
+violation can be bought with objective improvement near the solution, so the
+merit function's minimizer is the constrained optimum (the $\ell_1$ penalty
+is *exact*). SQP's QP
 subproblems handle linear equilibria natively, while nonlinear equalities are
 handled by successive linearization; it does not avoid the need for a
 constraint qualification or a feasible point. TopOpt.jl does not wrap a
@@ -175,6 +210,18 @@ a structured convex-approximation method related to convex linearization
 (CONLIN) [@Fleury1989], which uses fixed reciprocal terms such as $1/(c-x_j)$
 instead of moving asymptotes; the separable structure makes its dual
 subproblem inexpensive.
+
+Why reciprocal terms? In a statically determinate truss the member forces
+$N_e$ follow from equilibrium alone and do not depend on the cross-sectional
+areas $A_e$. The compliance is then
+$c=\sum_e N_e^2L_e/(E A_e)$, which is *exactly linear* in the reciprocal
+variables $y_e=1/A_e$. A linearization in $y_e$ (which is what a reciprocal
+term $1/x_j$ provides) is therefore exact for such structures, and nearly
+exact for stiffness-dominated continuum problems in which the internal forces
+change slowly with the design. The asymptotes generalize this: $1/(x_j-L_j)$
+with $L_j=0$ is the reciprocal variable, and moving $L_j$ toward $x_j$ makes
+the model more curved (more conservative), while moving it far away makes the
+model nearly linear.
 
 ### The separable approximation
 
@@ -223,6 +270,14 @@ $q_{ij}=(-g_{ij})\sigma_j^2$ multiplying $1/(x_j-L_j)$ contributes derivative
 $-q_{ij}/\sigma_j^2=g_{ij}$. Splitting the gradient into positive and
 negative parts gives the first terms in $p_{ij}$ and $q_{ij}$.
 
+The sign logic is deliberately pessimistic. If $g_{ij}>0$, increasing $x_j$
+makes $f_i$ worse; the model puts its curvature on the $U_j$ side, so it
+predicts that increasing $x_j$ is *even worse* than the tangent line says
+(the term blows up at $U_j$), while decreasing $x_j$ is predicted to help a
+little less than the tangent line says. The model never promises more
+improvement than the linear model, which is what keeps the steps safe for a
+function such as compliance that is convex in the reciprocal variables.
+
 The lift terms $\rho_i\sigma_j/4$ in both $p_{ij}$ and $q_{ij}$ are equal and
 cancel in the first derivative at $x^k$:
 $(\rho_i\sigma_j/4)/\sigma_j^2-(\rho_i\sigma_j/4)/\sigma_j^2=0$. They do not
@@ -247,7 +302,7 @@ Thus increasing $\rho_i$ raises the approximation away from $x^k$ without
 changing its value or gradient there, making the model more conservative; this
 is the mechanism of the globally convergent MMA02 update (globally
 convergent here means the method converges from any starting point to a
-local optimum, not that it finds a global optimum). The approximation
+KKT point, not that it finds a global optimum). The approximation
 has the following properties: it interpolates value and gradient at $x^k$; it
 is separable so its Hessian is diagonal; it is convex on the asymptote
 interval, so the subproblem has a convex objective and convex inequality
@@ -323,7 +378,13 @@ companion MMA implementation for Nonconvex.jl) solves the dual with a
 user-selectable Optim.jl optimizer, where Optim.jl is an external
 general-purpose Julia optimization package; the default is
 `Optim.GradientDescent()`, and tutorials often pass `ConjugateGradient()` or a
-box-constrained method (a method that respects the box bounds). For MMA87 the
+box-constrained method (a method that respects the box bounds), for example
+`MMA87(; dualoptimizer=ConjugateGradient())`. The choice matters little for
+the common case of one volume constraint, where the dual is one-dimensional
+and any method converges in a few iterations at negligible cost compared
+with one FEA solve. With tens of constraints, a quasi-Newton dual optimizer
+such as `LBFGS()` usually needs far fewer dual iterations than gradient
+descent. For MMA87 the
 objective gradient and full constraint Jacobian (the matrix whose rows are
 the constraint gradients) are built once per outer approximation, so the
 dual solve is independent of physics cost;
@@ -375,7 +436,7 @@ TopOpt.jl and NonconvexMMA provide two variants:
   subproblem solve per outer iteration. It is the default in most tutorials.
 - **`MMA02`** (aliased as `GCMMA`, for globally convergent MMA): the globally
   convergent variant of the 2002 paper (convergence from any starting point
-  to a local optimum), with inner iterations that increase a lift parameter $\rho_i$
+  to a KKT point), with inner iterations that increase a lift parameter $\rho_i$
   until the approximation becomes conservative for the true functions at the
   trial point. It is more conservative than `MMA87` and is useful when the
   standard method oscillates or fails to converge, at the cost of more
@@ -398,6 +459,22 @@ With $q=0$ the only true singularity is at $U=2$; the move limits keep the
 iterates strictly inside both asymptote boundaries and away from the
 singularity.
 
+With $\rho=0$ a one-signed gradient makes the model monotone, so the step
+always goes to a move limit: the move limits, not the model, decide the step
+length. Adding the lift changes this. With $\rho=1$ at the same point,
+$p=2+\tfrac14=2.25$ and $q=\tfrac14$, $r=1-(2.25+0.25)/1=-1.5$, and
+
+$$
+\widetilde f(x)=-1.5+\frac{2.25}{2-x}+\frac{0.25}{x},\qquad
+\widetilde f'(x)=0\iff\frac{2-x}{x}=\sqrt{\frac{p}{q}}=3\iff x=0.5 .
+$$
+
+The model now has an interior minimizer, $x=0.5$, with model value
+$\widetilde f(0.5)=-1.5+1.5+0.5=0.5$. The true value $f(0.5)=0.25$ lies
+below the model value, so this model is conservative at the trial point and
+MMA02 would accept the step without raising $\rho$. The lift has turned a
+step to the move limit into a step that respects the curvature of $f$.
+
 Both variants share `MMAOptions`; the `Tolerance` object referenced below is
 the Nonconvex.jl container of convergence thresholds: `kkt` bounds the KKT
 residual (how far the optimality conditions are from holding), `f` bounds the
@@ -407,7 +484,8 @@ Stopping criteria in
 
 ```julia
 options = MMAOptions(;
-    maxiter=1000,
+    maxiter=1000,            # total inner iterations (all outer iterations together)
+    outer_maxiter=10^8,      # outer iterations (default: effectively unlimited)
     tol=Tolerance(; kkt=1e-4, f=1e-4, infeas=1e-4),
     s_init=0.5, s_incr=1.2, s_decr=0.7,
     keep_best=true,
@@ -416,8 +494,15 @@ options = MMAOptions(;
 r = optimize(model, MMA87(), x0; options=options)
 ```
 
-`maxiter` is the maximum number of inner iterations (one per outer iteration
-for `MMA87`), `outer_maxiter` the maximum outer iterations, and `tol` the
+The two iteration limits count different things:
+
+| Option | Counts | `MMA87` | `MMA02` |
+|---|---|---|---|
+| `maxiter` (default 1000) | inner iterations, summed over all outer iterations | equals the number of outer iterations | can be reached after fewer outer iterations, because each outer iteration may use several inner ones |
+| `outer_maxiter` (default $10^8$) | outer iterations (new approximation points) | effectively the same as `maxiter` | the limit on accepted design updates |
+
+In practice, `maxiter` is the limit that stops a run (it bounds the number of
+physics solves), and `outer_maxiter` is left at its default. `tol` is the
 convergence tolerance; mathematical convergence thresholds such as
 $\operatorname{tol}$ are compared after scaling by the problem normalization
 (the characteristic scale of the objective and constraints, for example their
@@ -429,6 +514,26 @@ records the iteration history for diagnostics. `auto_scale` (experimental)
 rescales the objective relative to constraints during early iterations; in
 general, scaling the objective and constraints to comparable magnitudes before
 optimization is preferable and more predictable.
+
+### MMA and optimality criteria
+
+Consider compliance with one volume constraint, $\rho=0$, and the general
+formulation with independent asymptotes, in which
+$q_{ij}=(x_j^k-L_j)^2(-\partial f_i/\partial x_j)_+$ and
+$p_{ij}=(U_j-x_j^k)^2(\partial f_i/\partial x_j)_+$. Choosing $L_j=0$ and
+$U_j\to\infty$ turns MMA into a reciprocal-variable linearization: since
+$\partial c/\partial x_j<0$, only the term $q_{0j}/x_j$ survives in the
+objective model, the linear volume constraint stays linear, and the
+subproblem has the closed-form solution
+$x_j=x_j^k\sqrt{-\partial c/\partial x_j\,/\,(\lambda\,\partial V/\partial x_j)}$
+(up to move limits), which is the optimality-criteria update with damping
+exponent $\tfrac12$ derived in
+[Optimizers: Problems and Optimality](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule).
+OC is thus a special case of convex separable approximation; MMA keeps the
+same cheap per-variable update while also handling several constraints,
+constraints with gradients of either sign, and adaptive curvature through the
+asymptotes. This is why MMA replaced OC as the default once problems moved
+beyond single-constraint compliance.
 
 ### When MMA is a good fit
 
@@ -470,7 +575,19 @@ Its limitations are:
 ::: {.callout-tip}
 
 ## Key points
-- Gradient, Newton, and quasi-Newton methods differ in what curvature they use; for large topology problems, limited-memory or diagonal Hessian approximations are usually needed because dense Hessians are infeasible.
+- Gradient, Newton, and quasi-Newton methods differ in what curvature they use; for large topology problems, dense Hessians are infeasible, so methods use limited-memory approximations (L-BFGS) or, as in MMA, separable models whose Hessian is diagonal by construction.
 - SQP solves a sequence of quadratic models with linearized constraints; it is the Newton-like method for smooth constrained problems.
 - MMA approximates the objective and constraints by convex separable functions with moving asymptotes; its dual has a closed-form primal solution, but MMA handles inequalities and bounds rather than general nonlinear equalities or semidefinite constraints.
+- The MMA model is pessimistic by construction: it matches value and slope, never predicts more improvement than the tangent line, and becomes more conservative as the asymptotes move closer or the lift $\rho$ grows.
+- "Globally convergent" (MMA02) means convergence to a KKT point from any start, not to a global optimum.
 :::
+
+## Exercises
+
+1. **Armijo by hand.** For $f(x)=x^2$ at $x=1$ with $d=-g=-2$ and $c_1=10^{-4}$, which of $\alpha=1,\tfrac12$ is accepted by backtracking? *Hint:* $\alpha=1$ gives $f(-1)=1$, which is not below $1-4\cdot10^{-4}$.
+2. **Secant check.** Verify by direct multiplication that the BFGS update satisfies $B_{k+1}s_k=y_k$ for $B_k=I$, $s_k=(1,0)^{\mathsf T}$, $y_k=(2,1)^{\mathsf T}$, and write down $B_{k+1}$.
+3. **Reciprocal exactness.** A two-bar statically determinate truss carries member forces $N_1=1$, $N_2=2$ with $L_e/E=1$. Write the compliance as a function of $y_e=1/A_e$ and show that its linearization in $y$ at any point is exact. Is it also linear in $A_e$?
+4. **MMA coefficients.** For $f(x)=x^2$ at $x^k=1$, $\sigma=0.5$, compute $p$, $q$, $r$ for $\rho=0$ and $\rho=1$, and the minimizer of each model on $[0.6,1.4]$. Compare with the true minimizer of $f$ on that interval.
+5. **Conservativeness.** Show that for $\rho=0$ and $f(x)=x^2$ at $x^k=1$, $\sigma=1$ the model $\widetilde f(x)=-1+2/(2-x)$ satisfies $\widetilde f(x)\ge f(x)$ on $(0,2)$. *Hint:* multiply by $2-x>0$ and factor.
+6. **From MMA to OC.** Take the objective model $\sum_j q_j/x_j$ with $q_j=-(x_j^k)^2\,\partial c/\partial x_j>0$ and the linear constraint $\sum_j v_jx_j\le V$. Minimize the Lagrangian $\sum_j q_j/x_j+\lambda\sum_j v_jx_j$ over each $x_j$ and show that $x_j=x_j^k\sqrt{-\partial c/\partial x_j/(\lambda v_j)}$, the optimality-criteria update.
+7. **Iteration limits.** You run `MMA02` with `maxiter=50` and it stops after 20 outer iterations. Explain why, and which option you would change to allow 50 design updates.
