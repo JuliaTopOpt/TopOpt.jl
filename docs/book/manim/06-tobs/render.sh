@@ -22,9 +22,26 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
-render_static tobs_target_relaxation TOBSTargetRelaxation
+render_anim() {
+    local name="$1" scene="$2"
+    local media="$MEDIA/anim-$name"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$media" \
+        -o "$scene" "$HERE/figures.py" "$scene"
+    local mp4
+    mp4="$(find "$media" -path "*/videos/figures/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    cp "$mp4" "$OUT/$name.mp4"
+    "${FFMPEG:-ffmpeg}" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
+}
+
+# merged into tobs_iteration_count (item 831): render_static tobs_target_relaxation TOBSTargetRelaxation
 render_static tobs_move_caps TOBSMoveCaps
 render_static tobs_iteration_count TOBSIterationCount
 render_static tobs_filtered_linear TOBSFilteredLinear
+render_static tobs_knapsack TOBSKnapsack
+render_static tobs_step_caps TOBSStepCaps
+render_static tobs_binary_cube TOBSBinaryCube
+render_anim tobs_run TOBSRun
+
+render_static tobs_branch_bound TOBSBranchBound
 
 echo "Wrote figures to $OUT"

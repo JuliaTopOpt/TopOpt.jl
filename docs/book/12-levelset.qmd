@@ -49,7 +49,7 @@ produced.
 ::: {#fig-levelset-methods-overview}
 {{< video figures/12-levelset/levelset_methods_overview.mp4 >}}
 
-**Two level-set formulations (animation).** Boundary evolution moves a sharp zero contour using shape sensitivities and Hamilton–Jacobi transport, while the nodal map optimizes nodal signed distances through a smooth Heaviside map; both share the same finite-element and adjoint machinery. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Two level-set formulations (animation).** Boundary evolution moves a sharp zero contour using shape sensitivities and Hamilton–Jacobi transport, while the nodal map optimizes nodal signed distances through a smooth Heaviside map; both share the same finite-element and adjoint machinery. The two methods differ in how they get from a gradient to a new design, not in the structural model they optimize.
 :::
 
 **How to read this part.** This chapter first builds the geometry
@@ -80,8 +80,9 @@ connections. It is not the core of TopOpt.jl; pick a depth:
 
 ## Symbols that mean something else elsewhere
 
-In the level-set chapters, $\nu$ is the outward unit normal (not Poisson's
-ratio, which enters only through the elasticity tensor $C_0$), $\kappa$ is
+In the level-set chapters, the outward unit normal is written $m$ rather than
+$\nu$, because $\nu$ is Poisson's ratio (which enters here only through the
+elasticity tensor $C_0$); $\kappa$ is
 the boundary curvature (not a condition number or the bulk modulus), $E$ is
 the number of elements (not Young's modulus), $D$ is the design domain and
 $D_e$ a cell, and $q$ is either the stress weight exponent or a quadrature
@@ -112,7 +113,7 @@ $$
 \end{cases}
 $$
 
-The unit normal pointing into the solid is $n = \frac{\nabla \phi}{|\nabla \phi|}$, and the outward normal pointing from solid into void is $\nu = -n$. A signed
+The unit normal pointing into the solid is $n = \frac{\nabla \phi}{|\nabla \phi|}$, and the outward normal pointing from solid into void is $m = -n$. A signed
 distance satisfies the Eikonal equation (the first-order equation requiring
 unit gradient magnitude) $|\nabla \phi| = 1$ almost everywhere (abbreviated
 a.e.) in $D$, with $\phi = 0$ on $\Gamma$. The implicit interface and its
@@ -131,11 +132,24 @@ $\phi_a$.
 
 ![A signed-distance level set (schematic): $\phi>0$ is solid, $\phi<0$ is void, and the zero contour $\Gamma$ is the material boundary; grid colors show sign and distance magnitude. A signed-distance function satisfies $|\nabla\phi|=1$.](figures/12-levelset/signed_distance_field.png){#fig-signed-distance-field}
 
+The flat colour map hides the most useful picture of a level set. Think of
+$\phi$ as the height of a surface $z=\phi(x,y)$ over the domain; the boundary
+$\Gamma$ is where that surface crosses the plane $z=0$. *Before playing
+@fig-levelset-surface, predict:* if the surface with two humps is raised
+slowly, what happens to the two solid islands, and does anything have to be
+"cut and reconnected"?
+
+::: {#fig-levelset-surface}
+{{< video figures/12-levelset/levelset_surface.mp4 >}}
+
+**A level set is a surface cut by a plane (computed).** The surface is $z=\phi=f(x,y)-c$ with $f$ the sum of two Gaussian humps; lowering $c$ raises the surface. The red curve is the marching-squares zero contour and the top view counts the connected solid components. As the surface rises the two islands merge into one, and as it sinks they split again; the field $\phi$ changes smoothly while the topology of $\{\phi>0\}$ changes, which is why a level set needs no remeshing or explicit surgery to merge or split boundaries.
+:::
+
 ### The normal and curvature
 
 Differentiate the signed distance along a curve $x(t)$ that stays on a level
 set $\phi(x(t)) = c$. Then $\frac{d}{dt}\phi(x(t)) = \nabla\phi \cdot \dot{x} = 0$, so $\nabla\phi$ is orthogonal to every level set and is parallel to the normal.
-Normalizing gives $n = \nabla\phi/|\nabla\phi|$ and $\nu = -n$. Curvature
+Normalizing gives $n = \nabla\phi/|\nabla\phi|$ and $m = -n$. Curvature
 measures how strongly the interface bends; for a signed distance, the mean
 curvature convention used in this chapter is
 $\kappa = \nabla \cdot n = \nabla \cdot \frac{\nabla\phi}{|\nabla\phi|}$. With
@@ -150,9 +164,9 @@ $\phi$.
 ### Transport equation
 
 Let $x(t)$ be a point on the moving interface $\Gamma(t)$ and suppose the
-interface point moves with velocity $\dot{x} = V_n \nu + V_t \tau = -V_n n + V_t \tau$, where $\nu$ is the outward normal, $n$ is the inward normal, $\tau$ is tangent
+interface point moves with velocity $\dot{x} = V_n m + V_t \tau = -V_n n + V_t \tau$, where $m$ is the outward normal, $n$ is the inward normal, $\tau$ is tangent
 to $\Gamma$, and $V_n$ is the outward normal speed. Because $\phi(x(t),t)=0$
-for all $t$, the chain rule gives $\frac{\partial \phi}{\partial t} + \nabla\phi \cdot \dot{x} = 0$. Using $\nabla\phi = |\nabla\phi|\,n$, $\nabla\phi \cdot \nu = -|\nabla\phi|$
+for all $t$, the chain rule gives $\frac{\partial \phi}{\partial t} + \nabla\phi \cdot \dot{x} = 0$. Using $\nabla\phi = |\nabla\phi|\,n$, $\nabla\phi \cdot m = -|\nabla\phi|$
 and $\nabla\phi \cdot \tau = 0$, $\frac{\partial \phi}{\partial t} - V_n |\nabla\phi| = 0$, or equivalently, with the inward normal speed $v = -V_n$ along $n$,
 
 $$
@@ -174,6 +188,23 @@ signed-distance fields are convenient and why they are restored by
 reinitialization: advection with a non-uniform velocity steepens the profile
 in some places and flattens it in others, and the same velocity then moves
 different parts of the boundary at different effective rates.
+@fig-reinit-drift shows the effect on a disk moved outward with a speed that
+varies in space.
+
+![Computed reinitialization experiment on an $81\times51$ grid. Left: the signed distance of a disk, $|\nabla\phi|=1$ (white). Middle: after 24 first-order upwind steps of $\phi_t=V_n|\nabla\phi|$ at CFL 0.5 with a speed $V_n$ that varies between 0.15 and 1 over the domain, $|\nabla\phi|$ ranges from 0.61 to 1.21 in the band $|\phi|<6$: the level sets (black, spacing 2) bunch where the speed decreases along the normal and spread where it increases. Right: redistancing to the same zero contour restores $|\nabla\phi|$ to 0.99–1.01 and moves $\Gamma$ by at most 0.010 cells. The colour is $|\nabla\phi|$; the red curve is $\Gamma$.](figures/12-levelset/reinit_drift.png){#fig-reinit-drift}
+
+Constant-speed motion of a signed distance has an exact solution:
+$\Gamma(t)=\{\phi=-V_nt\}$, the level set of the original field at height
+$-V_nt$. @fig-front-propagation uses it to show two classic facts. Corners
+round off when a square grows and stay sharp when it shrinks (the
+*entropy* or viscosity solution, which upwind schemes reproduce and central
+schemes do not), and two growing disks merge without any special treatment.
+
+::: {#fig-front-propagation}
+{{< video figures/12-levelset/front_propagation.mp4 >}}
+
+**Constant-speed front propagation (computed from exact signed distances).** Left: a square moving outward develops circular corners of radius $V_nt$. Middle: moving inward, its corners stay sharp. Right: two disks moving outward touch and merge; the component counter drops from 2 to 1. The thin gray curve is the starting boundary and the shading is the region $\{\phi>-V_nt\}$ (or $\{\phi>V_nt\}$ inward). Outward and inward motion are not mirror images: information flows along the normals away from the front, which is what upwinding encodes.
+:::
 
 ![Left: raising a 1D level-set profile by $\delta=0.2$ moves its zero crossing by $\delta/|\phi'|$, 0.1 for a steep profile and 0.4 for a flat one. Right: moving the boundary outward with normal speed $V_n$ for a time $\Delta t$ adds a sliver of material whose area is $\Delta t\int_\Gamma V_n\,ds$, the content of the volume shape derivative.](figures/12-levelset/levelset_shift.png){#fig-levelset-shift}
 
@@ -223,6 +254,14 @@ $\int_{-\infty}^{\infty} H'(t)\psi(t)\,dt =
 -\int_{0}^{\infty}\psi'(t)\,dt = \psi(0)$. This identity is the exact
 mathematical link between the sharp-interface boundary sensitivity and the
 diffuse-interface nodal sensitivity derived later.
+@fig-delta-bump makes it concrete: replace $\delta$ by the derivative of the
+smooth Heaviside, a bump of unit area, and let its width shrink.
+
+::: {#fig-delta-bump}
+{{< video figures/12-levelset/delta_bump.mp4 >}}
+
+**The Dirac delta as a shrinking bump (computed).** Left: $H_b'(t)=\operatorname{sech}^2(t/b)/(2b)$ as $b$ goes from 0.6 to 0.05; its area stays 1.000 while it narrows, and $\int H_b'(t)\psi(t)\,dt$ approaches $\psi(0)=1$ for the dashed test function. Right: $H_b'(\phi)$ for the disk $\phi=1-|x|$ concentrates on the circle, and its area integral approaches the perimeter $2\pi$. A volume integral weighted by $H_b'(\phi)$ becomes a boundary integral in the limit.
+:::
 
 ![Cut-cell area fractions and the smooth Heaviside map (schematic cut cell): the solid fraction $\alpha_e$ is the polygon area on the $\phi_h>0$ side of the zero contour. Right: the sharp indicator and $H_b(t)=\frac12(1+\tanh(t/b))$ for two bandwidths; smaller $b$ narrows the diffuse interface.](figures/12-levelset/cut_cell_heaviside.png){#fig-cut-cell-heaviside}
 
@@ -311,7 +350,7 @@ The density sensitivities from [Sensitivities](04-sensitivities.qmd) and
 area fractions. When the material boundary itself moves, the area fractions
 change according to the normal boundary velocity. To derive that relation
 directly, let $\Omega_t$ be obtained by moving points with velocity
-$V = V_n \nu$ and let $J(\Omega) = \tilde J(\alpha(\Omega))$ be a shape
+$V = V_n m$ and let $J(\Omega) = \tilde J(\alpha(\Omega))$ be a shape
 functional (a scalar objective defined on the material shape) that depends on
 the design only through the material distribution. For a smooth perturbation,
 $\delta \alpha(x) = \frac{d}{dt}\mathbf{1}_{\Omega_t}(x)\Big|_{t=0}
@@ -353,7 +392,11 @@ strain-energy density: moving the boundary outward where the boundary strain
 energy is high lowers compliance most, and moving it inward where the strain
 energy is low costs least. This is the shape-derivative version of the
 density sensitivity map, in which highly strained elements are the most
-valuable. The stress line uses the p-norm aggregation and stress adjoint of
+valuable. @fig-strain-energy-boundary shows it on a real design.
+
+![Compliance shape gradient on a real boundary (computed with a NumPy finite-element solve of the $40\times20$ plane-stress cantilever, nine holes of radius 2, marching-squares area fractions). Colour along each hole boundary: the strain-energy density $\varepsilon:C_0:\varepsilon$ of the cell it crosses, on a log scale. Arrows: the steepest-descent velocity $V_n=\tau(\varepsilon:C_0:\varepsilon-\lambda)$ with $\lambda$ the length-weighted mean, so the area does not change. The lower edges of the bottom row of holes, next to the highly strained bottom fibre, have the largest energy and move into the holes (add material); the middle row, near the lightly strained neutral axis, has the lowest energy and recedes (removes material). The same pattern is what the density sensitivity map shows element by element.](figures/12-levelset/strain_energy_boundary.png){#fig-strain-energy-boundary}
+
+The stress line uses the p-norm aggregation and stress adjoint of
 [Stress Constraints](07-stress.qmd), which comes later in the book; on a
 first reading it can be taken as given.
 
@@ -740,7 +783,7 @@ The important distinctions in API use are therefore:
 | $\alpha_e$, $\alpha_e(\phi)$ | geometric or diffuse element area fraction |
 | $H_b(t)$, $b$ | smooth Heaviside map and physical bandwidth |
 | $N_{q,a}$, $w_q$, $A_{e,a}$ | nodal shape function, quadrature weight, and nodal-to-area-fraction chain-rule map |
-| $V_n$, $n$, $\nu$, $\kappa$ | normal boundary velocity, inward normal, outward normal, and curvature |
+| $V_n$, $n$, $m$, $\kappa$ | normal boundary velocity, inward normal, outward normal, and curvature |
 | $g_\Gamma$, $g_{\alpha,e}$ | boundary shape sensitivity density and element area-fraction sensitivity |
 | $J_c$, $V$, $J_\sigma$ | compliance, volume, and p-norm stress objectives |
 | $E$, $D_e$, $|D_e|$ | number of elements, element (cell) $e$, and its area (volume in 3D) |

@@ -26,5 +26,10 @@ render_static truss_ground_structure TrussGroundStructure
 render_static truss_bar_model TrussBarModel
 render_static truss_stress_relaxation TrussStressRelaxation
 render_static truss_redundant_optimum TrussRedundantOptimum
+render_static truss_refinement TrussRefinement
+render_static truss_convexity TrussConvexity
+render_static truss_mechanism TrussMechanism
+
+render_static truss_threshold TrussThreshold
 
 echo "Wrote figures to $OUT"

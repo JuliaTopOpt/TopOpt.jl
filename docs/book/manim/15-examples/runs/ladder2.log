@@ -1,0 +1,12 @@
+julia 1.12.6 threads=1 BLAS threads=4
+cpu 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz ncpu=8
+STEP5 p=1.0 c=141.19208381156375 evals=202 iter=200 conv=false gray=0.675 Mnd=0.580124187239078
+STEP5 p=1.5 c=161.9803337602997 evals=202 iter=200 conv=false gray=0.6375 Mnd=0.5534393672848842
+STEP5 p=2.0 c=179.0501586626462 evals=202 iter=200 conv=false gray=0.5383333333333333 Mnd=0.4605212134719062
+STEP5 p=2.5 c=191.991137947733 evals=202 iter=200 conv=false gray=0.5116666666666667 Mnd=0.4209381935113767
+STEP5 p=3.0 c=204.9996104516644 evals=163 iter=161 conv=true gray=0.5133333333333333 Mnd=0.41684941144603704
+STEP5 total t=10.82
+FULL t=13.53 maxrss_MB=1435.0 iter=100 conv=false
+FULL fields=(:optimizer, :initial_x, :minimizer, :minimum, :iter, :maxiter_reached, :tol, :convstate, :fcalls)
+FULL minimum=60.864340537092275 vol=0.4999935731455447 gray=0.1684375 Mnd=0.13856779440368427 obj-evals=102 fcalls=101 converged=false
+DONE

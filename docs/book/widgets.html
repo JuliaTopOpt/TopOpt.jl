@@ -1,0 +1,898 @@
+<!--
+  Interactive widgets for the book. A chapter places
+    <div class="topopt-widget" data-widget="penalty" data-src="widgets/penalty.json">fallback text</div>
+  inside a raw-HTML block; this script fills it in. The data files are built by
+  widgets/build_data.py from real runs of the NumPy SIMP reference code.
+  Widgets without data-src compute everything in the browser; only penalty, filter-radius, projection and
+  pareto read JSON.
+  No build-time tooling is needed, so chapters still render to every format.
+-->
+<style>
+.topopt-widget { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin: 1.2rem 0;
+  background: #f8fafc; font-size: 0.92rem; }
+.topopt-widget .tw-title { font-weight: 700; margin-bottom: 8px; }
+.topopt-widget .tw-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.topopt-widget .tw-col { flex: 1 1 260px; min-width: 240px; }
+.topopt-widget .tw-col.tw-wide { max-width: 560px; }
+.topopt-widget canvas { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%;
+  height: auto; image-rendering: pixelated; display: block; }
+.topopt-widget label { display: block; font-weight: 600; margin: 6px 0 2px; }
+.topopt-widget input[type=range] { width: 100%; }
+.topopt-widget .tw-read { font-family: var(--bs-font-monospace, monospace); font-size: 0.84rem; color: #334155;
+  margin-top: 6px; line-height: 1.55; }
+.topopt-widget .tw-note { color: #475569; font-size: 0.84rem; margin-top: 6px; }
+</style>
+<script>
+(function () {
+  "use strict";
+  var INK = "#0F172A", MUTED = "#475569", GRID = "#CBD5E1", BLUE = "#2563EB", ORANGE = "#EA580C", TEAL = "#0D9488";
+
+  function el(tag, attrs, parent, text) {
+    var e = document.createElement(tag);
+    for (var k in (attrs || {})) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+
+  // Density 0 -> #F8FAFC, 1 -> #1E293B (the book's density colors).
+  function drawDesign(cv, rho, nelx, nely, scale) {
+    var off = document.createElement("canvas");
+    off.width = nelx; off.height = nely;
+    var octx = off.getContext("2d"), img = octx.createImageData(nelx, nely);
+    for (var i = 0; i < nelx * nely; i++) {
+      var t = Math.min(1, Math.max(0, rho[i]));
+      img.data[4 * i] = lerp(248, 30, t); img.data[4 * i + 1] = lerp(250, 41, t);
+      img.data[4 * i + 2] = lerp(252, 59, t); img.data[4 * i + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+    cv.width = nelx * scale; cv.height = nely * scale;
+    var ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+    return ctx;
+  }
+
+  // Curves on [0,1] x [0,1]: fns = [{f, color, width, dash}], marks = [{x, y, color}]
+  function drawCurves(cv, fns, xlabel, ylabel) {
+    var W = 360, H = 260, L = 44, R = 12, T = 12, B = 38;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+    function X(x) { return L + x * (W - L - R); }
+    function Y(y) { return H - B - y * (H - T - B); }
+    ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+    for (var g = 0; g <= 4; g++) {
+      ctx.beginPath(); ctx.moveTo(X(g / 4), Y(0)); ctx.lineTo(X(g / 4), Y(1)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(0), Y(g / 4)); ctx.lineTo(X(1), Y(g / 4)); ctx.stroke();
+    }
+    ctx.fillStyle = MUTED; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+    for (g = 0; g <= 4; g++) ctx.fillText((g / 4).toString(), X(g / 4), H - B + 15);
+    ctx.textAlign = "right";
+    for (g = 0; g <= 4; g++) ctx.fillText((g / 4).toString(), L - 6, Y(g / 4) + 4);
+    ctx.textAlign = "center"; ctx.fillStyle = INK; ctx.font = "13px sans-serif";
+    ctx.fillText(xlabel, X(0.5), H - 6);
+    ctx.save(); ctx.translate(12, Y(0.5)); ctx.rotate(-Math.PI / 2); ctx.fillText(ylabel, 0, 0); ctx.restore();
+    fns.forEach(function (c) {
+      ctx.strokeStyle = c.color; ctx.lineWidth = c.width || 2.5; ctx.setLineDash(c.dash || []);
+      ctx.beginPath();
+      for (var i = 0; i <= 200; i++) {
+        var x = i / 200, y = c.f(x);
+        if (i === 0) ctx.moveTo(X(x), Y(y)); else ctx.lineTo(X(x), Y(y));
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      (c.marks || []).forEach(function (m) {
+        ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(X(m[0]), Y(m[1]), 4, 0, 2 * Math.PI); ctx.fill();
+      });
+    });
+    return ctx;
+  }
+
+  function slider(parent, labelText, min, max, step, value) {
+    var lab = el("label", {}, parent, labelText);
+    var s = el("input", { type: "range", min: min, max: max, step: step, value: value }, parent);
+    return { input: s, label: lab };
+  }
+
+  function unpack(rho255) { return rho255.map(function (v) { return v / 255; }); }
+  function pct(v) { return (100 * v).toFixed(0) + "%"; }
+
+
+  var ROSE = "#E11D48";
+
+  // General 2D plot. o: {x:[a,b], y:[a,b], logx, logy, xt, yt, xlabel, ylabel, W, H}. Returns drawing helpers.
+  function plotXY(cv, o) {
+    var W = o.W || 380, H = o.H || 260, L = 66, R = 14, T = 12, B = 40;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+    function tx(v) { return o.logx ? Math.log10(v) : v; } function ty(v) { return o.logy ? Math.log10(v) : v; }
+    function X(v) { return L + (tx(v) - tx(o.x[0])) / (tx(o.x[1]) - tx(o.x[0])) * (W - L - R); }
+    function Y(v) { return H - B - (ty(v) - ty(o.y[0])) / (ty(o.y[1]) - ty(o.y[0])) * (H - T - B); }
+    function fmt(v) { if (v === 0) return "0"; var a = Math.abs(v); if (a >= 1e4 || a < 1e-3) return v.toExponential(0).replace("e+", "e"); return String(+v.toPrecision(4)); }
+    ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = MUTED; ctx.font = "12px sans-serif";
+    (o.xt || []).forEach(function (v) { ctx.beginPath(); ctx.moveTo(X(v), Y(o.y[0])); ctx.lineTo(X(v), Y(o.y[1])); ctx.stroke();
+      ctx.textAlign = "center"; ctx.fillText(fmt(v), X(v), H - B + 15); });
+    (o.yt || []).forEach(function (v) { ctx.beginPath(); ctx.moveTo(X(o.x[0]), Y(v)); ctx.lineTo(X(o.x[1]), Y(v)); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(fmt(v), L - 6, Y(v) + 4); });
+    ctx.strokeStyle = MUTED; ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(L, H - B); ctx.lineTo(W - R, H - B); ctx.stroke();
+    ctx.fillStyle = INK; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(o.xlabel || "", (L + W - R) / 2, H - 6);
+    ctx.save(); ctx.translate(12, (T + H - B) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(o.ylabel || "", 0, 0); ctx.restore();
+    function clipY(v) { return Math.max(T, Math.min(H - B, v)); }
+    return {
+      ctx: ctx, X: X, Y: Y,
+      line: function (pts, col, w, dash) { ctx.strokeStyle = col; ctx.lineWidth = w || 2; ctx.setLineDash(dash || []); ctx.beginPath();
+        pts.forEach(function (q, i) { var yy = clipY(Y(q[1])); if (i === 0) ctx.moveTo(X(q[0]), yy); else ctx.lineTo(X(q[0]), yy); }); ctx.stroke(); ctx.setLineDash([]); },
+      fn: function (f, col, w) { var pts = []; for (var i = 0; i <= 200; i++) { var x = o.x[0] + (o.x[1] - o.x[0]) * i / 200; pts.push([x, f(x)]); } this.line(pts, col, w); },
+      dot: function (x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(x), clipY(Y(y)), r, 0, 2 * Math.PI); ctx.fill(); },
+      bar: function (x, y, w, col) { var x0 = X(x - w / 2), x1 = X(x + w / 2); ctx.fillStyle = col; ctx.fillRect(x0, Y(y), x1 - x0, Y(o.y[0]) - Y(y)); },
+      tick: function (x, y, w, col) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(X(x - w / 2), Y(y)); ctx.lineTo(X(x + w / 2), Y(y)); ctx.stroke(); ctx.setLineDash([]); },
+      hline: function (y, col, dash) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(X(o.x[0]), Y(y)); ctx.lineTo(X(o.x[1]), Y(y)); ctx.stroke(); ctx.setLineDash([]); },
+      label: function (x, y, t, col, align) { ctx.fillStyle = col; ctx.font = "12px sans-serif"; ctx.textAlign = align || "left"; ctx.fillText(t, X(x), clipY(Y(y))); },
+      toData: function (ev) { var r = cv.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width, py = (ev.clientY - r.top) * H / r.height;
+        var fx = (px - L) / (W - L - R), fy = (H - B - py) / (H - T - B);
+        var vx = tx(o.x[0]) + fx * (tx(o.x[1]) - tx(o.x[0])), vy = ty(o.y[0]) + fy * (ty(o.y[1]) - ty(o.y[0]));
+        return [o.logx ? Math.pow(10, vx) : vx, o.logy ? Math.pow(10, vy) : vy]; }
+    };
+  }
+
+  function niceTicks(max) { var st = Math.pow(10, Math.floor(Math.log10(max / 2))), m = max / st;
+    var step = m > 10 ? 5 * st : m > 4 ? 2 * st : st, t = []; for (var v = 0; v <= max + 1e-12; v += step) t.push(+v.toPrecision(6)); return t; }
+
+  var builders = {
+
+    "cg-kappa": function (div) {
+      el("div", { class: "tw-title" }, div, "Steepest descent versus CG as the condition number grows");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, 3, 0.01, Math.log10(30));
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "K has eigenvalues 1 and κ with its axes rotated by 30°; f is chosen so that u* = 0, and both methods start " +
+        "at the same point, the worst-case start for steepest descent. Blue: steepest descent with exact line search (12 steps). Orange: CG, which always " +
+        "reaches u* in two steps for a 2×2 system. Drag the slider: the ellipses stretch and steepest descent " +
+        "zig-zags more, while CG does not care.");
+      var c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+      function mv(K, v) { return [K[0][0] * v[0] + K[0][1] * v[1], K[1][0] * v[0] + K[1][1] * v[1]]; }
+      function dot(a, b) { return a[0] * b[0] + a[1] * b[1]; }
+      function update() {
+        var kap = Math.pow(10, +s.input.value);
+        s.label.textContent = "condition number κ = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
+        // K = R diag(1, kap) R^T
+        var K = [[c * c + kap * sn * sn, c * sn * (1 - kap)], [c * sn * (1 - kap), sn * sn + kap * c * c]];
+        // worst-case start for steepest descent: eigen-coordinates (a1, a2) with a2 = a1 / kappa
+        var a1s = 0.95, a2s = 0.95 / kap;
+        var u0 = [c * a1s - sn * a2s, sn * a1s + c * a2s];
+        // u* = 0, f = 0, r = -K u
+        var sd = [u0.slice()], u = u0.slice();
+        for (var k = 0; k < 12; k++) {
+          var r = mv(K, u).map(function (v) { return -v; });
+          var rr = dot(r, r); if (rr < 1e-30) break;
+          var a = rr / dot(r, mv(K, r)); u = [u[0] + a * r[0], u[1] + a * r[1]]; sd.push(u.slice());
+        }
+        var cg = [u0.slice()]; u = u0.slice();
+        var r = mv(K, u).map(function (v) { return -v; }), p = r.slice();
+        for (k = 0; k < 2; k++) {
+          var Kp = mv(K, p), a = dot(r, r) / dot(p, Kp);
+          u = [u[0] + a * p[0], u[1] + a * p[1]]; cg.push(u.slice());
+          var rn = [r[0] - a * Kp[0], r[1] - a * Kp[1]], b = dot(rn, rn) / Math.max(dot(r, r), 1e-300);
+          p = [rn[0] + b * p[0], rn[1] + b * p[1]]; r = rn;
+        }
+        var W = 520, H = 380; cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d"), S = 245;
+        function X(v) { return W / 2 + S * v[0]; } function Y(v) { return H / 2 - S * v[1]; }
+        var E0 = dot(u0, mv(K, u0));
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        [1, 0.5, 0.2, 0.05, 0.01].forEach(function (lev) {
+          ctx.beginPath();
+          for (var t = 0; t <= 100; t++) {
+            var th = 2 * Math.PI * t / 100, a1 = Math.sqrt(lev * E0) * Math.cos(th), a2 = Math.sqrt(lev * E0 / kap) * Math.sin(th);
+            var v = [c * a1 - sn * a2, sn * a1 + c * a2];
+            if (t === 0) ctx.moveTo(X(v), Y(v)); else ctx.lineTo(X(v), Y(v));
+          }
+          ctx.stroke();
+        });
+        function path(pts, col, w) {
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.beginPath();
+          pts.forEach(function (q, i) { if (i === 0) ctx.moveTo(X(q), Y(q)); else ctx.lineTo(X(q), Y(q)); });
+          ctx.stroke();
+          pts.forEach(function (q) { ctx.beginPath(); ctx.arc(X(q), Y(q), 3.2, 0, 2 * Math.PI); ctx.fill(); });
+        }
+        path(sd, BLUE, 2); path(cg, ORANGE, 3);
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(X([0, 0]), Y([0, 0]), 4.5, 0, 2 * Math.PI); ctx.fill();
+        ctx.font = "13px sans-serif"; ctx.fillText("u*", X([0, 0]) + 7, Y([0, 0]) - 7);
+        var e10 = Math.sqrt(dot(sd[Math.min(10, sd.length - 1)], mv(K, sd[Math.min(10, sd.length - 1)])) / E0);
+        read.innerHTML = "steepest descent, energy-norm error after 10 steps: " + (100 * e10).toFixed(1) + "% of the start" +
+          " (factor per step (κ−1)/(κ+1) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
+          "<br>CG: exactly 0 after 2 steps (to round-off)";
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    "cg-bound": function (div) {
+      el("div", { class: "tw-title" }, div, "How many CG iterations does the √κ bound predict?");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var sk = slider(c1, "", 0, 10, 0.05, 6), se = slider(c1, "", 2, 14, 1, 8);
+      var read = el("div", { class: "tw-read" }, c1);
+      var cv = el("canvas", {}, c2);
+      el("div", { class: "tw-note" }, div,
+        "k = ⌈ln(2/ε) / ln(1/γ)⌉ with γ = (√κ − 1)/(√κ + 1) is the smallest k for which the bound " +
+        "2γ^k drops below the target ε. It is a worst case: clustered spectra converge faster. Try κ = 10⁶ " +
+        "(an unpreconditioned SIMP matrix can be far worse) and then κ = 10² (after a good preconditioner).");
+      function kOf(kap, eps) { var g = (Math.sqrt(kap) - 1) / (Math.sqrt(kap) + 1); return kap <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log(1 / g)); }
+      function update() {
+        var kap = Math.pow(10, +sk.input.value), eps = Math.pow(10, -(+se.input.value));
+        sk.label.textContent = "condition number κ = 10^" + (+sk.input.value).toFixed(2);
+        se.label.textContent = "target error reduction ε = 1e-" + se.input.value;
+        var k = kOf(kap, eps);
+        read.innerHTML = "bound: k = " + k.toLocaleString() + " iterations" +
+          "<br>approximation ½√κ·ln(2/ε) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
+          "<br>κ 100× smaller → about 10× fewer iterations";
+        var W = 360, H = 260, L = 50, R = 12, T = 12, B = 38;
+        cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d");
+        function X(lk) { return L + lk / 10 * (W - L - R); }
+        function Y(lk) { return H - B - lk / 7 * (H - T - B); }
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = MUTED; ctx.font = "12px sans-serif";
+        for (var g = 0; g <= 10; g += 2) { ctx.beginPath(); ctx.moveTo(X(g), Y(0)); ctx.lineTo(X(g), Y(7)); ctx.stroke();
+          ctx.textAlign = "center"; ctx.fillText("1e" + g, X(g), H - B + 15); }
+        for (g = 0; g <= 7; g++) { ctx.beginPath(); ctx.moveTo(X(0), Y(g)); ctx.lineTo(X(10), Y(g)); ctx.stroke();
+          ctx.textAlign = "right"; ctx.fillText("1e" + g, L - 6, Y(g) + 4); }
+        ctx.fillStyle = INK; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("condition number κ", X(5), H - 6);
+        ctx.save(); ctx.translate(12, Y(3.5)); ctx.rotate(-Math.PI / 2); ctx.fillText("iterations k", 0, 0); ctx.restore();
+        ctx.strokeStyle = BLUE; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (var i = 0; i <= 200; i++) { var lk = i / 20, kk = Math.max(1, kOf(Math.pow(10, lk), eps));
+          if (i === 0) ctx.moveTo(X(lk), Y(Math.log10(kk))); else ctx.lineTo(X(lk), Y(Math.log10(kk))); }
+        ctx.stroke();
+        ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(X(+sk.input.value), Y(Math.log10(Math.max(1, k))), 5, 0, 2 * Math.PI); ctx.fill();
+      }
+      sk.input.addEventListener("input", update); se.input.addEventListener("input", update);
+      update();
+    },
+    penalty: function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP g(ρ) = ρ^p and the design it produces");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cvCurve = el("canvas", {}, c1), cvDesign = el("canvas", {}, c2);
+      var s = slider(c2, "", 0, cases.length - 1, 1, 3);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Each design is a converged run (" + m.nelx + "×" + m.nely + " " + m.problem + ", volume " + m.volfrac +
+        ", density filter r_min = " + m.rmin + "). Compliance c is measured with each run's own penalized " +
+        "stiffness, so a low c at p = 1 does not mean a better structure: gray material is simply not penalized.");
+      function update() {
+        var k = +s.input.value, cs = cases[k], p = cs.p;
+        s.label.textContent = "penalty exponent p = " + p;
+        drawCurves(cvCurve, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return Math.pow(x, p); }, color: BLUE, marks: [[0.5, Math.pow(0.5, p)]] }
+        ], "density ρ", "stiffness g(ρ)");
+        drawDesign(cvDesign, unpack(cs.rho), m.nelx, m.nely, 6);
+        read.innerHTML = "half-dense element: stiffness " + Math.pow(0.5, p).toFixed(3) +
+          " for half the material<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; c = " + cs.c.toFixed(1) + " &nbsp; iterations: " + cs.iters;
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    "filter-radius": function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Filter-radius explorer: the same problem with different r_min");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, cases.length - 1, 1, 1);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Converged runs on a " + m.nelx + "×" + m.nely + " " + m.problem + " (volume " + m.volfrac + ", p = " +
+        m.penal + ", density filter). The orange circle has radius r_min, drawn to scale. r_min = 1 means no " +
+        "filtering at all: look for checkerboard patches. Larger radii give thicker members, more gray at the " +
+        "boundaries and a higher compliance.");
+      function update() {
+        var cs = cases[+s.input.value], sc = 7;
+        s.label.textContent = "filter radius r_min = " + cs.rmin + " elements" + (cs.rmin <= 1 ? " (no filtering)" : "");
+        var ctx = drawDesign(cv, unpack(cs.rho), m.nelx, m.nely, sc);
+        if (cs.rmin > 1) {
+          ctx.strokeStyle = ORANGE; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(cv.width - (cs.rmin + 1.5) * sc, cv.height - (cs.rmin + 1.5) * sc, cs.rmin * sc, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+        read.innerHTML = "c = " + cs.c.toFixed(1) + " &nbsp; gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; iterations: " + cs.iters;
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    projection: function (div, d) {
+      var m = d.meta, base = unpack(d.base.rho), n = base.length;
+      el("div", { class: "tw-title" }, div, "Projection explorer: tanh projection applied to a real filtered design");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cvCurve = el("canvas", {}, c1);
+      var sb = slider(c1, "", 0, 6, 0.05, 2);
+      var se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
+      var cvDesign = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "The input is the filtered density of a converged SIMP run (" + m.nelx + "×" + m.nely + ", r_min = " + m.rmin +
+        ", volume " + m.volfrac + "). The projection is applied after the fact, without re-optimizing, so you can see " +
+        "what it does by itself: larger β removes gray, and moving η away from 0.5 erodes or dilates the design " +
+        "and changes its volume. That volume drift is why projected designs are optimized with the volume " +
+        "constraint on the projected field, and why β is raised gradually.");
+      function P(x, b, e) {
+        var a = Math.tanh(b * e);
+        return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e)));
+      }
+      function update() {
+        var b = Math.pow(2, +sb.input.value), e = +se.input.value;
+        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold η = " + e.toFixed(2);
+        drawCurves(cvCurve, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return P(x, b, e); }, color: TEAL }
+        ], "filtered density ρ̃", "projected Π(ρ̃)");
+        var out = new Array(n), vol = 0, gray = 0, gin = 0;
+        for (var i = 0; i < n; i++) {
+          out[i] = P(base[i], b, e); vol += out[i];
+          if (out[i] > 0.1 && out[i] < 0.9) gray++;
+          if (base[i] > 0.1 && base[i] < 0.9) gin++;
+        }
+        drawDesign(cvDesign, out, m.nelx, m.nely, 6);
+        read.innerHTML = "volume: " + (vol / n).toFixed(3) + " (input " + m.volfrac.toFixed(3) + ")" +
+          "<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(gray / n) + " (input " + pct(gin / n) + ")";
+      }
+      sb.input.addEventListener("input", update);
+      se.input.addEventListener("input", update);
+      update();
+    },
+    // ------------------------------------------------------------------------------------------
+    // Round 2 widgets. All except "pareto" compute everything in the browser.
+    // ------------------------------------------------------------------------------------------
+
+    // 01-problem, item 129: Pareto front with the design behind each point.
+    pareto: function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Pareto front: what a lighter optimum looks like");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, cases.length - 1, 1, 7);
+      var cvD = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Each point is a converged run of the NumPy reference code on the " + m.nelx + "×" + m.nely + " " + m.problem +
+        " (p = " + m.penal + ", density filter r_min = " + m.rmin + "), one run per volume bound. Hover over a point " +
+        "or drag the slider. Halving the material from V = 0.6 to 0.3 roughly doubles the compliance, and below " +
+        "V ≈ 0.25 the cost climbs steeply as members thin and merge.");
+      var P;
+      function draw(k) {
+        P = plotXY(cv, { x: [0.1, 0.65], y: [100, 1300], logy: true, xt: [0.2, 0.3, 0.4, 0.5, 0.6],
+          yt: [100, 200, 500, 1000], xlabel: "volume fraction V", ylabel: "compliance C*(V)" });
+        P.line(cases.map(function (c) { return [c.v, c.c]; }), BLUE, 2);
+        cases.forEach(function (c, i) { P.dot(c.v, c.c, i === k ? 6 : 3.5, i === k ? ORANGE : BLUE); });
+        var cs = cases[k];
+        s.input.value = k;
+        s.label.textContent = "volume fraction V = " + cs.v.toFixed(2);
+        drawDesign(cvD, unpack(cs.rho), m.nelx, m.nely, 5);
+        read.innerHTML = "V = " + cs.v.toFixed(2) + " &nbsp; C* = " + cs.c.toFixed(1) +
+          " &nbsp; C*·V = " + (cs.c * cs.v).toFixed(1) + "<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; iterations: " + cs.iters;
+      }
+      cv.addEventListener("mousemove", function (ev) {
+        var q = P.toData(ev), best = 0, bd = 1e9;
+        cases.forEach(function (c, i) { var dd = Math.abs(c.v - q[0]); if (dd < bd) { bd = dd; best = i; } });
+        draw(best);
+      });
+      s.input.addEventListener("input", function () { draw(+s.input.value); });
+      draw(7);
+    },
+
+    // 02-material, items 136/756: the three penalty families with matched parameters.
+    "penalty-family": function (div) {
+      el("div", { class: "tw-title" }, div, "Penalty families: power (SIMP), RAMP and sinh");
+      var fams = {
+        power: { name: "power ρ^p (PowerPenaltyFun)", lo: 1, hi: 6, match: 3,
+          f: function (x, p) { return Math.pow(x, p); }, df: function (x, p) { return p * Math.pow(x, p - 1); } },
+        ramp: { name: "RAMP ρ/(1+p(1−ρ)) (RationalPenaltyFun)", lo: 0, hi: 12, match: 6,
+          f: function (x, p) { return x / (1 + p * (1 - x)); }, df: function (x, p) { var d = 1 + p * (1 - x); return (1 + p) / (d * d); } },
+        sinh: { name: "sinh(pρ)/sinh(p) (SinhPenaltyFun)", lo: 0.05, hi: 8, match: 2 * Math.acosh(4),
+          f: function (x, p) { return Math.sinh(p * x) / Math.sinh(p); }, df: function (x, p) { return p * Math.cosh(p * x) / Math.sinh(p); } }
+      };
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var sel = el("select", {}, c1);
+      Object.keys(fams).forEach(function (k) { el("option", { value: k }, sel, fams[k].name); });
+      var s = slider(c1, "", 0, 1, 0.001, 0.5);
+      var btn = el("button", { type: "button" }, c1, "set p so that P(0.5) = 0.5³ = 0.125");
+      var cvP = el("canvas", {}, c1);
+      var cvD = el("canvas", {}, c2), cvR = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Formulas as implemented in src/Utilities/penalties.jl. The same number p means very different things in " +
+        "the three families: RAMP needs p = 6 and sinh p ≈ 4.13 to penalize a half-dense element as much as SIMP " +
+        "with p = 3. The right-hand plots show what matters for optimization: the slope P′ (RAMP and sinh keep a " +
+        "nonzero slope at ρ = 0, so void elements still receive a gradient) and the stiffness per unit material " +
+        "P(ρ)/ρ, which is what makes intermediate densities uneconomical.");
+      function pOf() { var F = fams[sel.value]; return F.lo + (F.hi - F.lo) * (+s.input.value); }
+      function update() {
+        var F = fams[sel.value], p = pOf();
+        s.label.textContent = "parameter p = " + p.toFixed(2);
+        var dmax = Math.max(F.df(0, p), F.df(1, p), 1);
+        drawCurves(cvP, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return Math.pow(x, 3); }, color: MUTED, width: 1.5, dash: [2, 3] },
+          { f: function (x) { return F.f(x, p); }, color: BLUE, marks: [[0.5, F.f(0.5, p)]] }
+        ], "density ρ", "P(ρ)  (dotted: ρ³)");
+        var Pd = plotXY(cvD, { x: [0, 1], y: [0, dmax * 1.05], xt: [0, 0.5, 1], yt: niceTicks(dmax * 1.05),
+          xlabel: "density ρ", ylabel: "slope P′(ρ)", H: 180 });
+        Pd.fn(function (x) { return F.df(x, p); }, ORANGE, 2.5);
+        var Pr = plotXY(cvR, { x: [0, 1], y: [0, 1.05], xt: [0, 0.5, 1], yt: [0, 0.5, 1],
+          xlabel: "density ρ", ylabel: "P(ρ)/ρ", H: 180 });
+        Pr.fn(function (x) { return x < 1e-6 ? F.df(0, p) : F.f(x, p) / x; }, TEAL, 2.5);
+        read.innerHTML = "P(0.5) = " + F.f(0.5, p).toFixed(4) + " &nbsp; P′(0) = " + F.df(0, p).toFixed(4) +
+          " &nbsp; P′(1) = " + F.df(1, p).toFixed(3) + "<br>P(ρ)/ρ at ρ = 0.5: " + (2 * F.f(0.5, p)).toFixed(3) +
+          " (stiffness per unit material, relative to solid)";
+      }
+      sel.addEventListener("change", function () { var F = fams[sel.value]; s.input.value = (3 - F.lo) / (F.hi - F.lo); if (sel.value !== "power") s.input.value = 0.25; update(); });
+      btn.addEventListener("click", function () { var F = fams[sel.value]; s.input.value = (F.match - F.lo) / (F.hi - F.lo); update(); });
+      s.input.addEventListener("input", update);
+      s.input.value = (3 - 1) / 5;
+      update();
+    },
+
+    // 03-filters, item 164: raw design -> density filter -> projection, all live.
+    "filter-projection": function (div) {
+      var nx = 60, ny = 30, n = nx * ny;
+      el("div", { class: "tw-title" }, div, "Filter and projection explorer: x → ρ̃ = Fx → ρ̄ = Π(ρ̃)");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
+      var sr = slider(c1, "", 0, 3, 1, 1), sb = slider(c1, "", 0, 6, 0.05, 3), se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
+      var cvs = ["raw design x", "filtered ρ̃ (cone filter)", "projected ρ̄ = Π(ρ̃)"].map(function (t) {
+        el("div", { class: "tw-note" }, c2, t); return el("canvas", {}, c2); });
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "The raw field is a fixed noisy layout (three bars plus 25% random noise and isolated speckles), not an " +
+        "optimized design, so you can see what each operator does on its own. The filter is the cone-weighted density " +
+        "filter, weights max(0, r_min − dist), on a " + nx + "×" + ny + " grid; the projection is the tanh projection " +
+        "with sharpness β and threshold η. Watch the speckles vanish as r_min grows, the gray band that the filter " +
+        "creates at every edge, and how β removes that band while η moves the edges and changes the volume.");
+      // fixed raw design (seeded LCG)
+      var seed = 12345; function rnd() { seed = (1103515245 * seed + 12345) % 2147483648; return seed / 2147483648; }
+      var raw = new Array(n);
+      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+        var yv = j / (ny - 1), xv = i / (nx - 1), v = 0;
+        if (yv < 0.17 || yv > 0.83) v = 1;                                   // top and bottom chords
+        if (Math.abs((yv - 0.5) - 0.9 * (xv - 0.5)) < 0.08 && xv > 0.15 && xv < 0.85) v = 1;   // diagonal
+        if (Math.abs(xv - 0.5) < 0.035) v = 1;                               // vertical
+        v = 0.75 * v + 0.25 * rnd();
+        if (rnd() < 0.04) v = 1 - v;                                          // speckles
+        raw[j * nx + i] = v;
+      }
+      var radii = [1.5, 2, 3, 4], cache = {};
+      function filt(r) {
+        if (cache[r]) return cache[r];
+        var out = new Array(n), R = Math.ceil(r);
+        for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+          var sw = 0, sv = 0;
+          for (var b = Math.max(0, j - R); b <= Math.min(ny - 1, j + R); b++)
+            for (var a = Math.max(0, i - R); a <= Math.min(nx - 1, i + R); a++) {
+              var w = r - Math.hypot(a - i, b - j); if (w > 0) { sw += w; sv += w * raw[b * nx + a]; }
+            }
+          out[j * nx + i] = sv / sw;
+        }
+        return (cache[r] = out);
+      }
+      function proj(x, b, e) { var a = Math.tanh(b * e); return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e))); }
+      function stats(f) { var v = 0, g = 0; f.forEach(function (t) { v += t; if (t > 0.1 && t < 0.9) g++; }); return [v / n, g / n]; }
+      function update() {
+        var r = radii[+sr.input.value], b = Math.pow(2, +sb.input.value), e = +se.input.value;
+        sr.label.textContent = "filter radius r_min = " + r + " elements";
+        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold η = " + e.toFixed(2);
+        var f = filt(r), pr = f.map(function (t) { return proj(t, b, e); });
+        drawDesign(cvs[0], raw, nx, ny, 5); drawDesign(cvs[1], f, nx, ny, 5); drawDesign(cvs[2], pr, nx, ny, 5);
+        var s0 = stats(raw), s1 = stats(f), s2 = stats(pr);
+        read.innerHTML = "volume: x " + s0[0].toFixed(3) + " → ρ̃ " + s1[0].toFixed(3) + " → ρ̄ " + s2[0].toFixed(3) +
+          "<br>gray (0.1 &lt; ρ &lt; 0.9): x " + pct(s0[1]) + " → ρ̃ " + pct(s1[1]) + " → ρ̄ " + pct(s2[1]);
+      }
+      [sr, sb, se].forEach(function (q) { q.input.addEventListener("input", update); });
+      update();
+    },
+
+    // 05b, item 247: iterations to a tolerance versus condition number.
+    "gd-rates": function (div) {
+      el("div", { class: "tw-title" }, div, "How conditioning sets the iteration count");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, 6, 0.01, 2);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Worst-case iterations to reduce the error by ε = 10⁻⁶ on a quadratic with condition number κ. Gradient " +
+        "descent with the optimal fixed step contracts the error by (κ−1)/(κ+1) per step, so it needs about " +
+        "(κ/2)·ln(1/ε) steps. CG (and other Krylov methods) contract by (√κ−1)/(√κ+1), about (√κ/2)·ln(2/ε) " +
+        "steps. Newton's method solves a quadratic in one step whatever κ is. On a log–log plot the slopes are 1, " +
+        "1/2 and 0: a 100× worse conditioning costs gradient descent 100× more iterations and CG only 10×.");
+      var eps = 1e-6;
+      function gd(k) { return k <= 1 ? 1 : Math.ceil(Math.log(1 / eps) / Math.log((k + 1) / (k - 1))); }
+      function cg(k) { var q = Math.sqrt(k); return k <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log((q + 1) / (q - 1))); }
+      function update() {
+        var lk = +s.input.value, k = Math.pow(10, lk);
+        s.label.textContent = "condition number κ = " + (k < 100 ? k.toFixed(1) : Math.round(k).toLocaleString());
+        var P = plotXY(cv, { x: [1, 1e6], y: [1, 1e8], logx: true, logy: true, xt: [1, 100, 1e4, 1e6],
+          yt: [1, 100, 1e4, 1e6, 1e8], xlabel: "condition number κ", ylabel: "iterations to ε = 1e−6", W: 520, H: 280 });
+        var pts = function (f) { var a = []; for (var t = 0; t <= 6; t += 0.05) a.push([Math.pow(10, t), f(Math.pow(10, t))]); return a; };
+        P.line(pts(gd), BLUE, 2.5); P.line(pts(cg), ORANGE, 2.5); P.line(pts(function () { return 1; }), TEAL, 2.5);
+        P.dot(k, gd(k), 5, BLUE); P.dot(k, cg(k), 5, ORANGE); P.dot(k, 1, 5, TEAL);
+        P.label(2e5, gd(2e5) / 3, "gradient descent", BLUE, "right"); P.label(2e5, cg(2e5) * 3, "CG", ORANGE, "right");
+        P.label(2e5, 2.2, "Newton (quadratic)", TEAL, "right");
+        read.innerHTML = "contraction per step: GD " + ((k - 1) / (k + 1)).toFixed(4) + ", CG " +
+          ((Math.sqrt(k) - 1) / (Math.sqrt(k) + 1)).toFixed(4) + "<br>iterations: GD " + gd(k).toLocaleString() +
+          ", CG " + cg(k).toLocaleString() + ", Newton 1";
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    // 12b, item 318: marching squares on a 3×3 patch of nodes, draggable values.
+    tributary: function (div) {
+      el("div", { class: "tw-title" }, div, "Marching squares: drag the nodal values of φ");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1);
+      var read = el("div", { class: "tw-read" }, c2);
+      var presets = el("div", {}, c2);
+      el("div", { class: "tw-note" }, div,
+        "Nine nodes, four cells, unit spacing. Drag a node up to raise φ (solid, φ > 0, blue) or down to lower it " +
+        "(void, orange). Cut points sit where linear interpolation along an edge crosses zero; each cell's segment " +
+        "joins its cut points, and a boundary point's tributary length is half the length of each segment that " +
+        "touches it, L_j = ½ Σ ℓ_s. The shading and the number in each cell is the area fraction α_e of the polygon " +
+        "formed by the cell's solid corners and its cut points. Saddle cells (alternating signs) are resolved by the " +
+        "sign of the corner sum: if it is non-negative the two solid corners are joined.");
+      var phi = [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9];   // node (i,j) at index j*3+i, j from the bottom
+      var W = 420, H = 420, S = 150, O = 60, drag = -1;
+      cv.width = W; cv.height = H;
+      function px(i) { return O + i * S; } function py(j) { return H - O - j * S; }
+      function setPreset(v) { phi = v.slice(); draw(); }
+      [["one cut", [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9]], ["hole", [0.8, 0.8, 0.8, 0.8, -0.5, 0.8, 0.8, 0.8, 0.8]],
+       ["saddle", [0.6, -0.5, 0.6, -0.5, 0.05, -0.5, 0.6, -0.5, 0.6]], ["all solid", [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]]]
+        .forEach(function (p) { el("button", { type: "button", style: "margin:2px" }, presets, p[0]).addEventListener("click", function () { setPreset(p[1]); }); });
+      function cellGeom(ci, cj) {
+        // corners CCW from bottom-left
+        var C = [[ci, cj], [ci + 1, cj], [ci + 1, cj + 1], [ci, cj + 1]], v = C.map(function (c) { return phi[c[1] * 3 + c[0]]; });
+        var poly = [], cuts = [];
+        for (var k = 0; k < 4; k++) {
+          var a = C[k], b = C[(k + 1) % 4], va = v[k], vb = v[(k + 1) % 4];
+          if (va > 0) poly.push(a);
+          if ((va > 0) !== (vb > 0)) {
+            var t = va / (va - vb), p = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+            poly.push(p); cuts.push({ p: p, k: k });
+          }
+        }
+        var segs = [], area;
+        function shoelace(P) { var s = 0; for (var q = 0; q < P.length; q++) { var r = P[(q + 1) % P.length]; s += P[q][0] * r[1] - r[0] * P[q][1]; } return Math.abs(s) / 2; }
+        if (cuts.length === 2) { segs.push([cuts[0].p, cuts[1].p]); area = shoelace(poly); }
+        else if (cuts.length === 4) {
+          var sum = v[0] + v[1] + v[2] + v[3], solidFirst = v[0] > 0, tri = 0;
+          // corner triangles: corner k is between cut on edge k-1 and cut on edge k
+          var triArea = function (k) { var c = C[k], p1 = cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p,
+            p2 = cuts.filter(function (q) { return q.k === k; })[0].p; return shoelace([c, p1, p2]); };
+          var cornersOf = function (sgn) { return [0, 1, 2, 3].filter(function (k) { return (v[k] > 0) === sgn; }); };
+          if (sum >= 0) { cornersOf(false).forEach(function (k) { tri += triArea(k); }); area = 1 - tri;
+            cornersOf(false).forEach(function (k) { segs.push([cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p, cuts.filter(function (q) { return q.k === k; })[0].p]); }); }
+          else { cornersOf(true).forEach(function (k) { tri += triArea(k); }); area = tri;
+            cornersOf(true).forEach(function (k) { segs.push([cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p, cuts.filter(function (q) { return q.k === k; })[0].p]); }); }
+          void solidFirst;
+        } else area = v[0] > 0 ? 1 : 0;
+        return { area: area, segs: segs };
+      }
+      function draw() {
+        var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+        var allSegs = [], tot = 0;
+        for (var cj = 0; cj < 2; cj++) for (var ci = 0; ci < 2; ci++) {
+          var g = cellGeom(ci, cj);
+          ctx.fillStyle = "rgba(37,99,235," + (0.08 + 0.32 * g.area).toFixed(3) + ")";
+          ctx.fillRect(px(ci), py(cj + 1), S, S);
+          ctx.fillStyle = INK; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("α = " + g.area.toFixed(3), px(ci) + S / 2, py(cj) - S / 2 + 5);
+          g.segs.forEach(function (s) { allSegs.push(s); });
+        }
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1.5;
+        for (var k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(px(k), py(0)); ctx.lineTo(px(k), py(2)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px(0), py(k)); ctx.lineTo(px(2), py(k)); ctx.stroke(); }
+        // boundary points: merge by coordinates; tributary lengths
+        var pts = [];
+        function key(p) { for (var q = 0; q < pts.length; q++) if (Math.hypot(pts[q].p[0] - p[0], pts[q].p[1] - p[1]) < 1e-6) return q; pts.push({ p: p, L: 0 }); return pts.length - 1; }
+        ctx.strokeStyle = INK; ctx.lineWidth = 3;
+        allSegs.forEach(function (s) {
+          var l = Math.hypot(s[0][0] - s[1][0], s[0][1] - s[1][1]); tot += l;
+          pts[key(s[0])].L += l / 2; pts[key(s[1])].L += l / 2;
+          ctx.beginPath(); ctx.moveTo(px(s[0][0]), py(s[0][1])); ctx.lineTo(px(s[1][0]), py(s[1][1])); ctx.stroke();
+        });
+        ctx.font = "12px sans-serif";
+        pts.forEach(function (q, idx) {
+          ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(px(q.p[0]), py(q.p[1]), 5, 0, 2 * Math.PI); ctx.fill();
+          ctx.fillStyle = TEAL; ctx.fillText("L" + (idx + 1) + "=" + q.L.toFixed(2), px(q.p[0]) + 2, py(q.p[1]) - 9);
+        });
+        for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) {
+          var v = phi[j * 3 + i];
+          ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(px(i), py(j), 9, 0, 2 * Math.PI); ctx.fill();
+          ctx.fillStyle = INK; ctx.font = "bold 12px sans-serif";
+          ctx.fillText((v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2), px(i), py(j) + (j === 0 ? 26 : -16));
+        }
+        var A = 0; for (cj = 0; cj < 2; cj++) for (ci = 0; ci < 2; ci++) A += cellGeom(ci, cj).area;
+        read.innerHTML = "boundary points: " + pts.length + " &nbsp; segments: " + allSegs.length +
+          "<br>Σ L_j = " + pts.reduce(function (a, q) { return a + q.L; }, 0).toFixed(3) + " = total length " + tot.toFixed(3) +
+          "<br>solid area Σ α_e = " + A.toFixed(3) + " of 4";
+      }
+      function nodeAt(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+        for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) if (Math.hypot(x - px(i), y - py(j)) < 18) return j * 3 + i; return -1; }
+      var y0 = 0, v0 = 0;
+      cv.addEventListener("pointerdown", function (ev) { drag = nodeAt(ev); if (drag >= 0) { y0 = ev.clientY; v0 = phi[drag]; cv.setPointerCapture(ev.pointerId); } });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; phi[drag] = Math.max(-1, Math.min(1, v0 - (ev.clientY - y0) / 80));
+        if (Math.abs(phi[drag]) < 0.01) phi[drag] = phi[drag] < 0 ? -0.01 : 0.01; draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      draw();
+    },
+
+    // 12b, item 332: Hamilton-Jacobi WENO5 weights from six draggable samples.
+    weno: function (div) {
+      el("div", { class: "tw-title" }, div, "WENO: why the weights adapt");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1);
+      var presets = el("div", {}, c1);
+      var cvW = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Six samples φ_{i−2} … φ_{i+3} give the five differences v_1 … v_5 of the book's formulas (v_1 = φ_{i+3} − φ_{i+2}, " +
+        "…, v_5 = φ_{i−1} − φ_{i−2}). Each of the three candidate stencils uses three consecutive differences; S_k measures how " +
+        "much its data bends. Drag the samples. On smooth data the weights sit near the linear weights 0.1, 0.6, 0.3 " +
+        "(fifth-order accuracy); put a kink inside a stencil and its weight collapses toward 0, so the derivative is " +
+        "taken from the smooth side. ε = 10⁻⁶ as in the text.");
+      var phi = [0, 0.15, 0.4, 0.75, 1.2, 1.75], drag = -1;   // samples at x = i-2 ... i+3
+      var W = 460, H = 280, L = 40, R = 16, T = 16, B = 34;
+      cv.width = W; cv.height = H;
+      var lo = -1, hi = 3;
+      function X(k) { return L + k * (W - L - R) / 5; } function Y(v) { return H - B - (v - lo) / (hi - lo) * (H - T - B); }
+      [["smooth", [0, 0.15, 0.4, 0.75, 1.2, 1.75]], ["kink on the right", [0, 0.15, 0.4, 0.75, 0.75, 0.75]],
+       ["kink on the left", [1.2, 1.2, 1.2, 1.4, 1.8, 2.4]], ["|x| (corner at i)", [2, 1, 0, 1, 2, 3]]]
+        .forEach(function (p) { el("button", { type: "button", style: "margin:2px" }, presets, p[0]).addEventListener("click", function () { phi = p[1].slice(); draw(); }); });
+      function weno() {
+        var v1 = phi[5] - phi[4], v2 = phi[4] - phi[3], v3 = phi[3] - phi[2], v4 = phi[2] - phi[1], v5 = phi[1] - phi[0];
+        var S1 = 13 / 12 * Math.pow(v1 - 2 * v2 + v3, 2) + 0.25 * Math.pow(v1 - 4 * v2 + 3 * v3, 2);
+        var S2 = 13 / 12 * Math.pow(v2 - 2 * v3 + v4, 2) + 0.25 * Math.pow(v2 - v4, 2);
+        var S3 = 13 / 12 * Math.pow(v3 - 2 * v4 + v5, 2) + 0.25 * Math.pow(3 * v3 - 4 * v4 + v5, 2);
+        var e = 1e-6, a1 = 0.1 / Math.pow(S1 + e, 2), a2 = 0.6 / Math.pow(S2 + e, 2), a3 = 0.3 / Math.pow(S3 + e, 2), sa = a1 + a2 + a3;
+        var w = [a1 / sa, a2 / sa, a3 / sa];
+        var q = [(2 * v1 - 7 * v2 + 11 * v3) / 6, (5 * v3 - v2 + 2 * v4) / 6, (2 * v3 + 5 * v4 - v5) / 6];
+        return { v: [v1, v2, v3, v4, v5], S: [S1, S2, S3], w: w, q: q, D: w[0] * q[0] + w[1] * q[1] + w[2] * q[2] };
+      }
+      function draw() {
+        var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        for (var g = lo; g <= hi; g++) { ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(W - R, Y(g)); ctx.stroke(); }
+        ctx.fillStyle = MUTED; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+        ["i−2", "i−1", "i", "i+1", "i+2", "i+3"].forEach(function (t, k) { ctx.fillText(t, X(k), H - 12); });
+        ctx.textAlign = "right"; for (g = lo; g <= hi; g++) ctx.fillText(g, L - 6, Y(g) + 4);
+        var r = weno(), cols = [BLUE, ORANGE, TEAL];
+        // stencil brackets: stencil 1 uses v1..v3 (nodes i..i+3), 2 uses v2..v4 (i-1..i+2), 3 uses v3..v5 (i-2..i+1)
+        [[2, 5], [1, 4], [0, 3]].forEach(function (st, k) {
+          var yb = T + 6 + 10 * k; ctx.strokeStyle = cols[k]; ctx.globalAlpha = 0.25 + 0.75 * r.w[k]; ctx.lineWidth = 2 + 6 * r.w[k];
+          ctx.beginPath(); ctx.moveTo(X(st[0]), yb); ctx.lineTo(X(st[1]), yb); ctx.stroke(); ctx.globalAlpha = 1;
+        });
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
+        phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Y(v)); else ctx.lineTo(X(k), Y(v)); }); ctx.stroke();
+        phi.forEach(function (v, k) { ctx.fillStyle = k === 2 ? ORANGE : BLUE; ctx.beginPath(); ctx.arc(X(k), Y(v), 7, 0, 2 * Math.PI); ctx.fill(); });
+        var Pw = plotXY(cvW, { x: [0.5, 3.5], y: [0, 1], xt: [1, 2, 3], yt: [0, 0.5, 1], xlabel: "stencil k", ylabel: "weight w_k", H: 180 });
+        [0.1, 0.6, 0.3].forEach(function (d, k) { Pw.bar(k + 1, r.w[k], 0.5, cols[k]); Pw.tick(k + 1, d, 0.6, MUTED); });
+        function f(x) { return Math.abs(x) < 1e-3 || Math.abs(x) >= 1e4 ? x.toExponential(1) : x.toFixed(3); }
+        read.innerHTML = "S = (" + r.S.map(f).join(", ") + ")<br>w = (" + r.w.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ") &nbsp; linear: (0.1, 0.6, 0.3)<br>candidates q_k = (" + r.q.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ")<br>reconstructed D = Σ w_k q_k = " + r.D.toFixed(4);
+      }
+      function at(ev) { var b = cv.getBoundingClientRect(), x = (ev.clientX - b.left) * W / b.width, y = (ev.clientY - b.top) * H / b.height;
+        for (var k = 0; k < 6; k++) if (Math.abs(x - X(k)) < 16 && Math.abs(y - Y(phi[k])) < 20) return k; return -1; }
+      cv.addEventListener("pointerdown", function (ev) { drag = at(ev); if (drag >= 0) cv.setPointerCapture(ev.pointerId); });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; var b = cv.getBoundingClientRect(), y = (ev.clientY - b.top) * H / b.height;
+        phi[drag] = Math.max(lo, Math.min(hi, lo + (H - B - y) / (H - T - B) * (hi - lo))); draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      draw();
+    },
+
+    // 12c, item 346: the whole nodal map in 1D, draggable nodal values and bandwidth slider.
+    "nodal-map-1d": function (div) {
+      el("div", { class: "tw-title" }, div, "The nodal map in 1D: φ (nodes) → φ_h → H_b(φ_h) → α_e");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", -2, 1, 0.01, Math.log2(0.5));
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Nine nodes at unit spacing h = 1. Drag the nodal values (top). Middle: H_b(φ_h) = ½(1 + tanh(φ_h/b)) with its two " +
+        "Gauss samples per cell (dots) and their mean α_e (bars). Bottom: the nodal sensitivity ∂(Σ_e α_e)/∂φ_a = " +
+        "Σ_e Σ_q w_q H_b′(φ_h(x_q)) N_a(x_q). Only nodes next to a zero crossing get a noticeable derivative; " +
+        "shrinking b sharpens the boundary and makes the derivative vanish even faster away from it.");
+      var phi = [-1.6, -0.9, -0.3, 0.4, 1.1, 0.9, 0.2, -0.5, -1.3], nn = phi.length, ne = nn - 1, drag = -1;
+      var W = 600, H = 460, L = 48, R = 14;
+      cv.width = W; cv.height = H;
+      var g = 1 / Math.sqrt(3), gq = [(1 - g) / 2, (1 + g) / 2];
+      function X(x) { return L + x / ne * (W - L - R); }
+      var top = [16, 160], mid = [196, 320], bot = [356, 440];   // y ranges of the three panels
+      function Yt(v) { return top[1] - (v + 2) / 4 * (top[1] - top[0]); }
+      function Ym(v) { return mid[1] - v * (mid[1] - mid[0]); }
+      function Hb(t, b) { return 0.5 * (1 + Math.tanh(t / b)); }
+      function dHb(t, b) { var c = Math.cosh(t / b); return 1 / (2 * b * c * c); }
+      function draw() {
+        var b = Math.pow(2, +s.input.value), ctx = cv.getContext("2d");
+        s.label.textContent = "bandwidth b = " + b.toFixed(2) + " h";
+        ctx.clearRect(0, 0, W, H);
+        ctx.font = "12px sans-serif"; ctx.fillStyle = MUTED; ctx.textAlign = "left";
+        ctx.fillText("nodal φ and φ_h", 4, top[0] + 2); ctx.fillText("H_b(φ_h), Gauss samples, α_e", 4, mid[0] - 4);
+        ctx.fillText("∂(Σα)/∂φ_a", 4, bot[0] - 6);
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(L, Yt(0)); ctx.lineTo(W - R, Yt(0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(L, Ym(0)); ctx.lineTo(W - R, Ym(0)); ctx.moveTo(L, Ym(1)); ctx.lineTo(W - R, Ym(1)); ctx.stroke();
+        for (var k = 0; k <= ne; k++) { ctx.beginPath(); ctx.moveTo(X(k), top[0]); ctx.lineTo(X(k), bot[1]); ctx.stroke(); }
+        // phi_h
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
+        phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Yt(v)); else ctx.lineTo(X(k), Yt(v)); }); ctx.stroke();
+        // H_b curve
+        ctx.strokeStyle = ROSE; ctx.lineWidth = 2; ctx.beginPath();
+        for (var i = 0; i <= 400; i++) { var x = i / 400 * ne, e = Math.min(ne - 1, Math.floor(x)), t = x - e, ph = (1 - t) * phi[e] + t * phi[e + 1];
+          if (i === 0) ctx.moveTo(X(x), Ym(Hb(ph, b))); else ctx.lineTo(X(x), Ym(Hb(ph, b))); }
+        ctx.stroke();
+        var sens = new Array(nn).fill(0), A = 0;
+        for (e = 0; e < ne; e++) {
+          var a = 0;
+          gq.forEach(function (t) { var ph = (1 - t) * phi[e] + t * phi[e + 1], h = Hb(ph, b), dh = dHb(ph, b);
+            a += 0.5 * h; sens[e] += 0.5 * dh * (1 - t); sens[e + 1] += 0.5 * dh * t;
+            ctx.fillStyle = ROSE; ctx.beginPath(); ctx.arc(X(e + t), Ym(h), 3.5, 0, 2 * Math.PI); ctx.fill(); });
+          A += a;
+          ctx.fillStyle = "rgba(37,99,235,0.25)"; ctx.fillRect(X(e) + 4, Ym(a), X(e + 1) - X(e) - 8, Ym(0) - Ym(a));
+          ctx.fillStyle = BLUE; ctx.textAlign = "center"; ctx.fillText(a.toFixed(2), X(e + 0.5), Ym(0) + 14);
+        }
+        var smax = Math.max.apply(null, sens.concat([1e-12]));
+        sens.forEach(function (v, k) { var hgt = v / smax * (bot[1] - bot[0]);
+          ctx.fillStyle = TEAL; ctx.fillRect(X(k) - 8, bot[1] - hgt, 16, hgt); });
+        phi.forEach(function (v, k) { ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(X(k), Yt(v), 7, 0, 2 * Math.PI); ctx.fill(); });
+        var big = sens.filter(function (v) { return v > 0.01 * smax; }).length;
+        read.innerHTML = "Σ α_e = " + A.toFixed(3) + " (solid length) &nbsp; largest nodal derivative " + smax.toFixed(3) +
+          "<br>nodes with derivative above 1% of the largest: " + big + " of " + nn;
+      }
+      function at(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+        for (var k = 0; k < nn; k++) if (Math.abs(x - X(k)) < 14 && Math.abs(y - Yt(phi[k])) < 18) return k; return -1; }
+      cv.addEventListener("pointerdown", function (ev) { drag = at(ev); if (drag >= 0) cv.setPointerCapture(ev.pointerId); });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; var r = cv.getBoundingClientRect(), y = (ev.clientY - r.top) * H / r.height;
+        phi[drag] = Math.max(-2, Math.min(2, (top[1] - y) / (top[1] - top[0]) * 4 - 2)); draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      s.input.addEventListener("input", draw);
+      draw();
+    },
+
+    // 07-stress, items 392/833: p-norm, p-mean, KS and lower-bound KS of a fixed stress set.
+    aggregation: function (div) {
+      el("div", { class: "tw-title" }, div, "Stress aggregation: how p, γ and N change the estimate of the maximum");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1), cvG = el("canvas", {}, c1);
+      var sp = slider(c2, "", 1, 64, 1, 8), sg = slider(c2, "", 1, 100, 1, 10), sN = slider(c2, "", 0, 4, 1, 0);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Twelve fixed normalized element stresses s_e (max 1.0); the N slider repeats the whole set 1, 2, 4, 8 or 16 " +
+        "times, which leaves the true maximum unchanged. The p-norm ‖s‖_p overestimates the max by up to N^{1/p}, " +
+        "the p-mean ‖s‖_p/N^{1/p} underestimates it, KS overestimates by at most (log N)/γ, and the lower-bound KS " +
+        "(KS − (log N)/γ) underestimates it. The bottom plot is the gradient weight each element receives: s^{p−1}-" +
+        "weighted for the p-norm, a softmax for KS. Large p or γ concentrates the gradient on the worst element.");
+      var base = [1.0, 0.93, 0.88, 0.8, 0.71, 0.66, 0.55, 0.47, 0.4, 0.31, 0.22, 0.1];
+      function update() {
+        var p = +sp.input.value, gm = +sg.input.value, rep = Math.pow(2, +sN.input.value), s = [];
+        for (var r = 0; r < rep; r++) s = s.concat(base);
+        var N = s.length, mx = 1.0;
+        sp.label.textContent = "p-norm exponent p = " + p; sg.label.textContent = "KS parameter γ = " + gm;
+        sN.label.textContent = "number of elements N = " + N;
+        var sumP = s.reduce(function (a, v) { return a + Math.pow(v, p); }, 0), pn = Math.pow(sumP, 1 / p), pm = pn / Math.pow(N, 1 / p);
+        var sumE = s.reduce(function (a, v) { return a + Math.exp(gm * (v - mx)); }, 0), ks = mx + Math.log(sumE) / gm, ksl = ks - Math.log(N) / gm;
+        var ymax = Math.max(1.2, pn * 1.08, ks * 1.08);
+        var P = plotXY(cv, { x: [0, base.length], y: [0, ymax], xt: [], yt: niceTicks(ymax), xlabel: "elements (one copy of the set)", ylabel: "stress", W: 460, H: 230 });
+        base.forEach(function (v, k) { P.bar(k + 0.5, v, 0.7, GRID); });
+        [[pn, BLUE, "p-norm"], [pm, BLUE, "p-mean"], [ks, ORANGE, "KS"], [ksl, ORANGE, "KS lower"], [mx, INK, "max"]].forEach(function (q, k) {
+          P.hline(q[0], q[1], k === 1 || k === 3 ? [6, 4] : (k === 4 ? [2, 3] : []));
+          P.label([12, 12, 9.4, 9.4, 6.8][k] - 0.1, q[0] + (k % 2 === 0 ? 0.03 : -0.07) * ymax, q[2], q[1], "right");
+        });
+        var wp = base.map(function (v) { return Math.pow(v, p - 1); }), we = base.map(function (v) { return Math.exp(gm * (v - mx)); });
+        var sp1 = wp.reduce(function (a, v) { return a + v; }, 0), se1 = we.reduce(function (a, v) { return a + v; }, 0);
+        var G = plotXY(cvG, { x: [0, base.length], y: [0, 1], xt: [], yt: [0, 0.5, 1], xlabel: "gradient weight per element (normalized within one copy)", ylabel: "weight", W: 460, H: 170 });
+        base.forEach(function (v, k) { G.bar(k + 0.32, wp[k] / sp1, 0.32, BLUE); G.bar(k + 0.68, we[k] / se1, 0.32, ORANGE); });
+        read.innerHTML = "true max: 1.000<br>p-norm: " + pn.toFixed(3) + " (bound N^{1/p} = " + Math.pow(N, 1 / p).toFixed(3) + ")" +
+          "<br>p-mean: " + pm.toFixed(3) + "<br>KS: " + ks.toFixed(3) + " (bound 1 + log N/γ = " + (1 + Math.log(N) / gm).toFixed(3) + ")" +
+          "<br>KS lower: " + ksl.toFixed(3) + "<br>blue bars: p-norm weights; orange: KS softmax";
+      }
+      [sp, sg, sN].forEach(function (q) { q.input.addEventListener("input", update); });
+      update();
+    },
+
+    // 11-multimaterial, item 457: stick-breaking map y -> simplex for three phases.
+    simplex: function (div) {
+      el("div", { class: "tw-title" }, div, "Stick-breaking: from unconstrained (y₁, y₂) to three phase fractions");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      el("div", { class: "tw-note" }, c1, "y-space (drag the point)"); var cvY = el("canvas", {}, c1);
+      el("div", { class: "tw-note" }, c2, "fraction simplex (m₁, m₂, m₃)"); var cvT = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "The map of the text with n_m = 3: z₁ = logistic(y₁ − log 2), z₂ = logistic(y₂), m₁ = z₁, m₂ = (1 − z₁) z₂, " +
+        "m₃ = (1 − z₁)(1 − z₂). The grid lines of y-space (left) are drawn with their images (right). y = 0 maps to the " +
+        "centroid (⅓, ⅓, ⅓). Large |y| saturates the logistic functions and pushes the image to an edge or a vertex, " +
+        "where the map becomes flat: there the gradient with respect to y is tiny. The map is not symmetric in the " +
+        "phases: phase 1 is cut first, so y₁ alone controls m₁, while m₂ and m₃ share what is left.");
+      var S = 6, Wd = 320;
+      cvY.width = Wd; cvY.height = Wd; cvT.width = Wd; cvT.height = Wd * 0.92;
+      var y = [0, 0], drag = false;
+      function lg(t) { return 1 / (1 + Math.exp(-t)); }
+      function m(yy) { var z1 = lg(yy[0] - Math.log(2)), z2 = lg(yy[1]); return [z1, (1 - z1) * z2, (1 - z1) * (1 - z2)]; }
+      var V = [[Wd / 2, 18], [18, Wd * 0.92 - 18], [Wd - 18, Wd * 0.92 - 18]];   // vertices: phase 1 top, 2 left, 3 right
+      function T(mm) { return [mm[0] * V[0][0] + mm[1] * V[1][0] + mm[2] * V[2][0], mm[0] * V[0][1] + mm[1] * V[1][1] + mm[2] * V[2][1]]; }
+      function Yx(v) { return Wd / 2 + v / S * (Wd / 2 - 10); } function Yy(v) { return Wd / 2 - v / S * (Wd / 2 - 10); }
+      function draw() {
+        var a = cvY.getContext("2d"), b = cvT.getContext("2d"); a.clearRect(0, 0, Wd, Wd); b.clearRect(0, 0, Wd, Wd);
+        b.fillStyle = "#F1F5F9"; b.beginPath(); b.moveTo(V[0][0], V[0][1]); b.lineTo(V[1][0], V[1][1]); b.lineTo(V[2][0], V[2][1]); b.closePath(); b.fill();
+        b.strokeStyle = INK; b.lineWidth = 1.5; b.stroke();
+        b.fillStyle = INK; b.font = "bold 12px sans-serif"; b.textAlign = "center";
+        b.fillText("phase 1", V[0][0], V[0][1] - 4 + 0); b.textAlign = "left"; b.fillText("phase 2", V[1][0], V[1][1] + 14 - 4);
+        b.textAlign = "right"; b.fillText("phase 3", V[2][0], V[2][1] + 14 - 4);
+        for (var g = -S; g <= S; g += 1) {
+          var colA = g === 0 ? BLUE : GRID, colB = g === 0 ? ORANGE : GRID;
+          a.strokeStyle = colA; a.lineWidth = g === 0 ? 2 : 1; a.beginPath(); a.moveTo(Yx(g), Yy(-S)); a.lineTo(Yx(g), Yy(S)); a.stroke();
+          a.strokeStyle = colB; a.beginPath(); a.moveTo(Yx(-S), Yy(g)); a.lineTo(Yx(S), Yy(g)); a.stroke();
+          b.strokeStyle = colA; b.lineWidth = g === 0 ? 2 : 1; b.beginPath();
+          for (var t = -S; t <= S + 1e-9; t += 0.1) { var p = T(m([g, t])); if (t === -S) b.moveTo(p[0], p[1]); else b.lineTo(p[0], p[1]); } b.stroke();
+          b.strokeStyle = colB; b.beginPath();
+          for (t = -S; t <= S + 1e-9; t += 0.1) { p = T(m([t, g])); if (t === -S) b.moveTo(p[0], p[1]); else b.lineTo(p[0], p[1]); } b.stroke();
+        }
+        a.fillStyle = ROSE; a.beginPath(); a.arc(Yx(y[0]), Yy(y[1]), 7, 0, 2 * Math.PI); a.fill();
+        a.fillStyle = MUTED; a.font = "12px sans-serif"; a.textAlign = "left"; a.fillText("y₁ →", Wd - 44, Wd / 2 - 6); a.fillText("↑ y₂", Wd / 2 + 6, 14);
+        var mm = m(y), q = T(mm); b.fillStyle = ROSE; b.beginPath(); b.arc(q[0], q[1], 7, 0, 2 * Math.PI); b.fill();
+        // Jacobian size (finite differences) as a measure of flatness
+        var h = 1e-5, mA = m([y[0] + h, y[1]]), mB = m([y[0], y[1] + h]);
+        var J = Math.sqrt([0, 1, 2].reduce(function (s0, k) { return s0 + Math.pow((mA[k] - mm[k]) / h, 2) + Math.pow((mB[k] - mm[k]) / h, 2); }, 0));
+        read.innerHTML = "y = (" + y[0].toFixed(2) + ", " + y[1].toFixed(2) + ")<br>m = (" + mm.map(function (v) { return v.toFixed(3); }).join(", ") +
+          "), sum " + (mm[0] + mm[1] + mm[2]).toFixed(3) + "<br>size of ∂m/∂y (Frobenius): " + J.toFixed(3) + " (0.360 at y = 0)";
+      }
+      function setY(ev) { var r = cvY.getBoundingClientRect(), x = (ev.clientX - r.left) * Wd / r.width, yy = (ev.clientY - r.top) * Wd / r.height;
+        y = [Math.max(-S, Math.min(S, (x - Wd / 2) / (Wd / 2 - 10) * S)), Math.max(-S, Math.min(S, -(yy - Wd / 2) / (Wd / 2 - 10) * S))]; draw(); }
+      cvY.addEventListener("pointerdown", function (ev) { drag = true; cvY.setPointerCapture(ev.pointerId); setY(ev); });
+      cvY.addEventListener("pointermove", function (ev) { if (drag) setY(ev); });
+      cvY.addEventListener("pointerup", function () { drag = false; });
+      cvY.style.touchAction = "none"; cvY.style.cursor = "crosshair";
+      draw();
+    },
+
+  };
+
+  function init(div) {
+    var kind = div.getAttribute("data-widget"), src = div.getAttribute("data-src");
+    if (!builders[kind]) return;
+    if (!src) { div.textContent = ""; builders[kind](div, null); return; }   // computed in the browser
+    if (!window.fetch) return;
+    fetch(src).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) { div.textContent = ""; builders[kind](div, data); })
+      .catch(function () { /* keep the fallback text, e.g. when opened from file:// */ });
+  }
+
+  function start() { Array.prototype.forEach.call(document.querySelectorAll(".topopt-widget"), init); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>

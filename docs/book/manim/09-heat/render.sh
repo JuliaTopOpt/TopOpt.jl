@@ -22,9 +22,25 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
+render_anim() {
+    local name="$1" scene="$2"
+    local media="$MEDIA/anim-$name"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$media" \
+        -o "$scene" "$HERE/figures.py" "$scene"
+    local mp4
+    mp4="$(find "$media" -path "*/videos/figures/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    cp "$mp4" "$OUT/$name.mp4"
+    "${FFMPEG:-ffmpeg}" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
+}
+
 render_static heat_boundary_problem HeatBoundaryProblem
 render_static thermal_compliance_lift ThermalComplianceLift
 render_static heat_benchmarks HeatBenchmarks
 render_static design_dependent_convection DesignDependentConvection
+render_static heat_plate_penalty HeatPlatePenalty
+render_static heat_conductivity_bounds HeatConductivityBounds
+render_anim volume_to_point_tree VolumeToPointTree
+
+render_static heat_fin_convection HeatFinConvection
 
 echo "Wrote figures to $OUT"

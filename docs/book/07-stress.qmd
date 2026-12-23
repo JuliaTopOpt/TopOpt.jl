@@ -70,6 +70,8 @@ V_{\mathrm{vm}}
 \end{pmatrix}.
 $$
 
+![The von Mises limit in principal stress space (plane stress). The safe set $\sigma_1^2-\sigma_1\sigma_2+\sigma_2^2\le\sigma_{\lim}^2$ is an ellipse whose axes are the eigenvectors of the restricted $V_{\mathrm{vm}}$: semi-axis $\sqrt2\,\sigma_{\lim}$ along $(1,1)$ (equal principal stresses, eigenvalue $\tfrac12$) and $\sqrt{2/3}\,\sigma_{\lim}$ along $(1,-1)$ (pure shear, eigenvalue $\tfrac32$). Uniaxial, equibiaxial and pure-shear states at the limit lie on the curve; the marked points inside and outside have $\sigma_{\mathrm{vm}}=0.44$ and $1.37\,\sigma_{\lim}$. Because $V_{\mathrm{vm}}$ is positive semidefinite, the safe set is convex.](figures/07-stress/von_mises_ellipse.png){#fig-von-mises-ellipse}
+
 The same quadratic form written with a 3D stress vector and the corresponding
 six-component symmetric matrix gives the 3D von Mises measure; the
 off-diagonal scalar shear terms carry a factor of three in the quadratic form.
@@ -126,6 +128,12 @@ scaling. Treat the microscopic-stress formula as "the stress the solid phase
 would have if it saw this strain", and verify final designs on solid
 elements where the convention and physics agree.
 
+@fig-porous-cell-stress makes the convention concrete with a real
+microstructure. Before looking, predict: if a porous cell is stretched by a
+fixed strain and its holes grow, what happens to the stress in its struts?
+
+![Microscopic versus homogenized stress in a porous cell (computed with a NumPy plane-stress Q4 model, 60 × 60 elements per cell). A unit square cell with a central square hole is stretched by a fixed macroscopic strain $\varepsilon_x$ (left edge $u_x=0$, right edge $u_x=\varepsilon_x$). Left: the von Mises field for hole side 0.8 ($\rho=0.36$); the two struts along the load carry about $E_0\varepsilon_x$ and the cross struts carry almost nothing. Right: as the hole grows, the homogenized stress $\Sigma_x$ (reaction per unit height) falls toward zero (0.067 at $\rho=0.13$), but the peak strut stress stays above $E_0\varepsilon_x$ (1.05 at $\rho=0.13$; near $\rho=1$ the small hole is a stress raiser and the peak reaches 2.05). The microscopic stress is what can break the material, and it does not vanish with the density, which is why a stress constraint on a vanishing element still bites.](figures/07-stress/porous_cell_stress.png){#fig-porous-cell-stress}
+
 ## Why the naive stress constraint fails
 
 The obvious local stress constraint is $\frac{\sigma_{\mathrm{vm},e}}{\sigma_{\lim}} \le 1 \qquad e=1,\dots,n_e$, where $\sigma_{\lim}$ is the allowable stress and $n_e$ is the number of elements. As an element density
@@ -144,6 +152,17 @@ move into it from the main body of the feasible set. This is the **singular opti
 phenomenon, first observed in a three-bar truss by @SvedGinos1968 and analyzed
 for continuum SIMP by @DuysinxBendsoe1998 and @ChengGuo1997.
 
+@fig-stress-singular-optimum makes this concrete. Before playing it, predict:
+if the middle bar of a three-bar truss is allowed only a quarter of the
+stress of the side bars, is the lightest design the one with all three bars,
+or one without the middle bar?
+
+::: {#fig-stress-singular-optimum}
+{{< video figures/07-stress/stress_singular_optimum.mp4 >}}
+
+**A singular optimum in a three-bar truss and how relaxation reaches it (computed).** Minimum volume $V=A_m+2\sqrt2A_s$ of a three-bar truss (middle bar vertical, side bars at $45^\circ$, a vertical load $P$) in which the middle bar may carry only $\sigma_{\lim}/4$. Any design with a middle bar needs $A_m+A_s/\sqrt2\ge4$, so the best regular design is $V=4$ at $(A_s,A_m)=(0,4)$. Without the middle bar only $A_s\ge1/\sqrt2$ is needed: the green segment on the $A_m=0$ axis is a spike of the feasible set, and its end $(0.707,0)$ with $V=2$ is the singular optimum, which no path through the main feasible region reaches. The animation then fills in the feasible set of the ε-relaxed constraint $\rho_m(\sigma_m/\sigma_{\lim,m}-1)\le\varepsilon$ ($\rho_m=A_m/6$) for decreasing $\varepsilon$ and of the qp-relaxed constraint with $q=0.5$. The relaxation joins the spike to the main region, and the relaxed optimum (dot) moves continuously to the singular one: $V=1.499$, $1.754$ and $1.893$ for $\varepsilon=0.2$, $0.1$ and $0.05$, and $V=1.730$ for qp with $q=0.5$. Relaxation turns an unreachable spike into a corridor a gradient method can follow, at the price of solving a slightly different problem.
+:::
+
 In the relaxation formulas below, $\sigma_e$ denotes the scalar element stress
 magnitude (for example the von Mises stress $\sigma_{\mathrm{vm},e}$),
 $\tilde\sigma_e$ denotes a relaxed stress, and $\varepsilon$ in a relaxation
@@ -160,7 +179,7 @@ There are two principal ways to remove the singularity:
    $\varepsilon\to0$ by continuation (solving a sequence of problems with
    decreasing $\varepsilon$).
 
-![Two relaxation strategies that make low-density elements feasible (illustrative curves). Left: qp-relaxation caps the relaxed stress $\rho_e^q\sigma_e$ with $q=0.5$; right: ε-relaxation allows stress up to $1+\varepsilon/\rho_e$ with $\varepsilon=0.06$; shaded regions are feasible, and the microscopic stress remains the physical check.](figures/07-stress/stress_relaxation.png){#fig-stress-relaxation}
+![Two relaxation strategies that make low-density elements feasible (illustrative curves for a fixed microscopic stress $1.5\,\sigma_{\lim}$). Left: qp-relaxation with $q=0.5$; the relaxed stress $\rho_e^q\sigma_e$ falls below the limit for $\rho_e<0.44$. The red point marks the void floor $\rho_e=x_{\min}=10^{-3}$, where the relaxed stress is $0.03\sigma_e$, small but not zero. Right: ε-relaxation with $\varepsilon=0.06$ allows a stress ratio up to $1+\varepsilon/\rho_e$. In both, the shaded region is feasible, and the microscopic stress remains the physical check.](figures/07-stress/stress_relaxation.png){#fig-stress-relaxation}
 
 A third, less common route is the **damage approach** of @Verbart2015, in
 which a stress violation degrades the material stiffness where the stress
@@ -194,6 +213,12 @@ guarantee that the physical stress obeys the limit. Always re-evaluate the
 final design with the microscopic stress, especially on solid or near-solid
 elements, and be aware that the gray transition layer is a known artifact of
 filtered SIMP stress evaluation [@daSilvaBeckSigmund2019].
+
+@fig-gray-layer-line shows this in the TopOpt.jl design of
+@fig-stress-lbracket-julia, along one row of elements that crosses a member
+boundary.
+
+![Relaxed and microscopic stress along one row of the TopOpt.jl p-norm stress design (computed from the run in `manim/07-stress/lbracket_stress.jl`, $q=0.5$). Left: the density field and the sampled row. Right: density, microscopic von Mises stress and relaxed stress $\rho^q\sigma_{\mathrm{vm}}$, both over $\sigma_{\lim}$; shaded columns are gray elements ($0.2<\rho<0.8$). Inside the solid member ($\rho\approx1$) the two stresses coincide. In the gray layer at $x=19.5$ ($\rho=0.25$) the relaxed stress is $0.91\,\sigma_{\lim}$, inside the limit, while the microscopic stress is $1.83\,\sigma_{\lim}$. In the void the microscopic stress is large but meaningless, and the relaxed stress is near zero. The constraint only sees the blue curve.](figures/07-stress/gray_layer_line.png){#fig-gray-layer-line}
 
 In TopOpt.jl, `von_mises_stress_function(solver; stress_exponent=q)` returns
 the element-wise relaxed von Mises stress using the physical density floor,
@@ -232,6 +257,10 @@ signed (each entry can be negative or positive) and vector-valued (one entry
 per element); the [global stress tutorial](../tutorials/global_stress.html)
 drives $\varepsilon$ through $0.25\to0.05\to0.02\to0.01$ with
 `NonconvexAugLagLab`.
+In the small example of @fig-stress-singular-optimum the relaxed optimum
+moves continuously as $\varepsilon$ decreases (from $V=1.499$ at
+$\varepsilon=0.2$ to $1.967$ at $\varepsilon=0.02$ and $2$ in the limit), so
+there is no jump there; the Stolpe--Svanberg example needs a larger truss.
 
 `epsilon_relaxed(σv, ρ, σlim, ε)` in TopOpt.jl evaluates this constraint
 elementwise. Its returned values are signed, so if they are aggregated they
@@ -427,7 +456,12 @@ aggregate, and keep the updates damped (for example, average the new and old
 factors) if the history oscillates.
 :::
 
-![Smooth aggregates of 12 illustrative element stresses ($p=8$, $\gamma=10$). The p-norm and KS aggregates lie above the true maximum (KS is a smooth upper bound), and the p-mean lies below it; the bars and dashed lines share the same stress scale.](figures/07-stress/stress_aggregation.png){#fig-stress-aggregation}
+![Smooth aggregates of 12 illustrative element stresses. Top: the p-norm ($p=8$, 0.67) and KS ($\gamma=10$, 0.65) lie above the true maximum 0.61 and the p-mean (0.49) lies below it. Bottom: the share of the gradient that each element receives; for $p=8$ or $\gamma=10$ it is spread over several high-stress elements, for $p=32$ or $\gamma=60$ it is concentrated on the peak element 8. Right: the worst-case overestimate of the upper bounds when all $N$ stresses equal the maximum, $N^{1/p}$ for the p-norm and $1+\log N/\gamma$ for KS (relative to a maximum of 1); at $N=10^4$ and $p=8$ the factor is 3.2. Accuracy and a well-spread gradient pull in opposite directions.](figures/07-stress/stress_aggregation.png){#fig-stress-aggregation}
+
+```{=html}
+<div class="topopt-widget" data-widget="aggregation"><em>Interactive widget (needs JavaScript in the online book): sliders for the p-norm exponent p, the KS parameter γ and the number of elements N, showing how each aggregate over- or underestimates the maximum stress and how the gradient is shared among the elements.</em></div>
+```
+
 
 For an aggregate of **signed** constraints (for example the ε-relaxed local
 constraints $g_e$, which are negative when satisfied and positive when
@@ -591,7 +625,11 @@ g'(\rho_e)\,\lambda_{\sigma,e}^{\mathsf T}K_e^0u_e .
 }
 $$
 
+![Computational graph of the p-norm stress constraint. Solid arrows are the forward evaluation; the dashed arrows are the two routes by which the gradient flows back to the density: the explicit term through the stress weight $\rho_e^q$ at fixed displacement, and the adjoint term through the equilibrium solve, which costs one extra linear solve with the same $K$. Every stress-based response in TopOpt.jl has this two-branch structure.](figures/07-stress/stress_pnorm_graph.png){#fig-stress-pnorm-graph}
+
 ![The two parts of the p-norm stress gradient. The explicit term differentiates the density weight at fixed displacement; the adjoint term solves $K\lambda_\sigma=\partial J_\sigma/\partial u$ for the dependence on $u$, adding one linear solve.](figures/07-stress/stress_sensitivity.png){#fig-stress-sensitivity}
+
+![The same two parts as element fields on the TopOpt.jl stress design of @fig-stress-lbracket-julia (computed with a NumPy plane-strain Q4 model of the 50 × 50 L-bracket; the total agrees with finite differences to four digits). $J$ is the p-mean ($P=8$) of the relaxed stress $\rho^q\sigma_{\mathrm{vm}}$, $q=0.5$. Left: the explicit term is positive (raising $\rho_e$ raises the weight $\rho_e^q$) and is concentrated on the few most stressed elements near the inner corner. Middle: the adjoint term is negative and spread over the whole load path, far from the peak: adding material anywhere along the load path stiffens the structure and lowers the peak stress, and removing it raises the peak. Right: the sum, dominated by the long-range adjoint term except at the corner, where the two compete. Colours are clipped at the 99th percentile of $|dJ/d\rho|$.](figures/07-stress/stress_sensitivity_fields.png){#fig-stress-sensitivity-fields}
 
 In pointwise continuum form, for a density field $\rho(x)$ and stress
 magnitude $s(x)$ at position $x$ (so $\delta J_\sigma/\delta\rho$ is the
@@ -693,10 +731,16 @@ Two geometric sources of spurious stress peaks deserve special attention:
   dismissed as an artifact, but its absolute peak still depends on mesh
   resolution and its convergence as the mesh is refined should be checked.
 
+@fig-stress-corner-convergence shows both effects on a solid L-bracket.
+Before looking, predict: if the mesh is refined from 20 to 320 elements per
+side, does the peak von Mises stress settle?
+
+![Mesh dependence of the peak stress on a solid L-bracket (computed with a NumPy plane-strain Q4 code, clamped at the top of the vertical arm, unit load spread over the end of the horizontal arm). Left: the von Mises field on the 80 × 80 mesh on a log scale; the stress concentrates at the re-entrant corner (circle). Right: the peak stress for 20, 40, 80, 160 and 320 elements per side. At the corner it grows from 19.7 to 68.0 with slope about 0.44 on the log-log plot, close to the exponent 0.455 of the Williams corner singularity: it never converges. The peak outside small disks around the corner, the load and the clamp ends converges to 17.8. A stress limit calibrated from the corner peak is a property of the mesh, not of the structure.](figures/07-stress/stress_corner_convergence.png){#fig-stress-corner-convergence}
+
 ::: {#fig-stress-calibration}
 {{< video figures/07-stress/stress_calibration.mp4 >}}
 
-**Calibrating and checking a stress limit (schematic animation).** The stages set the stress limit from the all-solid L-bracket peak, optimize with relaxed and aggregated stress, and verify microscopic stress and connectivity. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Calibrating and checking a stress limit (computed).** Act 1: the von Mises field of the solid L-bracket (NumPy Q4, unit size and load) on 20, 40, 80 and 160 elements per side; the corner peak grows 19.7 → 27.1 → 36.9 → 50.1, as in @fig-stress-corner-convergence. Act 2: the TopOpt.jl run sets $\sigma_{\lim}=1.75\times0.598=1.047$ from the solid peak of its own 50 × 50 mesh. Act 3: the p-norm design meets the relaxed constraint (peak $0.96\,\sigma_{\lim}$). Act 4: the microscopic stress on elements with $\rho>0.5$ peaks at $1.28\,\sigma_{\lim}$, while the compliance design at the same volume peaks at $0.78\,\sigma_{\lim}$. A stress limit is only meaningful on a stated mesh, and the final design must be checked with the microscopic stress.
 :::
 
 The stress-constrained L-bracket tutorial compares three approaches on the
@@ -711,6 +755,13 @@ same problem:
 - ε-relaxation of the microscopic stress with augmented Lagrangian and
   continuation, which satisfies every local relaxed constraint but permits a
   larger microscopic stress on thin members by the relaxation slack.
+
+@fig-stress-lbracket-julia repeats the first approach with TopOpt.jl on a
+50 × 50 L-bracket and checks the result against a compliance design of the
+same volume. Predict before looking: which of the two designs has the lower
+peak microscopic stress?
+
+![A p-norm stress design checked in TopOpt.jl (computed with `manim/07-stress/lbracket_stress.jl`: `LBeam` 50 × 50, plane strain, $p=3$, density filter $r_{\min}=2$, $q=0.5$, normalized p-mean with $P=8$ and adaptive factor $c$, four MMA chunks, $\sigma_{\lim}=1.75\times$ the solid peak $=1.047$). Of the four chunk designs, the lightest one whose true relaxed peak is within the limit is shown (chunk 3, volume 0.449, relaxed peak $0.96\,\sigma_{\lim}$); the compliance design is the volume-constrained compliance optimum at the same volume. Left two panels: microscopic von Mises stress over $\sigma_{\lim}$ on elements with $\rho>0.5$. The compliance design has a peak of $0.78\,\sigma_{\lim}$ and compliance 87.1; the stress design has compliance 285.3 and, although its relaxed peak meets the limit, a microscopic peak of $1.28\,\sigma_{\lim}$ on elements with $\rho>0.5$. Right: the history of the true peak relaxed stress and of the normalized constraint; each update of $c$ between chunks changes the constraint, and the peak jumps. In this run the relaxed constraint was satisfied but the physical check failed, and the plain compliance design was the safer one: always evaluate the microscopic stress of the final design.](figures/07-stress/stress_lbracket_julia.png){#fig-stress-lbracket-julia}
 
 The tutorial also checks connectivity of the solid region and verifies that
 no disconnected floating pieces (islands) remain. A stress-constrained design

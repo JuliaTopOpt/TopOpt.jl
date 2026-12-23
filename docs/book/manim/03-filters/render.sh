@@ -37,9 +37,16 @@ render_anim() {
 render_static checkerboard Checkerboard
 render_static density_filter_kernel DensityFilterKernel
 render_anim two_stage_operator TwoStageOperator
-render_anim density_vs_sensitivity DensityVsSensitivity
+render_static density_vs_sensitivity DensityVsSensitivity
 render_static projection_maps ProjectionMaps
 render_anim projection_continuation ProjectionContinuation
 render_static robust_morphology RobustMorphology
+render_static mesh_dependence MeshDependence
+render_static filter_footprints FilterFootprints
+render_static filter_on_shapes FilterOnShapes
+render_static filter_frequency FilterFrequency
+render_static gradient_gate GradientGate
+render_static plot_vs_analysis PlotVsAnalysis
+render_static robust_projections RobustProjections
 
 echo "Wrote figures to $OUT"

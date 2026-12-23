@@ -36,6 +36,8 @@ render_anim() {
 
 render_static primal_vs_slacked PrimalVsSlacked
 render_static barrier_choices BarrierChoices
+render_static primal_slacked_run PrimalSlackedRun
+render_static barrier_family_paths BarrierFamilyPaths
 render_static logdet_eigenvalues LogDetEigenvalues
 render_anim trace_logdet TraceLogDet
 

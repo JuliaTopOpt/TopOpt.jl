@@ -15,6 +15,7 @@ remember.
 - explain what eigenvalues, the condition number, and the SVD say about a matrix, geometrically;
 - recognize a Schur complement and a generalized eigenproblem when they appear;
 - read the $p$-norm, the energy norm and the matrix 2-norm;
+- explain sparse (CSC) storage and what a Krylov method searches over;
 - state what convexity buys you in optimization.
 :::
 
@@ -274,6 +275,31 @@ with $L$ load cases but rank $r$ needs only $r$ linear solves.
 singular values say how much each direction is stretched and how many
 directions matter.
 
+## Sparse matrices and Krylov methods
+
+A finite-element stiffness matrix is **sparse**: a degree of freedom couples
+only to those of neighboring nodes. In a 2D mesh of bilinear quadrilaterals a
+node touches 9 nodes with 2 degrees of freedom each, so every row has at most
+18 nonzeros, whatever the mesh size. Codes therefore store only the nonzeros.
+Julia's `SparseMatrixCSC` uses **compressed sparse column** (CSC) storage:
+the nonzero values column by column, their row indices, and one pointer per
+column to where it starts. A 100,000-DOF stiffness matrix then needs about 30
+megabytes instead of the 80 GB of a dense array.
+
+Direct solvers factor $K=LL^{\mathsf T}$, but the factor $L$ has more nonzeros
+than $K$ (*fill-in*), and in 3D the fill-in limits what fits in memory.
+**Krylov methods** need only products $Kv$. After $k$ steps they search the
+**Krylov subspace** $\mathcal K_k=\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\}$
+built from the initial residual $r_0=f-Ku_0$. The conjugate-gradient method
+picks the point of $u_0+\mathcal K_k$ with the smallest error in the energy
+norm. Its convergence depends on $\kappa(K)$, which is why preconditioners,
+which make the system look better conditioned, matter so much
+([Linear Solvers](fea-solvers.qmd)).
+
+*Remember:* store only the nonzeros; a Krylov method needs nothing from the
+matrix except products with vectors, and its speed is governed by the
+condition number.
+
 ## Schur complements
 
 For a block matrix, eliminating the first block row gives
@@ -339,7 +365,8 @@ interpolation (see [Truss Optimization](10-truss.qmd)), and many optimizers
 - $d(A^{-1})=-A^{-1}(dA)A^{-1}$ and $d\log\det A=\operatorname{tr}(A^{-1}dA)$
   are the two matrix-calculus rules used most often.
 - SPD means every nonzero deformation stores energy; buckling is the loss of
-  this property.
+  this property by $K+\lambda K_\sigma$ at the critical load factor, while $K$
+  itself stays SPD.
 - Eigenvalues are stretch factors; the condition number is the ratio of the
   largest to the smallest. Singular values play the same role for any matrix.
 - Schur complements appear whenever a block of unknowns is eliminated.

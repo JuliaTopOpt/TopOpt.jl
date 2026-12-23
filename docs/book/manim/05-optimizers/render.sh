@@ -22,10 +22,30 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
+render_anim() {
+    local name="$1" scene="$2"
+    local media="$MEDIA/anim-$scene"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$media" \
+        -o "$scene" "$HERE/figures.py" "$scene"
+    local mp4
+    mp4="$(find "$media" -path "*/videos/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    cp "$mp4" "$OUT/$name.mp4"
+    ffmpeg -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
+}
+
 render_static cones_duality ConesDuality
 render_static kkt_geometry KKTGeometry
 render_static duality_example DualityExample
 render_static reformulations Reformulations
 
 render_static uniform_energy_density UniformEnergyDensity
+render_static cq_failures CQFailures
+render_static duality_geometry DualityGeometry
+render_static convex_nonconvex ConvexNonconvex
+render_static optimizer_zoo OptimizerZoo
+render_static standard_cones StandardCones
+render_static scaling_runs ScalingRuns
+render_static shadow_price ShadowPrice
+render_anim duality_sweep DualitySweep
+# shadow.json is produced by: python shadow_data.py (NumPy 88-line runs, ~30 min)
 echo "Wrote figures to $OUT"

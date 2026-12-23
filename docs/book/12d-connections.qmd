@@ -111,7 +111,7 @@ representation is not a special case of the nodal map, and the nodal map is
 not a special case of the element-density map. They are two different
 parameterizations with the same reduced objective.
 
-![Three parameterizations, one reduced model (schematic): sharp boundary evolution, the diffuse nodal map, and element density all produce $\alpha\in[0,1]^E$ for the same stiffness, objective, volume, and adjoint functions.](figures/12d-connections/representation_hierarchy.png){#fig-representation-hierarchy}
+![Three parameterizations, one reduced model, for a 1D bar of ten cells whose material ends at $x_0=4.3h$ (computed). The sharp map gives the exact cut fraction $0.30$ in the boundary cell; the diffuse nodal map with $b=h/2$ spreads the transition over two cells ($0.94$, $0.36$); the density parameterization can hold any vector, here an arbitrary gray pattern with the same volume. All three vectors $\alpha$ go into the same stiffness, objective, volume and adjoint functions.](figures/12d-connections/representation_hierarchy.png){#fig-representation-hierarchy}
 
 "Image containment, not parameter containment" is easiest to see on the
 smallest example: two 1D elements whose three nodes carry
@@ -167,9 +167,9 @@ $$
 If $\Gamma\cap D_e$ is smooth and separated from $\partial D_e$, a stronger
 rate follows from the coarea/tubular-coordinate representation, which uses
 local coordinates normal and tangent to the interface. Write points in a
-tubular neighborhood of $\Gamma$ as $x=\gamma(\sigma)+s\nu(\sigma)$, where
+tubular neighborhood of $\Gamma$ as $x=\gamma(\sigma)+s\,m(\sigma)$, where
 $s$ is the outward normal coordinate, $\gamma(\sigma)$ is arc-length along
-$\Gamma$, and $\nu$ is the outward unit normal. With the chapter's sign
+$\Gamma$, and $m$ is the outward unit normal. With the chapter's sign
 convention (positive inside), a signed-distance field is $\phi=-s$ near
 $\Gamma$. Then $dx=j(s,\sigma)\,ds\,d\sigma$, where $j(s,\sigma)=1+O(s)$ is the
 Jacobian factor of the coordinate change (not the objective $J$), and
@@ -180,13 +180,13 @@ $$
 =
 \frac{1}{|D_e|}\int_{\Gamma\cap D_e}\int
 \big(H_b(-s)-H(-s)\big)
-\psi(\gamma+s\nu)\,j(s,\sigma)\,ds\,d\sigma .
+\psi(\gamma+s\,m)\,j(s,\sigma)\,ds\,d\sigma .
 $$
 
 The kernel $H_b(\phi)-H(\phi)$ is odd in the outward coordinate $s$ because
 $H_b(-s)-H(-s)=-(H_b(s)-H(s))$ for $s>0$. Hence its integral against
 a constant coefficient vanishes exactly, and expanding
-$\psi(\gamma+s\nu)j(s,\sigma)=\psi(\gamma)j(0,\sigma)+O(s)$ leaves a
+$\psi(\gamma+s\,m)j(s,\sigma)=\psi(\gamma)j(0,\sigma)+O(s)$ leaves a
 first-order term of size $O(b)$ across the band of width $O(b)$, whose
 integral is $O(b^2)$. Consequently, for smooth data and a resolved interface,
 $\alpha_e^{(b)} = \alpha_e^{(0)} + O(b^2)$. The hypotheses matter: the
@@ -258,8 +258,8 @@ $$
 $$
 
 yields the sharp variation $\delta J_0 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds$. Now take any smooth velocity field $V$ that moves the interface. Since
-$\phi(x(t),t)=0$ along interface trajectories, $\phi_t+\nabla\phi\cdot V=0 \quad\Longrightarrow\quad \delta\phi=V_n\,|\nabla\phi|$ at $\Gamma$, where $V_n=V\cdot\nu$ is the outward normal component with
-$\nu=-\nabla\phi/|\nabla\phi|$. Substituting into the sharp variation gives $\delta J_0 = \int_\Gamma g_\alpha(x)\,V_n(x)\,ds$, which is the Hadamard shape derivative of the material-distribution
+$\phi(x(t),t)=0$ along interface trajectories, $\phi_t+\nabla\phi\cdot V=0 \quad\Longrightarrow\quad \delta\phi=V_n\,|\nabla\phi|$ at $\Gamma$, where $V_n=V\cdotm$ is the outward normal component with
+$m=-\nabla\phi/|\nabla\phi|$. Substituting into the sharp variation gives $\delta J_0 = \int_\Gamma g_\alpha(x)\,V_n(x)\,ds$, which is the Hadamard shape derivative of the material-distribution
 functional. Tangential motion changes only the parametrization of $\Gamma$,
 not the represented set; consistently, adding a tangential component $V_t\tau$
 to $V$ contributes $\nabla\phi\cdot V_t\tau=0$ to $\phi_t$, so the shape
@@ -458,7 +458,7 @@ With this vocabulary:
   representation of the gradient; their finite-$b$ iterates and their
   discrete topology updates are different algorithms.
 
-![Shape-space versus nodal step. Boundary evolution moves $\Gamma$ by a clipped normal velocity and reinitializes $|\nabla\phi|=1$; the nodal map updates nodal values under box bounds with a diffuse bandwidth $b$. (Schematic.)](figures/12d-connections/shape_vs_nodal_step.png){#fig-shape-vs-nodal-step}
+![One actual step of each method on the cantilever of the experiment below, from the same nine-hole start (computed). Top: the boundary method moves only the cells along the current boundary (239 of 800 change, by at most 0.65) and lowers the volume from 0.872 to 0.849, as the move limit allows. Bottom: the first MMA step of the nodal map with $b=h/2$ changes every cell and drops the volume from 0.831 to 0.270, far past the target of 0.5; MMA corrects this over the next iterations (volume 0.459, then 0.477). The boundary step is local and small by construction; the nodal step is global and limited only by MMA's own move limits on $\phi_a$.](figures/12d-connections/one_actual_step.png){#fig-one-actual-step}
 
 ### Element-density representation as an elementwise relaxation
 
@@ -632,6 +632,89 @@ discrete-adjoint algorithmic variant described in @Kambampati2021 and
 @Jauregui2026 on the same shared dense-grid geometry; bitwise parity with the
 original ParaLeSTO implementation would additionally require its OpenVDB data
 structure, marching-cubes/volume-fraction map, and transport implementation.
+
+### A same-problem experiment
+
+The relationships above are statements about models and limits. To see what
+they mean in practice, six optimizer configurations were run on one problem: the
+$40\times20$ plane-stress cantilever of the tutorial (unit cells, $E=1$,
+$\nu=0.3$, left edge clamped, load $0.5$ downward at the middle of the right
+edge), volume fraction at most $0.5$, all started from the same nine holes of
+radius 2. The scripts and the raw output are in
+`docs/book/manim/12d-connections/parity_data/` (`parity.jl`, `parity2.jl`).
+
+- **Boundary evolution**, the shared driver with Gauss least-squares mapping
+  and with local-perturbation mapping, 60 iterations each, default move limit
+  and hole nucleation off.
+- **Nodal map**, `SignedDistanceDensityMap` with $b=h/2$ and $b=2h$, MMA,
+  nodal values started at the clipped initial signed distance and bounded by
+  $|\phi_a|\le4b$, linear stiffness $E_e=\alpha_eE$ (the same stiffness model
+  as the boundary method).
+- **SIMP**, $E_e=\alpha_e^3E$ with a density filter of radius 2, MMA from a
+  uniform $0.5$.
+- **Nodal map with a penalty**, as above with $b=h/2$ but stiffness
+  $E_e=\alpha_e^3E$, to separate the effect of the map from that of the
+  stiffness model.
+
+Each method optimizes its own objective, so the final designs are scored by one
+common yardstick: the compliance $C_{\mathrm{lin}}$ of the linear model
+$E_e=\max(\alpha_e,10^{-3})E$, the compliance $C_{\mathrm{thr}}$ after
+rounding every $\alpha_e>0.5$ to solid and the rest to void, and the grayness,
+the mean of $4\alpha_e(1-\alpha_e)$ over all cells (0 for a black-and-white design, 1 for
+all cells at $\tfrac12$).
+
+| run | iterations | own objective | $C_{\mathrm{lin}}$ | $C_{\mathrm{thr}}$ | volume | grayness |
+|---|---|---|---|---|---|---|
+| boundary, Gauss LS | 60 | 16.33 | 16.29 | 17.72 | 0.500 | 0.13 |
+| boundary, local perturbation | 60 | 15.20 | 15.19 | 16.57 | 0.501 | 0.21 |
+| nodal map, $b=h/2$ | 26 | 13.72 | 13.72 | 98.09 | 0.500 | 0.59 |
+| nodal map, $b=2h$ | 18 | 13.72 | 13.72 | 95.75 | 0.500 | 0.60 |
+| SIMP $p=3$ | 68 | 20.67 (penalized) | 14.98 | 15.59 | 0.500 | 0.40 |
+| nodal map, $b=h/2$, stiffness $\alpha_e^3$ | 150 (limit) | 17.43 (penalized) | 15.57 | 16.13 | 0.500 | 0.16 |
+
+: Same-problem experiment on the $40\times20$ cantilever. MMA iteration counts exclude the start; the boundary runs use a fixed budget of 60 steps. {#tbl-same-problem}
+
+![Final designs of the same-problem experiment, all plotted as element fractions $\alpha_e$ (white 0, dark 1) and scored with the same linear-stiffness FE model.](figures/12d-connections/same_problem_designs.png){#fig-same-problem-designs}
+
+![Objective and volume histories. The boundary runs shrink the material area from $0.872$ at the move limit and reach the target after about 6 (Gauss least squares) and 12 (local perturbation) steps; the compliance peaks there (25.4 for Gauss least squares) and then falls as the shape improves at fixed volume; the MMA runs start at volume $0.83$ ($b=h/2$), $0.73$ ($b=2h$) and $0.5$ (SIMP). The first MMA step of the nodal map overshoots far below the volume target, with a compliance of 357 for $b=h/2$, before recovering.](figures/12d-connections/same_problem_histories.png){#fig-same-problem-histories}
+
+Four observations follow, and each one is a statement made earlier in this
+chapter or in the previous two, now with a number attached.
+
+1. **The two OpenLSTO implementations agree.** `TopOpt.OpenLSTO` and the
+   shared driver with Gauss least-squares mapping produced objectives that
+   differ by at most $5.8\times10^{-5}$ relative over all 60 iterations
+   (final values 16.3282 and 16.3280, final areas 0.49918 in both), which is
+   the floating-point version of the proposition above.
+2. **Different sensitivity mappings give different boundary optima.** The
+   local-perturbation mapping reaches a lower compliance (15.20 against
+   16.33) from the same start. The two drivers solve the same continuous
+   problem, but their discrete boundary velocities differ, so they follow
+   different paths to different local optima.
+3. **With linear stiffness, the nodal map goes gray.** Both nodal runs reach
+   the lowest $C_{\mathrm{lin}}$ of all (13.72), but with grayness near 0.6
+   and a thresholded compliance near 96. Without a penalty, intermediate
+   $\alpha_e$ is as cheap per unit of stiffness as solid material, so the
+   optimizer flattens $\phi$ until most nodal values sit inside the band
+   $|\phi|<b$: the median $|\phi_a|$ at the end is $0.31$ for $b=0.5$ and
+   $1.14$ for $b=2$, about $0.6b$ in both cases. The bandwidth is not a
+   physical interface width here but an extra scale that the optimizer
+   exploits. This is the practical side of the remark that the nodal map
+   "accepts a diffuse interface": with an unpenalized stiffness the diffuse
+   interface is the whole design.
+   A sixth run confirms that the missing penalty, not the nodal map itself,
+   causes this: the same $b=h/2$ map with stiffness $E_e=\alpha_e^3E$ ends
+   with grayness 0.16 and a thresholded compliance of 16.13, close to the
+   boundary method and to SIMP.
+4. **The boundary method stays nearly sharp.** Its grayness (0.13 to 0.21) is
+   only the cut-cell fractions along the boundary, and rounding costs about
+   9%. SIMP with $p=3$ and a filter lands between the two: some gray in the
+   filter band, but the smallest thresholded compliance of all, 15.59.
+
+Timings are not compared: the runs shared a heavily loaded machine, and the
+iteration counts depend on the stopping rules chosen for each method.
+
+![Where the nodal gradient vanishes, for the nodal map with $b=h/2$. Left: nodal values, with $\pm2=\pm4b$ the box bounds. Right: $\log_{10}$ of the nodal gradient magnitude relative to its maximum. At the start, 318 of the 861 nodes sit at a bound and 333 have a gradient below $10^{-3}$ of the largest one: only nodes within a few cells of the hole boundaries and the outer edges feel the objective. At the final iterate the optimizer has pulled the core of the beam into the band ($\phi_a\approx0$, gray), only 35 nodes remain below $10^{-3}$, and the solid flanges along the top and bottom edges stay at the bound.](figures/12d-connections/nodal_dead_zone.png){#fig-nodal-dead-zone}
 
 ### Summary of the relationships
 

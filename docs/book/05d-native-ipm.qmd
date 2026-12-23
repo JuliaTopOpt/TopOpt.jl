@@ -95,6 +95,10 @@ feasible only in the limit. The primal barrier gives feasible intermediate
 designs (useful if the run is stopped early) and needs no extra variables; the
 slacked form is more forgiving of infeasible starts and handles constraints
 whose barrier would otherwise be undefined.
+@fig-native-primal-slacked-run runs both formulations on a two-variable
+problem from an infeasible start.
+
+![Primal and slacked barrier methods from the infeasible start $(1.6,1.5)$ on $\min(x_1-1.8)^2+2(x_2-1.6)^2$ subject to $x_1^2+x_2^2\le2$. Both use $\mu_0=0.01$, $\mu\leftarrow0.2\mu$, eight barrier subproblems, and solve each subproblem to a residual of $10^{-9}$ (computed in NumPy; not the `IPMAlg` code). Left: the iterates in the plane. The primal method (blue) first needs a phase-1 step to a strictly feasible point, here a radial scaling to 0.9 of the boundary, and then stays inside the circle. The slacked primal–dual method (orange) starts at the infeasible point with $s=0.1$. Right: $g(x^k)$ per iterate. The slacked iterates are infeasible for two steps ($g=+0.408$, then $+0.012$) and then feasible. The slacked method needs 16 Newton steps; the primal method needs one phase-1 step and 106 damped Newton steps. Both end within $6\times10^{-6}$ of $x^*$. The takeaway: slacks let the method start anywhere and usually take fewer steps, while the primal barrier pays for its feasible intermediate designs with a feasible start and slower progress near the boundary.](figures/05d-native-ipm/primal_slacked_run.png){#fig-native-primal-slacked-run}
 
 Consider the problem in the form used by `IPMAlg`:
 
@@ -233,11 +237,14 @@ condition is $-(1+t)+\mu/t^k=0$ with $k=1,2,3$ for `:log`, `:inv`, and
 
 All three central paths end at the same point $x=1$, but for a given $\mu$
 the inverse barriers keep the iterate much farther from the boundary, so
-$\mu$ has to be driven much smaller to reach the same accuracy. In exchange
+$\mu$ has to be driven much smaller to reach the same accuracy
+(@fig-native-barrier-family-paths). In exchange
 their curvature rises more steeply near the boundary, which can make the
 Newton steps more cautious when a constraint is approached.
 
 ![Scalar barriers for positive slack distance $t$---$-\log t$ (:log), $1/t$ (:inv), and $1/(2t^2)$ (:quad)---shown as barrier value (left) and curvature $\phi''(t)$ (right). All three diverge as $t\to0^+$; the inverse barriers concentrate curvature more sharply near the boundary, while the log barrier is the self-concordant default.](figures/05d-native-ipm/barrier_choices.png){#fig-native-barrier-choices}
+
+![Central paths of the three barrier types on the two-variable problem of @fig-native-primal-slacked-run, with $x(\mu)$ minimizing $f+\mu\phi(-g(x))$ for $\mu$ from 1 to $10^{-4}$ (computed). Left: the paths in the plane, with dots at $\mu=10^{-2}$. The three paths trace almost the same curve toward $x^*$, but at a given $\mu$ the `:inv` and `:quad` points lie much farther from the boundary. Right: the distance $\|x(\mu)-x^*\|$ on log–log axes. The fitted slopes over $\mu\in[10^{-4},10^{-2}]$ are 0.99, 0.50 and 0.33, matching $t\approx\mu$, $\sqrt\mu$ and $\mu^{1/3}$ from the table. The takeaway: with `:inv` or `:quad`, $\mu$ must be driven many orders of magnitude lower to reach the accuracy that `:log` reaches at $\mu=10^{-4}$.](figures/05d-native-ipm/barrier_family_paths.png){#fig-native-barrier-family-paths}
 
 For a matrix-valued constraint $X(x)\succeq0$ (a `PSDCone` set constraint,
 where $\succeq0$ means $X(x)$ is symmetric positive semidefinite with all
@@ -523,7 +530,7 @@ scalability.
 ::: {#fig-native-trace-logdet}
 {{< video figures/05d-native-ipm/trace_logdet.mp4 >}}
 
-**Trace-mode log-determinant barrier (animation).** The SPD oracle supplies matrix-vector products and shifted solves, randomized probes estimate $\operatorname{tr}\log X=\log\det X$, and the resulting barrier terms feed the KKT Newton loop. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Trace-mode log-determinant barrier (animation).** The SPD oracle supplies matrix-vector products and shifted solves, randomized probes estimate $\operatorname{tr}\log X=\log\det X$, and the resulting barrier terms feed the KKT Newton loop (schematic; @fig-multiload-estimators in [Sensitivities](04-sensitivities.qmd) shows the convergence of the same Hutchinson estimator on a computed example). Takeaway: the barrier never forms $X$ or $\log X$ explicitly; it needs only products and solves with $X$, at the price of a random error that falls like $1/\sqrt{n_v}$.
 :::
 
 ### Options and comparison with Ipopt

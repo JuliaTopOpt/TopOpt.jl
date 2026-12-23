@@ -63,6 +63,11 @@ class StressRelaxation(Scene):
         relaxed_l = plot_curve(c2p_l, lambda r: 1.5 * np.sqrt(max(r, 0.0)), (0.0, 1.0), ORANGE, stroke_width=4.2)
         cross_l = Dot(c2p_l(rho_star, 1.0), radius=0.065, color=ORANGE)
         feas_lab = T("feasible", 16, GREEN, BOLD).move_to(c2p_l(0.20, 0.36))
+        xmin_dot = Dot(c2p_l(0.0, 1.5 * np.sqrt(1e-3)), radius=0.06, color=ROSE)
+        xmin_lab = M("ρ = x<sub>min</sub> = 10<sup>−3</sup>: ρ<sup>q</sup>σ = 0.03σ, not 0;\n"
+                     "fine here, but σ grows ~1/x<sub>min</sub> if the\nwhole structure turns void",
+                     12.5, ROSE).move_to(c2p_l(0.66, 0.42))
+        xmin_arrow = arrow(c2p_l(0.36, 0.30), c2p_l(0.02, 0.07), color=ROSE, stroke_width=2.5, tip_length=0.1)
         micro_lab = M("microscopic σ<sub>e</sub>", 16.5, BLUE, BOLD).move_to(c2p_l(0.30, 1.61))
         relaxed_lab = M("ρ<sub>e</sub><sup>q</sup>σ<sub>e</sub>", 17, ORANGE, BOLD).move_to(c2p_l(0.31, 1.27))
 
@@ -110,6 +115,9 @@ class StressRelaxation(Scene):
             relaxed_lab,
             cross_l,
             feas_lab,
+            xmin_dot,
+            xmin_lab,
+            xmin_arrow,
             rtitle,
             axes_r,
             feas_r,
@@ -130,77 +138,98 @@ class StressAggregation(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header(
-            "Smooth aggregates bracket the peak stress",
-            "12 illustrative element stresses; p = 8 and γ = 10",
+            "Smooth aggregates bracket the peak",
+            "12 illustrative element stresses; the weights show which elements receive gradient",
         )
-
-        panel = rounded_panel([0, -0.35, 0], 11.8, 5.05)
-
         stresses = np.array([0.32, 0.44, 0.29, 0.56, 0.38, 0.48, 0.35, 0.61, 0.41, 0.52, 0.36, 0.45])
         N = len(stresses)
-        p = 8.0
-        gamma = 10.0
         sigma_lim = 0.60
         peak = float(stresses.max())
-        lpn = float(np.sum(stresses**p) ** (1.0 / p))
-        pmean = lpn / N ** (1.0 / p)
-        g = stresses / sigma_lim - 1.0
-        gmax = float(g.max())
-        ks_g = gmax + float(np.log(np.sum(np.exp(gamma * (g - gmax)))) / gamma)
-        ks_stress = sigma_lim * (1.0 + ks_g)
 
-        c2p, axes = make_plot_axes(
-            origin=(-4.80, -1.85),
-            width=9.70,
-            height=2.55,
-            xlim=(0.4, N + 0.6),
-            ylim=(0, 0.80),
-            xticks=list(range(1, N + 1)),
-            yticks=[0, 0.2, 0.4, 0.6, 0.8],
-            x_label="element  e",
-            y_label="stress  s<sub>e</sub>",
-            tick_font=15,
-            label_font=18,
-            x_label_buff=0.44,
-            y_label_buff=0.64,
-        )
+        def pnorm(s, p):
+            return float(np.sum(s ** p) ** (1.0 / p))
+
+        def ks(s, gamma):
+            g = s / sigma_lim - 1.0
+            gm = g.max()
+            return sigma_lim * (1.0 + gm + np.log(np.sum(np.exp(gamma * (g - gm)))) / gamma)
+
+        def w_pnorm(s, p):
+            w = s ** (p - 1)
+            return w / w.sum()
+
+        def w_ks(s, gamma):
+            g = gamma * (s / sigma_lim - 1.0)
+            w = np.exp(g - g.max())
+            return w / w.sum()
+
+        self.add(head, rounded_panel([-2.55, 0.55, 0], 8.7, 3.05), rounded_panel([-2.55, -2.35, 0], 8.7, 2.55),
+                 rounded_panel([4.45, -0.85, 0], 4.75, 5.85))
+
+        # --- top: stresses and aggregate values (p = 8, gamma = 10)
+        c2p, axes = make_plot_axes(origin=(-6.2, -0.55), width=7.0, height=2.1, xlim=(0.4, N + 0.6), ylim=(0, 0.85),
+                                   xticks=list(range(1, N + 1)), yticks=[0, 0.2, 0.4, 0.6, 0.8], x_label=None,
+                                   y_label="stress s<sub>e</sub>", tick_font=13, label_font=15, y_label_buff=0.55)
         bars = VGroup()
         for i, val in enumerate(stresses, start=1):
-            top = c2p(i, val)
-            bottom = c2p(i, 0)
-            bar = Rectangle(
-                width=0.42,
-                height=top[1] - bottom[1],
-                fill_color="#CBD5E1",
-                fill_opacity=1,
-                stroke_color="#94A3B8",
-                stroke_width=1.0,
-            ).move_to([top[0], (top[1] + bottom[1]) / 2, 0])
-            bars.add(bar)
-            if i == 8:
-                bars.add(
-                    Rectangle(
-                        width=0.42,
-                        height=top[1] - bottom[1],
-                        fill_color=ORANGE,
-                        fill_opacity=0.85,
-                        stroke_width=0,
-                    ).move_to(bar.get_center())
-                )
+            top, bot = c2p(i, val), c2p(i, 0)
+            bars.add(Rectangle(width=0.36, height=top[1] - bot[1], fill_color=ORANGE if i == 8 else "#CBD5E1",
+                               fill_opacity=1, stroke_color="#94A3B8", stroke_width=1.0)
+                     .move_to([top[0], (top[1] + bot[1]) / 2, 0]))
+        lpn, pmean, ksv = pnorm(stresses, 8), pnorm(stresses, 8) / N ** (1 / 8), ks(stresses, 10)
+        lines = VGroup(
+            dashed_segment(c2p, 0.4, peak, N + 0.6, peak, color=INK),
+            dashed_segment(c2p, 0.4, lpn, N + 0.6, lpn, color=ORANGE),
+            dashed_segment(c2p, 0.4, pmean, N + 0.6, pmean, color=BLUE),
+            dashed_segment(c2p, 0.4, ksv, N + 0.6, ksv, color=TEAL),
+        )
+        leg = VGroup(
+            legend_row(M(f"max {peak:.2f}", 14, INK), INK, dashed=True, sample_width=0.3),
+            legend_row(M(f"p-norm (p = 8) {lpn:.2f}", 14, INK), ORANGE, dashed=True, sample_width=0.3),
+            legend_row(M(f"KS (γ = 10) {ksv:.2f}", 14, INK), TEAL, dashed=True, sample_width=0.3),
+            legend_row(M(f"p-mean {pmean:.2f}", 14, INK), BLUE, dashed=True, sample_width=0.3),
+        ).arrange(RIGHT, buff=0.3).move_to([-2.55, 1.85, 0])
+        self.add(axes, bars, lines, leg)
 
-        peak_line = dashed_segment(c2p, 0.4, peak, N + 0.6, peak, color=INK)
-        pnorm_line = dashed_segment(c2p, 0.4, lpn, N + 0.6, lpn, color=ORANGE)
-        pmean_line = dashed_segment(c2p, 0.4, pmean, N + 0.6, pmean, color=BLUE)
-        ks_line = dashed_segment(c2p, 0.4, ks_stress, N + 0.6, ks_stress, color=TEAL)
+        # --- bottom: gradient weights (share of the gradient per element)
+        c2q, axq = make_plot_axes(origin=(-6.2, -3.25), width=7.0, height=1.55, xlim=(0.4, N + 0.6), ylim=(0, 1.0),
+                                  xticks=list(range(1, N + 1)), yticks=[0, 0.5, 1.0], x_label=None,
+                                  y_label="gradient share", tick_font=13, label_font=15, y_label_buff=0.55)
+        self.add(axq)
+        sets = [(w_pnorm(stresses, 8), ORANGE, -0.27), (w_pnorm(stresses, 32), "#9A3412", -0.09),
+                (w_ks(stresses, 10), TEAL, 0.09), (w_ks(stresses, 60), "#115E59", 0.27)]
+        for w, col, off in sets:
+            for i, val in enumerate(w, start=1):
+                top, bot = c2q(i + off, val), c2q(i + off, 0)
+                if top[1] - bot[1] > 0.004:
+                    self.add(Rectangle(width=0.15, height=top[1] - bot[1], fill_color=col, fill_opacity=0.9,
+                                       stroke_width=0).move_to([top[0], (top[1] + bot[1]) / 2, 0]))
+        self.add(VGroup(
+            legend_row(M("p = 8", 13, INK), ORANGE, sample_width=0.25),
+            legend_row(M("p = 32", 13, INK), "#9A3412", sample_width=0.25),
+            legend_row(M("γ = 10", 13, INK), TEAL, sample_width=0.25),
+            legend_row(M("γ = 60", 13, INK), "#115E59", sample_width=0.25),
+        ).arrange(RIGHT, buff=0.3).move_to([-0.6, -1.35, 0]))
+        self.add(M("larger p or γ: weight\nconcentrates on element 8", 12, MUTED).move_to([-4.6, -1.35, 0]))
 
-        legend = VGroup(
-            legend_row(M("true max", 17, INK), INK, dashed=True, sample_width=0.38),
-            legend_row(M("p-norm", 17, INK), ORANGE, dashed=True, sample_width=0.38),
-            legend_row(M("KS", 17, INK), TEAL, dashed=True, sample_width=0.38),
-            legend_row(M("p-mean", 17, INK), BLUE, dashed=True, sample_width=0.38),
-        ).arrange(RIGHT, buff=0.55).move_to([0, -2.64, 0])
-
-        self.add(head, panel, axes, bars, peak_line, pnorm_line, pmean_line, ks_line, legend)
+        # --- right: overestimate of the upper bounds as N grows (all stresses equal)
+        self.add(T("Upper bounds versus N", 18, INK, BOLD).move_to([4.45, 1.7, 0]))
+        self.add(M("all N stresses equal to the max", 14, MUTED).move_to([4.45, 1.35, 0]))
+        c2r, axr = make_plot_axes(origin=(2.75, -2.6), width=3.4, height=3.4, xlim=(1, 5), ylim=(1, 4),
+                                  xticks=[1, 2, 3, 4, 5], xtick_labels=["10", "10²", "10³", "10⁴", "10⁵"],
+                                  yticks=[1, 2, 3, 4], x_label="number of elements N",
+                                  y_label="aggregate / max", tick_font=13, label_font=15, x_label_buff=0.45,
+                                  y_label_buff=0.42)
+        self.add(axr)
+        for p_, col in [(8, ORANGE), (16, "#9A3412")]:
+            self.add(plot_curve(c2r, lambda lg: 10 ** (lg / p_), (1, 5), col, stroke_width=3.5))
+        for g_, col in [(10, TEAL)]:
+            # KS of g = s/s_lim - 1 with s = s_lim: KS = log(N)/gamma, i.e. ratio 1 + log(N)/gamma
+            self.add(plot_curve(c2r, lambda lg: 1 + lg * np.log(10) / g_, (1, 5), col, stroke_width=3.5))
+        self.add(M("p-norm, p = 8:  N<sup>1/8</sup>", 13, ORANGE, BOLD).move_to(c2r(2.4, 3.55)))
+        self.add(M("p = 16", 13, "#9A3412", BOLD).move_to(c2r(4.5, 1.6)))
+        self.add(M("KS, γ = 10:  1 + log(N)/γ", 13, TEAL, BOLD).move_to(c2r(2.75, 2.25)))
+        self.add(M(f"N = 10⁴, p = 8: factor {1e4 ** (1 / 8):.1f}", 13, INK).move_to([4.45, -3.45, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +330,7 @@ class StressCalibration(Scene):
             "Calibrating and checking a stress limit",
             "set the limit from the all-solid stress field, then verify the microscopic stress",
         )
-        self.play(FadeIn(head), run_time=0.6)
+        self.add(head)
 
         # Act 1: all-solid stress field.
         a1 = VGroup()
@@ -314,8 +343,8 @@ class StressCalibration(Scene):
                 T("peaks at the re-entrant corner.", 20, INK),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.10).move_to([1.05, -0.15, 0], aligned_edge=LEFT)
         )
-        self.play(FadeIn(a1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.0)
+        self.add(a1)
+        self.wait(2.8)
 
         # Act 2: choose the limit above the solid peak.
         a2 = VGroup()
@@ -331,8 +360,7 @@ class StressCalibration(Scene):
         a2.add(M("σ<sub>lim</sub>", 22, ORANGE, BOLD).move_to([xl, 0.62, 0]))
         a2.add(arrow([xp + 0.25, 0.05, 0], [xl - 0.25, 0.05, 0], color=ORANGE, stroke_width=3.2, tip_length=0.12))
         a2.add(T("choose the limit above the peak", 20, INK).move_to([0, 1.25, 0]))
-        self.play(FadeOut(a1), run_time=0.35)
-        self.play(FadeIn(a2, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(a1), FadeIn(a2, shift=UP * 0.05), run_time=0.6)
         self.wait(2.2)
 
         # Act 3: optimize with relaxation and aggregation.
@@ -347,8 +375,7 @@ class StressCalibration(Scene):
                 T("the re-entrant corner rounds.", 19, INK),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([1.05, -0.15, 0], aligned_edge=LEFT)
         )
-        self.play(FadeOut(a2), run_time=0.35)
-        self.play(FadeIn(a3, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(a2), FadeIn(a3, shift=UP * 0.05), run_time=0.6)
         self.wait(2.4)
 
         # Act 4: verify microscopic stress and connectivity.
@@ -361,6 +388,625 @@ class StressCalibration(Scene):
                 T("Check connectivity and the physical peak.", 19, INK),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.10).move_to([1.05, -0.15, 0], aligned_edge=LEFT)
         )
-        self.play(FadeOut(a3), run_time=0.35)
-        self.play(FadeIn(a4, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(a3), FadeIn(a4, shift=UP * 0.05), run_time=0.6)
+        self.wait(4.0)
+
+
+# ===========================================================================
+# Computed figures (data from stress_data.py and the TopOpt.jl run in
+# lbracket_stress.jl). Shared helpers first.
+# ===========================================================================
+
+import os
+import tempfile
+
+import stress_data as sd
+
+CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir()))
+
+
+def cached(name, fn):
+    path = CACHE / f"topopt-book-07-{name}.npz"
+    if path.exists():
+        return dict(np.load(path, allow_pickle=True))
+    d = fn()
+    np.savez(path, **d)
+    return d
+
+
+def _hex_rgb(h):
+    h = h.lstrip("#")
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float)
+
+
+def ramp(stops):
+    """Piecewise-linear colormap from a list of hex colours; returns f(t)->RGB (0..255)."""
+    cols = np.array([_hex_rgb(c) for c in stops])
+    xs = np.linspace(0, 1, len(stops))
+
+    def f(t):
+        t = np.clip(np.asarray(t, float), 0, 1)
+        return np.stack([np.interp(t, xs, cols[:, k]) for k in range(3)], axis=-1)
+
+    return f
+
+
+HEAT = ramp(["#FFFFFF", "#FDE68A", "#F59E0B", "#DC2626", "#7F1D1D"])
+DIVERGE = ramp(["#1D4ED8", "#93C5FD", "#FFFFFF", "#FCA5A5", "#B91C1C"])
+GRAYS = ramp(["#F8FAFC", "#1E293B"])
+
+
+def field_img(a, cmap, width, scale=6, alpha=None):
+    """Raster a 2-D array (row 0 at the top) through `cmap`; NaN cells are transparent."""
+    a = np.asarray(a, float)
+    rgb = cmap(np.nan_to_num(a))
+    A = np.where(np.isnan(a), 0, 255.0) if alpha is None else alpha * 255.0
+    rgba = np.concatenate([rgb, A[..., None]], axis=-1).astype(np.uint8)
+    rgba = np.kron(rgba, np.ones((scale, scale, 1), dtype=np.uint8))
+    img = ImageMobject(rgba)
+    img.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+    img.width = width
+    return img
+
+
+def colorbar(cmap, center, width, height, labels, title=None, size=14):
+    n = 64
+    a = np.linspace(0, 1, n)[None, :].repeat(4, axis=0)
+    bar = field_img(a, cmap, width, scale=2).stretch_to_fit_height(height).move_to(center)
+    g = Group(bar, SurroundingRectangle(bar, buff=0, color=GRID, stroke_width=1))
+    for t, lab in labels:
+        x = center[0] - width / 2 + t * width
+        g.add(T(lab, size, MUTED).move_to([x, center[1] - height / 2 - 0.17, 0]))
+    if title:
+        g.add(M(title, size, INK).move_to([center[0], center[1] + height / 2 + 0.18, 0]))
+    return g
+
+
+# ---------------------------------------------------------------------------
+# 5. The singular optimum of a three-bar truss and how relaxation reaches it
+# ---------------------------------------------------------------------------
+
+
+def three_bar_sketch(center, scale=0.55):
+    cx, cy = center
+    node = np.array([cx, cy, 0])
+    sup = [np.array([cx - scale * 1.6, cy + scale * 1.6, 0]), np.array([cx, cy + scale * 1.6, 0]),
+           np.array([cx + scale * 1.6, cy + scale * 1.6, 0])]
+    g = VGroup()
+    for s, col, w in zip(sup, [BLUE, ORANGE, BLUE], [5, 3, 5]):
+        g.add(Line(node, s, color=col, stroke_width=w))
+        g.add(Triangle(color=INK, fill_color=INK, fill_opacity=1).scale(0.07).rotate(PI).move_to(s + UP * 0.07))
+    g.add(Line(sup[0] + UP * 0.15 + LEFT * 0.2, sup[2] + UP * 0.15 + RIGHT * 0.2, color=INK, stroke_width=2))
+    g.add(Dot(node, radius=0.06, color=INK))
+    g.add(arrow(node, node + DOWN * 0.6, color=ROSE, stroke_width=4, tip_length=0.14))
+    g.add(T("P", 16, ROSE, BOLD).next_to(node + DOWN * 0.45, RIGHT, buff=0.08))
+    g.add(M("A<sub>s</sub>", 15, BLUE, BOLD).move_to(node + np.array([-scale * 1.15, scale * 0.55, 0])))
+    g.add(M("A<sub>s</sub>", 15, BLUE, BOLD).move_to(node + np.array([scale * 1.15, scale * 0.55, 0])))
+    g.add(M("A<sub>m</sub>", 15, ORANGE, BOLD).move_to(node + np.array([0.22, scale * 1.0, 0])))
+    return g
+
+
+class _ThreeBarPlot:
+    """Feasible set of the three-bar truss in the (A_s, A_m) plane."""
+
+    AMAX_S, AMAX_M = 6.0, 5.0
+
+    def __init__(self, origin, width, height):
+        self.c2p, self.axes = make_plot_axes(
+            origin=origin, width=width, height=height,
+            xlim=(0, self.AMAX_S), ylim=(0, self.AMAX_M),
+            xticks=[0, 1, 2, 3, 4, 5, 6], yticks=[0, 1, 2, 3, 4, 5],
+            x_label="side-bar area  A<sub>s</sub>  (units P/σ<sub>lim</sub>)",
+            y_label="middle-bar area  A<sub>m</sub>",
+            tick_font=14, label_font=16, x_label_buff=0.5, y_label_buff=0.55,
+        )
+        self.origin, self.width, self.height = origin, width, height
+
+    def region(self, eps=0.0, q=None, color="#16A34A", opacity=0.30, res=360):
+        nx, ny = res, int(res * self.height / self.width)
+        As = np.linspace(0, self.AMAX_S, nx)
+        Am = np.linspace(self.AMAX_M, 0, ny)
+        AS, AM = np.meshgrid(As, Am)
+        feas = sd.three_bar_feasible(AS, AM, eps, q) & (AM > self.AMAX_M / ny * 0.6)
+        rgb = np.broadcast_to(_hex_rgb(color), feas.shape + (3,))
+        rgba = np.concatenate([rgb, (feas * opacity * 255)[..., None]], axis=-1).astype(np.uint8)
+        img = ImageMobject(rgba)
+        img.stretch_to_fit_width(self.width).stretch_to_fit_height(self.height)
+        img.move_to(self.c2p(self.AMAX_S / 2, self.AMAX_M / 2))
+        return img
+
+    def spike(self, color="#16A34A"):
+        a0, a1 = 1 / np.sqrt(2), 4 * np.sqrt(2)
+        return Line(self.c2p(a0, 0), self.c2p(a1, 0), color=color, stroke_width=9)
+
+    def volume_line(self, V, color=MUTED):
+        # A_m + 2 sqrt2 A_s = V
+        a_end = min(V / (2 * np.sqrt(2)), self.AMAX_S)
+        return DashedLine(self.c2p(0, min(V, self.AMAX_M)) if V <= self.AMAX_M else
+                          self.c2p((V - self.AMAX_M) / (2 * np.sqrt(2)), self.AMAX_M),
+                          self.c2p(a_end, V - 2 * np.sqrt(2) * a_end),
+                          color=color, stroke_width=1.8, dash_length=0.06)
+
+
+class StressSingularOptimum(Scene):
+    """Animation: the spike, then ε- and qp-relaxation fatten it."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("A singular optimum and how relaxation reaches it",
+                        "three-bar truss, minimum volume; middle bar allowed only σ<sub>lim</sub>/4 (computed)"))
+        plot = _ThreeBarPlot(origin=(-1.2, -2.55), width=6.6, height=4.6)
+        sketch = three_bar_sketch((-4.6, 0.55))
+        info = VGroup(
+            M("volume  V = A<sub>m</sub> + 2√2 A<sub>s</sub>", 16, INK),
+            M("middle bar exists ⇒ A<sub>m</sub> + A<sub>s</sub>/√2 ≥ 4", 16, ORANGE),
+            M("A<sub>m</sub> = 0 ⇒ only A<sub>s</sub> ≥ 1/√2 needed", 16, BLUE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([-4.55, -1.35, 0])
+        self.add(plot.axes, sketch, info)
+        for V in (2, 4, 8, 12):
+            self.add(plot.volume_line(V))
+        self.add(T("dashed: constant volume", 13, MUTED).move_to(plot.c2p(4.9, 4.75)))
+
+        main = plot.region(0.0)
+        spike = plot.spike()
+        self.play(FadeIn(main), Create(spike), run_time=1.2)
+        reg = Dot(plot.c2p(0, 4), radius=0.08, color=ORANGE)
+        reg_l = M("best regular design, V = 4", 15, ORANGE, BOLD).next_to(reg, RIGHT, buff=0.12)
+        sing = Dot(plot.c2p(1 / np.sqrt(2), 0), radius=0.09, color=ROSE)
+        sing_l = M("singular optimum, V = 2", 15, ROSE, BOLD).move_to(plot.c2p(2.3, 0.55))
+        self.play(FadeIn(reg), FadeIn(reg_l), run_time=0.6)
+        self.play(FadeIn(sing), FadeIn(sing_l), run_time=0.6)
+        note = M("The spike (A<sub>m</sub> = 0) touches the main region only at A<sub>s</sub> = 4√2:\n"
+                 "a gradient method moving inside the green region never reaches V = 2.",
+                 15, INK).move_to([0, -3.55, 0])
+        self.play(FadeIn(note), run_time=0.6)
+        self.wait(2.2)
+
+        eps_t = ValueTracker(0.0)
+        lab = always_redraw(lambda: M(f"ε-relaxation, ε = {eps_t.get_value():.2f}", 19, PURPLE, BOLD)
+                            .move_to(plot.c2p(4.2, 3.4)))
+        relaxed = always_redraw(lambda: plot.region(eps_t.get_value(), color="#7C3AED", opacity=0.30))
+
+        def opt_dot():
+            a_s, a_m, v = sd.three_bar_optimum(eps_t.get_value(), n=301)
+            return VGroup(Dot(plot.c2p(a_s, a_m), radius=0.075, color=PURPLE),
+                          M(f"relaxed optimum V = {v:.2f}", 14, PURPLE).move_to(plot.c2p(4.2, 2.95)))
+
+        od = always_redraw(opt_dot)
+        note2 = M("ρ<sub>m</sub>(σ<sub>m</sub>/σ<sub>lim,m</sub> − 1) ≤ ε with ρ<sub>m</sub> = A<sub>m</sub>/6: "
+                  "a thin middle bar may be over-stressed, so the spike fattens\n"
+                  "into a band the optimizer can slide along; as ε → 0 its optimum returns to V = 2.",
+                  15, INK).move_to([0, -3.55, 0])
+        self.play(FadeOut(note), FadeIn(note2), FadeIn(relaxed), FadeIn(lab), FadeIn(od), run_time=0.6)
+        self.play(eps_t.animate.set_value(0.20), run_time=4.0, rate_func=linear)
+        self.wait(1.0)
+        self.play(eps_t.animate.set_value(0.01), run_time=3.5, rate_func=linear)
+        self.wait(1.0)
+        relaxed.clear_updaters(); lab.clear_updaters(); od.clear_updaters()
+        qreg = plot.region(q=0.5, color="#0D9488", opacity=0.32)
+        a_s, a_m, v = sd.three_bar_optimum(q=0.5)
+        qlab = M("qp-relaxation, q = 0.5", 19, TEAL, BOLD).move_to(plot.c2p(4.2, 3.4))
+        qdot = VGroup(Dot(plot.c2p(a_s, a_m), radius=0.075, color=TEAL),
+                      M(f"relaxed optimum V = {v:.2f}", 14, TEAL).move_to(plot.c2p(4.2, 2.95)))
+        note3 = M("ρ<sub>m</sub><sup>q</sup>σ<sub>m</sub> ≤ σ<sub>lim,m</sub>: the relaxed stress vanishes with the area, "
+                  "so the same corridor opens.\nBoth relaxations change the problem; "
+                  "the final design must be checked with the true stress.", 15, INK).move_to([0, -3.55, 0])
+        self.play(FadeOut(relaxed), FadeOut(lab), FadeOut(od), FadeOut(note2),
+                  FadeIn(qreg), FadeIn(qlab), FadeIn(qdot), FadeIn(note3), run_time=0.8)
+        self.wait(4.0)
+
+
+# ---------------------------------------------------------------------------
+# 6. The re-entrant corner peak grows under mesh refinement
+# ---------------------------------------------------------------------------
+
+
+def _corner_data():
+    tab, (cent, vm) = sd.lbracket_solid((20, 40, 80, 160, 320))
+    return dict(tab=tab, cent=cent, vm=vm)
+
+
+def lshape_image(cent, val, n, size=1.0):
+    img = np.full((n, n), np.nan)
+    ix = np.floor(cent[:, 0] / size * n).astype(int)
+    iy = np.floor(cent[:, 1] / size * n).astype(int)
+    img[n - 1 - iy, ix] = val
+    return img
+
+
+class StressCornerConvergence(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = cached("corner", _corner_data)
+        tab = d["tab"]
+        self.add(header("The stress at a re-entrant corner has no converged peak",
+                        "solid L-bracket, plane strain, unit load spread over the arm end (computed, Q4 elements)"))
+        self.add(rounded_panel([-3.55, -0.45, 0], 6.4, 5.6), rounded_panel([3.45, -0.45, 0], 6.6, 5.6))
+        self.add(T("von Mises stress, 80 × 80 mesh", 19, INK, BOLD).move_to([-3.55, 2.0, 0]))
+        img = lshape_image(d["cent"], d["vm"], 80)
+        lo, hi = np.log10(0.1), np.log10(20.0)
+        tnorm = lambda v: (np.log10(v) - lo) / (hi - lo)
+        self.add(field_img(tnorm(np.maximum(img, 0.1)), HEAT, 4.0, scale=3).move_to([-3.55, -0.35, 0]))
+        # annotate corner, support, load
+        c2 = lambda x, y: np.array([-3.55 - 2.0 + 4.0 * x, -0.35 - 2.0 + 4.0 * y, 0])
+        self.add(Line(c2(0, 1), c2(0.5, 1), color=INK, stroke_width=5))
+        self.add(T("clamped", 14, MUTED).next_to(c2(0.5, 1), RIGHT, buff=0.12))
+        self.add(arrow(c2(1.08, 0.33), c2(1.08, 0.17), color=ROSE, stroke_width=3.5, tip_length=0.12))
+        self.add(Circle(radius=0.16, color=INK, stroke_width=2).move_to(c2(0.5, 0.5)))
+        self.add(M("re-entrant\ncorner", 14, INK).move_to(c2(0.78, 0.72)))
+        self.add(colorbar(HEAT, [-3.55, -2.75, 0], 3.2, 0.16,
+                          [(tnorm(0.1), "0.1"), (tnorm(1), "1"), (tnorm(10), "10"), (1, "≥ 20")],
+                          title="σ<sub>vm</sub> (log scale, unit load and size)"))
+
+        self.add(T("Peak stress under refinement", 19, INK, BOLD).move_to([3.45, 2.0, 0]))
+        lx = np.log10(1 / tab[:, 1])
+        c2p, axes = make_plot_axes(origin=(1.05, -2.2), width=4.9, height=3.6,
+                                   xlim=(1.2, 2.6), ylim=(1.1, 1.9),
+                                   xticks=[np.log10(v) for v in (20, 40, 80, 160, 320)],
+                                   xtick_labels=["20", "40", "80", "160", "320"],
+                                   yticks=[np.log10(v) for v in (15, 20, 30, 50, 70)],
+                                   ytick_labels=["15", "20", "30", "50", "70"],
+                                   x_label="elements per side  n  (h = 1/n)", y_label="peak σ<sub>vm</sub>",
+                                   tick_font=14, label_font=16, x_label_buff=0.5, y_label_buff=0.6)
+        self.add(axes)
+        pk = np.log10(tab[:, 2])
+        aw = np.log10(tab[:, 3])
+        self.add(VMobject(color=ROSE, stroke_width=4).set_points_as_corners([c2p(a, b) for a, b in zip(lx, pk)]))
+        self.add(VMobject(color=BLUE, stroke_width=4).set_points_as_corners([c2p(a, b) for a, b in zip(lx, aw)]))
+        for a, b, cc in [(a, b, ROSE) for a, b in zip(lx, pk)] + [(a, b, BLUE) for a, b in zip(lx, aw)]:
+            self.add(Dot(c2p(a, b), radius=0.05, color=cc))
+        # Williams slope reference through the first point
+        s = 0.4555
+        self.add(DashedLine(c2p(lx[0], pk[0] - 0.05), c2p(lx[-1], pk[0] - 0.05 + s * (lx[-1] - lx[0])),
+                            color=MUTED, stroke_width=2, dash_length=0.06))
+        slope = np.polyfit(lx[-3:], pk[-3:], 1)[0]
+        self.add(M(f"corner peak: slope {slope:.2f}", 15, ROSE, BOLD).move_to(c2p(1.75, 1.83)))
+        self.add(M("dashed: Williams singularity, slope 0.455", 13, MUTED).move_to(c2p(2.25, 1.42)))
+        self.add(M(f"peak away from the singular points → {tab[-1, 3]:.1f}",
+                   13, BLUE, BOLD).move_to(c2p(2.0, 1.18)))
+        self.add(M(f"n = 20 → 320: corner peak {tab[0, 2]:.1f} → {tab[-1, 2]:.1f}", 15, INK)
+                 .move_to([3.45, -3.0, 0]))
+
+
+# ---------------------------------------------------------------------------
+# 7. The von Mises criterion as an ellipse in principal-stress space
+# ---------------------------------------------------------------------------
+
+
+class VonMisesEllipse(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The von Mises limit is an ellipse",
+                        "plane stress in principal axes: σ<sub>1</sub>² − σ<sub>1</sub>σ<sub>2</sub> + σ<sub>2</sub>² ≤ σ<sub>lim</sub>²"))
+        self.add(rounded_panel([-2.3, -0.45, 0], 7.6, 5.75), rounded_panel([4.25, -0.45, 0], 4.3, 5.75))
+        c2p, axes = make_plot_axes(origin=(-4.9, -3.05), width=5.2, height=5.2, xlim=(-1.6, 1.6), ylim=(-1.6, 1.6),
+                                   xticks=[-1.5, -1, -0.5, 0, 0.5, 1, 1.5], yticks=[-1.5, -1, -0.5, 0, 0.5, 1, 1.5],
+                                   x_label="σ<sub>1</sub> / σ<sub>lim</sub>", y_label="σ<sub>2</sub> / σ<sub>lim</sub>",
+                                   tick_font=12, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
+        self.add(axes)
+        self.add(DashedLine(c2p(-1.6, 0), c2p(1.6, 0), color=GRID, stroke_width=1.5),
+                 DashedLine(c2p(0, -1.6), c2p(0, 1.6), color=GRID, stroke_width=1.5))
+        t = np.linspace(0, 2 * np.pi, 200)
+        a, b = np.sqrt(2.0), np.sqrt(2.0 / 3.0)   # semi-axes along (1,1) and (1,-1)
+        pts = [c2p((a * np.cos(tt) + b * np.sin(tt)) / np.sqrt(2), (a * np.cos(tt) - b * np.sin(tt)) / np.sqrt(2))
+               for tt in t]
+        ell = Polygon(*pts, color=BLUE, stroke_width=4, fill_color=BLUE, fill_opacity=0.10)
+        self.add(ell)
+        self.add(M("safe: σ<sub>vm</sub> &lt; σ<sub>lim</sub>", 15, BLUE, BOLD).move_to(c2p(-0.25, 0.55)))
+        # principal axes of the quadratic form
+        self.add(DashedLine(c2p(-1.05, -1.05), c2p(1.05, 1.05), color=PURPLE, stroke_width=2),
+                 DashedLine(c2p(-0.6, 0.6), c2p(0.6, -0.6), color=PURPLE, stroke_width=2))
+        self.add(M("semi-axis √2", 13, PURPLE).move_to(c2p(1.25, 1.22)))
+        self.add(M("semi-axis √(2/3)", 13, PURPLE).move_to(c2p(0.95, -0.72)))
+        states = [((1, 0), "uniaxial", INK), ((1, 1), "equibiaxial", INK),
+                  ((1 / np.sqrt(3), -1 / np.sqrt(3)), "pure shear", INK), ((0.5, 0.2), "safe", GREEN),
+                  ((1.2, -0.3), "yields", ROSE)]
+        offs = {"uniaxial": (0.32, 0.12), "equibiaxial": (-0.5, 0.18), "pure shear": (-0.46, -0.12),
+                "safe": (0.22, -0.12), "yields": (0.25, -0.15)}
+        for (x, y), lab, col in states:
+            vm = np.sqrt(x * x - x * y + y * y)
+            self.add(Dot(c2p(x, y), radius=0.065, color=col))
+            dx, dy = offs[lab]
+            self.add(M(f"{lab}\nσ<sub>vm</sub> = {vm:.2f}", 12, col).move_to(c2p(x + dx, y + dy)))
+        txt = VGroup(
+            T("Why an ellipse", 18, INK, BOLD),
+            M("σ<sub>vm</sub>² = σ<sup>T</sup>Vσ is a quadratic form.", 15, INK),
+            M("In principal axes, V restricted to", 15, INK),
+            M("(σ<sub>1</sub>, σ<sub>2</sub>) is [[1, −½], [−½, 1]] with", 15, INK),
+            M("eigenvalues ½ along (1, 1) and", 15, INK),
+            M("3/2 along (1, −1).", 15, INK),
+            M("V is positive definite, so the safe", 15, INK),
+            M("set is a convex ellipse: hydrostatic", 15, INK),
+            M("(equal) stresses are tolerated most,", 15, INK),
+            M("shear (opposite signs) the least.", 15, INK),
+            M("The 3 × 3 plane-stress V adds the", 15, INK),
+            M("shear term 3τ<sub>xy</sub>²; rotating to", 15, INK),
+            M("principal axes removes it.", 15, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.25, -0.45, 0])
+        self.add(txt)
+
+
+# ---------------------------------------------------------------------------
+# TopOpt.jl L-bracket run (julia_out/, produced by lbracket_stress.jl)
+# ---------------------------------------------------------------------------
+
+
+class StressLBracketJulia(Scene):
+    """Compliance versus p-norm stress design at the same volume, and the
+    history of the adaptive normalization."""
+
+    def construct(self):
+        from stress_data import JULIA_OUT, load_julia, to_grid
+        self.camera.background_color = BG
+        self.add(header("A stress-constrained L-bracket in TopOpt.jl, checked",
+                        "50 × 50, p = 3, r<sub>min</sub> = 2, qp q = 0.5, normalized p-mean (P = 8), adaptive c, MMA (computed)"))
+        comp, stress = load_julia("compliance"), load_julia("stress")
+        slim = comp["slim"]
+        for k, (d, title) in enumerate([(comp, "compliance design"), (stress, "p-norm stress design")]):
+            cx = -5.0 + 3.75 * k
+            self.add(rounded_panel([cx, -0.45, 0], 3.55, 5.7))
+            self.add(T(title, 15, INK, BOLD).move_to([cx, 1.95, 0]))
+            r = d["micro"] / slim
+            show = np.where(d["rho"] > 0.5, np.clip(r / 1.4, 0, 1), np.nan)
+            dd = dict(d)
+            dd["show"] = show
+            img = field_img(to_grid(dd, "show"), HEAT, 3.2, scale=4).move_to([cx, 0.1, 0])
+            self.add(SurroundingRectangle(img, buff=0, color=GRID, stroke_width=1), img)
+            solid = d["rho"] > 0.5
+            vol = float(np.mean(d["rho"]))
+            self.add(VGroup(M(f"peak σ<sub>micro</sub>/σ<sub>lim</sub> on ρ &gt; 0.5: {r[solid].max():.2f}", 12, ROSE if r[solid].max() > 1 else GREEN, BOLD),
+                            M(f"peak relaxed ρ<sup>q</sup>σ/σ<sub>lim</sub>: {(d['rel'] / slim).max():.2f}", 12, INK))
+                     .arrange(DOWN, buff=0.08).move_to([cx, -2.05, 0]))
+        self.add(colorbar(HEAT, [-3.1, -2.8, 0], 3.0, 0.14, [(0, "0"), (1 / 1.4, "1"), (1, "≥ 1.4")],
+                          title="microscopic σ<sub>vm</sub> / σ<sub>lim</sub> (elements with ρ &gt; 0.5)", size=12))
+        # history
+        h = np.loadtxt(JULIA_OUT / "history.txt")
+        self.add(rounded_panel([4.15, -0.45, 0], 5.0, 5.7))
+        self.add(T("normalized p-mean run, 4 chunks", 15, INK, BOLD).move_to([4.15, 1.95, 0]))
+        n = len(h)
+        c2p, ax = make_plot_axes(origin=(2.2, -1.85), width=3.7, height=2.95, xlim=(0, n), ylim=(0, 2),
+                                 xticks=[0, 100, 200], yticks=[0, 0.5, 1, 1.5, 2], x_label="function evaluation",
+                                 tick_font=11, label_font=13, x_label_buff=0.38)
+        self.add(ax)
+        self.add(DashedLine(c2p(0, 1), c2p(n, 1), color=INK))
+        for j in range(2, 5):
+            i0 = int(np.argmax(h[:, 1] == j))
+            self.add(DashedLine(c2p(i0, 0), c2p(i0, 2), color=GRID))
+        self.add(VMobject(color=ROSE, stroke_width=2.5).set_points_as_corners([c2p(i, min(v, 2)) for i, v in enumerate(h[:, 4])]))
+        self.add(VMobject(color=BLUE, stroke_width=2.5).set_points_as_corners([c2p(i, min(v, 2)) for i, v in enumerate(h[:, 3])]))
+        self.add(legend_block([legend_row(M("true peak relaxed stress / σ<sub>lim</sub>", 11, INK), ROSE),
+                               legend_row(M("constraint c·Ψ / σ<sub>lim</sub>", 11, INK), BLUE)], [4.15, 1.55, 0]))
+        self.add(M("grey lines: c is updated between chunks and the constraint\nchanges; values above 2 are drawn at 2", 11, MUTED).move_to([4.15, -2.95, 0]))
+
+
+# ---------------------------------------------------------------------------
+# 9. Microscopic versus homogenized stress in a porous cell (computed)
+# ---------------------------------------------------------------------------
+
+
+def _porous():
+    import stress_extras as se
+    return se.porous_sweep()
+
+
+class PorousCellStress(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = cached("porous", _porous)
+        self.add(header("Why the microscopic stress does not vanish as ρ → 0",
+                        "square cell with a square hole, plane stress, stretched by a fixed strain ε<sub>x</sub> (computed, 60 × 60 Q4)"))
+        self.add(rounded_panel([-3.55, -0.45, 0], 6.4, 5.7), rounded_panel([3.3, -0.45, 0], 6.9, 5.7))
+        self.add(M("hole side 0.8: ρ = 0.36", 17, INK, BOLD).move_to([-3.55, 1.95, 0]))
+        f = d["field"] / 1.2
+        img = field_img(f, HEAT, 3.3, scale=3).move_to([-3.55, -0.2, 0])
+        self.add(SurroundingRectangle(img, buff=0, color=GRID, stroke_width=1), img)
+        for s in (-1, 1):
+            self.add(arrow([-3.55 + s * 1.75, -0.2, 0], [-3.55 + s * 2.35, -0.2, 0], color=BLUE, stroke_width=3.5, tip_length=0.14))
+        self.add(M("ε<sub>x</sub>", 15, BLUE).move_to([-3.55 + 2.1, 0.1, 0]))
+        self.add(colorbar(HEAT, [-3.55, -2.45, 0], 3.0, 0.14, [(0, "0"), (1 / 1.2, "1"), (1, "1.2")],
+                          title="σ<sub>vm</sub> / (E<sub>0</sub>ε)", size=12))
+        self.add(M("the struts along the load see the full strain\nand carry σ ≈ E<sub>0</sub>ε, whatever the hole size", 12, MUTED).move_to([-3.55, -3.0, 0]))
+        rho = d["rho"]
+        c2p, ax = make_plot_axes(origin=(0.6, -2.2), width=4.9, height=3.4, xlim=(0, 1), ylim=(0, 2.2),
+                                 xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1, 1.5, 2],
+                                 x_label="relative density ρ", y_label="stress / (E<sub>0</sub>ε)",
+                                 tick_font=12, label_font=14, x_label_buff=0.42, y_label_buff=0.55)
+        self.add(ax)
+        rows = [("max", ROSE, "peak strut stress σ<sub>micro</sub> (max)"),
+                ("mean_vm", ORANGE, "mean stress in the solid"),
+                ("Sigma", BLUE, "homogenized stress Σ<sub>x</sub>")]
+        for key, col, _ in rows:
+            v = d["max_vm"] if key == "max" else d[key]
+            rr, vv = np.r_[1.0, rho], np.r_[1.0, v]
+            o = np.argsort(rr)
+            pts = [c2p(a, b) for a, b in zip(rr[o], vv[o])]
+            self.add(VMobject(color=col, stroke_width=3.5).set_points_as_corners(pts))
+            for p in pts:
+                self.add(Dot(p, radius=0.04, color=col))
+        self.add(legend_block([legend_row(M(lab, 12, INK), col) for _, col, lab in rows], [3.0, 1.55, 0]))
+        self.add(M(f"at ρ = {rho[-1]:.2f}: Σ = {d['Sigma'][-1]:.3f}, peak σ<sub>micro</sub> = {d['max_vm'][-1]:.2f}",
+                   12, INK).move_to([3.3, -3.0, 0]))
+
+
+# ---------------------------------------------------------------------------
+# 10. The gray transition layer along one grid line of the TopOpt.jl design
+# ---------------------------------------------------------------------------
+
+
+def _grayline():
+    import stress_extras as se
+    return se.gray_line()
+
+
+class GrayLayerLine(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = cached("grayline", _grayline)
+        self.add(header("In the gray layer the relaxed stress hides the real one",
+                        "TopOpt.jl p-norm stress design of the L-bracket, one row of elements (computed, q = 0.5)"))
+        self.add(rounded_panel([-4.4, -0.45, 0], 4.5, 5.7), rounded_panel([2.45, -0.45, 0], 8.6, 5.7))
+        self.add(T("density, sampled row", 16, INK, BOLD).move_to([-4.4, 1.95, 0]))
+        img = field_img(d["img"], GRAYS, 3.6, scale=4).move_to([-4.4, -0.2, 0])
+        self.add(SurroundingRectangle(img, buff=0, color=GRID, stroke_width=1), img)
+        x0, x1, y = float(d["x"][0]), float(d["x"][-1]), float(d["y"])
+        p = lambda cx, cy: np.array([-4.4 - 1.8 + 3.6 * cx / 50, -0.2 - 1.8 + 3.6 * cy / 50, 0])
+        self.add(Line(p(x0 - 0.5, y), p(x1 + 0.5, y), color=ROSE, stroke_width=4))
+        self.add(M("red: the row plotted on the right", 12, ROSE).move_to([-4.4, -2.45, 0]))
+        x = d["x"]
+        c2p, ax = make_plot_axes(origin=(-1.3, -2.2), width=7.2, height=3.4, xlim=(x0 - 0.5, x1 + 0.5), ylim=(0, 3),
+                                 xticks=[float(v) for v in x[::3]], xtick_labels=[f"{v:.0f}" for v in x[::3]],
+                                 yticks=[0, 1, 2, 3], x_label="element centre x along the row", tick_font=12, label_font=14,
+                                 x_label_buff=0.42)
+        self.add(ax)
+        self.add(DashedLine(c2p(x0 - 0.5, 1), c2p(x1 + 0.5, 1), color=INK))
+        self.add(M("σ<sub>lim</sub>", 13, INK).next_to(c2p(x1 + 0.5, 1), RIGHT, buff=0.08))
+        gray = (d["rho"] > 0.2) & (d["rho"] < 0.8)
+        for xv in x[gray]:
+            self.add(Rectangle(width=c2p(1, 0)[0] - c2p(0, 0)[0], height=3.4, stroke_width=0, fill_color=AMBER,
+                               fill_opacity=0.15).move_to(c2p(xv, 1.5)))
+        for key, col in (("rho", MUTED), ("micro", ROSE), ("rel", BLUE)):
+            pts = [c2p(a, b) for a, b in zip(x, np.minimum(d[key], 3))]
+            self.add(VMobject(color=col, stroke_width=3.5).set_points_as_corners(pts))
+            for q in pts:
+                self.add(Dot(q, radius=0.04, color=col))
+        self.add(legend_block([legend_row(M("density ρ", 12, INK), MUTED),
+                               legend_row(M("microscopic σ<sub>vm</sub> / σ<sub>lim</sub>", 12, INK), ROSE),
+                               legend_row(M("relaxed ρ<sup>q</sup>σ<sub>vm</sub> / σ<sub>lim</sub> (what is constrained)", 12, INK), BLUE)],
+                              [2.45, 1.5, 0]))
+        k = int(np.argmax(np.where(gray, d["micro"], -1)))
+        self.add(M(f"shaded: gray elements (0.2 &lt; ρ &lt; 0.8). At x = {x[k]:.1f}, ρ = {d['rho'][k]:.2f}: relaxed {d['rel'][k]:.2f} σ<sub>lim</sub>, "
+                   f"microscopic {d['micro'][k]:.2f} σ<sub>lim</sub>", 12, INK).move_to([2.45, -3.0, 0]))
+
+
+# ---------------------------------------------------------------------------
+# 11. The explicit and adjoint parts of the p-norm stress gradient as fields
+# ---------------------------------------------------------------------------
+
+
+def _sens():
+    d = sd.load_julia("stress")
+    m = sd.LMesh(50, size=50.0, load_frac=0.2)
+    key = {(round(a, 3), round(b, 3)): i for i, (a, b) in enumerate(zip(d["cx"], d["cy"]))}
+    idx = np.array([key[(round(a, 3), round(b, 3))] for a, b in m.cent])
+    rho = d["rho"][idx]
+    m, ex, ad, tot, sr = sd.pnorm_sensitivity_split(rho)
+    return dict(cent=m.cent, rho=rho, ex=ex, ad=ad, tot=tot, sr=sr)
+
+
+class StressSensitivityFields(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = cached("sensfields", _sens)
+        self.add(header("The two parts of the p-norm stress gradient, as fields",
+                        "dJ/dρ<sub>e</sub> for J = p-mean (P = 8) of ρ<sup>q</sup>σ<sub>vm</sub> on the TopOpt.jl stress design (computed, checked by finite differences)"))
+        S = np.percentile(np.abs(d["tot"]), 99)
+        titles = [("explicit term", "ex", "weight ρ<sup>q</sup> at fixed u: local"),
+                  ("adjoint term", "ad", "through u: reaches far from the peak"),
+                  ("total", "tot", "what the optimizer sees")]
+        for k, (t, key, sub) in enumerate(titles):
+            cx = -4.6 + 4.6 * k
+            self.add(rounded_panel([cx, -0.3, 0], 4.4, 5.2))
+            self.add(T(t, 16, INK, BOLD).move_to([cx, 1.95, 0]))
+            img = lshape_image(d["cent"], 0.5 + 0.5 * np.clip(d[key] / S, -1, 1), 50, size=50.0)
+            im = field_img(img, DIVERGE, 3.5, scale=4).move_to([cx, -0.05, 0])
+            self.add(im)
+            self.add(M(sub, 12, MUTED).move_to([cx, -2.1, 0]))
+            self.add(M(f"max |·| = {np.abs(d[key]).max():.1e}", 12, INK).move_to([cx, -2.45, 0]))
+        self.add(colorbar(DIVERGE, [0, -3.2, 0], 3.4, 0.14, [(0, f"−{S:.0e}"), (0.5, "0"), (1, f"+{S:.0e}")],
+                          title=None, size=11))
+        self.add(M("blue: adding material lowers the peak measure; red: raises it (clipped at the 99th percentile)", 12, INK)
+                 .move_to([0, -3.72, 0]))
+
+
+# ---------------------------------------------------------------------------
+# 12. Calibrating and checking a stress limit, with computed fields
+# ---------------------------------------------------------------------------
+
+
+def _calib():
+    import stress_extras as se
+    cf = se.corner_fields()
+    out = {f"img{n}": img for n, img, _ in cf}
+    out["ns"] = np.array([n for n, _, _ in cf])
+    out["peaks"] = np.array([p for _, _, p in cf])
+    st, co = sd.load_julia("stress"), sd.load_julia("compliance")
+    out["rho"] = sd.to_grid(st, "rho")
+    sm = st["micro"] / st["slim"]
+    out["micro"] = sd.to_grid(dict(st, show=np.where(st["rho"] > 0.5, sm, np.nan)), "show")
+    out["peak_micro"] = float(sm[st["rho"] > 0.5].max())
+    out["peak_rel"] = float((st["rel"] / st["slim"]).max())
+    out["peak_comp"] = float((co["micro"] / co["slim"])[co["rho"] > 0.5].max())
+    sol = sd.load_julia("solid")
+    out["solid_peak"] = float(sol["micro"].max())
+    out["slim"] = float(st["slim"])
+    return out
+
+
+class StressCalibrationComputed(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = cached("calib", _calib)
+        self.add(header("Calibrating and checking a stress limit",
+                        "computed: NumPy Q4 solid L-bracket (acts 1–2), TopOpt.jl 50 × 50 run (acts 3–4)"))
+        lo, hi = np.log10(0.1), np.log10(20.0)
+        tn = lambda v: (np.log10(np.maximum(v, 0.1)) - lo) / (hi - lo)
+
+        def stage(title):
+            return T(title, 22, BLUE, BOLD).move_to([0, 2.05, 0])
+
+        # Act 1: solid fields under refinement
+        a1 = Group(stage("1 · The all-solid stress field and its corner peak"))
+        a1.add(colorbar(HEAT, [-3.2, -3.05, 0], 3.0, 0.14, [(tn(0.1), "0.1"), (tn(1), "1"), (tn(10), "10"), (1, "≥ 20")],
+                        title="σ<sub>vm</sub> (log scale)", size=12))
+        self.add(a1)
+        prev = None
+        for n, pk in zip(d["ns"], d["peaks"]):
+            g = Group(field_img(tn(d[f"img{int(n)}"]), HEAT, 3.8, scale=max(1, 320 // int(n))).move_to([-3.2, -0.45, 0]),
+                      Circle(radius=0.16, color=INK, stroke_width=2).move_to([-3.2, -0.45, 0]),
+                      M(f"{int(n)} × {int(n)} mesh", 20, INK, BOLD).move_to([2.2, 0.6, 0]),
+                      M(f"corner peak σ<sub>vm</sub> = {pk:.1f}", 20, ROSE, BOLD).move_to([2.2, 0.0, 0]))
+            if prev is None:
+                self.play(FadeIn(g), run_time=0.4)
+            else:
+                self.play(FadeOut(prev), FadeIn(g), run_time=0.4)
+            self.wait(1.1)
+            prev = g
+        note = M("The peak keeps growing as the mesh is refined:\nit is a property of the mesh, not of the structure.", 16, INK).move_to([2.2, -1.2, 0])
+        self.play(FadeIn(note), run_time=0.4)
+        self.wait(2.0)
+
+        # Act 2: set the limit
+        a2 = Group(stage("2 · Set the limit above the solid peak of the mesh you optimize on"))
+        xa, xb = -4.5, 4.5
+        sc = lambda v: xa + (xb - xa) * v / 1.5
+        a2.add(Line([xa, 0, 0], [xb, 0, 0], color=AXIS, stroke_width=2.5))
+        for v in (0, 0.5, 1.0, 1.5):
+            a2.add(Line([sc(v), -0.08, 0], [sc(v), 0.08, 0], color=AXIS), T(f"{v:.1f}", 13, MUTED).move_to([sc(v), -0.35, 0]))
+        a2.add(Dot([sc(d["solid_peak"]), 0, 0], radius=0.09, color=INK),
+               M(f"solid peak on the 50 × 50 mesh: {d['solid_peak']:.3f}", 15, INK).move_to([sc(d["solid_peak"]), 0.55, 0]))
+        a2.add(Dot([sc(d["slim"]), 0, 0], radius=0.09, color=ORANGE),
+               M(f"σ<sub>lim</sub> = 1.75 × peak = {d['slim']:.3f}", 15, ORANGE, BOLD).move_to([sc(d["slim"]), -0.9, 0]))
+        a2.add(M("stress (TopOpt.jl units: 50 × 50 L-bracket, unit load)", 13, MUTED).move_to([0, -1.6, 0]))
+        self.play(FadeOut(a1), FadeOut(prev), FadeOut(note), FadeIn(a2), run_time=0.6)
+        self.wait(3.0)
+
+        # Act 3: optimize
+        a3 = Group(stage("3 · Optimize with relaxed stress and a p-norm"))
+        im = field_img(d["rho"], GRAYS, 3.8, scale=4).move_to([-3.2, -0.45, 0])
+        a3.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im)
+        a3.add(M(f"relaxed peak ρ<sup>q</sup>σ = {d['peak_rel']:.2f} σ<sub>lim</sub>", 20, GREEN, BOLD).move_to([2.2, 0.4, 0]),
+               M("the constraint the optimizer saw is satisfied", 16, INK).move_to([2.2, -0.2, 0]))
+        self.play(FadeOut(a2), FadeIn(a3), run_time=0.6)
+        self.wait(3.0)
+
+        # Act 4: verify
+        a4 = Group(stage("4 · Verify the microscopic stress on the solid elements"))
+        im = field_img(np.clip(d["micro"] / 1.4, 0, 1), HEAT, 3.8, scale=4).move_to([-3.2, -0.45, 0])
+        a4.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im)
+        a4.add(M(f"peak σ<sub>micro</sub> on ρ &gt; 0.5 = {d['peak_micro']:.2f} σ<sub>lim</sub>", 20, ROSE, BOLD).move_to([2.2, 0.6, 0]),
+               M("the physical check fails", 17, ROSE).move_to([2.2, 0.05, 0]),
+               M(f"(compliance design at the same volume: {d['peak_comp']:.2f} σ<sub>lim</sub>)", 15, INK).move_to([2.2, -0.5, 0]),
+               colorbar(HEAT, [-3.2, -3.05, 0], 3.0, 0.14, [(0, "0"), (1 / 1.4, "1"), (1, "≥ 1.4")],
+                        title="σ<sub>micro</sub> / σ<sub>lim</sub> on ρ &gt; 0.5", size=12))
+        self.play(FadeOut(a3), FadeIn(a4), run_time=0.6)
         self.wait(4.0)

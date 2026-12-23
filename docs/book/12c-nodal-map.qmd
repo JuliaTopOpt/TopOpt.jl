@@ -64,13 +64,25 @@ topology (merges contours, opens holes) only **near existing interfaces**.
 Deep inside solid or void, nodes are effectively frozen. "Differentiable
 everywhere" guarantees that the optimizer *can* see a topology change. It does
 not guarantee that it will be driven toward one. Plotting $|\partial J/\partial\phi_a|$
-on a log scale over a design makes the dead zone visible. Start from a design
+on a log scale over a design makes the dead zone visible; @fig-nodal-dead-zone in
+[Connections](12d-connections.qmd#a-same-problem-experiment) does this for
+the cantilever. Start from a design
 with many holes, or use a wider bandwidth early on, if nucleation far from the
 initial interfaces matters.
 :::
 
 
-![Quadrature Heaviside map on one element. Bilinear nodal values define $\phi_h$; four Gauss points of weight $1/4$ sample $H_b$, and their average gives the element area fraction $\alpha_e$. (Schematic with illustrative values.)](figures/12c-nodal-map/nodal_quadrature_map.png){#fig-nodal-quadrature-map}
+![Quadrature Heaviside map on one element (computed). The nodal values are those of the cut cell in @fig-cut-cell-heaviside, with solid on top in both figures. Bilinear interpolation gives $\phi_h$ at the four Gauss points; $H_b$ with $b=h/2$ is printed at each, and their average is the quadrature area fraction $\alpha_e=0.437$, against the geometric marching-squares fraction 0.402 of the same cell. The diffuse map is not the sharp map evaluated more smoothly; it is a slightly different area fraction.](figures/12c-nodal-map/nodal_quadrature_map.png){#fig-nodal-quadrature-map}
+
+@fig-one-d-nodal-map shows the whole forward map at once in one dimension,
+where every quantity can be read off.
+
+![The nodal map in 1D (computed, $b=h/2$). Top: nine nodal values and their piecewise-linear interpolant $\phi_h$. Bottom: $H_b(\phi_h)$ (red), its two Gauss samples per cell (dots) and their mean $\alpha_e$ (bars, value printed). Cells far from a zero crossing are essentially 0 or 1; only the cells around the two crossings take intermediate values, and only their nodes see a sizeable derivative $H_b'$.](figures/12c-nodal-map/one_d_nodal_map.png){#fig-one-d-nodal-map}
+
+```{=html}
+<div class="topopt-widget" data-widget="nodal-map-1d"><em>Interactive widget (needs JavaScript in the online book): drag the nine nodal values and change the bandwidth b to see H_b(φ_h), the Gauss samples, the area fractions α_e and the nodal sensitivities.</em></div>
+```
+
 
 ### Role of the bandwidth and smooth Heaviside
 
@@ -152,7 +164,12 @@ is a physical length, not a dimensionless smoothing parameter. It controls:
   `phi_bound = 4b` covers four transition widths on either side and keeps the
   optimizer's box bounds (the lower and upper limits on each nodal variable) outside the active band.
   The price is the dead zone described above: nodes at the bound barely feel
-  the objective.
+  the objective. The converse matters just as much: an optimizer can also
+  *shrink* nodal values toward zero at fixed $b$, which flattens $\phi/b$ and
+  turns a crisp interface into a wide gray band (@fig-scale-and-projection,
+  left). With the linear stiffness $K_e=\alpha_eK_e^0$, gray material is not
+  penalized, and MMA does exactly this in the experiment of
+  [Connections](12d-connections.qmd#a-same-problem-experiment).
 - **How many samples see the transition.** The four Gauss points of a cell
   sit at $\pm h/(2\sqrt3)\approx\pm0.29h$ from its centre, so they are
   $0.58h$ apart. With $b=h/2$ the main part of the transition, of width about
@@ -170,6 +187,12 @@ is a physical length, not a dimensionless smoothing parameter. It controls:
   interface position; the geometric fraction is recovered only when the mesh
   and quadrature are refined together with $b$ (see
   [Connections, Limits, and Special Cases](12d-connections.qmd)).
+
+*Predict before looking at @fig-gauss-staircase:* as a straight interface
+slides across one cell, which bandwidth gives an area fraction closest to the
+exact value $x_0/h$: $b\to0$, $b=h/4$, $b=h/2$, or $b=2h$?
+
+![Resolution of the bandwidth by the Gauss points (computed). Left: $H_b(x_0-x)$ across one cell for an interface at $x_0=0.35h$; the dots are what the two Gauss columns at $h/2\pm h/(2\sqrt3)$ see. Right: $\alpha_e$ as the interface slides, against the geometric fraction $x_0/h$ (thick purple). The maximum errors over $0\le x_0\le h$ are 0.26 for $b=0.01h$ (a staircase with zero slope between jumps), 0.08 for $b=h/4$, 0.17 for $b=h/2$ and 0.38 for $b=2h$. A small but resolved bandwidth tracks the geometry best; $b\to0$ breaks differentiability, and a large $b$ is smooth but inaccurate.](figures/12c-nodal-map/gauss_staircase.png){#fig-gauss-staircase}
 
 The parameterized formulation needs no separate distance maintenance because
 $b$ supplies the length scale that a signed-distance function would otherwise
@@ -190,6 +213,8 @@ to the sharp boundary is the limit $b\to0$. Parameterized level-set methods
 and diffuse-interface formulations use this kind of smooth projection for
 differentiability and controlled interface width [@WangWang2006;
 @vanDijk2013; @SigmundMaute2013].
+
+![Left: the same zero contour represented by $\phi=-x$ and $\phi=-3x$ at fixed $b=h/2$; the 10–90 % transition width falls from 1.10 to 0.37 cells, so the scale of the nodal values is a hidden sharpness parameter. Right: $H_b$ (dashed, written as a function of $\rho-\tfrac12$ with $b=1/\beta$) next to the two density projections of [Filters and Projections](03-filters.qmd) for $\beta=8$. $H_b$ coincides with the $\eta=\tfrac12$ tanh projection in shape; the Guest projection is one-sided. The shape is shared, but the input is not: $H_b$ acts on a signed distance, the projections on a filtered density.](figures/12c-nodal-map/scale_and_projection.png){#fig-scale-and-projection}
 
 The sharp boundary method does not use $H_b$ or a bandwidth because it computes
 $\alpha_e^{(0)}$ geometrically from the zero contour and carries sensitivity
@@ -261,7 +286,7 @@ masked, a design with 40 solid active cells has volume fraction
 $40/80=0.5$, not $40/100=0.4$: the volume fraction refers to the active
 domain.
 
-![Reverse-mode nodal pullback (schematic): four element cotangents $\bar\alpha_e$ scatter through $H_b'$ and quadrature weights into their shared node, accumulating $g_\phi=A^{\mathsf T}g_\alpha$.](figures/12c-nodal-map/reverse_mode_pullback.png){#fig-reverse-mode-pullback}
+![Forward and reverse mode through the nodal map on a $2\times2$ patch (computed, $b=h/2$). Left: nudging the shared centre value $\phi_a$ changes the four area fractions by the printed entries of column $a$ of $A$ (checked against finite differences to $10^{-7}$). Right: reverse mode multiplies each cell's cotangent $\bar\alpha_e$ by the same entries and adds them at the node, $g_a=\sum_e\bar\alpha_eA_{e,a}=-0.5002$, equal to the finite difference of $J=\sum_e\bar\alpha_e\alpha_e$. Forward mode pushes one input to many outputs; reverse mode pulls many output sensitivities back to one input; both use the same local numbers, which is what $A^{\mathsf T}$ means.](figures/12c-nodal-map/pullback_numbers.png){#fig-reverse-mode-pullback}
 
 ### Composition with density-based objectives and gradient
 
@@ -309,20 +334,10 @@ reinitialization appears in this path.
 The finite-dimensional chain rule has a precise continuum limit. For a nodal
 perturbation $\delta\phi_h(x)$ that interpolates to a smooth field
 $\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the quadrature sum converges to the continuum integral, the first variation becomes $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(\|\delta\phi\|)$. Two different approximations are involved here, and they should not be mixed. The remainder $o(\|\delta\phi\|)$ is the usual first-variation remainder, small compared with the size of the perturbation at *fixed* $b$. The dependence on the bandwidth $b$ is a separate question, about how the *diffuse* map differs from the sharp one; it is taken up next, by letting $b\to0$ in the integral itself. Here $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
-(for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. For any smooth function $\psi$,
-
-$$
-\int_{-\infty}^{\infty} H_b'(t)\psi(t)\,dt
-= \frac12\int_{-\infty}^{\infty}
-  \operatorname{sech}^2(u)\,\psi(bu)\,du
-\;\longrightarrow\;
-\psi(0)
-\quad (b\to 0^+),
-$$
-
-because $\int \operatorname{sech}^2(u)\,du=2$. Therefore
-$H_b'(\phi)\to\delta(\phi)$ in the distributional sense (as a limit under
-integrals against smooth functions). The coarea formula (which converts a
+(for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. As $b\to0$ the bump narrows
+while keeping unit area, so $H_b'(\phi)\to\delta(\phi)$ in the distributional
+sense (@fig-delta-bump; the substitution proof is in
+[Connections](12d-connections.qmd#gradient-convergence-and-the-normaltangential-decomposition)). The coarea formula (which converts a
 volume integral over the domain into a surface integral over the level set)
 has a short geometric explanation. The thin strip
 $\{t<\phi<t+dt\}$ between two neighbouring level sets has thickness
@@ -336,7 +351,13 @@ $$
 = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds,
 $$
 
-which gives $\delta J = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds \quad (b\to 0^+)$. When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
+which gives $\delta J = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds \quad (b\to 0^+)$.
+@fig-coarea-strip checks the strip picture numerically on a field that is not
+a signed distance.
+
+![The coarea formula as area = length × thickness (computed). For $\phi=1-x^2/1.6^2-y^2/0.9^2$ the strip $\{0<\phi<dt\}$ is thick where $\phi$ is flat ($|\nabla\phi|=1.25$ at the end of the long axis) and thin where it is steep ($|\nabla\phi|=2.22$ at the end of the short axis). With $dt=0.01$ the strip area divided by $dt$ is 4.516, against $\int_\Gamma ds/|\nabla\phi|=4.524$; the perimeter itself is 8.009. The delta function weights the boundary by $1/|\nabla\phi|$, which is 1 only for a signed distance.](figures/12c-nodal-map/coarea_strip.png){#fig-coarea-strip}
+
+When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
 outward with normal speed $V_n$, a signed-distance field with positive values
 inside changes according to $\delta\phi = V_n\,\delta t$ at a fixed point
 (outward motion raises $\phi$; equivalently $\partial_t\phi=V_n$ for a signed
@@ -378,6 +399,8 @@ the same signed-distance machinery extends; TopOpt.jl does not currently
 provide thickness, member-distance, mold-direction, or multi-phase level-set
 functions.
 :::
+
+![Schematic sketches of what the signed distance measures in the extensions below: the skeleton value for maximum and minimum thickness, the void-side distance between members, the undercut that violates a mold direction, and the sign pairs of two level sets that encode four phases (Vese–Chan). Each constraint is a functional of $\phi$ or $d_\Omega$ with its own shape derivative.](figures/12c-nodal-map/extension_sketches.png){#fig-extension-sketches}
 
 The TopOpt.jl level-set implementations focus on single-material compliance and
 p-norm stress with fixed supports/loads. Two important extensions in the
