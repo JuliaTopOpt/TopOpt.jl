@@ -57,6 +57,7 @@ book:
     - 14-reading.qmd
     - 15-examples.qmd
     - feature-mapping.qmd
+    - manufacturability.qmd
     - glossary.qmd
     - references.qmd
 

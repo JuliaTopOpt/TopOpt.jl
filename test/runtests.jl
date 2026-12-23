@@ -73,6 +73,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("Functions/test_pullback_state.jl")
         include("Functions/test_feature_mapping.jl")
         include("Functions/test_master_audit.jl")
+        include("Functions/test_manufacturability.jl")
     end
     @safetestset "Extension audit regressions" begin
         include("ext_audit_regressions.jl")
