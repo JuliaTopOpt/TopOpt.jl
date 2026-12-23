@@ -542,16 +542,16 @@ constraint multiplied by a Lagrange multiplier) has zero derivative
 They can be written as a KKT system for the joint variables
 $(\rho,u,\lambda)$, where $\lambda$ is the multiplier of equilibrium. With
 the book's convention
-$L=f^{\mathsf T}u+\lambda^{\mathsf T}(K(\rho)u-f)$, stationarity with respect
+$L=f^{\mathsf T}u-\lambda^{\mathsf T}(K(\rho)u-f)$, stationarity with respect
 to $u$ (setting $\partial L/\partial u=0$) gives
-$K(\rho)^{\mathsf T}\lambda=-f$, so for symmetric $K$, $\lambda=-u$.[^sign]
+$K(\rho)^{\mathsf T}\lambda=f$, so for symmetric $K$, $\lambda=u$.[^sign]
 The multiplier is the adjoint displacement; with respect to $\rho$ the
 stationarity condition gives the design equation (the optimality condition for
 the design). This is the same system obtained by the NAND adjoint derivation,
 written before eliminating the state.
 
-[^sign]: Some references subtract the constraint term,
-$L=f^{\mathsf T}u-\lambda^{\mathsf T}(K(\rho)u-f)$, which gives $\lambda=+u$.
+[^sign]: Some references add the constraint term,
+$L=f^{\mathsf T}u+\lambda^{\mathsf T}(K(\rho)u-f)$, which gives $\lambda=-u$.
 The gradient is the same; only the sign of the multiplier changes.
 
 SAND is useful when:
@@ -1094,7 +1094,7 @@ and imported Abaqus files, and the
 | $H_b(t)$, $b$ | smooth Heaviside map and physical bandwidth |
 | $V_n$ | normal boundary velocity |
 | $r_{\min}$, $\beta$, $\eta$ | filter radius, projection steepness, and projection threshold |
-| $\lambda$ | Lagrange multiplier of equilibrium (the adjoint vector, $\lambda=-u$ for compliance) |
+| $\lambda$ | Lagrange multiplier of equilibrium (the adjoint vector, $\lambda=u$ for compliance) |
 | $\mathbf x$ | spatial position (`x` in support predicates), distinct from the design vector $x$ |
 
 ::: {.callout-tip}

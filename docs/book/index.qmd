@@ -119,9 +119,8 @@ sparse (mostly zero) matrix operations, `IterativeSolvers` and
 `Preconditioners` supply Krylov solvers and
 preconditioners (transformations that make linear systems easier to solve and
 speed convergence), `Ferrite` supplies finite-element meshes and assembly,
-`ForwardDiff`,
-`Zygote`, and `DifferentiationInterface` supply the automatic-differentiation
-machinery, `Nonconvex` and its companion packages supply optimization
+`Zygote`, `ChainRulesCore`, and (for small local derivatives) `ForwardDiff`
+supply the automatic-differentiation machinery, `Nonconvex` and its companion packages supply optimization
 algorithms, and `Makie` supplies visualization. Julia's multiple dispatch lets
 these packages share the same array, number, and problem types without adapter
 layers; that is the same mechanism TopOpt.jl uses to keep its type-tracked

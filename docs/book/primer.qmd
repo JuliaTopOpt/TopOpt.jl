@@ -41,10 +41,10 @@ chapter.
 **Sign conventions.**
 
 - Inequality constraints are written $g_i(x)\le0$.
-- The adjoint of compliance is $\lambda=-u$ with the convention
-  $K\lambda=-\partial c/\partial u$; some chapters use $K\lambda=+\partial
-  J/\partial u$ and write the gradient with the opposite sign. The final
-  gradient is the same.
+- The adjoint vector solves $K^{\mathsf T}\lambda=\partial J/\partial u$, the
+  Lagrangian is $\mathcal L=J-\lambda^{\mathsf T}(Ku-f)$, and for compliance
+  $\lambda=u$. Some references use the opposite sign ($\lambda=-u$); the
+  final gradient is the same.
 - In level-set chapters the solid is $\{\phi>0\}$, the normal $\nu$ points
   outward from the solid, $V_n$ is the outward normal speed, and the transport
   equation is $\partial_t\phi-V_n|\nabla\phi|=0$, equivalently
