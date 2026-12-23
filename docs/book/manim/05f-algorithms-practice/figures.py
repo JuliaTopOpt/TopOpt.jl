@@ -381,3 +381,70 @@ class HistoryDiagnostics(Scene):
             parts.append(nt)
             g.add(*parts)
         self.add(head, g)
+
+
+class BESORun(Scene):
+    """A real BESO run (NumPy transcription of TopOpt.jl's loop, beso_data.py)."""
+
+    def construct(self):
+        from beso_data import cached
+
+        self.camera.background_color = BG
+        d = cached()
+        frames, comps, vols = d["frames"], d["comps"], d["vols"]
+        n = len(frames)
+        self.add(header("A real BESO run on the cantilever",
+                        "80×40 elements, V<sub>target</sub> = 0.5, er = 0.02, r<sub>min</sub> = 3, p = 3, "
+                        "averaged sensitivities"))
+
+        def design_img(fr):
+            rgb = np.where(fr[..., None] > 0.5, np.array([30, 41, 59]), np.array([248, 250, 252])).astype(np.uint8)
+            img = ImageMobject(np.kron(rgb, np.ones((8, 8, 1), dtype=np.uint8)))
+            img.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+            img.width = 6.4
+            return img.move_to([-3.35, 0.0, 0])
+
+        box = Rectangle(width=6.45, height=3.25, stroke_color=PANEL_STROKE, stroke_width=1.5).move_to([-3.35, 0, 0])
+        support = VGroup(*[Line([-6.6, y, 0], [-6.78, y - 0.14, 0], color=MUTED, stroke_width=2)
+                           for y in np.linspace(-1.5, 1.5, 9)])
+        load = arrow([-0.12, 0.6, 0], [-0.12, 0.02, 0], ORANGE, 4, 0.14)
+        self.add(box, support, load)
+
+        cmax = float(np.max(comps)) * 1.1
+        c2p_c, ax_c = make_plot_axes((1.35, 0.55), 4.6, 1.75, (0, n), (0, cmax),
+                                     [0, 20, 40, 60], [0, round(cmax / 2), round(cmax)],
+                                     x_label=None, y_label="compliance c", y_label_buff=0.75, tick_font=14, label_font=16)
+        c2p_v, ax_v = make_plot_axes((1.35, -2.35), 4.6, 1.75, (0, n), (0.4, 1.0),
+                                     [0, 20, 40, 60], [0.5, 0.75, 1.0], ["0", "20", "40", "60"],
+                                     x_label="iteration", y_label="volume", y_label_buff=0.75, tick_font=14, label_font=16)
+        self.add(ax_c, ax_v, dashed_segment(c2p_v, 0, 0.5, n, 0.5, ORANGE),
+                 M("target 0.5", 14, ORANGE).move_to(c2p_v(n * 0.85, 0.56)))
+
+        img = design_img(frames[0])
+        self.add(img)
+        curve_c, curve_v, lab = VGroup(), VGroup(), VGroup()
+        self.add(curve_c, curve_v, lab)
+        for i in range(n):
+            new = design_img(frames[i])
+            self.remove(img)
+            img = new
+            self.add(img)
+            self.remove(curve_c, curve_v, lab)
+            pts_c = [c2p_c(j + 1, comps[j]) for j in range(i + 1)]
+            pts_v = [c2p_v(j + 1, vols[j]) for j in range(i + 1)]
+            curve_c = VGroup(Dot(pts_c[-1], color=BLUE, radius=0.05))
+            curve_v = VGroup(Dot(pts_v[-1], color=TEAL, radius=0.05))
+            if i:
+                curve_c.add(VMobject(color=BLUE, stroke_width=3).set_points_as_corners(pts_c))
+                curve_v.add(VMobject(color=TEAL, stroke_width=3).set_points_as_corners(pts_v))
+            lab = VGroup(
+                M(f"iteration {i + 1}", 20, INK, BOLD),
+                M(f"c = {comps[i]:.1f}    volume = {vols[i]:.3f}", 18, MUTED),
+            ).arrange(RIGHT, buff=0.5).move_to([-3.35, -2.25, 0])
+            self.add(curve_c, curve_v, lab)
+            self.wait(0.12 if i < n - 1 else 0.1)
+        note = M(f"Volume reached at iteration {int(np.argmax(vols <= 0.5 + 1e-9)) + 1}; "
+                 f"stopped at iteration {n} when the last 10 compliances changed by less than 0.01%. "
+                 f"Final c = {float(d['cfinal']):.1f}.", 16, INK).move_to([0, -3.45, 0])
+        self.play(FadeIn(note), run_time=0.4)
+        self.wait(3.0)

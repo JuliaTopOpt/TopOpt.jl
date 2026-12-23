@@ -6,6 +6,8 @@ Terms used across the chapters, in alphabetical order. Each entry links to
 the chapter(s) where the idea is developed. Entries marked "see" point to the
 entry where the term is defined.
 
+![A visual index of seven terms. Checkerboard: a $16\times10$ zoom into a real unfiltered SIMP run ($p=3$, no filter) computed with the NumPy reference code, where solid elements touch only at corners. Hourglass mode: the bilinear-quad displacement $u_x=a\xi\eta$ changes the element's shape but gives zero strain at the single centre Gauss point, so one-point integration assigns it no energy. Signed distance: $\phi=r_0-|x|$ for a circle, positive inside, with the dashed contours $\phi=\pm0.4$ at equal spacing because $|\nabla\phi|=1$. Marching squares: node signs (blue inside, orange outside) and a straight cut through each boundary cell at the linearly interpolated zero of $\phi$. KKT geometry: at the constrained minimum $x^\ast$ the objective's level circle is tangent to the constraint line and $\nabla f+\lambda\nabla g=0$ with $\lambda=1.5\ge0$. PSD cone: the trace-one slice of $2\times2$ symmetric matrices is a disk, singular on its rim and indefinite outside. Most probable point: in standard normal space it is the point of the limit-state curve $g(u)=0$ closest to the origin, and its distance is the reliability index $\beta$ (3.00 here).](figures/glossary/visual_index.png){#fig-glossary-visual}
+
 - **Adjoint method**: computing the gradient of a scalar response (such as
   compliance or stress) with respect to all design variables by solving one
   linear "adjoint" system with the same matrix as the forward finite-element
@@ -83,7 +85,7 @@ entry where the term is defined.
   preconditioner, can reduce the number of iterations ([FEA solvers](fea-solvers.qmd)).
 - **Checkerboard**: alternating solid and void elements caused by the numerical
   discretization; removed by filters, projections, or higher-order elements
-  ([Filters](03-filters.qmd)).
+  ([Filters](03-filters.qmd); picture in @fig-glossary-visual).
 - **Cholesky factorization**: $K=LL^{\mathsf T}$ for symmetric positive-definite
   $K$, used by `DirectSolver`; the extra nonzero entries created during the
   factorization (fill-in) control memory and time ([FEA solvers](fea-solvers.qmd)).
@@ -249,6 +251,11 @@ entry where the term is defined.
   homogeneous material with effective properties; justifies intermediate
   densities as composites and bounds what SIMP can represent ([Density to
   Stiffness](02-material.qmd)).
+- **Hourglass mode**: a nonzero element deformation that produces zero strain
+  at the quadrature points used, so it stores no computed energy; a bilinear
+  quadrilateral integrated with one Gauss point has two such modes, which
+  is why full ($2\times2$) integration is used for stiffness ([FEA](fea.qmd);
+  picture in @fig-glossary-visual).
 - **Hutchinson estimator**: a random-probe estimator of the trace (the sum of
   diagonal entries) of a matrix,
   $\operatorname{tr}(A)\approx\frac1N\sum v_k^{\mathsf T}Av_k$, using random
@@ -277,7 +284,8 @@ entry where the term is defined.
   constraint gradients through multipliers), primal feasibility (constraints
   satisfied), dual feasibility (correct multiplier signs), and complementary
   slackness (inactive constraints have zero multipliers); necessary for local
-  optima and sufficient under convexity ([Optimality](05-optimizers.qmd)).
+  optima and sufficient under convexity ([Optimality](05-optimizers.qmd);
+  picture in @fig-glossary-visual).
 - **Kreisselmeier–Steinhauser (KS) aggregate**: a smooth maximum
   $\mathrm{KS}_\gamma(g)=\frac1\gamma\log\sum e^{\gamma g_e}$ with
   $\max g\le\mathrm{KS}_\gamma\le\max g+\log(N)/\gamma$; accepts signed
@@ -328,7 +336,8 @@ entry where the term is defined.
   normal, used for positive material moduli in RBTO ([Stochastic](13-stochastic.qmd)).
 - **Marching squares/cubes**: algorithms that trace the zero contour or
   surface of a grid level-set field and compute area/volume fractions in
-  elements crossed by the boundary ([Boundary Evolution](12b-boundary-evolution.qmd)).
+  elements crossed by the boundary ([Boundary Evolution](12b-boundary-evolution.qmd);
+  picture in @fig-glossary-visual).
 - **Mass constraint**: a budget on physical mass
   $\sum_e v_e\sum_j\varrho_jm_{e,j}$ rather than volume when materials have
   different densities, where $v_e$ is element volume, $\varrho_j$ the density
@@ -376,7 +385,8 @@ entry where the term is defined.
 - **Most probable point (MPP)**: the point on the boundary between safe and
   failed designs (the limit-state surface) closest to the origin after random
   inputs are transformed to independent standard normal variables; RIA and PMA
-  locate it in different ways ([Stochastic](13-stochastic.qmd)).
+  locate it in different ways ([Stochastic](13-stochastic.qmd); picture in
+  @fig-glossary-visual).
 - **Multi-material**: design with several material phases plus void; TopOpt.jl
   uses stick-breaking fractions (nonnegative fractions summing to one,
   parameterized by logistic functions) and material interpolation ([Multi-Material](11-multimaterial.qmd)).
@@ -498,7 +508,7 @@ entry where the term is defined.
 - **SDP / semidefinite constraint**: a matrix inequality $S(x)\succeq0$ that
   requires the symmetric matrix $S(x)$ to have all eigenvalues nonnegative; for
   buckling $S=K+cK_\sigma$; handled by a barrier method using the log-determinant
-  with an inner solver such as Ipopt ([Augmented Lagrangian](05e-augmented-lagrangian.qmd), [Buckling](08-buckling.qmd)).
+  with an inner solver such as Ipopt ([Augmented Lagrangian](05e-augmented-lagrangian.qmd), [Buckling](08-buckling.qmd); the PSD cone is pictured in @fig-glossary-visual).
 - **Second-order correction (SOC)**: an Ipopt line-search safeguard that, when
   a proposed Newton step increases constraint violation, adds a second step to
   reduce that violation ([Ipopt](05c-ipopt.qmd)).
@@ -517,7 +527,7 @@ entry where the term is defined.
   zero contour is the boundary and whose sign indicates inside/outside;
   supports area fractions and level-set transport; thickness/molding
   constraints are conceptual/theoretical tools, not built into the shared
-  TopOpt.jl level-set drivers ([Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd), [Nodal Map](12c-nodal-map.qmd)).
+  TopOpt.jl level-set drivers ([Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd), [Nodal Map](12c-nodal-map.qmd); picture in @fig-glossary-visual).
 - **SIMP**: Solid Isotropic Material with Penalization, the power-law
   interpolation $E(\rho)=E_0[x_{\min}+(1-x_{\min})\rho^p]$ ([Density to Stiffness](02-material.qmd)).
 - **Simplex / partition of unity**: the set of nonnegative fractions that sum

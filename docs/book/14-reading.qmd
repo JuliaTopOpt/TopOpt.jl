@@ -87,13 +87,24 @@ changing one changes the number.
 
 ## The four basic design checks
 
-::: {#fig-verification-dashboard}
-{{< video figures/14-reading/verification_dashboard.mp4 >}}
+![Five checks applied to one returned design, the reference cantilever of this chapter, with every number computed by the NumPy reference code. (1) Grayness of the physical field and its histogram: 33% of the elements lie between 0.1 and 0.9 and $M_{\mathrm{nd}}=28\%$, caused by the density filter (see @fig-density-histograms). (2) Mesh refinement with the filter radius fixed in length ($1.5h$, $3h$, $6h$ on the three meshes): the same layout and compliances of 199.1, 198.7 and 200.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.507, over the bound, and compliance 170.1. (4) Two further starting designs give different layouts within 5% in compliance. (5) The adjoint gradient against central and forward differences along a random unit direction: the best central error is $1\times10^{-7}$. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.](figures/14-reading/verification_dashboard.png){#fig-verification-dashboard}
 
-**Four basic checks on a returned design (illustrative animation).** Grayness on the physical field, mesh dependence, constraint feasibility, and starting-design dependence each reveal result issues the final figure can hide. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
-:::
+The checks below are illustrated on this one design in
+@fig-verification-dashboard. Panel 3 is worth a second look: the returned
+field satisfies the volume bound exactly, but the manufacturable 0/1 design
+obtained by thresholding it does not, and its compliance is quite different.
+Report both, or use a projection so that the optimized field is already
+nearly 0/1.
 
-![Recognizable failure patterns on the same cantilever. Reference design ($p=3$, filter radius $r=3h$); no filter (checkerboards and one-node hinges, where solid elements touch only at a corner); no penalization ($p=1$, a gray structure whose low compliance is not achievable with 0/1 material); and a filter that is too large ($r=12h$, blurred thick members and a much higher compliance). Other patterns to recognize: disconnected islands, artefacts at point loads, members aligned with the mesh, and asymmetric results for a symmetric problem.](figures/14-reading/pitfalls_gallery.png){#fig-pitfalls-gallery}
+*Predict before you look:* @fig-pitfalls-gallery shows four runs of the
+same cantilever: a reference, one without a filter, one without
+penalization ($p=1$), and one with a filter that is too large. Which one
+reports the *lowest* compliance? (Answer: the $p=1$ run, 154 against the
+reference's 199, followed by the unfiltered run at 183. Both are the
+failures; a lower number is not a better design when the design is gray or
+exploits the discretization.)
+
+![Recognizable failure patterns on the same cantilever. Reference design ($p=3$, filter radius $r=3h$); no filter (checkerboards and one-node hinges, where solid elements touch only at a corner); no penalization ($p=1$, a gray structure whose low compliance is not achievable with 0/1 material); and a filter that is too large ($r=12h$, blurred thick members and a much higher compliance). Other patterns to recognize: disconnected islands, artefacts at point loads, members aligned with the mesh, and asymmetric results for a symmetric problem. Takeaway: a compliance below the reference's is a warning sign, not a success.](figures/14-reading/pitfalls_gallery.png){#fig-pitfalls-gallery}
 
 ### 1. Near-binary design (or the intended diffuse interface)
 
@@ -240,6 +251,21 @@ and holed starting designs end in different member layouts with compliances
 within 5% of each other (199, 202, 209).
 
 ![Starting-design dependence: the same problem and settings from a uniform, a randomly perturbed, and a holed initial density lead to different local optima with nearly equal compliance.](figures/14-reading/start_dependence.png){#fig-start-dependence}
+
+*Predict before you look:* if the same half MBB beam is solved six times,
+changing only the starting design or the update schedule, how far apart do
+you expect the compliances to be, and will the member layouts agree?
+
+@fig-local-minima answers with six runs. The compliances span only 2.5%
+(219.3 to 224.8), yet no two layouts are identical: the number and angle of
+the diagonal members change with the start. Continuation from $p=1$ (warm
+starting each stage) and a four times smaller move limit land within 0.4% of
+the uniform start, on designs that differ in the thin members. All six runs stopped at
+their iteration cap (300 iterations, or 100 per continuation stage) with the
+change-based criterion not yet met, which is typical: the last few tenths of
+a percent of compliance are spent moving thin members.
+
+![Local optima of one problem. The half MBB beam ($120\times40$, volume fraction 0.5, $p=3$, filter radius $3h$, OC update, NumPy reference code) from a uniform start, two random starts, a start with eight holes, a penalty continuation $p=1,1.5,2,2.5,3$, and a move limit of 0.05 instead of 0.2. The percentages are relative to the lowest compliance. Takeaway: "the optimum" of a topology-optimization problem is a family of nearly equal local optima, so report the spread rather than one design.](figures/14-reading/local_minima.png){#fig-local-minima}
 
 If multiple runs reach similar objectives with different topologies, report
 that non-uniqueness rather than selecting one run as "the" optimum. If runs
@@ -558,14 +584,32 @@ The optimization history is often more informative than the final image:
   elapsed (wall-clock) time under the same hardware and tolerance, not just
   final objective.
 
-::: {#fig-optimization-history}
-{{< video figures/14-reading/optimization_history.mp4 >}}
+*Predict before you look:* in a continuation run whose penalty is raised
+four times, what should happen to the compliance at each raise, up or down?
 
-**Illustrative optimization histories (animation).** An oscillatory objective with a continuation jump, an initially infeasible constraint path approaching zero violation, and grayness that is high during continuation but lower in the final physical field. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
-:::
+@fig-optimization-history shows three computed histories. Left: the
+TopOpt.jl continuation run of the
+[ladder in Examples in the Software](15-examples.qmd#a-ladder-of-minimal-examples)
+($60\times20$ cantilever, MMA, $p=1,1.5,2,2.5,3$ with warm starts). The
+compliance jumps *up* at each raise (141, 162, 179, 192, 205 at the stage
+ends), because the same gray densities become less stiff under a larger
+penalty; that is a continuation event, not a failure. The KKT residual stays
+between about $10^{-3}$ and $1$ in the first four stages, which all stop at
+their 200-iteration cap, and only the last stage reaches the tolerance
+$10^{-4}$ (after 161 iterations). Middle: the NumPy OC update with move limit
+1.0 and damping exponent 2 instead of 0.2 and 0.5 never settles; after
+spikes above $10^{9}$ it keeps jumping between about 1700 and 2700, while the
+standard settings reach 210. Right: a TopOpt.jl volume minimization with the
+bound $c\le0.8\,c_{\text{solid}}$, which no design can meet because even the
+solid design has $c_{\text{solid}}=107.4$. MMA stays at the solid design and
+the constraint value stays 25% too high for all 150 iterations; with the
+reachable bound $2\,c_{\text{solid}}$ the same run becomes feasible within a
+few iterations and stops after 48.
 
-The animation is schematic. @fig-real-history shows the history of an
-actual run, the reference cantilever with an optimality-criteria update. The
+![Computed optimization histories. Left: compliance and KKT residual of a TopOpt.jl MMA continuation run (dashed lines: penalty raised). Middle: compliance of the NumPy OC update with standard (green) and over-aggressive (orange) step settings. Right: constraint value $c/c_{\max}-1$ of a TopOpt.jl volume minimization with an unreachable (red) and a reachable (green) compliance bound. Takeaway: an upward jump at a scheduled event is normal, but a history that never settles or a constraint that never reaches zero means the result must not be reported.](figures/14-reading/history_diagnostics.png){#fig-optimization-history}
+
+@fig-real-history shows the history of the reference cantilever of this
+chapter, with an optimality-criteria update. The
 compliance is within 5% of its final value after 26 iterations, and the gray
 fraction and $M_{\mathrm{nd}}$ level off at about 33% and 28% after roughly 40
 iterations; the remaining 200 iterations only polish the design while the
@@ -597,7 +641,9 @@ gray. Work through the checks in order.
    the result can be reported together with that non-uniqueness.
 5. **Physical check.** Threshold the filtered field at 0.5 (or project it)
    and recompute compliance and volume on the 0/1 design; report those values
-   alongside the optimizer's.
+   alongside the optimizer's. For the re-run reference design this gives a
+   volume of 0.507 and a compliance of 170.1 against the optimizer's 0.500
+   and 198.7 (@fig-verification-dashboard, panel 3).
 
 ## Reproducible reporting template
 
@@ -636,8 +682,11 @@ Result: compliance 198.7, volume fraction 0.500, gray (0.1-0.9) 33% on the
         filtered field, 1% on the design variables; one connected component
 Cost: 239 iterations = 239 FEA solves
 Verification: 60x20 / 240x80 with r fixed in length (same layout,
-              c = 210 / 215 at r = 2h / 8h); random and holed starts
-              (c = 202, 209, different member layouts)
+              c = 199.1 / 200.0 at r = 1.5h / 6h); random and holed starts
+              (c = 202, 209, different member layouts); adjoint gradient vs
+              central differences, best relative error 1e-7
+Physical check: thresholded at 0.5, volume 0.507 (over the bound),
+                compliance 170.1
 ```
 
 If the result uses a random estimator or stochastic algorithm, include the

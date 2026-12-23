@@ -56,6 +56,8 @@ from the start:
   so that the same solver, objectives, and optimizers as the density method
   can be used.
 
+![The same computed cantilever in the two descriptions. Left: element densities, where gray is allowed but penalized. Right: the signed-distance level-set function of the thresholded shape, positive (blue) in the solid and negative (orange) in the void; the black line is its zero contour, the boundary. The slice shows that $\phi$ changes sign exactly at the boundary.](figures/index/two_paradigms.png){#fig-two-paradigms}
+
 The two paradigms share the finite-element solver and most of the derivative
 machinery. Derivatives with respect to design variables come from the
 **adjoint method**, which needs only one extra linear solve no matter how
@@ -68,80 +70,54 @@ they first appear and collected in the [glossary](glossary.qmd).
 
 ## Why this book uses Julia
 
-Topology optimization is a numerical workflow with two competing demands. It
-is exploratory: a new material interpolation, filter, constraint, or
-optimizer variant is easiest to understand and modify in a short, readable,
-interactive language. But its inner loops, over elements, quadrature points,
-assembly, sparse matrix entries, and Krylov iterations, must run as compiled
-native code. Julia is designed for exactly this combination: high-level
-mathematical syntax, *multiple dispatch* (choosing a method from the types of
-all arguments), and just-in-time compilation of specialized native code for
-the concrete types used [@Bezanson2017Julia]. A loop over elements does not
-need to be rewritten in C to be fast, and the same generic code runs on
-`Float64` values, on the *dual numbers* used by forward-mode automatic
-differentiation (see [Automatic Differentiation](ad.qmd)), or on other
-numeric types.
+Topology optimization asks for two things at once. It is exploratory: a new
+penalty, filter, constraint, or optimizer is easiest to understand and change
+in a short, readable language. But its inner loops over elements, quadrature
+points, and matrix entries must run as compiled native code. In most
+languages this means writing the algorithm twice, a readable script on top of
+a fast compiled kernel: the "two-language problem" (@fig-two-language).
+Julia compiles one generic function into specialized native code for each
+number type it is called with [@Bezanson2017Julia]. So the same element loop
+runs on ordinary floating-point numbers and on the dual numbers of forward-mode
+[automatic differentiation](ad.qmd), and the code you read in this book is
+the code that runs.
+
+![The two-language problem. Left: a readable script calls a separately compiled kernel, so changing the physics or adding a derivative means editing both. Right: one generic Julia function is compiled separately for each number type, including the dual numbers used for derivatives.](figures/index/two_language.png){#fig-two-language}
 
 ::: {.callout-note collapse="true"}
-## How Julia compares with other languages for this workload
+## More on the choice of Julia: ecosystem, workflow, trade-offs, and other languages
 
-The comparison with alternative languages is therefore not about which
-language is universally best, but about which balance fits this book and
-TopOpt.jl:
+**Ecosystem.** The packages TopOpt.jl builds on share the same array and
+number types, so they compose without adapter code: `LinearAlgebra` and
+`SparseArrays` for dense and sparse matrices, `IterativeSolvers` and
+`Preconditioners` for Krylov solvers, `Ferrite` for meshes and assembly,
+`Zygote`, `ChainRulesCore` and `ForwardDiff` for automatic differentiation,
+`Nonconvex` and its companion packages for optimization, and `Makie` for
+plots.
+
+**Workflow.** The REPL, Revise.jl, notebooks, and package environments make
+it easy to inspect intermediate arrays, test one sensitivity term, or compare
+an iterative solve with a direct one. `Project.toml` and `Manifest.toml`
+record the exact package versions, so the tutorials are reproducible.
+
+**Trade-offs.** Julia compiles each function the first time it is called with
+new argument types, which causes a noticeable delay on first use. Its
+ecosystem is younger than Python's in some areas, and many production solvers
+are still written in C, C++, or Fortran; Julia can call those libraries
+directly.
+
+**Other languages.** The table summarizes the comparison. It is about which
+balance fits this book, not about which language is best in general.
 
 | Alternative | What it does well | Why this book uses Julia instead |
 |---|---|---|
-| Python | Very large ecosystem, readable syntax, and mature bindings to compiled numerical libraries | Pure Python element, quadrature, and assembly loops are slow; speed typically requires vectorizing with NumPy (expressing work as whole-array operations) or moving hot loops into C/C++, Cython, Numba, or another compiled extension. That splits an algorithm across languages and makes generic, differentiable element loops harder to express and modify. Julia keeps the readable high-level algorithm and compiles its loops to native code. |
-| MATLAB | Mature matrix language, optimization toolboxes, and a long history in structural optimization | MATLAB is proprietary and requires a commercial license and toolbox access for many workflows. Julia is open source, has an open package ecosystem and reproducible project environments, and can be used in teaching, continuous integration (CI), and deployment without a license server. |
-| C++ | Native performance, detailed control over memory and data layout, and mature finite-element and high-performance computing (HPC) libraries | C++ is less interactive and user-friendly for numerical exploration, has a slow compile-link-debug cycle, and requires explicit memory and resource management through raw pointers, smart pointers, or RAII (resource acquisition is initialization, where resources are released when objects go out of scope), along with careful attention to lifetimes (how long objects remain valid), aliasing (two references to the same data), templates (generic code expanded at compile time), and undefined behavior (programming errors with no guaranteed result). Julia offers native code in compiled loops, interactive evaluation, and automatic garbage collection while still allowing calls to existing C and Fortran libraries. |
-| Fortran | Excellent native performance for numerical loops, mature linear algebra and HPC libraries such as BLAS (Basic Linear Algebra Subprograms) and LAPACK (Linear Algebra PACKage), and a long legacy in computational mechanics | Fortran is not interactive: every experiment requires editing, compiling, linking, and rerunning a program, which slows derivation, debugging, and exploration of new algorithms. Its ecosystem for automatic differentiation, nonlinear optimization, visualization, and generic reusable scientific code is also much less integrated than Julia's. Julia provides compiled numerical performance together with an interactive read–eval–print loop (REPL) and extensible generic abstractions. |
-| Rust | Strong memory and thread safety without a garbage collector (automatic memory reclamation), predictable performance, and good tooling | Rust's ownership and borrowing rules (compile-time tracking of which code owns and may read or modify each value), explicit lifetime annotations (how long a reference remains valid), and lower-level type machinery make short numerical prototypes and generic finite-element or automatic-differentiation code more verbose. Julia is closer to mathematical pseudocode, is interactive, and still generates native code for the hot loops. |
-| Go | Simple language, fast compilation, garbage collection, and good concurrency support (running multiple tasks at once) | Go's scientific computing ecosystem is considerably smaller, especially for sparse linear algebra, finite elements, nonlinear optimization, eigensolvers (algorithms for eigenvalues and eigenvectors), automatic differentiation, and their interoperability. Julia has a mature, directly connected ecosystem for these tasks. |
-| Swift | Modern, safe, open-source language with good performance and strong Apple-platform tooling | Swift's scientific computing, finite-element, optimization, and automatic-differentiation ecosystem is much smaller and less mature for the breadth of problems in this book. Julia's ecosystem covers the linear algebra, meshing, optimization, and visualization components that TopOpt.jl composes. |
-| Java | Portable Java Virtual Machine (JVM) runtime, mature tooling, garbage collection, and a large enterprise ecosystem | Java's class-centric, explicitly object-oriented style and nominal type system (types identified by declared names and class hierarchies) make concise mathematical and generic numerical code verbose: algorithms must be organized around classes and methods, generic numeric code is constrained by boxing (primitive numbers treated as objects) and type erasure (generic type information removed at runtime), and the ecosystem for finite elements, automatic differentiation, and optimization is smaller. Julia's multiple dispatch, mathematical syntax, and type-specialized generic functions express numerical algorithms more directly. |
-| Kotlin | Concise modern JVM language with null safety (compile-time checks against missing values), coroutines (lightweight tasks that can pause and resume), and good Java interoperability (ability to call Java code) | Kotlin reduces Java's repetitive code but remains centered on the JVM and object-oriented ecosystem, and it has a much less mature scientific computing ecosystem for sparse linear algebra, finite elements, optimization, and automatic differentiation. Julia has a more mature, integrated scientific computing ecosystem for the workloads in this book. |
+| Python | Huge ecosystem, readable syntax, bindings to compiled libraries | Fast element loops need NumPy vectorization or a compiled extension (C, Cython, Numba), which splits the algorithm across languages and makes generic, differentiable element code harder to write. |
+| MATLAB | Mature matrix language with a long history in structural optimization | Proprietary and licensed; Julia is open source with reproducible environments. |
+| C++ | Native performance, control over memory, mature FE and HPC libraries | Slow edit-compile-debug cycle and manual resource management make exploration slow; Julia keeps native speed with interactive use and garbage collection. |
+| Fortran | Excellent numerical performance, BLAS/LAPACK, long use in mechanics | Not interactive, and its ecosystems for AD, optimization and visualization are much less integrated. |
+| Rust | Memory and thread safety without a garbage collector | Ownership and lifetime rules make short numerical prototypes and generic FE/AD code verbose. |
+| Go, Swift, Java, Kotlin | Simple or safe languages with good tooling and large general ecosystems | Much smaller ecosystems for sparse linear algebra, finite elements, optimization and AD. |
 :::
-
-The Julia ecosystem that matters here is not just a collection of unrelated
-libraries: it is the set of packages that compose directly with TopOpt.jl's
-type-generic design (code written once to work across numeric and array
-types). `LinearAlgebra` and `SparseArrays` supply dense (fully stored) and
-sparse (mostly zero) matrix operations, `IterativeSolvers` and
-`Preconditioners` supply Krylov solvers and
-preconditioners (transformations that make linear systems easier to solve and
-speed convergence), `Ferrite` supplies finite-element meshes and assembly,
-`Zygote`, `ChainRulesCore`, and (for small local derivatives) `ForwardDiff`
-supply the automatic-differentiation machinery, `Nonconvex` and its companion packages supply optimization
-algorithms, and `Makie` supplies visualization. Julia's multiple dispatch lets
-these packages share the same array, number, and problem types without adapter
-layers; that is the same mechanism TopOpt.jl uses to keep its type-tracked
-density array `PseudoDensities` (whose type labels which interpolation,
-penalization, and filtering stages are active), physics models (linear
-elasticity and heat transfer), and objective/constraint functions
-differentiable and reusable across representations.
-
-Julia also has practical advantages for the workflow this book teaches. The
-REPL, interactive code reloading with Revise.jl, notebooks, and package
-environments make it easy to inspect intermediate arrays, test a single
-sensitivity term, and compare an iterative solve with a direct factorization
-(solving a linear system by factoring its matrix). Garbage collection
-(automatic reclamation of unused memory) removes the burden of manual
-ownership management from mesh and vector data while compiled loops and
-sparse kernels retain native speed, and input errors surface as stack traces
-(error reports listing the sequence of function calls) that point directly to
-the failing function. Package environment files (`Project.toml` and
-`Manifest.toml`) record declared dependencies and exact resolved versions, so
-the tutorials and examples are reproducible.
-
-No language is ideal for every project. Julia has first-call compilation
-latency (the wait for code to compile the first time a function is called
-with given types) and occasional compilation overhead, its package ecosystem
-is younger than Python's in some domains, and some production solvers remain
-written in C++, C, or Fortran. The book uses Julia because it lets the theory,
-the examples, and the performance-critical implementation live in one
-language: readable enough to derive and modify, and compiled enough to run
-real finite-element and optimization workloads. Where a mature compiled
-library is already available, Julia can call it instead of reimplementing it.
 
 ## Reading guide
 

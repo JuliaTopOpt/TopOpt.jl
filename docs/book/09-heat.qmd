@@ -305,7 +305,7 @@ This problem differs from the heat tree in two important ways:
    counterexample above). Look at the temperature field of the result, not
    only the density, to see which of these the optimizer chose.
 
-![Two heat-conduction benchmarks (schematic layouts, not computed designs; the tutorials state the exact boundary conditions used). Left: uniform top flux to a cold bottom sink with insulated sides (heat tree). Right: a hot left boundary ($T_D=100$) plus top flux feed a cold right boundary ($T_D=0$), with an insulated bottom (heat sink).](figures/09-heat/heat_benchmarks.png){#fig-heat-benchmarks}
+![Two heat-conduction benchmarks, computed with a NumPy density-filtered SIMP code (`manim/09-heat/heat88.py`) using the tutorials' boundary conditions, $k_{\min}=10^{-3}$, $r_{\min}=2$ and the penalty continuation $p=1\to2\to3$; the TopOpt.jl tutorials use MMA, so their designs differ in detail. Left: uniform top flux to a cold bottom edge with insulated sides. Because the whole bottom edge is a sink, the optimizer grows a distributing layer under the flux and vertical conduction columns, not a single tree. Right: top flux 100 with a hot left edge ($T_D=100$), a cold right edge ($T_D=0$) and an insulated bottom. The top edge runs far hotter than 100, so the hot edge also acts as a sink and the material band connects to both sides.](figures/09-heat/heat_benchmarks.png){#fig-heat-benchmarks}
 
 The heat-sink tutorial visualizes the filtered design and inspects the
 temperature field directly from `solver.u` (thermal solves store the

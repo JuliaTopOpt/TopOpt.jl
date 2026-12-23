@@ -1,0 +1,11 @@
+julia 1.12.6 threads=1 BLAS threads=4
+cpu 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz ncpu=8
+STEP1 first-call t=50.88 max|u|=107.39892641483789 c(solid)=107.39892641483789
+STEP1 warm t=0.305
+STEP2 first-call t=5.67 c(x=0.5,p=1)=214.5832695590944 g37=-0.4070050855487773 fd=-0.40703298509470187 relerr=6.854369779906167e-5
+STEP2 warm t=0.695
+STEP3 first-call t=8.26 c(x=0.5,p=3,filtered)=853.2188791642396 g37=-4.557200641654085 fd=-4.556473470529454 relerr=0.00015959077328870746
+STEP4 first-call t=115.45
+STEP4 warm t=19.31
+STEP4 fields=(:optimizer, :initial_x, :minimizer, :minimum, :iter, :maxiter_reached, :tol, :convstate, :fcalls)
+STEP4 minimum=205.69651948981257 vol=0.49999997692072107 gray=0.5233333333333333 Mnd=0.4234839829387117 obj-evals=202 fcalls=201 converged=false

@@ -35,7 +35,6 @@ render_anim() {
 }
 
 render_static density_to_stiffness DensityToStiffness
-render_static power_law PowerLaw
 render_static penalty_families PenaltyFamilies
 render_static penalty_vs_projection PenaltyVsProjection
 render_static stiffness_floor StiffnessFloor
@@ -43,5 +42,12 @@ render_anim continuation_simp ContinuationSIMP
 render_static penalty_comparison PenaltyComparison
 render_static stiffness_per_volume StiffnessPerVolume
 render_static grayness Grayness
+render_static hashin_shtrikman HashinShtrikman
+render_static floor_orderings FloorOrderings
+render_static sensitivity_factor SensitivityFactor
+render_anim weak_modes WeakModes
+render_static penalty_envelope PenaltyEnvelope
+render_anim penalty_sweep PenaltySweep
+render_static projected_penalty_trap ProjectedPenaltyTrap
 
 echo "Wrote figures to $OUT"

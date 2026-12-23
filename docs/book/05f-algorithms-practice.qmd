@@ -132,7 +132,25 @@ The update has the following structure:
 ::: {#fig-beso-update}
 {{< video figures/05f-algorithms-practice/beso_update.mp4 >}}
 
-**BESO update (illustrative animation).** The temporary volume target falls geometrically with rate $\mathrm{er}=0.1$ toward $V_{\mathrm{target}}=0.50$; bisection then selects the top-sensitivity cells $S_e=-\partial c/\partial x_e$ to meet that target. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**BESO update (illustrative animation, not a computed run; see @fig-beso-run for one).** The temporary volume target falls geometrically with rate $\mathrm{er}=0.1$ toward $V_{\mathrm{target}}=0.50$; bisection then selects the top-sensitivity cells $S_e=-\partial c/\partial x_e$ to meet that target. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+:::
+
+@fig-beso-run shows the whole loop on a real problem. It is computed by a
+NumPy transcription of `src/Algorithms/beso.jl` (in
+`manim/05f-algorithms-practice/beso_data.py`) with the default `er=0.02`,
+`p=3`, `k=10` and `tol=1e-4`. Three things are worth watching. First, the
+compliance *rises* while the volume shrinks: BESO trades stiffness for
+material until the target is met at iteration 35, and the run then continues
+at fixed volume, moving elements between members, until the stopping test is
+satisfied at iteration 76. Second, the kink near iteration 26 is a thin member
+being removed at once, the discrete event that averaging makes rare but
+cannot prevent. Third, the design is exactly 0/1 at every iteration, so no
+threshold or gray-level check is needed afterwards.
+
+::: {#fig-beso-run}
+{{< video figures/05f-algorithms-practice/beso_run.mp4 >}}
+
+**A real BESO run (computed).** An 80×40 cantilever from full material to $V_{\mathrm{target}}=0.5$ with $\mathrm{er}=0.02$, $r_{\min}=3$ and $p=3$. Left: the 0/1 topology at each iteration. Right: compliance (evaluated before each update, as in `obj_trace`) and volume. The volume target is reached at iteration 35 and the stopping test is met at iteration 76; the returned topology has $c=62.2$.
 :::
 
 The final objective is re-evaluated on the returned topology. `BESOResult`

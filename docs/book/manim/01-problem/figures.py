@@ -9,6 +9,7 @@ import numpy as np
 from manim import *
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from book_style import *  # noqa: E402,F403
 
 
@@ -99,7 +100,31 @@ class Representations(Scene):
 
             panel_groups.add(group)
 
-        self.add(head, panel_groups)
+        # 1-D profiles along the horizontal centre line of each panel
+        profiles = VGroup()
+        for idx, xc in enumerate(centers):
+            c2p, ax = make_plot_axes(origin=(xc - 1.75, -3.55), width=3.5, height=0.9, xlim=(-1.65, 1.65),
+                                     ylim=(0, 1), xticks=[], yticks=[0, 1], tick_font=12)
+            profiles.add(ax)
+            if idx == 0:
+                pts = []
+                for c in range(cols):
+                    cxm = (c - 3) * spacing
+                    inside = np.mean([abs(cxm + sx) <= a_ell for sx in np.linspace(-spacing / 2, spacing / 2, 41)])
+                    pts += [c2p(cxm - spacing / 2, inside), c2p(cxm + spacing / 2, inside)]
+                profiles.add(VMobject().set_points_as_corners(pts).set_stroke(INK, 3))
+                lab = "staircase: one value per element"
+            elif idx == 1:
+                profiles.add(VMobject().set_points_as_corners([c2p(-1.65, 0), c2p(-a_ell, 0), c2p(-a_ell, 1), c2p(a_ell, 1),
+                                                               c2p(a_ell, 0), c2p(1.65, 0)]).set_stroke(INK, 3))
+                lab = "sharp step at φ = 0"
+            else:
+                profiles.add(plot_curve(c2p, lambda t: 0.5 * (1 + np.tanh((1 - (t / (a_ell * 1.05)) ** 2) / 0.23)),
+                                        (-1.65, 1.65), INK, stroke_width=3))
+                lab = "smooth tanh ramp of width ~ b"
+            profiles.add(T(lab, 14, MUTED).move_to([xc, -2.38, 0]))
+
+        self.add(head, panel_groups, profiles)
 
 
 # ---------------------------------------------------------------------------
@@ -260,7 +285,12 @@ class SizingShapeTopology(Scene):
         topo.add(M("new hole", 19, ORANGE, BOLD).move_to([xc3 + 0.02, beam_center_y + 1.04, 0]))
         self.add(topo)
 
-        self.add(head, panel_groups, sizing, shape, topo)
+        genus = VGroup(
+            T("holes: 0, and it stays 0", 16, MUTED).move_to([centers[0], -1.95, 0]),
+            T("holes: 1, and it stays 1", 16, MUTED).move_to([centers[1], -1.95, 0]),
+            T("holes: 2 → 3 (the count can change)", 16, ORANGE, BOLD).move_to([centers[2], -1.95, 0]),
+        )
+        self.add(head, panel_groups, sizing, shape, topo, genus)
 
 
 # ---------------------------------------------------------------------------
@@ -270,99 +300,46 @@ class SizingShapeTopology(Scene):
 
 class StandardProblemTradeoff(Scene):
     def construct(self):
+        import problem_data as pd
+
         self.camera.background_color = BG
-        head = header("Two engineering questions on one trade-off curve")
-
-        def frontier(v):
-            return 0.14 + 0.72 / (1 + 4.8 * (v - 0.08))
-
-        # Left: min C s.t. V <= V*
-        left_title = T("Volume-budget formulation", 24, INK, BOLD).move_to([-3.25, 2.30, 0])
-        left_eq = M("min C   subject to   V ≤ V*", 20, BLUE, BOLD).move_to([-3.25, 1.82, 0])
-        c2p_l, axes_l = make_plot_axes(
-            origin=(-5.45, -2.35),
-            width=4.4,
-            height=3.55,
-            xlim=(0, 1),
-            ylim=(0, 1),
-            xticks=[0, 1],
-            yticks=[0, 1],
-            xtick_labels=[None, None],
-            ytick_labels=[None, None],
-            x_label="material volume V",
-            y_label="compliance C",
-            label_font=20,
-            y_label_buff=0.80,
-        )
-        v_star = 0.47
-        c_at_v = frontier(v_star)
-        feasible_l = Polygon(
-            c2p_l(0, 0),
-            c2p_l(v_star, 0),
-            c2p_l(v_star, 1),
-            c2p_l(0, 1),
-            fill_color=BLUE,
-            fill_opacity=0.08,
-            stroke_width=0,
-        )
-        curve_l = plot_curve(c2p_l, frontier, (0.055, 0.94), ORANGE, stroke_width=4.5)
-        vline = dashed_segment(c2p_l, v_star, 0, v_star, c_at_v, color=BLUE)
-        dot_l = Dot(c2p_l(v_star, c_at_v), color=BLUE, radius=0.075)
-        lab_l = M("V*", 19, BLUE, BOLD).next_to(c2p_l(v_star, 0.10), LEFT, buff=0.10)
-
-        # Right: min V s.t. C <= C*
-        right_title = T("Compliance-limit formulation", 24, INK, BOLD).move_to([3.05, 2.30, 0])
-        right_eq = M("min V   subject to   C ≤ C*", 20, PURPLE, BOLD).move_to([3.05, 1.82, 0])
-        c2p_r, axes_r = make_plot_axes(
-            origin=(0.85, -2.35),
-            width=4.4,
-            height=3.55,
-            xlim=(0, 1),
-            ylim=(0, 1),
-            xticks=[0, 1],
-            yticks=[0, 1],
-            xtick_labels=[None, None],
-            ytick_labels=[None, None],
-            x_label="material volume V",
-            y_label="compliance C",
-            label_font=20,
-            y_label_buff=0.80,
-        )
-        c_star = 0.5
-        v_at_c = 0.08 + (0.72 / (c_star - 0.14) - 1) / 4.8
-        feasible_r = Polygon(
-            c2p_r(0, 0),
-            c2p_r(1, 0),
-            c2p_r(1, c_star),
-            c2p_r(0, c_star),
-            fill_color=PURPLE,
-            fill_opacity=0.08,
-            stroke_width=0,
-        )
-        curve_r = plot_curve(c2p_r, frontier, (0.055, 0.94), ORANGE, stroke_width=4.5)
-        hline = dashed_segment(c2p_r, 0, c_star, v_at_c, c_star, color=PURPLE)
-        dot_r = Dot(c2p_r(v_at_c, c_star), color=PURPLE, radius=0.075)
-        lab_r = M("C*", 19, PURPLE, BOLD).move_to(c2p_r(v_at_c - 0.12, c_star - 0.11))
-
-        self.add(
-            head,
-            left_title,
-            left_eq,
-            right_title,
-            right_eq,
-            axes_l,
-            feasible_l,
-            curve_l,
-            vline,
-            dot_l,
-            lab_l,
-            axes_r,
-            feasible_r,
-            curve_r,
-            hline,
-            dot_r,
-            lab_r,
-        )
+        runs = pd.pareto()
+        self.add(header("Two questions, one computed trade-off curve",
+                        "Half-MBB 90×30, p = 3, filter r<sub>min</sub> = 1.5: optimal compliance C*(V) at ten volume fractions"))
+        vs = np.array([r["v"] for r in runs])
+        cs = np.array([r["c"] for r in runs])
+        c2p, ax = make_plot_axes(origin=(-5.4, -3.0), width=10.2, height=3.6, xlim=(0.1, 0.65),
+                                 ylim=(0, 50 * np.ceil(cs.max() / 50)), xticks=[0.15, 0.25, 0.35, 0.45, 0.55, 0.65],
+                                 yticks=list(range(0, int(50 * np.ceil(cs.max() / 50)) + 1, 200)),
+                                 x_label="volume fraction V", y_label="compliance C*", tick_font=14, label_font=18,
+                                 y_label_buff=0.85)
+        self.add(ax)
+        k = 5  # V = 0.4
+        Vs, Cs = vs[k], cs[k]
+        self.add(Polygon(c2p(0.1, 0), c2p(Vs, 0), c2p(Vs, ax_top := 50 * np.ceil(cs.max() / 50)), c2p(0.1, ax_top),
+                         fill_color=BLUE, fill_opacity=0.06, stroke_width=0))
+        self.add(Polygon(c2p(0.1, 0), c2p(0.65, 0), c2p(0.65, Cs), c2p(0.1, Cs), fill_color=PURPLE,
+                         fill_opacity=0.06, stroke_width=0))
+        self.add(VMobject().set_points_smoothly([c2p(v, c) for v, c in zip(vs, cs)]).set_stroke(ORANGE, 4))
+        for v, c in zip(vs, cs):
+            self.add(Dot(c2p(v, c), color=ORANGE, radius=0.06))
+        self.add(dashed_segment(c2p, Vs, 0, Vs, Cs, BLUE), dashed_segment(c2p, 0.1, Cs, Vs, Cs, PURPLE))
+        self.add(Dot(c2p(Vs, Cs), color=INK, radius=0.1))
+        self.add(M(f"min C s.t. V ≤ {Vs:g}  →  C* = {Cs:.0f}", 16, BLUE, BOLD).move_to(c2p(0.42, 0.62 * ax_top),
+                                                                                     aligned_edge=LEFT))
+        self.add(M(f"min V s.t. C ≤ {Cs:.0f}  →  V = {Vs:g}", 16, PURPLE, BOLD).move_to(c2p(0.42, 0.5 * ax_top),
+                                                                                       aligned_edge=LEFT))
+        # thumbnails
+        tw = 1.55
+        for i in (0, 2, 5, 7, 9):
+            r = runs[i]
+            pos = c2p(r["v"], r["c"])
+            cx = c2p(r["v"], 0)[0]
+            self.add(_img(r["x"], tw, (cx, 1.45), scale=3))
+            self.add(Rectangle(width=tw, height=tw / 3, color=AXIS, stroke_width=1).move_to([cx, 1.45, 0]))
+            self.add(T(f"V = {r['v']:g}", 13, MUTED).move_to([cx, 2.0, 0]))
+            self.add(DashedLine([cx, 1.45 - tw / 6, 0], pos + UP * 0.08, color=GRID, stroke_width=1.2,
+                                dash_length=0.05))
 
 
 # ---------------------------------------------------------------------------
@@ -372,114 +349,62 @@ class StandardProblemTradeoff(Scene):
 
 class NestedVsSimultaneous(Scene):
     def construct(self):
+        import problem_data as pd
+
         self.camera.background_color = BG
-        head = header(
-            "Nested versus simultaneous formulations",
-            "NAND eliminates the state u; SAND keeps equilibrium as an explicit constraint",
-        )
-        self.play(FadeIn(head), run_time=0.6)
-
-        def panel_box(center, width, height, content, fill=PANEL, stroke=PANEL_STROKE):
-            bg = rounded_panel(center, width, height, fill=fill, stroke=stroke, radius=0.16)
-            content.move_to(center)
-            return VGroup(bg, content)
-
-        # Act 1: NAND.
-        act1 = VGroup()
-        act1.add(T("Nested analysis and design (NAND)", 30, BLUE, BOLD).move_to([0, 2.05, 0]))
-        act1.add(
-            panel_box(
-                [0, 1.25, 0],
-                6.6,
-                0.66,
-                M("optimizer variables: ρ only", 24, BLUE, BOLD),
-                fill="#EFF6FF",
-                stroke="#BFDBFE",
-            )
-        )
-        act1.add(arrow([0, 0.85, 0], [0, 0.52, 0], color=BLUE, stroke_width=3.4, tip_length=0.13))
-        act1.add(
-            panel_box(
-                [0, -0.05, 0],
-                9.2,
-                0.95,
-                M("Solve K(ρ)u = f <b>inside the objective</b>", 26, INK),
-                fill="#EFF6FF",
-                stroke="#BFDBFE",
-            )
-        )
-        act1.add(arrow([0, -0.58, 0], [0, -0.92, 0], color=BLUE, stroke_width=3.4, tip_length=0.13))
-        act1.add(
-            panel_box(
-                [0, -1.50, 0],
-                9.2,
-                0.95,
-                M("Evaluate c(ρ), V(ρ), and sensitivities", 26, INK),
-            )
-        )
-        self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.6)
-
-        # Act 2: SAND.
-        act2 = VGroup()
-        act2.add(T("Simultaneous analysis and design (SAND)", 30, ORANGE, BOLD).move_to([0, 2.05, 0]))
-        act2.add(
-            panel_box(
-                [0, 1.25, 0],
-                6.8,
-                0.66,
-                M("optimizer variables: ρ and u", 24, ORANGE, BOLD),
-                fill=AMBER_BG,
-                stroke=AMBER_STROKE,
-            )
-        )
-        act2.add(arrow([0, 0.85, 0], [0, 0.52, 0], color=ORANGE, stroke_width=3.4, tip_length=0.13))
-        act2.add(
-            panel_box(
-                [0, -0.05, 0],
-                9.2,
-                0.95,
-                M("Equality constraint:  K(ρ)u = f", 26, INK),
-                fill=AMBER_BG,
-                stroke=AMBER_STROKE,
-            )
-        )
-        act2.add(arrow([0, -0.58, 0], [0, -0.92, 0], color=ORANGE, stroke_width=3.4, tip_length=0.13))
-        act2.add(
-            panel_box(
-                [0, -1.50, 0],
-                9.2,
-                0.95,
-                M("Objective f<sup>T</sup>u with volume and bounds", 26, INK),
-            )
-        )
-        self.play(FadeOut(act1), run_time=0.4)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.4)
-        self.wait(2.6)
-
-        # Act 3: side-by-side summary.
-        act3 = VGroup()
-        left_bg = rounded_panel([-3.45, 0.15, 0], 6.1, 3.6, fill="#EFF6FF", stroke="#BFDBFE", radius=0.18)
-        right_bg = rounded_panel([3.45, 0.15, 0], 6.1, 3.6, fill=AMBER_BG, stroke=AMBER_STROKE, radius=0.18)
-        left = VGroup(
-            T("NAND", 28, BLUE, BOLD),
-            M("variables: ρ", 23, INK, BOLD),
-            T("solve K(ρ)u = f inside the objective", 21, INK),
-            T("objective and constraints depend on ρ", 21, INK),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.22)
-        left.move_to([-3.45, 0.15, 0])
-        right = VGroup(
-            T("SAND", 28, ORANGE, BOLD),
-            M("variables: ρ and u", 23, INK, BOLD),
-            T("equilibrium K(ρ)u = f is a constraint", 21, INK),
-            M("joint nonlinear program in (ρ, u)", 21, INK),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.22)
-        right.move_to([3.45, 0.15, 0])
-        summary = T("Same equilibrium constraint; different placement.", 23, MUTED).move_to([0, -2.45, 0])
-        act3.add(left_bg, right_bg, left, right, summary)
-        self.play(FadeOut(act2), run_time=0.4)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.4)
-        self.wait(4.0)
+        mu = pd.MU
+        nand = pd.nand_path()
+        sand = pd.sand_path()
+        self.add(header("Nested versus simultaneous: where the iterates live",
+                        f"One spring, k(ρ) = ρ, unit load, volume price μ = {mu:g}: minimize u + μρ with equilibrium ρu = 1"))
+        c2p, ax = make_plot_axes(origin=(-6.0, -3.1), width=7.0, height=5.4, xlim=(0, 1), ylim=(0, 7),
+                                 xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 2, 4, 6], x_label="design ρ",
+                                 y_label="displacement u", tick_font=14, label_font=18, y_label_buff=0.55)
+        self.add(ax)
+        # objective level lines u + mu rho = const
+        for cst in (2, 3, 4, 5, 6, 7, 8):
+            pts = [(r, cst - mu * r) for r in np.linspace(0, 1, 50) if 0 <= cst - mu * r <= 7]
+            if len(pts) > 1:
+                self.add(Line(c2p(*pts[0]), c2p(*pts[-1]), color=GRID, stroke_width=1.3))
+        self.add(plot_curve(c2p, lambda r: 1 / r, (1 / 7, 1), INK, stroke_width=4))
+        self.add(T("equilibrium ρu = 1 (feasible set)", 15, INK, BOLD).move_to(c2p(0.83, 2.0)))
+        self.add(T("gray lines: u + μρ = const", 13, MUTED).move_to(c2p(0.78, 6.6)))
+        opt = Dot(c2p(0.5, 2.0), color=GREEN, radius=0.1)
+        self.add(opt, T("optimum (0.5, 2)", 14, GREEN, BOLD).next_to(opt, UR, buff=0.08))
+        # zoom: empty interior
+        zc = c2p(0.25, 4.0)
+        self.add(Circle(radius=0.38, color=MUTED, stroke_width=1.8).move_to(zc))
+        self.add(T("every disk around a feasible\npoint leaves the curve:\nno interior to stay inside", 12, MUTED)
+                 .next_to(zc, RIGHT, buff=0.45).shift(UP * 0.35))
+        # text side
+        side = VGroup(
+            M("<b>NAND</b> (blue): u = u(ρ) is solved every step,", 16, BLUE),
+            M("so every iterate is on the curve; only ρ is a variable.", 16, BLUE),
+            M("<b>SAND</b> (orange): ρ and u are both variables;", 16, ORANGE),
+            M("iterates cut through the plane and reach the", 16, ORANGE),
+            M("curve only as the method converges.", 16, ORANGE),
+            M("160×40 cantilever: NAND has 6 400 variables,", 16, INK),
+            M("SAND 6 400 + 13 202 = 19 602.", 16, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([4.15, 0.1, 0])
+        self.add(side)
+        n_dot = Dot(c2p(*nand[0]), color=BLUE, radius=0.08)
+        s_dot = Dot(c2p(*sand[0]), color=ORANGE, radius=0.08)
+        n_tr = TracedPath(n_dot.get_center, stroke_color=BLUE, stroke_width=3)
+        s_tr = TracedPath(s_dot.get_center, stroke_color=ORANGE, stroke_width=3)
+        self.add(n_tr, s_tr, n_dot, s_dot)
+        self.wait(0.8)
+        steps = max(len(nand), len(sand) // 8)
+        for i in range(1, steps):
+            anims = []
+            if i < len(nand):
+                r0, r1 = nand[i - 1][0], nand[i][0]
+                anims.append(UpdateFromAlphaFunc(
+                    n_dot, lambda m, a, r0=r0, r1=r1: m.move_to(c2p(r0 + (r1 - r0) * a, 1 / (r0 + (r1 - r0) * a)))))
+            j = min(len(sand) - 1, 8 * i)
+            anims.append(s_dot.animate.move_to(c2p(*sand[j])))
+            self.play(*anims, run_time=0.22, rate_func=linear)
+        self.play(s_dot.animate.move_to(c2p(*sand[-1])), run_time=0.4)
+        self.wait(4)
 
 
 # ---------------------------------------------------------------------------
@@ -669,19 +594,31 @@ def _cantilever_schematic():
 
 
 def _halfmbb_schematic():
+    """Full MBB beam (top) with its symmetry line, and the modeled half (bottom)."""
     c = VGroup()
-    dom_y = -0.08
-    c.add(_mesh_rect([0, dom_y], 3.4, 1.15))
-    c.add(Line([-1.7, dom_y - 0.575, 0], [-1.7, dom_y + 0.575, 0], color=BLUE, stroke_width=5))
-    for yy in np.linspace(dom_y - 0.42, dom_y + 0.42, 4):
+    # full beam
+    fy = 0.32
+    full = Rectangle(width=3.4, height=0.55, fill_color="#EEF2F7", fill_opacity=1, stroke_color=MUTED,
+                     stroke_width=2).move_to([0, fy, 0])
+    c.add(full)
+    c.add(DashedLine([0, fy - 0.45, 0], [0, fy + 0.45, 0], color=BLUE, stroke_width=2.5, dash_length=0.06))
+    c.add(arrow([0, fy + 0.62, 0], [0, fy + 0.29, 0], color=ORANGE, stroke_width=4, tip_length=0.12))
+    c.add(T("2F", 14, ORANGE, BOLD).move_to([0.22, fy + 0.52, 0]))
+    for xx in (-1.7, 1.7):
+        c.add(Triangle(color=INK, stroke_width=2, fill_opacity=0).scale(0.09).move_to([xx, fy - 0.36, 0]))
+    c.add(T("symmetry line", 12, BLUE).move_to([0.68, fy - 0.43, 0]))
+    # modeled half
+    dom_y = -0.78
+    c.add(_mesh_rect([0, dom_y], 3.4, 0.8))
+    c.add(Line([-1.7, dom_y - 0.4, 0], [-1.7, dom_y + 0.4, 0], color=BLUE, stroke_width=5))
+    for yy in np.linspace(dom_y - 0.3, dom_y + 0.3, 4):
         c.add(Line([-1.7, yy, 0], [-1.92, yy, 0], color=BLUE, stroke_width=2.2))
         c.add(Circle(radius=0.06, color=BLUE, fill_opacity=0, stroke_width=1.9).move_to([-1.76, yy, 0]))
-    c.add(Circle(radius=0.075, color=BLUE, fill_opacity=0, stroke_width=2.1).move_to([1.7, dom_y - 0.575, 0]))
-    c.add(Line([1.50, dom_y - 0.73, 0], [1.90, dom_y - 0.73, 0], color=BLUE, stroke_width=2.5))
-    for xx in np.linspace(1.57, 1.83, 3):
-        c.add(Line([xx, dom_y - 0.73, 0], [xx - 0.09, dom_y - 0.89, 0], color=BLUE, stroke_width=1.9))
-    c.add(arrow([-1.7, 0.86, 0], [-1.7, 0.51, 0], color=ORANGE, stroke_width=4.8, tip_length=0.15))
-    c.add(T("F", 19, ORANGE, BOLD).move_to([-1.39, 0.70, 0]))
+    c.add(Circle(radius=0.07, color=BLUE, fill_opacity=0, stroke_width=2.1).move_to([1.7, dom_y - 0.47, 0]))
+    c.add(Line([1.50, dom_y - 0.55, 0], [1.90, dom_y - 0.55, 0], color=BLUE, stroke_width=2.5))
+    c.add(arrow([-1.7, dom_y + 0.7, 0], [-1.7, dom_y + 0.42, 0], color=ORANGE, stroke_width=4.5, tip_length=0.12))
+    c.add(T("F", 15, ORANGE, BOLD).move_to([-1.5, dom_y + 0.62, 0]))
+    c.add(T("modeled half: rollers give uₓ = 0 on the symmetry line", 11, BLUE).move_to([0.1, dom_y - 0.7, 0]))
     return c
 
 
@@ -690,7 +627,7 @@ class BenchmarksCantileverMBB(Scene):
         self.camera.background_color = BG
         head = header("Point-load cantilever and HalfMBB")
         p1 = _benchmark_panel(-3.48, "Point-load cantilever", _cantilever_schematic())
-        p2 = _benchmark_panel(3.48, "HalfMBB", _halfmbb_schematic())
+        p2 = _benchmark_panel(3.48, "HalfMBB: half of a symmetric beam", _halfmbb_schematic())
         self.add(head, p1, p2)
 
 
@@ -727,43 +664,23 @@ def _tiebeam_schematic():
     c = VGroup()
     beam_w, beam_h = 3.4, 0.44
     beam_cy = -0.14
-    c.add(
-        Rectangle(
-            width=beam_w,
-            height=beam_h,
-            fill_color="#EEF2F7",
-            fill_opacity=1,
-            stroke_color=MUTED,
-            stroke_width=2.2,
-        ).move_to([0, beam_cy, 0])
-    )
-    block_x = 1.52
-    block_w = 0.20
-    block_h = 0.52
+    c.add(Rectangle(width=beam_w, height=beam_h, fill_color="#EEF2F7", fill_opacity=1, stroke_color=MUTED,
+                    stroke_width=2.2).move_to([0, beam_cy, 0]))
+    block_x, block_w, block_h = 1.52, 0.20, 0.52
     block_bottom = beam_cy + beam_h / 2
-    c.add(
-        Rectangle(
-            width=block_w,
-            height=block_h,
-            fill_color="#EEF2F7",
-            fill_opacity=1,
-            stroke_color=MUTED,
-            stroke_width=2.2,
-        ).move_to([block_x, block_bottom + block_h / 2, 0])
-    )
+    c.add(Rectangle(width=block_w, height=block_h, fill_color="#EEF2F7", fill_opacity=1, stroke_color=MUTED,
+                    stroke_width=2.2).move_to([block_x, block_bottom + block_h / 2, 0]))
     c.add(_draw_hatches_x(-beam_w / 2, beam_cy - beam_h / 2, beam_cy + beam_h / 2, side=-1, n=4))
     for yy in np.linspace(beam_cy - 0.14, beam_cy + 0.14, 3):
-        c.add(arrow([beam_w / 2, yy, 0], [beam_w / 2 + 0.28, yy, 0], color=ORANGE, stroke_width=3.0, tip_length=0.10))
+        c.add(arrow([beam_w / 2 + 0.32, yy, 0], [beam_w / 2 + 0.02, yy, 0], color=ORANGE, stroke_width=3.0, tip_length=0.10))
     for xx in [block_x - 0.05, block_x + 0.05]:
-        c.add(
-            arrow(
-                [xx, beam_cy - beam_h / 2, 0],
-                [xx, beam_cy - beam_h / 2 - 0.27, 0],
-                color=BLUE,
-                stroke_width=3.2,
-                tip_length=0.09,
-            )
-        )
+        c.add(arrow([xx, beam_cy - beam_h / 2, 0], [xx, beam_cy - beam_h / 2 - 0.27, 0], color=ORANGE,
+                    stroke_width=3.2, tip_length=0.09))
+    c.add(T("pressure 2F\n(pushes in)", 10, ORANGE, BOLD).move_to([beam_w / 2 + 0.42, beam_cy + 0.42, 0]))
+    c.add(T("pressure −F (pulls out)", 10, ORANGE, BOLD).move_to([block_x - 0.25, beam_cy - beam_h / 2 - 0.42, 0]))
+    c.add(T("fixed", 11, INK).move_to([-beam_w / 2 + 0.1, beam_cy + 0.34, 0]))
+    c.add(T("column: top not supported\nin TopOpt.jl", 10, MUTED).move_to([block_x - 1.2, block_bottom + 0.42, 0]))
+    c.add(T("32 × 3 beam + 1 × 4 column", 11, MUTED).move_to([-0.4, beam_cy - 0.5, 0]))
     return c
 
 
@@ -877,3 +794,299 @@ class TwoSpringNonconvexity(Scene):
         self.add(notes)
         for r in (0.0, 1.0):
             self.add(Dot(c2p(r, 1.0), color=ROSE, radius=0.08))
+
+
+def _img(x, width, center, scale=6):
+    x = np.asarray(x, float)
+    lo, hi = np.array([0xF8, 0xFA, 0xFC], float), np.array([0x1E, 0x29, 0x3B], float)
+    rgb = lo + np.clip(np.nan_to_num(x, nan=0.0), 0, 1)[:, :, None] * (hi - lo)
+    if np.isnan(x).any():
+        rgb[np.isnan(x)] = [255, 255, 255]
+    im = ImageMobject(np.kron(rgb, np.ones((scale, scale, 1))).astype(np.uint8))
+    im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+    return im.set_width(width).move_to([center[0], center[1], 0])
+
+
+class BenchmarkGallery(Scene):
+    def construct(self):
+        import json
+
+        self.camera.background_color = BG
+        data = json.load(open(Path(__file__).resolve().parent / "data" / "benchmark_gallery.json"))
+        self.add(header("Reference results computed with TopOpt.jl",
+                        "MMA87, p = 1 → 2 → 3, x<sub>min</sub> = 10<sup>−3</sup>, volume fraction 0.5, plane strain, E = 1, ν = 0.3, unit load"))
+        spots = {"cantilever": (-3.55, 1.25, 6.0), "halfmbb": (3.55, 1.25, 4.6), "lbeam": (-3.55, -1.95, 2.55),
+                 "tiebeam": (3.55, -1.75, 6.0)}
+        titles = {"cantilever": "PointLoadCantilever 160×40", "halfmbb": "HalfMBB 120×40",
+                  "lbeam": "LBeam (default 100×100 L)", "tiebeam": "TieBeam (no filter)"}
+        for r in data:
+            x = np.array(r["x"])
+            y = np.array(r["y"])
+            rho = np.array(r["rho"])
+            ix = np.floor(x).astype(int)
+            iy = np.floor(y).astype(int)
+            nx, ny = ix.max() + 1, iy.max() + 1
+            im = np.full((ny, nx), np.nan)
+            im[ny - 1 - iy, ix] = rho
+            cx, cy, w = spots[r["name"]]
+            h = w * ny / nx
+            self.add(_img(im, w, (cx, cy), scale=max(1, 600 // nx)))
+            filt = f"filter r<sub>min</sub> = {r['rmin']:g}" if r["rmin"] > 0 else "no filter"
+            self.add(M(f"<b>{titles[r['name']]}</b>", 17, INK).move_to([cx, cy + h / 2 + 0.25, 0]))
+            self.add(M(f"c = {r['compliance']:.4g},  {filt},  grayness {100 * r['grayness']:.0f}%", 14, MUTED)
+                     .move_to([cx, cy - h / 2 - 0.22, 0]))
+
+
+class ForwardBackwardLoop(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("One iteration: a forward pass and a backward pass",
+                        "Top: compute the objective. Bottom: carry its gradient back to the design. Grey tags name the chapter."))
+        fw = [("x", "design", "Problem"), ("ρ̃ = Px", "filter", "Filters"), ("ρ̂ = Π(ρ̃)", "projection", "Filters"),
+              ("K = Σ g(ρ̂ₑ)Kₑ", "interpolation", "Material"), ("Ku = f", "FE solve", "FEA"),
+              ("c = fᵀu", "objective", "Problem")]
+        bw = [("x̄ = Pᵀ ρ̃̄", "", "Filters"), ("ρ̃̄ = Π′ ⊙ ρ̂̄", "", "Filters"),
+              ("ρ̂̄ₑ = −g′ uₑᵀKₑuₑ", "", "Sensitivities"), ("λ = u", "adjoint solve", "Sensitivities"),
+              ("c̄ = 1", "seed", "Sensitivities")]
+        xs = np.linspace(-5.75, 5.75, 6)
+        bx = 1.85
+        yf, yb = 1.2, -1.35
+        boxes_f = []
+        for x, (main, sub, ch) in zip(xs, fw):
+            r = RoundedRectangle(width=bx, height=1.05, corner_radius=0.12, fill_color="#EFF6FF", fill_opacity=1,
+                                 stroke_color=BLUE, stroke_width=2).move_to([x, yf, 0])
+            self.add(r, T(main, 19, INK, BOLD).move_to([x, yf + 0.16, 0]), T(sub, 14, MUTED).move_to([x, yf - 0.24, 0]))
+            self.add(T(ch, 13, AXIS).move_to([x, yf + 0.72, 0]))
+            boxes_f.append(r)
+        for a, b in zip(boxes_f[:-1], boxes_f[1:]):
+            self.add(arrow(a.get_right(), b.get_left(), color=BLUE, stroke_width=3.5, tip_length=0.12))
+        bxs = xs[[0, 1, 2, 3, 5]]
+        bxs[3] = (xs[3] + xs[4]) / 2 + 0.5
+        boxes_b = []
+        for x, (main, sub, ch) in zip(bxs, bw):
+            r = RoundedRectangle(width=bx + 0.25, height=1.05, corner_radius=0.12, fill_color=AMBER_BG,
+                                 fill_opacity=1, stroke_color=ORANGE, stroke_width=2).move_to([x, yb, 0])
+            self.add(r, T(main, 17, INK, BOLD).move_to([x, yb + (0.16 if sub else 0), 0]))
+            if sub:
+                self.add(T(sub, 14, MUTED).move_to([x, yb - 0.24, 0]))
+            self.add(T(ch, 13, AXIS).move_to([x, yb - 0.72, 0]))
+            boxes_b.append(r)
+        for a, b in zip(boxes_b[::-1][:-1], boxes_b[::-1][1:]):
+            self.add(arrow(a.get_left(), b.get_right(), color=ORANGE, stroke_width=3.5, tip_length=0.12))
+        self.add(arrow(boxes_f[-1].get_bottom(), boxes_b[-1].get_top(), color=MUTED, stroke_width=3, tip_length=0.12))
+        # optimizer closes the loop
+        p0 = boxes_b[0].get_bottom() + DOWN * 0.45
+        self.add(Line(boxes_b[0].get_left(), boxes_b[0].get_left() + LEFT * 0.25, color=PURPLE, stroke_width=3))
+        start = boxes_b[0].get_left() + LEFT * 0.25
+        self.add(Line(start, [start[0], yf, 0], color=PURPLE, stroke_width=3))
+        self.add(arrow([start[0], yf, 0], boxes_f[0].get_left(), color=PURPLE, stroke_width=3, tip_length=0.12))
+        self.add(T("optimizer update (Optimizers)", 15, PURPLE, BOLD).rotate(PI / 2).move_to([start[0] - 0.22, 0, 0]))
+        self.add(T("forward pass", 17, BLUE, BOLD).move_to([0, 2.25, 0]))
+        self.add(T("backward pass (reverse-mode AD / adjoint)", 17, ORANGE, BOLD).move_to([-1.0, -2.55, 0]))
+        self.add(M("a bar marks a cotangent: ρ̂̄ = ∂c/∂ρ̂.  For compliance the adjoint vector equals u, so no extra solve is needed.",
+                   15, MUTED).move_to([0, -3.35, 0]))
+
+
+class TwoSpringSweep(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Penalization makes the even split the worst design",
+                        "Two parallel springs k<sub>i</sub> = ρ<sub>i</sub><sup>p</sup> share a unit force: c = 1/(ρ<sub>1</sub><sup>p</sup> + ρ<sub>2</sub><sup>p</sup>)"))
+        tr = ValueTracker(1.0)
+        # left: c along the volume line rho1 + rho2 = 1
+        c2p, ax = make_plot_axes(origin=(-6.2, -2.5), width=5.4, height=4.3, xlim=(0, 1), ylim=(0, 4.2),
+                                 xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 1, 2, 3, 4],
+                                 x_label="ρ<sub>1</sub>   (ρ<sub>2</sub> = 1 − ρ<sub>1</sub>)", y_label="compliance c",
+                                 tick_font=14, label_font=18, y_label_buff=0.6)
+        self.add(ax, T("along the volume line", 19, INK, BOLD).move_to([-3.5, 2.2, 0]))
+        cfun = lambda r, p: 1 / (r ** p + (1 - r) ** p)
+        self.add(always_redraw(lambda: plot_curve(c2p, lambda r: cfun(r, tr.get_value()), (0, 1), ROSE)))
+        self.add(always_redraw(lambda: VGroup(Dot(c2p(0, 1), color=INK, radius=0.08), Dot(c2p(1, 1), color=INK, radius=0.08),
+                                              Dot(c2p(0.5, cfun(0.5, tr.get_value())), color=ROSE, radius=0.08))))
+        # right: map over (rho1, rho2)
+        n = 90
+        g = (np.arange(n) + 0.5) / n
+        R1, R2 = np.meshgrid(g, g[::-1])
+        w = 4.3
+        ctr = np.array([3.4, -0.4, 0])
+
+        def heat():
+            p = tr.get_value()
+            c = np.log10(1 / (R1 ** p + R2 ** p))
+            t = np.clip((c - (-0.4)) / (2.5 + 0.4), 0, 1)
+            lo, hi = np.array([0xEF, 0xF6, 0xFF], float), np.array([0x1E, 0x29, 0x3B], float)
+            rgb = lo + t[:, :, None] * (hi - lo)
+            im = ImageMobject(np.kron(rgb, np.ones((4, 4, 1))).astype(np.uint8)).set_width(w).move_to(ctr)
+            return im
+
+        self.add(always_redraw(heat))
+        x0, y0 = ctr[0] - w / 2, ctr[1] - w / 2
+        self.add(Rectangle(width=w, height=w, color=AXIS, stroke_width=1.5).move_to(ctr))
+        self.add(Line([x0, y0 + w, 0], [x0 + w, y0, 0], color=ORANGE, stroke_width=4))
+        self.add(T("ρ₁ + ρ₂ = 1", 16, ORANGE, BOLD).move_to([x0 + 0.72 * w, y0 + 0.42 * w, 0]).rotate(-PI / 4))
+        self.add(T("ρ₁", 16, INK).move_to([ctr[0], y0 - 0.28, 0]), T("ρ₂", 16, INK).move_to([x0 - 0.28, ctr[1], 0]))
+        self.add(T("0", 13, MUTED).move_to([x0, y0 - 0.2, 0]), T("1", 13, MUTED).move_to([x0 + w, y0 - 0.2, 0]),
+                 T("1", 13, MUTED).move_to([x0 - 0.15, y0 + w, 0]))
+        self.add(T("log compliance over (ρ₁, ρ₂): dark = flexible", 17, INK, BOLD).move_to([ctr[0], 2.2, 0]))
+        self.add(always_redraw(lambda: M(f"p = {tr.get_value():.2f}", 26, ROSE, BOLD).move_to([-1.75, 1.45, 0])))
+        self.wait(1)
+        self.play(tr.animate.set_value(3.0), run_time=7, rate_func=linear)
+        self.add(M("p = 1: every split is equally good.     p = 3: the two binary designs win; they are two competing local minima.",
+                   15, INK).move_to([0, -3.72, 0]))
+        self.wait(4)
+
+
+class Microstructures(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("What a gray density stands for (schematic)",
+                        "Homogenization designs a microstructure at each point; SIMP replaces it by a formula"))
+        xs = [-4.6, 0.0, 4.6]
+        titles = ["cell with a rectangular hole", "rank-2 laminate", "SIMP: a uniform gray"]
+        subs = ["hole size a × b and angle θ\nare the design variables",
+                "layers of layers; optimal for\ncompliance in the homogenization theory",
+                "one number ρ; stiffness ρᵖE₀\nis a fitted law, no geometry"]
+        for x, t, s in zip(xs, titles, subs):
+            self.add(rounded_panel([x, -0.15, 0], 4.2, 4.6), T(t, 19, INK, BOLD).move_to([x, 1.75, 0]),
+                     T(s, 14, MUTED).move_to([x, -1.85, 0]))
+        sq = 2.2
+        # cell with hole: 3x3 periodic tiling, highlight one cell
+        for i in range(3):
+            for j in range(3):
+                cx = xs[0] + (i - 1) * sq / 3
+                cy = 0.2 + (j - 1) * sq / 3
+                self.add(Square(side_length=sq / 3, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to([cx, cy, 0]))
+                self.add(Rectangle(width=sq / 3 * 0.62, height=sq / 3 * 0.4, fill_color=PANEL, fill_opacity=1,
+                                   stroke_width=0).move_to([cx, cy, 0]))
+        self.add(Square(side_length=sq / 3, color=ORANGE, stroke_width=3).move_to([xs[0], 0.2, 0]))
+        # rank-2 laminate: coarse horizontal layers, the solid layers made of fine vertical layers
+        x0 = xs[1]
+        nl = 4
+        for k in range(nl):
+            y = 0.2 - sq / 2 + (k + 0.5) * sq / nl
+            if k % 2 == 0:
+                for m in range(10):
+                    xx = x0 - sq / 2 + (m + 0.5) * sq / 10
+                    self.add(Rectangle(width=sq / 10 * (0.7 if m % 2 == 0 else 0.3), height=sq / nl,
+                                       fill_color="#1E293B" if m % 2 == 0 else PANEL, fill_opacity=1,
+                                       stroke_width=0).move_to([xx, y, 0]))
+            else:
+                self.add(Rectangle(width=sq, height=sq / nl * 0.85, fill_color="#334155", fill_opacity=1,
+                                   stroke_width=0).move_to([x0, y, 0]))
+        self.add(Square(side_length=sq, color=AXIS, stroke_width=1.5).move_to([x0, 0.2, 0]))
+        # SIMP gray
+        self.add(Square(side_length=sq, fill_color=density_color(0.5), fill_opacity=1, stroke_color=AXIS,
+                        stroke_width=1.5).move_to([xs[2], 0.2, 0]))
+        self.add(T("ρ = 0.5", 22, BG, BOLD).move_to([xs[2], 0.2, 0]))
+        self.add(M("SIMP with p ≥ 3 stays below what such composites can achieve (see the Hashin–Shtrikman test in "
+                   "From Density to Stiffness)", 15, INK).move_to([0, -3.2, 0]))
+
+
+class WellPosedness(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Five ways a model can be ill-posed (schematic)",
+                        "Check these before optimizing; the optimizer will exploit every one of them"))
+        pos = [(-4.6, 1.0), (0.0, 1.0), (4.6, 1.0), (-2.3, -2.0), (2.3, -2.0)]
+        titles = ["one-node hinge", "disconnected island", "load on removable material",
+                  "point load: stress singularity", "budget below the fixed solid"]
+        notes = ["the FE model passes force through\none shared node; a real part has\na connection of zero width",
+                 "a solid piece held only by void\nstiffness: compliance grows like 1/x_min",
+                 "if the cells under the load may\nbecome void, the load has no path",
+                 "stress near a point load grows\nwith mesh refinement",
+                 "fixed solid cells already use more\nvolume than V* allows"]
+        cs = 0.42
+        for (x, y), t, nt in zip(pos, titles, notes):
+            self.add(rounded_panel([x, y - 0.1, 0], 4.25, 2.8), T(t, 17, INK, BOLD).move_to([x, y + 1.0, 0]),
+                     T(nt, 13, MUTED).move_to([x, y - 1.0, 0]))
+        # hinge
+        x, y = pos[0]
+        self.add(Square(side_length=cs * 1.6, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to([x - 0.4, y + 0.3, 0]))
+        self.add(Square(side_length=cs * 1.6, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to(
+            [x - 0.4 + cs * 1.6, y + 0.3 - cs * 1.6, 0]))
+        self.add(Dot([x - 0.4 + cs * 0.8, y + 0.3 - cs * 0.8, 0], color=ROSE, radius=0.08))
+        self.add(Circle(radius=0.22, color=ROSE, stroke_width=2).move_to([x - 0.4 + cs * 0.8, y + 0.3 - cs * 0.8, 0]))
+        self.add(T("shared node", 12, ROSE).move_to([x + 1.05, y + 0.25, 0]))
+        # island
+        x, y = pos[1]
+        self.add(Rectangle(width=2.6, height=1.0, fill_color="#E2E8F0", fill_opacity=1, stroke_width=0).move_to([x, y, 0]))
+        self.add(Square(side_length=0.5, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to([x + 0.4, y, 0]))
+        self.add(Rectangle(width=0.5, height=1.0, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to([x - 1.05, y, 0]))
+        self.add(arrow([x + 0.4, y + 0.55, 0], [x + 0.4, y + 0.18, 0], color=ORANGE, stroke_width=4, tip_length=0.1))
+        # load on removable
+        x, y = pos[2]
+        self.add(Rectangle(width=2.6, height=1.0, fill_color=PANEL, fill_opacity=1, stroke_color=GRID).move_to([x, y, 0]))
+        for k in range(5):
+            self.add(Square(side_length=0.2, fill_color="#94A3B8", fill_opacity=1, stroke_width=0).move_to(
+                [x + 1.2, y + 0.4 - 0.2 * k, 0]))
+        self.add(arrow([x + 1.2, y + 0.75, 0], [x + 1.2, y + 0.52, 0], color=ORANGE, stroke_width=4, tip_length=0.1))
+        self.add(T("free cells", 12, MUTED).move_to([x + 0.45, y + 0.25, 0]))
+        # point load singularity: contour rings
+        x, y = pos[3]
+        self.add(Rectangle(width=2.6, height=1.0, fill_color="#E2E8F0", fill_opacity=1, stroke_width=0).move_to([x, y, 0]))
+        for k, r in enumerate([0.12, 0.25, 0.4]):
+            self.add(Arc(radius=r, start_angle=PI, angle=PI, color=[ROSE, ORANGE, AMBER][k], stroke_width=3)
+                     .move_to([x, y + 0.5 - r / 2, 0]))
+        self.add(arrow([x, y + 0.85, 0], [x, y + 0.52, 0], color=ORANGE, stroke_width=4, tip_length=0.1))
+        # budget
+        x, y = pos[4]
+        self.add(Rectangle(width=2.6, height=1.0, fill_color=PANEL, fill_opacity=1, stroke_color=GRID).move_to([x, y, 0]))
+        self.add(Rectangle(width=1.6, height=1.0, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to([x - 0.5, y, 0]))
+        self.add(T("fixed solid 62%", 13, BG, BOLD).move_to([x - 0.5, y, 0]))
+        self.add(T("V* = 50%", 14, ROSE, BOLD).move_to([x + 0.85, y, 0]))
+
+
+class Enumeration(Scene):
+    def construct(self):
+        import problem_data as pd
+
+        self.camera.background_color = BG
+        e = pd.enumerate_designs()
+        cs, vols = e["cs"], e["vols"]
+        self.add(header("All 4096 solid–void designs of a 4×3 cantilever",
+                        "Computed; void cells keep x<sub>min</sub> = 10<sup>−3</sup>, so a design that drops the load costs a huge compliance"))
+        lc = np.log10(cs)
+        c2p, ax = make_plot_axes(origin=(-5.8, -3.0), width=7.4, height=5.2, xlim=(-0.5, 12.5), ylim=(0, 6.5),
+                                 xticks=list(range(0, 13, 2)), yticks=[0, 1, 2, 3, 4, 5, 6],
+                                 ytick_labels=["1", "10", "10²", "10³", "10⁴", "10⁵", "10⁶"],
+                                 x_label="number of solid elements (volume)", y_label="compliance",
+                                 tick_font=14, label_font=18, y_label_buff=0.7)
+        self.add(ax)
+        rng = np.random.default_rng(1)
+        dots = VGroup()
+        for v, l in zip(vols, lc):
+            dots.add(Dot(c2p(v + rng.uniform(-0.28, 0.28), min(l, 6.45)), radius=0.022, color=AXIS, fill_opacity=0.45))
+        self.add(dots)
+        best = [(k, np.log10(e["best"][k][0])) for k in range(13)]
+        self.add(VMobject().set_points_as_corners([c2p(k, min(l, 6.45)) for k, l in best]).set_stroke(ORANGE, 3.5))
+        for k, l in best:
+            self.add(Dot(c2p(k, min(l, 6.45)), color=ORANGE, radius=0.06))
+        rel = e["relaxed"]
+        for k, d in rel.items():
+            self.add(Dot(c2p(k, np.log10(d[3.0]["c"])), color=BLUE, radius=0.07))
+            self.add(Square(side_length=0.14, color=PURPLE, stroke_width=2.5).move_to(c2p(k, np.log10(d[1.0]["c"]))))
+        self.add(legend_block([legend_row("best binary design per volume (Pareto front)", ORANGE, font_size=15),
+                               legend_row("relaxed SIMP p = 3 (blue dots)", BLUE, font_size=15),
+                               legend_row("relaxed p = 1 (purple squares): a lower bound", PURPLE, font_size=15)],
+                              center=[3.9, 2.0, 0], buff=0.1))
+        # table for k = 6
+        k = 6
+        d = rel[k]
+        tbl = VGroup(
+            T(f"half the material (6 of 12 solid):", 16, INK, BOLD),
+            T(f"best of the {int((vols == k).sum())} binary designs: c = {e['best'][k][0]:.2f}", 15, ORANGE),
+            T(f"relaxed p = 1 (convex): c = {d[1.0]['c']:.2f}", 15, PURPLE),
+            T(f"relaxed p = 3: c = {d[3.0]['c']:.2f}", 15, BLUE),
+            T(f"p = 3 rounded to 6 solid cells: c = {d[3.0]['rounded']:.1f}", 15, BLUE),
+            T(f"(with 8 solid cells, rounding finds the optimum {rel[8][3.0]['rounded']:.2f})", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([4.0, -0.4, 0])
+        self.add(tbl)
+        # thumbnails: best binary and p=3 relaxed for k = 6
+        def thumb(xflat, cx, cy, label):
+            im = np.asarray(xflat).reshape(pd.ENX, pd.ENY).T
+            self.add(_img(im, 1.2, (cx, cy), scale=20),
+                     Rectangle(width=1.2, height=0.9, color=AXIS, stroke_width=1).move_to([cx, cy, 0]),
+                     T(label, 13, MUTED).move_to([cx, cy - 0.65, 0]))
+        thumb(e["best"][k][1], 2.6, -2.55, "best binary")
+        thumb(d[3.0]["x"], 4.2, -2.55, "relaxed p = 3")
+        thumb(d[1.0]["x"], 5.8, -2.55, "relaxed p = 1")
