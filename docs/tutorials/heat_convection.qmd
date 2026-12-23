@@ -142,7 +142,7 @@ println("Relative gradient error: ", norm(gz .- fd) / norm(fd))
 ```{julia}
 #| output: false
 solver = FEASolver(
-    DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0)
+    DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(1.0)
 )
 comp = ThermalComplianceFun(solver)
 vol = VolumeFun(solver; fraction=true)
@@ -157,6 +157,10 @@ and convective ambient load in $Q$, while the convection conductance is part of
 the global system matrix. Minimizing $J$ places high-conductivity material
 where it conducts heat from the bottom flux toward the fixed-temperature sides
 and the convectively cooled top edge.
+
+As in the heat-tree tutorial, we use the standard SIMP continuation from a
+linear penalty to $p=3$ so the final design is close to binary and the
+optimizer converges without starting from a highly penalized landscape.
 
 ## Run Optimization
 
@@ -173,13 +177,19 @@ model = Model(f)
 addvar!(model, zeros(length(x0)), ones(length(x0)))
 add_ineq_constraint!(model, g)
 alg = MMA87()
-options = MMAOptions(; tol=Tolerance(; kkt=1e-3), maxiter=60)
-result = optimize(model, alg, x0; options=options)
-
-println("\nOptimization finished")
-println("Final objective value (thermal compliance): $(result.minimum)")
-println("Iterations: $(result.iter)")
-println("Iteration budget exhausted: $(result.maxiter_reached)")
+ps = [1.0, 2.0, 3.0]
+x = x0
+for p in ps
+    global x, result
+    setpenalty!(solver, p)
+    options = MMAOptions(; tol=Tolerance(; kkt=5e-3), maxiter=60)
+    result = optimize(model, alg, x; options=options)
+    x = result.minimizer
+    println(
+        "Penalty p=$p: objective=$(f(x)), iterations=$(result.iter), " *
+        "iteration budget exhausted=$(result.maxiter_reached)",
+    )
+end
 ```
 
 ## Inspect Results
@@ -195,15 +205,18 @@ T_max = maximum(solver.u)
 T_min = minimum(solver.u)
 println("Temperature range: [$T_min, $T_max]")
 
-println("\nPhysical (filtered) design statistics:")
-println("  Maximum density: $(maximum(x_phys))")
-println("  Minimum density: $(minimum(x_phys))")
-println("  Mean density: $(sum(x_phys) / length(x_phys))")
+println("\nDesign statistics:")
+println("  Raw design grayness: $(sum(4 .* x_opt .* (1 .- x_opt)) / length(x_opt))")
+println("  Filtered maximum density: $(maximum(x_phys))")
+println("  Filtered minimum density: $(minimum(x_phys))")
+println("  Filtered mean density: $(sum(x_phys) / length(x_phys))")
 ```
 
 The objective and volume constraint analyze the filtered physical density
 `x_phys`, so the solve and statistics above evaluate that same field rather
-than the raw design variables.
+than the raw design variables. The raw design is nearly binary after the
+continuation, while the filtered density transitions smoothly across a thin
+layer of width controlled by `rmin`.
 
 ## Visualization
 
