@@ -255,27 +255,7 @@ stress objective, and demonstrates bi-directional evolutionary structural
 optimization (BESO) and genetic evolutionary structural optimization (GESO)
 alongside a density-based design.
 
-```{mermaid}
-%%| label: fig-workflow-map
-%%| fig-cap: "Three executable optimization loops share problem definitions, FEA solvers, and response functions while differing in design representation and update step."
-flowchart LR
-    P["Problem<br/>(PointLoadCantilever, InpStiffness, ...)"] --> S["FEASolver"]
-    subgraph D["Density-based"]
-        X["x in [0,1]^E"] --> F["DensityFilterFun / projection"]
-    end
-    subgraph N["Nodal level-set map"]
-        PH["nodal φ"] --> SD["SignedDistanceDensityMap"]
-    end
-    subgraph B["Boundary evolution"]
-        LS["level set φ"] --> DR["compliance_minimization,<br/>stress_minimization (built-in loop)"]
-    end
-    F --> PD["PseudoDensities"]
-    SD --> PD
-    PD --> R["ComplianceFun, VolumeFun,<br/>StressPNormFun, ..."]
-    S --> R
-    R --> O["Model + optimize<br/>(MMA, Ipopt, ...)"]
-    S --> DR
-```
+![Three executable optimization loops share problem definitions, FEA solvers, and response functions while differing in design representation and update step.](figures/15-examples/workflow_map_static.png){#fig-workflow-map}
 
 ::: {.callout-note collapse="true"}
 

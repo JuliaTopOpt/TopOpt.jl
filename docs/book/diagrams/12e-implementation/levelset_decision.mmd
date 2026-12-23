@@ -1,0 +1,14 @@
+flowchart TD
+    A{"Do you want to use a general optimizer<br/>(MMA, Ipopt) and AD-composed objectives?"}
+    A -- yes --> N["SignedDistanceDensityMap<br/>(nodal map, 2D or 3D)"]
+    A -- no --> B{"2D or 3D?"}
+    B -- 3D --> C3["compliance_minimization_3d<br/>(compliance only)"]
+    B -- 2D --> C{"Objective?"}
+    C -- compliance --> D["compliance_minimization"]
+    C -- p-norm stress --> S["stress_minimization"]
+    D --> M{"Sensitivity mapping"}
+    S --> M
+    C3 --> M
+    M -- "reproduce OpenLSTO" --> G[":gauss_least_squares<br/>(default)"]
+    M -- "exact discrete adjoint" --> P[":local_perturbation<br/>(ParaLeSTO style)"]
+    D -. "reference / parity checks" .-> O["TopOpt.OpenLSTO<br/>(self-contained port)"]

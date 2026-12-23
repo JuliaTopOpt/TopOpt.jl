@@ -19,17 +19,7 @@ area fractions, and the structural sensitivity symbols from
 One iteration of the method is the following loop; each box is one section of
 this chapter.
 
-```{mermaid}
-flowchart LR
-    A["φ on the grid<br/>(signed distance)"] --> B["marching squares:<br/>boundary points, L_i, α_e"]
-    B --> C["FEA + adjoint<br/>on α_e"]
-    C --> D["sensitivity mapping:<br/>Gauss points → boundary"]
-    D --> E["velocity subproblem:<br/>V_n at boundary points"]
-    E --> F["extend V_n to the<br/>narrow band (FMM)"]
-    F --> G["upwind WENO<br/>transport of φ"]
-    G --> H["reinitialize φ;<br/>nucleate holes"]
-    H --> A
-```
+![](figures/12b-boundary-evolution/iteration_loop.png){fig-alt="One boundary-evolution iteration: signed distance on the grid, marching squares, FEA and adjoint, sensitivity mapping, velocity subproblem, velocity extension, WENO transport, reinitialization and hole nucleation, then repeat." width="30%"}
 
 ::: {.callout-note}
 

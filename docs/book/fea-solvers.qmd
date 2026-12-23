@@ -616,15 +616,7 @@ termination.
 The choice depends on problem size, conditioning, and the number of right-hand
 sides. A rule of thumb:
 
-```{mermaid}
-flowchart TB
-  A{2D, or 3D with fewer than ~200k DOFs?} -->|yes| D[DirectSolver]
-  A -->|no| B{Memory for an assembled matrix?}
-  B -->|no| M[CGMatrixFreeSolver + diagonal preconditioner]
-  B -->|yes| C{Many load cases sharing one K?}
-  C -->|yes| D2[DirectSolver if the factor fits; reuse it]
-  C -->|no| G[CGAssemblySolver + incomplete Cholesky or AMG]
-```
+![](figures/fea-solvers/solver_flowchart.png){fig-alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG." width="55%"}
 
 The details:
 

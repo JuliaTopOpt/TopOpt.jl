@@ -1035,17 +1035,7 @@ In TopOpt.jl, the main objects are:
   (interior-point NLP solver) from NonconvexIpopt; the external packages must
   be loaded explicitly when used.
 
-```{mermaid}
-flowchart TB
-  T[TopOpt.jl: problems, FEA, functions, filters, BESO/GESO, level sets]
-  N[Nonconvex.jl: Model, addvar!, add_ineq_constraint!, optimize]
-  T --- N
-  N --> M[NonconvexMMA: MMA87, MMA02]
-  N --> I[NonconvexIpopt: IpoptAlg]
-  N --> A[NonconvexAugLagLab: AugLagAlg]
-  N --> S[NonconvexSemidefinite: SDPBarrierAlg]
-  N --> B[NonconvexTOBS: TOBSAlg]
-```
+![](figures/01-problem/package_stack.png){fig-alt="TopOpt.jl builds the problem and functions; Nonconvex.jl provides the model and connects to the optimizer packages NonconvexMMA, NonconvexIpopt, NonconvexAugLagLab, NonconvexSemidefinite and NonconvexTOBS."}
 
 A typical MMA script starts with `using TopOpt, Nonconvex` followed by
 `Nonconvex.@load MMA` (or `using NonconvexMMA`); BESO and GESO need only

@@ -1,0 +1,9 @@
+flowchart TB
+  T[TopOpt.jl: problems, FEA, functions, filters, BESO/GESO, level sets]
+  N[Nonconvex.jl: Model, addvar!, add_ineq_constraint!, optimize]
+  T --- N
+  N --> M[NonconvexMMA: MMA87, MMA02]
+  N --> I[NonconvexIpopt: IpoptAlg]
+  N --> A[NonconvexAugLagLab: AugLagAlg]
+  N --> S[NonconvexSemidefinite: SDPBarrierAlg]
+  N --> B[NonconvexTOBS: TOBSAlg]

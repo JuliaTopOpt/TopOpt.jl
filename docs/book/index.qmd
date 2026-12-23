@@ -37,16 +37,7 @@ numerical method used to predict how a candidate design behaves. Each chapter
 states the theory in the notation the package uses and then points to a
 runnable tutorial in TopOpt.jl.
 
-```{mermaid}
-%%| fig-cap: "The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. Chapter names are in parentheses."
-flowchart TB
-  X["design x"] --> R["filter · projection · level-set map<br/>(Filters; Level-Set)"]
-  R --> P["density → stiffness<br/>(From Density to Stiffness)"]
-  P --> F["solve K(ρ) u = f<br/>(Finite-Element Analysis)"]
-  F --> J["objective and constraints<br/>(Standard Problem; Stress; Buckling; …)"]
-  J -.->|"adjoint = reverse-mode AD<br/>(Sensitivities; Automatic Differentiation)"| O["optimizer update<br/>(Optimizers; MMA; Ipopt; …)"]
-  O --> X
-```
+![The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. Chapter names are in parentheses.](figures/index/topopt_loop.png){width="35%"}
 
 TopOpt.jl supports two ways of describing a design, and the book treats both
 from the start:
@@ -182,29 +173,7 @@ and optimizer vocabulary. On a first reading it is fine to skip them and come
 back after the optimizer chapters. The dependency graph below shows which
 chapters you need before which.
 
-```{mermaid}
-%%| fig-cap: "Chapter dependencies. An arrow A → B means A should be read before B. Dashed boxes are optional on a first reading."
-flowchart TD
-  M[Mathematical Background] --> FEA[Finite-Element Analysis]
-  FEA --> SOL[Linear Solvers]
-  FEA --> VER[Physics Variants & Verification]
-  FEA --> PROB[The Standard Problem]
-  PROB --> MAT[From Density to Stiffness]
-  MAT --> FIL[Filters and Projections]
-  PROB --> SENS[Sensitivities]
-  SENS --> AD[Automatic Differentiation]
-  SENS --> OPT[Optimizers: optimality conditions]
-  OPT --> MMA[Gradient, SQP, MMA]
-  MMA --> IPM[Ipopt / native IPM / AL]
-  MMA --> PRAC[Practical guide]
-  FIL --> PRAC
-  SENS --> LS[Level-set chapters]:::opt
-  LS --> PRAC
-  PRAC --> EXT["Stress, buckling, TOBS, heat,<br/>truss, multi-material, stochastic"]
-  IPM --> EXT
-  EXT --> READ[Reading a Result]
-  classDef opt stroke-dasharray: 5 5
-```
+![Chapter dependencies. An arrow A → B means A should be read before B. Dashed boxes are optional on a first reading.](figures/index/chapter_dependencies.png){width="85%"}
 
 **Suggested tracks.**
 

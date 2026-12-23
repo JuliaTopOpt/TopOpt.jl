@@ -437,18 +437,7 @@ the volume constraint is satisfied), and mesh dependence in
 The full chain, with the places where masks and fixed regions enter and
 where each consumer reads, is:
 
-```{mermaid}
-flowchart TB
-  X[design variables x] --> FX[fixed-element projector: pin black/white cells]
-  FX --> PRE[optional preproj]
-  PRE --> F[density filter P]
-  F --> PI[projection Π]
-  PI --> RF[re-apply fixed cells / mask]
-  RF --> RHO[physical density ρ̂]
-  RHO --> K[stiffness via g of ρ̂]
-  RHO --> V[volume constraint]
-  RHO --> PLOT[plots and reports]
-```
+![](figures/03-filters/density_pipeline.png){fig-alt="Pipeline from design variables through fixed-element projection, optional preprojection, density filter, projection and re-applied fixed cells to the physical density, which feeds stiffness, volume and plots." width="55%"}
 
 All three consumers must read the same $\hat\rho$. A frequent mistake is to
 plot the raw $x$, which looks crisp, while the analysis sees a blurrier
