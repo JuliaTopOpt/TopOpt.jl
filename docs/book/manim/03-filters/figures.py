@@ -9,6 +9,7 @@ import numpy as np
 from manim import *
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from book_style import *  # noqa: E402,F403
 
 
@@ -289,7 +290,15 @@ class TwoStageOperator(Scene):
         act3.add(
             cell_squares(filtered, [0, grid_cy], cell_size, spacing, color_func=filt_color, stroke_width=1.2)
         )
+        for r in range(3):
+            for c in range(4):
+                v = filtered[r, c]
+                if v > 1e-9:
+                    act3.add(T(f"{v:.4g}", 19, INK if v < 0.2 else BG, BOLD).move_to(
+                        [(c - 1.5) * spacing, grid_cy + (1 - r) * spacing, 0]))
         act3.add(M("Filtered field   ρ̃ = B A ρ", 28, INK, BOLD).move_to([0, -2.15, 0]))
+        act3.add(M("0.25 + 4 × 0.125 + 4 × 0.0625 = 1: the filter spreads the cell's mass without losing any",
+                   20, MUTED).move_to([0, -2.75, 0]))
         self.play(FadeOut(act2), run_time=0.35)
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
         self.wait(4.0)
@@ -302,68 +311,39 @@ class TwoStageOperator(Scene):
 
 class DensityVsSensitivity(Scene):
     def construct(self):
+        import filters_data as fd
+
         self.camera.background_color = BG
-        head = header(
-            "Density filter versus sensitivity filter",
-            "The density filter smooths the field used by physics; the sensitivity filter smooths only the search direction",
-        )
-        self.play(FadeIn(head), run_time=0.6)
-
-        raw = np.array([[1, 0, 1, 0], [0, 1, 0, 1], [1, 0, 1, 0]], dtype=float)
-        filtered = smooth3x3(raw, 1)
-        grad = np.array([[0.1, 0.9, 0.2, 0.8], [0.9, 0.2, 0.8, 0.1], [0.2, 0.8, 0.1, 0.9]])
-        grad_smooth = smooth3x3(grad, 1)
-
-        cell = 0.54
-        spacing = 0.62
-
-        # Act 1: density filter.
-        act1 = VGroup()
-        act1.add(T("Density filter", 32, BLUE, BOLD).move_to([0, 1.95, 0]))
-        act1.add(icon_grid(raw, [-2.6, -0.15], cell, spacing))
-        act1.add(icon_grid(filtered, [2.6, -0.15], cell, spacing))
-        act1.add(arrow([-1.15, -0.15, 0], [1.15, -0.15, 0], color=BLUE, stroke_width=4.0, tip_length=0.16))
-        act1.add(M("P", 24, BLUE, BOLD).next_to([0, -0.15, 0], UP, buff=0.12))
-        act1.add(M("raw design  ρ", 22, MUTED).move_to([-2.6, -1.55, 0]))
-        act1.add(M("filtered  ρ̃", 22, MUTED).move_to([2.6, -1.55, 0]))
-        act1.add(T("Stiffness and volume use the filtered field.", 25, INK).move_to([0, -2.45, 0]))
-        self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.4)
-
-        # Act 2: sensitivity filter.
-        act2 = VGroup()
-        act2.add(T("Sensitivity filter", 32, ORANGE, BOLD).move_to([0, 1.95, 0]))
-        act2.add(icon_grid(grad, [-2.6, -0.15], cell, spacing))
-        act2.add(icon_grid(grad_smooth, [2.6, -0.15], cell, spacing))
-        act2.add(arrow([-1.15, -0.15, 0], [1.15, -0.15, 0], color=ORANGE, stroke_width=4.0, tip_length=0.16))
-        act2.add(M("P", 24, ORANGE, BOLD).next_to([0, -0.15, 0], UP, buff=0.12))
-        act2.add(T("raw gradient", 22, MUTED).move_to([-2.6, -1.55, 0]))
-        act2.add(T("smoothed gradient", 22, MUTED).move_to([2.6, -1.55, 0]))
-        act2.add(T("Design and physics stay unchanged.", 25, INK).move_to([0, -2.45, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.4)
-
-        # Act 3: concise summary.
-        act3 = VGroup()
-        left_bg = rounded_panel([-3.45, 0.1, 0], 6.1, 3.4, fill="#EFF6FF", stroke="#BFDBFE", radius=0.18)
-        right_bg = rounded_panel([3.45, 0.1, 0], 6.1, 3.4, fill=AMBER_BG, stroke=AMBER_STROKE, radius=0.18)
-        left = VGroup(
-            T("Density filter", 28, BLUE, BOLD),
-            T("smooths the analyzed field", 23, INK),
-            T("true objective chain rule", 23, MUTED),
-        ).arrange(DOWN, buff=0.26)
-        left.move_to([-3.45, 0.1, 0])
-        right = VGroup(
-            T("Sensitivity filter", 28, ORANGE, BOLD),
-            T("smooths only the gradient", 23, INK),
-            T("heuristic search direction", 23, MUTED),
-        ).arrange(DOWN, buff=0.26)
-        right.move_to([3.45, 0.1, 0])
-        act3.add(left_bg, right_bg, left, right)
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
-        self.wait(4.0)
+        d = fd.density_vs_sensitivity()
+        gc = fd.gradient_check()
+        self.add(header("Density filter versus sensitivity filter (computed)",
+                        "Half-MBB 120×40, p = 3, radius 2.5, 88-line OC: both remove checkerboards, only one has a true gradient"))
+        w = 5.8
+        for cx, f, t, c, it in [(-3.3, d["dens"], "density filter", d["dens_c"], d["dens_it"]),
+                                (3.3, d["sens"], "sensitivity filter", d["sens_c"], d["sens_it"])]:
+            self.add(framed(f, w, (cx, 1.2), scale=4))
+            self.add(T(t, 20, INK, BOLD).move_to([cx, 2.45, 0]))
+            self.add(T(f"compliance {c:.1f} after {it} iterations", 15, MUTED).move_to([cx, 0.1, 0]))
+        # directional derivative check
+        bars = [("finite difference, c(Px)", gc["fd_dens"], BLUE), ("chain rule Pᵀ∂c/∂ρ̃", gc["chain_dens"], BLUE),
+                ("finite difference, c(x)", gc["fd_raw"], ORANGE), ("sensitivity-filtered vector", gc["sens"], ROSE)]
+        vmax = 12
+        x0, y0, bw = -1.0, -0.75, 0.42
+        self.add(T("directional derivative along a random direction d (30×10 test design)", 17, INK, BOLD)
+                 .move_to([0, -0.5, 0]))
+        zero_x = 0.5
+        scale = 3.2 / vmax
+        self.add(Line([zero_x, y0 - 0.15, 0], [zero_x, y0 - 4 * 0.55 + 0.15, 0], color=AXIS, stroke_width=2))
+        for k, (name, v, col) in enumerate(bars):
+            y = y0 - 0.35 - k * 0.55
+            rect = Rectangle(width=abs(v) * scale, height=bw, fill_color=col, fill_opacity=0.85, stroke_width=0)
+            rect.move_to([zero_x + v * scale / 2, y, 0])
+            self.add(rect, T(name, 15, INK).move_to([zero_x - 3.6, y, 0], aligned_edge=LEFT).shift(LEFT * 2.2))
+            self.add(T(f"{v:+.3f}", 15, col, BOLD).next_to(rect, RIGHT if v > 0 else LEFT, buff=0.1))
+        self.add(M("density filter: exact gradient of c(Px).  Sensitivity filter: a vector that is not the gradient of "
+                   "any objective\n(here it reports a slope of "
+                   f"{gc['sens']:.2f} where the true slope is {gc['fd_raw']:.2f}; cosine to the true gradient "
+                   f"{gc['cos']:.2f})", 15, MUTED).move_to([0, -3.55, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -477,48 +457,57 @@ class ProjectionMaps(Scene):
 
 class ProjectionContinuation(Scene):
     def construct(self):
+        import filters_data as fd
+        import simp88
+
         self.camera.background_color = BG
-        head = header(
-            "Continuation on β sharpens the transition band",
-            "Start mild, increase β in stages, and reuse the previous solution as the starting point",
-        )
-        self.play(FadeIn(head), run_time=0.6)
-
-        def sigmoid(x, beta):
-            slope = beta + 1
-            return 1 / (1 + np.exp(-slope * (x - 0.5)))
-
-        rho = np.array([0.02, 0.05, 0.10, 0.18, 0.28, 0.40, 0.52, 0.63, 0.75, 0.85, 0.92, 0.96, 0.98, 0.995])
-        betas = [4, 8, 16]
-        colors = [TEAL, PURPLE, ROSE]
-        cell_size = 0.37
-        spacing = 0.41
-
-        def build_stage(index):
-            beta = betas[index]
-            color = colors[index]
-            values = sigmoid(rho, beta)
-            n_gray = int(np.sum((values > 0.1) & (values < 0.9)))
-            g = VGroup()
-            g.add(M(f"β = {beta}", 34, color, BOLD).move_to([0, 2.05, 0]))
-            g.add(T("filtered", 23, MUTED).move_to([-4.75, 1.18, 0]))
-            g.add(cell_squares(rho.reshape(1, -1), [0, 1.18], cell_size, spacing, stroke_width=0.9))
-            g.add(T("projected", 23, INK, BOLD).move_to([-4.75, 0.25, 0]))
-            g.add(cell_squares(values.reshape(1, -1), [0, 0.25], cell_size, spacing, stroke_width=0.9))
-            g.add(T(f"grayness = {n_gray / len(values):.0%}", 38, color, BOLD).move_to([0, -1.25, 0]))
-            g.add(T(f"{n_gray} of {len(values)} cells in (0.1, 0.9)", 22, MUTED).move_to([0, -1.95, 0]))
-            return g
-
-        for index in range(3):
-            stage = build_stage(index)
-            if index == 0:
-                self.play(FadeIn(stage, shift=UP * 0.05), run_time=0.8)
-                self.wait(2.4)
+        p = fd.projection_continuation()
+        hist = p["hist"]
+        nx, ny = 120, 40
+        self.add(header("Continuation on β in a real run (computed)",
+                        "Half-MBB 120×40, two-stage filter r<sub>min</sub> = 2.5, tanh projection, β = 1 → 2 → 4 → 8 → 16 → 32"))
+        w = 6.8
+        ctr = (-2.6, 1.25)
+        its = [h[0] for h in hist]
+        cs = [h[2] for h in hist]
+        gs = [simp88.grayness(h[5]) for h in hist]
+        n_it = its[-1]
+        c2p, ax = make_plot_axes(origin=(-5.7, -3.35), width=5.0, height=1.9, xlim=(0, n_it), ylim=(180, 260),
+                                 xticks=[0, n_it // 2, n_it], yticks=[180, 220, 260],
+                                 x_label="iteration", y_label="compliance (clipped at 260)", tick_font=13, label_font=15,
+                                 y_label_buff=0.7)
+        c2q, ax2 = make_plot_axes(origin=(1.2, -3.35), width=5.0, height=1.9, xlim=(0, n_it), ylim=(0, 1),
+                                  xticks=[0, n_it // 2, n_it], yticks=[0, 0.5, 1], ytick_labels=["0", "50%", "100%"],
+                                  x_label="iteration", y_label="grayness", tick_font=13, label_font=15,
+                                  y_label_buff=0.7)
+        self.add(ax, ax2)
+        box = Rectangle(width=w, height=w / 3, color=AXIS, stroke_width=1.5).move_to([ctr[0], ctr[1], 0])
+        cur = None
+        tc, tg = VGroup(), VGroup()
+        self.add(tc, tg)
+        lab = None
+        last_b = None
+        for k, (it, b, c, x, xt, xp) in enumerate(hist):
+            im = field_image(fd.img(xp, nx, ny), w, ctr, scale=4)
+            new_lab = VGroup(M(f"β = {b:g}", 34, ROSE, BOLD), T(f"iteration {it}", 20, MUTED),
+                             T(f"compliance {c:.1f}", 20, MUTED),
+                             T(f"grayness {100 * gs[k]:.0f}%", 20, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.14)
+            new_lab.move_to([4.6, 1.25, 0])
+            if cur is not None:
+                self.remove(cur, lab)
+                if cs[k - 1] <= 260 and c <= 260:
+                    tc.add(Line(c2p(its[k - 1], cs[k - 1]), c2p(it, c), color=BLUE, stroke_width=3))
+                tg.add(Line(c2q(its[k - 1], gs[k - 1]), c2q(it, gs[k]), color=ROSE, stroke_width=3))
+            cur, lab = im, new_lab
+            self.add(cur, box, lab)
+            if b != last_b:
+                last_b = b
+                self.wait(0.5)
             else:
-                self.play(FadeOut(previous), run_time=0.35)
-                self.play(FadeIn(stage, shift=UP * 0.05), run_time=0.45)
-                self.wait(2.4 if index < 2 else 4.0)
-            previous = stage
+                self.wait(1 / 12)
+        self.add(T("each rise of β gives a downward step in compliance and in grayness", 17, INK)
+                 .move_to([0, -0.6, 0]))
+        self.wait(4)
 
 
 # ---------------------------------------------------------------------------
@@ -625,3 +614,257 @@ class RobustMorphology(Scene):
             rtitle,
             bars,
         )
+
+
+def field_image(x, width, center, scale=6, cmap="density", vmax=None):
+    """ImageMobject of a (rows, cols) array. cmap: density (white->ink) or blue."""
+    x = np.asarray(x, float)
+    if vmax is not None:
+        x = x / vmax
+    if cmap == "density":
+        lo, hi = np.array([0xF8, 0xFA, 0xFC], float), np.array([0x1E, 0x29, 0x3B], float)
+    elif cmap == "rose":
+        lo, hi = np.array([0xFF, 0xF1, 0xF2], float), np.array([0xBE, 0x12, 0x3C], float)
+    else:
+        lo, hi = np.array([0xEF, 0xF6, 0xFF], float), np.array([0x1D, 0x4E, 0xD8], float)
+    rgb = lo + np.clip(x, 0, 1)[:, :, None] * (hi - lo)
+    im = ImageMobject(np.kron(rgb, np.ones((scale, scale, 1))).astype(np.uint8))
+    im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+    return im.set_width(width).move_to([center[0], center[1], 0])
+
+
+def framed(x, width, center, **kw):
+    im = field_image(x, width, center, **kw)
+    h = width * x.shape[0] / x.shape[1]
+    return Group(im, Rectangle(width=width, height=h, color=AXIS, stroke_width=1.4).move_to([center[0], center[1], 0]))
+
+
+class MeshDependence(Scene):
+    def construct(self):
+        import filters_data as fd
+
+        self.camera.background_color = BG
+        runs = fd.mesh_dependence()
+        self.add(header("Mesh dependence, and the cure (computed)",
+                        "Half-MBB, volume fraction 0.5, p = 3; same domain in every column, only the mesh changes"))
+        w = 4.1
+        xs = [-4.45, 0.0, 4.45]
+        for x0, r in zip(xs, runs):
+            nx, ny = r["mesh"]
+            self.add(T(f"{nx} × {ny}", 22, INK, BOLD).move_to([x0, 2.5, 0]))
+            self.add(framed(r["raw"], w, (x0, 1.25), scale=max(1, 480 // nx)))
+            self.add(M(f"<b>no filter</b>:  c = {r['raw_c']:.1f}", 16, ROSE).move_to([x0, 0.38, 0]))
+            self.add(framed(r["filt"], w, (x0, -1.3), scale=max(1, 480 // nx)))
+            self.add(M(f"<b>r<sub>min</sub> = {r['r']:g} elements</b>:  c = {r['filt_c']:.1f}", 16, GREEN)
+                     .move_to([x0, -2.17, 0]))
+        self.add(M("Bottom row: the radius is 1/40 of the beam length on every mesh. Without a filter each refinement "
+                   "brings finer members\nand new checkerboards; with the radius fixed in physical units the layout "
+                   "stays nearly the same.", 16, INK).move_to([0, -3.15, 0]))
+
+
+class FilterFootprints(Scene):
+    def construct(self):
+        import filters_data as fd
+
+        self.camera.background_color = BG
+        self.add(header("What one filter row and one column look like (computed)",
+                        "Unit-square mesh, r<sub>min</sub> = 3. Left pair: one solid cell filtered. Right pair: a cell on the left edge"))
+        n = 15
+        ctr = fd.eid(7, 7, n)
+        Pc = fd.classic_P(n, n, 3.0)
+        Pt = fd.two_stage_P(n, n, 3.0)
+        a = fd.img(Pc[:, ctr].toarray().ravel(), n, n)
+        b = fd.img(Pt[:, ctr].toarray().ravel(), n, n)
+        vmax = max(a.max(), b.max())
+        w = 2.6
+        for cx, f, t in [(-5.0, a, "classic centre-to-centre"), (-1.9, b, "TopOpt.jl two-stage P = BA")]:
+            self.add(framed(f[2:13, 2:13], w, (cx, 0.95), cmap="blue", vmax=vmax, scale=20))
+            self.add(T(t, 16, INK, BOLD).move_to([cx, 2.45, 0]))
+            self.add(T(f"{int((f > 1e-12).sum())} cells, peak {f.max():.3f}", 15, MUTED).move_to([cx, -0.55, 0]))
+        # edge cell: column (P e_j) versus row (P^T e_j)
+        m = 12
+        ej = fd.eid(0, 6, m)
+        P = fd.two_stage_P(m, m, 3.0)
+        col = fd.img(P[:, ej].toarray().ravel(), m, m)
+        row = fd.img(P[ej, :].toarray().ravel(), m, m)
+        vm = max(col.max(), row.max())
+        for cx, f, t, s in [(1.6, col, "spike in x spread by P", "column of P"),
+                            (4.9, row, "spike in ∂c/∂ρ̃ spread by Pᵀ", "row of P")]:
+            self.add(framed(f[1:11, 0:10], w, (cx, 0.95), cmap="rose", vmax=vm, scale=20))
+            self.add(T(t, 16, INK, BOLD).move_to([cx, 2.45, 0]))
+            self.add(T(f"{s}: sum {f.sum():.3f}", 15, MUTED).move_to([cx, -0.55, 0]))
+        self.add(Line([0.05, 2.6, 0], [0.05, -1.0, 0], color=GRID, stroke_width=1.5))
+        self.add(M("Left pair: the two-stage operator reaches farther than the classic filter with the same r<sub>min</sub> "
+                   "(here 45 versus 25 cells).", 17, INK).move_to([0, -1.6, 0]))
+        self.add(M("Right pair, at the free edge: the filter row is renormalized over fewer neighbours, so the forward spread "
+                   "(column)\nand the gradient pullback (row) differ. In the interior they coincide.", 17, INK)
+                 .move_to([0, -2.6, 0]))
+
+
+class FilterOnShapes(Scene):
+    def construct(self):
+        import filters_data as fd
+
+        self.camera.background_color = BG
+        nx, ny = 40, 20
+        r = 3.0
+        x = np.zeros((ny, nx))
+        x[9, 3:37] = 1.0              # one-element-thick bar
+        x[2:8, 26:38] = 1.0           # block with sharp corners
+        x[14:19, 4:16] = 1.0
+        x[14:16, 16:26] = 1.0         # L-shaped corner
+        P = fd.two_stage_P(nx, ny, r)
+        xt = fd.img(P @ fd.flat(x), nx, ny)
+        self.add(header("The filter smears thin bars and rounds corners (computed)",
+                        "TopOpt.jl two-stage filter, r<sub>min</sub> = 3 on a 40×20 unit mesh"))
+        w = 5.8
+        self.add(framed(x, w, (-3.2, 0.6), scale=12), T("raw design ρ", 20, INK, BOLD).move_to([-3.2, 2.35, 0]))
+        self.add(framed(xt, w, (3.2, 0.6), scale=12), T("filtered ρ̃ = Pρ", 20, INK, BOLD).move_to([3.2, 2.35, 0]))
+        # profile across the bar at column 20
+        c2p, ax = make_plot_axes(origin=(-5.4, -3.4), width=5.2, height=1.6, xlim=(4, 15), ylim=(0, 1),
+                                 xticks=[5, 9, 13], yticks=[0, 0.5, 1], xtick_labels=["row 5", "9", "13"],
+                                 x_label=None, y_label="density", tick_font=13, label_font=15, y_label_buff=0.6)
+        self.add(ax)
+        rows = np.arange(4, 16)
+        self.add(VMobject().set_points_as_corners([c2p(rr, x[rr, 20]) for rr in rows]).set_stroke(INK, 3))
+        self.add(VMobject().set_points_as_corners([c2p(rr, xt[rr, 20]) for rr in rows]).set_stroke(BLUE, 3.5))
+        band = int(((xt[:, 20] > 0.1) & (xt[:, 20] < 0.9)).sum())
+        t1 = M(f"cut at column 20 (black: raw, blue: filtered);\nthe one-element bar peaks at only {xt[9, 20]:.2f}", 15, BLUE)
+        t2 = M("a thin bar becomes a low gray band about 2r<sub>min</sub> wide:\nthe filter sets a minimum length "
+               "scale and,\nby itself, creates gray", 15, MUTED)
+        for t, y in ((t1, -2.15), (t2, -3.15)):
+            t.move_to([0, y, 0])
+            t.shift(RIGHT * (0.5 - t.get_left()[0]))
+            self.add(t)
+
+
+class FilterFrequency(Scene):
+    def construct(self):
+        import filters_data as fd
+
+        self.camera.background_color = BG
+        self.add(header("A filter is a low-pass operator (computed)",
+                        "A checkerboard is the highest frequency a mesh can carry; the filter removes it and keeps smooth variation"))
+        # transfer functions from the actual operators (interior row, kx only)
+        n = 41
+        k = np.linspace(0, np.pi, 200)
+        curves = []
+        for name, P, col, dashed in [("TopOpt.jl two-stage, r = 1.5", fd.two_stage_P(n, n, 1.5), BLUE, False),
+                                     ("TopOpt.jl two-stage, r = 3", fd.two_stage_P(n, n, 3.0), PURPLE, False),
+                                     ("classic, r = 1.5", fd.classic_P(n, n, 1.5), ORANGE, True)]:
+            row = fd.img(P[fd.eid(20, 20, n), :].toarray().ravel(), n, n)
+            wx = row.sum(axis=0)
+            offs = np.arange(n) - 20
+            H = np.array([np.sum(wx * np.cos(kk * offs)) for kk in k])
+            curves.append((name, H, col, dashed))
+        c2p, ax = make_plot_axes(origin=(-6.2, -2.9), width=5.4, height=4.6, xlim=(0, np.pi), ylim=(-0.2, 1),
+                                 xticks=[0, np.pi / 2, np.pi], yticks=[0, 0.5, 1], xtick_labels=["0", "π/2", "π"],
+                                 x_label="wavenumber × element size", y_label="amplitude kept", tick_font=15,
+                                 label_font=18, y_label_buff=0.7)
+        self.add(ax, DashedLine(c2p(0, 0), c2p(np.pi, 0), color=GRID, stroke_width=1.5, dash_length=0.05))
+        rows = []
+        for name, H, col, dashed in curves:
+            line = VMobject().set_points_as_corners([c2p(a, b) for a, b in zip(k, H)]).set_stroke(col, 3.5)
+            self.add(DashedVMobject(line, num_dashes=40) if dashed else line)
+            rows.append(legend_row(name, col, dashed=dashed, font_size=15))
+        self.add(legend_block(rows, center=c2p(1.95, 0.8), buff=0.08))
+        self.add(T("checkerboard", 15, ROSE, BOLD).move_to(c2p(2.75, 0.2)))
+        self.add(Arrow(c2p(2.85, 0.13), c2p(3.1, 0.01), buff=0, color=ROSE, stroke_width=3, tip_length=0.1))
+        # signal through P
+        m = 24
+        yy, xx = np.mgrid[0:m, 0:m]
+        smooth = 0.5 + 0.3 * np.sin(2 * np.pi * xx / m) * np.cos(np.pi * yy / m)
+        cheq = 0.2 * ((xx + yy) % 2 * 2 - 1)
+        inp = smooth + cheq
+        P = fd.two_stage_P(m, m, 1.5)
+        out = fd.img(P @ fd.flat(inp), m, m)
+        w = 2.5
+        for cx, f, t in [(1.25, inp, "smooth + checkerboard"), (4.25, out, "after P (r = 1.5)"),
+                         (5.9, None, None)]:
+            if f is None:
+                continue
+            self.add(framed(f, w, (cx, 0.6), scale=10), T(t, 16, INK, BOLD).move_to([cx, 2.15, 0]))
+        self.add(Arrow([2.6, 0.6, 0], [2.95, 0.6, 0], buff=0, color=MUTED, stroke_width=4, tip_length=0.14))
+        err = np.abs(out - (fd.img(P @ fd.flat(smooth), m, m)))[2:-2, 2:-2].max()
+        self.add(M(f"Away from the edges the output equals the filtered smooth part\nto {err:.0e}: the checkerboard "
+                   "(amplitude 0.2) is removed\nexactly, and the smooth wave survives slightly flattened.",
+                   15, MUTED).move_to([2.75, -1.45, 0]))
+        self.add(M("In 1D the weights (¼, ½, ¼) multiply e<sup>ikx</sup> by cos²(kh/2),\nwhich is 0 at the checkerboard "
+                   "frequency kh = π.", 16, INK).move_to([2.75, -2.85, 0]))
+
+
+class GradientGate(Scene):
+    def construct(self):
+        import filters_data as fd
+
+        self.camera.background_color = BG
+        d = fd.density_vs_sensitivity()
+        xt = d["dens"]
+        self.add(header("Projection gates the gradient (computed)",
+                        "dρ̂/dρ = diag(Π′(ρ̃)) P: only cells in the gray band pass a signal; tanh projection, η = 0.5"))
+        c2p, ax = make_plot_axes(origin=(-6.2, -2.6), width=3.3, height=4.4, xlim=(0, 1), ylim=(0, 17),
+                                 xticks=[0, 0.5, 1], yticks=[0, 4, 8, 12, 16], x_label="filtered density ρ̃",
+                                 y_label="Π′(ρ̃)", tick_font=14, label_font=18, y_label_buff=0.6)
+        self.add(ax)
+        betas = [(1, TEAL), (8, PURPLE), (32, ROSE)]
+        rows = []
+        for b, col in betas:
+            self.add(plot_curve(c2p, lambda x, b=b: min(17, fd.tanh_dproj(x, b)), (0, 1), col, stroke_width=3.6))
+            rows.append(legend_row(f"β = {b}  (peak {fd.tanh_dproj(0.5, b):.1f})", col, font_size=15))
+        self.add(legend_block(rows, center=[3.9, -1.4, 0], buff=0.08))
+        w = 2.8
+        for k, (b, col) in enumerate(betas):
+            g = fd.tanh_dproj(xt, b)
+            frac = float((g > 0.1 * g.max()).mean())
+            cx = -0.9 + k * 3.05
+            self.add(framed(g / g.max(), w, (cx, 1.0), cmap="rose", scale=3))
+            self.add(M(f"Π′(ρ̃), β = {b}", 17, col, BOLD).move_to([cx, 1.9, 0]))
+            self.add(T(f"{100 * frac:.0f}% of cells above\n10% of the peak", 13, MUTED).move_to([cx, 0.0, 0]))
+        self.add(framed(xt, w, (-0.9, -1.6), scale=3), T("ρ̃ (density-filtered half-MBB)", 13, MUTED)
+                 .move_to([-0.9, -2.35, 0]))
+        self.add(M("each map is normalized by its own peak", 13, MUTED).move_to([2.15, -0.5, 0]))
+        self.add(M("large β from the start: almost no cell\nfeels the objective; late in a run, a few\ngray cells "
+                   "get very large derivatives", 14, INK).move_to([3.9, -2.6, 0]))
+
+
+class PlotVsAnalysis(Scene):
+    def construct(self):
+        import filters_data as fd
+        import simp88
+
+        self.camera.background_color = BG
+        p = fd.projection_continuation()
+        nx, ny = 120, 40
+        x, xt, xp = fd.img(p["x"], nx, ny), fd.img(p["xt"], nx, ny), fd.img(p["xp"], nx, ny)
+        self.add(header("Three fields of the same design (computed)",
+                        f"Half-MBB 120×40, two-stage filter r<sub>min</sub> = 2.5, tanh projection β = {p['beta']:g}"))
+        w = 6.4
+        for cx, cy, f, t, s in [(-3.4, 1.15, x, "design variables x (raw)", "what the optimizer stores"),
+                                (3.4, 1.15, xt, "filtered ρ̃ = P x", "blurred by the filter"),
+                                (0.0, -1.85, xp, "projected ρ̂ = Π(ρ̃)", "what the stiffness, volume and plots must use")]:
+            self.add(framed(f, w, (cx, cy), scale=4))
+            self.add(T(t, 19, INK, BOLD).move_to([cx, cy + 1.3, 0]))
+            self.add(T(f"{s};  grayness {100 * simp88.grayness(f):.0f}%,  mean {f.mean():.3f}", 15, MUTED)
+                     .move_to([cx, cy - 1.3, 0]))
+
+
+class RobustProjections(Scene):
+    def construct(self):
+        import filters_data as fd
+
+        self.camera.background_color = BG
+        p = fd.projection_continuation()
+        nx, ny = 120, 40
+        xt = fd.img(p["xt"], nx, ny)
+        self.add(header("Eroded, nominal and dilated designs (computed)",
+                        "Final ρ̃ of the β-continuation run, projected with tanh β = 32 at three thresholds (not a robust optimization)"))
+        w = 6.0
+        for k, (eta, name, col) in enumerate([(0.7, "eroded", BLUE), (0.5, "nominal", INK), (0.3, "dilated", ORANGE)]):
+            f = fd.tanh_proj(xt, 32, eta)
+            cx, cy = [(-3.4, 1.0), (3.4, 1.0), (-3.4, -2.0)][k]
+            self.add(framed(f, w, (cx, cy), scale=4))
+            self.add(M(f"<b>{name}</b>, η = {eta}", 19, col).move_to([cx, cy + 1.2, 0]))
+            self.add(T(f"volume fraction {f.mean():.3f}", 15, MUTED).move_to([cx, cy - 1.2, 0]))
+        self.add(M("Thin members that only just reach ρ̃ = 0.5\nvanish or break in the eroded design.\n"
+                   "A robust formulation optimizes all three\nat once, so no member is that thin.", 17, INK)
+                 .move_to([3.4, -2.0, 0]))
