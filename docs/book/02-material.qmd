@@ -58,7 +58,9 @@ is, **$p=1$, no penalization**. If you omit `penalty=`, you are solving the
 convex, unpenalized problem and will get a gray design (top left of
 @fig-penalty-comparison), with no error or warning. Compliance examples pass
 `penalty=PowerPenaltyFun(3.0)` explicitly, or ramp $p$ by continuation.
-::: The solid matrix $K_e^0$ already contains the solid Young's modulus $E_0$ and
+:::
+
+The solid matrix $K_e^0$ already contains the solid Young's modulus $E_0$ and
 the element geometry. The same interpolation is used for the thermal conductivity in
 [Heat Conduction](09-heat.qmd) and for the stiffness of a truss member in
 [Truss Optimization](10-truss.qmd).
