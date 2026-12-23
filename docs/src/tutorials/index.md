@@ -22,21 +22,17 @@ copied into `docs/build/tutorials/`; browse the tutorial sources in
 
 ## Theory
 
-The methods behind these tutorials are explained in the <a href="../book/index.html">theory book</a>. Each tutorial also links to the chapter that covers its method:
+The methods behind these tutorials are explained in the [theory book](../book/index.html). Each tutorial also links to the chapter that covers its method:
 
-```@raw html
-<ul>
-<li>Problem and standard formulation: <a href="../book/01-problem.html">Chapter 5</a> (volume minimization)</li>
-<li>SIMP, continuation SIMP, penalties: <a href="../book/02-material.html">Chapter 6</a></li>
-<li>Projected density filter: <a href="../book/03-filters.html">Chapter 7</a></li>
-<li>Optimizers, BESO, GESO, simultaneous analysis: <a href="../book/05-optimizers.html">Chapters 14–19</a></li>
-<li>Stress constraints (local, global, truss): <a href="../book/07-stress.html">Chapter 20</a></li>
-<li>Buckling constraints: <a href="../book/08-buckling.html">Chapter 21</a></li>
-<li>TOBS: <a href="../book/06-tobs.html">Chapter 22</a></li>
-<li>Level-set method and design representation: <a href="../book/12-levelset.html">Chapters 8–12</a></li>
-<li>Heat conduction: <a href="../book/09-heat.html">Chapter 23</a></li>
-<li>Truss optimization: <a href="../book/10-truss.html">Chapter 24</a></li>
-<li>Multi-material design: <a href="../book/11-multimaterial.html">Chapter 25</a></li>
-<li>Stochastic and reliability-based design: <a href="../book/13-stochastic.html">Chapter 26</a></li>
-</ul>
-```
+- Problem and standard formulation: [Chapter 5](../book/01-problem.html) (volume minimization)
+- SIMP, continuation SIMP, penalties: [Chapter 6](../book/02-material.html)
+- Projected density filter: [Chapter 7](../book/03-filters.html)
+- Optimizers, BESO, GESO, simultaneous analysis: [Chapters 14–19](../book/05-optimizers.html)
+- Stress constraints (local, global, truss): [Chapter 20](../book/07-stress.html)
+- Buckling constraints: [Chapter 21](../book/08-buckling.html)
+- TOBS: [Chapter 22](../book/06-tobs.html)
+- Level-set method and design representation: [Chapters 8–12](../book/12-levelset.html)
+- Heat conduction: [Chapter 23](../book/09-heat.html)
+- Truss optimization: [Chapter 24](../book/10-truss.html)
+- Multi-material design: [Chapter 25](../book/11-multimaterial.html)
+- Stochastic and reliability-based design: [Chapter 26](../book/13-stochastic.html)

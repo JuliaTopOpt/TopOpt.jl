@@ -24,6 +24,8 @@
 
 - Stable documentation deployment is no longer blocked by a cancelled or
   failing macOS smoke job.
+- Inline HTML links in the documentation pages are now proper Markdown links
+  instead of rendering as literal tags.
 
 ## 0.17.3
 
