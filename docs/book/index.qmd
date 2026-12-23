@@ -211,7 +211,7 @@ library is already available, Julia can call it instead of reimplementing it.
   element) and the resulting element area fractions, boundary shape
   derivatives (sensitivities to boundary motion), Hamilton–Jacobi evolution,
   velocity extension, reinitialization, hole nucleation, and the
-  differentiable nodal map. This is a core design part, not an appendix.
+  differentiable nodal map.
 - **Chapter 13** derives the common adjoint sensitivities.
 - **Chapters 14–19** cover the optimizer families, including
   nonlinear-programming optimality conditions (conditions that characterize
