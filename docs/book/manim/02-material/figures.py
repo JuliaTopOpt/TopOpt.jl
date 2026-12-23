@@ -175,7 +175,7 @@ class PowerLaw(Scene):
 class PenaltyFamilies(Scene):
     def construct(self):
         self.camera.background_color = BG
-        head = header("Penalty families in TopOpt.jl", "Normalized penalties at p = 3; the linear law is shown dashed")
+        head = header("Penalty families in TopOpt.jl", "Parameters matched so that every curve passes through P(0.5) = 0.125")
 
         c2p, axes = make_plot_axes(
             origin=(-4.6, -2.7),
@@ -196,21 +196,23 @@ class PenaltyFamilies(Scene):
 
         linear = plot_curve(c2p, lambda x: x, (0, 1), MUTED, stroke_width=3.0, dashed=True)
         power = plot_curve(c2p, lambda x: x**3, (0, 1), BLUE, stroke_width=4.5)
-        ramp = plot_curve(c2p, lambda x: x / (1 + 3 * (1 - x)), (0, 1), ORANGE, stroke_width=4.5)
-        sinh_curve = plot_curve(c2p, lambda x: np.sinh(3 * x) / np.sinh(3), (0, 1), PURPLE, stroke_width=4.5)
+        ramp = plot_curve(c2p, lambda x: x / (1 + 6 * (1 - x)), (0, 1), ORANGE, stroke_width=4.5)
+        ps = 2 * np.arccosh(4.0)
+        sinh_curve = plot_curve(c2p, lambda x: np.sinh(ps * x) / np.sinh(ps), (0, 1), PURPLE, stroke_width=4.5)
+        match = Dot(c2p(0.5, 0.125), color=INK, radius=0.07)
 
         legend = legend_block(
             [
                 legend_row(M("Linear", 19, INK), MUTED, dashed=True),
-                legend_row(M("Power", 19, INK), BLUE),
-                legend_row(M("RAMP", 19, INK), ORANGE),
-                legend_row(M("Sinh", 19, INK), PURPLE),
+                legend_row(M("Power, p = 3", 19, INK), BLUE),
+                legend_row(M("RAMP, p = 6", 19, INK), ORANGE),
+                legend_row(M("Sinh, p = 4.13", 19, INK), PURPLE),
             ],
             center=c2p(0.15, 0.77),
             buff=0.11,
         )
 
-        self.add(head, axes, linear, power, ramp, sinh_curve, legend)
+        self.add(head, axes, linear, power, ramp, sinh_curve, legend, match)
 
 
 # ---------------------------------------------------------------------------
@@ -407,93 +409,112 @@ class StiffnessFloor(Scene):
 # ---------------------------------------------------------------------------
 
 
+def density_image(x, scale=8):
+    """RGB image of a density array (row 0 = top), light = void, dark = solid."""
+    lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+    hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+    rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+    rgb = np.kron(rgb, np.ones((scale, scale, 1)))
+    return ImageMobject(rgb.astype(np.uint8))
+
+
+def continuation_run():
+    import simp88
+
+    stages = [1.0, 1.5, 2.0, 2.5, 3.0]
+    x = None
+    frames = []  # (p, global iteration, xPhys, compliance)
+    it0 = 0
+    for p in stages:
+        snaps, comps, x = simp88.simp(90, 30, volfrac=0.5, penal=p, rmin=1.5,
+                                      maxit=40, x0=x, return_x=True)
+        for it, xp in snaps:
+            frames.append((p, it0 + it, xp, comps[it - 1]))
+        it0 += len(comps)
+    return frames
+
+
 class ContinuationSIMP(Scene):
     def construct(self):
+        import simp88
+
         self.camera.background_color = BG
-        head = header(
-            "Continuation SIMP ramps the penalty",
-            "Solve at each penalty; warm-start from the previous design",
-        )
-        self.play(FadeIn(head), run_time=0.6)
+        frames = continuation_run()
+        self.add(header("Continuation SIMP on a cantilever (computed)",
+                        "p = 1 → 1.5 → 2 → 2.5 → 3, each stage warm-started from the previous design"))
+        width = 8.4
+        center = np.array([0, 0.75, 0])
+        frame_box = Rectangle(width=width, height=width / 3, color=AXIS, stroke_width=2).move_to(center)
 
-        target = np.array(
-            [
-                [1, 1, 1, 0, 0, 0, 0, 0],
-                [0, 0, 1, 1, 1, 0, 0, 0],
-                [0, 0, 0, 0, 1, 1, 1, 0],
-                [1, 1, 1, 1, 1, 1, 1, 1],
-            ],
-            dtype=float,
-        )
-        stage_fields = [
-            0.5 + 0.10 * (target - 0.5),
-            0.5 + 0.30 * (target - 0.5),
-            target,
-        ]
-        stage_ps = [1, 2, 3]
-        stage_colors = [BLUE, PURPLE, ORANGE]
-        stage_desc = [
-            "gray is stiffness-efficient",
-            "gray loses stiffness",
-            "near-binary design",
-        ]
+        def img(k):
+            return density_image(frames[k][2]).set_width(width).move_to(center)
 
-        def build_stage(index):
-            p = stage_ps[index]
-            color = stage_colors[index]
-            g = VGroup()
-            g.add(T(f"Stage {index + 1}  ·  p = {p}", 32, color, BOLD).move_to([0, 2.15, 0]))
+        def label(k):
+            p, it, xp, c = frames[k]
+            return VGroup(
+                M(f"p = {p:g}", 30, ROSE, weight=BOLD),
+                T(f"iteration {it}", 22, MUTED),
+                T(f"grayness {100 * simp88.grayness(xp):.0f}%", 22, MUTED),
+            ).arrange(RIGHT, buff=0.7).move_to([0, -1.9, 0])
 
-            c2p, axes = make_plot_axes(
-                origin=(-5.8, -2.15),
-                width=4.1,
-                height=3.25,
-                xlim=(0, 1),
-                ylim=(0, 1),
-                xticks=[0, 1],
-                yticks=[0, 1],
-                xtick_labels=["0", "1"],
-                ytick_labels=["0", "1"],
-                x_label="density ρ",
-                y_label="stiffness g(ρ)",
-                tick_font=17,
-                label_font=21,
-                x_label_buff=0.50,
-                y_label_buff=0.90,
-            )
-            curve = plot_curve(c2p, lambda x: x**p, (0, 1), color, stroke_width=5.0)
-            g.add(axes, curve)
-
-            cell_size = 0.44
-            spacing = 0.52
-            grid_cy = -0.50
-            fields = stage_fields[index]
-            cells = VGroup()
-            for r in range(4):
-                for c in range(8):
-                    cell = Square(
-                        side_length=cell_size,
-                        fill_color=density_color(fields[r, c]),
-                        fill_opacity=1,
-                        stroke_color=GRID,
-                        stroke_width=1.0,
-                    )
-                    cell.move_to([2.75 + (c - 3.5) * spacing, grid_cy + (1.5 - r) * spacing, 0])
-                    cells.add(cell)
-            g.add(cells)
-            g.add(T(stage_desc[index], 24, MUTED).move_to([2.75, -2.15, 0]))
-            return g
-
-        for index in range(3):
-            stage = build_stage(index)
-            if index == 0:
-                self.play(FadeIn(stage, shift=UP * 0.05), run_time=0.8)
-                self.wait(2.4)
+        im, lab = img(0), label(0)
+        self.add(im, frame_box, lab)
+        self.wait(1.0)
+        last_p = frames[0][0]
+        for k in range(1, len(frames)):
+            new_im, new_lab = img(k), label(k)
+            self.remove(im, lab)
+            im, lab = new_im, new_lab
+            self.add(im, lab)
+            self.bring_to_front(frame_box)
+            if frames[k][0] != last_p:
+                last_p = frames[k][0]
+                self.wait(0.6)
             else:
-                self.play(FadeOut(previous), run_time=0.4)
-                self.play(FadeIn(stage, shift=UP * 0.05), run_time=0.4)
-                self.wait(2.4 if index < 2 else 4.0)
-            previous = stage
+                self.wait(1 / 15)
+        note = T("Low p finds the layout; higher p removes the gray", 22, INK).move_to([0, -2.8, 0])
+        self.add(note)
+        self.wait(4.0)
+
+
+class PenaltyComparison(Scene):
+    def construct(self):
+        import simp88
+
+        self.camera.background_color = BG
+        self.add(header("The same problem at four penalty exponents (computed)",
+                        "Cantilever 90×30, 50% material, density filter r<sub>min</sub> = 1.5, no continuation"))
+        w = 5.6
+        pos = [(-3.2, 1.05), (3.2, 1.05), (-3.2, -1.95), (3.2, -1.95)]
+        for (cx, cy), p in zip(pos, [1, 2, 3, 5]):
+            snaps, comps = simp88.simp(90, 30, penal=p, maxit=200)
+            xp = snaps[-1][1]
+            im = density_image(xp).set_width(w).move_to([cx, cy, 0])
+            box = Rectangle(width=w, height=w / 3, color=AXIS, stroke_width=1.6).move_to([cx, cy, 0])
+            cap = M(f"<b>p = {p}</b>    grayness {100 * simp88.grayness(xp):.0f}%", 20, INK)
+            cap.next_to(box, DOWN, buff=0.14)
+            self.add(im, box, cap)
+
+
+class StiffnessPerVolume(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Stiffness bought per unit of material",
+                        "Efficiency g(ρ)/ρ = ρ<sup>p−1</sup>: for every p &gt; 1 solid material is the best buy"))
+        c2p, axes = make_plot_axes(origin=(-4.6, -2.8), width=7.8, height=4.6,
+                                   xlim=(0, 1), ylim=(0, 1.1),
+                                   xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.25, 0.5, 0.75, 1],
+                                   x_label="density ρ", y_label="stiffness per volume  g(ρ)/ρ")
+        self.add(axes)
+        rows = []
+        for p, col in [(1, TEAL), (2, BLUE), (3, ROSE)]:
+            self.add(plot_curve(c2p, lambda r, p=p: r ** (p - 1), (0.0, 1.0), col))
+            rows.append(legend_row(f"p = {p}", col))
+        self.add(legend_block(rows, center=[4.4, 1.3, 0]))
+        d = Dot(c2p(0.5, 0.25), color=ROSE, radius=0.08)
+        t = M("ρ = 0.5, p = 3: a quarter of the\nstiffness per volume of solid", 18, ROSE)
+        t.next_to(d, DOWN + RIGHT, buff=0.15)
+        self.add(d, t)
 
 
 # ---------------------------------------------------------------------------

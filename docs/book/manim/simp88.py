@@ -80,10 +80,12 @@ def halfmbb_bc(nelx, nely):
 
 def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
          maxit=100, record_every=1, emin=1e-9, filt="density", tol=0.01,
-         move=0.2):
-    """Run SIMP and return (snapshots, compliances).
+         move=0.2, x0=None, return_x=False):
+    """Run SIMP and return (snapshots, compliances[, x]).
 
     snapshots: list of (iteration, xPhys as (nely, nelx) array).
+    x0: optional starting design (flat, element order); default uniform volfrac.
+    return_x: also return the final design variables (for warm starts).
     """
     KE = element_stiffness()
     edof = _edof(nelx, nely)
@@ -93,8 +95,8 @@ def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
     ndof = F.size
     free = np.setdiff1d(np.arange(ndof), fixed)
     H, Hs = _filter_matrix(nelx, nely, rmin)
-    x = np.full(nelx * nely, volfrac)
-    xPhys = x.copy()
+    x = np.full(nelx * nely, volfrac) if x0 is None else np.asarray(x0, float).copy()
+    xPhys = (H @ x) / Hs if filt == "density" else x.copy()
     snaps, comps = [], []
     U = np.zeros(ndof)
     for it in range(1, maxit + 1):
@@ -134,7 +136,15 @@ def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
             break
     if snaps[-1][0] != it:
         snaps.append((it, xPhys.reshape(nelx, nely).T.copy()))
+    if return_x:
+        return snaps, comps, x
     return snaps, comps
+
+
+def grayness(xphys, lo=0.1, hi=0.9):
+    """Fraction of elements with lo < density < hi."""
+    x = np.asarray(xphys)
+    return float(((x > lo) & (x < hi)).mean())
 
 
 if __name__ == "__main__":

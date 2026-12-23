@@ -40,6 +40,8 @@ render_static penalty_families PenaltyFamilies
 render_static penalty_vs_projection PenaltyVsProjection
 render_static stiffness_floor StiffnessFloor
 render_anim continuation_simp ContinuationSIMP
+render_static penalty_comparison PenaltyComparison
+render_static stiffness_per_volume StiffnessPerVolume
 render_static grayness Grayness
 
 echo "Wrote figures to $OUT"
