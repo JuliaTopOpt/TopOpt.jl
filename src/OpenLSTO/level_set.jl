@@ -6,8 +6,8 @@
 # 5th-order Hamilton-Jacobi WENO upwind stencil.
 
 """
-    LevelSet(mesh; move_limit=0.5, band_width=6, is_fixed=false)
-    LevelSet(mesh, holes; move_limit=0.5, band_width=6, is_fixed=false)
+    LevelSet(mesh; move_limit=0.5, narrow_band_cells=6, is_fixed=false)
+    LevelSet(mesh, holes; move_limit=0.5, narrow_band_cells=6, is_fixed=false)
 
 A signed-distance level set on a [`LevelSetMesh`](@ref). Positive values are inside
 the structure, negative outside. The zero contour is advanced by a normal
