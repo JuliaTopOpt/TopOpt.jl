@@ -1073,8 +1073,9 @@ Return the convection boundary-condition dictionary mapping faceset names to
 `(h, T∞)` pairs, where `h` is the heat-transfer coefficient and `T∞` the
 ambient temperature.
 """
-getconvectiondict(p::HeatTransferTopOptProblem{dim,T}) where {dim,T} =
-    Dict{String,Tuple{T,T}}()
+function getconvectiondict(p::HeatTransferTopOptProblem{dim,T}) where {dim,T}
+    return Dict{String,Tuple{T,T}}()
+end
 getfacesets(p::HeatTransferTopOptProblem) = getdh(p).grid.facetsets
 function Ferrite.getncells(problem::HeatTransferTopOptProblem)
     return Ferrite.getncells(getdh(problem).grid)
