@@ -199,6 +199,11 @@ checks also help diagnose a broken derivative or a badly conditioned problem.
    Stresses at a point load or a sharp re-entrant (inward-pointing) corner are
    singular (unbounded as the mesh is refined) and do not converge pointwise;
    integrated quantities such as compliance and strain energy should converge.
+   One subtle exception: under a true *point* load in 2D, the exact
+   displacement at the load point is itself infinite (it grows like
+   $\log(1/h)$ on refinement), so the compliance $F\,u_{\mathrm{load}}$ grows
+   slowly too. Benchmarks get away with this because the mesh is fixed; for
+   a convergence study, spread the load over a short edge.
    In topology optimization, also check that the optimized design does not
    develop finer and finer features as the mesh is refined; the filter radius
    (the width over which the density field is smoothed) is a physical length
@@ -338,8 +343,7 @@ Paths are relative to the
    $(0.00640,-0.00135)$ quoted above, and argue why an exact linear field
    must be reproduced by any element whose shape functions can represent it.
 5. **Convergence study.** Run a point-load cantilever at three mesh sizes
-   with uniform density and record the compliance and the displacement under
-   the load. Compliance (an energy) converges; the displacement *under* a 2D
-   point load grows slowly, like $\log(1/h)$, because the exact solution is
-   singular there. Repeat with the load spread over the tip edge and report
-   the observed rate.
+   with uniform density and record the compliance. Explain why it keeps
+   growing slowly (like $\log(1/h)$) instead of converging. Repeat with the
+   load spread over the tip edge and report the observed rate of
+   convergence of the compliance.
