@@ -36,6 +36,7 @@ render_anim() {
 
 render_static primal_vs_slacked PrimalVsSlacked
 render_static barrier_choices BarrierChoices
+render_static logdet_eigenvalues LogDetEigenvalues
 render_anim trace_logdet TraceLogDet
 
 echo "Wrote figures to $OUT"

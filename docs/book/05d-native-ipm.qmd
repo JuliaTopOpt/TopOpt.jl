@@ -32,16 +32,7 @@ without forming the matrix) or with randomized log-determinant estimators
 them (an oracle is the object supplying
 barrier values, gradients, and Hessian-vector products, where a
 Hessian-vector product applies the Hessian to a vector without forming the
-Hessian). The current PSD Hessian/trace paths still form explicit dense
-matrices or explicit Jacobians in some places, so these should be treated as
-approximate, caveated capabilities. The package's design notes also cite the
-barrier-oracle decomposition used by the conic solver Hypatia
-[@Coey2022Hypatia], and list the conic/interior-point packages Clarabel,
-COSMO, Tulip, and RipQP as implementation influences for conic, scaling, and
-Krylov regularization patterns (Krylov methods solve linear systems
-iteratively using only matrix-vector products and preconditioning---a cheap
-auxiliary matrix that accelerates convergence---rather than matrix
-factorization). `NonconvexInteriorPoint` is an external package
+Hessian). `NonconvexInteriorPoint` is an external package
 rather than a built-in TopOpt.jl dependency; it is described here because it
 is the ecosystem solver for problems where Ipopt's slacked formulation (the
 version with explicit nonnegative slack variables) is inconvenient, where
@@ -49,7 +40,61 @@ the Jacobians of many inequalities are expensive to form, or where PSD
 constraints such as buckling stability matrices should avoid dense
 formation.
 
+**What to take from this sub-chapter.** Three ideas carry over to any
+interior-point method and are the conceptual core:
+
+1. *Primal versus slacked barriers*: whether the inequalities are kept
+   strictly feasible in $x$ or are relaxed through slack variables.
+2. *The choice of barrier function*: $-\log t$ versus inverse barriers, and
+   how this changes how close the iterates come to the boundary for a given
+   $\mu$.
+3. *The log-determinant barrier* for matrix constraints such as buckling
+   stability, $S(x)\succeq0$, and how it can be evaluated with random probes
+   when the matrix is too large to factor.
+
+The remaining material (option names, globalization details, estimator
+variants) documents the package and is in collapsed boxes.
+
+::: {.callout-warning collapse="true"}
+
+## Implementation status (version-dependent)
+
+The statements in this box describe the package at the time of writing and
+may change between releases.
+
+- The current PSD Hessian and trace paths still form explicit dense matrices
+  or explicit Jacobians in some places, so matrix-free and trace modes should
+  be treated as approximate, caveated capabilities.
+- The dense and matrix-free PSD Hessian routines use only first derivatives
+  of $X(x)$ (a Gauss--Newton-type approximation that drops the
+  $\partial^2X/\partial x_i\partial x_j$ term for nonlinear $X$); trace-mode
+  Hessians combine statistically biased random-probe estimates with the same
+  approximation.
+- The inverse PSD barriers $\operatorname{tr}(X^{-1})$ and
+  $\frac12\operatorname{tr}(X^{-2})$ support only dense evaluation; the
+  matrix-free and trace modes support `:logdet` only.
+- Polynomial trace estimators do not currently provide reverse-mode rules.
+- The package's design notes cite the barrier-oracle decomposition of the
+  conic solver Hypatia [@Coey2022Hypatia] and list Clarabel, COSMO, Tulip, and
+  RipQP as implementation influences for conic, scaling, and Krylov
+  regularization patterns.
+:::
+
 ### Primal barrier formulation
+
+The difference between the two formulations is easiest to see on one
+inequality, $c(x)=x^2-1\le0$ (that is, $-1\le x\le1$), from the starting
+point $x=1.5$, which violates it. A **primal barrier** needs
+$-\log(-c(x))=-\log(1-x^2)$, which is undefined at $x=1.5$: the method must
+first restore strict feasibility and then keeps every iterate strictly inside
+$(-1,1)$. A **slacked** method writes $c(x)+s=0$ with $s>0$ and puts the
+barrier on $s$ alone. It can start at $x=1.5$, $s=0.1$ with residual
+$c(x)+s=1.35\ne0$; the barrier keeps $s$ positive while Newton's method drives
+the residual to zero, so $x$ may be infeasible during the run and becomes
+feasible only in the limit. The primal barrier gives feasible intermediate
+designs (useful if the run is stopped early) and needs no extra variables; the
+slacked form is more forgiving of infeasible starts and handles constraints
+whose barrier would otherwise be undefined.
 
 Consider the problem in the form used by `IPMAlg`:
 
@@ -174,18 +219,64 @@ barriers concentrate curvature near the boundary; they approach the same KKT
 limit as $\mu\to0$ under the usual regularity assumptions, but their
 finite-$\mu$ central paths and iterates differ from the log barrier.
 
+How much they differ is easy to quantify. For $\min\tfrac12(x-2)^2$ subject
+to $x\le1$, with distance to the bound $t=1-x$, the barrier stationarity
+condition is $-(1+t)+\mu/t^k=0$ with $k=1,2,3$ for `:log`, `:inv`, and
+`:quad`, so $t\approx\mu$, $\sqrt\mu$, and $\mu^{1/3}$ respectively:
+
+| $\mu$ | $t$ for `:log` | $t$ for `:inv` | $t$ for `:quad` |
+|---|---|---|---|
+| $10^{-1}$ | 0.092 | 0.28 | 0.41 |
+| $10^{-2}$ | 0.0099 | 0.096 | 0.20 |
+| $10^{-3}$ | 0.0010 | 0.031 | 0.097 |
+| $10^{-4}$ | 0.00010 | 0.0100 | 0.046 |
+
+All three central paths end at the same point $x=1$, but for a given $\mu$
+the inverse barriers keep the iterate much farther from the boundary, so
+$\mu$ has to be driven much smaller to reach the same accuracy. In exchange
+their curvature rises more steeply near the boundary, which can make the
+Newton steps more cautious when a constraint is approached.
+
 ![Scalar barriers for positive slack distance $t$---$-\log t$ (:log), $1/t$ (:inv), and $1/(2t^2)$ (:quad)---shown as barrier value (left) and curvature $\phi''(t)$ (right). All three diverge as $t\to0^+$; the inverse barriers concentrate curvature more sharply near the boundary, while the log barrier is the self-concordant default.](figures/05d-native-ipm/barrier_choices.png){#fig-native-barrier-choices}
 
 For a matrix-valued constraint $X(x)\succeq0$ (a `PSDCone` set constraint,
 where $\succeq0$ means $X(x)$ is symmetric positive semidefinite with all
 eigenvalues nonnegative), the default semidefinite barrier is
-$-\log\det X(x)$. `BarrierSelection` also provides the inverse barriers
-$\operatorname{tr}(X^{-1})$ and $\frac12\operatorname{tr}(X^{-2})$ (dense
-evaluation with explicit matrices only; the matrix-free and randomized
-trace-estimation modes support `:logdet` only). Using the derivative of the
-matrix inverse and of the log-determinant, the gradients of these barriers
-with respect to the matrix argument are proportional to $X^{-1}$, $X^{-2}$,
-and $X^{-3}$ with the appropriate signs; the chain rule back to the design
+$-\log\det X(x)$. The intuition is simple. If $X$ has eigenvalues
+$\lambda_1,\dots,\lambda_N$, then $\det X=\prod_k\lambda_k$ and
+
+$$
+-\log\det X=-\sum_{k=1}^N\log\lambda_k ,
+$$
+
+the scalar log barrier applied to every eigenvalue. It is finite while all
+eigenvalues are positive and blows up as soon as the smallest one approaches
+zero, which is exactly the boundary of the positive-definite cone
+(@fig-native-logdet-eigenvalues). For buckling, $X=S(x)$ is the stability
+matrix and its smallest eigenvalue approaching zero is the onset of buckling.
+
+![The log-determinant barrier as a sum of scalar log barriers on the eigenvalues. Left: the eigenvalues of the $2\times2$ matrix $X(t)$ as the design parameter $t$ changes; the smallest one reaches zero at $t\approx1.112$. Right: $-\log\det X=-\log\lambda_{\min}-\log\lambda_{\max}$; the term from the smallest eigenvalue dominates the blow-up (computed).](figures/05d-native-ipm/logdet_eigenvalues.png){#fig-native-logdet-eigenvalues}
+
+The gradient follows from the same picture. Perturb $X$ to $X+\varepsilon Y$.
+If $X=Q\Lambda Q^{\mathsf T}$, then to first order each eigenvalue changes by
+$\varepsilon\,q_k^{\mathsf T}Yq_k$, so
+
+$$
+\frac{d}{d\varepsilon}\log\det(X+\varepsilon Y)\Big|_{\varepsilon=0}
+=\sum_k\frac{q_k^{\mathsf T}Yq_k}{\lambda_k}
+=\operatorname{tr}\!\Bigl(Q\Lambda^{-1}Q^{\mathsf T}Y\Bigr)
+=\operatorname{tr}(X^{-1}Y).
+$$
+
+This is Jacobi's formula $d(\det X)=\det X\,\operatorname{tr}(X^{-1}dX)$
+divided by $\det X$, and it says that the matrix gradient of $\log\det X$ is
+$X^{-1}$. Differentiating once more, using $d(X^{-1})=-X^{-1}\,dX\,X^{-1}$,
+gives the Hessian action below. For a diagonal $X$ this reduces to the scalar
+formulas $d(\log\lambda)/d\lambda=1/\lambda$ and
+$d^2(-\log\lambda)/d\lambda^2=1/\lambda^2$. `BarrierSelection` also
+provides the inverse barriers $\operatorname{tr}(X^{-1})$ and
+$\frac12\operatorname{tr}(X^{-2})$, whose matrix gradients $-X^{-2}$ and
+$-X^{-3}$ follow from the same rule. The chain rule back to the design
 variables $x$ uses the adjoint (transpose) of the derivative map
 $\partial X/\partial x$, giving, for the log-determinant,
 
@@ -207,17 +298,10 @@ with the log-det matrix-space Hessian
 $D_X^2(-\log\det X)[Y,Z]=\langle X^{-1}YX^{-1},Z\rangle$. Applying the chain
 rule to design variables $x$ also includes the second-derivative term
 $\langle D_X\psi,\partial^2X/\partial x_i\partial x_j\rangle$ when $X(x)$
-is nonlinear; the current dense/matrix-free PSD Hessian routines use only
-first derivatives (a Gauss--Newton-type approximation, which drops the
-second-derivative term and keeps only first-derivative curvature, for
-nonlinear $X$), and trace-mode Hessians combine statistically biased
-random-probe estimates (Hutchinson estimates, introduced below) with the
-same Gauss--Newton curvature approximation. The barrier gradient path can be
-adjoint-only, but the current PSD Hessian/trace paths form explicit dense
-matrix copies or explicit Jacobians in places, and the analytic inverse
-formulas do not require exact second-order automatic differentiation (AD)
-through a matrix factorization. Thus one should not assume that the Jacobian
-of $X(x)$ is never formed in every mode. The optional
+is nonlinear (see the implementation-status box for which terms the current
+routines include). The analytic inverse formulas do not require exact
+second-order automatic differentiation (AD) through a matrix factorization.
+The optional
 `NonconvexInteriorPointSemidefiniteExt` extension connects these barriers to
 the dense, matrix-free, and trace-estimated barrier-oracle interfaces of
 `NonconvexSemidefinite`. This is particularly relevant to buckling
@@ -228,6 +312,16 @@ and shifted linear solves (solves with the matrix plus a multiple of the
 identity) instead of forming a dense matrix.
 
 ### Regularized KKT system, inertia, and globalization
+
+In short: `IPMAlg` solves the same kind of regularized symmetric KKT system as
+Ipopt (see [Optimizers: Interior-Point Methods (Ipopt)](05c-ipopt.qmd)),
+corrects its inertia when it factors the matrix directly, and uses an exact
+$\ell_1$ penalty merit function with backtracking instead of a filter on the
+default path.
+
+::: {.callout-note collapse="true"}
+
+## Deep dive: KKT system, merit function, and barrier updates in `IPMAlg`
 
 This section describes the regularized KKT system, its inertia (the counts
 of positive, negative, and zero eigenvalues), and globalization (the
@@ -313,6 +407,7 @@ be delegated to an inner optimizer through `IPMOptions(inner=alg)`,
 including a built-in projected L-BFGS first-order inner solver for models
 that expose only first-order derivatives (projected means the design update
 is kept within the box bounds).
+:::
 
 ### Matrix-free and trace-estimated log-determinant barriers
 
@@ -324,7 +419,25 @@ iterative solves computed without forming the matrix), or `:trace`
 is matrix-free or trace-estimated, the KKT solver switches to the
 preconditioned Krylov path. The `:trace` mode is implemented in
 `NonconvexSemidefinite` and computes $\log\det X$ from matrix-vector products
-and shifted linear solves, never a factorization. The main estimators are:
+and shifted linear solves, never a factorization.
+
+The key trick is that a trace can be estimated from matrix-vector products.
+For a random vector $z$ with independent $\pm1$ entries,
+$z^{\mathsf T}Az=\sum_{i,j}z_iz_jA_{ij}$; the diagonal terms contribute
+$\sum_iA_{ii}=\operatorname{tr}A$ exactly, and the off-diagonal terms have
+random signs that average to zero. Averaging $z^{\mathsf T}Az$ over $k$
+probes therefore estimates $\operatorname{tr}A$ with an error that shrinks
+like $1/\sqrt k$. With $A=\log X$, the trace is $\log\det X$, and
+$\log(X)z$ can be approximated by a few Lanczos steps using only products
+with $X$. The same probe-averaging idea appears for multiple load cases in
+[Sensitivities](04-sensitivities.qmd) and for random loads in
+[Stochastic and Reliability-Based Design](13-stochastic.qmd).
+
+::: {.callout-note collapse="true"}
+
+## Deep dive: the trace estimators implemented in `NonconvexSemidefinite`
+
+The main estimators are:
 
 - **Hutchinson.** For a symmetric positive-definite $X$ and random probes
   $z_k$ with mean zero and identity covariance,
@@ -393,6 +506,7 @@ and shifted linear solves, never a factorization. The main estimators are:
   so trace mode provides an approximate solution; `trace_final_exact=true`
   switches trace-labeled constraints to the exact oracle for the final
   barrier iterations to polish the solution.
+:::
 
 The trace-estimated mode is especially useful for large sparse SDP
 (semidefinite programming) constraints. If $X(x)$ is large but only
@@ -414,22 +528,35 @@ scalability.
 
 ### Options and comparison with Ipopt
 
-A typical call uses the NonconvexCore model interface. In the sketch below,
-`obj`, `h`, and `g` are callables evaluating the objective, the equality
-constraint vector ($h(x)=0$), and the inequality constraint vector
-($g(x)\le0$); `lower` and `upper` are variable bounds; `S` is a
-matrix-valued set constraint $S(x)\succeq0$ of size `nS`; and `x0` is the
-starting design:
+A typical call uses the NonconvexCore model interface. The following toy
+semidefinite program has a known answer: minimize $x_1+x_2$ subject to
+$\begin{pmatrix}x_1&1\\1&x_2\end{pmatrix}\succeq0$, which requires
+$x_1,x_2\ge0$ and $x_1x_2\ge1$, so the optimum is $x_1=x_2=1$ with value $2$.
+(The API below follows the package documentation; this book's build does not
+execute it.)
 
 ```julia
-using NonconvexInteriorPoint
+using NonconvexInteriorPoint   # re-exports the NonconvexCore model API
+
+obj(x) = x[1] + x[2]
+S(x) = [x[1] 1.0; 1.0 x[2]]          # must be positive semidefinite
 
 model = Model(obj)
-addvar!(model, lower, upper)
-add_eq_constraint!(model, h)
-add_ineq_constraint!(model, g)
-# optionally: nS = size(S(x0), 1); add_set_constraint!(model, S, PSDCone(nS); flags=[:buckling])
+addvar!(model, [0.0, 0.0], [10.0, 10.0])
+add_set_constraint!(model, S, PSDCone(2))
 
+x0 = [3.0, 3.0]                      # strictly feasible: S(x0) is positive definite
+result = optimize(model, IPMAlg(), x0; options=IPMOptions(; tol=1e-8))
+result.minimizer                     # ≈ [1.0, 1.0]
+```
+
+The same model accepts equality and inequality constraints through
+`add_eq_constraint!(model, h)` ($h(x)=0$) and `add_ineq_constraint!(model, g)`
+($g(x)\le0$). For a large buckling matrix, label the set constraint and send
+it to the trace estimator:
+
+```julia
+add_set_constraint!(model, S, PSDCone(nS); flags=[:buckling])
 options = IPMOptions(;
     tol=1e-8,
     slacks=false,
@@ -484,4 +611,14 @@ global optimum.
 - `NonconvexInteriorPoint` implements a primal-barrier interior-point method with regularized KKT systems, adjoint-only inequality gradients, native PSD barriers, and matrix-free or trace-estimated log-determinant evaluations.
 - The unslacked path keeps only $x$ and equality rows in the KKT system and recovers slacks and inequality multipliers from the barrier; the slacked path uses Ipopt-style slack variables and Schur complements.
 - The solver handles smooth nonconvex models through the NonconvexCore interface; matrix-free and trace paths are approximate or caveated capabilities and should be chosen with their evaluation costs in mind.
+- $-\log\det X=-\sum_k\log\lambda_k$ is the scalar log barrier on every eigenvalue; its matrix gradient is $X^{-1}$, and it blows up when the smallest eigenvalue (for buckling, the stability margin) reaches zero.
+- For a given $\mu$, the log barrier lets iterates approach a bound to distance about $\mu$, the inverse barriers only to about $\sqrt\mu$ or $\mu^{1/3}$.
 :::
+
+## Exercises
+
+1. **Primal versus slacked.** For $\min x$ subject to $1-x\le0$, write the primal barrier problem and the slacked barrier problem, and find the central path $x(\mu)$ of each. Which one can start at $x=0$?
+2. **Barrier families.** Redo the distance table for $\min\tfrac12(x-2)^2$, $x\le1$, analytically to leading order in $\mu$, and explain why the `:inv` barrier needs $\mu\approx10^{-8}$ to reach the accuracy the `:log` barrier reaches at $\mu=10^{-4}$.
+3. **Jacobi's formula.** Verify $\frac{d}{d\varepsilon}\log\det(X+\varepsilon Y)=\operatorname{tr}(X^{-1}Y)$ at $\varepsilon=0$ for $X=\operatorname{diag}(2,1)$ and $Y=\begin{pmatrix}0&1\\1&0\end{pmatrix}$. Why is the answer zero?
+4. **Toy SDP.** Show that $\begin{pmatrix}x_1&1\\1&x_2\end{pmatrix}\succeq0$ is equivalent to $x_1\ge0$, $x_2\ge0$, $x_1x_2\ge1$, and solve $\min x_1+x_2$ by hand. Write down the barrier problem with $-\log\det$ and its central path.
+5. **Hutchinson.** For $A=\begin{pmatrix}2&1\\1&3\end{pmatrix}$ list the four Rademacher probes $z\in\{\pm1\}^2$, compute $z^{\mathsf T}Az$ for each, and check that their average is $\operatorname{tr}A=5$. What is the variance of a single-probe estimate?
