@@ -36,5 +36,12 @@ render_anim() {
 
 render_anim verification_dashboard VerificationDashboard
 render_anim optimization_history HistoryDiagnostics
+# The static galleries below run the NumPy SIMP reference several times
+# (a few minutes); results are cached by data14.py.
+render_static mesh_gallery MeshGallery
+render_static pitfalls_gallery PitfallsGallery
+render_static start_dependence StartDependence
+render_static density_histograms DensityHistograms
+render_static real_history RealHistory
 
 echo "Wrote figures to $OUT"

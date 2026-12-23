@@ -861,7 +861,7 @@ interaction between penalty and projection continuation.
   enters only through computed stresses).
 - `src/LevelSet/area_fractions.jl` and `representation.jl`: smooth nodal
   level-set area fractions composed with `LinearPenaltyFun` and the shared
-  density functions (Chapter 10).
+  density functions ([The Nodal Level-Set Map](12c-nodal-map.qmd)).
 - `src/FEA/solvers_api.jl`: penalty storage, conversion, and the solver
   update path.
 - `src/TopOptProblems/matrices_and_vectors.jl` and `buckling.jl`: element and
