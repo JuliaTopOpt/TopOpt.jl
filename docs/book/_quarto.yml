@@ -55,6 +55,7 @@ book:
     - 13-stochastic.qmd
     - 14-reading.qmd
     - 15-examples.qmd
+    - feature-mapping.qmd
     - glossary.qmd
     - references.qmd
 
