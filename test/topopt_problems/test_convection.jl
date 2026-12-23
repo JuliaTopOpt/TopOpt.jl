@@ -76,6 +76,28 @@ using TopOpt.TopOptProblems: getconvectiondict, assemble_convection_matrix
         K_empty = assemble_convection_matrix(prob_empty)
         @test size(K_empty) == (9, 9)
         @test nnz(K_empty) == 0
+
+        problem.convectiondict["unknown"] = (1.0, 2.0)
+        @test_throws "Unknown faceset \"unknown\" in convection" assemble_convection_matrix(
+            problem
+        )
+
+        base = HeatConductionProblem(
+            (2, 2),
+            (1.0, 1.0),
+            1.0;
+            Tleft=0.0,
+            Tright=0.0,
+            convection=Dict("top" => (10.0, 20.0)),
+        )
+        solver = FEASolver(DirectSolver, base)
+        n = length(solver.u)
+        @test_throws "requires a SparseMatrixCSC" TopOpt.TopOptProblems._add_convection_matrix!(
+            zeros(n, n), solver.elementinfo
+        )
+        @test_throws "convection matrix has size" TopOpt.TopOptProblems._add_convection_matrix!(
+            spzeros(n + 1, n + 1), solver.elementinfo
+        )
     end
 
     @testset "Robin equilibrium regression" begin

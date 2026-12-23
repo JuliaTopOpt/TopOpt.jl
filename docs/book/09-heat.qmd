@@ -28,7 +28,10 @@ The boundary conditions are:
 - prescribed temperature on a Dirichlet boundary $\Gamma_D$: $T=T_D$;
 - prescribed heat flux on a Neumann boundary $\Gamma_N$:
   $k\nabla T\cdot n=q_N$, where $n$ is the outward normal; a perfectly
-  insulated boundary has $q_N=0$.
+  insulated boundary has $q_N=0$;
+- convection on a Robin boundary $\Gamma_c$:
+  $-k\nabla T\cdot n=h(T-T_\infty)$, where $h$ is the heat-transfer coefficient
+  and $T_\infty$ is the ambient temperature.
 
 Here $T$ is the temperature, $q$ is a volumetric heat source, and $q_N$ is a
 surface heat flux. The conductivity $k$ can be spatially varying because the
@@ -39,15 +42,17 @@ on $\Gamma_D$ and integrating by parts:
 
 $$
 \int_\Omega k\,\nabla v\cdot\nabla T\,dx
++\int_{\Gamma_c} h T v\,ds
 = \int_\Omega q\,v\,dx
   + \int_{\Gamma_N} q_N\,v\,ds
+  + \int_{\Gamma_c} h T_\infty v\,ds
 \qquad\text{for all }v .
 $$
 
-This has the same form as the elasticity weak form, $a_k(T,v) = \ell_T(v)$, where the bilinear form uses the scalar conductivity instead of the
+This has the same form as the elasticity weak form, $a_k(T,v) = \ell_T(v)$, where the bilinear form uses the scalar conductivity (plus the convective boundary conductance on $\Gamma_c$) instead of the
 fourth-order elasticity tensor, and the linear form collects volumetric heat
-sources and boundary heat fluxes. In the finite-element discretization, $K(\rho)\,T = Q$, where $K$ is the conductance matrix, $T$ is the nodal temperature vector, and
-$Q$ is the heat-load vector. The element conductance matrix is
+sources, boundary heat fluxes, and the convective ambient load. In the finite-element discretization, $K(\rho)\,T = Q$, where $K$ is the conductance matrix (including the constant convection matrix when $\Gamma_c$ is present), $T$ is the nodal temperature vector, and
+$Q$ is the heat-load vector (including the non-penalized convective ambient load). The element conductance matrix is
 
 $$
 K_e^{\mathrm{thermal}}(\rho_e) = \int_{\Omega_e} k(\rho_e)\, (\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx,
@@ -312,7 +317,10 @@ temperature field directly from `solver.u` (thermal solves store the
 temperature vector in the same solution field `u` used for displacements in
 structural solves); the
 [input/output (IO) tutorial](../tutorials/io_workflows.html) demonstrates `TemperatureFun`
-and `save_mesh` with a temperature field; `cell_temperature` is an available
+and `save_mesh` with a temperature field; the
+[convection tutorial](../tutorials/heat_convection.html) adds a convective
+top boundary to the heat-sink workflow and verifies the Robin terms and
+gradient. `cell_temperature` is an available
 helper but is not used by these tutorials (both `TemperatureFun` and
 `cell_temperature` are described in the implementation section below). The final design should be
 checked for conduction paths from every heat source to the sink, for correct
@@ -342,16 +350,55 @@ $$
 $$
 
 so the left side contributes a boundary conductance matrix proportional to $h$
-and the right side a boundary load proportional to $hT_\infty$. If the convective
-boundary is attached to material that the optimizer can remove, or if the
-convection coefficient depends on the local velocity or surface area, the
-boundary condition becomes design-dependent. The thermal topology optimization
-formulation of @Iga2009 treats heat conduction and convection together,
-including design-dependent convection, and shows that the sensitivity must
-account for the changing boundary operator and load. TopOpt.jl's built-in
-thermal functions cover conduction with fixed boundary conditions; a custom
-design-dependent convection model would require a boundary assembly and its
-own adjoint contribution.
+and the right side a boundary load proportional to $hT_\infty$.
+
+### Fixed convective boundaries in TopOpt.jl
+
+TopOpt.jl supports fixed convection coefficients and ambient temperatures on
+any faceset through the `convection` keyword of `HeatConductionProblem`:
+
+```julia
+problem = HeatConductionProblem(
+    (40, 20), (1.0, 1.0), 1.0;
+    Tleft=20.0, Tright=20.0,
+    heatflux=Dict("bottom" => 50.0),
+    convection=Dict("top" => (10.0, 20.0)), # faceset => (h, T∞)
+)
+```
+
+`getconvectiondict(problem)` returns the mapping from faceset names to
+`(h, T∞)` pairs. During assembly:
+
+- the ambient boundary load $Q_c=\int_{\Gamma_c}hT_\infty N\,ds$ is added to the
+  non-penalized fixed load (like heat flux and concentrated heat sources), so
+  it is not multiplied by the material-density penalty;
+- the boundary conductance
+  $K_c=\int_{\Gamma_c}hN^{\mathsf T}N\,ds$ is assembled independently of the
+  density and added to the conductance matrix before Dirichlet condensation, so
+  prescribed temperatures are enforced on the combined conduction-plus-convection
+  system;
+- `assemble_convection_matrix(problem)` builds the sparse $K_c$, and
+  `ElementFEAInfo` caches it together with its Dirichlet-condensed form so
+  direct, assembled CG, and matrix-free CG solvers apply the same operator.
+
+Because $h$ and $T_\infty$ are fixed, $K_c$ and $Q_c$ are design-independent and
+only the interior conductivity matrices depend on $\rho$. The thermal
+compliance $J=Q^{\mathsf T}T$ therefore keeps the same element adjoint gradient
+as conduction with fixed heat fluxes, and the existing `ThermalComplianceFun`
+and `TemperatureFun` rules remain valid for homogeneous and inhomogeneous
+Dirichlet data. The [convection tutorial](../tutorials/heat_convection.html)
+checks a uniform Robin equilibrium, compares the gradient with finite
+differences, and optimizes a convectively cooled heat sink.
+
+If the convective boundary is attached to material that the optimizer can
+remove, or if the convection coefficient depends on the local velocity or
+surface area, the boundary condition becomes design-dependent. The thermal
+topology optimization formulation of @Iga2009 treats heat conduction and
+convection together, including design-dependent convection, and shows that the
+sensitivity must account for the changing boundary operator and load. TopOpt.jl's
+built-in thermal functions cover conduction with fixed Dirichlet, Neumann, and
+Robin boundary conditions; a custom design-dependent convection model would
+require a boundary assembly and its own adjoint contribution.
 
 Convection is also the thermal analog of a design-dependent boundary load
 in elasticity: if the boundary conductance or flux changes when material is
@@ -432,20 +479,27 @@ Useful checks for a thermal result include:
 
 ## Implementation map in TopOpt.jl
 
-- `src/TopOptProblems/problem_types.jl`: `HeatConductionProblem`,
-  `HeatTree`, `SideHeatFluxRectangle`, and the `HeatTransferTopOptProblem`
-  interface.
+- `src/TopOptProblems/problem_types.jl`: `HeatConductionProblem` (including
+  the `convection` keyword and `getconvectiondict`), `HeatTree`,
+  `SideHeatFluxRectangle`, and the `HeatTransferTopOptProblem` interface.
 - `src/TopOptProblems/matrices_and_vectors.jl`: thermal element conductance
-  matrices, heat-load assembly, and boundary flux handling.
-- `src/FEA/solvers_api.jl`: `HeatTransfer` physics dispatch, the
-  `GenericFEASolver` thermal path, and the matrix-free thermal operator.
+  matrices, heat-load assembly, boundary flux and Robin ambient-load handling,
+  and `assemble_convection_matrix`.
+- `src/TopOptProblems/elementinfo.jl` and `assemble.jl`: caching the constant
+  convection matrix and adding it before Dirichlet condensation.
+- `src/FEA/solvers_api.jl`, `matrix_free_operator.jl`, and
+  `matrix_free_apply_bcs.jl`: `HeatTransfer` physics dispatch, the
+  `GenericFEASolver` thermal path, and convection terms in the matrix-free
+  operator, preconditioner, and inhomogeneous BC lift.
 - `src/Functions/thermal_compliance.jl`: `ThermalComplianceFun`, the
   homogeneous shortcut, the nonhomogeneous Dirichlet adjoint solve, and the
   reverse rule.
 - `src/Functions/temperature.jl`: `TemperatureFun`, its reverse rule, and
   `cell_temperature`.
-- `test/`: thermal assembly, objective, gradient, inhomogeneous Dirichlet,
-  solver-agreement, and visualization/export tests.
+- `test/topopt_problems/test_convection.jl`: Robin construction/validation,
+  matrix and load assembly, equilibrium regression, solver agreement, and
+  gradient tests; `test/`: thermal assembly, objective, gradient,
+  inhomogeneous Dirichlet, solver-agreement, and visualization/export tests.
 
 ## Further reading
 
@@ -488,11 +542,13 @@ Useful checks for a thermal result include:
   sources/fluxes. With nonzero Dirichlet temperatures it is not equal to
   $T^{\mathsf T}KT$, and the gradient requires an extra condensed adjoint
   solve.
-- The heat-tree and heat-sink tutorials show distributed and boundary heat
-  inputs with different Dirichlet conditions.
-- Design-dependent convection and casting thermal constraints require
-  additional boundary/shape sensitivity terms beyond the fixed boundary
-  condition conduction model.
+- The heat-tree, heat-sink, and convection tutorials show distributed and
+  boundary heat inputs with Dirichlet and fixed Robin conditions.
+- Fixed convective (Robin) boundaries are passed through
+  `HeatConductionProblem(...; convection=Dict(faceset => (h, T∞)))` and add a
+  design-independent boundary conductance and non-penalized ambient load;
+  design-dependent convection and casting thermal constraints require
+  additional boundary/shape sensitivity terms.
 - Verify boundary temperatures, heat balance, conduction-path connectivity,
   grayness, and mesh/filter independence.
 :::
@@ -518,6 +574,13 @@ Useful checks for a thermal result include:
    fractions 0.2, 0.3, and 0.5 and count the conducting branches. Explain the
    trend in terms of the conduction distance from the flux boundary to the
    sink.
+5. **Robin equilibrium and convection sensitivity (coding).** On a small
+   `HeatConductionProblem`, set the left and right boundaries and the ambient
+   air to the same temperature $T_\infty$ and apply convection on the top edge.
+   Verify that the equilibrium solution is uniform at $T_\infty$. Then compare
+   the `ThermalComplianceFun` gradient with finite differences for a
+   convectively cooled problem with nonzero Dirichlet data, and explain why
+   fixed $h$ and $T_\infty$ add no design derivative to the boundary terms.
 
 ::: {.callout-note collapse="true"}
 ## Hints
