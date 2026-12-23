@@ -36,6 +36,8 @@ render_anim() {
 
 render_static stick_breaking StickBreaking
 render_static material_interpolation MaterialInterpolation
+render_static simplex_maps SimplexMaps
+render_static simplex_stiffness SimplexStiffness
 render_anim filter_preserves_simplex FilterPreservesSimplex
 
 echo "Wrote figures to $OUT"
