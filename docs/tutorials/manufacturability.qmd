@@ -1,0 +1,242 @@
+---
+title: "Manufacturability: Perimeter, Symmetry, and Design Diagnostics"
+toc: true
+---
+
+> **Theory:** [Manufacturability Constraints, Symmetry, and Design Diagnostics](../book/manufacturability.html) explains the methods behind this tutorial.
+
+## Description
+
+A density filter controls an approximate length scale, but many manufacturability
+requirements are better expressed as explicit constraints or diagnostics:
+interface length (perimeter), mirror symmetry, grayness, and checkerboard
+patterns. This tutorial uses TopOpt's differentiable `PerimeterFun` as a
+regularization term, optimizes a mirror-symmetric design with
+`SymmetricDensityRepresentation`, and measures design quality with `grayness`
+and `checkerboard_measure`. These tools are inspired by openCFS's perimeter,
+symmetry, and design-diagnostic workflows, implemented natively on TopOpt's
+`AbstractFunction` and `AbstractDesignRepresentation` APIs.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt, LinearAlgebra, Zygote
+using WGLMakie
+WGLMakie.activate!(; resize_to=:parent)
+using Bonito
+if haskey(ENV, "QUARTO_PROJECT_DIR")
+    Bonito.Page(exportable=true, offline=true)
+else
+    Bonito.browser_display()
+end
+display_app(app) = display(app)
+```
+
+`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed for `visualize(...; static=true)` in the Quarto output, so the final-design figures do not require a running Julia process.
+
+## Problem and solver
+
+We use a 32 × 16 plane-stress cantilever, fixed on the left edge with a downward
+point load at the right edge midpoint. The design is filtered with a density
+filter and penalized with SIMP $p=3$.
+
+```{julia}
+#| output: true
+problem = ElasticityProblem(
+    RectilinearGrid((32, 16), (1.0, 1.0)), 1.0, 0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((32.0, 8.0), (0.0, -1.0))],
+    planestress = true,
+)
+
+solver = FEASolver(
+    DirectSolver, problem; xmin = 1e-3, penalty = PowerPenaltyFun(3.0)
+)
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+filter = DensityFilterFun(solver; rmin = 1.5)
+perim = PerimeterFun(solver; eps = 0.05)
+
+N = getncells(problem)
+checker = [
+    mod((i - 1) % 32 + (i - 1) ÷ 32, 2) == 0 ? 1.0 : 0.0 for i in 1:N
+]
+println("mesh cells: ", N)
+println("perimeter of checkerboard: ", round(perim(PseudoDensities(checker)); digits = 3))
+println("perimeter of uniform field: ", perim(PseudoDensities(fill(0.5, N))))
+```
+
+`PerimeterFun` sums a smooth absolute difference over shared interior facets,
+weighted by facet measure, and optionally normalizes by the total active facet
+measure. Uniform fields have zero perimeter; alternating checkerboards have
+values near one. Because `eps` is positive, the square root is smooth even
+where neighboring densities are equal.
+
+```{julia}
+#| output: true
+x0 = fill(0.5, N)
+rho0 = filter(PseudoDensities(x0))
+println("initial compliance: ", round(comp(rho0); digits = 2))
+println("initial perimeter: ", round(perim(rho0); digits = 3))
+
+g = Zygote.gradient(z -> comp(filter(PseudoDensities(z))) + 100 * perim(filter(PseudoDensities(z))), x0)[1]
+println("regularized gradient norm: ", round(norm(g); digits = 3))
+println("all gradient entries finite: ", all(isfinite, g))
+```
+
+## Perimeter-regularized compliance minimization
+
+The objective adds a perimeter penalty with weight `γ` to compliance while the
+volume constraint is applied to the same filtered field. Compare an
+unregularized run (`γ = 0`) with a perimeter-regularized run (`γ = 100`), both
+for 20 MMA iterations.
+
+```{julia}
+#| output: false
+function solve_with_perimeter(γ; maxiter = 20)
+    rho = z -> filter(PseudoDensities(z))
+    obj = z -> comp(rho(z)) + γ * perim(rho(z))
+    model = Model(obj)
+    addvar!(model, zeros(N), ones(N))
+    add_ineq_constraint!(model, z -> vol(rho(z)) - 0.5)
+    r = optimize(
+        model,
+        MMA87(),
+        copy(x0);
+        options = MMAOptions(;
+            maxiter, tol = Tolerance(; kkt = 1e-4, f = 1e-4), verbose = false
+        ),
+    )
+    topo = rho(r.minimizer).x
+    return (
+        topo = topo,
+        compliance = comp(PseudoDensities(topo)),
+        volume = vol(PseudoDensities(topo)),
+        perimeter = perim(PseudoDensities(topo)),
+    )
+end
+
+baseline = solve_with_perimeter(0.0)
+regularized = solve_with_perimeter(100.0)
+```
+
+```{julia}
+#| output: true
+for (name, res) in (("no perimeter penalty", baseline), ("perimeter penalty γ=100", regularized))
+    println(
+        name, ": compliance = ", round(res.compliance; digits = 2),
+        ", volume = ", round(res.volume; digits = 3),
+        ", perimeter = ", round(res.perimeter; digits = 3),
+    )
+end
+```
+
+The perimeter term trades a small increase in compliance for a shorter, less
+piecewise interface. The same `PerimeterFun` can be added as an inequality
+constraint (`perim(rho) - P_max <= 0`) when a hard interface-length bound is
+desired; when a constraint is used, check feasibility at the final design.
+
+```{julia}
+#| label: fig-manufacturability-perimeter
+#| fig-cap: "Perimeter-regularized cantilever design (γ = 100) after 20 MMA iterations"
+fig_perimeter = visualize(
+    problem; static=true, topology=regularized.topo, default_exagg_scale=0.0
+)
+display_app(fig_perimeter)
+```
+
+## Mirror-symmetric design representation
+
+`SymmetricDensityRepresentation` pairs each cell with its mirror partner across
+the domain bounding-box midplane and gives each orbit one design variable.
+Here the cantilever is symmetric about the horizontal midplane `y = 8`, so
+`axes = (2,)` halves the number of variables from 512 to 256. The mapping
+returns a full `PseudoDensities` field in Ferrite cell order, so it composes
+with the same filter, objectives, and constraints.
+
+```{julia}
+#| output: true
+rep_sym = SymmetricDensityRepresentation(problem; axes = (2,))
+println("full element variables: ", N)
+println("symmetric variables: ", design_dimension(rep_sym))
+
+sym = fill(0.5, design_dimension(rep_sym))
+rho_sym = filter(rep_sym(sym))
+M = permutedims(reshape(rho_sym.x, 32, 16))
+println("field is mirror-symmetric: ", M ≈ reverse(M; dims = 1))
+```
+
+The representation fails fast if the mesh is not mirror-symmetric about the
+requested axis or axes; it does not silently average an asymmetric mesh.
+Multiple axes compose reflections, so `axes = (1, 2)` imposes four-fold
+symmetry in 2D.
+
+```{julia}
+#| output: false
+function solve_symmetric(; maxiter = 15)
+    rho = z -> filter(rep_sym(z))
+    obj = z -> comp(rho(z))
+    model = Model(obj)
+    addvar!(model, zeros(design_dimension(rep_sym)), ones(design_dimension(rep_sym)))
+    add_ineq_constraint!(model, z -> vol(rho(z)) - 0.5)
+    r = optimize(
+        model,
+        MMA87(),
+        fill(0.5, design_dimension(rep_sym));
+        options = MMAOptions(;
+            maxiter, tol = Tolerance(; kkt = 1e-4, f = 1e-4), verbose = false
+        ),
+    )
+    return rho(r.minimizer).x
+end
+
+topo_sym = solve_symmetric()
+println(
+    "symmetric design: compliance = ",
+    round(comp(PseudoDensities(topo_sym)); digits = 2),
+    ", volume = ",
+    round(vol(PseudoDensities(topo_sym)); digits = 3),
+)
+```
+
+```{julia}
+#| label: fig-manufacturability-symmetric
+#| fig-cap: "Mirror-symmetric cantilever design from 256 orbit variables"
+fig_sym = visualize(
+    problem; static=true, topology=topo_sym, default_exagg_scale = 0.0
+)
+display_app(fig_sym)
+```
+
+## Design diagnostics
+
+`grayness` measures how much of the density field is intermediate, and
+`checkerboard_measure` detects alternating element-scale patterns. Both help
+verify that a filter or projection produced a manufacturable field before
+exporting or interpreting the result.
+
+```{julia}
+#| output: true
+checker_matrix = [mod(i + j, 2) == 0 ? 1.0 : 0.0 for i in 1:16, j in 1:32]
+println("checkerboard matrix measure: ", checkerboard_measure(checker_matrix))
+println("checkerboard problem measure: ", round(checkerboard_measure(problem, checker); digits = 3))
+println("grayness of checkerboard: ", grayness(PseudoDensities(checker)))
+println("grayness of regularized design: ", round(grayness(PseudoDensities(regularized.topo)); digits = 3))
+println("grayness of symmetric design: ", round(grayness(PseudoDensities(topo_sym)); digits = 3))
+println("checkerboard of regularized design: ", round(checkerboard_measure(problem, regularized.topo); digits = 4))
+```
+
+`grayness(x; lower, upper)` is the average of `4 t (1 - t)` with
+`t = (x - lower) / (upper - lower)`: binary fields give zero and a uniform
+midpoint field gives one. `checkerboard_measure` returns an isolated-peak and
+isolated-valley measure over interior neighbors; it is zero on uniform and
+smooth fields and large on alternating patterns.
+
+## Further reading
+
+- [Manufacturability Constraints, Symmetry, and Design Diagnostics](../book/manufacturability.html)
+  in the theory book derives the perimeter graph, symmetry orbits, and
+  diagnostic measures.
+- The [Filters and Projections](../book/03-filters.html) chapter explains how
+  filtering and projection complement these constraints and diagnostics.

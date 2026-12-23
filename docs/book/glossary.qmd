@@ -84,6 +84,9 @@ entry where the term is defined.
 - **Checkerboard**: alternating solid and void elements caused by the numerical
   discretization; removed by filters, projections, or higher-order elements
   ([Filters](03-filters.qmd)).
+- **Checkerboard measure**: an interior-neighbor diagnostic that detects
+  isolated density peaks and valleys; provided by `checkerboard_measure` on
+  matrices and 2D rectilinear problems ([Manufacturability](manufacturability.qmd)).
 - **Cholesky factorization**: $K=LL^{\mathsf T}$ for symmetric positive-definite
   $K$, used by `DirectSolver`; the extra nonzero entries created during the
   factorization (fill-in) control memory and time ([FEA solvers](fea-solvers.qmd)).
@@ -219,6 +222,9 @@ entry where the term is defined.
   projections push designs toward 0/1, while level-set cut cells (elements
   crossed by the boundary) have partial area fractions from geometry
   ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd)).
+- **Grayness**: normalized average $\frac1N\sum_e 4t_e(1-t_e)$ of a density
+  field between bounds, zero for binary fields and one for a uniform midpoint
+  field; provided by `grayness` ([Manufacturability](manufacturability.qmd)).
 - **Ground structure**: a set of nodes and candidate bars from which a truss
   optimizer selects a subset; fixed in advance, so the result is optimal only
   within that candidate set. Member area scales are
@@ -408,6 +414,10 @@ entry where the term is defined.
 - **Penalty**: a function $P(\rho)$ that makes intermediate densities
   stiffness-inefficient (less stiff than an equal solid/void mix); TopOpt.jl
   provides power, rational, sinh, linear, and projected penalties ([Density to Stiffness](02-material.qmd)).
+- **Perimeter regularization**: a smooth total-variation functional over shared
+  cell facets, $\sum w_f(\sqrt{(\rho_i-\rho_j)^2+\varepsilon^2}-\varepsilon)$,
+  used as a differentiable penalty or constraint via `PerimeterFun`
+  ([Manufacturability](manufacturability.qmd)).
 - **Perturbation / local perturbation mapping**: a level-set sensitivity mapping
   that maps exact element-density sensitivities to boundary points by locally
   perturbing the level-set field (ParaLeSTO variant) ([Boundary Evolution](12b-boundary-evolution.qmd)).
@@ -561,6 +571,10 @@ entry where the term is defined.
   conductance matrix with adequate supports, meaning all eigenvalues are
   positive; Cholesky requires SPD, and buckling requires positive
   semidefiniteness (nonnegative eigenvalues) of $K+cK_\sigma$ ([FEA solvers](fea-solvers.qmd), [Buckling](08-buckling.qmd)).
+- **Symmetry-constrained representation**: a design representation with one
+  variable per orbit of mesh cells under reflections across domain midplanes;
+  provided by `SymmetricDensityRepresentation`
+  ([Manufacturability](manufacturability.qmd)).
 - **Tensile/compressive stress limits**: conceptual signed stress allowables
   that may differ in tension and compression; discussed for trusses and
   calibrated stress limits in [Stress](07-stress.qmd), [Truss](10-truss.qmd), not a separately implemented

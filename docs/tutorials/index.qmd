@@ -166,6 +166,16 @@ Treat displacements as design variables and enforce K u = f as a constraint with
 :::
 :::
 
+## Manufacturability and diagnostics
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Manufacturability: Perimeter, Symmetry, and Design Diagnostics**](manufacturability.html)
+
+Use `PerimeterFun` as a differentiable regularization term, constrain a design with `SymmetricDensityRepresentation`, and check grayness and checkerboard patterns on the physical field.
+:::
+:::
+
 ## Truss optimization
 
 ::: {.tutorial-grid}
