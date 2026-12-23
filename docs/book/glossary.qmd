@@ -176,8 +176,8 @@ the chapter where the idea is developed.
   optimizer selects a subset; fixed in advance, so the result is optimal only
   within that candidate set (Chapter 24).
 - **Hamilton–Jacobi equation**: the transport equation
-  $\partial_t\phi+V_n|\nabla\phi|=0$ that advances a level-set boundary with
-  normal velocity $V_n$ (Chapter 9).
+  $\partial_t\phi-V_n|\nabla\phi|=0$ that advances a level-set boundary with
+  outward normal velocity $V_n$ (for $\phi>0$ in the solid) (Chapter 9).
 - **Hadamard matrix**: a square matrix of $\pm1$ entries with mutually
   orthogonal columns, used as deterministic probe vectors for trace estimation;
   a complete power-of-two set of columns is exact, while a partial set leaves a

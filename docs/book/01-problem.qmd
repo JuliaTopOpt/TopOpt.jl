@@ -159,7 +159,7 @@ stiffness matrix (or a penalized interpolation if desired), so the same
 field. The design sensitivity is a **shape derivative** (the derivative of the
 objective with respect to boundary motion), converted into a normal boundary
 velocity $V_n$; the level-set field is transported by the Hamilton–Jacobi
-equation $\frac{\partial\phi}{\partial t} + V_n|\nabla\phi|=0$, extended off the boundary, and periodically reinitialized to a signed-distance
+equation $\frac{\partial\phi}{\partial t} - V_n|\nabla\phi|=0$ (with $\phi>0$ in the solid and $V_n$ the outward normal speed), extended off the boundary, and periodically reinitialized to a signed-distance
 field (a function whose absolute value gives the distance to the boundary and
 whose sign marks solid or void). The boundary can merge or split naturally, but new holes inside solid
 material need a separate nucleation step. Do not worry about these

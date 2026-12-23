@@ -522,7 +522,7 @@ needs regularization (control of fine-scale detail), but of a different kind:
   extension equation) so that the contour moves consistently and the
   extension does not create spurious transverse motion.
 - **Numerical Hamilton–Jacobi scheme.** The transport equation
-  $\partial_t\phi+V_n|\nabla\phi|=0$ is solved with an upwind, high-order
+  $\partial_t\phi-V_n|\nabla\phi|=0$ (outward normal speed $V_n$, $\phi>0$ in the solid) is solved with an upwind, high-order
   weighted essentially non-oscillatory (WENO) scheme — upwind means
   information is propagated in the direction of motion, and WENO is designed
   to avoid spurious oscillations — and a Courant–Friedrichs–Lewy
