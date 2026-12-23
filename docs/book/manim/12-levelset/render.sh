@@ -40,5 +40,10 @@ render_static levelset_shift LevelSetShift
 render_static normal_velocity_transport NormalVelocityTransport
 render_static cut_cell_heaviside CutCellHeaviside
 render_static shape_derivative ShapeDerivative
+render_anim levelset_surface LevelSetSurface
+render_static reinit_drift ReinitDrift
+render_anim front_propagation FrontPropagation
+render_anim delta_bump DeltaBump
+render_static strain_energy_boundary StrainEnergyBoundary
 
 echo "Wrote figures to $OUT"
