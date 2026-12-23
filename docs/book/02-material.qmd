@@ -186,6 +186,15 @@ explain why a moderate power law is more than an arbitrary heuristic (a
 practical rule without a guarantee). The thesis survey in @Tarek2021thesis
 gives a compact account of these results and their assumptions.
 
+**Try it.** The widget below shows five converged designs of the same
+cantilever, one per penalty exponent, next to the curve $g(\rho)=\rho^p$.
+Watch the gray fraction fall as the dot at $\rho=0.5$ drops below the dashed
+linear line.
+
+```{=html}
+<div class="topopt-widget" data-widget="penalty" data-src="widgets/penalty.json"><em>Interactive widget (needs JavaScript in the online book): a slider over the penalty exponent p showing the penalty curve and the converged design for each p.</em></div>
+```
+
 ## History and theoretical status of SIMP and CSIMP
 
 A short timeline for orientation:

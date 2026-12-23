@@ -231,109 +231,64 @@ def _pattern_cells(arr, center, spacing, cell):
 
 
 class HeatBenchmarks(Scene):
+    """Computed designs and temperature fields for the two tutorial benchmarks."""
+
     def construct(self):
+        import os
+        import tempfile
+
+        from heat88 import run, sink_bc, tree_bc
+
         self.camera.background_color = BG
-        head = header("Two heat-conduction benchmarks")
+        cache = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-09-heat-benchmarks.npz"
+        if cache.exists():
+            d = dict(np.load(cache))
+        else:
+            rt = run(80, 40, 0.3, tree_bc)
+            rs = run(60, 30, 0.5, sink_bc)
+            d = {f"{k}_{n}": v for n, r in (("tree", rt), ("sink", rs)) for k, v in r.items()}
+            np.savez(cache, **d)
+        self.add(header("Two heat-conduction benchmarks, computed",
+                        "Density-filtered SIMP (r<sub>min</sub> = 2, k<sub>min</sub> = 10<sup>-3</sup>, p = 1 → 2 → 3) "
+                        "with the tutorials' boundary conditions"))
 
-        tree = _pattern_grid(
-            [
-                ".##..#..##.",
-                "..#..#..#..",
-                "..#..#..#..",
-                "..##.#.##..",
-                "...#####...",
-                ".....#.....",
-                ".....#.....",
-            ]
-        )
-        sink_field = _pattern_grid(
-            [
-                "..#.#.#.#..",
-                "..#.#.#.#..",
-                "..#.#.#.#..",
-                "..#.#.#.#..",
-                "###########",
-                "...........",
-                "...........",
-            ]
-        )
+        def field_image(a, cmap, w):
+            a = np.asarray(a, float)
+            rgb = np.zeros(a.shape + (3,), dtype=np.uint8)
+            for i in range(a.shape[0]):
+                for j in range(a.shape[1]):
+                    c = ManimColor(cmap(a[i, j])).to_rgb()
+                    rgb[i, j] = (np.array(c) * 255).astype(np.uint8)
+            img = ImageMobject(np.kron(rgb, np.ones((6, 6, 1), dtype=np.uint8)))
+            img.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+            img.width = w
+            return img
 
-        rows, cols = tree.shape
-        spacing, cell = 0.36, 0.30
-        cy = -0.50
-        half_w = (cols - 1) * spacing / 2 + cell / 2
-        half_h = (rows - 1) * spacing / 2 + cell / 2
-        yB, yT = cy - half_h, cy + half_h
-
-        # Left: heat tree.
-        xl = -3.45
-        lp = rounded_panel([xl, -0.10, 0], 6.25, 4.90)
-        lt = T("Heat tree", 22, INK, BOLD).move_to([xl, 1.78, 0])
-        xL, xR = xl - half_w, xl + half_w
-        domain_l = Line([xL, yT, 0], [xR, yT, 0], color=INK, stroke_width=2.0)
-        top_flux_l = VGroup()
-        for xx in np.linspace(xL + 0.30, xR - 0.30, 5):
-            top_flux_l.add(
-                arrow([xx, yT + 0.30, 0], [xx, yT + 0.04, 0], color=ORANGE, stroke_width=3.0, tip_length=0.10)
-            )
-        top_flux_lab = M("flux  q<sub>N</sub>", 17, ORANGE, BOLD).move_to([xl, 1.28, 0])
-        sink_l = VGroup(Line([xL, yB, 0], [xR, yB, 0], color=BLUE, stroke_width=5.0))
-        for xx in np.linspace(xL + 0.12, xR - 0.12, 10):
-            sink_l.add(Line([xx, yB, 0], [xx - 0.11, yB - 0.15, 0], color=BLUE, stroke_width=1.8))
-        sink_lab = M("T = 0 sink", 17, BLUE, BOLD).move_to([xl, -2.10, 0])
-        side_l = DashedLine([xL, yB, 0], [xL, yT, 0], color=AXIS, stroke_width=2.8, dash_length=0.09)
-        side_r = DashedLine([xR, yB, 0], [xR, yT, 0], color=AXIS, stroke_width=2.8, dash_length=0.09)
-
-        # Right: heat sink with a hot left boundary.
-        xr = 3.45
-        rp = rounded_panel([xr, -0.10, 0], 6.25, 4.90)
-        rt = T("Heat sink", 22, INK, BOLD).move_to([xr, 1.78, 0])
-        xL2, xR2 = xr - half_w, xr + half_w
-        domain_r = Line([xL2, yT, 0], [xR2, yT, 0], color=INK, stroke_width=2.0)
-        top_flux_r = VGroup()
-        for xx in np.linspace(xL2 + 0.35, xR2 - 0.35, 5):
-            top_flux_r.add(
-                arrow([xx, yT + 0.30, 0], [xx, yT + 0.04, 0], color=ORANGE, stroke_width=3.0, tip_length=0.10)
-            )
-        top_flux_r_lab = M("flux 100", 17, ORANGE, BOLD).move_to([xr, 1.28, 0])
-        hot_left = Line([xL2, yB, 0], [xL2, yT, 0], color=ORANGE, stroke_width=5.0)
-        cold_right = Line([xR2, yB, 0], [xR2, yT, 0], color=BLUE, stroke_width=5.0)
-        hot_lab = M("T<sub>D</sub> = 100", 16, ORANGE, BOLD).move_to([xL2 - 0.34, cy, 0]).rotate(PI / 2)
-        cold_lab = M("T<sub>D</sub> = 0", 16, BLUE, BOLD).move_to([xR2 + 0.34, cy, 0]).rotate(PI / 2)
-        bottom_ins = DashedLine([xL2, yB, 0], [xR2, yB, 0], color=AXIS, stroke_width=2.8, dash_length=0.09)
-        rs_note = T("insulated bottom", 16, MUTED).move_to([xr, -2.10, 0])
-
-        self.add(
-            head,
-            lp,
-            rp,
-            lt,
-            _pattern_cells(tree, (xl, cy), spacing, cell),
-            domain_l,
-            top_flux_l,
-            top_flux_lab,
-            sink_l,
-            sink_lab,
-            side_l,
-            side_r,
-            rt,
-            _pattern_cells(sink_field, (xr, cy), spacing, cell),
-            domain_r,
-            top_flux_r,
-            top_flux_r_lab,
-            hot_left,
-            cold_right,
-            hot_lab,
-            cold_lab,
-            bottom_ins,
-            rs_note,
-        )
+        heat = lambda t: interpolate_color(ManimColor("#FFF7ED"), ManimColor("#B91C1C"), float(np.clip(t, 0, 1)))
+        for cx, key, title, top, left, right, bottom in [
+            (-3.55, "tree", "Heat tree (80×40, volume 0.3)", "flux q = 1", "insulated", "insulated", "T = 0"),
+            (3.55, "sink", "Heat sink (60×30, volume 0.5)", "flux 100", "T = 100", "T = 0", "insulated"),
+        ]:
+            x, T = d[f"x_{key}"], d[f"T_{key}"]
+            w = 4.6
+            self.add(T_(title, cx))
+            dimg = field_image(x, density_color, w).move_to([cx, 0.9, 0])
+            timg = field_image(T / T.max(), heat, w).move_to([cx, -2.0, 0])
+            self.add(dimg, timg)
+            self.add(M(top, 15, ORANGE).next_to(dimg, UP, buff=0.05))
+            self.add(M(left, 14, ORANGE if left.startswith("T") else MUTED).rotate(PI / 2).next_to(dimg, LEFT, buff=0.06))
+            self.add(M(right, 14, BLUE if right.startswith("T") else MUTED).rotate(-PI / 2).next_to(dimg, RIGHT, buff=0.06))
+            bcol = "#2563EB" if bottom.startswith("T") else "#475569"
+            self.add(M(f"design ρ̃  ·  bottom edge: <span foreground='{bcol}'>{bottom}</span>", 15, MUTED)
+                     .next_to(dimg, DOWN, buff=0.08))
+            self.add(M(f"temperature T, from 0 (white) to {T.max():.0f} (red)", 15, MUTED).next_to(timg, DOWN, buff=0.08))
+            c = float(d[f"c_{key}"])
+            self.add(M(f"c = f<sup>T</sup>T = {c:.4g},  gray (0.1–0.9): {100 * float(d[f'gray_{key}']):.0f}%", 15, INK)
+                     .move_to([cx, -3.72, 0]))
 
 
-# ---------------------------------------------------------------------------
-# 4. Design-dependent convection
-# ---------------------------------------------------------------------------
-
+def T_(title, cx):
+    return T(title, 20, INK, BOLD).move_to([cx, 2.48, 0])
 
 class DesignDependentConvection(Scene):
     def construct(self):
