@@ -146,9 +146,7 @@ inserting a small hole) or hole-nucleation step creates new holes inside solid
 material. The boundary can merge or split naturally. The full
 derivation and the TopOpt.jl drivers (`TopOpt.OpenLSTO` and the shared-FEA
 drivers in `TopOpt.LevelSet`) are in
-[The Level-Set Method](12-levelset.qmd), which is placed early in the book
-because level-set optimization is a core design representation, not an
-afterthought.
+[The Level-Set Method](12-levelset.qmd).
 
 ### Differentiable nodal level-set representation
 

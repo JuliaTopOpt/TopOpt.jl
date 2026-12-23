@@ -1,8 +1,8 @@
 <style>
-#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#cite-fab{position:fixed;right:1.2rem;bottom:1.2rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
 #cite-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.38)}
 #cite-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #075e45,0 10px 28px rgba(7,69,51,.32)}
-#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 9rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
+#cite-panel{position:fixed;right:1.2rem;bottom:4.2rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 5.4rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
 #cite-panel.open{display:flex}
 .cite-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
 .cite-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
@@ -66,8 +66,8 @@
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.17.3";
-  var BOOK_ROOT = SITE + "/v0.17.3/book/";
+  var VERSION = "0.17.4";
+  var BOOK_ROOT = SITE + "/v0.17.4/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");

@@ -22,9 +22,8 @@ copied into `docs/build/tutorials/`; browse the tutorial sources in
 
 ## Theory
 
-The methods behind these tutorials are explained in the <a href="../book/index.html">theory book</a>. Each tutorial also links to the chapter that covers its method:
-
 ```@raw html
+<p>The methods behind these tutorials are explained in the <a href="../book/index.html">theory book</a>. Each tutorial also links to the chapter that covers its method:</p>
 <ul>
 <li>Problem and standard formulation: <a href="../book/01-problem.html">Chapter 5</a> (volume minimization)</li>
 <li>SIMP, continuation SIMP, penalties: <a href="../book/02-material.html">Chapter 6</a></li>

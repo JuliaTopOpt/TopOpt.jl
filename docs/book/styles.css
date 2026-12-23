@@ -1,3 +1,10 @@
+/* Let the book title at the top of the sidebar TOC wrap instead of inheriting
+   the menu's single-line nowrap layout. */
+#quarto-sidebar .sidebar-menu-container > ul > li.sidebar-item:first-child .sidebar-item-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Keep wide book tables inside the article column so they do not overlap the
    floating table of contents. */
 main.content {
