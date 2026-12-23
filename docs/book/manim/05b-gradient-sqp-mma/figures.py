@@ -18,87 +18,57 @@ from book_style import *  # noqa: E402,F403
 
 
 class GradientVsNewton(Scene):
+    """Computed iterates on f = (x1^2 + 20 x2^2)/2: exact line search vs Newton."""
+
     def construct(self):
         self.camera.background_color = BG
+        Hd = np.array([1.0, 20.0])
+        x0 = np.array([-2.4, 0.3])
+        xs = [x0]
+        x = x0.copy()
+        for _ in range(40):
+            g = Hd * x
+            a = g @ g / (g @ (Hd * g))
+            x = x - a * g
+            xs.append(x)
+        f = lambda z: 0.5 * float(np.sum(Hd * z * z))
         head = header(
             "Ill-conditioning slows gradient descent",
-            "Gradient steps zigzag on a quadratic with κ = 20; Newton reaches the minimum in one step",
+            "Computed iterates on f = ½(x₁² + 20 x₂²), κ = 20: exact line search vs one Newton step",
         )
-
-        kappa = 20.0
-        alpha = 2.0 / (1.0 + kappa)
-
-        c2p, axes = make_plot_axes(
-            origin=(-4.10, -2.55),
-            width=8.20,
-            height=4.40,
-            xlim=(-2.85, 2.85),
-            ylim=(-1.55, 1.55),
-            xticks=[-2, 0, 2],
-            yticks=[-1, 0, 1],
-            xtick_labels=["−2", "0", "2"],
-            ytick_labels=["−1", "0", "1"],
-            x_label="x<sub>1</sub>",
-            y_label="x<sub>2</sub>",
-            label_font=19,
-            tick_font=15,
-            x_label_buff=0.46,
-            y_label_buff=0.72,
+        s = 2.0
+        ox, oy = -0.6, -0.55
+        c2p = lambda a, b: np.array([ox + s * a, oy + s * b, 0])
+        axes = VGroup(
+            Line(c2p(-2.8, 0), c2p(2.8, 0), color=GRID, stroke_width=1.5),
+            Line(c2p(0, -0.9), c2p(0, 0.9), color=GRID, stroke_width=1.5),
+            T("x₁", 16, MUTED).move_to(c2p(2.95, 0)),
+            T("x₂", 16, MUTED).move_to(c2p(0, 1.05)),
         )
-
-        zero_axes = VGroup(
-            Line(c2p(-2.85, 0), c2p(2.85, 0), color=GRID, stroke_width=1.4),
-            Line(c2p(0, -1.55), c2p(0, 1.55), color=GRID, stroke_width=1.4),
+        cont = VGroup()
+        for k in [0, 2, 4, 8]:
+            lev = f(xs[k])
+            a, b = np.sqrt(2 * lev / Hd[0]), np.sqrt(2 * lev / Hd[1])
+            cont.add(Ellipse(width=2 * s * a, height=2 * s * b, color=AMBER_STROKE, stroke_width=2).move_to(c2p(0, 0)))
+        path = VMobject(color=ORANGE, stroke_width=3).set_points_as_corners([c2p(*p) for p in xs[:25]])
+        pdots = VGroup(*[Dot(c2p(*p), color=ORANGE, radius=0.035) for p in xs[1:12]])
+        newton = Arrow(c2p(*x0), c2p(0, 0), buff=0, color=BLUE, stroke_width=4, max_tip_length_to_length_ratio=0.06)
+        start = Dot(c2p(*x0), color=INK, radius=0.07)
+        opt = Dot(c2p(0, 0), color=INK, radius=0.07)
+        labs = VGroup(
+            T("x₀", 16, INK, BOLD).next_to(c2p(*x0), LEFT, buff=0.1),
+            T("Newton: one step", 16, BLUE, BOLD).move_to(c2p(-1.0, 0.62)),
+            T("gradient descent, exact line search", 16, ORANGE, BOLD).move_to(c2p(-1.1, -0.72)),
         )
-
-        contours = VGroup()
-        for level in [1.0, 2.25, 3.5]:
-            rx = np.sqrt(2.0 * level)
-            ry = np.sqrt(2.0 * level / kappa)
-            contours.add(
-                ParametricFunction(
-                    lambda t, rx=rx, ry=ry: c2p(rx * np.cos(t), ry * np.sin(t)),
-                    t_range=[0, 2 * np.pi],
-                    color=AMBER_HL,
-                    stroke_width=2.2,
-                )
-            )
-
-        start = np.array([-2.45, 0.66])
-        gd_pts = [start.copy()]
-        p = start.copy()
-        for _ in range(12):
-            p = np.array([(1.0 - alpha) * p[0], (1.0 - kappa * alpha) * p[1]])
-            gd_pts.append(p.copy())
-        gd_line = VGroup()
-        for a, b in zip(gd_pts[:-1], gd_pts[1:]):
-            gd_line.add(Line(c2p(a[0], a[1]), c2p(b[0], b[1]), color=ORANGE, stroke_width=2.8))
-        gd_dots = VGroup()
-        for i, pt in enumerate(gd_pts):
-            rad = 0.052 if i == 0 else 0.028
-            gd_dots.add(Dot(c2p(pt[0], pt[1]), radius=rad, color=ORANGE))
-        start_dot = Dot(c2p(start[0], start[1]), radius=0.065, color=INK).set_stroke(BG, width=1.2)
-        start_lab = M("x<sub>0</sub>", 17, INK, BOLD).move_to(c2p(-2.62, 0.30))
-
-        newton_arrow = arrow(c2p(start[0], start[1]), c2p(0, 0), color=BLUE, stroke_width=4.4, tip_length=0.17)
-        min_dot = Dot(c2p(0, 0), radius=0.055, color=INK)
-        newton_lab = M("Newton: one step", 18, BLUE, BOLD).move_to(c2p(-1.38, 1.02))
-        gd_lab = M("gradient descent", 18, ORANGE, BOLD).move_to(c2p(-1.45, -0.82))
-
-        self.add(
-            head,
-            axes,
-            zero_axes,
-            contours,
-            gd_line,
-            gd_dots,
-            start_dot,
-            start_lab,
-            newton_arrow,
-            min_dot,
-            newton_lab,
-            gd_lab,
-        )
+        errs = [np.sqrt(f(p) / f(x0)) for p in xs]
+        ratio = (Hd[1] - Hd[0]) / (Hd[1] + Hd[0])
+        info = VGroup(
+            T("Each step ends tangent to a contour,", 14, INK),
+            T("so consecutive steps are orthogonal.", 14, INK),
+            T(f"Error after 10 steps: {100 * errs[10]:.0f}% of the start;", 14, INK),
+            T(f"worst-case rate per step (κ−1)/(κ+1) = {ratio:.2f}.", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.2, -2.55, 0])
+        self.add(head, axes, cont, path, pdots, newton, start, opt, labs, info)
 
 
 # ---------------------------------------------------------------------------

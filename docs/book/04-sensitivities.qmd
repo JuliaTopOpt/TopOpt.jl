@@ -216,7 +216,7 @@ adjoint system is solved once, no matter how many design variables there are,
 and then the element contributions give the derivative with respect to every
 element.
 
-![Finite differences require one re-solve per design variable, while the adjoint method reuses the factored stiffness $K$ for one additional solve and yields every element derivative at once (schematic).](figures/04-sensitivities/adjoint_workflow.png){#fig-adjoint-workflow}
+![Cost of the three ways to compute a gradient, in linear solves beyond the forward solve: finite differences need $n$ (forward) or $2n$ (central) extra solves and are inexact; direct sensitivities need $n$ solves with the same $K$; the adjoint method needs one solve per response, and none for compliance because $\lambda=u$.](figures/04-sensitivities/adjoint_workflow.png){#fig-adjoint-workflow}
 
 ::: {.callout-note}
 ## Implementation note: forward and adjoint must see the same state

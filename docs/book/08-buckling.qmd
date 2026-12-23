@@ -67,7 +67,7 @@ $\lambda_{\mathrm{cr}}\ge5$, so the design load is at most one fifth of the
 critical load. The safety margin is a design choice, not a property of the
 mathematical model.
 
-![Stability margin of $S(c)=K+cK_\sigma$ (illustrative eigenvalue). The design is stable while the smallest eigenvalue is nonnegative, so $\lambda_{\mathrm{cr}}=3.5$ meets the design load $c=1$ but fails a required safety margin of $c=5$.](figures/08-buckling/stability_margin.png){#fig-stability-margin}
+![Stability margin of $S(c)=K+cK_\sigma$, computed for a $2\times2$ example. Left: the smallest eigenvalue is a concave function of $c$ (a minimum of affine functions), positive at $c=0$, and crosses zero at $\lambda_{\mathrm{cr}}=3.5$; a required load factor $c=3$ is met with margin, $c=5$ would not be. Right: the same $\lambda_{\mathrm{cr}}$ is the smallest positive generalized eigenvalue of $K\phi=-\lambda K_\sigma\phi$, so $S(c)\succeq0$ for $c\ge0$ exactly when $c\le\lambda_{\mathrm{cr}}$.](figures/08-buckling/stability_margin.png){#fig-stability-margin}
 
 ### Why the condition is semidefinite
 
@@ -176,7 +176,7 @@ limit that scales like $A^2/L^2$ for a fixed cross-section shape, or subdivide
 members into frame (beam) elements with bending stiffness.
 :::
 
-![Geometric stiffness of a bar (schematic). Elastic stiffness acts along the bar axis, while the geometric stiffness is transverse and proportional to the axial force $N$: compression softens transverse modes and tension stiffens them.](figures/08-buckling/geometric_stiffness.png){#fig-geometric-stiffness}
+![Geometric stiffness of a pinned truss bar. When the bar rotates by $\theta$, its axial force $N$ rotates with it and acquires a lateral component of about $N\theta$: in tension it pulls the node back (a positive lateral spring $N/L$), in compression it pushes the node further away (a negative spring). This is exactly $K_\sigma=(N/L)(I-\gamma\gamma^{\mathsf T})$; a pinned bar has no bending stiffness.](figures/08-buckling/geometric_stiffness.png){#fig-geometric-stiffness}
 
 ### Continuum element
 

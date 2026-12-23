@@ -53,7 +53,7 @@ storage for an $n\times n$ matrix and a factorization whose cost grows
 proportional to $n^3$ for dense $H$; in topology optimization exact Hessians
 are generally unavailable or too large.
 
-![Gradient descent versus Newton on an ill-conditioned quadratic (illustrative, $\kappa=20$). Gradient steps zigzag along the shallow direction, while the Newton step reaches the minimum in one step at the cost of curvature information.](figures/05b-gradient-sqp-mma/gd_vs_newton.png){#fig-gd-vs-newton}
+![Gradient descent with exact line search versus Newton on $f=\tfrac12(x_1^2+20x_2^2)$ ($\kappa=20$), computed. Each gradient step ends where it is tangent to a contour, so consecutive steps are orthogonal and the iterates zigzag slowly toward the minimum; the Newton step uses the curvature and lands on the minimum at once.](figures/05b-gradient-sqp-mma/gd_vs_newton.png){#fig-gd-vs-newton}
 
 **Quasi-Newton** methods construct an approximation $B_k\approx H$ from
 gradient differences. Given a step $s_k=x_{k+1}-x_k$ and gradient change

@@ -97,83 +97,24 @@ class AdjointWorkflow(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header(
-            "Finite differences versus the adjoint method",
-            "The adjoint cost is independent of the number of design variables",
+            "Three ways to get dJ/dρ: cost in linear solves",
+            "n design variables, m responses (objective and constraints); one forward solve K u = f is always needed",
         )
-
-        left_panel = rounded_panel([-3.55, -0.35, 0], 6.55, 5.00)
-        right_panel = rounded_panel([3.55, -0.35, 0], 6.55, 5.00)
-
-        # Left: perturb one variable and re-solve each time.
-        ltitle = T("Finite differences", 23, INK, BOLD).move_to([-3.55, 1.73, 0])
-        lsub = T("perturb one variable at a time", 16, MUTED).move_to([-3.55, 1.28, 0])
-
-        arr = np.full((4, 4), 0.12)
-        arr[1, 2] = 1.0
-
-        def cfunc(v):
-            if v > 0.5:
-                return ORANGE
-            return interpolate_color(ManimColor("#EFF6FF"), ManimColor("#93C5FD"), 0.35 + 0.65 * v)
-
-        grid_l = cell_squares(arr, [-3.55, 0.22], 0.36, 0.44, color_func=cfunc, stroke_width=1.2)
-        down_l = arrow([-3.55, -0.72, 0], [-3.55, -1.07, 0], color=MUTED, stroke_width=3.5, tip_length=0.14)
-        solve_bg = rounded_panel([-3.55, -1.45, 0], 2.25, 0.62, radius=0.16)
-        solve_txt = T("solve", 20, INK, BOLD).move_to([-3.55, -1.45, 0])
-        times_n = M("× n", 26, ORANGE, BOLD).move_to([-1.65, -1.45, 0])
-        n_note = T("n solves per iteration", 20, ORANGE, BOLD).move_to([-3.55, -2.45, 0])
-
-        # Right: one forward solve plus one adjoint solve.
-        rtitle = T("Adjoint method", 23, INK, BOLD).move_to([3.55, 1.73, 0])
-        rsub = T("one forward solve and one adjoint solve", 16, MUTED).move_to([3.55, 1.28, 0])
-
-        b1 = flow_box(
-            [3.55, 0.72, 0],
-            [M("Forward solve   K u = f", 19, INK, BOLD)],
-            5.05,
-            0.70,
-        )
-        a1 = arrow([3.55, 0.32, 0], [3.55, -0.06, 0], color=MUTED, stroke_width=3.2, tip_length=0.12)
-        b2 = flow_box(
-            [3.55, -0.50, 0],
-            [M("Adjoint solve   K λ = ∂J/∂u", 19, INK, BOLD)],
-            5.05,
-            0.70,
-            fill=AMBER_BG,
-            stroke=AMBER_STROKE,
-        )
-        a2 = arrow([3.55, -0.90, 0], [3.55, -1.28, 0], color=MUTED, stroke_width=3.2, tip_length=0.12)
-        b3 = flow_box(
-            [3.55, -1.72, 0],
-            [M("every ∂J/∂ρ<sub>e</sub> at once", 19, BLUE, BOLD)],
-            5.05,
-            0.70,
-            fill="#EFF6FF",
-            stroke="#BFDBFE",
-        )
-        r_note = T("2 solves, independent of n", 20, BLUE, BOLD).move_to([3.55, -2.45, 0])
-
-        self.add(
-            head,
-            left_panel,
-            right_panel,
-            ltitle,
-            lsub,
-            grid_l,
-            down_l,
-            solve_bg,
-            solve_txt,
-            times_n,
-            n_note,
-            rtitle,
-            rsub,
-            b1,
-            a1,
-            b2,
-            a2,
-            b3,
-            r_note,
-        )
+        specs = [
+            (-4.75, "Finite differences", ORANGE, ["perturb each ρₑ by h and re-solve", "forward: n + 1 solves", "central: 2n solves", "approximate (truncation and roundoff)"], "∝ n, inexact"),
+            (0.0, "Direct (forward) sensitivities", PURPLE, ["for each ρₑ solve", "K (du/dρₑ) = −(∂K/∂ρₑ) u", "n solves, same K", "exact; good when n is small"], "∝ n, exact"),
+            (4.75, "Adjoint", BLUE, ["for each response solve", "Kᵀλ = ∂J/∂u", "1 + m solves in total", "compliance: λ = u, no extra solve"], "∝ m, exact"),
+        ]
+        out = VGroup()
+        for cx, t, col, lines, cost in specs:
+            out.add(rounded_panel([cx, -0.45, 0], 4.5, 4.9))
+            out.add(T(t, 18, col, BOLD).move_to([cx, 1.6, 0]))
+            body = VGroup(*[T(l, 15, INK if i % 2 else MUTED) for i, l in enumerate(lines)]).arrange(DOWN, buff=0.28).move_to([cx, -0.15, 0])
+            out.add(body)
+            box = RoundedRectangle(width=3.0, height=0.6, corner_radius=0.12, stroke_color=col, fill_color=PANEL, fill_opacity=1).move_to([cx, -2.2, 0])
+            out.add(box, T(cost, 17, col, BOLD).move_to(box))
+        foot = T("Topology optimization has n ~ 10⁴–10⁷ and m ~ 1–10: the adjoint method is the only practical choice.", 15, INK).move_to([0, -3.25, 0])
+        self.add(head, out, foot)
 
 
 # ---------------------------------------------------------------------------
