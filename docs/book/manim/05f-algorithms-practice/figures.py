@@ -257,3 +257,127 @@ class GESOClasses(Scene):
         self.play(FadeOut(act3), run_time=0.35)
         self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.45)
         self.wait(4.0)
+
+
+# ---------------------------------------------------------------------------
+# 3. Stopping too early (computed) and canonical history diagnostics
+# ---------------------------------------------------------------------------
+
+
+def density_image(x, scale=8):
+    """RGB image of a density array (row 0 = top), light = void, dark = solid."""
+    lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+    hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+    rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+    rgb = np.kron(rgb, np.ones((scale, scale, 1)))
+    return ImageMobject(rgb.astype(np.uint8))
+
+
+def mbb_history():
+    import simp88
+
+    snaps, comps = simp88.simp(60, 20, volfrac=0.5, penal=3.0, rmin=1.5, bc=simp88.halfmbb_bc,
+                               maxit=300, record_every=1, tol=0.0)
+    designs = {it: xp for it, xp in snaps}
+    return designs, np.array(comps), simp88.grayness
+
+
+class StoppedTooEarly(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        designs, comps, grayness = mbb_history()
+        head = header(
+            "A loose tolerance stops on an unfinished design",
+            "Half MBB, 60 × 20, SIMP p = 3: one run, stopped by three tolerances on the relative objective change",
+        )
+        rel = np.abs(np.diff(comps)) / comps[1:]
+        stops = []
+        for tol, col in [(5e-2, ROSE), (1e-2, ORANGE)]:
+            k = int(np.argmax(rel < tol)) + 1  # comps index of the stopping iterate
+            stops.append((tol, k, col))
+        stops.append((None, len(comps) - 1, GREEN))
+
+        cards = Group()
+        for tol, k, col in stops:
+            it = k + 1
+            img = density_image(designs[it], scale=5)
+            img.set_width(3.9)
+            lab = "tolerance 10⁻² " if tol == 1e-2 else ("tolerance 5·10⁻² " if tol else "converged ")
+            t1 = T(f"{lab}→ stops at iteration {it}", 15, col, BOLD)
+            t2 = T(f"c = {comps[k]:.1f}   grayness {100 * grayness(designs[it]):.0f}%", 14, INK)
+            card = Group(t1, img, t2).arrange(DOWN, buff=0.12)
+            cards.add(card)
+        cards.arrange(RIGHT, buff=0.45).move_to([0, 0.45, 0])
+
+        c2p, axes = make_plot_axes(
+            origin=(-5.2, -3.25), width=10.4, height=1.55,
+            xlim=(0, 300), ylim=(np.log10(200), np.log10(1100)),
+            xticks=[0, 50, 100, 150, 200, 250, 300], yticks=[np.log10(v) for v in (200, 400, 800)],
+            ytick_labels=["200", "400", "800"],
+            x_label=None, y_label="compliance (log)",
+            label_font=15, tick_font=12.5, y_label_buff=0.75,
+        )
+        pts = [c2p(i, np.log10(v)) for i, v in enumerate(comps)]
+        curve = VMobject(color=BLUE, stroke_width=3.2).set_points_as_corners(pts)
+        marks = VGroup()
+        for tol, k, col in stops:
+            marks.add(Dot(c2p(k, np.log10(comps[k])), color=col, radius=0.075).set_stroke(BG, width=1.1))
+        xl = T("iteration", 14, INK).next_to(axes, RIGHT, buff=0.1).shift(0.75 * DOWN)
+        self.add(head, cards, axes, curve, marks, xl)
+
+
+class HistoryDiagnostics(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        designs, comps, _ = mbb_history()
+        head = header(
+            "Reading an optimization history",
+            "Four canonical patterns of objective (blue) and constraint violation (orange) and what they usually mean",
+        )
+        centers = [(-3.52, 0.75), (3.52, 0.75), (-3.52, -2.05), (3.52, -2.05)]
+        titles = [
+            ("Healthy convergence (computed)", GREEN),
+            ("Oscillation (schematic)", ROSE),
+            ("Infeasible stall (schematic)", ROSE),
+            ("Premature stop (computed)", ROSE),
+        ]
+        notes = [
+            "objective flattens, violation ≈ 0, design stops changing",
+            "move limits or asymptotes too loose; filter missing → reduce move, keep_best",
+            "constraint cannot be met or is badly scaled → rescale, check feasibility",
+            "relative-change test met while still improving → tighten tol, check design change",
+        ]
+        it = np.arange(0, 120)
+        h_obj = comps[3:123]
+        osc = 220 + 60 * np.exp(-it / 25) + 14 * np.sin(it * 1.3) * np.exp(-it / 400)
+        stall_obj = 300 - 80 * (1 - np.exp(-it / 15))
+        stall_v = 0.35 * np.exp(-it / 12) + 0.15
+        early = comps[3:24]
+        series = [
+            (h_obj, np.zeros_like(h_obj), len(h_obj)),
+            (osc, 0.04 * np.abs(np.sin(it * 1.3)), 120),
+            (stall_obj, stall_v, 120),
+            (early, np.zeros_like(early), 21),
+        ]
+        g = Group()
+        for (cx, cy), (title, tcol), note, (obj, vio, n) in zip(centers, titles, notes, series):
+            top = max(380.0, float(np.max(obj[:n])) * 1.02)
+            panel = rounded_panel([cx, cy, 0], 6.65, 2.6)
+            tt = T(title, 17, tcol, BOLD).move_to([cx, cy + 1.03, 0])
+            c2p, axes = make_plot_axes(
+                origin=(cx - 2.9, cy - 0.75), width=5.8, height=1.45,
+                xlim=(0, 120), ylim=(180, top), xticks=[0, 60, 120], yticks=[],
+                x_label=None, y_label=None, tick_font=11.5,
+            )
+            ob = VMobject(color=BLUE, stroke_width=3).set_points_as_corners(
+                [c2p(i, v) for i, v in enumerate(obj[:n])])
+            vv = VMobject(color=ORANGE, stroke_width=3).set_points_as_corners(
+                [c2p(i, 180 + (top - 180) * v) for i, v in enumerate(vio[:n])])
+            parts = [panel, tt, axes, ob, vv]
+            if n < 120:
+                parts.append(DashedLine(c2p(n - 1, 180), c2p(n - 1, top), color=ROSE, stroke_width=2, dash_length=0.06))
+                parts.append(T("stop", 12, ROSE, BOLD).next_to(c2p(n - 1, top - 10), RIGHT, buff=0.06))
+            nt = T(note, 12.5, MUTED).move_to([cx, cy - 1.12, 0])
+            parts.append(nt)
+            g.add(*parts)
+        self.add(head, g)
