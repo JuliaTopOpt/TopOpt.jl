@@ -365,7 +365,8 @@ interpolation (see [Truss Optimization](10-truss.qmd)), and many optimizers
 - $d(A^{-1})=-A^{-1}(dA)A^{-1}$ and $d\log\det A=\operatorname{tr}(A^{-1}dA)$
   are the two matrix-calculus rules used most often.
 - SPD means every nonzero deformation stores energy; buckling is the loss of
-  this property.
+  this property by $K+\lambda K_\sigma$ at the critical load factor, while $K$
+  itself stays SPD.
 - Eigenvalues are stretch factors; the condition number is the ratio of the
   largest to the smallest. Singular values play the same role for any matrix.
 - Schur complements appear whenever a block of unknowns is eliminated.
