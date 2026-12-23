@@ -348,3 +348,126 @@ class FilterLineSearch(Scene):
             rejected,
             rej_lab,
         )
+
+
+# ---------------------------------------------------------------------------
+# 4. Smoothed complementarity and a 2-D central path
+# ---------------------------------------------------------------------------
+
+# LP: min -x1 - 0.6 x2  s.t. 0 <= x1 <= 1, 0 <= x2 <= 1, x1 + x2 <= 1.5
+_LP_C = np.array([-1.0, -0.6])
+_LP_A = np.array([[-1.0, 0.0], [0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+_LP_B = np.array([0.0, 0.0, 1.0, 1.0, 1.5])
+
+
+def _lp_newton(x, mu, steps=1):
+    """Damped Newton steps on c.x - mu*sum(log(b - A x))."""
+    for _ in range(steps):
+        s = _LP_B - _LP_A @ x
+        g = _LP_C + mu * _LP_A.T @ (1.0 / s)
+        H = mu * _LP_A.T @ np.diag(1.0 / s**2) @ _LP_A
+        d = -np.linalg.solve(H, g)
+        # fraction to the boundary, tau = 0.99
+        As = _LP_A @ d
+        neg = As > 0
+        amax = min(1.0, 0.99 * np.min(s[neg] / As[neg])) if np.any(neg) else 1.0
+        x = x + amax * d
+    return x
+
+
+def lp_central_point(mu, x0=None):
+    x = np.array([0.5, 0.5]) if x0 is None else x0.copy()
+    return _lp_newton(x, mu, steps=60)
+
+
+class ComplementarityCentralPath(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Smooth the corner, then follow the path to the optimum",
+            "Left: (x − l) z = μ replaces the L-shaped complementarity set.  Right: barrier minimizers trace the central path",
+        )
+        left_panel = rounded_panel([-3.52, -0.35, 0], 6.65, 4.55)
+        right_panel = rounded_panel([3.52, -0.35, 0], 6.65, 4.55)
+
+        # ---- Left: hyperbolas ----
+        ltitle = T("Smoothed complementarity", 21, INK, BOLD).move_to([-3.52, 1.55, 0])
+        c2p_l, axes_l = make_plot_axes(
+            origin=(-5.92, -1.95), width=4.60, height=3.00,
+            xlim=(0, 1.5), ylim=(0, 1.5),
+            xticks=[0, 0.5, 1, 1.5], yticks=[0, 0.5, 1, 1.5],
+            x_label="distance to bound x − l",
+            y_label="bound multiplier z",
+            label_font=16.5, tick_font=14, x_label_buff=0.50, y_label_buff=0.70,
+        )
+        Lset = VGroup(
+            Line(c2p_l(0, 1.5), c2p_l(0, 0), color=INK, stroke_width=7),
+            Line(c2p_l(0, 0), c2p_l(1.5, 0), color=INK, stroke_width=7),
+        )
+        hyps = VGroup()
+        cols = [(0.3, TEAL), (0.1, PURPLE), (0.02, ROSE)]
+        for mu, col in cols:
+            lo = mu / 1.5
+            hyps.add(plot_curve(c2p_l, lambda t, mu=mu: mu / t, (lo, 1.5), col, stroke_width=4.0))
+        leg_l = legend_block(
+            [
+                legend_row(M("exact: x = l or z = 0", 15, INK), INK, sample_width=0.36),
+                legend_row(M("(x − l) z = 0.3", 15, INK), TEAL, sample_width=0.36),
+                legend_row(M("(x − l) z = 0.1", 15, INK), PURPLE, sample_width=0.36),
+                legend_row(M("(x − l) z = 0.02", 15, INK), ROSE, sample_width=0.36),
+            ],
+            center=c2p_l(1.0, 1.12), buff=0.09,
+        )
+        note_l = T("a smooth curve: Newton can follow it, no guessing which bounds are active",
+                   13.5, MUTED).move_to([-3.52, -2.75, 0])
+
+        # ---- Right: 2-D central path ----
+        rtitle = T("Central path of a small LP", 21, INK, BOLD).move_to([3.52, 1.55, 0])
+        c2p_r, axes_r = make_plot_axes(
+            origin=(1.75, -1.95), width=3.10, height=3.10,
+            xlim=(0, 1.0), ylim=(0, 1.0),
+            xticks=[0, 0.5, 1], yticks=[0, 0.5, 1],
+            x_label="x<sub>1</sub>", y_label="x<sub>2</sub>",
+            label_font=16.5, tick_font=14, x_label_buff=0.45, y_label_buff=0.62,
+        )
+        poly = Polygon(c2p_r(0, 0), c2p_r(1, 0), c2p_r(1, 0.5), c2p_r(0.5, 1), c2p_r(0, 1),
+                       color=BLUE, stroke_width=2.5, fill_color=BLUE, fill_opacity=0.10)
+        mus = np.logspace(1, -3, 120)
+        pts = []
+        x = np.array([0.5, 0.5])
+        for mu in mus:
+            x = lp_central_point(mu, x)
+            pts.append(c2p_r(*x))
+        path = VMobject(color=BLUE, stroke_width=4.4).set_points_smoothly(pts)
+        # path-following iterates: one damped Newton step per mu, mu *= 0.4
+        it = VGroup()
+        x = lp_central_point(1.0)
+        mu = 1.0
+        prev = None
+        for _ in range(9):
+            mu *= 0.4
+            x = _lp_newton(x, mu, steps=1)
+            p = c2p_r(*x)
+            sq = Square(0.11, color=ORANGE, fill_color=ORANGE, fill_opacity=1, stroke_width=1).move_to(p)
+            if prev is not None:
+                it.add(Line(prev, p, color=ORANGE, stroke_width=2.2))
+            it.add(sq)
+            prev = p
+        opt = Dot(c2p_r(1, 0.5), color=ROSE, radius=0.08).set_stroke(BG, width=1.2)
+        opt_lab = T("optimal vertex", 14, ROSE, BOLD).next_to(opt, RIGHT, buff=0.12)
+        ctr = Dot(c2p_r(*lp_central_point(10.0)), color=TEAL, radius=0.07)
+        ctr_lab = T("analytic centre (μ large)", 13.5, TEAL).move_to(c2p_r(0.37, 0.28))
+        cdir = arrow(c2p_r(0.66, 0.06), c2p_r(0.84, 0.17), color=MUTED, stroke_width=3)
+        cdir_lab = T("decreasing cost", 13, MUTED).next_to(cdir.get_start(), LEFT, buff=0.08)
+        leg_r = legend_block(
+            [
+                legend_row(M("central path", 13, INK), BLUE, sample_width=0.3),
+                legend_row(M("1 Newton step per μ", 13, INK), ORANGE, sample_width=0.3),
+            ],
+            center=[5.88, 1.0, 0], buff=0.09,
+        )
+        note_r = T("min −x₁ − 0.6x₂ on the shaded polygon", 13.5, MUTED).move_to([3.52, -2.75, 0])
+
+        self.add(head, left_panel, right_panel, ltitle, axes_l, Lset, hyps, leg_l, note_l,
+                 rtitle, axes_r, poly, path, it, opt, opt_lab, ctr, ctr_lab, cdir, cdir_lab,
+                 leg_r, note_r)
