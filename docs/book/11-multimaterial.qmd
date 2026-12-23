@@ -86,6 +86,11 @@ cost of making that phase the reference.
 
 ![Image of a uniform grid in $(y_1,y_2)\in[-4,4]^2$ on the three-phase simplex for the stick-breaking map in TopOpt.jl's order (left), the same map with the phase order reversed (middle), and a softmax with reference logit $y_3=0$ (right); the dot is $y=0$ (computed).](figures/11-multimaterial/simplex_maps.png){#fig-simplex-maps}
 
+```{=html}
+<div class="topopt-widget" data-widget="simplex"><em>Interactive widget (needs JavaScript in the online book): drag a point in (y₁, y₂) and watch its image and the deformed grid on the three-phase simplex, with the size of the Jacobian ∂m/∂y.</em></div>
+```
+
+
 ![Stick-breaking recursion for three phases at $y=0$: the first cut removes $m_1=1/3$ and the second splits the remaining $2/3$ into $m_2=m_3=1/3$. The last phase takes the remainder, so fractions are nonnegative and sum to one without an equality constraint.](figures/11-multimaterial/stick_breaking.png){#fig-stick-breaking}
 
 ### Forward evaluation and pullback
@@ -182,7 +187,7 @@ constraint would no longer equal the physical mixture mass; use a linear law
 for the physical density unless a specific microstructure model justifies
 otherwise.
 
-![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear. Penalizing each phase separately makes the curve dip to $12/27\approx0.44$ at $m=1/3$, below the soft phase itself, so adding a little stiff material first makes the element softer; this is part of the penalization, but it can slow an optimizer that starts near pure soft material. With these densities the soft phase also has the lower stiffness per mass (2 versus 4), so a compliance problem has no reason to use it; real multi-material trade-offs need phases whose stiffness-to-mass ratios compete.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
+![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear. Penalizing each phase separately makes the curve dip to $12/27\approx0.44$ at $m=1/3$, below the soft phase itself, so adding a little stiff material first makes the element softer; this is part of the penalization, but it can slow an optimizer that starts near pure soft material. With these densities the soft phase has the lower stiffness per mass when both are fully dense (2 versus 4), but the penalty changes the comparison at intermediate mass: at mass 0.5 a pure soft element has $E=1$ while a half-stiff element has $E=4\times0.5^3=0.5$, and the real run in @fig-multimaterial-run does use the soft phase.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
 
 ### Stiffness and mass from the same fractions
 
@@ -252,7 +257,7 @@ projection with threshold $\eta=0.5$ and sharpness $\beta=8$ maps the
 fractions $(0.6,0.3,0.1)$ to $(0.83,0.04,0.00)$, which sum to $0.87$, and maps
 $(0.4,0.35,0.25)$ to $(0.17,0.08,0.02)$, which sum to only $0.27$: the
 element has lost three quarters of its material although no phase was
-removed by the optimizer. If a projected multi-material
+removed by the optimizer (@fig-simplex-filter-projection). If a projected multi-material
 design is wanted, options include:
 
 - a simplex-preserving projection or renormalization with its derivative
@@ -275,8 +280,10 @@ than a simple componentwise projection.
 ::: {#fig-filter-simplex}
 {{< video figures/11-multimaterial/filter_preserves_simplex.mp4 >}}
 
-**Filtering preserves the simplex; componentwise projection does not (animation).** A row-stochastic filter keeps every element's three stacked phase fractions nonnegative and summing to one, while componentwise projection breaks the row sum and overflows the unit boxes (red outlines). Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Filtering preserves the simplex; componentwise projection does not (animation).** A row-stochastic filter keeps every element's three stacked phase fractions nonnegative and summing to one, while componentwise projection breaks the row sum and overflows the unit boxes (red outlines). Any post-processing of phase fractions must be checked against the constraint that they sum to one.
 :::
+
+![The same statement with explicit numbers (computed). Left: three neighbouring elements with fractions $(0.6,0.3,0.1)$, $(0.4,0.35,0.25)$ and $(0.1,0.2,0.7)$ as points in the phase triangle (filled) and after a filter with weights $\tfrac12$ for the element itself and $\tfrac14$ for each neighbour (open circles). Filtered points are convex combinations, so they move toward each other and stay inside the triangle. Right: the vectors before and after filtering and after a componentwise tanh projection ($\eta=0.5$, $\beta=8$). The filtered sums are exactly 1; the projected sums are 0.87, 0.27 and 0.97, so the projected vectors are no longer points of the triangle at all.](figures/11-multimaterial/simplex_filter_projection.png){#fig-simplex-filter-projection}
 
 ## Multi-phase level-set alternative
 
@@ -385,6 +392,13 @@ subject to a 40% mass constraint using `MaterialInterpolationFun`,
 distribution and each material fraction separately. The
 [RBTO tutorial](../tutorials/rbto.html) demonstrates the two-material
 stick-breaking representation with a random solid modulus.
+
+@fig-multimaterial-run shows two real runs of the tutorial set-up on a
+smaller mesh. Before looking, predict: with the tutorial's densities, where
+the stiff phase has twice the stiffness per mass of the soft phase, does the
+optimizer use the soft phase at all?
+
+![Two three-phase cantilever designs computed with TopOpt.jl (`manim/11-multimaterial/multimaterial_run.jl`: the tutorial's code on an $80\times20$ mesh with $r_{\min}=2$, $E=(10^{-5},1,4)$, $p=3$, mass at most 0.4, MMA from $y=0$). Each element is coloured by its filtered fractions (white void, orange soft, dark stiff); the histograms show, on a log count scale, how many elements have each fraction of each phase. Top: the tutorial's densities $(0,0.5,1)$; compliance 159.5 after 117 iterations, mean fractions 0.44 void, 0.33 soft, 0.24 stiff. The stiff phase forms the top and bottom chords and the soft phase forms the web. Bottom: soft density 0.2, so the soft phase has the better stiffness per mass; compliance 102.0 after 39 iterations, 0.64 soft and 0.27 stiff. Even with the tutorial's densities the soft phase is used, because under the $p=3$ penalty a half-mass element is stiffer as pure soft ($E=1$) than as half stiff ($4\times0.5^3=0.5$). Many elements are mixtures (12.5% of the tutorial design has no phase above 0.6), so the result needs a projection or continuation step before it is a manufacturable two-material layout.](figures/11-multimaterial/multimaterial_run.png){#fig-multimaterial-run}
 
 ## Implementation map in TopOpt.jl
 

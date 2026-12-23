@@ -65,7 +65,7 @@ the element geometry. The same interpolation is used for the thermal conductivit
 [Heat Conduction](09-heat.qmd) and for the stiffness of a truss member in
 [Truss Optimization](10-truss.qmd).
 
-![Density-to-stiffness interpolation $g(\rho)=\rho^3$ without the void floor: a density of 0.50 uses half the volume but delivers only 12.5% of the solid stiffness.](figures/02-material/density_to_stiffness.png){#fig-density-interpolation}
+![Density, stiffness, and stiffness per unit volume for $g(\rho)=\rho^3$ without the void floor. Read the highlighted column: a density of 0.50 uses half the volume, delivers 12.5% of the solid stiffness, and so buys only a quarter of the stiffness per unit volume that solid material buys. That third row is why the optimizer avoids gray.](figures/02-material/density_to_stiffness.png){#fig-density-interpolation}
 
 TopOpt.jl applies the penalty and the floor in the order $g(\rho_e) = \text{density}\bigl(P(\rho_e), x_{\min}\bigr) = x_{\min} + (1-x_{\min})P(\rho_e)$ by default, where $P$ is a penalty object (a subtype of the abstract type `AbstractPenalty`) such as
 `PowerPenaltyFun(3.0)`. The package preference (a package-wide setting)
@@ -86,7 +86,11 @@ ordering the void stiffness $x_{\min}^p$ decreases as the penalty increases.
 With $x_{\min}=10^{-3}$ and $p=3$, the void stiffness is $10^{-3}$ in the
 default order but $10^{-9}$ in the floor-first order: a millionfold
 difference in the stiffness of every void element, with large consequences
-for conditioning and for the shadow-node analysis below.
+for conditioning and for the shadow-node analysis below
+(@fig-floor-orderings).
+
+![The two floor orderings on a log scale, $x_{\min}=10^{-3}$. Solid curves (the default, penalty first) all start at $g(0)=10^{-3}$, whatever $p$ is. Dashed curves (floor first) start at $x_{\min}^p$: $10^{-9}$ for $p=3$ and $10^{-15}$ for $p=5$. Above $\rho\approx0.3$ the two orderings are nearly indistinguishable; the difference lives entirely in the void range.](figures/02-material/floor_orderings.png){#fig-floor-orderings}
+
 The preference is a package-wide constant read at load time; changing it
 requires restarting Julia and recompiling TopOpt.jl. The default order is the
 one used in the derivations of [Sensitivities](04-sensitivities.qmd) and in
@@ -118,13 +122,26 @@ bought per unit of material, is $g(\rho)/\rho=\rho^{p-1}$
 and the optimizer has no reason to avoid gray. For every $p>1$ the
 efficiency is largest at $\rho=1$: solid material is the best buy, and gray
 material is wasteful. @fig-penalty-comparison shows the consequence on a real
-problem.
+problem. *Predict before you look:* the same cantilever is optimized at
+$p=1,2,3,5$ with everything else fixed. Which designs will be gray, and will
+$p=5$ look very different from $p=3$?
 
-![Stiffness per unit volume, $g(\rho)/\rho=\rho^{p-1}$. For $p=1$ every density is equally efficient; for $p>1$ solid material gives the most stiffness per unit of material.](figures/02-material/stiffness_per_volume.png){#fig-stiffness-per-volume}
+![The power law $g(\rho)=\rho^p$ (left) and the stiffness it buys per unit of material, $g(\rho)/\rho=\rho^{p-1}$ (right). For $p=1$ every density is equally efficient; for every $p>1$ the efficiency is largest at $\rho=1$, and the shaded area on the right is the stiffness given up by buying gray instead of solid at $p=3$.](figures/02-material/stiffness_per_volume.png){#fig-stiffness-per-volume}
 
 ![The same cantilever ($90\times30$, 50% material, density filter $r_{\min}=1.5$) optimized from a uniform start at four fixed penalty exponents, computed with a NumPy port of the 88-line code. With $p=1$ the optimum is gray; $p\ge3$ gives a crisp truss. The remaining "grayness" at $p\ge3$ is the filter's blurred boundary band.](figures/02-material/penalty_comparison.png){#fig-penalty-comparison}
 
-![Stiffness factor $g(\rho)=\rho^p$ for $p=1,2,3$; at $\rho=0.50$, $p=3$ gives 0.125 while linear interpolation gives 0.50.](figures/02-material/power_law.png){#fig-power-law}
+Why does a higher $p$ push the optimizer out of gray? Take the gray $p=1$
+optimum and simply raise $p$ without re-optimizing (@fig-penalty-sweep).
+Its compliance rises from 153 at $p=1$ to 369 at $p=3$ and 719 at $p=4$,
+because every gray element loses stiffness. The crisp $p=3$ design changes far
+less (205.7 at $p=4$): its solid elements keep $\rho^p=1$. Under a high penalty
+the gray layout is simply a bad design, and the gradient says so.
+
+::: {#fig-penalty-sweep}
+{{< video figures/02-material/penalty_sweep.mp4 >}}
+
+**Raising the penalty on a fixed design (computed animation).** Two converged designs of the $90\times30$ cantilever ($x_{\min}=10^{-3}$) are re-analyzed as $p$ sweeps from 1 to 4: the gray optimum for $p=1$ (left) and the crisp optimum for $p=3$ (right). The images show the stiffness field $\rho^p$, and the curves their compliance. The gray design fades and its compliance more than quadruples, while the crisp design barely changes, so penalization makes gray material expensive without touching solid material.
+:::
 
 The choice of $p$ is a trade-off between two effects:
 
@@ -148,7 +165,9 @@ The choice of $p$ is a trade-off between two effects:
   $-p\rho^{p-1}u_e^{\mathsf T}K_e^0u_e$: at $\rho=0.1$ the factor $p\rho^{p-1}$ is
   $0.03$ for $p=3$ but $10^{-8}$ for $p=10$. An element that drifts to low
   density under a large $p$ receives almost no signal to come back, so the
-  early layout is frozen in.
+  early layout is frozen in (@fig-sensitivity-factor).
+
+![The stiffness slope $g'(\rho)=p\rho^{p-1}$ on a log scale; it multiplies every compliance sensitivity. Read the dots at $\rho=0.1$: the factor is 1 for $p=1$, $0.03$ for $p=3$, $6\times10^{-5}$ for $p=6$ and $10^{-8}$ for $p=10$. With a large exponent the whole low-density range is a flat region from which elements cannot return.](figures/02-material/sensitivity_factor.png){#fig-sensitivity-factor}
 
 **The microstructure argument for $p\ge3$.** Is a gray element with
 stiffness $\rho^p E_0$ physically meaningful at all? @BendsoeSigmund1999
@@ -167,6 +186,10 @@ equal 3 (and the 3D condition also gives $p\ge3$); for the common choice
 $\nu=0.3$ the 2D bound is $p^\ast\approx3.08$, so $p=3$ is marginal. So $p=3$ is not only a
 numerical convenience: with it, every intermediate density corresponds to a
 material that could in principle be built as a microstructure.
+@fig-hashin-shtrikman shows the test. For $\nu=1/3$ the 2D bulk and shear
+bounds, relative to the solid, both reduce to $\rho/(3-2\rho)$.
+
+![The Hashin–Shtrikman test for $\nu=1/3$ in 2D. Left: the upper bound on the modulus of a solid–void composite (black) and $\rho^p$ for $p=1$ to 4. Right: the ratio of $\rho^p$ to the bounds; values above 1 (shaded) are stiffer than any composite can be. The ratio exceeds 1 near $\rho=1$ for $p=2$ (peak 1.12) and $p=2.5$ (peak 1.02), and stays at or below 1 for $p\ge3$, so $p=3$ is the smallest exponent whose gray densities are all physically realizable.](figures/02-material/hashin_shtrikman.png){#fig-hashin-shtrikman}
 
 The standard compromise is $p=3$ for compliance problems, reached gradually by
 continuation (solving a sequence of problems with increasing penalty, using
@@ -185,6 +208,15 @@ optimization run with a finite penalty reaches a binary optimum, but they
 explain why a moderate power law is more than an arbitrary heuristic (a
 practical rule without a guarantee). The thesis survey in @Tarek2021thesis
 gives a compact account of these results and their assumptions.
+
+**Try it.** The widget below shows five converged designs of the same
+cantilever, one per penalty exponent, next to the curve $g(\rho)=\rho^p$.
+Watch the gray fraction fall as the dot at $\rho=0.5$ drops below the dashed
+linear line.
+
+```{=html}
+<div class="topopt-widget" data-widget="penalty" data-src="widgets/penalty.json"><em>Interactive widget (needs JavaScript in the online book): a slider over the penalty exponent p showing the penalty curve and the converged design for each p.</em></div>
+```
 
 ## History and theoretical status of SIMP and CSIMP
 
@@ -266,7 +298,7 @@ The package implements several scalar penalty functions. Each is a subtype of
 the parameterized abstract type `AbstractPenalty{T}` (where `T` is the numeric
 type) and is applied elementwise to a density in $[0,1]$.
 
-![Power ($p=3$), RAMP ($p=6$), and sinh ($p=4.13$) penalties, with parameters matched so that all three give $P(0.5)=0.125$, compared with the linear law (dashed). The *same* numerical $p$ means very different penalization in different families.](figures/02-material/penalty_families.png){#fig-penalty-families}
+![Power ($p=3$), RAMP ($p=6$), and sinh ($p=4.13$) penalties, with parameters matched so that all three give $P(0.5)=0.125$. Left: the values, compared with the linear law (dashed); matched at $\rho=0.5$, the three curves are hard to tell apart. Right: the slopes, where they differ. At $\rho=0$ the power law has $P'(0)=0$, so a void element receives no stiffness gradient, while RAMP ($P'(0)=0.14$) and sinh ($0.13$) keep a nonzero slope; near $\rho=1$ RAMP is the steepest.](figures/02-material/penalty_families.png){#fig-penalty-families}
 
 The parameter $p$ means different things in different families, so compare
 them at matched strength, not at equal $p$:
@@ -276,6 +308,11 @@ them at matched strength, not at equal $p$:
 | power $\rho^p$ | 0.125 | 0 | 3 | 3 |
 | RAMP | 0.200 | 0.25 | 4 | 6 |
 | sinh | 0.213 | 0.30 | 3.01 | 4.13 |
+
+```{=html}
+<div class="topopt-widget" data-widget="penalty-family"><em>Interactive widget (needs JavaScript in the online book): choose power, RAMP or sinh and move its parameter to compare P(ρ), the slope P′(ρ) and the stiffness per unit material P(ρ)/ρ; a button matches the three families at P(0.5) = 0.125.</em></div>
+```
+
 
 ### Power penalty: `PowerPenaltyFun(p)`
 
@@ -363,9 +400,23 @@ penalty: $P_{\mathrm{proj}}(x) = P\bigl(\Pi(x)\bigr)$, where `penalty` is any `A
 intermediate densities away from the diagonal while keeping 0 and 1 fixed;
 this one-sided smooth Heaviside form uses steepness 10, and the projection
 family is developed in [Filters and Projections](03-filters.qmd). The derivative is $P'_{\mathrm{proj}}(x) = P'\bigl(\Pi(x)\bigr)\,\Pi'(x)$ by the chain rule. The projection is an additional nonlinearity, not a
-replacement for the penalty: a mild penalty plus a strong projection can make
-the design look binary on the plotted field while the physical stiffness still
-depends on the penalized value. Section
+replacement for the penalty, and here it sits *inside the stiffness only*:
+`VolumeFun` does not read the penalty, so the volume constraint still counts
+the unprojected density. Because the one-sided Heaviside lifts gray values,
+$\Pi_{10}(0.25)^3\approx0.77$, a density of 0.25 costs a quarter of the
+volume but delivers three quarters of the solid stiffness. Gray material
+becomes a *better* buy than solid (@fig-projected-penalty-trap). In a computed
+run on the $90\times30$ cantilever (density filter $r_{\min}=1.5$, 50%
+volume), the optimizer exploits this: 99% of the filtered field is gray, yet
+the stiffness field $\Pi(\tilde\rho)^3$ looks almost solid black (8% gray),
+and the reported compliance, 119.9, is far below the 186.8 of the plain
+$\rho^3$ run. Neither the low compliance nor the black picture describes a
+manufacturable design. Use this composite only together with a projection
+that is also applied to the field the volume constraint sees, or not at all.
+
+![What happens when a projection is applied inside the penalty but not to the volume (computed). Left: stiffness per unit volume; with $\Pi_{10}(\tilde\rho)^3$ (red) intermediate densities are up to 3.2 times *more* efficient than solid (peak near $\tilde\rho=0.2$). Middle: the optimized filtered density, which the volume constraint counts, is almost entirely gray. Right: the stiffness field the analysis uses looks black. A plot of the right panel would hide the problem completely.](figures/02-material/projected_penalty_trap.png){#fig-projected-penalty-trap}
+
+Section
 [Filters and Projections](03-filters.qmd) describes the projection formulas,
 the difference between one-sided Heaviside and symmetric sigmoid projections,
 and the usual strategy of gradually increasing the projection steepness during
@@ -432,7 +483,7 @@ described in [Filters and Projections](03-filters.qmd)), or inside
 `ProjectedPenaltyFun`; the
 composition order must be stated explicitly when a result is reported.
 
-![Penalty and projection do different jobs: the power penalty $P(\rho)=\rho^3$ (left) versus the Heaviside projection $\Pi_\beta(x)$ for $\beta=2,5,10$ (right); the dashed diagonal is the identity.](figures/02-material/penalty_vs_projection.png){#fig-penalty-vs-projection}
+![Penalty and projection do different jobs. Left: the power penalty $P(\rho)=\rho^3$ maps density to stiffness and bends gray stiffness down. Middle: TopOpt.jl's exponential Heaviside projection ($\beta=2,5,10$) is one-sided and pushes almost every filtered density up, so it tends to increase the volume. Right: the normalized tanh projection with threshold $\eta=0.5$ ($\beta=2,8,32$, not built in, see [Filters and Projections](03-filters.qmd)) pushes values below $\eta$ down and values above $\eta$ up. The dashed diagonal is the identity.](figures/02-material/penalty_vs_projection.png){#fig-penalty-vs-projection}
 
 ## The minimum density and the stiffness floor
 
@@ -457,7 +508,7 @@ $x_{\min}$ is more specific than "prevent a singular matrix": it acts as a
 penalty on two kinds of nearly infeasible designs (designs that violate or
 nearly violate the intended load path or connectivity).
 
-![The void floor $x_{\min}$ gives void elements stiffness $g(0)=x_{\min}$ under penalty-first interpolation (left); the compliance of a loaded shadow degree of freedom or floating mode scales as $1/x_{\min}$ (right, log-log axes).](figures/02-material/stiffness_floor.png){#fig-stiffness-floor}
+![The void floor $x_{\min}$ gives void elements stiffness $g(0)=x_{\min}$ under penalty-first interpolation (left); the compliance of a loaded shadow degree of freedom or floating mode scales as $1/x_{\min}$ (right, log-log axes, schematic; @fig-weak-modes computes it).](figures/02-material/stiffness_floor.png){#fig-stiffness-floor}
 
 ### Shadow degrees of freedom
 
@@ -468,6 +519,19 @@ $F/(4x_{\min}k)$: it grows like $1/x_{\min}$. Halving $x_{\min}$ doubles the
 displacement and the compliance. With $x_{\min}=10^{-3}$, an unsupported
 load costs a thousand times what the same load would cost on solid material,
 and that is how the floor punishes designs that drop a load.
+@fig-weak-modes computes this on a small plate for three kinds of weak
+design: a loaded node inside a void hole (a shadow node), a solid island
+floating in a void moat, and an island attached to the plate through a single
+corner node (a one-node hinge). In all three the compliance grows like
+$1/x_{\min}$ (fitted log-log slopes $-0.99$, $-0.95$ and $-0.95$ between
+$x_{\min}=10^{-3}$ and $10^{-5}$), and the deformation concentrates in the part
+that is held only by void.
+
+::: {#fig-weak-modes}
+{{< video figures/02-material/weak_modes.mp4 >}}
+
+**What the void floor punishes (computed animation).** A $24\times12$ plate clamped on the left (plane stress, unit load in orange) is solved while $x_{\min}$ sweeps from $10^{-1}$ to $10^{-5}$. The deformed shapes are normalized to the same maximum displacement, so only their form changes: the motion localizes in the shadow node, the floating island (a rigid-body motion, translation plus rotation) and the hinged island (a rigid rotation about the hinge node). The plot is not normalized: at $x_{\min}=10^{-3}$ the compliances are 521, 294 and 213, and at $10^{-5}$ they are about a hundred times larger. Each weak design costs a compliance proportional to $1/x_{\min}$, which is exactly how the floor keeps the optimizer away from them.
+:::
 
 Suppose an optimal continuous design has some elements at zero density. Let
 $I$ be the set of degrees of freedom whose nodes touch only void elements;
@@ -640,7 +704,7 @@ end
 ::: {#fig-continuation-simp}
 {{< video figures/02-material/continuation_simp.mp4 >}}
 
-**Continuation SIMP (computed animation).** The cantilever of @fig-penalty-comparison solved with $p=1\to1.5\to2\to2.5\to3$, each stage warm-started from the previous design (NumPy 88-line port, optimality criteria). The $p=1$ stage settles the layout; later stages remove the gray. The final layout differs from the direct $p=3$ run: the path matters in a nonconvex problem. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Continuation SIMP (computed animation).** The cantilever of @fig-penalty-comparison solved with $p=1\to1.5\to2\to2.5\to3$, each stage warm-started from the previous design (NumPy 88-line port, optimality criteria). The $p=1$ stage settles the layout; later stages remove the gray. The compliance trace jumps up at every increase of $p$, because the same gray design is suddenly penalized harder, and then recovers as the optimizer removes gray. The run ends at $c=188.5$, slightly worse than the direct $p=3$ run (187.5, horizontal reference line), and with a different layout. The takeaway: continuation changes which local optimum is found, and it does not guarantee a better one; the path matters in a nonconvex problem.
 :::
 
 The subproblem tolerance can also be continued. In **decreasing-tolerance
@@ -681,7 +745,13 @@ theorem needs a locally unique optimum that moves differentiably with $p$
 (guaranteed, for example, by linearly independent active constraint
 gradients, strict complementarity, and second-order sufficiency). That is
 exactly what can fail along the continuation trajectories of
-@StolpeSvanberg2001Trajectories, and why the estimate below is a heuristic. In
+@StolpeSvanberg2001Trajectories, and why the estimate below is a heuristic.
+@fig-penalty-envelope draws the picture with computed data: five designs from
+one continuation run, each evaluated at every $p$ without re-optimizing.
+
+![The envelope picture, computed on the $90\times30$ cantilever ($x_{\min}=10^{-3}$, filter $r_{\min}=1.5$). Each colored curve is $C(\rho,p)$ for one fixed design, the design optimized at the $p$ marked by its dot; the thin lines are the tangents $\partial C/\partial p=\sum_e(1-x_{\min})\rho_e^p(-\log\rho_e)\,u_e^{\mathsf T}K_e^0u_e$ evaluated at the dot (they match finite differences of the curves to four digits for $p\ge1.5$). The dashed line is the lower envelope of the five curves. Gray designs (optimized at small $p$) lose stiffness fast as $p$ rises, crisp designs barely notice. One honest wrinkle: the design optimized at $p=2$ is a local optimum, and the later $p=2.5$ design is slightly better even at $p=2$ (181.3 versus 183.8), so it does not touch the envelope there.](figures/02-material/penalty_envelope.png){#fig-penalty-envelope}
+
+In
 the nested formulation, $C(\rho,p)=f^{\mathsf T}u$ with
 $K(\rho,p)u=f$. Differentiating $Ku=f$ with respect to $p$ at fixed $\rho$
 gives $K\,\partial u/\partial p=-(\partial K/\partial p)u$, and using
@@ -725,6 +795,15 @@ while p < p_max
     update tol according to the continuation schedule
 end
 ```
+
+The same data show what the step rule does. With $\mathrm{tol}=0.01$ and
+$\gamma=1$, the design optimized at $p=1$ ($C=153.2$, $\partial C/\partial
+p=42.4$) allows a step of only $\Delta p=0.036$, whereas the crisp design at
+$p=2.5$ ($C=188.1$, $\partial C/\partial p=13.0$) allows $\Delta p=0.145$, and
+the one at $p=3$ allows $0.164$: skipping pays off late in the continuation,
+once the design is nearly binary. The tangent from $p=2.5$ predicts
+$C\approx194.6$ at $p=3$; the actual compliance of that fixed design at
+$p=3$ is 194.4, and re-optimizing at $p=3$ only lowers it to 194.2.
 
 For a fixed base step $\Delta p_0$, the predicted relative change is
 $\Delta p_0|\partial C/\partial p|/|C|$. Hence $i$ subproblems can be skipped
@@ -791,9 +870,9 @@ the raw design variables. If a density filter and projection are used, the
 physical field is the projected filtered density; a raw design that looks
 binary but projects to a wide transition band is not binary in the analysis.
 
-The figure below marks the gray cells in one illustrative field.
+@fig-grayness measures it on a computed design.
 
-![Grayness is the fraction of elements whose physical density lies strictly in $(0.1,0.9)$. On this illustrative 40-element field, 24 cells are in the gray band, so grayness is 60%; the threshold is a convention and must be reported.](figures/02-material/grayness.png){#fig-grayness}
+![Grayness of a computed design: the $90\times30$ cantilever with $p=3$ and a density filter of radius 1.5. Cells with $0.1<\tilde\rho<0.9$ are tinted orange; 680 of the 2700 cells (25%) are gray, and almost all of them sit in the filter's transition band along member edges, not in the interior of members. The lower plot follows grayness over the iterations: with $p=3$ from the start it drops to its final value in about 30 iterations; with continuation from $p=1$ it stays high while $p$ is low and ends at 28%. The threshold is a convention and must be reported with the number.](figures/02-material/grayness.png){#fig-grayness}
 
 Grayness is not the only quality measure. A design can have low grayness and
 still have poor compliance, a poor load path, or a stress concentration. The

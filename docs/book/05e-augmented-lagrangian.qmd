@@ -53,7 +53,9 @@ the condition number $1+2r$ is 21 for $r=10$ and 2001 for $r=1000$. The level
 sets become a long narrow valley along the constraint, which is exactly the
 situation in which gradient-type inner solvers zigzag (compare
 @fig-gd-vs-newton). An AL method keeps $r$ moderate and lets the multiplier do
-the work.
+the work (@fig-penalty-conditioning).
+
+![**Penalty versus augmented Lagrangian near $x^*$** (computed). The two-variable problem of @fig-optimizer-zoo, $\min(x_1-1.8)^2+2(x_2-1.6)^2$ subject to $g=x_1^2+x_2^2-2\le0$, with $x^*=(0.9149,1.0784)$ (white ring) and $\lambda^*=0.9674$. Shading is $\log_{10}$ of the merit function minus its minimum (light is low); the red dot is the merit minimizer $x_r$. For the quadratic penalty $f+\frac r2[g]_+^2$ the violation is $g(x_r)=0.65$, $0.091$ and $9.7\times10^{-4}$ for $r=1$, 10 and 1000, while the condition number of the Hessian at $x_r$ grows from 4 to 19 to 1679 and the valley along the boundary becomes a thin ridge. The PHR augmented Lagrangian with $r=2$ and $\lambda=\lambda^*$ has its minimizer at $x^*$ ($g=-7\times10^{-7}$) with condition number 4. Takeaway: the multiplier, not a large $r$, is what makes the constraint exact, so the inner problem stays well conditioned.](figures/05e-augmented-lagrangian/penalty_conditioning.png){#fig-penalty-conditioning}
 
 For equality constraints, introduce multipliers $\mu_j$ and define
 
@@ -106,6 +108,14 @@ The violation halves at every outer iteration at fixed $r=1$; in general the
 factor is $1/(1+r)$ here, so a larger (but still moderate) $r$ converges in
 fewer outer iterations. A pure penalty with the same $r=1$ stays at $x=1.5$
 forever, and needs $r=10^6$ to reach a violation of $10^{-6}$.
+@fig-auglag-iterates animates the same comparison with $r=3$ for the
+augmented Lagrangian.
+
+::: {#fig-auglag-iterates}
+{{< video figures/05e-augmented-lagrangian/auglag_iterates.mp4 >}}
+
+**Penalty versus augmented Lagrangian, one outer iteration per step** (computed animation). The problem is $\min\tfrac12(x-2)^2$ subject to $h=x-1=0$. Left: the quadratic penalty $\tfrac12(x-2)^2+\tfrac r2h^2$ with $r=1,2,4,\dots,256$; its minimizer $x=(2+r)/(1+r)$ creeps toward 1 while the bowl narrows. Middle: the augmented Lagrangian at fixed $r=3$; each multiplier update $\mu\leftarrow\mu+rh$ shifts the bowl, which keeps its width, until its minimizer sits on $x=1$. Right: the violation $|h(x_k)|$ on a log scale. After eight outer iterations the penalty reaches $|h|=3.9\times10^{-3}$ with inner curvature 257, and the augmented Lagrangian reaches $3.8\times10^{-6}$ with curvature 4. Takeaway: the multiplier update moves the target instead of steepening the bowl, so accuracy improves geometrically at a fixed, well-conditioned $r$.
+:::
 
 ![Augmented Lagrangian as a shifted penalty on $\min\tfrac12(x-2)^2$ subject to $x=1$, $r=1$ (computed). Left: the inner objective $\mathcal L_r(x,\mu_k)$ for the first outer iterations; each multiplier update shifts the penalty target and moves the minimizer (dots) toward the constraint $x=1$. Right: violation versus outer iteration for the augmented Lagrangian at fixed $r=1$ and $r=10$, and for a pure penalty with $r=10^k$; the augmented Lagrangian with a fixed, moderate $r=10$ is as fast as the pure penalty, which must drive $r$ (and the condition number) to $10^6$.](figures/05e-augmented-lagrangian/shifted_target.png){#fig-auglag-shifted-target}
 
@@ -151,7 +161,13 @@ multiplier has learned that this constraint is active at the solution.
 Without this memory, a satisfied constraint would exert no force, the
 iterate would drift back across it, and the method would oscillate.
 
-![Rockafellar/PHR penalty versus the naive positive-part penalty for $\lambda=0.8$, $r=2$ (illustrative). Left: the PHR term is flat for $\lambda+rg\le0$ and joins the active branch smoothly at the switch (dot). Right: the projected multiplier update $\lambda^+=\max(0,\lambda+rg)$; its slope jump at the switch makes $\psi$ $C^1$ but not $C^2$.](figures/05e-augmented-lagrangian/rockafellar_penalty.png){#fig-auglag-rockafellar}
+![Rockafellar/PHR penalty versus the naive positive-part penalty for $\lambda=0.8$, $r=2$ (computed from the formula). Left: the PHR term is flat at $-\lambda^2/(2r)=-0.16$ for $\lambda+rg\le0$ and joins the active branch smoothly at the switch $g=-\lambda/r=-0.4$ (dot). Right: the projected multiplier update $\lambda^+=\max(0,\lambda+rg)$; its slope jump at the switch makes $\psi$ $C^1$ but not $C^2$. Takeaway: below the switch the constraint exerts no force and the multiplier resets to zero; above it, both grow linearly with $g$.](figures/05e-augmented-lagrangian/rockafellar_penalty.png){#fig-auglag-rockafellar}
+
+@fig-auglag-phr-family shows how the switch moves. A larger multiplier
+moves it further into the feasible side and lowers the floor; a larger $r$
+moves it back toward $g=0$.
+
+![The PHR term $\psi(g;\lambda,r)$ for several parameter values (computed; a static stand-in for a slider). Left: $r=2$ and $\lambda=0,0.4,0.8,1.2$; the switch $g=-\lambda/r$ moves from 0 to $-0.6$ and the floor $-\lambda^2/(2r)$ drops from 0 to $-0.36$. With $\lambda=0$ the term is the naive positive-part penalty. Right: $\lambda=0.8$ and $r=1,2,4$; the switch moves from $-0.8$ to $-0.2$ as $r$ grows. Takeaway: a positive multiplier makes the constraint push back before it is reached, over a band of width $\lambda/r$ on the feasible side, and this is how the method remembers an active constraint.](figures/05e-augmented-lagrangian/phr_family.png){#fig-auglag-phr-family}
 
 The multiplier update follows from the equality update on the slack: at the
 minimizing slack, $g_i+s_i=t^*(g_i)=\max(g_i,-\lambda_i/r)$, so
@@ -680,7 +696,7 @@ the design.
 | $\mu_j$, $\lambda_i$, $Y$ | equality and inequality multipliers and the projected multiplier set |
 | $G(x)$ | combined equality-plus-inequality constraint vector |
 | $J$, $J_g$ | constraint Jacobian and its inequality part |
-| $\psi(g;\lambda,c)$ | Rockafellar/PHR inequality penalty term |
+| $\psi(g;\lambda,r)$ | Rockafellar/PHR inequality penalty term with penalty parameter $r$ |
 | $\eta_k$, $\omega_k$ | constraint-violation and inner-solve accuracy targets in the practical AL loop |
 | $S(x)\succeq0$, $-\tau\log\det S(x)$ | positive-semidefinite matrix constraint and log-determinant barrier with barrier parameter $\tau>0$ |
 | $c$ | load-scale factor in $S(x)=K(x)+cK_\sigma(u(x),x)$ |

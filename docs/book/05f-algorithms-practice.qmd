@@ -114,9 +114,11 @@ The update has the following structure:
    iteration has (penalized) stiffness almost zero, so its sensitivity in
    the next iteration is tiny and it looks unimportant; an element that has
    just been added looks very important. Without memory, elements near the
-   threshold flip back and forth and the compliance history oscillates.
-   Averaging with the previous value acts like momentum: an element must look
-   unimportant for more than one iteration before it is removed for good.
+   threshold flip back and forth. TopOpt.jl averages with the previous
+   *averaged* value, so the result is an exponential moving average with
+   weight ½ that acts like momentum: an element must look unimportant for
+   more than one iteration before it is removed for good
+   (@fig-beso-averaging).
 3. Reduce the temporary target volume by the evolutionary rate `er` toward
    the final target: $V^{(t+1)}=\max(V^{(t)}(1-er), V_{\mathrm{target}})$.
 4. Find a sensitivity threshold $s_{\mathrm{th}}$ by bisection so that the
@@ -132,8 +134,28 @@ The update has the following structure:
 ::: {#fig-beso-update}
 {{< video figures/05f-algorithms-practice/beso_update.mp4 >}}
 
-**BESO update (illustrative animation).** The temporary volume target falls geometrically with rate $\mathrm{er}=0.1$ toward $V_{\mathrm{target}}=0.50$; bisection then selects the top-sensitivity cells $S_e=-\partial c/\partial x_e$ to meet that target. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**BESO update (illustrative animation, not a computed run; see @fig-beso-run for one).** The temporary volume target falls geometrically with rate $\mathrm{er}=0.1$ toward $V_{\mathrm{target}}=0.50$; bisection then selects the top-sensitivity cells $S_e=-\partial c/\partial x_e$ to meet that target. Takeaway: BESO removes material gradually by shrinking the target, and at each step keeps exactly the cells whose sensitivity clears a threshold.
 :::
+
+@fig-beso-run shows the whole loop on a real problem. It is computed by a
+NumPy transcription of `src/Algorithms/beso.jl` (in
+`manim/05f-algorithms-practice/beso_data.py`) with the default `er=0.02`,
+`p=3`, `k=10` and `tol=1e-4`. Three things are worth watching. First, the
+compliance *rises* while the volume shrinks: BESO trades stiffness for
+material until the target is met at iteration 35, and the run then continues
+at fixed volume, moving elements between members, until the stopping test is
+satisfied at iteration 76. Second, the kink near iteration 26 is a thin member
+being removed at once, the discrete event that averaging makes rare but
+cannot prevent. Third, the design is exactly 0/1 at every iteration, so no
+threshold or gray-level check is needed afterwards.
+
+::: {#fig-beso-run}
+{{< video figures/05f-algorithms-practice/beso_run.mp4 >}}
+
+**A real BESO run (computed).** An 80×40 cantilever from full material to $V_{\mathrm{target}}=0.5$ with $\mathrm{er}=0.02$, $r_{\min}=3$ and $p=3$. Left: the 0/1 topology at each iteration. Right: compliance (evaluated before each update, as in `obj_trace`) and volume. The volume target is reached at iteration 35 and the stopping test is met at iteration 76; the returned topology has $c=62.2$. Takeaway: compliance rises while the volume target is shrinking, and the remaining iterations after the target is reached only settle which boundary cells are solid.
+:::
+
+![BESO with and without sensitivity averaging (computed with the NumPy transcription of `src/Algorithms/beso.jl` used for @fig-beso-run). Left: at iteration 51 of the averaged run, the raw filtered sensitivity and the averaged one (log colour scale), and the next design each would produce at the same volume. Thresholding the raw field would remove 26 elements and add 24; the averaged field removes 14 and adds 12. Right: elements flipped per iteration and compliance for the whole run. Without averaging, the volume-reduction phase has flip bursts of up to 312 elements (iteration 20) and compliance spikes up to 64.8 (iteration 30); after iteration 40 it still flips 50.6 elements per iteration against 31.4 with averaging. Both runs reach the target volume at iteration 35 and end at almost the same compliance (62.37 off, 62.23 on). The stopping test, which looks only at a window of compliance values, is met earlier without averaging (56 against 76 iterations), even though more elements are still flipping. Takeaway: averaging does not buy a better final design here; it buys a calmer path with fewer elements flipping back and forth.](figures/05f-algorithms-practice/beso_averaging.png){#fig-beso-averaging}
 
 The final objective is re-evaluated on the returned topology. `BESOResult`
 contains `topology`, `objval` (objective value), `change` (final relative
@@ -210,16 +232,17 @@ each iteration:
 ::: {#fig-geso-classes}
 {{< video figures/05f-algorithms-practice/geso_classes.mp4 >}}
 
-**GESO sensitivity classes and genetic updates (schematic animation).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**GESO sensitivity classes and genetic updates (schematic animation).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Takeaway: GESO uses the same sensitivities as BESO but turns them into probabilities, so two runs with different seeds can end in different designs (@fig-binary-comparison).
 :::
 
 `GESO` is stochastic; the tutorial seeds the global random-number generator
 with `Random.seed!(42)` for reproducibility. The `GESO` algorithm object
 itself does not take a `seed` constructor keyword; the callable algorithm
-instance (often named `geso`) accepts one. It typically needs more iterations
-than BESO and can escape some local optima through the sensitivity-class
-crossover/mutation mechanism, but it remains a heuristic with no global
-optimality guarantee. `GESOResult` has the same fields as `BESOResult`.
+instance (often named `geso`) accepts one. It can escape some local optima
+through the sensitivity-class crossover/mutation mechanism, but it remains a
+heuristic with no global optimality guarantee, and the number of analyses
+varies from seed to seed (29 and 62 for the two seeds of
+@fig-binary-comparison, against 67 for BESO). `GESOResult` has the same fields as `BESOResult`.
 
 ### Comparison
 
@@ -233,6 +256,12 @@ constructed for specific cases. Density-based gradient methods (MMA, Ipopt,
 augmented Lagrangian (AL)) handle a much wider range of objectives and
 constraints and are the appropriate choice when stress, buckling,
 multi-material, or stochastic constraints are present.
+
+@fig-binary-comparison runs both hard-kill methods and a density method on
+the same beam. TOBS is not shown: `TOBSAlg` needs the NonconvexTOBS package,
+which is not part of the environment used to compute the book's figures.
+
+![**Hard-kill and density methods on one beam** (computed with TopOpt.jl on a $120\times40$ `HalfMBB`, $V=0.5$, filter radius 3; every compliance evaluated with $x_{\min}=10^{-3}$, $p=3$). BESO ($c=170.4$, 67 analyses) and GESO with seeds 1 and 2 ($c=174.0$ and $174.2$; 29 and 62 analyses) start from the full domain and use a sensitivity filter. SIMP with `MMA87` and a density filter of the same radius ends gray at $c=196.1$ after 300 iterations; thresholding at 0.5 gives $c=171.8$ at volume 0.506. Takeaway: on compliance the three families reach designs within about 2% of each other, but with different topologies, so a single run says little about which method is "better".](figures/05f-algorithms-practice/binary_comparison.png){#fig-binary-comparison}
 
 ## Mixed-integer and sequential binary methods
 

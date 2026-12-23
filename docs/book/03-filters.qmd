@@ -41,7 +41,7 @@ neighbours through the shared corner node. An optimizer that is asked to
 use 50% material and be stiff therefore "discovers" the checkerboard. The
 pattern is a discretization artifact, not a manufacturable structure. The same underlying cause produces **mesh dependence**: as the mesh
 is refined, the optimizer can introduce finer and finer features, so the
-topological result never converges.
+topological result never converges (@fig-mesh-dependence).
 
 There are three common remedies:
 
@@ -60,7 +60,8 @@ There are three common remedies:
    the three-point average with weights $(\tfrac14,\tfrac12,\tfrac14)$
    multiplies a wave $e^{ikx}$ by $\cos^2(kh/2)$: smooth waves ($kh\approx0$)
    pass almost unchanged, while the checkerboard ($kh=\pi$) is multiplied
-   by exactly zero. The filtered field simply cannot contain a checkerboard.
+   by exactly zero. The filtered field simply cannot contain a checkerboard
+   (@fig-filter-frequency).
 3. **Filter the sensitivity.** The **sensitivity** is the derivative
    (gradient) of the objective and constraints with respect to the design
    variables. Average these derivatives with a neighborhood **kernel** (a
@@ -84,6 +85,10 @@ raises an error early, because a filter with an empty neighborhood would
 otherwise silently leave the design unchanged and impose no length scale.
 
 ![Computed half-MBB designs (NumPy 88-line SIMP reference, $p=3$, volume fraction 0.5). Without a filter the optimizer produces checkerboards and members joined at single nodes, and its lower compliance (203 versus 219) is an artifact of the overestimated stiffness of corner-connected elements; refining the mesh without a filter only produces finer checkerboards. The density filter changes the optimization problem and yields a different, checkerboard-free design.](figures/03-filters/checkerboard.png){#fig-checkerboard}
+
+![Mesh dependence, computed with the NumPy 88-line reference (half-MBB, volume fraction 0.5, $p=3$). Each column uses the same domain on a finer mesh: $60\times20$, $120\times40$, $240\times80$. Top row, no filter: every refinement adds finer members and new checkerboard patches ($c=203.1$, $202.0$, $204.1$). Bottom row, density filter with the radius fixed in physical units ($r_{\min}=1.5$, 3 and 6 elements, always 1/40 of the beam length): the same layout appears on all three meshes, with $c=218.8$, $219.3$, $222.8$. The two finer filtered runs stopped at the 300-iteration limit. The takeaway: a filter radius given as a physical length makes the result converge under mesh refinement; a radius given in elements does not.](figures/03-filters/mesh_dependence.png){#fig-mesh-dependence}
+
+![The filter as a low-pass operator (computed from the actual operators). Left: the fraction of a wave's amplitude that survives one filtering, against its wavenumber times the element size, for the TopOpt.jl two-stage filter with $r_{\min}=1.5$ and 3 and the classic filter with $r_{\min}=1.5$. The curves are for waves along one axis. Smooth waves (left end) pass; the highest frequency (right end, $kh=\pi$, one period every two elements, as in a checkerboard) is removed completely by the two-stage filter, while the classic filter with the same radius still keeps 30% of it. Right: a smooth field plus a checkerboard of amplitude 0.2, before and after $P$ with $r_{\min}=1.5$; away from the edges the output equals the filtered smooth part to rounding error. The takeaway: a density filter cannot represent a checkerboard, so the optimizer cannot exploit one.](figures/03-filters/filter_frequency.png){#fig-filter-frequency}
 
 ## The density filter
 
@@ -160,6 +165,8 @@ above, annihilates a checkerboard exactly. When porting
 settings from the 88-line code, expect TopOpt.jl's $r_{\min}$ to act like a
 slightly larger classic radius.
 
+![One column and one row of the filter matrix (computed, unit-square mesh, $r_{\min}=3$). Left pair: a single solid cell filtered by the classic centre-to-centre filter reaches 25 cells (peak 0.107); TopOpt.jl's two-stage $P=BA$ reaches 45 cells (peak 0.081). Right pair: for a cell on the left edge, the column of $P$ (how a spike in the design spreads forward) sums to 1.024, while the row of $P$ (how a spike in $\partial c/\partial\tilde\rho$ is pulled back by $P^{\mathsf T}$) sums to exactly 1, because rows are renormalized over the neighbours that exist. Away from the edges the row and column are identical. The takeaway: the two-stage filter is wider than its $r_{\min}$ suggests, and only near boundaries does the forward spread differ from the gradient pullback.](figures/03-filters/filter_footprints.png){#fig-filter-footprints}
+
 Cells whose neighborhood contains no node within the radius, for example an
 isolated cell in a disconnected mesh, keep their own density (the matrix gets
 an identity row for those cells). The constructor throws an `ArgumentError` if
@@ -171,8 +178,10 @@ out-of-date filter cannot be silently applied to a different mesh or radius.
 ::: {#fig-two-stage-operator}
 {{< video figures/03-filters/two_stage_operator.mp4 >}}
 
-**The two-stage density filter operator $P=BA$ (animation).** Stage A averages incident cells at nodes (one solid cell produces 0.25 at its four corners), and stage B averages neighboring nodes back at each cell. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**The two-stage density filter operator $P=BA$ at $r_{\min}=1.5$.** One solid cell ($\rho=1$) on a unit mesh. Stage A averages incident cells at nodes: each of the cell's four corner nodes touches four cells, so each gets 0.25. Stage B averages the four corner nodes of every cell: the cell itself gets 0.25, its four edge neighbours 0.125, its four corner neighbours 0.0625. These add to $0.25+4\times0.125+4\times0.0625=1$. The takeaway: at this radius $P$ is the $3\times3$ stencil $[1\ 2\ 1]\otimes[1\ 2\ 1]/16$, and it moves material without creating or losing any.
 :::
+
+![What the filter does to shapes (computed, TopOpt.jl two-stage filter, $r_{\min}=3$, $40\times20$ unit mesh). Left: a raw design with a one-element-thick bar, a block with sharp corners and an L-shaped corner. Right: the filtered field. The cut at column 20 (below) shows the thin bar turning into a wide gray band that peaks at only 0.29, while the thick parts keep a solid core and get blurred edges and rounded corners. The takeaway: the filter sets a minimum length scale, and by itself it creates gray; projection is needed to remove it.](figures/03-filters/filter_on_shapes.png){#fig-filter-on-shapes}
 
 ### Applying the filter and its derivative
 
@@ -226,6 +235,14 @@ Two consequences of applying the chain rule are worth stating:
   equivalent: a small nonzero filtered value in a void cell can project to a
   gray/solid value. State the chosen composition explicitly when reporting a
   result.
+
+**Try it.** The widget shows converged designs of one cantilever for five
+filter radii, with the radius drawn to scale. With $r_{\min}=1$ there is no
+filtering; larger radii set a larger minimum member size.
+
+```{=html}
+<div class="topopt-widget" data-widget="filter-radius" data-src="widgets/filter_radius.json"><em>Interactive widget (needs JavaScript in the online book): a slider over the filter radius showing the converged design for each radius.</em></div>
+```
 
 ## The sensitivity filter
 
@@ -290,11 +307,7 @@ while the sensitivity filter uses the operator on the gradient only. The
 use the sensitivity filter; the [SIMP tutorial](../tutorials/simp.html) and
 the density-based examples use the density filter.
 
-::: {#fig-density-vs-sensitivity}
-{{< video figures/03-filters/density_vs_sensitivity.mp4 >}}
-
-**Density filter versus sensitivity filter (animation).** The density filter smooths the field entering the finite-element solve, objective, and volume constraint; the sensitivity filter leaves the design and physics unchanged and smooths only the gradient passed to the optimizer. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
-:::
+![Density filter versus sensitivity filter, computed with the NumPy 88-line reference (half-MBB $120\times40$, $p=3$, radius 2.5, OC). Top: both remove checkerboards; the density filter ends at $c=214.4$ after 207 iterations with the gray edges of $P\rho$, the sensitivity filter at $c=204.2$ after 187 iterations with a crisper design (its physics sees the raw $\rho$). Bottom: derivatives along one random direction $d$ on a $30\times10$ test design. For the density filter the finite difference of $c(P\rho)$ (8.398) matches the chain rule $P^{\mathsf T}\partial c/\partial\tilde\rho$ to four digits. For the sensitivity filter the true slope of $c(\rho)$ is $-10.72$, but the filtered vector reports $-2.65$; its cosine with the true gradient is 0.96, so it still points downhill, but it is not the gradient of any objective. The takeaway: the density filter changes the problem and keeps exact gradients; the sensitivity filter keeps the problem and changes the gradient.](figures/03-filters/density_vs_sensitivity.png){#fig-density-vs-sensitivity}
 
 ## Projection: pushing gray to black and white
 
@@ -396,6 +409,18 @@ $\Pi'(0.5)=4.25$ but $\Pi'(0.2)\approx0.10$ and $\Pi'(0.05)\approx0.008$.
 This is why a large $\beta$ from the start freezes the layout (most
 elements cannot feel the objective) and why it can stall MMA late in the
 run (the few gray elements receive very large derivatives).
+@fig-gradient-gate shows the gate on a real filtered design.
+
+![The gradient gate, computed for the normalized tanh projection with $\eta=0.5$ on the density-filtered half-MBB design of @fig-density-vs-sensitivity. Left: $\Pi'(\tilde\rho)$ for $\beta=1$, 8 and 32, with peaks 1.1, 4.0 and 16.0 at $\tilde\rho=0.5$. Right: the gate value of every cell, each map scaled by its own peak. At $\beta=1$ every cell passes a signal; at $\beta=8$ only 15% of the cells pass more than a tenth of the peak, and at $\beta=32$ only 1%, all on the gray boundaries. The takeaway: a steep projection lets only boundary cells feel the objective, which is why $\beta$ is raised gradually.](figures/03-filters/gradient_gate.png){#fig-gradient-gate}
+
+**Try it.** The widget applies the normalized tanh projection to the
+filtered density of a real converged design. Move $\beta$ to see gray
+disappear and $\eta$ to see the design erode or dilate, with the volume read
+out live.
+
+```{=html}
+<div class="topopt-widget" data-widget="projection" data-src="widgets/projection.json"><em>Interactive widget (needs JavaScript in the online book): sliders for the projection sharpness and threshold applied to a real filtered design.</em></div>
+```
 
 ### Continuation on β
 
@@ -426,10 +451,15 @@ automatically a good design: check compliance, constraint feasibility (whether
 the volume constraint is satisfied), and mesh dependence in
 [Reading a Result](14-reading.qmd).
 
+**Predict before you look.** In @fig-projection-continuation, $\beta$ doubles
+from 1 to 32. Before playing it, guess two things: does the compliance go up or
+down when the design turns black and white, and does each doubling of $\beta$
+change it smoothly or in a step?
+
 ::: {#fig-projection-continuation}
 {{< video figures/03-filters/projection_continuation.mp4 >}}
 
-**Continuation on $\beta$ (animation).** One smooth filtered transition is projected with sigmoid $\beta=4,8,16$; increasing $\beta$ narrows the gray transition band and lowers grayness. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Continuation on $\beta$, computed.** Half-MBB $120\times40$, volume fraction 0.5, $p=3$, two-stage filter $r_{\min}=2.5$, normalized tanh projection with $\eta=0.5$, OC (NumPy reference). $\beta$ takes the values 1, 2, 4, 8, 16, 32, each held for 40 iterations, the last until the 400-iteration limit. The grayness of the physical design falls from 30% at the end of the $\beta=1$ stage to 27%, 20%, 9%, 4% and finally 2%, and the compliance falls with it, from 217 to about 189: the gray, penalized material was carrying load inefficiently. Each increase of $\beta$ produces a downward step in compliance (by 4.6, 9.6, 9.8, 4.4 and 1.8) and in grayness. At $\beta=32$ the OC update no longer settles; the compliance oscillates between 189 and 203 and the run stops at $c=194.4$ with 1.8% gray and volume 0.500. The takeaway: raising $\beta$ in steps turns a gray filtered design into a nearly binary one without losing its layout, but the steepest stage needs a more careful optimizer or a smaller move limit to converge.
 :::
 
 ### Composition order
@@ -441,7 +471,9 @@ where each consumer reads, is:
 
 All three consumers must read the same $\hat\rho$. A frequent mistake is to
 plot the raw $x$, which looks crisp, while the analysis sees a blurrier
-$\tilde\rho$ or a differently thresholded $\hat\rho$.
+$\tilde\rho$ or a differently thresholded $\hat\rho$ (@fig-plot-vs-analysis).
+
+![Three fields of the same design, computed (final iterate of the run in @fig-projection-continuation). The raw design variables $x$ look fairly crisp (12% gray) but contain jagged, isolated cells; the filtered $\tilde\rho=Px$ is 37% gray; the projected $\hat\rho=\Pi(\tilde\rho)$ is 2% gray and is the field the stiffness and the volume constraint used. Its mean is exactly the target 0.500, while the means of $x$ and $\tilde\rho$ are 0.480. The takeaway: plot and report $\hat\rho$; a picture of $x$ shows a design that was never analyzed.](figures/03-filters/plot_vs_analysis.png){#fig-plot-vs-analysis}
 
 `ProjectedDensityFilterFun` has two composition forms:
 
@@ -461,6 +493,11 @@ eroded/nominal/dilated threshold projections after filtering with custom
 projection functions, not through `preproj`. The order determines the
 physical meaning of the filtered/projected field, and the same chain must be
 used in the objective, the volume constraint, and the displayed result.
+
+
+```{=html}
+<div class="topopt-widget" data-widget="filter-projection"><em>Interactive widget (needs JavaScript in the online book): a noisy raw design passed through the density filter and the tanh projection, with sliders for r_min, β and η, showing the raw, filtered and projected fields.</em></div>
+```
 
 ## Filters, projection, and the level-set view
 
@@ -695,6 +732,8 @@ constraint is usually placed on the dilated design and rescaled as the
 nominal volume changes. Increase `β` in all three projections together
 during continuation.
 
+![Eroded, nominal and dilated projections of one filtered field, computed: the final $\tilde\rho$ of @fig-projection-continuation projected with tanh $\beta=32$ at $\eta=0.7$, 0.5 and 0.3. The volume fraction moves from 0.408 (eroded) to 0.500 (nominal) to 0.573 (dilated). Thin diagonals that only just reach $\tilde\rho=0.5$ shrink or break in the eroded design. This is a post-hoc check on a design optimized for the nominal case only, not a robust optimization. The takeaway: if the eroded design loses members, the nominal design has members near the minimum size that a manufacturing error would remove.](figures/03-filters/robust_projections.png){#fig-robust-projections}
+
 ![Robust morphology via threshold offsets (schematic): the filtered profile is intersected by thresholds $\eta=0.60$ (eroded), $0.50$ (nominal), and $0.40$ (dilated) on the left, giving the solid intervals on the right. A larger threshold removes solid and a smaller threshold adds it.](figures/03-filters/robust_morphology.png){#fig-robust-morphology}
 
 ## Manufacturing constraints and multi-phase interfaces
@@ -885,3 +924,16 @@ purpose of filtering is the usual remedy.
 5. **Sigmoid floor.** Compute $\Pi_\beta(0)$ for the sigmoid with
    $\beta=4,8,16,32$. How much "free" volume do 1000 void elements receive at
    $\beta=8$?
+6. **Row sums and column sums.** Every row of $P$ sums to 1 by construction.
+   The column sum $\sum_iP_{ij}$ is the total filtered mass produced by one
+   unit of material in cell $j$. (a) Using the stencil of
+   @fig-two-stage-operator, show that for TopOpt.jl's two-stage filter with
+   $r_{\min}=1.5$ every column of an interior cell sums to exactly 1.
+   (b) On a $30\times30$ unit mesh the computed column sums of the two-stage
+   filter are exactly 1 for all cells away from the boundary for
+   $r_{\min}=1.5$, 2 and 3, but range from 0.955 to 1.034 near the edges for
+   $r_{\min}=2$ and from 0.898 to 1.049 for $r_{\min}=3$; for the classic
+   centre-to-centre filter they range from 0.729 to 1.165 at $r_{\min}=3$.
+   Explain why renormalizing the rows near a boundary changes the column sums
+   there, and what this means for the volume of a design whose material sits
+   next to an edge (@fig-filter-footprints).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 27 (Reading a Result) figures.
+# Re-render the Reading a Result figures.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
@@ -34,8 +34,6 @@ render_anim() {
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-render_anim verification_dashboard VerificationDashboard
-render_anim optimization_history HistoryDiagnostics
 # The static galleries below run the NumPy SIMP reference several times
 # (a few minutes); results are cached by data14.py.
 render_static mesh_gallery MeshGallery
@@ -43,5 +41,10 @@ render_static pitfalls_gallery PitfallsGallery
 render_static start_dependence StartDependence
 render_static density_histograms DensityHistograms
 render_static real_history RealHistory
+# Computed replacements for the former schematic animations and the
+# local-minima gallery (data14b.py; TopOpt.jl runs in ../15-examples/runs).
+render_static verification_dashboard VerificationDashboardComputed
+render_static history_diagnostics HistoryDiagnosticsComputed
+render_static local_minima LocalMinimaGallery
 
 echo "Wrote figures to $OUT"

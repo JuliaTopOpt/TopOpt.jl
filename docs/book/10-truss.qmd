@@ -40,7 +40,9 @@ type, `TrussGrid` is the underlying grid abstraction, and
 `TrussFEAMaterial`/`TrussFEACrossSec` hold the per-member material and
 cross-sectional area data.
 
-![Ground-structure schematic (illustrative, not a numerical solution): left, candidate bars connect a 4×3 node grid with left supports and a right-node load; right, the active subset after optimization, with thickness sketching remaining area.](figures/10-truss/truss_ground_structure.png){#fig-truss-ground-structure}
+![A ground structure and its optimal layout (computed). Left: 29 candidate bars (nearest-neighbour and cell-diagonal connections) on a 4 × 3 node grid, pinned at the top-left and bottom-left nodes, with a unit downward load at the middle node of the right column. Right: the optimal layout for this single load, 10 active bars with line width proportional to area, blue in tension and red in compression; volume 10 for unit node spacing and unit allowable stress. It was computed as the minimum-volume (plastic) layout by linear programming with `scipy.optimize.linprog` (`manim/10-truss/truss_data.py`); for one load case this layout is also the minimum-compliance design with linear stiffness ($p=1$) at the same volume [@BendsoeSigmund2003]. The top chord is in tension and the bottom chord in compression, as in a cantilever beam.](figures/10-truss/truss_ground_structure.png){#fig-truss-ground-structure}
+
+![Why the candidate set needs diagonals (computed $2\times2$ nodal stiffness, $EA=1$). Left: a node held by two collinear bars has stiffness only along the bars; the eigenvalues are 0 and 2, so $K$ is singular and a transverse load cannot be carried: a mechanism. Right: adding one diagonal bar gives eigenvalues 0.293 and 2.414 and a positive definite $K$. In a ground structure, removing bars can create such mechanisms, which is why the void floor and connectivity checks matter.](figures/10-truss/truss_mechanism.png){#fig-truss-mechanism}
 
 ## The bar model
 
@@ -239,6 +241,10 @@ optimum is **fully stressed**. Dense ground structures of this kind
 approximate the classical **Michell** layouts, with orthogonal families of
 tension and compression members [@BendsoeSigmund2003].
 
+![Ground-structure refinement toward a Michell layout (computed by linear programming). A 13 × 9 grid of nodes with unit spacing is pinned along its left column and carries a unit downward load at the middle of its right column. Connectivity level $k$ connects each node to all nodes within $k$ grid steps (without overlapping bars): 404, 748 and 1796 candidates. The optimal volume falls from 40.00 to 37.33 ($-6.7\%$) and 36.61 ($-8.5\%$), with diminishing returns. As longer bars become available, the layout develops fans of tension (blue) and compression (red) members that cross at nearly right angles, the pattern of Michell's analytical solution.](figures/10-truss/truss_refinement.png){#fig-truss-refinement}
+
+![Convexity of truss compliance (computed). Two bars at $\pm45^\circ$ meet at a node loaded by a unit force; their stiffnesses are $\propto\rho_i^p$ ($x_{\min}=10^{-3}$). Grey curves are compliance contours in the $(\rho_1,\rho_2)$ plane, the dashed orange line is the equal-volume line $\rho_1+\rho_2=1$, and the small plots show the compliance along that line with its minimizer (red dot). With $p=1$ the compliance along the line curves upward everywhere, as convexity requires. With $p=3$ the compliance along the line is concave near both ends, so a local optimizer can get stuck. Linear truss compliance is a convex problem; the SIMP penalty is what makes it nonconvex.](figures/10-truss/truss_convexity.png){#fig-truss-convexity}
+
 In a general ground structure, the same phenomenon appears as redundant load
 paths: multiple bar layouts can carry the same load with the same total
 material, and the optimizer chooses one arbitrarily if the objective and
@@ -258,6 +264,12 @@ stress, and stability. Thresholding changes the structure: a bar with a small
 but non-zero area may be carrying a large stress or providing a critical
 buckling restraint, so recompute all physical quantities after cleanup rather
 than trusting the pre-cleanup objective.
+
+@fig-truss-threshold shows what small but load-bearing looks like. Before
+looking, predict: cutting every bar thinner than 3% of the thickest one, how
+much does the compliance change?
+
+![Thresholding a continuous minimum-compliance truss (computed with `manim/10-truss/truss_data.py`: $13\times9$ nodes, connectivity level 2, 748 candidate bars, linear stiffness $p=1$, volume 40, 300 optimality-criteria iterations with a floor of $10^{-9}$; compliance 34.85). Left: the bar areas on a log scale; 556 bars sit at the floor, but the rest spread over eight decades with no clear gap. Middle and right: the layout after removing every bar with $A<tA_{\max}$; removed bars with $A\ge10^{-4}A_{\max}$ are coloured. At $t=10^{-3}$ the 142 remaining bars give compliance 34.88 (+0.07%). At $t=0.03$ only 74 bars remain and the compliance jumps to 57.41 (+65%), because the removed thin bars still carried part of the load. At $t=0.1$ the remaining bars form a mechanism. Recompute the compliance after every cleanup and choose the threshold from the compliance change, not from the histogram.](figures/10-truss/truss_threshold.png){#fig-truss-threshold}
 
 Cleanup can also leave a **mechanism**: an unbraced chain of compression
 bars, or a node whose remaining bars are all collinear. Then $K$ is singular
@@ -342,6 +354,13 @@ feasible iterate found) for the stress run because the ε-relaxed problem can
 make plain MMA cycle between feasible and infeasible iterates.
 
 ![$\varepsilon$-relaxation at fixed stress ratio $|\sigma_e|/\sigma_{\lim}=2$ (illustrative): left, $g_e(\rho)=\rho-\varepsilon$ is feasible at $\rho=0$; right, the allowed stress ratio $1+\varepsilon/\rho$ grows as $\rho\to0$, so thin bars can satisfy the relaxed constraint while their microscopic stress exceeds $\sigma_{\lim}$.](figures/10-truss/truss_stress_relaxation.png){#fig-truss-stress-relaxation}
+
+The two-dimensional picture behind these curves is the feasible set of a
+three-bar truss in the plane of two bar areas, shown in
+@fig-stress-singular-optimum of [Stress Constraints](07-stress.qmd): the
+stress constraint of a vanishing bar turns the optimum into an isolated spike
+on a coordinate axis, and the ε-relaxation fills in a corridor that leads to
+it.
 
 ### Geometric stiffness and buckling
 

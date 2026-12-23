@@ -1,4 +1,4 @@
-"""Static Manim figures for the FEA formulation chapter."""
+"""Manim figures and animations for the FEA formulation chapter."""
 
 from __future__ import annotations
 
@@ -275,6 +275,8 @@ class BarAssembly(Scene):
             row_labels,
             col_labels,
         )
+        self.add(M("Every row sums to zero, so K·[1, 1, 1]<sup>T</sup> = 0: a rigid translation stores no energy "
+                   "and K is singular until a support is added.", 16, ROSE).move_to([0, -2.95, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -283,76 +285,56 @@ class BarAssembly(Scene):
 
 
 class DirichletPartition(Scene):
+    """Block partition; the free rows give the lifted system, the prescribed rows give the reactions."""
+
     def construct(self):
         self.camera.background_color = BG
-        head = header(
-            "Dirichlet conditions reduce to the free block",
-            "Homogeneous supports u<sub>p</sub> = 0 leave K<sub>ff</sub> u<sub>f</sub> = f<sub>f</sub>",
-        )
+        self.add(header("Free rows solve, prescribed rows give reactions",
+                        "Partition the DOFs into free (f) and prescribed (p); r<sub>p</sub> = support reactions"))
 
-        panel = rounded_panel([0, 0.03, 0], 12.0, 3.65)
+        def cell(label, w, h, fill, stroke, col, size=19):
+            rect = RoundedRectangle(width=w, height=h, corner_radius=0.08, fill_color=fill, fill_opacity=1,
+                                    stroke_color=stroke, stroke_width=1.5)
+            return VGroup(rect, M(label, size, col, BOLD).move_to(rect))
 
-        # Block matrix.
-        bw, bh = 0.96, 0.60
-        blocks = VGroup()
-        for label, (cx, cy), fill, stroke, col in [
-            ("K<sub>ff</sub>", (-1, 1), "#EFF6FF", "#93C5FD", BLUE),
-            ("K<sub>fp</sub>", (1, 1), PANEL, PANEL_STROKE, INK),
-            ("K<sub>pf</sub>", (-1, -1), PANEL, PANEL_STROKE, INK),
-            ("K<sub>pp</sub>", (1, -1), "#F1F5F9", GRID, MUTED),
-        ]:
-            rect = RoundedRectangle(
-                width=bw,
-                height=bh,
-                corner_radius=0.08,
-                fill_color=fill,
-                fill_opacity=1,
-                stroke_color=stroke,
-                stroke_width=1.5,
-            ).move_to([cx * 0.50, cy * 0.34, 0])
-            blocks.add(rect)
-            blocks.add(M(label, 19, col, BOLD).move_to(rect.get_center()))
-        matrix_br = VGroup(
-            bracket(blocks, 2 * bh + 0.24, side=-1, gap=0.14),
-            bracket(blocks, 2 * bh + 0.24, side=1, gap=0.14),
-        )
-        col_labels = VGroup(
-            M("f", 18, INK, BOLD).move_to([-0.50, 0.82, 0]),
-            M("p", 18, INK, BOLD).move_to([0.50, 0.82, 0]),
-        )
-        row_labels = VGroup(
-            M("f", 18, INK, BOLD).move_to([-1.26, 0.34, 0]),
-            M("p", 18, INK, BOLD).move_to([-1.26, -0.34, 0]),
-        )
-        matrix_part = VGroup(blocks, matrix_br, col_labels, row_labels)
+        F_FILL, F_STROKE, P_FILL, P_STROKE = "#EFF6FF", "#93C5FD", "#FFF1F2", "#FDA4AF"
+        bw, bh = 0.96, 0.56
+        Kb = VGroup(cell("K<sub>ff</sub>", bw, bh, F_FILL, F_STROKE, BLUE), cell("K<sub>fp</sub>", bw, bh, F_FILL, F_STROKE, BLUE),
+                    cell("K<sub>pf</sub>", bw, bh, P_FILL, P_STROKE, ROSE), cell("K<sub>pp</sub>", bw, bh, P_FILL, P_STROKE, ROSE)
+                    ).arrange_in_grid(2, 2, buff=0.08)
+        uv = VGroup(cell("u<sub>f</sub>", 0.8, bh, PANEL, PANEL_STROKE, INK),
+                    cell("u<sub>p</sub>", 0.8, bh, PANEL, PANEL_STROKE, MUTED)).arrange(DOWN, buff=0.08)
+        fv = VGroup(cell("f<sub>f</sub>", 1.5, bh, PANEL, PANEL_STROKE, INK),
+                    cell("f<sub>p</sub> + r<sub>p</sub>", 1.5, bh, PANEL, PANEL_STROKE, INK)).arrange(DOWN, buff=0.08)
+        eq = VGroup(Kb, uv, T("=", 27, INK, BOLD), fv).arrange(RIGHT, buff=0.3).move_to([0, 1.5, 0])
+        for g in (Kb, uv, fv):
+            self.add(bracket(g, g.height + 0.16, side=-1, gap=0.08), bracket(g, g.height + 0.16, side=1, gap=0.08))
+        self.add(eq, M("free rows", 15, BLUE).next_to(Kb, LEFT, buff=0.35).shift(UP * 0.32),
+                 M("prescribed rows", 15, ROSE).next_to(Kb, LEFT, buff=0.35).shift(DOWN * 0.32))
 
-        def vector2(top_label, bottom_label, top_col=INK, bottom_col=INK, fill=PANEL, stroke=PANEL_STROKE):
-            g = VGroup()
-            for cy, lab, col in [(0.34, top_label, top_col), (-0.34, bottom_label, bottom_col)]:
-                rect = RoundedRectangle(
-                    width=0.82,
-                    height=0.56,
-                    corner_radius=0.08,
-                    fill_color=fill,
-                    fill_opacity=1,
-                    stroke_color=stroke,
-                    stroke_width=1.4,
-                ).move_to([0, cy, 0])
-                g.add(rect)
-                g.add(M(lab, 19, col, BOLD).move_to(rect.get_center()))
-            g.add(bracket(g, 2 * 0.56 + 0.24, side=-1, gap=0.07))
-            g.add(bracket(g, 2 * 0.56 + 0.24, side=1, gap=0.07))
-            return g
-
-        u_vec = vector2("u<sub>f</sub>", "u<sub>p</sub>", BLUE, MUTED, "#EFF6FF", "#BFDBFE")
-        eq_sign = T("=", 27, INK, BOLD)
-        f_vec = vector2("f<sub>f</sub>", "f<sub>p</sub>", BLUE, INK)
-        equation = VGroup(matrix_part, u_vec, eq_sign, f_vec).arrange(RIGHT, buff=0.30).move_to([0, 0.50, 0])
-
-        down_arrow = arrow([0, -0.42, 0], [0, -0.80, 0], color=BLUE, stroke_width=4.0, tip_length=0.14)
-        reduced = M("K<sub>ff</sub> u<sub>f</sub> = f<sub>f</sub>", 32, BLUE, BOLD).move_to([0, -1.25, 0])
-
-        self.add(head, panel, equation, down_arrow, reduced)
+        lp, rp = np.array([-3.4, -1.05, 0]), np.array([3.4, -1.05, 0])
+        self.add(rounded_panel(lp, 6.4, 3.0), rounded_panel(rp, 6.4, 3.0))
+        self.add(VGroup(
+            M("Free rows: solve for u<sub>f</sub>", 19, BLUE, BOLD),
+            M("K<sub>ff</sub> u<sub>f</sub> = f<sub>f</sub> − K<sub>fp</sub> u<sub>p</sub>", 24, BLUE, BOLD),
+            M("The known u<sub>p</sub> moves to the right-hand side", 15, MUTED),
+            M("(the Dirichlet lift). With u<sub>p</sub> = 0 it is K<sub>ff</sub> u<sub>f</sub> = f<sub>f</sub>.", 15, MUTED),
+        ).arrange(DOWN, buff=0.2).move_to(lp + UP * 0.5))
+        self.add(VGroup(
+            T("Prescribed rows: read off the reactions", 19, ROSE, BOLD),
+            M("r<sub>p</sub> = K<sub>pf</sub> u<sub>f</sub> + K<sub>pp</sub> u<sub>p</sub> − f<sub>p</sub>", 24, ROSE, BOLD),
+            M("The rows dropped from the solve return the", 15, MUTED),
+            M("forces the supports exert, as in statics.", 15, MUTED),
+        ).arrange(DOWN, buff=0.2).move_to(rp + UP * 0.5))
+        # Worked example: the 3-node bar of the assembly figure (EA/L = 1), u1 = 0.5 prescribed, f3 = 1.
+        K = np.array([[1.0, -1, 0], [-1, 2, -1], [0, -1, 1]])
+        up, f = 0.5, np.array([0.0, 0.0, 1.0])
+        uf = np.linalg.solve(K[1:, 1:], f[1:] - K[1:, 0] * up)
+        r1 = K[0, 1:] @ uf + K[0, 0] * up - f[0]
+        self.add(M(f"u<sub>2</sub> = {uf[0]:g}, u<sub>3</sub> = {uf[1]:g}", 16, BLUE).move_to(lp + DOWN * 0.95))
+        self.add(M(f"r<sub>1</sub> = {str(round(r1, 6)).replace('-', '−')}: it balances the applied load f<sub>3</sub> = 1", 16, ROSE).move_to(rp + DOWN * 0.95))
+        self.add(M("Example: the bar of the assembly figure with u<sub>1</sub> = 0.5 prescribed and f<sub>3</sub> = 1", 15, MUTED)
+                 .move_to([0, -3.0, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -465,3 +447,861 @@ class ComplianceEnergy(Scene):
             row2,
             row3,
         )
+
+
+# ---------------------------------------------------------------------------
+# Figures added in the review follow-up. Computed quantities come from
+# fea_data.py (plane-stress Q4, E = 1, nu = 0.3 unless stated).
+# ---------------------------------------------------------------------------
+from fea_data import GP1, GP2, assemble, bc_spectrum, hourglass, q4_stiffness, rigid_modes, spy_data  # noqa: E402
+
+
+def _blob(center, scale, n=240):
+    th = np.linspace(0, 2 * np.pi, n)
+    r = 1.0 + 0.18 * np.cos(2 * th) + 0.08 * np.sin(3 * th)
+    return np.stack([center[0] + scale * 1.45 * r * np.cos(th), center[1] + scale * r * np.sin(th)], 1)
+
+
+class BoundaryValueProblem(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The boundary-value problem of linear elasticity",
+                        "Every symbol in the strong form has a place on the body"))
+        pts = _blob((-1.6, -0.5), 1.6)
+        body = VMobject(color=INK, stroke_width=3, fill_color="#EFF6FF", fill_opacity=1)
+        body.set_points_as_corners([[x, y, 0] for x, y in pts])
+        self.add(body)
+        n = len(pts)
+        # Dirichlet part: left arc, hatched
+        dl = [i for i in range(n) if pts[i, 0] < -3.3]
+        for i in dl[::8]:
+            x, y = pts[i]
+            self.add(Line([x, y, 0], [x - 0.28, y - 0.18, 0], color=INK, stroke_width=2))
+        self.add(VMobject(color=INK, stroke_width=7).set_points_as_corners([[pts[i, 0], pts[i, 1], 0] for i in dl]))
+        # Neumann part with traction: right arc
+        nr = list(range(n - 18, n)) + list(range(0, 22))  # theta in about (-0.47, 0.57) rad
+        for i in nr[::8]:
+            x, y = pts[i]
+            self.add(arrow([x + 0.75, y + 0.35, 0], [x + 0.05, y + 0.02, 0], ORANGE, 3.5, 0.13))
+        self.add(VMobject(color=ORANGE, stroke_width=6).set_points_as_corners([[pts[i, 0], pts[i, 1], 0] for i in nr]))
+        # body force
+        for x in (-2.6, -1.6, -0.6):
+            for y in (0.1, -0.9):
+                self.add(arrow([x, y, 0], [x, y - 0.45, 0], TEAL, 3, 0.11))
+        # outward normal at a free point
+        k = int(n * 0.30)
+        x, y = pts[k]
+        dp = pts[k + 1] - pts[k - 1]
+        nv = np.array([dp[1], -dp[0]]) / np.linalg.norm(dp)
+        self.add(arrow([x, y, 0], [x + 0.7 * nv[0], y + 0.7 * nv[1], 0], PURPLE, 4, 0.14),
+                 M("n", 20, PURPLE).move_to([x + 0.95 * nv[0], y + 0.95 * nv[1], 0]))
+        self.add(M("Ω", 30, INK).move_to([-1.1, 0.6, 0]), M("b", 20, TEAL).move_to([-0.3, -0.35, 0]),
+                 M("Γ<sub>D</sub>: u = ū", 20, INK).move_to([-5.6, 1.0, 0]),
+                 M("Γ<sub>N</sub>: σn = t̄", 20, ORANGE).move_to([1.2, 1.55, 0]))
+        panel = (4.55, -0.4)
+        self.add(rounded_panel(panel, 4.3, 4.0))
+        self.add(VGroup(
+            M("<b>Strong form</b>", 20),
+            M("∇·σ + b = 0   in Ω", 18, INK),
+            M("σ = C : ε(u)", 18, INK),
+            M("ε(u) = ½(∇u + ∇u<sup>T</sup>)", 18, INK),
+            M("u = ū   on Γ<sub>D</sub>  (supports)", 18, INK),
+            M("σn = t̄   on Γ<sub>N</sub>  (tractions)", 18, ORANGE),
+            M("Γ<sub>D</sub> ∪ Γ<sub>N</sub> = ∂Ω, no overlap", 16, MUTED),
+        ).arrange(DOWN, buff=0.2).move_to([panel[0], panel[1], 0]))
+
+
+class StrainModes(Scene):
+    """Unit square under eps_xx, eps_yy, shear, then uniaxial stress with Poisson contraction."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("What the strain components mean", "A unit square, deformation exaggerated"))
+        c, s = np.array([-2.2, -0.3, 0]), 2.6
+        base = [np.array(p, float) for p in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
+        ref = Polygon(*[c + s * np.array([*p, 0]) for p in base], color=GRID, stroke_width=2)
+        ref.set_stroke(opacity=0.9)
+        self.add(DashedVMobject(ref, num_dashes=40))
+        tr = ValueTracker(0)
+        mode = {"F": np.eye(2), "label": " ", "lines": lambda t: [" "]}
+
+        def shape():
+            F = np.eye(2) + tr.get_value() * (mode["F"] - np.eye(2))
+            return Polygon(*[c + s * np.array([*(F @ p), 0]) for p in base], color=BLUE, stroke_width=4,
+                           fill_color="#DBEAFE", fill_opacity=0.7)
+
+        sq = always_redraw(shape)
+        self.add(sq)
+        panel_c = np.array([3.6, -0.3, 0])
+        self.add(rounded_panel(panel_c, 5.4, 4.4))
+        readout = always_redraw(lambda: VGroup(
+            M(mode["label"], 22, INK, BOLD),
+            *[M(t, 19, INK) for t in mode["lines"](tr.get_value())],
+        ).arrange(DOWN, buff=0.18).move_to(panel_c))
+        self.add(readout)
+        e, g, nu = 0.25, 0.35, 0.3
+        acts = [
+            ("ε<sub>xx</sub>: stretch along x", np.array([[1 + e, 0], [0, 1]]),
+             lambda t: [f"ε<sub>xx</sub> = ∂u<sub>x</sub>/∂x = {e * t:.3f}", "ε<sub>yy</sub> = 0,   γ<sub>xy</sub> = 0",
+                        "length change per unit length"]),
+            ("ε<sub>yy</sub>: stretch along y", np.array([[1, 0], [0, 1 + e]]),
+             lambda t: [f"ε<sub>yy</sub> = ∂u<sub>y</sub>/∂y = {e * t:.3f}", "ε<sub>xx</sub> = 0,   γ<sub>xy</sub> = 0", " "]),
+            ("γ<sub>xy</sub>: pure shear", np.array([[1, g / 2], [g / 2, 1]]),
+             lambda t: [f"ε<sub>xy</sub> = ½(∂u<sub>x</sub>/∂y + ∂u<sub>y</sub>/∂x) = {g / 2 * t:.3f}",
+                        f"γ<sub>xy</sub> = 2ε<sub>xy</sub> = {g * t:.3f}",
+                        "the right angle closes by γ<sub>xy</sub> (radians)"]),
+            ("Uniaxial stress σ<sub>xx</sub>: the Poisson effect", np.array([[1 + e, 0], [0, 1 - nu * e]]),
+             lambda t: [f"ε<sub>xx</sub> = {e * t:.3f}", f"ε<sub>yy</sub> = −ν ε<sub>xx</sub> = {-nu * e * t:.3f}",
+                        f"ν = −ε<sub>yy</sub>/ε<sub>xx</sub> = {nu}: the bar thins as it stretches"]),
+        ]
+        for label, F, lines in acts:
+            mode["F"], mode["label"], mode["lines"] = F, label, lines
+            tr.set_value(0)
+            self.play(tr.animate.set_value(1), run_time=1.6, rate_func=smooth)
+            self.wait(1.4)
+            self.play(tr.animate.set_value(0), run_time=0.6)
+        mode["F"], mode["label"], mode["lines"] = acts[-1][1], acts[-1][0], acts[-1][2]
+        self.play(tr.animate.set_value(1), run_time=0.8)
+        self.wait(1.5)
+
+
+def _iso_box(origin, w, h, d, fill, stroke=INK):
+    o = np.array([*origin, 0.0])
+    dx, dy, dz = np.array([w, 0, 0]), np.array([0, h, 0]), np.array([d * 0.6, d * 0.4, 0])
+    front = Polygon(o, o + dx, o + dx + dy, o + dy, color=stroke, stroke_width=2.5, fill_color=fill, fill_opacity=1)
+    top = Polygon(o + dy, o + dx + dy, o + dx + dy + dz, o + dy + dz, color=stroke, stroke_width=2.5,
+                  fill_color=interpolate_color(ManimColor(fill), ManimColor("#FFFFFF"), 0.45), fill_opacity=1)
+    side = Polygon(o + dx, o + dx + dz, o + dx + dy + dz, o + dx + dy, color=stroke, stroke_width=2.5,
+                   fill_color=interpolate_color(ManimColor(fill), ManimColor("#000000"), 0.12), fill_opacity=1)
+    return VGroup(front, top, side)
+
+
+class PlaneStressStrain(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Plane stress and plane strain", "Two ways a 3D body can be modelled in 2D"))
+        self.add(_iso_box((-6.0, -0.6), 4.2, 2.3, 0.25, "#DBEAFE"))
+        for y in (-0.1, 0.6, 1.3):
+            self.add(arrow([-6.05, y, 0], [-6.6, y, 0], ORANGE, 3, 0.12), arrow([-1.55, y, 0], [-1.0, y, 0], ORANGE, 3, 0.12))
+        self.add(T("Plane stress: a thin plate", 22, INK, BOLD).move_to([-3.6, 2.35, 0]))
+        self.add(VGroup(M("loaded in its own plane, faces free", 17, MUTED),
+                        M("σ<sub>zz</sub> = 0, the plate may thin: ε<sub>zz</sub> ≠ 0", 18, INK),
+                        M("e.g. a bracket cut from sheet", 16, MUTED)).arrange(DOWN, buff=0.12).move_to([-3.6, -2.15, 0]))
+        self.add(_iso_box((1.6, -1.25), 1.9, 1.7, 2.6, "#FFEDD5"))
+        for z in (0.4, 1.3, 2.2):
+            for xx in (0.45, 1.55):
+                top = np.array([1.6 + xx * 0.95 + z * 0.6, -1.25 + 1.7 + z * 0.4, 0])
+                self.add(arrow(top + np.array([0, 0.5, 0]), top, ORANGE, 3, 0.11))
+        self.add(T("Plane strain: a long body", 22, INK, BOLD).move_to([3.6, 2.35, 0]))
+        self.add(VGroup(M("same section and load along its length", 17, MUTED),
+                        M("ε<sub>zz</sub> = 0, so σ<sub>zz</sub> = ν(σ<sub>xx</sub> + σ<sub>yy</sub>) ≠ 0", 18, INK),
+                        M("e.g. a dam, tunnel lining, or retaining wall", 16, MUTED)).arrange(DOWN, buff=0.12)
+                 .move_to([3.6, -2.15, 0]))
+        self.add(M("TopOpt.jl's 2D problems default to <b>plane strain</b>; most textbook codes (top88) use plane stress.",
+                   17, ROSE).move_to([0, -3.4, 0]))
+
+
+class VirtualWork(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The weak form as virtual work",
+                        "A cantilever bar: real deflection u (blue) and one admissible virtual displacement v (dashed)"))
+        x = np.linspace(0, 1, 100)
+        u = 0.5 * x ** 2 * (3 - x)                     # cantilever tip-load shape
+        v = 0.75 * np.sin(np.pi * x / 2)               # admissible: v(0) = 0
+        c2p, ax = make_plot_axes((-6.0, -1.9), 7.4, 3.6, (0, 1), (-0.1, 1.1), [0, 0.5, 1], [0, 0.5, 1],
+                                 x_label="position along the bar", y_label="deflection")
+        self.add(ax)
+        self.add(VMobject(color=BLUE, stroke_width=4).set_points_as_corners([c2p(a, b) for a, b in zip(x, u)]))
+        self.add(DashedVMobject(VMobject(color=PURPLE, stroke_width=3).set_points_as_corners(
+            [c2p(a, b) for a, b in zip(x, v)]), num_dashes=40))
+        self.add(arrow(c2p(1, 0.45), c2p(1, 0.98), ORANGE, 4, 0.14),
+                 M("F", 20, ORANGE).move_to(c2p(1, 0.6) + np.array([-0.3, 0, 0])))
+        self.add(M("u (real)", 17, BLUE).move_to(c2p(0.7, 0.42)), M("v (virtual)", 17, PURPLE).move_to(c2p(0.3, 0.62)))
+        self.add(M("← clamped end at x = 0: u = v = 0", 15, MUTED).move_to(c2p(0.62, 0.06)))
+        pc = (4.25, -0.1)
+        self.add(rounded_panel(pc, 5.2, 4.3))
+        self.add(VGroup(
+            M("<b>For every admissible v:</b>", 19),
+            M("∫<sub>Ω</sub> ε(v) : σ(u) dx", 19, BLUE),
+            M("internal virtual work", 15, MUTED),
+            M("=", 22, INK),
+            M("∫<sub>Ω</sub> b·v dx + ∫<sub>Γ<sub>N</sub></sub> t̄·v ds", 19, ORANGE),
+            M("external virtual work", 15, MUTED),
+            M("a(u, v) = ℓ(v). Testing with every v is", 16, INK),
+            M("the same as equilibrium at every point.", 16, INK),
+        ).arrange(DOWN, buff=0.13).move_to([pc[0], pc[1], 0]))
+        self.add(M("(schematic shapes)", 14, MUTED).move_to([-2.3, -3.35, 0]))
+
+
+class HatFunctions(Scene):
+    """Element shape functions combine into global hats; u_h is built hat by hat."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Global hat functions and the piecewise-linear solution",
+                        "Bar on [0, 3] with 3 elements; exact u(x) = 3x − x²/2 (Exercise 3)"))
+        nodes = np.array([0, 1, 2, 3.0])
+        ue = lambda x: 3 * x - x ** 2 / 2
+        d = ue(nodes)
+        c2p, ax = make_plot_axes((-6.2, -2.3), 5.8, 4.4, (0, 3), (0, 5), [0, 1, 2, 3], [0, 1, 2, 3, 4, 5],
+                                 x_label="x", y_label="u")
+        self.add(ax)
+
+        def hat(i, scale=1.0, color=BLUE, width=3.5):
+            xs = [max(0, nodes[i] - 1), nodes[i], min(3, nodes[i] + 1)]
+            ys = [0 if xs[0] != nodes[i] else scale, scale, 0 if xs[2] != nodes[i] else scale]
+            return VMobject(color=color, stroke_width=width).set_points_as_corners([c2p(a, b) for a, b in zip(xs, ys)])
+
+        info = VGroup(M("1. Node 2's hat N<sub>2</sub> (orange + teal) is the right", 17, INK),
+                      M("half of element 1's shape function joined to", 17, INK),
+                      M("the left half of element 2's.", 17, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
+        info.move_to([3.4, 1.55, 0])
+        left = VMobject(color=ORANGE, stroke_width=5).set_points_as_corners([c2p(1, 0), c2p(2, 1)])
+        right = VMobject(color=TEAL, stroke_width=5).set_points_as_corners([c2p(2, 1), c2p(3, 0)])
+        self.play(FadeIn(info), Create(left), run_time=0.9)
+        self.play(Create(right), run_time=0.7)
+        self.wait(0.8)
+        n2 = hat(2, 1.0, BLUE, 4)
+        self.play(Transform(VGroup(left, right), n2), run_time=0.8)
+        self.wait(0.6)
+        info2 = VGroup(M("2. u<sub>h</sub> = Σ N<sub>i</sub> d<sub>i</sub>: scale each hat (purple)", 17, INK),
+                       M("by its nodal value and add them up.", 17, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([3.4, 0.15, 0]).align_to(info, LEFT)
+        self.play(FadeIn(info2), FadeOut(VGroup(left, right)), run_time=0.6)
+        hats = VGroup(*[hat(i, d[i], PURPLE, 2.5) for i in range(4)])
+        for h in hats:
+            self.play(Create(h), run_time=0.5)
+        uh = VMobject(color=BLUE, stroke_width=5).set_points_as_corners([c2p(a, b) for a, b in zip(nodes, d)])
+        self.play(Create(uh), run_time=0.8)
+        xs = np.linspace(0, 3, 80)
+        exact = DashedVMobject(VMobject(color=INK, stroke_width=2.5).set_points_as_corners([c2p(a, ue(a)) for a in xs]),
+                               num_dashes=40)
+        self.play(Create(exact), run_time=0.8)
+        info3 = VGroup(M("3. u<sub>h</sub> (blue) matches u (dashed) at the nodes.", 17, INK),
+                       M("Between nodes it has kinks, so u<sub>h</sub>′ jumps.", 17, INK),
+                       M("The weak form needs only one integrable", 17, INK),
+                       M("derivative, so kinks are allowed.", 17, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
+        info3.move_to([3.4, -1.5, 0]).align_to(info, LEFT)
+        self.play(FadeIn(info3), run_time=0.6)
+        self.wait(3)
+
+
+class Q4ShapeFunctions(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The four bilinear shape functions of the Q4 element",
+                        "M<sub>a</sub> = 1 at node a, 0 at the other nodes; nodes counter-clockwise from (ξ, η) = (−1, −1), ξ to the right, η up"))
+        nodes = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+        n = 24
+        for a, (xa, ya) in enumerate(nodes):
+            cx = -5.1 + a * 3.4
+            size = 2.6
+            g = np.linspace(-1, 1, n)
+            img = np.zeros((n, n, 3), dtype=np.uint8)
+            for i, eta in enumerate(g[::-1]):
+                for j, xi in enumerate(g):
+                    val = 0.25 * (1 + xa * xi) * (1 + ya * eta)
+                    img[i, j] = (np.array(ManimColor(soft_blue_color(val)).to_rgb()) * 255).astype(np.uint8)
+            im = ImageMobject(np.kron(img, np.ones((8, 8, 1), dtype=np.uint8)))
+            im.width = size
+            im.move_to([cx, 0.2, 0])
+            self.add(im)
+            for b, (xb, yb) in enumerate(nodes):
+                p = np.array([cx + xb * size / 2, 0.2 + yb * size / 2, 0])
+                self.add(Dot(p, radius=0.08, color=ROSE if a == b else INK))
+                self.add(M(str(b + 1), 15, ROSE if a == b else MUTED).move_to(p + np.array([0.22 * xb, 0.22 * yb, 0])))
+            sx = "−" if xa < 0 else "+"
+            sy = "−" if ya < 0 else "+"
+            self.add(M(f"M<sub>{a + 1}</sub> = ¼(1 {sx} ξ)(1 {sy} η)", 17, INK).move_to([cx, -1.6, 0]))
+        self.add(M("Each is bilinear: linear along every edge, so neighbouring elements agree on shared edges.\n"
+                   "They sum to 1 everywhere, which is why a rigid translation is represented exactly.",
+                   17, MUTED).move_to([0, -2.85, 0]))
+
+
+class IsoparametricMap(Scene):
+    """Morph the reference square into a distorted quad, then into a bow-tie with det J < 0."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The isoparametric map and det J",
+                        "x(ξ) = Σ M<sub>a</sub>(ξ) x<sub>a</sub>; the colour shows det J, the local area change"))
+        ref = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], float)
+        good = np.array([[-1.3, -1.1], [1.5, -0.8], [1.0, 1.3], [-0.9, 0.9]])
+        bad = np.array([[-1.3, -1.1], [1.5, -0.8], [-0.9, 0.9], [1.0, 1.3]])  # nodes 3 and 4 swapped
+        tr = ValueTracker(0.0)
+        state = {"A": ref, "B": good}
+        center, sc = np.array([-2.4, -0.3, 0]), 1.55
+
+        def nodes_now():
+            t = tr.get_value()
+            return (1 - t) * state["A"] + t * state["B"]
+
+        def mapped(xi, eta, X):
+            M_ = 0.25 * np.array([(1 - xi) * (1 - eta), (1 + xi) * (1 - eta), (1 + xi) * (1 + eta), (1 - xi) * (1 + eta)])
+            return M_ @ X
+
+        def detJ(xi, eta, X):
+            dN = 0.25 * np.array([[-(1 - eta), (1 - eta), (1 + eta), -(1 + eta)],
+                                  [-(1 - xi), -(1 + xi), (1 + xi), (1 - xi)]])
+            return np.linalg.det(dN @ X)
+
+        def draw():
+            X = nodes_now()
+            g = VGroup()
+            m = 8
+            for i in range(m):
+                for j in range(m):
+                    xs = [-1 + 2 * i / m, -1 + 2 * (i + 1) / m]
+                    ys = [-1 + 2 * j / m, -1 + 2 * (j + 1) / m]
+                    corners = [mapped(xs[0], ys[0], X), mapped(xs[1], ys[0], X), mapped(xs[1], ys[1], X), mapped(xs[0], ys[1], X)]
+                    dj = detJ(np.mean(xs), np.mean(ys), X)
+                    col = interpolate_color(ManimColor("#DBEAFE"), ManimColor(BLUE), min(1, dj / 2.0)) if dj > 0 \
+                        else interpolate_color(ManimColor("#FECDD3"), ManimColor(ROSE), min(1, -dj / 1.0))
+                    g.add(Polygon(*[center + sc * np.array([*p, 0]) for p in corners], stroke_color=WHITE, stroke_width=1,
+                                  fill_color=col, fill_opacity=1))
+            for a in range(4):
+                p = center + sc * np.array([*X[a], 0])
+                g.add(Dot(p, radius=0.08, color=INK), M(str(a + 1), 16, INK).move_to(p + 0.3 * np.array([*np.sign(X[a]), 0])))
+            return g
+
+        self.add(always_redraw(draw))
+        pc = np.array([3.9, -0.2, 0])
+        self.add(rounded_panel(pc, 5.0, 4.4))
+        text = {"t": ["Reference square: J = I, det J = 1"]}
+
+        def panel():
+            X = nodes_now()
+            vals = [detJ(x, y, X) for x in (-1, 1) for y in (-1, 1)]
+            return VGroup(*[M(t, 18, INK) for t in text["t"]],
+                          M(f"det J at the corners: min {min(vals):.2f}, max {max(vals):.2f}", 17, MUTED)) \
+                .arrange(DOWN, buff=0.2).move_to(pc)
+
+        self.add(always_redraw(panel))
+        self.wait(1.0)
+        text["t"] = ["Distorted element: det J varies,", "but stays positive: a valid map"]
+        self.play(tr.animate.set_value(1), run_time=2.2)
+        self.wait(1.6)
+        state["A"], state["B"] = good, bad
+        tr.set_value(0)
+        text["t"] = ["Nodes 3 and 4 listed in the wrong order:", "the element folds into a bow-tie,",
+                     "det J &lt; 0 (red) somewhere. Reject it."]
+        self.play(tr.animate.set_value(1), run_time=2.2)
+        self.wait(2.5)
+
+
+class GaussQuadrature(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        f = lambda x: 1 + x - 0.8 * x ** 2 + 1.5 * x ** 3
+        exact = 2 - 0.8 * 2 / 3
+        g = 1 / np.sqrt(3)
+        approx = f(-g) + f(g)
+        self.add(header("Two Gauss points integrate a cubic exactly",
+                        "f(ξ) = 1 + ξ − 0.8ξ² + 1.5ξ³ on [−1, 1]"))
+        c2p, ax = make_plot_axes((-6.0, -2.4), 7.4, 4.6, (-1, 1), (-2, 3), [-1, -g, 0, g, 1], [-2, -1, 0, 1, 2, 3],
+                                 ["−1", "−1/√3", "0", "1/√3", "1"], x_label="ξ", y_label="f(ξ)")
+        self.add(ax)
+        xs = np.linspace(-1, 1, 200)
+        self.add(Polygon(*([c2p(-1, 0)] + [c2p(x, f(x)) for x in xs] + [c2p(1, 0)]), stroke_width=0, fill_color=BLUE,
+                         fill_opacity=0.10))
+        for xq, lo, hi in ((-g, -1, 0), (g, 0, 1)):
+            r = Polygon(c2p(lo, 0), c2p(hi, 0), c2p(hi, f(xq)), c2p(lo, f(xq)), stroke_color=ORANGE, stroke_width=2.5,
+                        fill_color=ORANGE, fill_opacity=0.12)
+            self.add(r, Dot(c2p(xq, f(xq)), color=ORANGE, radius=0.08))
+        xs = np.linspace(-1, 1, 200)
+        area = Polygon(*([c2p(-1, 0)] + [c2p(x, f(x)) for x in xs] + [c2p(1, 0)]), stroke_width=0, fill_color=BLUE,
+                       fill_opacity=0.10)
+        self.add(VMobject(color=BLUE, stroke_width=4).set_points_as_corners([c2p(x, f(x)) for x in xs]),
+                 dashed_segment(c2p, -1, 0, 1, 0, MUTED))
+        pc = (4.3, -0.1)
+        self.add(rounded_panel(pc, 4.6, 4.2))
+        self.add(VGroup(
+            M("<b>Exact</b> ∫ f dξ", 19, BLUE), M(f"= {exact:.6f}", 19, BLUE),
+            M("<b>2-point Gauss</b>", 19, ORANGE), M("1·f(−1/√3) + 1·f(1/√3)", 17, ORANGE), M(f"= {approx:.6f}", 19, ORANGE),
+            M("Each orange rectangle has width w<sub>q</sub> = 1", 15, MUTED),
+            M("and height f(ξ<sub>q</sub>); the errors cancel", 15, MUTED),
+            M("for every polynomial up to degree 3.", 15, MUTED),
+        ).arrange(DOWN, buff=0.13).move_to([pc[0], pc[1], 0]))
+
+
+class HourglassMode(Scene):
+    """The Q4 hourglass mode stores no energy under 1-point quadrature (computed)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        u, e2, e1 = hourglass()
+        self.add(header("The hourglass mode of an under-integrated Q4",
+                        f"u<sub>x</sub> = ξη: energy ½u<sup>T</sup>Ku is {0.5 * e2:.3f} with 2×2 Gauss points and "
+                        f"{0.5 * e1:.3f} with one point"))
+        xy = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], float)
+        center, sc = np.array([-2.6, -0.3, 0]), 1.5
+        tr = ValueTracker(0.0)
+
+        def quad():
+            a = 0.35 * np.sin(tr.get_value())
+            P = xy + a * u.reshape(4, 2)
+            g = VGroup(Polygon(*[center + sc * np.array([*p, 0]) for p in P], color=BLUE, stroke_width=4,
+                               fill_color="#DBEAFE", fill_opacity=0.8))
+            for q in (-1 / np.sqrt(3), 1 / np.sqrt(3)):
+                for r in (-1 / np.sqrt(3), 1 / np.sqrt(3)):
+                    g.add(Dot(center + sc * np.array([q + a * q * r, r, 0]), color=ORANGE, radius=0.07))
+            g.add(Dot(center, color=ROSE, radius=0.1))
+            return g
+
+        self.add(DashedVMobject(Polygon(*[center + sc * np.array([*p, 0]) for p in xy], color=GRID), num_dashes=40))
+        self.add(always_redraw(quad))
+        pc = np.array([3.9, -0.3, 0])
+        self.add(rounded_panel(pc, 5.2, 4.4))
+        self.add(VGroup(
+            M("<b>Why it is invisible to one point</b>", 19),
+            M("ε<sub>xx</sub> ∝ ∂u<sub>x</sub>/∂ξ = η, which is 0 at the centre", 17, INK),
+            M("(red dot), the only 1-point Gauss point.", 17, INK),
+            M("At the four 2×2 points (orange)", 17, INK),
+            M("η = ±1/√3 ≠ 0, so the mode stores energy.", 17, INK),
+            M("Zero-energy modes make K singular or", 16, ROSE),
+            M("produce spurious buckling modes.", 16, ROSE),
+        ).arrange(DOWN, buff=0.14).move_to(pc))
+        self.play(tr.animate.set_value(4 * np.pi), run_time=6, rate_func=linear)
+        self.wait(0.5)
+
+
+class DofNumberingSpy(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        K22 = assemble(2, 2)
+        Kp, Kr, b1, b2 = spy_data()
+        self.add(header("Degrees of freedom, sparsity, and numbering",
+                        "Left: a 2×2 mesh and its stiffness pattern. Right: one 10×3 mesh, two DOF orderings"))
+        # mesh with node/dof labels (simp88 numbering: column-wise from top-left)
+        o, h = np.array([-6.3, 1.6, 0]), 1.0
+        for ex in range(2):
+            for ey in range(2):
+                sq = Square(side_length=h, color=INK, stroke_width=2).move_to(o + np.array([(ex + 0.5) * h, -(ey + 0.5) * h, 0]))
+                self.add(sq, M(f"e{ex * 2 + ey + 1}", 14, MUTED).move_to(sq.get_center()))
+        for ix in range(3):
+            for iy in range(3):
+                node = 3 * ix + iy
+                p = o + np.array([ix * h, -iy * h, 0])
+                self.add(Dot(p, radius=0.05, color=INK),
+                         M(f"{2 * node + 1},{2 * node + 2}", 11, BLUE).next_to(p, UR, buff=0.04))
+        self.add(M("node k carries DOFs 2k−1 (x) and 2k (y)", 14, MUTED).move_to([-5.3, -1.0, 0]))
+
+        def spy(A, center, size, color=INK):
+            n = A.shape[0]
+            r, c = A.nonzero()
+            s = size / n
+            g = VGroup(Square(side_length=size, color=GRID, stroke_width=1.5).move_to(center))
+            x0, y0 = center[0] - size / 2, center[1] + size / 2
+            for i, j in zip(r, c):
+                g.add(Square(side_length=s, stroke_width=0, fill_color=color, fill_opacity=1)
+                      .move_to([x0 + (j + 0.5) * s, y0 - (i + 0.5) * s, 0]))
+            return g
+
+        self.add(spy(K22, np.array([-5.3, -2.35, 0]), 2.0, BLUE),
+                 M(f"{K22.nnz} nonzeros of 324", 14, MUTED).move_to([-5.3, -3.55, 0]))
+        self.add(spy(Kp, np.array([-0.8, -0.2, 0]), 3.8, ROSE), spy(Kr, np.array([3.9, -0.2, 0]), 3.8, TEAL))
+        self.add(M(f"random numbering: bandwidth {b1}", 17, ROSE).move_to([-0.8, 2.0, 0]),
+                 M(f"after reverse Cuthill–McKee: bandwidth {b2}", 17, TEAL).move_to([3.9, 2.0, 0]))
+        self.add(VGroup(M(f"Same matrix ({Kp.shape[0]} DOFs, {Kp.nnz} nonzeros), different order.", 16, MUTED),
+                        M("A banded order keeps the Cholesky factor's fill-in small.", 16, MUTED))
+                 .arrange(DOWN, buff=0.1).move_to([1.55, -2.75, 0]))
+
+
+class RigidBodyModes(Scene):
+    """The three zero-energy modes of an unsupported plate, computed as K's null space."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        nelx, nely = 4, 2
+        w, V = rigid_modes(nelx, nely)
+        self.add(header("No supports, no unique solution",
+                        f"Unsupported 4×2 plate: the smallest eigenvalues of K are {abs(w[0]):.0e}, {abs(w[1]):.0e}, "
+                        f"{abs(w[2]):.0e}, then {w[3]:.3f}"))
+        # combine the 3 null vectors into translation x, translation y, rotation by projecting known shapes
+        nodes = np.array([[ix, -iy] for ix in range(nelx + 1) for iy in range(nely + 1)], float)
+        N0 = V[:, :3]
+        tx = np.zeros(2 * len(nodes)); tx[0::2] = 1
+        ty = np.zeros(2 * len(nodes)); ty[1::2] = 1
+        cen = nodes.mean(0)
+        rot = np.zeros(2 * len(nodes)); rot[0::2] = -(nodes[:, 1] - cen[1]); rot[1::2] = nodes[:, 0] - cen[0]
+        modes = []
+        for m in (tx, ty, rot):
+            p = N0 @ (N0.T @ m)          # projection onto the computed null space
+            modes.append(p / np.abs(p).max())
+        errs = [np.linalg.norm(N0 @ (N0.T @ m) - m) / np.linalg.norm(m) for m in (tx, ty, rot)]
+        labels = ["translation in x", "translation in y", "rotation"]
+        tr = ValueTracker(0.0)
+        cur = {"k": 0}
+        scale, org = 1.1, np.array([-4.8, 0.9, 0])
+
+        def mesh():
+            d = 0.45 * np.sin(tr.get_value()) * modes[cur["k"]].reshape(-1, 2)
+            P = nodes + d
+            g = VGroup()
+            for ex in range(nelx):
+                for ey in range(nely):
+                    ids = [ex * (nely + 1) + ey + 1, (ex + 1) * (nely + 1) + ey + 1, (ex + 1) * (nely + 1) + ey, ex * (nely + 1) + ey]
+                    g.add(Polygon(*[org + scale * np.array([*P[i], 0]) for i in ids], color=BLUE, stroke_width=2.5,
+                                  fill_color="#DBEAFE", fill_opacity=0.7))
+            return g
+
+        for ex in range(nelx):
+            for ey in range(nely):
+                self.add(Square(side_length=scale, color=GRID, stroke_width=1).move_to(org + scale * np.array([ex + 0.5, -ey - 0.5, 0])))
+        self.add(always_redraw(mesh))
+        lab = {"t": labels[0]}
+        self.add(always_redraw(lambda: M(f"zero-energy mode: <b>{lab['t']}</b>  (u<sup>T</sup>Ku = 0)", 20, INK)
+                               .move_to([-2.6, -2.3, 0])))
+        pc = np.array([4.2, -0.2, 0])
+        self.add(rounded_panel(pc, 4.6, 4.2))
+        self.add(VGroup(
+            M("<b>What you see in code</b>", 19),
+            M("solving K u = f without supports:", 16, INK),
+            M("SingularException or", 16, ROSE), M("PosDefException from Cholesky", 16, ROSE),
+            M("Fix: support enough DOFs to stop", 16, INK),
+            M("all three motions (2D), six (3D).", 16, INK),
+            M(f"The modes shown are projections onto", 14, MUTED),
+            M(f"K's computed null space (error &lt; {max(errs):.0e}).", 14, MUTED),
+        ).arrange(DOWN, buff=0.13).move_to(pc))
+        for k in range(3):
+            cur["k"], lab["t"] = k, labels[k]
+            tr.set_value(0)
+            self.play(tr.animate.set_value(2 * np.pi), run_time=2.4, rate_func=linear)
+        self.wait(0.6)
+
+
+class BCSpectrum(Scene):
+    """Spectrum of a Dirichlet-modified K with 1 vs the mean diagonal on constrained rows (E = 1e4)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        E = 1e4
+        s = bc_spectrum()
+        free = E * s["free"]
+        md = E * s["mean_diag"]
+        one = np.sort(np.concatenate([free, np.ones(s["nfixed"])]))
+        mean = np.sort(np.concatenate([free, np.full(s["nfixed"], md)]))
+        self.add(header("What the diagonal value on constrained rows does",
+                        f"12×6 cantilever, E = 10⁴: eigenvalues of K after zeroing the {s['nfixed']} constrained rows and columns"))
+        lo, hi = 0, np.log10(one.max()) + 0.3
+        c2p, ax = make_plot_axes((-5.6, -2.2), 8.4, 4.4, (0, len(one)), (lo - 0.3, hi),
+                                 [0, 50, 100, 150], [0, 1, 2, 3, 4, 5], None, ["1", "10", "10²", "10³", "10⁴", "10⁵"],
+                                 x_label="eigenvalue index (sorted)", y_label="eigenvalue")
+        self.add(ax)
+        for vals, col, special in ((one, ROSE, 1.0), (mean, TEAL, md)):
+            for i, v in enumerate(vals):
+                isd = np.isclose(v, special) and not np.any(np.isclose(free, v))
+                if isd:
+                    self.add(Dot(c2p(i, np.log10(v)), radius=0.07, color=col))
+                elif col == TEAL:
+                    self.add(Dot(c2p(i, np.log10(v)), radius=0.045, color=MUTED, fill_opacity=0.45))
+        k1 = one.max() / one.min()
+        k2 = mean.max() / mean.min()
+        kf = free.max() / free.min()
+        pc = np.array([4.75, -0.1, 0])
+        self.add(rounded_panel(pc, 3.9, 4.3))
+        self.add(VGroup(
+            M("<b>Condition number</b>", 19),
+            M(f"free DOFs only: {kf:,.0f}", 16, INK),
+            M(f"1 on the diagonal: {k1:,.0f}", 16, ROSE),
+            M(f"mean diagonal ({md:,.0f}): {k2:,.0f}", 16, TEAL),
+            M("A value of 1 is tiny next to", 15, MUTED), M("stiffness in real units, so it", 15, MUTED),
+            M("becomes a spurious smallest", 15, MUTED), M("eigenvalue and slows CG; the", 15, MUTED),
+            M("mean diagonal hides inside the", 15, MUTED), M("physical spectrum.", 15, MUTED),
+        ).arrange(DOWN, buff=0.1).move_to(pc))
+        self.add(legend_block([legend_row("physical eigenvalues (free DOFs)", MUTED, font_size=15),
+                               legend_row("14 spurious eigenvalues, diagonal = 1", ROSE, font_size=15),
+                               legend_row("14 spurious eigenvalues, diagonal = mean", TEAL, font_size=15)], (-1.0, -0.6)))
+
+
+# ---------------------------------------------------------------------------
+# Review follow-up, round 2: assembly scatter, 2-DOF energy bowl, a real FE solution,
+# mesh refinement. Data: fea_data.py.
+# ---------------------------------------------------------------------------
+from fea_data import cantilever_solution, refinement  # noqa: E402
+
+
+def _heat(v):
+    """Sequential map (light yellow -> orange -> dark purple) for fields in [0, 1]."""
+    stops = [ManimColor("#FFF7BC"), ManimColor("#FDAE61"), ManimColor("#D7301F"), ManimColor("#5B1A6B")]
+    v = float(np.clip(v, 0, 1)) * (len(stops) - 1)
+    k = min(int(v), len(stops) - 2)
+    return interpolate_color(stops[k], stops[k + 1], v - k)
+
+
+def _colorbar(center, height, vmax, label, ticks, fmt="{:g}"):
+    n = 40
+    g = VGroup()
+    for i in range(n):
+        g.add(Rectangle(width=0.22, height=height / n, stroke_width=0, fill_color=_heat((i + 0.5) / n), fill_opacity=1)
+              .move_to([center[0], center[1] - height / 2 + (i + 0.5) * height / n, 0]))
+    for t in ticks:
+        y = center[1] - height / 2 + t / vmax * height
+        g.add(M(fmt.format(t), 12, MUTED).move_to([center[0] + 0.45, y, 0]))
+    g.add(M(label, 13, INK).move_to([center[0], center[1] + height / 2 + 0.25, 0]))
+    return g
+
+
+class AssemblyScatter(Scene):
+    """Element blocks scattered into the global matrix through the connectivity table."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("Assembly is a scatter-add through the connectivity table",
+                      "Local entry (a, b) of element e goes to global entry (dof[e][a], dof[e][b]); overlaps add")
+        self.add(head)
+        # --- Part 1: the two-element bar --------------------------------------------------------
+        cols = {1: BLUE, 2: ORANGE}
+        table = VGroup(M("<b>element → global DOFs</b>", 16),
+                       M("1 → [1, 2]", 16, BLUE), M("2 → [2, 3]", 16, ORANGE)).arrange(DOWN, buff=0.15).move_to([-4.6, 1.2, 0])
+        cs = 0.75
+        gc = np.array([2.6, 0.1, 0])
+        gpos = lambda r, c: gc + np.array([(c - 1) * cs, (1 - r) * cs, 0])
+        grid = VGroup(*[Square(cs * 0.94, stroke_color=GRID, stroke_width=1.5).move_to(gpos(r, c)) for r in range(3) for c in range(3)])
+        glabels = VGroup(*[M(f"{i + 1}", 15, MUTED).move_to(gpos(i, -1) + LEFT * 0.1) for i in range(3)],
+                         *[M(f"{i + 1}", 15, MUTED).move_to(gpos(3, i) + UP * 0.1) for i in range(3)])
+        gtitle = T("global K (3×3)", 18, INK, BOLD).move_to(gc + UP * 1.55)
+        self.play(FadeIn(table), FadeIn(grid), FadeIn(glabels), FadeIn(gtitle), run_time=0.8)
+        vals = [[1, -1], [-1, 1]]
+        acc = np.zeros((3, 3))
+        texts = {}
+        for e, dofs in ((1, [0, 1]), (2, [1, 2])):
+            lc = np.array([-4.6, -1.0, 0])
+            local = VGroup()
+            for a in range(2):
+                for b in range(2):
+                    sq = Square(0.6, stroke_color=cols[e], fill_color=cols[e], fill_opacity=0.15).move_to(lc + [(b - 0.5) * 0.65, (0.5 - a) * 0.65, 0])
+                    local.add(VGroup(sq, T(str(vals[a][b]).replace("-", "−"), 18, cols[e], BOLD).move_to(sq)))
+            ltitle = M(f"K<sub>{e}</sub><sup>0</sup> (local 2×2)", 16, cols[e], BOLD).next_to(local, UP, buff=0.2)
+            self.play(FadeIn(local), FadeIn(ltitle), table[e].animate.scale(1.15), run_time=0.6)
+            moves, news = [], []
+            for a in range(2):
+                for b in range(2):
+                    r, c = dofs[a], dofs[b]
+                    acc[r, c] += vals[a][b]
+                    moves.append(local[2 * a + b].animate.move_to(gpos(r, c)).scale(0.9))
+            self.play(*moves, run_time=1.2)
+            for a in range(2):
+                for b in range(2):
+                    r, c = dofs[a], dofs[b]
+                    if (r, c) in texts:
+                        old = texts[(r, c)]
+                        summ = T(f"{int(acc[r, c] - vals[a][b])} + {vals[a][b]}".replace("-", "−"), 16, PURPLE, BOLD).move_to(gpos(r, c))
+                        self.play(FadeOut(old), FadeOut(local[2 * a + b][1]), FadeIn(summ), run_time=0.5)
+                        tot = VGroup(Square(cs * 0.94, stroke_color=PURPLE, fill_color=PURPLE, fill_opacity=0.15).move_to(gpos(r, c)),
+                                     T(str(int(acc[r, c])), 20, PURPLE, BOLD).move_to(gpos(r, c)))
+                        self.play(FadeOut(local[2 * a + b][0]), ReplacementTransform(summ, tot), run_time=0.5)
+                        texts[(r, c)] = tot
+                    else:
+                        texts[(r, c)] = local[2 * a + b]
+            self.play(table[e].animate.scale(1 / 1.15), FadeOut(ltitle), run_time=0.3)
+        zeros = VGroup(*[T("0", 18, MUTED).move_to(gpos(r, c)) for r, c in ((0, 2), (2, 0))])
+        self.play(FadeIn(zeros), run_time=0.4)
+        self.wait(1.0)
+        part1 = VGroup(table, grid, glabels, gtitle, zeros, *texts.values())
+        self.play(FadeOut(part1), run_time=0.6)
+
+        # --- Part 2: a 2×2 Q4 mesh, 9 nodes, 18 DOFs -------------------------------------------------
+        nelx = nely = 2
+        node = lambda i, j: (nely + 1) * i + j
+        ecol = [BLUE, ORANGE, TEAL, PURPLE]
+        mo, h = np.array([-5.6, -1.6, 0]), 1.5
+        mesh = VGroup()
+        elems = []
+        for i in range(nelx):
+            for j in range(nely):
+                n = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)]
+                elems.append(n)
+                corners = [mo + np.array([ii * h, jj * h, 0]) for ii, jj in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+                mesh.add(Polygon(*corners, stroke_color=INK, stroke_width=2, fill_opacity=0))
+        nlab = VGroup()
+        for i in range(nelx + 1):
+            for j in range(nely + 1):
+                p = mo + np.array([i * h, j * h, 0])
+                nlab.add(Dot(p, radius=0.06, color=INK), M(f"{node(i, j) + 1}", 13, MUTED).move_to(p + np.array([-0.18, 0.18, 0])))
+        mtitle = M("2×2 Q4 mesh: node n has DOFs 2n−1 (x), 2n (y)", 15, INK).move_to([-4.1, 2.25, 0])
+        nd = 18
+        sc = 0.235
+        so = np.array([0.2, 1.95, 0])
+        spos = lambda r, c: so + np.array([c * sc, -r * sc, 0])
+        frame = Rectangle(width=nd * sc, height=nd * sc, stroke_color=GRID, stroke_width=1.5).move_to(spos(8.5, 8.5))
+        stitle = T("global K (18×18)", 18, INK, BOLD).next_to(frame, UP, buff=0.12)
+        self.play(FadeIn(mesh), FadeIn(nlab), FadeIn(mtitle), FadeIn(frame), FadeIn(stitle), run_time=0.8)
+        count = np.zeros((nd, nd), int)
+        cells = {}
+        info = M(" ", 15)
+        for e, n in enumerate(elems):
+            dofs = [d for a in n for d in (2 * a, 2 * a + 1)]
+            hl = mesh[e].copy().set_fill(ecol[e], 0.35)
+            new_info = M(f"element {e + 1}: nodes {[a + 1 for a in n]} → DOFs {[d + 1 for d in dofs]}", 14, ecol[e]).move_to([0, -3.3, 0])
+            self.play(FadeIn(hl), ReplacementTransform(info, new_info), run_time=0.4)
+            info = new_info
+            anims = []
+            for r in dofs:
+                for c in dofs:
+                    count[r, c] += 1
+                    sq = Square(sc * 0.92, stroke_width=0, fill_color=ecol[e], fill_opacity=0.55).move_to(spos(r, c))
+                    if (r, c) in cells:
+                        sq.set_fill(INK, 0.85)          # shared entry: two or more elements add here
+                    cells[(r, c)] = sq
+                    anims.append(FadeIn(sq, scale=1.4))
+            self.play(LaggedStart(*anims, lag_ratio=0.004), run_time=1.0)
+            self.play(FadeOut(hl), run_time=0.2)
+        nnz = int((count > 0).sum())
+        shared = int((count > 1).sum())
+        summary = M(f"{nnz} of {nd * nd} entries are nonzero; {shared} (dark) receive contributions from two or more elements",
+                    14, INK).move_to([0, -3.3, 0])
+        self.play(ReplacementTransform(info, summary), run_time=0.5)
+        self.wait(2.0)
+
+
+class EnergyBowl2D(Scene):
+    """Potential-energy contours for two free DOFs; stiffening raises the minimum, so compliance drops."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Equilibrium is the bottom of the energy bowl",
+                        "Bar of the assembly figure, u<sub>1</sub> = 0 clamped, load f<sub>3</sub> = 1 on node 3; Π(u) = ½ uᵀKu − fᵀu"))
+        f = np.array([0.0, 1.0])
+        levels = [-0.95, -0.8, -0.6, -0.3, 0.0, 0.4]
+        lcols = [interpolate_color(ManimColor(BLUE), ManimColor("#BFDBFE"), t) for t in np.linspace(0, 1, len(levels))]
+
+        def panel(cx, k1, k2, title, old=None):
+            K = np.array([[k1 + k2, -k2], [-k2, k2]])
+            us = np.linalg.solve(K, f)
+            Ps = -0.5 * f @ us
+            c2p, ax = make_plot_axes((cx - 2.3, -2.55), 4.3, 4.3, (-1.2, 3.2), (-0.8, 4.6), [-1, 0, 1, 2, 3], [0, 1, 2, 3, 4],
+                                     None, None, x_label="u<sub>2</sub>", y_label="u<sub>3</sub>", tick_font=13, label_font=16)
+            g = VGroup(ax)
+            w, V = np.linalg.eigh(K)
+            for L, col in zip(levels, lcols):
+                if L <= Ps:
+                    continue
+                t = np.linspace(0, 2 * np.pi, 160)
+                q = 2 * (L - Ps)
+                pts = [us + V @ np.array([np.sqrt(q / w[0]) * np.cos(a), np.sqrt(q / w[1]) * np.sin(a)]) for a in t]
+                g.add(VMobject(color=col, stroke_width=2.6).set_points_as_corners([c2p(*p) for p in pts]))
+            g.add(Dot(c2p(*us), radius=0.08, color=ORANGE))
+            g.add(M(f"u* = ({us[0]:g}, {us[1]:g})", 15, ORANGE, BOLD).next_to(c2p(*us), RIGHT, buff=0.15))
+            g.add(M(f"Π* = {Ps:g} = −c/2,  c = {f @ us:g}".replace("= -", "= −"), 15, ORANGE).move_to([cx, 2.05, 0]))
+            g.add(M(title, 17, INK, BOLD).move_to([cx, 2.45, 0]))
+            if old is not None:
+                P_old = 0.5 * old @ K @ old - f @ old
+                g.add(Circle(radius=0.09, color=MUTED, stroke_width=3).move_to(c2p(*old)))
+                g.add(M(f"old u*: Π = {P_old:g} here".replace("-", "−"), 14, MUTED).next_to(c2p(*old), LEFT, buff=0.15))
+            return g, us, Ps
+
+        gl, us1, P1 = panel(-3.4, 1.0, 1.0, "both elements k = 1")
+        gr, us2, P2 = panel(3.4, 1.0, 2.0, "element 2 stiffened to k = 2", old=us1)
+        self.add(gl, gr)
+        self.add(legend_block([legend_row("contours Π = −0.95, −0.8, −0.6, −0.3, 0, 0.4 (dark to light)", BLUE, font_size=13)],
+                              (0, -3.25)))
+        self.add(M("Stiffening adds ½ uᵀΔKu ≥ 0 to Π at every u, so the minimum can only rise: "
+                   f"Π* goes from {P1:g} to {P2:g}, and c = −2Π* drops from {-2 * P1:g} to {-2 * P2:g}.".replace(" -", " −"),
+                   14, INK).move_to([0, -3.65, 0]))
+
+
+class CantileverSolution(Scene):
+    """Displacement and von Mises stress of the chapter's 60×30 listing problem."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        s = cantilever_solution(60, 30)
+        u, xy, conn, vm = s["u"], s["xy"], s["conn"], s["vm"]
+        nelx, nely = 60, 30
+        self.add(header("What solving Ku = f produces",
+                        f"The 60×30 cantilever of the plain-Julia listing (E = 1, ν = 0.3, plane stress, unit load); compliance {s['c']:.3f}"))
+        disp = np.hypot(u[0::2], u[1::2])
+        umax = disp.max()
+        scale = 6.0 / umax                              # largest displacement drawn as 10% of the length
+        cell = 5.2 / nelx
+
+        def draw(cx, values, vmax, deformed):
+            g = VGroup()
+            o = np.array([cx - 2.6, -1.35, 0])
+            for e, dofs in enumerate(conn):
+                nodes = dofs[0::2] // 2
+                p = xy[nodes] + (scale * u[dofs].reshape(4, 2) if deformed else 0)
+                g.add(Polygon(*[o + np.array([q[0] * cell, q[1] * cell, 0]) for q in p], stroke_width=0.3,
+                              stroke_color=WHITE, fill_color=_heat(values[e] / vmax), fill_opacity=1))
+            return g, o
+
+        dvals = np.array([disp[d[0::2] // 2].mean() for d in conn])
+        gl, ol = draw(-3.45, dvals, umax, True)
+        outline = Rectangle(width=nelx * cell, height=nely * cell, stroke_color=MUTED, stroke_width=1.5).move_to(ol + np.array([nelx * cell / 2, nely * cell / 2, 0]))
+        self.add(DashedVMobject(outline, num_dashes=60), gl)
+        self.add(M(f"displacement magnitude |u| on the deformed mesh (×{scale:.2f})", 15, INK, BOLD).move_to([-3.45, 2.2, 0]))
+        self.add(_colorbar([-0.45, 0.0], 2.6, umax, "|u|", [0, 10, 20, 30], "{:g}"))
+        vflat = vm.ravel()                               # element order matches conn (i outer, j inner)
+        vcap = 0.3
+        gr, orr = draw(3.15, np.minimum(vflat, vcap), vcap, False)
+        self.add(gr)
+        self.add(M("von Mises stress at element centres", 15, INK, BOLD).move_to([3.15, 2.2, 0]))
+        self.add(_colorbar([6.15, 0.0], 2.6, vcap, "σ<sub>vM</sub>", [0, 0.1, 0.2, 0.3], "{:g}"))
+        # supports and load
+        for g_o in (ol, orr):
+            self.add(Line(g_o + np.array([-0.05, 0, 0]), g_o + np.array([-0.05, nely * cell, 0]), color=INK, stroke_width=5))
+        pl = orr + np.array([nelx * cell, nely // 2 * cell, 0])
+        self.add(arrow(pl + UP * 0.7, pl, color=ORANGE, stroke_width=4, tip_length=0.14))
+        tip = ol + np.array([nelx * cell, nely // 2 * cell, 0]) + scale * cell * np.array([*u[2 * ((nely + 1) * nelx + nely // 2):][:2], 0])
+        self.add(arrow(tip + UP * 0.7, tip, color=ORANGE, stroke_width=4, tip_length=0.14))
+        ie, je = np.unravel_index(np.argmax(vm), vm.shape)
+        self.add(M(f"Largest displacement {umax:.1f}, at the loaded right edge (with a unit load, c equals the load-point deflection). "
+                   f"Stress peaks in the top and bottom fibres at the clamp (bending)", 14, MUTED).move_to([0, -2.75, 0]))
+        self.add(M(f"and at the point load, where it is singular; the colour scale stops at {vcap:g} (peak element value "
+                   f"{vm.max():.2f}, element ({ie + 1}, {je + 1})).", 14, MUTED).move_to([0, -3.1, 0]))
+
+
+class MeshRefinement(Scene):
+    """Tip deflection of a clamped beam converging under mesh refinement, with the shear-locking coarse meshes."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        runs, beam = refinement()
+        self.add(header("Refining the mesh: the answer converges",
+                        "Clamped 4×1 plane-stress beam (E = 1, ν = 0.3), uniform end shear of total 1; Q4 elements"))
+        tips = [r["tip"] for r in runs]
+        c2p, ax = make_plot_axes((1.0, -1.95), 5.4, 3.9, (1, 4.2), (150, 290), [1, 2, 3, 4], [150, 200, 250, 290],
+                                 ["10", "10²", "10³", "10⁴"], None, x_label="number of DOFs (log scale)", y_label="tip deflection",
+                                 tick_font=13, label_font=16)
+        self.add(ax)
+        ref = DashedLine(c2p(1, beam["timoshenko"]), c2p(4.2, beam["timoshenko"]), color=TEAL, stroke_width=2.5)
+        self.add(ref, M(f"Timoshenko beam theory {beam['timoshenko']:.1f}", 13, TEAL).next_to(c2p(1.05, beam["timoshenko"]), UP, buff=0.08, aligned_edge=LEFT)
+                 .shift(RIGHT * 0.1))
+        self.add(DashedLine(c2p(1, beam["euler"]), c2p(4.2, beam["euler"]), color=MUTED, stroke_width=2),
+                 M(f"Euler–Bernoulli {beam['euler']:.0f}", 13, MUTED).next_to(c2p(4.2, beam["euler"]), DOWN, buff=0.08, aligned_edge=RIGHT))
+        mesh_g = VGroup()
+        pts = []
+        label = M(" ", 15)
+        for k, r in enumerate(runs):
+            nelx, nely, u = r["nelx"], r["nely"], r["u"]
+            h = 5.6 / nelx
+            o = np.array([-6.4, -0.3, 0])
+            scale = 1.1 / 268.0                       # same drawing scale for every mesh
+            g = VGroup()
+            node = lambda i, j: (nely + 1) * i + j
+            for i in range(nelx):
+                for j in range(nely):
+                    ns = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)]
+                    ps = [o + np.array([ii * h, jj * h, 0]) + 1.4 * scale * np.array([u[2 * n], u[2 * n + 1], 0]) * 1.0
+                          for n, (ii, jj) in zip(ns, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)))]
+                    g.add(Polygon(*ps, stroke_color=INK if nelx <= 32 else BLUE, stroke_width=1.2 if nelx <= 32 else 0.25,
+                                  fill_color=BLUE, fill_opacity=0.18))
+            p = c2p(np.log10(r["ndof"]), r["tip"])
+            dot = Dot(p, radius=0.07, color=ORANGE)
+            new_label = M(f"{nelx}×{nely} elements, {r['ndof']:,} DOFs: tip deflection {r['tip']:.1f}", 15, ORANGE).move_to([-3.6, 2.15, 0])
+            anims = [FadeIn(g), FadeIn(dot), ReplacementTransform(label, new_label)]
+            if mesh_g:
+                anims.append(FadeOut(mesh_g))
+            if pts:
+                anims.append(Create(Line(pts[-1], p, color=ORANGE, stroke_width=3)))
+            self.play(*anims, run_time=0.9)
+            mesh_g, label = g, new_label
+            pts.append(p)
+            self.wait(0.8)
+        fine = runs[-1]["tip"] + (runs[-1]["tip"] - runs[-2]["tip"]) / 3
+        self.add(M(f"The coarse meshes are far too stiff (one element through the depth: {tips[0]:.0f}, {100 * (1 - tips[0] / fine):.0f}% low):",
+                   14, INK).move_to([0, -3.3, 0]))
+        self.add(M(f"Q4 elements lock in bending. The error falls by a factor approaching 4 per halving of h (Richardson estimate of the limit: {fine:.1f}).",
+                   14, INK).move_to([0, -3.65, 0]))
+        self.wait(2.0)

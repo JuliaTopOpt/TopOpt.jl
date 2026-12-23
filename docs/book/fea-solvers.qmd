@@ -31,7 +31,10 @@ dense: $10^{12}$ entries, or 8 TB. A sparse Cholesky factor of the same
 matrix typically needs tens of GB because of fill-in, while CG needs only a
 handful of vectors of length $10^6$ (8 MB each) on top of the matrix. These
 orders of magnitude explain why direct solvers dominate in 2D and iterative
-solvers take over for large 3D problems.
+solvers take over for large 3D problems. @fig-solver-scaling measures the
+same trend on small model problems.
+
+![Measured storage and time for three ways of solving $Ku=f$ with a scalar Laplacian (the simplest stiffness matrix) on 2D and 3D grids (SciPy, one thread, best of 3 runs). Left: a dense inverse stores $n^2$ numbers; a sparse factor stores far fewer, but its fill-in grows faster in 3D (dashed) than in 2D (solid); CG stores only the matrix and four vectors. For the largest 3D case ($n=32{,}768$) the factor holds 7.9 million numbers, 35 times the nonzeros of $K$, and the dense inverse would hold 4,810 times as many. Right: inverting a dense $4096\times4096$ matrix already takes 14–21 s. In 2D the sparse factorization is the fastest method (1.1 s versus 2.3 s for CG at $n=65{,}536$); in 3D it takes 17 s at $n=32{,}768$, while CG takes 0.06 s.](figures/fea-solvers/solver_scaling.png){#fig-solver-scaling}
 
 ### Direct solvers: Cholesky and QR
 
@@ -63,6 +66,27 @@ factor becomes the limiting resource first. @Davis2006 gives the sparse
 direct-method background.
 
 ![Sparse Cholesky fill-in for a scalar $8\times8$ mesh (64 DOF) stiffness (illustrative, row-major ordering). $K$ has 288 of 4096 nonzeros; its lower Cholesky factor $L$ has 519 nonzeros, of which 343 are fill-in (light purple) beyond the lower-triangle pattern of $K$.](figures/fea-solvers/sparse_cholesky.png){#fig-sparse-cholesky}
+
+Where does the fill come from? Eliminating unknown $k$ couples all of its
+not-yet-eliminated neighbours to each other, so every pair of them gets a
+nonzero in $L$ even if $K$ had a zero there. The order of elimination
+decides how many such pairs appear. *Nested dissection* orders the unknowns
+by splitting the mesh with a small separator, numbering the two halves first
+and the separator last, and recursing; fill then stays inside the halves
+until the very end (@fig-fill-in).
+
+::: {#fig-fill-in}
+{{< video figures/fea-solvers/fill_in_elimination.mp4 >}}
+
+**Fill-in appears column by column (computed, symbolic elimination).** The
+same $7\times7$ grid Laplacian (49 unknowns) is eliminated in row-by-row
+order (left) and in nested-dissection order (right). Gray squares are
+nonzeros of $K$; purple squares are new nonzeros created in $L$. Row-by-row
+order fills the whole band below the diagonal (216 fill entries); nested
+dissection creates 155, 28% fewer, and the saving grows with mesh size.
+Sparse direct solvers such as CHOLMOD, which `DirectSolver` uses, choose such
+fill-reducing orderings automatically.
+:::
 
 TopOpt.jl's `DirectSolver` uses a sparse Cholesky factorization by default and
 can use a QR factorization when `qr=true` is passed to the solver. QR factors
@@ -192,7 +216,13 @@ which is why preconditioning (replacing $K$ by an easier equivalent system,
 explained next) is important. @Saad2003 is the standard reference
 for Krylov methods and preconditioning.
 
+![The Krylov-subspace picture for a $3\times3$ system (computed). CG starts at $u_0=0$, so $r_0=f$. The first iterate lies on the line through $r_0$, the second in the plane spanned by $r_0$ and $Kr_0$, and the third needs the third direction $K^2r_0$, which brings it to $u^\ast$. Each iterate minimizes the energy $\Pi$ over its subspace, so $\Pi$ decreases at every step.](figures/fea-solvers/krylov_subspace.png){#fig-krylov}
+
 ![Steepest descent versus conjugate gradient on a $2\times2$ SPD system with $\kappa=30$ (computed). Left: steepest descent with exact line search zigzags along the long valley (35% of the initial energy-norm error remains after 10 steps), while CG reaches $u^\ast$ in two steps. Right: in the stretched coordinates $y=K^{1/2}(u-u^\ast)$ the contours become circles and the two CG directions, which are $K$-conjugate in the original coordinates, become ordinary orthogonal directions.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
+
+```{=html}
+<div class="topopt-widget" data-widget="cg-kappa"><em>Interactive widget (needs JavaScript in the online book): a slider over the condition number showing steepest descent and CG on the same 2×2 problem.</em></div>
+```
 
 TopOpt.jl provides two iterative backends:
 
@@ -349,6 +379,8 @@ $\kappa_P\le\beta/\alpha$. A good preconditioner makes $P^{-1}K$ close to the
 identity: its eigenvalues are clustered near one instead of spread over many
 orders of magnitude.
 
+![The error polynomials behind the CG bound (computed). For $\kappa=10$ the scaled Chebyshev polynomial $q_k$ equals 1 at $\lambda=0$ and has the smallest possible maximum on the eigenvalue band $[1,10]$ (shaded). That maximum shrinks with each step: 0.818, 0.503, 0.275, 0.145, 0.076 for $k=1,\dots,5$. CG does at least this well, and better when the eigenvalues cluster, because it only needs $q_k$ to be small *at the eigenvalues*.](figures/fea-solvers/chebyshev_polynomials.png){#fig-chebyshev}
+
 For a target relative error reduction $\epsilon_{\mathrm{tol}}$, the bound requires
 
 $$
@@ -371,7 +403,11 @@ large problems. Conditioning also affects finite-precision behavior: lost
 orthogonality and a residual norm that understates the energy-norm error are
 both more pronounced when the spectrum is wide.
 
-![Schematic effect of preconditioning on the eigenvalue spectrum (illustrative). The spectrum of $K$ spans many decades, while that of $P^{-1}K$ is clustered near $1$, reducing the condition number and the CG iteration count.](figures/fea-solvers/preconditioning_spectrum.png){#fig-preconditioning-spectrum}
+```{=html}
+<div class="topopt-widget" data-widget="cg-bound"><em>Interactive widget (needs JavaScript in the online book): choose a condition number and a tolerance and read off the CG iteration bound.</em></div>
+```
+
+![The eigenvalue spectrum of a real SIMP stiffness matrix with and without preconditioning (computed: every eigenvalue of a $30\times15$ cantilever design from the NumPy reference code, $p=3$). Each dot is one eigenvalue. Without preconditioning, the void elements put a cloud of tiny eigenvalues far below the solid ones, and the condition number is $8.9\times10^{4}$ for $x_{\min}=10^{-3}$ and $6.3\times10^{10}$ for $x_{\min}=10^{-9}$. Jacobi scaling, $D^{-1/2}KD^{-1/2}$, pulls the void eigenvalues back into the main band: $\kappa=1.4\times10^{4}$ for *both* values of $x_{\min}$, so the material contrast is gone and only the mesh-dependent part remains. Zero-fill incomplete Cholesky, $L^{-1}KL^{-\mathsf T}$, clusters the spectrum further, to $\kappa=1.1\times10^{3}$.](figures/fea-solvers/measured_spectrum.png){#fig-preconditioning-spectrum}
 
 This argument also explains the geometry of the problem. For an unpreconditioned
 one-dimensional bar with $n$ interior degrees of freedom, the stiffness matrix
@@ -390,14 +426,34 @@ solid element and a void element can differ in stiffness by a factor of
 $1/x_{\min}^p$, up to $10^9$. Rows of $K$ then have wildly different scales,
 and that scale mismatch, not the mesh, dominates $\kappa$. Jacobi divides
 each row by its diagonal and removes most of this contrast, often reducing
-the iteration count by orders of magnitude. What Jacobi cannot fix is the
-$O(h^{-2})$ mesh dependence. An incomplete factorization (an approximate triangular factorization
+the iteration count by orders of magnitude
+(@fig-preconditioning-spectrum: on a computed design, Jacobi lowers $\kappa$
+from $6.3\times10^{10}$ to $1.4\times10^{4}$ when $x_{\min}=10^{-9}$). What Jacobi cannot fix is the
+$O(h^{-2})$ mesh dependence (@fig-cg-iterations-mesh). An incomplete factorization (an approximate triangular factorization
 that discards some fill-in) captures more of the coupling, and a multilevel
 preconditioner solves on a hierarchy of coarser grids to reduce the smooth,
 low-frequency error components (eigenvectors with small eigenvalues) that Jacobi
 cannot see; on model elliptic problems such as diffusion and linear elasticity
 these methods reduce or remove the mesh dependence of the iteration count
 [@Saad2003].
+
+![Measured CG iteration counts on a cantilever with $2N\times N$ elements, to a relative residual of $10^{-8}$ (NumPy/SciPy reference code). Solid lines: a computed SIMP design with $x_{\min}=10^{-3}$; dashed lines: the all-solid design. For the SIMP design Jacobi cuts the count roughly eightfold (7,796 to 960 iterations at $N=80$), because it removes the solid/void contrast. For the solid design it gains nothing (719 versus 721), exactly as the 1D analysis predicts. Every curve still doubles when $N$ doubles (gray reference line), the $\sqrt\kappa=O(h^{-1})$ growth that only multilevel preconditioners remove. SciPy's incomplete LU (`spilu`) was also tried: because that factorization is not symmetric, CG failed to converge in 5 of the 8 runs (it converged in 4, 5 and 40 iterations on the three smallest cases), so it is not shown (an incomplete *Cholesky* factorization keeps the symmetry CG needs).](figures/fea-solvers/cg_iterations_mesh.png){#fig-cg-iterations-mesh}
+
+Why does Jacobi stall, and what does a multilevel method add? Smoothing
+sweeps damp the *oscillatory* error components quickly but barely touch the
+*smooth* ones (@fig-smooth-error). A smooth error, however, is well
+represented on a coarser grid, where it is cheap to remove. A V-cycle
+alternates the two (@fig-v-cycle): smooth on the fine grid, restrict the
+residual, solve the coarse problem, interpolate the correction back, and
+smooth again. AMG builds the coarse levels from the matrix alone.
+
+![Weighted Jacobi on the 1D Laplacian (computed, $n=63$, $\omega=2/3$). Left: three eigenvectors and the factor by which one sweep multiplies each. The oscillatory mode $j=48$ shrinks by a factor of 0.138 per sweep, while the smooth mode $j=2$ keeps 99.7% of its size. Right: a random error after 3 sweeps has lost its noise, but after 20 sweeps the smooth part is almost unchanged.](figures/fea-solvers/smooth_error.png){#fig-smooth-error}
+
+::: {#fig-v-cycle}
+{{< video figures/fea-solvers/v_cycle.mp4 >}}
+
+**A two-grid V-cycle, every step computed** (1D Laplacian, 63 fine and 31 coarse points, full-weighting restriction, linear interpolation, 3 + 3 weighted-Jacobi sweeps). One cycle reduces the energy-norm error to 0.008 of its initial value. With similar work, 26 Jacobi sweeps alone reach only 0.088.
+:::
 
 In topology optimization there are two additional sources of ill-conditioning.
 First, SIMP interpolation with a small `xmin` (a small positive lower bound on
@@ -606,6 +662,13 @@ continues, even though the residual test says "converged". Watching the
 energy $\mathcal E_k$ stagnate is a more direct test of what the optimizer
 needs.
 
+@fig-residual-energy shows this on a computed SIMP matrix. CG minimizes the
+energy-norm error over a growing subspace, so that error can only go down.
+The residual has no such property: it oscillates by an order of magnitude
+and can rise while the true error falls.
+
+![Residual versus energy-norm error during unpreconditioned CG (computed: a $60\times30$ SIMP cantilever design from the NumPy reference code, $x_{\min}=10^{-6}$, $u_0=0$; all curves relative to their starting value). The residual first falls below $10^{-3}$ at iteration 3188, when the energy-norm error is still $2.2\times10^{-2}$, 26 times larger. By iteration 6000 the residual has climbed back to $2.7\times10^{-3}$, while the energy-norm error has kept falling, to $1.0\times10^{-2}$. The compliance error is close to the square of the energy-norm error, because for $u_0=0$ CG gives $c-c_k=\|u^\ast-u_k\|_K^2$ in exact arithmetic.](figures/fea-solvers/residual_vs_energy.png){#fig-residual-energy}
+
 The energy criterion is combined with the residual test. A non-finite or
 negative energy is rejected with `DomainError`, and an exact zero-energy state
 returns `false` so that the residual criterion or iteration limit decides
@@ -766,7 +829,33 @@ reference:
   convergence criteria, and the matrix-free element cache.
 
 Calling the solver evaluates the forward solve and stores the displacement in
-`solver.u`. The solver fields `K_assembled`, `K_assembled_vars`, and related
+`solver.u`. A short REPL session shows the pieces (TopOpt.jl 0.17.4):
+
+```julia
+julia> using TopOpt, LinearAlgebra
+
+julia> problem = PointLoadCantilever((40, 20), (1.0, 1.0), 1.0, 0.3, 1.0);
+
+julia> solver = FEASolver(DirectSolver, problem; xmin = 0.001,
+                          penalty = PowerPenaltyFun(3.0));
+
+julia> typeof(solver).parameters[1:3]       # scalar type, physics tag, solver tag
+svec(Float64, LinearElasticity, DirectSolver)
+
+julia> solver.vars .= 1.0; solver();         # all-solid design, one forward solve
+
+julia> length(solver.u)                      # 2 DOFs × 41 × 21 nodes
+1722
+
+julia> dot(solver.globalinfo.f, solver.u)    # compliance fᵀu
+35.93165146954007
+
+julia> ComplianceFun(solver)(PseudoDensities(ones(800)))   # the same, via the objective
+35.93165146953593
+```
+
+The two compliance values agree to about $10^{-13}$; the second goes through
+the differentiable `ComplianceFun`, which also calls the solver. The solver fields `K_assembled`, `K_assembled_vars`, and related
 snapshots record what design produced the current matrix. In reverse-mode
 automatic differentiation, the pullback (backward rule) of the linear solve
 maps derivatives with respect to the solution—cotangents—to derivatives with
@@ -798,6 +887,8 @@ floor to hold it. Use
 design, and use the full solver/objective functions when a differentiable
 gradient is needed.
 
+![A computed example of rounding breaking the load path. A low-penalty run ($p=2$, $V=0.15$, $r_{\min}=3$) has 42% gray elements and compliance 446. Rounding at 0.5 keeps only the strongest members, and the loaded corner becomes an island (orange). With `hard=true` the void has zero stiffness, so `K` is singular: the solver warns that the matrix is not positive definite and the compliance is `NaN`. With a soft floor the solve succeeds, but the compliance (8,079 for $x_{\min}=10^{-3}$, $5.7\times10^{9}$ for $10^{-9}$) only measures the floor. Computed with the NumPy reference code, which uses the same element and the same rounding rule.](figures/fea-solvers/rounding_disconnects.png){#fig-rounding}
+
 The `PseudoDensities{I,P,F}` wrapper carries compile-time flags for
 interpolation, penalization, and filtering—type parameters that record whether
 these transformations have been applied. They are labels for the reader and
@@ -805,7 +896,8 @@ for dispatch, not guards: the library does not stop you from filtering twice.
 Functions such as
 `ComplianceFun`, `VolumeFun`, `ThermalComplianceFun`, and `StressPNormFun`
 operate on `PseudoDensities` and preserve the flag discipline. The wrapper is
-discussed further in [Sensitivities](04-sensitivities.qmd).
+discussed further in [Sensitivities](04-sensitivities.qmd), where
+@fig-pseudodensities shows how each stage sets the flags.
 
 ### Problems and metadata
 

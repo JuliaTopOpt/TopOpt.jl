@@ -3,7 +3,8 @@ flowchart TB
     B --> C["FEA + adjoint<br/>on α_e"]
     C --> D["sensitivity mapping:<br/>Gauss points → boundary"]
     D --> E["velocity subproblem:<br/>V_n at boundary points"]
-    E --> F["extend V_n to the<br/>narrow band (FMM)"]
+    E --> N["hole nucleation<br/>(OpenLSTO mapping, optional)"]
+    N --> F["extend V_n to the<br/>narrow band (FMM)"]
     F --> G["upwind WENO<br/>transport of φ"]
-    G --> H["reinitialize φ;<br/>nucleate holes"]
+    G --> H["reinitialize φ<br/>(when triggered or every 20 steps)"]
     H --> A

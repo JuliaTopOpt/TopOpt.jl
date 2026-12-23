@@ -26,5 +26,8 @@ render_static interior_point_barrier InteriorPointBarrier
 render_static newton_system_reduction NewtonSystemReduction
 render_static filter_line_search FilterLineSearch
 render_static complementarity_central_path ComplementarityCentralPath
+render_static kkt_inertia KKTInertia
+render_static filter_run FilterRun
+render_static maratos_soc MaratosSOC
 
 echo "Wrote figures to $OUT"
