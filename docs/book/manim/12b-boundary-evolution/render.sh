@@ -37,6 +37,7 @@ render_anim() {
 render_static marching_squares_boundary MarchingSquaresBoundary
 render_static sensitivity_mapping_variants SensitivityMappingVariants
 render_static velocity_newton_clamp VelocityNewtonClamp
+render_static upwind_cfl UpwindCFL
 render_anim weno_upwind_stencil WenoUpwindStencil
 
 echo "Wrote figures to $OUT"

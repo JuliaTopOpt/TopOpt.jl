@@ -16,6 +16,34 @@ level-set field, $V_n$ for the normal boundary velocity, $\alpha_e$ for element
 area fractions, and the structural sensitivity symbols from
 [Level-Set Method: Foundations and Structural Model](12-levelset.qmd).
 
+One iteration of the method is the following loop; each box is one section of
+this chapter.
+
+```{mermaid}
+flowchart LR
+    A["φ on the grid<br/>(signed distance)"] --> B["marching squares:<br/>boundary points, L_i, α_e"]
+    B --> C["FEA + adjoint<br/>on α_e"]
+    C --> D["sensitivity mapping:<br/>Gauss points → boundary"]
+    D --> E["velocity subproblem:<br/>V_n at boundary points"]
+    E --> F["extend V_n to the<br/>narrow band (FMM)"]
+    F --> G["upwind WENO<br/>transport of φ"]
+    G --> H["reinitialize φ;<br/>nucleate holes"]
+    H --> A
+```
+
+::: {.callout-note}
+
+## Symbols reused in this chapter
+
+To stay close to the source codes, a few letters carry more than one meaning
+here: $\delta$ is the perturbation size of the local-perturbation mapping and
+also the normal displacement $\delta_i=V_{n,i}\Delta t$; $v$ is the inward
+velocity and, in the WENO section, a one-sided difference $v_k$; $q$ is a
+Gauss point, the stress weight exponent, or the coefficient $q_{ej}$; $h$ is the
+grid spacing and, in hole nucleation, the secondary field $h_\phi$. The
+context always fixes the meaning, and the notation table lists each.
+:::
+
 ## Boundary-evolution formulation
 
 ### Initialization of the signed-distance field
@@ -25,12 +53,26 @@ holes. For a rectangular grid $D=[0,L_x]\times[0,L_y]$, the signed distance to
 the outer boundary (positive inside) is $d_D(x,y) = \min(x,\;L_x-x,\;y,\;L_y-y)$. For a circular hole centered at $c_j=(c_{x,j},c_{y,j})$ with radius $r_j$,
 the signed distance to the circle is
 $d_j(x,y) = \|(x,y)-c_j\| - r_j$: positive outside the hole, negative inside.
-The signed distance to the boundary of the material region is the minimum of
-the outer-boundary distance and all hole distances:
+Both functions are positive in material: $d_D$ is positive inside the
+domain (away from its outer edges), and $d_j$ is positive outside hole $j$
+(where there is material). Along the horizontal line $y=L_y/2$ through a hole,
+$d_D$ is a tent rising from the two side edges, $d_j$ is a V centred on the
+hole, and their minimum is positive in the material, negative inside the hole,
+and zero exactly on each boundary. The signed distance to the boundary of the
+material region is the minimum of the outer-boundary distance and all hole
+distances:
 
 $$
 \phi_0(x,y) = \min\!\left( d_D(x,y),\;\min_j\left[\sqrt{(x-c_{x,j})^2+(y-c_{y,j})^2}-r_j\right] \right).
 $$
+
+The minimum is an exact signed distance wherever the closest feature is
+unique. Where two features are equally close (along the medial line between
+two holes, or between a hole and the outer edge) it is still the correct
+distance, but its gradient jumps; and where holes overlap, the minimum
+measures distance to the union of the circles only outside the union, not to
+the boundary of the combined hole inside it. Reinitialization repairs both
+defects after the first iteration.
 
 This is exactly the formula implemented by `initial_signed_distance`: the grid
 nodes are visited in x-fastest order (the $x$ index changes fastest within each
@@ -89,6 +131,11 @@ $$
 <0 & \text{center is void}.
 \end{cases}
 $$
+
+(The bilinear interpolant of the four nodal values has a hyperbola as its
+zero set in a saddle cell; marching squares replaces it by two straight
+segments, and the centre value $\frac14\sum_a\phi_a$, which is the bilinear
+value at the cell centre, only decides which pair of edges to connect.)
 
 Numbering the four cell nodes cyclically, if the first node is inside and the
 sum is positive, or the first node is outside and the sum is negative, the code
@@ -172,7 +219,11 @@ quadratic field is linear in $c$, setting the derivatives of $\Phi$ to zero
 system, the normal equations $M c = b, \qquad M = \sum_q w_q^2\,r_q r_q^\top, \qquad b = \sum_q w_q^2\,g_q r_q$. The boundary value is $p(0,0)=c_1=(M^{-1}b)_1$. The factor
 $w_q^2=\alpha_{e(q)}^2/d_q^2$ downweights far points and void elements; only
 points with $d_q<r$ contribute, and fewer than ten contributing points returns
-zero. For stress, two right-hand sides are used in the same matrix solve
+zero. This last rule is a silent failure mode: a boundary point on a thin
+member, or near the edge of the domain where few material Gauss points lie
+within the radius, receives a zero sensitivity and therefore no velocity from
+the objective, so that part of the boundary moves only with the volume term.
+If thin members stop evolving, this is a likely cause. For stress, two right-hand sides are used in the same matrix solve
 (component 1 and component 2), then combined with the p-norm formula described
 below. The matrix $M$ is 6-by-6 and is solved by standard Gaussian elimination
 with pivoting (row swaps for numerical stability); a zero, NaN, or infinite
@@ -302,6 +353,12 @@ $dJ/d\Omega_j=\sum_e(\partial J/\partial\alpha_e)
 approximation of $\partial\alpha_e/\partial\Omega_j$
 [@Kambampati2021; @Jauregui2026, Eqs. 3.8–3.9]. The objective sensitivity is
 not clamped; the volume sensitivity clamp mirrors ParaLeSTO's implementation.
+The numbers have a simple origin: moving a boundary point outward by a unit
+distance adds an area close to its tributary length, so with unit-length
+tributaries the exact volume sensitivity is about $-1$ in the driver's sign
+convention. The clamp to $[-1.5,-0.5]$ keeps the computed value within a
+factor of $1.5$ to $2$ of that, guarding against noisy finite-difference
+estimates at nearly tangential or corner cut cells.
 Only cells whose area fraction changes by more than $10^{-3}\delta$ contribute
 to the sums, and the FE problem is not re-solved for each boundary point
 because the element sensitivities already contain the discrete adjoint.
@@ -515,6 +572,17 @@ and the periodic reinitialization removes accumulated distance drift.
 
 ### Hamilton–Jacobi WENO update
 
+Why upwind? A one-dimensional experiment shows the issue
+(@fig-upwind-cfl). Transporting a level-set profile with central differences
+and forward Euler time steps is unstable at any step size: oscillations grow
+until they dominate. Taking the difference from the side the motion comes
+from (upwind) is stable as long as the front moves at most one cell per step,
+$\text{CFL}=|v|\Delta t/h\le1$, and becomes unstable beyond it. First-order
+upwinding also smears kinks (numerical diffusion, visible at CFL 0.5), which
+is what the higher-order WENO reconstruction below reduces.
+
+![Transport of a signed-distance-like profile by $\phi_t+\phi_x=0$ on 100 cells (computed). Left: central differences blow up, while upwind differences at CFL 0.5 are stable but smooth the kinks. Right: upwind differences at CFL 0.5, 1, and 1.5; CFL 1 reproduces the exact shift in 1D and CFL 1.5 is unstable (shown after 7 steps).](figures/12b-boundary-evolution/upwind_cfl.png){#fig-upwind-cfl}
+
 The level-set field is advanced by the first-order Hamilton–Jacobi equation
 $\phi_t + v\,|\nabla\phi|=0$ (first-order meaning that only first derivatives of
 $\phi$ appear). Let $D_x^-\phi$ and $D_x^+\phi$ be backward and forward
@@ -682,7 +750,11 @@ $$
 
 where a missing direction contributes zero to the denominator. This is the
 formula in `initialise_frozen!`; it gives the intersection of two edge distance
-estimates and preserves the sign of the original field. The narrow band is the
+estimates and preserves the sign of the original field. Geometrically, the
+zero contour crosses the two edges at distances $d_x$ and $d_y$ from the node
+(in cell units), and $1/\sqrt{1/d_x^2+1/d_y^2}$ is the distance from the node to
+the straight line through those two crossings: the height of the right
+triangle with legs $d_x$ and $d_y$. The narrow band is the
 set of nodes with $|\phi|<\text{band width}$; nodes with
 $|\phi|>\text{band width}-1$ are marked as mines and trigger reinitialization
 when the front approaches them.
@@ -765,7 +837,17 @@ for the same nodal field in cut cells.
 ::: {.callout-tip}
 
 ## Key points
-- The boundary method extracts marching-squares contours and pays attention to geometric polygon areas.
-- `sensitivity_mapping=:gauss_least_squares` fits quadratic fields to Gauss-point sensitivities; `:local_perturbation` maps exact element sensitivities through local perturbations of $\phi$.
-- Both mappings use scalar Newton velocity updates, upwind WENO, and fast-marching reinitialization; hole nucleation is available only with the OpenLSTO (weighted least-squares) mapping.
+- **Implicit to explicit geometry.** Marching squares turns the nodal field into boundary points, tributary lengths $L_i$, and cut-cell area fractions $\alpha_e$ that the finite-element model uses.
+- **Continuous versus discrete shape sensitivity.** `sensitivity_mapping=:gauss_least_squares` fits quadratic fields to Gauss-point sensitivities (continuous-style); `:local_perturbation` maps exact element sensitivities through local perturbations of $\phi$ (discrete).
+- **A linearized velocity subproblem.** The boundary velocity comes from linearizing the objective and constraints in the normal displacements; the drivers use a single-volume specialization with a scalar Newton solve, in which $\lambda_f$ acts as a step size.
+- **Upwind transport and CFL.** The level set is advanced with upwind WENO differences under a CFL step limit; central differences would be unstable.
+- **Reinitialization and new holes.** Fast marching restores the signed-distance property and extends velocities along normals; hole nucleation (OpenLSTO mapping only) uses a topological-derivative-type indicator to create holes that boundary motion alone cannot.
 :::
+
+## Exercises
+
+1. **Cut cell by hand.** A unit cell has nodal values $\phi=(0.5,-0.5,-1.5,-0.5)$ counter-clockwise from the bottom-left. Find the cut points, the boundary segment, and the solid area fraction.
+2. **Perimeter convergence.** For the disk $\phi=R-|x|$ sampled on an $N\times N$ grid, compute $\sum_iL_i$ from marching squares and compare with $2\pi R$ for $N=10,20,40,80$. What is the observed order?
+3. **Upwind and CFL.** Implement 1D upwind advection of $\phi_0(x)=x-0.5$ with periodic boundaries replaced by inflow values, and find experimentally the largest stable CFL number. Repeat with central differences.
+4. **WENO weights.** For the five samples $v_1,\dots,v_5=(1,1,1,1,5)$ compute the three smoothness indicators and nonlinear weights of this chapter, and explain which stencil dominates.
+5. **Fast marching by hand.** On a $4\times4$ grid with the zero contour along the vertical line $x=1.5$ (in cell units), run the fast-marching method by hand and check that the result is $|x-1.5|$ with the correct sign.
