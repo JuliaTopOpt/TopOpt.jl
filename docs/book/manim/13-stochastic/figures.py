@@ -281,23 +281,28 @@ class ExactSvdCompliance(Scene):
         )
         self.play(FadeIn(head), run_time=0.6)
 
+        # Widths are to scale for the rank-3 example of the load-rank figure:
+        # n = 1680 free DOFs, L = 100 scenarios, r = 3 (heights are not to scale).
+        nL, nr, W = 100, 3, 0.04          # W: scene units per column
+        Hn = 2.4
+
+        def blk(cx, cy, w, h, fill, stroke=BLUE):
+            return Rectangle(width=w, height=h, fill_color=fill, fill_opacity=1, stroke_color=stroke,
+                             stroke_width=2).move_to([cx, cy, 0])
+
         # Act 1: the load matrix.
         act1 = VGroup()
-        act1.add(T("1 · Load scenarios", 26, BLUE, BOLD).move_to([3.15, 1.35, 0]))
-        F_block = matrix_block(
-            [-2.0, -0.20],
-            2.75,
-            2.45,
-            cols=5,
-            rows=6,
-            col_fills=["#DBEAFE", "#BFDBFE", "#DBEAFE", "#BFDBFE", "#DBEAFE"],
-        )
-        act1.add(F_block)
-        act1.add(M("F = [f<sub>1</sub>, …, f<sub>L</sub>]", 26, INK, BOLD).move_to([-2.0, 1.55, 0]))
-        act1.add(M("n<sub>dof</sub> × L", 18, MUTED).move_to([-2.0, -1.70, 0]))
-        act1.add(M("One column per load case f<sub>i</sub>", 21, INK).move_to([3.15, 0.55, 0]))
-        act1.add(T("Direct solves need L systems", 21, INK).move_to([3.15, -0.15, 0]))
-        act1.add(M("K u<sub>i</sub> = f<sub>i</sub>", 23, MUTED).move_to([3.15, -0.80, 0]))
+        act1.add(T("1 · Load scenarios", 26, BLUE, BOLD).move_to([3.4, 1.35, 0]))
+        act1.add(blk(-2.4, -0.2, nL * W, Hn, "#DBEAFE"))
+        for k in range(1, 10):
+            x = -2.4 - nL * W / 2 + k * nL * W / 10
+            act1.add(Line([x, -0.2 - Hn / 2, 0], [x, -0.2 + Hn / 2, 0], color="#93C5FD", stroke_width=1))
+        act1.add(M("F = [f<sub>1</sub>, …, f<sub>L</sub>]", 26, INK, BOLD).move_to([-2.4, 1.45, 0]))
+        act1.add(M("n × L = 1680 × 100", 18, MUTED).move_to([-2.4, -1.75, 0]))
+        act1.add(M("One column per load case f<sub>i</sub>", 21, INK).move_to([3.4, 0.55, 0]))
+        act1.add(T("Direct solves: 100 systems", 21, INK).move_to([3.4, -0.15, 0]))
+        act1.add(M("K u<sub>i</sub> = f<sub>i</sub>", 23, MUTED).move_to([3.4, -0.80, 0]))
+        act1.add(M("widths to scale (L = 100, r = 3); heights are not", 15, MUTED).move_to([0, -2.6, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
         self.wait(2.0)
 
@@ -305,19 +310,18 @@ class ExactSvdCompliance(Scene):
         act2 = VGroup()
         act2.add(T("2 · Truncate the SVD of F", 26, BLUE, BOLD).move_to([0, 2.05, 0]))
         act2.add(M("F = U S V<sup>T</sup>", 30, INK, BOLD).move_to([0, 1.35, 0]))
-        U_block = matrix_block([-3.0, -0.20], 1.25, 2.25, cols=2, rows=6, fill="#DBEAFE", stroke=BLUE)
-        S_block = matrix_block([-1.25, -0.20], 0.72, 1.05, cols=2, rows=2, fill="#BFDBFE", stroke=BLUE)
-        Vt_block = matrix_block([1.05, -0.20], 2.55, 1.05, cols=5, rows=2, fill="#DBEAFE", stroke=BLUE)
-        act2.add(U_block, S_block, Vt_block)
-        act2.add(T("×", 24, MUTED, BOLD).move_to([-2.12, -0.20, 0]))
-        act2.add(T("×", 24, MUTED, BOLD).move_to([-0.62, -0.20, 0]))
-        act2.add(M("U", 23, BLUE, BOLD).move_to([-3.0, -1.72, 0]))
-        act2.add(M("S", 23, BLUE, BOLD).move_to([-1.25, -1.72, 0]))
-        act2.add(M("V<sup>T</sup>", 23, BLUE, BOLD).move_to([1.05, -1.72, 0]))
-        act2.add(M("n<sub>dof</sub> × r", 17, MUTED).move_to([-3.0, -2.08, 0]))
-        act2.add(T("r × r", 17, MUTED).move_to([-1.25, -2.08, 0]))
-        act2.add(T("r × L", 17, MUTED).move_to([1.05, -2.08, 0]))
-        act2.add(T("Keep the r singular values above rtol", 20, BLUE, BOLD).move_to([0, -2.58, 0]))
+        act2.add(blk(-3.6, -0.2, nr * W, Hn, "#DBEAFE"),
+                 blk(-2.6, -0.2, nr * W, nr * W, "#BFDBFE"),
+                 blk(0.4, -0.2, nL * W, nr * W, "#DBEAFE"))
+        act2.add(T("×", 24, MUTED, BOLD).move_to([-3.1, -0.20, 0]))
+        act2.add(T("×", 24, MUTED, BOLD).move_to([-2.1, -0.20, 0]))
+        act2.add(M("U", 23, BLUE, BOLD).move_to([-3.6, -1.72, 0]))
+        act2.add(M("S", 23, BLUE, BOLD).move_to([-2.6, 0.25, 0]))
+        act2.add(M("V<sup>T</sup>", 23, BLUE, BOLD).move_to([0.4, 0.25, 0]))
+        act2.add(M("1680 × 3", 17, MUTED).move_to([-3.6, -2.08, 0]))
+        act2.add(T("3 × 3", 17, MUTED).move_to([-2.6, -0.65, 0]))
+        act2.add(T("3 × 100", 17, MUTED).move_to([0.4, -0.65, 0]))
+        act2.add(T("Keep the r singular values above rtol (here r = 3)", 20, BLUE, BOLD).move_to([0, -2.58, 0]))
         self.play(FadeOut(act1), run_time=0.4)
         self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
         self.wait(2.4)
@@ -326,14 +330,12 @@ class ExactSvdCompliance(Scene):
         act3 = VGroup()
         act3.add(T("3 · Solve only r reduced systems", 26, BLUE, BOLD).move_to([0, 2.05, 0]))
         act3.add(M("K Q = U S", 28, INK, BOLD).move_to([0, 1.38, 0]))
-        US_block = matrix_block([-2.55, -0.15], 1.25, 2.20, cols=2, rows=6, fill="#DBEAFE", stroke=BLUE)
-        Q_block = matrix_block([2.55, -0.15], 1.25, 2.20, cols=2, rows=6, fill="#BFDBFE", stroke=BLUE)
-        solve_arrow = arrow([-1.55, -0.15, 0], [1.55, -0.15, 0], color=BLUE, stroke_width=4.5, tip_length=0.20)
-        act3.add(US_block, Q_block, solve_arrow)
+        act3.add(blk(-2.55, -0.15, nr * W, Hn, "#DBEAFE"), blk(2.55, -0.15, nr * W, Hn, "#BFDBFE"))
+        act3.add(arrow([-1.55, -0.15, 0], [1.55, -0.15, 0], color=BLUE, stroke_width=4.5, tip_length=0.20))
         act3.add(M("K<sup>−1</sup>", 30, BLUE, BOLD).move_to([0, 0.25, 0]))
-        act3.add(M("U S", 24, BLUE, BOLD).move_to([-2.55, -1.75, 0]))
-        act3.add(M("Q", 24, BLUE, BOLD).move_to([2.55, -1.75, 0]))
-        act3.add(T("r linear solves instead of L", 23, BLUE, BOLD).move_to([0, -2.35, 0]))
+        act3.add(M("U S  (1680 × 3)", 20, BLUE, BOLD).move_to([-2.55, -1.75, 0]))
+        act3.add(M("Q  (1680 × 3)", 20, BLUE, BOLD).move_to([2.55, -1.75, 0]))
+        act3.add(T("3 linear solves instead of 100", 23, BLUE, BOLD).move_to([0, -2.35, 0]))
         self.play(FadeOut(act2), run_time=0.4)
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
         self.wait(2.4)
@@ -419,3 +421,468 @@ class EstimatorChoice(Scene):
         )
 
         self.add(head, panels, exact, trace, diagonal)
+
+
+# ---------------------------------------------------------------------------
+# Computed additions (manim/13-stochastic/stoch_data.py)
+# ---------------------------------------------------------------------------
+
+
+def _scache(name, fn):
+    import os
+    import tempfile
+    path = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / f"topopt-book-13-{name}.npz"
+    if path.exists():
+        return dict(np.load(path, allow_pickle=True))
+    d = fn()
+    np.savez(path, **d)
+    return d
+
+
+class LoadRankSpectrum(Scene):
+    def construct(self):
+        from stoch_data import load_rank
+        self.camera.background_color = BG
+        d = _scache("load-rank", load_rank)
+        self.add(header("When does the SVD save solves?",
+                        "singular values of two 100-scenario load matrices on a 40 × 20 cantilever (computed)"))
+        self.add(rounded_panel([-2.3, -0.45, 0], 8.6, 5.7), rounded_panel([4.4, -0.45, 0], 3.9, 5.7))
+        c2p, ax = make_plot_axes(origin=(-5.75, -2.5), width=7.2, height=4.0, xlim=(0, 101), ylim=(-17, 2),
+                                 xticks=[1, 25, 50, 75, 100], yticks=[-16, -12, -8, -4, 0],
+                                 ytick_labels=["1e-16", "1e-12", "1e-8", "1e-4", "1"],
+                                 x_label="index i", y_label="σ<sub>i</sub> / σ<sub>1</sub>", tick_font=12, label_font=15,
+                                 x_label_buff=0.42, y_label_buff=0.75)
+        self.add(ax)
+        for key, col in [("s_low", ROSE), ("s_full", BLUE)]:
+            s = d[key] / d[key][0]
+            for i, v in enumerate(s):
+                self.add(Dot(c2p(i + 1, np.log10(max(v, 1e-17))), radius=0.035, color=col))
+        rt = float(d["rtol"])
+        self.add(DashedLine(c2p(0, np.log10(rt)), c2p(101, np.log10(rt)), color=MUTED))
+        self.add(M(f"cut-off: TopOpt default rtol = max(L, n<sub>dof</sub>)·eps ≈ {rt:.1e}", 13, MUTED).move_to(c2p(70, np.log10(rt) + 0.8)))
+        self.add(legend_block([legend_row(M("3 base loads, 100 random combinations", 14, INK), ROSE),
+                               legend_row(M("100 independent point loads", 14, INK), BLUE)], c2p(55, -6.5)))
+        # bars: solves needed
+        r_low, r_full = int(d["r_low"]), int(d["r_full"])
+        self.add(T("linear solves needed", 16, INK, BOLD).move_to([4.4, 1.95, 0]))
+        base = -2.4
+        for k, (lab, n, col) in enumerate([("naive, low rank", 100, MUTED), ("SVD, low rank", r_low, ROSE),
+                                           ("naive, full rank", 100, MUTED), ("SVD, full rank", r_full, BLUE)]):
+            x = 3.0 + 0.95 * k
+            h = 3.6 * n / 100
+            self.add(Rectangle(width=0.6, height=max(h, 0.03), fill_color=col, fill_opacity=0.85, stroke_width=0)
+                     .move_to([x, base + max(h, 0.03) / 2, 0]))
+            self.add(M(str(n), 13, INK, BOLD).move_to([x, base + h + 0.18, 0]))
+            self.add(M(lab.replace(", ", "\n"), 11, INK).move_to([x, base - 0.35, 0]))
+        self.add(M("The SVD pays off only when the scenarios share a few load patterns.", 14, MUTED).move_to([0, -3.65, 0]))
+
+
+class HutchinsonError(Scene):
+    def construct(self):
+        from stoch_data import estimator_errors
+        self.camera.background_color = BG
+        d = _scache("estimators", estimator_errors)
+        self.add(header("Trace estimators: error versus linear solves",
+                        "mean compliance of 100 independent load scenarios on a 40 × 20 cantilever (computed, 200 trials per point)"))
+        self.add(rounded_panel([-3.3, -0.45, 0], 6.4, 5.7), rounded_panel([3.3, -0.45, 0], 6.4, 5.7))
+        # left: Hutchinson in one picture with a 3x3 matrix
+        A = np.array([[4.0, 1.0, -2.0], [1.0, 3.0, 0.5], [-2.0, 0.5, 2.0]])
+        rng = np.random.default_rng(5)
+        NP = 400
+        V = rng.choice([-1.0, 1.0], size=(3, NP))
+        q = np.einsum("ik,ij,jk->k", V, A, V)
+        run = np.cumsum(q) / np.arange(1, NP + 1)
+        self.add(T("Hutchinson with a 3 × 3 matrix, tr A = 9", 16, INK, BOLD).move_to([-3.3, 1.95, 0]))
+        self.add(M("A = [[4, 1, −2], [1, 3, 0.5], [−2, 0.5, 2]],  v<sub>k</sub> ∈ {±1}³", 13, INK).move_to([-3.3, 1.55, 0]))
+        c2p, ax = make_plot_axes(origin=(-6.0, -1.95), width=5.3, height=3.0, xlim=(0, NP), ylim=(0, 18),
+                                 xticks=[0, 100, 200, 300, 400], yticks=[0, 9, 18], x_label="number of probes k",
+                                 tick_font=12, label_font=14, x_label_buff=0.4)
+        self.add(ax)
+        for k in range(NP):
+            self.add(Dot(c2p(k + 1, q[k]), radius=0.02, color="#94A3B8"))
+        self.add(VMobject(color=ORANGE, stroke_width=3.5).set_points_as_corners([c2p(k + 1, run[k]) for k in range(NP)]))
+        self.add(DashedLine(c2p(0, 9), c2p(NP, 9), color=INK))
+        self.add(M("grey: v<sup>T</sup>Av, one per probe;  orange: running mean → tr A", 12, MUTED).move_to([-3.3, -2.8, 0]))
+        self.add(M("v<sup>T</sup>Av = Σ<sub>i</sub>A<sub>ii</sub> + Σ<sub>i≠j</sub>v<sub>i</sub>v<sub>j</sub>A<sub>ij</sub>; the second sum has mean zero", 12, MUTED).move_to([-3.3, -3.08, 0]))
+        # right: relative error vs probes
+        nv, hut, had = d["nv"], d["hut"], d["had"]
+        q2p, ax2 = make_plot_axes(origin=(0.9, -2.3), width=4.9, height=3.6, xlim=(0, np.log10(128)), ylim=(-3, 0.5),
+                                  xticks=[0, 1, 2], xtick_labels=["1", "10", "100"], yticks=[-3, -2, -1, 0],
+                                  ytick_labels=["0.1%", "1%", "10%", "100%"], x_label="linear solves n<sub>v</sub>",
+                                  y_label="relative error", tick_font=12, label_font=14, x_label_buff=0.4, y_label_buff=0.6)
+        self.add(ax2)
+        self.add(VMobject(color=ORANGE, stroke_width=3.5).set_points_as_corners([q2p(np.log10(a), np.log10(b)) for a, b in zip(nv, hut)]))
+        self.add(VMobject(color=PURPLE, stroke_width=3.5).set_points_as_corners([q2p(np.log10(a), np.log10(max(b, 1e-3))) for a, b in zip(nv, had)]))
+        self.add(DashedLine(q2p(0, np.log10(hut[0])), q2p(np.log10(64), np.log10(hut[0]) - 0.5 * np.log10(64)), color=MUTED))
+        self.add(Dot(q2p(2, -3), radius=0.08, color=GREEN))
+        self.add(legend_block([legend_row(M("Hutchinson (Rademacher), RMS error", 13, INK), ORANGE),
+                               legend_row(M("Hadamard probes, one run", 13, INK), PURPLE),
+                               legend_row(M("slope −½: error ∝ 1/√n<sub>v</sub>", 13, INK), MUTED, dashed=True),
+                               legend_row(M("exact: 100 solves (full rank)", 13, INK), GREEN)], [3.85, 1.3, 0]))
+
+
+class FormMonteCarlo(Scene):
+    def construct(self):
+        from scipy.stats import norm
+        from stoch_data import G_u, M_R, MU_P, S_P, S_R, form_example
+        self.camera.background_color = BG
+        d = _scache("form", form_example)
+        beta, pf_form, pf_ex = float(d["beta"]), float(d["pf_form"]), float(d["pf_exact"])
+        self.add(header("From physical variables to FORM and Monte Carlo",
+                        "lognormal load P against a normal resistance R; failure when R &lt; P (computed)"))
+        for cx in (-4.45, 0, 4.45):
+            self.add(rounded_panel([cx, -0.45, 0], 4.25, 5.7))
+        # panel 1: physical space
+        self.add(T("physical space (P, R)", 16, INK, BOLD).move_to([-4.45, 1.95, 0]))
+        c1, a1 = make_plot_axes(origin=(-6.1, -2.3), width=3.4, height=3.4, xlim=(0.4, 2.6), ylim=(1.2, 2.8),
+                                xticks=[0.5, 1.5, 2.5], yticks=[1.5, 2, 2.5], x_label="load P", y_label="resistance R",
+                                tick_font=11, label_font=13, x_label_buff=0.38, y_label_buff=0.45)
+        self.add(a1)
+        rng = np.random.default_rng(7)
+        u = rng.normal(size=(400, 2))
+        P, R = np.exp(MU_P + S_P * u[:, 0]), M_R + S_R * u[:, 1]
+        for p_, r_ in zip(P, R):
+            if 0.4 < p_ < 2.6 and 1.2 < r_ < 2.8:
+                self.add(Dot(c1(p_, r_), radius=0.022, color=ROSE if r_ < p_ else "#94A3B8"))
+        self.add(Line(c1(1.2, 1.2), c1(2.6, 2.6), color=INK, stroke_width=3))
+        self.add(M("G = R − P = 0", 12, INK).move_to(c1(2.2, 2.75)))
+        self.add(M("failure", 12, ROSE).move_to(c1(2.2, 1.5)))
+        # panel 2: u-space
+        self.add(T("standard normal space u", 16, INK, BOLD).move_to([0, 1.95, 0]))
+        c2, a2 = make_plot_axes(origin=(-1.6, -2.3), width=3.4, height=3.4, xlim=(-1, 4), ylim=(-3, 2),
+                                xticks=[0, 2, 4], yticks=[-2, 0, 2], x_label="u<sub>1</sub> (load)", y_label="u<sub>2</sub> (resistance)",
+                                tick_font=11, label_font=13, x_label_buff=0.38, y_label_buff=0.45)
+        self.add(a2)
+        for r in (1, 2):
+            self.add(Circle(radius=r * 3.4 / 5, color=GRID, stroke_width=1.5).move_to(c2(0, 0)))
+        u1 = np.linspace(-1, 4, 200)
+        u2 = (np.exp(MU_P + S_P * u1) - M_R) / S_R
+        ok = (u2 > -3) & (u2 < 2)
+        self.add(VMobject(color=INK, stroke_width=3).set_points_smoothly([c2(a, b) for a, b in zip(u1[ok], u2[ok])]))
+        path = d["path"]
+        self.add(VMobject(color=ORANGE, stroke_width=2.5).set_points_as_corners([c2(*p) for p in path[:5]]))
+        for p in path[:5]:
+            self.add(Dot(c2(*p), radius=0.04, color=ORANGE))
+        us = path[-1]
+        g = np.array([-S_P * np.exp(MU_P + S_P * us[0]), S_R])
+        t = np.array([g[1], -g[0]]) / np.linalg.norm(g)
+        self.add(DashedLine(c2(*(us - 2.2 * t)), c2(*(us + 1.6 * t)), color=TEAL))
+        self.add(Line(c2(0, 0), c2(*us), color=ROSE, stroke_width=3), Dot(c2(*us), radius=0.06, color=ROSE))
+        self.add(M(f"β = ‖u*‖ = {beta:.3f}", 13, ROSE, BOLD).move_to(c2(2.6, 1.4)))
+        self.add(M("orange: HL-RF iterates from u = 0\ndashed teal: tangent plane at u*", 11, MUTED).move_to([0, -3.05, 0]))
+        # panel 3: Monte Carlo convergence
+        self.add(T("Monte Carlo versus FORM", 16, INK, BOLD).move_to([4.45, 1.95, 0]))
+        n, pm = d["mc_n"], d["mc_p"]
+        c3, a3 = make_plot_axes(origin=(3.0, -1.85), width=3.3, height=3.0, xlim=(1, 6), ylim=(0, 0.012),
+                                xticks=[2, 4, 6], xtick_labels=["10²", "10⁴", "10⁶"], yticks=[0, 0.005, 0.01],
+                                ytick_labels=["0", "0.005", "0.010"], x_label="samples N", tick_font=11, label_font=13,
+                                x_label_buff=0.38)
+        self.add(a3)
+        band = 1.96 * np.sqrt(pf_ex * (1 - pf_ex) / n)
+        lx = np.log10(n)
+        up = [c3(a, min(pf_ex + b, 0.012)) for a, b in zip(lx, band)]
+        lo = [c3(a, max(pf_ex - b, 0)) for a, b in zip(lx, band)][::-1]
+        self.add(Polygon(*up, *lo, fill_color=BLUE, fill_opacity=0.15, stroke_width=0))
+        self.add(VMobject(color=BLUE, stroke_width=2.5).set_points_as_corners([c3(a, min(b, 0.012)) for a, b in zip(lx, pm)]))
+        self.add(DashedLine(c3(1, pf_ex), c3(6, pf_ex), color=INK), DashedLine(c3(1, pf_form), c3(6, pf_form), color=ROSE))
+        self.add(VGroup(M(f"exact P<sub>f</sub> = {pf_ex:.5f}", 12, INK),
+                        M(f"FORM Φ(−β) = {pf_form:.5f} ({100 * (pf_form / pf_ex - 1):+.1f}%)", 12, ROSE),
+                        M("blue band: 95% Monte Carlo interval", 12, BLUE))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.95, 0]))
+        hw = lambda N: 100 * 1.96 * np.sqrt((1 - pf_ex) / (pf_ex * N))
+        self.add(M(f"95% half-width of MC: ±{hw(1e4):.0f}% at 10<sup>4</sup> samples, ±{hw(1e6):.1f}% at 10<sup>6</sup>;  HL-RF used {len(path) - 1} gradient evaluations (converged after about 4)",
+                   13, MUTED).move_to([0, -3.75, 0]))
+
+
+class MeanVsCVaR(Scene):
+    def construct(self):
+        from stoch_data import cvar, two_bar_risk
+        self.camera.background_color = BG
+        d = _scache("two-bar-risk", two_bar_risk)
+        self.add(header("Optimizing the mean versus optimizing the tail",
+                        "two bars at ±45° share a fixed volume, areas (a, 1 − a); unit load with a random direction (computed)"))
+        self.add(rounded_panel([-3.3, -0.45, 0], 6.4, 5.7), rounded_panel([3.3, -0.45, 0], 6.4, 5.7))
+        cm, cc = d["c_mean"], d["c_cvar"]
+        eta = float(d["eta"])
+        self.add(T("compliance distributions", 16, INK, BOLD).move_to([-3.3, 1.95, 0]))
+        bins = np.linspace(2.0, 4.0, 41)
+        hm, _ = np.histogram(cm, bins)
+        hc, _ = np.histogram(cc, bins)
+        hmax = max(hm.max(), hc.max())
+        c2p, ax = make_plot_axes(origin=(-6.0, -2.3), width=5.3, height=3.5, xlim=(2, 4), ylim=(0, 1.25),
+                                 xticks=[2, 2.5, 3, 3.5, 4], yticks=[], x_label="compliance c", tick_font=12, label_font=14, x_label_buff=0.4)
+        self.add(ax)
+        for i in range(40):
+            if hm[i]:
+                self.add(Rectangle(width=5.3 / 40 * 0.9, height=3.5 / 1.25 * hm[i] / hmax, fill_color=ORANGE, fill_opacity=0.7, stroke_width=0)
+                         .move_to(c2p((bins[i] + bins[i + 1]) / 2, hm[i] / hmax / 2)))
+        self.add(Line(c2p(float(cc[0]), 0), c2p(float(cc[0]), 1.0), color=TEAL, stroke_width=6))
+        self.add(legend_block([legend_row(M(f"mean-optimal a = {float(d['a_mean']):.3f}: mean {cm.mean():.2f}, CVaR<sub>{eta:g}</sub> {cvar(cm, eta):.2f}", 12, INK), ORANGE),
+                               legend_row(M(f"CVaR-optimal a = {float(d['a_cvar']):.2f}: mean {cc.mean():.2f}, CVaR<sub>{eta:g}</sub> {cvar(cc, eta):.2f}", 12, INK), TEAL)],
+                              [-3.3, 1.35, 0]))
+        self.add(M("the CVaR design is isotropic: the same compliance in every direction", 12, MUTED).move_to([-3.3, -3.05, 0]))
+        # right: trade-off over a
+        self.add(T("mean and CVaR over the area split", 16, INK, BOLD).move_to([3.3, 1.95, 0]))
+        A, mu, cv = d["A"], d["means"], d["cvars"]
+        q2p, ax2 = make_plot_axes(origin=(0.9, -2.3), width=4.9, height=3.3, xlim=(0.05, 0.95), ylim=(2.5, 6),
+                                  xticks=[0.25, 0.5, 0.75], yticks=[3, 4, 5, 6], x_label="area share a of bar 1",
+                                  tick_font=12, label_font=14, x_label_buff=0.4)
+        self.add(ax2)
+        for y, col in [(mu, ORANGE), (cv, TEAL)]:
+            ok = y < 6
+            self.add(VMobject(color=col, stroke_width=3.5).set_points_as_corners([q2p(a, b) for a, b in zip(A[ok], y[ok])]))
+        self.add(Dot(q2p(float(d["a_mean"]), mu.min()), radius=0.07, color=ORANGE), Dot(q2p(float(d["a_cvar"]), cv.min()), radius=0.07, color=TEAL))
+        self.add(legend_block([legend_row(M("mean", 13, INK), ORANGE), legend_row(M(f"CVaR<sub>{eta:g}</sub>", 13, INK), TEAL)], [3.3, 1.5, 0]))
+        self.add(M("Buying a lighter tail costs a little mean performance.", 12, MUTED).move_to([3.3, -3.05, 0]))
+
+
+class SVDRotateStretch(Scene):
+    """Animation: the SVD as rotate, stretch, rotate; then rank truncation."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        A = np.array([[1.6, 0.9], [0.4, 1.1]])
+        U, s, Vt = np.linalg.svd(A)
+        if np.linalg.det(U) < 0:
+            U[:, 1] *= -1
+            Vt[1] *= -1
+        self.add(header("The SVD: rotate, stretch, rotate",
+                        f"A = [[1.6, 0.9], [0.4, 1.1]] = U S V<sup>T</sup>,  singular values {s[0]:.2f} and {s[1]:.2f} (computed)"))
+        plane = NumberPlane(x_range=[-4, 4], y_range=[-3, 3], background_line_style={"stroke_color": GRID, "stroke_width": 1},
+                            axis_config={"stroke_color": AXIS}).shift(DOWN * 0.5)
+        self.add(plane)
+        o = plane.c2p(0, 0)
+        circle = Circle(radius=1.0, color=BLUE, stroke_width=4).move_to(o)
+        v1 = Arrow(o, o + np.array([*Vt[0], 0]), buff=0, color=ROSE, stroke_width=5)
+        v2 = Arrow(o, o + np.array([*Vt[1], 0]), buff=0, color=TEAL, stroke_width=5)
+        shape = VGroup(circle, v1, v2)
+        self.add(shape)
+        cap = M("unit circle; arrows are the right singular vectors v<sub>1</sub>, v<sub>2</sub>", 18, INK).move_to([0, 2.2, 0])
+        self.add(cap)
+        self.wait(1)
+
+        def lin(Mx):
+            M3 = np.eye(3)
+            M3[:2, :2] = Mx
+            return M3
+
+        for mat, txt in [(Vt, "V<sup>T</sup>: rotate v<sub>1</sub>, v<sub>2</sub> onto the axes"),
+                         (np.diag(s), f"S: stretch by {s[0]:.2f} and {s[1]:.2f}"),
+                         (U, "U: rotate onto the left singular vectors u<sub>1</sub>, u<sub>2</sub>")]:
+            new_cap = M(txt, 18, INK).move_to([0, 2.2, 0])
+            self.play(ApplyMatrix(lin(mat), shape, about_point=o), Transform(cap, new_cap), run_time=2)
+            self.wait(0.8)
+        self.play(Transform(cap, M("the image of the circle is the ellipse A·circle", 18, INK).move_to([0, 2.2, 0])), run_time=0.8)
+        self.wait(1)
+        # rank-1 truncation
+        A1 = s[0] * np.outer(U[:, 0], Vt[0])
+        target = VGroup(Circle(radius=1.0).move_to(o), Arrow(o, o + RIGHT, buff=0), Arrow(o, o + UP, buff=0))
+        ghost = VGroup(circle.copy(), v1.copy(), v2.copy()).set_stroke(opacity=0.3)
+        ghost[0].set_fill(opacity=0)
+        self.add(ghost)
+        trunc = VGroup(Circle(radius=1.0, color=BLUE, stroke_width=4).move_to(o),
+                       Arrow(o, o + np.array([*Vt[0], 0]), buff=0, color=ROSE, stroke_width=5),
+                       Arrow(o, o + np.array([*Vt[1], 0]), buff=0, color=TEAL, stroke_width=5))
+        trunc.apply_matrix(lin(A1), about_point=o)
+        self.play(Transform(shape, trunc), Transform(cap, M(f"rank-1 truncation: drop σ<sub>2</sub> = {s[1]:.2f}; the ellipse collapses to a segment", 18, INK).move_to([0, 2.2, 0])), run_time=2)
+        self.add(M(f"relative error ‖A − A<sub>1</sub>‖<sub>2</sub> / ‖A‖<sub>2</sub> = σ<sub>2</sub>/σ<sub>1</sub> = {s[1] / s[0]:.2f}", 16, MUTED).move_to([0, -3.6, 0]))
+        self.wait(2.5)
+
+
+# ---------------------------------------------------------------------------
+# Taxonomy of uncertainty formulations (schematic)
+# ---------------------------------------------------------------------------
+
+
+class UncertaintyTaxonomy(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Four ways to treat an uncertain load",
+                        "schematic: what is known about the load, and what the optimizer controls"))
+        rng = np.random.default_rng(3)
+        titles = [("nominal", "one known load f", "min c(ρ; f)"),
+                  ("robust (worst case)", "f in a bounded set 𝒰", "min max<sub>f∈𝒰</sub> c(ρ; f)"),
+                  ("stochastic", "f random with a distribution", "min E[c] + κ·std[c]"),
+                  ("reliability-based", "f random; failure if g(ρ, f) &lt; 0", "min V  s.t. P[g &lt; 0] ≤ P<sub>f</sub>")]
+        for k, (t, sub, form) in enumerate(titles):
+            cx = -5.1 + 3.4 * k
+            self.add(rounded_panel([cx, -0.45, 0], 3.2, 5.7))
+            self.add(T(t, 15, INK, BOLD).move_to([cx, 1.95, 0]))
+            self.add(M(sub, 12, MUTED).move_to([cx, 1.6, 0]))
+            beam = Rectangle(width=2.2, height=0.7, fill_color="#CBD5E1", fill_opacity=1, stroke_color=INK, stroke_width=1.5)
+            beam.move_to([cx - 0.35, 0.3, 0])
+            self.add(beam, Line([cx - 1.45, -0.2, 0], [cx - 1.45, 0.8, 0], color=INK, stroke_width=5))
+            tip = np.array([cx + 0.75, 0.3, 0])
+            if k == 0:
+                self.add(arrow(tip, tip + DOWN * 1.2, color=ORANGE, stroke_width=4, tip_length=0.15))
+            elif k == 1:
+                for a in np.linspace(-0.45, 0.45, 7):
+                    d = np.array([np.sin(a), -np.cos(a), 0])
+                    self.add(arrow(tip, tip + 1.2 * d, color=ORANGE if abs(a) < 0.44 else ROSE,
+                                   stroke_width=2 if abs(a) < 0.44 else 4, tip_length=0.1))
+                self.add(Arc(radius=1.2, start_angle=-np.pi / 2 - 0.45, angle=0.9, arc_center=tip, color=MUTED, stroke_width=1.5))
+                self.add(M("red: the worst case", 11, ROSE).move_to([cx, -1.35, 0]))
+            else:
+                ang = rng.normal(0, 0.25, 40)
+                mag = rng.normal(0.95, 0.12, 40)
+                for a, m in zip(ang, mag):
+                    d = np.array([np.sin(a), -np.cos(a), 0])
+                    fail = k == 3 and m * np.cos(a) > 1.1
+                    self.add(Line(tip, tip + m * d, color=ROSE if fail else ORANGE, stroke_width=1.2,
+                                  stroke_opacity=0.9 if fail else 0.45))
+                if k == 3:
+                    self.add(M("red: samples in the failure region", 11, ROSE).move_to([cx, -1.35, 0]))
+                else:
+                    self.add(M("a cloud of possible loads", 11, ORANGE).move_to([cx, -1.35, 0]))
+            self.add(M(form, 13, BLUE, BOLD).move_to([cx, -2.1, 0]))
+        notes = ["one solve per design", "inner max: a worst-case search", "expectations: SVD, trace estimators", "inner MPP search: FORM / PMA"]
+        for k, n in enumerate(notes):
+            self.add(M(n, 11, MUTED).move_to([-5.1 + 3.4 * k, -2.7, 0]))
+
+
+# ---------------------------------------------------------------------------
+# Mean-std trade-off of the two-bar truss
+# ---------------------------------------------------------------------------
+
+
+def _pareto():
+    from stoch_data import two_bar_pareto
+    return two_bar_pareto()
+
+
+class MeanStdPareto(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _scache("pareto", _pareto)
+        A, mean, std = d["A"], d["mean"], d["std"]
+        self.add(header("Mean + κ·std: the trade-off curve",
+                        "two bars at ±45°, areas (a, 1 − a), unit load in a random direction (computed)"))
+        self.add(rounded_panel([-2.2, -0.45, 0], 8.4, 5.7), rounded_panel([4.45, -0.45, 0], 4.3, 5.7))
+        sel = (A > 0.35) & (A < 0.8)
+        c2p, ax = make_plot_axes(origin=(-5.7, -2.3), width=6.8, height=3.8, xlim=(2.6, 3.4), ylim=(0, 0.8),
+                                 xticks=[2.6, 2.8, 3.0, 3.2, 3.4], yticks=[0, 0.2, 0.4, 0.6, 0.8],
+                                 x_label="mean compliance", y_label="standard deviation", tick_font=12, label_font=14,
+                                 x_label_buff=0.42, y_label_buff=0.6)
+        self.add(ax)
+        pts = [c2p(m, s) for m, s in zip(mean[sel], std[sel]) if 2.6 <= m <= 3.4 and s <= 0.8]
+        self.add(VMobject(color="#94A3B8", stroke_width=3).set_points_as_corners(pts))
+        front = (A >= d["a_opt"].min() - 1e-9) & (A <= d["a_opt"].max() + 1e-9)
+        self.add(VMobject(color=BLUE, stroke_width=6).set_points_as_corners([c2p(m, s) for m, s in zip(mean[front], std[front])]))
+        picks = [(0.0, ORANGE), (0.25, PURPLE), (1.0, TEAL)]
+        for kap, col in picks:
+            i = int(np.argmin(np.abs(d["kappas"] - kap)))
+            a, m, s = float(d["a_opt"][i]), float(d["m_opt"][i]), float(d["s_opt"][i])
+            self.add(Dot(c2p(m, s), radius=0.08, color=col))
+            lab = f"κ = {kap:g}: a = {a:.3f}" if kap < 1 else f"κ ≥ 0.75: a = {a:.2f}"
+            self.add(M(lab, 13, col, BOLD).next_to(c2p(m, s), RIGHT + UP * 0.6, buff=0.1))
+        self.add(M("grey: all splits a ∈ [0.35, 0.8];  blue: the Pareto front", 12, MUTED).move_to([-2.2, 1.95, 0]))
+        # right: the three designs
+        self.add(T("the three designs", 15, INK, BOLD).move_to([4.45, 1.95, 0]))
+        for r, (kap, col) in enumerate(picks):
+            i = int(np.argmin(np.abs(d["kappas"] - kap)))
+            a = float(d["a_opt"][i])
+            cy = 1.15 - 1.4 * r
+            node = np.array([5.3, cy, 0])
+            for sgn, ar in ((1, a), (-1, 1 - a)):
+                sup = np.array([3.6, cy + 0.35 * sgn, 0])
+                self.add(Line(sup, node, color=col, stroke_width=2 + 14 * ar), Dot(sup, radius=0.05, color=INK))
+            self.add(M(f"mean {float(d['m_opt'][i]):.2f}, std {float(d['s_opt'][i]):.2f}", 12, INK).move_to([4.45, cy - 0.65, 0]))
+        self.add(M("Weighting the spread moves the design to the\nsymmetric split, whose compliance is the same in\nevery direction: a 4.5% higher mean, zero spread.", 12, MUTED)
+                 .move_to([4.45, -2.85, 0]))
+
+
+# ---------------------------------------------------------------------------
+# HL-RF search for the most probable point, animated, then PMA
+# ---------------------------------------------------------------------------
+
+
+class HLRFSearch(Scene):
+    def construct(self):
+        from scipy.stats import norm
+        from stoch_data import G_u, M_R, MU_P, S_P, S_R, grad_G_u, hlrf
+        self.camera.background_color = BG
+        self.add(header("FORM: the HL-RF search for the most probable point",
+                        "lognormal load against a normal resistance, in standard normal space u (computed)"))
+        self.add(rounded_panel([-2.3, -0.45, 0], 8.0, 5.7), rounded_panel([4.4, -0.45, 0], 4.6, 5.7))
+        c2p, ax = make_plot_axes(origin=(-5.2, -2.6), width=5.0, height=4.2, xlim=(-1, 4), ylim=(-3.2, 1.0),
+                                 xticks=[0, 1, 2, 3, 4], yticks=[-3, -2, -1, 0, 1], x_label="u<sub>1</sub> (load)",
+                                 y_label="u<sub>2</sub> (resistance)", tick_font=12, label_font=14, x_label_buff=0.4, y_label_buff=0.55)
+        self.add(ax)
+        u1 = np.linspace(-1, 4, 300)
+        u2 = (np.exp(MU_P + S_P * u1) - M_R) / S_R
+        ok = (u2 > -3.2) & (u2 < 1.0)
+        self.add(VMobject(color=INK, stroke_width=3.5).set_points_smoothly([c2p(a, b) for a, b in zip(u1[ok], u2[ok])]))
+        self.add(M("G(u) = 0", 13, INK).move_to(c2p(3.55, 0.75)))
+        self.add(M("failure: G &lt; 0", 13, ROSE).move_to(c2p(3.3, -2.6)))
+        sx = c2p(1, 0)[0] - c2p(0, 0)[0]
+        def in_box(p):
+            return -1 <= p[0] <= 4 and -3.2 <= p[1] <= 1.0
+
+        def circ(r, **kw):
+            th = np.linspace(0, 2 * np.pi, 721)
+            P = r * np.stack([np.cos(th), np.sin(th)], 1)
+            g, cur = VGroup(), []
+            for p in P:
+                if in_box(p):
+                    cur.append(c2p(*p))
+                elif cur:
+                    if len(cur) > 1:
+                        g.add(VMobject(**kw).set_points_as_corners(cur))
+                    cur = []
+            if len(cur) > 1:
+                g.add(VMobject(**kw).set_points_as_corners(cur))
+            return g
+
+        for r in (1, 2, 3):
+            self.add(circ(r, color=GRID, stroke_width=1.2))
+        self.add(Dot(c2p(0, 0), radius=0.05, color=INK))
+        path = hlrf(iters=6)
+        info = VGroup().move_to([4.4, 0.6, 0])
+        self.add(T("iterations", 15, INK, BOLD).move_to([4.4, 1.95, 0]))
+        lines = []
+        prev_line = None
+        for k in range(len(path) - 1):
+            u = path[k]
+            g, dg = G_u(u), grad_G_u(u)
+            # linearized limit state: g + dg.(v - u) = 0
+            n = dg / np.linalg.norm(dg)
+            p0 = u - g * dg / (dg @ dg)
+            t = np.array([-n[1], n[0]])
+            ts = [x for x in np.linspace(-6, 6, 1201) if in_box(p0 + x * t)]
+            ln = DashedLine(c2p(*(p0 + ts[0] * t)), c2p(*(p0 + ts[-1] * t)), color=TEAL, stroke_width=2)
+            nxt = path[k + 1]
+            seg = Line(c2p(*u), c2p(*nxt), color=ORANGE, stroke_width=3)
+            dot = Dot(c2p(*nxt), radius=0.06, color=ORANGE)
+            row = M(f"k = {k + 1}: u = ({nxt[0]:.3f}, {nxt[1]:.3f}),  β = {np.linalg.norm(nxt):.4f}", 12, INK)
+            row.move_to([4.4, 1.55 - 0.32 * k, 0])
+            anims = [Create(ln), Create(seg), FadeIn(dot), FadeIn(row)]
+            if prev_line is not None:
+                anims.append(FadeOut(prev_line))
+            self.play(*anims, run_time=0.9)
+            self.wait(0.5)
+            prev_line = ln
+        us = path[-1]
+        beta = float(np.linalg.norm(us))
+        self.play(FadeOut(prev_line), run_time=0.3)
+        self.play(Create(circ(beta, color=ROSE, stroke_width=2.5)),
+                  Create(Line(c2p(0, 0), c2p(*us), color=ROSE, stroke_width=3)), run_time=1.0)
+        self.play(FadeIn(VGroup(M(f"β = ‖u*‖ = {beta:.3f}", 15, ROSE, BOLD),
+                                M(f"P<sub>f</sub> ≈ Φ(−β) = {norm.cdf(-beta):.5f}", 14, ROSE))
+                         .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.4, -0.85, 0])), run_time=0.6)
+        self.wait(1.5)
+        # PMA: fixed target reliability index, minimize G on the sphere
+        bt = 3.0
+        ang = np.linspace(-np.pi, np.pi, 20001)
+        U = bt * np.stack([np.cos(ang), np.sin(ang)], 1)
+        Gv = G_u(U)
+        j = int(np.argmin(Gv))
+        up = U[j]
+        self.play(Create(circ(bt, color=PURPLE, stroke_width=2.5)),
+                  FadeIn(Dot(c2p(*up), radius=0.07, color=PURPLE)), run_time=1.0)
+        self.play(FadeIn(VGroup(M("PMA: fix β<sub>t</sub> = 3, find the worst point", 13, PURPLE, BOLD),
+                                M(f"on the circle: min G = {Gv[j]:.3f} at", 13, PURPLE),
+                                M(f"u = ({up[0]:.2f}, {up[1]:.2f}); G &lt; 0, so the", 13, PURPLE),
+                                M("design misses β<sub>t</sub> = 3 (β = 2.555).", 13, PURPLE),
+                                M("RIA computes β; PMA checks G at β<sub>t</sub>.", 13, INK))
+                         .arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([4.4, -2.35, 0])), run_time=0.6)
+        self.wait(4.0)

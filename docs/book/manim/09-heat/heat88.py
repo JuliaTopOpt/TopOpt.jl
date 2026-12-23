@@ -61,7 +61,20 @@ def sink_bc(nelx, nely):
     return f, np.array(left + right), np.array([100.0] * len(left) + [0.0] * len(right))
 
 
-def run(nelx, nely, volfrac, bc, rmin=2.0, kmin=1e-3, ps=(1.0, 2.0, 3.0), iters=(40, 40, 120), move=0.1):
+def vtp_bc(nelx, nely, sink=6):
+    """Volume-to-point problem: unit heat generation per unit area everywhere,
+    T = 0 on a short segment of `sink` elements at the middle of the left edge,
+    all other edges insulated."""
+    n = (nelx + 1) * (nely + 1)
+    f = np.zeros(n)
+    for e in _enodes(nelx, nely):
+        f[e] += 0.25
+    mid = nely // 2
+    fixed = np.array([node(0, iy, nely) for iy in range(mid - sink // 2, mid + sink // 2 + 1)])
+    return f, fixed, np.zeros(fixed.size)
+
+
+def run(nelx, nely, volfrac, bc, rmin=2.0, kmin=1e-3, ps=(1.0, 2.0, 3.0), iters=(40, 40, 120), move=0.1, snap_every=0):
     en = _enodes(nelx, nely)
     iK = np.kron(en, np.ones((4, 1), int)).ravel()
     jK = np.kron(en, np.ones((1, 4), int)).ravel()
@@ -71,6 +84,7 @@ def run(nelx, nely, volfrac, bc, rmin=2.0, kmin=1e-3, ps=(1.0, 2.0, 3.0), iters=
     H, Hs = _filter_matrix(nelx, nely, rmin)
     x = np.full(nelx * nely, volfrac)
     hist = []
+    snaps = []
     for p, nit in zip(ps, iters):
         for _ in range(nit):
             xp = (H @ x) / Hs
@@ -98,9 +112,11 @@ def run(nelx, nely, volfrac, bc, rmin=2.0, kmin=1e-3, ps=(1.0, 2.0, 3.0), iters=
                     l2 = lm
             x = xn
             hist.append((p, c))
+            if snap_every and (len(hist) % snap_every == 1 or snap_every == 1):
+                snaps.append(((H @ x) / Hs).reshape(nelx, nely).T.copy())
     xp = (H @ x) / Hs
     return dict(x=xp.reshape(nelx, nely).T, T=T.reshape(nelx + 1, nely + 1).T, hist=np.array(hist),
-                c=hist[-1][1], vol=float(xp.mean()), gray=float(((xp > 0.1) & (xp < 0.9)).mean()))
+                c=hist[-1][1], vol=float(xp.mean()), gray=float(((xp > 0.1) & (xp < 0.9)).mean()), snaps=snaps, f=f, fixed=fixed, Td=Td, K=K)
 
 
 if __name__ == "__main__":

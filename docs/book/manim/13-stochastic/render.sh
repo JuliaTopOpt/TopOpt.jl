@@ -38,5 +38,14 @@ render_static risk_measures RiskMeasures
 render_static form_pma_geometry FormPmaGeometry
 render_anim exact_svd_compliance ExactSvdCompliance
 render_static estimator_choice EstimatorChoice
+render_static load_rank_spectrum LoadRankSpectrum
+render_static hutchinson_error HutchinsonError
+render_static form_monte_carlo FormMonteCarlo
+render_static mean_vs_cvar MeanVsCVaR
+render_anim svd_rotate_stretch SVDRotateStretch
+
+render_static uncertainty_taxonomy UncertaintyTaxonomy
+render_static mean_std_pareto MeanStdPareto
+render_anim hlrf_search HLRFSearch
 
 echo "Wrote figures to $OUT"

@@ -39,4 +39,16 @@ render_static geometric_stiffness GeometricStiffness
 render_static sdp_vs_eigenvalue_aggregation SDPvsEigenvalueAggregation
 render_anim spurious_eigenmodes SpuriousEigenmodes
 
+render_anim buckling_energy_landscape BucklingEnergyLandscape
+render_static toggle_stability ToggleStability
+render_static psd_cone PSDCone
+render_static q4_column_check Q4ColumnCheck
+render_static eigenvalue_crossing EigenvalueCrossing
+render_static lobpcg_ladder LOBPCGLadder
+render_static spurious_void_modes SpuriousVoidModes
+render_static load_displacement_paths LoadDisplacementPaths
+
+render_static fiber_geometric_stiffness FiberGeometricStiffness
+render_static bc_spectrum BCSpectrum
+
 echo "Wrote figures to $OUT"

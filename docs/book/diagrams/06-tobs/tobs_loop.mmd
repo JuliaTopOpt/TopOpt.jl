@@ -1,0 +1,7 @@
+flowchart LR
+  A["1. Analyze the binary design x<sub>k</sub>:<br/>FE solve, objective, constraints<br/>and their sensitivities"] --> B["2. Linearize around x<sub>k</sub>:<br/>each element can change by<br/>Δx<sub>e</sub> ∈ {−x<sub>e</sub>, 1 − x<sub>e</sub>}"]
+  B --> C["3. Integer LP:<br/>minimize the linearized objective<br/>subject to the relaxed constraint<br/>targets and the flip limit β"]
+  C --> D["4. Flip the chosen elements:<br/>x<sub>k+1</sub> = x<sub>k</sub> + Δx"]
+  D --> E{"converged?"}
+  E -- no --> A
+  E -- yes --> F["binary design"]
