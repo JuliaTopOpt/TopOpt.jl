@@ -26,6 +26,8 @@ AbstractDesignRepresentation
 design_dimension
 DensityRepresentation
 SymmetricDensityRepresentation
+PillFeatureMapping
+feature_variable_bounds
 ```
 
 ## Manufacturability regularization and diagnostics

@@ -1,0 +1,281 @@
+---
+title: "Feature Mapping and Geometric Design Representations"
+---
+
+Density-based topology optimization gives every element an independent design
+variable, which is flexible but produces thousands of variables, gray
+transition zones, and geometry that is only implicit in the density field.
+Feature mapping takes a different route: represent the structure by a small
+number of geometric primitives—here straight capsules ("pills")—and map their
+parameters differentiably to element densities. The optimizer then changes
+endpoints and radii rather than individual element densities. This chapter
+explains the capsule map implemented by `PillFeatureMapping`, how its
+derivatives are propagated, and how it plugs into TopOpt.jl's design
+representation interface. The capsule formulation is inspired by openCFS's
+`FeatureMappingDesign` (openCFS is an open-source multiphysics finite-element
+package; see <https://www.opencfs.org/>), reimplemented here in Julia around
+TopOpt.jl's `AbstractDesignRepresentation` and `ChainRulesCore` conventions.
+
+## Why feature mapping
+
+The standard density representation from [The Standard Problem](01-problem.qmd)
+has one variable per element. Its strengths are generality and simplicity: any
+topology can be represented on the mesh. Its costs include a high-dimensional
+design space, element-scale gray or checkerboard artifacts unless filters and
+projections are added, and a final design whose boundary must be extracted by
+post-processing.
+
+A geometric parameterization reduces the design dimension dramatically. For
+example, a 40 × 20 mesh has 800 elements, but three capsules have only
+$3 \times 5 = 15$ geometric parameters. The geometry is explicit: the final
+design is a union of capsules, and the output density field is a smooth
+physical density field that still composes with filters, compliance, volume,
+stress, and any other `AbstractFunction`. The trade-off is that the optimal
+topology is restricted to the shapes that the feature family can express:
+capsules cannot represent arbitrary holes or branches unless enough features
+(and, optionally, existence variables) are provided. Feature mapping is
+therefore complementary to the element-density and level-set
+representations, not a replacement for them.
+
+## Capsule geometry and signed distance
+
+A capsule in dimension $d$ is the set of points within distance $r$ of the
+line segment joining endpoints $P,Q\in\mathbb{R}^d$. For a cell centroid $x$,
+let
+
+$$
+t = \operatorname{clamp}\!\left(
+\frac{(x-P)\cdot(Q-P)}{\lVert Q-P\rVert^2},\,0,\,1
+\right), \qquad
+c = P + t(Q-P),
+$$
+
+where for a degenerate segment ($P=Q$) we set $t=0$ and $c=P$. The distance
+from the centroid to the segment is $d=\lVert x-c\rVert$, and the signed
+distance to the capsule boundary is
+
+$$
+s(x;P,Q,r) = r - d.
+$$
+
+Points with $s>0$ are inside the capsule, $s=0$ lies on its boundary, and
+$s<0$ is outside. Using cell centroids means each element receives one density
+value, matching the element-density interface used by the finite-element
+solver.
+
+## Boundary transition and density
+
+A hard indicator $s\ge 0$ has a zero derivative almost everywhere and makes
+the map discontinuous as a feature crosses an element centroid. TopOpt.jl uses
+a smooth transition of half-width $w$ (the `transition` keyword). Define
+
+$$
+\tau = \operatorname{clamp}\!\left(\frac{s+w}{2w},\,0,\,1\right).
+$$
+
+Inside the transition band, the boundary profile is either linear or a
+quintic smoothstep:
+
+$$
+g_{\mathrm{linear}}(\tau) = \tau,
+\qquad
+g_{\mathrm{quintic}}(\tau) = \tau^3(10 - 15\tau + 6\tau^2)
+= 10\tau^3 - 15\tau^4 + 6\tau^5.
+$$
+
+The quintic profile has zero first and second derivatives at both ends of the
+transition, which reduces sharp density changes in the optimizer. Outside the
+band the profile saturates at $0$ ($\tau=0$) or $1$ ($\tau=1$). With the
+optional existence variable $a=\alpha_f$ and exponent $q=\texttt{alpha\_power}$,
+one feature contributes
+
+$$
+\rho_f(x) = a^q g(\tau) \in [0,1]
+$$
+
+for each cell centroid $x$. Setting $q=1$ makes the density linear in
+existence; setting $a=0$ removes the feature completely.
+
+## Combining overlapping features
+
+Features can overlap, so their contributions must be combined into one density
+per element. TopOpt.jl supports two combinations:
+
+- **Pointwise maximum:** $\rho = \max_f \rho_f$.
+- **$p$-norm:** $\rho = \min\!\left(1, \left(\sum_f \rho_f^p\right)^{1/p}\right)$.
+
+The maximum keeps the density from exceeding one even when features overlap,
+but its derivative selects only one feature per cell (ties pick the first
+feature deterministically). The $p$-norm is smooth in all active features and
+approaches the maximum as $p\to\infty$; because a sum of overlapping capsules
+can exceed one, the implementation clamps the combined density to $[0,1]$ and
+sets the corresponding derivative to zero on the clamped branch. For $p=1$
+the $p$-norm reduces to a sum (also clamped at one).
+
+## Design variables and bounds
+
+The design vector stores one contiguous block per feature. For a feature in
+$d$ dimensions the block is
+
+$$
+[\,P_1,\dots,P_d,\ Q_1,\dots,Q_d,\ r\,]
+$$
+
+or, with `alpha = true`,
+
+$$
+[\,P_1,\dots,P_d,\ Q_1,\dots,Q_d,\ r,\ a\,].
+$$
+
+`design_dimension(rep)` returns
+`nfeatures * (2 * dim + 1 + (alpha ? 1 : 0))`. The helper
+`feature_variable_bounds(rep; ...)` returns `(lower, upper)` vectors in the
+same layout. By default endpoints are bounded by the mesh bounding box, radii
+by `[0, domain diagonal]`, and `alpha` by `[0, 1]`; the keyword arguments
+`endpoint_bounds`, `radius_bounds`, and `alpha_bounds` override these, and
+individual entries of the returned vectors can be edited to fix selected
+variables. Bounds are validated to be finite and ordered, and radius lower
+bounds must be nonnegative. An excluded-cell domain mask forces masked cells
+to zero density and zero gradient.
+
+## Derivatives
+
+The mapping is differentiable and has an explicit reverse-mode rule. For a
+cell centroid $x$ and a nondegenerate segment, the distance derivative with
+respect to the endpoints is
+
+$$
+\frac{\partial d}{\partial P} = (1-t)\frac{c-x}{d},
+\qquad
+\frac{\partial d}{\partial Q} = t\frac{c-x}{d},
+$$
+
+with the corresponding expression for a degenerate segment obtained by setting
+$t=0$. Since $s=r-d$ and $\tau=(s+w)/(2w)$, the derivative of the transition
+with respect to the signed distance is $-g'(\tau)/(2w)$, and
+
+$$
+\frac{\partial g}{\partial r} = \frac{g'(\tau)}{2w},
+\qquad
+\frac{\partial \rho_f}{\partial P}
+= a^q \left(-\frac{g'(\tau)}{2w}\right)\frac{\partial d}{\partial P},
+\qquad
+\frac{\partial \rho_f}{\partial Q}
+= a^q \left(-\frac{g'(\tau)}{2w}\right)\frac{\partial d}{\partial Q},
+$$
+
+where for the quintic profile
+$g'(\tau)=30\tau^2(1-\tau)^2$ and for the linear profile $g'(\tau)=1$. The
+existence derivative is
+
+$$
+\frac{\partial \rho_f}{\partial a}
+= q a^{q-1} g(\tau),
+$$
+
+including the saturated region $\tau\ge 1$ where $g(\tau)=1$; this is why the
+existence variable can remove or restore an entire feature even when the
+centroid is far inside or outside its boundary. The endpoint and radius
+derivatives are zero where $\tau$ saturates outside the transition band. The
+combination derivative then passes the cell cotangent to the active feature
+(maximum) or to all features with weight
+$\left(\sum_i\rho_i^p\right)^{1/p-1}\rho_f^{p-1}$ before the $[0,1]$ clamp
+($p$-norm). `PillFeatureMapping` implements this chain in a
+`ChainRulesCore.rrule`, so `Zygote.gradient` works through compliance, volume,
+filters, and other differentiable functions without finite differences.
+
+## Relationship to the other design representations
+
+All three TopOpt.jl design representations map their own variable vector to a
+`PseudoDensities` element field:
+
+| Representation | Variables | Geometry | Derivatives |
+|---|---|---|---|
+| `DensityRepresentation` | one density per element | implicit | gradients through filters/penalties |
+| `SignedDistanceDensityMap` | nodal signed-distance values | implicit interface | smooth nodal Heaviside map |
+| `PillFeatureMapping` | capsule endpoints, radii, optional $a$ | explicit capsules | analytic shape derivatives in `rrule` |
+
+Because the representation returns `PseudoDensities`, the same
+`ComplianceFun`, `VolumeFun`, stress functions, filters, and MMA/Ipopt/etc.
+optimizers apply unchanged. The feature map can also be composed with a density
+filter or projection: the representation maps feature variables to raw
+densities, and the filter maps those densities to the physical field used by
+the physics, just as in a density-based workflow. For a pure geometric
+parameterization, a linear material penalty (`LinearPenaltyFun`) with a small
+`xmin` floor is often used; the smooth transition already provides the
+boundary layer, and SIMP penalization would sharpen it further at the cost of
+additional nonlinearity.
+
+## Implementation map in TopOpt.jl
+
+- `src/Functions/pill_feature_mapping.jl`: `PillFeatureMapping`,
+  `feature_variable_bounds`, capsule distance/transition evaluation, overlap
+  combination, and the `ChainRulesCore.rrule` pullback.
+- `src/Functions/design_representation.jl`: `AbstractDesignRepresentation`,
+  `DensityRepresentation`, and `design_dimension`.
+- `test/Functions/test_feature_mapping.jl`: geometry and transition values,
+  alpha scaling/derivatives, max and $p$-norm overlap, masks, bounds, 3D
+  gradient checks, and composition with `ComplianceFun`/`VolumeFun`.
+- The [feature-mapping tutorial](../tutorials/feature_mapping.html) optimizes
+  three capsules on a cantilever with MMA and visualizes the initial and final
+  designs.
+
+## Verification checklist
+
+1. **Volume consistency.** Evaluate the objective and the volume constraint on
+   the same `rep(x)` field; if a filter or projection is inserted, apply it to
+   both.
+2. **Bounds.** Check that every endpoint and radius stays within the
+   physical domain bounds, and that `transition` is small compared with the
+   feature size but large enough to resolve the boundary on the mesh.
+3. **Feature count.** Confirm that the features can represent the intended
+   load path; a restricted feature family may converge to a valid but
+   unintended local optimum. Add features or `alpha` variables when topology
+   changes are needed.
+4. **Overlap.** Overlapping capsules can saturate the $p$-norm at one; inspect
+   the density histogram and the number of clamped cells.
+5. **Gradient check.** For new geometries or custom combinations, compare
+   `Zygote.gradient` with finite differences in the feature variables.
+6. **Mesh independence.** Refine the mesh while keeping `transition` in
+   physical units and check that the resulting geometry and compliance
+   converge.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $P,Q$ | capsule endpoints in $\mathbb{R}^d$ |
+| $r$ | capsule radius |
+| $x$ | cell centroid |
+| $t,c,d,s$ | segment projection parameter, closest point, Euclidean distance, and signed distance $r-d$ |
+| $w$ | transition half-width (`transition`) |
+| $\tau$, $g(\tau)$ | normalized transition coordinate and boundary profile |
+| $\rho_f$, $\rho$ | feature density and combined element density |
+| $a$, $q$ | optional existence variable $\alpha_f$ and its power |
+| $p$ | exponent of the $p$-norm overlap combination |
+
+::: {.callout-tip}
+
+## Key points
+- Feature mapping replaces thousands of element densities with a few geometric
+  parameters while still producing a differentiable `PseudoDensities` field.
+- A capsule's signed distance is passed through a linear or quintic transition
+  and combined with a pointwise maximum or clamped $p$-norm.
+- The design vector block is `[P..., Q..., r]` or `[P..., Q..., r, a]`;
+  `feature_variable_bounds` supplies matching optimizer bounds.
+- Analytic shape derivatives are exposed through a `ChainRulesCore.rrule`, so
+  feature optimization composes with the standard TopOpt.jl objective,
+  constraint, and optimizer stack.
+- Feature mapping is complementary to density and level-set representations:
+  it is explicit and low-dimensional but limited to the chosen feature family.
+:::
+
+## Further reading
+
+- openCFS feature-mapping implementation and documentation:
+  <https://www.opencfs.org/>.
+- The [feature-mapping tutorial](../tutorials/feature_mapping.html) shows a
+  complete capsule optimization workflow.
+- Wein, Dunning, and Norato's review of feature-mapping methods for structural
+  optimization provides the broader family of pill, spline, and moving-morphable
+  component formulations referenced by this design.

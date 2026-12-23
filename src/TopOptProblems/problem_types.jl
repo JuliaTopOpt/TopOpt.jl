@@ -1023,12 +1023,14 @@ getfacesets(p::TieBeam) = getdh(p).grid.facetsets
 
 An abstract heat transfer topology optimization problem for steady-state heat conduction.
 
-Governing equation: -∇·(k(ρ)∇T) = q    in Ω
-                   T = T_D            on Γ_D (Dirichlet BC)
-                   k∇T·n = q_N        on Γ_N (Neumann BC)
+Governing equation: -∇·(k(ρ)∇T) = q       in Ω
+                   T = T_D               on Γ_D (Dirichlet BC)
+                   k∇T·n = q_N           on Γ_N (Neumann BC)
+                   -k∇T·n = h(T - T∞)    on Γ_c (optional Robin BC)
 
 SIMP interpolation: k(ρ) = k_min + ρ^p (k_0 - k_min)
-Heat source q is NOT penalized (external input, not a material property).
+Heat source q and convective boundary terms are NOT penalized (external
+inputs, not material properties).
 
 Mathematical note: For thermal compliance J = Q^T T, the gradient is:
     dJ/dx_e = -T_e^T Ke T_e · dρ_e/dx_e
@@ -1042,6 +1044,7 @@ All subtypes must have:
 - `metadata`: Metadata with cell-node-dof relationships
 - `k`: thermal conductivity
 - `heatfluxdict`: surface heat flux on boundaries (Dict{String,Float64})
+- optional `convectiondict`: faceset => (h, T∞) Robin boundary data
 """
 abstract type HeatTransferTopOptProblem{dim,T} <: AbstractTopOptProblem end
 
@@ -1065,6 +1068,17 @@ getpressuredict(p::HeatTransferTopOptProblem{dim,T}) where {dim,T} = Dict{String
 Return the surface heat-flux dictionary (faceset name => heat flux value).
 """
 getheatfluxdict(p::HeatTransferTopOptProblem{dim,T}) where {dim,T} = Dict{String,T}()
+
+"""
+    getconvectiondict(problem::HeatTransferTopOptProblem)
+
+Return the convection boundary-condition dictionary mapping faceset names to
+`(h, T∞)` pairs, where `h` is the heat-transfer coefficient and `T∞` the
+ambient temperature.
+"""
+function getconvectiondict(p::HeatTransferTopOptProblem{dim,T}) where {dim,T}
+    return Dict{String,Tuple{T,T}}()
+end
 getfacesets(p::HeatTransferTopOptProblem) = getdh(p).grid.facetsets
 function Ferrite.getncells(problem::HeatTransferTopOptProblem)
     return Ferrite.getncells(getdh(problem).grid)
@@ -1131,6 +1145,7 @@ struct HeatConductionProblem{
     Tc<:ConstraintHandler{<:DofHandler,T},
     Th<:AbstractDict{String,T},
     Tc2<:AbstractDict{Int,T},
+    Tconv<:AbstractDict{String,Tuple{T,T}},
     Tm<:Metadata,
 } <: HeatTransferTopOptProblem{dim,T}
     rect_grid::Tr
@@ -1138,6 +1153,7 @@ struct HeatConductionProblem{
     ch::Tc
     heatfluxdict::Th
     cloaddict::Tc2
+    convectiondict::Tconv
     metadata::Tm
 end
 
@@ -1146,12 +1162,13 @@ function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::HeatConductionProblem
 end
 
 getheatfluxdict(p::HeatConductionProblem) = p.heatfluxdict
+getconvectiondict(p::HeatConductionProblem) = p.convectiondict
 # Wrap each scalar heat source in a 1-element vector to match the structural
 # `Dict{node => [values...]}` convention used by `make_cload`.
 getcloaddict(p::HeatConductionProblem) = Dict(node => [v] for (node, v) in p.cloaddict)
 
 """
-    HeatConductionProblem(nels, sizes, k=1.0; celltype=:Linear, Tleft=0.0, Tright=0.0, Ttop=nothing, Tbottom=nothing, heatflux=Dict{String,Float64}(), cload=Dict{Int,Float64}(), Tfix=Dict{Int,Float64}())
+    HeatConductionProblem(nels, sizes, k=1.0; celltype=:Linear, Tleft=0.0, Tright=0.0, Ttop=nothing, Tbottom=nothing, heatflux=Dict{String,Float64}(), cload=Dict{Int,Float64}(), Tfix=Dict{Int,Float64}(), convection=Dict{String,Tuple{Float64,Float64}}())
 
 Create a 2D/3D heat conduction problem on a rectangular domain.
 
@@ -1163,6 +1180,8 @@ side free (no Dirichlet BC there). `Ttop` and `Tbottom` default to
 
 Heat flux BCs can be applied on any faceset via the `heatflux` argument.
 Point heat sources can be applied at nodes via the `cload` argument.
+Convective (Robin) BCs `-k∇T·n = h(T - T∞)` can be applied via
+`convection`, a dictionary mapping faceset names to `(h, T∞)` pairs.
 
 `celltype` is either `:Linear` or `:Quadratic` to determine the order of the
 geometric and field basis functions and element type. Quadratic elements are
@@ -1204,6 +1223,7 @@ function HeatConductionProblem(
     heatflux=Dict{String,Float64}(),
     cload=Dict{Int,Float64}(),
     Tfix=Dict{Int,Float64}(),
+    convection=Dict{String,Tuple{Float64,Float64}}(),
 ) where {dim}
     return _HeatConductionProblem(
         _celltype_tag(celltype),
@@ -1217,6 +1237,7 @@ function HeatConductionProblem(
         heatflux=heatflux,
         cload=cload,
         Tfix=Tfix,
+        convection=convection,
     )
 end
 
@@ -1231,6 +1252,7 @@ function _validate_heat_inputs(
     heatflux,
     cload,
     Tfix,
+    convection,
 ) where {dim}
     all(>(0), nels) ||
         throw(ArgumentError("nels must contain positive element counts; got $nels."))
@@ -1245,15 +1267,34 @@ function _validate_heat_inputs(
         value === nothing && continue
         isfinite(value) || throw(ArgumentError("$name must be finite; got $value."))
     end
+    for (key, value) in convection
+        value isa Tuple && length(value) == 2 || throw(
+            ArgumentError(
+                "convection value for $(repr(key)) must be an (h, T∞) tuple; got $value.",
+            ),
+        )
+        h, Tinf = value
+        isfinite(h) && h >= 0 || throw(
+            ArgumentError(
+                "convection coefficient h for $(repr(key)) must be finite and nonnegative; got $h.",
+            ),
+        )
+        isfinite(Tinf) || throw(
+            ArgumentError(
+                "convection ambient temperature T∞ for $(repr(key)) must be finite; got $Tinf.",
+            ),
+        )
+    end
+    has_convection = any(h > 0 for (h, _) in values(convection))
     has_dirichlet =
         Tleft !== nothing ||
         Tright !== nothing ||
         Ttop !== nothing ||
         Tbottom !== nothing ||
         !isempty(Tfix)
-    has_dirichlet || throw(
+    (has_dirichlet || has_convection) || throw(
         ArgumentError(
-            "At least one temperature constraint is required; set one of Tleft, Tright, Ttop, Tbottom, or Tfix.",
+            "At least one temperature constraint is required; set one of Tleft, Tright, Ttop, Tbottom, Tfix, or a convection boundary with h > 0.",
         ),
     )
     for (name, dict) in (("heatflux", heatflux), ("cload", cload), ("Tfix", Tfix))
@@ -1278,9 +1319,10 @@ function _HeatConductionProblem(
     heatflux=Dict{String,Float64}(),
     cload=Dict{Int,Float64}(),
     Tfix=Dict{Int,Float64}(),
+    convection=Dict{String,Tuple{Float64,Float64}}(),
 ) where {dim,CellType}
     _validate_heat_inputs(
-        nels, sizes, k; Tleft, Tright, Ttop, Tbottom, heatflux, cload, Tfix
+        nels, sizes, k; Tleft, Tright, Ttop, Tbottom, heatflux, cload, Tfix, convection
     )
 
     # Promote the numeric inputs without forcing Float64; `float` turns
@@ -1291,6 +1333,9 @@ function _HeatConductionProblem(
     append!(input_types, map(typeof, values(heatflux)))
     append!(input_types, map(typeof, values(cload)))
     append!(input_types, map(typeof, values(Tfix)))
+    for (h, Tinf) in values(convection)
+        push!(input_types, typeof(h), typeof(Tinf))
+    end
     T = float(promote_type(input_types...))
 
     if CellType === :Linear
@@ -1303,6 +1348,13 @@ function _HeatConductionProblem(
         haskey(rect_grid.grid.facetsets, face) || throw(
             ArgumentError(
                 "Unknown faceset $(repr(face)) in heatflux. Available facesets: $(collect(keys(rect_grid.grid.facetsets))).",
+            ),
+        )
+    end
+    for face in keys(convection)
+        haskey(rect_grid.grid.facetsets, face) || throw(
+            ArgumentError(
+                "Unknown faceset $(repr(face)) in convection. Available facesets: $(collect(keys(rect_grid.grid.facetsets))).",
             ),
         )
     end
@@ -1414,7 +1466,14 @@ function _HeatConductionProblem(
         cloaddict[node] = T(val)
     end
 
-    return HeatConductionProblem(rect_grid, T(k), ch, heatfluxdict, cloaddict, metadata)
+    convectiondict = Dict{String,Tuple{T,T}}()
+    for (key, (h, Tinf)) in convection
+        convectiondict[key] = (T(h), T(Tinf))
+    end
+
+    return HeatConductionProblem(
+        rect_grid, T(k), ch, heatfluxdict, cloaddict, convectiondict, metadata
+    )
 end
 
 nnodespercell(p::HeatConductionProblem) = nnodespercell(p.rect_grid)

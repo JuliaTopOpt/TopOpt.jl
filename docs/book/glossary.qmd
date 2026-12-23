@@ -130,6 +130,11 @@ entry where the term is defined.
   increasing the SIMP penalty $p$, the projection steepness $\beta$, or the
   level-set regularization, and/or decreasing a tolerance; helps avoid poor
   local minima and sharpens designs ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd)).
+- **Convection (Robin) boundary condition**: a boundary heat-transfer condition
+  $-k\nabla T\cdot n=h(T-T_\infty)$, with heat-transfer coefficient $h$ and
+  ambient temperature $T_\infty$; it contributes a boundary conductance matrix
+  and an ambient boundary load, which are design-independent when $h$ and
+  $T_\infty$ are fixed on a fixed boundary ([Heat](09-heat.qmd)).
 - **Convex approximation**: a simple convex, often separable (a sum of
   one-variable terms) model of the objective and constraints built at the
   current design and solved to produce the next iterate, as in MMA
@@ -183,6 +188,11 @@ entry where the term is defined.
 - **Fast marching**: a numerical method for solving the Eikonal equation, used
   to extend boundary velocities and restore a signed-distance field
   ([Boundary Evolution](12b-boundary-evolution.qmd)).
+- **Feature mapping**: a low-dimensional design representation that maps
+  geometric primitives (such as capsules with endpoints and a radius) to
+  element densities through smooth boundary transitions and an overlap
+  combination; see `PillFeatureMapping` and
+  [Feature Mapping](feature-mapping.qmd).
 - **Filter radius ($r_{\min}$)**: the smoothing radius of a density or
   sensitivity filter, in mesh coordinate units; sets an approximate minimum
   length scale ([Filters](03-filters.qmd)).
@@ -431,6 +441,9 @@ entry where the term is defined.
 - **Perturbation / local perturbation mapping**: a level-set sensitivity mapping
   that maps exact element-density sensitivities to boundary points by locally
   perturbing the level-set field (ParaLeSTO variant) ([Boundary Evolution](12b-boundary-evolution.qmd)).
+- **Pill feature mapping**: a feature-mapping representation using straight
+  capsules defined by endpoints, a radius, and an optional existence variable
+  $\alpha$; see [Feature Mapping](feature-mapping.qmd).
 - **Plane stress / plane strain**: two 2D elastic models: plane stress sets the
   out-of-plane stress to zero, $\sigma_{zz}=0$ (thin plate), while plane strain
   sets the out-of-plane strain to zero, $\varepsilon_{zz}=0$ (long constrained

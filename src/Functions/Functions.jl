@@ -56,6 +56,8 @@ export VolumeFun,
     AbstractDesignRepresentation,
     DensityRepresentation,
     design_dimension,
+    PillFeatureMapping,
+    feature_variable_bounds,
     PerimeterFun,
     SymmetricDensityRepresentation,
     grayness,
@@ -110,6 +112,7 @@ include("fixed_element.jl")
 
 # Design-variable -> element-density representations
 include("design_representation.jl")
+include("pill_feature_mapping.jl")
 
 # Manufacturability regularization, symmetry, and diagnostics
 include("perimeter.jl")

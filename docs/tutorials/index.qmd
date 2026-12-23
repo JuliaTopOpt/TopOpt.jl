@@ -104,6 +104,12 @@ Thermal compliance minimization with the classic branching tree benchmark and th
 
 Asymmetric temperature BCs (T=100 left, T=0 right), distributed flux from top, and Zygote gradient verification.
 :::
+
+::: {.tutorial-card}
+[**Heat Conduction with Convection (Robin) BCs**](heat_convection.html)
+
+Convective cooling `h(T - T∞)` on a boundary, Robin equilibrium and gradient verification, and a convectively cooled heat-sink optimization.
+:::
 :::
 
 ## Stress and buckling
@@ -147,6 +153,12 @@ First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a co
 ## Advanced parametrization
 
 ::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Feature Mapping with Capsule Features**](feature_mapping.html)
+
+Parameterize a cantilever by capsule endpoints and radii with `PillFeatureMapping`, optimize the geometry with MMA, and explore optional feature-existence variables.
+:::
+
 ::: {.tutorial-card}
 [**Multi-Material Optimization**](multimaterial.html)
 

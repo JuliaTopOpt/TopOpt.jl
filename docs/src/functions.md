@@ -31,6 +31,14 @@ and optimizer machinery work for element-density and level-set formulations:
 - `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)` — nodal
   signed-distance values are the design variables and map differentiably to
   element area fractions, with the same domain-mask behavior.
+- `PillFeatureMapping(problem; nfeatures, transition)` — capsule/pill geometry
+  variables (two endpoints and a radius per feature, plus an optional existence
+  variable `alpha`) map differentiably to element densities through a smooth
+  boundary transition and `:max` or `:pnorm` overlap combination. The variable
+  layout is `[P..., Q..., r]`, or `[P..., Q..., r, a]` when `alpha=true`.
+  `feature_variable_bounds(rep)` returns optimizer bounds in that layout.
+  This capsule feature-mapping formulation is inspired by openCFS's
+  `FeatureMappingDesign`, reimplemented on TopOpt's design-representation API.
 
 `design_dimension(rep)` returns the number of design variables. Compose a
 representation with any `AbstractFunction` by calling it on a design vector:
@@ -38,6 +46,12 @@ representation with any `AbstractFunction` by calling it on a design vector:
 `DensityRepresentation(rep)` converts any representation to an equivalent
 element-density representation preserving its problem and domain mask; a
 `DensityRepresentation` is returned unchanged.
+
+```julia
+rep = PillFeatureMapping(problem; nfeatures=2, transition=0.5, alpha=true)
+lower, upper = feature_variable_bounds(rep)
+rho = rep(0.5 .* (lower .+ upper))
+```
 
 ## Density filter
   - **Function name**: `DensityFilterFun`
@@ -251,7 +265,7 @@ end-to-end demonstration.
 
 ## Thermal compliance
   - **Function name**: `ThermalComplianceFun`
-  - **Description**: Thermal compliance function for heat-conduction problems. Applies the penalty and interpolation, solves the heat-transfer FEA system, and calculates the thermal compliance `J = Qᵀ T`. Used as the objective in heat-sink and heat-tree topology optimization.
+  - **Description**: Thermal compliance function for heat-conduction problems. Applies the penalty and interpolation, solves the heat-transfer FEA system, and calculates the thermal compliance `J = Qᵀ T`. `Q` includes non-penalized heat fluxes, concentrated heat sources, and fixed convective ambient boundary loads, and the system matrix includes the fixed convective boundary conductance. Used as the objective in heat-sink, heat-tree, and convection topology optimization.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Thermal compliance value `J::Real`
   - **Constructor example**: `comp = ThermalComplianceFun(solver)`

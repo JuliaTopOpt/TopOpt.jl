@@ -211,6 +211,25 @@ function _update_matrix_free_cache!(
         end
         total += px_i * sumdiag(rawmatrix(Ke))
     end
+    R = elementinfo.convectionmatrix
+    if nnz(R) > 0
+        size(R) == (n, n) || throw(
+            DimensionMismatch(
+                "Matrix-free operator: convection matrix has size $(size(R)); expected ($n, $n).",
+            ),
+        )
+        rows = rowvals(R)
+        vals = nonzeros(R)
+        for col in axes(R, 2)
+            for ptr in nzrange(R, col)
+                row = rows[ptr]
+                row == col || continue
+                val = vals[ptr]
+                total += val
+                cache.diag[row] += val
+            end
+        end
+    end
     meandiag = abs(total) / n
     cache.meandiag = meandiag
     for dof in fixed_dofs
@@ -674,7 +693,8 @@ function _penalized_meandiag(solver::GenericFEASolver{T,Physics}) where {T,Physi
     ndofs_total = length(solver.u)
     ndofs_total > 0 ||
         throw(ArgumentError("Cannot compute meandiag for a solver with zero DOFs."))
-    total = zero(T)
+    R = elementinfo.convectionmatrix
+    total = nnz(R) == 0 ? zero(T) : sumdiag(R)
     for i in eachindex(elementinfo.Kes)
         px = convert(T, TopOptProblems._element_density(vars[i], penalty, xmin))
         total += px * sumdiag(rawmatrix(elementinfo.Kes[i]))

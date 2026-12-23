@@ -142,6 +142,8 @@ chapters are referred to by title.
    multi-material, and stochastic design, then
    [Reading a Result](14-reading.qmd) and
    [Examples in the Software](15-examples.qmd). The optional
+   [Feature Mapping](feature-mapping.qmd) chapter extends design
+   representations to capsule geometry, and the
    [Manufacturability](manufacturability.qmd) chapter adds perimeter,
    symmetry, and diagnostics.
 

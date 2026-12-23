@@ -1,0 +1,196 @@
+---
+title: "Feature Mapping with Capsule Features"
+toc: true
+---
+
+> **Theory:** [Feature Mapping and Geometric Design Representations](../book/feature-mapping.html) explains the method behind this tutorial.
+
+## Description
+
+Feature mapping parameterizes the structure by a small set of geometric
+primitives instead of one density per element. This tutorial uses
+`PillFeatureMapping` to describe a cantilever by three straight capsules
+("pills"): each has two endpoints `P`, `Q` and a radius `r`. The signed
+distance from every cell centroid to each capsule is passed through a smooth
+boundary transition, and overlapping capsules are combined with a `p`-norm.
+The result is a differentiable element-density field that composes with the
+ordinary `ComplianceFun`, `VolumeFun`, and MMA workflow. The capsule
+feature-mapping formulation is inspired by openCFS's `FeatureMappingDesign`.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt, LinearAlgebra, Zygote
+using WGLMakie
+WGLMakie.activate!(; resize_to=:parent)
+using Bonito
+if haskey(ENV, "QUARTO_PROJECT_DIR")
+    Bonito.Page(exportable=true, offline=true)
+else
+    Bonito.browser_display()
+end
+display_app(app) = display(app)
+```
+
+`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed for `visualize(...; static=true)` in the Quarto output, so the final-design figures do not require a running Julia process.
+
+## Define the cantilever and feature representation
+
+The design domain is a 40 × 20 plane-stress cantilever with the left edge fixed
+and a downward point load at the right edge midpoint. Three features form an
+initial truss-like layout: a bottom chord, a top chord, and a diagonal.
+
+```{julia}
+#| output: true
+problem = ElasticityProblem(
+    RectilinearGrid((40, 20), (1.0, 1.0)), 1.0, 0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads = [((40.0, 10.0), (0.0, -1.0))],
+    planestress = true,
+)
+
+rep = PillFeatureMapping(
+    problem;
+    nfeatures = 3,
+    transition = 1.0,
+    boundary = :quintic,
+    combine = :pnorm,
+    p = 4,
+)
+
+lower, upper = feature_variable_bounds(rep; radius_bounds = (1.0, 4.0))
+solver = FEASolver(
+    DirectSolver, problem; xmin = 1e-3, penalty = LinearPenaltyFun{Float64}()
+)
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+
+# Variable layout per feature: [Px, Py, Qx, Qy, r]
+x0 = [
+    2.0, 3.0, 38.0, 3.0, 2.0,
+    2.0, 17.0, 38.0, 17.0, 2.0,
+    2.0, 3.0, 38.0, 17.0, 1.5,
+]
+
+println("design variables: ", design_dimension(rep))
+println("feature layout per pill: [Px, Py, Qx, Qy, r]")
+println("initial volume: ", round(vol(rep(x0)); digits = 3))
+```
+
+The capsule's signed distance is smooth in its transition zone of half-width
+`transition = 1.0`. `boundary = :quintic` gives a smoother transition than
+`:linear`, and `combine = :pnorm` with `p = 4` aggregates overlapping pills
+smoothly (use `combine = :max` for the pointwise maximum).
+
+## Evaluate the map and its gradient
+
+```{julia}
+#| output: true
+rho0 = rep(x0)
+println("initial compliance: ", round(comp(rho0); digits = 2))
+println("initial volume: ", round(vol(rho0); digits = 3))
+println("density range: ", round.(extrema(rho0.x); digits = 3))
+
+g = Zygote.gradient(z -> comp(rep(z)), x0)[1]
+println("gradient norm: ", round(norm(g); digits = 3))
+println("all gradient entries finite: ", all(isfinite, g))
+```
+
+The custom `rrule` for `PillFeatureMapping` chains the compliance gradient
+through the capsule distance, transition function, `alpha`/overlap factors, and
+back to each endpoint and radius. `Zygote` therefore sees an ordinary
+differentiable function of the 15 feature variables.
+
+```{julia}
+#| label: fig-feature-initial
+#| fig-cap: "Initial design from three capsules before optimization"
+fig_initial = visualize(
+    problem; static=true, topology=rho0.x, default_exagg_scale=0.0
+)
+display_app(fig_initial)
+```
+
+## Optimize the capsule geometry
+
+Maximize stiffness (minimize compliance) subject to a 35% volume constraint,
+with MMA over the feature endpoints and radii.
+
+```{julia}
+#| output: false
+V = 0.35
+objective(x) = comp(rep(x))
+constraint(x) = vol(rep(x)) - V
+
+model = Model(objective)
+addvar!(model, lower, upper)
+add_ineq_constraint!(model, constraint)
+
+options = MMAOptions(;
+    maxiter = 25,
+    tol = Tolerance(; kkt = 1e-4, f = 1e-4),
+    verbose = false,
+)
+result = optimize(model, MMA87(), x0; options)
+x_opt = result.minimizer
+rho_opt = rep(x_opt)
+```
+
+```{julia}
+#| output: true
+println("final compliance: ", round(comp(rho_opt); digits = 2))
+println("final volume: ", round(vol(rho_opt); digits = 3))
+println("maxiter reached: ", result.maxiter_reached)
+```
+
+```{julia}
+#| label: fig-feature-final
+#| fig-cap: "Final capsule feature-mapped design after 25 MMA iterations"
+fig_final = visualize(
+    problem; static=true, topology=rho_opt.x, default_exagg_scale=0.0
+)
+display_app(fig_final)
+```
+
+The optimizer moves the endpoints and radii so the capsules form a load path
+from the fixed left edge to the loaded right edge while respecting the volume
+budget. The feature representation has only 15 variables, and its output is
+still a standard `PseudoDensities` field, so any other TopOpt objective or
+constraint can be substituted for compliance.
+
+## Optional feature existence variables
+
+When `alpha = true`, each feature gets one extra variable in `[0, 1]`. The
+feature's density contribution is multiplied by `alpha^alpha_power` (default
+linear), so `alpha = 0` removes that feature and `alpha = 1` leaves it fully
+active. This adds topology changes (feature creation/deletion) to the
+geometric parameterization without moving the mesh.
+
+```{julia}
+#| output: true
+one_feature = PillFeatureMapping(
+    problem; nfeatures = 1, transition = 1.0, alpha = true
+)
+lower_a, upper_a = feature_variable_bounds(one_feature; radius_bounds = (1.0, 4.0))
+println("variables with alpha: ", design_dimension(one_feature))
+println("radius bounds: ", lower_a[5], " .. ", upper_a[5])
+println("alpha bounds: ", lower_a[6], " .. ", upper_a[6])
+
+x_on = [x_opt[1:5]..., 1.0]
+x_off = [x_opt[1:5]..., 0.0]
+println(
+    "max density with alpha = 1: ",
+    round(maximum(one_feature(x_on).x); digits = 3),
+    ", with alpha = 0: ",
+    round(maximum(one_feature(x_off).x); digits = 3),
+)
+```
+
+## Further reading
+
+- [Feature Mapping and Geometric Design Representations](../book/feature-mapping.html)
+  in the theory book derives the capsule distance, transition derivative, and
+  overlap combination.
+- Two features with `combine = :max` are a useful alternative to the `p`-norm
+  in this tutorial; the bounds returned by `feature_variable_bounds` can also
+  be edited per variable to fix selected endpoints or radii.
