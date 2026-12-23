@@ -47,7 +47,7 @@ cross-sectional area data.
 ### Geometry and local axes
 
 For member $e$ with endpoint coordinates $x_1$ and $x_2$, the length is $L_e = \lVert x_2-x_1\rVert$, and the axial unit vector is $r_e = \frac{x_2-x_1}{L_e}$. In 2D or 3D, choose remaining mutually perpendicular unit directions
-$\delta_{e,k}$ orthogonal to $r_e$ to form a local coordinate frame. TopOpt.jl's
+$b_{e,k}$ orthogonal to $r_e$ to form a local coordinate frame. TopOpt.jl's
 `compute_local_axes(end_vert_u, end_vert_v)` returns the $d\times d$ matrix
 $R_e$ whose columns are the local axes expressed in the global system. The
 transformation convention is
@@ -79,19 +79,45 @@ If $u_1$ and $u_2$ are the global nodal displacement vectors, the axial
 extension is
 
 $$
-\Delta_e = r_e\cdot(u_2-u_1) = \gamma_e^{\mathsf T}u_e,
+\Delta_e = r_e\cdot(u_2-u_1) = a_e^{\mathsf T}u_e,
 \qquad
-\gamma_e = \begin{pmatrix}-r_e\\ r_e\end{pmatrix},
+a_e = \begin{pmatrix}-r_e\\ r_e\end{pmatrix},
 $$
 
 where $u_e$ stacks the two nodal displacement vectors. The global element
-stiffness is the rank-one matrix $K_e^0 = \frac{E_eA_e^0}{L_e}\,\gamma_e\gamma_e^{\mathsf T} \quad\text{(unscaled reference area);}$ it has a single
+stiffness is the rank-one matrix $K_e^0 = \frac{E_eA_e^0}{L_e}\,a_e a_e^{\mathsf T} \quad\text{(unscaled reference area);}$ it has a single
 stiffness direction, along the bar. With a design scale $\rho_e$ applied to the
 member area or stiffness, $K_e(\rho_e)=g(\rho_e)K_e^0$; for the linear penalty
 typically used in truss experiments, $g(\rho_e)=\rho_e$ (apart from the chosen
 density floor and, for nonlinear interpolation, the penalty exponent). The interpolation
 machinery is the same as in [From Density to Stiffness](02-material.qmd), and
 the equilibrium equation is $\left(\sum_e g(\rho_e)K_e^0\right)u = f$.
+
+**Worked example: a bar at 30°.** Take $E=A=L=1$ and a bar from node 1 at
+the origin to node 2 at $(\cos30^\circ,\sin30^\circ)$, so
+$r=(c,s)=(\sqrt3/2,\,1/2)$. With DOFs $(u_{1x},u_{1y},u_{2x},u_{2y})$,
+$a=(-c,-s,c,s)$ and
+
+$$
+K_e^0=aa^{\mathsf T}=
+\begin{pmatrix}
+c^2 & cs & -c^2 & -cs\\
+cs & s^2 & -cs & -s^2\\
+-c^2 & -cs & c^2 & cs\\
+-cs & -s^2 & cs & s^2
+\end{pmatrix}
+=
+\begin{pmatrix}
+0.75 & 0.433 & -0.75 & -0.433\\
+0.433 & 0.25 & -0.433 & -0.25\\
+-0.75 & -0.433 & 0.75 & 0.433\\
+-0.433 & -0.25 & 0.433 & 0.25
+\end{pmatrix}.
+$$
+
+Check: every row sums to zero (a rigid translation stores no energy), and
+$K_e^0$ applied to the transverse motion $(0,0,-s,c)$ of node 2 gives zero,
+because a bar has no transverse stiffness.
 
 Because $K_e^0$ has rank one, a single bar resists only relative axial
 displacement between its nodes; the transverse displacement components at a
@@ -133,7 +159,7 @@ For a linear elastic bar, the axial strain is
 
 $$
 \varepsilon_e = \frac{\Delta_e}{L_e}
-= \frac{\gamma_e^{\mathsf T}u_e}{L_e},
+= \frac{a_e^{\mathsf T}u_e}{L_e},
 \qquad
 \sigma_e = E_e\varepsilon_e .
 $$
@@ -178,6 +204,41 @@ that distinguishes the bars) or a second objective
 to be unique; for identical parallel bars a stress or stability criterion
 alone is also symmetric and does not break the tie.
 
+The flat direction depends on the **linear** interpolation $k_e\propto\rho_e$.
+With a power penalty $k_e\propto\rho_e^p$, $p>1$, the compliance
+$F^2/(k_1+k_2)$ is no longer a function of $\rho_1+\rho_2$. Along the budget
+line, $\rho_1^p+\rho_2^p$ is largest at the end points, so the optimum moves to
+a vertex: all material in one bar.
+
+### Convexity: why linear truss problems are special
+
+For a single load case and linear interpolation, the compliance
+$c(\rho)=f^{\mathsf T}K(\rho)^{-1}f$ with $K(\rho)=\sum_e\rho_eK_e^0$ is a
+**convex** function of $\rho$ (on the set where $K$ is positive definite).
+One way to see it is the principle of minimum complementary energy:
+
+$$
+c(\rho)=\min_{N:\ \text{equilibrium with } f}\ \sum_e\frac{N_e^2L_e}{E A_e^0\,\rho_e},
+$$
+
+the minimum over statically admissible bar forces $N$ of the complementary
+energy (times two). Each term $N_e^2/\rho_e$ is jointly convex in
+$(N_e,\rho_e)$ for $\rho_e>0$, the equilibrium constraint is linear in $N$, and
+partial minimization of a jointly convex function over a convex set keeps
+convexity in $\rho$. With a linear volume constraint, minimum-compliance truss
+design is therefore a **convex optimization problem**. Every local optimum is
+global, and non-uniqueness can appear only as flat directions, like the two
+parallel bars above. A SIMP penalty $p>1$ destroys this convexity; that is
+why continuum density problems have many local optima while linear truss
+problems do not.
+
+At the optimum, the KKT conditions for the active bars say that the strain
+energy per unit volume is the same in every bar, which for equal $E$ means
+$|\sigma_e|$ is the same in every active bar: the single-load stiffness
+optimum is **fully stressed**. Dense ground structures of this kind
+approximate the classical **Michell** layouts, with orthogonal families of
+tension and compression members [@BendsoeSigmund2003].
+
 In a general ground structure, the same phenomenon appears as redundant load
 paths: multiple bar layouts can carry the same load with the same total
 material, and the optimizer chooses one arbitrarily if the objective and
@@ -197,6 +258,14 @@ stress, and stability. Thresholding changes the structure: a bar with a small
 but non-zero area may be carrying a large stress or providing a critical
 buckling restraint, so recompute all physical quantities after cleanup rather
 than trusting the pre-cleanup objective.
+
+Cleanup can also leave a **mechanism**: an unbraced chain of compression
+bars, or a node whose remaining bars are all collinear. Then $K$ is singular
+in the cleaned structure even though the pre-cleanup design was fine. Detect
+it by checking the rank of $K$ on the free DOFs (or computing its smallest
+eigenvalues, which are zero for a mechanism), and plot the corresponding
+eigenvector: it shows the bars rotating freely. The spurious-mode diagnostics
+in [Buckling Constraints](08-buckling.qmd) apply directly.
 
 With a binary design, each candidate bar is either present at its full area or
 absent. The continuous relaxation is convenient for large ground structures;
@@ -221,10 +290,15 @@ with `NonconvexJuniper`'s `JuniperIpoptAlg`:
 - the resulting design is binary up to the branch-and-bound and integrality
   tolerances.
 
-This gives a true binary truss layout and can prove that no better binary
-design exists within the solver tolerances for small ground structures, at the
-cost of an exponential
-worst-case search. For large ground structures, a continuous area
+This gives a true binary truss layout. Juniper's branch-and-bound is
+**exact only if every continuous relaxation is solved to global
+optimality**. That holds for the convex case (single-load compliance with
+linear interpolation and linear constraints), where it can prove that no
+better binary design exists within the solver tolerances. With a SIMP
+penalty, stress, or buckling constraints, the relaxations are nonconvex,
+IPOPT returns local solutions, and branch-and-bound becomes a heuristic that
+can prune the branch containing the true optimum. The worst-case search is
+exponential in the number of bars. For large ground structures, a continuous area
 optimization followed by thresholding, or a TOBS/BESO-style heuristic, is
 usually more practical.
 
@@ -276,15 +350,15 @@ stiffness contribution defined in [Buckling Constraints](08-buckling.qmd)) is
 
 $$
 K_{\sigma,e}
-= \rho_e\,\frac{E_eA_e^0}{L_e^2}
-  (\gamma_e^{\mathsf T}u_e)
-  \sum_{k=2}^{d}\delta_{e,k}\delta_{e,k}^{\mathsf T},
+= g(\rho_e)\,\frac{E_eA_e^0}{L_e^2}
+  (a_e^{\mathsf T}u_e)
+  \sum_{k=2}^{d}b_{e,k}b_{e,k}^{\mathsf T},
 \qquad
-\delta_{e,k}=\begin{pmatrix}-s_{e,k}\\ s_{e,k}\end{pmatrix},
+b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 $$
 
-where $s_{e,k}\in\mathbb R^d$ are unit transverse vectors with
-$s_{e,k}\cdot r_e=0$, so $\delta_{e,k}\in\mathbb R^{2d}$ and each outer
+where $t_{e,k}\in\mathbb R^d$ are unit transverse vectors with
+$t_{e,k}\cdot r_e=0$, so $b_{e,k}\in\mathbb R^{2d}$ and each outer
 product is $2d\times2d$.
 
 `TrussElementKσFun(problem, solver)` returns these per-member matrices, and
@@ -493,7 +567,7 @@ plus a few graph-specific checks:
 | $d$, $R_e$, $R_e^{\mathrm{block}}$ | spatial dimension, local-axis rotation matrix, and block rotation matrix |
 | $A_e^0$, $A_e$, $\rho_e$ | reference area, current area, and design scale |
 | $E_e$, $\nu_e$ | member modulus and Poisson ratio metadata |
-| $\gamma_e$, $\delta_{e,k}$, $u_e$ | axial projection vector, transverse projection vectors, and element displacement |
+| $a_e$, $b_{e,k}$, $u_e$ | axial and transverse element vectors $(-r_e;r_e)$, $(-t_{e,k};t_{e,k})$ (code: `γ`, `δ`), and element displacement |
 | $K_e^0$, $K_e(\rho_e)$, $K$ | reference element stiffness, scaled element stiffness, and global stiffness |
 | $\Delta_e$, $\varepsilon_e$, $\sigma_e$, $N_e$ | axial extension, strain, stress, and axial force |
 | $V(\rho)$, $V_f(\rho)$ | total member volume and volume fraction |
@@ -506,19 +580,52 @@ plus a few graph-specific checks:
 - A truss ground structure is a graph of nodes and candidate bars; member
   variables scale cross-sectional areas (or binary presence).
 - A bar's global stiffness is
-  $K_e^0=(EA^0/L)\gamma\gamma^{\mathsf T}$ with
-  $\gamma=(-r,r)$; it resists axial extension only.
+  $K_e^0=(EA^0/L)aa^{\mathsf T}$ with
+  $a=(-r,r)$; it resists axial extension only.
 - Volume is $\sum_e A_e^0L_e\rho_e$; use the physical member volumes when
   lengths or areas vary.
 - Axial stress is $\sigma=E\varepsilon$ and is computed from displacement or
   force/area consistently. For trusses, ε-relaxation removes the stress
   singularity (a nonzero stress that persists as a bar's area goes to zero)
   as a bar area goes to zero.
-- Buckling uses the transverse geometric stiffness $\rho_e(EA^0/L^2)(\gamma^{\mathsf T}u_e)\sum_k\delta_k\delta_k^{\mathsf T}$;
+- Buckling uses the transverse geometric stiffness $g(\rho_e)(EA^0/L^2)(a^{\mathsf T}u_e)\sum_k b_kb_k^{\mathsf T}$;
   mechanisms, zero-force bars, and an incorrectly posed generalized
   eigenproblem (wrong sign or wrong matrix ordering) must not be confused with
   true buckling.
 - Continuous-area optimization, mixed-integer branch-and-bound, BESO/GESO, and
   SDP stability constraints are different tools for different truss
   requirements; recompute the cleaned design after thresholding.
+:::
+
+## Exercises
+
+1. **Parallel bars.** Prove $c=F^2/(k_1+k_2)$ for two parallel bars and show
+   that the volume-constrained problem has a line of optima for linear
+   stiffness. Repeat with $k_e\propto\rho_e^3$ and find the optimum.
+2. **Optimality condition.** For minimum compliance with
+   $K=\sum_e\rho_eK_e^0$ and $\sum_eA_e^0L_e\rho_e\le V$, write the KKT
+   conditions and show that all bars with $0<\rho_e<1$ have the same strain
+   energy per unit volume, and hence the same $|\sigma_e|$.
+3. **Three-bar truss by hand.** Three bars meet at a loaded node from
+   directions $-45^\circ$, $0^\circ$ (vertical), and $+45^\circ$ above it,
+   each pinned at the other end. For a vertical load, compute the optimal
+   areas with a volume constraint. Then rotate the load by $30^\circ$ and
+   repeat.
+4. **Convexity check (coding).** On a small ground structure, run the
+   continuous truss tutorial from five random initial designs with linear
+   interpolation, then with $p=3$. Compare the final compliances and layouts.
+5. **Mechanism after cleanup.** Threshold the optimized areas at $10^{-2}$,
+   remove the small bars, and compute the three smallest eigenvalues of $K$.
+   If one is (near) zero, plot its eigenvector and describe the mechanism.
+
+::: {.callout-note collapse="true"}
+## Hints
+
+2. The Lagrangian gives $-\partial c/\partial\rho_e=\Lambda A_e^0L_e$ with
+   $-\partial c/\partial\rho_e=N_e^2L_e/(EA_e^0\rho_e^2)$, so
+   $\sigma_e^2=N_e^2/(A_e^0\rho_e)^2=\Lambda E$ for every active bar.
+   3. For the vertical load only the vertical bar is needed. For the rotated
+   load the optimum uses the vertical bar and the diagonal on the side the
+   load leans toward. 4. With linear interpolation all runs reach the same
+   compliance (convexity); with $p=3$ they need not.
 :::
