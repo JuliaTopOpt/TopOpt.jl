@@ -309,6 +309,11 @@ them at matched strength, not at equal $p$:
 | RAMP | 0.200 | 0.25 | 4 | 6 |
 | sinh | 0.213 | 0.30 | 3.01 | 4.13 |
 
+```{=html}
+<div class="topopt-widget" data-widget="penalty-family"><em>Interactive widget (needs JavaScript in the online book): choose power, RAMP or sinh and move its parameter to compare P(ρ), the slope P′(ρ) and the stiffness per unit material P(ρ)/ρ; a button matches the three families at P(0.5) = 0.125.</em></div>
+```
+
+
 ### Power penalty: `PowerPenaltyFun(p)`
 
 $$

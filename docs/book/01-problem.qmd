@@ -449,6 +449,11 @@ end and loaded at the free end) and 2D and 3D trusses.
 
 ![The volume–compliance trade-off, computed: the half-MBB beam ($90\times30$, $p=3$, density filter $r_{\min}=1.5$, NumPy 88-line reference) optimized at ten volume fractions, with the designs above their points. The optimal compliance falls from 1102 at $V=0.15$ to 174 at $V=0.6$; at $V=0.4$ it is 261. Because $C^\ast(V)$ decreases along this curve, "minimize compliance with $V\le0.4$" and "minimize volume with $C\le261$" ask for the same point. The curve itself is a set of local optima, and a minimum-volume solver can land on a different layout with nearly the same $(C,V)$. The two formulations are not literal Lagrangian duals.](figures/01-problem/standard_problem_tradeoff.png){#fig-standard-problem-tradeoff}
 
+```{=html}
+<div class="topopt-widget" data-widget="pareto" data-src="widgets/pareto.json"><em>Interactive widget (needs JavaScript in the online book): hover over or slide along the volume–compliance curve to see the optimized design at each volume fraction.</em></div>
+```
+
+
 ### General constrained form
 
 Most methods in this book can be written as

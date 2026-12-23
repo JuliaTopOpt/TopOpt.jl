@@ -4,7 +4,8 @@ Every design is computed with the NumPy SIMP reference (manim/simp88.py) on a
 60 x 30 cantilever with volume fraction 0.5. Densities are stored as 0-255
 integers, row 0 at the top. Run from anywhere:
 
-    python docs/book/widgets/build_data.py
+    python docs/book/widgets/build_data.py          # penalty, filter-radius, projection
+    python docs/book/widgets/build_data.py pareto   # Pareto front (10 half-MBB runs)
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "manim"))
-from simp88 import simp  # noqa: E402
+from simp88 import halfmbb_bc, simp  # noqa: E402
 
 NELX, NELY, VF = 60, 30, 0.5
 
@@ -33,7 +34,25 @@ def run(**kw):
     )
 
 
+def pareto():
+    """Half-MBB C*(V): the same runs as fig-pareto-front in 01-problem (problem_data.pareto)."""
+    nelx, nely = 90, 30
+    cases = []
+    for v in (0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6):
+        snaps, comps = simp(nelx, nely, volfrac=v, penal=3.0, rmin=1.5, bc=halfmbb_bc, maxit=300)
+        x = snaps[-1][1]
+        cases.append(dict(v=v, c=round(float(comps[-1]), 2), iters=len(comps),
+                          gray=round(float(((x > 0.1) & (x < 0.9)).mean()), 4),
+                          rho=[int(round(255 * t)) for t in np.clip(x, 0, 1).ravel()]))
+        print("pareto", v, cases[-1]["c"], cases[-1]["iters"], flush=True)
+    meta = dict(nelx=nelx, nely=nely, penal=3.0, rmin=1.5, problem="half-MBB beam (symmetry half)")
+    (HERE / "pareto.json").write_text(json.dumps({"meta": meta, "cases": cases}, separators=(",", ":")))
+
+
 def main():
+    if "pareto" in sys.argv[1:]:
+        pareto()
+        return
     meta = dict(nelx=NELX, nely=NELY, volfrac=VF, problem="cantilever, left edge clamped, unit load at mid-right")
     pen = {"meta": dict(meta, rmin=1.5, filter="density"), "cases": []}
     for p in (1.0, 1.5, 2.0, 3.0, 4.0):
