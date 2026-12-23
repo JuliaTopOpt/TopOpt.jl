@@ -111,3 +111,85 @@ if __name__ == "__main__":
     print("bandwidth random", b1, "rcm", b2, "n", Kp.shape[0], "nnz", Kp.nnz)
     K22 = assemble(2, 2)
     print("2x2 mesh: n", K22.shape[0], "nnz", K22.nnz)
+
+
+# ---------------------------------------------------------------------------
+# Solutions on structured meshes (node numbering as in the chapter's plain-Julia
+# listing: node(i, j) = (nely + 1) * i + j, column i, row j from the bottom).
+# ---------------------------------------------------------------------------
+def _structured(nelx, nely, ex=1.0, ey=1.0, nu=0.3):
+    node = lambda i, j: (nely + 1) * i + j
+    Ke = q4_stiffness(GP2, nu=nu, xy=[[0, 0], [ex, 0], [ex, ey], [0, ey]])
+    conn = []
+    for i in range(nelx):
+        for j in range(nely):
+            n = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)]
+            conn.append(np.array([[2 * a, 2 * a + 1] for a in n]).ravel())
+    conn = np.array(conn)
+    ndof = 2 * (nelx + 1) * (nely + 1)
+    I = np.repeat(conn, 8, axis=1).ravel()
+    J = np.tile(conn, (1, 8)).ravel()
+    K = sp.coo_matrix((np.tile(Ke.ravel(), len(conn)), (I, J)), shape=(ndof, ndof)).tocsr()
+    return K, conn, node, ndof
+
+
+def _solve_clamped(K, f, node, nely, ndof):
+    fixed = np.array([d for j in range(nely + 1) for d in (2 * node(0, j), 2 * node(0, j) + 1)])
+    free = np.setdiff1d(np.arange(ndof), fixed)
+    u = np.zeros(ndof)
+    from scipy.sparse.linalg import spsolve
+    u[free] = spsolve(K[free][:, free].tocsc(), f[free])
+    return u
+
+
+def cantilever_solution(nelx=60, nely=30, nu=0.3):
+    """The chapter's listing problem: unit-square Q4, clamped left edge, unit point load at mid-right."""
+    K, conn, node, ndof = _structured(nelx, nely, nu=nu)
+    f = np.zeros(ndof)
+    f[2 * node(nelx, nely // 2) + 1] = -1.0
+    u = _solve_clamped(K, f, node, nely, ndof)
+    D = 1 / (1 - nu ** 2) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+    dN = 0.25 * np.array([[-1, 1, 1, -1], [-1, -1, 1, 1.0]]) * 2   # centroid, unit square (J = I/2)
+    B = np.zeros((3, 8))
+    B[0, 0::2] = dN[0]; B[1, 1::2] = dN[1]; B[2, 0::2] = dN[1]; B[2, 1::2] = dN[0]
+    s = (D @ B @ u[conn].T).T
+    vm = np.sqrt(s[:, 0] ** 2 - s[:, 0] * s[:, 1] + s[:, 1] ** 2 + 3 * s[:, 2] ** 2)
+    xy = np.array([[i, j] for i in range(nelx + 1) for j in range(nely + 1)], float)
+    return dict(u=u, xy=xy, conn=conn, vm=vm.reshape(nelx, nely), c=float(f @ u))
+
+
+def refinement(levels=(1, 2, 4, 8, 16, 32), L=4.0, H=1.0, nu=0.3, P=1.0):
+    """Tip deflection of a clamped L x H plane-stress beam under a uniform end shear (total P)."""
+    out = []
+    for nely in levels:
+        nelx = int(round(L / H)) * nely
+        h = H / nely
+        K, conn, node, ndof = _structured(nelx, nely, ex=h, ey=h, nu=nu)
+        f = np.zeros(ndof)
+        for j in range(nely):                     # consistent nodal loads of a uniform traction
+            f[2 * node(nelx, j) + 1] -= P / nely / 2
+            f[2 * node(nelx, j + 1) + 1] -= P / nely / 2
+        u = _solve_clamped(K, f, node, nely, ndof)
+        tip = -np.mean([u[2 * node(nelx, j) + 1] for j in range(nely + 1)])
+        out.append(dict(nely=nely, nelx=nelx, ndof=ndof, tip=float(tip), u=u))
+    E, G, I, A = 1.0, 1.0 / (2 * (1 + nu)), H ** 3 / 12, H
+    beam = dict(euler=P * L ** 3 / (3 * E * I), timoshenko=P * L ** 3 / (3 * E * I) + P * L / (5 / 6 * G * A))
+    return out, beam
+
+
+def heat_field(nelx=6, nely=4, sink_nodes=None):
+    """Scalar Q4 conduction on unit squares: unit source, T = 0 on left-edge nodes j < sink_nodes (1 DOF per node)."""
+    node = lambda i, j: (nely + 1) * i + j
+    Ke = np.array([[4, -1, -2, -1], [-1, 4, -1, -2], [-2, -1, 4, -1], [-1, -2, -1, 4]]) / 6.0
+    n = (nelx + 1) * (nely + 1)
+    K = np.zeros((n, n)); f = np.zeros(n)
+    for i in range(nelx):
+        for j in range(nely):
+            d = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)]
+            K[np.ix_(d, d)] += Ke
+            f[d] += 0.25
+    fixed = [node(0, j) for j in range(nely + 1 if sink_nodes is None else sink_nodes)]
+    free = np.setdiff1d(np.arange(n), fixed)
+    T = np.zeros(n)
+    T[free] = np.linalg.solve(K[np.ix_(free, free)], f[free])
+    return T.reshape(nelx + 1, nely + 1)

@@ -480,7 +480,13 @@ Codes never form $L_e$ explicitly (they add the entries at the indices of the
 element's DOFs), but $u_e=L_eu$ is used silently in every sensitivity and
 stress formula in this book.
 
-![Assembly of two linear bar elements (with $EA/L=1$). Each element contributes its $2\times2$ stiffness block on its two nodes; element 1 (blue) and element 2 (orange) overlap at node 2, adding to $2$ on the shared diagonal of the global $3\times3$ stiffness matrix.](figures/fea/bar_assembly.png){#fig-bar-assembly}
+![Assembly of two linear bar elements (with $EA/L=1$). Each element contributes its $2\times2$ stiffness block on its two nodes; element 1 (blue) and element 2 (orange) overlap at node 2, adding to $2$ on the shared diagonal of the global $3\times3$ stiffness matrix. Every row sums to zero, so $K[1,1,1]^{\mathsf T}=0$: a rigid translation stores no energy, and $K$ stays singular until a support removes that mode (@fig-dirichlet-partition).](figures/fea/bar_assembly.png){#fig-bar-assembly}
+
+::: {#fig-assembly-scatter}
+{{< video figures/fea/assembly_scatter.mp4 >}}
+
+**Assembly is a scatter-add.** First the bar: the connectivity table sends local entry $(a,b)$ of element $e$ to global entry $(\text{dof}_e[a],\text{dof}_e[b])$, and the two contributions to the shared node add, $1+1=2$. Then a $2\times2$ mesh of Q4 elements (9 nodes, 18 DOFs): each element's $8\times8$ block lands on the rows and columns of its own DOFs. Of the 324 entries of $K$, 196 are nonzero and 52 (dark) receive contributions from more than one element. The sparsity pattern is decided by which nodes share an element, before any number is computed.
+:::
 
 ## Galerkin discretization
 
@@ -809,6 +815,22 @@ finite-element mesh file) supplies it, so body force is active only when a
 mass density is defined. The distinction matters for the sensitivity of compliance
 (the structural flexibility measure $f^{\mathsf T}u$ introduced below).
 
+You can see where a load lands by inspecting a solver. For the point-load
+cantilever the single unit load goes into `fixedload` and the penalized
+element loads are all zero:
+
+```julia
+using TopOpt
+problem = PointLoadCantilever((40, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver = FEASolver(DirectSolver, problem; xmin = 0.001)
+ei = solver.elementinfo
+TopOpt.TopOptProblems.getcloaddict(problem)  # Dict(451 => [0.0, -1.0]): node 451, downward
+findall(!iszero, ei.fixedload)               # [902]: the y-DOF of that node
+sum(fe -> count(!iszero, fe), ei.fes)        # 0: no penalized (body) loads
+```
+
+(Output from TopOpt.jl 0.17.4.)
+
 ### Dirichlet conditions
 
 Dirichlet conditions constrain degrees of freedom (mechanical supports) to
@@ -865,6 +887,14 @@ stores the prescribed degrees of freedom and values, Ferrite's `apply!`
 updates the assembled matrix and vectors, and the boundary helpers described
 below expose the same operations with explicit zero-diagonal or mean-diagonal
 conventions.
+
+The prescribed rows are not wasted. Once $u_f$ is known, the second block row
+gives the **support reactions**, the forces the supports exert on the body:
+$r_p=K_{pf}u_f+K_{pp}u_p-f_p$. This is the finite-element version of the
+reaction forces of statics, and checking that the reactions balance the
+applied loads is a quick sanity test of any model.
+
+![The two block rows of the Dirichlet partition (worked example computed). The free rows give $K_{ff}u_f=f_f-K_{fp}u_p$: the known prescribed values move to the right-hand side (the Dirichlet lift), and with homogeneous supports this is $K_{ff}u_f=f_f$, which is SPD once all rigid-body modes are removed. The prescribed rows give the support reactions. Example: the bar of @fig-bar-assembly with $u_1=0.5$ prescribed and a unit load on node 3 gives $u_2=1.5$, $u_3=2.5$ and the reaction $r_1=-1$, which balances the applied load.](figures/fea/dirichlet_partition.png){#fig-dirichlet-partition}
 
 Nonhomogeneous **Neumann** data (nonzero prescribed tractions or fluxes) enter
 the right-hand side through a boundary integral, not through the matrix. For a
@@ -944,8 +974,6 @@ the physical spectrum and leaves the condition number equal to that of
 $K_{ff}$.
 
 ![Eigenvalues of a $12\times6$ cantilever stiffness matrix ($E=10^4$) after the 14 clamped DOFs are zeroed and given a diagonal value $d$ (computed). Gray: the eigenvalues of the free block $K_{ff}$, smallest about 9.8. Red: with $d=1$, the 14 spurious eigenvalues fall below the whole physical spectrum and the condition number rises from 4,292 to 41,946. Teal: with $d$ equal to the mean diagonal (15,650), they sit inside the physical spectrum and the condition number stays 4,292.](figures/fea/bc_spectrum.png){#fig-bc-spectrum}
-
-![Dirichlet partition. Splitting degrees of freedom into free $f$ and prescribed $p$ DOFs yields the block system; with homogeneous supports $u_p=0$, equilibrium reduces to the free block $K_{ff}u_f=f_f$, which is SPD once rigid-body modes are removed.](figures/fea/dirichlet_partition.png){#fig-dirichlet-partition}
 
 Both helpers have reverse-mode derivative rules for automatic differentiation.
 The reverse rule for the zero-diagonal version projects derivatives through the
@@ -1037,7 +1065,16 @@ constraint is always active. With it, adding material also adds load, and
 the first term above can be positive; the optimum can then use *less*
 material than allowed, and the problem can become non-monotone.
 
-![Compliance and energy at equilibrium (illustrative scalar analog). At $Ku=f$, the quadratic potential energy is $\Pi=-c/2$ and the stored strain energy is $c/2$; compliance $c=f^{\mathsf T}u=u^{\mathsf T}Ku$ is twice the strain energy.](figures/fea/compliance_energy.png){#fig-fea-compliance-energy}
+![Compliance and energy at equilibrium (illustrative scalar analog). At $Ku=f$, the quadratic potential energy is $\Pi=-c/2$ and the stored strain energy is $c/2$; compliance $c=f^{\mathsf T}u=u^{\mathsf T}Ku$ is twice the strain energy.](figures/fea/potential_energy_1d.png){#fig-fea-compliance-energy}
+
+The same picture in two dimensions explains why adding material can only
+lower compliance. Stiffening part of the structure adds
+$\tfrac12u^{\mathsf T}\Delta K\,u\ge0$ to $\Pi$ at *every* $u$, so the whole
+bowl rises and its minimum $\Pi^\ast=-c/2$ can only go up; hence $c$ goes
+down (@fig-energy-bowl). This is the energy argument behind
+$\partial c/\partial\rho_e\le0$ in [Sensitivities](04-sensitivities.qmd).
+
+![Potential-energy contours for the two free DOFs of the bar of @fig-bar-assembly (node 1 clamped, unit load on node 3; computed). Left: both elements have stiffness 1; the bowl's lowest point is $u^\ast=(1,2)$ with $\Pi^\ast=-1$, so $c=2$. Right: element 2 stiffened to 2. The bowl becomes steeper and its minimum *rises* to $\Pi^\ast=-0.75$ at $u^\ast=(1,1.5)$, so $c=1.5$. The hollow circle marks the old equilibrium, where the new energy is $-0.5$, higher than before by $\tfrac12u^{\mathsf T}\Delta Ku=0.5$.](figures/fea/energy_bowl_2d.png){#fig-energy-bowl}
 
 ## A complete finite-element solver in plain Julia
 
@@ -1081,6 +1118,24 @@ The compliance agrees with an independent NumPy implementation of the
 88-line code (39.543). TopOpt.jl does the same work with Ferrite's meshes and
 DOF handlers, caches $K_e^0$, applies $g(\rho_e)$, and adds derivative rules,
 but the mathematics is exactly this.
+
+@fig-cantilever-solution shows what this program computes. Before a solve
+becomes one step inside an optimization loop, it is worth seeing its output
+once.
+
+![The solution of the listing above (computed with an equivalent NumPy implementation, same compliance 39.543). Left: displacement magnitude on the deformed mesh, deformation scaled by 0.15; the largest displacement, 39.5, is at the loaded right edge, and with a unit load the compliance equals the deflection of the load point. Right: von Mises stress at element centres. It is largest in the top and bottom fibres next to the clamp, where the bending moment is largest, and at the point load, where the exact stress is singular, so the element value there (0.62) depends on the mesh; the colour scale stops at 0.3.](figures/fea/cantilever_solution.png){#fig-cantilever-solution}
+
+How fine must the mesh be? @fig-mesh-refinement solves one beam problem on
+successively finer meshes. The answer converges, but coarse Q4 meshes are
+much too stiff in bending (*shear locking*: the element cannot bend without
+also producing spurious shear strain), which is one reason topology
+optimization uses many small elements.
+
+::: {#fig-mesh-refinement}
+{{< video figures/fea/mesh_refinement.mp4 >}}
+
+**Mesh refinement on a clamped $4\times1$ beam under a unit end shear (computed, plane stress, $\nu=0.3$).** With one element through the depth the tip deflection is 180, 33% below the converged value; refining gives 236, 258, 265, 266.6 and 267.1 (8,514 DOFs). The error falls by a factor approaching 4 each time $h$ is halved, the $O(h^2)$ rate of bilinear elements for this quantity, and Richardson extrapolation estimates the limit as 267.3. Timoshenko beam theory gives 268.5 and Euler–Bernoulli theory 256; the small gap to Timoshenko theory is expected, because beam theory idealizes the clamp and the end load differently from the plane-stress model.
+:::
 
 ## Notation
 

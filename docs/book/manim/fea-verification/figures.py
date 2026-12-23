@@ -31,7 +31,7 @@ class SharedFramework(Scene):
         # --- Panel 1: linear elasticity ---
         xc = centers[0]
         t1 = T("Linear elasticity", 21, INK, BOLD).move_to([xc, 1.28, 0])
-        s1 = T("vector field: 2 DOFs per node", 16, MUTED).move_to([xc, 0.88, 0])
+        s1 = T("2 DOFs per node: 8×8 element matrix", 16, MUTED).move_to([xc, 0.88, 0])
         qx, qy = xc, -0.55
         qside = 2.00
         half = qside / 2
@@ -67,15 +67,19 @@ class SharedFramework(Scene):
         # --- Panel 2: heat conduction ---
         xc = centers[1]
         t2 = T("Heat conduction", 21, INK, BOLD).move_to([xc, 1.28, 0])
-        s2 = T("scalar field: 1 DOF per node", 16, MUTED).move_to([xc, 0.88, 0])
+        s2 = T("1 DOF per node: 4×4 element matrix", 16, MUTED).move_to([xc, 0.88, 0])
         rows, cols = 4, 6
-        field = np.zeros((rows, cols))
-        for r in range(rows):
-            for c in range(cols):
-                field[r, c] = 1.0 - c / (cols - 1)
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fea"))
+        from fea_data import heat_field
+        Tn = heat_field(cols, rows, sink_nodes=2)            # nodal T, shape (cols+1, rows+1); sink: 2 lower-left nodes
+        Te = 0.25 * (Tn[:-1, :-1] + Tn[1:, :-1] + Tn[1:, 1:] + Tn[:-1, 1:])   # element means, (cols, rows)
+        field = (Te.T[::-1] / Te.max())                       # rows top-to-bottom
 
         def temp_color(val):
-            return interpolate_color(ManimColor("#FB923C"), ManimColor("#93C5FD"), float(val))
+            stops = [ManimColor("#FFF7BC"), ManimColor("#FDAE61"), ManimColor("#D7301F"), ManimColor("#5B1A6B")]
+            v = float(np.clip(val, 0, 1)) * 3
+            k = min(int(v), 2)
+            return interpolate_color(stops[k], stops[k + 1], v - k)
 
         cell_size = 0.42
         spacing = 0.47
@@ -102,12 +106,17 @@ class SharedFramework(Scene):
                 px = xc + (c - cols / 2) * spacing
                 py = grid_y + (rows / 2 - r) * spacing
                 tnodes.add(Dot([px, py, 0], radius=0.032, color=INK))
-        T_label = M("T<sub>a</sub>", 18, INK, BOLD).move_to([xc - cols * spacing / 2 - 0.32, grid_y + 0.38, 0])
+        T_label = VGroup(
+            M("T = 0", 14, BLUE, BOLD).move_to([xc - cols * spacing / 2 - 0.42, grid_y - rows * spacing / 2 + 0.24, 0]),
+            M(f"unit heat source; element-mean T from 0 to {Te.max():.1f} (dark), computed", 12.5, MUTED).move_to([xc, grid_y - rows * spacing / 2 - 0.3, 0]),
+        )
+        T_label.add(Line([xc - cols * spacing / 2, grid_y - rows * spacing / 2, 0], [xc - cols * spacing / 2, grid_y - rows * spacing / 2 + spacing, 0],
+                         color=BLUE, stroke_width=6))
 
         # --- Panel 3: truss bar ---
         xc = centers[2]
         t3 = T("Truss bar", 21, INK, BOLD).move_to([xc, 1.28, 0])
-        s3 = T("two nodes, axial extension only", 16, MUTED).move_to([xc, 0.88, 0])
+        s3 = T("2 nodes × 2 DOFs: 4×4 element matrix", 16, MUTED).move_to([xc, 0.88, 0])
         p1 = np.array([xc - 1.60, -1.05, 0.0])
         p2 = np.array([xc + 1.35, 0.25, 0.0])
         rvec = p2 - p1

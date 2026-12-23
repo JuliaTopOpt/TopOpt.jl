@@ -3,6 +3,7 @@
     <div class="topopt-widget" data-widget="penalty" data-src="widgets/penalty.json">fallback text</div>
   inside a raw-HTML block; this script fills it in. The data files are built by
   widgets/build_data.py from real runs of the NumPy SIMP reference code.
+  Widgets without data-src (cg-kappa, cg-bound) compute everything in the browser.
   No build-time tooling is needed, so chapters still render to every format.
 -->
 <style>
@@ -98,6 +99,119 @@
   function pct(v) { return (100 * v).toFixed(0) + "%"; }
 
   var builders = {
+
+    "cg-kappa": function (div) {
+      el("div", { class: "tw-title" }, div, "Steepest descent versus CG as the condition number grows");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, 3, 0.01, Math.log10(30));
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "K has eigenvalues 1 and κ with its axes rotated by 30°; f is chosen so that u* = 0, and both methods start " +
+        "at the same point, the worst-case start for steepest descent. Blue: steepest descent with exact line search (12 steps). Orange: CG, which always " +
+        "reaches u* in two steps for a 2×2 system. Drag the slider: the ellipses stretch and steepest descent " +
+        "zig-zags more, while CG does not care.");
+      var c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+      function mv(K, v) { return [K[0][0] * v[0] + K[0][1] * v[1], K[1][0] * v[0] + K[1][1] * v[1]]; }
+      function dot(a, b) { return a[0] * b[0] + a[1] * b[1]; }
+      function update() {
+        var kap = Math.pow(10, +s.input.value);
+        s.label.textContent = "condition number κ = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
+        // K = R diag(1, kap) R^T
+        var K = [[c * c + kap * sn * sn, c * sn * (1 - kap)], [c * sn * (1 - kap), sn * sn + kap * c * c]];
+        // worst-case start for steepest descent: eigen-coordinates (a1, a2) with a2 = a1 / kappa
+        var a1s = 0.95, a2s = 0.95 / kap;
+        var u0 = [c * a1s - sn * a2s, sn * a1s + c * a2s];
+        // u* = 0, f = 0, r = -K u
+        var sd = [u0.slice()], u = u0.slice();
+        for (var k = 0; k < 12; k++) {
+          var r = mv(K, u).map(function (v) { return -v; });
+          var rr = dot(r, r); if (rr < 1e-30) break;
+          var a = rr / dot(r, mv(K, r)); u = [u[0] + a * r[0], u[1] + a * r[1]]; sd.push(u.slice());
+        }
+        var cg = [u0.slice()]; u = u0.slice();
+        var r = mv(K, u).map(function (v) { return -v; }), p = r.slice();
+        for (k = 0; k < 2; k++) {
+          var Kp = mv(K, p), a = dot(r, r) / dot(p, Kp);
+          u = [u[0] + a * p[0], u[1] + a * p[1]]; cg.push(u.slice());
+          var rn = [r[0] - a * Kp[0], r[1] - a * Kp[1]], b = dot(rn, rn) / Math.max(dot(r, r), 1e-300);
+          p = [rn[0] + b * p[0], rn[1] + b * p[1]]; r = rn;
+        }
+        var W = 520, H = 380; cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d"), S = 245;
+        function X(v) { return W / 2 + S * v[0]; } function Y(v) { return H / 2 - S * v[1]; }
+        var E0 = dot(u0, mv(K, u0));
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        [1, 0.5, 0.2, 0.05, 0.01].forEach(function (lev) {
+          ctx.beginPath();
+          for (var t = 0; t <= 100; t++) {
+            var th = 2 * Math.PI * t / 100, a1 = Math.sqrt(lev * E0) * Math.cos(th), a2 = Math.sqrt(lev * E0 / kap) * Math.sin(th);
+            var v = [c * a1 - sn * a2, sn * a1 + c * a2];
+            if (t === 0) ctx.moveTo(X(v), Y(v)); else ctx.lineTo(X(v), Y(v));
+          }
+          ctx.stroke();
+        });
+        function path(pts, col, w) {
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.beginPath();
+          pts.forEach(function (q, i) { if (i === 0) ctx.moveTo(X(q), Y(q)); else ctx.lineTo(X(q), Y(q)); });
+          ctx.stroke();
+          pts.forEach(function (q) { ctx.beginPath(); ctx.arc(X(q), Y(q), 3.2, 0, 2 * Math.PI); ctx.fill(); });
+        }
+        path(sd, BLUE, 2); path(cg, ORANGE, 3);
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(X([0, 0]), Y([0, 0]), 4.5, 0, 2 * Math.PI); ctx.fill();
+        ctx.font = "13px sans-serif"; ctx.fillText("u*", X([0, 0]) + 7, Y([0, 0]) - 7);
+        var e10 = Math.sqrt(dot(sd[Math.min(10, sd.length - 1)], mv(K, sd[Math.min(10, sd.length - 1)])) / E0);
+        read.innerHTML = "steepest descent, energy-norm error after 10 steps: " + (100 * e10).toFixed(1) + "% of the start" +
+          " (factor per step (κ−1)/(κ+1) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
+          "<br>CG: exactly 0 after 2 steps (to round-off)";
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    "cg-bound": function (div) {
+      el("div", { class: "tw-title" }, div, "How many CG iterations does the √κ bound predict?");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var sk = slider(c1, "", 0, 10, 0.05, 6), se = slider(c1, "", 2, 14, 1, 8);
+      var read = el("div", { class: "tw-read" }, c1);
+      var cv = el("canvas", {}, c2);
+      el("div", { class: "tw-note" }, div,
+        "k = ⌈ln(2/ε) / ln(1/γ)⌉ with γ = (√κ − 1)/(√κ + 1) is the smallest k for which the bound " +
+        "2γ^k drops below the target ε. It is a worst case: clustered spectra converge faster. Try κ = 10⁶ " +
+        "(an unpreconditioned SIMP matrix can be far worse) and then κ = 10² (after a good preconditioner).");
+      function kOf(kap, eps) { var g = (Math.sqrt(kap) - 1) / (Math.sqrt(kap) + 1); return kap <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log(1 / g)); }
+      function update() {
+        var kap = Math.pow(10, +sk.input.value), eps = Math.pow(10, -(+se.input.value));
+        sk.label.textContent = "condition number κ = 10^" + (+sk.input.value).toFixed(2);
+        se.label.textContent = "target error reduction ε = 1e-" + se.input.value;
+        var k = kOf(kap, eps);
+        read.innerHTML = "bound: k = " + k.toLocaleString() + " iterations" +
+          "<br>approximation ½√κ·ln(2/ε) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
+          "<br>κ 100× smaller → about 10× fewer iterations";
+        var W = 360, H = 260, L = 50, R = 12, T = 12, B = 38;
+        cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d");
+        function X(lk) { return L + lk / 10 * (W - L - R); }
+        function Y(lk) { return H - B - lk / 7 * (H - T - B); }
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = MUTED; ctx.font = "12px sans-serif";
+        for (var g = 0; g <= 10; g += 2) { ctx.beginPath(); ctx.moveTo(X(g), Y(0)); ctx.lineTo(X(g), Y(7)); ctx.stroke();
+          ctx.textAlign = "center"; ctx.fillText("1e" + g, X(g), H - B + 15); }
+        for (g = 0; g <= 7; g++) { ctx.beginPath(); ctx.moveTo(X(0), Y(g)); ctx.lineTo(X(10), Y(g)); ctx.stroke();
+          ctx.textAlign = "right"; ctx.fillText("1e" + g, L - 6, Y(g) + 4); }
+        ctx.fillStyle = INK; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("condition number κ", X(5), H - 6);
+        ctx.save(); ctx.translate(12, Y(3.5)); ctx.rotate(-Math.PI / 2); ctx.fillText("iterations k", 0, 0); ctx.restore();
+        ctx.strokeStyle = BLUE; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (var i = 0; i <= 200; i++) { var lk = i / 20, kk = Math.max(1, kOf(Math.pow(10, lk), eps));
+          if (i === 0) ctx.moveTo(X(lk), Y(Math.log10(kk))); else ctx.lineTo(X(lk), Y(Math.log10(kk))); }
+        ctx.stroke();
+        ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(X(+sk.input.value), Y(Math.log10(Math.max(1, k))), 5, 0, 2 * Math.PI); ctx.fill();
+      }
+      sk.input.addEventListener("input", update); se.input.addEventListener("input", update);
+      update();
+    },
     penalty: function (div, d) {
       var m = d.meta, cases = d.cases;
       el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP g(ρ) = ρ^p and the design it produces");
@@ -201,7 +315,9 @@
 
   function init(div) {
     var kind = div.getAttribute("data-widget"), src = div.getAttribute("data-src");
-    if (!builders[kind] || !window.fetch) return;
+    if (!builders[kind]) return;
+    if (!src) { div.textContent = ""; builders[kind](div, null); return; }   // computed in the browser
+    if (!window.fetch) return;
     fetch(src).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) { div.textContent = ""; builders[kind](div, data); })
       .catch(function () { /* keep the fallback text, e.g. when opened from file:// */ });

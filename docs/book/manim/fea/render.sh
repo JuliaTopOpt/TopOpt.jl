@@ -36,7 +36,7 @@ render_anim() {
 render_static isoparametric_quadrature IsoparametricQuadrature
 render_static bar_assembly BarAssembly
 render_static dirichlet_partition DirichletPartition
-render_static compliance_energy ComplianceEnergy
+render_static potential_energy_1d ComplianceEnergy
 render_static boundary_value_problem BoundaryValueProblem
 render_static plane_stress_strain PlaneStressStrain
 render_static virtual_work VirtualWork
@@ -49,5 +49,9 @@ render_anim hat_functions HatFunctions
 render_anim isoparametric_map IsoparametricMap
 render_anim hourglass_mode HourglassMode
 render_anim rigid_body_modes RigidBodyModes
+render_anim assembly_scatter AssemblyScatter
+render_static energy_bowl_2d EnergyBowl2D
+render_static cantilever_solution CantileverSolution
+render_anim mesh_refinement MeshRefinement
 
 echo "Wrote figures to $OUT"

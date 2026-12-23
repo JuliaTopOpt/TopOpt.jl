@@ -119,7 +119,7 @@ detail.
 **The four motions of one 2D bar, with their computed energies** ($EA/L=1$). Translation along $x$ or $y$ and the transverse (rotational) motion all give $\tfrac12u^{\mathsf T}K_eu=0$; only the axial stretch stores energy (0.5 for the amplitude shown). Three zero-energy motions out of four is what "rank one" means.
 :::
 
-![Schematic of three element types in one FEA framework: linear elasticity (vector displacement, two DOFs per node), heat conduction (scalar temperature, one DOF per node), and a two-node truss bar (axial extension only). All use the same assembly and linear-solve framework.](figures/fea-verification/shared_framework.png){#fig-shared-framework}
+![Three element types in one FEA framework. Linear elasticity has a vector displacement with two DOFs per node, so a Q4 element matrix is $8\times8$. Heat conduction has one scalar temperature per node, so the Q4 matrix is $4\times4$; the panel shows a computed temperature field for a unit heat source on a $6\times4$ mesh cooled only at the two lower-left boundary nodes ($T=0$), so the heat flows towards that corner. A 2D truss bar has two nodes with two DOFs each, again $4\times4$, but stiffness only along its axis. All three use the same assembly and linear-solve framework.](figures/fea-verification/shared_framework.png){#fig-shared-framework}
 
 ## Geometric stiffness and buckling
 
