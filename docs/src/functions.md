@@ -28,7 +28,7 @@ and optimizer machinery work for element-density and level-set formulations:
   symmetry constraints, design variables are cell orbits under reflections
   across the mesh bounding-box midplane(s); excluded cells from the mask are
   held at zero density with zero gradient.
-- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth)` — nodal
+- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)` — nodal
   signed-distance values are the design variables and map differentiably to
   element area fractions, with the same domain-mask behavior.
 

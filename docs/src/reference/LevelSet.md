@@ -23,7 +23,7 @@ benchmark problem.
 Level-set-specific points to keep in mind:
 
 - `SignedDistanceDensityMap` is a differentiable nodal map using a smooth
-  Heaviside with physical `bandwidth` (default half the smallest cell size).
+  Heaviside with physical `interface_width` (default half the smallest cell size).
   The diffuse band is the regularization; the map has no eikonal constraint,
   transport, fast marching, or hole nucleation, and it optimizes nodal
   variables with the standard Nonconvex/MMA workflow.
@@ -31,8 +31,8 @@ Level-set-specific points to keep in mind:
   marching-squares geometric area fraction, boundary shape sensitivities,
   a Newton-solved normal velocity and volume multiplier, Hamilton–Jacobi WENO
   transport, fast-marching reinitialization, and optional hole nucleation.
-  Their `band_width` is an integer narrow-band width in grid cells, not the
-  continuous Heaviside `bandwidth`.
+  Their `narrow_band_cells` is an integer narrow-band width in grid cells, not the
+  continuous Heaviside `interface_width`.
 - The boundary drivers do not call `ComplianceFun`, `VolumeFun`, or
   `StressPNormFun` as optimizer functions. They reuse the shared structural
   model and p-norm definition but compute sensitivities in
@@ -70,7 +70,7 @@ objective(rho) = comp(rho)
 constraint(rho) = vol(rho) - 0.5
 
 # Map design variables through any representation.
-rep = TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth = 0.5)
+rep = TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width = 0.5)
 x0 = TopOpt.LevelSet.initial_signed_distance(problem, [(8, 4, 2), (16, 4, 2)])
 n = design_dimension(rep)
 bound = maximum(abs, x0) + rep.phi_bound
@@ -107,7 +107,7 @@ material-fraction history;
 returns the per-cell sharp geometric area fractions in level-set cell order
 (x-fastest). By contrast,
 `SignedDistanceDensityMap` evaluates a differentiable diffuse-interface map
-using quadrature of a smooth Heaviside with bandwidth `b`; it is the nodal
+using quadrature of a smooth Heaviside with interface width `b` (`interface_width`); it is the nodal
 optimization representation, not the sharp geometric output conversion.
 
 ## 2D and 3D scope
@@ -137,7 +137,7 @@ problem3 = ElasticityProblem(
     loads = [((4.0, 1.0, 1.0), (0.0, 0.0, -1.0))],
     planestress = false,
 )
-rep3 = TopOpt.LevelSet.SignedDistanceDensityMap(problem3; bandwidth = 0.5)
+rep3 = TopOpt.LevelSet.SignedDistanceDensityMap(problem3; interface_width = 0.5)
 sd3 = [sin(0.3 * i) for i in 1:design_dimension(rep3)]
 densities3 = rep3(sd3)
 ```

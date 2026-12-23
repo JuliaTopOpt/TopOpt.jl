@@ -679,7 +679,11 @@ def _tiebeam_schematic():
     c.add(T("pressure 2F\n(pushes in)", 10, ORANGE, BOLD).move_to([beam_w / 2 + 0.42, beam_cy + 0.42, 0]))
     c.add(T("pressure −F (pulls out)", 10, ORANGE, BOLD).move_to([block_x - 0.25, beam_cy - beam_h / 2 - 0.42, 0]))
     c.add(T("fixed", 11, INK).move_to([-beam_w / 2 + 0.1, beam_cy + 0.34, 0]))
-    c.add(T("column: top not supported\nin TopOpt.jl", 10, MUTED).move_to([block_x - 1.2, block_bottom + 0.42, 0]))
+    top = block_bottom + block_h
+    for xx in (block_x - 0.07, block_x + 0.07):
+        c.add(Circle(radius=0.035, color=INK, stroke_width=1.6).move_to([xx, top + 0.035, 0]))
+    c.add(Line([block_x - 0.16, top + 0.075, 0], [block_x + 0.16, top + 0.075, 0], color=INK, stroke_width=2))
+    c.add(M("roller: u<sub>y</sub> = 0", 10, INK).move_to([block_x - 0.75, top + 0.06, 0]))
     c.add(T("32 × 3 beam + 1 × 4 column", 11, MUTED).move_to([-0.4, beam_cy - 0.5, 0]))
     return c
 

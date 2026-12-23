@@ -988,8 +988,11 @@ function _TieBeam(
     close!(dh)
 
     ch = ConstraintHandler(T, dh)
-    dbc = Dirichlet(:u, getfacetset(grid, "leftfixed"), (x, t) -> T[0, 0], [1, 2])
-    add!(ch, dbc)
+    dbc1 = Dirichlet(:u, getfacetset(grid, "leftfixed"), (x, t) -> T[0, 0], [1, 2])
+    add!(ch, dbc1)
+    # Roller on top of the column (the "OOO" in the diagram): u_y = 0, u_x free.
+    dbc2 = Dirichlet(:u, getfacetset(grid, "toproller"), (x, t) -> T[0], [2])
+    add!(ch, dbc2)
     close!(ch)
 
     t = T(0)

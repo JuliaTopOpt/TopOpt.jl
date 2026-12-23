@@ -876,9 +876,9 @@ TopOpt.jl includes standard benchmark constructors:
   pressure $2F$ pushing on the right face and a pressure $-F$ (a pull) on the
   beam's bottom face under the column. It follows the tie-beam example that
   Zhou and Rozvany used to show that removing elements one at a time by
-  sensitivity can fail. In the current TopOpt.jl source the grid defines a
-  `"toproller"` facet set on the top of the column, but the constructor only
-  constrains `"leftfixed"`, so the column top is free.
+  sensitivity can fail. The top of the column rests on a roller (the
+  `"toproller"` facet set): its vertical displacement is fixed and it may
+  slide horizontally.
 
 The benchmark names are conventions for the geometry and boundary conditions,
 not universal specifications of mesh, material, or load magnitude. When
@@ -889,13 +889,13 @@ when those model choices match.
 
 ![Benchmark schematics (not to scale). Point-load cantilever: fixed left edge and downward point load at the right-edge midpoint. HalfMBB: the full MBB beam (top) rests on two supports and carries a load $2F$ at mid-span; it is symmetric about the dashed line, so only one half is modeled (bottom, enlarged). The cut edge becomes the left edge of the model, where rollers set $u_x=0$ (a mirror plane); the half load $F$ acts at its top-left corner and the support becomes a roller at the bottom-right node ($u_y=0$). Halving the model halves the cost and gives the same design, mirrored.](figures/01-problem/benchmarks_cantilever_mbb.png){#fig-benchmarks-cantilever-mbb}
 
-![Benchmark schematics (not to scale). L-beam: fixed top edge of the left arm and a downward point load at the right end of the lower arm; the re-entrant corner is where stress concentrates. Tie-beam: a $32\times3$ beam fixed on the left with a $1\times4$ column near its right end; pressure $2F$ pushes on the right face and a pressure $-F$ pulls down on the bottom face under the column. The column top is not supported in the current TopOpt.jl constructor, although the original problem has a roller there.](figures/01-problem/benchmarks_lbeam_tiebeam.png){#fig-benchmarks-lbeam-tiebeam}
+![Benchmark schematics (not to scale). L-beam: fixed top edge of the left arm and a downward point load at the right end of the lower arm; the re-entrant corner is where stress concentrates. Tie-beam: a $32\times3$ beam fixed on the left with a $1\times4$ column near its right end; pressure $2F$ pushes on the right face and a pressure $-F$ pulls down on the bottom face under the column. The column top rests on a roller (vertical displacement fixed, horizontal free).](figures/01-problem/benchmarks_lbeam_tiebeam.png){#fig-benchmarks-lbeam-tiebeam}
 
 @fig-benchmark-gallery shows what each benchmark looks like after optimization
 with one fixed set of settings, so you know what a correct run should produce
 before you start changing parameters.
 
-![Reference results for the four benchmarks, computed with TopOpt.jl (script `manim/01-problem/benchmark_gallery.jl`). Settings: default constructors (plane strain, $E=1$, $\nu=0.3$, unit load), volume fraction 0.5, $x_{\min}=10^{-3}$, MMA87 with penalty continuation $p=1\to2\to3$, density filter $r_{\min}=3$ (none for the tie-beam). PointLoadCantilever $160\times40$: $c=394.6$. HalfMBB $120\times40$: $c=198.5$. LBeam (default $100\times100$ L): $c=73.17$. TieBeam: $c=6136$. "Grayness" is the share of cells with $0.1<\rho<0.9$; the 25–41% here comes mostly from the blurred edges that a filter of radius 3 leaves, and drops when a projection is added ([Filters and Length Scale](03-filters.qmd)). The tie-beam mesh has only 100 cells and no filter, so its result is coarse; it is shown as computed. The takeaway: compare your own run with these pictures first; compliance values are comparable only with the same mesh, material, load and settings.](figures/01-problem/benchmark_gallery.png){#fig-benchmark-gallery}
+![Reference results for the four benchmarks, computed with TopOpt.jl (script `manim/01-problem/benchmark_gallery.jl`). Settings: default constructors (plane strain, $E=1$, $\nu=0.3$, unit load), volume fraction 0.5, $x_{\min}=10^{-3}$, MMA87 with penalty continuation $p=1\to2\to3$, density filter $r_{\min}=3$ (none for the tie-beam). PointLoadCantilever $160\times40$: $c=394.6$. HalfMBB $120\times40$: $c=198.5$. LBeam (default $100\times100$ L): $c=73.17$. TieBeam (column top on a roller): $c=927.2$. "Grayness" is the share of cells with $0.1<\rho<0.9$; the 25–41% here comes mostly from the blurred edges that a filter of radius 3 leaves, and drops when a projection is added ([Filters and Length Scale](03-filters.qmd)). The tie-beam mesh has only 100 cells and no filter, so its result is coarse; it is shown as computed. The takeaway: compare your own run with these pictures first; compliance values are comparable only with the same mesh, material, load and settings.](figures/01-problem/benchmark_gallery.png){#fig-benchmark-gallery}
 
 ### Plane stress and plane strain
 
