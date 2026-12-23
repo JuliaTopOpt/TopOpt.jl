@@ -245,7 +245,7 @@ material, and the optimizer chooses one arbitrarily if the objective and
 constraints do not distinguish them. A converged objective value does not
 imply a unique topology.
 
-![Non-unique optimum for two parallel bars (illustrative): both bars share extension $u$ under load $F$, so compliance depends only on $k_1+k_2$. Along the volume budget $\rho_1+\rho_2=1$ (units $F=E=A^0=L=1$), all marked designs have the same compliance and volume, so a symmetry-breaking constraint or second objective is needed for uniqueness.](figures/10-truss/truss_redundant_optimum.png){#fig-truss-redundant-optimum}
+![Non-unique optimum for two parallel bars (illustrative, linear stiffness $k_i\propto\rho_i$, that is $p=1$): both bars share extension $u$ under load $F$, so compliance depends only on $k_1+k_2$. Along the volume budget $\rho_1+\rho_2=1$ (units $F=E=A^0=L=1$), all marked designs have the same compliance and volume, so a symmetry-breaking constraint or second objective is needed for uniqueness. With a power penalty $\rho^p$, $p>1$, the stiffness is no longer a function of $\rho_1+\rho_2$ and the optimum moves to a vertex with all material in one bar.](figures/10-truss/truss_redundant_optimum.png){#fig-truss-redundant-optimum}
 
 ## Continuous and discrete areas
 

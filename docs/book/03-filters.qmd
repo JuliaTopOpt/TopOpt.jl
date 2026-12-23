@@ -83,7 +83,7 @@ nodes, so the neighbourhood is empty.) This is a deliberate check that
 raises an error early, because a filter with an empty neighborhood would
 otherwise silently leave the design unchanged and impose no length scale.
 
-![Unfiltered element densities can form a checkerboard (left) that exploits finite-element error; neighborhood averaging produces a smooth field (right) whose transition width is controlled by the filter radius. (Schematic.)](figures/03-filters/checkerboard.png){#fig-checkerboard}
+![Computed half-MBB designs (NumPy 88-line SIMP reference, $p=3$, volume fraction 0.5). Without a filter the optimizer produces checkerboards and members joined at single nodes, and its lower compliance (203 versus 219) is an artifact of the overestimated stiffness of corner-connected elements; refining the mesh without a filter only produces finer checkerboards. The density filter changes the optimization problem and yields a different, checkerboard-free design.](figures/03-filters/checkerboard.png){#fig-checkerboard}
 
 ## The density filter
 
@@ -354,7 +354,7 @@ the midpoint and preserves symmetry. The projected filter tutorial compares
 `HeavisideProjectionFun(8.0)` and `SigmoidProjectionFun(8.0)` and shows the
 effect on grayness.
 
-![Exponential Heaviside projections (left, $\beta=2,5,10$) are one-sided and meet 0 and 1 exactly; sigmoid projections (right, $\beta=4,8,16$) are symmetric about 0.5. The dashed diagonal is the identity.](figures/03-filters/projection_maps.png){#fig-projection-maps}
+![Exponential Heaviside projections (left, $\beta=2,5,10$) are one-sided and meet 0 and 1 exactly; sigmoid projections (right, $\beta=4,8,16$) are symmetric about 0.5. The dashed diagonal is the identity. The implemented `SigmoidProjectionFun` is $1/(1+e^{(\beta+1)(0.5-x)})$, which does not reach 0 and 1 exactly: $S(0)=0.076$, $0.011$, and $2\times10^{-4}$ for $\beta=4,8,16$. Its slope at $x=0.5$ is $(\beta+1)/4$, which is why large $\beta$ makes the problem ill-conditioned and is reached by continuation.](figures/03-filters/projection_maps.png){#fig-projection-maps}
 
 ### The normalized tanh projection
 

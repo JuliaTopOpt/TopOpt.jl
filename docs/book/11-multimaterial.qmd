@@ -182,7 +182,7 @@ constraint would no longer equal the physical mixture mass; use a linear law
 for the physical density unless a specific microstructure model justifies
 otherwise.
 
-![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
+![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear. Penalizing each phase separately makes the curve dip to $12/27\approx0.44$ at $m=1/3$, below the soft phase itself, so adding a little stiff material first makes the element softer; this is part of the penalization, but it can slow an optimizer that starts near pure soft material. With these densities the soft phase also has the lower stiffness per mass (2 versus 4), so a compliance problem has no reason to use it; real multi-material trade-offs need phases whose stiffness-to-mass ratios compete.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
 
 ### Stiffness and mass from the same fractions
 

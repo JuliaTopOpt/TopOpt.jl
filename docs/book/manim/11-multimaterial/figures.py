@@ -145,7 +145,7 @@ class MaterialInterpolation(Scene):
         self.camera.background_color = BG
         head = header(
             "Stiffness is penalized; physical mass is linear",
-            "soft–stiff mixture  ·  E<sub>soft</sub> = 1, E<sub>stiff</sub> = 4",
+            "E<sub>soft</sub> = 1, E<sub>stiff</sub> = 4; the penalized curve dips to <span foreground='#E11D48'>0.44 at m = 1/3, below E<sub>soft</sub></span> (red dot)",
         )
 
         left_panel = rounded_panel([-3.25, -0.35, 0], 6.1, 4.55)
@@ -211,6 +211,19 @@ class MaterialInterpolation(Scene):
         soft_lab = M("soft 0.5", 16, TEAL, BOLD).move_to(c2pr(0.20, 0.33))
         stiff_lab = M("stiff 1.0", 16, TEAL, BOLD).move_to(c2pr(0.72, 1.10))
 
+        mmin = 1.0 / 3.0
+        emin = (1 - mmin) ** 3 + 4.0 * mmin**3
+        dip = VGroup(
+            Dot(c2p(mmin, emin), radius=0.07, color=ROSE),
+            DashedLine(c2p(0, 1.0), c2p(1, 1.0), color=ROSE, stroke_width=1.6, dash_length=0.06),
+        )
+        ratio = VGroup(
+            M("stiffness per mass E/ϱ:", 14, INK, BOLD),
+            M("soft 1/0.5 = 2,  stiff 4/1 = 4", 14, INK),
+            M("the soft phase is dominated here", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.05)
+        ratio.move_to(c2pr(0.6, 0.2)).align_to(c2pr(0.4, 0), LEFT)
+        extra = VGroup(dip, ratio)
         self.add(
             head,
             left_panel,
@@ -232,6 +245,7 @@ class MaterialInterpolation(Scene):
             stiff_dot,
             soft_lab,
             stiff_lab,
+            extra,
         )
 
 

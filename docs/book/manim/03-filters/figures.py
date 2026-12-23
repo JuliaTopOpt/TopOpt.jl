@@ -36,48 +36,54 @@ def icon_grid(field, center, cell=0.21, spacing=0.24, color_func=density_color, 
 
 
 class Checkerboard(Scene):
+    """Computed half-MBB designs (NumPy SIMP reference): no filter vs density filter."""
+
     def construct(self):
         self.camera.background_color = BG
-        head = header("Checkerboards are a discretization artifact")
+        import sys as _sys
+        from pathlib import Path as _P
+        _sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
+        from simp88 import simp, halfmbb_bc
 
-        centers = [-3.45, 3.45]
-        panels = VGroup()
-        for xc in centers:
-            panels.add(rounded_panel([xc, -0.35, 0], 6.3, 4.45))
-
-        c0 = centers[0]
-        checker = np.array([[float((r + c) % 2) for c in range(10)] for r in range(5)])
-        left_title = T("Unfiltered", 25, INK, BOLD).move_to([c0, 1.38, 0])
-        checker_grid = cell_squares(
-            checker,
-            [c0, -0.55],
-            cell_size=0.44,
-            spacing=0.48,
-            stroke_width=1.0,
+        runs = [
+            ("No filter, 60 × 20", dict(nelx=60, nely=20, rmin=1.0, filt="none"), ROSE),
+            ("Density filter r = 1.5h, 60 × 20", dict(nelx=60, nely=20, rmin=1.5, filt="density"), GREEN),
+            ("No filter, 120 × 40", dict(nelx=120, nely=40, rmin=1.0, filt="none"), ROSE),
+        ]
+        head = header(
+            "Checkerboards are a discretization artifact",
+            "Half MBB beam, volume fraction 0.5, p = 3: the filter changes the optimization problem, not just the picture",
         )
-
-        c1 = centers[1]
-        motif = np.array(
-            [
-                [1, 1, 1, 1, 1, 1, 1, 0, 0, 0],
-                [0, 0, 0, 1, 1, 1, 1, 1, 0, 0],
-                [0, 0, 0, 0, 1, 1, 1, 1, 1, 0],
-                [0, 0, 1, 1, 1, 1, 1, 0, 0, 0],
-                [1, 1, 1, 1, 1, 1, 0, 0, 0, 0],
-            ],
-            dtype=float,
-        )
-        smoothed = smooth3x3(motif, radius=1)
-        right_title = T("Filtered", 25, INK, BOLD).move_to([c1, 1.38, 0])
-        smooth_grid = cell_squares(
-            smoothed,
-            [c1, -0.55],
-            cell_size=0.44,
-            spacing=0.48,
-            stroke_width=1.0,
-        )
-
-        self.add(head, panels, left_title, checker_grid, right_title, smooth_grid)
+        out = Group()
+        xs = [-4.75, 0.0, 4.75]
+        for cx, (title, kw, col) in zip(xs, runs):
+            snaps, comps = simp(volfrac=0.5, penal=3.0, bc=halfmbb_bc, maxit=200, record_every=1000, tol=0.01, **kw)
+            x = snaps[-1][1]
+            out.add(rounded_panel([cx, 0.1, 0], 4.5, 3.6))
+            out.add(T(title, 16, col, BOLD).move_to([cx, 1.5, 0]))
+            lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+            hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+            sc = max(1, 480 // x.shape[1])
+            rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+            im = ImageMobject(np.kron(rgb, np.ones((sc, sc, 1))).astype(np.uint8))
+            im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+            im.set_width(4.0).move_to([cx, 0.0, 0])
+            out.add(im, Rectangle(width=im.width, height=im.height, stroke_color=AXIS, stroke_width=1.2).move_to(im))
+            out.add(T(f"c = {comps[-1]:.0f}", 14, MUTED).move_to([cx, -1.0, 0]))
+        # inset: two elements touching at a corner
+        g = VGroup()
+        cxi, cyi, a = -5.2, -2.6, 0.5
+        g.add(Square(a, fill_color="#1E293B", fill_opacity=1, stroke_color=INK).move_to([cxi - a / 2, cyi + a / 2, 0]))
+        g.add(Square(a, fill_color="#1E293B", fill_opacity=1, stroke_color=INK).move_to([cxi + a / 2, cyi - a / 2, 0]))
+        g.add(Square(a, fill_color=PANEL, fill_opacity=1, stroke_color=AXIS).move_to([cxi + a / 2, cyi + a / 2, 0]))
+        g.add(Square(a, fill_color=PANEL, fill_opacity=1, stroke_color=AXIS).move_to([cxi - a / 2, cyi - a / 2, 0]))
+        g.add(Dot([cxi, cyi, 0], color=ROSE, radius=0.07))
+        txt = VGroup(
+            T("Why: two bilinear elements that touch only at a corner transmit load through one node.", 14, INK),
+            T("The element model overestimates that connection's stiffness, so the optimizer exploits it.", 14, INK),
+            T("Without a filter, refining the mesh only produces finer checkerboards and thinner members.", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([0.55, -2.6, 0])
+        self.add(head, out, g, txt)
 
 
 # ---------------------------------------------------------------------------

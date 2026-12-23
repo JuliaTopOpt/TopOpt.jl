@@ -212,7 +212,7 @@ latter approaches the Gauss-point step fraction (the sum of quadrature weights
 at points where $\phi_h>0$) as $b\to0$ and converges to the geometric cut-cell
 fraction under simultaneous mesh/quadrature refinement and a resolved $b$.
 
-![Diffuse-to-sharp convergence. For a resolved oblique interface in one cell, the area fraction $\alpha_e^{(b)}$ converges to the sharp value $\alpha_e^{(0)}$ with error $O(b^2)$ as $b\to0$. (Illustrative log-log plot.)](figures/12d-connections/diffuse_sharp_limit.png){#fig-diffuse-sharp-limit}
+![Diffuse-to-sharp convergence for a straight $45^\circ$ interface in one cell, computed with exact integrals (no quadrature). The odd kernel cancels exactly along the straight part of the band; the remaining error comes from where the band meets the cell edges, so the local slope rises from about 1.3 at $b=0.3h$ to the asymptotic value 2 once $b\lesssim0.02h$. With the four-point quadrature used in practice, such small $b$ would not be resolved (see [The Nodal Level-Set Map](12c-nodal-map.qmd)); this plot isolates the continuum approximation error.](figures/12d-connections/diffuse_sharp_limit.png){#fig-diffuse-sharp-limit}
 
 ### Gradient convergence and the normal/tangential decomposition
 

@@ -192,7 +192,7 @@ which is why preconditioning (replacing $K$ by an easier equivalent system,
 explained next) is important. @Saad2003 is the standard reference
 for Krylov methods and preconditioning.
 
-![Steepest descent versus conjugate gradient on an illustrative 2-D quadratic with $\kappa\approx2.6$. Steepest descent (orange dashed) zig-zags; CG (blue) uses $K$-orthogonal directions and reaches $u^\ast$ in two steps.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
+![Steepest descent versus conjugate gradient on a $2\times2$ SPD system with $\kappa=30$ (computed). Left: steepest descent with exact line search zigzags along the long valley (35% of the initial energy-norm error remains after 10 steps), while CG reaches $u^\ast$ in two steps. Right: in the stretched coordinates $y=K^{1/2}(u-u^\ast)$ the contours become circles and the two CG directions, which are $K$-conjugate in the original coordinates, become ordinary orthogonal directions.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
 
 TopOpt.jl provides two iterative backends:
 

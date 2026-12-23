@@ -105,127 +105,69 @@ class SparseCholesky(Scene):
 
 
 class ConjugateGradientGeometry(Scene):
+    """Computed SD and CG iterates on a 2x2 SPD system with kappa = 30, in original and K^(1/2) coordinates."""
+
     def construct(self):
         self.camera.background_color = BG
+        ang = np.deg2rad(30)
+        R = np.array([[np.cos(ang), -np.sin(ang)], [np.sin(ang), np.cos(ang)]])
+        lam = np.array([1.0, 30.0])
+        K = R @ np.diag(lam) @ R.T
+        ustar = np.array([0.0, 0.0])
+        b = K @ ustar
+        u0 = R @ np.array([-1.6, 0.11])
+        # steepest descent with exact line search
+        sd = [u0]
+        u = u0.copy()
+        for _ in range(30):
+            r = b - K @ u
+            a = r @ r / (r @ K @ r)
+            u = u + a * r
+            sd.append(u)
+        # conjugate gradient
+        cg = [u0]
+        u = u0.copy()
+        r = b - K @ u
+        p = r.copy()
+        for _ in range(2):
+            a = r @ r / (p @ K @ p)
+            u = u + a * p
+            rn = r - a * K @ p
+            p = rn + (rn @ rn) / (r @ r) * p
+            r = rn
+            cg.append(u)
+        Kh = R @ np.diag(np.sqrt(lam)) @ R.T
         head = header(
             "Conjugate gradient versus steepest descent",
-            "Quadratic with κ ≈ 2.6; CG uses K-orthogonal search directions",
+            "Computed on a 2 × 2 SPD system with κ = 30; right: the same iterates in coordinates y = K<sup>1/2</sup>(u − u*)",
         )
-
-        K = np.array([[3.0, 1.0], [1.0, 2.0]])
-        ustar = np.array([0.75, 0.55])
-        f = K @ ustar
-        u0 = np.array([-0.15, 1.05])
-
-        def sd_path(u_start, steps=8):
-            pts = [u_start.copy()]
-            u = u_start.copy()
-            r = f - K @ u
-            for _ in range(steps):
-                Kr = K @ r
-                alpha = (r @ r) / (r @ Kr)
-                u = u + alpha * r
-                r = f - K @ u
-                pts.append(u.copy())
-                if np.linalg.norm(r) < 1e-11:
-                    break
-            return np.array(pts)
-
-        def cg_path(u_start, steps=4):
-            pts = [u_start.copy()]
-            u = u_start.copy()
-            r = f - K @ u
-            p = r.copy()
-            rr = r @ r
-            for _ in range(steps):
-                Kp = K @ p
-                alpha = rr / (p @ Kp)
-                u = u + alpha * p
-                r = r - alpha * Kp
-                rr_new = r @ r
-                if np.sqrt(rr_new) < 1e-11:
-                    pts.append(u.copy())
-                    break
-                beta = rr_new / rr
-                p = r + beta * p
-                rr = rr_new
-                pts.append(u.copy())
-            return np.array(pts)
-
-        sd = sd_path(u0)
-        cg = cg_path(u0)
-
-        panel = rounded_panel([0, -0.30, 0], 12.2, 4.75)
-
-        c2p, axes = make_plot_axes(
-            origin=(-4.95, -1.85),
-            width=4.45,
-            height=3.15,
-            xlim=(-0.4, 1.6),
-            ylim=(-0.2, 1.4),
-            xticks=[0.0, 0.5, 1.0, 1.5],
-            yticks=[0.0, 0.5, 1.0],
-            xtick_labels=["0", "0.5", "1", "1.5"],
-            ytick_labels=["0", "0.5", "1"],
-            x_label="u<sub>1</sub>",
-            y_label="u<sub>2</sub>",
-            label_font=18,
-            tick_font=14,
-            x_label_buff=0.46,
-            y_label_buff=0.78,
-        )
-
-        Lchol = np.linalg.cholesky(K)
-        LinvT = np.linalg.inv(Lchol).T
-        contours = VGroup()
-        for level in [0.04, 0.12, 0.25, 0.42]:
-            contour = ParametricFunction(
-                lambda t, level=level: c2p(
-                    *(
-                        LinvT @ (np.sqrt(2 * level) * np.array([np.cos(t), np.sin(t)]))
-                        + ustar
-                    )
-                ),
-                t_range=[0, 2 * np.pi],
-                color="#CBD5E1",
-                stroke_width=2.2,
-            )
-            contours.add(contour)
-
-        opt_dot = Dot(c2p(*ustar), color=ROSE, radius=0.085).set_stroke(BG, width=1.2)
-        opt_label = M("u*", 19, ROSE, BOLD).next_to(opt_dot, DR, buff=0.08)
-
-        sd_pts = [c2p(*p) for p in sd]
-        sd_curve = VMobject().set_points_as_corners(sd_pts).set_stroke(color=ORANGE, width=3.8)
-        sd_dash = DashedVMobject(sd_curve, num_dashes=34, dashed_ratio=0.55, color=ORANGE)
-        sd_dots = VGroup(*[Dot(p, radius=0.050, color=ORANGE) for p in sd_pts[1:-1]])
-
-        cg_pts = [c2p(*p) for p in cg]
-        cg_curve = VMobject().set_points_as_corners(cg_pts).set_stroke(color=BLUE, width=4.8)
-        cg_dots = VGroup(*[Dot(p, radius=0.060, color=BLUE) for p in cg_pts[1:]])
-
-        start_dot = Dot(c2p(*u0), color=INK, radius=0.080).set_stroke(BG, width=1.2)
-        start_label = M("u<sub>0</sub>", 19, INK, BOLD).next_to(start_dot, UR, buff=0.07)
-
-        leg_sd = legend_row(M("Steepest descent", 21, INK), ORANGE, dashed=True, sample_width=0.55)
-        leg_cg = legend_row(M("Conjugate gradient", 21, INK), BLUE, sample_width=0.55)
-        legend = legend_block([leg_sd, leg_cg], center=[3.55, -0.25], buff=0.32)
-
-        self.add(
-            head,
-            panel,
-            axes,
-            contours,
-            cg_curve,
-            cg_dots,
-            sd_dash,
-            sd_dots,
-            opt_dot,
-            opt_label,
-            start_dot,
-            start_label,
-            legend,
-        )
+        out = VGroup()
+        for cx, title in [(-3.55, "Original coordinates u"), (3.55, "Stretched coordinates y: contours are circles")]:
+            out.add(rounded_panel([cx, -0.45, 0], 6.75, 4.9))
+            out.add(T(title, 17, INK, BOLD).move_to([cx, 1.65, 0]))
+        sL, oL = 1.65, np.array([-3.55, -0.75, 0])
+        pL = lambda v: oL + sL * np.array([v[0], v[1], 0])
+        sR, oR = 1.05, np.array([3.55, -0.75, 0])
+        pR = lambda v: oR + sR * np.array([*(Kh @ (v - ustar)), 0])
+        f = lambda v: 0.5 * (v - ustar) @ K @ (v - ustar)
+        for k in [0, 3, 8]:
+            lev = f(sd[k])
+            ax1, ax2 = np.sqrt(2 * lev / lam[0]), np.sqrt(2 * lev / lam[1])
+            e = Ellipse(width=2 * sL * ax1, height=2 * sL * ax2, color=GRID, stroke_width=2).rotate(ang).move_to(pL(ustar))
+            out.add(e)
+            out.add(Circle(radius=sR * np.sqrt(2 * lev), color=GRID, stroke_width=2).move_to(pR(ustar)))
+        for pm, pts_sd, pts_cg in [(pL, sd, cg), (pR, sd, cg)]:
+            out.add(VMobject(color=ORANGE, stroke_width=2.6).set_points_as_corners([pm(v) for v in pts_sd[:31]]))
+            out.add(VGroup(*[Dot(pm(v), radius=0.03, color=ORANGE) for v in pts_sd[1:10]]))
+            out.add(VMobject(color=BLUE, stroke_width=4.5).set_points_as_corners([pm(v) for v in pts_cg]))
+            out.add(VGroup(*[Dot(pm(v), radius=0.06, color=BLUE) for v in pts_cg]))
+            out.add(Dot(pm(u0), radius=0.07, color=INK), Dot(pm(ustar), radius=0.08, color=ROSE))
+        out.add(T("u₀", 15, INK, BOLD).next_to(pL(u0), UP, buff=0.08), T("u*", 15, ROSE, BOLD).next_to(pL(ustar), DR, buff=0.06))
+        out.add(T("CG steps are K-conjugate: d₁ᵀ K d₀ = 0", 14, BLUE).move_to([-3.55, -2.55, 0]))
+        out.add(T("…and plain orthogonal after stretching", 14, BLUE).move_to([3.55, -2.55, 0]))
+        leg = VGroup(legend_row(f"steepest descent: error {100 * np.sqrt(f(sd[10]) / f(u0)):.0f}% after 10 steps", ORANGE, font_size=14),
+                     legend_row("conjugate gradient: exact in 2 steps", BLUE, font_size=14)).arrange(RIGHT, buff=0.6).move_to([0, -3.25, 0])
+        self.add(head, out, leg)
 
 
 # ---------------------------------------------------------------------------

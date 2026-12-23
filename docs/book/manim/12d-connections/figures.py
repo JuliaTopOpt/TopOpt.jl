@@ -114,7 +114,7 @@ class DiffuseSharpLimit(Scene):
         self.camera.background_color = BG
         head = header(
             "Diffuse area fractions converge as b → 0",
-            "Oblique interface in one cell; the error scales as O(b²) once the band is resolved",
+            "Straight 45° interface in one cell, exact integrals: slope 2 only once b is small compared with the cell",
         )
 
         panel = rounded_panel([0, -0.30, 0], 10.4, 5.0)
@@ -123,7 +123,7 @@ class DiffuseSharpLimit(Scene):
         theta = np.pi / 4.0
         ca, sa = np.cos(theta), np.sin(theta)
         d_int = 0.5 * ca + 0.35 * sa
-        xf = np.linspace(0.0, 1.0, 30001)
+        xf = np.linspace(0.0, 1.0, 200001)
         t0 = ca * xf - d_int
         t1 = t0 + sa
 
@@ -138,7 +138,7 @@ class DiffuseSharpLimit(Scene):
 
         y0 = 0.35 - (xf - 0.5) * ca / sa
         a0 = float(np.trapezoid(np.clip(1.0 - y0, 0.0, 1.0), xf))
-        b_vals = np.array([0.15, 0.10, 0.07, 0.05, 0.03, 0.02])
+        b_vals = np.array([0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005])
         errs = np.array([abs(area_b(b) - a0) for b in b_vals])
         x_log = np.log10(b_vals)
         y_log = np.log10(errs)
@@ -147,12 +147,12 @@ class DiffuseSharpLimit(Scene):
             origin=(-3.10, -1.80),
             width=7.50,
             height=3.30,
-            xlim=(-1.85, -0.78),
-            ylim=(-3.75, -1.65),
-            xticks=[np.log10(0.15), np.log10(0.07), np.log10(0.03)],
-            yticks=[-3.5, -3.0, -2.5, -2.0],
-            xtick_labels=["0.15", "0.07", "0.03"],
-            ytick_labels=["3×10⁻⁴", "10⁻³", "3×10⁻³", "10⁻²"],
+            xlim=(-2.4, -0.45),
+            ylim=(-4.9, -1.3),
+            xticks=[np.log10(v) for v in [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]],
+            yticks=[-4, -3, -2],
+            xtick_labels=["0.005", "0.01", "0.02", "0.05", "0.1", "0.2"],
+            ytick_labels=["10⁻⁴", "10⁻³", "10⁻²"],
             x_label="bandwidth b / h",
             y_label="|α<sub>e</sub><sup>(b)</sup> − α<sub>e</sub><sup>(0)</sup>|",
             label_font=20,
@@ -167,14 +167,21 @@ class DiffuseSharpLimit(Scene):
             ],
             *[Dot(c2p(x_log[k], y_log[k]), radius=0.07, color=TEAL) for k in range(len(b_vals))],
         )
-        x_ref = np.array([-1.70, -0.80])
-        y_ref = y_log[-1] + 2.0 * (x_ref - x_log[-1]) - 0.18
+        x_ref = np.array([-2.35, -1.0])
+        y_ref = y_log[-1] + 2.0 * (x_ref - x_log[-1]) - 0.25
         ref_line = DashedLine(
             c2p(x_ref[0], y_ref[0]), c2p(x_ref[1], y_ref[1]), color=ORANGE, stroke_width=3.0, dash_length=0.085
         )
-        ref_lab = M("O(b²)", 19, ORANGE, BOLD).move_to(c2p(-1.38, -3.32))
+        ref_lab = M("slope 2", 19, ORANGE, BOLD).move_to(c2p(-1.55, -3.85))
+        slopes = np.diff(y_log) / np.diff(x_log)
+        notes = VGroup()
+        for k in [0, 1, 2, 5]:
+            xm, ym = 0.5 * (x_log[k] + x_log[k + 1]), 0.5 * (y_log[k] + y_log[k + 1])
+            notes.add(T(f"{slopes[k]:.1f}", 15, TEAL, BOLD).move_to(c2p(xm, ym) + np.array([-0.2, 0.3, 0])))
+        note = VGroup(T("local slopes in teal", 14, TEAL), T("the straight part of the band cancels exactly;", 14, MUTED),
+                      T("the error comes from where the band meets", 14, MUTED), T("the cell edges (area ~ b²)", 14, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to(c2p(-2.0, -1.75) + np.array([0.9, 0, 0]))
 
-        self.add(head, panel, axes, data_curve, ref_line, ref_lab)
+        self.add(head, panel, axes, data_curve, ref_line, ref_lab, notes, note)
 
 
 # ---------------------------------------------------------------------------
