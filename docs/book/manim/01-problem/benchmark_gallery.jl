@@ -43,12 +43,31 @@ function run(name, problem; rmin=3.0, V=0.5)
     v = vol(phys(x))
     gray = count(t -> 0.1 < t < 0.9, xp) / n
     ctr = cell_centers(problem)
-    println(rpad(name, 12), " cells=", n, " c=", round(c; sigdigits=5), " vol=",
-            round(v; digits=4), " gray=", round(gray; digits=3), " fcalls=", iters)
-    return Dict("name" => name, "ncells" => n, "compliance" => c, "volume" => v,
-                "grayness" => gray, "fcalls" => iters, "rmin" => rmin,
-                "x" => [round(t[1]; digits=3) for t in ctr], "y" => [round(t[2]; digits=3) for t in ctr],
-                "rho" => round.(xp; digits=4))
+    println(
+        rpad(name, 12),
+        " cells=",
+        n,
+        " c=",
+        round(c; sigdigits=5),
+        " vol=",
+        round(v; digits=4),
+        " gray=",
+        round(gray; digits=3),
+        " fcalls=",
+        iters,
+    )
+    return Dict(
+        "name" => name,
+        "ncells" => n,
+        "compliance" => c,
+        "volume" => v,
+        "grayness" => gray,
+        "fcalls" => iters,
+        "rmin" => rmin,
+        "x" => [round(t[1]; digits=3) for t in ctr],
+        "y" => [round(t[2]; digits=3) for t in ctr],
+        "rho" => round.(xp; digits=4),
+    )
 end
 
 results = [
@@ -59,6 +78,6 @@ results = [
 ]
 mkpath(dirname(OUT))
 open(OUT, "w") do io
-    JSON.print(io, results)
+    return JSON.print(io, results)
 end
 println("wrote ", OUT)
