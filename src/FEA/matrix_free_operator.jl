@@ -236,6 +236,23 @@ function _matrix_free_mul!(
             y[dof] += α * ye[i]
         end
     end
+    R_bc = A.elementinfo.convectionmatrix_bc
+    if nnz(R_bc) > 0
+        size(R_bc) == (length(y), length(x)) || throw(
+            DimensionMismatch(
+                "MatrixFreeOperator: convection matrix has size $(size(R_bc)); expected ($(length(y)), $(length(x))).",
+            ),
+        )
+        rows = rowvals(R_bc)
+        vals = nonzeros(R_bc)
+        for col in axes(R_bc, 2)
+            xcol = x[col]
+            iszero(xcol) && continue
+            for ptr in nzrange(R_bc, col)
+                y[rows[ptr]] += α * vals[ptr] * xcol
+            end
+        end
+    end
     meandiag = cache.meandiag
     for i in eachindex(A.fixed_dofs)
         dof = A.fixed_dofs[i]

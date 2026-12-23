@@ -24,9 +24,21 @@ and optimizer machinery work for element-density and level-set formulations:
 - `DensityRepresentation(problem)` — element densities are the design
   variables; excluded cells from `getdomainmask(problem)` are held at zero
   density with zero gradient.
+- `SymmetricDensityRepresentation(problem; axes)` — inspired by openCFS's
+  symmetry constraints, design variables are cell orbits under reflections
+  across the mesh bounding-box midplane(s); excluded cells from the mask are
+  held at zero density with zero gradient.
 - `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)` — nodal
   signed-distance values are the design variables and map differentiably to
   element area fractions, with the same domain-mask behavior.
+- `PillFeatureMapping(problem; nfeatures, transition)` — capsule/pill geometry
+  variables (two endpoints and a radius per feature, plus an optional existence
+  variable `alpha`) map differentiably to element densities through a smooth
+  boundary transition and `:max` or `:pnorm` overlap combination. The variable
+  layout is `[P..., Q..., r]`, or `[P..., Q..., r, a]` when `alpha=true`.
+  `feature_variable_bounds(rep)` returns optimizer bounds in that layout.
+  This capsule feature-mapping formulation is inspired by openCFS's
+  `FeatureMappingDesign`, reimplemented on TopOpt's design-representation API.
 
 `design_dimension(rep)` returns the number of design variables. Compose a
 representation with any `AbstractFunction` by calling it on a design vector:
@@ -34,6 +46,12 @@ representation with any `AbstractFunction` by calling it on a design vector:
 `DensityRepresentation(rep)` converts any representation to an equivalent
 element-density representation preserving its problem and domain mask; a
 `DensityRepresentation` is returned unchanged.
+
+```julia
+rep = PillFeatureMapping(problem; nfeatures=2, transition=0.5, alpha=true)
+lower, upper = feature_variable_bounds(rep)
+rho = rep(0.5 .* (lower .+ upper))
+```
 
 ## Density filter
   - **Function name**: `DensityFilterFun`
@@ -74,6 +92,34 @@ element-density representation preserving its problem and domain mask; a
   - **Output**: Volume or volume fraction `vol::Real`
   - **Constructor example**: `volf = VolumeFun(solver)`
   - **Usage example**: `vol = volf(PseudoDensities(x))`
+
+## Symmetric density representation
+  - **Representation name**: `SymmetricDensityRepresentation`
+  - **Description**: Symmetry-constrained element-density representation inspired by openCFS's symmetry handling, implemented natively as a TopOpt design representation. Design variables are cell orbits under reflection across the domain bounding-box midplane along each requested axis; multiple axes combine into multi-fold symmetry (for example `axes=(1, 2)` gives four-fold symmetry in 2D). Each cell centroid is matched to its mirror partner(s), and a missing or ambiguous partner throws an `ArgumentError`. Excluded cells from the domain mask are held at zero density and receive zero gradient in the reverse-mode pullback, which sums cotangents over the active cells of each orbit.
+  - **Input(s)**: Design vector with length `design_dimension(rep)` (one value per cell orbit)
+  - **Output**: `PseudoDensities` in Ferrite cell order
+  - **Constructor example**: `rep = SymmetricDensityRepresentation(problem; axes=(1, 2))`
+  - **Usage example**: `ρ = rep(x)` and `obj = x -> vol(rep(x))`
+
+## Perimeter regularization
+  - **Function name**: `PerimeterFun`
+  - **Description**: Differentiable discrete total-variation perimeter over shared cell facets, inspired by openCFS's perimeter-based manufacturability regularization and implemented natively on TopOpt's Ferrite grids and `AbstractFunction` API. Each shared interior facet contributes its measure (edge length in 2D, area in 3D) times `φ(ρ_i - ρ_j)` with the smooth absolute value `φ(d) = sqrt(d^2 + eps^2) - eps` and derivative `d / sqrt(d^2 + eps^2)`. With `normalize=true` (default), the sum is divided by the total weight of the counted interior facets so uniform fields give zero and values are weighted mean jumps; with `normalize=false` the raw weighted sum is returned. Facets incident to cells excluded by the domain mask are omitted from both the value and gradient.
+  - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
+  - **Output**: Scalar perimeter value `::Real`
+  - **Constructor example**: `perim = PerimeterFun(solver; eps=1e-3, normalize=true)`
+  - **Usage example**: `P = perim(PseudoDensities(x))`
+
+## Manufacturability diagnostics
+  - **Function name**: `grayness`
+  - **Description**: Normalized average grayness diagnostic `mean(4 * t * (1 - t))` with `t = (x - lower) / (upper - lower)`, in the spirit of openCFS's grayness diagnostics. Binary fields have grayness zero and a uniform midpoint field has grayness one. Accepts plain arrays and `PseudoDensities`.
+  - **Input(s)**: Density array or `PseudoDensities`, with optional `lower` and `upper` bounds
+  - **Output**: Grayness value `::Real`
+  - **Usage example**: `g = grayness(PseudoDensities(x))`
+  - **Function name**: `checkerboard_measure`
+  - **Description**: openCFS-style interior neighbor checkerboard measure. For every interior matrix entry, an isolated peak contributes `s = max(0, v - max(l, r), v - max(t, b))` when `s > tol` and `s > w`, and an isolated valley contributes `w = max(0, min(l, r) - v, min(t, b) - v)` when `w > tol` and `w >= s`; the sum is divided by the number of interior entries. The problem overload accepts a cell density vector on a 2D `RectilinearGrid` problem, maps cells to a matrix with one row per y-cell and one column per x-cell, and fails fast for non-rectilinear or non-2D grids.
+  - **Input(s)**: Density matrix, or a 2D `RectilinearGrid` problem and a plain vector or `PseudoDensities`
+  - **Output**: Checkerboard measure `::Real`
+  - **Usage example**: `c = checkerboard_measure(problem, x; tol=0.1)`
 
 ## Nodal displacements
   - **Function name**: `DisplacementFun`
@@ -219,7 +265,7 @@ end-to-end demonstration.
 
 ## Thermal compliance
   - **Function name**: `ThermalComplianceFun`
-  - **Description**: Thermal compliance function for heat-conduction problems. Applies the penalty and interpolation, solves the heat-transfer FEA system, and calculates the thermal compliance `J = Qᵀ T`. Used as the objective in heat-sink and heat-tree topology optimization.
+  - **Description**: Thermal compliance function for heat-conduction problems. Applies the penalty and interpolation, solves the heat-transfer FEA system, and calculates the thermal compliance `J = Qᵀ T`. `Q` includes non-penalized heat fluxes, concentrated heat sources, and fixed convective ambient boundary loads, and the system matrix includes the fixed convective boundary conductance. Used as the objective in heat-sink, heat-tree, and convection topology optimization.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Thermal compliance value `J::Real`
   - **Constructor example**: `comp = ThermalComplianceFun(solver)`

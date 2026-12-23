@@ -300,7 +300,8 @@ function _make_dloads(
     T = floattype(problem)
     dloads = _zero_element_vectors(fes)
     heatfluxdict = getheatfluxdict(problem)
-    isempty(heatfluxdict) && return dloads
+    convectiondict = getconvectiondict(problem)
+    (isempty(heatfluxdict) && isempty(convectiondict)) && return dloads
 
     dh = getdh(problem)
     grid = dh.grid
@@ -327,7 +328,97 @@ function _make_dloads(
         end
     end
 
+    # Convective (Robin) boundary load: ∫ ϕ h T∞ dΓ. This is an external
+    # thermal load and is not penalized by the material density.
+    for (faceset_name, (h, Tinf)) in convectiondict
+        (iszero(h) || iszero(Tinf)) && continue
+        ambient_flux = h * Tinf
+        faceset = facesets[faceset_name]
+        for (cellid, faceid) in faceset
+            _read_load_vector!(buf, dloads[cellid])
+            getcoordinates!(cell_coords, grid, cellid)
+            reinit!(facetvalues, cell_coords, faceid)
+            for q_point in 1:getnquadpoints(facetvalues)
+                dΓ = getdetJdV(facetvalues, q_point)
+                for i in 1:n_basefuncs
+                    ϕ = shape_value(facetvalues, q_point, i)
+                    buf[i] += ϕ * ambient_flux * dΓ
+                end
+            end
+            _store_load_vector!(dloads, cellid, buf)
+        end
+    end
+
     return dloads
+end
+
+"""
+    assemble_convection_matrix(problem::HeatTransferTopOptProblem; quad_order=...)
+
+Assemble the constant Robin boundary conductance matrix
+`K_conv = ∫ h N^T N dΓ` over all facesets in `getconvectiondict(problem)`.
+The matrix is independent of the material density. Returns a sparse matrix
+of size `(ndofs, ndofs)` with zero nonzeros when no convection is defined.
+"""
+function assemble_convection_matrix(
+    problem::HeatTransferTopOptProblem{dim,T}; quad_order=_default_quad_order(problem)
+) where {dim,T}
+    convectiondict = getconvectiondict(problem)
+    dh = getdh(problem)
+    n = ndofs(dh)
+    isempty(convectiondict) && return spzeros(T, n, n)
+
+    grid = dh.grid
+    facesets = getfacesets(problem)
+    interpolation_space = _base_interpolation(dh.subdofhandlers[1].field_interpolations[1])
+    refshape = Ferrite.getrefshape(interpolation_space)
+    quadrature_rule = FacetQuadratureRule{refshape}(quad_order)
+    facetvalues = FacetValues(quadrature_rule, interpolation_space, interpolation_space)
+
+    n_basefuncs = getnbasefunctions(facetvalues)
+    cell_coords = zeros(Ferrite.Vec{dim,T}, nnodespercell(problem))
+    global_dofs = zeros(Int, ndofs_per_cell(dh))
+    I = Int[]
+    J = Int[]
+    V = T[]
+
+    for (faceset_name, (h, _)) in convectiondict
+        iszero(h) && continue
+        haskey(facesets, faceset_name) || throw(
+            ArgumentError(
+                "Unknown faceset $(repr(faceset_name)) in convection. Available facesets: $(collect(keys(facesets))).",
+            ),
+        )
+        faceset = facesets[faceset_name]
+        for (cellid, faceid) in faceset
+            getcoordinates!(cell_coords, grid, cellid)
+            reinit!(facetvalues, cell_coords, faceid)
+            celldofs!(global_dofs, dh, cellid)
+            size(global_dofs, 1) >= n_basefuncs || throw(
+                DimensionMismatch(
+                    "Convection assembly: cell has $(size(global_dofs, 1)) DOFs but facet has $n_basefuncs basis functions.",
+                ),
+            )
+            K_face = zeros(T, n_basefuncs, n_basefuncs)
+            for q_point in 1:getnquadpoints(facetvalues)
+                dΓ = getdetJdV(facetvalues, q_point)
+                for i in 1:n_basefuncs
+                    ϕ_i = shape_value(facetvalues, q_point, i)
+                    for j in 1:n_basefuncs
+                        ϕ_j = shape_value(facetvalues, q_point, j)
+                        K_face[i, j] += ϕ_i * ϕ_j * h * dΓ
+                    end
+                end
+            end
+            for i in 1:n_basefuncs, j in 1:n_basefuncs
+                push!(I, global_dofs[i])
+                push!(J, global_dofs[j])
+                push!(V, K_face[i, j])
+            end
+        end
+    end
+
+    return sparse(I, J, V, n, n)
 end
 
 function _cload_entries(problem::StiffnessTopOptProblem)

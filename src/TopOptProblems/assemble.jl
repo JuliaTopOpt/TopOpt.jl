@@ -105,12 +105,39 @@ function assemble!(
         end
     end
 
+    # Add the constant Robin boundary conductance before applying Dirichlet
+    # conditions so the constrained system includes the convective term.
+    _add_convection_matrix!(_K, elementinfo)
+
     # Apply boundary conditions. With `apply_inhomogeneous=false` this solves
     # the homogeneous (tangent/adjoint) system with zero prescribed values.
     apply!(_K, f, ch, !apply_inhomogeneous)
     _invalidate_factorization!(globalinfo)
 
     return nothing
+end
+
+function _add_convection_matrix!(K::AbstractMatrix, elementinfo::ElementFEAInfo)
+    R = elementinfo.convectionmatrix
+    nnz(R) == 0 && return K
+    K isa SparseMatrixCSC || throw(
+        ArgumentError(
+            "assemble!: convection assembly requires a SparseMatrixCSC global matrix; got $(typeof(K)).",
+        ),
+    )
+    size(R) == size(K) || throw(
+        DimensionMismatch(
+            "assemble!: convection matrix has size $(size(R)); expected $(size(K))."
+        ),
+    )
+    rows = rowvals(R)
+    vals = nonzeros(R)
+    for col in axes(R, 2)
+        for ptr in nzrange(R, col)
+            K[rows[ptr], col] += vals[ptr]
+        end
+    end
+    return K
 end
 
 function assemble_f(

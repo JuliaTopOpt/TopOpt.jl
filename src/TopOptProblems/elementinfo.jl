@@ -8,6 +8,8 @@
         facevalues::FacetValues{<:Any, T}
         metadata::Metadata
         cells
+        convectionmatrix
+        convectionmatrix_bc
     end
 
 An instance of the `ElementFEAInfo` type stores element information such as:
@@ -16,7 +18,9 @@ An instance of the `ElementFEAInfo` type stores element information such as:
 - `cellvolumes`: the element volumes,
 - `cellvalues` and `facevalues`: two `Ferrite` types that facilitate cell and face iteration and queries.
 - `metadata`: that stores degree of freedom (dof) to node mapping, dof to cell mapping, etc.
-- `cells`: the cell connectivities.
+- `cells`: the cell connectivities,
+- `convectionmatrix`: the constant Robin boundary conductance matrix before Dirichlet condensation,
+- `convectionmatrix_bc`: the same matrix with rows and columns for prescribed DOFs zeroed.
 """
 struct ElementFEAInfo{
     dim,
@@ -29,6 +33,8 @@ struct ElementFEAInfo{
     Tf3<:Ferrite.AbstractFacetValues,
     Tm<:Metadata,
     Tc3<:Any,
+    Tk1<:AbstractMatrix{T},
+    Tk2<:AbstractMatrix{T},
 }
     Kes::TK
     fes::Tf1
@@ -38,6 +44,8 @@ struct ElementFEAInfo{
     facevalues::Tf3
     metadata::Tm
     cells::Tc3
+    convectionmatrix::Tk1
+    convectionmatrix_bc::Tk2
 end
 
 function ElementFEAInfo{dim,T}(
@@ -50,9 +58,79 @@ function ElementFEAInfo{dim,T}(
     metadata::Tm,
     cells::Tc3,
 ) where {dim,T,TK,Tf1,Tf2,Tc1,Tc2,Tf3,Tm,Tc3}
-    return ElementFEAInfo{dim,T,TK,Tf1,Tf2,Tc1,Tc2,Tf3,Tm,Tc3}(
-        Kes, fes, fixedload, cellvolumes, cellvalues, facevalues, metadata, cells
+    Kconv = spzeros(T, length(fixedload), length(fixedload))
+    return ElementFEAInfo{dim,T,TK,Tf1,Tf2,Tc1,Tc2,Tf3,Tm,Tc3,typeof(Kconv),typeof(Kconv)}(
+        Kes,
+        fes,
+        fixedload,
+        cellvolumes,
+        cellvalues,
+        facevalues,
+        metadata,
+        cells,
+        Kconv,
+        Kconv,
     )
+end
+
+function ElementFEAInfo{dim,T}(
+    Kes::TK,
+    fes::Tf1,
+    fixedload::Tf2,
+    cellvolumes::Tc1,
+    cellvalues::Tc2,
+    facevalues::Tf3,
+    metadata::Tm,
+    cells::Tc3,
+    Kconv::Tk1,
+    Kconv_bc::Tk2,
+) where {dim,T,TK,Tf1,Tf2,Tc1,Tc2,Tf3,Tm,Tc3,Tk1,Tk2}
+    return ElementFEAInfo{
+        dim,T,TK,Tf1,Tf2,Tc1,Tc2,Tf3,Tm,Tc3,typeof(Kconv),typeof(Kconv_bc)
+    }(
+        Kes,
+        fes,
+        fixedload,
+        cellvolumes,
+        cellvalues,
+        facevalues,
+        metadata,
+        cells,
+        Kconv,
+        Kconv_bc,
+    )
+end
+
+function _convection_matrices(sp::AbstractTopOptProblem, ::Type{T}) where {T}
+    return spzeros(T, 0, 0), spzeros(T, 0, 0)
+end
+function _convection_matrices(sp::HeatTransferTopOptProblem, ::Type{T}) where {T}
+    Kconv = assemble_convection_matrix(sp)
+    fixed = sp.ch.prescribed_dofs
+    isempty(fixed) && return Kconv, Kconv
+    n = size(Kconv, 1)
+    free_mask = trues(n)
+    for d in fixed
+        1 <= d <= n || throw(BoundsError(free_mask, d))
+        free_mask[d] = false
+    end
+    rows = rowvals(Kconv)
+    vals = nonzeros(Kconv)
+    I = Int[]
+    J = Int[]
+    V = T[]
+    for col in axes(Kconv, 2)
+        free_mask[col] || continue
+        for ptr in nzrange(Kconv, col)
+            row = rows[ptr]
+            free_mask[row] || continue
+            push!(I, row)
+            push!(J, col)
+            push!(V, vals[ptr])
+        end
+    end
+    Kconv_bc = sparse(I, J, V, n, n)
+    return Kconv, Kconv_bc
 end
 
 function Base.show(io::Base.IO, ::MIME"text/plain", efeainfo::ElementFEAInfo)
@@ -89,6 +167,7 @@ function ElementFEAInfo(
     )
     fixedload = _compute_fixedload(sp, dloads, floattype(sp))
     cells = sp.ch.dh.grid.cells
+    Kconv, Kconv_bc = _convection_matrices(sp, floattype(sp))
     return ElementFEAInfo{getdim(sp),floattype(sp)}(
         element_Kes,
         weights,
@@ -98,6 +177,8 @@ function ElementFEAInfo(
         facevalues,
         sp.metadata,
         cells,
+        Kconv,
+        Kconv_bc,
     )
 end
 

@@ -86,6 +86,9 @@ entry where the term is defined.
 - **Checkerboard**: alternating solid and void elements caused by the numerical
   discretization; removed by filters, projections, or higher-order elements
   ([Filters](03-filters.qmd); picture in @fig-glossary-visual).
+- **Checkerboard measure**: an interior-neighbor diagnostic that detects
+  isolated density peaks and valleys; provided by `checkerboard_measure` on
+  matrices and 2D rectilinear problems ([Manufacturability](manufacturability.qmd)).
 - **Cholesky factorization**: $K=LL^{\mathsf T}$ for symmetric positive-definite
   $K$, used by `DirectSolver`; the extra nonzero entries created during the
   factorization (fill-in) control memory and time ([FEA solvers](fea-solvers.qmd)).
@@ -130,6 +133,11 @@ entry where the term is defined.
   increasing the SIMP penalty $p$, the projection steepness $\beta$, or the
   level-set regularization, and/or decreasing a tolerance; helps avoid poor
   local minima and sharpens designs ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd)).
+- **Convection (Robin) boundary condition**: a boundary heat-transfer condition
+  $-k\nabla T\cdot n=h(T-T_\infty)$, with heat-transfer coefficient $h$ and
+  ambient temperature $T_\infty$; it contributes a boundary conductance matrix
+  and an ambient boundary load, which are design-independent when $h$ and
+  $T_\infty$ are fixed on a fixed boundary ([Heat](09-heat.qmd)).
 - **Convex approximation**: a simple convex, often separable (a sum of
   one-variable terms) model of the objective and constraints built at the
   current design and solved to produce the next iterate, as in MMA
@@ -188,6 +196,11 @@ entry where the term is defined.
 - **Fast marching**: a numerical method for solving the Eikonal equation, used
   to extend boundary velocities and restore a signed-distance field
   ([Boundary Evolution](12b-boundary-evolution.qmd)).
+- **Feature mapping**: a low-dimensional design representation that maps
+  geometric primitives (such as capsules with endpoints and a radius) to
+  element densities through smooth boundary transitions and an overlap
+  combination; see `PillFeatureMapping` and
+  [Feature Mapping](feature-mapping.qmd).
 - **Filter radius ($r_{\min}$)**: the smoothing radius of a density or
   sensitivity filter, in mesh coordinate units; sets an approximate minimum
   length scale ([Filters](03-filters.qmd)).
@@ -233,6 +246,9 @@ entry where the term is defined.
   projections push designs toward 0/1, while level-set cut cells (elements
   crossed by the boundary) have partial area fractions from geometry
   ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd)).
+- **Grayness**: normalized average $\frac1N\sum_e 4t_e(1-t_e)$ of a density
+  field between bounds, zero for binary fields and one for a uniform midpoint
+  field; provided by `grayness` ([Manufacturability](manufacturability.qmd)).
 - **Ground structure**: a set of nodes and candidate bars from which a truss
   optimizer selects a subset; fixed in advance, so the result is optimal only
   within that candidate set. Member area scales are
@@ -430,9 +446,16 @@ entry where the term is defined.
 - **Penalty**: a function $P(\rho)$ that makes intermediate densities
   stiffness-inefficient (less stiff than an equal solid/void mix); TopOpt.jl
   provides power, rational, sinh, linear, and projected penalties ([Density to Stiffness](02-material.qmd)).
+- **Perimeter regularization**: a smooth total-variation functional over shared
+  cell facets, $\sum w_f(\sqrt{(\rho_i-\rho_j)^2+\varepsilon^2}-\varepsilon)$,
+  used as a differentiable penalty or constraint via `PerimeterFun`
+  ([Manufacturability](manufacturability.qmd)).
 - **Perturbation / local perturbation mapping**: a level-set sensitivity mapping
   that maps exact element-density sensitivities to boundary points by locally
   perturbing the level-set field (ParaLeSTO variant) ([Boundary Evolution](12b-boundary-evolution.qmd)).
+- **Pill feature mapping**: a feature-mapping representation using straight
+  capsules defined by endpoints, a radius, and an optional existence variable
+  $\alpha$; see [Feature Mapping](feature-mapping.qmd).
 - **Plane stress / plane strain**: two 2D elastic models: plane stress sets the
   out-of-plane stress to zero, $\sigma_{zz}=0$ (thin plate), while plane strain
   sets the out-of-plane strain to zero, $\varepsilon_{zz}=0$ (long constrained
@@ -583,6 +606,10 @@ entry where the term is defined.
   conductance matrix with adequate supports, meaning all eigenvalues are
   positive; Cholesky requires SPD, and buckling requires positive
   semidefiniteness (nonnegative eigenvalues) of $K+cK_\sigma$ ([FEA solvers](fea-solvers.qmd), [Buckling](08-buckling.qmd)).
+- **Symmetry-constrained representation**: a design representation with one
+  variable per orbit of mesh cells under reflections across domain midplanes;
+  provided by `SymmetricDensityRepresentation`
+  ([Manufacturability](manufacturability.qmd)).
 - **Tensile/compressive stress limits**: conceptual signed stress allowables
   that may differ in tension and compression; discussed for trusses and
   calibrated stress limits in [Stress](07-stress.qmd), [Truss](10-truss.qmd), not a separately implemented

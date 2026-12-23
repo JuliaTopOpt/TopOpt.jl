@@ -635,6 +635,7 @@ TopOpt.TopOptProblems.getν(p::_AuditStiffnessProblem) = p.base.ν
             heat_cl.ch,
             heat_cl.heatfluxdict,
             heat_cl.cloaddict,
+            heat_cl.convectiondict,
             bad_meta,
         )
         @test_throws ArgumentError TopOpt.TopOptProblems._cload_entries(heat_zerodof)

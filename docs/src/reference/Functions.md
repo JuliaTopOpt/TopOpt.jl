@@ -25,6 +25,17 @@ element-density and level-set formulations.
 AbstractDesignRepresentation
 design_dimension
 DensityRepresentation
+SymmetricDensityRepresentation
+PillFeatureMapping
+feature_variable_bounds
+```
+
+## Manufacturability regularization and diagnostics
+
+```@docs
+PerimeterFun
+grayness
+checkerboard_measure
 ```
 
 ## ComplianceFun and volume

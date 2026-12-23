@@ -43,6 +43,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("topopt_problems/test_pressure.jl")
         include("topopt_problems/test_visualize.jl")
         include("topopt_problems/test_audit_fixes.jl")
+        include("topopt_problems/test_convection.jl")
     end
     @safetestset "Functions" begin
         include("Functions/test_common_fns.jl")
@@ -71,7 +72,9 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("Functions/test_truss_stress_rrule.jl")
         include("Functions/test_correctness_regressions.jl")
         include("Functions/test_pullback_state.jl")
+        include("Functions/test_feature_mapping.jl")
         include("Functions/test_master_audit.jl")
+        include("Functions/test_manufacturability.jl")
     end
     @safetestset "Extension audit regressions" begin
         include("ext_audit_regressions.jl")

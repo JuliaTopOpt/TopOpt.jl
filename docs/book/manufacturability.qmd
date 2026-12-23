@@ -1,0 +1,300 @@
+---
+title: "Manufacturability Constraints, Symmetry, and Design Diagnostics"
+---
+
+Filters impose an approximate length scale and remove checkerboards, but they
+do not directly control interface length or enforce symmetry, and they do not
+report how gray or how checkerboard-like a design is. This chapter develops
+three complementary tools on TopOpt.jl's differentiable function and design
+representation APIs: a smooth perimeter functional, a symmetry-constrained
+element-density representation, and grayness/checkerboard diagnostics. The
+perimeter, symmetry, and diagnostic ideas are inspired by openCFS (an
+open-source multiphysics finite-element package described at
+<https://www.opencfs.org/>), reimplemented here natively in Julia rather than
+translated from its C++ code.
+
+## Perimeter as discrete total variation
+
+The perimeter of a binary material region measures the length of the boundary
+between solid and void. For a smooth density field on a mesh, the analogous
+quantity is the total variation. TopOpt.jl's `PerimeterFun` defines it on the
+graph of cells that share an interior facet:
+
+$$
+P(\rho) = \sum_{f=(i,j)} w_f\, \varphi(\rho_i - \rho_j),
+\qquad
+\varphi(d) = \sqrt{d^2 + \varepsilon^2} - \varepsilon,
+$$
+
+where the sum runs once over every interior facet shared by cells $i$ and $j$,
+$w_f$ is the facet measure (edge length in 2D, facet area in 3D), and
+$\varepsilon>0$ (`eps`) is a smoothing parameter. The smooth absolute value
+satisfies
+
+$$
+\varphi(0)=0,
+\qquad
+\varphi'(d)=\frac{d}{\sqrt{d^2+\varepsilon^2}},
+\qquad
+|\varphi'(d)|<1.
+$$
+
+The derivative is finite and continuous even when $\rho_i=\rho_j$, so a
+uniform density field has zero perimeter and zero gradient without a
+singularity. As $\varepsilon$ decreases, $\varphi(d)\to |d|$ and the functional
+approaches the discrete total variation of the density field. Increasing
+$\varepsilon$ broadens the transition between zero and linear behavior, which
+can improve conditioning during optimization.
+
+### Facet graph, weights, and normalization
+
+The constructor `PerimeterFun(solver; eps=1e-3, normalize=true, mask=...)`
+builds the facet adjacency once from the problem's Ferrite grid. For each cell
+and local facet, the sorted tuple of facet node indices identifies the shared
+facet; a facet seen twice creates one neighbor pair, and a boundary facet seen
+once is ignored. This is generic over 2D and 3D Ferrite cells, including
+linear and quadratic geometries, and produces a deterministic unordered pair
+list. The facet measure is evaluated with `FacetValues` quadrature and used as
+$w_f$.
+
+With `normalize = true` (the default) all weights are divided by the total
+weight of the counted interior facets, so the value is a weighted mean jump
+over active facets and is comparable across mesh sizes; with
+`normalize = false` the raw weighted sum is returned. If the problem has a
+domain mask, a facet is counted only when both adjacent cells are active
+($\mathrm{mask}_i=\mathrm{mask}_j=1$), and excluded cells receive zero
+gradient. If there are no counted facets, the value and gradient are zero.
+
+### Using the perimeter in optimization
+
+`PerimeterFun` is an `AbstractFunction` and can be minimized, maximized, added
+to an objective as a regularization term, or used in an inequality constraint:
+
+```julia
+perim = PerimeterFun(solver; eps=0.05)
+obj(x) = comp(filter(PseudoDensities(x))) + γ * perim(filter(PseudoDensities(x)))
+constr(x) = perim(filter(PseudoDensities(x))) - P_max
+```
+
+When a filter or projection is used, apply it consistently to the field that
+enters both the physics and the perimeter. The reverse-mode rule for
+`PerimeterFun` accumulates, for each pair $(i,j)$, the cotangent contribution
+
+$$
+\Delta\rho_i \mathrel{+}= \Delta\, w_f\, \frac{\rho_i-\rho_j}
+{\sqrt{(\rho_i-\rho_j)^2+\varepsilon^2}},
+\qquad
+\Delta\rho_j \mathrel{-}= \Delta\, w_f\, \frac{\rho_i-\rho_j}
+{\sqrt{(\rho_i-\rho_j)^2+\varepsilon^2}},
+$$
+
+which is the chain rule through the smooth absolute value and the symmetric
+difference. Because the pair list and weights are fixed mesh data, no finite
+element solve is needed to evaluate or differentiate the perimeter.
+
+### Perimeter versus filtering
+
+A density filter suppresses checkerboards by averaging a neighborhood, while a
+perimeter penalty directly prices jumps between neighboring cells. The two are
+complementary: a filter enforces a minimum length scale and smooths the
+optimization landscape, whereas a perimeter term controls total interface
+length and can be tightened as a manufacturability constraint. A perimeter
+penalty alone does not guarantee a minimum member thickness; thickness or
+molding-direction constraints require additional geometric constraints or a
+feature/level-set parameterization. Nor does perimeter distinguish solid
+islands from voids; it measures both interfaces with the same absolute-value
+functional.
+
+## Symmetry-constrained design representation
+
+Many benchmark structures and manufactured parts are symmetric about one or
+more mesh midplanes. `SymmetricDensityRepresentation(problem; axes=(1,), mask=...)`
+reduces the design variables by constructing orbits of cells under reflection
+across the bounding-box midplane along each requested axis.
+
+For a 2D mesh symmetric about the vertical midplane ($x = x_{\mathrm{mid}}$),
+each cell at centroid $(x,y)$ is paired with the cell at $(2x_{\mathrm{mid}}-x, y)$.
+If the cell lies on the midplane it forms a singleton orbit. The design vector
+has one scalar per orbit, and calling the representation fills every cell in
+the orbit with that value:
+
+$$
+\rho_e = \xi_{o(e)},
+$$
+
+where $o(e)$ is the orbit index of cell $e$ and $\xi$ is the reduced design
+vector. With multiple axes the symmetry group is generated by the
+corresponding reflections; for example, `axes = (1, 2)` on a 2D rectangle
+imposes four-fold symmetry and reduces the number of variables by roughly a
+factor of four (up to cells on the symmetry axes).
+
+### Orbit construction and fail-fast checks
+
+The constructor computes cell centroids, finds the mesh bounding box, and
+determines the midplane coordinate of each requested axis. For each unassigned
+cell it generates the images of its centroid under all combinations of the
+requested reflections, then looks up each image among the cell centroids using
+a tolerance proportional to the mesh extent. A missing partner or an ambiguous
+match throws an `ArgumentError`: the mesh must actually be mirror-symmetric
+about the chosen midplane(s). Axes must be distinct integers in `1:dim`, so an
+invalid axis specification fails immediately rather than silently producing an
+asymmetric result. The representation also rejects a mask whose length does
+not match the number of cells.
+
+With a domain mask, cells excluded by the mask are forced to zero density and
+receive zero cotangent, while active cells in the same orbit still share the
+orbit variable. This is the same masking convention as
+`DensityRepresentation` and `SignedDistanceDensityMap`; if a fixed/excluded
+region is supposed to be symmetric, the mask itself should be symmetric.
+
+### Derivatives and optimizer composition
+
+The map $\rho = R\xi$ is linear, so its reverse-mode rule sums cell cotangents
+over each active orbit:
+
+$$
+\frac{\partial f}{\partial \xi_o}
+= \sum_{e\in o,\ \mathrm{mask}_e=1}
+\frac{\partial f}{\partial \rho_e}.
+$$
+
+This pullback is implemented as a `ChainRulesCore.rrule`, so the symmetry
+representation composes with filters, compliance, volume, stress, and any
+other differentiable function. It does not itself add a filter or length
+scale; combine it with `DensityFilterFun` or `ProjectedDensityFilterFun` when
+mesh-independent smoothing is also required. `DensityRepresentation(rep)`
+returns an equivalent element-density representation preserving the problem
+and mask, which lets element-based algorithms such as BESO/GESO accept a
+symmetric problem after explicitly converting away the symmetry reduction.
+When optimizing with symmetry, use symmetric supports and loads; an asymmetric
+load case is still solved correctly, but the *design* is constrained to be
+symmetric and the optimal value may differ from the unconstrained optimum.
+
+## Design diagnostics
+
+Diagnostics are not constraints, but they make it possible to check whether a
+design has the properties expected of a filtered or projected field.
+
+### Grayness
+
+For a field with values between `lower` and `upper`, let
+
+$$
+t_e = \frac{x_e - \mathrm{lower}}{\mathrm{upper} - \mathrm{lower}},
+\qquad
+\mathrm{grayness}(x) = \frac{1}{N}\sum_{e=1}^N 4 t_e (1 - t_e).
+$$
+
+This is the normalized average grayness used in TopOpt's tutorials and
+inspired by openCFS's density diagnostics. A binary field ($x_e\in\{0,1\}$)
+has grayness zero; a uniform midpoint field ($x_e=0.5$) has grayness one.
+`grayness(x; lower=0, upper=1)` accepts plain arrays and `PseudoDensities`,
+validates finite values and `upper > lower`, and rejects empty inputs. For a
+filtered or projected design, measure grayness on the physical field actually
+used by the finite-element analysis, not on the raw design vector. The lower
+and upper arguments allow a material-interpolation range or a physical
+density range to be normalized before measuring.
+
+### Checkerboard measure
+
+For a scalar 2D field stored as a matrix, consider an interior entry $v$ with
+left/right neighbors $l,r$ and top/bottom neighbors $t,b$. Define
+
+$$
+s = \max(0,\ v - \max(l,r),\ v - \max(t,b)),
+\qquad
+w = \max(0,\ \min(l,r) - v,\ \min(t,b) - v).
+$$
+
+The entry contributes $s$ when $s > \mathrm{tol}$ and $s > w$, and contributes
+$w$ when $w > \mathrm{tol}$ and $w \ge s$; the sum is divided by the number of
+interior entries. The first term detects an isolated peak relative to four
+neighbors, while the second detects an isolated valley. Uniform and smooth
+fields give zero, and an alternating 0/1 checkerboard gives a value near one.
+`checkerboard_measure(data::AbstractMatrix; tol=0.1)` is the matrix form; the
+problem overload `checkerboard_measure(problem, x; tol=0.1)` maps cell values
+to a matrix for a 2D `RectilinearGrid` problem (Ferrite cell order is
+x-fastest) and fails fast for non-rectilinear or 3D grids, where the four-
+neighbor matrix stencil is not defined. Matrices smaller than `3 × 3` have no
+interior entries and are rejected. The measure is a diagnostic, not a
+differentiable objective; use `PerimeterFun` or a filter when a differentiable
+quantity is needed in the optimizer.
+
+## Relationship to openCFS and implementation map
+
+openCFS provides perimeter regularization, symmetry handling, and grayness/
+checkerboard diagnostics in its optimization module; this chapter's functions
+are Julia-native counterparts that reuse TopOpt.jl's `AbstractFunction`,
+`PseudoDensities`, and `AbstractDesignRepresentation` abstractions rather than
+the C++/XML workflow. In TopOpt.jl:
+
+- `src/Functions/perimeter.jl`: facet-neighbor graph, facet-measure weights,
+  `PerimeterFun`, `show`, and `ChainRulesCore.rrule`.
+- `src/Functions/symmetry_representation.jl`:
+  `SymmetricDensityRepresentation`, orbit construction, mapping, pullback,
+  and `DensityRepresentation` conversion.
+- `src/Functions/diagnostics.jl`: `grayness`, matrix and problem overloads of
+  `checkerboard_measure`, validation, and docstrings.
+- `test/Functions/test_manufacturability.jl`: perimeter values, masks,
+  gradients, 2D/3D/quadratic meshes, symmetry orbits, diagnostics, and error
+  paths.
+- The [manufacturability tutorial](../tutorials/manufacturability.html) applies
+  perimeter regularization, symmetry, and diagnostics to a cantilever.
+
+## Verification checklist
+
+1. **Check the mask.** Perimeter facets incident to excluded cells are omitted;
+   confirm the mask is the intended active domain and that excluded cells have
+   zero gradient.
+2. **Check the filter composition.** Apply the same filter/projection to the
+   field used by the objective, constraints, perimeter, and diagnostics.
+3. **Check symmetry of the problem.** Supports and loads should be compatible
+   with the imposed symmetry; otherwise the constrained optimum may be poorer
+   than expected. Confirm that `SymmetricDensityRepresentation` constructs
+   without a mirror-partner error on the actual mesh.
+4. **Check grayness on the physical field.** Report grayness after the final
+   projection/filter, not on raw variables.
+5. **Check checkerboards on the physical field.** Use
+   `checkerboard_measure(problem, rho.x)` on 2D rectilinear problems, or the
+   matrix overload on a reshaped field.
+6. **Check the perimeter bound.** If perimeter is used as a constraint, verify
+   `P(rho) <= P_max` at the final design and that the value is computed on the
+   same field as the physics.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $\rho_i$ | density of cell $i$ |
+| $f=(i,j)$, $w_f$ | interior facet pair and facet measure weight |
+| $\varphi(d)$ | smooth absolute value $\sqrt{d^2+\varepsilon^2}-\varepsilon$ |
+| $\varepsilon$ | smoothing parameter (`eps`) |
+| $P(\rho)$ | normalized or unnormalized discrete perimeter |
+| $\xi_o$ | design variable of symmetry orbit $o$ |
+| $o(e)$ | orbit index containing cell $e$ |
+| $t_e$ | normalized density in the grayness formula |
+| $s$, $w$, $\mathrm{tol}$ | isolated-peak and isolated-valley terms and tolerance in `checkerboard_measure` |
+
+::: {.callout-tip}
+
+## Key points
+- `PerimeterFun` is a smooth, differentiable total-variation functional over
+  shared facets; use it as a penalty or constraint and normalize or weight it
+  consistently.
+- `SymmetricDensityRepresentation` reduces design variables to cell orbits
+  under mirror reflections, maps them to `PseudoDensities`, sums cotangents
+  over each orbit, and fails fast on non-symmetric meshes.
+- `grayness` and `checkerboard_measure` are post-optimization diagnostics;
+  evaluate them on the physical filtered/projected field.
+- Perimeter regularization and symmetry are complementary to filters: filters
+  set a length scale, perimeter prices interface length, and symmetry reduces
+  variables and enforces mirror invariance.
+:::
+
+## Further reading
+
+- openCFS: <https://www.opencfs.org/>.
+- [Filters and Projections](03-filters.qmd) for length-scale control,
+  checkerboards, and projections.
+- The [manufacturability tutorial](../tutorials/manufacturability.html) for a
+  complete executable workflow.

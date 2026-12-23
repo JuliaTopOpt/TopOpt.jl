@@ -12,7 +12,8 @@ copied into `docs/build/tutorials/`; browse the tutorial sources in
 - Level-set design representations, canonical problems, domain masks,
   representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with
   the faithful OpenLSTO translation
-- Heat conduction: conductivity tree and heat sink benchmarks
+- Heat conduction: conductivity tree, heat sink, and convection (Robin)
+  boundary-condition benchmarks
 - Stress and buckling: global stress, local stress, and buckling constraints
 - Stochastic and reliability-based topology optimization
 - Truss optimization in 2D and 3D, including stress and mixed-integer designs
