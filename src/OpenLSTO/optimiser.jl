@@ -92,7 +92,7 @@ Keyword arguments:
   - `E`, `nu`, `rho`: material properties (Young's modulus, Poisson's ratio,
     density).
   - `holes`: initial circular holes; defaults to the Swiss-cheese arrangement.
-  - `move_limit`, `band_width`, `is_fixed_domain`: level-set parameters.
+  - `move_limit`, `narrow_band_cells`, `is_fixed_domain`: level-set parameters.
   - `max_iterations`, `max_area`, `max_diff`: stopping criteria.
   - `hole_nucleation`: enable the hole-nucleation scheme (a port of
     `projects/hole_creation`); `hole_cfl`, `hole_l_band`, and
@@ -115,7 +115,7 @@ function compliance_minimization(;
     rho::Real=1.0,
     holes::Union{Nothing,Vector{LevelSetHole}}=nothing,
     move_limit::Real=0.5,
-    band_width::Integer=6,
+    narrow_band_cells::Integer=6,
     is_fixed_domain::Bool=false,
     max_iterations::Integer=300,
     max_area::Real=0.5,
@@ -151,9 +151,9 @@ function compliance_minimization(;
     lsm_mesh = LevelSetMesh(nelx, nely)
     mesh_area = Float64(lsm_mesh.width) * Float64(lsm_mesh.height)
     level_set = if holes === nothing
-        LevelSet(lsm_mesh, move_limit, band_width, is_fixed_domain)
+        LevelSet(lsm_mesh, move_limit, narrow_band_cells, is_fixed_domain)
     else
-        LevelSet(lsm_mesh, holes, move_limit, band_width, is_fixed_domain)
+        LevelSet(lsm_mesh, holes, move_limit, narrow_band_cells, is_fixed_domain)
     end
     reinitialise!(level_set)
     boundary = LevelSetBoundary(level_set)

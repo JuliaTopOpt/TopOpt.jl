@@ -31,7 +31,7 @@ Keyword arguments:
   - `nelx`, `nely`: number of finite elements (and level-set cells) in x and y.
   - `E`, `nu`, `rho`: material properties.
   - `holes`: initial circular holes; defaults to the five-hole L-beam seeding.
-  - `move_limit`, `band_width`: level-set parameters.
+  - `move_limit`, `narrow_band_cells`: level-set parameters.
   - `max_iterations`, `max_area`, `max_diff`, `p_norm`, `reduced_move_limit`:
     stopping and optimization parameters.
 """
@@ -43,7 +43,7 @@ function stress_minimization(;
     rho::Real=1.0,
     holes::Union{Nothing,Vector{LevelSetHole}}=nothing,
     move_limit::Real=0.5,
-    band_width::Integer=6,
+    narrow_band_cells::Integer=6,
     max_iterations::Integer=500,
     max_area::Real=0.4,
     max_diff::Real=5e-4,
@@ -104,9 +104,15 @@ function stress_minimization(;
     create_mesh_boundary!(lsm_mesh, horizontal_edge)
 
     level_set = if holes === nothing
-        LevelSet(lsm_mesh, _default_lbeam_holes(nelx, nely), move_limit, band_width, false)
+        LevelSet(
+            lsm_mesh,
+            _default_lbeam_holes(nelx, nely),
+            move_limit,
+            narrow_band_cells,
+            false,
+        )
     else
-        LevelSet(lsm_mesh, holes, move_limit, band_width, false)
+        LevelSet(lsm_mesh, holes, move_limit, narrow_band_cells, false)
     end
     kill_region = [Coord(inner_x + 0.01, inner_y + 0.01), Coord(nelx + 0.01, nely + 0.01)]
     kill_nodes!(level_set, kill_region)
