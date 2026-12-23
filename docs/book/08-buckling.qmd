@@ -69,6 +69,20 @@ mathematical model.
 
 ![Stability margin of $S(c)=K+cK_\sigma$, computed for a $2\times2$ example. Left: the smallest eigenvalue is a concave function of $c$ (a minimum of affine functions), positive at $c=0$, and crosses zero at $\lambda_{\mathrm{cr}}=3.5$; a required load factor $c=3$ is met with margin, $c=5$ would not be. Right: the same $\lambda_{\mathrm{cr}}$ is the smallest positive generalized eigenvalue of $K\phi=-\lambda K_\sigma\phi$, so $S(c)\succeq0$ for $c\ge0$ exactly when $c\le\lambda_{\mathrm{cr}}$.](figures/08-buckling/stability_margin.png){#fig-stability-margin}
 
+The same statement has a geometric picture. The quadratic form
+$\tfrac12\,\delta u^{\mathsf T}S(c)\,\delta u$ is the second-order change in
+potential energy for a small perturbation $\delta u$. Before playing
+@fig-buckling-energy-landscape, predict: as $c$ grows from $0$ to
+$\lambda_{\mathrm{cr}}$, which direction of the energy surface flattens first?
+
+::: {#fig-buckling-energy-landscape}
+{{< video figures/08-buckling/buckling_energy_landscape.mp4 >}}
+
+**Buckling as a bowl turning into a saddle (computed).** The surface is $\tfrac12\,\delta u^{\mathsf T}(K+cK_\sigma)\,\delta u$ over the two apex displacement components of an asymmetric two-bar truss under a downward apex load ($\lambda_{\mathrm{cr}}=0.227$, both bars in compression). The load factor rises from $0$ to $1.6\,\lambda_{\mathrm{cr}}$; the panel on the left prints the two eigenvalues of $S$ (scaled by the largest eigenvalue of $K$). The surface is drawn over a strip aligned with $\phi$ that is narrower in the stiffer direction (so both directions rise equally at $c=0$), with the vertical axis exaggerated three times. Watch the surface along the red line, the buckling mode $\phi$: it flattens first and turns downward past $c=\lambda_{\mathrm{cr}}$, while the other direction stays curved upward. Positive definite means a bowl (stable), singular means a flat valley (critical), and indefinite means a saddle (unstable).
+:::
+
+![Eigenvalues of $S(c)=K+cK_\sigma$ for the same two-bar truss (computed). Left: both eigenvalues $\theta_i$ of $S(c)$ decrease with $c$ because both bars are compressed (bar forces $-0.99$ and $-0.86$ under unit load); the smallest crosses zero at $c=\lambda_{\mathrm{cr}}=0.227$. Right: the critical mode $\phi$ of $K\phi=-\lambda K_\sigma\phi$ and the lowest eigenvector of $S(0.5\lambda_{\mathrm{cr}})$ differ by $3.3^\circ$. The eigenvectors of $S(c)$ and the buckling mode are different objects; they coincide only at $c=\lambda_{\mathrm{cr}}$. The eigenvalues $\theta_i$ of $S(c)$ are stability margins at a fixed load, not critical load factors.](figures/08-buckling/toggle_stability.png){#fig-toggle-stability}
+
 ### Why the condition is semidefinite
 
 The condition is a matrix inequality, not a finite list of scalar
@@ -90,6 +104,8 @@ and the positive-semidefinite (PSD) cone constraint is convex in those
 factors. The dependence of $K_\sigma$ on the displacement $u(\rho)$ through
 the equilibrium equation makes the overall topology optimization problem
 nonconvex.
+
+![The positive-semidefinite cone of $2\times2$ symmetric matrices $\begin{pmatrix}a&b\\b&c\end{pmatrix}$, drawn in the coordinates $((a-c)/2,\,b,\,(a+c)/2)$, where the condition $a,c\ge0$, $ac\ge b^2$ is a circular cone. The orange segment is the computed line $K+cK_\sigma$ of the two-bar truss in @fig-toggle-stability: it starts inside the cone at $c=0$ and leaves through the surface at $c=\lambda_{\mathrm{cr}}=0.2273$. For fixed displacements the matrix is affine in the design factors, so the feasible set of a linear-matrix-inequality constraint is a slice of this convex cone.](figures/08-buckling/psd_cone.png){#fig-psd-cone}
 
 ## Geometric stiffness
 
@@ -176,7 +192,7 @@ limit that scales like $A^2/L^2$ for a fixed cross-section shape, or subdivide
 members into frame (beam) elements with bending stiffness.
 :::
 
-![Geometric stiffness of a pinned truss bar. When the bar rotates by $\theta$, its axial force $N$ rotates with it and acquires a lateral component of about $N\theta$: in tension it pulls the node back (a positive lateral spring $N/L$), in compression it pushes the node further away (a negative spring). This is exactly $K_\sigma=(N/L)(I-\gamma\gamma^{\mathsf T})$; a pinned bar has no bending stiffness.](figures/08-buckling/geometric_stiffness.png){#fig-geometric-stiffness}
+![Geometric stiffness of a pinned truss bar. When the bar rotates by $\theta$, its axial force $N$ rotates with it and acquires a lateral component of about $N\theta$: in tension it pulls the node back (a positive lateral spring $N/L$), in compression it pushes the node further away (a negative spring). This is the element matrix $K_{\sigma,e}=(N/L)\,b b^{\mathsf T}$ (in 2D, each $2\times2$ nodal block of $bb^{\mathsf T}$ is $\pm(I-rr^{\mathsf T})$); a pinned bar has no bending stiffness.](figures/08-buckling/geometric_stiffness.png){#fig-geometric-stiffness}
 
 ### Continuum element
 
@@ -200,6 +216,9 @@ K_{\sigma,e,(A,a),(B,b)}
   \delta_{ab}\,d\Omega .
 $$
 
+![The physical origin of the continuum geometric stiffness (schematic; the strain expressions are exact). Left: a fiber of length $L$ carrying stress $\sigma$ rotates rigidly by $\theta$ ($u_2=\theta x$). Its length grows to $L\sqrt{1+\theta^2}\approx L(1+\theta^2/2)$, so the Green strain is $\theta^2/2$ although the linear strain is zero, and the existing stress does work $\sigma\theta^2/2$ per unit volume. Right: the quadratic part of the Green strain is $\tfrac12\partial_iu_a\partial_ju_a$, summed over the displacement components $a$, so every component enters with the same weight $\sigma_{ij}$ and components do not mix; this is the $\delta_{ab}$ in $K_\sigma$ and the reason it equals $H\otimes I_2$. In compression the work is negative, which is the softening that leads to buckling.](figures/08-buckling/fiber_geometric_stiffness.png){#fig-fiber-geometric-stiffness}
+
+@fig-fiber-geometric-stiffness shows this second-order stretch for one fiber.
 The Kronecker delta $\delta_{ab}$ says that the $x$-, $y$- (and $z$-)
 displacement components see the *same* scalar matrix
 $H_{AB}=\int\nabla N_A^{\mathsf T}\sigma\,\nabla N_B\,d\Omega$ and do not couple
@@ -208,9 +227,8 @@ $4\times4$, and with DOFs ordered $(u_{1x},u_{1y},u_{2x},\dots)$ the
 $8\times8$ element matrix is $H\otimes I_2$: every $2\times2$ nodal block is
 $H_{AB}$ times the identity. Compactly, $K_{\sigma,e}^0=\int_{\Omega_e}G^{\mathsf T}\Psi(\sigma)G\,d\Omega$,
 where $G$ stacks the shape-function gradients for each displacement component
-and $\Psi(\sigma)$ repeats the stress tensor once per component.
-
-where the stress is evaluated from the current displacement field. This is
+and $\Psi(\sigma)$ repeats the stress tensor once per component. The stress
+is evaluated from the current displacement field. This is
 the standard initial-stress stiffness of @CookMalkusPlesha1989 and
 @Bathe1996. TopOpt.jl's `ContinuumElementKσFun` computes this matrix from the
 element displacements and uses the same plane-stress, plane-strain, or 3D
@@ -252,6 +270,14 @@ The element geometric stiffness depends on the design in two ways:
 This double dependence is why the buckling sensitivity has both a direct
 density term and an adjoint displacement term, discussed below.
 
+A continuum $K_\sigma$ built from Gauss-point stresses can be checked against
+the Euler load of a column. @fig-q4-column-check does this with a small NumPy
+implementation of the formula above (it is not TopOpt.jl code, but it uses the
+same $H\otimes I_2$ structure); @fig-euler-column in the finite-element
+verification chapter shows the corresponding TopOpt.jl check.
+
+![Verification of the continuum geometric stiffness on a cantilever column (computed, NumPy Q4 implementation). The column has length 10 and width 1, a clamped base and a unit compressive load spread over the top nodes (plane stress, $E=1$, $\nu=0.3$). Left: first buckling mode on the $2\times20$ mesh. Right: $\lambda_{\mathrm{cr}}$ divided by Euler's cantilever load $\pi^2EI/(4L^2)=0.0020562$ for 1, 2, 4 and 8 elements across the width: 1.475, 1.115, 1.024, 1.001. Bilinear elements are too stiff in bending (shear locking), so the critical load converges from above; with 8 elements across the width the error is 0.1%.](figures/08-buckling/q4_column_check.png){#fig-q4-column-check}
+
 ## Boundary conditions on stability matrices
 
 The elastic matrix $K$ is positive definite after supports are applied, and
@@ -288,6 +314,12 @@ the barrier for each constrained DOF. Both helpers have reverse-mode rules;
 the mean-diagonal pullback includes the derivative of the mean diagonal
 itself, which is essential when the semidefinite-programming (SDP) barrier
 differentiates through the constrained matrix.
+
+@fig-stability-bc-spectrum shows the artificial eigenvalues on a small column. Before
+looking, predict: are the artificial eigenvalues easy to tell apart from the
+physical ones?
+
+![Eigenvalues of $S=K+cK_\sigma$ for a clamped $4\times12$ Q4 column (plane stress, unit compressive top load) at $c=0.5\lambda_{\mathrm{cr}}$, with TopOpt.jl's conventions: mean absolute diagonal $m_K=1.461$ on the constrained diagonal of $K$ and zero rows and columns in $K_\sigma$ (computed with a NumPy implementation of the two helpers). The full matrix (130 DOFs) has exactly the 120 eigenvalues of the reduced free-DOF matrix plus 10 eigenvalues equal to $m_K$, one per clamped DOF (red). They lie inside the physical spectrum ($2.5\times10^{-4}$ to $4.0$), so they cannot be recognised by size. The log-determinants differ by $3.789=10\log m_K$; since $m_K$ depends on the design through $K$, a barrier on the full matrix carries this extra term and its gradient. @fig-bc-spectrum shows the same effect of the diagonal value on the elastic matrix alone.](figures/08-buckling/bc_spectrum.png){#fig-stability-bc-spectrum}
 
 In an SDP solver, the matrix $S=K+cK_\sigma$ is passed as a symmetric matrix
 constraint. It must be symmetric by construction; the assembly and boundary
@@ -338,6 +370,8 @@ $x<0$, a kink. Symmetric functions of the whole cluster, such as their sum,
 the KS aggregate, or $\log\det S$, are smooth through the crossing. That is
 why the aggregate and barrier formulations below are differentiable when
 single eigenvalues are not.
+
+![The kink at a repeated eigenvalue for $S(x)=\operatorname{diag}(1+x,\,1-x)$ (computed). Left: the two eigenvalue branches (dashed) cross at $x=0$, and $\lambda_{\min}=1-|x|$ (black) has a kink there; the KS aggregate $-\gamma^{-1}\log\sum_i e^{-\gamma\lambda_i}$ is smooth and lies below $\lambda_{\min}$ by at most $\log 2/\gamma$ (shown for $\gamma=5$ and $20$). Right: the barrier objective $-x-\mu\log\det S$ for four values of $\mu$; its minimizer $x^*(\mu)=-\mu+\sqrt{\mu^2+1}$ (dots) moves toward the boundary $x=1$ of the PSD region as $\mu\to0$ but never crosses it. Both the aggregate and the barrier replace a nonsmooth function of the eigenvalues by a smooth one.](figures/08-buckling/eigenvalue_crossing.png){#fig-eigenvalue-crossing}
 
 Only `TrussElementKσFun` and `ContinuumElementKσFun` differentiate with respect
 to both displacement and density; `ElementKFun` supplies derivatives of the
@@ -535,6 +569,8 @@ for many linear buckling constraints, with optimal shift estimates,
 eigenvector reuse, adaptive eigenvector tolerances, and multiple shifts; the
 block-preconditioned eigensolver point of view and warm-starting strategy
 are similar in spirit to LOBPCG.
+
+![LOBPCG convergence history (computed with `scipy.sparse.linalg.lobpcg`). The matrix is $S=K+0.5\lambda_{\mathrm{cr}}K_\sigma$ of the $2\times20$ Q4 column of @fig-q4-column-check, the block size is 4 and the preconditioner is the Jacobi (diagonal) one. Solid lines are the Ritz values $\theta_{i,k}$ per iteration; dashed lines are the exact eigenvalues from a dense solver. The Ritz values decrease monotonically toward the eigenvalues from above. The higher ones settle within about 30 iterations, while the lowest one, the one a buckling constraint needs, stalls on a plateau and converges last, near iteration 50 of the 60-iteration limit. The smallest eigenvalue of a near-critical stability matrix is the hardest to compute, which is why warm starts and good preconditioners matter.](figures/08-buckling/lobpcg_ladder.png){#fig-lobpcg-ladder}
 :::
 
 ### Sensitivity of aggregated eigenvalues
@@ -693,7 +729,7 @@ at the buckling limit.
 ::: {#fig-spurious-eigenmodes}
 {{< video figures/08-buckling/spurious_eigenmodes.mp4 >}}
 
-**Common sources of spurious low eigenvalues (schematic animation).** Missing supports, disconnected components, low-density bridges, and mismatched boundary conditions can produce small eigenvalues of $S=K+cK_\sigma$ that are not physical buckling modes. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Common sources of spurious low eigenvalues (schematic animation).** Missing supports, disconnected components, low-density bridges, and mismatched boundary conditions can produce small eigenvalues of $S=K+cK_\sigma$ that are not physical buckling modes. A small eigenvalue is a reason to inspect the mode shape, not proof that the structure is near buckling.
 :::
 
 The main sources of spurious or misinterpreted eigenvalues are the following.
@@ -798,9 +834,18 @@ $\rho_e\approx0$ the contributions are tiny; a localized mode supported only
 by low-density or void-floor material can have a very small Rayleigh quotient
 and appear as the smallest eigenpair. Such a mode is often an artifact of the
 void floor or of a nearly disconnected low-density bridge, not a buckling
-mode of the intended solid structure. A very small $x_{\min}$ makes this worse:
-the low-density mode eigenvalue scales with the floor and can be orders of
-magnitude smaller than the physical solid modes.
+mode of the intended solid structure. The reason is that $K$ and $K_\sigma$ are
+scaled by the same factor, but the stress in $K_\sigma$ comes from the solid
+constitutive law: in a void gap squeezed between solid parts, the strain (and
+hence this stress) is large while both matrices are small. The eigenvalues of
+$S$ in such a region scale with the floor. The critical *load factor* of the
+void mode does not: it is a ratio of two quantities that both scale with
+$g(\rho_e)$, so lowering $x_{\min}$ does not remove the mode. In the computed
+example of @fig-spurious-void-modes, the first critical factor is 0.170,
+0.040 and 0.027 for $x_{\min}=10^{-2},10^{-3},10^{-4}$: it decreases toward a
+finite value, and it stays far below the factor of the solid structure.
+
+![A spurious buckling mode in void material (computed, NumPy Q4 model). Left: a $40\times30$ density design, a solid plate on two solid columns with a solid pedestal below it, separated from the plate by a two-element void gap; the base is clamped and a uniform downward load acts on the top edge ($p=3$, $x_{\min}=10^{-3}$). Middle: with $K_\sigma$ scaled like $K$ (the TopOpt.jl default), the first mode lives entirely in the void gap: $\lambda_{\mathrm{cr}}=0.040$ and 100% of the modal strain energy is in elements with $\rho<0.5$. Right: with $K_\sigma$ set to zero where $\rho<0.1$, the first mode is a sway of the frame with $\lambda_{\mathrm{cr}}=0.420$ (40% of its energy is in the soft void, which acts like an elastic foundation). The table at the bottom gives the first factor for three floors: the default factor falls from 0.170 to 0.027 as $x_{\min}$ goes from $10^{-2}$ to $10^{-4}$. Check where the modal energy lives before trusting the lowest mode of a density design.](figures/08-buckling/spurious_void_modes.png){#fig-spurious-void-modes}
 
 *Conditions:* $x_{\min}$ is very small, the filter/projection leaves a thin
 low-density bridge or boundary layer, the mesh/filter allows one-element
@@ -812,9 +857,11 @@ inclusion.
 the mode shape) or the mode shape against the density field; if most of the energy is in low-density elements, treat the mode as a
 void/connection artifact rather than a physical buckling mode. Use a
 reasonable floor, a filter radius that prevents thin bridges, and a grayness
-check. Compare eigenvalues at several $x_{\min}$ values; a physical buckling
-mode should not vanish as the floor is lowered, whereas a void-floor mode will
-scale with it. Do not hide a genuine mechanism by choosing a large floor;
+check. Compare the modes at several $x_{\min}$ values: the shape of a void
+mode stays concentrated in low-density elements while its load factor drifts
+with the floor, whereas a physical mode keeps its shape and its factor is
+nearly independent of the floor. Excluding $K_\sigma$ of low-density elements
+(the threshold variant in @fig-spurious-void-modes) removes the artifact. Do not hide a genuine mechanism by choosing a large floor;
 check connectivity separately.
 
 ### 5. Underintegration, hourglass modes, and checkerboards
@@ -991,6 +1038,12 @@ local approximation with several limitations:
   magnitude, and the barrier matrix can be badly scaled. Scaling the
   stability matrix, choosing a reasonable `c`, and using a robust sub-solver
   are important practical steps.
+
+Before looking at @fig-load-displacement-paths, predict: if a structure has a
+linear buckling load $P_{\mathrm{cr}}$ and a small initial imperfection, can it
+carry more than $P_{\mathrm{cr}}$, or only less?
+
+![Equilibrium paths of three one-degree-of-freedom models (computed from their exact equations). Left, stable symmetric bifurcation (rigid bar with a rotational spring): after $P_{\mathrm{cr}}$ the load keeps rising, and the imperfect bar ($\theta_0=0.05$) approaches the same path. Middle, unstable symmetric bifurcation (rigid bar braced by a horizontal spring at the top): the perfect path falls after $P_{\mathrm{cr}}$, and the imperfect one reaches a limit point at $0.80\,P_{\mathrm{cr}}$, a 20% knock-down from a 0.05 rad imperfection. Right, a shallow two-bar arch under an apex load: the load reaches a maximum (limit point) and the arch snaps through to the inverted state. The linear eigenvalue predicts only the bifurcation load $P_{\mathrm{cr}}$; whether the real capacity is higher or lower depends on the postbuckling path, which linearized buckling does not compute.](figures/08-buckling/load_displacement_paths.png){#fig-load-displacement-paths}
 
 For binary or discrete truss topology optimization with stability
 constraints, the semidefinite formulation is particularly natural because

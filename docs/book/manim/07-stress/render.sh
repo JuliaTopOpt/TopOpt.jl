@@ -37,6 +37,13 @@ render_anim() {
 render_static stress_relaxation StressRelaxation
 render_static stress_aggregation StressAggregation
 render_static stress_sensitivity StressSensitivity
-render_anim stress_calibration StressCalibration
+render_anim stress_calibration StressCalibrationComputed
+render_anim stress_singular_optimum StressSingularOptimum
+render_static stress_corner_convergence StressCornerConvergence
+render_static von_mises_ellipse VonMisesEllipse
+render_static stress_lbracket_julia StressLBracketJulia
+render_static porous_cell_stress PorousCellStress
+render_static gray_layer_line GrayLayerLine
+render_static stress_sensitivity_fields StressSensitivityFields
 
 echo "Wrote figures to $OUT"
