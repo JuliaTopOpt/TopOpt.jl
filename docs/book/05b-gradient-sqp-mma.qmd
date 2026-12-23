@@ -118,7 +118,7 @@ L-BFGS is used to avoid a dense Hessian; for the compliance FEA system the
 same quadratic model underlies the conjugate-gradient method derived in
 [Finite-Element Analysis: Linear Solvers and Solver Interface](fea-solvers.qmd).
 
-## Trust-region methods and Newton–CG
+## Trust-region methods and Newton–CG {#trust-region}
 
 A line search fixes a direction first and then chooses how far to go. A
 **trust-region method** reverses the order: it first decides how far the local
