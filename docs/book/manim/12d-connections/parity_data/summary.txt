@@ -1,0 +1,10 @@
+openlsto vs shared max rel objective difference over 60 iters: 5.760028988096391e-5
+boundary final objectives: 16.328187827404946 16.32804494649364 15.195994699672596
+boundary final areas: 0.49917916981209115 0.49918315474418123 0.5020855074592323
+boundary_gauss iters= 60  time=  5.51s  own_obj=  16.3280  C_lin=  16.2903  C_thr=  17.7217  vol=0.5001  gray=0.1269
+boundary_lp    iters= 60  time=  8.89s  own_obj=  15.1960  C_lin=  15.1940  C_thr=  16.5715  vol=0.5013  gray=0.2134
+nodal_b05: phi_bound=2.0  nodes at bound=197 of 861  max|g|=0.0245105098003689  frac(|g|<1e-3 max)=0.04065040650406504
+nodal_b05      iters= 27  time=  6.36s  own_obj=  13.7151  C_lin=  13.7151  C_thr=  98.0901  vol=0.5000  gray=0.5916
+nodal_b2: phi_bound=8.0  nodes at bound=185 of 861  max|g|=0.006173856738331968  frac(|g|<1e-3 max)=0.03716608594657375
+nodal_b2       iters= 19  time=  1.08s  own_obj=  13.7175  C_lin=  13.7175  C_thr=  95.7500  vol=0.5000  gray=0.5968
+simp_p3        iters= 69  time=  5.03s  own_obj=  20.6732  C_lin=  14.9848  C_thr=  15.5897  vol=0.5000  gray=0.3996

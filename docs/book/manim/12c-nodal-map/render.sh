@@ -24,6 +24,11 @@ render_static() {
 
 render_static nodal_quadrature_map NodalQuadratureMap
 render_static bandwidth_sharp_limit BandwidthSharpLimit
-render_static reverse_mode_pullback ReverseModePullback
+render_static gauss_staircase GaussStaircase
+render_static scale_and_projection ScaleAndProjection
+render_static pullback_numbers PullbackNumbers
+render_static coarea_strip CoareaStrip
+render_static one_d_nodal_map OneDNodalMap
+render_static extension_sketches ExtensionSketches
 
 echo "Wrote figures to $OUT"

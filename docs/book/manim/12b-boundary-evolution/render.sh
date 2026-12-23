@@ -39,5 +39,12 @@ render_static sensitivity_mapping_variants SensitivityMappingVariants
 render_static velocity_newton_clamp VelocityNewtonClamp
 render_static upwind_cfl UpwindCFL
 render_anim weno_upwind_stencil WenoUpwindStencil
+render_static marching_squares_cases MarchingSquaresCases
+render_static initial_signed_distance InitialSignedDistance
+render_static newton_iterates NewtonIterates
+render_anim fast_marching_sets FastMarchingSets
+render_static velocity_extension VelocityExtension
+render_static topological_indicator TopologicalIndicator
+render_static nucleation_filmstrip NucleationFilmstrip
 
 echo "Wrote figures to $OUT"

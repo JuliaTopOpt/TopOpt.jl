@@ -641,3 +641,584 @@ class UpwindCFL(Scene):
             g.add(leg)
         note = T("CFL = v Δt / h.  Upwind is stable for CFL ≤ 1 (exact at CFL = 1 in 1D); central differencing with forward Euler is unstable at any CFL", 13, MUTED).move_to([0, -2.95, 0])
         self.add(head, g, note)
+
+
+# ---------------------------------------------------------------------------
+# Computed figures added for the learner review
+# ---------------------------------------------------------------------------
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "12-levelset"))
+import lsgeom as LG  # noqa: E402
+
+SOLID_FILL = "#BFDBFE"
+VOID_FILL = "#FEF3C7"
+
+
+def _hex(h):
+    h = h.lstrip("#")
+    return np.array([int(h[k:k + 2], 16) for k in (0, 2, 4)], float)
+
+
+def cmap_image(field, lo, hi, colors, nearest=False):
+    f = np.clip((np.asarray(field, float) - lo) / (hi - lo), 0, 1)[::-1]
+    cs = np.array([_hex(c) for c in colors])
+    t = f * (len(cs) - 1)
+    k = np.minimum(t.astype(int), len(cs) - 2)
+    w = (t - k)[..., None]
+    im = ImageMobject((cs[k] * (1 - w) + cs[k + 1] * w).astype(np.uint8))
+    if nearest:
+        im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+    return im
+
+
+def ms_cell(f, center, size, show_vals=False, val_size=13, hyperbola=False, mode="ms"):
+    """Draw one unit cell with corner values f (ccw from bottom-left): the solid
+    polygon by marching squares (mode="ms") or by four-triangle clipping
+    (mode="tri"), corner dots and the zero-contour chords."""
+    cx, cy = center
+    P = lambda p: np.array([cx + (p[0] - 0.5) * size, cy + (p[1] - 0.5) * size, 0])
+    g = VGroup()
+    g.add(Square(side_length=size, fill_color=VOID_FILL, fill_opacity=1, stroke_width=0).move_to([cx, cy, 0]))
+    corners = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    # rasterize the polygonal solid region exactly via the chosen rule
+    if mode == "ms":
+        segs = LG.cell_segments(f)
+        if min(f) > 0:
+            polys = [corners]
+        elif max(f) <= 0:
+            polys = []
+        else:
+            cuts = {}
+            for k in range(4):
+                a, b = k, (k + 1) % 4
+                if (f[a] > 0) != (f[b] > 0):
+                    cuts[k] = LG._cut(corners[a], corners[b], f[a], f[b])
+            if len(cuts) == 4:
+                centre_solid = sum(f) > 0
+                if centre_solid:
+                    poly = []
+                    for k in range(4):
+                        if f[k] > 0:
+                            poly.append(corners[k])
+                        poly.append(cuts[k])
+                    polys = [poly]
+                else:
+                    polys = [[corners[k], cuts[k], cuts[(k - 1) % 4]] for k in range(4) if f[k] > 0]
+            else:
+                poly = []
+                for k in range(4):
+                    if f[k] > 0:
+                        poly.append(corners[k])
+                    if k in cuts:
+                        poly.append(cuts[k])
+                polys = [poly]
+    else:
+        segs = []
+        c = (0.5, 0.5)
+        fc = sum(f) / 4
+        polys = []
+        for k in range(4):
+            tri = [(corners[k], f[k]), (corners[(k + 1) % 4], f[(k + 1) % 4]), (c, fc)]
+            poly = []
+            for m in range(3):
+                (p, fp), (q, fq) = tri[m], tri[(m + 1) % 3]
+                if fp > 0:
+                    poly.append(p)
+                if (fp > 0) != (fq > 0):
+                    poly.append(LG._cut(p, q, fp, fq))
+            if len(poly) >= 3:
+                polys.append(poly)
+            # chord inside the triangle
+            cps = []
+            for m in range(3):
+                (p, fp), (q, fq) = tri[m], tri[(m + 1) % 3]
+                if (fp > 0) != (fq > 0):
+                    cps.append(LG._cut(p, q, fp, fq))
+            if len(cps) == 2:
+                segs.append((cps[0], cps[1]))
+        for k in range(4):
+            g.add(DashedLine(P(corners[k]), P(c), color=AXIS, stroke_width=1.2, dash_length=0.05))
+    for poly in polys:
+        g.add(Polygon(*[P(p) for p in poly], fill_color=SOLID_FILL, fill_opacity=1, stroke_width=0))
+    g.add(Square(side_length=size, stroke_color=INK, stroke_width=1.6, fill_opacity=0).move_to([cx, cy, 0]))
+    if hyperbola:
+        n = 161
+        s = np.linspace(0, 1, n)
+        X, Y = np.meshgrid(s, s)
+        V = f[0] * (1 - X) * (1 - Y) + f[1] * X * (1 - Y) + f[2] * X * Y + f[3] * (1 - X) * Y
+        hs = LG.contour_segments(V, s, s)
+        g.add(VGroup(*[Line(P(a), P(b), color=PURPLE, stroke_width=2.6) for a, b in hs]))
+    for a, b in segs:
+        g.add(Line(P(a), P(b), color=ROSE, stroke_width=3.2))
+    for k, p in enumerate(corners):
+        inside = f[k] > 0
+        g.add(Dot(P(p), radius=0.055 * size / 0.6 if size < 1 else 0.07,
+                  color=BLUE if inside else AMBER, fill_opacity=1 if inside else 1))
+        if show_vals:
+            off = np.array([(-0.32 if p[0] == 0 else 0.32), (-0.2 if p[1] == 0 else 0.2), 0])
+            g.add(T(f"{f[k]:+g}", val_size, BLUE if inside else AMBER, BOLD).move_to(P(p) + off))
+    return g
+
+
+class MarchingSquaresCases(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Marching squares: the 16 sign cases and the saddle",
+            "Blue corners φ &gt; 0 (solid), amber corners φ &lt; 0; red chords join the edge crossings",
+        )
+        g = VGroup()
+        size = 0.66
+        for idx in range(16):
+            bits = [(idx >> k) & 1 for k in range(4)]  # corner k inside?
+            f = [1.0 if b else -1.0 for b in bits]
+            saddle = idx in (5, 10)
+            if saddle:
+                f[1 if idx == 5 else 0] *= 1.4  # make the centre sum negative -> centre void
+            row, col = divmod(idx, 8)
+            cx, cy = -5.25 + col * 1.5, 1.95 - row * 1.15
+            g.add(ms_cell(f, (cx, cy), size))
+            g.add(T(str(idx), 13, ROSE if saddle else MUTED, BOLD if saddle else NORMAL).move_to([cx, cy - 0.47, 0]))
+        top_note = M("Case number = Σ<sub>k</sub> 2<sup>k</sup> [φ<sub>k</sub> &gt; 0], corners k = 0…3 counter-clockwise from bottom-left. "
+                     "14 cases have one unambiguous chord (or none); 5 and 10 are saddles.", 13, MUTED).move_to([0, 0.05, 0])
+
+        # bottom: one saddle cell, three ways
+        sv = (1.0, -1.0, 1.0, -1.5)
+        sv2 = (1.5, -1.0, 1.0, -1.0)
+        bottom = VGroup()
+        specs = [
+            (sv, "ms", f"centre sum {sum(sv):+g} &lt; 0: centre void", f"marching squares α = {LG.cell_area_ms(sv):.3f}"),
+            (sv2, "ms", f"centre sum {sum(sv2):+g} &gt; 0: centre solid", f"marching squares α = {LG.cell_area_ms(sv2):.3f}"),
+            (sv, "tri", "four-triangle clipping (hole nucleation)", f"triangle rule α = {LG.cell_area_triangles(sv):.3f}"),
+        ]
+        for k, (f, mode, t1, t2) in enumerate(specs):
+            cx = -4.3 + k * 4.3
+            bottom.add(rounded_panel([cx, -2.13, 0], 3.9, 3.75))
+            bottom.add(ms_cell(f, (cx, -1.82), 1.5, show_vals=True, hyperbola=True, mode=mode))
+            bottom.add(M(t1, 13.5, INK, BOLD).move_to([cx, -0.5, 0]))
+            bottom.add(M(t2, 14, ROSE if mode == "ms" else TEAL, BOLD).move_to([cx, -3.3, 0]))
+            bottom.add(M(f"exact bilinear α = {LG.bilinear_area(np.array(f)):.3f}", 13.5, PURPLE).move_to([cx, -3.65, 0]))
+        leg = VGroup(legend_row("marching-squares chords", ROSE), legend_row("true bilinear zero set (hyperbola)", PURPLE)
+                     ).arrange(RIGHT, buff=0.5).scale(0.85).move_to([0, -4.22, 0])
+        self.add(head, g, top_note, bottom, leg)
+
+
+class InitialSignedDistance(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "The initial field φ₀ = min(d_D, d_j) is positive in material",
+            "Exact signed distance except inside overlapping holes; elsewhere only its gradient kinks along medial lines",
+        )
+        nx, ny = 40, 20
+        n = 4  # samples per cell
+        xs = np.linspace(0, nx, nx * n + 1)
+        ys = np.linspace(0, ny, ny * n + 1)
+        X, Y = np.meshgrid(xs, ys)
+        holes = [(13.0, 10.0, 4.0), (19.0, 10.0, 4.0), (33.0, 4.0, 3.0)]
+        dD = np.minimum.reduce([X, nx - X, Y, ny - Y])
+        dj = [np.hypot(X - cx, Y - cy) - r for cx, cy, r in holes]
+        phi0 = np.minimum(dD, np.min(dj, axis=0))
+        # exact signed distance to the material boundary (hole boundaries and the outer edge)
+        segs = LG.contour_segments(np.min(dj, axis=0), xs, ys)
+        segs += [((0, 0), (nx, 0)), ((nx, 0), (nx, ny)), ((nx, ny), (0, ny)), ((0, ny), (0, 0))]
+        dex = np.sign(phi0) * LG.dist_to_segments(X, Y, segs)
+        err = np.abs(phi0 - dex)
+
+        # left: field and contours
+        W = 6.2
+        Hh = W / 2
+        lc = np.array([-3.45, 0.55, 0.0])
+        im = cmap_image(phi0, -4, 8, ["#B45309", "#FDE68A", "#F8FAFC", "#93C5FD", "#1D4ED8"])
+        im.stretch_to_fit_width(W).stretch_to_fit_height(Hh).move_to(lc)
+        to_s = lambda p: lc + np.array([(p[0] / nx - 0.5) * W, (p[1] / ny - 0.5) * Hh, 0])
+        lines = VGroup()
+        for c in range(-3, 9):
+            ss = LG.contour_segments(phi0 - c, xs, ys)
+            lines.add(VGroup(*[Line(to_s(a), to_s(b), color=ROSE if c == 0 else INK, stroke_width=3 if c == 0 else 0.8)
+                               for a, b in ss]))
+        cut = DashedLine(to_s((0, 10)), to_s((40, 10)), color=TEAL, stroke_width=2.5, dash_length=0.08)
+        fr = Rectangle(width=W, height=Hh, stroke_color=AXIS, stroke_width=1.2).move_to(lc)
+        lt = M("φ₀ and its level sets (spacing 1); Γ in red", 16, INK, BOLD).move_to(lc + np.array([0, Hh / 2 + 0.25, 0]))
+
+        # right: error against the exact signed distance
+        rc = np.array([3.45, 0.55, 0.0])
+        im2 = cmap_image(err, 0, 2.5, ["#F8FAFC", "#C4B5FD", "#6D28D9"])
+        im2.stretch_to_fit_width(W).stretch_to_fit_height(Hh).move_to(rc)
+        to_r = lambda p: rc + np.array([(p[0] / nx - 0.5) * W, (p[1] / ny - 0.5) * Hh, 0])
+        bnd = VGroup(*[Line(to_r(a), to_r(b), color=ROSE, stroke_width=2) for a, b in LG.contour_segments(phi0, xs, ys)])
+        fr2 = Rectangle(width=W, height=Hh, stroke_color=AXIS, stroke_width=1.2).move_to(rc)
+        rt = M(f"|φ₀ − exact signed distance|, max {err.max():.2f} cells", 16, INK, BOLD).move_to(rc + np.array([0, Hh / 2 + 0.25, 0]))
+        rmax = M(f"max error {err.max():.2f} cells (in the overlap of the two left holes)", 13.5, PURPLE).move_to(rc + np.array([0, -Hh / 2 - 0.25, 0]))
+
+        # bottom: 1D slice along y = 10
+        c2p, axes = make_plot_axes(origin=(-5.6, -3.65), width=10.4, height=1.9, xlim=(0, 40), ylim=(-4.5, 10.5),
+                                   xticks=[0, 10, 20, 30, 40], yticks=[-4, 0, 4, 8], x_label=None, tick_font=12)
+        jrow = ny * n // 2
+        xr = xs
+        dD_r, dA, dB, ph = dD[jrow], dj[0][jrow], dj[1][jrow], phi0[jrow]
+        # shade material along the slice
+        mat = VGroup()
+        inside = ph > 0
+        k = 0
+        while k < len(xr):
+            if inside[k]:
+                k0 = k
+                while k < len(xr) and inside[k]:
+                    k += 1
+                mat.add(Rectangle(width=(xr[k - 1] - xr[k0]) / 40 * 10.4, height=1.9 * 14 / 14, fill_color=SOLID_FILL,
+                                  fill_opacity=0.6, stroke_width=0).move_to(c2p((xr[k0] + xr[k - 1]) / 2, 3)))
+            k += 1
+        line = lambda yv, col, w=3, dash=False: (DashedVMobject if dash else (lambda m, **kw: m))(
+            VMobject().set_points_as_corners([c2p(x, max(-4.5, min(10.5, v))) for x, v in zip(xr, yv)]).set_stroke(col, w),
+            **({"num_dashes": 60} if dash else {}))
+        curves = VGroup(line(dD_r, BLUE, 2.5, True), line(dA, AMBER, 2.5, True), line(dB, PURPLE, 2.5, True), line(ph, ROSE, 4))
+        zero = Line(c2p(0, 0), c2p(40, 0), color=AXIS, stroke_width=1.2)
+        leg = VGroup(legend_row("d<sub>D</sub> (outer edge, + inside)", BLUE, True), legend_row("d<sub>1</sub> (left hole)", AMBER, True),
+                     legend_row("d<sub>2</sub> (middle hole)", PURPLE, True),
+                     legend_row("φ₀ = min(…)", ROSE)).arrange(RIGHT, buff=0.35).scale(0.8).move_to([0.0, -1.3, 0])
+        st = M("slice along y = 10 (teal dashed line); shaded = material", 13.5, MUTED).move_to([0, -1.62, 0])
+        self.add(head, im, lines, cut, fr, lt, im2, bnd, fr2, rt, mat, axes, zero, curves, leg, st)
+
+
+class NewtonIterates(Scene):
+    """Newton iterates of the driver's scalar solve on a piecewise-linear A(lambda)
+    (synthetic boundary data, actual update rule: central-difference slope with
+    delta = 0.1, lambda0 = 0, stop when |A - A_target| < 1e-3)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        rng = np.random.default_rng(3)
+        N = 30
+        L = rng.uniform(0.6, 1.2, N)
+        s1 = np.sort(rng.uniform(0.1, 1.0, N))
+        lg, lo, up, AG = 0.4, -0.5, 0.5, 20.0
+        A = lambda lam: AG + np.sum(L * np.clip(-lg + lam * s1, lo, up))
+
+        def newton(target, lam=0.0, d=0.1, it=20):
+            pts = [lam]
+            for _ in range(it):
+                r = A(lam) - target
+                if abs(r) < 1e-3:
+                    return pts, "converged"
+                sl = (A(lam + d) - A(lam - d)) / (2 * d)
+                if sl == 0:
+                    return pts, "zero slope"
+                lam = lam - r / sl
+                pts.append(lam)
+            return pts, "max iterations"
+
+        head = header(
+            "Newton iterates on the predicted area A(λ)",
+            "30 boundary points, synthetic data; the driver's rule: central-difference slope, δ<sub>λ</sub> = 0.1, λ<sub>0</sub> = 0",
+        )
+        out = VGroup()
+        for k, (target, ttl) in enumerate([(30.0, "reachable target"), (34.0, "target above the saturated area")]):
+            cx = -3.5 + 7.0 * k
+            out.add(rounded_panel([cx, -0.45, 0], 6.6, 5.4))
+            out.add(T(ttl, 19, INK, BOLD).move_to([cx, 1.95, 0]))
+            c2p, axes = make_plot_axes(origin=(cx - 2.7, -2.1), width=5.5, height=3.4, xlim=(-0.5, 8), ylim=(5, 36),
+                                       xticks=[0, 2, 4, 6, 8], yticks=[10, 20, 30], x_label="λ (λ<sub>f</sub>)",
+                                       y_label="A(λ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
+            out.add(axes)
+            lam = np.linspace(-0.5, 8, 800)
+            out.add(VMobject().set_points_as_corners([c2p(x, A(x)) for x in lam]).set_stroke(INK, 3))
+            out.add(DashedLine(c2p(-0.5, target), c2p(8, target), color=TEAL, stroke_width=2.2, dash_length=0.07))
+            out.add(M(f"A<sub>target</sub> = {target:g}", 14, TEAL).move_to(c2p(1.2, target + 1.6)))
+            pts, status = newton(target)
+            clusters = []
+            for j, lj in enumerate(pts):
+                pj = c2p(lj, A(lj))
+                if clusters and np.linalg.norm(pj - clusters[-1][1]) < 0.35:
+                    clusters[-1][2] = j
+                else:
+                    clusters.append([j, pj, j])
+            for j0, p0, j1 in clusters:
+                lab = str(j0) if j0 == j1 else f"{j0}–{j1}"
+                out.add(T(lab, 12, ROSE, BOLD).move_to(p0 + np.array([0.12 + 0.1 * (j0 != j1), -0.2, 0])))
+            for j, lj in enumerate(pts):
+                yj = A(lj)
+                out.add(Dot(c2p(lj, yj), radius=0.06, color=ROSE))
+                if j + 1 < len(pts):
+                    out.add(Line(c2p(lj, yj), c2p(pts[j + 1], target), color=ROSE, stroke_width=1.6))
+                    out.add(DashedLine(c2p(pts[j + 1], target), c2p(pts[j + 1], A(pts[j + 1])), color=ROSE,
+                                       stroke_width=1.2, dash_length=0.05))
+            msg = (f"{status} after {len(pts) - 1} steps, λ = {pts[-1]:.3f}" if status == "converged"
+                   else f"iterate {len(pts) - 1} (λ = {pts[-1]:.2f}) lands on the flat piece: slope = 0")
+            out.add(M(msg, 14, ROSE, BOLD).move_to([cx, -3.0, 0]))
+        notes = VGroup(
+            M(f"Box clamps as in the stress driver: A(λ) is monotone and piecewise linear, with a kink where a point reaches its clamp; flat above λ ≈ {0.9 / s1.min():.2f}.", 14, MUTED),
+            M("The stress driver accepts the saturated state after checking that all points are clamped; the compliance driver throws on a zero slope.", 14, MUTED),
+        ).arrange(DOWN, buff=0.08).move_to([0, -3.75, 0])
+        self.add(head, out, notes)
+
+
+class FastMarchingSets(Scene):
+    """First-order fast marching from a circular interface on a 17 x 12 node grid:
+    accepted (frozen), trial (heap) and far nodes; then the narrow band and mines."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        nx, ny = 17, 12
+        xs, ys = np.arange(nx, dtype=float), np.arange(ny, dtype=float)
+        X, Y = np.meshgrid(xs, ys)
+        phi = np.hypot(X - 7.4, Y - 5.6) - 3.1
+        d, snaps = LG.fast_marching(phi, record=True)
+        head = header(
+            "Fast marching: freeze the smallest trial distance, repeat",
+            "Frozen (dark) · trial in the heap (orange) · far (grey); distances grow outward from Γ in order",
+        )
+        sp = 0.46
+        org = np.array([-6.3, -2.85, 0])
+        to_s = lambda x, y: org + np.array([x * sp, y * sp, 0])
+        grid = VGroup()
+        for i in range(nx):
+            grid.add(Line(to_s(i, 0), to_s(i, ny - 1), color=GRID, stroke_width=0.8))
+        for j in range(ny):
+            grid.add(Line(to_s(0, j), to_s(nx - 1, j), color=GRID, stroke_width=0.8))
+        fs = np.linspace(0, 2 * np.pi, 200)
+        circ = VMobject().set_points_as_corners([to_s(7.4 + 3.1 * np.cos(t), 5.6 + 3.1 * np.sin(t)) for t in fs]).set_stroke(ROSE, 3.5)
+        k_tr = ValueTracker(0)
+        panel = rounded_panel([4.45, -0.4, 0], 4.6, 5.4)
+
+        def state():
+            k = int(round(k_tr.get_value()))
+            acc, tri, dd = snaps[min(k, len(snaps) - 1)]
+            g = VGroup()
+            for j in range(ny):
+                for i in range(nx):
+                    if acc[j, i]:
+                        g.add(Dot(to_s(i, j), radius=0.085, color=INK))
+                    elif tri[j, i]:
+                        g.add(Dot(to_s(i, j), radius=0.095, color=ORANGE))
+                    else:
+                        g.add(Dot(to_s(i, j), radius=0.06, color="#CBD5E1"))
+            # heap readout
+            trial = sorted([(dd[j, i], i, j) for j in range(ny) for i in range(nx) if tri[j, i]])[:6]
+            rows = VGroup(T("heap (smallest first)", 16, INK, BOLD))
+            for v, i, j in trial:
+                rows.add(T(f"node ({i:2d},{j:2d})   d = {v:.2f}", 14, ORANGE))
+            rows.arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to([4.45, 0.55, 0])
+            nacc = int(acc.sum())
+            g.add(rows)
+            g.add(T(f"frozen: {nacc}   trial: {int(tri.sum())}   far: {nx * ny - nacc - int(tri.sum())}", 15, INK).move_to([4.45, -1.6, 0]))
+            return g
+
+        st = always_redraw(state)
+        why = VGroup(
+            T("Why the order is safe:", 15, INK, BOLD),
+            T("a node's distance depends only on", 14, MUTED),
+            T("smaller distances (upwind), so the", 14, MUTED),
+            T("smallest trial value can never change.", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.55, 0])
+        self.add(head, panel, grid, circ, st, why)
+        self.wait(1.0)
+        self.play(k_tr.animate.set_value(len(snaps) - 1), run_time=10, rate_func=linear)
+        self.wait(0.8)
+        # narrow band and mines (band width 4 cells here; the drivers default to 6)
+        bw = 4
+        band = VGroup()
+        for j in range(ny):
+            for i in range(nx):
+                a = abs(d[j, i])
+                if a < bw:
+                    col = PURPLE if a > bw - 1 else BLUE
+                    band.add(Square(side_length=sp * 0.9, fill_color=col, fill_opacity=0.22 if a <= bw - 1 else 0.45,
+                                    stroke_width=0).move_to(to_s(i, j)))
+        mines_lab = VGroup(
+            T("Narrow band |φ| < 4 (blue)", 15, BLUE, BOLD),
+            T("Mines: band_width − 1 < |φ| < band_width", 14, PURPLE, BOLD),
+            T("(purple). If transport brings |φ| < 1", 14, MUTED),
+            T("at a mine, the field is reinitialized.", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.55, 0])
+        self.play(FadeIn(band), FadeOut(why), FadeIn(mines_lab), run_time=1.0)
+        self.wait(3.0)
+
+
+class VelocityExtension(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        n = 161
+        xs = np.linspace(-10, 10, n)
+        X, Y = np.meshgrid(xs, xs)
+        R0 = 5.0
+        r = np.hypot(X, Y)
+        th = np.arctan2(Y, X)
+        phi = R0 - r
+        Vb = lambda t: np.cos(3 * t) + 0.4 * np.sin(t)
+        ext = Vb(th)
+        # inverse-squared-distance smoothing of 120 boundary samples within radius 3
+        tb = np.linspace(0, 2 * np.pi, 120, endpoint=False)
+        bx, by, bv = R0 * np.cos(tb), R0 * np.sin(tb), Vb(tb)
+        num = np.zeros_like(X)
+        den = np.zeros_like(X)
+        for x0, y0, v0 in zip(bx, by, bv):
+            d2 = (X - x0) ** 2 + (Y - y0) ** 2
+            w = np.where(d2 < 9.0, 1.0 / np.maximum(d2, 1e-6), 0.0)
+            num += w * v0
+            den += w
+        idw = np.where(den > 0, num / np.maximum(den, 1e-30), np.nan)
+        band = (np.abs(phi) < 2.5) & (den > 0)
+        h = xs[1] - xs[0]
+        dev = []
+        for V in (ext, np.nan_to_num(idw)):
+            row = []
+            for dt in (0.1, 0.05):
+                phi1 = phi + dt * V * LG.central_grad_norm(phi, h)
+                G = LG.central_grad_norm(phi1, h)
+                row.append(np.abs(G - 1)[band & (r > 3.0) & (r < 7.0)].max())
+            dev.append(row)
+        self.dev = dev
+        head = header(
+            "Velocity extension: keep V constant along the normals",
+            "Boundary speed V(θ) = cos 3θ + 0.4 sin θ on a circle of radius 5, extended into a band of half-width 2.5",
+        )
+        cols = ["#B91C1C", "#FCA5A5", "#F8FAFC", "#93C5FD", "#1D4ED8"]
+        S = 3.5
+        out = Group()
+        for k, (V, ttl, sub) in enumerate([(ext, "extension along normals", "∇V · ∇φ = 0"),
+                                           (idw, "inverse-distance smoothing", "weights 1/r², radius 3")]):
+            cx = -4.6 + 4.6 * k
+            Vm = np.where(band, V, np.nan)
+            f = np.nan_to_num(Vm, nan=0.0)
+            im = cmap_image(f, -1.4, 1.4, cols)
+            mask = np.where(band, 1.0, 0.0)
+            # white outside the band
+            rgb = np.array(im.pixel_array, dtype=float)
+            rgb[..., :3] = rgb[..., :3] * mask[::-1, :, None] + 255 * (1 - mask[::-1, :, None])
+            im = ImageMobject(rgb.astype(np.uint8)).stretch_to_fit_width(S).stretch_to_fit_height(S).move_to([cx, 0.05, 0])
+            to_s = lambda p, cx=cx: np.array([cx + p[0] / 20 * S, 0.05 + p[1] / 20 * S, 0])
+            out.add(im, Rectangle(width=S, height=S, stroke_color=AXIS, stroke_width=1.0).move_to(im))
+            out.add(VMobject().set_points_as_corners([to_s((R0 * np.cos(t), R0 * np.sin(t))) for t in np.linspace(0, 2 * np.pi, 200)]).set_stroke(INK, 2.5))
+            for t in np.linspace(0, 2 * np.pi, 16, endpoint=False):
+                out.add(DashedLine(to_s((2.5 * np.cos(t), 2.5 * np.sin(t))), to_s((7.5 * np.cos(t), 7.5 * np.sin(t))),
+                                   color=MUTED, stroke_width=1.0, dash_length=0.05))
+            out.add(T(ttl, 17, INK, BOLD).move_to([cx, 2.2, 0]))
+            out.add(M(sub, 14, MUTED).move_to([cx, 1.92, 0]))
+            out.add(M(f"max ||∇φ| − 1| after one step:", 14, ROSE if k else TEAL, BOLD).move_to([cx, -1.9, 0]))
+            out.add(M(f"Δt = 0.1: {dev[k][0]:.4f}    Δt = 0.05: {dev[k][1]:.4f}", 14, ROSE if k else TEAL, BOLD).move_to([cx, -2.2, 0]))
+        # right: V along one normal line
+        t0 = 0.35
+        c2p, axes = make_plot_axes(origin=(2.75, -1.55), width=3.6, height=3.0, xlim=(2.5, 7.5), ylim=(-0.2, 1.5),
+                                   xticks=[2.5, 5, 7.5], yticks=[0, 0.5, 1.0, 1.5], x_label="distance from centre",
+                                   y_label="V along θ = 0.35", tick_font=12, label_font=14, x_label_buff=0.42, y_label_buff=0.55)
+        rr = np.linspace(2.5, 7.5, 200)
+        Vext = np.full_like(rr, Vb(t0))
+        Vidw = []
+        for rv in rr:
+            x0, y0 = rv * np.cos(t0), rv * np.sin(t0)
+            d2 = (bx - x0) ** 2 + (by - y0) ** 2
+            w = np.where(d2 < 9.0, 1 / np.maximum(d2, 1e-6), 0)
+            Vidw.append((w * bv).sum() / w.sum() if w.sum() > 0 else np.nan)
+        Vidw = np.array(Vidw)
+        ok = ~np.isnan(Vidw)
+        out.add(axes)
+        out.add(VMobject().set_points_as_corners([c2p(a, b) for a, b in zip(rr, Vext)]).set_stroke(TEAL, 3.5))
+        out.add(VMobject().set_points_as_corners([c2p(a, b) for a, b in zip(rr[ok], Vidw[ok])]).set_stroke(ROSE, 3.5))
+        out.add(DashedLine(c2p(5, -0.2), c2p(5, 1.5), color=INK, stroke_width=1.5, dash_length=0.06))
+        out.add(T("Γ", 14, INK).move_to(c2p(5.2, 1.4)))
+        out.add(VGroup(legend_row("along normals", TEAL), legend_row("inverse distance", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.85).move_to([4.6, 2.0, 0]))
+        cb_im = cmap_image(np.linspace(-1.4, 1.4, 64)[None, :].repeat(3, 0), -1.4, 1.4, cols).stretch_to_fit_width(3.0).stretch_to_fit_height(0.16).move_to([-2.3, -2.75, 0])
+        out.add(cb_im, T("−1.4", 12, MUTED).next_to(cb_im, LEFT, buff=0.08), T("1.4", 12, MUTED).next_to(cb_im, RIGHT, buff=0.08),
+                M("V", 13, INK).next_to(cb_im, UP, buff=0.04))
+        notes = VGroup(
+            M("If V is constant along each normal, ∇V ⟂ ∇φ, and φ + Δt V|∇φ| keeps |∇φ| = 1 up to O(Δt²) (only a tangential term remains).", 14, MUTED),
+            M("Smoothing by distance also varies V along the normal, so ∂V/∂n ≠ 0 changes |∇φ| at first order and bends the level sets.", 14, MUTED),
+        ).arrange(DOWN, buff=0.08).move_to([0, -3.3, 0])
+        self.add(head, out, notes)
+
+
+# ---------------------------------------------------------------------------
+# Topological derivative versus strain energy density on a solid cantilever
+# ---------------------------------------------------------------------------
+
+
+class TopologicalIndicator(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Where a new hole costs least",
+            "Fully solid 40 × 20 cantilever (left edge clamped, load at mid right edge), plane stress, ν = 0.3, E = 1",
+        )
+        nx, ny, nu = 40, 20, 0.3
+        _, _, sig, comp = LG.cantilever_fe(np.ones((ny, nx)), nu=nu)
+        sxx, syy, sxy = sig[..., 0], sig[..., 1], sig[..., 2]
+        ss = sxx ** 2 + syy ** 2 + 2 * sxy ** 2
+        tr = sxx + syy
+        DT = np.pi * (4 * ss - tr ** 2)  # E = 1
+        w = 0.5 * ((1 + nu) * ss - nu * tr ** 2)  # strain energy density, E = 1
+        cols = ["#F8FAFC", "#FDE68A", "#F97316", "#7F1D1D"]
+        W = 5.6
+        mobs = Group()
+        for cx, fld, ttl, sub in [
+            (-3.45, DT, "Topological derivative D<sub>T</sub> = π(4σ:σ − (tr σ)²)/E",
+             "compliance increase per unit r² for a small traction-free hole"),
+            (3.45, w, "Strain energy density w = ((1+ν)σ:σ − ν(tr σ)²)/(2E)",
+             "the pointwise compliance shape sensitivity used by OpenLSTO"),
+        ]:
+            mobs.add(rounded_panel([cx, -0.12, 0], 6.6, 4.2))
+            mobs.add(M(ttl, 15, INK, BOLD).move_to([cx, 1.7, 0]))
+            mobs.add(T(sub, 13, MUTED).move_to([cx, 1.32, 0]))
+            lv = np.log10(np.maximum(fld, 1e-12) / fld.max())
+            im = cmap_image(lv, -3, 0, cols, nearest=True)
+            im.stretch_to_fit_width(W).stretch_to_fit_height(W / 2).move_to([cx, -0.3, 0])
+            mobs.add(im, Rectangle(width=W, height=W / 2, stroke_color=AXIS, stroke_width=1.2).move_to(im))
+            k = np.argsort(fld.ravel())[:40]
+            jj, ii = np.unravel_index(k, fld.shape)
+            for i, j in zip(ii, jj):
+                p = im.get_corner(DL) + np.array([(i + 0.5) * W / nx, (j + 0.5) * W / 2 / ny, 0])
+                mobs.add(Circle(0.045, stroke_color=BLUE, stroke_width=1.6).move_to(p))
+        ratio = DT / w
+        key = Group()
+        for lab, c in [("10⁻³ max", cols[0]), ("10⁻² ", cols[1]), ("10⁻¹", cols[2]), ("max", cols[3])]:
+            sq = Square(0.16, fill_color=c, fill_opacity=1, stroke_color=AXIS, stroke_width=0.8)
+            key.add(VGroup(sq, T(lab, 12, MUTED).next_to(sq, RIGHT, buff=0.06)))
+        key.add(VGroup(Circle(0.06, stroke_color=BLUE, stroke_width=1.8), T("40 lowest cells", 12, MUTED)).arrange(RIGHT, buff=0.08))
+        key.arrange(RIGHT, buff=0.3).move_to([0, -2.6, 0])
+        foot = M(f"Both are smallest at the free-end corners and low along the neutral axis; "
+                 f"D<sub>T</sub>/w ∈ [{ratio.min():.2f}, {ratio.max():.2f}] here, exactly 6π for ν = 1/3.", 14, MUTED).move_to([0, -3.3, 0])
+        self.add(head, mobs, key, foot)
+
+
+# ---------------------------------------------------------------------------
+# Hole nucleation from a full block (computed with ../12d-connections/parity_data/parity2.jl)
+# ---------------------------------------------------------------------------
+
+PD12D = Path(__file__).resolve().parents[1] / "12d-connections" / "parity_data"
+
+
+class NucleationFilmstrip(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "From a solid block: with and without hole nucleation",
+            "Shared OpenLSTO-mapping driver on the 40 × 20 cantilever, no initial holes, area target 0.5",
+        )
+        ks = [10, 30, 60, 100]
+        xs = [-5.0, -1.67, 1.67, 5.0]
+        W = 3.05
+        mobs = Group()
+        summ = {}
+        p = PD12D / "summary3.txt"
+        for line in p.read_text().splitlines():
+            if line.startswith("block_"):
+                tok = line.split()
+                import re
+                summ[tok[0]] = dict(re.findall(r"([A-Za-z_]+)=\s*([-+0-9.eE]+)", line))
+        for row, (tag, ttl, y) in enumerate([("nohn", "hole_nucleation = false", 1.0),
+                                             ("hn", "hole_nucleation = true", -1.85)]):
+            mobs.add(rounded_panel([0, y - 0.1, 0], 13.6, 2.55))
+            r = summ[f"block_{tag}"]
+            mobs.add(M(f"<b>{ttl}</b>   after 100 iterations: area {float(r['area']):.3f}, compliance {float(r['own_obj']):.2f}",
+                       15, INK).move_to([0, y + 0.92, 0]))
+            for k, cx in zip(ks, xs):
+                a = np.loadtxt(PD12D / f"block_{tag}_alpha_it{k}.csv").reshape(20, 40)
+                im = cmap_image(a, 0, 1, ["#F8FAFC", "#1E293B"], nearest=True)
+                im.stretch_to_fit_width(W).stretch_to_fit_height(W / 2).move_to([cx, y - 0.12, 0])
+                mobs.add(im, Rectangle(width=W, height=W / 2, stroke_color=AXIS, stroke_width=1).move_to(im))
+                mobs.add(T(f"iteration {k}: area {a.mean():.3f}", 12, MUTED).next_to(im, DOWN, buff=0.06))
+        foot = VGroup(
+            T("Without nucleation only existing boundaries move; the interior hole at iteration 100 forms when material closes across the left notch.", 12, MUTED),
+            T("Nucleation runs only after iteration 5 and while the area exceeds 1.05 × target.", 12, MUTED),
+        ).arrange(DOWN, buff=0.06).move_to([0, -3.6, 0])
+        self.add(head, mobs, foot)
