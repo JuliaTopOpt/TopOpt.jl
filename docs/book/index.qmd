@@ -141,7 +141,9 @@ chapters are referred to by title.
 5. **Extensions and practice.** Stress, buckling, binary (TOBS), heat, truss,
    multi-material, and stochastic design, then
    [Reading a Result](14-reading.qmd) and
-   [Examples in the Software](15-examples.qmd).
+   [Examples in the Software](15-examples.qmd). The optional
+   [Feature Mapping](feature-mapping.qmd) chapter extends design
+   representations to capsule geometry.
 
 The level-set chapters are placed before the derivative chapters because they
 are a core design representation, but they *use* shape derivatives, adjoints,

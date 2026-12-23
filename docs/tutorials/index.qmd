@@ -154,6 +154,12 @@ First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a co
 
 ::: {.tutorial-grid}
 ::: {.tutorial-card}
+[**Feature Mapping with Capsule Features**](feature_mapping.html)
+
+Parameterize a cantilever by capsule endpoints and radii with `PillFeatureMapping`, optimize the geometry with MMA, and explore optional feature-existence variables.
+:::
+
+::: {.tutorial-card}
 [**Multi-Material Optimization**](multimaterial.html)
 
 Stick-breaking logistic parametrization for distributing 3+ candidate materials with mass constraints and `MaterialInterpolationFun`.
