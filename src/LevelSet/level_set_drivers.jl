@@ -84,7 +84,7 @@ problem must be 2D, defined on a unit-cell `RectilinearGrid`; its supports and
 loads define the structural boundary conditions.
 
 Keyword arguments match `OpenLSTO.compliance_minimization` (without the
-structure-defining parameters): `holes`, `move_limit`, `band_width`,
+structure-defining parameters): `holes`, `move_limit`, `narrow_band_cells`,
 `is_fixed_domain`, `max_iterations`, `max_area`, `max_diff`,
 `hole_nucleation`, `hole_cfl`, `hole_l_band`, `new_hole_area_limit`, and
 `verbose`. In addition:
@@ -104,7 +104,7 @@ function compliance_minimization(
     problem::StiffnessTopOptProblem;
     holes::Union{Nothing,Vector{OpenLSTO.LevelSetHole}}=nothing,
     move_limit::Real=0.5,
-    band_width::Integer=6,
+    narrow_band_cells::Integer=6,
     is_fixed_domain::Bool=false,
     max_iterations::Integer=300,
     max_area::Real=0.5,
@@ -136,9 +136,9 @@ function compliance_minimization(
     lsm_mesh = OpenLSTO.LevelSetMesh(nelx, nely)
     mesh_area = Float64(lsm_mesh.width) * Float64(lsm_mesh.height)
     level_set = if holes === nothing
-        OpenLSTO.LevelSet(lsm_mesh, move_limit, band_width, is_fixed_domain)
+        OpenLSTO.LevelSet(lsm_mesh, move_limit, narrow_band_cells, is_fixed_domain)
     else
-        OpenLSTO.LevelSet(lsm_mesh, holes, move_limit, band_width, is_fixed_domain)
+        OpenLSTO.LevelSet(lsm_mesh, holes, move_limit, narrow_band_cells, is_fixed_domain)
     end
     OpenLSTO.reinitialise!(level_set)
     boundary = OpenLSTO.LevelSetBoundary(level_set)
@@ -360,7 +360,7 @@ von Mises stress. Returns a [`LevelSetResult`](@ref) whose `objectives` field
 holds the per-iteration p-norm stress.
 
 Keyword arguments match `OpenLSTO.stress_minimization` (without the
-structure-defining parameters): `holes`, `move_limit`, `band_width`,
+structure-defining parameters): `holes`, `move_limit`, `narrow_band_cells`,
 `max_iterations`, `max_area`, `max_diff`, `p_norm`, `least_sq_radius`,
 `reduced_move_limit`, and `verbose`. The stress variant is selected with:
 
@@ -380,7 +380,7 @@ function stress_minimization(
     problem::StiffnessTopOptProblem;
     holes::Union{Nothing,Vector{OpenLSTO.LevelSetHole}}=nothing,
     move_limit::Real=0.5,
-    band_width::Integer=6,
+    narrow_band_cells::Integer=6,
     max_iterations::Integer=500,
     max_area::Real=0.4,
     max_diff::Real=5e-4,
@@ -442,11 +442,11 @@ function stress_minimization(
             lsm_mesh,
             OpenLSTO._default_lbeam_holes(nelx, nely),
             move_limit,
-            band_width,
+            narrow_band_cells,
             false,
         )
     else
-        OpenLSTO.LevelSet(lsm_mesh, holes, move_limit, band_width, false)
+        OpenLSTO.LevelSet(lsm_mesh, holes, move_limit, narrow_band_cells, false)
     end
     kill_region = [
         OpenLSTO.Coord(inner_x + 0.01, inner_y + 0.01),

@@ -1,5 +1,29 @@
 # Release notes
 
+## 0.18.0
+
+This is a breaking release.
+
+### Breaking
+
+- Level-set keyword names now say what they measure:
+  - `band_width` (OpenLSTO drivers, `LevelSet.compliance_minimization`,
+    `LevelSet.stress_minimization`) is now `narrow_band_cells`, the integer
+    narrow-band width in grid cells. The 3D OpenLSTO keyword and field
+    `narrow_band_width` is renamed to `narrow_band_cells` as well.
+  - `bandwidth` (`LevelSetAreaFractionsFun`, `SignedDistanceDensityMap`) is now
+    `interface_width`, the physical width `b` of the smooth Heaviside; the
+    field `LevelSetAreaFractionsFun.bandwidth` is now `interface_width`.
+- `TieBeam` constrains the top of the column with a roller (`u_y = 0` on the
+  `"toproller"` facet set) again, as in the original benchmark and the
+  docstring diagram. The condition had been dropped in 0.17; results for
+  `TieBeam` change.
+
+### Changed
+
+- The OpenLSTO Swiss-cheese initialisation error now names the minimum mesh
+  size (75×75) and explains how to pass `holes` instead.
+
 ## 0.17.4
 
 ### Added

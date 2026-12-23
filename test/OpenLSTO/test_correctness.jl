@@ -334,7 +334,7 @@ end
     lsm = L.LevelSet3D(4, 4, 4; holes=[[2.0, 2.0, 2.0, 1.0]])
     @test lsm.phi_temp == lsm.phi
     for i in eachindex(lsm.phi)
-        @test (lsm.phi_status[i] == 1) == (abs(lsm.phi[i]) <= lsm.narrow_band_width)
+        @test (lsm.phi_status[i] == 1) == (abs(lsm.phi[i]) <= lsm.narrow_band_cells)
     end
 
     fmm = L.FastMarchingMethod(L.LevelSetMesh(5, 5))
