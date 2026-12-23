@@ -9,12 +9,6 @@ continuum meshes, in 2D and 3D. Optimization is carried out through
 [`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl), which provides
 MMA, IPOPT, TOBS, Juniper, and other solvers.
 
-!!! note
-
-    `TopOpt` is still under development. If you find a bug, or have
-    ideas for improvements, feel free to open an issue or make a
-    pull request on the [`TopOpt` GitHub page](https://github.com/JuliaTopOpt/TopOpt.jl).
-
 ## Installation
 
 To install `TopOpt.jl`, run:

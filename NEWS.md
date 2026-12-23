@@ -1,5 +1,30 @@
 # Release notes
 
+## 0.17.4
+
+### Added
+
+- Added docs-only CI change detection: changes limited to the documentation,
+  tutorials, or theory book skip package tests and build only the affected
+  documentation component; shared bibliography changes rebuild all three.
+- Added an optional, label-gated macOS smoke test; Windows smoke remains
+  required.
+
+### Changed
+
+- The theory book title now wraps in the sidebar table of contents instead of
+  forcing a single wide line, and the Cite button sits in the bottom-right
+  corner.
+- Removed the outdated "still under development" note from the documentation
+  landing page.
+- JET, OpenLSTO, and ParaLeSTO workflows skip docs-only changes, and the
+  formatter check runs only when Julia files change.
+
+### Fixed
+
+- Stable documentation deployment is no longer blocked by a cancelled or
+  failing macOS smoke job.
+
 ## 0.17.3
 
 ### Added

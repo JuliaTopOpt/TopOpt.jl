@@ -16,9 +16,119 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Classify changed paths so docs-only changes skip package tests and build
+  # only the affected docs component. Full CI runs for code/workflow changes
+  # and release tags.
+  changes:
+    name: "scan: Changed paths"
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.classify.outputs.tests }}
+      docs: ${{ steps.classify.outputs.docs }}
+      tutorials: ${{ steps.classify.outputs.tutorials }}
+      book: ${{ steps.classify.outputs.book }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          tests=false
+          docs=false
+          tutorials=false
+          book=false
+          full=false
+          if [ "$REF_TYPE" = "tag" ]; then
+            full=true
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            base=$PR_BASE_SHA
+            head=$PR_HEAD_SHA
+            if [ -z "$base" ] || [ -z "$head" ] || \
+               [ "$base" = "0000000000000000000000000000000000000000" ] || \
+               [ "$head" = "0000000000000000000000000000000000000000" ]; then
+              full=true
+            fi
+          elif [ "$EVENT_NAME" = "push" ]; then
+            base=$PUSH_BEFORE
+            head=$PUSH_AFTER
+            if [ -z "$base" ] || [ -z "$head" ] || \
+               [ "$base" = "0000000000000000000000000000000000000000" ] || \
+               [ "$head" = "0000000000000000000000000000000000000000" ]; then
+              full=true
+            fi
+          else
+            full=true
+          fi
+
+          if [ "$full" = false ]; then
+            git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --quiet origin "$base"
+            git cat-file -e "$head^{commit}" 2>/dev/null || git fetch --quiet origin "$head"
+            files=$(git diff --name-only "$base"..."$head")
+            if [ -z "$files" ]; then
+              full=true
+            fi
+          fi
+
+          if [ "$full" = true ]; then
+            tests=true
+            docs=true
+            tutorials=true
+            book=true
+            echo "Changed files: full CI (tag or no diff)"
+          else
+            echo "Changed files:"
+            printf '%s\n' "$files" | sed 's/^/  /'
+            while IFS= read -r file; do
+              [ -n "$file" ] || continue
+              case "$file" in
+                docs/book/*)
+                  book=true
+                  ;;
+                docs/tutorials/*)
+                  tutorials=true
+                  ;;
+                docs/biblio/*)
+                  docs=true
+                  tutorials=true
+                  book=true
+                  ;;
+                docs/src/*|docs/make.jl|docs/Project.toml|docs/Manifest.toml)
+                  docs=true
+                  ;;
+                docs/*)
+                  docs=true
+                  ;;
+                *)
+                  tests=true
+                  docs=true
+                  tutorials=true
+                  book=true
+                  ;;
+              esac
+            done <<< "$files"
+          fi
+
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          echo "tutorials=$tutorials" >> "$GITHUB_OUTPUT"
+          echo "book=$book" >> "$GITHUB_OUTPUT"
+          printf 'Selected: tests=%s docs=%s tutorials=%s book=%s\n' \
+            "$tests" "$docs" "$tutorials" "$book"
+
   # Scan for tutorial .qmd files (outputs list for dynamic matrix)
   scan-tutorials:
     name: "scan: Tutorial files"
+    needs: changes
+    if: needs.changes.outputs.tutorials == 'true'
     runs-on: ubuntu-latest
     outputs:
       tutorial-list: ${{ steps.scan.outputs.list }}
@@ -34,6 +144,8 @@ jobs:
 
   test:
     name: "test: ${{matrix.group}}"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -84,6 +196,8 @@ jobs:
   # Separate job with its own cache to avoid cache-key collisions.
   test-opposite:
     name: "test: ${{ matrix.group }} (opposite preference)"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -137,6 +251,8 @@ jobs:
   # regressions without running the full matrix.
   smoke-test:
     name: "smoke: ${{ matrix.os }}"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -205,7 +321,8 @@ jobs:
   # One CI job per tutorial .qmd file (dynamic matrix from scan-tutorials)
   tutorials:
     name: "tutorial: ${{ matrix.tutorial }}"
-    needs: scan-tutorials
+    needs: [changes, scan-tutorials]
+    if: needs.changes.outputs.tutorials == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -264,8 +381,8 @@ jobs:
   # manifest/project from the theory book).
   tutorial-review:
     name: "tutorial: Tahrir review artifacts"
-    needs: tutorials
-    if: github.ref_type != 'tag'
+    needs: [changes, tutorials]
+    if: github.ref_type != 'tag' && needs.changes.outputs.tutorials == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -310,6 +427,8 @@ jobs:
   # review artifacts.
   book:
     name: "book: Render book"
+    needs: changes
+    if: needs.changes.outputs.book == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -374,6 +493,8 @@ jobs:
   # Build main docs site (parallel to tutorials, doesn't wait for them)
   docs-build:
     name: "docs: Build main docs"
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -406,38 +527,76 @@ jobs:
           path: docs/build/
           retention-days: 1
 
-  # Assemble final site only when the docs build and every tutorial succeeded,
-  # so a partial site is never deployed.
+  # Assemble the final site when all selected docs builds succeeded, so a
+  # failed build is never deployed. Unchanged components come from the current
+  # dev deployment when CI only built part of the site.
   assemble-site:
     name: "assemble: Final site"
-    needs: [tutorials, tutorial-review, docs-build, book]
-    if: ${{ !cancelled() && needs.docs-build.result == 'success' && needs.tutorials.result == 'success' && (needs.tutorial-review.result == 'success' || (github.ref_type == 'tag' && needs.tutorial-review.result == 'skipped')) && needs.book.result == 'success' }}
+    needs: [changes, tutorials, tutorial-review, docs-build, book]
+    if: >-
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      (needs.docs-build.result == 'success' || needs.docs-build.result == 'skipped') &&
+      (needs.tutorials.result == 'success' || needs.tutorials.result == 'skipped') &&
+      (needs.tutorial-review.result == 'success' || needs.tutorial-review.result == 'skipped') &&
+      (needs.book.result == 'success' || needs.book.result == 'skipped') &&
+      (needs.docs-build.result == 'success' ||
+       needs.tutorials.result == 'success' ||
+       needs.book.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Checkout current dev site as base
+        if: needs.docs-build.result != 'success' || needs.tutorials.result != 'success' || needs.book.result != 'success'
+        uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: .site-base
+          sparse-checkout: dev
+          persist-credentials: false
+      - name: Stage base site
+        if: needs.docs-build.result != 'success' || needs.tutorials.result != 'success' || needs.book.result != 'success'
+        run: |
+          [ -d .site-base/dev ] || { echo "Missing current dev site in gh-pages"; exit 1; }
+          rm -rf docs/build
+          mkdir -p docs/build
+          cp -a .site-base/dev/. docs/build/
+      - name: Initialize full site directory
+        if: needs.docs-build.result == 'success' && needs.tutorials.result == 'success' && needs.book.result == 'success'
+        run: |
+          rm -rf docs/build
+          mkdir -p docs/build
       - name: Download docs build
+        if: needs.docs-build.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: docs-build
-          path: docs/build/
+          path: docs/docs-build-artifact
+      - name: Install main docs into site
+        if: needs.docs-build.result == 'success'
+        run: cp -a docs/docs-build-artifact/. docs/build/
       - name: Download rendered tutorials
+        if: needs.tutorials.result == 'success'
         uses: actions/download-artifact@v4
         with:
           pattern: tutorial-*
           path: docs/tutorials/artifacts
       - name: Download tutorial Tahrir review artifacts
-        if: github.ref_type != 'tag'
+        if: needs.tutorial-review.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: tutorial-review
           path: docs/tutorial-review-download
       - name: Download rendered book
+        if: needs.book.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: book
-          path: docs/build/book
+          path: docs/book-artifact
       - name: Copy tutorials into docs build
+        if: needs.tutorials.result == 'success'
         run: |
+          rm -rf docs/build/tutorials
           mkdir -p docs/build/tutorials
           for artifact in docs/tutorials/artifacts/tutorial-*; do
             site="$artifact/_site"
@@ -488,13 +647,19 @@ jobs:
           done
           echo "Copied $(ls docs/build/tutorials/*.html | wc -l) tutorial HTML files"
       - name: Install tutorial Tahrir review artifacts
-        if: github.ref_type != 'tag'
+        if: needs.tutorial-review.result == 'success'
         run: |
           manifest=$(find docs/tutorial-review-download -name manifest.json -print -quit)
           [ -n "$manifest" ] || { echo "Missing tutorial Tahrir review manifest"; exit 1; }
           rm -rf docs/build/tutorials/review
           cp -r "$(dirname "$manifest")" docs/build/tutorials/review
           echo "Installed tutorial Tahrir review artifacts from $(dirname "$manifest")"
+      - name: Install rendered book into site
+        if: needs.book.result == 'success'
+        run: |
+          rm -rf docs/build/book
+          mkdir -p docs/build/book
+          cp -a docs/book-artifact/. docs/build/book/
       - name: Remove review artifacts on release builds
         if: github.ref_type == 'tag'
         run: rm -rf docs/build/book/review docs/build/tutorials/review
