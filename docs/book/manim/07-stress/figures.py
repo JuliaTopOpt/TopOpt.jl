@@ -301,7 +301,7 @@ class StressCalibration(Scene):
             "Calibrating and checking a stress limit",
             "set the limit from the all-solid stress field, then verify the microscopic stress",
         )
-        self.play(FadeIn(head), run_time=0.6)
+        self.add(head)
 
         # Act 1: all-solid stress field.
         a1 = VGroup()
@@ -314,8 +314,8 @@ class StressCalibration(Scene):
                 T("peaks at the re-entrant corner.", 20, INK),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.10).move_to([1.05, -0.15, 0], aligned_edge=LEFT)
         )
-        self.play(FadeIn(a1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.0)
+        self.add(a1)
+        self.wait(2.8)
 
         # Act 2: choose the limit above the solid peak.
         a2 = VGroup()
@@ -331,8 +331,7 @@ class StressCalibration(Scene):
         a2.add(M("σ<sub>lim</sub>", 22, ORANGE, BOLD).move_to([xl, 0.62, 0]))
         a2.add(arrow([xp + 0.25, 0.05, 0], [xl - 0.25, 0.05, 0], color=ORANGE, stroke_width=3.2, tip_length=0.12))
         a2.add(T("choose the limit above the peak", 20, INK).move_to([0, 1.25, 0]))
-        self.play(FadeOut(a1), run_time=0.35)
-        self.play(FadeIn(a2, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(a1), FadeIn(a2, shift=UP * 0.05), run_time=0.6)
         self.wait(2.2)
 
         # Act 3: optimize with relaxation and aggregation.
@@ -347,8 +346,7 @@ class StressCalibration(Scene):
                 T("the re-entrant corner rounds.", 19, INK),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([1.05, -0.15, 0], aligned_edge=LEFT)
         )
-        self.play(FadeOut(a2), run_time=0.35)
-        self.play(FadeIn(a3, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(a2), FadeIn(a3, shift=UP * 0.05), run_time=0.6)
         self.wait(2.4)
 
         # Act 4: verify microscopic stress and connectivity.
@@ -361,6 +359,5 @@ class StressCalibration(Scene):
                 T("Check connectivity and the physical peak.", 19, INK),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.10).move_to([1.05, -0.15, 0], aligned_edge=LEFT)
         )
-        self.play(FadeOut(a3), run_time=0.35)
-        self.play(FadeIn(a4, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(a3), FadeIn(a4, shift=UP * 0.05), run_time=0.6)
         self.wait(4.0)
