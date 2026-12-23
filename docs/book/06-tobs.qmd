@@ -49,7 +49,9 @@ design variables themselves are binary. In the [TOBS
 tutorial](../tutorials/tobs.html), the solver is built with a
 `DensityFilterFun` and a power penalty; the filtered binary design is what
 enters compliance, so the filter smooths the geometry and suppresses
-checkerboards while the outer variables remain 0/1.
+checkerboards while the outer variables remain 0/1. The left of
+@fig-tobs-filtered-linear shows the two fields: the binary design that the
+MILP optimizes and the filtered field, with gray edges, that the FEA sees.
 
 ## One linearized step
 
@@ -86,6 +88,48 @@ at every step. The objective and constraint gradients are obtained from the
 same adjoint and multi-load functions as in density-based optimization
 (gradient routines that reuse linear solves and handle several load cases);
 TOBS does not require a different sensitivity formula.
+
+### Why a linear model can be trusted for a jump of size one
+
+A flip $\Delta x_e=\pm1$ is not a small step for that variable, so why should a
+first-order Taylor model be accurate? Three facts make it work. First, each
+element is one of thousands, so its influence on compliance is small: the
+change from one flip is of order $1/n$ of the total. Second, the filter
+spreads each flip over a neighbourhood, so the physical field $\rho=Px$
+changes by a small amount at each point. Third, the move caps and the target
+relaxation allow only a small fraction of the elements to flip per
+iteration, so the combined step stays in the region where the effects of
+individual flips add up nearly linearly.
+
+@fig-tobs-filtered-linear tests this on a binary 80 × 50 cantilever. Removing
+the $k$ least important solid elements, the linear prediction agrees with the
+actual compliance increase to within 10–17% for every $k$ up to $100$ (2.5% of
+the elements). At $k=400$ (the 10% removal cap) the actual
+increase is four times the prediction, because the removed elements are no
+longer isolated: their combined removal cuts load paths, an interaction the
+first-order model cannot see. This is why the step size, not just the
+direction, must be controlled.
+
+![Left: a binary cantilever design $x$ (thresholded from a SIMP result at 50% volume) and its filtered field $\rho=Px$ with radius 3 elements, which is what the finite-element analysis sees. Right: predicted ($\nabla f\cdot\Delta x$) and actual compliance increase when the $k$ solid elements with the smallest sensitivity are removed (computed).](figures/06-tobs/tobs_filtered_linear.png){#fig-tobs-filtered-linear}
+
+### With one constraint, the binary LP is a knapsack
+
+With only a volume constraint, the subproblem has a transparent solution.
+Each removal of a solid element $e$ changes the objective by $-\partial f/\partial x_e\ge0$
+and frees volume $v_e$; each addition of a void element changes the objective
+by $\partial f/\partial x_e\le0$ and costs volume $v_e$. This is a *knapsack*
+problem: choose the items with the best value per unit weight until the
+budget $\Delta g$ is used. The greedy solution sorts elements by
+sensitivity per unit volume and draws a cut line where the cumulative
+volume change reaches $\Delta g$: add the best void elements above the line,
+remove the worst solid elements below it, subject to the caps. For equal
+element volumes the greedy choice is optimal, up to rounding at the cut line.
+This is exactly BESO's thresholding rule (see
+[Optimizers: Other Algorithms and Practical Guide](05f-algorithms-practice.qmd)),
+and both are the binary versions of the optimality-criteria comparison of
+sensitivity per unit volume with a volume price. The MILP solver becomes
+essential once there are several constraints, because then no single sort
+order is optimal.
 
 ### Linearizing with a filter
 
@@ -231,7 +275,15 @@ that distinction matters.
   violation (the amount by which it exceeds its bound) by a fraction
   $1-\mathrm{constrRelax}$.
 - `timeStable=true` averages the objective gradient with the previous
-  iteration's gradient to damp oscillation.
+  iteration's gradient to damp oscillation. Without this averaging, an element
+  that was just removed has a tiny filtered sensitivity in the next iteration
+  and an element that was just added a large one, so elements near the cut
+  line can flip back and forth (the same effect discussed for BESO). The
+  symptom is an objective history that zigzags with a period of two
+  iterations and a set of elements that change in every iteration; counting
+  how many elements flipped in both of the last two iterations is a simple
+  diagnostic. If your version of `TOBSAlg` has no averaging option, use
+  `GTOBSAlg` with `timeStable=true` or a larger filter radius.
 - `relaxDecay` (default 0.9) shrinks an inflated move limit or constraint
   relaxation back toward the configured defaults after successful steps.
 - `maxInfeasible` (default 5) is the number of consecutive infeasible MILP
@@ -282,7 +334,15 @@ Each MILP has a time limit (`timeLimit=1.0` by default). A large binary
 subproblem may not be solved to proven optimality within the limit; the solver
 returns the best incumbent found (the best feasible integer solution found so
 far). The TOBS iterate is therefore only as exact
-as the MILP solve. For small problems on a fast solver, a one-second limit may
+as the MILP solve. Branch-and-bound maintains two numbers while it runs: the
+objective of the best integer solution found so far (the *incumbent*) and a
+*bound* on the best possible objective, obtained from relaxations of the
+unexplored parts of the search tree. The incumbent improves and the bound
+tightens over time; the solve is proven optimal when they meet. Stopping at
+the time limit returns the incumbent, and the remaining gap between incumbent
+and bound tells how far from optimal the step could be. For the knapsack-like
+TOBS subproblems the gap usually closes quickly, but with several
+constraints and tight caps it may not. For small problems on a fast solver, a one-second limit may
 be ample; for large problems, increasing it changes both the quality and the
 runtime. The tutorial prints the result and the final objective; callers should
 recompute constraint values from `r.minimizer`. The MILP termination status is
@@ -298,14 +358,19 @@ moving asymptotes), all choose a material distribution over a fixed mesh, but
 they differ in how they handle the discrete solid/void choice:
 
 ::: {.table-scroll}
-| Method | Design variable | Update | Guarantee |
-|---|---|---|---|
-| SIMP + MMA | continuous density, penalized | gradient-based nonlinear program (NLP) | local Karush–Kuhn–Tucker (KKT, first-order optimality) point of the continuous relaxation (problem without the 0/1 restriction) |
-| BESO | binary topology | sensitivity-ranked threshold | heuristic (no optimality guarantee) |
-| GESO | binary topology with per-element bit strings (genotypes) | sensitivity classes + genetic crossover/mutation | stochastic heuristic |
-| TOBS | binary design | sequential binary linear program solved by MILP | optimal for each linearized subproblem when the MILP finishes within `timeLimit` (otherwise the best incumbent found, subject to the algorithm's acceptance rule) |
-| Juniper/Ipopt | binary/integer NLP | branch-and-bound with the Ipopt solver | binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations |
+| Method | Design variable | Uses gradients? | Constraint handling | Update | Guarantee / convergence notion |
+|---|---|---|---|---|---|
+| SIMP + MMA | continuous density, penalized | yes | any number of smooth inequalities | gradient-based nonlinear program (NLP) | local Karush–Kuhn–Tucker (KKT, first-order optimality) point of the continuous relaxation (problem without the 0/1 restriction) |
+| BESO | binary topology | yes (element sensitivities) | one volume target | sensitivity-ranked threshold | heuristic (no optimality guarantee); stops when the objective stalls |
+| GESO | binary topology with per-element bit strings (genotypes) | yes (to form classes) | one volume target | sensitivity classes + genetic crossover/mutation | stochastic heuristic; stops when the objective stalls |
+| TOBS | binary design | yes | several linearized inequalities | sequential binary linear program solved by MILP | optimal for each linearized subproblem when the MILP finishes within `timeLimit` (otherwise the best incumbent found, subject to the algorithm's acceptance rule); stops on a zero step or stalled objective |
+| Juniper/Ipopt | binary/integer NLP | yes (in relaxations) | general nonlinear constraints | branch-and-bound with the Ipopt solver | binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations |
 :::
+
+Which to try first? For compliance with a volume constraint, SIMP with MMA is
+the most robust starting point; if an exactly binary design is required,
+BESO is the simplest and TOBS the most flexible, because it can handle
+additional constraints through the MILP.
 
 TOBS is useful when a crisp binary design and explicit constraint handling are
 more important than the continuous-density representation of SIMP. It still
@@ -410,4 +475,18 @@ visualizes the final binary design.
   in `error`.
 - TOBS produces crisp binary designs with explicit constraint handling; it
   still needs filtering/regularization and careful verification.
+- The first-order model is trustworthy only for small steps: with filtering
+  and a few percent of the elements flipping per iteration, predicted and
+  actual changes agree closely; at the 10% cap they can differ by a factor
+  of four.
+- With a single volume constraint the binary LP is a knapsack solved by
+  sorting sensitivities per unit volume, which is BESO's rule.
 :::
+
+## Exercises
+
+1. **Knapsack by hand.** Six elements of equal volume have sensitivities $\partial f/\partial x_e=(-5,-4,-3,-2,-1,-0.5)$; elements 1–3 are solid and 4–6 void. With a volume target $\Delta g=-1$ element and caps of two additions and two removals, solve the binary LP by sorting, and check your answer by enumerating all feasible steps.
+2. **Target relaxation.** Show that Eq. (4) never asks for a reduction larger than $\varepsilon_1 g$, and compute the number of iterations needed to reduce a volume fraction from 1 to 0.4 with $\varepsilon_1=0.02$.
+3. **Linearization error.** Explain why removing 400 elements at once underestimates the compliance increase by a factor of four in @fig-tobs-filtered-linear, while removing 10 elements is predicted accurately. What happens to the ratio if the filter radius is increased?
+4. **Incumbent and bound.** A MILP solve stops at the time limit with incumbent objective $-2.10$ and bound $-2.25$. What is the relative gap, and what does it say about the TOBS step?
+5. **TOBS versus BESO.** The [TOBS tutorial](../tutorials/tobs.html) uses a cantilever and the [BESO tutorial](../tutorials/beso.html) a half MBB beam. Run both methods on the same problem with matched volume fraction and filter radius, and compare final compliance, iteration counts, and designs.

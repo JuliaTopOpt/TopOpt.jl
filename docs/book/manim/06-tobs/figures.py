@@ -230,3 +230,112 @@ class TOBSIterationCount(Scene):
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.11).move_to(c2p(53.0, 0.85))
 
         self.add(head, panel, axes, target_line, target_lab, curve_target, curve_cap, dot_cap, lab_cap, dot_target, lab_target, legend)
+
+
+# ---------------------------------------------------------------------------
+# 4. Binary design, filtered field, and the accuracy of the linear model
+# ---------------------------------------------------------------------------
+
+
+def density_image(x, scale=6):
+    lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+    hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+    rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+    rgb = np.kron(rgb, np.ones((scale, scale, 1)))
+    return ImageMobject(rgb.astype(np.uint8))
+
+
+def tobs_linearization_data():
+    """Binary 80x50 cantilever (thresholded SIMP design), its filtered field, and
+    predicted vs actual compliance changes for k flips chosen by sensitivity."""
+    import scipy.sparse as sp
+    import scipy.sparse.linalg as spla
+    import simp88 as S
+
+    nelx, nely, p, rmin, emin = 80, 50, 3.0, 3.0, 1e-9
+    KE = S.element_stiffness()
+    edof = S._edof(nelx, nely)
+    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
+    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
+    fixed, F = S.cantilever_bc(nelx, nely)
+    ndof = F.size
+    free = np.setdiff1d(np.arange(ndof), fixed)
+    H, Hs = S._filter_matrix(nelx, nely, rmin)
+
+    def evalc(x):
+        xP = (H @ x) / Hs
+        sK = (KE.ravel()[None, :] * (emin + xP[:, None] ** p * (1 - emin))).ravel()
+        K = sp.coo_matrix((sK, (iK, jK)), shape=(ndof, ndof)).tocsc()
+        K = (K + K.T) / 2
+        U = np.zeros(ndof)
+        U[free] = spla.spsolve(K[free][:, free], F[free])
+        Ue = U[edof]
+        ce = np.einsum("ij,jk,ik->i", Ue, KE, Ue)
+        c = float(((emin + xP ** p * (1 - emin)) * ce).sum())
+        dc = -p * (1 - emin) * xP ** (p - 1) * ce
+        return c, H @ (dc / Hs), xP
+
+    _, _, info = S.simp(nelx, nely, 0.5, 3.0, rmin, S.cantilever_bc, maxit=150, return_info=True, tol=0.005)
+    order = np.argsort(-info["x"])
+    xb = np.zeros_like(info["x"])
+    xb[order[: xb.size // 2]] = 1.0
+    c0, g, xP = evalc(xb)
+    solid = np.where(xb == 1)[0]
+    rs = solid[np.argsort(-g[solid])]
+    ks = [1, 10, 40, 100, 200, 400]
+    pred, act = [], []
+    for k in ks:
+        dx = np.zeros_like(xb)
+        dx[rs[:k]] = -1
+        c1, _, _ = evalc(xb + dx)
+        pred.append(float(g @ dx))
+        act.append(c1 - c0)
+    to_img = lambda v: v.reshape(nelx, nely).T
+    return to_img(xb), to_img(xP), c0, ks, pred, act
+
+
+class TOBSFilteredLinear(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        xb, xP, c0, ks, pred, act = tobs_linearization_data()
+        head = header(
+            "Binary design, gray physics, and when the linear model holds",
+            "80 × 50 cantilever with 4000 elements, density filter r = 3: removing the k least important solid elements",
+        )
+        imgs = Group()
+        for arr, lab in [(xb, "binary design x (what the MILP sees)"), (xP, "filtered field ρ = Px (what the FEA sees)")]:
+            im = density_image(arr, scale=6)
+            im.set_width(3.3)
+            imgs.add(Group(T(lab, 14, INK, BOLD), im).arrange(DOWN, buff=0.12))
+        imgs.arrange(DOWN, buff=0.35).move_to([-4.15, -0.55, 0])
+
+        c2p, axes = make_plot_axes(
+            origin=(-0.9, -2.55), width=6.9, height=3.55,
+            xlim=(0, 2.7), ylim=(-2, 2),
+            xticks=[0, 1, 2, np.log10(400)], yticks=[-2, -1, 0, 1, 2],
+            xtick_labels=["1", "10", "100", "400"],
+            ytick_labels=["0.01", "0.1", "1", "10", "100"],
+            x_label="number of removed elements k (log)",
+            y_label="compliance increase (log)",
+            label_font=15, tick_font=13, x_label_buff=0.5, y_label_buff=0.85,
+        )
+        lx = [np.log10(k) for k in ks]
+        lp = [np.log10(v) for v in pred]
+        la = [np.log10(v) for v in act]
+        pl = VMobject(color=BLUE, stroke_width=3.4).set_points_as_corners([c2p(a, b) for a, b in zip(lx, lp)])
+        al = VMobject(color=ROSE, stroke_width=3.4).set_points_as_corners([c2p(a, b) for a, b in zip(lx, la)])
+        dots = VGroup(*[Dot(c2p(a, b), color=BLUE, radius=0.06) for a, b in zip(lx, lp)],
+                      *[Dot(c2p(a, b), color=ROSE, radius=0.06) for a, b in zip(lx, la)])
+        cap = DashedLine(c2p(np.log10(100), -2), c2p(np.log10(100), 2), color=MUTED, stroke_width=2, dash_length=0.06)
+        cap_lab = T("2.5% of elements", 12.5, MUTED).next_to(c2p(np.log10(100), -1.75), LEFT, buff=0.08)
+        leg = legend_block(
+            [
+                legend_row(M("predicted  ∇f · Δx", 14.5, INK), BLUE, sample_width=0.34),
+                legend_row(M("actual  f(x + Δx) − f(x)", 14.5, INK), ROSE, sample_width=0.34),
+            ],
+            center=c2p(0.85, 1.45), buff=0.08,
+        )
+        r100 = act[ks.index(100)] / pred[ks.index(100)]
+        r400 = act[-1] / pred[-1]
+        note = T(f"actual/predicted: {r100:.2f} at k = 100,  {r400:.1f} at k = 400", 14, INK, BOLD).move_to([2.55, -3.45, 0])
+        self.add(head, imgs, axes, pl, al, dots, cap, cap_lab, leg, note)
