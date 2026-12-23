@@ -1,0 +1,269 @@
+---
+title: "Eigenfrequency Optimization"
+---
+
+Static compliance measures how much a structure deforms under a load, but it
+does not measure how the structure responds to vibration. Natural frequencies
+determine resonances, dynamic amplification, and—when raised above operating
+frequencies—the vibration performance of a design. Eigenfrequency topology
+optimization redistributes material to raise selected natural frequencies.
+This chapter derives the consistent mass matrix and generalized eigenproblem,
+computes the derivative of an eigenvalue with respect to element densities, and
+explains TopOpt.jl's `EigenfrequencyFun` and `element_mass_matrices`. The
+eigenfrequency workflow is inspired by openCFS's eigenfrequency optimization
+features (<https://www.opencfs.org/>), implemented natively in Julia with
+TopOpt's `StiffnessTopOptProblem`, `AbstractFunction`, `PseudoDensities`, and
+`ChainRulesCore` conventions.
+
+## Mass matrices for linear elasticity
+
+The stiffness matrix relates nodal forces to nodal displacements; for
+vibration a mass matrix is also needed. For a linear-elasticity mesh with
+element shape functions $N_a$ and base mass density $\varrho_0$ (`mass_density`),
+the consistent element mass matrix in TopOpt.jl is
+
+$$
+M_e^0[(a,i),(b,j)]
+= \int_{\Omega_e}
+\varrho_0\, N_a(x)\, N_b(x)\, \delta_{ij}\, d\Omega,
+\qquad i,j\in\{1,\dots,d\},
+$$
+
+where $d$ is the spatial dimension and $\delta_{ij}$ is the Kronecker delta.
+Each displacement component has the same scalar mass distribution and the two
+components are uncoupled in the mass matrix. The local degree-of-freedom
+ordering is node-major and component-minor, $(a-1)d+i$, matching the ordering
+of the element stiffness matrices and the stress maps. The interpolation and
+quadrature order are taken from the problem's field interpolation and
+`_default_quad_order`, so 2D and 3D linear and quadratic elements match the
+stiffness assembly. `element_mass_matrices(problem; density=1)` returns one
+dense symmetric positive-definite matrix per element.
+
+The assembled stiffness and mass matrices use element design factors derived
+from the element densities $x_e$:
+
+$$
+K(\rho) = \sum_e \rho_K(x_e)\,K_e^0,
+\qquad
+M(\rho) = \sum_e \rho_M(x_e)\,M_e^0,
+$$
+
+where $K_e^0$ is the unpenalized element stiffness matrix from the solver and
+
+$$
+\rho_K(x_e) = \texttt{get\_ρ}(x_e,\ \texttt{getpenalty(solver)},\ \texttt{solver.xmin}),
+\qquad
+\rho_M(x_e) = \texttt{get\_ρ}(x_e,\ \texttt{mass\_penalty},\ \texttt{solver.xmin}).
+$$
+
+The mass factor uses a separate `mass_penalty` (default:
+`LinearPenaltyFun`) and the same `xmin` floor. Using the stiffness penalty for
+stiffness and a different penalty for mass is a modeling choice: if low-density
+elements retain significant mass while losing stiffness (linear mass with
+SIMP stiffness), artificial low-frequency modes can appear in nearly void
+regions. Matching the mass penalty to a higher power reduces that artifact,
+while a linear mass law is often used for physical mass. Report the chosen
+penalties and check the mode shapes near low-density regions.
+
+## The generalized eigenproblem
+
+The free-vibration equation without damping is
+
+$$
+M(\rho)\,\ddot u + K(\rho)\,u = 0.
+$$
+
+Substituting a harmonic mode $u(t)=\phi e^{i\omega t}$ gives the generalized
+symmetric eigenvalue problem
+
+$$
+K_{ff}(\rho)\,\phi = \lambda\,M_{ff}(\rho)\,\phi,
+\qquad \lambda = \omega^2 \ge 0,
+$$
+
+on the free degrees of freedom (prescribed Dirichlet DOFs are removed; the
+problem must have homogeneous prescribed values for this formulation). The
+eigenvalue $\lambda$ has units of stiffness divided by mass, the angular
+frequency is $\omega=\sqrt{\lambda}$, and the cyclic frequency is
+$f=\omega/(2\pi)=\sqrt{\lambda}/(2\pi)$. The eigenvectors are normalized so
+that
+
+$$
+\phi^{\mathsf T} M_{ff}\phi = 1.
+$$
+
+TopOpt.jl's `EigenfrequencyFun(solver; mode=1, mass_penalty, mass_density,
+quantity=:angular_frequency)` assembles the reduced matrices on free DOFs,
+solves the generalized problem by factoring the symmetric positive-definite
+mass matrix (a Cholesky factorization $M_{ff}=LL^{\mathsf T}$ reduces the
+problem to a standard symmetric eigenproblem; a non-SPD reduced mass matrix
+fails fast with an informative error), sorts the eigenvalues in ascending
+order, selects `mode`, and normalizes the selected mode shape. It returns
+either `:eigenvalue` ($\lambda$), `:angular_frequency` ($\omega$), or
+`:frequency` ($f$); non-positive eigenvalues raise an error for the square-root
+quantities.
+
+## Eigenvalue sensitivity
+
+For a simple eigenvalue $\lambda$ with $M_{ff}$-normalized eigenvector $\phi$,
+differentiate the eigen-equation $K\phi=\lambda M\phi$ along a design
+perturbation. Multiplying on the left by $\phi^{\mathsf T}$ and using the
+symmetry of $K$ and $M$ gives the standard eigenvalue derivative
+
+$$
+\frac{d\lambda}{dx_e}
+= \phi^{\mathsf T}
+\left(\frac{\partial K_{ff}}{\partial x_e}
+- \lambda \frac{\partial M_{ff}}{\partial x_e}\right)
+\phi.
+$$
+
+Because each element matrix is scaled by a scalar density factor, the
+derivative in cell $e$ is the local quadratic form (with the local mode shape
+$\phi_e$ zero on prescribed local DOFs):
+
+$$
+\frac{d\lambda}{dx_e}
+= \rho_K'(x_e)\,\phi_e^{\mathsf T} K_e^0 \phi_e
+- \lambda\,\rho_M'(x_e)\,\phi_e^{\mathsf T} M_e^0 \phi_e.
+$$
+
+The density derivatives $\rho_K'$ and $\rho_M'$ come from `get_ρ_dρ` and
+respect the same SIMP/penalty ordering as the stiffness assembly. To obtain
+the derivative of a requested quantity, chain rule multiplies by
+
+$$
+\frac{d\lambda}{d\lambda}=1,\qquad
+\frac{d\omega}{d\lambda}=\frac{1}{2\sqrt{\lambda}},\qquad
+\frac{df}{d\lambda}=\frac{1}{4\pi\sqrt{\lambda}}.
+$$
+
+`EigenfrequencyFun` computes this expression in its forward call, stores the
+gradient, and returns it through a `ChainRulesCore.rrule`, so `Zygote` and
+Nonconvex optimizers can optimize any selected mode or a combination of modes
+without finite differences. No additional finite-element solve is needed
+beyond the eigenanalysis itself.
+
+## Mode selection and numerical scope
+
+The lowest eigenvalue is usually the fundamental angular frequency; `mode`
+selects the $m$-th eigenvalue in ascending order. The derivative formula is
+valid for a **simple** (non-repeated) eigenvalue. At a degenerate or crossing
+eigenvalue the selected mode is not unique, and the derivative of an individual
+eigenvalue is not well defined; mode-tracking or a smooth aggregation over
+nearby modes is then needed. The current TopOpt.jl implementation uses a dense
+reduced generalized eigensolve on the free DOFs, which is appropriate for small
+and medium models and teaching workflows but becomes memory- and time-heavy
+for large 3D meshes. Sparse or iterative shift-and-invert eigensolvers and
+mode-tracking are natural extensions. Only homogeneous Dirichlet boundary
+conditions are supported: nonzero prescribed displacements would add a static
+pre-displacement state and a prestress term to the eigenproblem that the
+closed-form gradient in `EigenfrequencyFun` does not model. Damping, harmonic
+response, and prestressed vibration require additional physics beyond this
+first eigenfrequency slice.
+
+## Using eigenfrequency in optimization
+
+A typical stiffness-target problem maximizes the first angular frequency
+subject to a volume or mass constraint:
+
+```julia
+eig = EigenfrequencyFun(solver; mode=1, mass_penalty=PowerPenaltyFun(3.0),
+                        quantity=:angular_frequency)
+vol = VolumeFun(solver)
+obj(x) = -eig(PseudoDensities(x))
+con(x) = vol(PseudoDensities(x)) - V
+model = Model(obj)
+addvar!(model, fill(0.01, N), ones(N))
+add_ineq_constraint!(model, con)
+result = optimize(model, MMA87(), fill(0.5, N);
+    options=MMAOptions(; maxiter=30, tol=Tolerance(; kkt=1e-4)))
+```
+
+The same function can be used as an inequality constraint to require
+$\omega_1\ge\omega_{\min}$, or multiple `EigenfrequencyFun` instances can be
+combined (for example with a smooth minimum or KS aggregate) to avoid specific
+frequency ranges. Because `EigenfrequencyFun` returns a scalar and supports
+`getdim` and `show`, it composes with the same model/constraint API used by
+compliance and volume.
+
+## Implementation map in TopOpt.jl
+
+- `src/TopOptProblems/mass.jl`:
+  `element_mass_matrices(problem::StiffnessTopOptProblem; density=1)`, using
+  the field interpolation and default quadrature order to build consistent
+  element mass matrices in node-major, component-minor DOF ordering.
+- `src/Functions/eigenfrequency.jl`: `EigenfrequencyFun`, reduced stiffness
+  and mass assembly on free DOFs, Cholesky-based generalized eigensolve,
+  eigenvector normalization, quantity conversion, analytic gradient, and
+  `ChainRulesCore.rrule`.
+- `test/Functions/test_eigenfrequency.jl`: mass-matrix symmetry, positive
+  definiteness, total mass/translation checks, generalized-eigenproblem
+  reference checks (2D/3D linear and 2D quadratic), quantity conversions,
+  finite-difference gradient checks, error paths, and a composability smoke
+  test.
+- The [eigenfrequency tutorial](../tutorials/eigenfrequency.html) maximizes
+  the first angular frequency of a cantilever under a volume constraint.
+
+## Verification checklist
+
+1. **Mass matrix properties.** Check symmetry, positive definiteness, and
+   total element mass; for a uniform density field, `element_mass_matrices`
+   should scale linearly with `density`.
+2. **Generalized eigenproblem.** Verify the residual
+   $\lVert K_{ff}\phi-\lambda M_{ff}\phi\rVert$ and the normalization
+   $\phi^{\mathsf T}M_{ff}\phi=1$ for the selected mode.
+3. **Boundary conditions.** Confirm that all prescribed displacements are
+   homogeneous; nonzero prescribed values are intentionally rejected.
+4. **Mass penalty.** Check whether the chosen `mass_penalty` avoids spurious
+   low-density modes and document it alongside the stiffness penalty.
+5. **Quantity conversion.** Confirm the reported value matches the requested
+   quantity (`:eigenvalue`, `:angular_frequency`, or `:frequency`) and that
+   $\omega^2=\lambda$, $f=\omega/(2\pi)$.
+6. **Mode separation.** Inspect neighboring eigenvalues; if the selected mode
+   is degenerate or crossing during optimization, the simple-eigenvalue
+   derivative is not reliable and mode tracking/aggregation is required.
+7. **Gradient check.** For a new problem or penalty combination, compare the
+   `ChainRulesCore.rrule` gradient with finite differences in the element
+   densities.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $K(\rho)$, $M(\rho)$ | assembled stiffness and consistent mass matrices |
+| $K_e^0$, $M_e^0$ | unpenalized element stiffness and mass matrices |
+| $\rho_K(x_e)$, $\rho_M(x_e)$ | stiffness and mass material factors |
+| $N_a$, $\varrho_0$ | scalar element shape function and base mass density |
+| $K_{ff}, M_{ff}$ | reduced stiffness and mass matrices on free DOFs |
+| $\lambda$, $\omega$, $f$ | eigenvalue, angular frequency $\sqrt{\lambda}$, cyclic frequency $\omega/(2\pi)$ |
+| $\phi$, $\phi_e$ | normalized global mode shape and its local element entries |
+| $m$ (`mode`) | 1-based selected eigenvalue index in ascending order |
+
+::: {.callout-tip}
+
+## Key points
+- `element_mass_matrices` builds consistent element mass matrices with the
+  same interpolation, quadrature, and DOF ordering as stiffness.
+- `EigenfrequencyFun` solves $K_{ff}\phi=\lambda M_{ff}\phi$ on free DOFs
+  with a Cholesky-reduced symmetric eigenproblem and returns $\lambda$,
+  $\sqrt{\lambda}$, or $\sqrt{\lambda}/(2\pi)$.
+- The eigenvalue derivative is
+  $\phi_e^{\mathsf T}(\rho_K' K_e^0-\lambda\rho_M' M_e^0)\phi_e$, propagated
+  by a `ChainRulesCore.rrule` with no extra finite-element solves.
+- Use a mass penalty that fits the model (matching SIMP avoids artificial
+  low-density modes), require homogeneous Dirichlet BCs, and treat the dense
+  eigensolver as a small/medium-model first slice.
+- The derivative assumes a simple selected eigenvalue; mode crossings need
+  tracking or aggregation.
+:::
+
+## Further reading
+
+- openCFS: <https://www.opencfs.org/> for the multiphysics eigenfrequency
+  optimization inspiration.
+- [Finite-Element Analysis](fea.qmd) and [Buckling Constraints](08-buckling.qmd)
+  for the stiffness assembly, boundary conditions, and the related
+  eigenvalue problem for stability.
+- The [eigenfrequency tutorial](../tutorials/eigenfrequency.html) for a
+  complete executable workflow.

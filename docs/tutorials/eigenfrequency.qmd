@@ -1,0 +1,178 @@
+---
+title: "Eigenfrequency Optimization"
+toc: true
+---
+
+> **Theory:** [Eigenfrequency Optimization](../book/eigenfrequency.html) explains the generalized eigenproblem and sensitivity behind this tutorial.
+
+## Description
+
+Natural frequencies determine how a structure responds to vibration and
+resonance. This tutorial uses `EigenfrequencyFun` to maximize the lowest
+angular frequency of a cantilever subject to a volume constraint. The function
+assembles the consistent mass matrix with `element_mass_matrices`, solves the
+generalized eigenproblem $K(\rho)\phi = \lambda M(\rho)\phi$ on the free
+degrees of freedom, and exposes exact shape derivatives through a
+`ChainRulesCore.rrule`. The eigenfrequency formulation is inspired by openCFS's
+eigenfrequency optimization features, implemented natively on TopOpt's
+`StiffnessTopOptProblem`, `AbstractFunction`, and `PseudoDensities` interfaces.
+
+## Setup
+
+```{julia}
+#| output: false
+using TopOpt, LinearAlgebra, Zygote
+using WGLMakie
+WGLMakie.activate!(; resize_to=:parent)
+using Bonito
+if haskey(ENV, "QUARTO_PROJECT_DIR")
+    Bonito.Page(exportable=true, offline=true)
+else
+    Bonito.browser_display()
+end
+display_app(app) = display(app)
+```
+
+`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed for `visualize(...; static=true)` in the Quarto output, so the final-design figures do not require a running Julia process.
+
+## Problem and consistent mass matrices
+
+The model is a 24 × 8 plane-stress cantilever fixed on the left edge. The
+consistent element mass matrices use the same scalar interpolation and
+quadrature as stiffness assembly, with the same node-major, component-minor DOF
+ordering.
+
+```{julia}
+#| output: true
+problem = ElasticityProblem(
+    RectilinearGrid((24, 8), (1.0, 1.0)), 1.0, 0.3;
+    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
+    planestress = true,
+)
+
+Mes = element_mass_matrices(problem)
+println("element mass matrices: ", length(Mes))
+println("size of one element matrix: ", size(Mes[1]))
+println("element matrix symmetric: ", Mes[1] ≈ transpose(Mes[1]))
+println("element matrix positive definite: ", minimum(eigvals(Symmetric(Mes[1]))) > 0)
+```
+
+For a stiffness penalty $p_K$ and mass penalty $p_M$, the
+element factors are $\rho_K(x_e)$ and $\rho_M(x_e)$. The tutorial uses
+$p_K = 3$ with a small floor `xmin = 0.01` and sets `mass_penalty` explicitly;
+the default mass penalty is linear (`LinearPenaltyFun`), and matching it to a
+higher power avoids artificially light, weak low-density elements.
+
+```{julia}
+#| output: true
+solver = FEASolver(
+    DirectSolver, problem; xmin = 0.01, penalty = PowerPenaltyFun(3.0)
+)
+mass_penalty = PowerPenaltyFun(3.0)
+vol = VolumeFun(solver)
+
+eig = EigenfrequencyFun(
+    solver; mode = 1, mass_penalty, quantity = :angular_frequency
+)
+eig_λ = EigenfrequencyFun(
+    solver; mode = 1, mass_penalty, quantity = :eigenvalue
+)
+eig_f = EigenfrequencyFun(
+    solver; mode = 1, mass_penalty, quantity = :frequency
+)
+
+N = getncells(problem)
+x0 = fill(0.5, N)
+rho0 = PseudoDensities(x0)
+println("initial volume: ", round(vol(rho0); digits = 3))
+println("initial eigenvalue λ: ", round(eig_λ(rho0); digits = 6))
+println("initial angular frequency ω: ", round(eig(rho0); digits = 6))
+println("frequency f = ω/(2π): ", round(eig_f(rho0); digits = 6))
+println("ω² ≈ λ: ", eig(rho0)^2 ≈ eig_λ(rho0))
+```
+
+`EigenfrequencyFun` returns the selected mode in ascending eigenvalue order.
+Selecting `quantity = :eigenvalue` returns $\lambda$, `:angular_frequency`
+returns $\omega=\sqrt{\lambda}$, and `:frequency` returns $f=\omega/(2\pi)$;
+all three share the same eigenanalysis and analytic gradient chain.
+
+```{julia}
+#| output: true
+for mode in 1:3
+    fm = EigenfrequencyFun(
+        solver; mode, mass_penalty, quantity = :angular_frequency
+    )
+    println("mode ", mode, ": ω = ", round(fm(rho0); digits = 6))
+end
+
+g = Zygote.gradient(z -> eig(PseudoDensities(z)), x0)[1]
+println("gradient norm: ", round(norm(g); digits = 6))
+println("all gradient entries finite: ", all(isfinite, g))
+```
+
+## Maximize the first angular frequency
+
+The optimization minimizes $-\omega_1$ subject to a 50% volume constraint.
+The design variables are element densities in $[0.01, 1]$, and MMA updates the
+design using the analytic eigenvalue gradient.
+
+```{julia}
+#| output: false
+V = 0.5
+objective(x) = -eig(PseudoDensities(x))
+constraint(x) = vol(PseudoDensities(x)) - V
+
+model = Model(objective)
+addvar!(model, fill(0.01, N), ones(N))
+add_ineq_constraint!(model, constraint)
+result = optimize(
+    model,
+    MMA87(),
+    copy(x0);
+    options = MMAOptions(;
+        maxiter = 30, tol = Tolerance(; kkt = 1e-4, f = 1e-4), verbose = false
+    ),
+)
+x_opt = result.minimizer
+rho_opt = PseudoDensities(x_opt)
+```
+
+```{julia}
+#| output: true
+println("initial ω₁: ", round(eig(rho0); digits = 6))
+println("final ω₁: ", round(eig(rho_opt); digits = 6))
+println("final volume: ", round(vol(rho_opt); digits = 3))
+println("maxiter reached: ", result.maxiter_reached)
+```
+
+```{julia}
+#| label: fig-eigenfrequency-final
+#| fig-cap: "Cantilever design after maximizing the first angular frequency with a 50% volume constraint"
+fig_eig = visualize(
+    problem; static=true, topology = rho_opt.x, default_exagg_scale = 0.0
+)
+display_app(fig_eig)
+```
+
+The lowest angular frequency increases because material is redistributed into
+regions that contribute more stiffness than mass to the first mode. Because
+the mode shape is normalized as $\phi^{\mathsf T}M\phi = 1$, the eigenvalue
+derivative is simply
+
+$$
+\frac{d\lambda}{dx_e}
+= \rho_K'(x_e)\,\phi_e^{\mathsf T}K_e^0\phi_e
+- \lambda\,\rho_M'(x_e)\,\phi_e^{\mathsf T}M_e^0\phi_e,
+$$
+
+and the requested frequency quantity multiplies this value by the appropriate
+chain-rule factor. The exact rule is implemented in `EigenfrequencyFun`, so
+Zygote and Nonconvex optimizers need no finite-difference eigen-solves.
+
+## Further reading
+
+- [Eigenfrequency Optimization](../book/eigenfrequency.html) in the theory
+  book derives the consistent mass matrix, generalized eigenproblem, and
+  sensitivity, and discusses mode selection and numerical limitations.
+- The [buckling tutorial](buckling.html) uses the related generalized
+  eigenproblem $K\phi=-\lambda_{\mathrm{cr}}K_\sigma\phi$ for stability.

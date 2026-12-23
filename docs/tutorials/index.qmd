@@ -128,6 +128,16 @@ Semidefinite programming (SDP) constraints for stability via NonconvexSemidefini
 :::
 :::
 
+## Dynamics and eigenfrequency
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Eigenfrequency Optimization**](eigenfrequency.html)
+
+Use `element_mass_matrices` and `EigenfrequencyFun` to maximize the lowest angular frequency of a cantilever under a volume constraint with MMA and exact `ChainRules` gradients.
+:::
+:::
+
 ## Stochastic and uncertainty
 
 ::: {.tutorial-grid}
