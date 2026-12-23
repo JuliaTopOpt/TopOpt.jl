@@ -14,7 +14,7 @@ representations map design variables to element densities (`PseudoDensities`):
 
 - `DensityRepresentation(problem)` — element densities are the design
   variables directly, with optional domain masking.
-- `SignedDistanceDensityMap(problem; bandwidth)` — nodal signed-distance values
+- `SignedDistanceDensityMap(problem; interface_width)` — nodal signed-distance values
   are the design variables and are mapped differentiably to element area
   fractions through a smooth Heaviside.
 
@@ -75,7 +75,7 @@ area-fraction densities.
 
 ```{julia}
 rep_density = DensityRepresentation(problem)
-rep_levelset = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
+rep_levelset = LS.SignedDistanceDensityMap(problem; interface_width=0.5)
 
 solver = FEASolver(
     DirectSolver, problem; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
@@ -221,7 +221,7 @@ stress_objective(rho) = stress_comp(rho)
 stress_constraint(rho) = stress_vol(rho) - 0.4
 
 stress_rep_density = DensityRepresentation(lbeam)
-stress_rep_levelset = LS.SignedDistanceDensityMap(lbeam; bandwidth=0.5)
+stress_rep_levelset = LS.SignedDistanceDensityMap(lbeam; interface_width=0.5)
 n_stress_density = design_dimension(stress_rep_density)
 n_stress_levelset = design_dimension(stress_rep_levelset)
 sd_stress = LS.initial_signed_distance(lbeam, [(9, 3, 1.5)])
@@ -594,7 +594,7 @@ problem3 = ElasticityProblem(
     loads = [((4.0, 1.0, 1.0), (0.0, 0.0, -1.0))],
     planestress = false,
 )
-rep3 = LS.SignedDistanceDensityMap(problem3; bandwidth=0.5)
+rep3 = LS.SignedDistanceDensityMap(problem3; interface_width=0.5)
 n3 = design_dimension(rep3)
 sd3 = [sin(0.3 * i) for i in 1:n3]
 solver3 = FEASolver(

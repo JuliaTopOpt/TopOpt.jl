@@ -16,7 +16,7 @@ mutable struct LevelSet3D
     nz::Int
     num_grid_pts::Int
     num_cells::Int
-    narrow_band_width::Int
+    narrow_band_cells::Int
     num_gauss_pts::Int
     phi::Vector{Float64}
     phi_temp::Vector{Float64}
@@ -57,7 +57,7 @@ function LevelSet3D(
     ny::Integer,
     nz::Integer;
     holes::Vector{Vector{Float64}}=Vector{Float64}[],
-    narrow_band_width::Integer=3,
+    narrow_band_cells::Integer=3,
     num_gauss_pts::Integer=2,
 )
     nx = Int(nx)
@@ -74,7 +74,7 @@ function LevelSet3D(
         nz,
         num_grid_pts,
         num_cells,
-        Int(narrow_band_width),
+        Int(narrow_band_cells),
         ng,
         zeros(num_grid_pts),
         zeros(num_grid_pts),
@@ -119,7 +119,7 @@ function _refresh_phi_status!(lsm::LevelSet3D)
     end
     empty!(lsm.phi_status_touched)
     touched = lsm.phi_status_touched
-    nb = lsm.narrow_band_width
+    nb = lsm.narrow_band_cells
     for idx in eachindex(lsm.phi)
         if abs(lsm.phi[idx]) <= nb
             lsm.phi_status[idx] = 1
@@ -298,7 +298,7 @@ function setup_narrow_band!(lsm::LevelSet3D)
     empty!(lsm.phi_status_touched)
     touched = lsm.phi_status_touched
     copyto!(lsm.phi_temp, lsm.phi)
-    nb = lsm.narrow_band_width
+    nb = lsm.narrow_band_cells
     sx = (lsm.nz + 1) * (lsm.ny + 1)
     sy = lsm.nz + 1
 
