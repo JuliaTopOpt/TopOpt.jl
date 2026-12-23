@@ -536,3 +536,65 @@ class ShapeDerivative(Scene):
             formula,
             desc,
         )
+
+
+# ---------------------------------------------------------------------------
+# Why |grad phi| appears in the transport equation, and the volume sliver
+# ---------------------------------------------------------------------------
+
+
+class LevelSetShift(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Moving a boundary by raising the level-set function",
+            "Raising φ by δ moves the zero crossing by δ/|φ′|; an outward boundary move adds a thin sliver of area",
+        )
+        left_panel = rounded_panel([-3.52, -0.35, 0], 6.65, 4.55)
+        right_panel = rounded_panel([3.52, -0.35, 0], 6.65, 4.55)
+
+        ltitle = T("1D profile, raised by δ = 0.2", 19, INK, BOLD).move_to([-3.52, 1.55, 0])
+        c2p, axes = make_plot_axes(
+            origin=(-5.92, -1.95), width=4.6, height=3.0,
+            xlim=(0, 2), ylim=(-1, 1.9), xticks=[0, 0.5, 1, 1.5, 2], yticks=[-1, 0, 1],
+            x_label="x", y_label="φ(x)", label_font=16, tick_font=13, x_label_buff=0.45, y_label_buff=0.5,
+        )
+        zero = DashedLine(c2p(0, 0), c2p(2, 0), color=AXIS, stroke_width=1.6, dash_length=0.06)
+        g = VGroup()
+        for s, col, lab in [(2.0, BLUE, "steep, |φ′| = 2"), (0.5, ORANGE, "flat, |φ′| = 0.5")]:
+            f0 = lambda x, s=s: -s * (x - 0.8)
+            f1 = lambda x, s=s: -s * (x - 0.8) + 0.2
+            g.add(plot_curve(c2p, lambda x, f=f0: max(-1, min(1, f(x))), (0, 2), col, stroke_width=3.6))
+            g.add(plot_curve(c2p, lambda x, f=f1: max(-1, min(1, f(x))), (0, 2), col, stroke_width=3.6, dashed=True))
+            x0, x1 = 0.8, 0.8 + 0.2 / s
+            g.add(Dot(c2p(x0, 0), color=col, radius=0.06), Dot(c2p(x1, 0), color=col, radius=0.06))
+            yy = -0.12 if s > 1 else -0.26
+            g.add(Arrow(c2p(x0, yy), c2p(x1, yy), buff=0, color=col, stroke_width=3, tip_length=0.12, max_tip_length_to_length_ratio=0.6))
+        labs = VGroup(
+            T("steep (|φ′| = 2): crossing moves 0.1", 13.5, BLUE, BOLD),
+            T("flat (|φ′| = 0.5): crossing moves 0.4", 13.5, ORANGE, BOLD),
+            T("signed distance (|φ′| = 1): moves exactly δ", 13.5, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(1.1, 1.5))
+        note_l = T("solid ← φ > 0 | φ < 0 → void      dashed: φ + δ", 13, MUTED).move_to([-3.52, -2.75, 0])
+
+        rtitle = T("Volume change of an outward move", 19, INK, BOLD).move_to([3.52, 1.55, 0])
+        cx, cy = 3.2, -0.6
+        def blob(scale):
+            pts = []
+            for t in np.linspace(0, 2 * np.pi, 121):
+                r = (1.25 + 0.18 * np.cos(3 * t)) * scale
+                pts.append([cx + r * np.cos(t), cy + 0.85 * r * np.sin(t), 0])
+            return pts
+        inner = Polygon(*blob(1.0), color=INK, stroke_width=3, fill_color="#1E293B", fill_opacity=0.85)
+        outer = Polygon(*blob(1.16), color=GREEN, stroke_width=3, fill_color=GREEN_BG, fill_opacity=1)
+        arrows = VGroup()
+        for t in np.linspace(0, 2 * np.pi, 10, endpoint=False):
+            r0 = 1.25 + 0.18 * np.cos(3 * t)
+            p0 = np.array([cx + r0 * np.cos(t), cy + 0.85 * r0 * np.sin(t), 0])
+            p1 = np.array([cx + 1.16 * r0 * np.cos(t), cy + 0.85 * 1.16 * r0 * np.sin(t), 0])
+            arrows.add(Arrow(p0, p1 + 0.12 * (p1 - p0) / np.linalg.norm(p1 - p0), buff=0, color=GREEN, stroke_width=3, max_tip_length_to_length_ratio=0.5))
+        olab = T("Ω (φ > 0)", 15, BG, BOLD).move_to([cx, cy, 0])
+        slab = M("new material, thickness V<sub>n</sub> Δt", 14, GREEN, BOLD).move_to([5.25, 1.0, 0])
+        formula = M("ΔVol ≈ Δt ∫<sub>Γ</sub> V<sub>n</sub> ds", 17, INK, BOLD).move_to([3.52, -2.3, 0])
+        self.add(head, left_panel, right_panel, ltitle, axes, zero, g, labs, note_l,
+                 rtitle, outer, inner, arrows, olab, slab, formula)

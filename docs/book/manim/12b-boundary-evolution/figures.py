@@ -578,3 +578,66 @@ class WenoUpwindStencil(Scene):
         self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.45)
         # Hold the final frame before the looping animation restarts.
         self.wait(4.0)
+
+
+# ---------------------------------------------------------------------------
+# Upwind differencing and the CFL limit in 1D (computed)
+# ---------------------------------------------------------------------------
+
+
+def _tri(x):
+    return 4.0 * (0.25 - np.abs((x % 1.0) - 0.5))
+
+
+def advect_1d(scheme, cfl, T=0.3, N=100, stop_at=None):
+    """Return (x, u, steps, stopped_early)."""
+    x = np.linspace(0, 1, N, endpoint=False)
+    h = 1.0 / N
+    u = _tri(x)
+    dt = cfl * h
+    n = int(round(T / dt))
+    for k in range(n):
+        if scheme == "upwind":
+            u = u - cfl * (u - np.roll(u, 1))
+        else:
+            u = u - 0.5 * cfl * (np.roll(u, -1) - np.roll(u, 1))
+        if stop_at is not None and np.abs(u).max() > stop_at:
+            return x, u, k + 1, True
+    return x, u, n, False
+
+
+class UpwindCFL(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Upwind differences and the CFL limit",
+            "1D transport φ_t + φ_x = 0 of a signed-distance-like zigzag on 100 cells, moved 0.3 to the right",
+        )
+        x0 = np.linspace(0, 1, 100, endpoint=False)
+        exact = _tri(x0 - 0.3)
+        panels = [
+            (-3.52, "Central vs upwind (CFL 0.5)", [("central", 0.5, ROSE), ("upwind", 0.5, BLUE)]),
+            (3.52, "Upwind at three CFL numbers", [("upwind", 0.5, BLUE), ("upwind", 1.0, GREEN), ("upwind", 1.5, ROSE)]),
+        ]
+        g = Group()
+        for cx, title, runs in panels:
+            g.add(rounded_panel([cx, -0.35, 0], 6.65, 4.55))
+            g.add(T(title, 19, INK, BOLD).move_to([cx, 1.55, 0]))
+            c2p, axes = make_plot_axes(
+                origin=(cx - 2.4, -1.95), width=4.6, height=2.55,
+                xlim=(0, 1), ylim=(-1.5, 1.5), xticks=[0, 0.5, 1], yticks=[-1, 0, 1],
+                x_label="x", y_label="φ", label_font=16, tick_font=13, x_label_buff=0.45, y_label_buff=0.45,
+            )
+            g.add(axes)
+            g.add(DashedVMobject(VMobject(color=INK, stroke_width=2.4).set_points_as_corners([c2p(a, b) for a, b in zip(x0, exact)]), num_dashes=60))
+            rows = [legend_row(M("exact", 13, INK), INK, dashed=True, sample_width=0.3)]
+            for scheme, cfl, col in runs:
+                x, u, k, early = advect_1d(scheme, cfl, stop_at=1.45)
+                g.add(VMobject(color=col, stroke_width=3.0).set_points_as_corners([c2p(a, b) for a, b in zip(x, np.clip(u, -1.5, 1.5))]))
+                tag = f"{scheme}, CFL {cfl:g}" + (f": unstable, shown after {k} steps" if early else "")
+                rows.append(legend_row(M(tag, 13, INK), col, sample_width=0.3))
+            leg = legend_block(rows, center=[cx, 0, 0], buff=0.05)
+            leg.next_to([cx, 1.32, 0], DOWN, buff=0.0)
+            g.add(leg)
+        note = T("CFL = v Δt / h.  Upwind is stable for CFL ≤ 1 (exact at CFL = 1 in 1D); central differencing with forward Euler is unstable at any CFL", 13, MUTED).move_to([0, -2.95, 0])
+        self.add(head, g, note)

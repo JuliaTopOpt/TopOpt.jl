@@ -51,6 +51,25 @@ bandwidth, $H_b'$ is smooth and positive everywhere, so the map
 $\boldsymbol{\phi}\mapsto\alpha$ is differentiable everywhere, including at
 topological changes where two zero contours merge or split.
 
+::: {.callout-warning}
+## Positive is not the same as large: the gradient dead zone
+
+$H_b'$ is positive everywhere, but it decays very fast away from the
+interface. At the default bound $|\phi_a|=4b$,
+$H_b'(4b)/H_b'(0)=\operatorname{sech}^2(4)\approx1.3\times10^{-3}$, so a node
+sitting at its box bound receives a gradient roughly 750 times smaller than a
+node on the interface, and a node clamped at the bound often has a projected
+gradient of exactly zero. In practice the nodal map therefore changes
+topology (merges contours, opens holes) only **near existing interfaces**.
+Deep inside solid or void, nodes are effectively frozen. "Differentiable
+everywhere" guarantees that the optimizer *can* see a topology change. It does
+not guarantee that it will be driven toward one. Plotting $|\partial J/\partial\phi_a|$
+on a log scale over a design makes the dead zone visible. Start from a design
+with many holes, or use a wider bandwidth early on, if nucleation far from the
+initial interfaces matters.
+:::
+
+
 ![Quadrature Heaviside map on one element. Bilinear nodal values define $\phi_h$; four Gauss points of weight $1/4$ sample $H_b$, and their average gives the element area fraction $\alpha_e$. (Schematic with illustrative values.)](figures/12c-nodal-map/nodal_quadrature_map.png){#fig-nodal-quadrature-map}
 
 ### Role of the bandwidth and smooth Heaviside
@@ -121,13 +140,36 @@ is a physical length, not a dimensionless smoothing parameter. It controls:
   is legitimate ersatz material, but it smears the interface and limits how
   sharply the optimizer can resolve features. In the smooth, resolved regime
   the integrated area-fraction error is $O(b^2)$ because the error $H_b(t)-H(t)$ is odd in $t$ (from $H_b(-t)=1-H_b(t)$), so its leading-order contribution cancels after integration;
-  the interface itself remains diffuse over width $O(b)$.
+  the interface itself remains diffuse over width $O(b)$. The cancellation
+  needs the interface to be locally flat on the scale $b$ (curvature radius
+  much larger than $b$) and the transition band to lie inside the cell rather
+  than straddle its edge; near corners, thin members, and cell edges the
+  error is first order in $b$.
 - **Scale of the signed-distance variables.** Only the ratio $\phi/b$ enters
   $H_b$. If the nodal field is rescaled without changing $b$, the represented
   geometry changes. Conversely, keeping a fixed signed-distance field and
   increasing $b$ widens the interface. The default signed-distance box
   `phi_bound = 4b` covers four transition widths on either side and keeps the
   optimizer's box bounds (the lower and upper limits on each nodal variable) outside the active band.
+  The price is the dead zone described above: nodes at the bound barely feel
+  the objective.
+- **How many samples see the transition.** The four Gauss points of a cell
+  sit at $\pm h/(2\sqrt3)\approx\pm0.29h$ from its centre, so they are
+  $0.58h$ apart. With $b=h/2$ the main part of the transition, of width about
+  $2b=h$, contains roughly two samples per direction in a cut cell; with
+  $b=h/4$ often only one, which is the onset of the staircase behaviour
+  below.
+- **Too small a bandwidth on a fixed grid.** As $b\to0$ with the mesh held
+  fixed, each Gauss-point value $H_b(\phi_h(x_q))$ becomes a step (0 or 1),
+  and with four Gauss points of weight $1/4$ the area fraction can only take
+  the values $\alpha_e\in\{0,\tfrac14,\tfrac12,\tfrac34,1\}$. That is *not*
+  the geometric cut-cell fraction. If you slide an interface across a cell,
+  $\alpha_e$ jumps in four steps instead of varying linearly, and its
+  derivative is zero almost everywhere with spikes at the jumps. A resolved
+  bandwidth ($b$ of order $h/2$ or larger) keeps $\alpha_e$ smooth in the
+  interface position; the geometric fraction is recovered only when the mesh
+  and quadrature are refined together with $b$ (see
+  [Connections, Limits, and Special Cases](12d-connections.qmd)).
 
 The parameterized formulation needs no separate distance maintenance because
 $b$ supplies the length scale that a signed-distance function would otherwise
@@ -214,7 +256,10 @@ $$
 
 Thus masked cells receive exactly zero density and zero gradient, and excluded
 cells do not contribute to volume because `VolumeFun` also masks the cell
-volumes and denominator.
+volumes and denominator. For example, on a grid of 100 equal cells with 20
+masked, a design with 40 solid active cells has volume fraction
+$40/80=0.5$, not $40/100=0.4$: the volume fraction refers to the active
+domain.
 
 ![Reverse-mode nodal pullback (schematic): four element cotangents $\bar\alpha_e$ scatter through $H_b'$ and quadrature weights into their shared node, accumulating $g_\phi=A^{\mathsf T}g_\alpha$.](figures/12c-nodal-map/reverse_mode_pullback.png){#fig-reverse-mode-pullback}
 
@@ -263,7 +308,7 @@ reinitialization appears in this path.
 
 The finite-dimensional chain rule has a precise continuum limit. For a nodal
 perturbation $\delta\phi_h(x)$ that interpolates to a smooth field
-$\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the quadrature sum converges to the continuum integral, $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$, where $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
+$\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the quadrature sum converges to the continuum integral, the first variation becomes $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(\|\delta\phi\|)$. Two different approximations are involved here, and they should not be mixed. The remainder $o(\|\delta\phi\|)$ is the usual first-variation remainder, small compared with the size of the perturbation at *fixed* $b$. The dependence on the bandwidth $b$ is a separate question, about how the *diffuse* map differs from the sharp one; it is taken up next, by letting $b\to0$ in the integral itself. Here $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
 (for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. For any smooth function $\psi$,
 
 $$
@@ -278,7 +323,13 @@ $$
 because $\int \operatorname{sech}^2(u)\,du=2$. Therefore
 $H_b'(\phi)\to\delta(\phi)$ in the distributional sense (as a limit under
 integrals against smooth functions). The coarea formula (which converts a
-volume integral over the domain into a surface integral over the level set) is
+volume integral over the domain into a surface integral over the level set)
+has a short geometric explanation. The thin strip
+$\{t<\phi<t+dt\}$ between two neighbouring level sets has thickness
+$dt/|\nabla\phi|$, because $\phi$ rises by $dt$ over that distance. Its area
+is therefore its length times $dt/|\nabla\phi|$, so integrating a function
+against $\delta(\phi)$, which picks out the strip at $t=0$ and divides by
+$dt$, gives a boundary integral weighted by $1/|\nabla\phi|$:
 
 $$
 \int_D g_\alpha(x)\,\delta(\phi(x))\,\psi(x)\,dx
@@ -317,6 +368,16 @@ ParaLeSTO sensitivity variant uses the same boundary transport without dynamic
 hole nucleation.
 
 ## Extensions: manufacturing constraints and multi-phase level sets
+
+::: {.callout-important}
+
+## Literature survey, not implemented in TopOpt.jl
+
+The constraints and formulations in this section are described to show how
+the same signed-distance machinery extends; TopOpt.jl does not currently
+provide thickness, member-distance, mold-direction, or multi-phase level-set
+functions.
+:::
 
 The TopOpt.jl level-set implementations focus on single-material compliance and
 p-norm stress with fixed supports/loads. Two important extensions in the
@@ -423,4 +484,14 @@ full multi-physics scope of the VDB-LSTO/ParaLeSTO stack.
 - The parameterized map uses $\alpha_e=\sum_q w_q H_b(\sum_a N_{q,a}\phi_{e,a})$, $H_b(t)=\tfrac12(1+\tanh(t/b))$.
 - Its reverse-mode gradient accumulates $\bar\alpha_e w_q H_b'(\phi_{h,q})N_{q,a}$ to nodes, with masks zeroing excluded cells.
 - Because the nodal values are free optimization variables, topology changes occur through the smooth map rather than through boundary transport; manufacturing and multi-phase extensions build on the same area-fraction and sensitivity machinery.
+- Nodes far from the interface (near the default bound $|\phi_a|=4b$) have gradients about $10^{-3}$ of those at the interface, so in practice new holes appear near existing interfaces.
+- The bandwidth must resolve the transition with the Gauss points ($b\approx h/2$ or larger); too small a $b$ turns $\alpha_e$ into a staircase with zero derivative almost everywhere.
 :::
+
+## Exercises
+
+1. **Symmetry and mass of the kernel.** Show that $H_b(-t)=1-H_b(t)$ and $\int_{-\infty}^{\infty}H_b'(t)\,dt=1$.
+2. **A flat interface.** For a straight interface $\phi=x-x_0$ crossing a unit cell, compute $\partial\alpha_e/\partial\phi_a$ for each node with four Gauss points, and compare the sum over nodes with the coarea prediction as $b$ decreases.
+3. **Resolution.** Find the smallest $b/h$ for which the four-point Gauss rule integrates $H_b(x-x_0)$ over a cell to within 1% of the exact cut fraction for every $x_0$ in the cell.
+4. **Pullback by hand.** For a $2\times2$ patch of cells sharing a centre node, choose nodal values and cotangents $\bar\alpha_e$, evaluate $g_\phi=A^{\mathsf T}g_\alpha$ at the centre node, and check it against a finite difference.
+5. **Dead zone.** Compute $H_b'(\phi)/H_b'(0)$ for $\phi=b,2b,4b$ and explain how the default bound $4b$ limits hole nucleation far from existing interfaces.

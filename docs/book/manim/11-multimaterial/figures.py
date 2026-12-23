@@ -145,7 +145,7 @@ class MaterialInterpolation(Scene):
         self.camera.background_color = BG
         head = header(
             "Stiffness is penalized; physical mass is linear",
-            "soft–stiff mixture  ·  E<sub>soft</sub> = 1, E<sub>stiff</sub> = 4",
+            "E<sub>soft</sub> = 1, E<sub>stiff</sub> = 4; the penalized curve dips to <span foreground='#E11D48'>0.44 at m = 1/3, below E<sub>soft</sub></span> (red dot)",
         )
 
         left_panel = rounded_panel([-3.25, -0.35, 0], 6.1, 4.55)
@@ -211,6 +211,19 @@ class MaterialInterpolation(Scene):
         soft_lab = M("soft 0.5", 16, TEAL, BOLD).move_to(c2pr(0.20, 0.33))
         stiff_lab = M("stiff 1.0", 16, TEAL, BOLD).move_to(c2pr(0.72, 1.10))
 
+        mmin = 1.0 / 3.0
+        emin = (1 - mmin) ** 3 + 4.0 * mmin**3
+        dip = VGroup(
+            Dot(c2p(mmin, emin), radius=0.07, color=ROSE),
+            DashedLine(c2p(0, 1.0), c2p(1, 1.0), color=ROSE, stroke_width=1.6, dash_length=0.06),
+        )
+        ratio = VGroup(
+            M("stiffness per mass E/ϱ:", 14, INK, BOLD),
+            M("soft 1/0.5 = 2,  stiff 4/1 = 4", 14, INK),
+            M("the soft phase is dominated here", 14, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.05)
+        ratio.move_to(c2pr(0.6, 0.2)).align_to(c2pr(0.4, 0), LEFT)
+        extra = VGroup(dip, ratio)
         self.add(
             head,
             left_panel,
@@ -232,6 +245,7 @@ class MaterialInterpolation(Scene):
             stiff_dot,
             soft_lab,
             stiff_lab,
+            extra,
         )
 
 
@@ -306,3 +320,123 @@ class FilterPreservesSimplex(Scene):
         self.play(FadeOut(act2), run_time=0.35)
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.55)
         self.wait(4.0)
+
+
+# ---------------------------------------------------------------------------
+# 4. Parameterizations of the 3-phase simplex and the penalized stiffness
+# ---------------------------------------------------------------------------
+
+
+def _logistic(t):
+    return 1.0 / (1.0 + np.exp(-t))
+
+
+def stick3(y1, y2):
+    z1 = _logistic(y1 - np.log(2.0))
+    z2 = _logistic(y2)
+    return np.array([z1, (1 - z1) * z2, (1 - z1) * (1 - z2)])
+
+
+def stick3_reversed(y1, y2):
+    m = stick3(y1, y2)
+    return m[::-1]
+
+
+def softmax3(y1, y2):
+    w = np.exp(np.array([y1, y2, 0.0]))
+    return w / w.sum()
+
+
+class SimplexMaps(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Three ways to land on the simplex",
+            "Image of the grid −4 ≤ y₁, y₂ ≤ 4 (spacing 0.5); the dot is y = 0. Phase 1 = void, 2 = soft, 3 = stiff",
+        )
+        maps = [
+            ("stick-breaking (TopOpt.jl order)", stick3),
+            ("stick-breaking, reversed order", stick3_reversed),
+            ("softmax with reference logit y₃ = 0", softmax3),
+        ]
+        g = Group()
+        xs = [-4.6, 0.0, 4.6]
+        for (title, f), cx in zip(maps, xs):
+            V = np.array([[cx - 1.9, -2.1, 0], [cx + 1.9, -2.1, 0], [cx, 1.2, 0]])
+
+            def to_pt(m, V=V):
+                return m[0] * V[0] + m[1] * V[1] + m[2] * V[2]
+
+            tri = Polygon(*V, color=AXIS, stroke_width=2.4, fill_color=PANEL, fill_opacity=1)
+            lines = VGroup()
+            ts = np.linspace(-4, 4, 81)
+            for c in np.arange(-4, 4.01, 0.5):
+                lines.add(VMobject(color=BLUE, stroke_width=1.4, stroke_opacity=0.8).set_points_smoothly([to_pt(f(c, t)) for t in ts]))
+                lines.add(VMobject(color=ORANGE, stroke_width=1.4, stroke_opacity=0.8).set_points_smoothly([to_pt(f(t, c)) for t in ts]))
+            ctr = Dot(to_pt(f(0.0, 0.0)), color=INK, radius=0.07)
+            labs = VGroup(
+                T("1 void", 14, INK, BOLD).next_to(V[0], DOWN, buff=0.1),
+                T("2 soft", 14, INK, BOLD).next_to(V[1], DOWN, buff=0.1),
+                T("3 stiff", 14, INK, BOLD).next_to(V[2], UP, buff=0.1),
+            )
+            tt = T(title, 15.5, INK, BOLD).move_to([cx, 1.95, 0])
+            g.add(tri, lines, ctr, labs, tt)
+        leg = legend_block(
+            [legend_row(M("y₁ = const", 14, INK), BLUE, sample_width=0.34),
+             legend_row(M("y₂ = const", 14, INK), ORANGE, sample_width=0.34)],
+            center=[0, -3.15, 0], buff=0.08,
+        ).arrange(RIGHT, buff=0.6).move_to([0, -3.2, 0])
+        self.add(head, g, leg)
+
+
+class SimplexStiffness(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Penalization makes mixtures inefficient, so corners win",
+            "Ratio of penalized stiffness Σ m³ⱼ Eⱼ to the linear mixture Σ mⱼ Eⱼ over the 3-phase simplex (E = 10⁻³, 1, 4)",
+        )
+        Es = np.array([1e-3, 1.0, 4.0])
+        g = Group()
+        for cx, p, title in [(-3.3, 1.0, "p = 1 (no penalty)"), (3.3, 3.0, "p = 3")]:
+            W, Hh = 420, 365
+            img = np.full((Hh, W, 4), 255, dtype=np.uint8)
+            img[..., 3] = 0
+            # barycentric over pixel grid; vertices: void bottom-left, soft bottom-right, stiff top
+            for r in range(Hh):
+                for c in range(W):
+                    X = c / (W - 1)
+                    Y = 1 - r / (Hh - 1)
+                    m3 = Y
+                    m2 = X - 0.5 * Y
+                    m1 = 1 - m2 - m3
+                    if min(m1, m2, m3) < -1e-9:
+                        continue
+                    m = np.clip(np.array([m1, m2, m3]), 0, 1)
+                    ratio = (m**p @ Es) / (m @ Es)
+                    lo = np.array([0xFF, 0xF7, 0xED], float)
+                    hi = np.array([0x1E, 0x40, 0xAF], float)
+                    col = lo + ratio * (hi - lo)
+                    img[r, c, :3] = col.astype(np.uint8)
+                    img[r, c, 3] = 255
+            im = ImageMobject(img)
+            im.set_width(4.6)
+            im.move_to([cx, -0.55, 0])
+            V = [im.get_corner(DL), im.get_corner(DR), im.get_top()]
+            tri = Polygon(*V, color=AXIS, stroke_width=2.4)
+            labs = VGroup(
+                T("void", 14, INK, BOLD).next_to(V[0], DOWN, buff=0.1),
+                T("soft", 14, INK, BOLD).next_to(V[1], DOWN, buff=0.1),
+                T("stiff", 14, INK, BOLD).next_to(V[2], UP, buff=0.1),
+            )
+            mid = np.array([1 / 3, 1 / 3, 1 / 3])
+            rmid = (mid**p @ Es) / (mid @ Es)
+            tt = T(title, 18, INK, BOLD).move_to([cx, 2.05, 0])
+            note = T(f"equal mix: {100 * rmid:.0f}% of the linear stiffness", 14, MUTED).move_to([cx, -3.15, 0])
+            g.add(im, tri, labs, tt, note)
+        # colour bar
+        bar = Rectangle(width=0.25, height=3.0).move_to([0, -0.55, 0])
+        bar.set_fill(color=["#1E40AF", "#FFF7ED"], opacity=1).set_stroke(AXIS, 1.2)
+        b1 = T("0", 13, MUTED).next_to(bar, UP, buff=0.06)
+        b0 = T("1", 13, MUTED).next_to(bar, DOWN, buff=0.06)
+        self.add(head, g, bar, b1, b0)

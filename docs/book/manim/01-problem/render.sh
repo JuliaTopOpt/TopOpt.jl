@@ -41,5 +41,7 @@ render_anim nested_vs_simultaneous NestedVsSimultaneous
 render_static fixed_regions_masks FixedRegionsMasks
 render_static benchmarks_cantilever_mbb BenchmarksCantileverMBB
 render_static benchmarks_lbeam_tiebeam BenchmarksLBeamTieBeam
+render_anim cantilever_evolution CantileverEvolution
+render_static two_spring_nonconvexity TwoSpringNonconvexity
 
 echo "Wrote figures to $OUT"

@@ -1,0 +1,10 @@
+flowchart TB
+  X[design variables x] --> FX[fixed-element projector: pin black/white cells]
+  FX --> PRE[optional preproj]
+  PRE --> F[density filter P]
+  F --> PI[projection Π]
+  PI --> RF[re-apply fixed cells / mask]
+  RF --> RHO[physical density ρ̂]
+  RHO --> K[stiffness via g of ρ̂]
+  RHO --> V[volume constraint]
+  RHO --> PLOT[plots and reports]

@@ -36,5 +36,7 @@ render_anim() {
 
 render_anim beso_update BESOUpdate
 render_anim geso_classes GESOClasses
+render_static stopped_too_early StoppedTooEarly
+render_static history_diagnostics HistoryDiagnostics
 
 echo "Wrote figures to $OUT"

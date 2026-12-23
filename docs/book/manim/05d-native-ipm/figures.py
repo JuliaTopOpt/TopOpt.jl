@@ -263,3 +263,82 @@ class TraceLogDet(Scene):
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
         # Hold the final frame before the looping animation restarts.
         self.wait(4.0)
+
+
+# ---------------------------------------------------------------------------
+# 4. log det as a sum of scalar log barriers on the eigenvalues
+# ---------------------------------------------------------------------------
+
+
+def _logdet_X(t):
+    return np.array([[1.2 - t, 0.3], [0.3, 0.8 + 0.2 * t]])
+
+
+_T_SING = 1.111971337416094  # det X(t) = 0
+
+
+class LogDetEigenvalues(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "−log det X is the log barrier applied to every eigenvalue",
+            "As the design parameter t changes, the smallest eigenvalue of X(t) approaches zero and the barrier blows up",
+        )
+        left_panel = rounded_panel([-3.52, -0.35, 0], 6.65, 4.55)
+        right_panel = rounded_panel([3.52, -0.35, 0], 6.65, 4.55)
+
+        ts = np.linspace(0, _T_SING - 1e-4, 400)
+        lam = np.array([np.linalg.eigvalsh(_logdet_X(t)) for t in ts])
+
+        ltitle = T("Eigenvalues of X(t)", 21, INK, BOLD).move_to([-3.52, 1.55, 0])
+        c2p_l, axes_l = make_plot_axes(
+            origin=(-5.92, -1.95), width=4.60, height=3.00,
+            xlim=(0, 1.2), ylim=(0, 1.4),
+            xticks=[0, 0.4, 0.8, 1.2], yticks=[0, 0.5, 1],
+            x_label="design parameter t",
+            y_label="eigenvalue",
+            label_font=16.5, tick_font=14, x_label_buff=0.50, y_label_buff=0.62,
+        )
+        lmin = VMobject(color=ROSE, stroke_width=4.2).set_points_smoothly([c2p_l(t, l) for t, l in zip(ts[::8], lam[::8, 0])])
+        lmax = VMobject(color=TEAL, stroke_width=4.2).set_points_smoothly([c2p_l(t, l) for t, l in zip(ts[::8], lam[::8, 1])])
+        sing = DashedLine(c2p_l(_T_SING, 0), c2p_l(_T_SING, 1.4), color=MUTED, stroke_width=2.2, dash_length=0.07)
+        sing_lab = T("X singular", 14, MUTED, BOLD).next_to(c2p_l(_T_SING, 1.3), LEFT, buff=0.1)
+        leg_l = legend_block(
+            [
+                legend_row(M("λ<sub>max</sub>", 15, INK), TEAL, sample_width=0.36),
+                legend_row(M("λ<sub>min</sub>", 15, INK), ROSE, sample_width=0.36),
+            ],
+            center=c2p_l(0.22, 0.32), buff=0.09,
+        )
+        note_l = T("X(t) = [[1.2 − t, 0.3], [0.3, 0.8 + 0.2t]]", 13.5, MUTED).move_to([-3.52, -2.75, 0])
+
+        rtitle = T("Barrier value", 21, INK, BOLD).move_to([3.52, 1.55, 0])
+        c2p_r, axes_r = make_plot_axes(
+            origin=(1.42, -1.95), width=4.55, height=3.00,
+            xlim=(0, 1.2), ylim=(-0.5, 4.0),
+            xticks=[0, 0.4, 0.8, 1.2], yticks=[0, 2, 4],
+            x_label="design parameter t",
+            y_label="barrier",
+            label_font=16.5, tick_font=14, x_label_buff=0.50, y_label_buff=0.62,
+        )
+        keep = (-np.log(lam[:, 0]) - np.log(lam[:, 1])) < 4.0
+        tt = ts[keep]
+        bmin = -np.log(lam[keep, 0])
+        bmax = -np.log(lam[keep, 1])
+        step = 6
+        cmin = VMobject(color=ROSE, stroke_width=3.2).set_points_smoothly([c2p_r(t, v) for t, v in zip(tt[::step], bmin[::step])])
+        cmax = VMobject(color=TEAL, stroke_width=3.2).set_points_smoothly([c2p_r(t, v) for t, v in zip(tt[::step], bmax[::step])])
+        ctot = VMobject(color=INK, stroke_width=4.6).set_points_smoothly([c2p_r(t, a + b) for t, a, b in zip(tt[::step], bmin[::step], bmax[::step])])
+        sing_r = DashedLine(c2p_r(_T_SING, -0.5), c2p_r(_T_SING, 4.0), color=MUTED, stroke_width=2.2, dash_length=0.07)
+        leg_r = legend_block(
+            [
+                legend_row(M("−log det X = sum of both", 15, INK), INK, sample_width=0.36),
+                legend_row(M("−log λ<sub>min</sub>", 15, INK), ROSE, sample_width=0.36),
+                legend_row(M("−log λ<sub>max</sub>", 15, INK), TEAL, sample_width=0.36),
+            ],
+            center=c2p_r(0.42, 3.2), buff=0.09,
+        )
+        note_r = T("the smallest eigenvalue controls the blow-up", 13.5, MUTED).move_to([3.52, -2.75, 0])
+
+        self.add(head, left_panel, right_panel, ltitle, axes_l, lmin, lmax, sing, sing_lab, leg_l, note_l,
+                 rtitle, axes_r, cmin, cmax, ctot, sing_r, leg_r, note_r)

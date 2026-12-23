@@ -17,21 +17,79 @@ Tutorials by the chapter that develops their theory:
 
 | Chapter | Topic | Tutorials |
 |---|---|---|
-| 2–4 | Finite-element analysis (FEA), linear solvers, preconditioners, convergence, I/O | [Iterative and matrix-free solvers](../tutorials/iterative_solvers.html), [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html) |
-| 5 | Standard compliance problem, fixed regions, volume minimization | [Fixed elements](../tutorials/fixed_elements.html), [Volume minimization](../tutorials/volume_minimization.html) |
-| 6 | Penalty families, SIMP (Solid Isotropic Material with Penalization), and continuation SIMP | [SIMP](../tutorials/simp.html), [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
-| 7 | Density filter, projections, projection-steepness (β) continuation | [Projected density filter](../tutorials/projected_filter.html) |
-| 8–12 | Level-set boundary evolution, shared-FEA drivers, hole nucleation (inserting new holes), nodal level-set representation | [Level set](../tutorials/levelset.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
-| 13 | Sensitivities, adjoint gradients, filters/projections, level-set maps | [SIMP](../tutorials/simp.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
-| 14–19 | Gradient-based, simultaneous analysis and design (SAND), evolutionary, binary optimizers | [Simultaneous optimization](../tutorials/simultaneous.html), [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
-| 20 | Local and global stress constraints | [Local stress](../tutorials/local_stress.html), [Global stress](../tutorials/global_stress.html), [Truss stress](../tutorials/truss_stress.html) |
-| 21 | Buckling and semidefinite stability constraints | [Buckling-constrained truss optimization](../tutorials/buckling.html) |
-| 22 | Sequential binary optimization with topology optimization of binary structures (TOBS) | [TOBS](../tutorials/tobs.html) |
-| 23 | Heat conduction and thermal compliance | [Heat tree](../tutorials/heat_tree.html), [Heat sink](../tutorials/heat_sink.html) |
-| 24 | Truss optimization, 3D trusses, mixed-integer trusses, truss input | [Truss](../tutorials/truss.html), [3D truss](../tutorials/truss_3d.html), [Mixed-integer truss](../tutorials/mixed_integer_truss.html), [Truss problems](../tutorials/problems_truss.html) |
-| 25 | Multi-material fraction parameterization and mass constraint | [Multi-material](../tutorials/multimaterial.html) |
-| 26 | Mean/risk-averse compliance, trace estimators (randomized approximations of a matrix trace), reliability-based topology optimization (RBTO) | [Stochastic compliance minimization](../tutorials/stochastic.html), [Reliability-based topology optimization](../tutorials/rbto.html) |
-| 27 | Result verification and checks | Use the checks in [Reading a Result](14-reading.qmd) on any tutorial result. |
+| [FEA](fea.qmd), [solvers](fea-solvers.qmd), [verification](fea-verification.qmd) | Finite-element analysis (FEA), linear solvers, preconditioners, convergence, I/O | [Iterative and matrix-free solvers](../tutorials/iterative_solvers.html), [Continuum problems](../tutorials/problems_continuum.html), [Input and output workflows](../tutorials/io_workflows.html) |
+| [The Standard Problem](01-problem.qmd) | Standard compliance problem, fixed regions, volume minimization | [Fixed elements](../tutorials/fixed_elements.html), [Volume minimization](../tutorials/volume_minimization.html) |
+| [From Density to Stiffness](02-material.qmd) | Penalty families, SIMP (Solid Isotropic Material with Penalization), and continuation SIMP | [SIMP](../tutorials/simp.html), [Comparing penalty functions](../tutorials/penalties.html), [Continuation SIMP](../tutorials/csimp.html) |
+| [Filters and Projections](03-filters.qmd) | Density filter, projections, projection-steepness (β) continuation | [Projected density filter](../tutorials/projected_filter.html) |
+| [Level-Set Method](12-levelset.qmd) (12–12e) | Level-set boundary evolution, shared-FEA drivers, hole nucleation (inserting new holes), nodal level-set representation | [Level set](../tutorials/levelset.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
+| [Sensitivities](04-sensitivities.qmd) | Sensitivities, adjoint gradients, filters/projections, level-set maps | [SIMP](../tutorials/simp.html), [Level set as a design representation](../tutorials/levelset_representations.html) |
+| [Optimizers](05-optimizers.qmd) (05–05f) | Gradient-based, simultaneous analysis and design (SAND), evolutionary, binary optimizers | [Simultaneous optimization](../tutorials/simultaneous.html), [BESO](../tutorials/beso.html), [GESO](../tutorials/geso.html) |
+| [Stress Constraints](07-stress.qmd) | Local and global stress constraints | [Local stress](../tutorials/local_stress.html), [Global stress](../tutorials/global_stress.html), [Truss stress](../tutorials/truss_stress.html) |
+| [Buckling Constraints](08-buckling.qmd) | Buckling and semidefinite stability constraints | [Buckling-constrained truss optimization](../tutorials/buckling.html) |
+| [Binary Optimization with TOBS](06-tobs.qmd) | Sequential binary optimization with topology optimization of binary structures (TOBS) | [TOBS](../tutorials/tobs.html) |
+| [Heat Conduction](09-heat.qmd) | Heat conduction and thermal compliance | [Heat tree](../tutorials/heat_tree.html), [Heat sink](../tutorials/heat_sink.html) |
+| [Truss Optimization](10-truss.qmd) | Truss optimization, 3D trusses, mixed-integer trusses, truss input | [Truss](../tutorials/truss.html), [3D truss](../tutorials/truss_3d.html), [Mixed-integer truss](../tutorials/mixed_integer_truss.html), [Truss problems](../tutorials/problems_truss.html) |
+| [Multi-Material Design](11-multimaterial.qmd) | Multi-material fraction parameterization and mass constraint | [Multi-material](../tutorials/multimaterial.html) |
+| [Stochastic and Reliability-Based Design](13-stochastic.qmd) | Mean/risk-averse compliance, trace estimators (randomized approximations of a matrix trace), reliability-based topology optimization (RBTO) | [Stochastic compliance minimization](../tutorials/stochastic.html), [Reliability-based topology optimization](../tutorials/rbto.html) |
+| [Reading a Result](14-reading.qmd) | Result verification and checks | Use the checks in [Reading a Result](14-reading.qmd) on any tutorial result. |
+
+::: {.callout-note}
+
+## Versions
+
+The code in this chapter and in the tutorials targets TopOpt.jl 0.17 on
+Julia 1.10 or later. The tutorials project pins every dependency in
+`docs/tutorials/Project.toml` and `docs/tutorials/Manifest.toml` (resolved
+with Julia 1.12); activate that project to reproduce the tutorial outputs
+exactly. API details such as the `PseudoDensities` wrapper have changed
+between releases, so an older or newer TopOpt.jl may need small edits.
+:::
+
+## A ladder of minimal examples
+
+The complete loop below combines many pieces at once. If it fails or gives a
+surprising result, climb this ladder instead; each step adds one idea and can
+be checked on its own. The snippets use a small $60\times20$ cantilever so
+that each runs in seconds. They are not executed when the book is built.
+
+**Step 1: FEA only.** Solve with a uniform solid design and look at the
+displacement.
+
+```julia
+using TopOpt
+problem = PointLoadCantilever((60, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver = FEASolver(DirectSolver, problem; xmin=1e-3)
+solver.vars .= 1.0          # all elements solid
+solver()                    # assemble and solve K u = f
+maximum(abs, solver.u)      # tip deflection scale
+```
+
+**Step 2: compliance and a gradient check.** Compare the reverse-mode
+gradient with a central finite difference in one coordinate
+([Checking a gradient](ad.qmd#checking-a-gradient)).
+
+```julia
+using Zygote
+comp = ComplianceFun(solver)
+n = length(solver.vars)
+x = fill(0.5, n)
+g = Zygote.gradient(y -> comp(PseudoDensities(y)), x)[1]
+e = zeros(n); e[37] = 1; h = 1e-6
+fd = (comp(PseudoDensities(x + h * e)) - comp(PseudoDensities(x - h * e))) / 2h
+(g[37], fd)                 # should agree to about 6 digits
+```
+
+**Step 3: add penalization and a filter.** Rebuild the solver with
+`penalty=PowerPenaltyFun(3.0)` and wrap the design in
+`DensityFilterFun(solver; rmin=2.0)` as in the complete loop; repeat the
+gradient check through the filter.
+
+**Step 4: the optimization loop.** Add the volume constraint and run MMA, as
+in the complete loop below but on the small mesh.
+
+**Step 5: continuation.** Ramp the penalty from 1 to 3 between MMA runs,
+warm-starting each run from the previous minimizer, as in the
+[Continuation SIMP tutorial](../tutorials/csimp.html).
 
 ## Density-based complete loop
 
@@ -197,10 +255,13 @@ stress objective, and demonstrates bi-directional evolutionary structural
 optimization (BESO) and genetic evolutionary structural optimization (GESO)
 alongside a density-based design.
 
-::: {#fig-workflow-map}
-{{< video figures/15-examples/workflow_map.mp4 >}}
+![Three executable optimization loops share problem definitions, FEA solvers, and response functions while differing in design representation and update step.](figures/15-examples/workflow_map_static.png){#fig-workflow-map}
 
-**Three executable optimization loops (animation).** Density-based design, sharp boundary evolution, and the nodal level-set map share problem definitions, FEA solvers, and response functions while differing in design representation and update step. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+::: {.callout-note collapse="true"}
+
+## Animated version of the workflow map
+
+{{< video figures/15-examples/workflow_map.mp4 >}}
 :::
 
 ## Problem definitions and I/O

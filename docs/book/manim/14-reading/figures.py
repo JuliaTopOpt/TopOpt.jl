@@ -289,3 +289,192 @@ class HistoryDiagnostics(Scene):
         self.play(FadeOut(act2), run_time=0.35)
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.35)
         self.wait(4.0)
+
+
+# ---------------------------------------------------------------------------
+# Computed galleries (NumPy SIMP reference runs, see data14.py)
+# ---------------------------------------------------------------------------
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from data14 import load as _load_runs, mnd as _mnd  # noqa: E402
+
+
+def _dimg(x, width):
+    lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+    hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+    scale = max(1, int(round(480 / x.shape[1])))
+    rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+    rgb = np.kron(rgb, np.ones((scale, scale, 1)))
+    im = ImageMobject(rgb.astype(np.uint8))
+    im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+    im.set_width(width)
+    return VGroup(), im
+
+
+def _framed(x, width, center):
+    _, im = _dimg(x, width)
+    im.move_to(center)
+    fr = Rectangle(width=im.width, height=im.height, stroke_color=AXIS, stroke_width=1.2).move_to(center)
+    return im, fr
+
+
+def _gray(x):
+    return float(((x > 0.1) & (x < 0.9)).mean())
+
+
+class MeshGallery(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load_runs()
+        head = header(
+            "Filter radius fixed in elements vs in length",
+            "Cantilever, volume fraction 0.5, p = 3, density filter; the 60 × 20 design is the same in both rows",
+        )
+        cols = [(-4.6, 60, "60 × 20"), (0.0, 120, "120 × 40"), (4.6, 240, "240 × 80")]
+        rows = [(0.95, "elem", "r = 2 elements at every mesh", BLUE), (-1.75, "phys", "r = 2 elements of the 60 × 20 mesh (physical length fixed)", GREEN)]
+        out = Group()
+        for cy, tag, rlab, col in rows:
+            out.add(T(rlab, 16, col, BOLD).move_to([0, cy + 1.0, 0]))
+            for cx, nx, _ in cols:
+                key = f"{nx}_{tag}" if nx != 60 else "60_elem"
+                im, fr = _framed(d[key], 4.1, [cx, cy - 0.05, 0])
+                c = d[key + "_c"]
+                out.add(im, fr)
+                r = 2.0 if tag == "elem" else 2.0 * nx / 60
+                out.add(T(f"{nx} × {nx // 3}:  r = {r:g}h   c = {c[-1]:.1f}   gray {100 * _gray(d[key]):.0f}%", 14, MUTED).move_to([cx, cy - 0.9, 0]))
+        foot = T("Top row: new, thinner members appear as the mesh is refined (mesh dependence). Bottom row: the same layout, only smoother.", 14, INK).move_to([0, -3.4, 0])
+        self.add(head, out, foot)
+
+
+class PitfallsGallery(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load_runs()
+        head = header(
+            "Recognizable failure patterns",
+            "Same 120 × 40 cantilever and volume fraction 0.5; only the settings marked change",
+        )
+        specs = [
+            (-3.5, 1.0, "good", "Reference: p = 3, r = 3h", "crisp members, few gray elements", GREEN),
+            (3.5, 1.0, "nofilt", "No filter (p = 3)", "checkerboards and one-node hinges: add a filter", ROSE),
+            (-3.5, -1.9, "p1", "No penalization (p = 1)", "gray mush; low c is not a real 0/1 design: use p ≈ 3", ORANGE),
+            (3.5, -1.9, "blur", "Filter too large (r = 12h)", "thick blurred members, high c: reduce r", PURPLE),
+        ]
+        out = Group()
+        for cx, cy, key, t1, t2, col in specs:
+            out.add(T(t1, 17, col, BOLD).move_to([cx, cy + 1.05, 0]))
+            im, fr = _framed(d[key], 5.4, [cx, cy - 0.05, 0])
+            out.add(im, fr)
+            out.add(T(f"{t2}   (c = {d[key + '_c'][-1]:.0f}, gray {100 * _gray(d[key]):.0f}%)", 13, MUTED).move_to([cx, cy - 1.12, 0]))
+        self.add(head, out)
+
+
+class StartDependence(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load_runs()
+        head = header(
+            "Different starting designs, different local optima",
+            "Same problem and settings (120 × 40, p = 3, r = 3h). Top: initial density; bottom: optimized design",
+        )
+        nx, ny = 120, 40
+        X, Y = np.meshgrid(np.arange(nx) + 0.5, np.arange(ny) + 0.5, indexing="xy")
+        holes0 = np.ones((ny, nx))
+        for cx in [20, 50, 80, 110]:
+            for cy in [10, 30]:
+                holes0[(X - cx) ** 2 + (Y - cy) ** 2 < 81] = 0.05
+        holes0 = np.clip(holes0 * 0.5 / holes0.mean(), 0, 1)
+        rng = np.random.default_rng(1)
+        rand0 = np.clip(0.5 + 0.3 * rng.standard_normal(nx * ny), 0.05, 1)
+        rand0 = np.clip(rand0 * 0.5 / rand0.mean(), 0, 1).reshape(nx, ny).T
+        specs = [
+            (-4.6, "uniform 0.5", np.full((ny, nx), 0.5), "good"),
+            (0.0, "random perturbation", rand0, "rand"),
+            (4.6, "eight holes", holes0, "holes"),
+        ]
+        out = Group()
+        for cx, lab, x0, key in specs:
+            out.add(T(lab, 17, INK, BOLD).move_to([cx, 2.15, 0]))
+            im, fr = _framed(x0, 3.9, [cx, 1.0, 0])
+            out.add(im, fr)
+            im, fr = _framed(d[key], 3.9, [cx, -1.25, 0])
+            out.add(im, fr)
+            out.add(T(f"c = {d[key + '_c'][-1]:.1f}", 15, INK).move_to([cx, -2.1, 0]))
+        cs = [d[k + "_c"][-1] for k in ["good", "rand", "holes"]]
+        foot = T(f"Compliances differ by {100 * (max(cs) - min(cs)) / min(cs):.0f}% and the member layouts differ: the problem is nonconvex.", 15, MUTED).move_to([0, -2.95, 0])
+        self.add(head, out, foot)
+
+
+class DensityHistograms(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load_runs()
+        head = header(
+            "Look at the histogram, not only a grayness number",
+            "Reference cantilever: design variables, filtered densities, and a projection of the filtered field",
+        )
+        raw = d["good_raw"].ravel()
+        phys = d["good"].ravel()
+        beta, eta = 8.0, 0.5
+        proj = (np.tanh(beta * eta) + np.tanh(beta * (phys - eta))) / (np.tanh(beta * eta) + np.tanh(beta * (1 - eta)))
+        specs = [(-4.6, "design variables x", raw, BLUE), (0.0, "filtered x̃ (physical)", phys, ORANGE), (4.6, "projected, β = 8, η = 0.5", proj, PURPLE)]
+        out = Group()
+        bins = np.linspace(0, 1, 21)
+        for cx, lab, v, col in specs:
+            out.add(rounded_panel([cx, -0.45, 0], 4.45, 4.9))
+            out.add(T(lab, 17, col, BOLD).move_to([cx, 1.65, 0]))
+            h, _ = np.histogram(v, bins=bins)
+            h = h / v.size
+            c2p, ax = make_plot_axes(origin=(cx - 1.75, -1.9), width=3.6, height=2.8, xlim=(0, 1), ylim=(0, 0.6),
+                                     xticks=[0, 0.5, 1], yticks=[0, 0.2, 0.4, 0.6], ytick_labels=["0", "20%", "40%", "60%"],
+                                     x_label="density", label_font=14, tick_font=12, x_label_buff=0.4)
+            out.add(ax)
+            for i in range(20):
+                hh = min(h[i], 0.6)
+                if hh <= 0:
+                    continue
+                p0 = c2p(bins[i], 0)
+                p1 = c2p(bins[i + 1], hh)
+                out.add(Rectangle(width=p1[0] - p0[0] - 0.02, height=p1[1] - p0[1], stroke_width=0, fill_color=col, fill_opacity=0.8).move_to((p0 + p1) / 2))
+                if h[i] > 0.6:
+                    out.add(T(f"{100 * h[i]:.0f}%", 12, col).next_to(p1, UP, buff=0.04))
+            out.add(T(f"gray (0.1–0.9): {100 * _gray(v):.0f}%    M_nd = {100 * _mnd(v):.0f}%", 13, INK).move_to([cx, -2.6, 0]))
+        foot = T("M_nd = 4 Σ ρ(1 − ρ) / n is 0 for a 0/1 design and 100% when every element is 0.5 (Sigmund 2007).", 14, MUTED).move_to([0, -3.25, 0])
+        self.add(head, out, foot)
+
+
+class RealHistory(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load_runs()
+        head = header(
+            "A real optimization history",
+            "Reference cantilever (120 × 40, p = 3, r = 3h, OC update, stop when max change &lt; 0.005)",
+        )
+        c = d["good_c"]
+        g = d["good_g"]
+        m = d["good_m"]
+        n = c.size
+        out = Group()
+        out.add(rounded_panel([-3.55, -0.45, 0], 6.75, 4.9), rounded_panel([3.55, -0.45, 0], 6.75, 4.9))
+        out.add(T("Compliance", 18, BLUE, BOLD).move_to([-3.55, 1.65, 0]))
+        c2p, ax = make_plot_axes(origin=(-6.3, -2.1), width=5.5, height=3.2, xlim=(0, n), ylim=(np.log10(180), np.log10(2000)),
+                                 xticks=[0, 50, 100, 150, 200], yticks=[np.log10(v) for v in [200, 500, 1000, 2000]],
+                                 ytick_labels=["200", "500", "1000", "2000"], x_label="iteration", label_font=15, tick_font=12, x_label_buff=0.42)
+        pts = [c2p(i + 1, np.log10(min(max(v, 180), 2000))) for i, v in enumerate(c)]
+        out.add(ax, VMobject(color=BLUE, stroke_width=3.4).set_points_as_corners(pts))
+        i90 = int(np.argmax(c <= c[-1] * 1.05))
+        out.add(DashedLine(c2p(i90 + 1, np.log10(180)), c2p(i90 + 1, np.log10(2000)), color=AXIS, stroke_width=1.6, dash_length=0.06))
+        out.add(T(f"within 5% of final c at iteration {i90 + 1}", 13, MUTED).move_to(c2p(n * 0.62, np.log10(1300))))
+        out.add(T(f"final c = {c[-1]:.1f} after {n} iterations", 13, INK).move_to(c2p(n * 0.62, np.log10(900))))
+        out.add(T("Gray fraction and non-discreteness", 18, ORANGE, BOLD).move_to([3.55, 1.65, 0]))
+        c2q, ax2 = make_plot_axes(origin=(0.8, -2.1), width=5.5, height=3.2, xlim=(0, n), ylim=(0, 1),
+                                  xticks=[0, 50, 100, 150, 200], yticks=[0, 0.25, 0.5, 0.75, 1], ytick_labels=["0", "25%", "50%", "75%", "100%"],
+                                  x_label="iteration", label_font=15, tick_font=12, x_label_buff=0.42)
+        gp = [c2q(i + 1, v) for i, v in enumerate(g)]
+        mp = [c2q(i + 1, v) for i, v in enumerate(m)]
+        out.add(ax2, VMobject(color=ORANGE, stroke_width=3.4).set_points_as_corners(gp[: n]), VMobject(color=PURPLE, stroke_width=3.4).set_points_as_corners(mp[: n]))
+        leg = VGroup(legend_row("elements with 0.1 &lt; ρ &lt; 0.9", ORANGE, font_size=13), legend_row("M_nd = 4 mean ρ(1 − ρ)", PURPLE, font_size=13)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2q(n * 0.62, 0.85))
+        out.add(leg)
+        foot = T("Compliance and gray fraction plateau after about 40 iterations; the remaining iterations only polish the design.", 14, MUTED).move_to([0, -3.25, 0])
+        self.add(head, out, foot)

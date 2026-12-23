@@ -25,5 +25,6 @@ render_static() {
 render_static penalty_vs_auglag PenaltyVsAugLag
 render_static rockafellar_penalty RockafellarPenalty
 render_static sdp_logdet_barrier SDPLogDetBarrier
+render_static shifted_target ShiftedTarget
 
 echo "Wrote figures to $OUT"

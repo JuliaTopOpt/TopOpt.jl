@@ -18,78 +18,54 @@ from book_style import *  # noqa: E402,F403
 
 
 class StabilityMargin(Scene):
+    """Computed eigenvalues of S(c) = K + c K_sigma for a 2x2 example, and the pencil view."""
+
     def construct(self):
         self.camera.background_color = BG
+        K = np.array([[2.0, 0.5], [0.5, 1.2]])
+        Ks = np.array([[-0.21558547, 0.16767758], [0.16767758, -0.07186182]])
         head = header(
-            "Stability margin at a design load factor",
-            "the smallest eigenvalue of S(c) = K + c K<sub>σ</sub> must stay nonnegative",
+            "Stability margin at a required load factor",
+            "Computed for a 2 × 2 example: S(c) = K + c K<sub>σ</sub> must stay positive semidefinite",
         )
-
-        panel = rounded_panel([0, -0.35, 0], 11.6, 4.55)
-        c2p, axes = make_plot_axes(
-            origin=(-4.65, -1.95),
-            width=9.30,
-            height=2.90,
-            xlim=(0, 6),
-            ylim=(-1.5, 3.0),
-            xticks=[0, 1, 2, 3, 4, 5, 6],
-            yticks=[-1, 0, 1, 2, 3],
-            x_label="load factor  c",
-            y_label="eigenvalue of S(c)",
-            tick_font=15,
-            label_font=18,
-            x_label_buff=0.44,
-            y_label_buff=0.75,
+        lp = rounded_panel([-2.2, -0.45, 0], 9.0, 4.9)
+        c2p, ax = make_plot_axes(origin=(-6.0, -2.15), width=7.4, height=3.5, xlim=(0, 6), ylim=(-1, 2.5),
+                                 xticks=[0, 1, 2, 3, 4, 5, 6], yticks=[-1, 0, 1, 2], x_label="load factor c",
+                                 y_label="eigenvalues of S(c)", label_font=16, tick_font=13, x_label_buff=0.45, y_label_buff=0.5)
+        unst = Polygon(c2p(0, 0), c2p(6, 0), c2p(6, -1), c2p(0, -1), stroke_width=0, fill_color="#FCE7EF", fill_opacity=0.8)
+        zero = Line(c2p(0, 0), c2p(6, 0), color=INK, stroke_width=1.6)
+        lmin = lambda c: np.linalg.eigvalsh(K + c * Ks)[0]
+        lmax = lambda c: np.linalg.eigvalsh(K + c * Ks)[1]
+        cur_min = plot_curve(c2p, lambda c: max(-1, lmin(c)), (0, 6), BLUE, stroke_width=4)
+        cur_max = plot_curve(c2p, lmax, (0, 6), AXIS, stroke_width=2.6, dashed=True)
+        chord = DashedLine(c2p(0, lmin(0)), c2p(6, lmin(6)), color=BLUE, stroke_width=1.4, dash_length=0.05, stroke_opacity=0.6)
+        lcr = 3.5
+        dots = VGroup(Dot(c2p(lcr, 0), color=ORANGE, radius=0.08), Dot(c2p(3, lmin(3)), color=GREEN, radius=0.08), Dot(c2p(5, lmin(5)), color=ROSE, radius=0.08))
+        labs = VGroup(
+            M("λ<sub>min</sub>(c): concave, lies above its chord", 14, BLUE, BOLD).move_to(c2p(1.7, 1.35)),
+            T("larger eigenvalue", 13, MUTED).move_to(c2p(1.2, 2.4)),
+            M("λ<sub>cr</sub> = 3.5", 15, ORANGE, BOLD).next_to(c2p(lcr, 0), UR, buff=0.08),
+            T("required c = 3: margin 0.15, feasible", 13, GREEN, BOLD).next_to(c2p(3, lmin(3)), UL, buff=0.1),
+            T("c = 5 would violate it", 13, ROSE, BOLD).next_to(c2p(5, lmin(5)), DOWN, buff=0.1),
+            T("unstable", 15, ROSE).move_to(c2p(1.0, -0.6)),
         )
-
-        unstable = Rectangle(
-            width=c2p(6, 0)[0] - c2p(0, 0)[0],
-            height=c2p(0, 0)[1] - c2p(0, -1.5)[1],
-            fill_color=ROSE,
-            fill_opacity=0.08,
-            stroke_width=0,
-        ).move_to([(c2p(0, 0)[0] + c2p(6, 0)[0]) / 2, (c2p(0, 0)[1] + c2p(0, -1.5)[1]) / 2, 0])
-        zero_line = Line(c2p(0, 0), c2p(6, 0), color=INK, stroke_width=2.2)
-
-        lam = lambda c: 1.75 - 0.50 * c
-        curve = plot_curve(c2p, lam, (0, 6), BLUE, stroke_width=4.2)
-        curve_lab = M("λ<sub>min</sub>(c)", 17, BLUE, BOLD).move_to(c2p(0.58, 2.10))
-
-        # Design load c = 1 and required margin c = 5.
-        m1 = dashed_segment(c2p, 1, -1.5, 1, 2.05, color=BLUE)
-        d1 = Dot(c2p(1, lam(1)), color=BLUE, radius=0.075)
-        t1 = M("design load c = 1", 17, BLUE, BOLD).move_to(c2p(1.56, 2.35))
-
-        m5 = dashed_segment(c2p, 5, -1.5, 5, 2.05, color=PURPLE)
-        d5 = Dot(c2p(5, lam(5)), color=PURPLE, radius=0.075)
-        t5 = M("required margin c = 5", 17, PURPLE, BOLD).move_to(c2p(4.28, 2.35))
-
-        c_cr = 3.5
-        dcr = Dot(c2p(c_cr, 0), color=ORANGE, radius=0.085)
-        tcr = M("λ<sub>cr</sub>", 18, ORANGE, BOLD).move_to(c2p(c_cr, 0.42))
-
-        stable_lab = T("stable", 17, GREEN, BOLD).move_to(c2p(2.35, 1.35))
-        unstable_lab = T("unstable", 17, ROSE, BOLD).move_to(c2p(1.80, -1.15))
-
-        self.add(
-            head,
-            panel,
-            axes,
-            unstable,
-            zero_line,
-            curve,
-            curve_lab,
-            m1,
-            d1,
-            t1,
-            m5,
-            d5,
-            t5,
-            dcr,
-            tcr,
-            stable_lab,
-            unstable_lab,
-        )
+        rp = rounded_panel([4.75, -0.45, 0], 4.5, 4.9)
+        rt = VGroup(T("Generalized eigenvalues", 16, INK, BOLD), M("K φ = −λ K<sub>σ</sub> φ", 15, INK)).arrange(DOWN, buff=0.1).move_to([4.75, 1.45, 0])
+        ws = np.sort(np.real(np.linalg.eigvals(np.linalg.solve(-Ks, K))))
+        nl = NumberLine(x_range=[-6, 6, 2], length=3.8, color=AXIS, include_numbers=False).move_to([4.75, 0.2, 0])
+        g = VGroup(nl)
+        for v in [-6, -4, -2, 0, 2, 4, 6]:
+            g.add(T(f"{v}", 12, MUTED).next_to(nl.n2p(v), DOWN, buff=0.12))
+        g.add(Dot(nl.n2p(3.5), color=ORANGE, radius=0.09), M("λ<sub>cr</sub> = 3.5", 14, ORANGE, BOLD).next_to(nl.n2p(3.5), UP, buff=0.12))
+        g.add(Arrow(nl.n2p(-4.2), nl.n2p(-5.95), buff=0, color=MUTED, stroke_width=3, max_tip_length_to_length_ratio=0.3))
+        g.add(T(f"other root ≈ {ws[0]:.0f} (off scale)", 12, MUTED).next_to(nl.n2p(-4.2), UP, buff=0.12))
+        txt = VGroup(
+            T("λ_cr is the smallest positive one.", 14, INK),
+            M("For c ≥ 0:  S(c) ⪰ 0  ⇔  c ≤ λ<sub>cr</sub>", 14, INK, BOLD),
+            T("Same fact, two pictures: the SDP", 13, MUTED),
+            T("constraint and the eigenvalue bound.", 13, MUTED),
+        ).arrange(DOWN, buff=0.1).move_to([4.75, -1.65, 0])
+        self.add(head, lp, unst, ax, zero, chord, cur_max, cur_min, dots, labs, rp, rt, g, txt)
 
 
 # ---------------------------------------------------------------------------
@@ -98,63 +74,53 @@ class StabilityMargin(Scene):
 
 
 class GeometricStiffness(Scene):
+    """A pinned truss bar rotated by theta: the axial force acts as a lateral spring N/L."""
+
     def construct(self):
         self.camera.background_color = BG
         head = header(
-            "Compression softens a bar; tension stiffens it",
-            "elastic stiffness acts along the bar; geometric stiffness is transverse and proportional to N",
+            "Geometric stiffness of a pinned bar",
+            "Rotate the bar by θ: the axial force N tilts with it and pushes the node sideways by about Nθ",
         )
-
-        panels = VGroup(
-            rounded_panel([-3.15, -0.10, 0], 5.90, 3.90),
-            rounded_panel([3.15, -0.10, 0], 5.90, 3.90),
-        )
-
-        def bar_sketch(xc, mode_color, compressed):
-            g = VGroup()
-            xL, xR, yC = xc - 1.85, xc + 1.25, -0.55
-            bar = Rectangle(
-                width=xR - xL,
-                height=0.20,
-                fill_color="#CBD5E1",
-                fill_opacity=1,
-                stroke_color=INK,
-                stroke_width=2.0,
-            ).move_to([(xL + xR) / 2, yC, 0])
-            g.add(bar)
-            g.add(Line([xL, yC - 0.42, 0], [xL, yC + 0.42, 0], color=INK, stroke_width=4.5))
-            for yy in np.linspace(yC - 0.32, yC + 0.32, 4):
-                g.add(Line([xL, yy, 0], [xL - 0.15, yy - 0.11, 0], color=INK, stroke_width=2.0))
-            xs = np.linspace(xL, xR, 55)
-            amp = 0.42 if compressed else 0.14
-            pts = [np.array([x, yC + amp * np.sin(np.pi * (x - xL) / (xR - xL)), 0]) for x in xs]
-            mode = VMobject().set_points_smoothly(pts)
-            mode.set_stroke(mode_color, width=3.2)
-            g.add(DashedVMobject(mode, num_dashes=34, dashed_ratio=0.55, color=mode_color))
-            if compressed:
-                g.add(arrow([xR + 0.55, yC, 0], [xR + 0.06, yC, 0], color=ORANGE, stroke_width=4.0, tip_length=0.13))
-                g.add(M("N", 17, ORANGE, BOLD).move_to([xR + 0.40, yC + 0.34, 0]))
+        out = VGroup()
+        L = 3.6
+        th = 0.30
+        for cx, kind, col in [(-3.55, "c", ORANGE), (3.55, "t", TEAL)]:
+            out.add(rounded_panel([cx, -0.45, 0], 6.65, 4.9))
+            title = "Compression, N < 0" if kind == "c" else "Tension, N > 0"
+            out.add(T(title, 19, col, BOLD).move_to([cx, 1.65, 0]))
+            A = np.array([cx - 2.3, -1.0, 0])
+            B0 = A + np.array([L, 0, 0])
+            B = A + L * np.array([np.cos(th), np.sin(th), 0])
+            # pin support
+            out.add(Polygon(A, A + [-0.25, -0.35, 0], A + [0.25, -0.35, 0], color=INK, stroke_width=2, fill_color=PANEL, fill_opacity=1))
+            out.add(Line(A + [-0.4, -0.35, 0], A + [0.4, -0.35, 0], color=INK, stroke_width=2))
+            out.add(DashedLine(A, B0, color=AXIS, stroke_width=2, dash_length=0.08))
+            out.add(Line(A, B, color=INK, stroke_width=7))
+            out.add(Dot(A, color=INK, radius=0.07), Dot(B, color=INK, radius=0.08))
+            out.add(Arc(radius=1.1, start_angle=0, angle=th, arc_center=A, color=MUTED, stroke_width=2))
+            out.add(T("θ", 17, MUTED).move_to(A + [1.35, 0.17, 0]))
+            e = (B - A) / L
+            n = np.array([-e[1], e[0], 0])
+            if kind == "c":
+                f_dir = e          # bar pushes the node away from A
             else:
-                g.add(arrow([xR, yC, 0], [xR + 0.55, yC, 0], color=TEAL, stroke_width=4.0, tip_length=0.13))
-                g.add(M("N", 17, TEAL, BOLD).move_to([xR + 0.40, yC + 0.34, 0]))
-            return g
-
-        lt = T("Compression", 21, INK, BOLD).move_to([-3.15, 1.48, 0])
-        ls = M("N &lt; 0: K<sub>σ</sub> negative", 17, ORANGE, BOLD).move_to([-3.15, 1.12, 0])
-
-        rt = T("Tension", 21, INK, BOLD).move_to([3.15, 1.48, 0])
-        rs = M("N &gt; 0: K<sub>σ</sub> positive", 17, TEAL, BOLD).move_to([3.15, 1.12, 0])
-
-        self.add(
-            head,
-            panels,
-            lt,
-            ls,
-            bar_sketch(-3.15, BLUE, True),
-            rt,
-            rs,
-            bar_sketch(3.15, TEAL, False),
-        )
+                f_dir = -e         # bar pulls the node toward A
+            F = 1.6 * f_dir
+            out.add(Arrow(B, B + F, buff=0, color=col, stroke_width=5, max_tip_length_to_length_ratio=0.18))
+            out.add(T("bar force on node", 13, col).next_to(B + F if kind == "c" else B, UP, buff=0.12))
+            lat = np.array([0, F[1], 0])
+            q = B + np.array([F[0], 0, 0])
+            out.add(DashedLine(B, B + np.array([F[0], 0, 0]), color=AXIS, stroke_width=1.6, dash_length=0.06))
+            out.add(Arrow(q, q + lat, buff=0, color=PURPLE, stroke_width=4.5, max_tip_length_to_length_ratio=0.35))
+            if kind == "c":
+                lab = VGroup(M("lateral ≈ |N|θ, away from the", 14, PURPLE, BOLD), M("straight line: destabilizing", 14, PURPLE, BOLD))
+            else:
+                lab = VGroup(M("lateral ≈ Nθ, back toward the", 14, PURPLE, BOLD), M("straight line: restoring", 14, PURPLE, BOLD))
+            lab.arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([cx + 1.2, -1.9, 0])
+            out.add(lab)
+        foot = M("Lateral displacement v = Lθ gives a lateral force −(N/L) v:  K<sub>σ</sub> = (N/L)(I − γγᵀ), negative stiffness in compression", 15, INK).move_to([0, -3.25, 0])
+        self.add(head, out, foot)
 
 
 # ---------------------------------------------------------------------------

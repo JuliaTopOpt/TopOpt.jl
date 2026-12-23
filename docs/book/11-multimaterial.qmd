@@ -68,6 +68,24 @@ variable and divides by their sum so the results sum to one). The order
 of the materials matters because the first material uses the first stick
 fraction and the last material takes the remainder.
 
+@fig-simplex-maps shows what the map does to the design space for three
+phases. Lines of constant $y_1$ fix $m_1$ and are parallel to the opposite
+edge; lines of constant $y_2$ are rays fanning out from the vertex of phase 1.
+Large $|y|$ crowds the grid against the edges and vertices (the logistic
+function saturates), and $y=0$ sits at the centroid. The two orderings give
+different pictures: the first phase is special, because a single variable
+$y_1$ controls how much of it is present, while the other phases share the
+remaining stick. A practical consequence is that the gradient with respect
+to $y_1$ moves the design straight toward or away from the phase-1 vertex.
+Placing void first (as TopOpt.jl's examples do) gives the optimizer one
+variable for "material or not" and the remaining variables for "which
+material", which tends to be a well-scaled split. The softmax map on the
+right is symmetric among phases but uses $n_m$ logits for $n_m-1$ degrees of
+freedom; fixing one logit at zero (as shown) removes the redundancy at the
+cost of making that phase the reference.
+
+![Image of a uniform grid in $(y_1,y_2)\in[-4,4]^2$ on the three-phase simplex for the stick-breaking map in TopOpt.jl's order (left), the same map with the phase order reversed (middle), and a softmax with reference logit $y_3=0$ (right); the dot is $y=0$ (computed).](figures/11-multimaterial/simplex_maps.png){#fig-simplex-maps}
+
 ![Stick-breaking recursion for three phases at $y=0$: the first cut removes $m_1=1/3$ and the second splits the remaining $2/3$ into $m_2=m_3=1/3$. The last phase takes the remainder, so fractions are nonnegative and sum to one without an equality constraint.](figures/11-multimaterial/stick_breaking.png){#fig-stick-breaking}
 
 ### Forward evaluation and pullback
@@ -131,6 +149,21 @@ each element to select one material (or void) rather than a mixture. The
 interpolation order and floor are handled by the same penalty machinery as in
 [From Density to Stiffness](02-material.qmd).
 
+Why this works for several phases is the same argument as for one material,
+applied to every edge of the simplex. Mass (or cost) mixes linearly, so a
+50/50 mixture of soft and stiff costs exactly the average of the two. The
+penalized stiffness of that mixture is only $(0.5^3+0.5^3)/(0.5+0.5)=25\%$
+of the linear average for $p=3$. A mixture therefore pays full price for a
+fraction of the stiffness, and the optimizer is better off using pure phases
+in the right places. @fig-simplex-stiffness shows the ratio of penalized to
+linear stiffness over the whole simplex: it equals one at the vertices and
+drops to 11% at the equal mix. The argument needs both ingredients, a linear
+mass or cost model and a sub-linear (penalized) stiffness; if mass were
+penalized in the same way, mixtures would become cheap as well and the
+incentive would disappear.
+
+![Ratio of the penalized stiffness $\sum_jm_j^pE_j$ to the linear mixture $\sum_jm_jE_j$ over the three-phase simplex with $E=(10^{-3},1,4)$ for void, soft, and stiff. Without penalty ($p=1$) every mixture is as efficient as a pure phase; with $p=3$ only the vertices keep full efficiency (computed).](figures/11-multimaterial/simplex_stiffness.png){#fig-simplex-stiffness}
+
 A second interpolation maps the fractions to physical masses. In the
 multi-material tutorial,
 
@@ -149,7 +182,7 @@ constraint would no longer equal the physical mixture mass; use a linear law
 for the physical density unless a specific microstructure model justifies
 otherwise.
 
-![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
+![Stiffness and mass interpolations for a soft–stiff mixture ($E_{\mathrm{soft}}=1$, $E_{\mathrm{stiff}}=4$): the cubic stiffness penalty $E_e=(1-m)^3E_{\mathrm{soft}}+m^3E_{\mathrm{stiff}}$ lies below the linear chord, while physical density $\varrho_e=(1-m)\varrho_{\mathrm{soft}}+m\varrho_{\mathrm{stiff}}$ stays linear. Penalizing each phase separately makes the curve dip to $12/27\approx0.44$ at $m=1/3$, below the soft phase itself, so adding a little stiff material first makes the element softer; this is part of the penalization, but it can slow an optimizer that starts near pure soft material. With these densities the soft phase also has the lower stiffness per mass (2 versus 4), so a compliance problem has no reason to use it; real multi-material trade-offs need phases whose stiffness-to-mass ratios compete.](figures/11-multimaterial/material_interpolation.png){#fig-material-interpolation}
 
 ### Stiffness and mass from the same fractions
 
@@ -214,7 +247,12 @@ and could lose the partition-of-unity/physical-phase interpretation.
 A projection applied separately to each fraction (componentwise) does **not**
 generally preserve $\sum_j m_{e,j}=1$. A sigmoid or Heaviside applied to each
 fraction changes the sum, and normalizing afterward changes the spatial
-smoothing and the derivative in a non-obvious way. If a projected multi-material
+smoothing and the derivative in a non-obvious way. For example, a tanh
+projection with threshold $\eta=0.5$ and sharpness $\beta=8$ maps the
+fractions $(0.6,0.3,0.1)$ to $(0.83,0.04,0.00)$, which sum to $0.87$, and maps
+$(0.4,0.35,0.25)$ to $(0.17,0.08,0.02)$, which sum to only $0.27$: the
+element has lost three quarters of its material although no phase was
+removed by the optimizer. If a projected multi-material
 design is wanted, options include:
 
 - a simplex-preserving projection or renormalization with its derivative
@@ -407,4 +445,15 @@ stick-breaking representation with a random solid modulus.
   level-set formulation, which represents phase interfaces geometrically.
 - Verify simplex sums, mass consistency, phase concentration, filter radius,
   and mesh dependence; check robust conclusions for material uncertainty.
+- Penalization favours pure phases because mass mixes linearly while
+  penalized stiffness mixes sub-linearly; an equal three-phase mix has only
+  11% of the linear stiffness for $p=3$.
 :::
+
+## Exercises
+
+1. **Equal fractions.** Show that $z_j=1/(n_m-j+1)$ at $y=0$ and that the recursion then gives $m_j=1/n_m$ for all $j$.
+2. **Pullback by finite differences.** For $n_m=3$, $y=(0.3,-0.7)$, and the scalar $\ell(m)=m_1+2m_2+4m_3$, compute $d\ell/dy$ with the backward recursion of this chapter and check it by central finite differences.
+3. **Ordering.** Compute the Jacobian $\partial m/\partial y$ at $y=0$ for $n_m=3$ in both orderings shown in @fig-simplex-maps. Which phase's fraction responds to $y_1$ alone?
+4. **Projection failure.** Apply the tanh projection with $\eta=0.5$, $\beta=16$ to $(0.5,0.3,0.2)$ and compute the sum. Propose a renormalization and write its derivative.
+5. **A bad interpolation.** Design an interpolation in which mixtures are stiffer than the linear average (for example $P(m)=m^{1/2}$), sketch the ratio of @fig-simplex-stiffness for it, and predict what kind of design the optimizer would produce.

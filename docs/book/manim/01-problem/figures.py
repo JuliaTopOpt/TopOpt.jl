@@ -774,3 +774,106 @@ class BenchmarksLBeamTieBeam(Scene):
         p3 = _benchmark_panel(-3.48, "L-beam", _lbeam_schematic())
         p4 = _benchmark_panel(3.48, "Tie-beam", _tiebeam_schematic())
         self.add(head, p3, p4)
+
+
+# ---------------------------------------------------------------------------
+# Computed SIMP run: a cantilever evolving from uniform gray to a truss
+# ---------------------------------------------------------------------------
+
+
+def density_image(x, scale=8):
+    """RGB image of a density array (row 0 = top), light = void, dark = solid."""
+    lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+    hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+    rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+    rgb = np.kron(rgb, np.ones((scale, scale, 1)))
+    return ImageMobject(rgb.astype(np.uint8))
+
+
+class CantileverEvolution(Scene):
+    def construct(self):
+        import simp88
+
+        self.camera.background_color = BG
+        snaps, comps = simp88.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5,
+                                   maxit=120, record_every=1)
+        n_it = len(comps)
+        self.add(header("A computed SIMP run",
+                        "Cantilever, 90×30 elements, 50% material, p = 3, density filter"))
+        width = 8.4
+        img_center = np.array([0, 0.95, 0])
+
+        def img_for(k):
+            im = density_image(snaps[k][1])
+            im.set_width(width).move_to(img_center)
+            return im
+
+        im = img_for(0)
+        frame = Rectangle(width=width, height=width / 3, color=AXIS, stroke_width=2).move_to(img_center)
+        # clamp hatches and load arrow
+        left = img_center[0] - width / 2
+        hatch = VGroup(*[Line([left, img_center[1] - width / 6 + i * width / 3 / 6, 0],
+                              [left - 0.22, img_center[1] - width / 6 + i * width / 3 / 6 - 0.18, 0],
+                              color=INK, stroke_width=2) for i in range(1, 7)])
+        right = img_center[0] + width / 2
+        arrow = Arrow([right + 0.35, img_center[1] + 0.9, 0], [right + 0.35, img_center[1] + 0.02, 0],
+                      color=ROSE, buff=0, stroke_width=5, max_tip_length_to_length_ratio=0.25)
+        fl = M("F", 22, ROSE).next_to(arrow, RIGHT, buff=0.1)
+
+        c0 = comps[0]
+        ymax = float(np.ceil(c0 / 100.0) * 100)
+        c2p, axes = make_plot_axes(origin=(-4.2, -3.25), width=8.4, height=1.55,
+                                   xlim=(0, n_it), ylim=(0, ymax),
+                                   xticks=[0, n_it // 2, n_it], yticks=[0, ymax],
+                                   x_label="iteration", y_label="c",
+                                   x_label_buff=0.42, y_label_buff=0.55)
+        it_label = T(f"iteration 1   compliance {comps[0]:.0f}", 20, MUTED).move_to([0, -1.2, 0])
+        self.add(im, frame, hatch, arrow, fl, axes, it_label)
+        self.wait(1.0)
+
+        curve = VMobject(color=BLUE, stroke_width=4)
+        pts = [c2p(1, comps[0])]
+        curve.set_points_as_corners([pts[0], pts[0]])
+        self.add(curve)
+        for k in range(1, len(snaps)):
+            it = snaps[k][0]
+            new = img_for(k)
+            self.remove(im)
+            im = new
+            self.add(im)
+            self.bring_to_front(frame)
+            pts = [c2p(i + 1, comps[i]) for i in range(it)]
+            curve.set_points_as_corners(pts if len(pts) > 1 else pts * 2)
+            new_label = T(f"iteration {it}   compliance {comps[it - 1]:.0f}", 20, MUTED).move_to(it_label)
+            self.remove(it_label)
+            it_label = new_label
+            self.add(it_label)
+            self.wait(1 / 15 if it < 40 else 1 / 30)
+        self.wait(4.0)
+
+
+class TwoSpringNonconvexity(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Penalization makes the even split the worst design",
+                        "Two parallel springs k<sub>i</sub> = ρ<sub>i</sub><sup>p</sup>, unit force, ρ<sub>1</sub> + ρ<sub>2</sub> = 1"))
+        c2p, axes = make_plot_axes(origin=(-4.6, -2.9), width=7.6, height=4.6,
+                                   xlim=(0, 1), ylim=(0, 4.5),
+                                   xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 1, 2, 3, 4],
+                                   x_label="ρ<sub>1</sub>  (ρ<sub>2</sub> = 1 − ρ<sub>1</sub>)",
+                                   y_label="compliance c")
+        self.add(axes)
+        rows = []
+        for p, col in [(1, TEAL), (2, BLUE), (3, ROSE)]:
+            f = lambda r, p=p: 1.0 / (r ** p + (1 - r) ** p)
+            self.add(plot_curve(c2p, f, (0.0, 1.0), col))
+            rows.append((f"p = {p}", col))
+        self.add(legend_block([legend_row(lab, col) for lab, col in rows], center=[4.0, 1.4, 0]))
+        notes = VGroup(
+            M("p = 1: every split is equally good", 19, TEAL),
+            M("p = 3: the binary designs win;", 19, ROSE),
+            M("two competing local minima", 19, ROSE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([4.4, -0.6, 0])
+        self.add(notes)
+        for r in (0.0, 1.0):
+            self.add(Dot(c2p(r, 1.0), color=ROSE, radius=0.08))

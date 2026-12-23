@@ -6,13 +6,21 @@ An optimizer returns a design regardless of its quality. A result is not a
 validated structure until it has passed checks on the physics, the constraints,
 the discretization, and the optimization. This chapter collects the checks that
 apply to any topology-optimization result, followed by the topic-specific
-checks for stress limits (Chapter 20), buckling (loss of stability under
-compressive load; Chapter 21), heat conduction (Chapter 23), trusses (bar
-structures with axial members; Chapter 24), multi-material design (Chapter 25),
-level sets (implicit boundary representations; Chapters 8–12),
-stochastic/reliability formulations (probabilistic loads and failure
-constraints; Chapter 26), and binary methods (solid/void designs; Chapters 19
-and 22).
+checks for [stress limits](07-stress.qmd),
+[buckling](08-buckling.qmd) (loss of stability under compressive load),
+[heat conduction](09-heat.qmd), [trusses](10-truss.qmd) (bar structures with
+axial members), [multi-material design](11-multimaterial.qmd),
+[level sets](12-levelset.qmd) (implicit boundary representations),
+[stochastic/reliability formulations](13-stochastic.qmd) (probabilistic loads
+and failure constraints), and [binary methods](06-tobs.qmd) (solid/void
+designs).
+
+The checks are easiest to learn from failures, so most of them are
+illustrated below with real runs of the same $120\times40$ cantilever
+(volume fraction 0.5), computed with the NumPy reference implementation of
+the 88-line SIMP code used throughout the book's figures. The
+[worked diagnosis](#worked-diagnosis-a-gray-result) near the end of the
+chapter strings the checks together on one flawed result.
 
 ## First: check what was actually solved
 
@@ -85,6 +93,8 @@ changing one changes the number.
 **Four basic checks on a returned design (illustrative animation).** Grayness on the physical field, mesh dependence, constraint feasibility, and starting-design dependence each reveal result issues the final figure can hide. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
 :::
 
+![Recognizable failure patterns on the same cantilever. Reference design ($p=3$, filter radius $r=3h$); no filter (checkerboards and one-node hinges, where solid elements touch only at a corner); no penalization ($p=1$, a gray structure whose low compliance is not achievable with 0/1 material); and a filter that is too large ($r=12h$, blurred thick members and a much higher compliance). Other patterns to recognize: disconnected islands, artefacts at point loads, members aligned with the mesh, and asymmetric results for a symmetric problem.](figures/14-reading/pitfalls_gallery.png){#fig-pitfalls-gallery}
+
 ### 1. Near-binary design (or the intended diffuse interface)
 
 Measure grayness on the **physical field** that enters the stiffness and the
@@ -99,6 +109,16 @@ mixture (for example a multi-material mixture, a diffuse nodal level-set
 interface, or a heat problem where a gray conductor is efficient). Increasing
 $p$ (the penalty exponent) or $\beta$ (the projection steepness) and re-running
 tests whether the design sharpens.
+
+A single grayness number hides the shape of the distribution, so plot the
+histogram as well (@fig-density-histograms). A good result has a U-shaped
+histogram with two tall bars at 0 and 1; a broad hump means a gray design.
+Papers often report Sigmund's *measure of non-discreteness*
+$M_{\mathrm{nd}}=\frac{4}{n}\sum_i\hat\rho_i(1-\hat\rho_i)$, which is 0 for a
+0/1 design and 1 (100%) when every element has density 0.5; it weights a
+density of 0.5 most and densities near 0 or 1 hardly at all.
+
+![Density histograms of the reference cantilever. The design variables are almost 0/1, but the filtered (physical) field has 33% of its elements between 0.1 and 0.9 because the density filter blurs every boundary over the filter radius. A Heaviside projection of the filtered field ($\beta=8$, $\eta=0.5$, applied here as post-processing) restores a U-shaped histogram.](figures/14-reading/density_histograms.png){#fig-density-histograms}
 
 For a **density** result, compare grayness on raw design, filtered density, and
 projected density; only the physical field used by the analysis counts. For a
@@ -115,6 +135,17 @@ the mesh is refined; a large region of intermediate fractions is a sign that
 the contour/area calculation or the representation is inconsistent.
 
 ### 2. Mesh dependence and convergence
+
+@fig-mesh-gallery is the standard demonstration. With the filter radius fixed
+in *elements* (top row), each refinement lets thinner members appear and the
+compliance keeps falling (210, 186, 179): there is no converged design, only
+a sequence that depends on the mesh. With the radius fixed in *length*
+(bottom row: 2, 4, and 8 elements on the three meshes), the layout is the
+same on every mesh and the compliance settles (210, 214, 215); the finer
+meshes only resolve the same members more smoothly. Specify filter radii in
+physical units.
+
+![The same cantilever on $60\times20$, $120\times40$, and $240\times80$ meshes. Top: filter radius fixed at 2 elements, so the physical length scale shrinks with the mesh and new members appear. Bottom: filter radius fixed at the same physical length (2, 4, 8 elements), so the topology is mesh independent. The two finer top-row runs and the bottom-row runs stopped at the 200-iteration cap.](figures/14-reading/mesh_gallery.png){#fig-mesh-gallery}
 
 If the topology changes significantly when the mesh is refined, the result is
 not a converged design. Common causes are:
@@ -148,7 +179,8 @@ A volume fraction well below the limit can indicate that:
 
 - the optimizer stopped early (check the convergence history and the
   optimality, or Karush–Kuhn–Tucker (KKT), residual, which measures how closely
-  the design satisfies the first-order optimality conditions);
+  the design satisfies the first-order optimality conditions; see the box
+  below);
 - the objective genuinely prefers less material (possible for a constraint
   that penalizes material or an objective that improves when material is
   removed);
@@ -156,6 +188,23 @@ A volume fraction well below the limit can indicate that:
   or displacement) limits the design;
 - the volume is being measured on a different field or different reference
   volume than intended.
+
+::: {.callout-note}
+
+## How to read a KKT residual
+
+The KKT residual combines how far the design is from stationarity (the
+gradient of the Lagrangian, with bound multipliers) and how badly the
+constraints and complementarity conditions are violated; see
+[Optimizers: Problems and Optimality](05-optimizers.qmd). A *scaled* residual
+of $10^{-3}$ means, roughly, that no feasible first-order move can improve the
+objective by more than about 0.1% of its typical gradient size per unit step.
+The objective can plateau while the residual stays large: in flat valleys of a
+nonconvex problem many designs have nearly the same compliance but are not
+stationary, and the optimizer is still shifting material between members. The
+residual is a property of the scaled problem, so changing the objective scale
+changes it; compare residuals only between runs with the same scaling.
+:::
 
 Check every constraint independently on the returned design using the same
 physical field and units. For a volume constraint $V_f\le V^\ast$, report the
@@ -185,6 +234,12 @@ single run from a uniform design is one local result. Assess robustness by:
 - for stochastic algorithms (GESO, Genetic Evolutionary Structural
   Optimization; randomized estimators), running with different seeds and
   reporting the spread.
+
+@fig-start-dependence shows three such runs. The uniform, randomly perturbed,
+and holed starting designs end in different member layouts with compliances
+within 5% of each other (199, 202, 209).
+
+![Starting-design dependence: the same problem and settings from a uniform, a randomly perturbed, and a holed initial density lead to different local optima with nearly equal compliance.](figures/14-reading/start_dependence.png){#fig-start-dependence}
 
 If multiple runs reach similar objectives with different topologies, report
 that non-uniqueness rather than selecting one run as "the" optimum. If runs
@@ -280,7 +335,7 @@ full verification procedure; the short list is:
 
 ## Topic-specific checks
 
-### Stress (Chapter 20)
+### Stress
 
 - Re-evaluate the **microscopic** von Mises stress (the scalar equivalent
   stress used to compare with material strength) on solid elements (for
@@ -303,7 +358,7 @@ full verification procedure; the short list is:
   stress on thin members; the allowed stress is
   $\sigma_{\lim}(1+\varepsilon/\rho_e)$.
 
-### Buckling (Chapter 21)
+### Buckling
 
 - Compute the eigenvalues of $K+cK_\sigma$ on the **free subspace** (the DOFs
   not fixed by supports, or with the prescribed-DOF convention used by the
@@ -334,7 +389,7 @@ full verification procedure; the short list is:
   $K+cK_\sigma\succeq0$, is a design tool, not a full stability
   certification.
 
-### Heat conduction (Chapter 23)
+### Heat conduction
 
 - Check that the boundary temperatures are reproduced and that the heat
   sources/sinks are as intended.
@@ -348,7 +403,7 @@ full verification procedure; the short list is:
   independence. A heat tree should converge to a branching structure; fine
   unphysical branches on refinement indicate insufficient filtering.
 
-### Truss optimization (Chapter 24)
+### Truss optimization
 
 - Check support/load connectivity; a node held only by zero or near-zero area
   bars is a mechanism.
@@ -369,7 +424,7 @@ full verification procedure; the short list is:
   candidate bars, and the connectivity rule) because the result is optimal
   only within that candidate set.
 
-### Multi-material design (Chapter 25)
+### Multi-material design
 
 - Verify that every element's phase fractions are nonnegative and sum to one
   within tolerance after filtering (the simplex constraint).
@@ -384,7 +439,7 @@ full verification procedure; the short list is:
 - Refine the mesh and check that phase boundaries and material distribution
   converge; report any remaining mesh-scale mixtures.
 
-### Level-set method (Chapters 8–12)
+### Level-set method
 
 - Check the final boundary contour (the zero level set) and area fractions
   against the physical geometry: the area fraction is in `[0,1]`, cut cells
@@ -418,7 +473,7 @@ full verification procedure; the short list is:
   are used. Stress aggregation (element-average OpenLSTO versus Gauss-point
   p-norm) must be reported, because the stress fields are different.
 
-### Stochastic and reliability-based design (Chapter 26)
+### Stochastic and reliability-based design
 
 - Compare exact, singular-value-decomposition (SVD), trace, and diagonal
   estimates at the same design on a small test. The exact and SVD methods solve
@@ -450,7 +505,7 @@ full verification procedure; the short list is:
   FORM index as exact for a strongly nonlinear limit state; use SORM or Monte
   Carlo or report the discrepancy.
 
-### Binary and mixed-integer methods (Chapters 19, 22, and 24)
+### Binary and mixed-integer methods
 
 - For TOBS (Topology Optimization of Binary Structures), confirm the returned
   design is binary within tolerance, check the volume/constraint values
@@ -509,6 +564,41 @@ The optimization history is often more informative than the final image:
 **Illustrative optimization histories (animation).** An oscillatory objective with a continuation jump, an initially infeasible constraint path approaching zero violation, and grayness that is high during continuation but lower in the final physical field. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
 :::
 
+The animation is schematic. @fig-real-history shows the history of an
+actual run, the reference cantilever with an optimality-criteria update. The
+compliance is within 5% of its final value after 26 iterations, and the gray
+fraction and $M_{\mathrm{nd}}$ level off at about 33% and 28% after roughly 40
+iterations; the remaining 200 iterations only polish the design while the
+change-based stopping rule waits for the maximum density change to fall below
+0.005. The residual gray fraction comes from the density filter, as
+@fig-density-histograms shows, not from lack of convergence.
+
+![A real optimization history: compliance (log scale) and the gray fraction and measure of non-discreteness for the reference cantilever ($120\times40$, $p=3$, $r=3h$, OC update).](figures/14-reading/real_history.png){#fig-real-history}
+
+## Worked diagnosis: a gray result
+
+Suppose a run returns the bottom-left design of @fig-pitfalls-gallery:
+compliance 154, lower than the reference's 199, but 66% of the elements are
+gray. Work through the checks in order.
+
+1. **What was solved?** The report says $p=1$. With $p=1$ stiffness is linear
+   in density, so intermediate densities are as efficient per unit volume as
+   solid material and nothing pushes the design to 0/1. The low compliance is
+   that of a gray material that cannot be manufactured.
+2. **Grayness and histogram.** A broad hump, not a U. The design is not a
+   0/1 topology, so its compliance cannot be compared with 0/1 results.
+3. **Fix and re-run.** Set $p=3$ (or continue $p$ from 1 to 3). The re-run is
+   the reference design, with compliance 199 and a U-shaped histogram of the
+   design variables.
+4. **Mesh and start checks.** Re-run on a finer mesh with the filter radius
+   fixed in length (@fig-mesh-gallery) and from a second starting design
+   (@fig-start-dependence). The finer mesh gives the same layout; the second
+   start gives a different member arrangement within 5% in compliance, so
+   the result can be reported together with that non-uniqueness.
+5. **Physical check.** Threshold the filtered field at 0.5 (or project it)
+   and recompute compliance and volume on the 0/1 design; report those values
+   alongside the optimizer's.
+
 ## Reproducible reporting template
 
 A compact result report can use this structure:
@@ -527,6 +617,27 @@ Result: [unscaled objective, constraint values, grayness/phase fractions,
          connectivity, physical stress/eigenvalue/temperature/reliability checks]
 Cost: [function evaluations, iterations, wall time if relevant]
 Verification: [mesh refinement, second start, Monte Carlo/estimator comparison]
+```
+
+Filled in for the reference cantilever of this chapter:
+
+```text
+Problem and mesh: 2D cantilever, 120 x 40 bilinear quads, unit square elements,
+                  left edge clamped, unit point load at mid-height of right edge
+Material and units: E = 1, Emin = 1e-9, nu = 0.3, plane stress, unit thickness
+Representation: element densities, density filter
+Density/material law: SIMP p = 3 (no continuation), filter radius r = 3h,
+                      no projection
+Loads/supports/scenarios: one load case, no nonzero Dirichlet conditions
+Objective/constraints: compliance f'u (unscaled); volume fraction <= 0.5
+Optimizer: optimality criteria, move 0.2, stop when max change < 0.005,
+           start uniform 0.5, deterministic
+Result: compliance 198.7, volume fraction 0.500, gray (0.1-0.9) 33% on the
+        filtered field, 1% on the design variables; one connected component
+Cost: 239 iterations = 239 FEA solves
+Verification: 60x20 / 240x80 with r fixed in length (same layout,
+              c = 210 / 215 at r = 2h / 8h); random and holed starts
+              (c = 202, 209, different member layouts)
 ```
 
 If the result uses a random estimator or stochastic algorithm, include the
@@ -588,6 +699,7 @@ constraint, include the relaxation/aggregation and the physical verification.
   Monte Carlo. Binary: check integrality and MILP/branch-and-bound (B&B)
   status.
 - Inspect the optimization history and report cost, not only the final figure.
+- Look at the density histogram, not only a grayness number, and fix filter radii in physical length so that mesh refinement does not change the topology.
 - Use the reporting template so another reader can reproduce and audit the
   result.
 :::

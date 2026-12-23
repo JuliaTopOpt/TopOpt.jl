@@ -36,6 +36,7 @@ render_anim() {
 
 render_anim levelset_methods_overview LevelSetMethodsOverview
 render_static signed_distance_field SignedDistanceField
+render_static levelset_shift LevelSetShift
 render_static normal_velocity_transport NormalVelocityTransport
 render_static cut_cell_heaviside CutCellHeaviside
 render_static shape_derivative ShapeDerivative

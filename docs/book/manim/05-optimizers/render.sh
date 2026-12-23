@@ -27,4 +27,5 @@ render_static kkt_geometry KKTGeometry
 render_static duality_example DualityExample
 render_static reformulations Reformulations
 
+render_static uniform_energy_density UniformEnergyDensity
 echo "Wrote figures to $OUT"

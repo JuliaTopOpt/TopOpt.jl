@@ -25,11 +25,34 @@ The matrix should never be explicitly inverted; even when the inverse is
 mathematically well defined, it is dense and requires $O(n_{\mathrm{dof}}^2)$
 storage.
 
+**Why not just invert $K$?** For a 3D mesh with $10^6$ DOFs, $K$ has about
+$8\times10^7$ nonzeros (roughly 1 GB in double precision). Its inverse is
+dense: $10^{12}$ entries, or 8 TB. A sparse Cholesky factor of the same
+matrix typically needs tens of GB because of fill-in, while CG needs only a
+handful of vectors of length $10^6$ (8 MB each) on top of the matrix. These
+orders of magnitude explain why direct solvers dominate in 2D and iterative
+solvers take over for large 3D problems.
+
 ### Direct solvers: Cholesky and QR
 
 A direct solver factors $K$ into triangular factors and solves the resulting
 triangular systems. For a symmetric positive-definite matrix, the Cholesky
-factorization is $K = L L^{\mathsf T}$, where $L$ is lower triangular. The solve is two triangular substitutions: $Ly = f, \qquad L^{\mathsf T}u = y$. For a dense $n\times n$ matrix, Cholesky costs about $n^3/3$ floating-point
+factorization is $K = L L^{\mathsf T}$, where $L$ is lower triangular. The solve is two triangular substitutions, $Ly = f$ followed by $L^{\mathsf T}u = y$.
+For example,
+
+$$
+K=\begin{pmatrix}4&2&0\\2&5&2\\0&2&5\end{pmatrix}
+=\underbrace{\begin{pmatrix}2&0&0\\1&2&0\\0&1&2\end{pmatrix}}_{L}
+\begin{pmatrix}2&1&0\\0&2&1\\0&0&2\end{pmatrix},
+\qquad f=\begin{pmatrix}2\\5\\7\end{pmatrix}.
+$$
+
+*Forward substitution* goes top to bottom: $y_1=2/2=1$,
+$y_2=(5-1\cdot1)/2=2$, $y_3=(7-1\cdot2)/2=2.5$. *Backward substitution* goes
+bottom to top with $L^{\mathsf T}$: $u_3=2.5/2=1.25$,
+$u_2=(2-1.25)/2=0.375$, $u_1=(1-0.375)/2=0.3125$. Each substitution costs
+one pass over the nonzeros of $L$, which is why a factorization, once
+computed, makes every further right-hand side cheap. For a dense $n\times n$ matrix, Cholesky costs about $n^3/3$ floating-point
 operations and $O(n^2)$ storage. For a sparse matrix, fill-in (new nonzero
 entries created during elimination) determines the actual cost. A good ordering
 of the unknowns can keep the factor much sparser
@@ -52,7 +75,11 @@ solution. QR is more expensive but does not require positive definiteness and
 is useful when a problem class or an experimental matrix may have an indefinite
 (having both positive and negative eigenvalues) or rank-deficient (singular)
 tangent (the system matrix of the linearized problem, here the stiffness
-matrix). The direct solver reuses its factorization when only the right-hand
+matrix). For a correctly supported stiffness matrix you should never need
+it. In practice QR is a *diagnostic fallback*: when a rounded design has a
+disconnected island, when supports are missing, or when an experimental
+formulation produces an indefinite matrix, QR still returns an answer so you
+can inspect what went wrong. It is not a performance choice. The direct solver reuses its factorization when only the right-hand
 side changes, which is important for adjoint solves (extra linear solves with
 the same matrix, used to compute objective and constraint derivatives) and for
 multi-load problems (several load cases sharing one stiffness matrix), such as
@@ -64,26 +91,28 @@ When a factorization is too large, an iterative Krylov method solves the
 system using only matrix-vector products $v\mapsto Kv$; the name refers to the
 Krylov subspace of successive products built below. The conjugate-gradient
 (CG) method is the standard Krylov method for symmetric positive-definite
-systems. It comes from minimizing the quadratic $\phi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$, whose gradient is $\nabla\phi(u)=Ku-f=-r$, with residual
+systems. It comes from minimizing the quadratic $\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$, whose gradient is $\nabla\Pi(u)=Ku-f=-r$, with residual
 $r=f-Ku$. A steepest-descent step (a simpler iterative method that always
 moves along the negative gradient) would search along the current residual;
 CG instead searches along directions that are mutually $K$-orthogonal
 ($p_i^{\mathsf T}Kp_j=0$ for $i\neq j$), which lets it accumulate information
 from previous directions instead of undoing it.
 
-To derive the step length, minimize $\phi$ along a search direction $p_k$ from
+To derive the step length, minimize $\Pi$ along a search direction $p_k$ from
 the current iterate $u_k$:
 
 $$
-\frac{d}{d\alpha}\phi(u_k+\alpha p_k)
+\frac{d}{d\alpha}\Pi(u_k+\alpha p_k)
 =p_k^{\mathsf T}(Ku_k-f)+\alpha p_k^{\mathsf T}Kp_k
 =-p_k^{\mathsf T}r_k+\alpha p_k^{\mathsf T}Kp_k=0,
 $$
 
 so the exact line-search step is
 $\alpha_k=p_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. If the search directions
-are constructed as $p_0=r_0,\qquad p_k=r_k+\beta_{k-1}p_{k-1}$, then the previous direction satisfies $p_{k-1}^{\mathsf T}r_k=0$ by the
-orthogonality properties of CG, so
+are constructed as $p_0=r_0$ and $p_k=r_k+\beta_{k-1}p_{k-1}$, then the
+previous direction satisfies $p_{k-1}^{\mathsf T}r_k=0$ (because $\alpha_{k-1}$
+was an exact line search: the new gradient is orthogonal to the direction
+just searched; see the lemma below), so
 $p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k$ and
 $\alpha_k=r_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. The new residual follows
 from the residual definition: $u_{k+1}=u_k+\alpha_kp_k, \qquad r_{k+1}=r_k-\alpha_kKp_k$. Requiring the new search direction to be $K$-orthogonal to the previous one,
@@ -97,7 +126,26 @@ $$
 $$
 
 Using $r_{k+1}^{\mathsf T}r_k=0$ (successive residuals are orthogonal) and
-$p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k$, this simplifies to $\beta_k=\frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k}$. Collecting the recurrences:
+$p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k$, this simplifies to $\beta_k=\frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k}$.
+
+::: {.callout-note collapse="true"}
+## Lemma: the two orthogonality facts used above
+
+*(a) $p_k^{\mathsf T}r_{k+1}=0$.* From $r_{k+1}=r_k-\alpha_kKp_k$,
+$p_k^{\mathsf T}r_{k+1}=p_k^{\mathsf T}r_k-\alpha_kp_k^{\mathsf T}Kp_k=0$ by the
+definition of $\alpha_k$. This is just the exact line search.
+
+*(b) $r_{k+1}^{\mathsf T}r_k=0$.* Write $r_k=p_k-\beta_{k-1}p_{k-1}$. Then
+$r_{k+1}^{\mathsf T}r_k=r_{k+1}^{\mathsf T}p_k-\beta_{k-1}r_{k+1}^{\mathsf T}p_{k-1}$.
+The first term is zero by (a). For the second,
+$r_{k+1}^{\mathsf T}p_{k-1}=r_k^{\mathsf T}p_{k-1}-\alpha_kp_k^{\mathsf T}Kp_{k-1}=0-0$,
+by (a) one step earlier and by $K$-orthogonality of consecutive directions.
+An induction on $k$ extends both facts to *all* earlier residuals and
+directions, which is what makes CG a method of mutually $K$-orthogonal
+directions rather than only consecutive ones [@Saad2003, §6.7].
+:::
+
+Collecting the recurrences:
 
 $$
 \begin{aligned}
@@ -110,9 +158,15 @@ p_{k+1} &= r_{k+1}+\beta_kp_k .
 \end{aligned}
 $$
 
-In exact arithmetic (with no rounding errors), CG minimizes $\phi$ over the Krylov subspace
-$\operatorname{span}\{r_0,Kr_0,\dots,K^kr_0\}$ and terminates in at most
-$n_{\mathrm{dof}}$ iterations; in floating point, the orthogonality is
+In exact arithmetic (with no rounding errors), CG minimizes $\Pi$ over the
+**Krylov subspace** $\operatorname{span}\{r_0,Kr_0,\dots,K^kr_0\}$. Picture
+it this way: $r_0$ points downhill from $u_0$; $Kr_0$ is how the structure
+"responds" to that direction; $K^2r_0$ is the response to the response; and
+so on. After $k$ steps, CG has found the best point reachable by combining
+these $k+1$ directions. Since $\Pi$ is the potential energy of the
+discretized structure (the same $\Pi$ as in [the FEA chapter](fea.qmd)),
+CG literally lowers the energy as much as possible at every step , and it
+terminates in at most $n_{\mathrm{dof}}$ iterations; in floating point, the orthogonality is
 gradually lost and the useful iteration count depends on the eigenvalues of
 $K$ (its spectrum). Each
 iteration costs one matrix-vector product and a few vector operations, so the
@@ -138,7 +192,7 @@ which is why preconditioning (replacing $K$ by an easier equivalent system,
 explained next) is important. @Saad2003 is the standard reference
 for Krylov methods and preconditioning.
 
-![Steepest descent versus conjugate gradient on an illustrative 2-D quadratic with $\kappa\approx2.6$. Steepest descent (orange dashed) zig-zags; CG (blue) uses $K$-orthogonal directions and reaches $u^\ast$ in two steps.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
+![Steepest descent versus conjugate gradient on a $2\times2$ SPD system with $\kappa=30$ (computed). Left: steepest descent with exact line search zigzags along the long valley (35% of the initial energy-norm error remains after 10 steps), while CG reaches $u^\ast$ in two steps. Right: in the stretched coordinates $y=K^{1/2}(u-u^\ast)$ the contours become circles and the two CG directions, which are $K$-conjugate in the original coordinates, become ordinary orthogonal directions.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
 
 TopOpt.jl provides two iterative backends:
 
@@ -210,12 +264,20 @@ symmetric reformulation.
 
 #### Why preconditioning reduces the iteration count
 
+**The result first.** CG needs roughly $\tfrac12\sqrt{\kappa_P}\ln(2/\epsilon_{\mathrm{tol}})$
+iterations, where $\kappa_P$ is the condition number of the preconditioned
+matrix. The proof below explains where the square root comes from; skip it on
+a first reading.
+
+::: {.callout-note collapse="true"}
+## Proof via Chebyshev polynomials
+
 The CG convergence bound in the previous subsection follows from a polynomial
 approximation argument, which also shows exactly where the preconditioner
 enters. Let $e_k=u-u_k$. Because the CG iterates lie in
 $u_0+\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\}$ and
 $r_0=Ke_0$, the error can be written as $e_k=q_k(K)e_0$ for a polynomial $q_k$ of degree at most $k$ satisfying $q_k(0)=1$. CG
-minimizes $\phi$, which is equivalent to minimizing the $K$-norm of the error,
+minimizes $\Pi$, which is equivalent to minimizing the $K$-norm of the error,
 so it chooses the best such polynomial:
 
 $$
@@ -267,7 +329,16 @@ $$
 \qquad
 \kappa_P=\frac{\lambda_{\max}(P^{-1}K)}{\lambda_{\min}(P^{-1}K)}.
 $$
+:::
 
+The polynomial picture is the key intuition. After $k$ steps the error is
+$q_k(K)e_0$ for some degree-$k$ polynomial with $q_k(0)=1$, so each
+eigencomponent of the error is multiplied by $q_k(\lambda_i)$. CG picks the
+polynomial that is small at all the eigenvalues at once. If the eigenvalues
+are spread over $[10^{-6},1]$, no low-degree polynomial that equals 1 at
+zero can be small on the whole interval; if they are clustered near 1, a
+polynomial with a root there does the job in a few steps. If $K$ has only
+$m$ distinct eigenvalues, CG finishes in $m$ steps, whatever $\kappa$ is.
 Thus the condition number that controls convergence is $\kappa_P$, not
 $\kappa(K)$. If $P$ and $K$ are spectrally equivalent, written
 $\alpha P\preceq K\preceq\beta P$ (meaning
@@ -278,12 +349,12 @@ $\kappa_P\le\beta/\alpha$. A good preconditioner makes $P^{-1}K$ close to the
 identity: its eigenvalues are clustered near one instead of spread over many
 orders of magnitude.
 
-For a target relative error reduction $\varepsilon$, the bound requires
+For a target relative error reduction $\epsilon_{\mathrm{tol}}$, the bound requires
 
 $$
-k\ge\frac{\ln(2/\varepsilon)}{\ln(1/\gamma_P)}
-=\frac{\ln(2/\varepsilon)}{2\operatorname{artanh}(\kappa_P^{-1/2})}
-\approx\frac12\sqrt{\kappa_P}\,\ln(2/\varepsilon)
+k\ge\frac{\ln(2/\epsilon_{\mathrm{tol}})}{\ln(1/\gamma_P)}
+=\frac{\ln(2/\epsilon_{\mathrm{tol}})}{2\operatorname{artanh}(\kappa_P^{-1/2})}
+\approx\frac12\sqrt{\kappa_P}\,\ln(2/\epsilon_{\mathrm{tol}})
 \qquad(\kappa_P\gg1),
 $$
 
@@ -308,9 +379,19 @@ is the tridiagonal matrix (nonzero only on the main diagonal and the two
 adjacent diagonals)
 $K=\operatorname{tridiag}(-1,2,-1)$, with eigenvalues
 $\lambda_j=4\sin^2(j\pi/(2(n+1)))$ and condition number $\kappa(K)\approx\frac{4(n+1)^2}{\pi^2}=O(h^{-2})$, where $h=1/(n+1)$ is the mesh spacing. Jacobi (diagonal) preconditioning uses
-$P=\operatorname{diag}(K)=2I$, so $\kappa_P=\kappa(K)/2$: it gains only a
-constant factor and the iteration count still grows like $O(n)$ for a fixed
-tolerance. An incomplete factorization (an approximate triangular factorization
+$P=\operatorname{diag}(K)=2I$, so $P^{-1}K=K/2$ has *exactly the same*
+condition number: on a uniform mesh with uniform material, Jacobi gains
+nothing, and the iteration count still grows like $O(n)=O(h^{-1})$ for a fixed
+tolerance. The same is true for 2D and 3D elasticity on uniform meshes:
+$\kappa=O(h^{-2})$ with or without Jacobi.
+
+That does not make Jacobi useless in topology optimization. With SIMP, a
+solid element and a void element can differ in stiffness by a factor of
+$1/x_{\min}^p$, up to $10^9$. Rows of $K$ then have wildly different scales,
+and that scale mismatch, not the mesh, dominates $\kappa$. Jacobi divides
+each row by its diagonal and removes most of this contrast, often reducing
+the iteration count by orders of magnitude. What Jacobi cannot fix is the
+$O(h^{-2})$ mesh dependence. An incomplete factorization (an approximate triangular factorization
 that discards some fill-in) captures more of the coupling, and a multilevel
 preconditioner solves on a hierarchy of coarser grids to reduce the smooth,
 low-frequency error components (eigenvectors with small eigenvalues) that Jacobi
@@ -341,11 +422,11 @@ total cost is approximately
 $$
 C_{\mathrm{total}}
 \approx C_{\mathrm{setup}}
-+k(\varepsilon,\kappa_P)\bigl(C_{\mathrm{matvec}}+C_{\mathrm{apply}}\bigr),
++k(\epsilon_{\mathrm{tol}},\kappa_P)\bigl(C_{\mathrm{matvec}}+C_{\mathrm{apply}}\bigr),
 $$
 
-where $k(\varepsilon,\kappa_P)$ is the iteration count needed to reach
-tolerance $\varepsilon$. The extreme case $P=K$ has $\kappa_P=1$ and needs one
+where $k(\epsilon_{\mathrm{tol}},\kappa_P)$ is the iteration count needed to reach
+tolerance $\epsilon_{\mathrm{tol}}$. The extreme case $P=K$ has $\kappa_P=1$ and needs one
 iteration, but applying
 $P^{-1}$ is an exact solve, so the total cost is that of a direct method.
 Conversely, $P=I$ has negligible setup and application cost but pays in
@@ -378,7 +459,10 @@ residuals between coarse and fine levels; a V-cycle visits the levels from fine
 to coarse and back once, while a W-cycle revisits the coarser levels for a
 stronger but more expensive correction. A saddle-point matrix has the block
 form $\begin{pmatrix}A&B\\B^{\mathsf T}&0\end{pmatrix}$, where the zero block
-comes from equality constraints. Incomplete Cholesky and AMG reduce $\kappa_P$
+comes from equality constraints. For example, in a SAND formulation the
+equilibrium equations $Ku=f$ become equality constraints with Lagrange
+multipliers, and Newton's method on the Lagrangian produces such a matrix;
+the KKT systems of [Optimizers](05-optimizers.qmd) have the same structure. Incomplete Cholesky and AMG reduce $\kappa_P$
 by addressing error components that diagonal scaling leaves untouched.
 
 `Preconditioners.jl` provides a common Julia interface for these families and
@@ -419,7 +503,31 @@ TopOpt.jl accepts any `Preconditioners.jl`-compatible object through the
 
 ```julia
 const Preconditioners = TopOpt.FEA.Preconditioners
+# ones(ndof) is only a placeholder of the right size: TopOpt.jl calls
+# UpdatePreconditioner!(P, K) before the first solve, which overwrites it
+# with diag(K). So this *is* a Jacobi preconditioner, not the identity.
 P = Preconditioners.DiagonalPreconditioner(ones(ndof))  # ndof = number of DOFs
+solver = FEASolver(CGAssemblySolver, problem; xmin=0.01, preconditioner=P)
+```
+
+A hand-written Jacobi preconditioner shows the whole interface:
+
+```julia
+using LinearAlgebra
+import Preconditioners: UpdatePreconditioner!
+
+struct MyJacobi{T}
+    invdiag::Vector{T}
+end
+Base.size(P::MyJacobi) = (length(P.invdiag), length(P.invdiag))
+function UpdatePreconditioner!(P::MyJacobi, K)
+    P.invdiag .= 1 ./ diag(K)        # rebuild from the new matrix
+    return P
+end
+LinearAlgebra.ldiv!(y, P::MyJacobi, b) = (y .= P.invdiag .* b)
+LinearAlgebra.ldiv!(P::MyJacobi, b) = (b .*= P.invdiag)
+
+P = MyJacobi(ones(ndof))
 solver = FEASolver(CGAssemblySolver, problem; xmin=0.01, preconditioner=P)
 ```
 
@@ -456,7 +564,16 @@ epsilon (about $2.2\times10^{-16}$ in `Float64`), the roundoff scale of
 floating-point arithmetic, and a user-scalable relative tolerance can be
 configured. When the absolute floor dominates, scaling the
 load does not make the effective tolerance strictly relative; users needing
-strict relative control should set `abstol` accordingly. In general the
+strict relative control should set `abstol` accordingly. A small example makes this concrete:
+
+| Load scale $\|f\|$ | $\sqrt{\epsilon_{\mathrm{mach}}}\|r_0\|$ (relative part) | `abstol` | Which test decides |
+|---|---|---|---|
+| $1$ (nondimensional) | $1.5\times10^{-8}$ | $10^{-7}$ | `abstol`: the solve stops at a relative accuracy of only $10^{-7}$ |
+| $10^{6}$ (N, with $E$ in Pa) | $1.5\times10^{-2}$ | $10^{-7}$ | relative part |
+| $10^{-8}$ (tiny loads) | $1.5\times10^{-16}$ | $10^{-7}$ | `abstol`, and the initial residual may already pass: **zero iterations** |
+
+So if you work in units where loads are tiny, `abstol` must be scaled down
+with them, or CG may return $u=0$ without complaint. In general the
 residual norm should be interpreted relative to the problem scale, and a good
 preconditioner often matters more than the Krylov method; the iterative
 solvers in TopOpt.jl handle assembly, boundary values, and stopping criteria
@@ -471,12 +588,23 @@ $\mathrm{tol}$: the relative change of the current energy and the correction
 term (not an error norm or the drop in potential energy):
 
 $$
-|E_k-E_{k-1}|\le\mathrm{tol}\,E_k,
+|\mathcal E_k-\mathcal E_{k-1}|\le\mathrm{tol}\,\mathcal E_k,
 \qquad
-|r_k^{\mathsf T}x_k|\le\mathrm{tol}\,E_k,
+|r_k^{\mathsf T}x_k|\le\mathrm{tol}\,\mathcal E_k,
 \qquad
-E_k=x_k^{\mathsf T}Kx_k=f^{\mathsf T}x_k-r_k^{\mathsf T}x_k .
+\mathcal E_k=x_k^{\mathsf T}Kx_k=f^{\mathsf T}x_k-r_k^{\mathsf T}x_k .
 $$
+
+Why add an energy test? The residual measures the error weighted by $K$
+*twice* ($\|r\|=\|Ke\|$), while compliance depends on the error weighted by
+$K$ once ($\|e\|_K^2=e^{\mathsf T}Ke$). For an eigencomponent of the error with a
+tiny eigenvalue $\lambda$ (typical of the soft, low-density parts of a SIMP
+design), the residual sees $\lambda|e_i|$ and the energy sees
+$\sqrt\lambda|e_i|$: with $\lambda=10^{-8}$, a residual of $10^{-8}$ can hide
+an energy-norm error of $10^{-4}$. The compliance then still changes when CG
+continues, even though the residual test says "converged". Watching the
+energy $\mathcal E_k$ stagnate is a more direct test of what the optimizer
+needs.
 
 The energy criterion is combined with the residual test. A non-finite or
 negative energy is rejected with `DomainError`, and an exact zero-energy state
@@ -486,7 +614,11 @@ termination.
 ### Choosing a solver
 
 The choice depends on problem size, conditioning, and the number of right-hand
-sides:
+sides. A rule of thumb:
+
+![](figures/fea-solvers/solver_flowchart.png){fig-alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG." width="55%"}
+
+The details:
 
 ::: {.table-scroll}
 | Solver | Factorization or product | Memory | Strength | Main cost |
@@ -558,6 +690,15 @@ $$
 so the tangent matrix (the derivative $\partial R/\partial U$, which is the
 stiffness matrix $K$ in the linear case) is the same operator that a Newton
 solver (an iterative method for nonlinear equations) would use.
+
+Notice the size of $\partial U/\partial\rho$: it is an
+$n_{\mathrm{dof}}\times n_{\mathrm{el}}$ dense matrix, and forming it column
+by column costs one linear solve per design variable. For a $160\times100$
+mesh that is 16 000 solves per design iteration. Nobody does this. The
+objective needs only a scalar, so its gradient can be obtained from *one*
+extra solve with $K^{\mathsf T}$ (the adjoint method, derived in
+[Sensitivities](04-sensitivities.qmd) and explained as reverse-mode AD in
+[Automatic Differentiation](ad.qmd)).
 A residual-based AD approach and differentiating a discrete energy functional
 give the same tangent at a stationary point (an equilibrium, where the
 derivative of the energy vanishes). In TopOpt.jl, the analogous
@@ -594,12 +735,27 @@ appropriate methods (dispatch):
 - **Linear solver:** `DirectSolver`, `CGAssemblySolver`, or
   `CGMatrixFreeSolver`.
 
+The two axes form a grid, and Julia's multiple dispatch picks the right
+method for each cell from the *types* of the arguments, with no `if`
+statements:
+
+| | `DirectSolver` | `CGAssemblySolver` | `CGMatrixFreeSolver` |
+|---|---|---|---|
+| elasticity | assemble $K$, Cholesky | assemble $K$, PCG | element-loop matvec, PCG |
+| heat conduction | assemble $K_T$, Cholesky | assemble $K_T$, PCG | element-loop matvec, PCG |
+
+Adding a fourth solver column requires only a new `solve_system!` method; the
+two rows reuse it automatically.
+
 The solver-type axis controls the linear-solve method `solve_system!` and
 matrix-free dispatch; adding a new physics model requires a new problem
 subtype with corresponding `physics_type`, element-matrix, assembly, and load
 methods, while a new linear solver implements `solve_system!`. The stored type
 has additional internal trailing parameters beyond the three shown. The
 generic solver stores:
+
+The most useful field for a learner is `solver.u`; the others are listed for
+reference:
 
 - `problem`, `globalinfo` (assembled matrix, factor, vectors), and
   `elementinfo` (element matrices, cell values, cell DOFs, volumes);
@@ -617,7 +773,11 @@ maps derivatives with respect to the solution—cotangents—to derivatives with
 respect to the right-hand side by solving an adjoint system. Adjoint pullbacks
 use those snapshots to restore the forward operator before solving that adjoint
 system, so a gradient remains correct even if another forward evaluation has
-changed `solver.vars` in the meantime. This is a fail-fast design: restoring a
+changed `solver.vars` in the meantime. The scenario is common: a compliance
+objective and a stress constraint share one solver; the optimizer evaluates
+both functions at design $x$, then evaluates the objective at a trial point
+$x'$ during a line search, and only then asks for the gradient at $x$. Without
+the snapshot, the adjoint solve would silently use $K(x')$. This is a fail-fast design: restoring a
 mismatched design or penalty state raises an error rather than silently solving
 with the wrong matrix.
 
@@ -629,14 +789,19 @@ returns a `LinearElasticityResult` with fields `comp` (the compliance) and `u`
 default `round=true` and `hard=true` create a binary topology with a zero
 stiffness floor on void elements, the rounded design must still have a valid
 support/load path (a connected route that transmits load to the supports);
-otherwise the factorization can be singular. Use
+otherwise the factorization can be singular. A typical failure: a thin gray
+strut with densities around 0.4 carries load in the continuous design; with
+`round=true` it rounds to void, the loaded region becomes an island with no
+connection to the supports, and with `hard=true` that island has no stiffness
+floor to hold it. Use
 `simulate` to recompute the compliance of a cleaned binary or thresholded
 design, and use the full solver/objective functions when a differentiable
 gradient is needed.
 
 The `PseudoDensities{I,P,F}` wrapper carries compile-time flags for
 interpolation, penalization, and filtering—type parameters that record whether
-these transformations have been applied so they are not applied twice.
+these transformations have been applied. They are labels for the reader and
+for dispatch, not guards: the library does not stop you from filtering twice.
 Functions such as
 `ComplianceFun`, `VolumeFun`, `ThermalComplianceFun`, and `StressPNormFun`
 operate on `PseudoDensities` and preserve the flag discipline. The wrapper is
@@ -676,6 +841,13 @@ structures from an Abaqus input (`.inp`) file.
 | $P$, $P^{-1}$ | preconditioner and its inverse action |
 | $r_k$, $p_k$, $z_k$ | residual, search direction, and preconditioned residual in CG/PCG |
 | $\alpha_k$, $\beta_k$ | CG step length and search-direction update coefficient |
+| $\Pi(u)$ | quadratic $\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$ minimized by CG (the potential energy) |
+| $e_k$, $\|e\|_K$ | error $u-u_k$ and energy norm $\sqrt{e^{\mathsf T}Ke}$ |
+| $T_k$, $q_k$ | Chebyshev polynomial and CG error polynomial |
+| $\gamma$, $\kappa_P$ | CG convergence factor and preconditioned condition number |
+| $\epsilon_{\mathrm{tol}}$, $\epsilon_{\mathrm{mach}}$ | relative tolerance and machine epsilon |
+| $C_{\mathrm{setup}}$, $C_{\mathrm{apply}}$, $C_{\mathrm{matvec}}$ | preconditioner setup, application, and matvec costs |
+| $\mathcal E_k$ | CG energy $x_k^{\mathsf T}Kx_k$ in `EnergyCriteria` (not Young's modulus) |
 
 ::: {.callout-tip}
 
@@ -683,4 +855,26 @@ structures from an Abaqus input (`.inp`) file.
 - Direct sparse Cholesky is robust and reusable; CG and matrix-free CG trade factorization memory for iterations and need preconditioning.
 - A preconditioner $P$ solves the equivalent SPD system with $\tilde K=P^{-1/2}KP^{-1/2}$, whose CG error bound depends on $\kappa(P^{-1}K)$; a good preconditioner clusters the eigenvalues near one while remaining cheap to set up and apply.
 - TopOpt.jl selects physics and linear-solver behavior through its solver interface; custom solvers and preconditioner hooks reuse the same problem and assembly data.
+- CG iterations grow like $\sqrt{\kappa_P}$; on a uniform mesh Jacobi does not change $\kappa$, but in SIMP it removes the huge solid/void stiffness contrast.
+- Never form $\partial U/\partial\rho$; one adjoint solve per scalar function suffices.
 :::
+
+## Exercises
+
+1. **CG in 20 lines.** Implement the CG recurrences above and compare your
+   iterates with `IterativeSolvers.cg` on $K=\operatorname{tridiag}(-1,2,-1)$,
+   $n=100$, $f=\mathbf 1$.
+2. **Condition number of the 1D Laplacian.** Compute $\kappa$ for $n=10$,
+   $100$, $1000$ and compare with $4(n+1)^2/\pi^2$. How many CG iterations does
+   the bound predict for $\epsilon_{\mathrm{tol}}=10^{-8}$?
+3. **Distinct eigenvalues.** Build a $100\times100$ SPD matrix with only three
+   distinct eigenvalues and verify that CG converges in three iterations.
+4. **SIMP contrast.** For a small cantilever with `CGAssemblySolver`, record the
+   iteration count with and without a diagonal preconditioner for
+   $x_{\min}=10^{-3}$ and $10^{-6}$. Explain the result using the Jacobi
+   discussion above.
+5. **Similarity.** Prove that $P^{-1}K$ and $P^{-1/2}KP^{-1/2}$ have the same
+   eigenvalues. *Hint:* $P^{-1}K=P^{-1/2}(P^{-1/2}KP^{-1/2})P^{1/2}$.
+6. **Substitution cost.** Show that solving with a dense lower-triangular
+   $n\times n$ matrix costs about $n^2$ flops, compared with $n^3/3$ for the
+   factorization. How many right-hand sides make the factorization worth it?

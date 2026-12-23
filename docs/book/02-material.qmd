@@ -38,14 +38,29 @@ which is an artificial composite rather than a manufacturable solid-void
 design.
 
 The **SIMP** (Solid Isotropic Material with Penalization) law
-[@Bendsoe1989; @BendsoeSigmund1999] uses a power law, typically $g(\rho) = x_{\min} + (1-x_{\min})\,\rho^{p}, \qquad p>1$. Here $p$ is the **penalty exponent** (often 3 in 2D and 3D compliance
+[@Bendsoe1989; @BendsoeSigmund1999] uses a power law, typically
+
+$$
+g(\rho) = x_{\min} + (1-x_{\min})\,\rho^{p}, \qquad p>1 .
+$$
+
+Here $p$ is the **penalty exponent** (often 3 in 2D and 3D compliance
 problems), $x_{\min}$ is a small **void floor** (often $10^{-3}$ when it is
 applied inside the stiffness interpolation), and the factor $1-x_{\min}$
-makes $g(1)=1$. `FEASolver` defaults are `xmin=1e-3` (the floor) and
-`penalty=PowerPenaltyFun(1)` (a power-law penalty with exponent $p=1$, defined
-below); compliance examples explicitly pass `PowerPenaltyFun(3.0)`. The
-stiffness matrix can be written in terms of the dimensionless factor as
-$K(\rho) = \sum_e g(\rho_e)\,K_e^0, \qquad g(\rho) = x_{\min} + (1-x_{\min})\rho^p$. The solid matrix $K_e^0$ already contains the solid Young's modulus $E_0$ and
+makes $g(1)=1$. The stiffness matrix is
+$K(\rho) = \sum_e g(\rho_e)\,K_e^0$.
+
+::: {.callout-warning}
+## The `FEASolver` default penalty is linear
+
+`FEASolver` defaults to `xmin=1e-3` and `penalty=PowerPenaltyFun(1)`, that
+is, **$p=1$, no penalization**. If you omit `penalty=`, you are solving the
+convex, unpenalized problem and will get a gray design (top left of
+@fig-penalty-comparison), with no error or warning. Compliance examples pass
+`penalty=PowerPenaltyFun(3.0)` explicitly, or ramp $p$ by continuation.
+:::
+
+The solid matrix $K_e^0$ already contains the solid Young's modulus $E_0$ and
 the element geometry. The same interpolation is used for the thermal conductivity in
 [Heat Conduction](09-heat.qmd) and for the stiffness of a truss member in
 [Truss Optimization](10-truss.qmd).
@@ -55,6 +70,9 @@ the element geometry. The same interpolation is used for the thermal conductivit
 TopOpt.jl applies the penalty and the floor in the order $g(\rho_e) = \text{density}\bigl(P(\rho_e), x_{\min}\bigr) = x_{\min} + (1-x_{\min})P(\rho_e)$ by default, where $P$ is a penalty object (a subtype of the abstract type `AbstractPenalty`) such as
 `PowerPenaltyFun(3.0)`. The package preference (a package-wide setting)
 `PENALTY_BEFORE_INTERPOLATION` controls this ordering; it defaults to `true`.
+In this preference name, "interpolation" means only the step that adds the
+floor, $\rho\mapsto x_{\min}+(1-x_{\min})\rho$, not the whole
+density-to-stiffness law; read it as "penalty before floor".
 When it is `false`, the
 floor is applied first and the penalty is applied to the floored density: $g(\rho_e) = P\bigl(x_{\min} + (1-x_{\min})\rho_e\bigr)$. The two orders give different stiffnesses for the same design and different
 derivatives. They agree at $\rho=1$ (for a penalty with $P(1)=1$); at
@@ -65,6 +83,10 @@ has stiffness $x_{\min}^p$ rather than $x_{\min}$. This distinction matters
 for the $x_{\min}$ analysis below: with penalty-first ordering the void-level
 stiffness is $x_{\min}$ for every exponent $p$, whereas with floor-first
 ordering the void stiffness $x_{\min}^p$ decreases as the penalty increases.
+With $x_{\min}=10^{-3}$ and $p=3$, the void stiffness is $10^{-3}$ in the
+default order but $10^{-9}$ in the floor-first order: a millionfold
+difference in the stiffness of every void element, with large consequences
+for conditioning and for the shadow-node analysis below.
 The preference is a package-wide constant read at load time; changing it
 requires restarting Julia and recompiling TopOpt.jl. The default order is the
 one used in the derivations of [Sensitivities](04-sensitivities.qmd) and in
@@ -89,6 +111,19 @@ costs half the material budget but provides only an eighth of the solid
 stiffness. The optimizer therefore prefers to concentrate material in a
 smaller number of solid elements rather than distribute it as gray material.
 
+The cleanest way to see this is as a purchase. Each element *pays* volume
+$\rho$ and *gets* stiffness $g(\rho)$, so its efficiency, the stiffness
+bought per unit of material, is $g(\rho)/\rho=\rho^{p-1}$
+(@fig-stiffness-per-volume). For $p=1$ every density is equally efficient
+and the optimizer has no reason to avoid gray. For every $p>1$ the
+efficiency is largest at $\rho=1$: solid material is the best buy, and gray
+material is wasteful. @fig-penalty-comparison shows the consequence on a real
+problem.
+
+![Stiffness per unit volume, $g(\rho)/\rho=\rho^{p-1}$. For $p=1$ every density is equally efficient; for $p>1$ solid material gives the most stiffness per unit of material.](figures/02-material/stiffness_per_volume.png){#fig-stiffness-per-volume}
+
+![The same cantilever ($90\times30$, 50% material, density filter $r_{\min}=1.5$) optimized from a uniform start at four fixed penalty exponents, computed with a NumPy port of the 88-line code. With $p=1$ the optimum is gray; $p\ge3$ gives a crisp truss. The remaining "grayness" at $p\ge3$ is the filter's blurred boundary band.](figures/02-material/penalty_comparison.png){#fig-penalty-comparison}
+
 ![Stiffness factor $g(\rho)=\rho^p$ for $p=1,2,3$; at $\rho=0.50$, $p=3$ gives 0.125 while linear interpolation gives 0.50.](figures/02-material/power_law.png){#fig-power-law}
 
 The choice of $p$ is a trade-off between two effects:
@@ -109,6 +144,29 @@ The choice of $p$ is a trade-off between two effects:
   $p$ grows the stiffness curve stays close to zero over most of $(0,1)$, so
   sensitivities are very small except near $\rho=1$.) A large penalty can
   also make continuation harder if it is applied from the first iteration.
+  Concretely, the compliance sensitivity is
+  $-p\rho^{p-1}u_e^{\mathsf T}K_e^0u_e$: at $\rho=0.1$ the factor $p\rho^{p-1}$ is
+  $0.03$ for $p=3$ but $10^{-8}$ for $p=10$. An element that drifts to low
+  density under a large $p$ receives almost no signal to come back, so the
+  early layout is frozen in.
+
+**The microstructure argument for $p\ge3$.** Is a gray element with
+stiffness $\rho^p E_0$ physically meaningful at all? @BendsoeSigmund1999
+answered this by asking whether some real composite (a fine mixture of solid
+and void) could have exactly that stiffness. The Hashin–Shtrikman bounds give
+the stiffest possible isotropic composite at each volume fraction, so
+$\rho^pE_0$ is *realizable* if it lies below that bound. In 2D this holds
+for all $\rho$ when
+
+$$
+p\ \ge\ p^\ast(\nu)=\max\left\{\frac{2}{1-\nu},\ \frac{4}{1+\nu}\right\},
+$$
+
+where $\nu$ is the Poisson ratio of the solid; for $\nu=1/3$ both terms
+equal 3 (and the 3D condition also gives $p\ge3$); for the common choice
+$\nu=0.3$ the 2D bound is $p^\ast\approx3.08$, so $p=3$ is marginal. So $p=3$ is not only a
+numerical convenience: with it, every intermediate density corresponds to a
+material that could in principle be built as a microstructure.
 
 The standard compromise is $p=3$ for compliance problems, reached gradually by
 continuation (solving a sequence of problems with increasing penalty, using
@@ -129,6 +187,23 @@ practical rule without a guarantee). The thesis survey in @Tarek2021thesis
 gives a compact account of these results and their assumptions.
 
 ## History and theoretical status of SIMP and CSIMP
+
+A short timeline for orientation:
+
+| Year | Milestone |
+|---|---|
+| 1988 | homogenization method: optimize microstructured material [@BendsoeKikuchi1988] |
+| 1989 | the SIMP power law [@Bendsoe1989] |
+| 1999 | microstructure justification of SIMP [@BendsoeSigmund1999] |
+| 2001 | RAMP [@StolpeSvanberg2001]; the 99-line code [@Sigmund2001]; finite-$p$ theory [@Rietz2001] |
+| 2004–2011 | projection and length-scale control [@Guest2004; @Sigmund2007; @WangLazarovSigmund2011] |
+| 2015–2020 | benchmark studies and adaptive continuation [@RojasLabandaStolpe2015; @TarekRay2020] |
+
+The rest of this section is aimed at readers who want the research context;
+it can be skipped on a first reading.
+
+::: {.callout-note collapse="true"}
+## The research history in detail
 
 SIMP became popular as a heuristic for the volume-constrained compliance
 minimization (VCCM) problem, where the binary design chooses solid or void
@@ -183,6 +258,7 @@ the MMA-based continuation loop. The adaptive penalty-step
 method summarized below addresses the same cost issue for MMA-based CSIMP by
 reusing the previous displacement and a first-order (tangent-line) compliance
 estimate [@TarekRay2020].
+:::
 
 ## Penalty families in TopOpt.jl
 
@@ -190,7 +266,16 @@ The package implements several scalar penalty functions. Each is a subtype of
 the parameterized abstract type `AbstractPenalty{T}` (where `T` is the numeric
 type) and is applied elementwise to a density in $[0,1]$.
 
-![Power, RAMP, and sinh penalties with $p=3$ compared with the linear law (dashed); all three nonlinear laws lie below the diagonal and penalize intermediate densities.](figures/02-material/penalty_families.png){#fig-penalty-families}
+![Power ($p=3$), RAMP ($p=6$), and sinh ($p=4.13$) penalties, with parameters matched so that all three give $P(0.5)=0.125$, compared with the linear law (dashed). The *same* numerical $p$ means very different penalization in different families.](figures/02-material/penalty_families.png){#fig-penalty-families}
+
+The parameter $p$ means different things in different families, so compare
+them at matched strength, not at equal $p$:
+
+| Penalty | $P(0.5)$ at $p=3$ | $P'(0)$ at $p=3$ | $P'(1)$ at $p=3$ | $p$ giving $P(0.5)=0.125$ |
+|---|---|---|---|---|
+| power $\rho^p$ | 0.125 | 0 | 3 | 3 |
+| RAMP | 0.200 | 0.25 | 4 | 6 |
+| sinh | 0.213 | 0.30 | 3.01 | 4.13 |
 
 ### Power penalty: `PowerPenaltyFun(p)`
 
@@ -224,7 +309,18 @@ For $p=0$ it is linear; as $p$ increases, the curve moves below the diagonal
 line $P(x)=x$ and penalizes intermediate densities. Compared with the power
 law of the same penalty strength, RAMP is smoother near zero and has a nonzero
 derivative at zero, which can help continuation and gradient-based optimization
-converge from a uniform start. The price is a different curvature, and a
+converge from a uniform start.
+
+The nonzero slope matters most when the *load* also depends on density.
+Self-weight scales like $\rho$ (mass is linear in density), while SIMP
+stiffness scales like $\rho^p$. The load-to-stiffness ratio of a low-density
+element is then $\rho/\rho^p=\rho^{1-p}\to\infty$ as $\rho\to0$: nearly void
+elements are crushed by their own weight, and the optimizer sees huge
+artificial displacements there. The same happens with mass in
+eigenfrequency problems ("localized modes"). RAMP's stiffness is
+proportional to $\rho$ near zero, so the ratio stays bounded; this, not
+optimizer convenience, is the main reason RAMP is preferred for self-weight
+and dynamics. The price is a different curvature, and a
 theoretical argument based on the compliance becoming concave (curving
 downward) in the density variables can require a penalty-dependent condition;
 the penalized stiffness is not simply a power of the density.
@@ -365,6 +461,14 @@ nearly violate the intended load path or connectivity).
 
 ### Shadow degrees of freedom
 
+Start with a picture. A loaded node is surrounded by four void elements.
+Each element acts like a spring of stiffness $x_{\min}k$, where $k$ is the
+solid element stiffness. The node's displacement is then
+$F/(4x_{\min}k)$: it grows like $1/x_{\min}$. Halving $x_{\min}$ doubles the
+displacement and the compliance. With $x_{\min}=10^{-3}$, an unsupported
+load costs a thousand times what the same load would cost on solid material,
+and that is how the floor punishes designs that drop a load.
+
 Suppose an optimal continuous design has some elements at zero density. Let
 $I$ be the set of degrees of freedom whose nodes touch only void elements;
 these are **shadow degrees of freedom**. When $x_{\min}=0$, the rows and
@@ -373,8 +477,14 @@ the matrix has a zero eigenvalue (so $Ke_i=0$) with standard basis vector
 $e_i$ (the vector that is 1 in entry $i$ and 0 elsewhere). For a small
 positive $x_{\min}$ and the penalty-first interpolation, the diagonal entry
 at a shadow degree of freedom is approximately $K_{ii} \approx x_{\min}\sum_e K_{e,ii}$, where the sum runs over the elements that touch the degree of freedom. Using
-the eigenexpansion of the inverse, $u = K^{-1}f = \sum_j \frac{1}{\lambda_j}v_jv_j^{\mathsf T}f$, where the orthonormal eigenvectors $v_j$ and eigenvalues $\lambda_j>0$ diagonalize $K$, the contribution of the nearly zero mode is $u \approx \frac{f_i}{x_{\min}\sum_e K_{e,ii}}e_i + \text{terms bounded independently of }x_{\min}$. If the load has a nonzero component $f_i$ on the shadow degree of freedom, the
-displacement and compliance grow like $1/x_{\min}$: $c = f^{\mathsf T}u \approx \sum_{i\in I}\frac{f_i^2}{x_{\min}\sum_e K_{e,ii}} + \text{terms bounded independently of }x_{\min}$. With $x_{\min}>0$, a design that leaves a loaded node unsupported is not
+the eigenexpansion of the inverse, $u = K^{-1}f = \sum_j \frac{1}{\lambda_j}v_jv_j^{\mathsf T}f$, where the orthonormal eigenvectors $v_j$ and eigenvalues $\lambda_j>0$ diagonalize $K$, the contribution of the nearly zero mode is $u \approx \frac{f_i}{x_{\min}\sum_e K_{e,ii}}e_i + \text{terms bounded independently of }x_{\min}$. This scalar estimate assumes an *isolated* shadow node whose neighbours are
+held by solid material, and it treats one component at a time. For a vector
+problem the right object is the $d\times d$ nodal block of $K$; for a void
+*region* containing several connected shadow nodes it is the whole void
+sub-block, all of whose eigenvalues scale with $x_{\min}$, and the bound
+uses its smallest eigenvalue. If the load has a nonzero component $f_i$ on
+the shadow degree of freedom, the displacement and compliance grow like
+$1/x_{\min}$: $c = f^{\mathsf T}u \approx \sum_{i\in I}\frac{f_i^2}{x_{\min}\sum_e K_{e,ii}} + \text{terms bounded independently of }x_{\min}$. With $x_{\min}>0$, a design that leaves a loaded node unsupported is not
 infeasible in the linear algebra; the system is still solvable, but the design
 is simply very compliant. The optimizer
 may still choose it if the volume saving outweighs the compliance penalty,
@@ -389,7 +499,8 @@ structure whose rigid-body mode $v_j$ is orthogonal to the support reactions
 interpolation, when $x_{\min}=0$ the piece has a zero eigenvalue; for small
 $x_{\min}$ the Rayleigh quotient of the mode,
 $v_j^{\mathsf T}Kv_j/(v_j^{\mathsf T}v_j)$, which measures the effective
-stiffness of a normalized displacement mode, is proportional to $x_{\min}$
+stiffness of a normalized displacement mode (from here on we take
+$\|v_j\|=1$), is proportional to $x_{\min}$
 times the stiffness of the void elements it moves. If the load has a
 component $v_j^{\mathsf T}f$ along the mode, the compliance has a term
 $\frac{(v_j^{\mathsf T}f)^2} {x_{\min}\,v_j^{\mathsf T}K_{\mathrm{void}}v_j}$,
@@ -448,7 +559,7 @@ strict void checks remain necessary.
 The thesis argues that a suitable floor can be chosen relative to the largest
 eigenvalue $\lambda_{\max}$ of the solid ground-mesh stiffness matrix (the
 stiffness matrix of the design with solid material everywhere on the mesh): $x_{\min} = \frac{\epsilon}{\lambda_{\max}}$. Since the diagonal sums and the quadratic forms $v_j^{\mathsf T}K_{\mathrm{void}}v_j$
-are bounded by $\lambda_{\max}$, this choice makes the compliance penalty of a
+are bounded by $\lambda_{\max}$ (for unit vectors $v_j$), this choice makes the compliance penalty of a
 shadow or rigid-body mode scale like $1/\epsilon$ independently of the
 absolute stiffness magnitude. Indeed, since $K_{e,ii}\le\lambda_{\max}$ and
 $v_j^{\mathsf T}K_{\mathrm{void}}v_j\le\lambda_{\max}$, $x_{\min}=\epsilon/\lambda_{\max}$
@@ -473,13 +584,22 @@ practical recommendations are:
   all material around an interior node or where a point load is applied to a
   region that can become void.
 
-On Cholesky factorization failure the direct solver warns that the global
-matrix is not positive definite and returns `nothing` from factorization; the
-forward solve then fills the displacement with `NaN` (not a number) rather
-than throwing an error (the adjoint solve does throw an `ArgumentError`).
-Callers should therefore check that the displacement is finite or use a
-safe/QR path; this is not package-level fail-fast behavior (the package does
-not always stop with an error immediately).
+::: {.callout-warning}
+## A failed forward solve returns NaN, not an error
+
+When the stiffness matrix is singular (for example a loaded node with
+$x_{\min}=0$), the direct solver *warns* that the matrix is not positive
+definite and fills the displacement with `NaN`; it does not throw. (The
+adjoint solve does throw an `ArgumentError`, and the pullback snapshots
+described in [the solver chapter](fea-solvers.qmd) fail fast on mismatched
+state; the forward solve is the exception.) Check after every solve you do
+by hand:
+
+```julia
+solver()
+all(isfinite, solver.u) || error("FEA solve failed: check supports, loads, and xmin")
+```
+:::
 
 ## Continuation SIMP
 
@@ -496,12 +616,31 @@ the global optimum (the best design overall) of the binary problem, and
 solution at low $p$ remains a KKT point at higher $p$. Empirically,
 the tutorial's continuation sweep from $p=1$ to $p=5$ on cantilever, MBB,
 L-beam, and tie-beam problems is a useful baseline; see
-[Continuation SIMP](../tutorials/csimp.html).
+[Continuation SIMP](../tutorials/csimp.html). The loop itself is short:
+
+```julia
+solver = FEASolver(DirectSolver, problem; xmin=1e-3, penalty=PowerPenaltyFun(1.0))
+comp   = ComplianceFun(solver)            # built once; reads the penalty from the solver
+filter = DensityFilterFun(solver; rmin=3.0)
+vol    = VolumeFun(solver)
+model  = Model(x -> comp(filter(PseudoDensities(x))))
+addvar!(model, zeros(n), ones(n))
+add_ineq_constraint!(model, x -> vol(filter(PseudoDensities(x))) - 0.5)
+
+x = fill(0.5, n)
+for (p, tol) in zip(1.0:1.0:5.0, exp10.(range(-2, -4; length=5)))
+    setpenalty!(solver, p)                # numeric update: no rebuild needed
+    opts = MMAOptions(; tol=Tolerance(; kkt=tol), maxiter=1000)
+    x = optimize(model, MMA87(), x; options=opts).minimizer   # warm start
+end
+# Replacing the penalty *type* (e.g. setpenalty!(solver, RationalPenaltyFun(3.0)))
+# is where wrappers such as `comp` should be rebuilt.
+```
 
 ::: {#fig-continuation-simp}
 {{< video figures/02-material/continuation_simp.mp4 >}}
 
-**Continuation SIMP (animation).** Each stage represents a solve at a larger penalty $p$ and warm-starts from the previous design, pushing gray densities toward 0 or 1; the fields are schematic, not a numerical solve. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Continuation SIMP (computed animation).** The cantilever of @fig-penalty-comparison solved with $p=1\to1.5\to2\to2.5\to3$, each stage warm-started from the previous design (NumPy 88-line port, optimality criteria). The $p=1$ stage settles the layout; later stages remove the gray. The final layout differs from the direct $p=3$ run: the path matters in a nonconvex problem. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
 :::
 
 The subproblem tolerance can also be continued. In **decreasing-tolerance
@@ -521,7 +660,10 @@ predicted change is below the current tolerance.
 
 To derive the estimate, let $C^\ast(p)$ be the optimal compliance for penalty
 $p$ in the volume-constrained problem. The constraints (volume and bounds) do
-not depend on $p$. For a differentiable KKT solution, the envelope theorem
+not depend on $p$. Picture one curve $C(\rho,p)$ versus $p$ for every fixed
+design $\rho$; $C^\ast(p)$ is the lower envelope of all these curves, and at
+each $p$ the envelope touches the curve of the optimal design with the same
+slope. That is the envelope theorem: for a differentiable KKT solution,
 (the derivative of the optimal objective with respect to a parameter equals
 the partial derivative of the objective at the optimum, with the constraint
 terms vanishing when the constraints do not depend on the parameter) gives
@@ -534,7 +676,12 @@ $$
 $$
 
 when $h_i$ are the constraints and $\mu_i$ their Lagrange multipliers (the
-weights that measure how strongly each constraint affects the optimum). In
+weights that measure how strongly each constraint affects the optimum). The
+theorem needs a locally unique optimum that moves differentiably with $p$
+(guaranteed, for example, by linearly independent active constraint
+gradients, strict complementarity, and second-order sufficiency). That is
+exactly what can fail along the continuation trajectories of
+@StolpeSvanberg2001Trajectories, and why the estimate below is a heuristic. In
 the nested formulation, $C(\rho,p)=f^{\mathsf T}u$ with
 $K(\rho,p)u=f$. Differentiating $Ku=f$ with respect to $p$ at fixed $\rho$
 gives $K\,\partial u/\partial p=-(\partial K/\partial p)u$, and using
@@ -611,7 +758,19 @@ $$
 
 where $\rho_e$ here is the physical element density and $v_e$ is the element
 volume; the measure is zero for a binary design and largest for an
-all-$\rho=0.5$ design.
+all-$\rho=0.5$ design. Three different discreteness measures circulate in
+the literature:
+
+| Measure | Formula | Value at $\rho=0.5$ | Value at $\rho=0.05$ |
+|---|---|---|---|
+| %frac (above) | $2\min(\rho,1-\rho)$ | 1 | 0.10 |
+| Sigmund's $M_{\mathrm{nd}}$ | $4\rho(1-\rho)$ | 1 | 0.19 |
+| grayness (next section) | $\mathbb 1[0.1<\rho<0.9]$ | 1 | 0 |
+
+The first two weight slightly gray elements continuously; grayness counts
+only elements inside a band and ignores near-binary ones entirely. TopOpt.jl
+does not report any of them automatically: compute the one you need from the
+physical field and say which one you used.
 Rounding can violate the volume constraint, and a high projection steepness
 $\beta$ can create large slopes near zero and numerical difficulties for the
 NLP solver. The method is a heuristic built on a first-order estimate, not an
@@ -702,7 +861,7 @@ interaction between penalty and projection continuation.
   enters only through computed stresses).
 - `src/LevelSet/area_fractions.jl` and `representation.jl`: smooth nodal
   level-set area fractions composed with `LinearPenaltyFun` and the shared
-  density functions (Chapter 10).
+  density functions ([The Nodal Level-Set Map](12c-nodal-map.qmd)).
 - `src/FEA/solvers_api.jl`: penalty storage, conversion, and the solver
   update path.
 - `src/TopOptProblems/matrices_and_vectors.jl` and `buckling.jl`: element and
@@ -779,4 +938,27 @@ interaction between penalty and projection continuation.
   increase in the worst case of the paper's benchmarks.
 - Measure grayness on the physical density field used by both stiffness and
   volume.
+- The efficiency $g(\rho)/\rho=\rho^{p-1}$ explains penalization; $p\ge3$ also
+  makes every gray density realizable as a microstructure (for $\nu=1/3$).
+- The `FEASolver` default is $p=1$: pass a penalty explicitly.
 :::
+
+## Exercises
+
+1. **Matched penalties.** Compute $P(0.5)$ for `PowerPenaltyFun(3)`,
+   `RationalPenaltyFun(3)`, and `SinhPenaltyFun(3)`, and find the RAMP and
+   sinh parameters that give $P(0.5)=0.125$. *Hint:* RAMP needs
+   $1+p/2=4$; sinh needs $\cosh(p/2)=4$.
+2. **Floor-first derivative.** Derive $\partial C/\partial p$ for the
+   floor-first order $g=(x_{\min}+(1-x_{\min})\rho)^p$ and show that void
+   elements contribute.
+3. **Shadow node.** In a small cantilever, set the four elements around a
+   loaded interior node to $\rho=0$ and solve for $x_{\min}=10^{-2},10^{-3},10^{-4}$.
+   Plot the compliance against $1/x_{\min}$.
+4. **Hashin–Shtrikman.** Evaluate $p^\ast(\nu)$ for $\nu=0.2$, $0.3$, and
+   $0.4$. For which $\nu$ is $p=3$ *not* enough?
+5. **Self-weight.** For a single element with stiffness $\rho^pk$ and load
+   $\rho w$, compute the displacement and compliance as functions of $\rho$
+   for SIMP $p=3$ and for RAMP. What happens as $\rho\to0$?
+6. **Discreteness.** For the field $\rho=(0, 0.05, 0.5, 0.95, 1)$ with equal
+   volumes, compute %frac, $M_{\mathrm{nd}}$, and grayness.

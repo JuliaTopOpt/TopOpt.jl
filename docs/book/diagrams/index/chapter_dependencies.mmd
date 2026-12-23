@@ -1,0 +1,20 @@
+flowchart TD
+  M[Mathematical Background] --> FEA[Finite-Element Analysis]
+  FEA --> SOL[Linear Solvers]
+  FEA --> VER[Physics Variants & Verification]
+  FEA --> PROB[The Standard Problem]
+  PROB --> MAT[From Density to Stiffness]
+  MAT --> FIL[Filters and Projections]
+  PROB --> SENS[Sensitivities]
+  SENS --> AD[Automatic Differentiation]
+  SENS --> OPT[Optimizers: optimality conditions]
+  OPT --> MMA[Gradient, SQP, MMA]
+  MMA --> IPM[Ipopt / native IPM / AL]
+  MMA --> PRAC[Practical guide]
+  FIL --> PRAC
+  SENS --> LS[Level-set chapters]:::opt
+  LS --> PRAC
+  PRAC --> EXT["Stress, buckling, TOBS, heat,<br/>truss, multi-material, stochastic"]
+  IPM --> EXT
+  EXT --> READ[Reading a Result]
+  classDef opt stroke-dasharray: 5 5

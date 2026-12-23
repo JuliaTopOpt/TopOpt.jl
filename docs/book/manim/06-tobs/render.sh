@@ -25,5 +25,6 @@ render_static() {
 render_static tobs_target_relaxation TOBSTargetRelaxation
 render_static tobs_move_caps TOBSMoveCaps
 render_static tobs_iteration_count TOBSIterationCount
+render_static tobs_filtered_linear TOBSFilteredLinear
 
 echo "Wrote figures to $OUT"

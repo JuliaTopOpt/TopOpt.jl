@@ -431,3 +431,44 @@ class Reformulations(Scene):
             point_r,
             slack_lab,
         )
+
+
+# ---------------------------------------------------------------------------
+# Computed: the KKT conditions of minimum compliance (OC view)
+# ---------------------------------------------------------------------------
+
+
+class UniformEnergyDensity(Scene):
+    def construct(self):
+        import simp88
+
+        self.camera.background_color = BG
+        nelx, nely = 90, 30
+        _, _, info = simp88.simp(nelx, nely, volfrac=0.5, maxit=400, tol=0.001, return_info=True)
+        H, Hs = simp88._filter_matrix(nelx, nely, 1.5)
+        dv = H @ (1 / Hs)
+        Bv = -info["dc"] / dv / info["lam"]
+        x = info["x"].reshape(nelx, nely).T
+        B = Bv.reshape(nelx, nely).T
+        self.add(header("Gray elements sit exactly at the KKT balance",
+                        "B<sub>e</sub> = −(∂c/∂x<sub>e</sub>) / (λ v<sub>e</sub>) on a converged cantilever (computed)"))
+        w = 6.6
+        # left: design
+        lo = np.array([0xF8, 0xFA, 0xFC], float); hi = np.array([0x1E, 0x29, 0x3B], float)
+        rgb = lo + np.clip(x, 0, 1)[:, :, None] * (hi - lo)
+        im1 = ImageMobject(np.kron(rgb, np.ones((8, 8, 1))).astype(np.uint8)).set_width(w).move_to([-3.55, 0.6, 0])
+        # right: log10(B) clipped to [-1, 1], blue < 1 < orange
+        t = np.clip(np.log10(np.maximum(B, 1e-12)), -1, 1)
+        blue = np.array([0x25, 0x63, 0xEB], float); white = np.array([0xF1, 0xF5, 0xF9], float); orange = np.array([0xEA, 0x58, 0x0C], float)
+        rgb2 = np.where(t[:, :, None] < 0, white + (-t)[:, :, None] * (blue - white), white + t[:, :, None] * (orange - white))
+        im2 = ImageMobject(np.kron(rgb2, np.ones((8, 8, 1))).astype(np.uint8)).set_width(w).move_to([3.55, 0.6, 0])
+        for im in (im1, im2):
+            self.add(im, Rectangle(width=w, height=w / 3, color=AXIS, stroke_width=1.6).move_to(im.get_center()))
+        self.add(M("design x", 22, INK).next_to(im1, DOWN, buff=0.2))
+        self.add(M("marginal value B<sub>e</sub>", 22, INK).next_to(im2, DOWN, buff=0.2))
+        rows = VGroup(
+            M("<span foreground='#EA580C'>■</span>  B &gt; 1 at solid elements: want more, held by x ≤ 1", 20, INK),
+            M("<span foreground='#CBD5E1'>■</span>  B = 1 at gray elements: the KKT balance", 20, INK),
+            M("<span foreground='#2563EB'>■</span>  B &lt; 1 at void elements: not worth their volume", 20, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.16).move_to([0, -2.55, 0])
+        self.add(rows)

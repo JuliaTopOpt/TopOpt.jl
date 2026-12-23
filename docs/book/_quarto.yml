@@ -20,6 +20,7 @@ book:
         href: https://github.com/JuliaTopOpt/TopOpt.jl
   chapters:
     - index.qmd
+    - primer.qmd
     - part: "Finite-Element Analysis"
       chapters:
         - fea.qmd
@@ -36,6 +37,7 @@ book:
         - 12d-connections.qmd
         - 12e-implementation.qmd
     - 04-sensitivities.qmd
+    - ad.qmd
     - part: "Optimizers"
       chapters:
         - 05-optimizers.qmd

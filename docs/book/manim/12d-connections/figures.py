@@ -114,7 +114,7 @@ class DiffuseSharpLimit(Scene):
         self.camera.background_color = BG
         head = header(
             "Diffuse area fractions converge as b → 0",
-            "Oblique interface in one cell; the error scales as O(b²) once the band is resolved",
+            "Straight 45° interface in one cell, exact integrals: slope 2 only once b is small compared with the cell",
         )
 
         panel = rounded_panel([0, -0.30, 0], 10.4, 5.0)
@@ -123,7 +123,7 @@ class DiffuseSharpLimit(Scene):
         theta = np.pi / 4.0
         ca, sa = np.cos(theta), np.sin(theta)
         d_int = 0.5 * ca + 0.35 * sa
-        xf = np.linspace(0.0, 1.0, 30001)
+        xf = np.linspace(0.0, 1.0, 200001)
         t0 = ca * xf - d_int
         t1 = t0 + sa
 
@@ -138,7 +138,7 @@ class DiffuseSharpLimit(Scene):
 
         y0 = 0.35 - (xf - 0.5) * ca / sa
         a0 = float(np.trapezoid(np.clip(1.0 - y0, 0.0, 1.0), xf))
-        b_vals = np.array([0.15, 0.10, 0.07, 0.05, 0.03, 0.02])
+        b_vals = np.array([0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005])
         errs = np.array([abs(area_b(b) - a0) for b in b_vals])
         x_log = np.log10(b_vals)
         y_log = np.log10(errs)
@@ -147,12 +147,12 @@ class DiffuseSharpLimit(Scene):
             origin=(-3.10, -1.80),
             width=7.50,
             height=3.30,
-            xlim=(-1.85, -0.78),
-            ylim=(-3.75, -1.65),
-            xticks=[np.log10(0.15), np.log10(0.07), np.log10(0.03)],
-            yticks=[-3.5, -3.0, -2.5, -2.0],
-            xtick_labels=["0.15", "0.07", "0.03"],
-            ytick_labels=["3×10⁻⁴", "10⁻³", "3×10⁻³", "10⁻²"],
+            xlim=(-2.4, -0.45),
+            ylim=(-4.9, -1.3),
+            xticks=[np.log10(v) for v in [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]],
+            yticks=[-4, -3, -2],
+            xtick_labels=["0.005", "0.01", "0.02", "0.05", "0.1", "0.2"],
+            ytick_labels=["10⁻⁴", "10⁻³", "10⁻²"],
             x_label="bandwidth b / h",
             y_label="|α<sub>e</sub><sup>(b)</sup> − α<sub>e</sub><sup>(0)</sup>|",
             label_font=20,
@@ -167,14 +167,21 @@ class DiffuseSharpLimit(Scene):
             ],
             *[Dot(c2p(x_log[k], y_log[k]), radius=0.07, color=TEAL) for k in range(len(b_vals))],
         )
-        x_ref = np.array([-1.70, -0.80])
-        y_ref = y_log[-1] + 2.0 * (x_ref - x_log[-1]) - 0.18
+        x_ref = np.array([-2.35, -1.0])
+        y_ref = y_log[-1] + 2.0 * (x_ref - x_log[-1]) - 0.25
         ref_line = DashedLine(
             c2p(x_ref[0], y_ref[0]), c2p(x_ref[1], y_ref[1]), color=ORANGE, stroke_width=3.0, dash_length=0.085
         )
-        ref_lab = M("O(b²)", 19, ORANGE, BOLD).move_to(c2p(-1.38, -3.32))
+        ref_lab = M("slope 2", 19, ORANGE, BOLD).move_to(c2p(-1.55, -3.85))
+        slopes = np.diff(y_log) / np.diff(x_log)
+        notes = VGroup()
+        for k in [0, 1, 2, 5]:
+            xm, ym = 0.5 * (x_log[k] + x_log[k + 1]), 0.5 * (y_log[k] + y_log[k + 1])
+            notes.add(T(f"{slopes[k]:.1f}", 15, TEAL, BOLD).move_to(c2p(xm, ym) + np.array([-0.2, 0.3, 0])))
+        note = VGroup(T("local slopes in teal", 14, TEAL), T("the straight part of the band cancels exactly;", 14, MUTED),
+                      T("the error comes from where the band meets", 14, MUTED), T("the cell edges (area ~ b²)", 14, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to(c2p(-2.0, -1.75) + np.array([0.9, 0, 0]))
 
-        self.add(head, panel, axes, data_curve, ref_line, ref_lab)
+        self.add(head, panel, axes, data_curve, ref_line, ref_lab, notes, note)
 
 
 # ---------------------------------------------------------------------------
@@ -269,3 +276,253 @@ class ShapeVsNodalStep(Scene):
             node_dots,
             rnote,
         )
+
+
+# ---------------------------------------------------------------------------
+# 4. Image of the diffuse nodal map for two elements sharing a node
+# ---------------------------------------------------------------------------
+
+
+def _nodal_image_two_elements(G=50, n=81):
+    """Occupancy grid of (alpha_1, alpha_2) reachable by the 1D two-element
+    diffuse nodal map with two-point Gauss quadrature and bounds |phi| <= 4b."""
+    b = 1.0
+    hb = lambda t: 0.5 * (1 + np.tanh(t / b))
+    g = np.array([0.5 - 0.5 / np.sqrt(3), 0.5 + 0.5 / np.sqrt(3)])
+    p = np.linspace(-4 * b, 4 * b, n)
+    p0, p1, p2 = np.meshgrid(p, p, p, indexing="ij")
+    a1 = sum(0.5 * hb((1 - s) * p0 + s * p1) for s in g)
+    a2 = sum(0.5 * hb((1 - s) * p1 + s * p2) for s in g)
+    occ = np.zeros((G, G), bool)
+    occ[np.minimum((a1 * G).astype(int), G - 1), np.minimum((a2 * G).astype(int), G - 1)] = True
+    return occ
+
+
+class NodalImageSet(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Which density fields can each map produce?",
+            "Two 1D elements share the middle node: (α<sub>1</sub>, α<sub>2</sub>) reachable with φ<sub>0</sub>, φ<sub>1</sub>, φ<sub>2</sub> in [−4b, 4b]",
+        )
+        # left: setup sketch
+        lp = rounded_panel([-3.9, -0.45, 0], 5.6, 4.9)
+        lt = T("Setup", 19, INK, BOLD).move_to([-3.9, 1.7, 0])
+        xs = [-5.9, -3.9, -1.9]
+        bar = VGroup(
+            Rectangle(width=2.0, height=0.5, fill_color="#DBEAFE", fill_opacity=1, stroke_color=BLUE).move_to([-4.9, 0.6, 0]),
+            Rectangle(width=2.0, height=0.5, fill_color="#FFEDD5", fill_opacity=1, stroke_color=ORANGE).move_to([-2.9, 0.6, 0]),
+        )
+        nodes = VGroup(*[Dot([x, 0.6, 0], color=INK, radius=0.08) for x in xs])
+        nlab = VGroup(*[M(f"φ<sub>{i}</sub>", 18).next_to(nodes[i], UP, buff=0.32) for i in range(3)])
+        elab = VGroup(M("α<sub>1</sub>", 18, BLUE, BOLD).move_to([-4.9, 0.6, 0]), M("α<sub>2</sub>", 18, ORANGE, BOLD).move_to([-2.9, 0.6, 0]))
+        txt = VGroup(
+            T("α_e = mean of H_b(φ) at two Gauss points", 15, INK),
+            T("bandwidth b = h, bounds |φ| ≤ 4b", 15, INK),
+            T("φ₁ is shared: it controls both elements", 15, PURPLE, BOLD),
+            T("Solid next to void, (1, 0), needs φ₁ ≫ b", 15, MUTED),
+            T("for element 1 and φ₁ ≪ −b for element 2:", 15, MUTED),
+            T("impossible with a diffuse interface.", 15, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([-3.9, -1.15, 0])
+        # right: image plot
+        rp = rounded_panel([3.0, -0.45, 0], 7.4, 4.9)
+        c2p, axes = make_plot_axes(
+            origin=(-0.05, -2.2), width=3.3, height=3.3, xlim=(0, 1), ylim=(0, 1),
+            xticks=[0, 0.5, 1], yticks=[0, 0.5, 1], x_label="α<sub>1</sub>", y_label="α<sub>2</sub>",
+            label_font=17, tick_font=13, x_label_buff=0.45, y_label_buff=0.45,
+        )
+        occ = _nodal_image_two_elements()
+        G = occ.shape[0]
+        cells = VGroup()
+        for i in range(G):
+            for j in range(G):
+                col = "#93C5FD" if occ[i, j] else "#FDA4AF"
+                r = Square(side_length=3.3 / G, stroke_width=0, fill_color=col, fill_opacity=1)
+                r.move_to(c2p((i + 0.5) / G, (j + 0.5) / G))
+                cells.add(r)
+        frame = Square(side_length=3.3, stroke_color=INK, stroke_width=2, fill_opacity=0).move_to(c2p(0.5, 0.5))
+        c10 = Circle(radius=0.32, color=ROSE, stroke_width=3).move_to(c2p(0.97, 0.03))
+        c01 = Circle(radius=0.32, color=ROSE, stroke_width=3).move_to(c2p(0.03, 0.97))
+        leg = VGroup(
+            VGroup(Square(0.22, stroke_width=1, stroke_color=INK, fill_color="#93C5FD", fill_opacity=1), T("reached by the nodal map Π_b", 14)).arrange(RIGHT, buff=0.12),
+            VGroup(Square(0.22, stroke_width=1, stroke_color=INK, fill_color="#FDA4AF", fill_opacity=1), T("not reachable", 14)).arrange(RIGHT, buff=0.12),
+            T("Element density: whole square", 14, INK, BOLD),
+            T("Sharp map Π₀: whole square too", 14, INK, BOLD),
+            T("(interface exactly at node 1 gives (1, 0))", 13, MUTED),
+            T("Π_b never reaches exactly 0 or 1", 13, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.13)
+        leg.move_to([3.55 + leg.width / 2, -0.4, 0])
+        self.add(head, lp, lt, bar, nodes, nlab, elab, txt, rp, cells, frame, axes, c10, c01, leg)
+
+
+# ---------------------------------------------------------------------------
+# 5. The trust-region velocity law, point by point
+# ---------------------------------------------------------------------------
+
+
+class TrustRegionVelocity(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Where Vₙ = −τ(G + λ) comes from",
+            "Each boundary point minimizes its own parabola; one scalar λ is tuned until the area change is right",
+        )
+        tau, vmax = 1.0, 1.0
+        Gs = [(-1.6, BLUE, "G = −1.6"), (-0.6, TEAL, "G = −0.6"), (0.9, ORANGE, "G = 0.9")]
+        lam = 0.2
+        lp = rounded_panel([-3.55, -0.6, 0], 6.75, 5.2)
+        lt = M("Per-point model  (G + λ) V + V²/(2τ),  λ = 0.2", 17, INK, BOLD).move_to([-3.55, 1.7, 0])
+        c2p, axes = make_plot_axes(
+            origin=(-6.35, -1.6), width=5.6, height=2.95, xlim=(-2.2, 2.2), ylim=(-1.6, 1.6),
+            xticks=[-2, -1, 0, 1, 2], yticks=[-1, 0, 1], x_label="normal velocity V", y_label="model value",
+            label_font=16, tick_font=13, x_label_buff=0.42, y_label_buff=0.45,
+        )
+        box = Rectangle(width=c2p(vmax, 0)[0] - c2p(-vmax, 0)[0], height=2.95, stroke_width=0,
+                        fill_color=GREEN_BG, fill_opacity=1).move_to([c2p(0, 0)[0], -1.6 + 1.475, 0])
+        boxlab = T("allowed |V| ≤ v_max", 13, GREEN, BOLD).move_to(c2p(0, 1.45))
+        curves = VGroup()
+        for G, col, lab in Gs:
+            f = lambda v, G=G: (G + lam) * v + v * v / (2 * tau)
+            vv = np.linspace(-2.2, 2.2, 441)
+            ok = vv[np.abs(f(vv)) <= 1.6]
+            curves.add(plot_curve(c2p, f, (ok.min(), ok.max()), col, stroke_width=3.4))
+            vstar = -tau * (G + lam)
+            vclip = max(-vmax, min(vmax, vstar))
+            if abs(vstar) <= 2.2:
+                curves.add(Dot(c2p(vstar, max(-1.6, f(vstar))), color=col, radius=0.05, fill_opacity=0.35))
+            curves.add(Dot(c2p(vclip, f(vclip)), color=col, radius=0.08))
+            curves.add(M(f"{lab}: V* = {vstar:+.1f} → {vclip:+.1f}", 13, col, BOLD))
+        labs = VGroup(*[m for m in curves if isinstance(m, MarkupText)])
+        labs.arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([-4.55, -2.65, 0])
+        note_l = VGroup(T("faint dot: unconstrained", 12.5, MUTED), T("minimizer −τ(G + λ)", 12.5, MUTED), T("solid dot: after the clip", 12.5, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([-1.55, -2.65, 0])
+
+        rp = rounded_panel([3.55, -0.6, 0], 6.75, 5.2)
+        rt = M("Total area change ∫V<sub>n</sub> ds as λ varies", 17, INK, BOLD).move_to([3.55, 1.7, 0])
+        rng = np.random.default_rng(3)
+        Gfield = np.sort(rng.normal(-0.4, 0.8, 400))
+        ds = 4.0 / Gfield.size
+        def area(lmb):
+            return float(np.sum(np.clip(-tau * (Gfield + lmb), -vmax, vmax)) * ds)
+        c2q, axes2 = make_plot_axes(
+            origin=(0.85, -2.3), width=5.6, height=3.4, xlim=(-2.5, 3.0), ylim=(-4.2, 4.2),
+            xticks=[-2, -1, 0, 1, 2, 3], yticks=[-4, -2, 0, 2, 4], x_label="volume multiplier λ", y_label="∫ V<sub>n</sub> ds",
+            label_font=16, tick_font=13, x_label_buff=0.42, y_label_buff=0.45,
+        )
+        acurve = plot_curve(c2q, area, (-2.5, 3.0), PURPLE, stroke_width=3.6)
+        target = -0.8
+        tline = DashedLine(c2q(-2.5, target), c2q(3.0, target), color=ROSE, stroke_width=2.2, dash_length=0.08)
+        lo, hi = -2.5, 3.0
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            if area(mid) > target:
+                lo = mid
+            else:
+                hi = mid
+        lstar = 0.5 * (lo + hi)
+        sol = Dot(c2q(lstar, target), color=ROSE, radius=0.08)
+        sl = M(f"λ* = {lstar:.2f}  gives ΔA = {target}", 14, ROSE, BOLD).next_to(c2q(lstar, target), DR, buff=0.12)
+        flat = T("flat ends: every point clipped at ±v_max", 13, MUTED).move_to(c2q(1.45, 3.1))
+        ttl = T("target ΔA", 13, ROSE).next_to(c2q(-2.4, target), UP, buff=0.06).shift(RIGHT * 0.35)
+        self.add(head, lp, lt, box, axes, boxlab, curves, note_l, rp, rt, axes2, acurve, tline, ttl, sol, sl, flat)
+
+
+# ---------------------------------------------------------------------------
+# 6. Tangential motion does not change the shape
+# ---------------------------------------------------------------------------
+
+
+class TangentialVsNormal(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Only the normal velocity changes the shape",
+            "Hadamard structure theorem: the shape derivative is an integral of G V<sub>n</sub> over Γ",
+        )
+        out = VGroup()
+        for cx, kind in [(-3.5, "t"), (3.5, "n")]:
+            out.add(rounded_panel([cx, -0.45, 0], 6.4, 4.9))
+            c = Circle(radius=1.25, color=INK, stroke_width=3, fill_color="#1E293B", fill_opacity=0.85).move_to([cx, -0.45, 0])
+            out.add(c)
+            for t in np.linspace(0, 2 * np.pi, 12, endpoint=False):
+                p = np.array([cx + 1.25 * np.cos(t), -0.45 + 1.25 * np.sin(t), 0])
+                if kind == "t":
+                    d = np.array([-np.sin(t), np.cos(t), 0])
+                    col = BLUE
+                else:
+                    d = np.array([np.cos(t), np.sin(t), 0])
+                    col = GREEN
+                out.add(Arrow(p, p + 0.5 * d, buff=0, color=col, stroke_width=3.5, max_tip_length_to_length_ratio=0.3))
+            if kind == "n":
+                out.add(DashedVMobject(Circle(radius=1.6, color=GREEN, stroke_width=2.5).move_to([cx, -0.45, 0]), num_dashes=40))
+        out.add(T("Tangential velocity: points slide along Γ", 17, BLUE, BOLD).move_to([-3.5, 1.65, 0]))
+        out.add(T("the set Ω is unchanged:  DJ[V] = 0", 15, MUTED).move_to([-3.5, -2.6, 0]))
+        out.add(T("Normal velocity: Γ moves outward", 17, GREEN, BOLD).move_to([3.5, 1.65, 0]))
+        out.add(M("area grows by Δt ∫<sub>Γ</sub> V<sub>n</sub> ds", 15, MUTED).move_to([3.5, -2.6, 0]))
+        self.add(head, out)
+
+
+# ---------------------------------------------------------------------------
+# 7. One derivative, three steepest-descent directions
+# ---------------------------------------------------------------------------
+
+
+class MetricDirections(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Steepest descent depends on how step size is measured",
+            "Same derivative of compliance, interface at x = 10.3h: the descent direction under three inner products",
+        )
+        x0 = 10.3
+        xs = np.arange(0, 21)
+        def nodal(b):
+            g = np.array([0.5 - 0.5 / np.sqrt(3), 0.5 + 0.5 / np.sqrt(3)])
+            out = np.zeros(xs.size)
+            for e in range(20):
+                for s in g:
+                    xq = e + s
+                    w = 0.5 / (2 * b) / np.cosh((x0 - xq) / b) ** 2
+                    out[e] += w * (1 - s)
+                    out[e + 1] += w * s
+            return out
+        panels = VGroup()
+        specs = [
+            (-4.75, "L²(Γ): boundary velocity", BLUE),
+            (0.0, "Euclidean on nodal values", ORANGE),
+            (4.75, "H¹ (Sobolev) smoothing", PURPLE),
+        ]
+        for cx, title, col in specs:
+            panels.add(rounded_panel([cx, -0.45, 0], 4.55, 4.9))
+            panels.add(T(title, 17, col, BOLD).move_to([cx, 1.65, 0]))
+        # panel 1: a spike at the interface (one number per boundary point)
+        c1, a1 = make_plot_axes(origin=(-6.75, -2.1), width=4.0, height=2.7, xlim=(0, 20), ylim=(0, 1.1),
+                                xticks=[0, 10, 20], yticks=[0, 1], ytick_labels=["0", ""], x_label="x / h",
+                                label_font=15, tick_font=12, x_label_buff=0.4)
+        spike = Arrow(c1(x0, 0), c1(x0, 1.0), buff=0, color=BLUE, stroke_width=5, max_tip_length_to_length_ratio=0.12)
+        sl = T("Vₙ = −τG, lives on Γ only", 13, BLUE).move_to([-4.75, 1.25, 0])
+        # panel 2: nodal gradient bars for two bandwidths
+        c2, a2 = make_plot_axes(origin=(-2.0, -2.1), width=4.0, height=2.7, xlim=(0, 20), ylim=(0, 1.1),
+                                xticks=[0, 10, 20], yticks=[0, 1], ytick_labels=["0", ""], x_label="node a",
+                                label_font=15, tick_font=12, x_label_buff=0.4)
+        bars = VGroup()
+        for b, colr, off in [(0.5, ORANGE, -0.18), (2.0, TEAL, 0.18)]:
+            v = nodal(b)
+            v = v / v.max()
+            for a in xs:
+                if v[a] > 0.01:
+                    p0 = c2(a + off, 0)
+                    p1 = c2(a + off, v[a])
+                    bars.add(Line(p0, p1, color=colr, stroke_width=5))
+        bl = VGroup(legend_row("b = h/2", ORANGE, font_size=13), legend_row("b = 2h", TEAL, font_size=13)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2(4.0, 0.85))
+        sl2 = M("g<sub>φ</sub> = Aᵀ g<sub>α</sub>, smeared over the band", 13, ORANGE).move_to([0, 1.25, 0])
+        # panel 3: H1 smoothing: solve (1 - l^2 d^2/dx^2) v = delta
+        c3, a3 = make_plot_axes(origin=(2.75, -2.1), width=4.0, height=2.7, xlim=(0, 20), ylim=(0, 1.1),
+                                xticks=[0, 10, 20], yticks=[0, 1], ytick_labels=["0", ""], x_label="x / h",
+                                label_font=15, tick_font=12, x_label_buff=0.4)
+        hcurves = VGroup()
+        for ell, ccol in [(1.5, PURPLE), (4.0, "#A78BFA")]:
+            hcurves.add(plot_curve(c3, lambda x, ell=ell: np.exp(-abs(x - x0) / ell), (0, 20), ccol, stroke_width=3.4))
+        hl = VGroup(legend_row("ℓ = 1.5h", PURPLE, font_size=13), legend_row("ℓ = 4h", "#A78BFA", font_size=13)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c3(3.5, 0.85))
+        sl3 = T("(1 − ℓ²∂²) V = −G δ_Γ:  e^(−|x − x₀|/ℓ)", 13, PURPLE).move_to([4.75, 1.25, 0])
+        foot = T("Each direction is normalized to peak 1.", 14, MUTED).move_to([0, -3.2, 0])
+        self.add(head, panels, a1, spike, sl, a2, bars, bl, sl2, a3, hcurves, hl, sl3, foot)
