@@ -55,6 +55,8 @@ export VolumeFun,
     get_free_variable_count,
     AbstractDesignRepresentation,
     DensityRepresentation,
+    PillFeatureMapping,
+    feature_variable_bounds,
     design_dimension
 
 """
@@ -106,5 +108,6 @@ include("fixed_element.jl")
 
 # Design-variable -> element-density representations
 include("design_representation.jl")
+include("pill_feature_mapping.jl")
 
 end

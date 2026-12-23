@@ -25,6 +25,8 @@ element-density and level-set formulations.
 AbstractDesignRepresentation
 design_dimension
 DensityRepresentation
+PillFeatureMapping
+feature_variable_bounds
 ```
 
 ## ComplianceFun and volume
