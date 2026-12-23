@@ -1,0 +1,5 @@
+nodal_b05 iterate 0: C_lin=  12.8421 vol=0.8311
+nodal_b05 iterate 1: C_lin= 356.6737 vol=0.2697
+nodal_b05 iterate 2: C_lin=  34.6408 vol=0.4593
+nodal_b05 iterate 3: C_lin=  19.3015 vol=0.4767
+nodal_b05_p3   iters=152 time=  9.01s own_obj(p=3)=  17.4295 C_lin=  15.5709 C_thr=  16.1303 vol=0.5000 gray=0.1571

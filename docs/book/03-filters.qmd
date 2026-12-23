@@ -494,6 +494,11 @@ projection functions, not through `preproj`. The order determines the
 physical meaning of the filtered/projected field, and the same chain must be
 used in the objective, the volume constraint, and the displayed result.
 
+
+```{=html}
+<div class="topopt-widget" data-widget="filter-projection"><em>Interactive widget (needs JavaScript in the online book): a noisy raw design passed through the density filter and the tanh projection, with sliders for r_min, β and η, showing the raw, filtered and projected fields.</em></div>
+```
+
 ## Filters, projection, and the level-set view
 
 The filters and projections above control fine-scale detail in an

@@ -22,16 +22,15 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
-render_static representation_hierarchy RepresentationHierarchy
+render_static representation_hierarchy RepresentationHierarchy1D
 render_static diffuse_sharp_limit DiffuseSharpLimit
-render_static shape_vs_nodal_step ShapeVsNodalStep
 render_static nodal_image_set NodalImageSet
 render_static trust_region_velocity TrustRegionVelocity
 render_static tangential_vs_normal TangentialVsNormal
 render_static metric_directions MetricDirections
-render_static nodal_image_set NodalImageSet
-render_static trust_region_velocity TrustRegionVelocity
-render_static tangential_vs_normal TangentialVsNormal
-render_static metric_directions MetricDirections
+render_static same_problem_designs SameProblemDesigns
+render_static same_problem_histories SameProblemHistories
+render_static one_actual_step OneActualStep
+render_static nodal_dead_zone NodalDeadZone
 
 echo "Wrote figures to $OUT"
