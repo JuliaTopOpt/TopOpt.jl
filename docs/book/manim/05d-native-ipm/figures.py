@@ -342,3 +342,99 @@ class LogDetEigenvalues(Scene):
 
         self.add(head, left_panel, right_panel, ltitle, axes_l, lmin, lmax, sing, sing_lab, leg_l, note_l,
                  rtitle, axes_r, cmin, cmax, ctot, sing_r, leg_r, note_r)
+
+
+# ---------------------------------------------------------------------------
+# Computed: primal vs slacked iterates, and central paths of the barrier family
+# ---------------------------------------------------------------------------
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
+import ipm_data as ID  # noqa: E402
+import opt_data as OD  # noqa: E402
+from plotkit import contour_lines  # noqa: E402
+
+
+def _circle(c2p, t0, t1, color=INK, width=2.6):
+    th = np.linspace(t0, t1, 120)
+    return VMobject(stroke_color=color, stroke_width=width).set_points_smoothly([c2p(np.sqrt(2) * np.cos(t), np.sqrt(2) * np.sin(t)) for t in th])
+
+
+class PrimalSlackedRun(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        x0 = (1.6, 1.5)
+        P = ID.primal_barrier(x0, mu0=0.01)
+        S, res, _ = ID.slacked(x0, mu0=0.01)
+        self.add(header("Primal versus slacked barrier from an infeasible start",
+                        "min (x₁−1.8)² + 2(x₂−1.6)²  s.t.  x₁² + x₂² ≤ 2 from (1.6, 1.5); μ₀ = 0.01, μ ← 0.2μ (computed)"))
+        lim = ((0.55, 1.75), (0.75, 1.65))
+        c2p, ax = make_plot_axes((-6.5, -2.5), 5.2, 3.9, lim[0], lim[1], [0.6, 1.0, 1.4], [0.8, 1.2, 1.6], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        self.add(ax, contour_lines(c2p, lambda X, Y: (X - 1.8) ** 2 + 2 * (Y - 1.6) ** 2, lim[0], lim[1], [0.6, 0.8, 1.0, 1.33, 1.7], n=110))
+        self.add(_circle(c2p, 0.56, 1.17))
+        self.add(VMobject(stroke_color=BLUE, stroke_width=2.6).set_points_as_corners([c2p(*q) for q in P]))
+        self.add(VMobject(stroke_color=ORANGE, stroke_width=2.6).set_points_as_corners([c2p(*q) for q in S]))
+        for q in P[1:]:
+            self.add(Dot(c2p(*q), radius=0.035, color=BLUE))
+        for q in S[1:]:
+            self.add(Dot(c2p(*q), radius=0.045, color=ORANGE))
+        self.add(Dot(c2p(*x0), radius=0.07, color=INK), M("start (infeasible)", 14, INK).next_to(c2p(*x0), UP, buff=0.08))
+        self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=PURPLE), M("x*", 15, PURPLE).next_to(c2p(*ID.XSTAR), RIGHT, buff=0.1))
+        self.add(M("phase-1 point", 13, BLUE).next_to(c2p(*P[1]), DOWN, buff=0.1))
+        self.add(M("g ≤ 0 inside the circle", 13, MUTED).move_to(c2p(0.75, 1.55)))
+        # right: g(x_k) per Newton step
+        n = len(P)
+        c2q, axq = make_plot_axes((0.4, -2.5), 5.6, 3.9, (0, n), (-0.45, 0.5), [0, 20, 40, 60, 80, 100], [-0.4, 0, 0.4],
+                                  x_label="iterate k", y_label="g(xᵏ)", tick_font=12, label_font=15)
+        self.add(axq, DashedLine(c2q(0, 0), c2q(n, 0), color=AXIS, stroke_width=1.4))
+        self.add(VMobject(stroke_color=BLUE, stroke_width=2.6).set_points_as_corners([c2q(k, min(OD.g(q), 0.5)) for k, q in enumerate(P)]))
+        self.add(VMobject(stroke_color=ORANGE, stroke_width=2.6).set_points_as_corners([c2q(k, min(OD.g(q), 0.5)) for k, q in enumerate(S)]))
+        for k, q in enumerate(S):
+            self.add(Dot(c2q(k, min(OD.g(q), 0.5)), radius=0.04, color=ORANGE))
+        self.add(M(f"g(x⁰) = {OD.g(np.array(x0)):.2f} (off scale)", 13, INK).move_to(c2q(25, 0.45)))
+        self.add(M(f"slacked: g = {OD.g(S[1]):+.3f}, {OD.g(S[2]):+.3f}, then &lt; 0", 13, ORANGE).move_to(c2q(48, 0.2)))
+        self.add(M(f"slacked: {len(S) - 1} Newton steps", 15, ORANGE, BOLD).move_to(c2q(70, -0.25)))
+        self.add(M(f"primal: 1 phase-1 step + {n - 2} Newton steps", 15, BLUE, BOLD).move_to(c2q(62, -0.36)))
+        self.add(legend_block([legend_row("primal barrier −μ log(−g), feasible iterates", BLUE, font_size=15),
+                               legend_row("slacked g + s = 0, s > 0 (primal–dual Newton)", ORANGE, font_size=15)], (0, 0)).arrange(RIGHT, buff=0.5).move_to([0, -3.55, 0]))
+
+
+class BarrierFamilyPaths(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        mus = np.logspace(0, -4, 41)
+        cols = {"log": BLUE, "inv": ORANGE, "quad": PURPLE}
+        paths = {k: ID.family_path(k, mus) for k in cols}
+        self.add(header("Central paths of the :log, :inv and :quad barriers",
+                        "x(μ) minimizing f + μ φ(−g(x)) on the same problem, μ from 1 to 10⁻⁴ (computed)"))
+        lim = ((0.6, 0.95), (0.83, 1.12))
+        c2p, ax = make_plot_axes((-6.4, -2.5), 4.4, 4.4 * 0.29 / 0.35, lim[0], lim[1], [0.6, 0.7, 0.8, 0.9], [0.9, 1.0, 1.1], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        self.add(ax, _circle(c2p, 0.835, 0.912))
+        marks = [1e-2]
+        for k, col in cols.items():
+            C = paths[k]
+            self.add(VMobject(stroke_color=col, stroke_width=2.8).set_points_smoothly([c2p(*q) for q in C]))
+            for mu in marks:
+                i = int(np.argmin(np.abs(np.log10(mus) - np.log10(mu))))
+                self.add(Dot(c2p(*C[i]), radius=0.05, color=col))
+        self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=INK), M("x*", 15, INK).next_to(c2p(*ID.XSTAR), UL, buff=0.06))
+        for k, col in cols.items():
+            i = int(np.argmin(np.abs(np.log10(mus) + 2)))
+            self.add(M(f":{k}", 14, col, BOLD).next_to(c2p(*paths[k][i]), DR, buff=0.06))
+        self.add(M("dots: x(μ) at μ = 10⁻²", 14, MUTED).move_to(c2p(0.7, 1.1)))
+        self.add(M("the three paths trace almost", 13, MUTED).move_to(c2p(0.7, 1.06)),
+                 M("the same curve, at different speeds", 13, MUTED).move_to(c2p(0.7, 1.04)))
+        self.add(M("g = 0", 14, INK).move_to(c2p(0.94, 1.03)))
+        # right: distance vs mu
+        c2q, axq = make_plot_axes((0.2, -2.5), 5.2, 4.4, (-4, 0), (-5, 0), [-4, -3, -2, -1, 0], [-5, -4, -3, -2, -1, 0],
+                                  xtick_labels=["10⁻⁴", "10⁻³", "10⁻²", "10⁻¹", "1"], ytick_labels=["10⁻⁵", "10⁻⁴", "10⁻³", "10⁻²", "10⁻¹", "1"],
+                                  x_label="μ", y_label="‖x(μ) − x*‖", tick_font=12, label_font=15)
+        self.add(axq)
+        rows = []
+        for k, col in cols.items():
+            dist = np.linalg.norm(paths[k] - ID.XSTAR, axis=1)
+            self.add(VMobject(stroke_color=col, stroke_width=2.8).set_points_smoothly([c2q(np.log10(m), np.log10(d)) for m, d in zip(mus, dist)]))
+            sl = (np.log10(dist[-1]) - np.log10(dist[-21])) / (np.log10(mus[-1]) - np.log10(mus[-21]))
+            rows.append(legend_row(f":{k}   slope {sl:.2f} over μ ∈ [10⁻⁴, 10⁻²]", col, font_size=14))
+        self.add(legend_block(rows, (0, 0)).move_to(c2q(-1.1, -4.1)))
+        self.add(M("ideal slopes: 1, ½, ⅓", 13, MUTED).move_to(c2q(-1.1, -3.35)))
