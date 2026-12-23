@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 28 (Examples in the Software) figure.
+# Re-render the Examples in the Software figures.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
@@ -34,6 +34,10 @@ render_anim() {
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-render_anim workflow_map WorkflowMap
+# Computed figures from the TopOpt.jl runs stored in runs/ (see the scripts there).
+# The workflow map is a Mermaid diagram: ../../diagrams/15-examples/workflow_map_static.mmd
+render_static gradient_sweep GradientSweep
+render_static ladder_results LadderResults
+render_static complete_loop CompleteLoop
 
 echo "Wrote figures to $OUT"

@@ -80,11 +80,15 @@ and $\sin(a+\dot a\varepsilon)=\sin a+\cos a\,\dot a\,\varepsilon$.
 
 The exact derivative $2x\sin x+x^2\cos x$ at $x=2$ is $1.9726$. Julia's
 `ForwardDiff` package does exactly this with a `Dual` number type. TopOpt.jl
-uses it for the scalar derivatives $g'(\rho)$ of its penalty and projection
-functions, so a new penalty needs no hand-coded derivative. Lightly
-simplified from `src/Utilities/penalties.jl`:
+uses it for the scalar derivative $g'(\rho)$ of any penalty or projection
+function that has no hand-written derivative, so a new user-defined penalty
+needs no hand-coded derivative. (The built-in power, RAMP, linear and sinh
+penalties and the Heaviside and sigmoid projections have closed-form
+derivative methods; the dual-number method is the generic fallback for
+everything else.) Lightly simplified from `src/Utilities/penalties.jl`:
 
 ```julia
+# fallback method, used when no specialized method exists for P
 function _penalty_value_and_derivative(P::AbstractPenalty, x::Real)
     d = ForwardDiff.Dual(x, 1.0)       # x + 1·ε  (seed ẋ = 1)
     y = P(d)                           # evaluate the penalty on the dual number

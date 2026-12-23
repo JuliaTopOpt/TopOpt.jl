@@ -1,118 +1,173 @@
-"""Animated Manim figure for Chapter 28, "Examples in the Software"."""
+"""Computed Manim figures for "Examples in the Software".
+
+The data are the outputs of the TopOpt.jl scripts in ``runs/`` next to this
+file (``ladder.jl``, ``ladder2.jl``, ``extra.jl``): final physical densities
+(``*_final.txt``, one row per element column x, one column per element row y,
+Ferrite cell order), iteration snapshots, and per-evaluation histories
+(``*_hist.txt``: evaluation, compliance, volume fraction, gray fraction).
+"""
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
+import numpy as np
 from manim import *
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from book_style import *  # noqa: E402,F403
 
+RUNS = Path(os.environ.get("TOPOPT_RUNS", Path(__file__).resolve().parent / "runs"))
 
-class WorkflowMap(Scene):
+
+def _arr(name):
+    """Read a TopOpt.jl design file and return an image array (rows top to bottom)."""
+    a = np.loadtxt(RUNS / name)  # shape (nelx, nely), y index from bottom
+    return a.T[::-1, :]
+
+
+def _img(x, width):
+    lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+    hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+    scale = max(1, int(round(480 / x.shape[1])))
+    rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+    rgb = np.kron(rgb, np.ones((scale, scale, 1)))
+    im = ImageMobject(rgb.astype(np.uint8))
+    im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+    im.set_width(width)
+    return im
+
+
+def _framed(x, width, center):
+    im = _img(x, width).move_to(center)
+    fr = Rectangle(width=im.width, height=im.height, stroke_color=AXIS, stroke_width=1.2).move_to(center)
+    return Group(im, fr)
+
+
+def _gray(x):
+    return float(((x > 0.1) & (x < 0.9)).mean())
+
+
+def _log_axes(origin, width, height, n, lo, hi, ticks, xticks, label_font=14):
+    return make_plot_axes(origin=origin, width=width, height=height, xlim=(0, n), ylim=(np.log10(lo), np.log10(hi)),
+                          xticks=xticks, yticks=[np.log10(v) for v in ticks], ytick_labels=[f"{v:g}" for v in ticks],
+                          x_label="iteration", label_font=label_font, tick_font=11, x_label_buff=0.4)
+
+
+def _curve(c2p, ys, lo, hi, color):
+    pts = [c2p(i + 1, np.log10(np.clip(v, lo, hi))) for i, v in enumerate(ys)]
+    return VMobject(color=color, stroke_width=3).set_points_as_corners(pts)
+
+
+class LadderResults(Scene):
+    """Steps 4 and 5 of the ladder on the 60 x 20 cantilever."""
+
     def construct(self):
         self.camera.background_color = BG
-        head = header(
-            "Three executable optimization loops",
-            "Same FEA and responses; different design representation",
-        )
-        self.play(FadeIn(head), run_time=0.6)
+        head = header("The ladder, executed: steps 4 and 5",
+                      "TopOpt.jl 0.17.4, 60 × 20 cantilever, volume ≤ 0.5, density filter rmin = 2, MMA87")
+        out = Group()
+        out.add(rounded_panel([-3.55, 0.95, 0], 6.85, 3.2), rounded_panel([3.55, 0.95, 0], 6.85, 3.2), rounded_panel([0, -2.25, 0], 14.0, 2.85))
+        h4 = np.loadtxt(RUNS / "step4_hist.txt")
+        x4 = _arr("step4_final.txt")
+        out.add(T("Step 4: p = 3 from a uniform start", 17, BLUE, BOLD).move_to([-3.55, 2.3, 0]))
+        out.add(_framed(x4, 2.6, [-5.25, 0.85, 0]))
+        out.add(T(f"c = {h4[-1, 1]:.1f}", 14, INK).move_to([-5.25, -0.1, 0]))
+        out.add(T(f"gray {100 * _gray(x4):.0f}%", 14, INK).move_to([-5.25, -0.38, 0]))
+        n4 = len(h4)
+        c2p, ax = _log_axes((-2.95, -0.25), 2.75, 2.05, n4, 150, 1000, [200, 500, 1000], [0, 100, 200])
+        out.add(ax, _curve(c2p, h4[:, 1], 150, 1000, BLUE))
+        out.add(T("compliance", 12, MUTED).move_to(c2p(n4 * 0.62, np.log10(800))))
+        h5 = np.loadtxt(RUNS / "step5_hist.txt")
+        marks = np.atleast_1d(np.loadtxt(RUNS / "step5_marks.txt")).astype(int)
+        n5 = len(h5)
+        out.add(T("Step 5: continuation p = 1, 1.5, 2, 2.5, 3", 17, PURPLE, BOLD).move_to([3.55, 2.3, 0]))
+        xt = list(range(0, n5 + 1, 100 if n5 > 300 else 50))
+        c2q, ax2 = _log_axes((0.75, -0.25), 5.4, 2.05, n5, 130, 230, [150, 200], xt)
+        out.add(ax2, _curve(c2q, h5[:, 0], 130, 230, PURPLE))
+        for m in marks[:-1]:
+            out.add(DashedLine(c2q(m + 0.5, np.log10(130)), c2q(m + 0.5, np.log10(230)), color=AXIS, stroke_width=1.3, dash_length=0.05))
+        out.add(T("dashed: p raised", 12, MUTED).move_to(c2q(118, np.log10(215))))
+        ps = [1.0, 1.5, 2.0, 2.5, 3.0]
+        out.add(T("Designs at the end of each continuation stage (physical, filtered field)", 15, INK, BOLD).move_to([0, -0.98, 0]))
+        start = 0
+        for k, (p, m) in enumerate(zip(ps, marks)):
+            x = _arr(f"step5_p{p}_final.txt")
+            cx = -5.6 + 2.8 * k
+            out.add(_framed(x, 2.55, [cx, -2.05, 0]))
+            out.add(T(f"p = {p:g}: c = {h5[m - 1, 0]:.1f}", 13, INK).move_to([cx, -2.75, 0]))
+            out.add(T(f"{m - start} evals, gray {100 * _gray(x):.0f}%", 12, MUTED).move_to([cx, -3.02, 0]))
+            start = m
+        self.add(head, out)
 
-        centers = [-4.70, -1.57, 1.57, 4.70]
 
-        def pipeline_act(act_title, boxes, bottom_text, accent, fill, stroke):
-            act = VGroup()
-            act.add(T(act_title, 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-            box_groups = []
-            for xc, (title, detail) in zip(centers, boxes):
-                bg = rounded_panel([xc, 0.0, 0], 2.75, 1.60, fill=fill, stroke=stroke, radius=0.16)
-                txt = VGroup(
-                    M(title, 22, INK, BOLD),
-                    M(detail, 16, MUTED),
-                ).arrange(DOWN, buff=0.10).move_to([xc, 0.0, 0])
-                box_groups.append(VGroup(bg, txt))
-            act.add(*box_groups)
-            for i in range(3):
-                act.add(
-                    arrow(
-                        [centers[i] + 1.42, 0.0, 0],
-                        [centers[i + 1] - 1.42, 0.0, 0],
-                        color=accent,
-                        stroke_width=3.6,
-                        tip_length=0.13,
-                    )
-                )
-            act.add(M(bottom_text, 21, INK).move_to([0, -1.45, 0]))
-            return act
+class CompleteLoop(Scene):
+    """The 160 x 80 density-based complete loop as printed in the chapter."""
 
-        # Act 1: density loop.
-        act1 = pipeline_act(
-            "1 · Density loop",
-            [
-                ("Problem", "mesh, loads, supports"),
-                ("FEASolver", "SIMP stiffness"),
-                ("Density filter", "raw ρ → filtered ρ̃"),
-                ("MMA model", "optimize ρ and volume"),
-            ],
-            "raw density ρ → filtered field → objective and volume",
-            BLUE,
-            "#EFF6FF",
-            "#BFDBFE",
-        )
-        self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.9)
-        self.wait(2.2)
+    def construct(self):
+        self.camera.background_color = BG
+        h = np.loadtxt(RUNS / "full_hist.txt")
+        x = _arr("full_final.txt")
+        n = len(h)
+        head = header("Output of the density-based complete loop",
+                      "TopOpt.jl 0.17.4, 160 × 80 cantilever, p = 3, rmin = 2, volume ≤ 0.5, MMA87, maxiter = 100")
+        out = Group()
+        out.add(rounded_panel([-3.3, 0.6, 0], 7.3, 4.2), rounded_panel([3.85, 0.6, 0], 6.2, 4.2))
+        out.add(T("Final physical design (filtered densities)", 16, INK, BOLD).move_to([-3.3, 2.4, 0]))
+        out.add(_framed(x, 6.6, [-3.3, 0.55, 0]))
+        out.add(T(f"c = {h[-1, 1]:.2f}   volume {h[-1, 2]:.3f}   gray {100 * _gray(x):.0f}%", 14, INK).move_to([-3.3, -1.25, 0]))
+        out.add(T("History", 16, INK, BOLD).move_to([3.85, 2.4, 0]))
+        lo, hi = 50, 2000
+        c2p, ax = _log_axes((1.35, -0.95), 4.6, 2.9, n, lo, hi, [100, 300, 1000], [0, 25, 50, 75, 100])
+        out.add(ax, _curve(c2p, h[:, 1], lo, hi, BLUE))
+        g2p = lambda i, g: c2p(i, np.log10(lo) + g * (np.log10(hi) - np.log10(lo)))
+        out.add(VMobject(color=ORANGE, stroke_width=3).set_points_as_corners([g2p(i + 1, v) for i, v in enumerate(h[:, 3])]))
+        out.add(VGroup(legend_row("compliance (log axis)", BLUE, font_size=12), legend_row("gray fraction, 0 to 100%", ORANGE, font_size=12)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.6, 1.75, 0]))
+        snaps = [k for k in (1, 5, 10, 20, 40, 60) if (RUNS / f"full_snap{k}.txt").exists()]
+        out.add(T("Physical design at selected iterations", 15, INK, BOLD).move_to([0, -1.9, 0]))
+        items = [(k, _arr(f"full_snap{k}.txt")) for k in snaps] + [(n, x)]
+        w = 13.4 / len(items)
+        for j, (k, xx) in enumerate(items):
+            cx = -6.7 + w * (j + 0.5)
+            out.add(_framed(xx, w - 0.2, [cx, -2.75, 0]))
+            out.add(T("final (100 iterations)" if j == len(items) - 1 else f"evaluation {k}", 12, MUTED).move_to([cx, -3.55, 0]))
+        self.add(head, out)
 
-        # Act 2: sharp boundary evolution.
-        act2 = pipeline_act(
-            "2 · Sharp boundary evolution",
-            [
-                ("Problem", "mesh, loads, holes"),
-                ("Shape derivative", "boundary sensitivity"),
-                ("Velocity solve", "normal speed V<sub>n</sub>"),
-                ("HJ transport", "WENO5 update + reinit"),
-            ],
-            "boundary Γ = {φ = 0}; optional hole nucleation",
-            TEAL,
-            "#F0FDFA",
-            "#99F6E4",
-        )
-        self.play(FadeOut(act1), FadeIn(act2, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.2)
 
-        # Act 3: nodal level-set map.
-        act3 = pipeline_act(
-            "3 · Nodal level-set map",
-            [
-                ("Problem", "mesh, loads, supports"),
-                ("Nodal map", "nodal φ, bandwidth b"),
-                ("Heaviside H<sub>b</sub>", "φ → area fractions α<sub>e</sub>"),
-                ("MMA model", "optimize nodal φ"),
-            ],
-            "same ComplianceFun and VolumeFun responses",
-            AMBER_HL,
-            "#FFF7ED",
-            "#FDBA74",
-        )
-        self.play(FadeOut(act2), FadeIn(act3, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.2)
+class GradientSweep(Scene):
+    """Finite-difference step sweep for the ladder's step 2/3 gradient checks."""
 
-        # Final summary frame.
-        final = VGroup()
-        final.add(T("Shared core", 30, BLUE, BOLD).move_to([0, 1.85, 0]))
-        final.add(M("Same problem, FEA, and responses", 32, INK, BOLD).move_to([0, 0.75, 0]))
-        final.add(T("Different design representation and update step", 24, MUTED).move_to([0, -0.10, 0]))
-        pill_labels = [
-            ("Density", BLUE, "#EFF6FF", "#BFDBFE"),
-            ("Boundary evolution", TEAL, "#F0FDFA", "#99F6E4"),
-            ("Nodal map", AMBER_HL, "#FFF7ED", "#FDBA74"),
-        ]
-        pills = VGroup()
-        for xc, (label, accent, fill, stroke) in zip([-4.4, 0.0, 4.4], pill_labels):
-            bg = rounded_panel([xc, -1.35, 0], 3.45, 0.78, fill=fill, stroke=stroke, radius=0.18)
-            txt = T(label, 22, accent, BOLD).move_to([xc, -1.35, 0])
-            pills.add(VGroup(bg, txt))
-        final.add(pills)
-        self.play(FadeOut(act3), FadeIn(final, shift=UP * 0.05), run_time=0.8)
-        self.wait(4.0)
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("Step 2 and 3 gradient checks: the error depends on h",
+                      "TopOpt.jl 0.17.4, 60 × 20 cantilever; Zygote gradient vs finite differences")
+        out = Group()
+        specs = [("fdsweep_p1.txt", "Step 2: p = 1, no filter, x = 0.5", -3.55), ("fdsweep_p3filt.txt", "Step 3: p = 3, filter rmin = 2, x = 0.5", 3.55)]
+        for fname, title, cx in specs:
+            M_ = np.loadtxt(RUNS / fname)
+            out.add(rounded_panel([cx, -0.35, 0], 6.85, 5.6))
+            out.add(T(title, 16, INK, BOLD).move_to([cx, 2.1, 0]))
+            c2p, ax = make_plot_axes(origin=(cx - 2.6, -2.35), width=5.0, height=3.7, xlim=(-10, -1), ylim=(-12, 0),
+                                     xticks=[-10, -8, -6, -4, -2], xtick_labels=["1e-10", "1e-8", "1e-6", "1e-4", "1e-2"],
+                                     yticks=[-12, -9, -6, -3, 0], ytick_labels=["1e-12", "1e-9", "1e-6", "1e-3", "1"],
+                                     x_label="step h", label_font=14, tick_font=11, x_label_buff=0.42)
+            out.add(ax)
+            lh = np.log10(M_[:, 0])
+            for col_i, color in [(1, TEAL), (2, BLUE), (3, ORANGE)]:
+                v = np.log10(np.clip(M_[:, col_i], 1e-12, 1.0))
+                out.add(VMobject(color=color, stroke_width=3).set_points_as_corners([c2p(a, b) for a, b in zip(lh, v)]))
+            j = int(np.argmin(M_[:, 2]))
+            out.add(Dot(c2p(lh[j], np.log10(M_[j, 2])), radius=0.06, color=BLUE))
+            out.add(T(f"best {M_[j, 2]:.0e} at h = {M_[j, 0]:.0e}", 12, BLUE).next_to(c2p(lh[j], np.log10(M_[j, 2])), DOWN, buff=0.12))
+            k6 = int(np.argmin(np.abs(lh + 6)))
+            out.add(Dot(c2p(lh[k6], np.log10(M_[k6, 1])), radius=0.06, color=TEAL))
+            k4 = int(np.argmin(np.abs(lh + 4)))
+            out.add(Dot(c2p(lh[k4], np.log10(M_[k4, 1])), radius=0.06, color=TEAL))
+            out.add(T("h = 1e-6", 11, TEAL).next_to(c2p(lh[k6], np.log10(M_[k6, 1])), DOWN + LEFT, buff=0.12))
+            out.add(T("h = 1e-4 (ladder)", 11, TEAL).next_to(c2p(lh[k4], np.log10(M_[k4, 1])), DOWN + LEFT, buff=0.05))
+        leg = VGroup(legend_row("central, coordinate 37", TEAL, font_size=13), legend_row("central, random unit direction", BLUE, font_size=13),
+                     legend_row("forward, random unit direction", ORANGE, font_size=13)).arrange(RIGHT, buff=0.5).move_to([0, -3.45, 0])
+        out.add(leg)
+        self.add(head, out)

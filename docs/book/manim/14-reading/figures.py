@@ -12,285 +12,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from book_style import *  # noqa: E402,F403
 
 
-def mini_grid(pattern, center, cell=0.26, spacing=0.28, on_color="#93C5FD", stroke=GRID):
-    arr = np.asarray(pattern, dtype=float)
-    rows, cols = arr.shape
-    g = VGroup()
-    for r in range(rows):
-        for c in range(cols):
-            x = center[0] + (c - (cols - 1) / 2) * spacing
-            y = center[1] + ((rows - 1) / 2 - r) * spacing
-            sq = Square(
-                side_length=cell,
-                fill_color=on_color if arr[r, c] > 0.5 else "#F8FAFC",
-                fill_opacity=1,
-                stroke_color=stroke,
-                stroke_width=1.0,
-            ).move_to([x, y, 0])
-            g.add(sq)
-    return g
-
-
-# ---------------------------------------------------------------------------
-# 1. Four basic checks dashboard (animation)
-# ---------------------------------------------------------------------------
-
-
-class VerificationDashboard(Scene):
-    def construct(self):
-        self.camera.background_color = BG
-        head = header("Four basic checks on a returned design", None)
-        self.play(FadeIn(head), run_time=0.6)
-
-        # Act 1: grayness.
-        act1 = VGroup()
-        act1.add(T("1 · Grayness", 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-        field = np.array(
-            [
-                [0.0, 1.0, 1.0, 0.0, 0.0],
-                [0.0, 1.0, 0.55, 1.0, 0.0],
-                [0.0, 1.0, 0.30, 1.0, 0.0],
-                [0.0, 0.0, 1.0, 0.0, 0.0],
-            ]
-        )
-        grid_center = [0.0, -0.35]
-        grid1 = cell_squares(field, grid_center, 0.55, 0.60, stroke_width=1.3)
-        highlights = VGroup()
-        for r in range(field.shape[0]):
-            for c in range(field.shape[1]):
-                if 0.1 < field[r, c] < 0.9:
-                    cx = grid_center[0] + (c - 2) * 0.60
-                    cy = grid_center[1] + (1.5 - r) * 0.60
-                    highlights.add(
-                        Square(
-                            side_length=0.60,
-                            fill_opacity=0,
-                            stroke_color=AMBER_HL,
-                            stroke_width=3.2,
-                        ).move_to([cx, cy, 0])
-                    )
-        act1.add(grid1, highlights)
-        act1.add(M("count 0.1 &lt; ρ̂ &lt; 0.9 on the physical field", 23, INK, BOLD).move_to([0, -2.55, 0]))
-        self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.0)
-
-        # Act 2: mesh dependence.
-        act2 = VGroup()
-        act2.add(T("2 · Mesh dependence", 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-        coarse = np.array([[1, 1, 0, 0], [0, 1, 1, 0], [0, 0, 1, 1]], dtype=float)
-        fine = np.zeros((5, 8))
-        for r in range(5):
-            center_col = 0.8 + 1.55 * r
-            for c in range(8):
-                if abs(c - center_col) <= 1.15:
-                    fine[r, c] = 1.0
-        coarse_grid = mini_grid(coarse, [-1.40, -0.20, 0], cell=0.42, spacing=0.46)
-        fine_grid = mini_grid(fine, [1.20, -0.20, 0], cell=0.22, spacing=0.24)
-        mesh_arrow = arrow([-0.38, -0.20, 0], [0.12, -0.20, 0], color=MUTED, stroke_width=3.4, tip_length=0.12)
-        lab_coarse = T("coarse", 20, MUTED, BOLD).move_to([-1.40, -1.38, 0])
-        lab_fine = T("refined", 20, MUTED, BOLD).move_to([1.20, -1.38, 0])
-        act2.add(coarse_grid, fine_grid, mesh_arrow, lab_coarse, lab_fine)
-        act2.add(T("members and contours persist under refinement", 23, INK, BOLD).move_to([0, -2.55, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.35)
-        self.wait(2.0)
-
-        # Act 3: feasibility.
-        act3 = VGroup()
-        act3.add(T("3 · Feasibility", 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-        bar_x0, bar_w = -2.4, 4.8
-        vol_label = M("volume  V<sub>f</sub> = 0.47 ≤ 0.50", 20, GREEN, BOLD).move_to([bar_x0, 0.78, 0], aligned_edge=LEFT)
-        vol_track = RoundedRectangle(
-            width=bar_w,
-            height=0.42,
-            corner_radius=0.10,
-            fill_color="#E2E8F0",
-            fill_opacity=1,
-            stroke_color=GRID,
-            stroke_width=1.3,
-        ).move_to([bar_x0 + bar_w / 2, 0.28, 0])
-        vol_w = bar_w * (0.47 / 0.60)
-        vol_fill = RoundedRectangle(
-            width=vol_w, height=0.42, corner_radius=0.10, fill_color=GREEN, fill_opacity=0.85, stroke_width=0
-        ).move_to([bar_x0 + vol_w / 2, 0.28, 0])
-        vol_bound_x = bar_x0 + bar_w * (0.50 / 0.60)
-        vol_bound = DashedLine(
-            [vol_bound_x, 0.0, 0],
-            [vol_bound_x, 0.56, 0],
-            color=INK,
-            stroke_width=2.2,
-            dash_length=0.07,
-            dashed_ratio=0.55,
-        )
-        stress_label = M("stress  g = 1.02 &gt; 1.00", 20, ROSE, BOLD).move_to([bar_x0, -0.48, 0], aligned_edge=LEFT)
-        st_track = RoundedRectangle(
-            width=bar_w,
-            height=0.42,
-            corner_radius=0.10,
-            fill_color="#E2E8F0",
-            fill_opacity=1,
-            stroke_color=GRID,
-            stroke_width=1.3,
-        ).move_to([bar_x0 + bar_w / 2, -0.98, 0])
-        st_w = bar_w * (1.02 / 1.15)
-        st_fill = RoundedRectangle(
-            width=st_w, height=0.42, corner_radius=0.10, fill_color=ROSE, fill_opacity=0.85, stroke_width=0
-        ).move_to([bar_x0 + st_w / 2, -0.98, 0])
-        st_bound_x = bar_x0 + bar_w * (1.00 / 1.15)
-        st_bound = DashedLine(
-            [st_bound_x, -1.26, 0],
-            [st_bound_x, -0.70, 0],
-            color=INK,
-            stroke_width=2.2,
-            dash_length=0.07,
-            dashed_ratio=0.55,
-        )
-        act3.add(
-            vol_label,
-            vol_track,
-            vol_fill,
-            vol_bound,
-            stress_label,
-            st_track,
-            st_fill,
-            st_bound,
-        )
-        act3.add(T("recheck every constraint on the returned design", 23, INK, BOLD).move_to([0, -2.55, 0]))
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.35)
-        self.wait(2.0)
-
-        # Act 4: path dependence.
-        act4 = VGroup()
-        act4.add(T("4 · Path dependence", 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-        pattern_a = np.array([[1, 1, 1, 0], [1, 0, 1, 0], [1, 0, 1, 1]], dtype=float)
-        pattern_b = np.array([[1, 1, 0, 0], [0, 1, 1, 0], [0, 1, 1, 1]], dtype=float)
-        grid_a = mini_grid(pattern_a, [-1.55, -0.15, 0], cell=0.42, spacing=0.46)
-        grid_b = mini_grid(pattern_b, [1.05, -0.15, 0], cell=0.42, spacing=0.46)
-        lab_a = T("start A", 20, MUTED, BOLD).move_to([-1.55, -1.12, 0])
-        lab_b = T("start B", 20, MUTED, BOLD).move_to([1.05, -1.12, 0])
-        path_note = M("near-equal c, different topology", 20, AMBER, BOLD).move_to([0, -1.65, 0])
-        act4.add(grid_a, grid_b, lab_a, lab_b, path_note)
-        act4.add(T("try another start; report competing optima", 23, INK, BOLD).move_to([0, -2.55, 0]))
-        self.play(FadeOut(act3), run_time=0.35)
-        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.35)
-        self.wait(4.0)
-
-
-# ---------------------------------------------------------------------------
-# 2. Reading an optimization history
-# ---------------------------------------------------------------------------
-
-
-class HistoryDiagnostics(Scene):
-    def construct(self):
-        self.camera.background_color = BG
-        head = header(
-            "What an optimization history reveals",
-            "Illustrative histories that expose what the final design hides",
-        )
-        self.play(FadeIn(head), run_time=0.6)
-
-        x = np.linspace(2, 100, 400)
-        obj = 1.0 + 0.62 * np.exp(-x / 38) + 0.055 * np.exp(-x / 80) * np.sin(x / 2.8)
-        obj = obj + 0.12 * (x >= 62) * np.exp(-(x - 62) / 12)
-        viol = 0.34 * np.exp(-x / 20) * (1 + 0.35 * np.sin(x / 2.2))
-        viol = np.maximum(viol, 0.0)
-        gray = 0.18 + 0.38 / (1 + np.exp((x - 28) / 2.2)) + 0.22 / (1 + np.exp((x - 62) / 2.2))
-
-        def label(text, size, color, point):
-            return T(text, size, color, BOLD).move_to(point).add_background_rectangle(
-                color=BG, opacity=0.88, buff=0.04
-            )
-
-        # Act 1: objective history.
-        act1 = VGroup()
-        act1.add(T("1 · Objective history", 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-        c2p1, axes1 = make_plot_axes(
-            origin=(-5.4, -2.35),
-            width=10.8,
-            height=3.55,
-            xlim=(0, 100),
-            ylim=(0.85, 1.80),
-            xticks=[0, 50, 100],
-            yticks=[1.0, 1.6],
-            xtick_labels=["0", "50", "100"],
-            ytick_labels=["1.0", "1.6"],
-            x_label="iteration",
-            y_label="objective c",
-            tick_font=17,
-            label_font=22,
-            x_label_buff=0.62,
-            y_label_buff=0.95,
-        )
-        obj_curve = plot_curve(c2p1, lambda t: np.interp(t, x, obj), (2, 100), BLUE, stroke_width=4.2)
-        obj_osc_lab = label("oscillatory steps", 20, MUTED, c2p1(22, 1.70))
-        obj_jump_lab = label("continuation jump", 20, MUTED, c2p1(80, 1.56))
-        obj_jump_arrow = arrow(c2p1(74, 1.47), c2p1(65, 1.30), color=MUTED, stroke_width=2.6, tip_length=0.11)
-        act1.add(axes1, obj_curve, obj_osc_lab, obj_jump_lab, obj_jump_arrow)
-
-        # Act 2: constraint history.
-        act2 = VGroup()
-        act2.add(T("2 · Constraint history", 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-        c2p2, axes2 = make_plot_axes(
-            origin=(-5.4, -2.35),
-            width=10.8,
-            height=3.55,
-            xlim=(0, 100),
-            ylim=(-0.12, 0.42),
-            xticks=[0, 50, 100],
-            yticks=[0.0, 0.3],
-            xtick_labels=["0", "50", "100"],
-            ytick_labels=["0", "0.3"],
-            x_label="iteration",
-            y_label="violation",
-            tick_font=17,
-            label_font=22,
-            x_label_buff=0.62,
-            y_label_buff=0.95,
-        )
-        bound_line = Line(c2p2(0, 0), c2p2(100, 0), color=MUTED, stroke_width=2.2)
-        viol_curve = plot_curve(c2p2, lambda t: np.interp(t, x, viol), (2, 100), ROSE, stroke_width=4.2)
-        infeas_lab = label("infeasible", 20, ROSE, c2p2(19, 0.35))
-        feas_lab = label("feasible", 20, GREEN, c2p2(80, -0.065))
-        act2.add(axes2, bound_line, viol_curve, infeas_lab, feas_lab)
-
-        # Act 3: grayness history.
-        act3 = VGroup()
-        act3.add(T("3 · Grayness history", 30, BLUE, BOLD).move_to([0, 2.15, 0]))
-        c2p3, axes3 = make_plot_axes(
-            origin=(-5.4, -2.35),
-            width=10.8,
-            height=3.55,
-            xlim=(0, 100),
-            ylim=(0.0, 1.0),
-            xticks=[0, 50, 100],
-            yticks=[0.0, 0.4, 0.8],
-            xtick_labels=["0", "50", "100"],
-            ytick_labels=["0", "0.4", "0.8"],
-            x_label="iteration",
-            y_label="grayness",
-            tick_font=17,
-            label_font=22,
-            x_label_buff=0.62,
-            y_label_buff=0.95,
-        )
-        gray_curve = plot_curve(c2p3, lambda t: np.interp(t, x, gray), (2, 100), PURPLE, stroke_width=4.2)
-        gray_early_lab = label("gray during continuation", 20, PURPLE, c2p3(28, 0.90))
-        gray_final_lab = label("final physical field", 20, PURPLE, c2p3(72, 0.48))
-        gray_arrow = arrow(c2p3(91, 0.40), c2p3(97, 0.22), color=PURPLE, stroke_width=2.6, tip_length=0.11)
-        act3.add(axes3, gray_curve, gray_early_lab, gray_final_lab, gray_arrow)
-
-        self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.4)
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.35)
-        self.wait(2.4)
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.35)
-        self.wait(4.0)
-
-
 # ---------------------------------------------------------------------------
 # Computed galleries (NumPy SIMP reference runs, see data14.py)
 # ---------------------------------------------------------------------------
@@ -478,3 +199,210 @@ class RealHistory(Scene):
         out.add(leg)
         foot = T("Compliance and gray fraction plateau after about 40 iterations; the remaining iterations only polish the design.", 14, MUTED).move_to([0, -3.25, 0])
         self.add(head, out, foot)
+
+
+# ---------------------------------------------------------------------------
+# Computed replacements for the schematic dashboard and history animations,
+# and the local-minima gallery (data14b.py; TopOpt.jl runs in ../15-examples/runs)
+# ---------------------------------------------------------------------------
+
+from data14b import mesh_check as _mesh_check, gradcheck as _gradcheck, load as _load_b, phys_compliance as _phys_c, TOPOPT_RUNS as _RUNS  # noqa: E402
+
+
+def _panel_title(text, center, color=INK):
+    return T(text, 17, color, BOLD).move_to(center)
+
+
+class VerificationDashboardComputed(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load_runs()
+        head = header(
+            "Five checks on one returned design",
+            "Reference cantilever 120 × 40, volume fraction 0.5, p = 3, r = 3h, OC update; every number is computed",
+        )
+        out = Group()
+        # top row: 3 panels; bottom row: 2 panels
+        P = [(-4.75, 0.75, 4.35, 3.2), (0.0, 0.75, 4.95, 3.2), (4.75, 0.75, 4.35, 3.2), (-3.4, -2.35, 6.6, 2.75), (3.4, -2.35, 6.6, 2.75)]
+        for cx, cy, w, h in P:
+            out.add(rounded_panel([cx, cy, 0], w, h))
+        good = d["good"]
+        # 1 grayness
+        cx, cy = P[0][:2]
+        out.add(_panel_title("1  Grayness (physical field)", [cx, cy + 1.35, 0], BLUE))
+        im, fr = _framed(good, 3.3, [cx, cy + 0.45, 0])
+        out.add(im, fr)
+        bins = np.linspace(0, 1, 11)
+        hh, _ = np.histogram(good.ravel(), bins=bins)
+        hh = hh / good.size
+        base = np.array([cx - 1.95, cy - 1.3, 0])
+        for i in range(10):
+            bh = 0.85 * hh[i] / hh.max()
+            out.add(Rectangle(width=0.17, height=max(bh, 0.01), stroke_width=0, fill_color=BLUE if 1 <= i <= 8 else AXIS, fill_opacity=0.85).move_to(base + np.array([0.19 * i + 0.095, bh / 2, 0])))
+        out.add(Line(base, base + np.array([1.9, 0, 0]), color=AXIS, stroke_width=1.2))
+        out.add(T("0", 10, MUTED).next_to(base, DOWN, buff=0.05), T("1", 10, MUTED).next_to(base + np.array([1.9, 0, 0]), DOWN, buff=0.05))
+        out.add(T(f"gray (0.1–0.9): {100 * _gray(good):.0f}%", 13, INK).move_to([cx + 1.1, cy - 0.55, 0]))
+        out.add(T(f"M_nd = {100 * _mnd(good):.0f}%", 13, INK).move_to([cx + 1.1, cy - 0.82, 0]))
+        out.add(T("caused by the filter", 11, MUTED).move_to([cx + 1.1, cy - 1.08, 0]))
+        # 2 mesh dependence (radius fixed in length)
+        cx, cy = P[1][:2]
+        out.add(_panel_title("2  Mesh refinement, r fixed in length", [cx, cy + 1.35, 0], GREEN))
+        mc = _mesh_check()
+        for k, (nx, r) in enumerate([(60, "1.5h"), (120, "3h"), (240, "6h")]):
+            x = good if nx == 120 else mc[f"m{nx}"]
+            c = d["good_c"][-1] if nx == 120 else mc[f"m{nx}_c"][-1]
+            yy = cy + 0.75 - 0.78 * k
+            im, fr = _framed(x, 1.85, [cx - 1.15, yy, 0])
+            out.add(im, fr)
+            out.add(T(f"{nx} × {nx // 3}, r = {r}: c = {c:.1f}", 13, INK).move_to([cx + 1.2, yy, 0]))
+        out.add(T("same layout on every mesh", 12, MUTED).move_to([cx + 1.2, cy - 1.2, 0]))
+        # 3 feasibility and the 0/1 check
+        cx, cy = P[2][:2]
+        out.add(_panel_title("3  Constraints, re-evaluated", [cx, cy + 1.35, 0], ORANGE))
+        vf = float(good.mean())
+        b = (good > 0.5).astype(float)
+        cb = _phys_c(b)
+        cg = _phys_c(good)
+        rows = [
+            ("volume fraction (bound 0.5)", f"{vf:.3f}"),
+            ("compliance, filtered field", f"{cg:.1f}"),
+            ("thresholded at 0.5: volume", f"{b.mean():.3f}"),
+            ("thresholded at 0.5: compliance", f"{cb:.1f}"),
+        ]
+        for k, (a, v) in enumerate(rows):
+            yy = cy + 0.75 - 0.42 * k
+            out.add(T(a, 13, INK).move_to([cx - 0.45, yy, 0]))
+            out.add(T(v, 14, ORANGE, BOLD).move_to([cx + 1.65, yy, 0]))
+        out.add(T("The 0/1 design uses 1.5% more material than", 11, MUTED).move_to([cx, cy - 0.98, 0]))
+        out.add(T("allowed: report both, or project instead.", 11, MUTED).move_to([cx, cy - 1.2, 0]))
+        # 4 start dependence
+        cx, cy = P[3][:2]
+        out.add(_panel_title("4  Second and third starting designs", [cx, cy + 1.15, 0], PURPLE))
+        for k, (lab, key) in enumerate([("uniform", "good"), ("random", "rand"), ("holes", "holes")]):
+            xx = cx - 2.15 + 2.15 * k
+            im, fr = _framed(d[key], 1.95, [xx, cy + 0.2, 0])
+            out.add(im, fr)
+            out.add(T(f"{lab}: c = {d[key + '_c'][-1]:.1f}", 13, INK).move_to([xx, cy - 0.6, 0]))
+        cs = [d[k + "_c"][-1] for k in ["good", "rand", "holes"]]
+        out.add(T(f"different layouts within {100 * (max(cs) - min(cs)) / min(cs):.0f}% in compliance: report the non-uniqueness", 12, MUTED).move_to([cx, cy - 1.05, 0]))
+        # 5 gradient check
+        cx, cy = P[4][:2]
+        out.add(_panel_title("5  Gradient check (adjoint vs finite differences)", [cx, cy + 1.15, 0], ROSE))
+        gc = _gradcheck(d["good_raw"].T.ravel())
+        c2p, ax = make_plot_axes(origin=(cx - 2.2, cy - 0.95), width=3.3, height=1.85, xlim=(-10, -1), ylim=(-11, 0),
+                                 xticks=[-10, -7, -4, -1], yticks=[-10, -5, 0], xtick_labels=["1e-10", "1e-7", "1e-4", "0.1"],
+                                 ytick_labels=["1e-10", "1e-5", "1"], tick_font=10, label_font=12, x_label="step h", x_label_buff=0.42)
+        out.add(ax)
+        lh = np.log10(gc["h"])
+        for key, col in [("central", BLUE), ("forward", ORANGE)]:
+            v = np.log10(np.maximum(gc[key], 1e-11))
+            out.add(VMobject(color=col, stroke_width=3).set_points_as_corners([c2p(a, b) for a, b in zip(lh, v)]))
+        i = int(np.argmin(gc["central"]))
+        out.add(Dot(c2p(lh[i], np.log10(gc["central"][i])), radius=0.05, color=BLUE))
+        out.add(VGroup(legend_row("central", BLUE, font_size=12), legend_row("forward", ORANGE, font_size=12)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([cx + 2.1, cy + 0.55, 0]))
+        out.add(T(f"best central error", 12, INK).move_to([cx + 2.1, cy - 0.05, 0]))
+        out.add(T(f"{gc['central'][i]:.0e} at h = {gc['h'][i]:.0e}", 12, INK).move_to([cx + 2.1, cy - 0.3, 0]))
+        out.add(T("relative error, random", 11, MUTED).move_to([cx + 2.1, cy - 0.62, 0]))
+        out.add(T("unit direction", 11, MUTED).move_to([cx + 2.1, cy - 0.82, 0]))
+        self.add(head, out)
+
+
+class LocalMinimaGallery(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load_b()
+        head = header(
+            "One problem, six local optima",
+            "Half MBB beam 120 × 40, volume fraction 0.5, p = 3, r = 3h, OC; only the start or the schedule changes",
+        )
+        specs = [
+            ("mbb_uniform", "uniform start 0.5"),
+            ("mbb_rand1", "random start, seed 1"),
+            ("mbb_rand2", "random start, seed 2"),
+            ("mbb_holes", "start with eight holes"),
+            ("mbb_cont", "continuation p = 1 → 3"),
+            ("mbb_move", "move limit 0.05 (not 0.2)"),
+        ]
+        cs = [d[k + "_c"][-1] for k, _ in specs]
+        cmin = min(cs)
+        out = Group()
+        for i, (key, lab) in enumerate(specs):
+            cx = -4.6 + 4.6 * (i % 3)
+            cy = 1.05 - 2.75 * (i // 3)
+            out.add(T(lab, 16, INK, BOLD).move_to([cx, cy + 0.95, 0]))
+            im, fr = _framed(d[key], 4.2, [cx, cy - 0.05, 0])
+            out.add(im, fr)
+            c = d[key + "_c"][-1]
+            out.add(T(f"c = {c:.1f}   (+{100 * (c - cmin) / cmin:.1f}%)", 14, MUTED).move_to([cx, cy - 0.95, 0]))
+        foot = T(f"Compliances span {100 * (max(cs) - cmin) / cmin:.1f}%: 'the optimum' is really a family of nearly equal local optima.", 15, INK).move_to([0, -3.45, 0])
+        self.add(head, out, foot)
+
+
+def _runs_arr(name):
+    a = np.loadtxt(_RUNS / name)
+    return a.T[::-1, :]
+
+
+class HistoryDiagnosticsComputed(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "What a history reveals: one healthy run and two failures",
+            "Computed: TopOpt.jl MMA87 (left, right) and NumPy OC (middle), all on the 60 × 20 cantilever",
+        )
+        out = Group()
+        for cx in (-4.75, 0.0, 4.75):
+            out.add(rounded_panel([cx, -0.45, 0], 4.55, 5.75))
+        # (a) continuation with KKT residual
+        cx = -4.75
+        h5 = np.loadtxt(_RUNS / "step5_hist.txt")
+        marks = np.atleast_1d(np.loadtxt(_RUNS / "step5_marks.txt")).astype(int)
+        kkt = np.loadtxt(_RUNS / "step5_kkt.txt")
+        n = len(h5)
+        out.add(T("Continuation p = 1 → 3", 16, BLUE, BOLD).move_to([cx, 2.15, 0]))
+        xt = list(range(0, n + 1, 100))
+        c2p, ax = make_plot_axes(origin=(cx - 1.6, 0.05), width=3.5, height=1.55, xlim=(0, n), ylim=(np.log10(130), np.log10(230)),
+                                 xticks=xt, xtick_labels=[None] * len(xt), yticks=[np.log10(v) for v in (150, 200)],
+                                 ytick_labels=["150", "200"], tick_font=10)
+        out.add(ax, T("compliance", 11, BLUE).move_to(c2p(300, np.log10(150))))
+        out.add(VMobject(color=BLUE, stroke_width=2.6).set_points_as_corners([c2p(i + 1, np.log10(np.clip(v, 130, 230))) for i, v in enumerate(h5[:, 0])]))
+        c2k, axk = make_plot_axes(origin=(cx - 1.6, -2.45), width=3.5, height=2.1, xlim=(0, n), ylim=(-4, 3),
+                                  xticks=xt, yticks=[-4, -2, 0, 2], ytick_labels=["1e-4", "0.01", "1", "100"],
+                                  x_label="MMA iteration", label_font=13, tick_font=10, x_label_buff=0.38)
+        out.add(axk, T("KKT residual", 11, ROSE).move_to(c2k(300, 2.4)))
+        kk = np.log10(np.maximum(kkt, 1e-4))
+        out.add(VMobject(color=ROSE, stroke_width=2.0).set_points_as_corners([c2k(i + 1, np.clip(v, -4, 3)) for i, v in enumerate(kk)]))
+        for m in marks[:-1]:
+            out.add(DashedLine(c2p(m + 0.5, np.log10(130)), c2p(m + 0.5, np.log10(230)), color=AXIS, stroke_width=1.1, dash_length=0.05))
+            out.add(DashedLine(c2k(m + 0.5, -4), c2k(m + 0.5, 3), color=AXIS, stroke_width=1.1, dash_length=0.05))
+        out.add(T("dashed: p raised; only the last stage meets kkt ≤ 1e-4", 10, MUTED).move_to([cx, 1.85, 0]))
+        # (b) OC oscillation
+        cx = 0.0
+        d = _load_b()
+        ok, osc = d["oc_ok_c"], d["oc_osc_c"]
+        out.add(T("Oscillation: step too aggressive", 16, ORANGE, BOLD).move_to([cx, 2.15, 0]))
+        c2q, ax2 = make_plot_axes(origin=(cx - 1.75, -2.55), width=3.6, height=3.6, xlim=(0, len(ok)), ylim=(2, 10),
+                                  xticks=[0, 20, 40, 60], yticks=[2, 4, 6, 8, 10], ytick_labels=["100", "1e4", "1e6", "1e8", "1e10"],
+                                  x_label="OC iteration", label_font=13, tick_font=10, x_label_buff=0.38)
+        out.add(ax2)
+        for arr, col in [(osc, ORANGE), (ok, GREEN)]:
+            out.add(VMobject(color=col, stroke_width=2.6).set_points_as_corners([c2q(i + 1, np.clip(np.log10(v), 2, 10)) for i, v in enumerate(arr)]))
+        out.add(VGroup(legend_row("move 0.2, η = 0.5", GREEN, font_size=11), legend_row("move 1.0, η = 2", ORANGE, font_size=11)).arrange(DOWN, aligned_edge=LEFT, buff=0.04).move_to([cx + 0.7, 1.45, 0]))
+        out.add(T(f"final c: {ok[-1]:.0f} vs {osc[-1]:.0f}, still jumping", 11, MUTED).move_to([cx, 0.85, 0]))
+        # (c) infeasible
+        cx = 4.75
+        inf = np.loadtxt(_RUNS / "path_infeas.txt")
+        fea = np.loadtxt(_RUNS / "path_feas.txt")
+        csolid = 107.39892641483789
+        out.add(T("Infeasible: bound below the solid's c", 16, ROSE, BOLD).move_to([cx, 2.15, 0]))
+        nn = max(len(inf), len(fea))
+        c2r, ax3 = make_plot_axes(origin=(cx - 1.75, -2.55), width=3.6, height=3.6, xlim=(0, nn), ylim=(-0.6, 0.6),
+                                  xticks=[0, 50, 100, 150], yticks=[-0.5, 0, 0.5], ytick_labels=["−0.5", "0", "0.5"],
+                                  x_label="MMA iteration", label_font=13, tick_font=10, x_label_buff=0.38)
+        out.add(ax3, DashedLine(c2r(0, 0), c2r(nn, 0), color=AXIS, stroke_width=1.2, dash_length=0.05))
+        for arr, cmax, col in [(inf, 0.8 * csolid, ROSE), (fea, 2.0 * csolid, GREEN)]:
+            g = arr[:, 2] / cmax - 1
+            out.add(VMobject(color=col, stroke_width=2.6).set_points_as_corners([c2r(i + 1, np.clip(v, -0.6, 0.6)) for i, v in enumerate(g)]))
+        out.add(VGroup(legend_row("c ≤ 2 c_solid (feasible)", GREEN, font_size=11), legend_row("c ≤ 0.8 c_solid", ROSE, font_size=11)).arrange(DOWN, aligned_edge=LEFT, buff=0.04).move_to([cx + 0.45, 1.45, 0]))
+        out.add(T("constraint c / c_max − 1 (≤ 0 is feasible)", 11, MUTED).move_to([cx, 0.85, 0]))
+        self.add(head, out)
