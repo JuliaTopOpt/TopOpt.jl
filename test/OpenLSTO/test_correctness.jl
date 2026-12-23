@@ -46,6 +46,15 @@ end
     # Non-tie widths are unaffected.
     holes90 = L.swiss_cheese_holes(90, 90)
     @test length(holes90) == 3 * 3 + 2 * 2
+    # Meshes below 75x75 cannot hold the default pattern; the error says what to pass.
+    err = try
+        L.swiss_cheese_holes(40, 20)
+        nothing
+    catch e
+        e
+    end
+    @test err isa ErrorException
+    @test occursin("LevelSetHole[]", err.msg)
 end
 
 @testset "OpenLSTO L-beam two-node tip load" begin
