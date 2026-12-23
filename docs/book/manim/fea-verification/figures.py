@@ -301,3 +301,212 @@ class VerificationChecks(Scene):
             h1_dots,
             rlegend,
         )
+
+
+# ---------------------------------------------------------------------------
+# Review follow-up figures (computed with verif_data.py).
+# ---------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from verif_data import GP1, GP2, PATCH_E, PATCH_X, column_eigs, mms, patch_test  # noqa: E402
+
+
+class VerificationComputed(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Two FEA verification checks, computed",
+                        "Left: patch test on a distorted 2×2 patch. Right: manufactured-solution errors for Q4 heat conduction"))
+        # patch
+        org, sc = np.array([-5.6, -1.75, 0]), 3.2
+        P = lambda p: org + sc * np.array([p[0], p[1], 0])
+        for e in PATCH_E:
+            self.add(Polygon(*[P(PATCH_X[i]) for i in e], color=INK, stroke_width=2.5, fill_color="#EFF6FF", fill_opacity=1))
+        for k, p in enumerate(PATCH_X):
+            self.add(Dot(P(p), radius=0.07, color=ROSE if k == 4 else INK))
+        self.add(M("interior node (0.55, 0.45)", 14, ROSE).next_to(P(PATCH_X[4]), DR, buff=0.06))
+        self.add(M("boundary nodes: u = (0.01x + 0.002y, −0.003y)", 15, MUTED).move_to(P((0.5, 1.0)) + np.array([0, 0.3, 0])))
+        rows = [("correct Q4, 2×2 Gauss", patch_test(GP2), TEAL),
+                ("correct Q4, 1×1 Gauss", patch_test(GP1), TEAL),
+                ("bug: Jacobian of the undistorted square", patch_test(GP2, True), ROSE)]
+        ex = rows[0][1][1]
+        lines = [M(f"exact: ({ex[0]:.5f}, {ex[1]:.5f})", 15, INK, BOLD)]
+        for lab, (ui, exv), col in rows:
+            err = np.abs(ui - exv).max()
+            lines.append(M(f"{lab}: error {err:.0e}" + ("  ✓" if err < 1e-12 else "  ✗"), 15, col))
+        self.add(VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([-3.6, -2.85, 0]))
+        # MMS
+        ns = [8, 16, 32, 64]
+        errs = [mms(n) for n in ns]
+        sup = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+        c2p, ax = make_plot_axes((1.2, -1.9), 4.8, 3.9, (-1.9, -0.8), (-4.2, 0), [np.log10(1 / n) for n in ns], [-4, -3, -2, -1, 0],
+                                 [f"1/{n}" for n in ns], [f"10{str(v).translate(sup)}" for v in (-4, -3, -2, -1, 0)],
+                                 x_label="mesh size h", y_label="error")
+        self.add(ax)
+        for idx, col, lab in ((0, BLUE, "L²"), (1, ORANGE, "H¹")):
+            pts = [c2p(np.log10(1 / n), np.log10(e[idx])) for n, e in zip(ns, errs)]
+            self.add(VMobject(color=col, stroke_width=3).set_points_as_corners(pts), *[Dot(p, radius=0.06, color=col) for p in pts])
+            r = np.log2(errs[-2][idx] / errs[-1][idx])
+            self.add(M(f"{lab}: rate {r:.2f}", 16, col).next_to(pts[-1], RIGHT, buff=0.15))
+        self.add(M("T* = sin πx sin πy, observed rate log₂(e<sub>h</sub>/e<sub>h/2</sub>)", 14, MUTED).move_to([3.6, -3.1, 0]))
+
+
+class HeatBVP(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The heat-conduction boundary-value problem",
+                        "Same structure as elasticity: a field, a flux law, sources, and two kinds of boundary"))
+        w, h = 5.6, 3.4
+        c = np.array([-2.4, -0.4, 0])
+        x0, y0 = c[0] - w / 2, c[1] - h / 2
+        self.add(Rectangle(width=w, height=h, color=INK, stroke_width=3, fill_color="#FFF7ED", fill_opacity=1).move_to(c))
+        # fixed-temperature sink on the right edge
+        self.add(Line([x0 + w, y0, 0], [x0 + w, y0 + h, 0], color=BLUE, stroke_width=8))
+        for yy in np.linspace(y0 + 0.2, y0 + h - 0.2, 7):
+            self.add(Line([x0 + w, yy, 0], [x0 + w + 0.25, yy - 0.15, 0], color=BLUE, stroke_width=2))
+        self.add(M("T = T̄ (heat sink, Dirichlet)", 16, BLUE).move_to([x0 + w + 0.2, y0 + h + 0.3, 0]))
+        # insulated top/bottom
+        for yy in (y0, y0 + h):
+            self.add(DashedLine([x0, yy, 0], [x0 + w, yy, 0], color=MUTED, stroke_width=5, dash_length=0.12))
+        self.add(M("insulated: q<sub>N</sub> = 0", 15, MUTED).move_to([c[0] - 0.6, y0 - 0.3, 0]))
+        # inflow flux on the left edge
+        for yy in np.linspace(y0 + 0.5, y0 + h - 0.5, 4):
+            self.add(arrow([x0 - 0.75, yy, 0], [x0 - 0.05, yy, 0], ORANGE, 3.5, 0.13))
+        self.add(M("inward flux q<sub>N</sub> &gt; 0", 15, ORANGE).move_to([x0 - 0.2, y0 + h + 0.3, 0]))
+        # source and internal flux
+        self.add(Circle(radius=0.32, color=ROSE, fill_color=ROSE, fill_opacity=0.25).move_to(c + np.array([-0.8, 0.3, 0])),
+                 M("q", 18, ROSE).move_to(c + np.array([-0.8, 0.3, 0])))
+        for dy in (-0.9, 0.0, 0.9):
+            self.add(arrow(c + np.array([0.3, dy, 0]), c + np.array([1.9, dy * 0.8, 0]), RED_D if False else PURPLE, 3, 0.13))
+        self.add(M("heat flux −k∇T (hot → cold)", 15, PURPLE).move_to(c + np.array([1.1, -1.35, 0])))
+        pc = np.array([4.5, -0.4, 0])
+        self.add(rounded_panel(pc, 4.4, 4.0))
+        self.add(VGroup(M("<b>Strong form</b>", 19),
+                        M("−∇·(k∇T) = q   in Ω", 18, INK),
+                        M("T = T̄   on Γ<sub>D</sub>", 18, BLUE),
+                        M("k∇T·n = q<sub>N</sub>   on Γ<sub>N</sub>", 18, ORANGE),
+                        M("q: volumetric source (theory only;", 14, MUTED),
+                        M("TopOpt.jl takes heatflux and cload)", 14, MUTED)).arrange(DOWN, buff=0.16).move_to(pc))
+
+
+class TrussElement(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The 2D truss element", "Only the axial extension Δ = r·(u₂ − u₁) stores energy"))
+        th = np.radians(30)
+        r = np.array([np.cos(th), np.sin(th), 0])
+        n1 = np.array([-5.6, -1.9, 0]); L = 4.2
+        n2 = n1 + L * r
+        self.add(Line(n1, n2, color=INK, stroke_width=10), Dot(n1, radius=0.12, color=INK), Dot(n2, radius=0.12, color=INK))
+        self.add(M("1", 18, INK).next_to(n1, DOWN, buff=0.15), M("2", 18, INK).next_to(n2, UP, buff=0.15))
+        self.add(DashedLine(n1, n1 + np.array([1.6, 0, 0]), color=MUTED, stroke_width=2), Arc(radius=1.0, start_angle=0, angle=th, arc_center=n1, color=MUTED),
+                 M("θ", 18, MUTED).move_to(n1 + np.array([1.25, 0.3, 0])))
+        self.add(arrow(n1 + 0.5 * L * r, n1 + 0.5 * L * r + 0.9 * r, TEAL, 4, 0.15), M("r", 18, TEAL).move_to(n1 + 0.5 * L * r + 0.6 * r + np.array([-0.15, 0.3, 0])))
+        u1 = np.array([-0.25, 0.6, 0]); u2 = np.array([0.95, -0.15, 0])
+        self.add(arrow(n1, n1 + u1, ORANGE, 4, 0.15), M("u₁", 17, ORANGE).next_to(n1 + u1, UP, buff=0.05))
+        self.add(arrow(n2, n2 + u2, ORANGE, 4, 0.15), M("u₂", 17, ORANGE).next_to(n2 + u2, RIGHT, buff=0.05))
+        d1, d2 = n1 + u1, n2 + u2
+        self.add(DashedLine(d1, d2, color=ORANGE, stroke_width=3))
+        dlt = np.dot((u2 - u1)[:2], r[:2])
+        self.add(M(f"Δ = r·(u₂ − u₁) = {dlt:.3f}", 17, INK).move_to([-3.3, 1.75, 0]))
+        self.add(M("(the part of the relative motion along the bar)", 14, MUTED).move_to([-3.3, 1.4, 0]))
+        pc = np.array([3.7, -0.4, 0])
+        self.add(rounded_panel(pc, 5.6, 4.6))
+        self.add(VGroup(
+            M("K<sub>e</sub> = (EA/L) a a<sup>T</sup>,   a = (−r; r)", 18, INK),
+            M("c = cos θ, s = sin θ", 16, MUTED),
+            M("(EA/L) ×", 17, INK),
+            M("[  c²    cs   −c²   −cs ]", 17, INK),
+            M("[  cs    s²   −cs   −s² ]", 17, INK),
+            M("[ −c²   −cs    c²    cs ]", 17, INK),
+            M("[ −cs   −s²    cs    s² ]", 17, INK),
+            M("energy ½ (EA/L) Δ²: rank one", 16, TEAL),
+        ).arrange(DOWN, buff=0.13).move_to(pc))
+
+
+class BarModes(Scene):
+    """The four motions of a single 2D bar: three store no energy, the stretch does."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        th = np.radians(25)
+        r = np.array([np.cos(th), np.sin(th)])
+        nvec = np.array([-r[1], r[0]])
+        L = 1.0
+        X = np.array([[0, 0], L * r])
+        Ke = np.outer(np.r_[-r, r], np.r_[-r, r])
+        modes = [("translation along x", np.array([1, 0, 1, 0.0])),
+                 ("translation along y", np.array([0, 1, 0, 1.0])),
+                 ("rotation (transverse motion)", np.r_[-0.5 * nvec, 0.5 * nvec]),
+                 ("axial stretch", np.r_[-0.5 * r, 0.5 * r])]
+        self.add(header("Four motions of one bar, one of them stores energy",
+                        "Energy ½uᵀK<sub>e</sub>u for each motion (EA/L = 1), computed"))
+        org, sc = np.array([-4.6, -1.4, 0]), 3.6
+        tr = ValueTracker(0.0)
+        cur = {"k": 0}
+
+        def bar():
+            u = 0.35 * np.sin(tr.get_value()) * modes[cur["k"]][1]
+            P = X + u.reshape(2, 2)
+            p1, p2 = [org + sc * np.array([*p, 0]) for p in P]
+            return VGroup(Line(p1, p2, color=BLUE, stroke_width=10), Dot(p1, radius=0.1, color=INK), Dot(p2, radius=0.1, color=INK))
+
+        self.add(DashedLine(org, org + sc * np.array([*X[1], 0]), color=GRID, stroke_width=3), always_redraw(bar))
+        pc = np.array([3.9, -0.3, 0])
+        self.add(rounded_panel(pc, 5.2, 4.4))
+        rows = VGroup(*[M(f"{lab}: ½uᵀK<sub>e</sub>u = {0.5 * u @ Ke @ u:.3f}", 16, TEAL if 0.5 * u @ Ke @ u > 1e-12 else MUTED)
+                        for lab, u in modes]).arrange(DOWN, aligned_edge=LEFT, buff=0.2)
+        hi = SurroundingRectangle(rows[0], color=ORANGE, buff=0.06)
+        grp = VGroup(rows, M("Three zero-energy motions: K<sub>e</sub> has rank 1.", 15, INK),
+                     M("A truss is stable only when the bars are", 15, INK),
+                     M("arranged (triangles) so that every nodal", 15, INK),
+                     M("motion stretches at least one bar.", 15, INK)).arrange(DOWN, buff=0.16).move_to(pc)
+        self.add(grp)
+        hi = SurroundingRectangle(rows[0], color=ORANGE, buff=0.06)
+        self.add(hi)
+        for k in range(4):
+            cur["k"] = k
+            self.play(Transform(hi, SurroundingRectangle(rows[k], color=ORANGE, buff=0.06)), run_time=0.3)
+            tr.set_value(0)
+            self.play(tr.animate.set_value(2 * np.pi), run_time=2.2, rate_func=linear)
+        self.wait(0.8)
+
+
+class EulerColumn(Scene):
+    """Load factor rises; the smallest eigenvalue of K + c K_sigma reaches zero at the Euler load (computed)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        cs = np.linspace(0, 9.86, 60)
+        res, lam, free, nel = column_eigs(cs)
+        lam0 = res[0][0]
+        self.add(header("Buckling: the tangent stiffness loses positive definiteness",
+                        f"Pinned column, EI = L = 1, {nel} beam elements: λ<sub>cr</sub> = {lam:.4f} (Euler: π² = {np.pi ** 2:.4f})"))
+        c2p, ax = make_plot_axes((0.6, -2.4), 5.6, 4.0, (0, 10.5), (-0.05, 1.05), [0, 2, 4, 6, 8, 10], [0, 0.5, 1],
+                                 x_label="load factor c", y_label="smallest eigenvalue (relative)")
+        self.add(ax, DashedLine(c2p(lam, -0.05), c2p(lam, 1.05), color=ROSE, stroke_width=2),
+                 M("λ<sub>cr</sub>", 16, ROSE).move_to(c2p(lam, 1.05) + np.array([0.35, 0.05, 0])))
+        tr = ValueTracker(0)
+        z = np.linspace(0, 1, nel + 1)
+        base = np.array([-4.0, -2.6, 0]); H = 3.7
+
+        def col_shape():
+            k = int(tr.get_value())
+            c, (w, v) = cs[k], res[k]
+            wfull = np.zeros(2 * (nel + 1)); wfull[free] = v
+            disp = wfull[0::2]
+            disp = disp / (np.abs(disp).max() + 1e-12)
+            amp = 0.9 * (c / lam) ** 3
+            pts = [base + np.array([amp * d, H * zz, 0]) for zz, d in zip(z, disp)]
+            g = VGroup(VMobject(color=BLUE, stroke_width=9).set_points_smoothly(pts))
+            g.add(arrow(base + np.array([0, H + 0.9, 0]), base + np.array([0, H + 0.08, 0]), ORANGE, 3 + 3 * c / lam, 0.18))
+            g.add(M(f"c = {c:.2f}", 17, ORANGE).move_to(base + np.array([0.9, H + 0.55, 0])))
+            g.add(Dot(c2p(c, w / lam0), radius=0.08, color=BLUE))
+            return g
+
+        self.add(Triangle(color=INK, fill_opacity=1).scale(0.15).move_to(base + np.array([0, -0.15, 0])),
+                 Triangle(color=INK, fill_opacity=1).scale(0.15).rotate(PI).move_to(base + np.array([0, H + 0.15 - 0.3, 0]) + np.array([0, 0.3, 0])))
+        curve = VMobject(color=BLUE, stroke_width=3).set_points_as_corners([c2p(c, w / lam0) for c, (w, _) in zip(cs, res)])
+        self.add(always_redraw(col_shape))
+        self.play(Create(curve), tr.animate.set_value(len(cs) - 1), run_time=6, rate_func=linear)
+        self.add(M("At c = λ<sub>cr</sub> a sideways shape costs no energy:", 16, INK).move_to([3.4, 2.35, 0]))
+        self.add(M("K + cK<sub>σ</sub> is singular and the column buckles.", 16, INK).move_to([3.4, 2.02, 0]))
+        self.wait(2.5)
