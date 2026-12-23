@@ -3,6 +3,7 @@ project:
   output-dir: _book
   resources:
     - "figures/**/*_poster.png"
+    - "widgets/*.json"
 
 book:
   title: "Topology Optimization with TopOpt.jl"
@@ -71,3 +72,4 @@ format:
       - cite-widget.html
       - toc-widget.html
       - video-widget.html
+      - widgets.html

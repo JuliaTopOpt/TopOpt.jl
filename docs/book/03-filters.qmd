@@ -227,6 +227,14 @@ Two consequences of applying the chain rule are worth stating:
   gray/solid value. State the chosen composition explicitly when reporting a
   result.
 
+**Try it.** The widget shows converged designs of one cantilever for five
+filter radii, with the radius drawn to scale. With $r_{\min}=1$ there is no
+filtering; larger radii set a larger minimum member size.
+
+```{=html}
+<div class="topopt-widget" data-widget="filter-radius" data-src="widgets/filter_radius.json"><em>Interactive widget (needs JavaScript in the online book): a slider over the filter radius showing the converged design for each radius.</em></div>
+```
+
 ## The sensitivity filter
 
 A **sensitivity filter** [@Sigmund1997; @Sigmund2001] leaves the design field
@@ -396,6 +404,15 @@ $\Pi'(0.5)=4.25$ but $\Pi'(0.2)\approx0.10$ and $\Pi'(0.05)\approx0.008$.
 This is why a large $\beta$ from the start freezes the layout (most
 elements cannot feel the objective) and why it can stall MMA late in the
 run (the few gray elements receive very large derivatives).
+
+**Try it.** The widget applies the normalized tanh projection to the
+filtered density of a real converged design. Move $\beta$ to see gray
+disappear and $\eta$ to see the design erode or dilate, with the volume read
+out live.
+
+```{=html}
+<div class="topopt-widget" data-widget="projection" data-src="widgets/projection.json"><em>Interactive widget (needs JavaScript in the online book): sliders for the projection sharpness and threshold applied to a real filtered design.</em></div>
+```
 
 ### Continuation on β
 
