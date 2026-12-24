@@ -168,11 +168,92 @@ function Base.setproperty!(P::SigmoidProjectionFun{T}, f::Symbol, v) where {T}
 end
 @inline (P::SigmoidProjectionFun)(x::Real) = 1 / (1 + exp(P.slope * (-x + 0.5)))
 
+"""
+    ThresholdProjectionFun(β, η=0.5)
+
+Normalized tanh threshold projection of Wang, Lazarov and Sigmund (2011),
+
+    T_{β,η}(x) = (tanh(β η) + tanh(β (x - η))) /
+                 (tanh(β η) + tanh(β (1 - η))).
+
+It maps `0` to `0` and `1` to `1` and has threshold parameter `η` in `(0, 1)`
+(its transition midpoint is `η` in the sharp-projection limit). Both `β` and
+`η` are mutable fields for continuation workflows. The default `η = 0.5`
+gives a symmetric projection; smaller `η` dilates solid regions and larger
+`η` erodes them.
+"""
+mutable struct ThresholdProjectionFun{T<:Real} <: AbstractProjection
+    β::T
+    η::T
+    tanh_η::T
+    denom::T
+    function ThresholdProjectionFun{T}(β, η) where {T}
+        bt = convert(T, β)
+        etat = convert(T, η)
+        th = tanh(bt * etat)
+        den = th + tanh(bt * (one(T) - etat))
+        return new{T}(bt, etat, th, den)
+    end
+end
+
+function ThresholdProjectionFun(β::Real, η::Real=0.5)
+    isfinite(β) && β > zero(β) || throw(
+        ArgumentError("ThresholdProjectionFun: β must be positive and finite; got $β.")
+    )
+    isfinite(η) && zero(η) < η < one(η) || throw(
+        ArgumentError(
+            "ThresholdProjectionFun: η must lie strictly between 0 and 1; got $η."
+        ),
+    )
+    T = promote_type(typeof(float(β)), typeof(float(η)))
+    return ThresholdProjectionFun{T}(β, η)
+end
+
+function ThresholdProjectionFun(; beta::Real=2.0, eta::Real=0.5)
+    return ThresholdProjectionFun(beta, eta)
+end
+
+function Base.setproperty!(P::ThresholdProjectionFun{T}, f::Symbol, v) where {T}
+    if f === :β
+        bt = convert(T, v)
+        isfinite(bt) && bt > zero(T) || throw(
+            ArgumentError("ThresholdProjectionFun: β must be positive and finite; got $v."),
+        )
+        setfield!(P, :β, bt)
+        th = tanh(bt * P.η)
+        setfield!(P, :tanh_η, th)
+        setfield!(P, :denom, th + tanh(bt * (one(T) - P.η)))
+    elseif f === :η
+        etat = convert(T, v)
+        isfinite(etat) && zero(T) < etat < one(T) || throw(
+            ArgumentError(
+                "ThresholdProjectionFun: η must lie strictly between 0 and 1; got $v."
+            ),
+        )
+        setfield!(P, :η, etat)
+        th = tanh(P.β * etat)
+        setfield!(P, :tanh_η, th)
+        setfield!(P, :denom, th + tanh(P.β * (one(T) - etat)))
+    elseif f === :tanh_η
+        setfield!(P, :tanh_η, convert(T, v))
+    elseif f === :denom
+        setfield!(P, :denom, convert(T, v))
+    else
+        throw(ArgumentError("ThresholdProjectionFun has no settable field $f."))
+    end
+    return v
+end
+
+@inline function (P::ThresholdProjectionFun)(x::Real)
+    return (P.tanh_η + tanh(P.β * (x - P.η))) / P.denom
+end
+
 import Base: copy
 copy(p::TP) where {TP<:AbstractPenalty} = TP(p.p)
 copy(::LinearPenaltyFun{T}) where {T} = LinearPenaltyFun{T}()
 copy(p::HeavisideProjectionFun) = HeavisideProjectionFun(p.β)
 copy(p::SigmoidProjectionFun) = SigmoidProjectionFun(p.β)
+copy(p::ThresholdProjectionFun) = ThresholdProjectionFun(copy(p.β), copy(p.η))
 copy(p::ProjectedPenaltyFun) = ProjectedPenaltyFun(copy(p.penalty), copy(p.proj))
 
 function Utilities.setpenalty!(P::AbstractPenalty, p)
@@ -241,6 +322,19 @@ function _projection_value_and_derivative(P::SigmoidProjectionFun, x::Real)
     s = convert(T, P.slope)
     z = one(T) / (one(T) + exp(s * (convert(T, 0.5) - xt)))
     return z, s * z * (one(T) - z)
+end
+
+function _projection_value_and_derivative(P::ThresholdProjectionFun, x::Real)
+    T = promote_type(
+        typeof(float(x)), typeof(P.β), typeof(P.η), typeof(P.tanh_η), typeof(P.denom)
+    )
+    xt = convert(T, x)
+    b = convert(T, P.β)
+    eta = convert(T, P.η)
+    th_eta = convert(T, P.tanh_η)
+    denom = convert(T, P.denom)
+    th = tanh(b * (xt - eta))
+    return (th_eta + th) / denom, b * (one(T) - th * th) / denom
 end
 
 function _penalty_value_and_derivative(P::ProjectedPenaltyFun, x::Real)

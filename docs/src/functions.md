@@ -15,6 +15,28 @@ interpolated, penalized, and filtered through its type parameters, and filters
 and penalties compose with it. For example, when the analysis uses a density
 filter, call the objective as `comp(filter(PseudoDensities(x)))`.
 
+## Structural response functions
+
+Four functions evaluate the same structural equilibrium but return different
+quantities. They are not interchangeable:
+
+| Function | Return value | Solver and assumptions | Meaning |
+|---|---|---|---|
+| `ComplianceFun(solver)` | scalar `c(x)` | linear `GenericFEASolver` on `StiffnessTopOptProblem`; homogeneous Dirichlet BCs | Total external work `c(x) = f_extᵀ u(x) = u(x)ᵀ K(x) u(x)` (element form `Σ_e ρ_e u_eᵀ K_e u_e`). Minimizing it maximizes stiffness. |
+| `NonlinearComplianceFun(solver)` | scalar `J(x)` | `NonlinearFEASolver` | Finite-deformation external work at equilibrium `J(x) = f_ext(x)ᵀ u*(x)`, including dead loads and penalized body loads at the current load factor. At small strains it approaches `c(x)`; it is the nonlinear stiffness objective. |
+| `DisplacementFun(solver)` | vector `u(x)` in a `DisplacementResult` | linear `GenericFEASolver`; for a `NonlinearFEASolver`, returns `NonlinearDisplacementFun` | Full nodal displacement vector `u(x)` from the equilibrium solve. It is a vector-valued response used to build stresses, buckling matrices, and arbitrary differentiable functions of `u`; it is not itself a scalar compliance objective. |
+| `OutputDisplacementFun(solver; output_dofs, output_weights=nothing, sign=-1, scale=1)` | scalar `J(x)` | either linear or nonlinear solver | Selected weighted output displacement `J(x) = sign/scale * Σ_i output_weights[i] * u[output_dofs[i]](x)`. With default `sign=-1`, minimizing `J` maximizes the weighted output displacement. This is the compliant-mechanism objective, not compliance. |
+
+In particular, "compliant" in **compliant mechanism** refers to elastic
+deformation that transmits motion; it does not mean minimizing compliance.
+`ComplianceFun` rewards stiffness (small displacement under the applied load)
+and can be a poor design for motion transmission. `OutputDisplacementFun`
+rewards a selected output component even when the structure is flexible and
+its total compliance is large; the output motion can even be opposite to the
+input load (a displacement inverter). The volume constraint, input load,
+supports, and optional input/output springs belong to the problem or solver
+setup, not to the objective function.
+
 ## Design representations
 
 A design representation maps an optimizer's design variables to a full
@@ -77,9 +99,17 @@ rho = rep(0.5 .* (lower .+ upper))
   - **Constructor example**: `proj = HeavisideProjectionFun(5.0)`
   - **Usage example**: `y = proj(x)`
 
+## Threshold projection
+  - **Function name**: `ThresholdProjectionFun`
+  - **Description**: Normalized tanh threshold projection of Wang, Lazarov and Sigmund (2011), `T_{β,η}(x) = (tanh(βη) + tanh(β(x-η))) / (tanh(βη) + tanh(β(1-η)))`. It maps `0` to `0` and `1` to `1`, and exposes the threshold `η` for eroded/dilated and robust formulations. `β` and `η` are mutable for continuation. Compose it with `ProjectedDensityFilterFun` or `ProjectedPenaltyFun`.
+  - **Input(s)**: Design `x` (array or `PseudoDensities`)
+  - **Output**: Projected design
+  - **Constructor example**: `proj = ThresholdProjectionFun(8.0, 0.5)` or `ThresholdProjectionFun(; beta=8.0, eta=0.5)`
+  - **Usage example**: `y = proj(x)`
+
 ## ComplianceFun
   - **Function name**: `ComplianceFun`
-  - **Description**: Structural compliance function which applies the penalty and interpolation, solves the finite element analysis, and calculates the compliance `J = FᵀU`. Only valid for structural problems with homogeneous Dirichlet boundary conditions; the constructor throws an `ArgumentError` for inhomogeneous prescribed displacements.
+  - **Description**: Scalar linear compliance for a linear structural solver. It applies the penalty and interpolation, solves `K(x)u(x)=f`, and returns the total external work `c(x) = f_extᵀ u(x) = u(x)ᵀ K(x) u(x)`, including penalized body loads when present. With homogeneous Dirichlet BCs and density-independent loads this is twice the stored elastic strain energy; minimizing it maximizes stiffness. Only valid for `StiffnessTopOptProblem` with homogeneous Dirichlet boundary conditions; the constructor throws an `ArgumentError` for inhomogeneous prescribed displacements. For finite-deformation external work use `NonlinearComplianceFun`; for the compliant-mechanism objective use `OutputDisplacementFun`, which maximizes selected output displacement instead of minimizing compliance.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Compliance value `comp::Real`
   - **Constructor example**: `compf = ComplianceFun(solver)`
@@ -123,7 +153,7 @@ rho = rep(0.5 .* (lower .+ upper))
 
 ## Nodal displacements
   - **Function name**: `DisplacementFun`
-  - **Description**: Differentiable nodal displacement function. Solves the FEA system and returns a `DisplacementResult` wrapping the nodal displacement vector. Can be used to set a displacement constraint, minimize displacement, or compute stresses and stress stiffness matrices. Supports homogeneous and inhomogeneous Dirichlet boundary conditions via an adjoint solve.
+  - **Description**: Differentiable vector-valued nodal displacement response. Solves the FEA system and returns a `DisplacementResult` wrapping the full nodal displacement vector `u(x)` (one entry per DOF). For a `NonlinearFEASolver`, `DisplacementFun(solver)` returns `NonlinearDisplacementFun`, which solves the nonlinear equilibrium. It is a response used to set displacement constraints, compute stresses and buckling matrices, or build arbitrary differentiable functions of `u`; it is not itself a scalar compliance objective. Use `OutputDisplacementFun` for a scalar weighted output displacement, or `ComplianceFun`/`NonlinearComplianceFun` for scalar compliance. The linear adjoint supports homogeneous and inhomogeneous Dirichlet boundary conditions.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: `DisplacementResult` (array-like; access the underlying vector with `u.u`)
   - **Constructor example**: `disp = DisplacementFun(solver)`
@@ -345,18 +375,32 @@ and adaptive load stepping. Model `nothing` selects problem material data; use
 the same `PseudoDensities` design pipeline and `VolumeFun` as the linear
 solver.
 
-- **Function names**: `NonlinearDisplacementFun`, `NonlinearComplianceFun`,
-  `CompliantMechanismFun`, `NonlinearStressTensorFun`,
-  `NonlinearVonMisesStressFun`, `NonlinearStressPNormFun`
-- **Description**: `DisplacementFun(nonlinear_solver)` returns
-  `NonlinearDisplacementFun`; `NonlinearComplianceFun` returns external work
-  `f_extᵀu*` with an adjoint gradient; `CompliantMechanismFun(solver;
-  output_dofs, output_weights, sign=-1, scale=1)` maximizes weighted output
-  displacement for both linear and nonlinear solvers. All keep `PseudoDensities`
-  and explicit ChainRulesCore `rrule`s.
+The nonlinear structural response functions are distinct:
+
+- **`DisplacementFun(nonlinear_solver)` / `NonlinearDisplacementFun`** — returns
+  the vector-valued nodal displacement field `u*(x)` at the nonlinear
+  equilibrium; a response/building block, not a scalar objective.
+- **`NonlinearComplianceFun(solver)`** — returns the scalar finite-deformation
+  external work `J(x) = f_ext(x)ᵀ u*(x)` with an adjoint gradient. It is the
+  nonlinear counterpart of `ComplianceFun` and the stiffness-oriented
+  objective; at small strains it approaches linear compliance.
+- **`OutputDisplacementFun(solver; output_dofs, output_weights=nothing,
+  sign=-1, scale=1)`** — returns the scalar
+  `J(x) = sign/scale * Σ_i output_weights[i] * u[output_dofs[i]](x)` for both
+  linear and nonlinear solvers through `DisplacementFun` and its adjoint rule.
+  With the default `sign=-1`, minimizing `J` maximizes the weighted output
+  displacement; this is the compliant-mechanism objective, not compliance.
+  `output_dofs` are 1-based global displacement DOFs, `output_weights` default
+  to all ones, and `scale` must be positive. Elastic input/output springs are
+  added through the solver constructor's `springs` keyword.
+
+The nonlinear stress functions are `NonlinearStressTensorFun`,
+`NonlinearVonMisesStressFun`, and `NonlinearStressPNormFun`. All of these keep
+`PseudoDensities` and explicit ChainRulesCore `rrule`s.
+
 - **Usage example**:
   `sn = NonlinearFEASolver(problem; model=StVenantKirchhoff(1.0,0.3), load_steps=10)`;
-  `comp = NonlinearComplianceFun(sn)`, `cm = CompliantMechanismFun(sn; output_dofs=[dof])`.
+  `comp = NonlinearComplianceFun(sn)`, `out = OutputDisplacementFun(sn; output_dofs=[dof])`.
 
 The nonlinear SAND layer exposes `ElementResidualFun(solver)(u, x)`,
 `ElementTangentFun(solver)(u, x)`, `AssembleResidualFun(problem)`,

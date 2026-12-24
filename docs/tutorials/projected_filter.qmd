@@ -38,11 +38,11 @@ $$
 T_{\beta,\eta}(\tilde\rho) = \frac{\tanh(\beta\eta) + \tanh(\beta(\tilde\rho - \eta))}{\tanh(\beta\eta) + \tanh(\beta(1 - \eta))}.
 $$
 
-TopOpt.jl does not ship it (`HeavisideProjectionFun` has no η), but any differentiable scalar function can be broadcast over the filtered density, so it takes one line (see [The normalized tanh projection](../book/03-filters.html#the-normalized-tanh-projection)):
+TopOpt.jl provides it as `ThresholdProjectionFun(β, η)` (see [The normalized tanh projection](../book/03-filters.html#the-normalized-tanh-projection)), which also supports threshold and steepness continuation:
 
 ```{julia}
 #| output: false
-tanh_projection(β, η) = ρ -> (tanh(β * η) + tanh(β * (ρ - η))) / (tanh(β * η) + tanh(β * (1 - η)))
+tanh_projection(β, η) = ThresholdProjectionFun(β, η)
 ```
 
 ```{julia}

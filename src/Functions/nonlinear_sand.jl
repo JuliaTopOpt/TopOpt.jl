@@ -73,9 +73,8 @@ function (erf::ElementResidualFun{T})(u, x::PseudoDensities) where {T}
     for e in axes(cell_dofs, 2)
         dofs = @view cell_dofs[:, e]
         ue = Tout[uvec[dofs[i]] for i in 1:nloc]
-        r0, _ = _nonlinear_element_unpenalized(solver, e, ue)
-        px = convert(Tout, _nonlinear_element_design(solver, x.x[e]))
-        out[e] = [px * convert(Tout, r0[i]) for i in 1:nloc]
+        st = TopOpt.FEA._nonlinear_element_state(solver, e, ue, x.x[e], Tout)
+        out[e] = [st.px * convert(Tout, st.re0[i]) for i in 1:nloc]
     end
     return out
 end
@@ -120,16 +119,17 @@ function ChainRulesCore.rrule(erf::ElementResidualFun{T}, u, x::PseudoDensities)
             de === nothing && continue
             dofs = @view cell_dofs[:, e]
             ue = Tout[uvec[dofs[i]] for i in 1:nloc]
-            r0, k0 = _nonlinear_element_unpenalized(solver, e, ue)
-            px, dpx = get_ρ_dρ(design[e], penalty, xmin)
+            st = TopOpt.FEA._nonlinear_element_state(
+                solver, e, ue, design[e], Tout; penalty, xmin
+            )
             acc = zero(Tout)
             for i in 1:nloc
-                acc += convert(Tout, de[i]) * convert(Tout, r0[i])
+                acc += convert(Tout, de[i]) * convert(Tout, st.design_factor[i])
             end
-            gradx[e] = convert(Tout, dpx) * acc
-            kTde = transpose(k0) * de
+            gradx[e] = convert(Tout, st.dpx) * acc
+            kTde = transpose(st.ke0) * de
             for i in 1:nloc
-                gu[dofs[i]] += convert(Tout, px) * convert(Tout, kTde[i])
+                gu[dofs[i]] += convert(Tout, st.px) * convert(Tout, kTde[i])
             end
         end
         gu_out = hasproperty(u, :u) ? Tangent{typeof(u)}(; u=gu) : gu
@@ -188,9 +188,8 @@ function (etf::ElementTangentFun{T})(u, x::PseudoDensities) where {T}
     for e in axes(cell_dofs, 2)
         dofs = @view cell_dofs[:, e]
         ue = Tout[uvec[dofs[i]] for i in 1:nloc]
-        _, k0 = _nonlinear_element_unpenalized(solver, e, ue)
-        px = convert(Tout, _nonlinear_element_design(solver, x.x[e]))
-        out[e] = px .* Matrix{Tout}(k0)
+        st = TopOpt.FEA._nonlinear_element_state(solver, e, ue, x.x[e], Tout)
+        out[e] = st.px .* Matrix{Tout}(st.ke0)
     end
     return out
 end
@@ -241,28 +240,42 @@ function ChainRulesCore.rrule(etf::ElementTangentFun{T}, u, x::PseudoDensities) 
             de === nothing && continue
             dofs = @view cell_dofs[:, e]
             ue = Tout[uvec[dofs[i]] for i in 1:nloc]
-            _, k0 = _nonlinear_element_unpenalized(solver, e, ue)
-            px, dpx = get_ρ_dρ(design[e], penalty, xmin)
+            st = TopOpt.FEA._nonlinear_element_state(
+                solver,
+                e,
+                ue,
+                design[e],
+                Tout;
+                penalty,
+                xmin,
+                need_tangent_design_factor=true,
+            )
             accx = zero(Tout)
             for j in 1:nloc, i in 1:nloc
-                accx += convert(Tout, de[i, j]) * convert(Tout, k0[i, j])
+                accx +=
+                    convert(Tout, de[i, j]) * convert(Tout, st.tangent_design_factor[i, j])
             end
-            gradx[e] = convert(Tout, dpx) * accx
+            gradx[e] = convert(Tout, st.dpx) * accx
             any(z -> !iszero(z), de) || continue
             for l in 1:nloc
                 uep = copy(ue)
                 uem = copy(ue)
                 uep[l] += h
                 uem[l] -= h
-                _, kp = _nonlinear_element_unpenalized(solver, e, uep)
-                _, km = _nonlinear_element_unpenalized(solver, e, uem)
+                stp = TopOpt.FEA._nonlinear_element_state(
+                    solver, e, uep, design[e], Tout; penalty, xmin
+                )
+                stm = TopOpt.FEA._nonlinear_element_state(
+                    solver, e, uem, design[e], Tout; penalty, xmin
+                )
                 acc = zero(Tout)
                 for j in 1:nloc, i in 1:nloc
                     acc +=
                         convert(Tout, de[i, j]) *
-                        (convert(Tout, kp[i, j]) - convert(Tout, km[i, j])) / (2h)
+                        (convert(Tout, stp.ke0[i, j]) - convert(Tout, stm.ke0[i, j])) /
+                        (2h)
                 end
-                gu[dofs[l]] += convert(Tout, px) * acc
+                gu[dofs[l]] += convert(Tout, st.px) * acc
             end
         end
         gu_out = hasproperty(u, :u) ? Tangent{typeof(u)}(; u=gu) : gu
@@ -458,15 +471,12 @@ function _nonlinear_residual_call(rf, u, x::PseudoDensities)
     Tout = promote_type(T, eltype(u), eltype(x.x))
     u_full = _expand_sand_state(solver, u, rf.reduced, rf.load_factor, Tout)
     r = _zeros_vector(Tout, length(u_full))
-    penalty = getpenalty(solver)
-    xmin = solver.xmin
     for e in axes(cell_dofs, 2)
         dofs = @view cell_dofs[:, e]
         ue = Tout[u_full[dofs[i]] for i in 1:nloc]
-        r0, _ = _nonlinear_element_unpenalized(solver, e, ue)
-        px = convert(Tout, get_ρ(x.x[e], penalty, xmin))
+        st = TopOpt.FEA._nonlinear_element_state(solver, e, ue, x.x[e], Tout)
         for i in 1:nloc
-            r[dofs[i]] += px * convert(Tout, r0[i])
+            r[dofs[i]] += st.px * convert(Tout, st.re0[i])
         end
     end
     for (d, k) in solver.springs
@@ -491,15 +501,12 @@ function _nonlinear_full_tangent(
         Tout = promote_type(Tout, eltype(r))
     end
     K = _zeros_matrix(Tout, n, n)
-    penalty = getpenalty(solver)
-    xmin = solver.xmin
     for e in 1:nel
         dofs = @view cell_dofs[:, e]
         ue = Tout[u_full[dofs[i]] for i in 1:nloc]
-        _, k0 = _nonlinear_element_unpenalized(solver, e, ue)
-        px = convert(Tout, get_ρ(design[e], penalty, xmin))
+        st = TopOpt.FEA._nonlinear_element_state(solver, e, ue, design[e], Tout)
         for j in 1:nloc, i in 1:nloc
-            K[dofs[i], dofs[j]] += px * convert(Tout, k0[i, j])
+            K[dofs[i], dofs[j]] += st.px * convert(Tout, st.ke0[i, j])
         end
     end
     for (d, k) in solver.springs
@@ -606,16 +613,17 @@ function ChainRulesCore.rrule(rf::NonlinearResidualFun{T}, u, x::PseudoDensities
         for e in 1:nel
             dofs = @view cell_dofs[:, e]
             ue = Tout[u_full[dofs[i]] for i in 1:nloc]
-            r0, _ = _nonlinear_element_unpenalized(solver, e, ue)
-            _, dpx = get_ρ_dρ(design[e], penalty, xmin)
+            st = TopOpt.FEA._nonlinear_element_state(
+                solver, e, ue, design[e], Tout; penalty, xmin
+            )
             acc = zero(Tout)
             for i in 1:nloc
                 eff =
-                    convert(Tout, r0[i]) -
+                    convert(Tout, st.design_factor[i]) -
                     convert(Tout, rf.load_factor) * convert(Tout, fes[e][i])
                 acc += Δfull[dofs[i]] * eff
             end
-            gradx[e] = convert(Tout, dpx) * acc
+            gradx[e] = convert(Tout, st.dpx) * acc
         end
         gu_out = hasproperty(u, :u) ? Tangent{typeof(u)}(; u=gu) : gu
         return NoTangent(), gu_out, Tangent{typeof(x)}(; x=gradx)
@@ -722,28 +730,42 @@ function ChainRulesCore.rrule(tf::NonlinearTangentFun{T}, u, x::PseudoDensities)
         for e in 1:nel
             dofs = @view cell_dofs[:, e]
             ue = Tout[u_full[dofs[i]] for i in 1:nloc]
-            _, k0 = _nonlinear_element_unpenalized(solver, e, ue)
-            px, dpx = get_ρ_dρ(design[e], penalty, xmin)
+            st = TopOpt.FEA._nonlinear_element_state(
+                solver,
+                e,
+                ue,
+                design[e],
+                Tout;
+                penalty,
+                xmin,
+                need_tangent_design_factor=true,
+            )
             accx = zero(Tout)
             for j in 1:nloc, i in 1:nloc
-                accx += Δfull[dofs[i], dofs[j]] * convert(Tout, k0[i, j])
+                accx +=
+                    Δfull[dofs[i], dofs[j]] * convert(Tout, st.tangent_design_factor[i, j])
             end
-            gradx[e] = convert(Tout, dpx) * accx
+            gradx[e] = convert(Tout, st.dpx) * accx
             any(z -> !iszero(z), Δfull[dofs, dofs]) || continue
             for l in 1:nloc
                 uep = copy(ue)
                 uem = copy(ue)
                 uep[l] += h
                 uem[l] -= h
-                _, kp = _nonlinear_element_unpenalized(solver, e, uep)
-                _, km = _nonlinear_element_unpenalized(solver, e, uem)
+                stp = TopOpt.FEA._nonlinear_element_state(
+                    solver, e, uep, design[e], Tout; penalty, xmin
+                )
+                stm = TopOpt.FEA._nonlinear_element_state(
+                    solver, e, uem, design[e], Tout; penalty, xmin
+                )
                 acc = zero(Tout)
                 for j in 1:nloc, i in 1:nloc
                     acc +=
                         Δfull[dofs[i], dofs[j]] *
-                        (convert(Tout, kp[i, j]) - convert(Tout, km[i, j])) / (2h)
+                        (convert(Tout, stp.ke0[i, j]) - convert(Tout, stm.ke0[i, j])) /
+                        (2h)
                 end
-                gu_full[dofs[l]] += convert(Tout, px) * acc
+                gu_full[dofs[l]] += convert(Tout, st.px) * acc
             end
         end
         gu = tf.reduced ? gu_full[free] : gu_full

@@ -437,6 +437,17 @@ full verification procedure; the short list is:
   the converged state for custom models or modified problems. Check symmetry of
   the conservative tangent and compare the finite-load solution with the linear
   small-strain limit as the load is reduced.
+- For large-displacement topology optimization with low-density elements,
+  report whether `StrainEnergyInterpolation` was enabled, its `beta` and
+  `eta`, and verify that the tangent and compliance gradient still match
+  finite differences. Distorted void elements otherwise cause Newton
+  failures that can look like a bad load increment.
+- For a compliant force inverter, report the input and output DOFs, spring
+  stiffnesses, input force direction, and output sign. On the half-domain
+  benchmark of @Budzyn2021, the solid design moves both ports in the same
+  direction, so a successful inverted design has `u_in` and `u_out` of
+  opposite sign; `OutputDisplacementFun(sign=+1)` minimizes `u_out` when the
+  desired output is opposite the positive input force.
 - For nonlinear truss stress, remember that `TrussStressFun(nonlinear_solver)`
   returns `NonlinearTrussStressFun` with nominal axial stress
   $\partial W/\partial\lambda$, not the linear small-strain stress. Check the
