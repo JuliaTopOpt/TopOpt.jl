@@ -26,17 +26,17 @@ copied into `docs/build/tutorials/`; browse the tutorial sources in
 ```@raw html
 <p>The methods behind these tutorials are explained in the <a href="../book/index.html">theory book</a>. Each tutorial also links to the chapter that covers its method:</p>
 <ul>
-<li>Problem and standard formulation: <a href="../book/01-problem.html">Chapter 5</a> (volume minimization)</li>
-<li>SIMP, continuation SIMP, penalties: <a href="../book/02-material.html">Chapter 6</a></li>
-<li>Projected density filter: <a href="../book/03-filters.html">Chapter 7</a></li>
-<li>Optimizers, BESO, GESO, simultaneous analysis: <a href="../book/05-optimizers.html">Chapters 14–19</a></li>
-<li>Stress constraints (local, global, truss): <a href="../book/07-stress.html">Chapter 20</a></li>
-<li>Buckling constraints: <a href="../book/08-buckling.html">Chapter 21</a></li>
-<li>TOBS: <a href="../book/06-tobs.html">Chapter 22</a></li>
-<li>Level-set method and design representation: <a href="../book/12-levelset.html">Chapters 8–12</a></li>
-<li>Heat conduction: <a href="../book/09-heat.html">Chapter 23</a></li>
-<li>Truss optimization: <a href="../book/10-truss.html">Chapter 24</a></li>
-<li>Multi-material design: <a href="../book/11-multimaterial.html">Chapter 25</a></li>
-<li>Stochastic and reliability-based design: <a href="../book/13-stochastic.html">Chapter 26</a></li>
+<li>Problem and standard formulation: <a href="../book/01-problem.html">The Standard Problem</a> (volume minimization)</li>
+<li>SIMP, continuation SIMP, penalties: <a href="../book/02-material.html">From Density to Stiffness</a></li>
+<li>Projected density filter: <a href="../book/03-filters.html">Filters and Projections</a></li>
+<li>Optimizers, BESO, GESO, simultaneous analysis: <a href="../book/05-optimizers.html">Optimizers</a> part</li>
+<li>Stress constraints (local, global, truss): <a href="../book/07-stress.html">Stress Constraints</a> and <a href="../book/07b-stress-implementation.html">Stress Sensitivities and Implementation</a></li>
+<li>Buckling constraints: <a href="../book/08-buckling.html">Buckling Constraints</a></li>
+<li>TOBS: <a href="../book/06-tobs.html">Binary Optimization with TOBS</a></li>
+<li>Level-set method and design representation: <a href="../book/12-levelset.html">The Level-Set Method</a> part</li>
+<li>Heat conduction: <a href="../book/09-heat.html">Heat Conduction</a></li>
+<li>Truss optimization: <a href="../book/10-truss.html">Truss Optimization</a></li>
+<li>Multi-material design: <a href="../book/11-multimaterial.html">Multi-Material Design</a></li>
+<li>Stochastic and reliability-based design: <a href="../book/13-stochastic.html">Stochastic and Reliability-Based Design</a></li>
 </ul>
 ```

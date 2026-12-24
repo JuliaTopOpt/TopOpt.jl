@@ -309,7 +309,7 @@ $$
 
 For compliance, $g_{\alpha,e}=-u_e^\top K_e^0 u_e$, where $u_e$ is the element displacement vector and $K_e^0$ is the full-solid element stiffness matrix. For volume fraction with
 active mask, $g_{\alpha,e}=|D_e|m_e/V_{\mathrm{active}}$, where $V_{\mathrm{active}}$ is the total area (or volume) of active cells. For p-norm stress,
-$g_{\alpha,e}$ combines the derivative of the explicit stress weighting with a stress-adjoint term, as derived in [Stress Constraints](07-stress.qmd).
+$g_{\alpha,e}$ combines the derivative of the explicit stress weighting with a stress-adjoint term, as derived in [Stress Sensitivities and Implementation](07b-stress-implementation.qmd).
 Because `SignedDistanceDensityMap` defines a ChainRules pullback (a reverse-mode
 differentiation rule) from the density cotangent to the nodal signed-distance
 cotangent, reverse-mode AD composes it with the existing density-based `rrules`

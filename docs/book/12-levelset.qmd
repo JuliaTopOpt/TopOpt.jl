@@ -301,7 +301,7 @@ equivalent stress computed from the stress tensor to compare multiaxial stress
 states against a material limit), the weighted p-norm objective (a smooth
 aggregate of local von Mises stresses with density weights that approximates
 the maximum stress), and its adjoint sensitivity are derived in
-[Stress Constraints](07-stress.qmd). The same density derivatives appear in
+[Stress Constraints](07-stress.qmd) and [Stress Sensitivities and Implementation](07b-stress-implementation.qmd). The same density derivatives appear in
 every level-set path: $g_c(\alpha) = -\varepsilon(u):C_0:\varepsilon(u)$ and
 $g_V(\alpha) = 1$ are the pointwise derivatives of compliance and volume with
 respect to the material fraction, and $g_\sigma(\alpha)$ is the stress
@@ -414,7 +414,7 @@ valuable. @fig-strain-energy-boundary shows it on a real design.
 ![Compliance shape gradient on a real boundary (computed with a NumPy finite-element solve of the $40\times20$ plane-stress cantilever, nine holes of radius 2, marching-squares area fractions). Colour along each hole boundary: the strain-energy density $\varepsilon:C_0:\varepsilon$ of the cell it crosses, on a log scale. Arrows: the steepest-descent velocity $V_n=\tau(\varepsilon:C_0:\varepsilon-\lambda)$ with $\lambda$ the length-weighted mean, so the area does not change. The lower edges of the bottom row of holes, next to the highly strained bottom fibre, have the largest energy and move into the holes (add material); the middle row, near the lightly strained neutral axis, has the lowest energy and recedes (removes material). The same pattern is what the density sensitivity map shows element by element.](figures/12-levelset/strain_energy_boundary.png){#fig-strain-energy-boundary}
 
 The stress line uses the p-norm aggregation and stress adjoint of
-[Stress Constraints](07-stress.qmd), which comes later in the book; on a
+[Stress Sensitivities and Implementation](07b-stress-implementation.qmd), which comes later in the book; on a
 first reading it can be taken as given.
 
 Here $ds$ is the boundary arc-length element, $[\,\cdot\,]_\Gamma$ denotes
