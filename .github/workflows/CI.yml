@@ -11,9 +11,13 @@ on:
 permissions:
   contents: read
 
+# Superseded pull-request runs are cancelled. Runs on master and on tags are
+# not: each one deploys the components its push changed (dev on master, stable
+# and the versioned copy on tags), so cancelling one would leave the deployed
+# site without that change until the component is touched again.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Classify changed paths so docs-only changes skip package tests and build
