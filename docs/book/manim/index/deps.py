@@ -158,12 +158,13 @@ class ChapterDependencies(Scene):
         sto = box("Stochastic design", -0.05, y2, "ext", extra="Augmented Lagrangian")
         man = box("Manufacturability", 3.6, y2, "ext", dashed=True)
         # Practice
-        read = box("Reading a Result", -3.4, -6.6, "prc")
-        ex = box("Examples in the Software", 0.4, -6.6, "prc")
+        read = box("Reading a Result", -6.0, -6.6, "prc")
+        ex = box("Examples in the Software", -2.45, -6.6, "prc")
+        hist = box("History", 1.0, -6.6, "prc", dashed=True)
 
         boxes = [math_, fea, sol, ver, prob, mat, fil, sens, opt, mma, ipopt, ipm, ad, al,
                  prac, tobs, ls, lsb, lsc, lsd, lse, st, sti, buc, nl, eig, heat, tr, mm,
-                 sto, man, fmf, fmm, fmc, read, ex]
+                 sto, man, fmf, fmm, fmc, read, ex, hist]
         arrows = [
             link(math_, fea), link(fea, sol), link(fea, ver),
             link(prob, mat), link(mat, fil),
@@ -180,7 +181,7 @@ class ChapterDependencies(Scene):
             T("Arrow: read first.", 13, MUTED),
             T("Dashed box: reference or optional.", 13, MUTED),
             T("+ name: also needs that chapter from another band.", 13, MUTED),
-        ).arrange(DOWN, buff=0.08, aligned_edge=LEFT).move_to([5.2, -6.6, 0])
+        ).arrange(DOWN, buff=0.08, aligned_edge=LEFT).move_to([5.25, -6.6, 0])
         content.add(legend)
         content.shift(UP * 0.6)
         self.add(content)
