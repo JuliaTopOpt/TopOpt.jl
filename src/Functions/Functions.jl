@@ -30,6 +30,14 @@ export VolumeFun,
     sand_residual,
     sand_tangent,
     expand_state,
+    NonlinearStabilityFun,
+    SANDStabilityFun,
+    TangentStabilityFun,
+    stability_diagnostics,
+    TrussMemberBucklingFun,
+    NonlinearCriticalLoadResult,
+    nonlinear_critical_load,
+    NonlinearCriticalLoadFun,
     MeanComplianceFun,
     BlockComplianceFun,
     AbstractFunction,
@@ -107,6 +115,7 @@ include("assemble_K.jl")
 include("element_ksigma.jl")
 include("element_k.jl")
 include("nonlinear_sand.jl")
+include("nonlinear_stability.jl")
 
 include("truss_stress.jl")
 
