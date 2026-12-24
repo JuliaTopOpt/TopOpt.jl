@@ -714,6 +714,169 @@ function material_tangent(model::AbstractHyperelasticModel, F::AbstractMatrix)
     return A
 end
 
+function _continuum_full_response(model::AbstractHyperelasticModel, F::AbstractMatrix)
+    F3 = _embed_F(F)
+    P3, A3 = _hyperelastic_derivatives(model, F3)
+    return F3, P3, A3
+end
+
+function _continuum_full_response(model::PlaneStressHyperelastic, F::AbstractMatrix)
+    dim = size(F, 1)
+    size(F, 2) == dim || throw(DimensionMismatch("F must be square, got $(size(F))."))
+    dim == 2 || throw(
+        ArgumentError(
+            "PlaneStressHyperelastic requires a 2D deformation gradient; got dim=$dim."
+        ),
+    )
+    F3 = _plane_stress_F3(model, F)
+    P3, A3 = _hyperelastic_derivatives(model.model, F3)
+    return F3, P3, A3
+end
+
+function _continuum_full_response_with_directional(
+    model::PlaneStressHyperelastic, F::AbstractMatrix, δF::AbstractMatrix
+)
+    dim = size(F, 1)
+    size(F, 2) == dim || throw(DimensionMismatch("F must be square, got $(size(F))."))
+    size(δF) == size(F) ||
+        throw(DimensionMismatch("δF must match F: $(size(δF)) vs $(size(F))."))
+    dim == 2 || throw(
+        ArgumentError(
+            "PlaneStressHyperelastic requires a 2D deformation gradient; got dim=$dim."
+        ),
+    )
+    F3 = _plane_stress_F3(model, F)
+    P3, A3 = _hyperelastic_derivatives(model.model, F3)
+    T = promote_type(eltype(F3), eltype(P3), eltype(A3), eltype(δF))
+    inds = [1, 2, 4, 5]
+    δF2 = vec(Matrix{T}(δF))
+    a33 = convert(T, A3[9, 9])
+    isfinite(a33) && !iszero(a33) || throw(
+        ArgumentError(
+            "PlaneStressHyperelastic: thickness tangent A33,33 is zero or non-finite."
+        ),
+    )
+    δF3vec = zeros(T, 9)
+    for m in 1:4
+        δF3vec[inds[m]] = δF2[m]
+    end
+    δλ3 = -sum(convert(T, A3[9, inds[m]]) * δF2[m] for m in 1:4) / a33
+    δF3vec[9] = δλ3
+    δP3 = reshape(A3 * δF3vec, 3, 3)
+    return F3, P3, A3, reshape(δF3vec, 3, 3), δP3
+end
+
+function _continuum_full_response_with_directional(
+    model::AbstractHyperelasticModel, F::AbstractMatrix, δF::AbstractMatrix
+)
+    dim = size(F, 1)
+    size(F, 2) == dim || throw(DimensionMismatch("F must be square, got $(size(F))."))
+    size(δF) == size(F) ||
+        throw(DimensionMismatch("δF must match F: $(size(δF)) vs $(size(F))."))
+    F3 = _embed_F(F)
+    P3, A3 = _hyperelastic_derivatives(model, F3)
+    T = promote_type(eltype(F3), eltype(P3), eltype(A3), eltype(δF))
+    δF3 = zeros(T, 3, 3)
+    if dim == 3
+        δF3 .= Matrix{T}(δF)
+    elseif dim == 2
+        δF3[1:2, 1:2] .= Matrix{T}(δF)
+    else
+        throw(
+            ArgumentError(
+                "Hyperelastic models support 2D plane strain and 3D deformation gradients; got dim=$dim.",
+            ),
+        )
+    end
+    δP3 = reshape(A3 * vec(δF3), 3, 3)
+    return F3, P3, A3, δF3, δP3
+end
+
+function _canonical_stress_measure(measure::Symbol)
+    measure === :first_piola && return :piola
+    measure === :second_piola && return :pk2
+    measure === :green && return :green_lagrange
+    measure in (:piola, :cauchy, :pk2, :green_lagrange) || throw(
+        ArgumentError(
+            "stress_measure: measure must be :piola, :cauchy, :pk2, or :green_lagrange; got $(repr(measure)).",
+        ),
+    )
+    return measure
+end
+
+function _stress_measure_from_response(F3, P3, measure::Symbol)
+    measure = _canonical_stress_measure(measure)
+    if measure === :piola
+        return P3
+    elseif measure === :cauchy
+        J = _det3(F3)
+        isfinite(J) && J > zero(J) || throw(
+            ArgumentError("stress_measure: Cauchy stress requires det(F) > 0; got $J.")
+        )
+        return (P3 * transpose(F3)) / J
+    elseif measure === :pk2
+        return _inv3(F3) * P3
+    elseif measure === :green_lagrange
+        C = transpose(F3) * F3
+        T = eltype(C)
+        return (C - Matrix{T}(I, 3, 3)) / 2
+    end
+    return throw(ArgumentError("stress_measure: unsupported measure $(repr(measure))."))
+end
+
+function _stress_measure_derivative_from_response(F3, P3, δF3, δP3, measure::Symbol)
+    measure = _canonical_stress_measure(measure)
+    if measure === :piola
+        return δP3
+    elseif measure === :cauchy
+        J = _det3(F3)
+        invF = _inv3(F3)
+        δJ = J * tr(invF * δF3)
+        σ = (P3 * transpose(F3)) / J
+        return (δP3 * transpose(F3) + P3 * transpose(δF3) - σ * δJ) / J
+    elseif measure === :pk2
+        invF = _inv3(F3)
+        S = invF * P3
+        return invF * (δP3 - δF3 * S)
+    elseif measure === :green_lagrange
+        return (transpose(δF3) * F3 + transpose(F3) * δF3) / 2
+    end
+    return throw(ArgumentError("stress_measure: unsupported measure $(repr(measure))."))
+end
+
+"""
+    stress_measure(model, F; measure=:cauchy)
+
+Return the element-level finite-strain stress (or strain) measure at a square
+2D or 3D deformation gradient `F`:
+
+- `:piola` (`:first_piola`): first Piola–Kirchhoff stress `P = ∂W/∂F`.
+- `:cauchy`: Cauchy stress `σ = P Fᵀ / det(F)`.
+- `:pk2` (`:second_piola`): second Piola–Kirchhoff stress `S = F⁻¹ P`.
+- `:green_lagrange` (`:green`): Green–Lagrange strain
+  `E = (FᵀF - I) / 2`.
+
+The result is a 3×3 matrix; 2D continuum models use their plane-strain or
+plane-stress embedding. `measure` is case-sensitive and invalid values throw
+an `ArgumentError`.
+"""
+function stress_measure(
+    model::AbstractHyperelasticModel, F::AbstractMatrix; measure::Symbol=:cauchy
+)
+    F3, P3, _ = _continuum_full_response(model, F)
+    return _stress_measure_from_response(F3, P3, measure)
+end
+
+function _continuum_stress_measure_and_derivative(
+    model::AbstractHyperelasticModel, F::AbstractMatrix, δF::AbstractMatrix, measure::Symbol
+)
+    F3, P3, _, δF3, δP3 = _continuum_full_response_with_directional(model, F, δF)
+    return (
+        _stress_measure_from_response(F3, P3, measure),
+        _stress_measure_derivative_from_response(F3, P3, δF3, δP3, measure),
+    )
+end
+
 """
     truss_axial_force_scalar(model, λ)
 
