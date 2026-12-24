@@ -8,6 +8,14 @@ function _zeros_matrix(::Type{T}, m::Integer, n::Integer) where {T}
     return zeros(T, Int(m), Int(n))::Matrix{T}
 end
 
+function _two_pseudo_densities_error(name::AbstractString)
+    return throw(
+        ArgumentError(
+            "$name: expected one state argument and one design PseudoDensities argument; got PseudoDensities for both.",
+        ),
+    )
+end
+
 function _snapshot_nonlinear_solver(solver::NonlinearFEASolver{T}) where {T}
     return (
         vars=copy(solver.vars),

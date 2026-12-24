@@ -172,6 +172,8 @@ end
         @test_throws DimensionMismatch rf(ones(length(su) - 1), xd)
         @test_throws DimensionMismatch rf_full(ones(length(s.u) - 1), xd)
         @test_throws DimensionMismatch tf(ones(length(su) - 1), xd)
+        @test_throws "PseudoDensities for both" rf(xd, xd)
+        @test_throws "PseudoDensities for both" tf(xd, xd)
         @test_throws "load_factor must be finite" NonlinearResidualFun(s; load_factor=NaN)
         @test_throws "load_factor must be finite" NonlinearTangentFun(s; load_factor=Inf)
     end
@@ -189,6 +191,9 @@ end
             1e-11
         @test p_sand(xd, su) ≈ sand_residual(p_sand, xd, su)
         @test p_sand(su, xd) ≈ sand_residual(p_sand, xd, su)
+        @test_throws "PseudoDensities for both" p_sand(xd, xd)
+        @test_throws "PseudoDensities for both" sand_residual(p_sand, xd, xd)
+        @test_throws "PseudoDensities for both" sand_tangent(p_sand, xd, xd)
         @test expand_state(p_sand, su) ≈ s.u rtol = 1e-12
         @test_throws DimensionMismatch expand_state(p_sand, ones(length(su) + 1))
         @test_throws "load_factor must be finite" NonlinearSANDProblem(s; load_factor=Inf)

@@ -770,6 +770,9 @@ end
 function (sf::SANDStabilityFun)(x::PseudoDensities, u)
     return sf(u, x)
 end
+function (::SANDStabilityFun)(::PseudoDensities, ::PseudoDensities)
+    return _two_pseudo_densities_error("SANDStabilityFun")
+end
 
 function ChainRulesCore.rrule(sf::SANDStabilityFun{T}, u, x::PseudoDensities) where {T}
     data = _sand_stability_data(sf, u, x)
@@ -1025,6 +1028,9 @@ function (sf::TangentStabilityFun)(u, x::PseudoDensities)
 end
 function (sf::TangentStabilityFun)(x::PseudoDensities, u)
     return sf(u, x)
+end
+function (::TangentStabilityFun)(::PseudoDensities, ::PseudoDensities)
+    return _two_pseudo_densities_error("TangentStabilityFun")
 end
 
 function ChainRulesCore.rrule(sf::TangentStabilityFun{T}, u, x::PseudoDensities) where {T}

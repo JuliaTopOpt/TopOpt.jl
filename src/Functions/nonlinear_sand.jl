@@ -546,6 +546,9 @@ end
 function (rf::NonlinearResidualFun)(x::PseudoDensities, u)
     return rf(u, x)
 end
+function (::NonlinearResidualFun)(::PseudoDensities, ::PseudoDensities)
+    return _two_pseudo_densities_error("NonlinearResidualFun")
+end
 
 function ChainRulesCore.rrule(rf::NonlinearResidualFun{T}, u, x::PseudoDensities) where {T}
     out = _nonlinear_residual_call(rf, u, x)
@@ -668,6 +671,9 @@ function (tf::NonlinearTangentFun)(u, x::PseudoDensities)
 end
 function (tf::NonlinearTangentFun)(x::PseudoDensities, u)
     return tf(u, x)
+end
+function (::NonlinearTangentFun)(::PseudoDensities, ::PseudoDensities)
+    return _two_pseudo_densities_error("NonlinearTangentFun")
 end
 
 function ChainRulesCore.rrule(tf::NonlinearTangentFun{T}, u, x::PseudoDensities) where {T}
@@ -797,6 +803,9 @@ end
 function (p::NonlinearSANDProblem)(u_free, x::PseudoDensities)
     return p.residual_fun(u_free, x)
 end
+function (::NonlinearSANDProblem)(::PseudoDensities, ::PseudoDensities)
+    return _two_pseudo_densities_error("NonlinearSANDProblem")
+end
 
 """
     sand_residual(problem::NonlinearSANDProblem, x, u_free)
@@ -811,6 +820,9 @@ end
 function sand_residual(p::NonlinearSANDProblem, u_free, x::PseudoDensities)
     return p.residual_fun(u_free, x)
 end
+function sand_residual(p::NonlinearSANDProblem, ::PseudoDensities, ::PseudoDensities)
+    return _two_pseudo_densities_error("sand_residual")
+end
 
 """
     sand_tangent(problem::NonlinearSANDProblem, x, u_free)
@@ -824,6 +836,9 @@ function sand_tangent(p::NonlinearSANDProblem, x::PseudoDensities, u_free)
 end
 function sand_tangent(p::NonlinearSANDProblem, u_free, x::PseudoDensities)
     return p.tangent_fun(u_free, x)
+end
+function sand_tangent(p::NonlinearSANDProblem, ::PseudoDensities, ::PseudoDensities)
+    return _two_pseudo_densities_error("sand_tangent")
 end
 
 """
