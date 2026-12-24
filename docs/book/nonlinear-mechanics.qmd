@@ -56,12 +56,28 @@ K_{e,(i,a),(j,b)}
   \frac{\partial N_b}{\partial X_K}\,d\Omega_0 .
 $$
 
-The implementation is in `NonlinearFEASolver`; two-dimensional continuum
-problems use the plane-strain embedding $F_{33}=1$. The model library provides
-compressible St. Venant–Kirchhoff, neo-Hookean, Mooney–Rivlin, Yeoh, and
-five-term Arruda–Boyce energies [@Bathe1996; @Holzapfel2000]; their parameters
-and validation are exposed through the corresponding `AbstractHyperelasticModel`
-constructors.
+The implementation is in `NonlinearFEASolver`; by default two-dimensional
+continuum problems use the plane-strain embedding $F_{33}=1$. The model
+library provides compressible St. Venant–Kirchhoff, neo-Hookean,
+Mooney–Rivlin, Yeoh, and five-term Arruda–Boyce energies [@Bathe1996;
+@Holzapfel2000]; their parameters and validation are exposed through the
+corresponding `AbstractHyperelasticModel` constructors. `first_piola_stress`
+and `material_tangent` use analytic derivatives, and the solver evaluates both
+at each quadrature point in one call.
+
+For true finite-strain plane stress, wrap a continuum model in
+`PlaneStressHyperelastic(model)`. For a 2D in-plane deformation gradient
+$F_2$, the wrapper solves $P_{33}(F_2,\lambda_3)=0$ for the thickness stretch
+$\lambda_3$, returns the in-plane first Piola stress, and condenses the
+in-plane tangent with the Schur complement
+
+$$
+A_2 = A_{22} - A_{23} A_{33}^{-1} A_{32}.
+$$
+
+The `planestress=true` flag on `StVenantKirchhoff` only selects the
+plane-stress in-plane Lamé parameter with the default $F_{33}=1$ embedding;
+`PlaneStressHyperelastic` enforces the finite-strain traction-free condition.
 
 For a two-node truss bar with reference length $L_0$, area $A_0$, and current
 length $L$, the stretch is $\lambda=L/L_0$ and the axial force is
@@ -70,7 +86,10 @@ axial material part $dN/d\lambda$ and a transverse geometric part $N_e/L$;
 the latter is the source of geometric softening in compression. The default
 1D model is the St. Venant–Kirchhoff bar
 $W(\lambda)=\tfrac{E}{2}\bigl((\lambda^2-1)/2\bigr)^2$ [@Bathe1996;
-@BrunsTortorelli2001].
+@BrunsTortorelli2001]. `TrussStressFun(solver)` dispatches to
+`NonlinearTrussStressFun` for a `NonlinearFEASolver` and returns the nominal
+axial stress $\sigma_e=\partial W/\partial\lambda$ with an adjoint pullback
+through the nonlinear equilibrium.
 
 In the solver the design enters through the same SIMP factor as the linear
 solver, $\rho_e = \text{penalty}(\text{density}(x_e,x_{\min}))$, and the
@@ -358,9 +377,11 @@ analytic curve. This is a useful verification case in the tutorial and tests.
 |---|---|---|
 | Hyperelastic energies and tangents | `AbstractHyperelasticModel`, `StVenantKirchhoff`, `NeoHookean`, `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`, `TrussStVenantKirchhoff` | Reference-state, objectivity, closed-form energy, finite-difference stress/tangent, truss identity |
 | Total-Lagrangian equilibrium | `NonlinearFEASolver`, `solve_nonlinear!`, `tangent_matrix`, `solve_tangent!` | Homogeneous finite-strain patch test, small-strain linear limit, cantilever, adaptive load stepping |
+| Hyperelastic stress and tangent | `first_piola_stress`, `material_tangent`, `PlaneStressHyperelastic` | Analytic stress/tangent vs finite differences, plane-stress $P_{33}=0$ condensation, closed-form energies |
 | NAND sensitivities | `DisplacementFun(nonlinear_solver)`, `NonlinearComplianceFun`, `CompliantMechanismFun` | Adjoint vs centered differences, small-strain compliance limit, linear/nonlinear mechanism objectives |
+| Nonlinear truss stress | `TrussStressFun` → `NonlinearTrussStressFun` | Two-bar nominal stress and adjoint gradient vs centered differences |
 | SAND blocks | `ElementResidualFun`, `ElementTangentFun`, `AssembleResidualFun`, `AssembleTangentFun`, `NonlinearResidualFun`, `NonlinearTangentFun`, `NonlinearSANDProblem` | Residual/tangent match solver, state/design rrule checks, free-DOF recovery, truss and continuum |
-| Stability at target load | `NonlinearStabilityFun`, `SANDStabilityFun`, `TangentStabilityFun` | Direct dense eigenvalue check, `:min`/`:ks`/`:pnorm` gradients, PSD matrix, compressed column, two-bar toggle |
+| Stability at target load | `NonlinearStabilityFun`, `SANDStabilityFun`, `TangentStabilityFun` | Dense and sparse/generalized eigenvalue checks, `:min`/`:ks`/`:pnorm` gradients, PSD matrix, compressed column, two-bar toggle |
 | Spurious modes | `stability_diagnostics`, `pseudo_mass=true` | Void-gap/weak-element example: low-density mode energy fraction and pseudo-mass spectrum shift |
 | Truss member buckling | `TrussMemberBucklingFun` | Euler capacity, axial force/ratio, gradient vs finite differences |
 | Critical load | `nonlinear_critical_load`, `NonlinearCriticalLoadFun` | Two-bar analytic limit point $P_{\max}$ and symmetric sensitivity |
@@ -381,17 +402,24 @@ pseudo-mass filtering, member buckling, and critical-load continuation.
   pressure stiffness, and nonconservative loads require additional terms and
   are rejected by the conservative stability assumptions rather than silently
   treated as symmetric.
-- **Dense eigenproblems in the prototype API.** `NonlinearStabilityFun` and
-  `stability_diagnostics` compute dense symmetric eigenpairs on the free DOFs;
-  they are intended for small/medium verification and optimization models. For
-  large sparse models, use the same differentiable tangent functions with a
-  sparse eigensolver or form the matrix `TangentStabilityFun` for a matrix-free
-  barrier.
-- **Plane-strain embedding in 2D hyperelasticity.** Two-dimensional continuum
-  models use $F_{33}=1$; the plane-stress flag on St. Venant–Kirchhoff selects
-  the plane-stress in-plane Lamé parameter while keeping the 2D plane-strain
-  embedding for the deformation gradient. Three-dimensional problems use the
-  full $F$.
+- **Matrix-valued stability functions remain dense.** For NAND equilibrium
+  stability, `NonlinearStabilityFun` and `stability_diagnostics` use sparse
+  Arpack eigenpairs when the free-DOF tangent is sparse and has at least 32
+  DOFs, and form eigenvalue-gradient weights in low-rank form. `SANDStabilityFun`
+  and `TangentStabilityFun` still operate on dense matrices supplied by
+  `NonlinearTangentFun`; for large SAND models use a matrix-free barrier or a
+  sparse tangent workflow.
+- **Plane-stress versus plane-strain 2D hyperelasticity.** By default 2D
+  continuum models use the plane-strain embedding $F_{33}=1$; the
+  `planestress=true` flag on `StVenantKirchhoff` only changes the in-plane
+  Lamé parameter. Use `PlaneStressHyperelastic(model)` for finite-strain plane
+  stress, which solves $P_{33}=0$ for the thickness stretch and condenses the
+  tangent. It requires a 2D continuum model and is rejected for trusses.
+- **Critical-load sensitivity.** `NonlinearCriticalLoadFun` currently obtains
+  design sensitivities by centered finite differences of the critical-load
+  continuation; this is accurate but costs two continuation runs per design
+  variable. Prefer it for validation or low-dimensional studies until an
+  adjoint fold sensitivity is substituted.
 - **Load stepping is part of the model.** The converged nonlinear solution can
   depend on the load path when multiple equilibrium branches exist. The solver
   reports accepted steps and fails fast when the continuation cannot stay on a
@@ -433,6 +461,10 @@ pseudo-mass filtering, member buckling, and critical-load continuation.
 - Pin-jointed trusses need separate member Euler constraints in addition to
   nodal tangent stability; critical-load continuation detects limit points and
   bifurcations along the nonlinear path [@Li2017].
+- Use `PlaneStressHyperelastic(model)` when a 2D model must satisfy the
+  finite-strain traction-free thickness condition $P_{33}=0$; the default 2D
+  embedding is plane strain. Analytic model tangents are evaluated together
+  with stress, and sparse NAND stability avoids dense global eigenproblems.
 :::
 
 ## Exercises

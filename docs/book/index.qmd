@@ -143,8 +143,9 @@ here chapters are referred to by title.
    shared derivative and optimizer chapters, so its shape derivatives,
    adjoints, and optimizer vocabulary have already been introduced.
 5. **Extensions and applications.** Stress, stress sensitivities and
-   implementation, buckling, heat, truss, multi-material, and stochastic
-   design, followed by the optional [Feature Mapping](feature-mapping.qmd),
+   implementation, buckling, [Nonlinear Mechanics, Compliant Mechanisms, and
+   Stability](nonlinear-mechanics.qmd), heat, truss, multi-material, and
+   stochastic design, followed by the optional [Feature Mapping](feature-mapping.qmd),
    [Manufacturability](manufacturability.qmd), and
    [Eigenfrequency](eigenfrequency.qmd) chapters.
 6. **Practice and reference.** [Reading a Result](14-reading.qmd),
@@ -171,6 +172,12 @@ reference and deep-dive chapters carry a reading note at the top.
 - *Advanced optimization and uncertainty track:* the first course, then
   Ipopt, the native interior-point solver, the augmented Lagrangian chapter,
   Stress, Buckling, and Stochastic design.
+- *Nonlinear mechanics track:* the first course, then
+  [Nonlinear Mechanics, Compliant Mechanisms, and Stability](nonlinear-mechanics.qmd)
+  with the nonlinear mechanics tutorial, followed by Buckling and Reading a
+  Result. The chapter assumes the total-Lagrangian notation introduced there
+  and uses the same `PseudoDensities` and optimizer vocabulary as the linear
+  chapters.
 
 **Prerequisites.** The book is written for a final-year undergraduate or
 beginning graduate student in engineering, applied mathematics, or physics.

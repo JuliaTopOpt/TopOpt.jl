@@ -12,6 +12,7 @@ using Preconditioners: UpdatePreconditioner!
 
 using Parameters: @unpack
 using Ferrite, StaticArrays, SparseArrays, Statistics, ChainRulesCore
+using Arpack: Arpack
 using Nonconvex: Nonconvex
 
 export VolumeFun,
@@ -47,6 +48,7 @@ export VolumeFun,
     hutch_rand!,
     hadamard!,
     TrussStressFun,
+    NonlinearTrussStressFun,
     AssembleKFun,
     TrussElementKσFun,
     ContinuumElementKσFun,

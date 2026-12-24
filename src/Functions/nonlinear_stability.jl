@@ -74,6 +74,30 @@ function _pseudo_mass_design_gradient(
     return grad
 end
 
+function _sparse_smallest_eigenpairs(
+    K::SparseMatrixCSC, M::Union{Nothing,AbstractVector}, m::Integer
+)
+    n = size(K, 1)
+    if M === nothing
+        E = Arpack.eigs(Symmetric(K); nev=m, which=:SR)
+        vals = collect(E[1])
+        vecs = Matrix(E[2])
+    else
+        length(M) == n || throw(
+            DimensionMismatch("pseudo-mass vector has length $(length(M)); expected $n."),
+        )
+        all(x -> isfinite(x) && x > zero(x), M) ||
+            throw(ArgumentError("pseudo-mass entries must be positive and finite."))
+        invsqrt = 1 ./ sqrt.(M)
+        D = spdiagm(0 => invsqrt)
+        Kbar = D * K * D
+        E = Arpack.eigs(Symmetric(Kbar); nev=m, which=:SR)
+        vals = collect(E[1])
+        vecs = Matrix(E[2]) .* invsqrt
+    end
+    return vals, vecs
+end
+
 function _smallest_eigenpairs(
     K::AbstractMatrix, M::Union{Nothing,AbstractVector}, m::Integer
 )
@@ -82,16 +106,22 @@ function _smallest_eigenpairs(
     1 <= m <= n || throw(
         ArgumentError("requested $m eigenvalues from a $n-dimensional tangent matrix.")
     )
-    E = if M === nothing
-        eigen(Symmetric(Matrix(K)))
+    if K isa SparseMatrixCSC && n >= 32 && m <= n - 2
+        vals, vecs = _sparse_smallest_eigenpairs(K, M, m)
     else
-        length(M) == n || throw(
-            DimensionMismatch("pseudo-mass vector has length $(length(M)); expected $n."),
-        )
-        eigen(Symmetric(Matrix(K)), Symmetric(Diagonal(collect(M))))
+        E = if M === nothing
+            eigen(Symmetric(Matrix(K)))
+        else
+            length(M) == n || throw(
+                DimensionMismatch(
+                    "pseudo-mass vector has length $(length(M)); expected $n."
+                ),
+            )
+            eigen(Symmetric(Matrix(K)), Symmetric(Diagonal(collect(M))))
+        end
+        vals = collect(E.values)
+        vecs = Matrix(E.vectors)
     end
-    vals = collect(E.values)
-    vecs = Matrix(E.vectors)
     perm = sortperm(vals)
     vals = vals[perm]
     vecs = vecs[:, perm]
@@ -152,8 +182,8 @@ function _stability_eigen_analysis(
 ) where {T}
     free = solver.free_dofs
     n = length(snapshot.u)
-    Kfull = Matrix(snapshot.tangent)
-    Kfree = Matrix(Kfull[free, free])
+    Kfull = snapshot.tangent
+    Kfree = Kfull[free, free]
     mass_data = if fun.pseudo_mass
         _pseudo_mass_data(
             solver,
@@ -182,16 +212,10 @@ function _stability_eigen_analysis(
     vals = allvals[1:(fun.modes)]
     vecs = allvecs[:, 1:(fun.modes)]
     value, coeffs = _stability_value_coefficients(fun, vals)
-    Wfull = _zeros_matrix(T, n, n)
     Vfull = _zeros_matrix(T, n, fun.modes)
     for i in 1:(fun.modes)
         for (j, dof) in enumerate(free)
             Vfull[dof, i] = vecs[j, i]
-        end
-        c = convert(T, coeffs[i])
-        iszero(c) && continue
-        for (l, dl) in enumerate(free), (j, dj) in enumerate(free)
-            Wfull[dl, dj] += c * vecs[j, i] * vecs[l, i]
         end
     end
     Zfull = _zeros_vector(T, n)
@@ -207,7 +231,6 @@ function _stability_eigen_analysis(
     return (
         values=vals,
         vectors=Vfull,
-        weights=Wfull,
         mass_weights=Zfull,
         mass_data=mass_data,
         value=value,
@@ -283,6 +306,95 @@ function _stability_design_and_adjoint_gradient(
         grad[e] = convert(T, dpx) * acc
     end
     gu = _stability_adjoint_rhs(solver, snapshot.u, design, Wfull)
+    adj = _solve_snapshot_tangent(snapshot, gu; transpose_tangent=true)
+    adjgrad = _zeros_vector(T, nel)
+    _nonlinear_adjoint_design_gradient!(adjgrad, snapshot, adj)
+    grad .+= adjgrad
+    return grad
+end
+
+function _stability_lowrank_block(
+    Vfull::AbstractMatrix{T}, coeffs::AbstractVector, dofs, nloc::Int
+) where {T}
+    modes = length(coeffs)
+    Vblock = _zeros_matrix(T, nloc, modes)
+    for k in 1:modes, i in 1:nloc
+        Vblock[i, k] = convert(T, Vfull[dofs[i], k])
+    end
+    Wblock = _zeros_matrix(T, nloc, nloc)
+    for k in 1:modes
+        c = convert(T, coeffs[k])
+        iszero(c) && continue
+        for j in 1:nloc, i in 1:nloc
+            Wblock[i, j] += c * Vblock[i, k] * Vblock[j, k]
+        end
+    end
+    return Wblock
+end
+
+function _stability_adjoint_rhs(
+    solver::NonlinearFEASolver,
+    u_full::AbstractVector,
+    design::AbstractVector,
+    Vfull::AbstractMatrix{T},
+    coeffs::AbstractVector,
+) where {T}
+    n = length(u_full)
+    g = _zeros_vector(T, n)
+    cell_dofs = solver.problem.metadata.cell_dofs
+    nloc = size(cell_dofs, 1)
+    penalty = getpenalty(solver)
+    xmin = solver.xmin
+    h = convert(T, cbrt(eps(Float64)))
+    for e in axes(cell_dofs, 2)
+        dofs = @view cell_dofs[:, e]
+        Wblock = _stability_lowrank_block(Vfull, coeffs, dofs, nloc)
+        any(x -> !iszero(x), Wblock) || continue
+        ue = T[u_full[dofs[i]] for i in 1:nloc]
+        px = convert(T, get_ρ(design[e], penalty, xmin))
+        for l in 1:nloc
+            uep = copy(ue)
+            uem = copy(ue)
+            uep[l] += h
+            uem[l] -= h
+            _, kp = _nonlinear_element_unpenalized(solver, e, uep)
+            _, km = _nonlinear_element_unpenalized(solver, e, uem)
+            acc = zero(T)
+            for j in 1:nloc, i in 1:nloc
+                acc += Wblock[i, j] * (convert(T, kp[i, j]) - convert(T, km[i, j])) / (2h)
+            end
+            g[dofs[l]] += px * acc
+        end
+    end
+    return g
+end
+
+function _stability_design_and_adjoint_gradient(
+    solver::NonlinearFEASolver{T},
+    snapshot,
+    design::AbstractVector,
+    Vfull::AbstractMatrix{T},
+    coeffs::AbstractVector,
+) where {T}
+    cell_dofs = solver.problem.metadata.cell_dofs
+    nel = size(cell_dofs, 2)
+    nloc = size(cell_dofs, 1)
+    penalty = snapshot.penalty
+    xmin = snapshot.xmin
+    grad = _zeros_vector(T, nel)
+    for e in 1:nel
+        dofs = @view cell_dofs[:, e]
+        Wblock = _stability_lowrank_block(Vfull, coeffs, dofs, nloc)
+        ue = T[snapshot.u[dofs[i]] for i in 1:nloc]
+        _, k0 = _nonlinear_element_unpenalized(solver, e, ue)
+        _, dpx = get_ρ_dρ(design[e], penalty, xmin)
+        acc = zero(T)
+        for j in 1:nloc, i in 1:nloc
+            acc += Wblock[i, j] * convert(T, k0[i, j])
+        end
+        grad[e] = convert(T, dpx) * acc
+    end
+    gu = _stability_adjoint_rhs(solver, snapshot.u, design, Vfull, coeffs)
     adj = _solve_snapshot_tangent(snapshot, gu; transpose_tangent=true)
     adjgrad = _zeros_vector(T, nel)
     _nonlinear_adjoint_design_gradient!(adjgrad, snapshot, adj)
@@ -509,7 +621,9 @@ function (fun::NonlinearStabilityFun{T})(x::PseudoDensities) where {T}
     fun.solid_energy_fraction .= _mode_energy_fractions(
         solver, x.x, an.vectors, fun.solid_threshold
     )
-    grad = _stability_design_and_adjoint_gradient(solver, snapshot, x.x, an.weights)
+    grad = _stability_design_and_adjoint_gradient(
+        solver, snapshot, x.x, an.vectors, an.coeffs
+    )
     if fun.pseudo_mass
         mass_data = an.mass_data
         mass_data === nothing &&
