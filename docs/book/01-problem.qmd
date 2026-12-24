@@ -133,6 +133,18 @@ solver's interpolation/penalty; filtering and projection must be composed
 before it, for example `comp(filter(PseudoDensities(x)))`, where `x` is the
 design vector.
 
+The densities need not be the variables themselves. `BSplineDensityMap`
+describes the density field by the coefficients of a smooth B-spline field
+over the mesh [@Qian2013] and evaluates it at the element centroids, so a
+coarse set of coefficients drives every element density and the knot spacing
+acts as a built-in filter ([Filters and Projections](03-filters.qmd#sec-bspline-filters)):
+
+```julia
+rep = BSplineDensityMap(problem; degree=2, spans=(48, 16))
+obj(c) = comp(rep(c))
+constr(c) = vol(rep(c)) - 0.5
+```
+
 ### Sharp boundary-evolution level-set representation
 
 A **level-set** representation describes the material region implicitly by a
