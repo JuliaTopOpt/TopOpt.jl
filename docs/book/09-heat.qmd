@@ -407,6 +407,13 @@ Dirichlet data. The [convection tutorial](../tutorials/heat_convection.html)
 checks a uniform Robin equilibrium, compares the gradient with finite
 differences, and optimizes a convectively cooled heat sink.
 
+One consequence of including the ambient load in $Q$: $J=Q^{\mathsf T}T$
+depends on where the temperature scale starts. Shifting $T_\infty$ and all
+prescribed temperatures by the same constant leaves the heat flow unchanged
+but changes $J$, so compare $J$ values only for problems written with the same
+temperature datum. The convection tutorial shows the size of the effect on its
+heat sink.
+
 If the convective boundary is attached to material that the optimizer can
 remove, or if the convection coefficient depends on the local velocity or
 surface area, the boundary condition becomes design-dependent. The thermal
