@@ -268,71 +268,36 @@ def density_image(x, scale=6):
 
 
 def tobs_linearization_data():
-    """Binary 80x50 cantilever (thresholded SIMP design), its filtered field, and
-    predicted vs actual compliance changes for k flips chosen by sensitivity."""
-    import scipy.sparse as sp
-    import scipy.sparse.linalg as spla
-    import simp88 as S
+    """Final binary design of the TopOpt.jl run and predicted vs actual compliance
+    changes for removing the k least useful solid elements (julia_out/linearization.txt)."""
+    L = np.loadtxt(JL / "linearization.txt")
+    h = _tobs_run()
+    xb = h["x"][-1].reshape(NELX, NELY).T
+    return xb, float(h["c"][-1]), L[:, 0].astype(int).tolist(), L[:, 1].tolist(), L[:, 3].tolist()
 
-    nelx, nely, p, rmin, emin = 80, 50, 3.0, 3.0, 1e-9
-    KE = S.element_stiffness()
-    edof = S._edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = S.cantilever_bc(nelx, nely)
-    ndof = F.size
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    H, Hs = S._filter_matrix(nelx, nely, rmin)
 
-    def evalc(x):
-        xP = (H @ x) / Hs
-        sK = (KE.ravel()[None, :] * (emin + xP[:, None] ** p * (1 - emin))).ravel()
-        K = sp.coo_matrix((sK, (iK, jK)), shape=(ndof, ndof)).tocsc()
-        K = (K + K.T) / 2
-        U = np.zeros(ndof)
-        U[free] = spla.spsolve(K[free][:, free], F[free])
-        Ue = U[edof]
-        ce = np.einsum("ij,jk,ik->i", Ue, KE, Ue)
-        c = float(((emin + xP ** p * (1 - emin)) * ce).sum())
-        dc = -p * (1 - emin) * xP ** (p - 1) * ce
-        return c, H @ (dc / Hs), xP
-
-    _, _, info = S.simp(nelx, nely, 0.5, 3.0, rmin, S.cantilever_bc, maxit=150, return_info=True, tol=0.005)
-    order = np.argsort(-info["x"])
-    xb = np.zeros_like(info["x"])
-    xb[order[: xb.size // 2]] = 1.0
-    c0, g, xP = evalc(xb)
-    solid = np.where(xb == 1)[0]
-    rs = solid[np.argsort(-g[solid])]
-    ks = [1, 10, 40, 100, 200, 400]
-    pred, act = [], []
-    for k in ks:
-        dx = np.zeros_like(xb)
-        dx[rs[:k]] = -1
-        c1, _, _ = evalc(xb + dx)
-        pred.append(float(g @ dx))
-        act.append(c1 - c0)
-    to_img = lambda v: v.reshape(nelx, nely).T
-    return to_img(xb), to_img(xP), c0, ks, pred, act
+def _density_filter_run():
+    lines = open(JL / "density_filter_run.txt").read().splitlines()
+    H = np.array([[float(v) for v in l.split()] for l in lines[1:-1]])
+    return H, _img_to_vec(lines[-1]).reshape(NELX, NELY).T
 
 
 class TOBSFilteredLinear(Scene):
+    """The final binary design and the accuracy of the linear model."""
+
     def construct(self):
         self.camera.background_color = BG
-        xb, xP, c0, ks, pred, act = tobs_linearization_data()
+        xb, c0, ks, pred, act = tobs_linearization_data()
         head = header(
-            "Binary design, gray physics, and when the linear model holds",
-            "80 × 50 cantilever with 4000 elements, density filter r = 3: removing the k least important solid elements",
+            "A binary design and when the linear model holds",
+            "final design of the TopOpt.jl run (80 × 50, p = 3): removing the k least important solid elements",
         )
-        imgs = Group()
-        for arr, lab in [(xb, "binary design x (what the MILP sees)"), (xP, "filtered field ρ = Px (what the FEA sees)")]:
-            im = density_image(arr, scale=6)
-            im.set_width(3.3)
-            imgs.add(Group(T(lab, 14, INK, BOLD), im).arrange(DOWN, buff=0.12))
-        imgs.arrange(DOWN, buff=0.35).move_to([-4.15, -0.55, 0])
-
+        im = density_image(xb, scale=6)
+        im.set_width(4.6)
+        left = Group(T("binary design x (what the FEA sees)", 15, INK, BOLD), im,
+                     T(f"compliance {c0:.2f}", 14, INK)).arrange(DOWN, buff=0.15).move_to([-4.0, -0.4, 0])
         c2p, axes = make_plot_axes(
-            origin=(-0.9, -2.55), width=6.9, height=3.55,
+            origin=(-0.6, -2.55), width=6.6, height=3.55,
             xlim=(0, 2.7), ylim=(-2, 2),
             xticks=[0, 1, 2, np.log10(400)], yticks=[-2, -1, 0, 1, 2],
             xtick_labels=["1", "10", "100", "400"],
@@ -348,43 +313,97 @@ class TOBSFilteredLinear(Scene):
         al = VMobject(color=ROSE, stroke_width=3.4).set_points_as_corners([c2p(a, b) for a, b in zip(lx, la)])
         dots = VGroup(*[Dot(c2p(a, b), color=BLUE, radius=0.06) for a, b in zip(lx, lp)],
                       *[Dot(c2p(a, b), color=ROSE, radius=0.06) for a, b in zip(lx, la)])
-        cap = DashedLine(c2p(np.log10(100), -2), c2p(np.log10(100), 2), color=MUTED, stroke_width=2, dash_length=0.06)
-        cap_lab = T("2.5% of elements", 12.5, MUTED).next_to(c2p(np.log10(100), -1.75), LEFT, buff=0.08)
+        cap = DashedLine(c2p(np.log10(400), -2), c2p(np.log10(400), 2), color=MUTED, stroke_width=2, dash_length=0.06)
+        cap_lab = T("10% cap (400 elements)", 12.5, MUTED).next_to(c2p(np.log10(400), -1.75), LEFT, buff=0.08)
         leg = legend_block(
             [
-                legend_row(M("predicted  ∇J · Δx", 14.5, INK), BLUE, sample_width=0.34),
-                legend_row(M("actual  J(x + Δx) − J(x)", 14.5, INK), ROSE, sample_width=0.34),
+                legend_row(M("predicted  ∇c · Δx", 14.5, INK), BLUE, sample_width=0.34),
+                legend_row(M("actual  c(x + Δx) − c(x)", 14.5, INK), ROSE, sample_width=0.34),
             ],
             center=c2p(0.85, 1.45), buff=0.08,
         )
-        r100 = act[ks.index(100)] / pred[ks.index(100)]
-        r400 = act[-1] / pred[-1]
-        note = T(f"actual/predicted: {r100:.2f} at k = 100,  {r400:.1f} at k = 400", 14, INK, BOLD).move_to([2.55, -3.45, 0])
-        self.add(head, imgs, axes, pl, al, dots, cap, cap_lab, leg, note)
+        i80 = ks.index(80)
+        note = T(f"actual/predicted: {act[i80] / pred[i80]:.2f} at k = 80,  {act[-1] / pred[-1]:.2f} at k = 400",
+                 14, INK, BOLD).move_to([2.7, -3.45, 0])
+        self.add(head, left, axes, pl, al, dots, cap, cap_lab, leg, note)
+
+
+class TOBSFilterChoice(Scene):
+    """Filtering the design versus filtering the sensitivities, both with TopOpt.jl."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        h = _tobs_run()
+        Hd, xd = _density_filter_run()
+        self.add(header("Filter the sensitivities, not the design",
+                        "the same TOBS problem in TopOpt.jl with two regularizations (80 × 50 cantilever, p = 3, volume 0.5, β = 0.1)"))
+        cases = [(xd, "density filter r = 6", Hd[:, 1], "compliance of the filtered (gray) field", ROSE),
+                 (h["x"][-1].reshape(NELX, NELY).T, "sensitivity filter r = 3", h["c"],
+                  "compliance of the binary design", BLUE)]
+        for k, (img_arr, title, hist, ylab, col) in enumerate(cases):
+            y0 = 0.75 - 3.0 * k
+            self.add(rounded_panel([0, y0, 0], 13.4, 2.8))
+            im = density_image(img_arr, scale=6)
+            im.set_height(2.0)
+            self.add(Group(T(title, 15, INK, BOLD), im).arrange(DOWN, buff=0.1).move_to([-4.2, y0, 0]))
+            n = len(hist) - 1
+            lo, hi = 20, 60
+            c2p, ax = make_plot_axes(origin=(-0.4, y0 - 0.95), width=6.4, height=1.8, xlim=(0, n), ylim=(lo, hi),
+                                     xticks=[0, 50, 100, 150], yticks=[20, 40, 60],
+                                     x_label="iteration", y_label="compliance",
+                                     tick_font=11, label_font=13, x_label_buff=0.3, y_label_buff=0.5)
+            self.add(ax, VMobject(color=col, stroke_width=2.6).set_points_as_corners(
+                [c2p(i, min(max(v, lo), hi)) for i, v in enumerate(hist)]))
+            tail = hist[-20:]
+            self.add(M(f"{ylab};\nlast 20 iterations: {tail.min():.1f} to {tail.max():.1f}", 12, col)
+                     .move_to(c2p(n * 0.68, 30 if tail.mean() > 45 else 50)))
 
 
 # ---------------------------------------------------------------------------
-# Computed additions: a real TOBS run (manim/06-tobs/tobs_data.py)
+# Computed additions: a real TOBS run with TopOpt.jl (manim/06-tobs/tobs_run.jl
+# writes julia_out/; the files are committed)
 # ---------------------------------------------------------------------------
 
+JL = Path(__file__).resolve().parent / "julia_out"
+NELX, NELY = 80, 50
 
-def _tobs_cache(name, fn):
-    import os
-    import tempfile
-    path = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / f"topopt-book-06-{name}.npz"
-    if path.exists():
-        return dict(np.load(path, allow_pickle=True))
-    d = fn()
-    np.savez(path, **d)
-    return d
+
+def _img_to_vec(line):
+    """A design written as an image (rows from the top) to the element order used
+    by _flip_image: elx major, ely fastest, ely = 0 at the top."""
+    img = np.array([c == "1" for c in line.strip()], dtype=float).reshape(NELY, NELX)
+    return img.T.ravel()
+
+
+def _field_to_vec(line):
+    return np.array([float(v) for v in line.split()]).reshape(NELY, NELX).T.ravel()
+
+
+def target(g, gbar, e1=0.01, e2=0.01):
+    """Eq. (4) target relaxation (also NonconvexTOBS._constraint_rhs)."""
+    if gbar < (1 - e1) * g:
+        return -e1 * g
+    if gbar > (1 + e2) * g:
+        return e2 * g
+    return gbar - g
 
 
 def _tobs_run():
-    def make():
-        from tobs_data import run
-        m, h = run()
-        return h
-    return _tobs_cache("tobs-run", make)
+    X = np.array([_img_to_vec(l) for l in open(JL / "run_x.txt")])
+    H = np.loadtxt(JL / "run_hist.txt")
+    vol = H[:, 2]
+    return dict(x=X, c=H[:, 1], vol=vol, add=H[1:, 3].astype(int), rem=H[1:, 4].astype(int),
+                dg=np.array([target(v, 0.5) for v in vol[:-1]]))
+
+
+def _iter30():
+    lines = open(JL / "iter30.txt").read().splitlines()
+    head = lines[0].split()
+    c0, vol, dg = float(head[2]), float(head[4]), float(head[6])
+    x = _img_to_vec(lines[1])
+    h = _tobs_run()
+    return dict(x=x, dc=_field_to_vec(lines[2]), dc_true=_field_to_vec(lines[3]),
+                dv=np.full(x.size, 1.0 / x.size), dg=dg, vol=vol, c0=c0, z=h["x"][31], c1=h["c"][31])
 
 
 def _flip_image(prev, cur, nelx=80, nely=50, scale=6):
@@ -410,7 +429,7 @@ class TOBSRun(Scene):
         X, vol, c, add, rem = h["x"], h["vol"], h["c"], h["add"], h["rem"]
         n = len(vol) - 1
         self.add(header("A real TOBS run: every element is 0 or 1 at every iteration",
-                        "80 × 50 cantilever, r<sub>min</sub> = 6, linear stiffness, ε₁ = ε₂ = 0.01, β<sub>a</sub> = β<sub>r</sub> = 0.1 (computed)"))
+                        "TopOpt.jl TOBSAlg: 80 × 50 cantilever, p = 3, sensitivity filter r<sub>min</sub> = 3, ε₁ = ε₂ = 0.01, β<sub>a</sub> = β<sub>r</sub> = 0.1"))
         self.add(rounded_panel([-2.95, -0.45, 0], 6.9, 5.7), rounded_panel([3.75, -0.45, 0], 5.4, 5.7))
         pos = np.array([-2.95, -0.1, 0])
         w = 5.6
@@ -420,15 +439,15 @@ class TOBSRun(Scene):
         self.add(M("<span foreground='#16A34A'>green: added</span> this step,  <span foreground='#E11D48'>red: removed</span>", 15, INK)
                  .move_to([-2.95, -2.35, 0]))
         c2p, ax = make_plot_axes(origin=(1.65, 0.05), width=4.3, height=1.95, xlim=(0, n), ylim=(0.45, 1.02),
-                                 xticks=[0, 25, 50, 75, 100], yticks=[0.5, 0.75, 1.0], y_label="volume",
+                                 xticks=[0, 50, 100, 150], yticks=[0.5, 0.75, 1.0], y_label="volume",
                                  tick_font=12, label_font=14, y_label_buff=0.55)
-        q2p, ax2 = make_plot_axes(origin=(1.65, -2.75), width=4.3, height=1.95, xlim=(0, n), ylim=(20, 50),
-                                  xticks=[0, 25, 50, 75, 100], yticks=[20, 30, 40, 50], x_label="iteration",
+        q2p, ax2 = make_plot_axes(origin=(1.65, -2.75), width=4.3, height=1.95, xlim=(0, n), ylim=(20, 40),
+                                  xticks=[0, 50, 100, 150], yticks=[20, 25, 30, 35, 40], x_label="iteration",
                                   y_label="compliance", tick_font=12, label_font=14, x_label_buff=0.4, y_label_buff=0.55)
         self.add(ax, ax2)
         self.add(VMobject(color=TEAL, stroke_width=2.5).set_points_as_corners(
             [c2p(k, max(0.99 ** k, 0.5)) for k in range(n + 1)]).set_fill(opacity=0))
-        self.add(M("target schedule max((1−ε₁)<sup>k</sup>, 0.5)", 12, TEAL).move_to(c2p(66, 0.93)))
+        self.add(M("target schedule max((1−ε₁)<sup>k</sup>, 0.5)", 12, TEAL).move_to(c2p(100, 0.93)))
         lab = M("iteration 0", 17, INK, BOLD).move_to([-2.95, 2.1, 0])
         stat = M(" ", 14, INK).move_to([-2.95, -2.75, 0])
         self.add(lab, stat)
@@ -449,28 +468,13 @@ class TOBSRun(Scene):
             lab.become(M(f"iteration {k}", 17, INK, BOLD).move_to([-2.95, 2.1, 0]))
             stat.become(M(f"added {add[k - 1]},  removed {rem[k - 1]},  volume {vol[k]:.3f},  compliance {c[k]:.1f}", 14, INK)
                         .move_to([-2.95, -2.75, 0]))
-            self.wait(0.15 if k < 90 else 0.3)
-        self.add(M("After the volume reaches 0.5 (iteration 68) each step swaps up to 400 elements in and 400 out:"
-                   " compliance oscillates until the iteration limit.", 13, MUTED).move_to([0.4, -3.6, 0]))
+            self.wait(0.15 if k < 80 else 0.08)
+        k_v = int(np.argmax(vol <= 0.5 + 1e-4))
+        tail = c[k_v + 10:]
+        self.add(M(f"The volume reaches 0.5 at iteration {k_v}. Afterwards each step swaps a few dozen boundary elements in and out,\n"
+                   f"and the compliance stays between {tail.min():.2f} and {tail.max():.2f}; the layout no longer changes.", 13, MUTED)
+                 .move_to([0.4, -3.62, 0]))
         self.wait(8)
-
-
-def _knapsack_data():
-    from tobs_data import Cantilever, target, tobs_step
-    h = _tobs_run()
-    m = Cantilever()
-    x = h["x"][30]
-    c, dc, vol, dv, rho = m.analyze(x)
-    dg = target(vol, 0.5, 0.01, 0.01)
-    out = dict(x=x, dc=dc, dv=dv, dg=dg, vol=vol)
-    for beta, key in [(0.1, "b10"), (0.02, "b02")]:
-        z, res = tobs_step(x, dc, dv, dg, beta, beta)
-        z1 = z
-        c1 = m.analyze(z1)[0]
-        out[key] = z1
-        out[key + "_c"] = c1
-    out["c0"] = c
-    return out
 
 
 class TOBSKnapsack(Scene):
@@ -478,13 +482,13 @@ class TOBSKnapsack(Scene):
 
     def construct(self):
         self.camera.background_color = BG
-        d = _tobs_cache("knapsack", _knapsack_data)
+        d = _iter30()
         x, dc, dv, dg = d["x"], d["dc"], d["dv"], float(d["dg"])
         self.add(header("With only a volume constraint the binary LP is a knapsack",
-                        "iteration 30 of the run: sensitivity per unit volume of every element, sorted (computed)"))
+                        "iteration 30 of the TopOpt.jl run: filtered sensitivity per unit volume of every element, sorted"))
         self.add(rounded_panel([0, -0.45, 0], 12.8, 5.7))
         ratio = -dc / dv                       # stiffness value per unit volume (>= 0)
-        z = d["b10"]
+        z = d["z"]
         solid = np.where(x > 0.5)[0]
         void = np.where(x < 0.5)[0]
         rs, rv = np.sort(ratio[solid]), np.sort(ratio[void])[::-1]
@@ -510,34 +514,6 @@ class TOBSKnapsack(Scene):
                         M(f"<span foreground='{GREEN}'>added: {na}</span> voids, the most valuable", 14, INK),
                         M("The LP spends the volume budget like a knapsack:\nremove cheap solids, add valuable voids,\nuntil Δg and the caps are used up.", 14, MUTED))
                  .arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([3.95, -0.3, 0]))
-
-
-class TOBSStepCaps(Scene):
-    """One TOBS step with the default 10% caps and with 2% caps."""
-
-    def construct(self):
-        self.camera.background_color = BG
-        d = _tobs_cache("knapsack", _knapsack_data)
-        x = d["x"]
-        self.add(header("One TOBS step, before and after",
-                        "iteration 30 of the run, the same linearization solved with flip caps β = 0.1 and β = 0.02 (computed)"))
-        for k, (key, title) in enumerate([(None, "before (iteration 30)"), ("b10", "after, β = 0.1"), ("b02", "after, β = 0.02")]):
-            cx = -4.45 + 4.45 * k
-            self.add(rounded_panel([cx, -0.45, 0], 4.25, 5.7))
-            self.add(T(title, 17, INK, BOLD).move_to([cx, 1.95, 0]))
-            z = x if key is None else d[key]
-            img = _flip_image(x, z).move_to([cx, 0.2, 0])
-            img.width = 3.9
-            self.add(img)
-            if key is None:
-                txt = [f"compliance {float(d['c0']):.2f}", f"volume {float(d['vol']):.3f}"]
-            else:
-                na, nr = int(((x < 0.5) & (z > 0.5)).sum()), int(((x > 0.5) & (z < 0.5)).sum())
-                txt = [f"added {na}, removed {nr}", f"compliance {float(d[key + '_c']):.2f}"]
-            self.add(VGroup(*[M(t, 15, INK) for t in txt]).arrange(DOWN, buff=0.08).move_to([cx, -1.9, 0]))
-        self.add(M("<span foreground='#16A34A'>green: added</span>,  <span foreground='#E11D48'>red: removed</span>.  "
-                   "Both steps meet the same volume target; the 2% step flips far fewer elements and lowers the compliance more,\nbecause the linear model is accurate only for small steps.",
-                   14, MUTED).move_to([0, -3.65, 0]))
 
 
 class TOBSBinaryCube(Scene):
@@ -589,76 +565,3 @@ class TOBSBinaryCube(Scene):
                         M(f"<span foreground='#E11D48'>○</span> LP optimum {tuple(int(t) for t in best)}, ∇J·Δx = {bestval:+.0f}", 14, INK),
                         M("Element 1 is the least useful solid,\nso it is removed.", 13, MUTED))
                  .arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([4.15, -0.45, 0]))
-
-
-# ---------------------------------------------------------------------------
-# Branch and bound on one TOBS subproblem (HiGHS log from bnb_log.py)
-# ---------------------------------------------------------------------------
-
-
-def _bnb_rows():
-    import re
-    rows = []
-    for line in open(Path(__file__).resolve().parent / "bnb_highs.log"):
-        m = re.match(r"^\s*([A-Z]?)\s+\d+\s+\d+\s+\d+\s+[\d.]+%\s+(\S+)\s+(\S+)\s+(\S+)\s+\d+\s+\d+\s+\d+\s+\d+\s+([\d.]+)s", line)
-        if m:
-            bound, inc = float(m.group(2)), m.group(3)
-            rows.append((float(m.group(5)), bound, None if inc == "inf" else float(inc)))
-    return rows
-
-
-class TOBSBranchBound(Scene):
-    def construct(self):
-        self.camera.background_color = BG
-        rows = _bnb_rows()
-        d = _tobs_cache("knapsack", _knapsack_data)
-        fb = float(d["dc"] @ d["b10"])
-        self.add(header("Incumbent and bound in one TOBS subproblem",
-                        "iteration 30 of the run, 4000 binaries, β = 0.1; HiGHS log with a 30 s limit (computed)"))
-        self.add(rounded_panel([-2.1, -0.45, 0], 8.6, 5.7), rounded_panel([4.45, -0.45, 0], 4.3, 5.7))
-        tmax = 5.5
-        c2p, ax = make_plot_axes(origin=(-5.6, -2.2), width=7.0, height=3.7, xlim=(0, tmax), ylim=(-92, -86),
-                                 xticks=[0, 1, 2, 3, 4, 5], yticks=[-92, -90, -88, -86],
-                                 x_label="wall-clock time (s)", y_label="linearized objective ∂c·z",
-                                 tick_font=12, label_font=14, x_label_buff=0.42, y_label_buff=0.7)
-        t_pre = rows[0][0]
-        self.add(Rectangle(width=c2p(t_pre, 0)[0] - c2p(0, 0)[0], height=3.7, stroke_width=0, fill_color=GRID,
-                           fill_opacity=0.35).move_to([(c2p(0, 0)[0] + c2p(t_pre, 0)[0]) / 2, c2p(0, -89)[1], 0]))
-        self.add(M("presolve and root LP:\nno integer point yet", 13, MUTED).move_to(c2p(3.4, -87.2)))
-        self.add(ax)
-        # the 1 s label sits left of its line so it does not run into the 2 s line
-        for tl, lab, side in ((1.0, "TOBSAlg default\ntimeLimit = 1 s", LEFT), (2.0, "limit used in\nthe run (2 s)", RIGHT)):
-            self.add(DashedLine(c2p(tl, -92), c2p(tl, -86), color=ROSE, stroke_width=2))
-            self.add(M(lab, 11, ROSE).next_to(c2p(tl, -91.2), side, buff=0.08))
-        tb = [r[0] for r in rows]
-        bounds = [r[1] for r in rows]
-        bpts = []
-        for k, (t, b) in enumerate(zip(tb, bounds)):
-            bpts.append(c2p(t, b))
-            nxt = tb[k + 1] if k + 1 < len(tb) else tmax
-            bpts.append(c2p(nxt, b))
-        self.add(VMobject(color=BLUE, stroke_width=4).set_points_as_corners(bpts))
-        inc = [(t, v) for t, _, v in rows if v is not None]
-        ipts = []
-        for k, (t, v) in enumerate(inc):
-            ipts.append(c2p(t, v))
-            nxt = inc[k + 1][0] if k + 1 < len(inc) else tmax
-            ipts.append(c2p(nxt, v))
-        self.add(VMobject(color=ORANGE, stroke_width=4).set_points_as_corners(ipts))
-        for t, v in inc:
-            self.add(Dot(c2p(t, v), radius=0.06, color=ORANGE))
-        self.add(legend_block([legend_row(M("best bound (LP relaxations)", 13, INK), BLUE),
-                               legend_row(M("incumbent (best integer point)", 13, INK), ORANGE)], [-2.1, 1.75, 0]))
-        b0, bend, vend = rows[0][1], rows[-1][1], inc[-1][1]
-        self.add(VGroup(
-            M("what the log shows", 15, INK, BOLD),
-            M(f"first bound {b0:.2f}", 13, BLUE),
-            M(f"first incumbent {inc[0][1]:.3f} (gap {100 * (inc[0][1] - b0) / abs(inc[0][1]):.2f}%)", 13, ORANGE),
-            M(f"after one node: bound {bend:.3f}", 13, BLUE),
-            M(f"gap {100 * (vend - bend) / abs(vend):.4f}%: optimal", 13, INK, BOLD),
-            M(f"total {rows[-1][0]:.1f} s, mostly presolve", 13, INK),
-            M("rounded LP (the run's fallback):", 13, INK),
-            M(f"{fb:.3f}, the same point", 13, GREEN, BOLD),
-            M("With a 1–2 s limit this solve", 13, MUTED),
-            M("stops before any incumbent.", 13, MUTED),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([4.45, -0.45, 0]))
