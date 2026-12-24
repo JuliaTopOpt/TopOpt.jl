@@ -332,9 +332,9 @@ following concrete distinctions:
 | Symbol | Meaning |
 |---|---|
 | $\phi$, $\alpha_e$ | nodal level-set field and element area fractions |
-| $\Gamma$, $H_b(t)$, $b$ | material boundary, smooth Heaviside map, and physical bandwidth |
+| $\Gamma$, $H_b(t)$, $b$ | material boundary, smooth Heaviside map, and physical interface width |
 | `LevelSetResult`, `area_fractions(result)` | shared 2D driver result container and per-cell geometric area-fraction recomputation |
-| `band_width`, `bandwidth` | narrow-band width in grid cells and physical diffuse-interface width $b$ |
+| `narrow_band_cells`, `interface_width` | narrow band (in cells) and interface width $b$ (a length); see the [glossary](glossary.qmd) |
 | `SignedDistanceDensityMap` | callable differentiable signed-distance-to-density design representation |
 
 ::: {.callout-tip}

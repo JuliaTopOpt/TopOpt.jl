@@ -153,7 +153,7 @@ class DiffuseSharpLimit(Scene):
             yticks=[-4, -3, -2],
             xtick_labels=["0.005", "0.01", "0.02", "0.05", "0.1", "0.2"],
             ytick_labels=["10⁻⁴", "10⁻³", "10⁻²"],
-            x_label="bandwidth b / h",
+            x_label="interface width b / h",
             y_label="|α<sub>e</sub><sup>(b)</sup> − α<sub>e</sub><sup>(0)</sup>|",
             label_font=20,
             tick_font=16,
@@ -233,7 +233,7 @@ class ShapeVsNodalStep(Scene):
 
         # Right: nodal finite-dimensional step with diffuse band.
         rtitle = T("Nodal-map step", 22, INK, BOLD).move_to([3.45, 1.55, 0])
-        rsub = M("nodal update under box bounds, bandwidth b", 15.0, MUTED).move_to([3.45, 1.16, 0])
+        rsub = M("nodal update under box bounds, interface width b", 15.0, MUTED).move_to([3.45, 1.16, 0])
 
         rcx, rcy = 3.45, -0.42
         ra, rb = 1.34, 0.74
@@ -318,7 +318,7 @@ class NodalImageSet(Scene):
         elab = VGroup(M("α<sub>1</sub>", 18, BLUE, BOLD).move_to([-4.9, 0.6, 0]), M("α<sub>2</sub>", 18, ORANGE, BOLD).move_to([-2.9, 0.6, 0]))
         txt = VGroup(
             T("α_e = mean of H_b(φ) at two Gauss points", 15, INK),
-            T("bandwidth b = h, bounds |φ| ≤ 4b", 15, INK),
+            T("interface width b = h, bounds |φ| ≤ 4b", 15, INK),
             T("φ₁ is shared: it controls both elements", 15, PURPLE, BOLD),
             T("Solid next to void, (1, 0), needs φ₁ ≫ b", 15, MUTED),
             T("for element 1 and φ₁ ≪ −b for element 2:", 15, MUTED),
@@ -500,7 +500,7 @@ class MetricDirections(Scene):
                                 label_font=15, tick_font=12, x_label_buff=0.4)
         spike = Arrow(c1(x0, 0), c1(x0, 1.0), buff=0, color=BLUE, stroke_width=5, max_tip_length_to_length_ratio=0.12)
         sl = T("Vₙ = −τG, lives on Γ only", 13, BLUE).move_to([-4.75, 1.25, 0])
-        # panel 2: nodal gradient bars for two bandwidths
+        # panel 2: nodal gradient bars for two interface widths
         c2, a2 = make_plot_axes(origin=(-2.0, -2.1), width=4.0, height=2.7, xlim=(0, 20), ylim=(0, 1.1),
                                 xticks=[0, 10, 20], yticks=[0, 1], ytick_labels=["0", ""], x_label="node a",
                                 label_font=15, tick_font=12, x_label_buff=0.4)

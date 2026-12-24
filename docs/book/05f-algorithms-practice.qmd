@@ -46,9 +46,9 @@ In brief:
   worlds.
 - Do not compare a boundary-evolution result and a nodal-map result only by
   their reported volume or compliance: they use different interface
-  regularizations (`band_width`, the narrow-band grid width in the boundary
-  method, and velocity extension versus `bandwidth` $b$, the physical
-  diffuse-interface width in the nodal map), and the physical fields differ.
+  regularizations (the narrow band and velocity extension in the boundary
+  method versus the interface width $b$ in the nodal map; see the
+  [glossary](glossary.qmd)), and the physical fields differ.
 
 ## Evolutionary methods: BESO and GESO
 
@@ -352,7 +352,7 @@ gives the details.
 | `TOBSAlg` | binary linearized constraints | gradients + MILP | explicit binary constraints and caps | MILP cost; linearization; original target relaxation requires positive constraint values |
 | `JuniperIpoptAlg` | mixed-integer nonlinear program (MINLP) | gradient + branch-and-bound | binary-feasible branch-and-bound incumbent (local continuous relaxations) | exponential worst-case cost; not global for nonconvex relaxations |
 | Level-set boundary drivers | volume-constrained boundary shape | shape gradient/velocity | crisp boundary, hole nucleation, shape derivatives | specialized drivers; not a general NLP model; CFL/velocity/reinitialization steps |
-| Nodal `SignedDistanceDensityMap` + `MMA87` | box bounds + volume | density-function adjoint + map pullback | same NLP stack as density, smooth topology changes | diffuse interface; bandwidth tuning |
+| Nodal `SignedDistanceDensityMap` + `MMA87` | box bounds + volume | density-function adjoint + map pullback | same NLP stack as density, smooth topology changes | diffuse interface; interface width tuning |
 :::
 
 Practical selection guidance:

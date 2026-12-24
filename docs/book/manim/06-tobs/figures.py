@@ -352,8 +352,8 @@ class TOBSFilteredLinear(Scene):
         cap_lab = T("2.5% of elements", 12.5, MUTED).next_to(c2p(np.log10(100), -1.75), LEFT, buff=0.08)
         leg = legend_block(
             [
-                legend_row(M("predicted  ∇f · Δx", 14.5, INK), BLUE, sample_width=0.34),
-                legend_row(M("actual  f(x + Δx) − f(x)", 14.5, INK), ROSE, sample_width=0.34),
+                legend_row(M("predicted  ∇J · Δx", 14.5, INK), BLUE, sample_width=0.34),
+                legend_row(M("actual  J(x + Δx) − J(x)", 14.5, INK), ROSE, sample_width=0.34),
             ],
             center=c2p(0.85, 1.45), buff=0.08,
         )
@@ -579,12 +579,12 @@ class TOBSBinaryCube(Scene):
             self.add(M(f"{tuple(int(t) for t in v)}", 12, INK if col != "#CBD5E1" else MUTED).next_to(P(v), UR, buff=0.05))
         self.add(Circle(radius=0.2, color=ROSE, stroke_width=4).move_to(P(best)))
         self.add(arrow(P(x0), P(best), color=ROSE, stroke_width=3.5, tip_length=0.12))
-        self.add(VGroup(M("∇f = (−1, −3, −2)", 15, INK),
+        self.add(VGroup(M("∇J = (−1, −3, −2)", 15, INK),
                         M("volume: each element 1/3,\ntarget Δg = −1/3 (remove one net)", 14, INK),
                         M("caps: at most one addition\nand one removal", 14, INK),
                         M("<span foreground='#2563EB'>●</span> current design (1, 1, 0)", 14, INK),
                         M("<span foreground='#16A34A'>●</span> feasible vertices", 14, INK),
-                        M(f"<span foreground='#E11D48'>○</span> LP optimum {tuple(int(t) for t in best)}, ∇f·Δx = {bestval:+.0f}", 14, INK),
+                        M(f"<span foreground='#E11D48'>○</span> LP optimum {tuple(int(t) for t in best)}, ∇J·Δx = {bestval:+.0f}", 14, INK),
                         M("Element 1 is the least useful solid,\nso it is removed.", 13, MUTED))
                  .arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([4.15, -0.45, 0]))
 

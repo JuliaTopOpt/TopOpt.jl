@@ -1015,7 +1015,7 @@ class FastMarchingSets(Scene):
         self.wait(1.0)
         self.play(k_tr.animate.set_value(len(snaps) - 1), run_time=10, rate_func=linear)
         self.wait(0.8)
-        # narrow band and mines (band width 4 cells here; the drivers default to 6)
+        # narrow band and mines (narrow band of 4 cells here; the drivers default to 6)
         bw = 4
         band = VGroup()
         for j in range(ny):
@@ -1027,7 +1027,7 @@ class FastMarchingSets(Scene):
                                     stroke_width=0).move_to(to_s(i, j)))
         mines_lab = VGroup(
             T("Narrow band |φ| < 4 (blue)", 15, BLUE, BOLD),
-            T("Mines: band_width − 1 < |φ| < band_width", 14, PURPLE, BOLD),
+            T("Mines: n − 1 < |φ| < n  (n = narrow_band_cells)", 14, PURPLE, BOLD),
             T("(purple). If transport brings |φ| < 1", 14, MUTED),
             T("at a mine, the field is reinitialized.", 14, MUTED),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.55, 0])

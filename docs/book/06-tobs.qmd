@@ -21,13 +21,13 @@ A binary optimization problem has the form
 
 $$
 \begin{aligned}
-\min_{x}\quad & f(x) \\
+\min_{x}\quad & J(x) \\
 \text{s.t.}\quad & g_i(x) \le \bar g_i \qquad i=1,\dots,m, \\
 & x_e \in \{0,1\} \qquad e=1,\dots,n .
 \end{aligned}
 $$
 
-where $f$ is the objective, $g_i$ for $i=1,\dots,m$ are inequality constraints
+where $J$ is the objective, $g_i$ for $i=1,\dots,m$ are inequality constraints
 with upper bounds $\bar g_i$, and $x=(x_1,\dots,x_n)$ collects the $n$ element
 variables.
 
@@ -62,19 +62,19 @@ $e$ can stay unchanged, be removed (if it was solid), or be added (if it was
 void). The objective and constraint are linearized:
 
 $$
-f(x^k+\Delta x) \approx f(x^k) + \nabla f(x^k)^{\mathsf T}\Delta x,
+J(x^k+\Delta x) \approx J(x^k) + \nabla J(x^k)^{\mathsf T}\Delta x,
 \qquad
 g_i(x^k+\Delta x)
 \approx g_i(x^k) + \nabla g_i(x^k)^{\mathsf T}\Delta x .
 $$
 
-Here $\nabla f(x^k)$ and $\nabla g_i(x^k)$ are the gradients (vectors of
-partial derivatives) at $x^k$. Dropping the constant $f(x^k)$ gives the binary
+Here $\nabla J(x^k)$ and $\nabla g_i(x^k)$ are the gradients (vectors of
+partial derivatives) at $x^k$. Dropping the constant $J(x^k)$ gives the binary
 linear subproblem of Sivapuram and Picelli (their Eq. (2)):
 
 $$
 \begin{aligned}
-\min_{\Delta x}\quad & \nabla f(x^k)^{\mathsf T}\Delta x \\
+\min_{\Delta x}\quad & \nabla J(x^k)^{\mathsf T}\Delta x \\
 \text{s.t.}\quad
 & \nabla g_i(x^k)^{\mathsf T}\Delta x \le \Delta g_i, \\
 & \Delta x_e \in \{-x_e^k,\ 1-x_e^k\}.
@@ -110,7 +110,7 @@ longer isolated: their combined removal cuts load paths, an interaction the
 first-order model cannot see. This is why the step size, not just the
 direction, must be controlled.
 
-![Left: a binary cantilever design $x$ (thresholded from a SIMP result at 50% volume) and its filtered field $\rho=Px$ with radius 3 elements, which is what the finite-element analysis sees. Right: predicted ($\nabla f\cdot\Delta x$) and actual compliance increase when the $k$ solid elements with the smallest sensitivity are removed (computed).](figures/06-tobs/tobs_filtered_linear.png){#fig-tobs-filtered-linear}
+![Left: a binary cantilever design $x$ (thresholded from a SIMP result at 50% volume) and its filtered field $\rho=Px$ with radius 3 elements, which is what the finite-element analysis sees. Right: predicted ($\nabla J\cdot\Delta x$) and actual compliance increase when the $k$ solid elements with the smallest sensitivity are removed (computed).](figures/06-tobs/tobs_filtered_linear.png){#fig-tobs-filtered-linear}
 
 ### With one constraint, the binary LP is a knapsack
 
@@ -133,14 +133,14 @@ order is optimal.
 
 ![The binary LP of one iteration of a real TOBS run (iteration 30 of the run in @fig-tobs-run, computed). Every element's sensitivity per unit volume $-(\partial c/\partial x_e)/(\partial V/\partial x_e)$ is plotted on a log scale: solid elements sorted in ascending order (left of the dashed line), void elements in descending order (right). With volume 0.736 and target change $\Delta g=-0.0074$, the integer program removes 400 solids (red, the 10% cap) and adds 376 voids (green). The removals are mostly the least valuable solids and the additions are the most valuable voids, exactly the knapsack cut described above; with a filter the volume weights $\partial V/\partial x_e$ are not all equal, so the cut is not perfectly sharp.](figures/06-tobs/tobs_knapsack.png){#fig-tobs-knapsack}
 
-![The integer LP as a choice among the vertices of the unit cube, for three binary variables (schematic toy numbers, solved by enumeration). From the current design $(1,1,0)$ with $\nabla f=(-1,-3,-2)$, each element worth $1/3$ of the volume, a target $\Delta g=-1/3$ and at most one addition and one removal, only $(0,1,0)$ and $(1,0,0)$ are feasible; the LP picks $(0,1,0)$, removing the least useful solid, at a predicted objective increase of $+1$. In TOBS the cube has thousands of dimensions, but each step is still a jump between neighbouring vertices.](figures/06-tobs/tobs_binary_cube.png){#fig-tobs-binary-cube}
+![The integer LP as a choice among the vertices of the unit cube, for three binary variables (schematic toy numbers, solved by enumeration). From the current design $(1,1,0)$ with $\nabla J=(-1,-3,-2)$, each element worth $1/3$ of the volume, a target $\Delta g=-1/3$ and at most one addition and one removal, only $(0,1,0)$ and $(1,0,0)$ are feasible; the LP picks $(0,1,0)$, removing the least useful solid, at a predicted objective increase of $+1$. In TOBS the cube has thousands of dimensions, but each step is still a jump between neighbouring vertices.](figures/06-tobs/tobs_binary_cube.png){#fig-tobs-binary-cube}
 
 ### Linearizing with a filter
 
-If the objective is $f(x)=J(Px)$, where $P$ is a linear density filter and $J$
+If the objective is $J(x)=J_\rho(Px)$, where $P$ is a linear density filter and $J_\rho$
 is a density-based objective evaluated on the filtered field $\rho=Px$, the
 gradient with respect to the binary design is
-$\nabla_x f(x^k) = P^{\mathsf T}\nabla_\rho J(Px^k)$. The same chain rule
+$\nabla_x J(x^k) = P^{\mathsf T}\nabla_\rho J_\rho(Px^k)$. The same chain rule
 applies to a constraint. The tutorial's objective
 `comp(cheqfilter(PseudoDensities(x)))` and constraint
 `sum(cheqfilter(PseudoDensities(x))) / length(x)` use this composition, where
@@ -480,8 +480,8 @@ visualizes the final binary design.
 | Symbol | Meaning |
 |---|---|
 | $x_e\in\{0,1\}$, $x$, $x^k$, $\Delta x$ | binary element variables, design vector, iterate, and binary step |
-| $f(x)$, $g_i(x)$, $\bar g_i$ | objective, constraint, and constraint bound |
-| $J$, $P$ | density-based objective and linear filter matrix; the filtered physical density is $Px$ |
+| $J(x)$, $g_i(x)$, $\bar g_i$ | objective, constraint, and constraint bound |
+| $J_\rho$, $P$ | density-based objective and linear filter matrix; the filtered physical density is $Px$ |
 | $\Delta g_i$ | target change in constraint $i$ |
 | $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters |
 | $\beta_a$, $\beta_r$ | caps on added and removed elements |

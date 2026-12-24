@@ -1,6 +1,6 @@
 # Run from the TopOpt.jl repository root with: julia --project=. docs/book/manim/12d-connections/parity_data/parity.jl
 # Same-problem comparison: sharp boundary-evolution drivers vs differentiable
-# nodal map (two bandwidths) vs SIMP, on the 40x20 plane-stress cantilever
+# nodal map (two interface widths) vs SIMP, on the 40x20 plane-stress cantilever
 # used in the level-set tutorial.  Extends the original parity.jl (which only
 # compared the three boundary variants).
 using TopOpt, DelimitedFiles, LinearAlgebra, Zygote, Printf
@@ -127,7 +127,7 @@ end
 sd0 = LS.initial_signed_distance(problem, [(x, y, 2.0) for (x, y) in holecoords])
 writedlm(joinpath(out, "sd0.csv"), sd0, ',')
 for (tag, b) in (("nodal_b05", 0.5), ("nodal_b2", 2.0))
-    rep = LS.SignedDistanceDensityMap(problem; bandwidth=b)
+    rep = LS.SignedDistanceDensityMap(problem; interface_width=b)
     pb = rep.phi_bound
     obj = x -> evcomp(rep(x))
     con = x -> evvol(rep(x)) - Vmax

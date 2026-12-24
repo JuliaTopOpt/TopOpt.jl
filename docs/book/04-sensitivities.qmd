@@ -683,22 +683,23 @@ the stress sensitivity to the explicit weight derivative. The full formula is in
 ### Buckling response
 
 The geometric stiffness $K_\sigma(u,\rho)$ depends on both the design and
-the displacement. For a load scaled by a factor $\gamma$ (called $c$ in
-[Buckling Constraints](08-buckling.qmd)), a linearized buckling constraint is
-a matrix inequality on $K(\rho)+\gamma K_\sigma(u,\rho)$---requiring this
+the displacement. For a load scaled by a factor $c$ (the load factor of
+[Buckling Constraints](08-buckling.qmd); in this section $c$ is not the
+compliance), a linearized buckling constraint is
+a matrix inequality on $K(\rho)+c K_\sigma(u,\rho)$---requiring this
 matrix to remain positive semidefinite (all eigenvalues nonnegative)---or a
-constraint on its smallest eigenvalue. The derivative of an eigenvalue $\mu$
-(a scalar measure of the stiffness of the combined matrix) with eigenvector
+constraint on its smallest eigenvalue. The derivative of an eigenvalue $\lambda$
+(an eigenvalue, as in Buckling, not the adjoint vector; a scalar measure of the stiffness of the combined matrix) with eigenvector
 $v$ (normalized $v^{\mathsf T}v=1$) is, **provided the eigenvalue is
 simple** (not repeated),
 
 $$
-\frac{d\mu}{d\rho_e}
+\frac{d\lambda}{d\rho_e}
 = v^{\mathsf T}\left(
     \frac{\partial K}{\partial\rho_e}
-    + \gamma\frac{\partial K_\sigma}{\partial\rho_e}
+    + c\frac{\partial K_\sigma}{\partial\rho_e}
   \right)v
-  + v^{\mathsf T}\left(\gamma\frac{\partial K_\sigma}{\partial u}
+  + v^{\mathsf T}\left(c\frac{\partial K_\sigma}{\partial u}
   \frac{du}{d\rho_e}\right)v,
 $$
 
@@ -710,8 +711,8 @@ eigenspace and the formula above becomes direction dependent. This is a
 central motivation for the matrix-inequality (SDP) formulation below; see
 [Buckling Constraints](08-buckling.qmd). The
 semidefinite-programming (SDP) barrier enforces the matrix inequality by
-adding the log-determinant barrier $-\eta\log\det S(x)$ to the objective,
-where $S(x)=K+\gamma K_\sigma$ and the barrier parameter $\eta$ is reduced
+adding the log-determinant barrier $-\tau\log\det S(x)$ to the objective,
+where $S(x)=K+c K_\sigma$ and the barrier parameter $\tau$ is reduced
 gradually, and it differentiates over all eigenmodes at once; TopOpt.jl
 provides differentiable element operators for both the elastic and geometric
 matrices, plus boundary-condition reverse rules, so the composition with the
@@ -785,7 +786,7 @@ density-based compliance function and the level-set boundary drivers. The
 difference is what the design variable represents and how the area fractions
 respond to a design change.
 
-![One finite-element solve feeds three sensitivity routes (computed on a $60\times30$ cantilever designed with the 88-line SIMP code, $V=0.5$, $p=3$, $c=69.0$). For compliance the adjoint is $\lambda=-u$, so all three routes are built from the element energies $u_e^{\mathsf T}K_e^0u_e$. Left, density route: $-\partial c/\partial\rho_e=p\rho_e^{p-1}u_e^{\mathsf T}K_e^0u_e$ on a log scale; every element has a value, but void elements have tiny ones. Middle, sharp-boundary route: the $\rho=0.5$ contour coloured by $u_e^{\mathsf T}K_e^0u_e=-g_\Gamma$ in the cell it crosses; the sensitivity lives only on $\Gamma$. Right, nodal level-set route: $dc/d\phi_a=\sum_e(\partial c/\partial\alpha_e)(\partial\alpha_e/\partial\phi_a)$ with $\phi$ the nodal average of $\rho$ minus 0.5, $2\times2$ Gauss points and bandwidth $b=0.1$; the values are negative (adding material lowers $c$) and confined to a band around $\Gamma$. Takeaway: the three representations carry the same strain-energy information and differ only in its support, which is all elements, the boundary curve, or the nodes in a band around it.](figures/04-sensitivities/sensitivity_routes.png){#fig-sensitivity-routes}
+![One finite-element solve feeds three sensitivity routes (computed on a $60\times30$ cantilever designed with the 88-line SIMP code, $V=0.5$, $p=3$, $c=69.0$). For compliance the adjoint is $\lambda=-u$, so all three routes are built from the element energies $u_e^{\mathsf T}K_e^0u_e$. Left, density route: $-\partial c/\partial\rho_e=p\rho_e^{p-1}u_e^{\mathsf T}K_e^0u_e$ on a log scale; every element has a value, but void elements have tiny ones. Middle, sharp-boundary route: the $\rho=0.5$ contour coloured by $u_e^{\mathsf T}K_e^0u_e=-g_\Gamma$ in the cell it crosses; the sensitivity lives only on $\Gamma$. Right, nodal level-set route: $dc/d\phi_a=\sum_e(\partial c/\partial\alpha_e)(\partial\alpha_e/\partial\phi_a)$ with $\phi$ the nodal average of $\rho$ minus 0.5, $2\times2$ Gauss points and interface width $b=0.1$; the values are negative (adding material lowers $c$) and confined to a band around $\Gamma$. Takeaway: the three representations carry the same strain-energy information and differ only in its support, which is all elements, the boundary curve, or the nodes in a band around it.](figures/04-sensitivities/sensitivity_routes.png){#fig-sensitivity-routes}
 
 ### Boundary shape derivatives
 
@@ -838,7 +839,7 @@ H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
 $$
 
 where $q$ indexes quadrature points $x_q$ with weights $w_q$, $\phi_h$ is the
-interpolated level-set field, and $b$ is the bandwidth of the smooth Heaviside
+interpolated level-set field, and $b$ is the interface width of the smooth Heaviside
 $H_b$. The chain rule gives
 
 $$
@@ -854,7 +855,7 @@ quadrature point $q$. In matrix form this is $A^{\mathsf T}g_\alpha$, with
 $(A)_{e,a}=\partial\alpha_e/\partial\phi_a$. The `SignedDistanceDensityMap` reverse rule implements this pullback,
 including the domain mask (masked cells zero their contribution);
 `LevelSetAreaFractionsFun` itself has no mask, and masking is applied by the
-representation wrapper. As the bandwidth $b\to0$, $H_b'\to\delta$ (the Dirac
+representation wrapper. As the interface width $b\to0$, $H_b'\to\delta$ (the Dirac
 delta distribution, concentrated on the boundary) and the
 nodal chain rule approaches the boundary shape derivative
 $\int_\Gamma g_\Gamma V_n\,ds$ under the standard signed-distance relation
@@ -875,7 +876,7 @@ of the projection ([Filters and Projections](03-filters.qmd)). In the sharp
 level-set case, there is no element-density filter in the forward model (the
 map from design variables to the physical field used by the solver); the
 regularization is the signed-distance/velocity/reinitialization machinery and
-the boundary-velocity update. In the nodal level-set case, the bandwidth $b$ is part of the forward
+the boundary-velocity update. In the nodal level-set case, the interface width $b$ is part of the forward
 map $\alpha(\phi)$ and appears in the chain rule through $H_b'$; it is not a
 density filter applied after the fact. Keeping these meanings separate is
 essential when comparing sensitivities or reusing a density-based function in a
@@ -1224,7 +1225,7 @@ provide the stress and stability building blocks with their own rules.
 | $K$, $K_e^0$, $\partial K/\partial\rho_e$ | global stiffness, solid element stiffness, and its design derivative |
 | $\bar u$, $\bar\rho$ | cotangents of the output field and of the design variables in reverse-mode AD |
 | $c$, $\bar c$ | compliance and mean compliance |
-| $\gamma$, $\eta$ | buckling load scale factor and SDP barrier parameter |
+| $c$, $\lambda$, $\tau$ | buckling load factor (Buckling response section only), eigenvalue of $S=K+cK_\sigma$, and SDP barrier parameter |
 | $L$, $F=[f_1,\dots,f_L]$ | number of scenarios and load matrix |
 | $U$, $S$, $V$, $Q$, $r$ | SVD factors, reduced solutions ($Q$ here is not the heat load), and retained rank |
 | $n_v$, $v_k$, $z_k$ | number of probes, probe vectors, and probe solutions |

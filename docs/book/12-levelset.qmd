@@ -68,7 +68,7 @@ connections. It is not the core of TopOpt.jl; pick a depth:
 |---|---|:-:|:-:|
 | **12 Foundations (you are here)** | implicit boundaries, transport, shared structural model, shape derivative | ✓ | ✓ |
 | [12b Boundary evolution](12b-boundary-evolution.qmd) | Hamilton–Jacobi update, velocity law, reinitialization, hole nucleation | | ✓ |
-| [12c Nodal map](12c-nodal-map.qmd) | smooth Heaviside, area fractions, nodal gradients, bandwidth | ✓ | ✓ |
+| [12c Nodal map](12c-nodal-map.qmd) | smooth Heaviside, area fractions, nodal gradients, interface width | ✓ | ✓ |
 | [12d Connections](12d-connections.qmd) | limits, steepest descent in shape space, equivalences | | ✓ |
 | [12e Implementation](12e-implementation.qmd) | which path to use, result types, 2D/3D scope, file map | decision guide and summary table | ✓ |
 
@@ -243,7 +243,7 @@ $$
 
 For a cell (element) $D_e$ with area $|D_e|$ in 2D (volume in 3D), the exact geometric area fraction is $\alpha_e = \frac{|D_e \cap \Omega|}{|D_e|} = \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx$, and the total material volume is $V(\phi) = \int_D H(\phi(x))\,dx \approx \sum_e \alpha_e |D_e|$. The boundary method computes $\alpha_e$ geometrically from the zero contour.
 The parameterized method replaces the discontinuous $H$ by a smooth
-approximation $H_b$ with bandwidth $b>0$ and evaluates the integral by
+approximation $H_b$ with interface width $b>0$ and evaluates the integral by
 quadrature. The derivative of the indicator jump is not an ordinary function:
 in the sense of distributions—where a derivative is defined by its effect
 inside an integral against a smooth test function $\psi$ that vanishes for
@@ -263,7 +263,7 @@ smooth Heaviside, a bump of unit area, and let its width shrink.
 **The Dirac delta as a shrinking bump (computed).** Left: $H_b'(t)=\operatorname{sech}^2(t/b)/(2b)$ as $b$ goes from 0.6 to 0.05; its area stays 1.000 while it narrows, and $\int H_b'(t)\psi(t)\,dt$ approaches $\psi(0)=1$ for the dashed test function. Right: $H_b'(\phi)$ for the disk $\phi=1-|x|$ concentrates on the circle, and its area integral approaches the perimeter $2\pi$. A volume integral weighted by $H_b'(\phi)$ becomes a boundary integral in the limit.
 :::
 
-![Cut-cell area fractions and the smooth Heaviside map (schematic cut cell): the solid fraction $\alpha_e$ is the polygon area on the $\phi_h>0$ side of the zero contour. Right: the sharp indicator and $H_b(t)=\frac12(1+\tanh(t/b))$ for two bandwidths; smaller $b$ narrows the diffuse interface.](figures/12-levelset/cut_cell_heaviside.png){#fig-cut-cell-heaviside}
+![Cut-cell area fractions and the smooth Heaviside map (schematic cut cell): the solid fraction $\alpha_e$ is the polygon area on the $\phi_h>0$ side of the zero contour. Right: the sharp indicator and $H_b(t)=\frac12(1+\tanh(t/b))$ for two interface widths; smaller $b$ narrows the diffuse interface.](figures/12-levelset/cut_cell_heaviside.png){#fig-cut-cell-heaviside}
 
 ## Shared structural model and level-set-specific sensitivities
 
@@ -622,15 +622,12 @@ no counterpart in ordinary density-based optimization:
    that corresponds to maintaining the distance constraint; sparse VDB-LSTO
    instead relies on its sparse fast sweeping/level-set update path.
 
-9. **Narrow band and `band_width`.** Only nodes within a narrow band around the
-   zero contour (those with $|\phi|$ below the band width) are active, and
-   nodes near the band edge trigger reinitialization. `band_width` in the
-   boundary drivers is an **integer number of grid cells** (default 6)
-   controlling this narrow band. It is completely different from the continuous
-   Heaviside `bandwidth` $b$ of `SignedDistanceDensityMap`: `band_width` is a
-   narrow-band bookkeeping parameter, while `bandwidth` is a physical
-   diffuse-interface length (the width of the smooth solid-to-void transition
-   band).
+9. **The narrow band (in cells, `narrow_band_cells`).** Only nodes within a
+   narrow band around the zero contour (those with $|\phi|$ below
+   `narrow_band_cells`, default 6) are active, and nodes near the band edge
+   trigger reinitialization. This is bookkeeping, not a length scale of the
+   design; the nodal map's interface width $b$ is a different parameter (see
+   the [glossary](glossary.qmd)).
 
 10. **Hole nucleation (OpenLSTO variant).** Smooth boundary motion can merge
     or split existing contours but cannot create a new hole inside solid
@@ -675,9 +672,9 @@ are:
    trilinear shape functions (linear interpolation within each rectangular
    cell).
 
-2. **The smooth Heaviside map with `bandwidth`.** Element area fractions are
+2. **The smooth Heaviside map with `interface_width`.** Element area fractions are
    computed by quadrature of
-   $H_b(t)=\tfrac12(1+\tanh(t/b))$, with continuous physical bandwidth $b$
+   $H_b(t)=\tfrac12(1+\tanh(t/b))$, with continuous physical interface width $b$
    (default half the smallest cell size) and $\phi_h$ the shape-function
    interpolant of the nodal values. $H_b$ is the differentiable forward map
    from geometry to density, not the SIMP (Solid Isotropic Material with
@@ -688,7 +685,7 @@ are:
    $b\to0$ recovers the sharp indicator; on the fixed quadrature grid the
    discrete sum approaches the fraction of quadrature points where $\phi_h>0$
    (the Gauss-point step fraction), and convergence to geometric cut-cell area
-   requires mesh/quadrature refinement (see the dedicated bandwidth subsection).
+   requires mesh/quadrature refinement (see the dedicated interface width subsection).
 
 3. **No eikonal constraint or reinitialization.** Nodal $\phi$ is a free
    optimization variable with box bounds (individual lower and upper limits)
@@ -739,7 +736,7 @@ are:
 |---|---|---|---|
 | Design variables | element densities $\rho_e$ | level-set field $\phi$ on grid | nodal signed-distance values $\phi_a$ |
 | Geometry | implicit in element densities | zero contour $\{\phi=0\}$; signed distance, narrow band | zero contour of interpolated $\phi_h$; no eikonal constraint |
-| Density map | $\alpha_e=\rho_e$ (or masked) | geometric cut-cell polygon area | quadrature of smooth $H_b$, bandwidth $b$ |
+| Density map | $\alpha_e=\rho_e$ (or masked) | geometric cut-cell polygon area | quadrature of smooth $H_b$, interface width $b$ |
 | Regularization | SIMP penalties; filters; `HeavisideProjectionFun` | sharp geometry; reinitialization; optional OpenLSTO hole nucleation | smooth diffuse interface controlled by $b$ |
 | Objective/constraint functions | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same stiffness/volume model; OpenLSTO or Gauss-point stress aggregation; sensitivities in `LevelSetSensitivityAnalysis`; volume enforced by velocity multiplier | same density functions composed with `sdm(phi)`; `VolumeFun` used by MMA |
 | Gradient | adjoint with respect to element densities | boundary shape sensitivities from weighted least-squares Gauss fields or local perturbations of exact element sensitivities | chain rule $A^\top g_\alpha$ with analytic $H_b'$ map |
@@ -753,9 +750,9 @@ are:
 
 The important distinctions in API use are therefore:
 
-- **Two bandwidth concepts:** `band_width` (integer narrow-band width in the
-  boundary method) and `bandwidth` (physical smooth-interface width in
-  `SignedDistanceDensityMap`).
+- **Narrow band versus interface width:** `narrow_band_cells` (boundary
+  method, an integer number of cells) and `interface_width` $b$ (nodal map, a
+  physical length) are unrelated; see the [glossary](glossary.qmd).
 - **Two Heaviside uses:** SIMP `HeavisideProjectionFun` is an optional
   post-filter on densities; level-set $H_b$ is the forward differentiable
   geometry-to-density map.
@@ -781,17 +778,17 @@ The important distinctions in API use are therefore:
 | $D$, $\Omega$, $\Gamma$ | design domain, solid region, and material boundary |
 | $\phi$, $\phi_{\mathrm{sd}}$ | level-set function and signed-distance function |
 | $\alpha_e$, $\alpha_e(\phi)$ | geometric or diffuse element area fraction |
-| $H_b(t)$, $b$ | smooth Heaviside map and physical bandwidth |
+| $H_b(t)$, $b$ | smooth Heaviside map and physical interface width |
 | $N_{q,a}$, $w_q$, $A_{e,a}$ | nodal shape function, quadrature weight, and nodal-to-area-fraction chain-rule map |
 | $V_n$, $n$, $m$, $\kappa$ | normal boundary velocity, inward normal, outward normal, and curvature |
 | $g_\Gamma$, $g_{\alpha,e}$ | boundary shape sensitivity density and element area-fraction sensitivity |
 | $J_c$, $V$, $J_\sigma$ | compliance, volume, and p-norm stress objectives |
-| $E$, $D_e$, $|D_e|$ | number of elements, element (cell) $e$, and its area (volume in 3D) |
+| $E$, $D_e$, $\lvert D_e\rvert$ | number of elements, element (cell) $e$, and its area (volume in 3D) |
 | $u$, $u_e$, $u_{\mathrm{adj}}$ | primal displacement, element displacement, and stored stress-adjoint displacement |
 | $\lambda_\sigma$ | normalized stress-adjoint displacement |
 | $\varepsilon$, $\sigma$, $C_0$ | strain tensor, stress tensor, and solid elasticity tensor |
 | $s$, $\sigma_{\mathrm{vm}}$, $\sigma_{\lim}$, $p$, $q$ | local von Mises stress magnitude, von Mises stress, stress limit, p-norm exponent, and stress weight exponent |
-| `band_width`, `bandwidth` | narrow-band width in grid cells and physical diffuse-interface width $b$ (distinct parameters) |
+| `narrow_band_cells`, `interface_width` | narrow band (in cells) and interface width $b$ (a length); see the [glossary](glossary.qmd) |
 
 ::: {.callout-tip}
 

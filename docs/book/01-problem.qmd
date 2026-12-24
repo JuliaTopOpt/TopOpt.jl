@@ -167,7 +167,7 @@ drivers in `TopOpt.LevelSet`) are in
 
 ### Differentiable nodal level-set representation
 
-TopOpt.jl also provides `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth)`
+TopOpt.jl also provides `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)`
 (not exported from the top-level `TopOpt` module), a finite-dimensional
 parameterization (finitely many design variables) in which the design
 variables are nodal level-set values $\phi_a$ on a rectilinear grid. The nodal
@@ -183,7 +183,7 @@ $$
 
 where the sum runs over quadrature points $x_q$ with weights $w_q$, $H_b$ is a
 smooth step that tends to 0 below the interface and 1 above it, and $b$ is a
-physical **bandwidth** (not the filter radius $r_{\min}$, which sets the
+physical **interface width** (not the filter radius $r_{\min}$, which sets the
 smoothing radius and approximate minimum length scale of a density filter, and
 not the projection steepness $\beta$, which sharpens filtered densities toward
 0/1; both are developed in [Filters and Projections](03-filters.qmd)). The map
@@ -200,7 +200,7 @@ with the same density-based objective and constraint functions (using the
 `problem`, `comp`, and `vol` aliases introduced above):
 
 ```julia
-rep = TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth=0.5)
+rep = TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width=0.5)
 obj(phi) = comp(rep(phi))
 constr(phi) = vol(rep(phi)) - 0.5
 ```
@@ -241,7 +241,7 @@ used. This is why the book introduces both representations before filters and
 sensitivities: every later chapter states whether its theory applies to the
 density field, to a moving boundary, or to both.
 
-![Three material representations of the same elliptical part: element densities with SIMP (left), a sharp level set with geometric cut-cell fractions (middle), and a nodal level-set map with a smooth Heaviside (right). The profiles underneath cut horizontally through the middle and show the real difference: a staircase of element values, a sharp step at $\phi=0$, and a smooth ramp whose width is set by the bandwidth $b$. All three feed the same density-based solver and objective/constraint functions.](figures/01-problem/representations.png){#fig-representations}
+![Three material representations of the same elliptical part: element densities with SIMP (left), a sharp level set with geometric cut-cell fractions (middle), and a nodal level-set map with a smooth Heaviside (right). The profiles underneath cut horizontally through the middle and show the real difference: a staircase of element values, a sharp step at $\phi=0$, and a smooth ramp whose width is set by the interface width $b$. All three feed the same density-based solver and objective/constraint functions.](figures/01-problem/representations.png){#fig-representations}
 
 In short:
 
@@ -269,7 +269,7 @@ and [The Level-Set Method](12-levelset.qmd).
 | Design variables | element densities $\rho_e$ | level-set values $\phi$ on a grid | nodal values $\phi_a$ |
 | Material representation | element stiffness factor $g(\rho_e)$ | region $\{\phi>0\}$; area fraction $\alpha_e$ of each cut cell (element intersected by the boundary) | smooth area fraction from $H_b(\phi_h)$ |
 | Boundary | implicit in gray elements | explicit zero contour of $\phi$ | implicit zero contour of interpolated $\phi_h$ |
-| Length-scale control | density/sensitivity filter, projection | velocity extension/reinitialization regularize boundary evolution; manufacturing constraints impose structural length scale | bandwidth $b$ regularizes the diffuse interface width (not a structural member size) |
+| Length-scale control | density/sensitivity filter, projection | velocity extension/reinitialization regularize boundary evolution; manufacturing constraints impose structural length scale | interface width $b$ regularizes the diffuse interface width (not a structural member size) |
 | Topology change | element densities cross 0/1 | boundary merge/split plus topological-derivative hole nucleation | contours merge/split/nucleate through smooth nodal updates |
 | Objective/constraint evaluation | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same functions on area-fraction `PseudoDensities` | same functions composed with `rep(phi)`, where `rep = TopOpt.LevelSet.SignedDistanceDensityMap(...)` |
 | Sensitivity | element-density derivative plus adjoint (one linear solve); filter/projection chain rule | boundary shape derivative plus adjoint (or a discrete-adjoint mapping that converts element-density gradients to boundary changes) | chain rule $A^{\mathsf T}g_\alpha$, where $g_\alpha$ is the gradient with respect to area fractions and $A_{ea}=\partial\alpha_e/\partial\phi_a$ is their derivative with respect to nodal values |
@@ -712,7 +712,7 @@ representations. The two main representations are:
 
 - `DensityRepresentation(problem)`, whose design vector has one entry per
   cell and maps directly to `PseudoDensities`, with optional domain masking;
-- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth)`, whose design
+- `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)`, whose design
   vector stores nodal signed-distance values and maps them to smooth area
   fractions through quadrature of a Heaviside function.
 
@@ -728,7 +728,7 @@ Element-based algorithms such as BESO and GESO need one variable per element.
 Given a level-set representation, they convert it:
 
 ```julia
-ls_rep  = TopOpt.LevelSet.SignedDistanceDensityMap(problem; bandwidth=0.5)
+ls_rep  = TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width=0.5)
 den_rep = DensityRepresentation(ls_rep)  # same problem and mask, one variable per cell
 ```
 
@@ -1110,7 +1110,7 @@ and imported Abaqus files, and the
 | $x$, $J(x)$, $g_i$, $h_j$, $x^{\mathrm{L}}$, $x^{\mathrm{U}}$ | generic design vector, scalar objective, inequality and equality constraints, and lower and upper bounds |
 | $\phi(x)$, $\Omega_{\mathrm{solid}}$, $\Gamma$ | level-set function, solid region, and material boundary |
 | $\alpha_e$ | element area fraction in a level-set or cut-cell representation |
-| $H_b(t)$, $b$ | smooth Heaviside map and physical bandwidth |
+| $H_b(t)$, $b$ | smooth Heaviside map and physical interface width |
 | $V_n$ | normal boundary velocity |
 | $r_{\min}$, $\beta$, $\eta$ | filter radius, projection steepness, and projection threshold |
 | $\lambda$ | Lagrange multiplier of equilibrium (the adjoint vector, $\lambda=u$ for compliance) |

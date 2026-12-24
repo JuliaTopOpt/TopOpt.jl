@@ -39,11 +39,6 @@ entry where the term is defined.
   by applying the chain rule to its elementary operations, in forward or
   reverse mode; TopOpt.jl uses reverse mode (Zygote) with hand-written rules
   for solves and assembly ([Automatic Differentiation](ad.qmd)).
-- **Band width / bandwidth**: two different level-set parameters: `band_width`
-  is the narrow-band width in grid cells for boundary evolution, while
-  `bandwidth` (symbol $b$) is the physical width of the smooth Heaviside in the
-  nodal map ([Boundary Evolution](12b-boundary-evolution.qmd), [Nodal
-  Map](12c-nodal-map.qmd)).
 - **Barrier / interior-point method**: a method that keeps iterates strictly
   feasible by adding a term such as $-\mu\sum\log s_i$ that grows without bound
   at the constraint boundary, and drives $\mu\to0$; Ipopt is the standard
@@ -160,11 +155,11 @@ entry where the term is defined.
   ([Stochastic](13-stochastic.qmd)).
 - **Diffuse interface**: a smooth transition of material properties across a
   level-set interface, as in $H_b(t)=\tfrac12(1+\tanh(t/b))$ or the smoothed
-  multi-phase formulation; bandwidth $b$ controls the transition width
+  multi-phase formulation; interface width $b$ controls the transition width
   ([Standard Problem](01-problem.qmd), [Nodal Map](12c-nodal-map.qmd), [Multi-Material](11-multimaterial.qmd)).
 - **Dirac delta**: the generalized function $\delta$ with
   $\int\delta(t)\psi(t)\,dt=\psi(0)$; a point load is a Dirac load, and
-  $H_b'\to\delta$ as the level-set bandwidth $b\to0$ ([Nodal
+  $H_b'\to\delta$ as the level-set interface width $b\to0$ ([Nodal
   Map](12c-nodal-map.qmd)).
 - **Direct solver**: a factorization-based linear solver (sparse Cholesky or
   QR) that is robust and reusable for multiple right-hand sides/adjoints but
@@ -291,6 +286,19 @@ entry where the term is defined.
   from fewer linear solves than there are scenarios ([Stochastic](13-stochastic.qmd)).
 - **InpStiffness**: TopOpt.jl problem constructor that parses an Abaqus `.inp`
   finite-element mesh file into a stiffness problem ([FEA](fea.qmd), [Standard Problem](01-problem.qmd), [Examples](15-examples.qmd)).
+- **Interface width and narrow band**: two different level-set parameters
+  that are easy to confuse. The **interface width** $b$ (keyword
+  `interface_width` of `SignedDistanceDensityMap` and
+  `LevelSetAreaFractionsFun`) is a physical length: the width of the smooth
+  solid-to-void transition $H_b(t)=\tfrac12(1+\tanh(t/b))$ in the nodal map,
+  with default half the smallest cell size. The **narrow band** (in cells,
+  keyword `narrow_band_cells` of the boundary-evolution drivers, default 6) is
+  bookkeeping: only grid nodes with $|\phi|$ below this many cells are updated
+  and reinitialized, and nodes near its edge ("mines") trigger
+  reinitialization. Changing $b$ changes the optimization problem; changing
+  `narrow_band_cells` only changes the cost and robustness of the level-set
+  update ([Boundary Evolution](12b-boundary-evolution.qmd), [Nodal
+  Map](12c-nodal-map.qmd)).
 - **Isoparametric element**: an element whose geometry is mapped from a
   reference element with the same shape functions used for the unknowns;
   integrals are evaluated on the reference element using the Jacobian
@@ -386,7 +394,7 @@ entry where the term is defined.
   variability ([Stochastic](13-stochastic.qmd)).
 - **Mesh convergence**: the property that a design and its objective remain
   stable as the mesh is refined; the desired counterpart of mesh dependence,
-  tested with physical length scales and filters/bandwidths ([FEA verification](fea-verification.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd), [Reading a Result](14-reading.qmd)).
+  tested with physical length scales and filters/interface widths ([FEA verification](fea-verification.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd), [Reading a Result](14-reading.qmd)).
 - **Mesh dependence**: change of the optimal topology under mesh refinement;
   controlled by a physical length scale via filters/projections or level-set
   regularization; see also **Mesh convergence** ([Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd), [Reading a Result](14-reading.qmd)).
@@ -421,7 +429,7 @@ entry where the term is defined.
 - **Neumann boundary condition**: see **Boundary condition (Dirichlet/Neumann)**.
 - **Nodal level-set map**: `SignedDistanceDensityMap`, a smooth map (with
   derivatives available for optimization) from nodal level-set values to
-  element area fractions via a smooth Heaviside with bandwidth $b$ ([Nodal Map](12c-nodal-map.qmd)).
+  element area fractions via a smooth Heaviside with interface width $b$ ([Nodal Map](12c-nodal-map.qmd)).
 - **Nonhomogeneous Dirichlet data**: prescribed nonzero displacement or
   temperature; handled by a consistent "lift" (subtracting a known field that
   matches the nonzero boundary values) in the forward problem and, for thermal
@@ -477,7 +485,7 @@ entry where the term is defined.
   ([FEA solvers](fea-solvers.qmd)).
 - **Projection**: a nonlinear map (Heaviside/sigmoid/tanh) that pushes filtered
   densities toward 0 or 1; distinct from a penalty and from level-set
-  bandwidth ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd)).
+  interface width ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd)).
 - **PseudoDensities**: a Julia array type that records which interpolation,
   penalization, and filtering stages have been applied, so density-based and
   level-set objectives can use the same interface ([Standard Problem](01-problem.qmd), [Density to Stiffness](02-material.qmd), [Sensitivities](04-sensitivities.qmd)).

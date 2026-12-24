@@ -145,7 +145,7 @@ class LevelSetMethodsOverview(Scene):
         act5.add(DashedVMobject(zero, num_dashes=26, dashed_ratio=0.55, color=INK))
         act5.add(M("Smooth Heaviside map", 26, INK, BOLD).move_to([2.1, 0.55, 0]))
         act5.add(M("α<sub>e</sub> = Σ<sub>q</sub> w<sub>q</sub> H<sub>b</sub>(φ<sub>h</sub>(x<sub>q</sub>))", 25, AMBER, BOLD).move_to([2.1, -0.15, 0]))
-        act5.add(T("bandwidth b sets the diffuse interface", 21, MUTED).move_to([2.1, -0.80, 0]))
+        act5.add(T("interface width b sets the diffuse interface", 21, MUTED).move_to([2.1, -0.80, 0]))
         self.play(FadeOut(act4), run_time=0.35)
         self.play(FadeIn(act5, shift=UP * 0.05), run_time=0.45)
         self.wait(1.9)

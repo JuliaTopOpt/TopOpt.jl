@@ -130,7 +130,7 @@ class NodalQuadratureMap(Scene):
 
 
 # ---------------------------------------------------------------------------
-# 2. Bandwidth controls H_b and H_b'
+# 2. Interface width controls H_b and H_b'
 # ---------------------------------------------------------------------------
 
 
@@ -138,7 +138,7 @@ class BandwidthSharpLimit(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header(
-            "Bandwidth sets the diffuse interface width",
+            "The interface width b sets the diffuse transition",
             "Smaller b sharpens H<sub>b</sub> and concentrates H′<sub>b</sub> near the interface",
         )
 
@@ -311,7 +311,7 @@ class GaussStaircase(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header(
-            "The bandwidth must be resolved by the four Gauss points",
+            "The interface width must be resolved by the four Gauss points",
             "A straight interface φ = x₀ − x slides across one cell of width h; solid lies to the left of x₀",
         )
         bs = [(0.01, INK, "b → 0 (b = 0.01h)"), (0.25, ROSE, "b = h/4"), (0.5, BLUE, "b = h/2 (default)"), (2.0, TEAL, "b = 2h")]
