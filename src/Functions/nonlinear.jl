@@ -1,3 +1,21 @@
+# Explicit return types prevent zeros(T, ...) from widening to a union when T is
+# a type parameter, which triggers JET method errors downstream.
+function _zeros_vector(::Type{T}, n::Integer) where {T}
+    return zeros(T, Int(n))::Vector{T}
+end
+
+function _zeros_matrix(::Type{T}, m::Integer, n::Integer) where {T}
+    return zeros(T, Int(m), Int(n))::Matrix{T}
+end
+
+function _two_pseudo_densities_error(name::AbstractString)
+    return throw(
+        ArgumentError(
+            "$name: expected one state argument and one design PseudoDensities argument; got PseudoDensities for both.",
+        ),
+    )
+end
+
 function _snapshot_nonlinear_solver(solver::NonlinearFEASolver{T}) where {T}
     return (
         vars=copy(solver.vars),
@@ -43,7 +61,7 @@ function _solve_snapshot_tangent(
     end
     all(isfinite, λfree) ||
         throw(ArgumentError("Nonlinear adjoint solve produced non-finite entries."))
-    λ = zeros(T, length(snapshot.u))
+    λ = _zeros_vector(T, length(snapshot.u))
     for (j, dof) in enumerate(free)
         λ[dof] = λfree[j]
     end
@@ -96,9 +114,9 @@ end
 """
     NonlinearDisplacementFun(solver::NonlinearFEASolver; maxfevals=10^8)
 
-Differentiable nodal displacement function for a [`NonlinearFEASolver`](@ref).
+Differentiable nodal displacement function for a `NonlinearFEASolver`.
 Evaluating `fun(PseudoDensities(x))` sets the solver design to `x`, solves the
-nonlinear equilibrium problem, and returns a [`DisplacementResult`](@ref)
+nonlinear equilibrium problem, and returns a `DisplacementResult`
 containing a copy of the converged displacement field.
 
 The reverse-mode rule solves the linearized equilibrium adjoint
@@ -174,7 +192,7 @@ function ChainRulesCore.rrule(dp::NonlinearDisplacementFun{T}, x::PseudoDensitie
             ),
         )
         adjoint = _solve_snapshot_tangent(snapshot, rhs; transpose_tangent=true)
-        grad = zeros(T, length(snapshot.vars))
+        grad = _zeros_vector(T, length(snapshot.vars))
         _nonlinear_adjoint_design_gradient!(grad, snapshot, adjoint)
         return NoTangent(), Tangent{typeof(x)}(; x=grad)
     end
@@ -184,7 +202,7 @@ end
     NonlinearComplianceFun(solver::NonlinearFEASolver)
 
 Differentiable finite-deformation compliance objective for a
-[`NonlinearFEASolver`](@ref). The objective is the external work at the solved
+`NonlinearFEASolver`. The objective is the external work at the solved
 equilibrium,
 
     J(x) = f_ext(x)ᵀ u*(x),
@@ -218,7 +236,7 @@ function NonlinearComplianceFun(solver::NonlinearFEASolver)
     T = eltype(solver.vars)
     ncells = length(solver.vars)
     return NonlinearComplianceFun{T,typeof(solver),Vector{T}}(
-        solver, zeros(T, ncells), zero(T)
+        solver, _zeros_vector(T, ncells), zero(T)
     )
 end
 
@@ -261,7 +279,7 @@ end
         sign=-1, scale=1)
 
 Differentiable compliant-mechanism objective for either a linear
-`GenericFEASolver` or a nonlinear [`NonlinearFEASolver`](@ref). It returns
+`GenericFEASolver` or a nonlinear `NonlinearFEASolver`. It returns
 
     J(x) = sign / scale * Σ_i output_weights[i] * u[output_dofs[i]](x),
 
@@ -374,7 +392,7 @@ function ChainRulesCore.rrule(cm::CompliantMechanismFun{T}, x::PseudoDensities) 
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
         coeff = convert(T, Δ) * cm.sign / cm.scale
-        Δu = zeros(T, length(uvec))
+        Δu = _zeros_vector(T, length(uvec))
         for (d, w) in zip(cm.output_dofs, cm.output_weights)
             Δu[d] += coeff * w
         end

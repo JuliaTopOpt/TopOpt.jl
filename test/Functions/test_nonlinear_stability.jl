@@ -135,7 +135,7 @@ end
         for e in 1:n
             nodes = grid.cells[e].nodes
             cx = sum(grid.nodes[i].x[1] for i in nodes) / length(nodes)
-            cx > 1.4 && (x[e] = 1e-3)
+            cx > 1.4 && (x[e] = 0.1)
         end
         s = NonlinearFEASolver(
             p;
@@ -178,7 +178,7 @@ end
         xp = clamp.(x, 0.2, 0.9)
         fun_p(PseudoDensities(xp))
         gxp = Zygote.gradient(z -> fun_p(PseudoDensities(z)), xp)[1]
-        gxfd = _stab_centered_fd(z -> fun_p(PseudoDensities(z)), xp)
+        gxfd = _stab_centered_fd(z -> fun_p(PseudoDensities(z)), xp; h=1e-5)
         @test gxp ≈ gxfd rtol = 1e-4 atol = 1e-6
     end
 
@@ -192,6 +192,7 @@ end
         @test NonconvexCore.getdim(ssf) == 1
         v1 = ssf(su, xd)
         @test ssf(xd, su) ≈ v1
+        @test_throws "PseudoDensities for both" ssf(xd, xd)
         @test length(ssf.eigenvalues) == 1
         @test length(ssf.eigenvectors) == length(s.u)
 
@@ -216,6 +217,7 @@ end
         @test mat ≈ NonlinearTangentFun(s; reduced=true)(su, xd) - 0.5 * I atol = 1e-10
         @test mat ≈ transpose(mat) atol = 1e-12
         @test tsf(xd, su) ≈ mat
+        @test_throws "PseudoDensities for both" tsf(xd, xd)
         Wt = [sin(i + 2j) for i in 1:length(su), j in 1:length(su)]
         gtx = Zygote.gradient(z -> sum(Wt .* tsf(su, PseudoDensities(z))), x)[1]
         gtxfd = _stab_centered_fd(z -> sum(Wt .* tsf(su, PseudoDensities(z))), x)
