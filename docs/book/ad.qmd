@@ -25,9 +25,9 @@ them, **automatic differentiation (AD)**, and shows that the adjoint method
 ::: {.callout-warning}
 ## A bar means a cotangent in this chapter
 
-Elsewhere in the book $\bar\rho$ is the projected density. In this chapter,
-as in the AD literature, a bar denotes a cotangent, $\bar v=\partial J/\partial v$.
-The projected density is written $\Pi(\tilde\rho)$ here to avoid the clash.
+Throughout the book, as in the AD literature, a bar denotes a cotangent,
+$\bar v=\partial J/\partial v$; it never marks a density. The filtered
+density is $\tilde\rho$ and the projected density is $\hat\rho=\Pi(\tilde\rho)$.
 :::
 
 ## Three ways to get a derivative
@@ -362,7 +362,7 @@ Exercise 5.
 | $\lambda$ | adjoint vector, $K^{\mathsf T}\lambda=\bar u$ |
 | $\langle A,B\rangle$ | Frobenius inner product $\sum_{ij}A_{ij}B_{ij}$ |
 | $\nabla^2J\,v$ | Hessian-vector product (forward-over-reverse) |
-| $\Pi(\tilde\rho)$ | projected density (written $\bar\rho$ in other chapters) |
+| $\hat\rho=\Pi(\tilde\rho)$ | projected density |
 
 ::: {.callout-tip}
 ## Key points

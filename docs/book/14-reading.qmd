@@ -56,8 +56,8 @@ without the model that produced it. Record:
   (the staged sequence in which penalty and projection parameters are
   tightened), multi-material interpolation and penalty, truss reference areas
   (the pre-optimization bar areas used to weight volume), level-set
-  diffuse-interface bandwidth $b$ (width of the smooth material-void
-  transition) or sharp-method narrow-band width (size of the grid band around
+  interface width $b$ (width of the smooth material-void
+  transition) or sharp-method narrow band (`narrow_band_cells`, the grid band around
   the boundary that is updated).
 - **Objective and constraints:** exact formulations, scaling factors,
   stress-relaxation parameters ($q$, the exponent in relaxed stress
@@ -138,7 +138,7 @@ of each material phase in an element, which sum to one) and the mass-weighted
 distribution; a fraction vector that is not close to a vertex (a single pure
 phase) is a mixture. For a **nodal level-set** result, the diffuse interface
 (smooth transition between material and void) is intentional and its width is
-controlled by the bandwidth $b$; grayness in a band of width $O(b)$ is
+controlled by the interface width $b$; grayness in a band of width $O(b)$ is
 expected, while grayness far outside the interface is not. For a **sharp
 level-set** result, the area fractions should be geometric cut-cell values
 (0, 1, or partial only in elements cut by the boundary) and should shrink as
@@ -168,7 +168,7 @@ not a converged design. Common causes are:
   discretization;
 - the shape or topology is unresolved at the current mesh;
 - the optimizer is trapped in a mesh-dependent local minimum;
-- the filter/projection or level-set bandwidth is tied to element size without
+- the filter/projection or level-set interface width is tied to element size without
   a physical length scale.
 
 Refine the mesh (or use two meshes) while keeping the physical geometry,
@@ -480,9 +480,9 @@ full verification procedure; the short list is:
   boundary is not jagged at the grid scale. Check whether hole nucleation
   (creating new holes inside solid material) was enabled and whether the final
   topology contains holes created by the nucleation step.
-- For the **nodal level-set map**, check the bandwidth $b$ relative to the
+- For the **nodal level-set map**, check the interface width $b$ relative to the
   mesh, the nodal bounds, and the diffuse-interface width. The interface is
-  intentionally diffuse; compare the result at two bandwidths/meshes and check
+  intentionally diffuse; compare the result at two interface widths/meshes and check
   convergence toward a sharp geometry as $b$ decreases.
 - Check starting-design dependence. A level-set method can converge to
   different local optima depending on the initial holes and contour; a
@@ -655,7 +655,7 @@ Material and units: [E, nu, plane stress/strain, k (conductivity), densities,
                      length/force units]
 Representation: [density/fixed projector/mask/sharp level set/nodal map/truss]
 Density/material law: [penalty, p, xmin, order, filter rmin, projection β,
-                       continuation schedule, bandwidth b]
+                       continuation schedule, interface width b]
 Loads/supports/scenarios: [loads, supports, nonzero Dirichlet, scenario count]
 Objective/constraints: [formula, scaling, relaxation/aggregation, limits]
 Optimizer: [algorithm, options, tolerance, maxiter, starting design, seed]
@@ -719,7 +719,7 @@ constraint, include the relaxation/aggregation and the physical verification.
 | $r_{\min}$, $\beta$ | filter radius and projection steepness |
 | $q$, $\varepsilon$, $p$, $\gamma$ | stress-relaxation and aggregation parameters; in stress sums $p$ is the aggregation exponent, distinct from the density penalty exponent $p$ |
 | $g(\rho_e)$, $K_e^0$, $u_e$ | stiffness interpolation factor, solid element stiffness matrix, and element displacement |
-| $x_{\min}$, $b$, $\phi$ | density floor, level-set bandwidth, and level-set/signed-distance field |
+| $x_{\min}$, $b$, $\phi$ | density floor, level-set interface width, and level-set/signed-distance field |
 | $V_f$, $V^\ast$ | volume fraction and its bound |
 | $\sigma$, $\sigma_{\lim}$ | stress and stress limit |
 | $K$, $u$, $f$, $c$ | stiffness matrix, displacement, load, and compliance |
@@ -743,7 +743,7 @@ constraint, include the relaxation/aggregation and the physical verification.
   Heat: check boundary temperatures, conduction paths, and
   $Q^{\mathsf T}T$. Trusses: check volume weights, thresholded designs, and
   mechanisms. Multi-material: check simplex sums and physical mass. Level sets:
-  check contour/area fractions, signed distance, bandwidth, and initialization.
+  check contour/area fractions, signed distance, interface width, and initialization.
   Stochastic: compare exact/approximate estimates and verify reliability with
   Monte Carlo. Binary: check integrality and MILP/branch-and-bound (B&B)
   status.

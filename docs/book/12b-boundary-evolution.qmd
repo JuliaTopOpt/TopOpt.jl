@@ -813,8 +813,9 @@ zero contour crosses the two edges at distances $d_x$ and $d_y$ from the node
 (in cell units), and $1/\sqrt{1/d_x^2+1/d_y^2}$ is the distance from the node to
 the straight line through those two crossings: the height of the right
 triangle with legs $d_x$ and $d_y$. The narrow band is the
-set of nodes with $|\phi|<\text{band width}$; nodes with
-$|\phi|>\text{band width}-1$ are marked as mines and trigger reinitialization
+set of nodes with $|\phi|<n_{\mathrm{band}}$, where $n_{\mathrm{band}}$ is the
+narrow band in cells (keyword `narrow_band_cells`, default 6); nodes with
+$|\phi|>n_{\mathrm{band}}-1$ are marked as mines and trigger reinitialization
 when the front approaches them.
 
 ::: {#fig-fast-marching-sets}
@@ -936,7 +937,7 @@ only moves the outer boundary (`hole_nucleation=false`) or also inserts holes
 | $g_\Gamma$, $g_{\alpha,e}$ | boundary shape sensitivity density and element area-fraction sensitivity |
 | $F_{\mathrm{ext}}$ | extension velocity used off the boundary |
 | $\lambda_f$ | driver scalar on the objective sensitivity; acts as the step size $\tau$ (the effective volume multiplier is $\lambda_g/\lambda_f$) |
-| `band_width`, `bandwidth` | narrow-band width in grid cells and physical diffuse-interface width $b$ |
+| `narrow_band_cells`, `interface_width` | narrow band (in cells) and interface width $b$ (a length); see the [glossary](glossary.qmd) |
 | `sensitivity_mapping` | choice of OpenLSTO Gauss least-squares or local-perturbation velocity mapping |
 
 ::: {.callout-tip}

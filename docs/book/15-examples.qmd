@@ -336,14 +336,14 @@ problem = ElasticityProblem(
     loads = [((40.0, 10.0), (0.0, -0.5))],
     planestress = true,
 )
-rep = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
+rep = LS.SignedDistanceDensityMap(problem; interface_width=0.5)
 solver = FEASolver(DirectSolver, problem;
     xmin=1e-3, penalty=LinearPenaltyFun{Float64}())
 comp = ComplianceFun(solver)
 vol  = VolumeFun(solver)
 # Nodal signed-distance values for two circular holes: (x, y, radius)
 sd = LS.initial_signed_distance(problem, [(10, 8, 3.0), (28, 10, 3.0)])
-# Box bound around the initial field; phi_bound is four bandwidths by default
+# Box bound around the initial field; phi_bound is four interface widths by default
 bound = maximum(abs, sd) + rep.phi_bound
 
 obj(phi) = comp(rep(phi))
@@ -359,7 +359,7 @@ rho = rep(r.minimizer)
 `rep` maps nodal $\phi$ values (the signed-distance values at each level-set
 node) in level-set node order to element area fractions in Ferrite cell order
 (the cell ordering of the finite-element mesh) through the smooth Heaviside
-step $H_b$, which transitions from 0 to 1 over a bandwidth $b$; the reverse
+step $H_b$, which transitions from 0 to 1 over a interface width $b$; the reverse
 rule returns the nodal cotangent (the derivative of the scalar output with
 respect to each nodal value $\phi$). The
 [level-set representation tutorial](../tutorials/levelset_representations.html)
@@ -430,7 +430,7 @@ and matrix-free CG solvers), verifies that all three agree, and demonstrates:
   the matrix changes);
 - `EnergyCriteria` for stiff (ill-conditioned) systems where the residual norm
   (the size of the equation error $f-Ku$) is a poor convergence indicator;
-- a custom `AbstractLinearSolver` (`JacobiSolver`) implementing
+- a custom `AbstractLinearSolver` (`JacobiPCGSolver`, Jacobi-preconditioned CG, not the Jacobi iteration) implementing
   `solve_system!` (the solver entry point) with Jacobi-preconditioned CG;
 - how to choose a solver based on size, conditioning (how sensitive the solve
   is to rounding errors and how quickly iterative methods converge), and reuse
@@ -545,7 +545,7 @@ formatting in the repository's standard way.
 | $x$, $x^{\mathrm{L}}$, $x^{\mathrm{U}}$ | design vector and its lower and upper bounds |
 | $\rho$, $\tilde\rho$, $\hat\rho$ | raw, filtered, and projected density |
 | $r_{\min}$, $\beta$, $p$, $x_{\min}$ | filter radius, projection steepness, penalty exponent, and void floor |
-| $\alpha_e$, $\phi$, $b$ | area fraction, level-set field, and diffuse-interface bandwidth |
+| $\alpha_e$, $\phi$, $b$ | area fraction, level-set field, and diffuse-interface width |
 | $K(\rho)$, $u$, $f$, $c$, $V$ | stiffness matrix, displacement, load, compliance, and volume |
 | $T$ | temperature field |
 | $V_n$ | normal boundary velocity in the boundary-evolution scripts |

@@ -11,7 +11,7 @@ quadratic models of a constrained problem), and convex separable
 approximations with moving asymptotes (MMA; replacing the objective and
 constraints by simpler convex functions that split into one-variable terms
 and whose denominators are controlled by movable boundaries called
-asymptotes). It uses $x$ for the design vector, $f_0$ for the objective, and
+asymptotes). It uses $x$ for the design vector, $J$ for the objective, and
 the constraint notation from [Optimizers: Problems and Optimality](05-optimizers.qmd).
 
 ## Gradient, Newton, and quasi-Newton methods
@@ -101,9 +101,9 @@ $O(n^2)$ per step):
 
 $$
 C_{k+1}
-=(I-\rho_k s_k y_k^{\mathsf T})C_k(I-\rho_k y_k s_k^{\mathsf T})
-+\rho_k s_k s_k^{\mathsf T},
-\qquad \rho_k=\frac{1}{y_k^{\mathsf T}s_k}.
+=(I-\tau_k s_k y_k^{\mathsf T})C_k(I-\tau_k y_k s_k^{\mathsf T})
++\tau_k s_k s_k^{\mathsf T},
+\qquad \tau_k=\frac{1}{y_k^{\mathsf T}s_k}.
 $$
 
 @fig-bfgs-rosenbrock compares the three methods on the Rosenbrock function.
@@ -178,12 +178,12 @@ turns from the Newton direction toward the steepest-descent direction $-g$.
 **Accepting the step and adapting the radius.** The method compares the
 actual reduction with the reduction the model predicted,
 $$
-\rho_k=\frac{f(x_k)-f(x_k+d)}{m(0)-m(d)} .
+r_k=\frac{f(x_k)-f(x_k+d)}{m(0)-m(d)} .
 $$
 A value near 1 means the model was accurate; a small or negative value means
-it was not. A typical rule is: accept the step if $\rho_k>\eta$ (for example
+it was not. A typical rule is: accept the step if $r_k>\eta$ (for example
 $\eta=0.1$); shrink the radius, $\Delta_{k+1}=\tfrac14\Delta_k$, if
-$\rho_k<\tfrac14$; enlarge it, $\Delta_{k+1}=2\Delta_k$, if $\rho_k>\tfrac34$
+$r_k<\tfrac14$; enlarge it, $\Delta_{k+1}=2\Delta_k$, if $r_k>\tfrac34$
 and the step reached the boundary; otherwise keep it. A rejected step costs
 one function evaluation and no line search: the next subproblem is simply
 solved in a smaller ball.
@@ -234,7 +234,7 @@ with a tolerance that tends to zero).
 
 ![The trust-region subproblem on two quadratic models with $\Delta=1$ (computed). Left: a convex model whose Newton point lies outside the ball; the Cauchy point (orange) reduces the model to $-1.32$, the Steihaug–Toint CG path (blue) reaches the boundary at $-1.99$, close to the exact solution (purple square, $-2.02$). Right: an indefinite model whose Newton point is a saddle, not a minimizer; CG detects negative curvature on its second direction and follows it to the boundary.](figures/05b-gradient-sqp-mma/trust_region_steps.png){#fig-trust-region-steps}
 
-![A Newton trust-region run with Steihaug–Toint CG steps on the Rosenbrock function $f=100(x_2-x_1^2)^2+(1-x_1)^2$ from $(-1.2,1)$ (computed). The iterates follow the curved valley; three steps with $\rho<0.1$ are rejected and the radius is cut, after which it grows again when the model proves accurate. The method reaches $(1,1)$ to machine precision in 24 iterations, the last few being full Newton steps.](figures/05b-gradient-sqp-mma/trust_region_run.png){#fig-trust-region-run}
+![A Newton trust-region run with Steihaug–Toint CG steps on the Rosenbrock function $f=100(x_2-x_1^2)^2+(1-x_1)^2$ from $(-1.2,1)$ (computed). The iterates follow the curved valley; three steps with $r_k<0.1$ are rejected and the radius is cut, after which it grows again when the model proves accurate. The method reaches $(1,1)$ to machine precision in 24 iterations, the last few being full Newton steps.](figures/05b-gradient-sqp-mma/trust_region_run.png){#fig-trust-region-run}
 
 | | Line search | Trust region |
 |---|---|---|
@@ -256,8 +256,8 @@ counterpart of the ratio test.
 
 Sequential quadratic programming (SQP) is the natural Newton-like method for
 nonlinearly constrained problems. For an equality-constrained problem
-$\min f_0(x)$ subject to $h(x)=0$ with $p$ equality constraints, Lagrangian
-$\mathcal L(x,\mu)=f_0(x)+\mu^{\mathsf T}h(x)$, and equality multipliers
+$\min J(x)$ subject to $h(x)=0$ with $p$ equality constraints, Lagrangian
+$\mathcal L(x,\mu)=J(x)+\mu^{\mathsf T}h(x)$, and equality multipliers
 $\mu\in\mathbb R^p$, the Karush–Kuhn–Tucker (KKT) conditions (stationarity,
 primal feasibility, dual feasibility, and complementarity from the previous
 chapter) are
@@ -265,7 +265,7 @@ chapter) are
 $$
 F(x,\mu)=
 \begin{pmatrix}
-\nabla f_0(x)+A(x)^{\mathsf T}\mu\\
+\nabla J(x)+A(x)^{\mathsf T}\mu\\
 h(x)
 \end{pmatrix}=0,
 \qquad A(x)=\frac{\partial h(x)}{\partial x}\in\mathbb R^{p\times n}.
@@ -286,21 +286,21 @@ d_x\\ \mu_{k+1}-\mu_k
 \end{pmatrix}
 =
 -\begin{pmatrix}
-\nabla f_0(x_k)+A_k^{\mathsf T}\mu_k\\
+\nabla J(x_k)+A_k^{\mathsf T}\mu_k\\
 h(x_k)
 \end{pmatrix},
 $$
 
 where $W_k=\nabla^2_{xx}\mathcal L(x_k,\mu_k)$ is the Hessian of the
 Lagrangian. The first equation is
-$W_kd_x+\nabla f_0(x_k)+A_k^{\mathsf T}\mu_{k+1}=0$ and the second is
+$W_kd_x+\nabla J(x_k)+A_k^{\mathsf T}\mu_{k+1}=0$ and the second is
 $A_kd_x+h(x_k)=0$. These are exactly the KKT conditions of the
 **quadratic program** (QP; a problem with a quadratic objective and linear
 constraints)
 
 $$
 \begin{aligned}
-\min_{d}\quad & \frac12 d^{\mathsf T}W_kd+\nabla f_0(x_k)^{\mathsf T}d \\
+\min_{d}\quad & \frac12 d^{\mathsf T}W_kd+\nabla J(x_k)^{\mathsf T}d \\
 \text{s.t.}\quad & h(x_k)+A_k d=0 .
 \end{aligned}
 $$
@@ -314,14 +314,14 @@ Lagrangian and an $\ell_1$ merit test.
 
 Thus SQP solves a sequence of quadratic subproblems with linearized
 constraints and multiplier estimate $\mu_{k+1}$. Inequality constraints
-$f_i(x)\le0$ are linearized as
-$f_i(x_k)+\nabla f_i(x_k)^{\mathsf T}d\le0$ and included in the QP, along with
-linearized bounds; the QP can be solved by an active-set method (which iteratively guesses which inequalities are active and solves equality-constrained subproblems) or an interior-point method (which approaches the solution from the strict interior of the feasible set). With exact Hessians, SQP converges locally quadratically near a regular KKT point (a KKT point satisfying a constraint qualification, as defined in the previous chapter); with quasi-Newton approximations it converges superlinearly (faster than linearly but not as fast as quadratically). An indefinite $W_k$ requires modification, trust regions, or a merit function (a scalar combination of objective and constraint violation that measures progress toward feasibility and optimality); global convergence (convergence from distant starting points to a local optimum) is often obtained with an $\ell_1$ merit function $\phi_\rho(x)=f_0(x)+\rho(\|h(x)\|_1+\|\max(f(x),0)\|_1)$, where $\|\cdot\|_1$ is the sum of absolute values and $\max(f(x),0)$ applies entrywise to the inequality constraint values, with $\rho$ larger than the multipliers, or with a trust-region QP. The
-penalty weight $\rho$ sets the exchange rate between objective and
-violation: a step that lowers $f_0$ by $0.1$ while increasing the violation by
-$0.01$ is accepted only if $\rho<10$. Because a multiplier is exactly the rate
+$g_i(x)\le0$ are linearized as
+$g_i(x_k)+\nabla g_i(x_k)^{\mathsf T}d\le0$ and included in the QP, along with
+linearized bounds; the QP can be solved by an active-set method (which iteratively guesses which inequalities are active and solves equality-constrained subproblems) or an interior-point method (which approaches the solution from the strict interior of the feasible set). With exact Hessians, SQP converges locally quadratically near a regular KKT point (a KKT point satisfying a constraint qualification, as defined in the previous chapter); with quasi-Newton approximations it converges superlinearly (faster than linearly but not as fast as quadratically). An indefinite $W_k$ requires modification, trust regions, or a merit function (a scalar combination of objective and constraint violation that measures progress toward feasibility and optimality); global convergence (convergence from distant starting points to a local optimum) is often obtained with an $\ell_1$ merit function $\phi_\nu(x)=J(x)+\nu(\|h(x)\|_1+\|\max(f(x),0)\|_1)$, where $\|\cdot\|_1$ is the sum of absolute values and $\max(f(x),0)$ applies entrywise to the inequality constraint values, with $\nu$ larger than the multipliers, or with a trust-region QP. The
+penalty weight $\nu$ sets the exchange rate between objective and
+violation: a step that lowers $J$ by $0.1$ while increasing the violation by
+$0.01$ is accepted only if $\nu<10$. Because a multiplier is exactly the rate
 at which the optimal objective improves when the constraint is relaxed, a
-$\rho$ above every multiplier guarantees that no amount of constraint
+$\nu$ above every multiplier guarantees that no amount of constraint
 violation can be bought with objective improvement near the solution, so the
 merit function's minimizer is the constrained optimum (the $\ell_1$ penalty
 is *exact*). SQP's QP
@@ -364,6 +364,11 @@ model nearly linear.
 
 ### The separable approximation
 
+MMA treats the objective and the constraints alike, so this section follows
+Svanberg and indexes them together: $f_0=J$ and $f_i=g_i$ for $i=1,\dots,m$.
+Its lift parameter is written $\rho_{\mathrm{MMA},i}$ to keep it apart from the
+density $\rho$.
+
 For a scalar function $f_i$ and a variable $x_j$, let $\sigma_j>0$ be a move
 half-width and place the asymptotes at $L_j=x_j^k-\sigma_j,\qquad U_j=x_j^k+\sigma_j$. (Some formulations move $L_j$ and $U_j$ independently; the symmetric
 half-width notation matches NonconvexMMA, the Nonconvex.jl package that
@@ -380,15 +385,15 @@ $$
 p_{ij}
 = \sigma_j^2
   \left(\frac{\partial f_i}{\partial x_j}(x^k)\right)_{+}
-  + \rho_i\,\frac{\sigma_j}{4},
+  + \rho_{\mathrm{MMA},i}\,\frac{\sigma_j}{4},
 \qquad
 q_{ij}
 = \sigma_j^2
   \left(-\frac{\partial f_i}{\partial x_j}(x^k)\right)_{+}
-  + \rho_i\,\frac{\sigma_j}{4},
+  + \rho_{\mathrm{MMA},i}\,\frac{\sigma_j}{4},
 $$
 
-where $(\cdot)_+=\max(\cdot,0)$ and $\rho_i\ge0$ is the convexity (lift)
+where $(\cdot)_+=\max(\cdot,0)$ and $\rho_{\mathrm{MMA},i}\ge0$ is the convexity (lift)
 parameter: zero in the original 1987 MMA and positive in the globally
 convergent variant. The constant $r_i$ is chosen so that
 $\widetilde f_i(x^k)=f_i(x^k)$; since $U_j-x_j^k=x_j^k-L_j=\sigma_j$, $r_i = f_i(x^k) - \sum_{j=1}^n\frac{p_{ij}+q_{ij}}{\sigma_j}$. The approximation is defined on $L_j<x_j<U_j$; evaluating it at either
@@ -417,27 +422,27 @@ little less than the tangent line says. The model never promises more
 improvement than the linear model, which is what keeps the steps safe for a
 function such as compliance that is convex in the reciprocal variables.
 
-The lift terms $\rho_i\sigma_j/4$ in both $p_{ij}$ and $q_{ij}$ are equal and
+The lift terms $\rho_{\mathrm{MMA},i}\sigma_j/4$ in both $p_{ij}$ and $q_{ij}$ are equal and
 cancel in the first derivative at $x^k$:
-$(\rho_i\sigma_j/4)/\sigma_j^2-(\rho_i\sigma_j/4)/\sigma_j^2=0$. They do not
+$(\rho_{\mathrm{MMA},i}\sigma_j/4)/\sigma_j^2-(\rho_{\mathrm{MMA},i}\sigma_j/4)/\sigma_j^2=0$. They do not
 cancel in the second derivative: $\frac{d^2\widetilde f_i}{dx_j^2} = \frac{2p_{ij}}{(U_j-x_j)^3} + \frac{2q_{ij}}{(x_j-L_j)^3} > 0$ on $L_j<x_j<U_j$ because $p_{ij},q_{ij}\ge0$ and at least one is positive
-when $\rho_i>0$. The term is strictly convex in coordinate $j$ when
+when $\rho_{\mathrm{MMA},i}>0$. The term is strictly convex in coordinate $j$ when
 $p_{ij}+q_{ij}>0$; the full $n$-variable approximation is strictly convex only
-when this holds for every coordinate, and for $\rho_i=0$ a coordinate with
+when this holds for every coordinate, and for $\rho_{\mathrm{MMA},i}=0$ a coordinate with
 $g_{ij}=0$ is flat, so the subproblem minimizer is nonunique in that
 coordinate (the dual solve below handles this case). The lift term also has a transparent value interpretation near
 $x^k$: with $x_j=x_j^k+\delta$, its contribution to $\widetilde f_i$ is
 
 $$
-\frac{\rho_i}{2}
+\frac{\rho_{\mathrm{MMA},i}}{2}
 \left(
   \frac{\sigma_j^2}{\sigma_j^2-\delta^2}-1
 \right)
-= \frac{\rho_i}{2}\frac{\delta^2}{\sigma_j^2-\delta^2}
+= \frac{\rho_{\mathrm{MMA},i}}{2}\frac{\delta^2}{\sigma_j^2-\delta^2}
 \ge 0 .
 $$
 
-Thus increasing $\rho_i$ raises the approximation away from $x^k$ without
+Thus increasing $\rho_{\mathrm{MMA},i}$ raises the approximation away from $x^k$ without
 changing its value or gradient there, making the model more conservative; this
 is the mechanism of the globally convergent MMA02 update (globally
 convergent here means the method converges from any starting point to a
@@ -449,7 +454,7 @@ approximations; and the asymptote distance controls curvature and step size.
 Asymptotes far from $x^k$ give a nearly linear model, while close asymptotes
 give a strongly curved, conservative model.
 
-![The separable convex MMA model for $f(x)=x^2$ at $x^k=1$, $\sigma=1$ (illustrative). Left: the model matches value and slope at $x^k$ and diverges toward the active asymptote $U=2$. Right: the lift parameter $\rho_{\text{MMA}}>0$ (not a density) raises the model away from $x^k$ on both sides without changing its value or slope there. Takeaway: the model is exact to first order at $x^k$ and deliberately conservative away from it.](figures/05b-gradient-sqp-mma/mma_approximation.png){#fig-mma-approximation}
+![The separable convex MMA model for $f(x)=x^2$ at $x^k=1$, $\sigma=1$ (illustrative). Left: the model matches value and slope at $x^k$ and diverges toward the active asymptote $U=2$. Right: the lift parameter $\rho_{\mathrm{MMA}}>0$ (not a density) raises the model away from $x^k$ on both sides without changing its value or slope there. Takeaway: the model is exact to first order at $x^k$ and deliberately conservative away from it.](figures/05b-gradient-sqp-mma/mma_approximation.png){#fig-mma-approximation}
 
 At outer iteration $k$, the MMA subproblem is
 
@@ -586,32 +591,32 @@ TopOpt.jl and NonconvexMMA provide two variants:
   subproblem solve per outer iteration. It is the default in most tutorials.
 - **`MMA02`** (aliased as `GCMMA`, for globally convergent MMA): the globally
   convergent variant of the 2002 paper (convergence from any starting point
-  to a KKT point), with inner iterations that increase a lift parameter $\rho_i$
+  to a KKT point), with inner iterations that increase a lift parameter $\rho_{\mathrm{MMA},i}$
   until the approximation becomes conservative for the true functions at the
   trial point. It is more conservative than `MMA87` and is useful when the
   standard method oscillates or fails to converge, at the cost of more
   function evaluations.
 
-In the implementation, `MMA02` decreases $\rho$ at the start of each outer
-iteration by $\rho_i\leftarrow\max(\rho_i/10,10^{-5})$ and, at an inner
+In the implementation, `MMA02` decreases $\rho_{\mathrm{MMA}}$ at the start of each outer
+iteration by $\rho_{\mathrm{MMA},i}\leftarrow\max(\rho_{\mathrm{MMA},i}/10,10^{-5})$ and, at an inner
 iterate, checks whether the exact function values exceed the approximation.
-If $f_i(x)>\widetilde f_i(x)$, it increases $\rho_i\leftarrow\min\!\bigl(10\rho_i,\;1.1(\rho_i+(f_i(x)-\widetilde f_i(x))/w)\bigr)$,
-where $x_j^{\text{prev}}$ is the previous outer iterate and $w=\frac12\sum_{j=1}^n \frac{(x_j-x_j^{\text{prev}})^2} {\sigma_j^2-(x_j-x_j^{\text{prev}})^2}$, and the approximation is updated using the new $\rho_i$. When all exact
+If $f_i(x)>\widetilde f_i(x)$, it increases $\rho_{\mathrm{MMA},i}\leftarrow\min\!\bigl(10\rho_{\mathrm{MMA},i},\;1.1(\rho_{\mathrm{MMA},i}+(f_i(x)-\widetilde f_i(x))/w)\bigr)$,
+where $x_j^{\text{prev}}$ is the previous outer iterate and $w=\frac12\sum_{j=1}^n \frac{(x_j-x_j^{\text{prev}})^2} {\sigma_j^2-(x_j-x_j^{\text{prev}})^2}$, and the approximation is updated using the new $\rho_{\mathrm{MMA},i}$. When all exact
 values are below the approximation, the model is conservative and the inner
 iteration stops. The denominator is positive because trial steps stay within
 the asymptotes; the formula is a practical damping of the violation measured
 in units of the normalized squared step. A worked one-dimensional example
 illustrates the basic MMA step: for $f(x)=x^2$ at $x^k=1$, $\sigma=1$,
-$\rho=0$, the gradient is $2$, so $p=2$, $q=0$, and $r=1-2=-1$; the
+$\rho_{\mathrm{MMA}}=0$, the gradient is $2$, so $p=2$, $q=0$, and $r=1-2=-1$; the
 approximation is $\widetilde f(x)=-1+2/(2-x)$. On a move interval
 $[0.1,1.9]$, $\widetilde f'(x)=2/(2-x)^2>0$, so the minimum is at $x=0.1$.
 With $q=0$ the only true singularity is at $U=2$; the move limits keep the
 iterates strictly inside both asymptote boundaries and away from the
 singularity.
 
-With $\rho=0$ a one-signed gradient makes the model monotone, so the step
+With $\rho_{\mathrm{MMA}}=0$ a one-signed gradient makes the model monotone, so the step
 always goes to a move limit: the move limits, not the model, decide the step
-length. Adding the lift changes this. With $\rho=1$ at the same point,
+length. Adding the lift changes this. With $\rho_{\mathrm{MMA}}=1$ at the same point,
 $p=2+\tfrac14=2.25$ and $q=\tfrac14$, $r=1-(2.25+0.25)/1=-1.5$, and
 
 $$
@@ -622,7 +627,7 @@ $$
 The model now has an interior minimizer, $x=0.5$, with model value
 $\widetilde f(0.5)=-1.5+1.5+0.5=0.5$. The true value $f(0.5)=0.25$ lies
 below the model value, so this model is conservative at the trial point and
-MMA02 would accept the step without raising $\rho$. The lift has turned a
+MMA02 would accept the step without raising $\rho_{\mathrm{MMA}}$. The lift has turned a
 step to the move limit into a step that respects the curvature of $f$.
 
 Both variants share `MMAOptions`; the `Tolerance` object referenced below is
@@ -676,7 +681,7 @@ OC and a projected gradient method.
 
 ### MMA and optimality criteria
 
-Consider compliance with one volume constraint, $\rho=0$, and the general
+Consider compliance with one volume constraint, $\rho_{\mathrm{MMA}}=0$, and the general
 formulation with independent asymptotes, in which
 $q_{ij}=(x_j^k-L_j)^2(-\partial f_i/\partial x_j)_+$ and
 $p_{ij}=(U_j-x_j^k)^2(\partial f_i/\partial x_j)_+$. Choosing $L_j=0$ and
@@ -729,11 +734,15 @@ Its limitations are:
 
 | Symbol | Meaning |
 |---|---|
-| $x$, $f_0$, $\mathcal L$ | design vector, objective, and Lagrangian |
-| $g_k$, $H$, $B_k$, $C_k$, $s_k$, $y_k$ | gradient, true Hessian, quasi-Newton Hessian approximation, inverse-Hessian approximation, step, and gradient change |
+| $x$, $J$, $g_i$, $h$, $\mathcal L$ | design vector, objective, inequality and equality constraints, and Lagrangian |
+| $\tau_k$ | BFGS scaling $1/(y_k^{\mathsf T}s_k)$ |
+| $r_k$, $\Delta_k$, $\eta$ | trust-region actual-to-predicted reduction ratio, radius, and acceptance threshold |
+| $\phi_\nu$, $\nu$ | $\ell_1$ merit function and its penalty weight (as in [Native IPM](05d-native-ipm.qmd)) |
+| $f_0=J$, $f_i=g_i$ | MMA's joint indexing of objective ($i=0$) and constraints |
+| $g_k$, $H$, $B_k$, $C_k$, $s_k$, $y_k$ | gradient $\nabla J(x_k)$ (not a constraint), true Hessian, quasi-Newton Hessian approximation, inverse-Hessian approximation, step, and gradient change |
 | $d$, $\alpha$ | search direction and step size |
 | $\sigma_j$, $L_j$, $U_j$ | MMA move half-width and lower/upper asymptotes |
-| $p_{ij}$, $q_{ij}$, $\rho_i$, $r_i$ | MMA approximation coefficients and lift parameter for function $i$ |
+| $p_{ij}$, $q_{ij}$, $\rho_{\mathrm{MMA},i}$, $r_i$ | MMA approximation coefficients and lift parameter for function $i$ |
 | $\widetilde f_i$, $\phi_j$, $P_j$, $Q_j$, $R$ | MMA convex approximation and dual coefficient/objective terms |
 | $\alpha_j^k$, $\beta_j^k$ | MMA move limits |
 | $s_{\mathrm{init}}$, $s_{\mathrm{incr}}$, $s_{\mathrm{decr}}$ | asymptote initialization and update factors |
@@ -744,7 +753,7 @@ Its limitations are:
 - Gradient, Newton, and quasi-Newton methods differ in what curvature they use; for large topology problems, dense Hessians are infeasible, so methods use limited-memory approximations (L-BFGS) or, as in MMA, separable models whose Hessian is diagonal by construction.
 - SQP solves a sequence of quadratic models with linearized constraints; it is the Newton-like method for smooth constrained problems.
 - MMA approximates the objective and constraints by convex separable functions with moving asymptotes; its dual has a closed-form primal solution, but MMA handles inequalities and bounds rather than general nonlinear equalities or semidefinite constraints.
-- The MMA model is pessimistic by construction: it matches value and slope, never predicts more improvement than the tangent line, and becomes more conservative as the asymptotes move closer or the lift $\rho$ grows.
+- The MMA model is pessimistic by construction: it matches value and slope, never predicts more improvement than the tangent line, and becomes more conservative as the asymptotes move closer or the lift $\rho_{\mathrm{MMA}}$ grows.
 - "Globally convergent" (MMA02) means convergence to a KKT point from any start, not to a global optimum.
 :::
 
@@ -753,8 +762,8 @@ Its limitations are:
 1. **Armijo by hand.** For $f(x)=x^2$ at $x=1$ with $d=-g=-2$ and $c_1=10^{-4}$, which of $\alpha=1,\tfrac12$ is accepted by backtracking? *Hint:* $\alpha=1$ gives $f(-1)=1$, which is not below $1-4\cdot10^{-4}$.
 2. **Secant check.** Verify by direct multiplication that the BFGS update satisfies $B_{k+1}s_k=y_k$ for $B_k=I$, $s_k=(1,0)^{\mathsf T}$, $y_k=(2,1)^{\mathsf T}$, and write down $B_{k+1}$.
 3. **Reciprocal exactness.** A two-bar statically determinate truss carries member forces $N_1=1$, $N_2=2$ with $L_e/E=1$. Write the compliance as a function of $y_e=1/A_e$ and show that its linearization in $y$ at any point is exact. Is it also linear in $A_e$?
-4. **MMA coefficients.** For $f(x)=x^2$ at $x^k=1$, $\sigma=0.5$, compute $p$, $q$, $r$ for $\rho=0$ and $\rho=1$, and the minimizer of each model on $[0.6,1.4]$. Compare with the true minimizer of $f$ on that interval.
-5. **Conservativeness.** Show that for $\rho=0$ and $f(x)=x^2$ at $x^k=1$, $\sigma=1$ the model $\widetilde f(x)=-1+2/(2-x)$ satisfies $\widetilde f(x)\ge f(x)$ on $(0,2)$. *Hint:* multiply by $2-x>0$ and factor.
+4. **MMA coefficients.** For $f(x)=x^2$ at $x^k=1$, $\sigma=0.5$, compute $p$, $q$, $r$ for $\rho_{\mathrm{MMA}}=0$ and $\rho_{\mathrm{MMA}}=1$, and the minimizer of each model on $[0.6,1.4]$. Compare with the true minimizer of $f$ on that interval.
+5. **Conservativeness.** Show that for $\rho_{\mathrm{MMA}}=0$ and $f(x)=x^2$ at $x^k=1$, $\sigma=1$ the model $\widetilde f(x)=-1+2/(2-x)$ satisfies $\widetilde f(x)\ge f(x)$ on $(0,2)$. *Hint:* multiply by $2-x>0$ and factor.
 6. **From MMA to OC.** Take the objective model $\sum_j q_j/x_j$ with $q_j=-(x_j^k)^2\,\partial c/\partial x_j>0$ and the linear constraint $\sum_j v_jx_j\le V$. Minimize the Lagrangian $\sum_j q_j/x_j+\lambda\sum_j v_jx_j$ over each $x_j$ and show that $x_j=x_j^k\sqrt{-\partial c/\partial x_j/(\lambda v_j)}$, the optimality-criteria update.
 7. **Iteration limits.** You run `MMA02` with `maxiter=50` and it stops after 20 outer iterations. Explain why, and which option you would change to allow 50 design updates.
 8. **Trust-region step by hand.** For $B=\operatorname{diag}(1,4)$ and $g=(-2,-4)$, compute the Newton step, the Cauchy point for $\Delta=1$, and the exact trust-region step by finding $\lambda$ from $\|(B+\lambda I)^{-1}g\|=1$. Which of the three reduces the model most, and why must the exact step reduce it at least as much as the Cauchy point?

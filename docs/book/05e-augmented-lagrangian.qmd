@@ -9,7 +9,7 @@ This sub-chapter covers them for equality, inequality, and grouped
 barrier methods for matrix stability constraints---constraints that require a
 symmetric matrix $S(x)$ to be positive semidefinite, meaning
 $v^{\mathsf T}S(x)v\ge0$ for every vector $v$. It uses $x$ for design
-variables, $f_0$ for the objective, $g_i(x)\le0$ and $h_j(x)=0$ for
+variables, $J$ for the objective, $g_i(x)\le0$ and $h_j(x)=0$ for
 inequality and equality constraints, $\lambda_i$ and $\mu_j$ for their
 multipliers, $r$ (or $r_k$ at outer iteration $k$) for the penalty parameter,
 $S(x)\succeq0$ for a positive-semidefinite matrix constraint, $c$ for the
@@ -41,7 +41,7 @@ adjoint or vector-Jacobian products.
 
 Consider the general problem with inequalities $g_i(x)\le0$,
 equalities $h_j(x)=0$, and bounds $l\le x\le u$, with $E$ equality and $I$
-inequality constraints. A pure quadratic penalty $P_r(x)=f_0(x)+\frac{r}{2}\sum_{j=1}^E h_j(x)^2$ makes violations expensive and drives iterates toward feasibility as
+inequality constraints. A pure quadratic penalty $P_r(x)=J(x)+\frac{r}{2}\sum_{j=1}^E h_j(x)^2$ makes violations expensive and drives iterates toward feasibility as
 $r\to\infty$. At finite $r$, however, the minimizer generally violates
 $h_j=0$ slightly, and the implied multiplier estimate scales like $r h_j(x)$;
 accurate multipliers and small violation require very large $r$. Large $r$
@@ -62,9 +62,9 @@ For equality constraints, introduce multipliers $\mu_j$ and define
 $$
 \begin{aligned}
 \mathcal L_r(x,\mu)
-&=f_0(x)+\sum_{j=1}^E\mu_j h_j(x)
+&=J(x)+\sum_{j=1}^E\mu_j h_j(x)
   +\frac{r}{2}\sum_{j=1}^E h_j(x)^2 \\
-&=f_0(x)+\frac{r}{2}\sum_{j=1}^E
+&=J(x)+\frac{r}{2}\sum_{j=1}^E
   \left(h_j(x)+\frac{\mu_j}{r}\right)^2
  -\frac{1}{2r}\sum_{j=1}^E\mu_j^2 .
 \end{aligned}
@@ -78,7 +78,7 @@ away from whatever the penalty aims at, aiming *past* the constraint by just
 the right amount makes the penalized minimizer land exactly on $h_j=0$. The
 multiplier update below adjusts the aim until this happens
 (@fig-auglag-shifted-target). The
-inner stationarity condition is $\nabla f_0(x)+\sum_{j=1}^E\left(\mu_j+r h_j(x)\right)\nabla h_j(x)=0$. If we set $\mu_j^{\text{new}}=\mu_j+r h_j(x)$, this becomes the KKT
+inner stationarity condition is $\nabla J(x)+\sum_{j=1}^E\left(\mu_j+r h_j(x)\right)\nabla h_j(x)=0$. If we set $\mu_j^{\text{new}}=\mu_j+r h_j(x)$, this becomes the KKT
 stationarity condition with the improved multiplier, while the shifted penalty
 drives $h_j$ to zero. At a fixed point with $h_j(x)=0$,
 $\mu^{\text{new}}=\mu$ gives the true Lagrange multiplier under regularity (a
@@ -188,7 +188,7 @@ Combining equality and inequality terms,
 $$
 \begin{aligned}
 \mathcal L_r(x,\mu,\lambda)
-&=f_0(x)
+&=J(x)
   +\sum_{j=1}^E\left(\mu_j h_j(x)+\frac{r}{2}h_j(x)^2\right) \\
 &\quad+\sum_{i=1}^I
   \frac{1}{2r}\left([\lambda_i+r g_i(x)]_+^2-\lambda_i^2\right),
@@ -221,7 +221,7 @@ The gradient of the augmented Lagrangian is
 $$
 \begin{aligned}
 \nabla_x\mathcal L_r
-&=\nabla f_0(x)
+&=\nabla J(x)
   +\sum_{j=1}^E\left(\mu_j+r h_j(x)\right)\nabla h_j(x)\\
 &\quad+\sum_{i=1}^I
   [\lambda_i+r g_i(x)]_+\,\nabla g_i(x).
@@ -233,8 +233,8 @@ bound derivative is needed; if bounds are also penalized, append the
 Rockafellar terms with multipliers $z_{l,r},z_{u,r}\ge0$ for bound coordinate $r$.
 In a matrix-free implementation, form the vector $w$ with components
 $[\lambda_i+r g_i(x)]_+$ and compute one transpose Jacobian-vector product (an
-adjoint Jacobian product) $J_g(x)^{\mathsf T}w=\sum_{i=1}^I w_i\nabla g_i(x)$
-instead of assembling the full Jacobian matrix $J_g(x)$, whose $i$-th row is
+adjoint Jacobian product) $A_g(x)^{\mathsf T}w=\sum_{i=1}^I w_i\nabla g_i(x)$
+instead of assembling the full Jacobian matrix $A_g(x)$, whose $i$-th row is
 $\nabla g_i(x)^{\mathsf T}$ (one row per inequality and one column per design
 variable). The term
 "constraint block" is sometimes used informally for such a group of
@@ -282,7 +282,7 @@ matrix-free methods and need
 Hessian-vector products of the Lagrangian (products of its Hessian with a
 vector, computed without forming the Hessian). That Hessian includes the
 weighted sum of constraint Hessians $\sum w_i\nabla^2 g_i$ plus
-$J^{\mathsf T}J$-type penalty curvature, where $J$ is the constraint Jacobian
+$A^{\mathsf T}A$-type penalty curvature, where $A$ is the constraint Jacobian
 and the weights $w_i$ are the current multiplier estimates; they still do not
 form the full Jacobian or Hessian. Both variants require only
 matrix-vector products; the second-order variant additionally uses
@@ -335,8 +335,7 @@ options = NonconvexAugLagLab.AugLagOptions(;
 
 The package documentation and source describe a layered algorithm assembled
 from the following published methods. In this package's notation the penalty
-parameter is $\rho$---the same role as $r$ above, not a material
-density---inequality multipliers are $\lambda$, and the elastic-mode formula
+parameter, which the package calls $\rho$, is written $r$ as above---inequality multipliers are $\lambda$, and the elastic-mode formula
 below writes the equality multiplier as $y$ (the multiplier-update formulas
 above use $\mu$):
 
@@ -372,11 +371,11 @@ above use $\mu$):
   scaling before a single penalty parameter is applied.
 - **PHR inequality kernel and PBM modes.** Starting with v0.6.0, the
   `:quadratic` mode uses the Powell--Hestenes--Rockafellar (PHR) kernel
-  $\frac{1}{2\rho}(\max(0,\lambda_i+\rho g_i)^2-\lambda_i^2)$ throughout the
+  $\frac{1}{2r}(\max(0,\lambda_i+r g_i)^2-\lambda_i^2)$ throughout the
   objective, gradient, Hessian, elastic, and split-secant (penalty-curvature
   plus quasi-Newton remainder) model paths; its derivative is the projected
-  multiplier update $\max(0,\lambda_i+\rho g_i)$ and its activity set (the
-  indices where this derivative is nonzero) is $\lambda_i+\rho g_i>0$. This
+  multiplier update $\max(0,\lambda_i+r g_i)$ and its activity set (the
+  indices where this derivative is nonzero) is $\lambda_i+r g_i>0$. This
   removes the nondifferentiable point on the inactive side of the older
   positive-part form. `penalty=:pbm` uses the penalty-barrier-multiplier
   (PBM) construction of Ben-Tal and Zibulevsky [@BenTalZibulevsky1997] with a
@@ -410,20 +409,20 @@ above use $\mu$):
   the equality multiplier update map
   $\mu\mapsto\mu+r\,h(x(\mu))$ to accelerate convergence without solving a
   full quasi-Newton problem on the dual; the inequality history uses the
-  projected-map residual $\max(0,\lambda+\theta\rho w\cdot g)-\lambda$ so
+  projected-map residual $\max(0,\lambda+\theta r w\cdot g)-\lambda$ so
   the old multiplier is reconstructed when projection is active (here
   $\theta\le1$ is an achieved-accuracy factor and $w$ the per-group penalty
   weight). Equality multipliers can also be initialized by a matrix-free
   least-squares fit to the stationarity condition at the initial point $x^0$:
   choose $\mu$ to minimize
-  $\|\nabla f_0(x^0)+J(x^0)^{\mathsf T}\mu\|^2$, using conjugate-gradient
-  least-squares (CGLS) with only the products $Jv$ and $J^{\mathsf T}v$, where
-  $J$ is the constraint Jacobian [@HestenesStiefel1952].
+  $\|\nabla J(x^0)+A(x^0)^{\mathsf T}\mu\|^2$, using conjugate-gradient
+  least-squares (CGLS) with only the products $Av$ and $A^{\mathsf T}v$, where
+  $A$ is the constraint Jacobian [@HestenesStiefel1952].
 - **Inner quasi-Newton solvers.** The built-in subproblem solver uses
   L-BFGS [@Nocedal1980] with a curvature history reused across outer
-  iterations and a penalty-scaled initial Hessian model $H_0=(1+\rho)I$ when
+  iterations and a penalty-scaled initial Hessian model $H_0=(1+r)I$ when
   `h0=:penalty` (the default), whose inverse starts at
-  $H_0^{-1}=(1+\rho)^{-1}I$ and reflects the scale of the augmented
+  $H_0^{-1}=(1+r)^{-1}I$ and reflects the scale of the augmented
   objective. Optional structured BFGS approximates the Hessian on a
   user-provided sparsity pattern (the entries allowed to be nonzero) using
   structure-preserving sparse BFGS [@Fletcher1995], and an exact-Hessian
@@ -444,9 +443,9 @@ above use $\mu$):
 - **Elastic mode and infeasibility handling.** With `elastic=true`, equality
   constraints $h(x)=0$ are relaxed through slack vectors $s$ that absorb the
   violation, with an elastic penalty
-  $y^{\mathsf T}(h-s)+\frac{\rho}{2}\|h-s\|^2+
+  $y^{\mathsf T}(h-s)+\frac{r}{2}\|h-s\|^2+
   \mu\sum_i\sqrt{s_i^2+\varepsilon^2}$
-  (with $\rho$ the penalty, $y$ the multiplier, $\mu$ the slack penalty
+  (with $r$ the penalty, $y$ the multiplier, $\mu$ the slack penalty
   coefficient---a different use of $\mu$ from the barrier parameter
   below---and $\varepsilon>0$ a small smoothing constant), following the
   elastic AL treatment in [@BirginMartinez2014; @Bertsekas1996]. This avoids
@@ -692,10 +691,9 @@ the design.
 | Symbol | Meaning |
 |---|---|
 | $r$, $r_k$, $P_r$, $\mathcal L_r$ | augmented Lagrangian penalty parameter (and its outer-iteration values), quadratic penalty, and augmented Lagrangian |
-| $\rho$ | penalty parameter in `NonconvexAugLagLab` notation (not material density) |
 | $\mu_j$, $\lambda_i$, $Y$ | equality and inequality multipliers and the projected multiplier set |
 | $G(x)$ | combined equality-plus-inequality constraint vector |
-| $J$, $J_g$ | constraint Jacobian and its inequality part |
+| $A$, $A_g$ | constraint Jacobian and its inequality part |
 | $\psi(g;\lambda,r)$ | Rockafellar/PHR inequality penalty term with penalty parameter $r$ |
 | $\eta_k$, $\omega_k$ | constraint-violation and inner-solve accuracy targets in the practical AL loop |
 | $S(x)\succeq0$, $-\tau\log\det S(x)$ | positive-semidefinite matrix constraint and log-determinant barrier with barrier parameter $\tau>0$ |

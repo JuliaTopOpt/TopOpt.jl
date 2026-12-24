@@ -127,7 +127,7 @@ class DualityExample(Scene):
             xtick_labels=["0", "0.5", "1", "1.5"],
             ytick_labels=["0", "1", "2"],
             x_label="x",
-            y_label="f₀(x)",
+            y_label="J(x)",
             label_font=17,
             tick_font=14,
             x_label_buff=0.50,
@@ -147,7 +147,7 @@ class DualityExample(Scene):
         boundary_l = Line(c2p_l(1.0, 0), c2p_l(1.0, 2.40), color=BLUE, stroke_width=2.8)
         boundary_l_lab = T("x = 1", 16, BLUE, BOLD).move_to(c2p_l(1.10, 2.13), aligned_edge=LEFT)
         opt_l = Dot(c2p_l(1.0, 1.0), radius=0.075, color=INK).set_stroke(BG, width=1.4)
-        opt_l_lab = M("x* = 1,  f₀* = 1", 16, INK, BOLD).move_to(c2p_l(1.40, 0.62))
+        opt_l_lab = M("x* = 1,  J* = 1", 16, INK, BOLD).move_to(c2p_l(1.40, 0.62))
 
         rtitle = T("Dual function", 23, INK, BOLD).move_to([3.65, 2.05, 0])
         rformula = M("d(λ) = λ − λ<sup>2</sup>/4", 18, PURPLE, BOLD).move_to([3.65, 1.62, 0])
@@ -170,7 +170,7 @@ class DualityExample(Scene):
         )
         dual_curve = plot_curve(c2p_r, lambda lam: lam - lam * lam / 4, (0, 3.0), PURPLE, stroke_width=4.4)
         primal_level = dashed_segment(c2p_r, 0, 1.0, 3.0, 1.0, color=BLUE)
-        primal_level_lab = M("primal optimum f₀* = 1", 16, BLUE, BOLD).move_to(c2p_r(2.48, 1.17))
+        primal_level_lab = M("primal optimum J* = 1", 16, BLUE, BOLD).move_to(c2p_r(2.48, 1.17))
 
         lam_star = Dot(c2p_r(2.0, 1.0), radius=0.08, color=BLUE).set_stroke(BG, width=1.2)
         lam_star_lab = M("λ* = 2,  d = 1", 16, BLUE, BOLD).move_to(c2p_r(2.20, 0.60))
@@ -271,7 +271,7 @@ class Reformulations(Scene):
         min_lab = T("smallest t: at the kink", 15, INK, BOLD).move_to(c2p_l(1.0, 0.12))
 
         rtitle = T("Slack variable", 22, INK, BOLD).move_to([3.55, 1.66, 0])
-        rformula = M("f<sub>i</sub>(x) + s<sub>i</sub> = 0,   s<sub>i</sub> ≥ 0", 18, INK, BOLD).move_to(
+        rformula = M("g<sub>i</sub>(x) + s<sub>i</sub> = 0,   s<sub>i</sub> ≥ 0", 18, INK, BOLD).move_to(
             [3.55, 1.18, 0]
         )
         c2p_r, axes_r = make_plot_axes(
@@ -285,7 +285,7 @@ class Reformulations(Scene):
             xtick_labels=["0", "0.5", "1", "1.5", "2"],
             ytick_labels=["−0.5", "0", "0.5", "1"],
             x_label="x",
-            y_label="f<sub>i</sub>(x)",
+            y_label="g<sub>i</sub>(x)",
             label_font=17,
             tick_font=14,
             x_label_buff=0.45,
@@ -302,9 +302,9 @@ class Reformulations(Scene):
         slack_pts.extend([c2p_r(root2, 0.0), c2p_r(root, 0.0)])
         slack_region = Polygon(*slack_pts, fill_color=BLUE, fill_opacity=0.14, stroke_width=0)
         zero_line = Line(c2p_r(0, 0), c2p_r(2.2, 0), color=INK, stroke_width=2.2)
-        zero_lab = M("f<sub>i</sub> = 0", 15, INK, BOLD).move_to(c2p_r(1.88, 0.18))
+        zero_lab = M("g<sub>i</sub> = 0", 15, INK, BOLD).move_to(c2p_r(1.88, 0.18))
         curve_r = plot_curve(c2p_r, gfun, (0, 2.2), BLUE, stroke_width=4.0)
-        curve_r_lab = M("f<sub>i</sub>(x)", 16, BLUE, BOLD).move_to(c2p_r(0.42, 0.74))
+        curve_r_lab = M("g<sub>i</sub>(x)", 16, BLUE, BOLD).move_to(c2p_r(0.42, 0.74))
 
         xp = 1.5
         gp = gfun(xp)
@@ -447,7 +447,7 @@ class KKTGeometry(Scene):
     def construct(self):
         self.camera.background_color = BG
         self.add(header("The KKT conditions as a balance of gradients",
-                        "f<sub>0</sub> = (x − a)<sup>T</sup>Q(x − a) with Q = diag(1, 2); linear constraints f<sub>i</sub>(x) = n<sub>i</sub><sup>T</sup>x − b<sub>i</sub> ≤ 0 (computed)"))
+                        "J = (x − a)<sup>T</sup>Q(x − a) with Q = diag(1, 2); linear constraints g<sub>i</sub>(x) = n<sub>i</sub><sup>T</sup>x − b<sub>i</sub> ≤ 0 (computed)"))
         Q = np.diag([1.0, 2.0])
         lim = ((-1.5, 1.5), (-1.5, 1.5))
         size = 3.0
@@ -511,11 +511,11 @@ class KKTGeometry(Scene):
                         q = n * b - 0.35 * np.array([-n[1], n[0]])
                         self.add(vec(c2p, q, -n, BLUE, 0.6, opacity=0.3))
                 if not S:
-                    notes.append(("−∇f<sub>0</sub> = 0, λ<sub>1</sub> = 0", "wall not touched: no push"))
+                    notes.append(("−∇J = 0, λ<sub>1</sub> = 0", "wall not touched: no push"))
                 elif len(S) == 1:
-                    notes.append((f"−∇f<sub>0</sub> = λ<sub>1</sub>∇f<sub>1</sub>, λ<sub>1</sub> = {lam[0]:.2f}", "contour tangent to the wall"))
+                    notes.append((f"−∇J = λ<sub>1</sub>∇g<sub>1</sub>, λ<sub>1</sub> = {lam[0]:.2f}", "contour tangent to the wall"))
                 else:
-                    notes.append((f"λ<sub>1</sub> = {lam[0]:.2f}, λ<sub>2</sub> = {lam[1]:.2f} ≥ 0", "−∇f<sub>0</sub> lies in the cone of the ∇f<sub>i</sub>"))
+                    notes.append((f"λ<sub>1</sub> = {lam[0]:.2f}, λ<sub>2</sub> = {lam[1]:.2f} ≥ 0", "−∇J lies in the cone of the ∇g<sub>i</sub>"))
             else:
                 # a point on wall 1 (not the corner): -grad f0 is outside the normal cone
                 n, b = cons[0]
@@ -530,26 +530,26 @@ class KKTGeometry(Scene):
                 self.add(vec(c2p, p, -n, BLUE, 0.6))
                 t = d if gf @ d > 0 else -d
                 self.add(vec(c2p, p, t, GREEN, 0.7, width=5))
-                notes.append(("−∇f<sub>0</sub> not a multiple of ∇f<sub>1</sub>", "green: feasible descent direction"))
+                notes.append(("−∇J not a multiple of ∇g<sub>1</sub>", "green: feasible descent direction"))
             self.add(frame)
             self.add(M(title, 19, INK, BOLD).move_to([cx, y0 + size / 2 + 0.3, 0]))
         for (l1, l2), cx in zip(notes, xs):
             self.add(M(l1, 16, INK).move_to([cx, y0 - size / 2 - 0.3, 0]))
             self.add(M(l2, 15, MUTED).move_to([cx, y0 - size / 2 - 0.62, 0]))
         leg = VGroup(
-            VGroup(Line(ORIGIN, RIGHT * 0.45, color=ORANGE, stroke_width=4), M("−∇f<sub>0</sub> (descent)", 16)).arrange(RIGHT, buff=0.15),
-            VGroup(Line(ORIGIN, RIGHT * 0.45, color=BLUE, stroke_width=4), M("−λ<sub>i</sub>∇f<sub>i</sub> (wall reaction; faded: inactive wall, λ = 0)", 16)).arrange(RIGHT, buff=0.15),
+            VGroup(Line(ORIGIN, RIGHT * 0.45, color=ORANGE, stroke_width=4), M("−∇J (descent)", 16)).arrange(RIGHT, buff=0.15),
+            VGroup(Line(ORIGIN, RIGHT * 0.45, color=BLUE, stroke_width=4), M("−λ<sub>i</sub>∇g<sub>i</sub> (wall reaction; faded: inactive wall, λ = 0)", 16)).arrange(RIGHT, buff=0.15),
             VGroup(Square(0.25, fill_color=BLUE, fill_opacity=0.15, stroke_width=0), M("feasible set", 16)).arrange(RIGHT, buff=0.15),
         ).arrange(RIGHT, buff=0.6).move_to([0, -2.6, 0])
         self.add(leg)
-        self.add(M("At a KKT point the pull −∇f<sub>0</sub> is cancelled by the reactions −λ<sub>i</sub>∇f<sub>i</sub> (λ<sub>i</sub> ≥ 0) of the walls it touches.", 17, INK).move_to([0, -3.2, 0]))
+        self.add(M("At a KKT point the pull −∇J is cancelled by the reactions −λ<sub>i</sub>∇g<sub>i</sub> (λ<sub>i</sub> ≥ 0) of the walls it touches.", 17, INK).move_to([0, -3.2, 0]))
 
 
 class CQFailures(Scene):
     def construct(self):
         self.camera.background_color = BG
         self.add(header("When the KKT conditions fail at a true minimizer",
-                        "constraint qualifications fail: the active gradients cannot balance −∇f<sub>0</sub>"))
+                        "constraint qualifications fail: the active gradients cannot balance −∇J"))
         size = 3.4
         xs = [-4.4, 0.0, 4.4]
         y0 = 0.25
@@ -559,7 +559,7 @@ class CQFailures(Scene):
         self.add(Dot(c2p(0, 0), radius=0.09, color=BLUE))
         self.add(vec(c2p, (0, 0), (-1, 0), ORANGE, 0.8))
         self.add(M("feasible set {0}", 15, BLUE).move_to(c2p(0, 0.35)))
-        self.add(M("∇f<sub>1</sub>(0) = 0", 15, MUTED).move_to(c2p(0.55, -0.4)))
+        self.add(M("∇g<sub>1</sub>(0) = 0", 15, MUTED).move_to(c2p(0.55, -0.4)))
         # (b) two tangent discs, min x2
         c2p, fr = mini_panel((xs[1], y0), size, ((-2.2, 2.2), (-2.2, 2.2)))
         t = np.linspace(0, 2 * np.pi, 120)
@@ -568,8 +568,8 @@ class CQFailures(Scene):
         self.add(fr, Dot(c2p(0, 0), radius=0.08, color=INK))
         self.add(vec(c2p, (0, 0), (-1, 0), BLUE, 0.9), vec(c2p, (0, 0), (1, 0), BLUE, 0.9))
         self.add(vec(c2p, (0, 0), (0, -1), ORANGE, 0.9))
-        self.add(M("∇f<sub>1</sub>", 15, BLUE).move_to(c2p(-1.2, 0.35)), M("∇f<sub>2</sub>", 15, BLUE).move_to(c2p(1.2, 0.35)))
-        self.add(M("−∇f<sub>0</sub>", 15, ORANGE).move_to(c2p(0.5, -1.1)))
+        self.add(M("∇g<sub>1</sub>", 15, BLUE).move_to(c2p(-1.2, 0.35)), M("∇f<sub>2</sub>", 15, BLUE).move_to(c2p(1.2, 0.35)))
+        self.add(M("−∇J", 15, ORANGE).move_to(c2p(0.5, -1.1)))
         # (c) cusp: min -x1, x2 <= (1-x1)^3, x2 >= 0
         c2p, fr = mini_panel((xs[2], y0), size, ((-0.2, 1.4), (-0.6, 1.0)))
         xx = np.linspace(-0.2, 1.0, 80)
@@ -581,8 +581,8 @@ class CQFailures(Scene):
         self.add(M("x* = (1, 0)", 15, INK).move_to(c2p(0.75, -0.3)))
         titles = ["min x  s.t.  x² ≤ 0", "min x<sub>2</sub>  s.t. two tangent discs", "min −x<sub>1</sub>: a cusp (Kuhn–Tucker)"]
         notes = [["only one feasible point, gradient zero:", "1 + λ·0 = 0 has no solution"],
-                 ["feasible set is the single point 0;", "∇f<sub>1</sub>, ∇f<sub>2</sub> parallel, −∇f<sub>0</sub> ⟂ both"],
-                 ["active gradients (0, 1) and (0, −1)", "cannot produce −∇f<sub>0</sub> = (1, 0)"]]
+                 ["feasible set is the single point 0;", "∇g<sub>1</sub>, ∇g<sub>2</sub> parallel, −∇J ⟂ both"],
+                 ["active gradients (0, 1) and (0, −1)", "cannot produce −∇J = (1, 0)"]]
         for x, t_, (n1, n2) in zip(xs, titles, notes):
             self.add(M(t_, 18, INK, BOLD).move_to([x, y0 + size / 2 + 0.3, 0]))
             self.add(M(n1, 15, INK).move_to([x, y0 - size / 2 - 0.3, 0]), M(n2, 15, INK).move_to([x, y0 - size / 2 - 0.6, 0]))
@@ -593,7 +593,7 @@ class DualityGeometry(Scene):
     def construct(self):
         self.camera.background_color = BG
         self.add(header("Duality in pictures",
-                        "the saddle of the Lagrangian, and 𝒢 = {(g(x), f(x))} with its best supporting line (computed)"))
+                        "the saddle of the Lagrangian, and 𝒢 = {(g(x), J(x))} with its best supporting line (computed)"))
         # (a) Lagrangian contours with saddle at (1, 2)
         c2p, ax = make_plot_axes((-6.6, -1.8), 3.7, 3.7, (-0.5, 2.5), (0, 4), [0, 1, 2], [0, 2, 4], x_label="x", y_label="λ", tick_font=13, label_font=16, y_label_buff=0.42)
         self.add(ax)
@@ -618,7 +618,7 @@ class DualityGeometry(Scene):
         def gset_panel(origin, xx, gfun, ffun, glim, flim, title, sub):
             c2p, ax = make_plot_axes(origin, 3.9, 3.7, glim, flim, [glim[0], 0, glim[1]], [0, flim[1]],
                                      xtick_labels=[f"{glim[0]:g}", "0", f"{glim[1]:g}"], ytick_labels=["0", f"{flim[1]:g}"],
-                                     x_label="g(x)", y_label="f(x)", tick_font=13, label_font=16, y_label_buff=0.5)
+                                     x_label="g(x)", y_label="J(x)", tick_font=13, label_font=16, y_label_buff=0.5)
             self.add(ax)
             G = gfun(xx); F = ffun(xx)
             ok = (G >= glim[0]) & (G <= glim[1]) & (F >= flim[0]) & (F <= flim[1])
@@ -635,7 +635,7 @@ class DualityGeometry(Scene):
             ff = dstar - lam * gg
             okl = (ff >= flim[0]) & (ff <= flim[1])
             self.add(polyline(c2p, gg[okl], ff[okl], ORANGE, 3))
-            self.add(M("f*", 15, BLUE).next_to(c2p(0, fstar), LEFT, buff=0.1), M("d*", 15, ORANGE).next_to(c2p(0, dstar), LEFT, buff=0.1))
+            self.add(M("J*", 15, BLUE).next_to(c2p(0, fstar), LEFT, buff=0.1), M("d*", 15, ORANGE).next_to(c2p(0, dstar), LEFT, buff=0.1))
             self.add(Dot(c2p(0, dstar), radius=0.08, color=ORANGE), Dot(c2p(0, fstar), radius=0.08, color=BLUE))
             self.add(M(title, 16, INK).move_to([origin[0] + 1.95, 2.25, 0]))
             self.add(M(sub.format(lam=lam, d=dstar, f=fstar), 14, MUTED).move_to([origin[0] + 1.95, -2.7, 0]))
@@ -760,7 +760,7 @@ class DualitySweep(Scene):
         feas = Rectangle(width=c2p(2.5, 0)[0] - c2p(1, 0)[0], height=4.3, fill_color=BLUE, fill_opacity=0.07, stroke_width=0)
         feas.move_to([(c2p(1, 0)[0] + c2p(2.5, 0)[0]) / 2, -2.4 + 2.15, 0])
         self.add(feas, M("feasible x ≥ 1", 15, BLUE).move_to(c2p(1.75, 3.7)), M("x²", 15, MUTED).move_to(c2p(-0.75, 0.95)))
-        self.add(DashedLine(c2q(0, 1), c2q(4, 1), color=INK, stroke_width=1.8), M("f* = 1", 15, INK).move_to(c2q(3.5, 1.2)))
+        self.add(DashedLine(c2q(0, 1), c2q(4, 1), color=INK, stroke_width=1.8), M("J* = 1", 15, INK).move_to(c2q(3.5, 1.2)))
         lt = ValueTracker(0.0)
         xs = np.linspace(-1, 2.5, 200)
         def _lcurve():

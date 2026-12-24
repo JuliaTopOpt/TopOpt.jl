@@ -22,7 +22,7 @@ something different from the rest of the book:
 
 | Here | Meaning here | Elsewhere in the book |
 |---|---|---|
-| $f(x)$ | objective ($f_0$ in the other optimizer chapters) | load vector $f$ |
+| $f(x)$ | objective ($J$ in the rest of the book) | load vector $f$ |
 | $c(x)$ | equality constraints | compliance $c$ |
 | $g(x)$ | inequality constraints (converted to $c$ with slacks) | interpolation $g(\rho)$ |
 | $\lambda$ | equality multipliers | in [Optimizers: Problems and Optimality](05-optimizers.qmd) $\lambda_i$ are inequality multipliers and $\mu_j$ equality multipliers |

@@ -559,9 +559,9 @@ needs regularization (control of fine-scale detail), but of a different kind:
   signed-distance property; the level-set chapter discusses the fifth-order
   WENO (WENO5) update and time-step control.
 - **Narrow band.** Only a band of grid nodes near $\phi=0$ is updated and
-  reinitialized. The `band_width` parameter (an integer number of grid cells
-  in the boundary drivers) is a computational bookkeeping parameter; it is not
-  a physical length scale.
+  reinitialized. Its size, `narrow_band_cells` (an integer number of grid
+  cells), is bookkeeping, not a physical length scale (see the
+  [glossary](glossary.qmd)).
 - **Curvature or perimeter regularization.** A small boundary-length or
   curvature penalty can suppress rapid boundary wiggles (high-frequency
   oscillations) that are not resolved by the grid. This is the geometric
@@ -580,7 +580,7 @@ The level-set boundary method therefore does not use a `DensityFilterFun` or
 velocity machinery described in [The Level-Set Method](12-levelset.qmd).
 :::
 
-### The nodal level-set map: bandwidth is not a filter radius
+### The nodal level-set map: interface width is not a filter radius
 
 `SignedDistanceDensityMap` maps nodal signed-distance values $\phi_a$ to
 element area fractions through the smooth Heaviside
@@ -594,7 +594,7 @@ $$
 Here $\phi_h$ is the level-set field interpolated from the nodal values
 $\phi_a$ inside each element, $x_q$ are the quadrature points with weights
 $w_q$, and $\alpha_e$ is the resulting element area fraction. The parameter
-$b$ is a physical **bandwidth** in mesh coordinate units. It controls the
+$b$ is a physical **interface width** in mesh coordinate units. It controls the
 width of the diffuse interface and the smoothness of the map: as $b\to0$, the
 map approaches the sharp indicator of $\{\phi>0\}$; for finite $b$, the map is
 differentiable even when contours merge or split, so an ordinary nonlinear
@@ -604,7 +604,7 @@ neighboring elements), and it is not the projection steepness $\beta$ (which
 sharpens a filtered density field). A large $b$ blurs the topology like a
 diffuse interface; a small $b$ makes the material field closer to sharp
 geometry, but the region where the map changes is narrower and the
-optimization becomes stiffer (harder to converge). The default bandwidth is
+optimization becomes stiffer (harder to converge). The default interface width is
 half the smallest cell size, balancing differentiability and resolution.
 
 The nodal map produces an area-fraction field that enters the same
@@ -616,7 +616,7 @@ pass `xmin=zero(T)`, where `T` is the numeric type of the problem, such as
 `Float64`). The interface is diffuse by construction; that is the modeling
 choice that makes the nodal parameterization differentiable, and it is not
 removed by a density projection. To compare a nodal level-set result with a
-sharp boundary result, one must account for the bandwidth and the different
+sharp boundary result, one must account for the interface width and the different
 definition of the physical field.
 
 ### Thickness and manufacturing constraints with signed distance
@@ -879,7 +879,7 @@ purpose of filtering is the usual remedy.
 | $\beta$, $\eta$ | projection steepness and projection threshold |
 | $\phi$, $\alpha_e$, $V_n$ | level-set field, area fraction, and normal velocity in the level-set comparison |
 | $\phi_h$, $x_q$, $w_q$ | interpolated level-set field, quadrature point, and quadrature weight |
-| $H_b(t)$, $b$ | smooth Heaviside map and its physical bandwidth |
+| $H_b(t)$, $b$ | smooth Heaviside map and its physical interface width |
 
 ::: {.callout-tip}
 

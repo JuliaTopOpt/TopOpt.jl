@@ -49,7 +49,7 @@ end
 sd0 = LS.initial_signed_distance(problem, [(x, y, 2.0) for (x, y) in holecoords])
 
 # (0) first iterates of the linear nodal map, b = 0.5 (hist[1] is the start x0)
-let rep = LS.SignedDistanceDensityMap(problem; bandwidth=0.5), pb = rep.phi_bound
+let rep = LS.SignedDistanceDensityMap(problem; interface_width=0.5), pb = rep.phi_bound
     obj = x -> evcomp(rep(x))
     con = x -> evvol(rep(x)) - Vmax
     x0 = clamp.(sd0, -pb, pb)
@@ -75,7 +75,7 @@ end
 psolver = FEASolver(DirectSolver, problem; xmin=1e-3, penalty=PowerPenaltyFun(3.0))
 pcomp = ComplianceFun(psolver)
 pvol = VolumeFun(psolver)
-rep = LS.SignedDistanceDensityMap(problem; bandwidth=0.5)
+rep = LS.SignedDistanceDensityMap(problem; interface_width=0.5)
 pb = rep.phi_bound
 obj = x -> pcomp(rep(x))
 con = x -> pvol(rep(x)) - Vmax

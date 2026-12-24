@@ -30,16 +30,20 @@ chapter.
 | Symbol | Book-wide meaning | Also used for (chapter) |
 |---|---|---|
 | $x$ | design variables seen by the optimizer | spatial position $x\in\Omega$ in PDE formulas |
-| $\rho$, $\tilde\rho$, $\bar\rho$ | element density; filtered density; projected density | MMA's lift parameter is written $\rho$ in some references; this book uses $\varrho$ there |
+| $\rho$, $\tilde\rho$, $\hat\rho$ | element density; filtered density; projected (physical) density | a bar, $\bar\rho$, is a reverse-mode cotangent, not a density; MMA's lift parameter is written $\rho_{\mathrm{MMA}}$ |
+| $J$, $g_i$, $h_j$, $x^{\mathrm{L}}$, $x^{\mathrm{U}}$ | objective, inequality constraints $g_i\le0$, equality constraints $h_j=0$, lower and upper bounds | Ipopt chapter keeps its paper's $f$, $c$, $g$; MMA writes $f_0=J$, $f_i=g_i$ |
+| $\lambda_i$, $\nu_k$, $\omega_k$ | inequality and lower/upper bound multipliers | $\nu$ is Poisson's ratio in elasticity formulas; $\nu$ alone is the merit penalty weight (SQP, Native IPM) |
 | $g(\rho)$ | stiffness interpolation ($E=E_0\,g(\rho)$) | $g_i$ for constraint functions ($g_i\le0$) |
 | $u$, $f$, $K$ | displacement, load, stiffness matrix | $u$ is the standard-normal variable in reliability (Stochastic) |
 | $c$ | compliance $f^{\mathsf T}u$ | load factor in Buckling |
 | $\lambda$ | Lagrange multiplier (also the adjoint vector, $\lambda$ or $\lambda_{\mathrm{adj}}$) | eigenvalue in Buckling, Linear Solvers and this chapter; Lamé's first constant in elasticity formulas |
-| $\mu$ | barrier parameter (interior-point chapters) | Lamé's shear modulus in elasticity formulas; the augmented-Lagrangian chapter writes multipliers as $\lambda$ |
-| $\phi$ | level-set function | barrier functions are written $B(\cdot)$, not $\phi$ |
+| $\mu$, $\mu_j$ | barrier parameter (interior-point chapters); equality multipliers $\mu_j$ (Optimizers, Augmented Lagrangian) | Lamé's shear modulus in elasticity formulas |
+| $\phi$ | level-set function | barrier objective $\phi_\mu$ (Ipopt, Native IPM), merit function $\phi_\nu$ (SQP); log-det barriers are written $B(\cdot)$ |
 | $\beta$, $\eta$ | projection sharpness and threshold | reliability index $\beta_{\mathrm{rel}}$ in Stochastic |
 | $p$ | SIMP penalty exponent | p-norm exponent in Stress |
 | $\gamma$ | KS aggregation parameter | |
+| $b$ | interface width of the nodal level-set map (keyword `interface_width`) | not the narrow band of boundary evolution (`narrow_band_cells`, an integer); see the [glossary](glossary.qmd) |
+| $n$, $m$ | outward unit normal of a domain (FEA) | in the level-set chapters $n=\nabla\phi/\lvert\nabla\phi\rvert$ points into the solid and $m=-n$ is the outward normal |
 
 **Sign conventions.**
 

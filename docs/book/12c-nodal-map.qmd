@@ -9,7 +9,7 @@ extensions for manufacturing constraints (geometric limits imposed by a
 fabrication process) and multi-phase level sets (designs with several material
 regions separated by interfaces). It uses $\phi_a$ for nodal level-set values,
 $\alpha_e(\phi)$ for element area fractions, $H_b$ for the smooth Heaviside
-with bandwidth $b$, and $N_{q,a}$, $w_q$ for shape functions (interpolation
+with interface width $b$, and $N_{q,a}$, $w_q$ for shape functions (interpolation
 weights of the nodes) and quadrature weights (weights of the numerical
 integration rule).
 
@@ -36,7 +36,7 @@ where $x_q$ is quadrature point $q$, $N_{q,a}=N_a(\xi(x_q))$, and $n_q$ is the n
 $n_q=4$ in 2D with normalized weights $w_q=1/4$, and $n_q=8$ in 3D with
 $w_q=1/8$. Because the weights sum to one, $\alpha_e$ is an area fraction in
 $[0,1]$; in the reference cell it is the average of $H_b$ over the cell. The
-default bandwidth is $b=\tfrac12\min_d\Delta x_d$, where $\Delta x_d$ is the cell size in coordinate direction $d$; the `bandwidth` keyword
+default interface width is $b=\tfrac12\min_d\Delta x_d$, where $\Delta x_d$ is the cell size in coordinate direction $d$; the `interface_width` keyword
 scales the physical width of the diffuse interface.
 
 The Heaviside satisfies $H_b(-t) = 1-H_b(t), \qquad \lim_{b\to 0^+} H_b(t) = H(t)\quad(t\ne 0)$, and its derivative is
@@ -47,7 +47,7 @@ H_b'(t) = \frac{1}{2b}\operatorname{sech}^2\!\left(\frac tb\right)
 $$
 
 At $t=0$, $H_b(0)=\tfrac12$, which gives the diffuse mid-interface. For a fixed
-bandwidth, $H_b'$ is smooth and positive everywhere, so the map
+interface width, $H_b'$ is smooth and positive everywhere, so the map
 $\boldsymbol{\phi}\mapsto\alpha$ is differentiable everywhere, including at
 topological changes where two zero contours merge or split.
 
@@ -67,7 +67,7 @@ not guarantee that it will be driven toward one. Plotting $|\partial J/\partial\
 on a log scale over a design makes the dead zone visible; @fig-nodal-dead-zone in
 [Connections](12d-connections.qmd#a-same-problem-experiment) does this for
 the cantilever. Start from a design
-with many holes, or use a wider bandwidth early on, if nucleation far from the
+with many holes, or use a wider interface width early on, if nucleation far from the
 initial interfaces matters.
 :::
 
@@ -80,11 +80,11 @@ where every quantity can be read off.
 ![The nodal map in 1D (computed, $b=h/2$). Top: nine nodal values and their piecewise-linear interpolant $\phi_h$. Bottom: $H_b(\phi_h)$ (red), its two Gauss samples per cell (dots) and their mean $\alpha_e$ (bars, value printed). Cells far from a zero crossing are essentially 0 or 1; only the cells around the two crossings take intermediate values, and only their nodes see a sizeable derivative $H_b'$.](figures/12c-nodal-map/one_d_nodal_map.png){#fig-one-d-nodal-map}
 
 ```{=html}
-<div class="topopt-widget" data-widget="nodal-map-1d"><em>Interactive widget (needs JavaScript in the online book): drag the nine nodal values and change the bandwidth b to see H_b(φ_h), the Gauss samples, the area fractions α_e and the nodal sensitivities.</em></div>
+<div class="topopt-widget" data-widget="nodal-map-1d"><em>Interactive widget (needs JavaScript in the online book): drag the nine nodal values and change the interface width b to see H_b(φ_h), the Gauss samples, the area fractions α_e and the nodal sensitivities.</em></div>
 ```
 
 
-### Role of the bandwidth and smooth Heaviside
+### Role of the interface width and smooth Heaviside
 
 The sharp geometric area fraction is $\alpha_e^{(0)} = \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx, \qquad H(t)=\mathbf{1}_{t>0}$, where $\mathbf{1}_{t>0}$ is the indicator that equals $1$ for $t>0$ and $0$ otherwise. For a continuous bilinear or trilinear nodal interpolant $\phi_h$, the cell
 area fraction $\alpha_e^{(0)}(\phi)$ is continuous in the nodal values. The
@@ -122,7 +122,7 @@ The smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ has three properties:
    uses the contour derivative formula above where the interface is regular,
    and updates the interface directly; in the OpenLSTO variant topological
    events are supplemented by hole nucleation rather than by a
-   finite-bandwidth regularization.
+   finite-interface-width regularization.
 3. **A controlled regularization scale.** The transition occurs over a physical
    distance of order $b$ in the argument $t$, and
    $\int_{-\infty}^{\infty}H_b'(t)\,dt=1$. Hence $H_b'$ behaves like a smooth
@@ -130,9 +130,9 @@ The smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ has three properties:
    turns the chain-rule gradient into the boundary shape derivative derived
    above.
 
-The keyword `bandwidth` is $b$. Its default in the underlying nodal
+The keyword `interface_width` is $b$. Its default in the underlying nodal
 area-fraction map `LevelSetAreaFractionsFun` is half the smallest cell size, $b = \frac12\min_{d\in\{1,\dots,\dim\}}\Delta x_d$, which places roughly a few quadrature samples across the transition of $H_b$
-while keeping the diffuse interface narrower than a few cells. The bandwidth
+while keeping the diffuse interface narrower than a few cells. The interface width
 is a physical length, not a dimensionless smoothing parameter. It controls:
 
 - **Differentiability and active sensitivity band.** Outside the interface band,
@@ -176,23 +176,23 @@ is a physical length, not a dimensionless smoothing parameter. It controls:
   $2b=h$, contains roughly two samples per direction in a cut cell; with
   $b=h/4$ often only one, which is the onset of the staircase behaviour
   below.
-- **Too small a bandwidth on a fixed grid.** As $b\to0$ with the mesh held
+- **Too small a interface width on a fixed grid.** As $b\to0$ with the mesh held
   fixed, each Gauss-point value $H_b(\phi_h(x_q))$ becomes a step (0 or 1),
   and with four Gauss points of weight $1/4$ the area fraction can only take
   the values $\alpha_e\in\{0,\tfrac14,\tfrac12,\tfrac34,1\}$. That is *not*
   the geometric cut-cell fraction. If you slide an interface across a cell,
   $\alpha_e$ jumps in four steps instead of varying linearly, and its
   derivative is zero almost everywhere with spikes at the jumps. A resolved
-  bandwidth ($b$ of order $h/2$ or larger) keeps $\alpha_e$ smooth in the
+  interface width ($b$ of order $h/2$ or larger) keeps $\alpha_e$ smooth in the
   interface position; the geometric fraction is recovered only when the mesh
   and quadrature are refined together with $b$ (see
   [Connections, Limits, and Special Cases](12d-connections.qmd)).
 
 *Predict before looking at @fig-gauss-staircase:* as a straight interface
-slides across one cell, which bandwidth gives an area fraction closest to the
+slides across one cell, which interface width gives an area fraction closest to the
 exact value $x_0/h$: $b\to0$, $b=h/4$, $b=h/2$, or $b=2h$?
 
-![Resolution of the bandwidth by the Gauss points (computed). Left: $H_b(x_0-x)$ across one cell for an interface at $x_0=0.35h$; the dots are what the two Gauss columns at $h/2\pm h/(2\sqrt3)$ see. Right: $\alpha_e$ as the interface slides, against the geometric fraction $x_0/h$ (thick purple). The maximum errors over $0\le x_0\le h$ are 0.26 for $b=0.01h$ (a staircase with zero slope between jumps), 0.08 for $b=h/4$, 0.17 for $b=h/2$ and 0.38 for $b=2h$. A small but resolved bandwidth tracks the geometry best; $b\to0$ breaks differentiability, and a large $b$ is smooth but inaccurate.](figures/12c-nodal-map/gauss_staircase.png){#fig-gauss-staircase}
+![Resolution of the interface width by the Gauss points (computed). Left: $H_b(x_0-x)$ across one cell for an interface at $x_0=0.35h$; the dots are what the two Gauss columns at $h/2\pm h/(2\sqrt3)$ see. Right: $\alpha_e$ as the interface slides, against the geometric fraction $x_0/h$ (thick purple). The maximum errors over $0\le x_0\le h$ are 0.26 for $b=0.01h$ (a staircase with zero slope between jumps), 0.08 for $b=h/4$, 0.17 for $b=h/2$ and 0.38 for $b=2h$. A small but resolved interface width tracks the geometry best; $b\to0$ breaks differentiability, and a large $b$ is smooth but inaccurate.](figures/12c-nodal-map/gauss_staircase.png){#fig-gauss-staircase}
 
 The parameterized formulation needs no separate distance maintenance because
 $b$ supplies the length scale that a signed-distance function would otherwise
@@ -216,16 +216,16 @@ differentiability and controlled interface width [@WangWang2006;
 
 ![Left: the same zero contour represented by $\phi=-x$ and $\phi=-3x$ at fixed $b=h/2$; the 10–90 % transition width falls from 1.10 to 0.37 cells, so the scale of the nodal values is a hidden sharpness parameter. Right: $H_b$ (dashed, written as a function of $\rho-\tfrac12$ with $b=1/\beta$) next to the two density projections of [Filters and Projections](03-filters.qmd) for $\beta=8$. $H_b$ coincides with the $\eta=\tfrac12$ tanh projection in shape; the Guest projection is one-sided. The shape is shared, but the input is not: $H_b$ acts on a signed distance, the projections on a filtered density.](figures/12c-nodal-map/scale_and_projection.png){#fig-scale-and-projection}
 
-The sharp boundary method does not use $H_b$ or a bandwidth because it computes
+The sharp boundary method does not use $H_b$ or a interface width because it computes
 $\alpha_e^{(0)}$ geometrically from the zero contour and carries sensitivity
 on boundary points; its sharpness is maintained by explicit geometric
 discretization, transport, and reinitialization, with optional OpenLSTO hole
 nucleation. Thus
-"bandwidth" and "Heaviside projection" are specifically the regularization
+"interface width" and "Heaviside projection" are specifically the regularization
 that makes the nodal parameterization differentiable on a fixed grid, not
 additional requirements of the level-set method itself.
 
-![Bandwidth effect. Smaller $b$ sharpens the smooth Heaviside $H_b$ and concentrates $H_b'$ near the interface, narrowing the nodal sensitivity band; $b$ is a physical width. (Illustrative curves.)](figures/12c-nodal-map/bandwidth_sharp_limit.png){#fig-bandwidth-sharp-limit}
+![Interface width effect. Smaller $b$ sharpens the smooth Heaviside $H_b$ and concentrates $H_b'$ near the interface, narrowing the nodal sensitivity band; $b$ is a physical width. (Illustrative curves.)](figures/12c-nodal-map/bandwidth_sharp_limit.png){#fig-bandwidth-sharp-limit}
 
 ### Derivatives of the map
 
@@ -333,7 +333,7 @@ reinitialization appears in this path.
 
 The finite-dimensional chain rule has a precise continuum limit. For a nodal
 perturbation $\delta\phi_h(x)$ that interpolates to a smooth field
-$\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the quadrature sum converges to the continuum integral, the first variation becomes $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(\|\delta\phi\|)$. Two different approximations are involved here, and they should not be mixed. The remainder $o(\|\delta\phi\|)$ is the usual first-variation remainder, small compared with the size of the perturbation at *fixed* $b$. The dependence on the bandwidth $b$ is a separate question, about how the *diffuse* map differs from the sharp one; it is taken up next, by letting $b\to0$ in the integral itself. Here $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
+$\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the quadrature sum converges to the continuum integral, the first variation becomes $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(\|\delta\phi\|)$. Two different approximations are involved here, and they should not be mixed. The remainder $o(\|\delta\phi\|)$ is the usual first-variation remainder, small compared with the size of the perturbation at *fixed* $b$. The dependence on the interface width $b$ is a separate question, about how the *diffuse* map differs from the sharp one; it is taken up next, by letting $b\to0$ in the integral itself. Here $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
 (for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. As $b\to0$ the bump narrows
 while keeping unit area, so $H_b'(\phi)\to\delta(\phi)$ in the distributional
 sense (@fig-delta-bump; the substitution proof is in
@@ -496,10 +496,10 @@ full multi-physics scope of the VDB-LSTO/ParaLeSTO stack.
 | Symbol | Meaning |
 |---|---|
 | $\phi_a$, $\phi_h(x_q)$ | nodal signed-distance values and interpolated level-set value at a quadrature point |
-| $\alpha_e(\phi)$, $H_b(t)$, $b$ | element area fraction, smooth Heaviside map, and physical bandwidth |
+| $\alpha_e(\phi)$, $H_b(t)$, $b$ | element area fraction, smooth Heaviside map, and physical interface width |
 | $N_{q,a}$, $w_q$, $A_{e,a}$ | nodal shape function, quadrature weight, and nodal-to-area-fraction chain-rule map |
 | $\bar\alpha_e$ | reverse-mode cotangent (adjoint) of an element area fraction |
-| `bandwidth` | physical diffuse-interface width $b$ used by the nodal map |
+| `interface_width` | physical diffuse-interface width $b$ used by the nodal map |
 
 ::: {.callout-tip}
 
@@ -508,7 +508,7 @@ full multi-physics scope of the VDB-LSTO/ParaLeSTO stack.
 - Its reverse-mode gradient accumulates $\bar\alpha_e w_q H_b'(\phi_{h,q})N_{q,a}$ to nodes, with masks zeroing excluded cells.
 - Because the nodal values are free optimization variables, topology changes occur through the smooth map rather than through boundary transport; manufacturing and multi-phase extensions build on the same area-fraction and sensitivity machinery.
 - Nodes far from the interface (near the default bound $|\phi_a|=4b$) have gradients about $10^{-3}$ of those at the interface, so in practice new holes appear near existing interfaces.
-- The bandwidth must resolve the transition with the Gauss points ($b\approx h/2$ or larger); too small a $b$ turns $\alpha_e$ into a staircase with zero derivative almost everywhere.
+- The interface width must resolve the transition with the Gauss points ($b\approx h/2$ or larger); too small a $b$ turns $\alpha_e$ into a staircase with zero derivative almost everywhere.
 :::
 
 ## Exercises

@@ -447,7 +447,7 @@ interpretations:
   intermediate quantity consumed by the shared FEA and sensitivity functions.
 
 The smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ of the nodal level-set
-map has a **bandwidth** $b$ in physical length units. It is not the SIMP
+map has a **interface width** $b$ in physical length units. It is not the SIMP
 penalty exponent, not the density-filter radius $r_{\min}$ (the neighborhood
 over which a density filter replaces each element density by a weighted
 average of its neighbors), and not the projection steepness $\beta$ (how

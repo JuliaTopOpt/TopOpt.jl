@@ -127,7 +127,7 @@ class SQPGeometry(Scene):
                     stroke_width=2.1,
                 )
             )
-        contour_lab = M("f<sub>0</sub> contours", 14.5, AMBER, BOLD).move_to(c2p(-1.18, -1.68))
+        contour_lab = M("J contours", 14.5, AMBER, BOLD).move_to(c2p(-1.18, -1.68))
 
         xk = np.array([0.0, R])
         x1 = np.array([0.55, R])
@@ -152,7 +152,7 @@ class SQPGeometry(Scene):
         panel = rounded_panel([3.72, -0.35, 0], 6.30, 4.90)
         ptitle = T("Quadratic subproblem at xₖ", 21, INK, BOLD).move_to([3.72, 1.48, 0])
         qp_obj = M(
-            "min<sub>d</sub>  ½ d<sup>T</sup>W<sub>k</sub>d + ∇f<sub>0</sub>(x<sub>k</sub>)<sup>T</sup>d",
+            "min<sub>d</sub>  ½ d<sup>T</sup>W<sub>k</sub>d + ∇J(x<sub>k</sub>)<sup>T</sup>d",
             20,
             INK,
             BOLD,
@@ -602,7 +602,7 @@ class TrustRegionRun(Scene):
         nrej = sum(1 for h in hist[:-1] if not h["ok"])
         head = header(
             "A Newton trust-region run on the Rosenbrock function",
-            f"Steihaug–Toint CG steps, start (−1.2, 1): {n} iterations, {nrej} rejected steps, radius adapted by the ratio ρ",
+            f"Steihaug–Toint CG steps, start (−1.2, 1): {n} iterations, {nrej} rejected steps, radius adapted by the ratio r",
         )
         out = VGroup()
         out.add(rounded_panel([-3.55, -0.45, 0], 6.75, 4.9), rounded_panel([3.55, -0.45, 0], 6.75, 4.9))
@@ -643,8 +643,8 @@ class TrustRegionRun(Scene):
         for k, h in enumerate(hist[:-1]):
             if not h["ok"]:
                 out.add(Cross(scale_factor=0.08, stroke_color=ROSE, stroke_width=3).move_to(c2p(k + 0.5, np.log10(h["D"]))))
-        out.add(VGroup(legend_row("Δ", TEAL, font_size=13), VGroup(Cross(scale_factor=0.07, stroke_color=ROSE, stroke_width=3), T("rejected step (ρ < 0.1): shrink Δ", 13)).arrange(RIGHT, buff=0.12)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to(c2p(n * 0.55, np.log10(1.9))))
-        out.add(T("Last iterations: full Newton steps inside the region, quadratic convergence", 13, MUTED).move_to([3.55, -2.72, 0]))
+        out.add(VGroup(legend_row("Δ", TEAL, font_size=13), VGroup(Cross(scale_factor=0.07, stroke_color=ROSE, stroke_width=3), T("rejected step (r < 0.1): shrink Δ", 13)).arrange(RIGHT, buff=0.12)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to(c2p(n * 0.55, np.log10(1.9))))
+        out.add(T("Last iterations: full Newton steps inside the region, quadratic convergence", 13, MUTED).move_to([3.55, -3.25, 0]))
         self.add(head, out)
 
 
