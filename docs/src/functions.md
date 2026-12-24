@@ -297,8 +297,8 @@ end-to-end demonstration.
   - **Usage example**: `J = blockcomp(PseudoDensities(x))`
 
 ## Truss macroscopic stress
-  - **Function name**: `TrussStressFun`
-  - **Description**: Element-wise macroscopic axial stress for truss problems. Computes the axial stress in each truss member from the solved nodal displacements and the member stiffness for the current design. Compressive stress is negative and tensile stress is positive.
+  - **Function name**: `TrussStressFun` / `NonlinearTrussStressFun`
+  - **Description**: Element-wise macroscopic axial stress for truss problems. For a linear solver, `TrussStressFun` computes the small-strain axial stress from the solved nodal displacements and unpenalized member stiffness. For a `NonlinearFEASolver`, `TrussStressFun(solver)` returns `NonlinearTrussStressFun`, which evaluates the finite-deformation nominal (first Piola) stress `∂W/∂λ` with an adjoint gradient through the nonlinear equilibrium. Compressive stress is negative and tensile stress is positive.
   - **Input(s)**: Filtered and optionally projected design wrapped as `x::PseudoDensities`
   - **Output**: Element-wise axial stresses `σ::Vector{<:Real}`
   - **Constructor example**: `σf = TrussStressFun(solver; maxfevals=10^8)`

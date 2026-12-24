@@ -8,8 +8,10 @@ the discretization, and the optimization. This chapter collects the checks that
 apply to any topology-optimization result, followed by the topic-specific
 checks for [stress limits](07-stress.qmd),
 [buckling](08-buckling.qmd) (loss of stability under compressive load),
-[heat conduction](09-heat.qmd), [trusses](10-truss.qmd) (bar structures with
-axial members), [multi-material design](11-multimaterial.qmd),
+[nonlinear mechanics and stability](nonlinear-mechanics.qmd) (finite-strain
+hyperelasticity, nonlinear trusses, compliant mechanisms, and tangent
+stability), [heat conduction](09-heat.qmd), [trusses](10-truss.qmd) (bar
+structures with axial members), [multi-material design](11-multimaterial.qmd),
 [level sets](12-levelset.qmd) (implicit boundary representations),
 [stochastic/reliability formulations](13-stochastic.qmd) (probabilistic loads
 and failure constraints), [binary methods](06-tobs.qmd) (solid/void designs),
@@ -417,6 +419,40 @@ full verification procedure; the short list is:
   buckling constraint, a semidefinite-programming (SDP) matrix inequality
   $K+cK_\sigma\succeq0$, is a design tool, not a full stability
   certification.
+
+### Nonlinear mechanics and stability
+
+- Record the material model (`StVenantKirchhoff`, `NeoHookean`,
+  `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`, or a truss bar model), whether 2D
+  analysis uses strain-plane $F_{33}=1$ or the finite-strain plane-stress
+  wrapper `PlaneStressHyperelastic(model)`, the applied load factor, and the
+  converged residual norm. For plane stress, verify $P_{33}=0$ at the solved
+  thickness stretch; for plane strain, verify the through-thickness stretch is
+  fixed to one.
+- Check `solver.converged`, the free-DOF residual norm, and every accepted
+  load step in `solver.history`. A failed Newton step or an exhausted cutback
+  budget is not a valid equilibrium result; lower the load, increase
+  `load_steps`, or use critical-load continuation.
+- Verify the consistent tangent against finite differences of the residual at
+  the converged state for custom models or modified problems. Check symmetry of
+  the conservative tangent and compare the finite-load solution with the linear
+  small-strain limit as the load is reduced.
+- For nonlinear truss stress, remember that `TrussStressFun(nonlinear_solver)`
+  returns `NonlinearTrussStressFun` with nominal axial stress
+  $\partial W/\partial\lambda$, not the linear small-strain stress. Check the
+  sign (tension positive, compression negative), the member stretch, and the
+  design gradient against finite differences.
+- For stability at a nonlinear equilibrium, evaluate the tangent at the solved
+  equilibrium state and report the load factor, the smallest free-DOF
+  eigenvalue, and whether an aggregate (`:min`, `:ks`, or `:pnorm`) was used.
+  Repeated eigenvalues require an aggregate or eigenspace treatment; for
+  pseudo-mass filtering, report both the physical and filtered spectra and the
+  solid-energy fractions to identify spurious low-density modes.
+- For critical-load studies, check that the lower bracket has a positive tangent
+  eigenvalue, the upper bracket has lost positive definiteness, and the solver is
+  left at the accepted stable lower state. Remember that
+  `NonlinearCriticalLoadFun` sensitivities are currently centered finite
+  differences of the continuation.
 
 ### Heat conduction
 

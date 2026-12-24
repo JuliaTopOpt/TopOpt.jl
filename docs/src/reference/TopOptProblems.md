@@ -218,9 +218,12 @@ getplanestress
 ## Hyperelastic constitutive models
 
 Hyperelastic materials provide the strain-energy density, first Piola–Kirchhoff
-stress, and material tangent used by `NonlinearFEASolver`. Two-dimensional
-continuum models use the plane-strain embedding `F₃₃ = 1`; `TrussStVenantKirchhoff`
-is the 1D bar model used by nonlinear trusses.
+stress, and material tangent used by `NonlinearFEASolver`. The stress and
+material tangent are evaluated analytically. By default two-dimensional
+continuum models use the plane-strain embedding `F₃₃ = 1`; wrapping a model in
+`PlaneStressHyperelastic(model)` enforces finite-strain plane stress by solving
+`P₃₃ = 0` for the thickness stretch and condensing the in-plane tangent.
+`TrussStVenantKirchhoff` is the 1D bar model used by nonlinear trusses.
 
 ```@docs
 AbstractHyperelasticModel
@@ -230,6 +233,7 @@ MooneyRivlin
 Yeoh
 ArrudaBoyce
 TrussStVenantKirchhoff
+PlaneStressHyperelastic
 strain_energy_density
 first_piola_stress
 material_tangent
