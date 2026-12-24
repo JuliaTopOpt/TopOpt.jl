@@ -187,6 +187,39 @@ function TrussStVenantKirchhoff(E::Real)
     return TrussStVenantKirchhoff{typeof(float(E))}(E)
 end
 
+"""
+    PlaneStressHyperelastic(model)
+
+Wrap a 3D continuum hyperelastic model for finite-strain plane stress.
+
+For a 2D in-plane deformation gradient `F₂`, the thickness stretch `λ₃` is
+determined by `P₃₃(F₂, λ₃) = 0`. The returned in-plane first Piola stress is
+`P₂(F₂) = P₃(F₂, λ₃)`, and the in-plane material tangent is the Schur
+complement
+
+    A₂ = A₂₂ - A₂₃ A₃₃⁻¹ A₃₂
+
+of the 3D tangent with respect to `λ₃`. The underlying model should be a
+3D/plane-strain continuum model; truss models and nested plane-stress wrappers
+are rejected.
+"""
+struct PlaneStressHyperelastic{M<:AbstractHyperelasticModel} <: AbstractHyperelasticModel
+    model::M
+    function PlaneStressHyperelastic(model::M) where {M<:AbstractHyperelasticModel}
+        model isa TrussStVenantKirchhoff && throw(
+            ArgumentError(
+                "PlaneStressHyperelastic requires a continuum hyperelastic model, not a truss model.",
+            ),
+        )
+        model isa PlaneStressHyperelastic && throw(
+            ArgumentError(
+                "PlaneStressHyperelastic cannot wrap another plane-stress model."
+            ),
+        )
+        return new{M}(model)
+    end
+end
+
 function _det3(F)
     # Explicit cofactor expansion avoids LinearAlgebra.det's triangular shortcut:
     # for Dual numbers, zero off-diagonal primal values with nonzero partials
@@ -306,15 +339,350 @@ function strain_energy_density(model::TrussStVenantKirchhoff, λ)
     return model.E / 2 * ((λ^2 - one(λ)) / 2)^2
 end
 
+function _inv3(A::AbstractMatrix)
+    a, b, c = A[1, 1], A[1, 2], A[1, 3]
+    d, e, f = A[2, 1], A[2, 2], A[2, 3]
+    g, h, i = A[3, 1], A[3, 2], A[3, 3]
+    det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+    T = eltype(A)
+    return Matrix{T}(
+        [
+            (e * i - f * h) (c * h - b * i) (b * f - c * e)
+            (f * g - d * i) (a * i - c * g) (c * d - a * f)
+            (d * h - e * g) (b * g - a * h) (a * e - b * d)
+        ],
+    ) ./ det
+end
+
+function _stvk_derivatives(model::StVenantKirchhoff, F3)
+    T = eltype(F3)
+    C = transpose(F3) * F3
+    E = (C - Matrix{T}(I, 3, 3)) / 2
+    trE = tr(E)
+    S = model.λ * trE * Matrix{T}(I, 3, 3) + 2 * model.μ * E
+    B = F3 * transpose(F3)
+    P = F3 * S
+    A = Matrix{T}(undef, 9, 9)
+    for J in 1:3, i in 1:3, L in 1:3, k in 1:3
+        val =
+            (i == k ? S[J, L] : zero(T)) +
+            model.λ * F3[i, J] * F3[k, L] +
+            model.μ * ((J == L ? B[i, k] : zero(T)) + F3[i, L] * F3[k, J])
+        A[i + (J - 1) * 3, k + (L - 1) * 3] = val
+    end
+    return P, A
+end
+
+function _invariant_derivatives(F3)
+    T = eltype(F3)
+    J = _det3(F3)
+    invFT = transpose(_inv3(F3))
+    C = transpose(F3) * F3
+    B = F3 * transpose(F3)
+    I1 = sum(F3[i, j]^2 for i in 1:3, j in 1:3)
+    trC2 = sum(C[i, j]^2 for i in 1:3, j in 1:3)
+    I2 = (I1^2 - trC2) / 2
+    qI1 = Matrix{T}(undef, 3, 3)
+    qI2 = Matrix{T}(undef, 3, 3)
+    qJ = Matrix{T}(undef, 3, 3)
+    hI1 = Array{T,4}(undef, 3, 3, 3, 3)
+    hI2 = Array{T,4}(undef, 3, 3, 3, 3)
+    hJ = Array{T,4}(undef, 3, 3, 3, 3)
+    for Jc in 1:3, i in 1:3, L in 1:3, k in 1:3
+        qI1[i, Jc] = 2 * F3[i, Jc]
+        qI2[i, Jc] = 2 * (I1 * F3[i, Jc] - (F3 * C)[i, Jc])
+        qJ[i, Jc] = J * invFT[i, Jc]
+        hI1[i, Jc, k, L] = (i == k && Jc == L) ? T(2) : zero(T)
+        hI2[i, Jc, k, L] =
+            2 * (
+                2 * F3[i, Jc] * F3[k, L] + I1 * (i == k && Jc == L) -
+                (i == k ? C[L, Jc] : zero(T)) - F3[i, L] * F3[k, Jc] -
+                (Jc == L ? B[i, k] : zero(T))
+            )
+        hJ[i, Jc, k, L] = J * (invFT[i, Jc] * invFT[k, L] - invFT[k, Jc] * invFT[i, L])
+    end
+    return (I1=I1, I2=I2, J=J, qI1=qI1, qI2=qI2, qJ=qJ, hI1=hI1, hI2=hI2, hJ=hJ)
+end
+
+function _scaled_invariant_derivatives(J, power, invariant, qJ, hJ, qI, hI)
+    p = one(J) * float(power)
+    f = exp(-p * log(J))
+    fp = -p * f / J
+    fpp = p * (p + one(J)) * f / (J * J)
+    T = promote_type(eltype(qJ), eltype(hJ), typeof(J), typeof(invariant))
+    gradient = Matrix{T}(undef, 3, 3)
+    hessian = Array{T,4}(undef, 3, 3, 3, 3)
+    for Jc in 1:3, i in 1:3
+        gradient[i, Jc] = fp * invariant * qJ[i, Jc] + f * qI[i, Jc]
+    end
+    for Jc in 1:3, i in 1:3, L in 1:3, k in 1:3
+        hessian[i, Jc, k, L] =
+            fpp * invariant * qJ[i, Jc] * qJ[k, L] +
+            fp * invariant * hJ[i, Jc, k, L] +
+            fp * (qJ[i, Jc] * qI[k, L] + qI[i, Jc] * qJ[k, L]) +
+            f * hI[i, Jc, k, L]
+    end
+    return gradient, hessian
+end
+
+function _energy_invariant_derivatives(model::NeoHookean, I1bar, I2bar, J)
+    oneJ = one(J)
+    z = zero(oneJ)
+    μ = model.μ * oneJ
+    κ = model.κ * oneJ
+    return (W1=μ / 2, W2=z, W3=κ * (J - oneJ), W11=z, W12=z, W13=z, W22=z, W23=z, W33=κ)
+end
+
+function _energy_invariant_derivatives(model::MooneyRivlin, I1bar, I2bar, J)
+    oneJ = one(J)
+    z = zero(oneJ)
+    κ = model.κ * oneJ
+    return (
+        W1=model.C₁₀ * oneJ,
+        W2=model.C₀₁ * oneJ,
+        W3=κ * (J - oneJ),
+        W11=z,
+        W12=z,
+        W13=z,
+        W22=z,
+        W23=z,
+        W33=κ,
+    )
+end
+
+function _energy_invariant_derivatives(model::Yeoh, I1bar, I2bar, J)
+    oneJ = one(J)
+    z = zero(oneJ)
+    c10 = model.C₁₀ * oneJ
+    c20 = model.C₂₀ * oneJ
+    c30 = model.C₃₀ * oneJ
+    κ = model.κ * oneJ
+    J1 = I1bar - 3 * oneJ
+    W1 = c10 + 2 * c20 * J1 + 3 * c30 * J1 * J1
+    W11 = 2 * c20 + 6 * c30 * J1
+    return (W1=W1, W2=z, W3=κ * (J - oneJ), W11=W11, W12=z, W13=z, W22=z, W23=z, W33=κ)
+end
+
+function _energy_invariant_derivatives(model::ArrudaBoyce, I1bar, I2bar, J)
+    oneJ = one(J)
+    z = zero(oneJ)
+    μ = model.μ * oneJ
+    κ = model.κ * oneJ
+    λ2 = model.λₘ^2 * oneJ
+    I = I1bar
+    I2 = I * I
+    I3 = I2 * I
+    I4 = I3 * I
+    invλ2 = oneJ / λ2
+    invλ4 = invλ2 * invλ2
+    invλ6 = invλ4 * invλ2
+    invλ8 = invλ4 * invλ4
+    c1 = oneJ / 2
+    c2 = oneJ / 20
+    c3 = 11 * oneJ / 1050
+    c4 = 19 * oneJ / 7000
+    c5 = 519 * oneJ / 673750
+    W1 =
+        μ * (
+            c1 +
+            2 * c2 * invλ2 * I +
+            3 * c3 * invλ4 * I2 +
+            4 * c4 * invλ6 * I3 +
+            5 * c5 * invλ8 * I4
+        )
+    W11 =
+        μ *
+        (2 * c2 * invλ2 + 6 * c3 * invλ4 * I + 12 * c4 * invλ6 * I2 + 20 * c5 * invλ8 * I3)
+    return (W1=W1, W2=z, W3=κ * (J - oneJ), W11=W11, W12=z, W13=z, W22=z, W23=z, W33=κ)
+end
+
+function _hyperelastic_derivatives(model::StVenantKirchhoff, F::AbstractMatrix)
+    dim = size(F, 1)
+    size(F, 2) == dim || throw(DimensionMismatch("F must be square, got $(size(F))."))
+    F3 = _embed_F(F)
+    P3, A3 = _stvk_derivatives(model, F3)
+    if dim == 3
+        return P3, A3
+    elseif dim == 2
+        inds = [1, 2, 4, 5]
+        return P3[1:2, 1:2], A3[inds, inds]
+    end
+    return throw(
+        ArgumentError(
+            "Hyperelastic models support 2D plane strain and 3D deformation gradients; got dim=$dim.",
+        ),
+    )
+end
+
+function _embed_plane_stress_F(F2::AbstractMatrix, λ3)
+    dim = size(F2, 1)
+    size(F2, 2) == dim || throw(DimensionMismatch("F must be square, got $(size(F2))."))
+    dim == 2 || throw(
+        ArgumentError(
+            "PlaneStressHyperelastic requires a 2D deformation gradient; got dim=$dim."
+        ),
+    )
+    T = float(promote_type(eltype(F2), typeof(λ3)))
+    return Matrix{T}(
+        [
+            convert(T, F2[1, 1]) convert(T, F2[1, 2]) zero(T)
+            convert(T, F2[2, 1]) convert(T, F2[2, 2]) zero(T)
+            zero(T) zero(T) convert(T, λ3)
+        ],
+    )
+end
+
+function _plane_stress_F3(model::PlaneStressHyperelastic, F2::AbstractMatrix)
+    dim = size(F2, 1)
+    size(F2, 2) == dim || throw(DimensionMismatch("F must be square, got $(size(F2))."))
+    dim == 2 || throw(
+        ArgumentError(
+            "PlaneStressHyperelastic requires a 2D deformation gradient; got dim=$dim."
+        ),
+    )
+    T = float(eltype(F2))
+    λ3 = one(T)
+    F3 = _embed_plane_stress_F(F2, λ3)
+    P3, _ = _hyperelastic_derivatives(model.model, F3)
+    p33 = P3[3, 3]
+    scale = max(one(T), abs(p33))
+    tol = convert(T, 1e-10) * scale
+    abs(p33) <= tol && return F3
+    for _ in 1:50
+        F3 = _embed_plane_stress_F(F2, λ3)
+        P3, A3 = _hyperelastic_derivatives(model.model, F3)
+        p33 = P3[3, 3]
+        a33 = A3[9, 9]
+        isfinite(p33) && isfinite(a33) || throw(
+            ArgumentError(
+                "PlaneStressHyperelastic: non-finite P33 or tangent during thickness-stretch solve.",
+            ),
+        )
+        abs(p33) <= tol && return F3
+        iszero(a33) && throw(
+            ArgumentError(
+                "PlaneStressHyperelastic: P33 tangent vanished for thickness stretch λ3=$λ3.",
+            ),
+        )
+        Δ = p33 / a33
+        α = one(T)
+        λ_trial = λ3 - α * Δ
+        while λ_trial <= zero(T) && α > convert(T, 1e-12)
+            α /= 2
+            λ_trial = λ3 - α * Δ
+        end
+        λ_trial > zero(T) || throw(
+            ArgumentError(
+                "PlaneStressHyperelastic: thickness stretch became non-positive (λ3=$λ_trial).",
+            ),
+        )
+        # Backtrack until the plane-stress residual decreases.
+        p_trial = abs(p33) + one(T)
+        for _ in 1:25
+            F_trial = _embed_plane_stress_F(F2, λ_trial)
+            P_trial, _ = _hyperelastic_derivatives(model.model, F_trial)
+            p_trial = abs(P_trial[3, 3])
+            p_trial < abs(p33) && break
+            α /= 2
+            λ_trial = λ3 - α * Δ
+            λ_trial <= zero(T) && break
+        end
+        p_trial < abs(p33) || throw(
+            ArgumentError(
+                "PlaneStressHyperelastic: failed to reduce |P33| while solving for thickness stretch at λ3=$λ3 (|P33|=$abs(p33)).",
+            ),
+        )
+        λ3 = λ_trial
+    end
+    return throw(
+        ArgumentError(
+            "PlaneStressHyperelastic: thickness-stretch Newton iteration did not converge in 50 iterations (λ3=$λ3).",
+        ),
+    )
+end
+
+function strain_energy_density(model::PlaneStressHyperelastic, F::AbstractMatrix)
+    F3 = _plane_stress_F3(model, F)
+    return strain_energy_density(model.model, F3)
+end
+
+function _hyperelastic_derivatives(model::PlaneStressHyperelastic, F::AbstractMatrix)
+    F3 = _plane_stress_F3(model, F)
+    P3, A3 = _hyperelastic_derivatives(model.model, F3)
+    inds = [1, 2, 4, 5]
+    idx33 = 9
+    P2 = P3[1:2, 1:2]
+    a33 = A3[idx33, idx33]
+    isfinite(a33) && !iszero(a33) || throw(
+        ArgumentError(
+            "PlaneStressHyperelastic: condensed tangent A33,33 is zero or non-finite."
+        ),
+    )
+    A2 = A3[inds, inds] - A3[inds, idx33] * transpose(A3[idx33, inds]) / a33
+    return P2, A2
+end
+
+function truss_axial_force_scalar(model::PlaneStressHyperelastic, λ)
+    return throw(
+        ArgumentError(
+            "truss_axial_force_scalar: PlaneStressHyperelastic is a 2D continuum model and cannot be used for a 1D truss.",
+        ),
+    )
+end
+
+function truss_axial_tangent_scalar(model::PlaneStressHyperelastic, λ)
+    return throw(
+        ArgumentError(
+            "truss_axial_tangent_scalar: PlaneStressHyperelastic is a 2D continuum model and cannot be used for a 1D truss.",
+        ),
+    )
+end
+
 function _hyperelastic_derivatives(model::AbstractHyperelasticModel, F::AbstractMatrix)
     dim = size(F, 1)
     size(F, 2) == dim || throw(DimensionMismatch("F must be square, got $(size(F))."))
-    T = float(eltype(F))
-    v = vec(Matrix{T}(F))
-    W = v -> strain_energy_density(model, reshape(v, dim, dim))
-    P = ForwardDiff.gradient(W, v)
-    A = ForwardDiff.hessian(W, v)
-    return reshape(P, dim, dim), A
+    F3 = _embed_F(F)
+    invd = _invariant_derivatives(F3)
+    J = invd.J
+    qI1bar, hI1bar = _scaled_invariant_derivatives(
+        J, 2 // 3, invd.I1, invd.qJ, invd.hJ, invd.qI1, invd.hI1
+    )
+    qI2bar, hI2bar = _scaled_invariant_derivatives(
+        J, 4 // 3, invd.I2, invd.qJ, invd.hJ, invd.qI2, invd.hI2
+    )
+    oneJ = one(J)
+    f1 = exp(-(2 / 3) * oneJ * log(J))
+    f2 = exp(-(4 / 3) * oneJ * log(J))
+    I1bar = f1 * invd.I1
+    I2bar = f2 * invd.I2
+    d = _energy_invariant_derivatives(model, I1bar, I2bar, J)
+    P3 = d.W1 .* qI1bar .+ d.W2 .* qI2bar .+ d.W3 .* invd.qJ
+    T = eltype(P3)
+    A3 = Matrix{T}(undef, 9, 9)
+    for Jc in 1:3, i in 1:3, L in 1:3, k in 1:3
+        val =
+            d.W1 * hI1bar[i, Jc, k, L] +
+            d.W2 * hI2bar[i, Jc, k, L] +
+            d.W3 * invd.hJ[i, Jc, k, L] +
+            d.W11 * qI1bar[i, Jc] * qI1bar[k, L] +
+            d.W12 * (qI1bar[i, Jc] * qI2bar[k, L] + qI2bar[i, Jc] * qI1bar[k, L]) +
+            d.W13 * (qI1bar[i, Jc] * invd.qJ[k, L] + invd.qJ[i, Jc] * qI1bar[k, L]) +
+            d.W22 * qI2bar[i, Jc] * qI2bar[k, L] +
+            d.W23 * (qI2bar[i, Jc] * invd.qJ[k, L] + invd.qJ[i, Jc] * qI2bar[k, L]) +
+            d.W33 * invd.qJ[i, Jc] * invd.qJ[k, L]
+        A3[i + (Jc - 1) * 3, k + (L - 1) * 3] = val
+    end
+    if dim == 3
+        return P3, A3
+    elseif dim == 2
+        inds = [1, 2, 4, 5]
+        return P3[1:2, 1:2], A3[inds, inds]
+    end
+    return throw(
+        ArgumentError(
+            "Hyperelastic models support 2D plane strain and 3D deformation gradients; got dim=$dim.",
+        ),
+    )
 end
 
 """
@@ -385,12 +753,11 @@ function truss_axial_force_scalar(model::AbstractHyperelasticModel, λ)
             "truss_axial_force_scalar: stretch λ must be positive and finite; got $λ."
         ),
     )
-    # Generic 1D restriction: evaluate W on the uniaxial embedding diag(λ, 1, 1).
-    return ForwardDiff.derivative(λt -> begin
-        F = Matrix{typeof(λt)}(I, 3, 3)
-        F[1, 1] = λt
-        strain_energy_density(model, F)
-    end, λ)
+    T = typeof(float(λ))
+    F = Matrix{T}(I, 3, 3)
+    F[1, 1] = λ
+    P, _ = _hyperelastic_derivatives(model, F)
+    return P[1, 1]
 end
 function truss_axial_tangent_scalar(model::AbstractHyperelasticModel, λ)
     isfinite(λ) && λ > zero(λ) || throw(
@@ -398,5 +765,9 @@ function truss_axial_tangent_scalar(model::AbstractHyperelasticModel, λ)
             "truss_axial_tangent_scalar: stretch λ must be positive and finite; got $λ."
         ),
     )
-    return ForwardDiff.derivative(λt -> truss_axial_force_scalar(model, λt), λ)
+    T = typeof(float(λ))
+    F = Matrix{T}(I, 3, 3)
+    F[1, 1] = λ
+    _, A = _hyperelastic_derivatives(model, F)
+    return A[1, 1]
 end

@@ -424,8 +424,7 @@ function _unpenalized_element_response(
                 F[c, i] += ue[(a - 1) * dim + c] * convert(T, g[i])
             end
         end
-        P = TopOptProblems.first_piola_stress(model_e, F)
-        A = TopOptProblems.material_tangent(model_e, F)
+        P, A = TopOptProblems._hyperelastic_derivatives(model_e, F)
         for a in 1:nbase
             gNa = grads[a]
             for c in 1:dim

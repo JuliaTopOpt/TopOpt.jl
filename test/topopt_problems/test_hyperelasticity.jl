@@ -213,6 +213,47 @@ end
         )
     end
 
+    @testset "Finite-strain plane-stress condensation" begin
+        F2 = [1.10 0.05; 0.02 0.95]
+        for base in (
+            StVenantKirchhoff(1.0, 0.3),
+            NeoHookean(0.5, 1.2),
+            MooneyRivlin(0.4, 0.15, 1.2),
+            Yeoh(0.4, 0.05, 0.01, 1.2),
+            ArrudaBoyce(0.5, 2.5, 1.2),
+        )
+            model = PlaneStressHyperelastic(base)
+            F3 = TopOpt.TopOptProblems._plane_stress_F3(model, F2)
+            P3, A3 = TopOpt.TopOptProblems._hyperelastic_derivatives(base, F3)
+            @test abs(P3[3, 3]) < 1e-9
+            P, A = TopOpt.TopOptProblems._hyperelastic_derivatives(model, F2)
+            @test P ≈ P3[1:2, 1:2] rtol = 1e-10
+            @test strain_energy_density(model, F2) ≈ strain_energy_density(base, F3) rtol =
+                1e-10
+            h = 1e-6
+            A_fd = zeros(4, 4)
+            for j in 1:4
+                Fp = copy(F2)
+                Fm = copy(F2)
+                Fp[j] += h
+                Fm[j] -= h
+                Pp, _ = TopOpt.TopOptProblems._hyperelastic_derivatives(model, Fp)
+                Pm, _ = TopOpt.TopOptProblems._hyperelastic_derivatives(model, Fm)
+                A_fd[:, j] = (vec(Pp) - vec(Pm)) / (2h)
+            end
+            @test A ≈ A_fd rtol = 1e-6 atol = 1e-7
+        end
+        @test_throws "continuum hyperelastic model" PlaneStressHyperelastic(
+            TrussStVenantKirchhoff(1.0)
+        )
+        @test_throws "cannot wrap another plane-stress model" PlaneStressHyperelastic(
+            PlaneStressHyperelastic(NeoHookean(0.5, 1.2))
+        )
+        @test_throws "2D deformation gradient" TopOpt.TopOptProblems._plane_stress_F3(
+            PlaneStressHyperelastic(NeoHookean(0.5, 1.2)), ones(3, 3)
+        )
+    end
+
     @testset "Constructor and input validation" begin
         @test_throws "E must be positive" StVenantKirchhoff(0.0, 0.3)
         @test_throws "ν must satisfy" StVenantKirchhoff(1.0, 0.5)
