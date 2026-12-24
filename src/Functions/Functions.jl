@@ -17,6 +17,9 @@ using Nonconvex: Nonconvex
 export VolumeFun,
     ComplianceFun,
     DisplacementFun,
+    NonlinearComplianceFun,
+    NonlinearDisplacementFun,
+    CompliantMechanismFun,
     MeanComplianceFun,
     BlockComplianceFun,
     AbstractFunction,
@@ -75,6 +78,7 @@ abstract type AbstractFunction{T} <: Nonconvex.NonconvexCore.AbstractFunction en
 
 include("compliance.jl")
 include("displacement.jl")
+include("nonlinear.jl")
 include("volume.jl")
 include("trace.jl")
 include("mean_compliance.jl")
