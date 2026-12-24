@@ -290,8 +290,9 @@ entry where the term is defined.
   smooth boundary motion alone cannot create new holes ([Boundary Evolution](12b-boundary-evolution.qmd)).
 - **Homogenization**: replacing a fine periodic microstructure by an equivalent
   homogeneous material with effective properties; justifies intermediate
-  densities as composites and bounds what SIMP can represent ([Density to
-  Stiffness](02-material.qmd)).
+  densities as composites and bounds what SIMP can represent, and underlies
+  modern multiscale and architected-material design ([Density to
+  Stiffness](02-material.qmd), [History and Evolution](history.qmd)).
 - **Hourglass mode**: a nonzero element deformation that produces zero strain
   at the quadrature points used, so it stores no computed energy; a bilinear
   quadrilateral integrated with one Gauss point has two such modes, which
