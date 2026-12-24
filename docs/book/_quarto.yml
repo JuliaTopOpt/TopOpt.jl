@@ -19,7 +19,13 @@ book:
         href: ../tutorials/index.html
     right:
       - icon: github
+        text: "TopOpt.jl"
         href: https://github.com/JuliaTopOpt/TopOpt.jl
+        aria-label: "TopOpt.jl repository on GitHub"
+      - icon: file-earmark-code
+        text: "Book source"
+        href: https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/docs/book
+        aria-label: "Source of this book on GitHub"
   # "Report an issue" / "View source" links on every page (review item 947)
   repo-url: https://github.com/JuliaTopOpt/TopOpt.jl
   repo-subdir: docs/book

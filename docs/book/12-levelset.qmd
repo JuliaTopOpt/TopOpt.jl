@@ -47,9 +47,9 @@ topology changes (the number and connectivity of holes and members) are
 produced.
 
 ::: {#fig-levelset-methods-overview}
-{{< video figures/12-levelset/levelset_methods_overview.mp4 >}}
+![](figures/12-levelset/levelset_methods_overview.png){fig-alt="Panels contrasting boundary evolution (sharp contour, normal velocity, Hamilton-Jacobi transport) with the nodal map (nodal values, smooth Heaviside map, MMA), and a summary of both."}
 
-**Two level-set formulations (animation).** Boundary evolution moves a sharp zero contour using shape sensitivities and Hamilton–Jacobi transport, while the nodal map optimizes nodal signed distances through a smooth Heaviside map; both share the same finite-element and adjoint machinery. The two methods differ in how they get from a gradient to a new design, not in the structural model they optimize.
+**Two level-set formulations.** Boundary evolution moves a sharp zero contour using shape sensitivities and Hamilton–Jacobi transport, while the nodal map optimizes nodal signed distances through a smooth Heaviside map; both share the same finite-element and adjoint machinery. The two methods differ in how they get from a gradient to a new design, not in the structural model they optimize.
 :::
 
 **How to read this part.** This chapter first builds the geometry

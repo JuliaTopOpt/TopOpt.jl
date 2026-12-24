@@ -38,7 +38,7 @@ render_static stick_breaking StickBreaking
 render_static material_interpolation MaterialInterpolation
 render_static simplex_maps SimplexMaps
 render_static simplex_stiffness SimplexStiffness
-render_anim filter_preserves_simplex FilterPreservesSimplex
+RESOLUTION=1600,641 render_static filter_preserves_simplex FilterPreservesSimplexStatic
 render_static simplex_filter_projection SimplexFilterProjection
 render_static multimaterial_run MultiMaterialRun
 

@@ -37,7 +37,7 @@ render_anim() {
 render_static stability_margin StabilityMargin
 render_static geometric_stiffness GeometricStiffness
 render_static sdp_vs_eigenvalue_aggregation SDPvsEigenvalueAggregation
-render_anim spurious_eigenmodes SpuriousEigenmodes
+RESOLUTION=1600,1187 render_static spurious_eigenmodes SpuriousEigenmodesStatic
 
 render_anim buckling_energy_landscape BucklingEnergyLandscape
 render_static toggle_stability ToggleStability

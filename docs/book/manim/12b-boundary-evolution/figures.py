@@ -1228,3 +1228,8 @@ class NucleationFilmstrip(Scene):
             T("Nucleation runs only after iteration 5 and while the area exceeds 1.05 × target.", 12, MUTED),
         ).arrange(DOWN, buff=0.06).move_to([0, -3.6, 0])
         self.add(head, mobs, foot)
+
+
+class WenoUpwindStencilStatic(Storyboard, WenoUpwindStencil):
+    story_cols = 2
+    story_font_floor = 24

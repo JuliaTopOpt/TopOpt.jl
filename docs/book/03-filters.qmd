@@ -176,7 +176,7 @@ that a supplied metadata object was built for the same radius, so an
 out-of-date filter cannot be silently applied to a different mesh or radius.
 
 ::: {#fig-two-stage-operator}
-{{< video figures/03-filters/two_stage_operator.mp4 >}}
+![](figures/03-filters/two_stage_operator.png){fig-alt="Three panels: one solid cell; stage A gives its four corner nodes 0.25 each; stage B gives the cell 0.25, edge neighbours 0.125 and corner neighbours 0.0625."}
 
 **The two-stage density filter operator $P=BA$ at $r_{\min}=1.5$.** One solid cell ($\rho=1$) on a unit mesh. Stage A averages incident cells at nodes: each of the cell's four corner nodes touches four cells, so each gets 0.25. Stage B averages the four corner nodes of every cell: the cell itself gets 0.25, its four edge neighbours 0.125, its four corner neighbours 0.0625. These add to $0.25+4\times0.125+4\times0.0625=1$. The takeaway: at this radius $P$ is the $3\times3$ stencil $[1\ 2\ 1]\otimes[1\ 2\ 1]/16$, and it moves material without creating or losing any.
 :::

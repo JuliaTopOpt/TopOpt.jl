@@ -446,6 +446,77 @@ class VCycle(Scene):
         self.wait(9.5)
 
 
+class VCycleStatic(Scene):
+    """The steps of VCycle side by side: one small plot of the error per step."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        n = 63
+        A = _tridiag(n)
+        nc = 31
+        Rm = np.zeros((nc, n))
+        for i in range(nc):
+            Rm[i, 2 * i:2 * i + 3] = [0.25, 0.5, 0.25]   # full weighting
+        Pm = 2 * Rm.T                                     # linear interpolation
+        Ac = Rm @ A @ Pm
+        xs = np.arange(1, n + 1) / (n + 1)
+        xc = xs[1::2]
+        S = np.eye(n) - (2 / 3) * A / 2
+        rng = np.random.default_rng(3)
+        e = 0.5 * np.sin(2 * np.pi * xs) + 0.3 * np.sin(5 * np.pi * xs) + 0.3 * rng.standard_normal(n)
+        e *= 1.4 / np.abs(e).max()
+        en = lambda v: np.sqrt(v @ A @ v)
+        e0n = en(e)
+        e1 = e.copy()
+        for _ in range(3):
+            e1 = S @ e1
+        ec = np.linalg.solve(Ac, Rm @ (A @ e1))
+        e2 = e1 - Pm @ ec
+        e3 = e2.copy()
+        for _ in range(3):
+            e3 = S @ e3
+        e4 = e.copy()
+        for _ in range(26):
+            e4 = S @ e4
+
+        W, H = 4.6, 3.3
+
+        def plot(cx, cy, title, sub, err, dots=None):
+            g = Group(rounded_panel([cx, cy], W, H))
+            c2p, ax = make_plot_axes((cx - W / 2 + 0.55, cy - H / 2 + 0.45), W - 0.85, H - 1.45, (0, 1), (-1.5, 1.5),
+                                     [0, 1], [-1, 0, 1], tick_font=17)
+            g.add(ax, VMobject(color=BLUE, stroke_width=3).set_points_as_corners([c2p(a, b) for a, b in zip(xs, err)]))
+            if dots is not None:
+                g.add(*[Dot(c2p(a, b), radius=0.045, color=ORANGE) for a, b in zip(xc, dots)])
+            g.add(T(title, 21, INK, BOLD).move_to([cx, cy + H / 2 - 0.3, 0]),
+                  M(sub, 18, ORANGE if dots is not None else MUTED).move_to([cx, cy + H / 2 - 0.66, 0]))
+            return g
+
+        ratio = lambda v: f"‖e‖<sub>K</sub> / ‖e₀‖<sub>K</sub> = {en(v) / e0n:.3f}"
+        dx, dy = W + 0.3, H + 0.3
+        panels = Group(
+            plot(-dx, dy / 2, "start: random error", ratio(e), e),
+            plot(0, dy / 2, "1 · pre-smooth (3 sweeps)", ratio(e1), e1),
+            plot(dx, dy / 2, "2 · restrict and solve coarse", "coarse correction on 31 points", e1, ec),
+            plot(-dx, -dy / 2, "3 · prolong and correct", ratio(e2), e2),
+            plot(0, -dy / 2, "4 · post-smooth (3 sweeps)", ratio(e3), e3),
+        )
+        box = Group(rounded_panel([dx, -dy / 2], W, H, fill=GREEN_BG, stroke=GREEN_STROKE))
+        box.add(VGroup(
+            M("One V-cycle", 22, INK, BOLD),
+            M(f"error → {en(e3) / e0n:.3f} of the start", 19, INK),
+            M(f"26 Jacobi sweeps: {en(e4) / e0n:.3f}", 19, MUTED),
+            M("Recursing on the coarse solve", 19, INK),
+            M("gives multigrid: O(n) work per", 19, INK),
+            M("cycle, mesh-independent rate.", 19, INK)).arrange(DOWN, buff=0.13).move_to([dx, -dy / 2, 0]))
+        head = header("One two-grid V-cycle on the error", "1D Laplacian, 63 fine points, 31 coarse points (computed)")
+        grid = Group(panels, box)
+        head.next_to(grid, UP, buff=0.3)
+        allg = Group(head, grid)
+        allg.scale(min(config.frame_width / (allg.width + 0.4), config.frame_height / (allg.height + 0.4))).move_to(ORIGIN)
+        self.add(allg)
+
+
 class ChebyshevPolynomials(Scene):
     """Scaled Chebyshev polynomials q_k on [alpha, beta] and a clustered spectrum."""
 

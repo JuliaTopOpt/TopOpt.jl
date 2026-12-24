@@ -732,6 +732,56 @@ class HatFunctions(Scene):
         self.wait(9.5)  # four lines of text to read before the loop restarts
 
 
+class HatFunctionsStatic(Scene):
+    """HatFunctions as two panels: one global hat, then u_h assembled from all hats."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        nodes = np.array([0, 1, 2, 3.0])
+        ue = lambda x: 3 * x - x ** 2 / 2
+        d = ue(nodes)
+        W, H = 7.0, 6.4
+
+        def panel(cx, title, lines, ylim, yticks):
+            g = Group(rounded_panel([cx, 0], W, H))
+            c2p, ax = make_plot_axes((cx - W / 2 + 0.95, -0.55), W - 1.5, 3.1, (0, 3), ylim, [0, 1, 2, 3], yticks,
+                                     x_label="x", y_label="u", tick_font=18, label_font=20)
+            text = VGroup(*[M(t, 20, INK) for t in lines]).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
+            text.move_to([cx, -2.35, 0])
+            g.add(ax, T(title, 23, BLUE, BOLD).move_to([cx, H / 2 - 0.4, 0]), text)
+            return g, c2p
+
+        def hat(c2p, i, scale=1.0, color=BLUE, width=3.5):
+            xs = [max(0, nodes[i] - 1), nodes[i], min(3, nodes[i] + 1)]
+            ys = [0 if xs[0] != nodes[i] else scale, scale, 0 if xs[2] != nodes[i] else scale]
+            return VMobject(color=color, stroke_width=width).set_points_as_corners([c2p(a, b) for a, b in zip(xs, ys)])
+
+        p1, c1 = panel(-W / 2 - 0.2, "1 · One global hat",
+                       ["Node 2's hat N<sub>2</sub> joins the right half of",
+                        "element 1's shape function (orange) to the",
+                        "left half of element 2's (teal)."], (0, 1.2), [0, 1])
+        p1.add(VMobject(color=ORANGE, stroke_width=6).set_points_as_corners([c1(1, 0), c1(2, 1)]),
+               VMobject(color=TEAL, stroke_width=6).set_points_as_corners([c1(2, 1), c1(3, 0)]),
+               on_bg(M("N<sub>2</sub>", 22, INK, BOLD).next_to(c1(2, 1), UP, buff=0.12)))
+        p2, c2 = panel(W / 2 + 0.2, "2 · u<sub>h</sub> = Σ N<sub>i</sub> d<sub>i</sub>",
+                       ["Each hat (purple) is scaled by its nodal value.",
+                        "u<sub>h</sub> (blue) matches u (dashed) at the nodes;",
+                        "its kinks are allowed: the weak form needs",
+                        "only one integrable derivative."], (0, 5), [0, 1, 2, 3, 4, 5])
+        p2.add(*[hat(c2, i, d[i], PURPLE, 2.5) for i in range(4)])
+        xs = np.linspace(0, 3, 80)
+        p2.add(DashedVMobject(VMobject(color=INK, stroke_width=2.5).set_points_as_corners([c2(a, ue(a)) for a in xs]), num_dashes=40),
+               VMobject(color=BLUE, stroke_width=5).set_points_as_corners([c2(a, b) for a, b in zip(nodes, d)]))
+        p2[2].become(M("2 · u<sub>h</sub> = Σ N<sub>i</sub> d<sub>i</sub>", 23, BLUE, BOLD).move_to(p2[2]))
+        head = header("Global hat functions and the piecewise-linear solution",
+                      "Bar on [0, 3] with 3 elements; exact u(x) = 3x − x²/2 (Exercise 3)")
+        grid = Group(p1, p2)
+        head.next_to(grid, UP, buff=0.3)
+        allg = Group(head, grid)
+        allg.scale(min(config.frame_width / (allg.width + 0.4), config.frame_height / (allg.height + 0.4))).move_to(ORIGIN)
+        self.add(allg)
+
+
 class Q4ShapeFunctions(Scene):
     def construct(self):
         self.camera.background_color = BG
@@ -833,6 +883,66 @@ class IsoparametricMap(Scene):
                      "det J &lt; 0 (red) somewhere. Reject it."]
         self.play(tr.animate.set_value(1), run_time=2.2)
         self.wait(5.0)
+
+
+class IsoparametricMapStatic(Scene):
+    """The three states of IsoparametricMap side by side."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        ref = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], float)
+        good = np.array([[-1.3, -1.1], [1.5, -0.8], [1.0, 1.3], [-0.9, 0.9]])
+        bad = np.array([[-1.3, -1.1], [1.5, -0.8], [-0.9, 0.9], [1.0, 1.3]])  # nodes 3 and 4 swapped
+
+        def mapped(xi, eta, X):
+            M_ = 0.25 * np.array([(1 - xi) * (1 - eta), (1 + xi) * (1 - eta), (1 + xi) * (1 + eta), (1 - xi) * (1 + eta)])
+            return M_ @ X
+
+        def detJ(xi, eta, X):
+            dN = 0.25 * np.array([[-(1 - eta), (1 - eta), (1 + eta), -(1 + eta)],
+                                  [-(1 - xi), -(1 + xi), (1 + xi), (1 - xi)]])
+            return np.linalg.det(dN @ X)
+
+        def element(X, center, sc=1.25, m=8):
+            g = VGroup()
+            for i in range(m):
+                for j in range(m):
+                    xs = [-1 + 2 * i / m, -1 + 2 * (i + 1) / m]
+                    ys = [-1 + 2 * j / m, -1 + 2 * (j + 1) / m]
+                    corners = [mapped(xs[0], ys[0], X), mapped(xs[1], ys[0], X), mapped(xs[1], ys[1], X), mapped(xs[0], ys[1], X)]
+                    dj = detJ(np.mean(xs), np.mean(ys), X)
+                    col = interpolate_color(ManimColor("#DBEAFE"), ManimColor(BLUE), min(1, dj / 2.0)) if dj > 0 \
+                        else interpolate_color(ManimColor("#FECDD3"), ManimColor(ROSE), min(1, -dj / 1.0))
+                    g.add(Polygon(*[center + sc * np.array([*p, 0]) for p in corners], stroke_color=WHITE, stroke_width=1,
+                                  fill_color=col, fill_opacity=1))
+            for a in range(4):
+                p = center + sc * np.array([*X[a], 0])
+                g.add(Dot(p, radius=0.08, color=INK), M(str(a + 1), 20, INK, BOLD).move_to(p + 0.32 * np.array([*np.sign(X[a]), 0])))
+            return g
+
+        W, H = 4.9, 6.6
+        states = [
+            ("Reference square", ref, ["J = I, det J = 1"]),
+            ("Distorted element", good, ["det J varies but stays", "positive: a valid map"]),
+            ("Nodes 3 and 4 swapped", bad, ["the element folds into a", "bow-tie with det J &lt; 0 (red)", "somewhere: reject it"]),
+        ]
+        panels = Group()
+        for k, (title, X, lines) in enumerate(states):
+            cx = (k - 1) * (W + 0.3)
+            vals = [detJ(x, y, X) for x in (-1, 1) for y in (-1, 1)]
+            g = Group(rounded_panel([cx, 0], W, H), T(title, 23, BLUE, BOLD).move_to([cx, H / 2 - 0.4, 0]),
+                      element(X, np.array([cx, 0.5, 0]), sc=1.15))
+            txt = VGroup(*[M(t, 20, INK) for t in lines],
+                         M(f"det J at the corners: {min(vals):.2f} to {max(vals):.2f}", 18, MUTED)).arrange(DOWN, buff=0.12)
+            txt.move_to([cx, -2.15, 0])
+            g.add(txt)
+            panels.add(g)
+        head = header("The isoparametric map and det J",
+                      "x(ξ) = Σ M<sub>a</sub>(ξ) x<sub>a</sub>; the colour shows det J, the local area change")
+        head.next_to(panels, UP, buff=0.3)
+        allg = Group(head, panels)
+        allg.scale(min(config.frame_width / (allg.width + 0.4), config.frame_height / (allg.height + 0.4))).move_to(ORIGIN)
+        self.add(allg)
 
 
 class GaussQuadrature(Scene):
@@ -1357,3 +1467,53 @@ class MeshRefinement(Scene):
         self.add(M(f"Q4 elements lock in bending. The error falls by a factor approaching 4 per halving of h (Richardson estimate of the limit: {fine:.1f}).",
                    14, INK).move_to([0, -3.65, 0]))
         self.wait(13.0)  # two long lines (about 40 words) before the loop restarts
+
+
+class MeshRefinementStatic(Scene):
+    """MeshRefinement as one diagram: the first four deformed meshes and the convergence plot."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        runs, beam = refinement()
+        tips = [r["tip"] for r in runs]
+        meshes = Group()
+        for k, r in enumerate(runs[:4]):
+            nelx, nely, u = r["nelx"], r["nely"], r["u"]
+            h = 3.4 / nelx
+            o = np.array([(k % 2) * 4.0, -(k // 2) * 2.0, 0])
+            scale = 1.1 / 268.0 * 3.4 / 5.6
+            g = VGroup()
+            node = lambda i, j: (nely + 1) * i + j
+            for i in range(nelx):
+                for j in range(nely):
+                    ns = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)]
+                    ps = [o + np.array([ii * h, jj * h, 0]) + 1.4 * scale * np.array([u[2 * n], u[2 * n + 1], 0])
+                          for n, (ii, jj) in zip(ns, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)))]
+                    g.add(Polygon(*ps, stroke_color=INK, stroke_width=1.2, fill_color=BLUE, fill_opacity=0.18))
+            lab = M(f"{nelx}×{nely}: tip {r['tip']:.1f}", 20, ORANGE, BOLD).next_to(o + np.array([1.7, 0.85, 0]), UP, buff=0.12)
+            meshes.add(g, lab)
+        c2p, ax = make_plot_axes((0, 0), 6.0, 4.2, (1, 4.2), (150, 290), [1, 2, 3, 4], [150, 200, 250, 290],
+                                 ["10", "10²", "10³", "10⁴"], None, x_label="number of DOFs (log scale)", y_label="tip deflection",
+                                 tick_font=18, label_font=20)
+        plot = VGroup(ax)
+        plot.add(DashedLine(c2p(1, beam["timoshenko"]), c2p(4.2, beam["timoshenko"]), color=TEAL, stroke_width=2.5),
+                 M(f"Timoshenko beam theory {beam['timoshenko']:.1f}", 18, TEAL).next_to(c2p(1.05, beam["timoshenko"]), UP, buff=0.08, aligned_edge=LEFT).shift(RIGHT * 0.1),
+                 DashedLine(c2p(1, beam["euler"]), c2p(4.2, beam["euler"]), color=MUTED, stroke_width=2),
+                 M(f"Euler–Bernoulli {beam['euler']:.0f}", 18, MUTED).next_to(c2p(4.2, beam["euler"]), DOWN, buff=0.08, aligned_edge=RIGHT))
+        pts = [c2p(np.log10(r["ndof"]), r["tip"]) for r in runs]
+        plot.add(VMobject(stroke_color=ORANGE, stroke_width=3).set_points_as_corners(pts), *[Dot(p, radius=0.07, color=ORANGE) for p in pts])
+        plot.next_to(meshes, RIGHT, buff=0.9)
+        fine = runs[-1]["tip"] + (runs[-1]["tip"] - runs[-2]["tip"]) / 3
+        note = VGroup(
+            M(f"The coarse meshes are far too stiff (one element through the depth: {tips[0]:.0f}, {100 * (1 - tips[0] / fine):.0f}% low):", 19, INK),
+            M("Q4 elements lock in bending. The error falls by a factor approaching 4 per halving of h", 19, INK),
+            M(f"(Richardson estimate of the limit: {fine:.1f}). Finest mesh: {runs[-1]['nelx']}×{runs[-1]['nely']}, tip {tips[-1]:.1f}.", 19, INK),
+        ).arrange(DOWN, buff=0.1)
+        body = Group(meshes, plot)
+        note.next_to(body, DOWN, buff=0.45)
+        head = header("Refining the mesh: the answer converges",
+                      "Clamped 4×1 plane-stress beam (E = 1, ν = 0.3), uniform end shear of total 1; Q4 elements")
+        head.next_to(body, UP, buff=0.35)
+        allg = Group(head, body, note)
+        allg.scale(min(config.frame_width / (allg.width + 0.4), config.frame_height / (allg.height + 0.4))).move_to(ORIGIN)
+        self.add(allg)

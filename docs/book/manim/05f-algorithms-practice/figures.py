@@ -429,3 +429,8 @@ class BESOAveraging(Scene):
 
 def grid_rgb(rgb):
     return rgb.reshape(80, 40, 3).transpose(1, 0, 2)[::-1]
+
+
+class GESOClassesStatic(Storyboard, GESOClasses):
+    story_cols = 2
+    story_font_floor = 24

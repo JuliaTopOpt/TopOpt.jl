@@ -440,3 +440,8 @@ class BarrierFamilyPaths(Scene):
             rows.append(legend_row(f":{k}   slope {sl:.2f} over μ ∈ [10⁻⁴, 10⁻²]", col, font_size=14))
         self.add(legend_block(rows, (0, 0)).move_to(c2q(-1.1, -4.1)))
         self.add(M("ideal slopes: 1, ½, ⅓", 13, MUTED).move_to(c2q(-1.1, -3.35)))
+
+
+class TraceLogDetStatic(Storyboard, TraceLogDet):
+    story_cols = 3
+    story_font_floor = 24

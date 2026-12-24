@@ -727,9 +727,9 @@ driver's counter triggers it on each non-automatic update after the first;
 an automatic reinitialization resets the counter.
 
 ::: {#fig-weno-upwind-stencil}
-{{< video figures/12b-boundary-evolution/weno_upwind_stencil.mp4 >}}
+![](figures/12b-boundary-evolution/weno_upwind_stencil.png){fig-alt="Four panels: five differences on a stencil, three candidate third-order stencils, smoothness weights for smooth and kinked data, and the Godunov upwind selection."}
 
-**Hamilton–Jacobi WENO reconstruction (animation).** The loop shows five differences, three candidate stencils, adaptive smoothness weights, and the Godunov upwind derivative (schematic). When a kink enters a stencil, its smoothness indicator grows and its weight collapses, so the derivative is taken from the smooth side.
+**Hamilton–Jacobi WENO reconstruction.** The panels show five differences, three candidate stencils, adaptive smoothness weights, and the Godunov upwind derivative (schematic). When a kink enters a stencil, its smoothness indicator grows and its weight collapses, so the derivative is taken from the smooth side.
 :::
 
 

@@ -230,9 +230,9 @@ each iteration:
   as BESO.
 
 ::: {#fig-geso-classes}
-{{< video figures/05f-algorithms-practice/geso_classes.mp4 >}}
+![](figures/05f-algorithms-practice/geso_classes.png){fig-alt="Four panels: elements sorted into high, mid and low sensitivity classes; a progress bar setting the update probabilities; crossover swapping bit tails; directional mutation."}
 
-**GESO sensitivity classes and genetic updates (schematic animation).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Takeaway: GESO uses the same sensitivities as BESO but turns them into probabilities, so two runs with different seeds can end in different designs (@fig-binary-comparison).
+**GESO sensitivity classes and genetic updates (schematic).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Takeaway: GESO uses the same sensitivities as BESO but turns them into probabilities, so two runs with different seeds can end in different designs (@fig-binary-comparison).
 :::
 
 `GESO` is stochastic; the tutorial seeds the global random-number generator

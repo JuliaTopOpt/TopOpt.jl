@@ -36,7 +36,7 @@ render_anim() {
 
 render_static risk_measures RiskMeasures
 render_static form_pma_geometry FormPmaGeometry
-render_anim exact_svd_compliance ExactSvdCompliance
+RESOLUTION=1600,1579 render_static exact_svd_compliance ExactSvdComplianceStatic
 render_static estimator_choice EstimatorChoice
 render_static load_rank_spectrum LoadRankSpectrum
 render_static hutchinson_error HutchinsonError
@@ -46,6 +46,6 @@ render_anim svd_rotate_stretch SVDRotateStretch
 
 render_static uncertainty_taxonomy UncertaintyTaxonomy
 render_static mean_std_pareto MeanStdPareto
-render_anim hlrf_search HLRFSearch
+RESOLUTION=1600,900 render_static hlrf_search HLRFSearchStatic
 
 echo "Wrote figures to $OUT"

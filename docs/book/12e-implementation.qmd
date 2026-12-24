@@ -43,18 +43,9 @@ Level-set implementations, the shared building blocks they reuse, and what each 
 
 :::
 
-::: {.callout-note collapse="true"}
-
-## Animated version of the implementation map
-
-{{< video figures/12e-implementation/implementation_map.mp4 >}}
-
-The animation visits the self-contained OpenLSTO port, the shared-FEA boundary
-drivers, and `SignedDistanceDensityMap`, then summarizes their outputs. All
-three paths end in a vector of element area fractions $\alpha_e$, which is
+All three paths end in a vector of element area fractions $\alpha_e$, which is
 what lets one finite-element model score all of them
 ([A same-problem experiment](12d-connections.qmd#a-same-problem-experiment)).
-:::
 
 ### `TopOpt.OpenLSTO` and the shared-FEA drivers
 
