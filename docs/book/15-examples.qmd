@@ -90,7 +90,7 @@ repeated.
 
 **Step 2: compliance and a gradient check.** Compare the reverse-mode
 gradient with a central finite difference in one coordinate
-([Checking a gradient](ad.qmd#checking-a-gradient)).
+([Checking a gradient](ad.qmd#sec-gradient-check)).
 
 ```julia
 using Zygote

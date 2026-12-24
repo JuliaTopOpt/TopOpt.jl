@@ -94,7 +94,10 @@ in [Optimizers](05-optimizers.qmd) and
 
 The first design decision is not the optimizer or the penalty; it is **how
 the material distribution is represented**. TopOpt.jl supports two
-fundamental representations, and the rest of the book treats them as peers.
+fundamental representations, element densities and level sets, and the rest
+of the book treats them as peers. A third family, feature mapping, describes
+the design by a few geometric primitives and is introduced at the end of this
+section.
 
 ### Density representation
 
@@ -215,6 +218,27 @@ problem types are used, while the level-set boundary and shape-derivative
 machinery in the level-set chapter is developed for the structural
 compliance/stress problems.
 
+### Feature-mapping representations
+
+Feature mapping describes the structure by a small number of geometric
+primitives with explicit parameters, for example bars with two end points
+and a radius, and maps them to element densities with a smooth boundary
+transition. `CapsuleDensityMap` uses capsules (bars with rounded ends);
+`MorphableComponentDensityMap` uses the moving morphable components (MMC) of
+@GuoZhangZhong2014, or moving morphable voids with `void = true`, in 2D and 3D. A few
+variables per feature replace one per element, so the design is explicit and
+easy to export, but the optimizer can only move, resize and rotate the
+features it starts with. The maps compose with the same functions:
+
+```julia
+rep = MorphableComponentDensityMap(problem; ncomponents=16)
+obj(x) = comp(rep(x))
+constr(x) = vol(rep(x)) - 0.4
+```
+
+The [Feature Mapping](feature-mapping.qmd) part develops these maps and
+compares all three families on one problem.
+
 ### Comparing the representations
 
 The three views trade different costs and strengths:
@@ -242,7 +266,9 @@ level-set area fraction, or `SignedDistanceDensityMap`, the same
 `ComplianceFun`, `VolumeFun`, `StressPNormFun`, solver, and optimizer can be
 used. This is why the book introduces both representations before filters and
 sensitivities: every later chapter states whether its theory applies to the
-density field, to a moving boundary, or to both.
+density field, to a moving boundary, or to both. Feature maps feed the same
+interface, so the density-based theory applies to them through the chain
+rule of the map.
 
 ![Three material representations of the same elliptical part: element densities with SIMP (left), a sharp level set with geometric cut-cell fractions (middle), and a nodal level-set map with a smooth Heaviside (right). The profiles underneath cut horizontally through the middle and show the real difference: a staircase of element values, a sharp step at $\phi=0$, and a smooth ramp whose width is set by the interface width $b$. All three feed the same density-based solver and objective/constraint functions.](figures/01-problem/representations.png){#fig-representations}
 
@@ -255,7 +281,7 @@ In short:
 | New holes | appear freely | need nucleation (sharp) or appear smoothly (nodal map) |
 
 ::: {.callout-note collapse="true"}
-## A detailed map of the representations (read after the level-set chapters)
+## A detailed map of the representations (read after the level-set and feature-mapping chapters)
 
 The table uses `PseudoDensities` for TopOpt.jl's type-tracked density array
 (which records interpolation, penalization, and filtering state in its type
@@ -267,15 +293,15 @@ boundary motion; both are derived later in [Sensitivities](04-sensitivities.qmd)
 and [The Level-Set Method](12-levelset.qmd).
 
 ::: {.table-scroll}
-| Concept | Density-based | Sharp boundary level set | Nodal level-set map |
-|---|---|---|---|
-| Design variables | element densities $\rho_e$ | level-set values $\phi$ on a grid | nodal values $\phi_a$ |
-| Material representation | element stiffness factor $g(\rho_e)$ | region $\{\phi>0\}$; area fraction $\alpha_e$ of each cut cell (element intersected by the boundary) | smooth area fraction from $H_b(\phi_h)$ |
-| Boundary | implicit in gray elements | explicit zero contour of $\phi$ | implicit zero contour of interpolated $\phi_h$ |
-| Length-scale control | density/sensitivity filter, projection | velocity extension/reinitialization regularize boundary evolution; manufacturing constraints impose structural length scale | interface width $b$ regularizes the diffuse interface width (not a structural member size) |
-| Topology change | element densities cross 0/1 | boundary merge/split plus topological-derivative hole nucleation | contours merge/split/nucleate through smooth nodal updates |
-| Objective/constraint evaluation | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same functions on area-fraction `PseudoDensities` | same functions composed with `rep(phi)`, where `rep = TopOpt.LevelSet.SignedDistanceDensityMap(...)` |
-| Sensitivity | element-density derivative plus adjoint (one linear solve); filter/projection chain rule | boundary shape derivative plus adjoint (or a discrete-adjoint mapping that converts element-density gradients to boundary changes) | chain rule $A^{\mathsf T}g_\alpha$, where $g_\alpha$ is the gradient with respect to area fractions and $A_{ea}=\partial\alpha_e/\partial\phi_a$ is their derivative with respect to nodal values |
+| Concept | Density-based | Sharp boundary level set | Nodal level-set map | Feature mapping |
+|---|---|---|---|---|
+| Design variables | element densities $\rho_e$ | level-set values $\phi$ on a grid | nodal values $\phi_a$ | a few geometric parameters per feature (end points, radius; or centre, lengths, thicknesses, angle) |
+| Material representation | element stiffness factor $g(\rho_e)$ | region $\{\phi>0\}$; area fraction $\alpha_e$ of each cut cell (element intersected by the boundary) | smooth area fraction from $H_b(\phi_h)$ | smooth density of the union of the features, from their signed distances or topology description functions |
+| Boundary | implicit in gray elements | explicit zero contour of $\phi$ | implicit zero contour of interpolated $\phi_h$ | explicit: the feature outlines |
+| Length-scale control | density/sensitivity filter, projection | velocity extension/reinitialization regularize boundary evolution; manufacturing constraints impose structural length scale | interface width $b$ regularizes the diffuse interface width (not a structural member size) | feature sizes and their bounds; transition width `interface_width` |
+| Topology change | element densities cross 0/1 | boundary merge/split plus topological-derivative hole nucleation | contours merge/split/nucleate through smooth nodal updates | features overlap, separate or shrink away; no new features appear |
+| Objective/constraint evaluation | `ComplianceFun`, `VolumeFun`, `StressPNormFun` on `PseudoDensities` | same functions on area-fraction `PseudoDensities` | same functions composed with `rep(phi)`, where `rep = TopOpt.LevelSet.SignedDistanceDensityMap(...)` | same functions composed with `rep(x)`, `rep = CapsuleDensityMap(...)` or `MorphableComponentDensityMap(...)` |
+| Sensitivity | element-density derivative plus adjoint (one linear solve); filter/projection chain rule | boundary shape derivative plus adjoint (or a discrete-adjoint mapping that converts element-density gradients to boundary changes) | chain rule $A^{\mathsf T}g_\alpha$, where $g_\alpha$ is the gradient with respect to area fractions and $A_{ea}=\partial\alpha_e/\partial\phi_a$ is their derivative with respect to nodal values | chain rule through the map (Zygote), $\partial f/\partial x=(\partial\rho/\partial x)^{\mathsf T}\partial f/\partial\rho$ |
 :::
 
 :::
@@ -722,8 +748,11 @@ representations. The two main representations are:
   vector stores nodal signed-distance values and maps them to smooth area
   fractions through quadrature of a Heaviside function.
 
-The level-set representation is developed in
-[The Level-Set Method](12-levelset.qmd). The important abstraction is that
+Feature maps (`CapsuleDensityMap`, `MorphableComponentDensityMap`) are a
+third kind, with a few geometric parameters per feature. The level-set
+representation is developed in
+[The Level-Set Method](12-levelset.qmd), and the feature maps in
+[Feature Mapping](feature-mapping.qmd). The important abstraction is that
 objectives and constraints see a `PseudoDensities` field, not the raw design
 type. A representation must preserve the design dimension, the mapping to
 physical densities, and the corresponding derivative rule (a pullback or
@@ -1058,9 +1087,10 @@ In TopOpt.jl, the main objects are:
   `SensFilterFun` (sensitivity filter), `ProjectedDensityFilterFun`
   (filter followed by projection), `HeavisideProjectionFun` (one-sided
   projection), and `SigmoidProjectionFun` (symmetric projection).
-- **Design representations:** `DensityRepresentation` and
-  `TopOpt.LevelSet.SignedDistanceDensityMap`, plus `FixedElementProjectorFun`
-  for fixed regions.
+- **Design representations:** `DensityRepresentation`,
+  `TopOpt.LevelSet.SignedDistanceDensityMap`, and the feature maps
+  `CapsuleDensityMap` and `MorphableComponentDensityMap`, plus
+  `FixedElementProjectorFun` for fixed regions.
 - **Optimization:** `Model`, `addvar!`, `add_ineq_constraint!`, and
   `optimize` from Nonconvex.jl, with `MMA87` from NonconvexMMA, `BESO` and
   `GESO` from `TopOpt.Algorithms`, `SDPBarrierAlg` (a barrier method for
