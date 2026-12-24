@@ -24,39 +24,110 @@ This is a breaking release.
 
 ### Added
 
+**Nonlinear mechanics**
+
+- Hyperelastic materials: `StVenantKirchhoff`, `NeoHookean`, `MooneyRivlin`,
+  `Yeoh` and `ArrudaBoyce` (subtypes of `AbstractHyperelasticModel`) and the
+  bar model `TrussStVenantKirchhoff`, with analytic `strain_energy_density`,
+  `first_piola_stress` and `material_tangent`; `PlaneStressHyperelastic(model)`
+  for finite-strain plane stress.
+- `J2DeformationPlasticity` (J2 deformation-theory plasticity with linear
+  hardening) and `HyperelasticDamage` (exponential-softening damage around any
+  hyperelastic model), both as total-strain potentials for monotonic loading.
+- `NonlinearFEASolver`: total-Lagrangian finite-strain equilibrium for
+  continua and trusses with Newton line search, adaptive load stepping,
+  springs and body loads (`solve_nonlinear!`, `solve_tangent!`,
+  `tangent_matrix`, `NonlinearSolveRecord`); opt-in
+  `StrainEnergyInterpolation` (Wang et al. 2014) for low-density elements.
+  `ElasticityProblem` supports accept prescribed values.
+- Differentiable responses at the nonlinear equilibrium:
+  `NonlinearDisplacementFun` (also via `DisplacementFun(nonlinear_solver)`),
+  `NonlinearComplianceFun`, the compliant-mechanism objective
+  `OutputDisplacementFun`, nonlinear stresses (`stress_measure`,
+  `NonlinearStressTensorFun`, `NonlinearVonMisesStressFun`,
+  `NonlinearStressPNormFun`, and `NonlinearTrussStressFun` via
+  `TrussStressFun(nonlinear_solver)`).
+- Nonlinear SAND building blocks: `ElementResidualFun`, `ElementTangentFun`,
+  `AssembleResidualFun`, `AssembleTangentFun`, `NonlinearResidualFun`,
+  `NonlinearTangentFun` and `NonlinearSANDProblem` (`sand_residual`,
+  `sand_tangent`, `expand_state`).
+- Stability: `NonlinearStabilityFun`, `SANDStabilityFun`,
+  `TangentStabilityFun`, `stability_diagnostics`, `TrussMemberBucklingFun`,
+  and limit-point constraints with `nonlinear_critical_load`,
+  `NonlinearCriticalLoadResult` and `NonlinearCriticalLoadFun` (analytic fold
+  sensitivity).
+- A compliant force-inverter benchmark built from these functions.
+
+**Other physics and responses**
+
+- `EigenfrequencyFun` and `element_mass_matrices`: eigenfrequency
+  objectives and constraints with consistent mass matrices.
+- Robin (convection) boundary conditions for heat conduction
+  (`assemble_convection_matrix`, `getconvectiondict`).
+- `ThresholdProjectionFun(beta, eta)`, the tanh threshold projection with a
+  movable threshold, for continuation and robust formulations.
+- `PerimeterFun` (differentiable perimeter regularization),
+  `SymmetricDensityRepresentation` (mirror symmetry of the design), and the
+  design diagnostics `grayness` and `checkerboard_measure`.
+
+**Design representations**
+
 - `BSplineDensityMap`: density in B-spline space (Qian 2013). The design
   variables are the coefficients of a tensor-product uniform B-spline field of
   any degree over the mesh, and each cell's density is the field at its
   centroid; the knot spacing and degree act as a built-in density filter. 2D
-  and 3D, with domain masks, `bspline_control_points` and `bspline_field`. A
-  tutorial reproduces the half-MBB results of Qian (2013), and the theory
-  book's filter chapter has a section on B-spline spaces as filters.
+  and 3D, with domain masks, `bspline_control_points` and `bspline_field`.
+- `CapsuleDensityMap`: feature mapping with capsules (two end points and a
+  radius per feature), with `feature_variable_bounds` and
+  `DensityRepresentation(rep)`.
 - `MorphableComponentDensityMap`: the moving morphable components (MMC) method
   of Guo et al. (2014) with the ersatz material model of the MMC2d/MMC3d codes
   (Du et al. 2022), in 2D (bars, `[x0, y0, L, t1, t2, θ]`) and 3D (rounded
   cuboids, `[x0, y0, z0, L1, L2, L3, α, β, γ]`), chosen from the problem's
   dimension; `void = true` gives moving morphable voids (MMV). With
   `initial_components`, `component_tdfs`, `nodal_tdf`, `feature_variable_bounds`
-  and `DensityRepresentation` support. `CapsuleDensityMap` also gains
-  `DensityRepresentation(rep)`.
-- Theory book: a Feature Mapping part (foundations and capsules; moving
-  morphable components and voids, reproducing the MMC2d cantilever and the
-  MMC3d MBB beam; densities, level sets and features compared on one
-  problem, with a diagram and an animation of how each representation turns
-  its design variables into element densities, and the representations of
-  the literature that are not implemented yet, tracked in #438–#443). New
-  tutorial: moving morphable components and voids.
+  and `DensityRepresentation` support.
 
-### Added
+**Level sets**
 
 - `OpenLSTO.compliance_minimization` takes a `callback` keyword, called as
   `callback(level_set, iteration)` after every boundary update, so the moving
   boundary can be recorded or animated without re-running the optimization.
 
+**Documentation**
+
+- Theory book: new Mathematical Background, Automatic Differentiation,
+  Nonlinear Mechanics, Eigenfrequency, Manufacturability, and History and
+  Homogenization chapters; the stress chapter split into theory and
+  sensitivities/implementation; the TOBS chapter recomputed from TopOpt.jl
+  runs; a Feature Mapping part (capsules, MMC/MMV in
+  2D and 3D, densities, level sets and features compared); a section on
+  B-spline spaces as built-in filters; chapters reordered into seven parts
+  with a chapter-dependency map; computed figures, animations and interactive
+  widgets throughout, after a learner review of every chapter.
+- Tutorials: hyperelasticity and finite-strain plane stress, nonlinear
+  mechanics and the compliant inverter, nonlinear stress constraints,
+  nonlinear SAND and stability, eigenfrequency, heat convection,
+  manufacturability, feature mapping with capsules, moving morphable
+  components and voids, and topology optimization in B-spline space.
+- A revamped README and documentation home page.
+
 ### Changed
 
+- `Arpack` is a new dependency, used for sparse generalized eigenproblems in
+  the nonlinear stability functions.
 - The OpenLSTO Swiss-cheese initialisation error now names the minimum mesh
   size (75×75) and explains how to pass `holes` instead.
+
+### Fixed
+
+- Rebuilding the load vector with `assemble_K=false, assemble_f=true` now
+  applies the boundary conditions and reuses the assembled matrix and
+  preconditioner.
+- The matrix-free thermal adjoint initializes its diagonal preconditioner from
+  the cached element diagonal instead of the empty global matrix.
+- Convection with mean-diagonal and custom right-hand-side boundary
+  conditions.
 
 ## 0.17.4
 
