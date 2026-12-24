@@ -719,3 +719,46 @@ end
     projected_solver.penalty.penalty.p = 4.0
     @test_throws ArgumentError projected_solver(true; assemble_K=false)
 end
+
+@testset "assemble_K=false rebuilds the load after a custom RHS solve" begin
+    problems = (
+        "homogeneous" =>
+            HeatConductionProblem((2, 2), (1.0, 1.0); heatflux=Dict("bottom" => 1.0)),
+        "inhomogeneous" => HeatConductionProblem(
+            (2, 2), (1.0, 1.0); Tleft=1.0, Tright=0.0, heatflux=Dict("bottom" => 1.0)
+        ),
+        "convection" => HeatConductionProblem(
+            (2, 2),
+            (1.0, 1.0);
+            Tleft=1.0,
+            Tright=0.0,
+            heatflux=Dict("bottom" => 1.0),
+            convection=Dict("top" => (2.0, 0.5)),
+        ),
+    )
+    for (case, problem) in problems
+        n = TopOpt.ndofs(problem.ch.dh)
+        solvers = (
+            "DirectSolver" => FEASolver(DirectSolver, problem),
+            "CGAssemblySolver" => FEASolver(CGAssemblySolver, problem; abstol=1e-10),
+            "CGMatrixFreeSolver" => FEASolver(CGMatrixFreeSolver, problem; abstol=1e-10),
+            "CGMatrixFreeSolver+diagonal" => FEASolver(
+                CGMatrixFreeSolver,
+                problem;
+                abstol=1e-10,
+                preconditioner=TopOpt.FEA.Preconditioners.DiagonalPreconditioner(ones(n)),
+            ),
+        )
+        for (name, solver) in solvers
+            solver()
+            u_ref = copy(solver.u)
+            @test maximum(u_ref) > 0
+
+            solver(; rhs=copy(solver.elementinfo.fixedload), assemble_f=false)
+            @test solver.lhs ≈ u_ref
+
+            solver(true; assemble_K=false)
+            @test solver.u ≈ u_ref
+        end
+    end
+end

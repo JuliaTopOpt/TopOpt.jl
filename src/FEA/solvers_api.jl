@@ -837,37 +837,44 @@ function _apply_custom_rhs_bcs!(rhs::AbstractVector, s, apply_inhomogeneous::Boo
     return _apply_matrix_free_bcs!(copy(rhs), s, apply_inhomogeneous)
 end
 
+function _assemble_load!(s::GenericFEASolver, apply_inhomogeneous::Bool)
+    assemble_f!(s.globalinfo.f, s.problem, s.elementinfo, s.vars, getpenalty(s), s.xmin)
+    _apply_matrix_free_bcs!(s.globalinfo.f, s, apply_inhomogeneous)
+    return nothing
+end
+
 function _assemble_step!(
     s::GenericFEASolver, assemble_K::Bool, assemble_f::Bool, apply_inhomogeneous::Bool
 )
-    assemble_K || return nothing
+    (assemble_K || assemble_f) || return nothing
     _validate_bc_state(s)
-    changed = !_design_state_unchanged(s)
-    if _can_skip_global_K_assembly(s)
-        if changed
-            _matrix_free_cache(s)
-        end
-        if assemble_f
-            assemble_f!(
-                s.globalinfo.f, s.problem, s.elementinfo, s.vars, getpenalty(s), s.xmin
+    if assemble_K
+        changed = !_design_state_unchanged(s)
+        if _can_skip_global_K_assembly(s)
+            if changed
+                _matrix_free_cache(s)
+            end
+            if assemble_f
+                _assemble_load!(s, apply_inhomogeneous)
+            end
+        else
+            _ensure_global_matrix_pattern!(s)
+            assemble!(
+                s.globalinfo,
+                s.problem,
+                s.elementinfo,
+                s.vars,
+                getpenalty(s),
+                s.xmin;
+                assemble_f=assemble_f,
+                apply_inhomogeneous=apply_inhomogeneous,
             )
-            _apply_matrix_free_bcs!(s.globalinfo.f, s, apply_inhomogeneous)
         end
-    else
-        _ensure_global_matrix_pattern!(s)
-        assemble!(
-            s.globalinfo,
-            s.problem,
-            s.elementinfo,
-            s.vars,
-            getpenalty(s),
-            s.xmin;
-            assemble_f=assemble_f,
-            apply_inhomogeneous=apply_inhomogeneous,
-        )
+        changed && _reset_preconditioner!(s)
+        _record_assembly!(s)
+    elseif assemble_f
+        _assemble_load!(s, apply_inhomogeneous)
     end
-    changed && _reset_preconditioner!(s)
-    _record_assembly!(s)
     return nothing
 end
 
