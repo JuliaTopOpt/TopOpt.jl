@@ -424,3 +424,13 @@ interpolation (see [Truss Optimization](10-truss.qmd)), and many optimizers
 9. $R=2$, $3$, $1$. $(1,1)$ and $(1,-1)$ are eigenvectors, $\lambda_{\max}=3$,
    $\lambda_{\min}=1$, $\kappa=3$; $(1,0)$ is not, and its $R$ lies in between.
 :::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/primer/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

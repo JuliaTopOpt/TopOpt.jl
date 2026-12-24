@@ -759,3 +759,14 @@ Its limitations are:
 7. **Iteration limits.** You run `MMA02` with `maxiter=50` and it stops after 20 outer iterations. Explain why, and which option you would change to allow 50 design updates.
 8. **Trust-region step by hand.** For $B=\operatorname{diag}(1,4)$ and $g=(-2,-4)$, compute the Newton step, the Cauchy point for $\Delta=1$, and the exact trust-region step by finding $\lambda$ from $\|(B+\lambda I)^{-1}g\|=1$. Which of the three reduces the model most, and why must the exact step reduce it at least as much as the Cauchy point?
 9. **Negative curvature.** For $B=\operatorname{diag}(2,-1)$ and $g=(-1,0)$, show that the Newton point $-B^{-1}g$ is a saddle point of the model, not a minimizer, and find the exact trust-region step for $\Delta=1$ (this is the "hard case" when $g$ has no component along the negative eigenvector: explain why).
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Computed figures (Julia scripts in `manim/05b-gradient-sqp-mma/`): Julia 1.12.6; LinearAlgebra (standard library), Printf (standard library), Random (standard library), Statistics (standard library), TopOpt 0.18.0, Zygote 0.7.10.
+- Figure drawing and NumPy computations (`manim/05b-gradient-sqp-mma/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

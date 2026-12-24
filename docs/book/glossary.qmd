@@ -668,3 +668,13 @@ entry where the term is defined.
   epigraph, semidefinite robust constraints, or augmented Lagrangian
   ([Optimality](05-optimizers.qmd), [Stochastic](13-stochastic.qmd)).
 - **xmin / x_min**: see void floor.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/glossary/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

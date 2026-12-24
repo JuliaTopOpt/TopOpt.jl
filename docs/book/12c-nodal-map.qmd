@@ -518,3 +518,13 @@ full multi-physics scope of the VDB-LSTO/ParaLeSTO stack.
 3. **Resolution.** Find the smallest $b/h$ for which the four-point Gauss rule integrates $H_b(x-x_0)$ over a cell to within 1% of the exact cut fraction for every $x_0$ in the cell.
 4. **Pullback by hand.** For a $2\times2$ patch of cells sharing a centre node, choose nodal values and cotangents $\bar\alpha_e$, evaluate $g_\phi=A^{\mathsf T}g_\alpha$ at the centre node, and check it against a finite difference.
 5. **Dead zone.** Compute $H_b'(\phi)/H_b'(0)$ for $\phi=b,2b,4b$ and explain how the default bound $4b$ limits hole nucleation far from existing interfaces.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/12c-nodal-map/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

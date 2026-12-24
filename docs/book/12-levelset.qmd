@@ -809,3 +809,13 @@ The important distinctions in API use are therefore:
 4. **Delta function.** For $H_b(t)=\tfrac12(1+\tanh(t/b))$, show that $\int H_b'(t)\psi(t)\,dt\to\psi(0)$ as $b\to0$ for a smooth $\psi$.
 5. **Cut cell.** A unit cell has nodal values $\phi=(1,1,-1,-1)$ counter-clockwise from the bottom-left. Compute its solid area fraction by marching squares. Repeat for $\phi=(1,-1,-1,-1)$.
 6. **Curvature.** Compute $\kappa=\nabla\cdot(\nabla\phi/|\nabla\phi|)$ for $\phi=R-|x|$ in three dimensions and compare with the two-dimensional value.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/12-levelset/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

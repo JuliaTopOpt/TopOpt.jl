@@ -569,3 +569,15 @@ formatting in the repository's standard way.
 - The solver tutorial shows direct, assembled CG, and matrix-free CG with
   preconditioners, energy criteria, and custom solvers.
 :::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; TopOpt 0.18.0, Zygote 0.7.10.
+- Computed figures (Julia scripts in `manim/15-examples/`): Julia 1.12.6; ChainRulesCore 1.26.1, DelimitedFiles (standard library), LinearAlgebra (standard library), Random (standard library), TopOpt 0.18.0, Zygote 0.7.10.
+- Figure drawing and NumPy computations (`manim/15-examples/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

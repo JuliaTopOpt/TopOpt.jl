@@ -806,3 +806,14 @@ The same relationships in words:
 4. **Image of the nodal map.** For the two-element example of @fig-nodal-image-set, show that $(\alpha_1,\alpha_2)=(1-\varepsilon,\varepsilon)$ cannot be reached for small $\varepsilon$ when $|\phi_a|\le4b$, and estimate the smallest reachable $\varepsilon$.
 5. **Odd kernel.** Show that $\int_{-\infty}^{\infty}(H_b(s)-H(s))\,ds=0$ and $\int_{-\infty}^{\infty}s\,(H_b(s)-H(s))\,ds=O(b^2)$, and connect this to the $O(b^2)$ area-fraction error.
 6. **Monotone root-find.** Show that $\lambda\mapsto\int_\Gamma\operatorname{clip}(-\tau(G+\lambda))\,ds$ is nonincreasing, and give the range of $\Delta A$ for which a root exists.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Computed figures (Julia scripts in `manim/12d-connections/`): Julia 1.12.6; DelimitedFiles (standard library), LinearAlgebra (standard library), Printf (standard library), TopOpt 0.18.0, Zygote 0.7.10.
+- Figure drawing and NumPy computations (`manim/12d-connections/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

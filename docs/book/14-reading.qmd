@@ -752,3 +752,13 @@ constraint, include the relaxation/aggregation and the physical verification.
 - Use the reporting template so another reader can reproduce and audit the
   result.
 :::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/14-reading/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

@@ -519,3 +519,13 @@ visualizes the final binary design.
 3. **Linearization error.** Explain why removing 400 elements at once underestimates the compliance increase by a factor of four in @fig-tobs-filtered-linear, while removing 10 elements is predicted accurately. What happens to the ratio if the filter radius is increased?
 4. **Incumbent and bound.** A MILP solve stops at the time limit with incumbent objective $-2.10$ and bound $-2.25$. What is the relative gap, and what does it say about the TOBS step?
 5. **TOBS versus BESO.** The [TOBS tutorial](../tutorials/tobs.html) uses a cantilever and the [BESO tutorial](../tutorials/beso.html) a half MBB beam. Run both methods on the same problem with matched volume fraction and filter radius, and compare final compliance, iteration counts, and designs.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/06-tobs/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

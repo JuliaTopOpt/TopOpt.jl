@@ -735,3 +735,14 @@ A rule of thumb for choosing between Ipopt and MMA in topology optimization:
 4. **Inertia.** For the matrix $K$ in the inertia example with $w=-2$, find the smallest $\delta_w$ (added to both diagonal entries of $W$) that gives inertia $(2,1,0)$.
 5. **Maratos.** Minimize $f(x)=x_1+x_2$ on the circle $x_1^2+x_2^2=2$ starting from a point on the circle near the solution $(-1,-1)$. Compute one Newton step from $(-1.1,-\sqrt{2-1.21})$ using the linearized constraint and evaluate the violation after the step.
 6. **Memory size.** Explain why the per-iteration cost of L-BFGS memory $m=20$ is negligible for a 2D compliance problem with $10^5$ elements, by comparing $4mn$ with the cost of one sparse Cholesky solve.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; NonconvexIpopt 0.9.2, TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/05c-ipopt/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

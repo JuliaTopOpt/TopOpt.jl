@@ -970,3 +970,14 @@ structures from an Abaqus input (`.inp`) file.
 6. **Substitution cost.** Show that solving with a dense lower-triangular
    $n\times n$ matrix costs about $n^2$ flops, compared with $n^3/3$ for the
    factorization. How many right-hand sides make the factorization worth it?
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; LinearAlgebra (standard library), Preconditioners 0.6.2, TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/fea-solvers/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

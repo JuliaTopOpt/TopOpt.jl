@@ -1192,3 +1192,14 @@ optimization uses many small elements.
    $u_1$ scale with $\beta$? What happens to the condition number?
 7. **Compliance as work.** For the 1D example, compute $c=f^{\mathsf T}u$ and
    $u^{\mathsf T}Ku$ and check they are equal (only the free DOFs contribute, because $u_1=0$). *Hint:* $c=2.5$.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; LinearAlgebra (standard library), SparseArrays (standard library), TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/fea/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

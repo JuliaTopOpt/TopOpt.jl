@@ -1157,3 +1157,15 @@ and imported Abaqus files, and the
    and recover $\partial c/\partial\rho_e$ from the NAND adjoint method.
 6. **Not a dual.** Explain in two sentences why the minimum-volume problem is
    not the Lagrangian dual of the minimum-compliance problem.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; TopOpt 0.18.0.
+- Computed figures (Julia scripts in `manim/01-problem/`): Julia 1.12.6; JSON 1.7.1, LinearAlgebra (standard library), TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/01-problem/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
