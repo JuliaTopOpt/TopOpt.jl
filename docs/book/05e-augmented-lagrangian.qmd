@@ -24,6 +24,17 @@ parameter. The packages use their own names for some of these:
 | $\tau$ | log-det barrier coefficient | --- | `c` (`c_init`, `c_decr`) |
 | $c$ | buckling load factor in $S=K+cK_\sigma$ | --- | --- |
 
+::: {.callout-note}
+
+## Reading note
+
+This sub-chapter is a deep dive on augmented Lagrangian and semidefinite
+barrier methods. On a first pass, read the idea of the shifted-target
+augmented Lagrangian and the SDP barrier overview; return here before using
+the augmented-Lagrangian solver or the buckling stability constraint.
+
+:::
+
 ## Augmented Lagrangian methods
 
 The **augmented Lagrangian (AL)** family [@Hestenes1969; @Powell1969;

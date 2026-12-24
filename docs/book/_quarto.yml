@@ -27,15 +27,28 @@ book:
   repo-actions: [issue, source]
   chapters:
     - index.qmd
-    - primer.qmd
-    - part: "Finite-Element Analysis"
+    - part: "Foundations"
       chapters:
+        - primer.qmd
         - fea.qmd
         - fea-solvers.qmd
         - fea-verification.qmd
-    - 01-problem.qmd
-    - 02-material.qmd
-    - 03-filters.qmd
+    - part: "Density-Based Topology Optimization"
+      chapters:
+        - 01-problem.qmd
+        - 02-material.qmd
+        - 03-filters.qmd
+    - part: "Derivatives and Optimizers"
+      chapters:
+        - 04-sensitivities.qmd
+        - ad.qmd
+        - 05-optimizers.qmd
+        - 05b-gradient-sqp-mma.qmd
+        - 05c-ipopt.qmd
+        - 05d-native-ipm.qmd
+        - 05e-augmented-lagrangian.qmd
+        - 05f-algorithms-practice.qmd
+        - 06-tobs.qmd
     - part: "The Level-Set Method"
       chapters:
         - 12-levelset.qmd
@@ -43,31 +56,24 @@ book:
         - 12c-nodal-map.qmd
         - 12d-connections.qmd
         - 12e-implementation.qmd
-    - 04-sensitivities.qmd
-    - ad.qmd
-    - part: "Optimizers"
+    - part: "Extensions and Applications"
       chapters:
-        - 05-optimizers.qmd
-        - 05b-gradient-sqp-mma.qmd
-        - 05c-ipopt.qmd
-        - 05d-native-ipm.qmd
-        - 05e-augmented-lagrangian.qmd
-        - 05f-algorithms-practice.qmd
-    - 07-stress.qmd
-    - 07b-stress-implementation.qmd
-    - 08-buckling.qmd
-    - 06-tobs.qmd
-    - 09-heat.qmd
-    - 10-truss.qmd
-    - 11-multimaterial.qmd
-    - 13-stochastic.qmd
-    - 14-reading.qmd
-    - 15-examples.qmd
-    - feature-mapping.qmd
-    - manufacturability.qmd
-    - eigenfrequency.qmd
-    - glossary.qmd
-    - references.qmd
+        - 07-stress.qmd
+        - 07b-stress-implementation.qmd
+        - 08-buckling.qmd
+        - 09-heat.qmd
+        - 10-truss.qmd
+        - 11-multimaterial.qmd
+        - 13-stochastic.qmd
+        - feature-mapping.qmd
+        - manufacturability.qmd
+        - eigenfrequency.qmd
+    - part: "Practice and Reference"
+      chapters:
+        - 14-reading.qmd
+        - 15-examples.qmd
+        - glossary.qmd
+        - references.qmd
 
 bibliography: ../biblio/ref.bib
 

@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 11, "Buckling Constraints"."""
+"""Static Manim figures for Chapter 24, "Buckling Constraints"."""
 
 from __future__ import annotations
 

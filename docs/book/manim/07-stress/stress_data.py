@@ -1,4 +1,4 @@
-"""Computed data for the Chapter 7 (Stress Constraints) figures.
+"""Computed data for the Chapter 22 (Stress Constraints) figures.
 
 Everything here is plain NumPy/SciPy:
 

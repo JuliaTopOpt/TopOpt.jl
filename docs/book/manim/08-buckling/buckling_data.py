@@ -1,4 +1,4 @@
-"""Computed data for the Chapter 8 (Buckling Constraints) figures.
+"""Computed data for the Chapter 24 (Buckling Constraints) figures.
 
 * ``toggle``: a two-bar (von Mises) truss with an asymmetric apex, its 2x2
   elastic and geometric stiffness, the eigenvalues of S(c) = K + c K_sigma and

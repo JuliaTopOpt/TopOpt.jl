@@ -1,5 +1,4 @@
 ---
-title: "Topology Optimization with TopOpt.jl"
 author:
   - "Mohamed Tarek"
   - "The TopOpt.jl contributors"
@@ -121,39 +120,39 @@ balance fits this book, not about which language is best in general.
 
 ## Reading guide
 
-The book has five layers. Chapter numbers are shown in the sidebar; here the
-chapters are referred to by title.
+The book is organized in six parts. Chapter numbers are shown in the sidebar;
+here chapters are referred to by title.
 
 1. **Foundations.** [Mathematical Background](primer.qmd) (notation, the
    linear algebra and calculus used later), then
    [Finite-Element Analysis](fea.qmd), [Linear Solvers](fea-solvers.qmd), and
-   [Physics Variants and Verification](fea-verification.qmd).
-2. **The density method.** [The Standard Problem](01-problem.qmd),
+   [Physics Variants and Verification](fea-verification.qmd). The linear
+   solvers and physics-variants sub-chapters are reference material and can be
+   skipped on a first pass.
+2. **Density-based topology optimization.** [The Standard Problem](01-problem.qmd),
    [From Density to Stiffness](02-material.qmd), and
    [Filters and Projections](03-filters.qmd).
-3. **The level-set method.** [The Level-Set Method](12-levelset.qmd) and its
-   four companion chapters on boundary evolution, the nodal map, connections,
-   and implementation.
-4. **Derivatives and optimizers.** [Sensitivities](04-sensitivities.qmd),
-   [Automatic Differentiation](ad.qmd), and the six optimizer chapters, from
+3. **Derivatives and optimizers.** [Sensitivities](04-sensitivities.qmd),
+   [Automatic Differentiation](ad.qmd), the six optimizer chapters from
    [optimality conditions](05-optimizers.qmd) to the
-   [practical guide](05f-algorithms-practice.qmd).
-5. **Extensions and practice.** Stress, buckling, binary (TOBS), heat, truss,
-   multi-material, and stochastic design, then
-   [Reading a Result](14-reading.qmd) and
-   [Examples in the Software](15-examples.qmd). The optional
-   [Feature Mapping](feature-mapping.qmd) chapter extends design
-   representations to capsule geometry, the
-   [Manufacturability](manufacturability.qmd) chapter adds perimeter,
-   symmetry, and diagnostics, and the
-   [Eigenfrequency](eigenfrequency.qmd) chapter extends the physics to
-   vibration.
+   [practical guide](05f-algorithms-practice.qmd), and
+   [Binary Optimization with TOBS](06-tobs.qmd).
+4. **The level-set method.** [The Level-Set Method](12-levelset.qmd) and its
+   four companion chapters on boundary evolution, the nodal map, connections,
+   and implementation. This part is optional on a first pass; it follows the
+   shared derivative and optimizer chapters, so its shape derivatives,
+   adjoints, and optimizer vocabulary have already been introduced.
+5. **Extensions and applications.** Stress, stress sensitivities and
+   implementation, buckling, heat, truss, multi-material, and stochastic
+   design, followed by the optional [Feature Mapping](feature-mapping.qmd),
+   [Manufacturability](manufacturability.qmd), and
+   [Eigenfrequency](eigenfrequency.qmd) chapters.
+6. **Practice and reference.** [Reading a Result](14-reading.qmd),
+   [Examples in the Software](15-examples.qmd), the [Glossary](glossary.qmd),
+   and [References](references.qmd).
 
-The level-set chapters are placed before the derivative chapters because they
-are a core design representation, but they *use* shape derivatives, adjoints,
-and optimizer vocabulary. On a first reading it is fine to skip them and come
-back after the optimizer chapters. The dependency graph below shows which
-chapters you need before which.
+The dependency graph below shows which chapters you need before which. Several
+reference and deep-dive chapters carry a reading note at the top.
 
 ![Chapter dependencies. An arrow A → B means A should be read before B. Dashed boxes are optional on a first reading.](figures/index/chapter_dependencies.png){width="85%"}
 
@@ -163,9 +162,12 @@ chapters you need before which.
   Finite-Element Analysis → The Standard Problem → From Density to Stiffness →
   Filters and Projections → Sensitivities → Automatic Differentiation →
   Optimizers (KKT conditions) → Gradient, SQP, and MMA → Reading a Result,
-  with the SIMP and projected-filter tutorials.
-- *Level-set track:* the first course up to Sensitivities, then the five
-  level-set chapters and the level-set tutorials.
+  with the SIMP and projected-filter tutorials. The Linear Solvers and
+  Physics Variants and Verification sub-chapters are reference material and
+  can be skipped.
+- *Level-set track:* the first course, then the optimizer chapters it links to
+  (in particular [Interior-Point Methods (Ipopt)](05c-ipopt.qmd)), then the
+  five level-set chapters and the level-set tutorials.
 - *Advanced optimization and uncertainty track:* the first course, then
   Ipopt, the native interior-point solver, the augmented Lagrangian chapter,
   Stress, Buckling, and Stochastic design.

@@ -1,4 +1,4 @@
-"""Static and animated Manim figures for Chapter 26, "Stochastic and Reliability-Based Design"."""
+"""Static and animated Manim figures for Chapter 28, "Stochastic and Reliability-Based Design"."""
 
 from __future__ import annotations
 

@@ -12,6 +12,17 @@ TopOpt.jl solver interface. It uses $K$ and $f$ for the global stiffness matrix
 and load vector, $K_e^0$ for the solid element stiffness, and the solver
 notation introduced below.
 
+::: {.callout-note}
+
+## Reading note
+
+This sub-chapter is reference material on linear solvers and the solver
+interface. On a first pass, a direct sparse solver is enough to follow the
+optimization chapters; return here for iterative solvers, preconditioners,
+matrix-free operators, and the solver interface.
+
+:::
+
 ## Linear solvers
 
 After assembly and applying the boundary conditions, every design iteration

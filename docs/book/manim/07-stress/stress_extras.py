@@ -1,4 +1,4 @@
-"""Extra computed data for Chapter 7 figures.
+"""Extra computed data for Chapter 22 figures.
 
 * ``porous_cell``: a square unit cell with a central square hole (side a,
   relative density 1 - a^2), plane stress, stretched by a prescribed macroscopic

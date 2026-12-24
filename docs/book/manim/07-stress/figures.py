@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 10, "Stress Constraints"."""
+"""Static Manim figures for Chapter 22, "Stress Constraints"."""
 
 from __future__ import annotations
 

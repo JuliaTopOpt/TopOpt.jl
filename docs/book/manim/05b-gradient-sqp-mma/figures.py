@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 10, "Optimizers: Gradient, SQP, and MMA"."""
+"""Static Manim figures for Chapter 11, "Optimizers: Gradient, SQP, and MMA"."""
 
 from __future__ import annotations
 

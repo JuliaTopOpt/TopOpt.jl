@@ -1,4 +1,4 @@
-"""Computed data for the Chapter 10 (Truss Optimization) figures.
+"""Computed data for the Chapter 26 (Truss Optimization) figures.
 
 * ``ground_structure`` / ``plastic_layout``: minimum-volume layout of a
   ground structure for one load case, solved exactly as a linear program

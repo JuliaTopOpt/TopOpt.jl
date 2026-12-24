@@ -3,7 +3,7 @@ title: "Importing Abaqus INP Files and Exporting VTK Meshes"
 toc: true
 ---
 
-> **Theory:** Chapters 2–4, [Finite-Element Analysis](../book/fea.html), and Chapter 28, [Examples in the Software](../book/15-examples.html), cover mesh/problem I/O and export.
+> **Theory:** The [Finite-Element Analysis](../book/fea.html) chapters and [Examples in the Software](../book/15-examples.html) cover mesh/problem I/O and export.
 
 
 ## Description

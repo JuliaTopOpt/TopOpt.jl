@@ -1,4 +1,4 @@
-"""Animation for Chapter 12e, "Level-Set Method: Implementation and Scope"."""
+"""Animation for Chapter 21, "Level-Set Method: Implementation and Scope"."""
 
 from __future__ import annotations
 

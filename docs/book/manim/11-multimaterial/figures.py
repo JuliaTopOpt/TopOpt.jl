@@ -1,4 +1,4 @@
-"""Static and animated Manim figures for Chapter 25, "Multi-Material Design"."""
+"""Static and animated Manim figures for Chapter 27, "Multi-Material Design"."""
 
 from __future__ import annotations
 

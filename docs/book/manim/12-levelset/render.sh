@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 8 (The Level-Set Method) figures.
+# Re-render the Chapter 17 (The Level-Set Method) figures.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

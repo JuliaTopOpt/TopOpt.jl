@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 12c, "Level-Set Method: Nodal Parameterization"."""
+"""Static Manim figures for Chapter 19, "Level-Set Method: Nodal Parameterization"."""
 
 from __future__ import annotations
 

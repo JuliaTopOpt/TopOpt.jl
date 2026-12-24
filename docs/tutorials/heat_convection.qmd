@@ -3,7 +3,7 @@ title: "Heat Conduction with Convection (Robin) Boundary Conditions"
 toc: true
 ---
 
-> **Theory:** Chapter 23, [Heat Conduction](../book/09-heat.html), derives the weak form and design sensitivity with convective boundary conditions.
+> **Theory:** [Heat Conduction](../book/09-heat.html) derives the weak form and design sensitivity with convective boundary conditions.
 
 ## Description
 

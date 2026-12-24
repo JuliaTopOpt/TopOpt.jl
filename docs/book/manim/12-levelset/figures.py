@@ -1,4 +1,4 @@
-"""Manim figures for Chapter 8, "Level-Set Method: Foundations and Structural Model"."""
+"""Manim figures for Chapter 17, "Level-Set Method: Foundations and Structural Model"."""
 
 from __future__ import annotations
 

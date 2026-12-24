@@ -1,4 +1,4 @@
-"""SIMP runs (NumPy 88-line reference, simp88.py) used by the Chapter 14 figures.
+"""SIMP runs (NumPy 88-line reference, simp88.py) used by the Chapter 32 figures.
 
 The runs take a few minutes, so results are cached in
 $TOPO_OPT_CACHE (default: the system temp directory).

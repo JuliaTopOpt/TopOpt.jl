@@ -1,4 +1,4 @@
-"""Computed data for the Chapter 13 (Stochastic, Robust and Reliability-Based
+"""Computed data for the Chapter 28 (Stochastic, Robust and Reliability-Based
 Design) figures.
 
 * ``load_rank``: singular values of two load matrices on a solid 40 x 20

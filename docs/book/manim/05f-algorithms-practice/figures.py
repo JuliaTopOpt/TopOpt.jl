@@ -1,4 +1,4 @@
-"""Static and animated Manim figures for Chapter 5f, "Optimizers: Other Algorithms and Practical Guide"."""
+"""Static and animated Manim figures for Chapter 15, "Optimizers: Other Algorithms and Practical Guide"."""
 
 from __future__ import annotations
 

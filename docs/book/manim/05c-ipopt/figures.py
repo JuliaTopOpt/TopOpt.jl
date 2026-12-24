@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 5c, "Optimizers: Interior-Point Methods (Ipopt)"."""
+"""Static Manim figures for Chapter 12, "Optimizers: Interior-Point Methods (Ipopt)"."""
 
 from __future__ import annotations
 

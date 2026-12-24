@@ -1,4 +1,4 @@
-"""A NumPy re-implementation of the TOBS tutorial run (Chapter 6 figures).
+"""A NumPy re-implementation of the TOBS tutorial run (Chapter 16 figures).
 
 Setup as in docs/tutorials/tobs.qmd: 80 x 50 cantilever, unit point load at
 the middle of the right edge, density filter with rmin = 6, x_min = 1e-3, the

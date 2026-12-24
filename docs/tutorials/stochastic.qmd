@@ -3,7 +3,7 @@ title: "Stochastic Compliance Minimization with Trace Estimation"
 toc: true
 ---
 
-> **Theory:** Chapter 26, [Stochastic and Reliability-Based Design](../book/13-stochastic.html), explains the method behind this tutorial.
+> **Theory:** [Stochastic and Reliability-Based Design](../book/13-stochastic.html) explains the method behind this tutorial.
 
 ## Description
 

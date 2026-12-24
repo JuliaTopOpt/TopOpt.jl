@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 10 (Stress Constraints) static figures.
+# Re-render the Chapter 22 (Stress Constraints) static figures.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

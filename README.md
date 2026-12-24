@@ -61,14 +61,14 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 }
 ```
 
-**A chapter of the book.** Use `@incollection` and give the chapter number. This example cites Chapter 3, *From Density to Stiffness*:
+**A chapter of the book.** Use `@incollection` and give the chapter number. This example cites Chapter 6, *From Density to Stiffness*:
 
 ```bibtex
-@incollection{TopOptBookCh3,
+@incollection{TopOptBookCh6,
   title={From Density to Stiffness},
   author={Tarek, Mohamed and {The TopOpt.jl contributors}},
   booktitle={Topology Optimization with TopOpt.jl},
-  chapter={3},
+  chapter={6},
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
