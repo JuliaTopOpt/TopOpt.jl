@@ -18,7 +18,8 @@ class ImplementationMap(Scene):
             "Level-set implementations and result types",
             "Three implementations share concepts but package different solvers and outputs",
         )
-        self.play(FadeIn(head), run_time=0.6)
+        self.play(FadeIn(head), run_time=0.8)
+        self.wait(1.5)
 
         box_xs = [-4.15, 0.0, 4.15]
         box_w, box_h = 3.50, 1.65
@@ -71,7 +72,7 @@ class ImplementationMap(Scene):
             ],
         )
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.4)
+        self.wait(5.5)
 
         # Act 2: shared-FEA boundary drivers.
         act2 = build_flow(
@@ -86,9 +87,9 @@ class ImplementationMap(Scene):
                 ["LevelSetResult", "with histories"],
             ],
         )
-        self.play(FadeOut(act1), run_time=0.4)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
-        self.wait(2.4)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.5)
 
         # Act 3: nodal design representation.
         act3 = build_flow(
@@ -103,9 +104,9 @@ class ImplementationMap(Scene):
                 ["PseudoDensities", "+ reverse-mode rrule"],
             ],
         )
-        self.play(FadeOut(act2), run_time=0.4)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
-        self.wait(2.4)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.5)
 
         # Act 4: summary of outputs.
         act4 = VGroup()
@@ -123,10 +124,10 @@ class ImplementationMap(Scene):
             act4.add(arrow_m)
             act4.add(M(result, 22, INK, BOLD).next_to(arrow_m, RIGHT, buff=0.50))
         act4.add(T("2D and 3D boundary drivers share the OpenLSTO level-set core", 21, MUTED).move_to([0, -2.05, 0]))
-        self.play(FadeOut(act3), run_time=0.4)
-        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.6)
+        self.play(FadeOut(act3), run_time=0.5)
+        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.8)
         # Hold the final frame before the looping animation restarts.
-        self.wait(4.0)
+        self.wait(8.5)
 
 
 class PinSupportOptions(Scene):

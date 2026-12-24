@@ -279,7 +279,8 @@ class ExactSvdCompliance(Scene):
             "Exact SVD reduces scenario solves to load rank",
             "Factor the load matrix, solve r reduced systems, and recover every scenario response",
         )
-        self.play(FadeIn(head), run_time=0.6)
+        self.play(FadeIn(head), run_time=0.8)
+        self.wait(1.5)
 
         # Widths are to scale for the rank-3 example of the load-rank figure:
         # n = 1680 free DOFs, L = 100 scenarios, r = 3 (heights are not to scale).
@@ -304,7 +305,7 @@ class ExactSvdCompliance(Scene):
         act1.add(M("K u<sub>i</sub> = f<sub>i</sub>", 23, MUTED).move_to([3.4, -0.80, 0]))
         act1.add(M("widths to scale (L = 100, r = 3); heights are not", 15, MUTED).move_to([0, -2.6, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.0)
+        self.wait(5.0)
 
         # Act 2: truncated SVD.
         act2 = VGroup()
@@ -322,9 +323,9 @@ class ExactSvdCompliance(Scene):
         act2.add(T("3 × 3", 17, MUTED).move_to([-2.6, -0.65, 0]))
         act2.add(T("3 × 100", 17, MUTED).move_to([0.4, -0.65, 0]))
         act2.add(T("Keep the r singular values above rtol (here r = 3)", 20, BLUE, BOLD).move_to([0, -2.58, 0]))
-        self.play(FadeOut(act1), run_time=0.4)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
-        self.wait(2.4)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.5)
 
         # Act 3: reduced solves.
         act3 = VGroup()
@@ -336,9 +337,9 @@ class ExactSvdCompliance(Scene):
         act3.add(M("U S  (1680 × 3)", 20, BLUE, BOLD).move_to([-2.55, -1.75, 0]))
         act3.add(M("Q  (1680 × 3)", 20, BLUE, BOLD).move_to([2.55, -1.75, 0]))
         act3.add(T("3 linear solves instead of 100", 23, BLUE, BOLD).move_to([0, -2.35, 0]))
-        self.play(FadeOut(act2), run_time=0.4)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
-        self.wait(2.4)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.5)
 
         # Act 4: recover every scenario compliance.
         act4 = VGroup()
@@ -346,9 +347,9 @@ class ExactSvdCompliance(Scene):
         act4.add(M("c<sub>i</sub> = (V S U<sup>T</sup> Q V<sup>T</sup>)<sub>ii</sub>", 38, BLUE, BOLD).move_to([0, 0.80, 0]))
         act4.add(M("mean c = (1/L) tr(V<sup>T</sup> F<sup>T</sup> Q)", 28, INK).move_to([0, -0.35, 0]))
         act4.add(T("All L scenario values come from the same r reduced solutions.", 20, MUTED).move_to([0, -1.35, 0]))
-        self.play(FadeOut(act3), run_time=0.4)
-        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.6)
-        self.wait(2.4)
+        self.play(FadeOut(act3), run_time=0.5)
+        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.8)
+        self.wait(6.0)
 
         # Act 5: weighted gradient reuse.
         act5 = VGroup()
@@ -357,10 +358,10 @@ class ExactSvdCompliance(Scene):
         act5.add(M("Y<sub>e</sub> = Q<sup>T</sup> K<sub>e</sub><sup>0</sup> Q", 28, INK, BOLD).move_to([2.6, 0.85, 0]))
         act5.add(M("d(c<sup>T</sup> w) / dρ<sub>e</sub> = −g′(ρ<sub>e</sub>) tr(X Y<sub>e</sub>)", 36, ORANGE, BOLD).move_to([0, -0.25, 0]))
         act5.add(M("r solves + O(L r²) recovery; Q, X, and Y<sub>e</sub> are reused.", 20, MUTED).move_to([0, -1.30, 0]))
-        self.play(FadeOut(act4), run_time=0.4)
-        self.play(FadeIn(act5, shift=UP * 0.05), run_time=0.6)
+        self.play(FadeOut(act4), run_time=0.5)
+        self.play(FadeIn(act5, shift=UP * 0.05), run_time=0.8)
         # Hold the final frame before the looping video restarts.
-        self.wait(4.0)
+        self.wait(8.0)
 
 
 # ---------------------------------------------------------------------------
@@ -554,7 +555,18 @@ class FormMonteCarlo(Scene):
                                 tick_font=11, label_font=13, x_label_buff=0.38, y_label_buff=0.45)
         self.add(a2)
         for r in (1, 2):
-            self.add(Circle(radius=r * 3.4 / 5, color=GRID, stroke_width=1.5).move_to(c2(0, 0)))
+            # only the part of each circle inside the axes (the full r = 2 circle crossed the axis label and card edge)
+            th = np.linspace(0, 2 * np.pi, 400)
+            pts = [(r * np.cos(a), r * np.sin(a)) for a in th]
+            run = []
+            for x_, y_ in pts + [(None, None)]:
+                if x_ is not None and x_ >= -1 and -3 <= y_ <= 2:
+                    run.append(c2(x_, y_))
+                elif len(run) > 1:
+                    self.add(VMobject(color=GRID, stroke_width=1.5).set_points_smoothly(run))
+                    run = []
+                else:
+                    run = []
         u1 = np.linspace(-1, 4, 200)
         u2 = (np.exp(MU_P + S_P * u1) - M_R) / S_R
         ok = (u2 > -3) & (u2 < 2)
@@ -568,7 +580,8 @@ class FormMonteCarlo(Scene):
         t = np.array([g[1], -g[0]]) / np.linalg.norm(g)
         self.add(DashedLine(c2(*(us - 2.2 * t)), c2(*(us + 1.6 * t)), color=TEAL))
         self.add(Line(c2(0, 0), c2(*us), color=ROSE, stroke_width=3), Dot(c2(*us), radius=0.06, color=ROSE))
-        self.add(M(f"β = ‖u*‖ = {beta:.3f}", 13, ROSE, BOLD).move_to(c2(2.6, 1.4)))
+        self.add(M(f"β = ‖u*‖ = {beta:.3f}", 13, ROSE, BOLD).move_to(c2(1.85, 1.65))
+                 .add_background_rectangle(color=PANEL, opacity=1, buff=0.04))  # left of the limit-state curve
         self.add(M("orange: HL-RF iterates from u = 0\ndashed teal: tangent plane at u*", 11, MUTED).move_to([0, -3.05, 0]))
         # panel 3: Monte Carlo convergence
         self.add(T("Monte Carlo versus FORM", 16, INK, BOLD).move_to([4.45, 1.95, 0]))
@@ -652,14 +665,21 @@ class SVDRotateStretch(Scene):
                             axis_config={"stroke_color": AXIS}).shift(DOWN * 0.5)
         self.add(plane)
         o = plane.c2p(0, 0)
+
+        def capt(txt):
+            # caption on an opaque backing so the grid and y-axis do not run through the text
+            c = M(txt, 18, INK).move_to([0, 2.2, 0])
+            c.add_background_rectangle(color=BG, opacity=1, buff=0.08)
+            return c
+
         circle = Circle(radius=1.0, color=BLUE, stroke_width=4).move_to(o)
         v1 = Arrow(o, o + np.array([*Vt[0], 0]), buff=0, color=ROSE, stroke_width=5)
         v2 = Arrow(o, o + np.array([*Vt[1], 0]), buff=0, color=TEAL, stroke_width=5)
         shape = VGroup(circle, v1, v2)
         self.add(shape)
-        cap = M("unit circle; arrows are the right singular vectors v<sub>1</sub>, v<sub>2</sub>", 18, INK).move_to([0, 2.2, 0])
+        cap = capt("unit circle; arrows are the right singular vectors v<sub>1</sub>, v<sub>2</sub>")
         self.add(cap)
-        self.wait(1)
+        self.wait(3.5)
 
         def lin(Mx):
             M3 = np.eye(3)
@@ -669,11 +689,11 @@ class SVDRotateStretch(Scene):
         for mat, txt in [(Vt, "V<sup>T</sup>: rotate v<sub>1</sub>, v<sub>2</sub> onto the axes"),
                          (np.diag(s), f"S: stretch by {s[0]:.2f} and {s[1]:.2f}"),
                          (U, "U: rotate onto the left singular vectors u<sub>1</sub>, u<sub>2</sub>")]:
-            new_cap = M(txt, 18, INK).move_to([0, 2.2, 0])
+            new_cap = capt(txt)
             self.play(ApplyMatrix(lin(mat), shape, about_point=o), Transform(cap, new_cap), run_time=2)
-            self.wait(0.8)
-        self.play(Transform(cap, M("the image of the circle is the ellipse A·circle", 18, INK).move_to([0, 2.2, 0])), run_time=0.8)
-        self.wait(1)
+            self.wait(3.0)
+        self.play(Transform(cap, capt("the image of the circle is the ellipse A·circle")), run_time=0.8)
+        self.wait(3.5)
         # rank-1 truncation
         A1 = s[0] * np.outer(U[:, 0], Vt[0])
         target = VGroup(Circle(radius=1.0).move_to(o), Arrow(o, o + RIGHT, buff=0), Arrow(o, o + UP, buff=0))
@@ -684,9 +704,9 @@ class SVDRotateStretch(Scene):
                        Arrow(o, o + np.array([*Vt[0], 0]), buff=0, color=ROSE, stroke_width=5),
                        Arrow(o, o + np.array([*Vt[1], 0]), buff=0, color=TEAL, stroke_width=5))
         trunc.apply_matrix(lin(A1), about_point=o)
-        self.play(Transform(shape, trunc), Transform(cap, M(f"rank-1 truncation: drop σ<sub>2</sub> = {s[1]:.2f}; the ellipse collapses to a segment", 18, INK).move_to([0, 2.2, 0])), run_time=2)
+        self.play(Transform(shape, trunc), Transform(cap, capt(f"rank-1 truncation: drop σ<sub>2</sub> = {s[1]:.2f}; the ellipse collapses to a segment")), run_time=2)
         self.add(M(f"relative error ‖A − A<sub>1</sub>‖<sub>2</sub> / ‖A‖<sub>2</sub> = σ<sub>2</sub>/σ<sub>1</sub> = {s[1] / s[0]:.2f}", 16, MUTED).move_to([0, -3.6, 0]))
-        self.wait(2.5)
+        self.wait(6.5)
 
 
 # ---------------------------------------------------------------------------
@@ -774,7 +794,12 @@ class MeanStdPareto(Scene):
             a, m, s = float(d["a_opt"][i]), float(d["m_opt"][i]), float(d["s_opt"][i])
             self.add(Dot(c2p(m, s), radius=0.08, color=col))
             lab = f"κ = {kap:g}: a = {a:.3f}" if kap < 1 else f"κ ≥ 0.75: a = {a:.2f}"
-            self.add(M(lab, 13, col, BOLD).next_to(c2p(m, s), RIGHT + UP * 0.6, buff=0.1))
+            lm = M(lab, 13, col, BOLD)
+            if kap < 1:
+                lm.next_to(c2p(m, s), RIGHT + UP * 0.6, buff=0.1)
+            else:   # open space under the grey branch: on the left the blue front ran through the label
+                lm.move_to(c2p(2.93, 0.05), aligned_edge=LEFT)
+            self.add(lm)
         self.add(M("grey: all splits a ∈ [0.35, 0.8];  blue: the Pareto front", 12, MUTED).move_to([-2.2, 1.95, 0]))
         # right: the three designs
         self.add(T("the three designs", 15, INK, BOLD).move_to([4.45, 1.95, 0]))
@@ -841,6 +866,7 @@ class HLRFSearch(Scene):
         self.add(T("iterations", 15, INK, BOLD).move_to([4.4, 1.95, 0]))
         lines = []
         prev_line = None
+        self.wait(3.0)
         for k in range(len(path) - 1):
             u = path[k]
             g, dg = G_u(u), grad_G_u(u)
@@ -859,7 +885,7 @@ class HLRFSearch(Scene):
             if prev_line is not None:
                 anims.append(FadeOut(prev_line))
             self.play(*anims, run_time=0.9)
-            self.wait(0.5)
+            self.wait(1.0)
             prev_line = ln
         us = path[-1]
         beta = float(np.linalg.norm(us))
@@ -869,7 +895,7 @@ class HLRFSearch(Scene):
         self.play(FadeIn(VGroup(M(f"β = ‖u*‖ = {beta:.3f}", 15, ROSE, BOLD),
                                 M(f"P<sub>f</sub> ≈ Φ(−β) = {norm.cdf(-beta):.5f}", 14, ROSE))
                          .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.4, -0.85, 0])), run_time=0.6)
-        self.wait(1.5)
+        self.wait(4.0)
         # PMA: fixed target reliability index, minimize G on the sphere
         bt = 3.0
         ang = np.linspace(-np.pi, np.pi, 20001)
@@ -885,4 +911,4 @@ class HLRFSearch(Scene):
                                 M("design misses β<sub>t</sub> = 3 (β = 2.555).", 13, PURPLE),
                                 M("RIA computes β; PMA checks G at β<sub>t</sub>.", 13, INK))
                          .arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([4.4, -2.35, 0])), run_time=0.6)
-        self.wait(4.0)
+        self.wait(11.0)

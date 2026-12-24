@@ -161,7 +161,7 @@ class GlossaryVisualIndex(Scene):
         self.add(T("λ∇g", 12, ORANGE, BOLD).move_to(Q(xs + np.array([0.95, 0.35]))))
         self.add(T("∇f", 12, BLUE, BOLD).move_to(Q(xs + np.array([-0.85, -0.45]))))
         self.add(T("g ≤ 0", 12, GREEN).move_to(Q([0.35, 1.0])))
-        self.add(T("x*", 12, INK).move_to(Q(xs + np.array([-0.35, 0.2]))))
+        self.add(T("x*", 12, INK).move_to(Q(xs + np.array([0.12, -0.42]))))  # feasible side, off the constraint line
         self.cap(c, "at x*: ∇f + λ∇g = 0, λ = 1.5 ≥ 0")
 
     # (f) PSD cone: trace-one slice of 2x2 symmetric matrices
@@ -176,7 +176,7 @@ class GlossaryVisualIndex(Scene):
         self.add(Line(cc + np.array([-s * 0.6, 0, 0]), cc + np.array([s * 0.6, 0, 0]), color=GRID, stroke_width=1))
         self.add(Line(cc + np.array([0, -s * 0.6, 0]), cc + np.array([0, s * 0.6, 0]), color=GRID, stroke_width=1))
         self.add(T("x", 11, MUTED).move_to(cc + np.array([s * 0.6 + 0.12, 0.0, 0])))
-        self.add(T("y", 11, MUTED).move_to(cc + np.array([0.12, s * 0.6 - 0.05, 0])))
+        self.add(T("y", 11, MUTED).move_to(cc + np.array([0.0, s * 0.6 + 0.14, 0])))  # above the box, not on the axis
         self.cap(c, "[[½+x, y], [y, ½−x]] ⪰ 0  iff  x² + y² ≤ ¼")
 
     # (g) MPP in standard normal space

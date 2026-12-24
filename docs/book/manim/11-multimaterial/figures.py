@@ -261,7 +261,8 @@ class FilterPreservesSimplex(Scene):
             "Filtering preserves the simplex; projection does not",
             None,
         )
-        self.play(FadeIn(head), run_time=0.6)
+        self.play(FadeIn(head), run_time=0.8)
+        self.wait(1.0)
 
         raw = np.array(
             [
@@ -301,25 +302,25 @@ class FilterPreservesSimplex(Scene):
         act1.add(build_grid(blocks))
         act1.add(M("each element row sums to 1", 24, INK, BOLD).move_to([0, -3.42, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.0)
+        self.wait(4.0)
 
         # Act 2: filtered fractions.
         act2 = VGroup()
         act2.add(T("2 · Filter with row-stochastic P", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
         act2.add(build_grid(filtered_blocks))
         act2.add(M("rows still sum to 1", 24, BLUE, BOLD).move_to([0, -3.42, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.55)
-        self.wait(2.0)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.8)
+        self.wait(4.5)
 
         # Act 3: componentwise projection.
         act3 = VGroup()
         act3.add(T("3 · Project each fraction separately", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
         act3.add(build_grid(projected_blocks))
         act3.add(M("componentwise projection leaves the simplex", 24, ROSE, BOLD).move_to([0, -3.42, 0]))
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.55)
-        self.wait(4.0)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.8)
+        self.wait(6.0)
 
 
 # ---------------------------------------------------------------------------
@@ -530,9 +531,9 @@ class MultiMaterialRun(Scene):
             self.add(M(f"compliance {comp:.1f}, {its} MMA iterations;  mean fractions void {mean[0]:.2f}, soft {mean[1]:.2f}, stiff {mean[2]:.2f}",
                        12, MUTED).move_to([-2.9, cy - 1.15, 0]))
             # histograms of each phase fraction
-            c2p, ax = make_plot_axes(origin=(2.6, cy - 0.95), width=3.6, height=1.65, xlim=(0, 1), ylim=(0, 1),
+            c2p, ax = make_plot_axes(origin=(2.6, cy - 0.8), width=3.6, height=1.5, xlim=(0, 1), ylim=(0, 1),
                                      xticks=[0, 0.5, 1], yticks=[], x_label="phase fraction in an element",
-                                     tick_font=11, label_font=12, x_label_buff=0.42)
+                                     tick_font=11, label_font=12, x_label_buff=0.36)
             self.add(ax)
             bins = np.linspace(0, 1, 21)
             H = [np.histogram(m[:, k], bins)[0] for k in range(3)]

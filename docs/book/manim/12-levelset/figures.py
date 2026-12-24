@@ -28,7 +28,8 @@ class LevelSetMethodsOverview(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header("Two level-set formulations share one structural model")
-        self.play(FadeIn(head), run_time=0.6)
+        self.play(FadeIn(head), run_time=0.8)
+        self.wait(1.0)
 
         def ellipse_visual(center, width=3.3, height=1.75, stroke=INK):
             return Ellipse(
@@ -51,7 +52,7 @@ class LevelSetMethodsOverview(Scene):
         act1.add(M("sharp zero contour Γ", 23, MUTED).move_to([2.1, -0.15, 0]))
         act1.add(M("cut-cell area fractions α<sub>e</sub>", 22, MUTED).move_to([2.1, -0.80, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(1.9)
+        self.wait(4.0)
 
         act2 = VGroup()
         act2.add(heading_blue.copy())
@@ -66,18 +67,18 @@ class LevelSetMethodsOverview(Scene):
         act2.add(M("V<sub>n</sub> m", 22, ORANGE, BOLD).move_to([-1.25, -0.15, 0]))
         act2.add(M("Shape sensitivity", 26, INK, BOLD).move_to([2.1, 0.45, 0]))
         act2.add(M("→  normal velocity V<sub>n</sub>", 26, INK, BOLD).move_to([2.1, -0.30, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.45)
-        self.wait(1.9)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.8)
+        self.wait(4.0)
 
         act3 = VGroup()
         act3.add(heading_blue.copy())
         act3.add(M("∂φ/∂t  −  V<sub>n</sub> |∇φ|  =  0", 40, INK, BOLD).move_to([0, 0.65, 0]))
         act3.add(M("equivalently  ∂φ/∂t + v |∇φ| = 0  with inward speed v = −V<sub>n</sub>", 24, MUTED).move_to([0, -0.2, 0]))
         act3.add(T("Transport φ, then reinitialize", 27, MUTED).move_to([0, -0.95, 0]))
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.1)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.8)
+        self.wait(6.5)
 
         # --- Nodal map ----------------------------------------------------------
         heading_amber = M("Nodal map (SignedDistanceDensityMap)", 30, AMBER, BOLD).move_to([0, 1.95, 0])
@@ -125,9 +126,9 @@ class LevelSetMethodsOverview(Scene):
                 act4.add(dot)
         act4.add(M("Nodal values φ<sub>a</sub>", 26, INK, BOLD).move_to([2.1, 0.45, 0]))
         act4.add(T("are the design variables", 24, MUTED).move_to([2.1, -0.25, 0]))
-        self.play(FadeOut(act3), run_time=0.35)
-        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.45)
-        self.wait(1.9)
+        self.play(FadeOut(act3), run_time=0.5)
+        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.8)
+        self.wait(4.0)
 
         smooth = np.zeros((rows, cols))
         for r in range(rows):
@@ -146,17 +147,17 @@ class LevelSetMethodsOverview(Scene):
         act5.add(M("Smooth Heaviside map", 26, INK, BOLD).move_to([2.1, 0.55, 0]))
         act5.add(M("α<sub>e</sub> = Σ<sub>q</sub> w<sub>q</sub> H<sub>b</sub>(φ<sub>h</sub>(x<sub>q</sub>))", 25, AMBER, BOLD).move_to([2.1, -0.15, 0]))
         act5.add(T("interface width b sets the diffuse interface", 21, MUTED).move_to([2.1, -0.80, 0]))
-        self.play(FadeOut(act4), run_time=0.35)
-        self.play(FadeIn(act5, shift=UP * 0.05), run_time=0.45)
-        self.wait(1.9)
+        self.play(FadeOut(act4), run_time=0.5)
+        self.play(FadeIn(act5, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.5)
 
         act6 = VGroup()
         act6.add(heading_amber.copy())
         act6.add(M("MMA updates nodal values φ", 34, INK, BOLD).move_to([0, 0.45, 0]))
         act6.add(M("gradient via the chain rule   A<sup>T</sup> g<sub>α</sub>", 28, MUTED).move_to([0, -0.40, 0]))
-        self.play(FadeOut(act5), run_time=0.35)
-        self.play(FadeIn(act6, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.1)
+        self.play(FadeOut(act5), run_time=0.5)
+        self.play(FadeIn(act6, shift=UP * 0.05), run_time=0.8)
+        self.wait(4.5)
 
         # --- Final comparison ---------------------------------------------------
         act7 = VGroup()
@@ -178,9 +179,9 @@ class LevelSetMethodsOverview(Scene):
         right.move_to([3.45, 0.15, 0])
         summary = T("Same FEA, objectives, and adjoint machinery", 23, MUTED).move_to([0, -2.45, 0])
         act7.add(left_bg, right_bg, left, right, summary)
-        self.play(FadeOut(act6), run_time=0.35)
-        self.play(FadeIn(act7, shift=UP * 0.05), run_time=0.45)
-        self.wait(4.0)
+        self.play(FadeOut(act6), run_time=0.5)
+        self.play(FadeIn(act7, shift=UP * 0.05), run_time=0.8)
+        self.wait(8.0)
 
 
 # ---------------------------------------------------------------------------
@@ -789,11 +790,11 @@ class LevelSetSurface(Scene):
         note = T("Γ (red) is where the surface crosses the grey plane", 15, MUTED).move_to([-2.6, 1.85, 0])
         self.add(head, panel, ptitle, eq, note)
         self.add(surf, tv, leg)
-        self.wait(0.5)
+        self.wait(3.5)
         drive(self, c_tr, 0.42, 3.0)
-        self.wait(0.5)
+        self.wait(1.5)
         drive(self, c_tr, 0.95, 3.0)
-        self.wait(0.5)
+        self.wait(4.0)
 
 
 # ---------------------------------------------------------------------------
@@ -936,9 +937,9 @@ class DeltaBump(Scene):
         rgt.add_updater(rupd)
         cap = T("colour scaled to the maximum of H′_b in each frame", 13, MUTED).move_to([3.55, -3.12, 0])
         self.add(head, lp, rp, lt, rt, axes, psi_curve, psi_lab, lft, rgt, cap)
-        self.wait(1.0)
-        drive(self, b_tr, 0.05, 5.0)
-        self.wait(1.5)
+        self.wait(4.0)
+        drive(self, b_tr, 0.05, 6.0)
+        self.wait(4.5)
 
 
 # ---------------------------------------------------------------------------
@@ -1011,9 +1012,9 @@ class FrontPropagation(Scene):
         for nt, cx in zip(notes, centers):
             nt.move_to([cx, -2.95, 0])
         self.add(head, panels, mv, statics, notes)
-        self.wait(0.8)
+        self.wait(4.0)
         drive(self, t_tr, 0.6, 5.0, rate=linear)
-        self.wait(1.5)
+        self.wait(4.5)
 
 
 # ---------------------------------------------------------------------------

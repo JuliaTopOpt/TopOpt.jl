@@ -353,7 +353,7 @@ class GaussStaircase(Scene):
         r.add(M("α<sub>e</sub> as the interface slides", 18, INK, BOLD).move_to([3.55, 1.9, 0]))
         rows = [legend_row("geometric fraction x₀/h", PURPLE)]
         rows += [legend_row(f"{lab}: max error {errs[b]:.2f}", col) for b, col, lab in bs]
-        r.add(VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.05).scale(0.7).move_to([4.75, -1.25, 0]))
+        r.add(VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.05).scale(0.7).move_to([4.85, -1.45, 0]))  # below every curve
         notes = VGroup(
             M("As b → 0, α<sub>e</sub> becomes a staircase, here with values 0, ½, 1 (an oblique interface can also give ¼ and ¾), with zero slope between jumps.", 14, MUTED),
             M("b = 2h is smooth but far from the geometric fraction: the interface is spread over several cells.", 14, MUTED),
@@ -458,9 +458,10 @@ class PullbackNumbers(Scene):
                         out.add(M(f"∂α/∂φ<sub>a</sub> = {A_an[j, i]:.3f}", 12, BLUE, BOLD).move_to(P(i + 0.5, j + 0.32)))
                     else:
                         out.add(M(f"ᾱ = {abar[j, i]:+.1f}", 13, ROSE, BOLD).move_to(P(i + 0.5, j + 0.62)))
-                        out.add(M(f"× {A_an[j, i]:.3f}", 13, INK).move_to(P(i + 0.5, j + 0.32)))
+                        out.add(M(f"× {A_an[j, i]:.3f}", 13, INK).move_to(P(i + 0.5 + (0.1 if i else -0.1), j + 0.32)))
                         c = P(i + 0.5, j + 0.5)
-                        out.add(arrow(c + 0.45 * (P(1, 1) - c), P(1, 1) + 0.2 * (c - P(1, 1)) / np.linalg.norm(c - P(1, 1)), color=TEAL, stroke_width=3, tip_length=0.1))
+                        # arrow tips stop short of the node so the "a" and nodal-value labels stay clear
+                        out.add(arrow(c + 0.42 * (P(1, 1) - c), P(1, 1) + 0.45 * (c - P(1, 1)) / np.linalg.norm(c - P(1, 1)), color=TEAL, stroke_width=3, tip_length=0.1))
             for j in range(3):
                 for i in range(3):
                     out.add(T(f"{phi[j, i]:+.1f}", 12, BLUE if phi[j, i] > 0 else AMBER, BOLD).move_to(P(i, j) + np.array([-0.2, -0.15, 0])))
@@ -567,7 +568,8 @@ class OneDNodalMap(Scene):
             alphas.append(al)
             g.add(Rectangle(width=c2q(1, 0)[0] - c2q(0, 0)[0] - 0.04, height=c2q(0, al)[1] - c2q(0, 0)[1], fill_color="#BFDBFE",
                             fill_opacity=0.8, stroke_width=0).move_to((c2q(e, 0) + c2q(e + 1, al)) / 2))
-            g.add(T(f"{al:.2f}", 13, BLUE, BOLD).move_to(c2q(e + 0.5, min(al, 0.88) + 0.12)))
+            # tall bars: value near the bar bottom, clear of the H_b curve; short bars: value above the bar
+            g.add(T(f"{al:.2f}", 13, BLUE, BOLD).move_to(c2q(e + 0.5, 0.1 if al > 0.3 else al + 0.12)))
             for x, h in zip(xq, hq):
                 g.add(Dot(c2q(x, h), radius=0.055, color=ROSE))
         g.add(VMobject().set_points_as_corners([c2q(x, y) for x, y in zip(xx, H_b(ph, b))]).set_stroke(ROSE, 2.5))
@@ -618,7 +620,7 @@ class ExtensionSketches(Scene):
         out.add(shape)
         out.add(Polygon([cx - 0.9, cy - 0.1, 0], [cx - 0.2, cy - 0.1, 0], [cx - 0.2, cy + 0.15, 0], [cx - 0.9, cy + 0.15, 0], fill_color=ROSE, fill_opacity=0.25, stroke_width=0))
         out.add(arrow([cx + 1.9, cy - 0.5, 0], [cx + 1.9, cy + 0.6, 0], color=TEAL, stroke_width=3))
-        out.add(M("mold pull d", 13, TEAL).move_to([cx + 1.9, cy + 0.8, 0]))
+        out.add(M("mold pull d", 13, TEAL).move_to([cx + 1.35, cy + 0.8, 0]))  # inside the card
         out.add(M("undercut (red): n·d &lt; 0 on a face hidden from d", 14, ROSE).move_to([cx, cy - 1.15, 0]))
         # multi-phase Vese-Chan
         cx, cy = cs[4]

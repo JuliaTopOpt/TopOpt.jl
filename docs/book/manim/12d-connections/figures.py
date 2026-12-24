@@ -167,7 +167,7 @@ class DiffuseSharpLimit(Scene):
             ],
             *[Dot(c2p(x_log[k], y_log[k]), radius=0.07, color=TEAL) for k in range(len(b_vals))],
         )
-        x_ref = np.array([-2.35, -1.0])
+        x_ref = np.array([-2.2, -1.0])  # starts above the x axis (was drawn below it, into the tick labels)
         y_ref = y_log[-1] + 2.0 * (x_ref - x_log[-1]) - 0.25
         ref_line = DashedLine(
             c2p(x_ref[0], y_ref[0]), c2p(x_ref[1], y_ref[1]), color=ORANGE, stroke_width=3.0, dash_length=0.085
@@ -329,7 +329,7 @@ class NodalImageSet(Scene):
         c2p, axes = make_plot_axes(
             origin=(-0.05, -2.2), width=3.3, height=3.3, xlim=(0, 1), ylim=(0, 1),
             xticks=[0, 0.5, 1], yticks=[0, 0.5, 1], x_label="α<sub>1</sub>", y_label="α<sub>2</sub>",
-            label_font=17, tick_font=13, x_label_buff=0.45, y_label_buff=0.45,
+            label_font=17, tick_font=13, x_label_buff=0.45, y_label_buff=0.62,
         )
         occ = _nodal_image_two_elements()
         G = occ.shape[0]
@@ -341,8 +341,8 @@ class NodalImageSet(Scene):
                 r.move_to(c2p((i + 0.5) / G, (j + 0.5) / G))
                 cells.add(r)
         frame = Square(side_length=3.3, stroke_color=INK, stroke_width=2, fill_opacity=0).move_to(c2p(0.5, 0.5))
-        c10 = Circle(radius=0.32, color=ROSE, stroke_width=3).move_to(c2p(0.97, 0.03))
-        c01 = Circle(radius=0.32, color=ROSE, stroke_width=3).move_to(c2p(0.03, 0.97))
+        c10 = Circle(radius=0.26, color=ROSE, stroke_width=3).move_to(c2p(0.94, 0.06))  # clear of the tick labels
+        c01 = Circle(radius=0.26, color=ROSE, stroke_width=3).move_to(c2p(0.06, 0.94))
         leg = VGroup(
             VGroup(Square(0.22, stroke_width=1, stroke_color=INK, fill_color="#93C5FD", fill_opacity=1), T("reached by the nodal map Π_b", 14)).arrange(RIGHT, buff=0.12),
             VGroup(Square(0.22, stroke_width=1, stroke_color=INK, fill_color="#FDA4AF", fill_opacity=1), T("not reachable", 14)).arrange(RIGHT, buff=0.12),
@@ -351,7 +351,9 @@ class NodalImageSet(Scene):
             T("(interface exactly at node 1 gives (1, 0))", 13, MUTED),
             T("Π_b never reaches exactly 0 or 1", 13, MUTED),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.13)
-        leg.move_to([3.55 + leg.width / 2, -0.4, 0])
+        if leg.width > 3.15:   # keep the legend inside the card
+            leg.scale_to_fit_width(3.15)
+        leg.move_to([3.45 + leg.width / 2, -0.4, 0])
         self.add(head, lp, lt, bar, nodes, nlab, elab, txt, rp, cells, frame, axes, c10, c01, leg)
 
 
@@ -379,7 +381,7 @@ class TrustRegionVelocity(Scene):
         )
         box = Rectangle(width=c2p(vmax, 0)[0] - c2p(-vmax, 0)[0], height=2.95, stroke_width=0,
                         fill_color=GREEN_BG, fill_opacity=1).move_to([c2p(0, 0)[0], -1.6 + 1.475, 0])
-        boxlab = T("allowed |V| ≤ v_max", 13, GREEN, BOLD).move_to(c2p(0, 1.45))
+        boxlab = T("allowed |V| ≤ v_max", 13, GREEN, BOLD).move_to(c2p(0.1, 1.38))
         curves = VGroup()
         for G, col, lab in Gs:
             f = lambda v, G=G: (G + lam) * v + v * v / (2 * tau)
@@ -420,7 +422,7 @@ class TrustRegionVelocity(Scene):
                 hi = mid
         lstar = 0.5 * (lo + hi)
         sol = Dot(c2q(lstar, target), color=ROSE, radius=0.08)
-        sl = M(f"λ* = {lstar:.2f}  gives ΔA = {target}", 14, ROSE, BOLD).next_to(c2q(lstar, target), DR, buff=0.12)
+        sl = M(f"λ* = {lstar:.2f}  gives ΔA = {target}", 14, ROSE, BOLD).next_to(c2q(lstar, target), UR, buff=0.15)  # above the dashed line, right of the curve
         flat = T("flat ends: every point clipped at ±v_max", 13, MUTED).move_to(c2q(1.45, 3.1))
         ttl = T("target ΔA", 13, ROSE).next_to(c2q(-2.4, target), UP, buff=0.06).shift(RIGHT * 0.35)
         self.add(head, lp, lt, box, axes, boxlab, curves, note_l, rp, rt, axes2, acurve, tline, ttl, sol, sl, flat)

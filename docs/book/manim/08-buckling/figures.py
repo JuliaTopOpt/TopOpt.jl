@@ -44,9 +44,9 @@ class StabilityMargin(Scene):
         labs = VGroup(
             M("λ<sub>min</sub>(c): concave, lies above its chord", 14, BLUE, BOLD).move_to(c2p(1.7, 1.35)),
             T("larger eigenvalue", 13, MUTED).move_to(c2p(1.2, 2.4)),
-            M("λ<sub>cr</sub> = 3.5", 15, ORANGE, BOLD).next_to(c2p(lcr, 0), UR, buff=0.08),
-            T("required c = 3: margin 0.15, feasible", 13, GREEN, BOLD).next_to(c2p(3, lmin(3)), UL, buff=0.1),
-            T("c = 5 would violate it", 13, ROSE, BOLD).next_to(c2p(5, lmin(5)), DOWN, buff=0.1),
+            M("λ<sub>cr</sub> = 3.5", 15, ORANGE, BOLD).next_to(c2p(lcr, 0), DL, buff=0.08),
+            T("required c = 3: margin 0.15, feasible", 13, GREEN, BOLD).next_to(c2p(3, lmin(3)), UR, buff=0.12),
+            T("c = 5 would violate it", 13, ROSE, BOLD).next_to(c2p(5, lmin(5)), DL, buff=0.1),
             T("unstable", 15, ROSE).move_to(c2p(1.0, -0.6)),
         )
         rp = rounded_panel([4.75, -0.45, 0], 4.5, 4.9)
@@ -152,7 +152,7 @@ class SDPvsEigenvalueAggregation(Scene):
             y_label=None,
             tick_font=14.5,
             label_font=17,
-            x_label_buff=0.42,
+            x_label_buff=0.5,
         )
         evals = [0.28, 0.66, 1.02, 1.42, 1.86]
         forb_l = Rectangle(
@@ -188,7 +188,7 @@ class SDPvsEigenvalueAggregation(Scene):
             y_label="barrier  B",
             tick_font=14.5,
             label_font=17,
-            x_label_buff=0.42,
+            x_label_buff=0.5,
             y_label_buff=0.74,
         )
         b1 = plot_curve(c2p_r, lambda t: -0.9 * np.log(np.maximum(t, 0.04)) + 0.7, (0.04, 1.15), BLUE, stroke_width=4.0)
@@ -259,7 +259,8 @@ class SpuriousEigenmodes(Scene):
             "Spurious low eigenvalues are not buckling modes",
             "inspect the mode before trusting a small eigenvalue of S",
         )
-        self.play(FadeIn(head), run_time=0.6)
+        self.play(FadeIn(head), run_time=0.8)
+        self.wait(1.5)
 
         def side_text(lines, x=0.95, y=-0.25):
             return VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([x, y, 0], aligned_edge=LEFT)
@@ -285,7 +286,7 @@ class SpuriousEigenmodes(Scene):
             )
         )
         self.play(FadeIn(a1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.0)
+        self.wait(5.0)
 
         # Act 2: disconnected island.
         a2 = VGroup()
@@ -312,9 +313,9 @@ class SpuriousEigenmodes(Scene):
                 ]
             )
         )
-        self.play(FadeOut(a1), run_time=0.35)
-        self.play(FadeIn(a2, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.0)
+        self.play(FadeOut(a1), run_time=0.5)
+        self.play(FadeIn(a2, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.0)
 
         # Act 3: low-density bridge.
         a3 = VGroup()
@@ -344,9 +345,9 @@ class SpuriousEigenmodes(Scene):
                 ]
             )
         )
-        self.play(FadeOut(a2), run_time=0.35)
-        self.play(FadeIn(a3, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.0)
+        self.play(FadeOut(a2), run_time=0.5)
+        self.play(FadeIn(a3, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.0)
 
         # Act 4: inconsistent boundary conditions on K and K_sigma.
         a4 = VGroup()
@@ -362,9 +363,9 @@ class SpuriousEigenmodes(Scene):
                 x=0.25,
             )
         )
-        self.play(FadeOut(a3), run_time=0.35)
-        self.play(FadeIn(a4, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.2)
+        self.play(FadeOut(a3), run_time=0.5)
+        self.play(FadeIn(a4, shift=UP * 0.05), run_time=0.8)
+        self.wait(5.0)
 
         # Act 5: diagnostic summary.
         a5 = VGroup()
@@ -376,9 +377,9 @@ class SpuriousEigenmodes(Scene):
                 T("Verify supports, connectivity, and boundary conditions.", 26, INK),
             ).arrange(DOWN, buff=0.28).move_to([0, -0.25, 0])
         )
-        self.play(FadeOut(a4), run_time=0.35)
-        self.play(FadeIn(a5, shift=UP * 0.05), run_time=0.45)
-        self.wait(4.0)
+        self.play(FadeOut(a4), run_time=0.5)
+        self.play(FadeIn(a5, shift=UP * 0.05), run_time=0.8)
+        self.wait(7.0)
 
 
 # ===========================================================================
@@ -421,7 +422,7 @@ class BucklingEnergyLandscape(ThreeDScene):
         t, lam, phi = _toggle()
         K, Ks = t["K"], t["Ks"]
         sc = 1.0 / np.linalg.eigvalsh(K).max()
-        self.set_camera_orientation(phi=62 * DEGREES, theta=-50 * DEGREES, zoom=0.85)
+        self.set_camera_orientation(phi=62 * DEGREES, theta=-50 * DEGREES, zoom=0.78)
         ct = ValueTracker(0.0)   # c / lambda_cr
 
         # Plot over a rectangle aligned with the critical mode phi and its normal psi;
@@ -444,10 +445,10 @@ class BucklingEnergyLandscape(ThreeDScene):
 
         self.ax = ThreeDAxes(x_range=[-1.6, 1.6], y_range=[-1.6, 1.6], z_range=[-0.8, 1.2], x_length=4.2,
                              y_length=4.2, z_length=2.6, axis_config={"color": AXIS, "stroke_width": 1.5})
-        self.ax.shift(RIGHT * 1.9 + DOWN * 1.1)
-        s = always_redraw(lambda: surf().shift(RIGHT * 1.9 + DOWN * 1.1).scale(4.2 / 3.2, about_point=RIGHT * 1.9 + DOWN * 1.1))
+        self.ax.shift(RIGHT * 2.3 + DOWN * 1.3)
+        s = always_redraw(lambda: surf().shift(RIGHT * 2.3 + DOWN * 1.3).scale(4.2 / 3.2, about_point=RIGHT * 2.3 + DOWN * 1.3))
         crit = Line3D(start=np.array([*(-1.5 * phi), 0]), end=np.array([*(1.5 * phi), 0]), color=ROSE, thickness=0.015)
-        crit.scale(4.2 / 3.2, about_point=ORIGIN).shift(RIGHT * 1.9 + DOWN * 1.1)
+        crit.scale(4.2 / 3.2, about_point=ORIGIN).shift(RIGHT * 2.3 + DOWN * 1.3)
 
         title = header("Buckling is the energy bowl turning into a saddle",
                        "two-bar truss, 2 free DOFs: ½ δuᵀ (K + c K<sub>σ</sub>) δu over the apex perturbation δu (computed)")
@@ -471,15 +472,15 @@ class BucklingEnergyLandscape(ThreeDScene):
         sd_ = always_redraw(side)
         self.add_fixed_in_frame_mobjects(sd_)
         self.add(self.ax, s, crit)
-        self.wait(1.5)
+        self.wait(3.0)
         self.play(ct.animate.set_value(1.0), run_time=6, rate_func=linear)
-        self.wait(1.5)
+        self.wait(3.0)
         self.play(ct.animate.set_value(1.6), run_time=3.5, rate_func=linear)
         self.wait(1.5)
-        self.begin_ambient_camera_rotation(rate=0.18)
+        self.begin_ambient_camera_rotation(rate=-0.14)  # turn away from the truss drawing
         self.wait(3)
         self.stop_ambient_camera_rotation()
-        self.wait(0.5)
+        self.wait(3.0)
 
 
 class ToggleStability(Scene):
@@ -503,7 +504,7 @@ class ToggleStability(Scene):
             self.add(VMobject(color=col, stroke_width=4).set_points_smoothly([c2p(c, w[k]) for c, w in zip(cs, ws)]))
         self.add(Dot(c2p(lam, 0), radius=0.07, color=ROSE))
         self.add(M(f"θ<sub>min</sub> = 0 at c = λ<sub>cr</sub> = {lam:.3f}", 15, ROSE, BOLD).move_to(c2p(1.05 * lam, 0.09)).shift(RIGHT * 0.6))
-        self.add(M("θ<sub>min</sub>(c): concave as a minimum of affine\nfunctions of c (nearly straight here)", 14, ROSE).move_to(c2p(0.45 * lam, ws[0, 0] + 0.12)))
+        self.add(M("θ<sub>min</sub>(c): concave as a minimum of affine\nfunctions of c (nearly straight here)", 14, ROSE).move_to(c2p(0.45 * lam, ws[0, 0] + 0.12)).shift(RIGHT * 0.35))
         self.add(M("θ<sub>max</sub>", 15, BLUE, BOLD).move_to(c2p(1.45 * lam, ws[-1, 1] + 0.06 * (ymax - ymin))))
         # right: modes
         w1, V1 = np.linalg.eigh(K + 1.0 * 0.5 * lam * Ks)
@@ -516,7 +517,7 @@ class ToggleStability(Scene):
         self.add(arrow(apex, apex + 1.3 * np.array([*phi, 0]), color=ROSE, stroke_width=5, tip_length=0.16))
         self.add(arrow(apex, apex + 1.3 * np.array([*v, 0]), color=PURPLE, stroke_width=4, tip_length=0.15))
         self.add(M("critical mode φ", 15, ROSE, BOLD).move_to(apex + 1.3 * np.array([*phi, 0]) + np.array([1.05, 0.1, 0])))
-        self.add(M("lowest eigenvector of S(0.5 λ<sub>cr</sub>)", 15, PURPLE, BOLD).move_to(apex + 1.3 * np.array([*v, 0]) + np.array([-1.75, -0.45, 0])))
+        self.add(M("lowest eigenvector\nof S(0.5 λ<sub>cr</sub>)", 14, PURPLE, BOLD).move_to(apex + 1.3 * np.array([*v, 0]) + np.array([1.0, -0.6, 0])))
         self.add(VGroup(
             M(f"angle between them: {ang:.1f}°", 15, INK),
             M("small for this 2-DOF truss, but nonzero: S(c)'s", 14, MUTED),
@@ -543,9 +544,9 @@ class EigenvalueCrossing(Scene):
         for gam, col in [(5, ORANGE), (20, TEAL)]:
             f = lambda x, g=gam: -np.log(np.exp(-g * (1 + x)) + np.exp(-g * (1 - x))) / g
             self.add(plot_curve(c2p, f, (-1, 1), col, stroke_width=3.5))
-        self.add(M("λ<sub>1</sub> = 1 + x", 14, BLUE).move_to(c2p(0.62, 1.82)))
-        self.add(M("λ<sub>2</sub> = 1 − x", 14, PURPLE).move_to(c2p(-0.62, 1.82)))
-        self.add(M("λ<sub>min</sub> = 1 − |x|:\nslope jumps −1 ↔ +1", 14, INK, BOLD).move_to(c2p(0.0, 1.35)))
+        self.add(M("λ<sub>1</sub> = 1 + x", 14, BLUE).move_to(c2p(0.8, 1.42)))
+        self.add(M("λ<sub>2</sub> = 1 − x", 14, PURPLE).move_to(c2p(-0.8, 1.42)))
+        self.add(M("λ<sub>min</sub> = 1 − |x|:\nslope jumps −1 ↔ +1", 14, INK, BOLD).move_to(c2p(0.0, 1.72)))
         self.add(legend_block([legend_row(M("KS, γ = 5", 14, INK), ORANGE), legend_row(M("KS, γ = 20", 14, INK), TEAL)],
                               c2p(0.0, 0.3)))
         self.add(M("−γ<sup>−1</sup> log Σ e<sup>−γλ<sub>i</sub></sup>: smooth, ≤ λ<sub>min</sub> by at most log 2/γ", 13, MUTED)
@@ -566,7 +567,7 @@ class EigenvalueCrossing(Scene):
             xstar = -mu + np.sqrt(mu * mu + 1)
             self.add(Dot(c2q(xstar, f(xstar)), radius=0.06, color=col))
         self.add(DashedLine(c2q(1, -1.2), c2q(1, 2.0), color=ROSE, stroke_width=2))
-        self.add(M("PSD\nboundary", 13, ROSE).move_to(c2q(0.86, 1.62)))
+        self.add(M("PSD\nboundary", 13, ROSE).move_to(c2q(0.78, 1.62)))
         self.add(legend_block([legend_row(M(f"μ = {m}", 13, INK), c) for m, c in zip([1, 0.3, 0.1, 0.03], cols)],
                               c2q(0.3, 1.45)))
         self.add(M("minimizer x*(μ) = −μ + √(μ² + 1) → 1 as μ → 0:\nthe iterates approach the boundary without crossing it",
@@ -688,19 +689,19 @@ class Q4ColumnCheck(Scene):
         r = rows[:, 1] / rows[:, 2]
         self.add(VMobject(color=ORANGE, stroke_width=4).set_points_as_corners([c2p(i, v) for i, v in enumerate(r)]))
         for i, v in enumerate(r):
-            self.add(Dot(c2p(i, v), radius=0.06, color=ORANGE), T(f"{v:.3f}", 13, ORANGE).move_to(c2p(i + 0.05, v + 0.045)))
+            self.add(Dot(c2p(i, v), radius=0.06, color=ORANGE), T(f"{v:.3f}", 13, ORANGE).move_to(c2p(i + 0.05, v + 0.045) if i == 3 else c2p(i + 0.22, v + 0.03)))
         self.add(M("Euler π²EI/(4L²)", 14, INK).move_to(c2p(2.2, 0.95)))
         self.add(VGroup(
-            T("What it shows", 17, INK, BOLD),
-            M("K<sub>σ</sub> built from the Gauss-point stress", 14, INK),
-            M("reproduces Euler's cantilever load as", 14, INK),
-            M("the mesh is refined.", 14, INK),
-            M("Coarse Q4 meshes are too stiff in", 14, INK),
-            M("bending (shear locking), so λ<sub>cr</sub>", 14, INK),
-            M(f"converges from above: {r[0]:.2f} → {r[-1]:.3f}.", 14, INK),
-            M("With 8 elements across the width", 14, INK),
-            M(f"the error is {100 * (r[-1] - 1):.1f}%.", 14, INK),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([4.75, -0.1, 0]))
+            T("What it shows", 16, INK, BOLD),
+            M("K<sub>σ</sub> built from the Gauss-point stress", 13, INK),
+            M("reproduces Euler's cantilever load as", 13, INK),
+            M("the mesh is refined.", 13, INK),
+            M("Coarse Q4 meshes are too stiff in", 13, INK),
+            M("bending (shear locking), so λ<sub>cr</sub>", 13, INK),
+            M(f"converges from above: {r[0]:.2f} → {r[-1]:.3f}.", 13, INK),
+            M("With 8 elements across the width", 13, INK),
+            M(f"the error is {100 * (r[-1] - 1):.1f}%.", 13, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([4.55, -0.1, 0]))
 
 
 class SpuriousVoidModes(Scene):
@@ -712,23 +713,23 @@ class SpuriousVoidModes(Scene):
                         "40 × 30 Q4 design, x<sub>min</sub> = 10<sup>−3</sup>, p = 3, uniform load on the top, base clamped"))
         r = rho.ravel()
         dens = lambda k: density_color(0.12 + 0.88 * r[k])
-        sc = 0.105
+        sc = 0.095   # mesh plus the drawn mode shape stays inside each card
         for cx, title, key, col in [(-4.5, "design ρ", None, INK),
                                     (0.0, "mode 1, K<sub>σ</sub> scaled like K", "same", ROSE),
                                     (4.5, "mode 1, K<sub>σ</sub> = 0 where ρ &lt; 0.1", "cut", TEAL)]:
             self.add(rounded_panel([cx, 0.0, 0], 4.3, 4.6))
             self.add(M(title, 16, col, BOLD).move_to([cx, 2.0, 0]))
             if key is None:
-                self.add(_mesh_mob(xy, en, (cx - 2.1, -1.6), sc, fill=dens, stroke=GRID, sw=0.2))
+                self.add(_mesh_mob(xy, en, (cx - 1.9, -1.5), sc, fill=dens, stroke=GRID, sw=0.2))
                 self.add(M("solid plate on two columns;\nthin void gap above a pedestal", 13, MUTED).move_to([cx, -2.0, 0]))
                 continue
             mode = d[f"{key}_mode"].reshape(-1, 2)
             mag = np.linalg.norm(mode, axis=1)
             emag = mag[en].mean(axis=1)
             emag = emag / emag.max()
-            amp = 3.0 / np.abs(mode).max()
+            amp = 2.0 / np.abs(mode).max()
             fill = lambda k, e=emag: interpolate_color(ManimColor("#F8FAFC"), ManimColor(col), float(e[k]))
-            self.add(_mesh_mob(xy, en, (cx - 2.1, -1.6), sc, disp=mode.ravel(), amp=amp, fill=fill, stroke=GRID, sw=0.2))
+            self.add(_mesh_mob(xy, en, (cx - 1.9, -1.5), sc, disp=mode.ravel(), amp=amp, fill=fill, stroke=GRID, sw=0.2))
             lam = d[f"{key}_lam"][0]
             ef = d[f"{key}_efrac"][0]
             self.add(M(f"λ<sub>cr</sub> = {lam:.3f};  {100 * ef:.1f}% of modal energy\nin elements with ρ &lt; 0.5",
@@ -824,10 +825,10 @@ class LOBPCGLadder(Scene):
         H = np.array(hist)
         self.add(header("LOBPCG: Ritz values descend to the eigenvalues",
                         "4 lowest eigenvalues of S = K + 0.5 λ<sub>cr</sub> K<sub>σ</sub>, Q4 column (2 × 20), Jacobi preconditioner (computed)"))
-        self.add(rounded_panel([0, -0.45, 0], 11.5, 5.7))
+        self.add(rounded_panel([0, -0.45, 0], 12.8, 5.7))
         it = np.arange(len(H))
         ymax = 0.3; ymin = float(np.log10(exact.min())) - 0.3
-        c2p, axes = make_plot_axes(origin=(-4.8, -2.6), width=7.5, height=4.3, xlim=(0, len(H) - 1),
+        c2p, axes = make_plot_axes(origin=(-5.2, -2.6), width=7.5, height=4.3, xlim=(0, len(H) - 1),
                                    ylim=(ymin, ymax), xticks=list(range(0, len(H), 10)),
                                    yticks=[v for v in range(int(np.floor(ymin)) + 1, int(np.floor(ymax)) + 1)],
                                    ytick_labels=[f"1e{v}" for v in range(int(np.floor(ymin)) + 1, int(np.floor(ymax)) + 1)],
@@ -842,7 +843,7 @@ class LOBPCGLadder(Scene):
                         M("iteration limit 60; the lowest value", 14, MUTED),
                         M("converges last, after a plateau,", 14, MUTED),
                         M("near iteration 50", 14, MUTED))
-                 .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.6, 1.2, 0]))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.3, 1.2, 0]))
 
 
 class FiberGeometricStiffness(Scene):

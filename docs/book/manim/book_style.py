@@ -43,9 +43,14 @@ def M(markup, size=22, color=INK, weight=NORMAL, **kwargs):
 
 def header(title, subtitle=None):
     title_m = T(title, 34, INK, BOLD).move_to([0, 3.48, 0])
+    # keep long titles and subtitles inside the frame instead of clipping at the edges
+    if title_m.width > 13.6:
+        title_m.scale_to_fit_width(13.6)
     if subtitle is None:
         return VGroup(title_m)
     sub_m = M(subtitle, 20, MUTED) if isinstance(subtitle, str) else subtitle
+    if sub_m.width > 13.6:
+        sub_m.scale_to_fit_width(13.6)
     sub_m.move_to([0, 2.92, 0])
     return VGroup(title_m, sub_m)
 

@@ -50,10 +50,10 @@ def _gray(x):
     return float(((x > 0.1) & (x < 0.9)).mean())
 
 
-def _log_axes(origin, width, height, n, lo, hi, ticks, xticks, label_font=14):
+def _log_axes(origin, width, height, n, lo, hi, ticks, xticks, label_font=14, x_label_buff=0.4):
     return make_plot_axes(origin=origin, width=width, height=height, xlim=(0, n), ylim=(np.log10(lo), np.log10(hi)),
                           xticks=xticks, yticks=[np.log10(v) for v in ticks], ytick_labels=[f"{v:g}" for v in ticks],
-                          x_label="iteration", label_font=label_font, tick_font=11, x_label_buff=0.4)
+                          x_label="iteration", label_font=label_font, tick_font=11, x_label_buff=x_label_buff)
 
 
 def _curve(c2p, ys, lo, hi, color):
@@ -77,7 +77,8 @@ class LadderResults(Scene):
         out.add(T(f"c = {h4[-1, 1]:.1f}", 14, INK).move_to([-5.25, -0.1, 0]))
         out.add(T(f"gray {100 * _gray(x4):.0f}%", 14, INK).move_to([-5.25, -0.38, 0]))
         n4 = len(h4)
-        c2p, ax = _log_axes((-2.95, -0.25), 2.75, 2.05, n4, 150, 1000, [200, 500, 1000], [0, 100, 200])
+        # raised and narrowed: "iteration" sat on the panel border and the last tick label poked out of the panel
+        c2p, ax = _log_axes((-2.95, -0.05), 2.6, 1.85, n4, 150, 1000, [200, 500, 1000], [0, 100, 200], x_label_buff=0.34)
         out.add(ax, _curve(c2p, h4[:, 1], 150, 1000, BLUE))
         out.add(T("compliance", 12, MUTED).move_to(c2p(n4 * 0.62, np.log10(800))))
         h5 = np.loadtxt(RUNS / "step5_hist.txt")
@@ -85,11 +86,11 @@ class LadderResults(Scene):
         n5 = len(h5)
         out.add(T("Step 5: continuation p = 1, 1.5, 2, 2.5, 3", 17, PURPLE, BOLD).move_to([3.55, 2.3, 0]))
         xt = list(range(0, n5 + 1, 100 if n5 > 300 else 50))
-        c2q, ax2 = _log_axes((0.75, -0.25), 5.4, 2.05, n5, 130, 230, [150, 200], xt)
+        c2q, ax2 = _log_axes((0.75, -0.05), 5.4, 1.85, n5, 130, 230, [150, 200], xt, x_label_buff=0.34)
         out.add(ax2, _curve(c2q, h5[:, 0], 130, 230, PURPLE))
         for m in marks[:-1]:
             out.add(DashedLine(c2q(m + 0.5, np.log10(130)), c2q(m + 0.5, np.log10(230)), color=AXIS, stroke_width=1.3, dash_length=0.05))
-        out.add(T("dashed: p raised", 12, MUTED).move_to(c2q(118, np.log10(215))))
+        out.add(T("dashed: p raised", 12, MUTED).move_to([3.45, 1.98, 0]))  # above the plot: inside, the spike and a dashed line crossed it
         ps = [1.0, 1.5, 2.0, 2.5, 3.0]
         out.add(T("Designs at the end of each continuation stage (physical, filtered field)", 15, INK, BOLD).move_to([0, -0.98, 0]))
         start = 0
@@ -165,7 +166,7 @@ class GradientSweep(Scene):
             out.add(Dot(c2p(lh[k6], np.log10(M_[k6, 1])), radius=0.06, color=TEAL))
             k4 = int(np.argmin(np.abs(lh + 4)))
             out.add(Dot(c2p(lh[k4], np.log10(M_[k4, 1])), radius=0.06, color=TEAL))
-            out.add(T("h = 1e-6", 11, TEAL).next_to(c2p(lh[k6], np.log10(M_[k6, 1])), DOWN + LEFT, buff=0.12))
+            out.add(T("h = 1e-6", 11, TEAL).next_to(c2p(lh[k6], np.log10(M_[k6, 1])), DOWN + LEFT, buff=0.12).shift(LEFT * 0.3))  # clear of the descending curves
             out.add(T("h = 1e-4 (ladder)", 11, TEAL).next_to(c2p(lh[k4], np.log10(M_[k4, 1])), DOWN + LEFT, buff=0.05))
         leg = VGroup(legend_row("central, coordinate 37", TEAL, font_size=13), legend_row("central, random unit direction", BLUE, font_size=13),
                      legend_row("forward, random unit direction", ORANGE, font_size=13)).arrange(RIGHT, buff=0.5).move_to([0, -3.45, 0])
