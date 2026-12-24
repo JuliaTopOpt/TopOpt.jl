@@ -156,7 +156,7 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Eigenfrequency Optimization**](eigenfrequency.html)
 
-*Advanced.* Use `element_mass_matrices` and `EigenfrequencyFun` to maximize the lowest angular frequency of a cantilever under a volume constraint with MMA and exact `ChainRules` gradients.
+*Advanced.* Maximize the lowest angular frequency of a cantilever with `EigenfrequencyFun` and MMA, compare the linear and power mass laws, and check mode shapes for spurious low-density modes.
 :::
 :::
 
@@ -182,7 +182,7 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Feature Mapping with Capsule Features**](feature_mapping.html)
 
-*Advanced.* Parameterize a cantilever by capsule endpoints and radii with `PillFeatureMapping`, optimize the geometry with MMA, and explore optional feature-existence variables.
+*Advanced.* Parameterize a cantilever by three capsules (15 variables) with `PillFeatureMapping`, optimize the geometry with MMA, and compare it with a density design.
 :::
 
 ::: {.tutorial-card}

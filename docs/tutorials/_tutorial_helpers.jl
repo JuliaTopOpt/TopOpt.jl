@@ -348,6 +348,45 @@ function problem_axis!(gridpos, problem; title="", arrowlength=0.12)
 end
 
 """
+    deformed_axis!(gridpos, problem, u, ρ; scale=2.0, title="")
+
+Draw the 2D element field `ρ` (dark = solid) on the mesh displaced by the nodal
+vector `u`, given in the solver's DOF numbering (for example `solver.u` or the
+`eigenvector` of an `EigenfrequencyFun`). The displacement is scaled so that
+the largest nodal displacement is `scale` length units; the dashed line is the
+undeformed outline.
+"""
+function deformed_axis!(
+    gridpos, problem, u, ρ; scale=2.0, title="", colormap=Reverse(:grays)
+)
+    grid = getdh(problem).grid
+    nd = problem.metadata.node_dofs
+    U = [Vec2f(u[nd[1, n]], u[nd[2, n]]) for n in eachindex(grid.nodes)]
+    s = scale / maximum(norm, U)
+    X = [Point2f(grid.nodes[n].x...) + s * U[n] for n in eachindex(grid.nodes)]
+    ax = Axis(gridpos; title=title, aspect=DataAspect())
+    hidedecorations!(ax)
+    hidespines!(ax)
+    ncorner(c) = length(c.nodes) in (3, 6) ? 3 : 4
+    polys = [X[collect(c.nodes[1:ncorner(c)])] for c in grid.cells]
+    poly!(
+        ax,
+        polys;
+        color=collect(ρ),
+        colormap=colormap,
+        colorrange=(0, 1),
+        strokecolor=:gray70,
+        strokewidth=0.3,
+    )
+    x0 = [n.x for n in grid.nodes]
+    lo = Point2f(minimum(getindex.(x0, 1)), minimum(getindex.(x0, 2)))
+    hi = Point2f(maximum(getindex.(x0, 1)), maximum(getindex.(x0, 2)))
+    box = Point2f[lo, (hi[1], lo[2]), hi, (lo[1], hi[2]), lo]
+    lines!(ax, box; color=:royalblue, linestyle=:dash, linewidth=1)
+    return ax
+end
+
+"""
     supports_and_loads!(ax, problem; arrowlength=0.12)
 
 Mark the supports and draw the assembled nodal forces of a 2D problem (used by
