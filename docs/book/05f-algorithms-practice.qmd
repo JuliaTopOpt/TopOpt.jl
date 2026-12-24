@@ -336,7 +336,7 @@ rather than by nesting a black-box NLP solver around the PDE solve.
 The questions below lead to a sensible first choice; the table that follows
 gives the details.
 
-![](figures/05f-algorithms-practice/optimizer_flowchart.png){fig-alt="Decision flowchart for choosing an optimizer: binary designs lead to BESO, GESO or TOBS; equality constraints to Ipopt or AugLag; matrix stability constraints to SDPBarrierAlg; many local constraints to AugLag or Ipopt; otherwise MMA." width="70%"}
+![](figures/05f-algorithms-practice/optimizer_flowchart.png){fig-alt="Decision flowchart for choosing an optimizer: binary designs lead to BESO, GESO or TOBS; equality constraints to Ipopt or AugLag; matrix stability constraints to SDPBarrierAlg; many local constraints to AugLag or Ipopt; otherwise MMA."}
 
 ::: {.table-scroll}
 | Algorithm | Handles | Derivative need | Main strength | Main limitation |
