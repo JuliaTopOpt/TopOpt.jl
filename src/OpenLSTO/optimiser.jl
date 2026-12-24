@@ -97,6 +97,12 @@ Keyword arguments:
   - `hole_nucleation`: enable the hole-nucleation scheme (a port of
     `projects/hole_creation`); `hole_cfl`, `hole_l_band`, and
     `new_hole_area_limit` tune it.
+  - `callback`: if given, called as `callback(level_set, iteration)` at the end
+    of every iteration, after the boundary update. `level_set.signedDistance`
+    then holds the level set the next iteration starts from, and
+    `objectives[iteration]` and `areas[iteration]` belong to the design before
+    the update. Copy what you need: the same `level_set` object is updated in
+    place.
 
 # Example (the OpenLSTO cantilever demo)
 holes = [LevelSetHole(16, 14, 5), LevelSetHole(48, 14, 5), LevelSetHole(80, 14, 5), LevelSetHole(112, 14, 5),
@@ -125,6 +131,7 @@ function compliance_minimization(;
     hole_l_band::Real=2.0,
     new_hole_area_limit::Real=0.03,
     verbose::Bool=true,
+    callback=nothing,
 )
     nelx = Int(nelx)
     nely = Int(nely)
@@ -321,6 +328,7 @@ function compliance_minimization(;
         area = boundary.area / mesh_area
         push!(objectives, sens.objective)
         push!(areas, area)
+        callback === nothing || callback(level_set, n_iterations)
 
         if n_iterations > 5
             objective_value_k = sens.objective

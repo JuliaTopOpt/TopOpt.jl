@@ -238,7 +238,7 @@ The interactive viewer shows the stress values as colors:
 ```{julia}
 #| label: fig-trs-stress
 #| fig-cap: "Stress-constrained truss design: member areas and axial stresses."
-display_app(visualize(problem; static=true, topology=x2, cell_colors=σ2, draw_legend=true))
+display_app(show_scene(problem; topology=x2, cell_colors=σ2, draw_legend=true))
 ```
 
 ## Try this

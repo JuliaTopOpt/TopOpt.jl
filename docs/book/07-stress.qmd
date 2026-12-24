@@ -195,6 +195,8 @@ discussed after the basic relaxation formulas.
 
 ### qp-relaxation: relaxed stress {#sec-stress-qp}
 
+> **In code:** the [Global Stress tutorial, *Microscopic vs. relaxed stress*](../tutorials/global_stress.html#microscopic-vs.-relaxed-stress) sets the relaxation exponent in code.
+
 The **qp-approach** of @Bruggi2008 (the label refers to its stress-relaxation
 exponent $q$ and the SIMP stiffness exponent $p$ used with it), used by @Le2010
 and in TopOpt.jl, constrains the relaxed stress $\tilde\sigma_e = \rho_e^q\,\sigma_{\mathrm{vm},e} \le \sigma_{\lim}$ with $q>0$. The relaxation acts on the **physical density** (the floored filtered density, i.e. the filtered density after applying the $x_{\min}$ floor)
@@ -368,6 +370,8 @@ compliance regularizer or a compliance (stiffness) constraint keeps the
 optimizer away from these degenerate low-density designs.
 
 ## Global aggregation {#sec-stress-aggregation}
+
+> **In code:** the [Global Stress tutorial, *Approach 1*](../tutorials/global_stress.html#approach-1-relaxed-stress-normalized-p-norm-adaptive-normalization) runs the p-mean, KS and ε-relaxed aggregates side by side.
 
 Because local constraints are numerous, it is common to replace them with one
 or a few smooth aggregates. The two standard aggregates are the p-norm/p-mean

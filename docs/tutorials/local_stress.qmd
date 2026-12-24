@@ -58,6 +58,12 @@ rmin = 3.0 # filter radius
 problem = PointLoadCantilever((80, 20), (1.0, 1.0), E, v, f)
 ```
 
+```{julia}
+#| label: fig-local-stress-setup
+#| fig-cap: "The cantilever on an 80 × 20 mesh: the left edge is clamped and a unit downward point load acts at the middle of the right edge."
+show_problems([problem], ["cantilever, 80 × 20"]; width=700)
+```
+
 A 80×20 mesh (1,600 elements) keeps 1,600 local stress constraints
 affordable for repeated subproblem solves in CI.
 
@@ -100,8 +106,16 @@ println("all-void design: max relaxed stress / thr = ", round(maximum(stress(fil
 # Local constraints: σ̃ᵢ/thr - 1 ≤ 0 for each element (scaled to O(1)
 # magnitudes; scaling by N instead would dilute violations below the
 # solver's tolerances)
+# The constraint also records the volume and the peak stress ratio at every
+# evaluation, for the history plot below (outside the derivative).
+hist_v, hist_s = Float64[], Float64[]
 constr = x -> begin
-    s = stress(filt(PseudoDensities(x)))
+    ρ̃ = filt(PseudoDensities(x))
+    s = stress(ρ̃)
+    Zygote.ignore_derivatives() do
+        push!(hist_v, volfrac(ρ̃))
+        push!(hist_s, maximum(s) / thr)
+    end
     return s ./ thr .- 1
 end
 ```
@@ -134,10 +148,13 @@ vm, x0f, _ = NonconvexCore.tovecmodel(model, x0)  # flatten the model to plain v
 ws = Workspace(vm, alg, x0f; options=options)    # solver state that persists between calls
 
 x = copy(x0)
+stage_ends, stage_designs = Int[], Vector{Float64}[]
 for p in [1.0, 2.0, 3.0]
     setpenalty!(solver, p)
     global r = NonconvexCore.optimize!(ws)
     global x = r.minimizer
+    push!(stage_ends, length(hist_s))
+    push!(stage_designs, filt(PseudoDensities(x)).x)
     println("Penalty $p: obj=$(obj(x)), max_stress=$(maximum(stress(filt(PseudoDensities(x)))))")
 end
 ```
@@ -145,6 +162,20 @@ end
 The continuation strategy (penalty 1.0 → 2.0 → 3.0) helps converge to feasible
 designs by first solving a relaxed problem, then progressively penalizing
 intermediate densities.
+
+```{julia}
+#| label: fig-local-stress-history
+#| fig-cap: "Volume fraction and peak relaxed stress ratio max σ̃/thr (log scale) at every constraint evaluation, including line-search trials. Dashed lines mark the switch to p = 2 and p = 3. The peak ratio settles near 1 as the stress constraints become active."
+plot_history(["volume fraction" => hist_v, "max σ̃ / thr" => hist_s]; xlabel="constraint evaluation", marks=stage_ends[1:(end - 1)] .+ 0.5, yscale=[identity, log10])
+```
+
+```{julia}
+#| label: fig-local-stress-stages
+#| fig-cap: "The filtered design at the end of each penalty stage."
+design_strip(problem, stage_designs, ["p = 1", "p = 2", "p = 3"]; ncols=3, width=1000)
+```
+
+The volume grows at each stage. At p = 1 an intermediate density is as stiff per unit volume as solid material, so a thin gray sheet carries the load at a low volume. A higher penalty makes intermediate densities weak, so the optimizer has to turn them into solid members, and more material is needed to keep the peak stress at the limit. The low p = 1 volume is not reachable by a 0/1 design; the volume of the final stage is the one to report.
 
 `optimize(model, alg, x0)` would create a fresh solver state each time. For a warm continuation the state must survive between stages, so the model is converted once with `NonconvexCore.tovecmodel` (which flattens the variables and constraints into plain vectors, the form the algorithms work on) and a `Workspace` is built from it. Each `optimize!(ws)` call then continues from the stored state: with `warm_continue = true` it restarts from the previous design with the carried AL multipliers and L-BFGS curvature, instead of starting cold. Changing the penalty with `setpenalty!` between calls changes the objective the workspace sees, because the model's functions read the solver's current penalty.
 

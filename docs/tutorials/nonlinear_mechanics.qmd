@@ -15,6 +15,9 @@ meshes. The same functions compose with the linear `GenericFEASolver` and
 ## Setup
 
 ```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
 using TopOpt, LinearAlgebra, Zygote, StaticArrays
 ```
 
@@ -208,6 +211,21 @@ println("critical load factor (continuation) = ", crit.load_factor)
 println("critical load factor (analytic path maximum) = ", Pmax)
 println("bracket = ", (crit.load_factor_lower, crit.load_factor_upper))
 println("smallest tangent eigenvalue at lower bound = ", crit.eigenvalue)
+```
+
+```{julia}
+#| label: fig-toggle-path
+#| fig-cap: "Left: the two-bar toggle with its supports (blue) and the downward reference load (red). Right: the analytic equilibrium path, load P against apex deflection. The load rises to the first limit point, the maximum of the curve, and the continuation's critical load factor (dashed) sits there. Past it the toggle snaps through: the load falls to zero when the bars are horizontal (deflection h) turns negative, and returns to zero at the mirrored position (deflection 2h)."
+fig = Figure(; size=(950, 330))
+truss_axis!(fig[1, 1], unit_truss; title="two-bar toggle")
+ax = Axis(fig[1, 2]; xlabel="apex deflection −v", ylabel="load P")
+vv = range(-2h, 0.0; length=401)
+lines!(ax, -vv, toggle_load.(vv); linewidth=2)
+hlines!(ax, [0.0]; color=:gray, linewidth=0.5)
+hlines!(ax, [crit.load_factor]; color=:firebrick, linestyle=:dash)
+text!(ax, 0.9h, crit.load_factor; text="  critical load factor (continuation)", align=(:left, :top), fontsize=12, color=:firebrick)
+colsize!(fig.layout, 1, Relative(0.35))
+png(fig)
 ```
 
 The continuation result brackets the analytic limit point, and the

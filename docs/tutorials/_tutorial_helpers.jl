@@ -7,7 +7,7 @@
 
 using TopOpt
 using TopOpt.TopOptProblems: getdh
-using LinearAlgebra, Printf, Statistics
+using LinearAlgebra, Printf, Statistics, Base64
 using Zygote
 using WGLMakie
 using Bonito
@@ -53,6 +53,44 @@ function png(fig)
         WGLMakie.activate!(; resize_to=:parent)
     end
     return PNGImage(take!(io))
+end
+
+# A static image with the interactive viewer folded away underneath it.
+struct Viewer3D
+    png::Vector{UInt8}
+    app::Any
+    alt::String
+end
+
+function Base.show(io::IO, ::MIME"text/html", v::Viewer3D)
+    print(io, "<div class=\"viewer3d\"><img src=\"data:image/png;base64,")
+    print(io, base64encode(v.png))
+    print(io, "\" alt=\"", v.alt, "\" style=\"max-width:100%;\">")
+    print(io, "<details><summary>Show interactive 3D viewer (needs WebGL)</summary>")
+    show(io, MIME"text/html"(), v.app)
+    print(io, "</details></div>")
+    return nothing
+end
+
+"""
+    show_scene(args...; alt="3D view", width=700, height=500, kwargs...)
+
+Show a `visualize(args...; kwargs...)` scene as a static CairoMakie image, with
+the interactive WGLMakie viewer behind a "Show interactive 3D viewer" toggle.
+The image loads fast and works without WebGL; the viewer adds camera controls.
+"""
+function show_scene(args...; alt="3D view", width=700, height=500, kwargs...)
+    io = IOBuffer()
+    CairoMakie.activate!()
+    try
+        fig = visualize(args...; kwargs...)
+        resize!(fig.scene, width, height)
+        show(io, MIME"image/png"(), fig)
+    finally
+        WGLMakie.activate!(; resize_to=:parent)
+    end
+    app = visualize(args...; static=true, kwargs...)
+    return Viewer3D(take!(io), app, alt)
 end
 
 """
@@ -149,17 +187,25 @@ function design_strip(
 end
 
 """
-    plot_history(series; xlabel="iteration", width=800)
+    plot_history(series; xlabel="iteration", width=800, yscale=identity, xscale=identity, marks=Int[])
 
 Plot named convergence histories, e.g.
 `plot_history(["compliance" => c_hist, "volume fraction" => v_hist])`.
 Each series gets its own panel, so quantities with different scales stay readable.
+`yscale` is one scale for all panels or a vector with one per panel, e.g.
+`[log10, identity]`. `xscale=log10` helps when the early iterations do most of the work.
+`marks` draws dashed vertical lines, e.g. at the ends of continuation stages.
 """
-function plot_history(series; xlabel="iteration", width=800, yscale=identity, marks=Int[])
+function plot_history(
+    series; xlabel="iteration", width=800, yscale=identity, xscale=identity, marks=Int[]
+)
     n = length(series)
     fig = Figure(; size=(width, 220 * n))
     for (k, (name, vals)) in enumerate(series)
-        ax = Axis(fig[k, 1]; ylabel=name, xlabel=(k == n ? xlabel : ""), yscale=yscale)
+        ys = yscale isa AbstractVector ? yscale[k] : yscale  # one scale, or one per panel
+        ax = Axis(
+            fig[k, 1]; ylabel=name, xlabel=(k == n ? xlabel : ""), yscale=ys, xscale=xscale
+        )
         lines!(ax, 1:length(vals), vals; linewidth=2)
         for m in marks
             vlines!(ax, m; color=(:gray, 0.6), linestyle=:dash)
@@ -390,7 +436,9 @@ end
     supports_and_loads!(ax, problem; arrowlength=0.12)
 
 Mark the supports and draw the assembled nodal forces of a 2D problem (used by
-[`problem_axis!`](@ref) and [`truss_axis!`](@ref)).
+[`problem_axis!`](@ref) and [`truss_axis!`](@ref)). For a heat-conduction problem
+(one DOF per node), blue squares mark the nodes held at a fixed temperature and
+red dots the heat input, sized by the nodal heat load.
 """
 function supports_and_loads!(ax, problem; arrowlength=0.12)
     X = [n.x for n in getdh(problem).grid.nodes]
@@ -400,6 +448,20 @@ function supports_and_loads!(ax, problem; arrowlength=0.12)
     node_dofs = problem.metadata.node_dofs
     pd = Set(problem.ch.prescribed_dofs)
     fixed(k, n) = node_dofs[k, n] in pd
+    if size(node_dofs, 1) == 1
+        # scalar (heat) problem: blue squares mark fixed-temperature nodes, red dots the heat
+        # input, sized by the nodal heat load
+        Tfix = [Point2f(X[n]...) for n in axes(node_dofs, 2) if fixed(1, n)]
+        isempty(Tfix) || scatter!(ax, Tfix; marker=:rect, color=:royalblue, markersize=7)
+        q = [f[node_dofs[1, n]] for n in axes(node_dofs, 2)]
+        hot = [n for n in findall(!iszero, q) if !fixed(1, n)]  # a fixed temperature also enters f
+        if !isempty(hot)
+            dense = min(1.0, 25 / sqrt(length(hot)))  # smaller dots when many nodes are heated
+            sz = dense .* (3 .+ 5 .* abs.(q[hot]) ./ maximum(abs, q[hot]))
+            scatter!(ax, [Point2f(X[n]...) for n in hot]; color=(:red, 0.7), markersize=sz)
+        end
+        return ax
+    end
     xs = [Point2f(X[n]...) for n in axes(node_dofs, 2) if fixed(1, n)]
     ys = [Point2f(X[n]...) for n in axes(node_dofs, 2) if fixed(2, n)]
     isempty(xs) || scatter!(ax, xs; marker=:rtriangle, color=:royalblue, markersize=9)
@@ -546,5 +608,89 @@ function heat_panels(
         hidedecorations!(ax)
         hidespines!(ax)
     end
+    return png(fig)
+end
+
+"""
+    snapshot_iterations(n, k=4)
+
+`k` iteration numbers spread geometrically over a run of `n` recorded
+iterations (most runs change fastest early), always including the first and
+the last.
+"""
+function snapshot_iterations(n, k=4)
+    # geometric spacing: most runs change fastest in their first iterations
+    its = unique(round.(Int, exp.(range(0, log(n); length=min(k, n)))))
+    return if length(its) < min(k, n)
+        unique(round.(Int, range(1, n; length=min(k, n))))
+    else
+        its
+    end
+end
+
+"""
+    run_overview(problem, rec; physical=identity, fname="objective",
+                 gname="constraint", nsnap=4, width=1000, truss=false)
+
+One figure that summarizes a run recorded with [`Recorder`](@ref): the problem
+(supports and loads) and the history of `rec.fs` and `rec.gs` on the top row,
+and `nsnap` designs spread over the run, ending with the final one, below.
+`physical(x)` maps the recorded design variables to the field that is drawn
+(for example the filtered density). Set `truss=true` for truss problems.
+"""
+function run_overview(
+    problem,
+    rec;
+    physical=identity,
+    fname="objective",
+    gname="constraint",
+    nsnap=4,
+    width=1000,
+    truss=false,
+    fscale=identity,
+)
+    n = length(rec.xs)
+    its = snapshot_iterations(n, nsnap)
+    if truss
+        X = [n.x for n in getdh(problem).grid.nodes]
+        ext(k) = maximum(getindex.(X, k)) - minimum(getindex.(X, k))
+        aspect = clamp(ext(2) / ext(1), 0.2, 1.0) + 0.1  # room for the load arrow
+    else
+        xs, ys, _ = density_image(problem, physical(rec.xs[1]))
+        aspect = (ys[end] - ys[1] + 1) / (xs[end] - xs[1] + 1)
+    end
+    wsnap = width / length(its)
+    htop = 260
+    hbot = round(Int, wsnap * aspect) + 30
+    fig = Figure(; size=(width, htop + hbot + 70))
+    top = fig[1, 1] = GridLayout()
+    if truss
+        truss_axis!(top[1:2, 1], problem; title="problem")
+    else
+        problem_axis!(top[1:2, 1], problem; title="problem")
+    end
+    ax1 = Axis(top[1, 2]; ylabel=fname, yscale=fscale)
+    lines!(ax1, 1:n, rec.fs; linewidth=2)
+    ax2 = Axis(top[2, 2]; ylabel=gname, xlabel="iteration")
+    lines!(ax2, 1:n, rec.gs; linewidth=2, color=:darkorange)
+    for ax in (ax1, ax2)
+        vlines!(ax, its; color=(:gray, 0.5), linestyle=:dash)
+    end
+    linkxaxes!(ax1, ax2)
+    hidexdecorations!(ax1; grid=false)
+    colsize!(top, 1, Relative(0.45))
+    bot = fig[2, 1] = GridLayout()
+    for (k, it) in enumerate(its)
+        ρ = physical(rec.xs[it])
+        t = it == n ? "iteration $it (final)" : "iteration $it"
+        if truss
+            truss_axis!(bot[1, k], problem; x=ρ, title=t, maxwidth=3)
+        else
+            design_axis!(bot[1, k], problem, ρ; title=t)
+        end
+    end
+    rowsize!(fig.layout, 1, Fixed(htop))
+    rowsize!(fig.layout, 2, Fixed(hbot))
+    resize_to_layout!(fig)  # titles and axis labels protrude beyond the fixed rows
     return png(fig)
 end

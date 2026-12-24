@@ -72,6 +72,12 @@ report_run(result, rec)
 println("thermal compliance: initial ", round(f(x0); sigdigits=5), ", final ", round(f(result.minimizer); sigdigits=5))
 ```
 
+```{julia}
+#| label: fig-heat-sink-overview
+#| fig-cap: "Top: the boundary conditions (blue squares: nodes held at a fixed temperature, 100 on the left edge and 0 on the right; red dots: heat input through the top edge), the thermal compliance (log scale) and the volume fraction per MMA iteration. Bottom: the filtered density at four iterations."
+run_overview(problem, rec; physical=x -> filt(PseudoDensities(x)).x, fname="thermal compliance", gname="volume fraction", fscale=log10)
+```
+
 ## Inspect the temperature field
 
 ```{julia}

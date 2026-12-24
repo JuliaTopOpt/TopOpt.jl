@@ -30,7 +30,10 @@ properties), and to @Bendsoe1989, who posed the design as a problem of
 distributing material over the domain. Textbook treatments are given by
 @BendsoeSigmund2003 and @ChristensenKlarbring2008, and surveys of the field by
 @SigmundMaute2013 and @Deaton2014. The result is a *topology*: a description
-of which parts of the region are solid and which are void.
+of which parts of the region are solid and which are void. For the full
+historical arc, including truss ground-structure optimization, level-set,
+feature-based, and multiscale methods, see
+[Homogenization and the Evolution of Topology Optimization](history.qmd).
 
 This chapter defines the standard problem, distinguishes the nested and
 simultaneous formulations (solving the equilibrium equation inside the
