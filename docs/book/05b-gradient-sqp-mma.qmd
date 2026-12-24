@@ -334,6 +334,8 @@ form a separate family [@ByrdGilbertNocedal2000; @ByrdNocedalWaltz2006].
 
 ## Convex approximations and MMA
 
+> **In code:** the [SIMP tutorial, *Run MMA*](../tutorials/simp.html#run-mma) calls MMA on the compliance problem.
+
 The **method of moving asymptotes** [@Svanberg1987; @Svanberg2002] is one of the
 most widely used optimizers in density-based topology optimization
 [@SigmundMaute2013]. Its idea is to

@@ -1096,3 +1096,8 @@ class StrainEnergyBoundary(Scene):
             M(f"40 × 20 plane-stress cantilever, nine holes of radius 2, area fractions by marching squares; compliance {comp:.3f}.", 14, MUTED),
         ).arrange(DOWN, buff=0.1).move_to([0, -3.15, 0])
         self.add(head, im, frame, bnd, arrows, support, load, cb_r, notes)
+
+
+class LevelSetMethodsOverviewStatic(Storyboard, LevelSetMethodsOverview):
+    story_cols = 2
+    story_font_floor = 24

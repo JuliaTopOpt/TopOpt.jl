@@ -33,10 +33,14 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ### Conventions used in every tutorial
 
 - **Helpers.** Most tutorials start with `include("_tutorial_helpers.jl")`. This [small file](https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/tutorials/_tutorial_helpers.jl) holds the plotting and checking functions the tutorials share: `show_design`, `design_strip`, `plot_history`, `check_gradient`, `Recorder`, `connected_components`, and others. Copy it next to your own scripts to use them.
+- **Figures.** 2D plots are static PNG images drawn with CairoMakie. Scenes from `visualize` (3D designs, trusses, deformed meshes) are shown with `show_scene`: a static image first, and the interactive WebGL viewer behind a "Show interactive 3D viewer" toggle, so the pages load quickly and still work without WebGL.
+- **Theory links.** Each tutorial opens with a link to its book chapter. Inside the core tutorials (SIMP, projection, BESO, GESO, TOBS, global stress, level set), a **Theory:** line under a section points to the book section that derives what that cell does, and the book links back with an **In code:** line.
 - **Compliance** is c = fᵀu, the work done by the loads. At equilibrium it equals uᵀKu, which is *twice* the strain energy.
 - **Volume.** For continua, the volume constraint is always on the *physical* (filtered or projected) densities that the analysis sees, normalized by the active domain, so `VolumeFun(...) = 0.5` means half the domain. For trusses, the same `VolumeFun` gives Σ xᵢ Vᵢ / Σ Vᵢ, where Vᵢ is the volume of bar i at its nominal cross-section (proportional to its length). That is a length-weighted volume fraction, not the mean of the area variables xᵢ.
 - **Costs.** Optimization cells print the wall time and the number of objective evaluations (each one FE solve plus an adjoint) where it matters. MMA runs use `verbose=false` to keep the pages readable.
 - **`global` in loops.** A `for` loop at the top level of a script cannot reassign a variable defined outside it without the `global` keyword (Julia's soft-scope rule for files). In the REPL or a notebook it can. Some tutorials write `global x = ...` inside a loop for that reason. Wrapping the loop in a function avoids it.
+
+**Badges.** Each card shows three badges: the level, the time the page takes to run on a GitHub CI runner (render time, including about a minute of package loading), and what to read first. Every tutorial produces figures: static PNG plots, and for 3D designs and trusses a static image with an optional interactive viewer.
 
 ## Density-based methods
 
@@ -44,49 +48,65 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**SIMP: Solid Isotropic Material with Penalization**](simp.html)
 
-*Intro.* 2D half-MBB beam (the 88-line code's problem) and a 3D cantilever, with density filtering, MMA87, a gradient check, convergence history and intermediate designs.
+[Intro]{.badge} [about 3 min]{.badge} [needs: the compliance problem (book)]{.badge .needs}
+
+2D half-MBB beam (the 88-line code's problem) and a 3D cantilever, with density filtering, MMA87, a gradient check, convergence history and intermediate designs.
 :::
 
 ::: {.tutorial-card}
 [**Comparing Penalty Functions**](penalties.html)
 
-*Intro.* Power, rational (RAMP) and hyperbolic-sine interpolations, plotted and compared on the same problem, and how the penalty affects gray elements.
+[Intro]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Power, rational (RAMP) and hyperbolic-sine interpolations, plotted and compared on the same problem, and how the penalty affects gray elements.
 :::
 
 ::: {.tutorial-card}
 [**Projected Density Filter**](projected_filter.html)
 
-*Intermediate.* Filter + Heaviside or sigmoid projection for near-binary designs, with β-continuation and comparison with the plain density filter.
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; filters (book)]{.badge .needs}
+
+Filter + Heaviside or sigmoid projection for near-binary designs, with β-continuation and comparison with the plain density filter.
 :::
 
 ::: {.tutorial-card}
 [**Continuation SIMP**](csimp.html)
 
-*Intermediate.* A penalty ramp p = 1 → 5 on the 2D cantilever, with the design at every stage and a comparison with a fixed penalty; the other benchmarks are one line away.
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+A penalty ramp p = 1 → 5 on the 2D cantilever, with the design at every stage and a comparison with a fixed penalty; the other benchmarks are one line away.
 :::
 
 ::: {.tutorial-card}
 [**Minimizing Volume Subject to a Compliance Constraint**](volume_minimization.html)
 
-*Intermediate.* The alternative (reciprocal) formulation: least material for a required stiffness, on continuum cantilevers and 2D/3D trusses.
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+The alternative (reciprocal) formulation: least material for a required stiffness, on continuum cantilevers and 2D/3D trusses.
 :::
 
 ::: {.tutorial-card}
 [**BESO: Bi-directional Evolutionary Structural Optimization**](beso.html)
 
-*Intermediate.* A hard-kill/soft-kill heuristic: elements are removed and added by ranking their strain-energy sensitivity, on the half-MBB beam.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+A hard-kill/soft-kill heuristic: elements are removed and added by ranking their strain-energy sensitivity, on the half-MBB beam.
 :::
 
 ::: {.tutorial-card}
 [**TOBS: Topology Optimization of Binary Structures**](tobs.html)
 
-*Advanced.* Binary (0/1) design variables updated by sequential linearization and integer programming (HiGHS branch-and-cut) on a cantilever.
+[Advanced]{.badge} [about 6 min]{.badge} [needs: SIMP tutorial; sensitivities (book)]{.badge .needs}
+
+Binary (0/1) design variables updated by sequential linearization and integer programming (HiGHS branch-and-cut) on a cantilever.
 :::
 
 ::: {.tutorial-card}
 [**GESO: Genetic Evolutionary Structural Optimization**](geso.html)
 
-*Advanced.* A population-based (genetic) heuristic with binary encoding, crossover and mutation. It explores more broadly than gradient methods but gives no optimality guarantee and needs far more analyses; use it as a comparison tool.
+[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+A population-based (genetic) heuristic with binary encoding, crossover and mutation. It explores more broadly than gradient methods but gives no optimality guarantee and needs far more analyses; use it as a comparison tool.
 :::
 :::
 
@@ -96,13 +116,17 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Level-Set as a Design Representation**](levelset_representations.html)
 
-*Advanced.* Canonical `ElasticityProblem` construction, `DensityRepresentation` and `SignedDistanceDensityMap` on the same problem with explicit objective and constraint definitions, L-beam domain masks, representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with OpenLSTO.
+[Advanced]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; level-set foundations (book)]{.badge .needs}
+
+Canonical `ElasticityProblem` construction, `DensityRepresentation` and `SignedDistanceDensityMap` on the same problem with explicit objective and constraint definitions, L-beam domain masks, representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with OpenLSTO.
 :::
 
 ::: {.tutorial-card}
 [**Level-Set Topology Optimization (OpenLSTO)**](levelset.html)
 
-*Advanced.* The faithful self-contained OpenLSTO translation: boundary optimization with a signed-distance level set, compliance minimization, L-beam p-norm stress minimization, hole nucleation, 3D designs, and VTK/TXT export.
+[Advanced]{.badge} [about 5 min]{.badge} [needs: level-set chapters (book)]{.badge .needs}
+
+The faithful self-contained OpenLSTO translation: boundary optimization with a signed-distance level set, compliance minimization, L-beam p-norm stress minimization, hole nucleation, 3D designs, and VTK/TXT export.
 :::
 :::
 
@@ -112,19 +136,25 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Heat Conduction: Conductivity Tree**](heat_tree.html)
 
-*Intermediate.* Thermal compliance minimization with the classic branching tree benchmark and the `SideHeatFluxRectangle` preset — heat flux on top or side, fixed temperature at bottom or left.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Thermal compliance minimization with the classic branching tree benchmark and the `SideHeatFluxRectangle` preset — heat flux on top or side, fixed temperature at bottom or left.
 :::
 
 ::: {.tutorial-card}
 [**Heat Sink with Temperature BCs**](heat_sink.html)
 
-*Intermediate.* Asymmetric temperature BCs (T = 100 left, T = 0 right), distributed flux from the top, and a gradient check of the thermal adjoint with a nonzero Dirichlet temperature.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: heat tree tutorial]{.badge .needs}
+
+Asymmetric temperature BCs (T = 100 left, T = 0 right), distributed flux from the top, and a gradient check of the thermal adjoint with a nonzero Dirichlet temperature.
 :::
 
 ::: {.tutorial-card}
 [**Heat Conduction with Convection (Robin) BCs**](heat_convection.html)
 
-*Intermediate.* Convective cooling `h(T - T∞)` on a boundary, Robin equilibrium and gradient verification, and a convectively cooled heat-sink optimization.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: heat sink tutorial]{.badge .needs}
+
+Convective cooling `h(T - T∞)` on a boundary, Robin equilibrium and gradient verification, and a convectively cooled heat-sink optimization.
 :::
 :::
 
@@ -134,19 +164,25 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Global Stress Constraints**](global_stress.html)
 
-*Advanced.* Stress-constrained L-bracket with relaxed stress and p-norm/KS/ε-relaxation aggregation. Minimizes volume subject to a global stress constraint, reproducing the classic rounded-corner design.
+[Advanced]{.badge} [about 8 min]{.badge} [needs: SIMP tutorial; stress chapter (book)]{.badge .needs}
+
+Stress-constrained L-bracket with relaxed stress and p-norm/KS/ε-relaxation aggregation. Minimizes volume subject to a global stress constraint, reproducing the classic rounded-corner design.
 :::
 
 ::: {.tutorial-card}
 [**Local Stress Constraints**](local_stress.html)
 
-*Advanced.* Element-wise stress limits using NonconvexAugLagLab for large-scale constrained optimization with continuation SIMP.
+[Advanced]{.badge} [about 4 min]{.badge} [needs: global stress tutorial; augmented Lagrangian (book)]{.badge .needs}
+
+Element-wise stress limits using NonconvexAugLagLab for large-scale constrained optimization with continuation SIMP.
 :::
 
 ::: {.tutorial-card}
 [**Buckling-Constrained Truss Optimization**](buckling.html)
 
-*Advanced.* Semidefinite programming (SDP) constraints for stability via NonconvexSemidefinite.jl. Enforces K + c·Kσ ≽ 0.
+[Advanced]{.badge} [about 3 min]{.badge} [needs: truss tutorial; buckling chapter (book)]{.badge .needs}
+
+Semidefinite programming (SDP) constraints for stability via NonconvexSemidefinite.jl. Enforces K + c·Kσ ≽ 0.
 :::
 :::
 
@@ -156,11 +192,15 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Eigenfrequency Optimization**](eigenfrequency.html)
 
-*Advanced.* Maximize the lowest angular frequency of a cantilever with `EigenfrequencyFun` and MMA, compare the linear and power mass laws, and check mode shapes for spurious low-density modes.
+[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; eigenfrequency chapter (book)]{.badge .needs}
+
+Maximize the lowest angular frequency of a cantilever with `EigenfrequencyFun` and MMA, compare the linear and power mass laws, and check mode shapes for spurious low-density modes.
 :::
 
 ::: {.tutorial-card}
 [**Nonlinear Mechanics and Stability**](nonlinear_mechanics.html)
+
+[Advanced]{.badge} [about 1 min]{.badge} [needs: SIMP tutorial; nonlinear mechanics chapter (book)]{.badge .needs}
 
 Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-mechanism sensitivities, differentiable nonlinear SAND residual/tangent blocks, pseudo-mass spurious-mode diagnostics, truss member Euler buckling, and critical-load continuation.
 :::
@@ -172,13 +212,17 @@ Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-m
 ::: {.tutorial-card}
 [**Stochastic Compliance Minimization**](stochastic.html)
 
-*Advanced.* Mean and standard-deviation compliance objectives over random load scenarios, exact and randomized (Hutchinson/Hadamard/SVD) trace estimators, and a maximum-compliance-constrained problem solved with the augmented Lagrangian method.
+[Advanced]{.badge} [about 4 min]{.badge} [needs: SIMP tutorial; augmented Lagrangian (book)]{.badge .needs}
+
+Mean and standard-deviation compliance objectives over random load scenarios, exact and randomized (Hutchinson/Hadamard/SVD) trace estimators, and a maximum-compliance-constrained problem solved with the augmented Lagrangian method.
 :::
 
 ::: {.tutorial-card}
 [**Reliability-based Topology Optimization (RBTO)**](rbto.html)
 
-*Advanced.* First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a compliance limit state, with a reliability-constrained minimum-volume design.
+[Advanced]{.badge} [about 5 min]{.badge} [needs: stochastic tutorial]{.badge .needs}
+
+First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a compliance limit state, with a reliability-constrained minimum-volume design.
 :::
 :::
 
@@ -188,25 +232,33 @@ Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-m
 ::: {.tutorial-card}
 [**Feature Mapping with Capsule Features**](feature_mapping.html)
 
-*Advanced.* Parameterize a cantilever by three capsules (15 variables) with `PillFeatureMapping`, optimize the geometry with MMA, and compare it with a density design.
+[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; adjoint sensitivities (book)]{.badge .needs}
+
+Parameterize a cantilever by three capsules (15 variables) with `PillFeatureMapping`, optimize the geometry with MMA, and compare it with a density design.
 :::
 
 ::: {.tutorial-card}
 [**Multi-Material Optimization**](multimaterial.html)
 
-*Advanced.* Stick-breaking logistic parametrization for distributing 3+ candidate materials with mass constraints and `MaterialInterpolationFun`.
+[Advanced]{.badge} [about 4 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Stick-breaking logistic parametrization for distributing 3+ candidate materials with mass constraints and `MaterialInterpolationFun`.
 :::
 
 ::: {.tutorial-card}
 [**Fixed Element Regions**](fixed_elements.html)
 
-*Intermediate.* Reserve solid/void regions with FixedElementProjectorFun — support and load regions, keep-out zones — and optimize only the free elements.
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Reserve solid/void regions with FixedElementProjectorFun — support and load regions, keep-out zones — and optimize only the free elements.
 :::
 
 ::: {.tutorial-card}
 [**Simultaneous Analysis and Design (SAND)**](simultaneous.html)
 
-*Advanced.* Treat displacements as design variables and enforce K u = f as a constraint with the augmented Lagrangian method, using the differentiable assembly blocks.
+[Advanced]{.badge} [about 4 min]{.badge} [needs: SIMP tutorial; augmented Lagrangian (book)]{.badge .needs}
+
+Treat displacements as design variables and enforce K u = f as a constraint with the augmented Lagrangian method, using the differentiable assembly blocks.
 :::
 :::
 
@@ -216,7 +268,9 @@ Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-m
 ::: {.tutorial-card}
 [**Manufacturability: Perimeter, Symmetry, and Design Diagnostics**](manufacturability.html)
 
-*Intermediate.* Use `PerimeterFun` as a differentiable regularization term, constrain a design with `SymmetricDensityRepresentation`, and check grayness and checkerboard patterns on the physical field.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; filters (book)]{.badge .needs}
+
+Use `PerimeterFun` as a differentiable regularization term, constrain a design with `SymmetricDensityRepresentation`, and check grayness and checkerboard patterns on the physical field.
 :::
 :::
 
@@ -226,25 +280,33 @@ Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-m
 ::: {.tutorial-card}
 [**Truss Topology Optimization**](truss.html)
 
-*Intermediate.* Compliance minimization on bar structures with JSON-defined geometry, power-law penalization, and MMA87 optimizer.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: basic bar mechanics]{.badge .needs}
+
+Compliance minimization on bar structures with JSON-defined geometry, power-law penalization, and MMA87 optimizer.
 :::
 
 ::: {.tutorial-card}
 [**Mixed-Integer Truss Optimization**](mixed_integer_truss.html)
 
-*Advanced.* Binary (0/1) truss design via Juniper.jl branch-and-bound with IPOPT relaxation — crisp layouts with no intermediate densities.
+[Advanced]{.badge} [about 2 min]{.badge} [needs: truss tutorial]{.badge .needs}
+
+Binary (0/1) truss design via Juniper.jl branch-and-bound with IPOPT relaxation — crisp layouts with no intermediate densities.
 :::
 
 ::: {.tutorial-card}
 [**3D Truss Topology Optimization**](truss_3d.html)
 
-*Intermediate.* Compliance minimization on a 3D space truss with the interactive static browser viewer and camera controls.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: truss tutorial]{.badge .needs}
+
+Compliance minimization on a 3D space truss with the interactive static browser viewer and camera controls.
 :::
 
 ::: {.tutorial-card}
 [**Stress-Constrained Truss Optimization**](truss_stress.html)
 
-*Advanced.* Axial stress computation with `TrussStressFun` and a fully-stressed design on the classic 10-bar benchmark, with ε-relaxed stress constraints (Cheng & Guo).
+[Advanced]{.badge} [about 5 min]{.badge} [needs: truss tutorial; stress chapter (book)]{.badge .needs}
+
+Axial stress computation with `TrussStressFun` and a fully-stressed design on the classic 10-bar benchmark, with ε-relaxed stress constraints (Cheng & Guo).
 :::
 :::
 
@@ -254,13 +316,17 @@ Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-m
 ::: {.tutorial-card}
 [**Iterative, Matrix-Free, and Custom Solvers**](iterative_solvers.html)
 
-*Intermediate.* DirectSolver vs CGAssemblySolver vs CGMatrixFreeSolver on a 3D problem, with preconditioning, convergence criteria, a custom linear solver, and a from-scratch Jacobi preconditioner.
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; linear solvers (book)]{.badge .needs}
+
+DirectSolver vs CGAssemblySolver vs CGMatrixFreeSolver on a 3D problem, with preconditioning, convergence criteria, a custom linear solver, and a from-scratch Jacobi preconditioner.
 :::
 
 ::: {.tutorial-card}
 [**Importing INP Files and Exporting VTK Meshes**](io_workflows.html)
 
-*Intermediate.* Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, and export designs (and heat-conduction temperature fields) as .vtu files for ParaView.
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, and export designs (and heat-conduction temperature fields) as .vtu files for ParaView.
 :::
 :::
 
@@ -270,13 +336,17 @@ Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-m
 ::: {.tutorial-card}
 [**Continuum Problem Types**](problems_continuum.html)
 
-*Intro.* Canonical `ElasticityProblem` construction, plane stress/strain, standard benchmarks (point load cantilever, Half MBB, L-beam in both mesh modes, tie-beam), INP import, and defining a custom problem type.
+[Intro]{.badge} [about 3 min]{.badge} [needs: basic finite elements]{.badge .needs}
+
+Canonical `ElasticityProblem` construction, plane stress/strain, standard benchmarks (point load cantilever, Half MBB, L-beam in both mesh modes, tie-beam), INP import, and defining a custom problem type.
 :::
 
 ::: {.tutorial-card}
 [**Truss Problem Types**](problems_truss.html)
 
-*Intermediate.* Ground structure via JSON files, programmatic truss cantilever construction, and 2D vs 3D truss differences.
+[Intermediate]{.badge} [about 1 min]{.badge} [needs: basic bar mechanics]{.badge .needs}
+
+Ground structure via JSON files, programmatic truss cantilever construction, and 2D vs 3D truss differences.
 :::
 :::
 

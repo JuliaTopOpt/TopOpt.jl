@@ -19,6 +19,12 @@ This is a breaking release.
   docstring diagram. The condition had been dropped in 0.17; results for
   `TieBeam` change.
 
+### Added
+
+- `OpenLSTO.compliance_minimization` takes a `callback` keyword, called as
+  `callback(level_set, iteration)` after every boundary update, so the moving
+  boundary can be recorded or animated without re-running the optimization.
+
 ### Changed
 
 - The OpenLSTO Swiss-cheese initialisation error now names the minimum mesh

@@ -253,3 +253,30 @@ main.content table .katex-display > .katex {
 .clickable-map svg a { cursor: pointer; }
 .clickable-map svg a:hover rect, .clickable-map svg a:hover polygon { stroke: #2563EB !important; stroke-width: 2.5px !important; }
 .clickable-map object { display: block; width: 100%; max-width: 900px; height: auto; }
+
+/* The unlabeled "Source Code" icon that repo-url adds duplicates the labeled
+   "Book source" navbar link, so hide it. */
+.quarto-navbar-tools a.quarto-navigation-tool[aria-label="Source Code"] { display: none; }
+
+/* The two GitHub links on the right of the navbar are drawn as buttons with
+   an icon and a name ("TopOpt.jl", "Book source"), in the style of the
+   "Hide contents" button next to them, instead of two anonymous icons. */
+.navbar-nav.ms-auto .nav-item .nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.2rem 0.5rem;
+  padding: 0.38rem 0.8rem !important;
+  border: 1px solid #cfd8e3;
+  border-radius: 999px;
+  background: #fff;
+  color: #2761e3 !important;
+  font: 600 12.5px/1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.navbar-nav.ms-auto .nav-item .nav-link:hover,
+.navbar-nav.ms-auto .nav-item .nav-link:focus {
+  background: #f3f7fe;
+  border-color: #9db7e8;
+}
+.navbar-nav.ms-auto .nav-item .nav-link .bi { font-size: 14px; }

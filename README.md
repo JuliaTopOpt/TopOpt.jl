@@ -3,7 +3,7 @@
   <img src="assets/logo.png" width="360" alt="TopOpt.jl logo">
 </p>
 
-<h3 align="center">Topology optimization in Julia: continuum and truss, 2D and 3D,<br>differentiable end to end</h3>
+<h3 align="center">Topology optimization in Julia: continuum and truss, 2D and 3D</h3>
 
 <p align="center">
   <b>Documentation</b> (<a href="https://topopt.dev/stable">stable</a>, <a href="https://topopt.dev/dev">dev</a>) ·

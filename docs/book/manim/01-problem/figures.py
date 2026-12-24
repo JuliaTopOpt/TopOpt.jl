@@ -1096,3 +1096,56 @@ class Enumeration(Scene):
         thumb(e["best"][k][1], 2.6, -2.55, "best binary")
         thumb(d[3.0]["x"], 4.2, -2.55, "relaxed p = 3")
         thumb(d[1.0]["x"], 5.8, -2.55, "relaxed p = 1")
+
+
+class NestedVsSimultaneousStatic(Scene):
+    """Both iterate paths of NestedVsSimultaneous drawn in full, as one diagram."""
+
+    def construct(self):
+        import problem_data as pd
+
+        self.camera.background_color = BG
+        mu = pd.MU
+        nand = pd.nand_path()
+        sand = pd.sand_path()
+        self.add(header("Nested versus simultaneous: where the iterates live",
+                        f"One spring, k(ρ) = ρ, unit load, volume price μ = {mu:g}: minimize u + μρ with equilibrium ρu = 1"))
+        c2p, ax = make_plot_axes(origin=(-6.4, -3.2), width=6.3, height=5.5, xlim=(0, 1), ylim=(0, 7),
+                                 xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 2, 4, 6], x_label="design ρ",
+                                 y_label="displacement u", tick_font=18, label_font=20, y_label_buff=0.6)
+        self.add(ax)
+        for cst in (2, 3, 4, 5, 6, 7, 8):
+            pts = [(r, cst - mu * r) for r in np.linspace(0, 1, 50) if 0 <= cst - mu * r <= 7]
+            if len(pts) > 1:
+                self.add(Line(c2p(*pts[0]), c2p(*pts[-1]), color=GRID, stroke_width=1.3))
+        self.add(plot_curve(c2p, lambda r: 1 / r, (1 / 7, 1), INK, stroke_width=4))
+        # NAND: every iterate on the curve
+        r_a, r_b = nand[0][0], nand[-1][0]
+        self.add(plot_curve(c2p, lambda r: 1 / r, (min(r_a, r_b), max(r_a, r_b)), BLUE, stroke_width=6))
+        self.add(*[Dot(c2p(r, 1 / r), color=BLUE, radius=0.07) for r, _ in nand])
+        # SAND: the iterates cut through the plane
+        self.add(VMobject(stroke_color=ORANGE, stroke_width=3.5).set_points_as_corners([c2p(*q) for q in sand]))
+        self.add(*[Dot(c2p(*q), color=ORANGE, radius=0.05) for q in sand[::8]], Dot(c2p(*sand[0]), color=ORANGE, radius=0.08))
+        self.add(on_bg(T("start", 18, MUTED).next_to(c2p(*sand[0]), DOWN, buff=0.12)),
+                 on_bg(T("start", 18, MUTED).next_to(c2p(*nand[0]), RIGHT, buff=0.15)))
+        self.add(on_bg(T("equilibrium ρu = 1", 19, INK, BOLD).move_to(c2p(0.82, 2.05))))
+        self.add(on_bg(T("gray lines: u + μρ = const", 17, MUTED).move_to(c2p(0.74, 6.6))))
+        opt = Dot(c2p(0.5, 2.0), color=GREEN, radius=0.1)
+        self.add(on_bg(T("optimum (0.5, 2)", 19, GREEN, BOLD).next_to(opt, UR, buff=0.1).shift(UP * 0.15)), opt)
+        zc = c2p(0.25, 4.0)
+        self.add(Circle(radius=0.36, color=MUTED, stroke_width=1.8).move_to(zc))
+        self.add(on_bg(T("every disk around a\nfeasible point leaves\nthe curve: no interior", 17, MUTED)
+                 .next_to(zc, RIGHT, buff=0.35).shift(UP * 0.45)))
+        side = VGroup(
+            M("<b>NAND</b> (blue): u = u(ρ) is solved", 19, BLUE),
+            M("every step, so every iterate is on", 19, BLUE),
+            M("the curve; only ρ is a variable.", 19, BLUE),
+            M("<b>SAND</b> (orange): ρ and u are both", 19, ORANGE),
+            M("variables; iterates cut through the", 19, ORANGE),
+            M("plane and reach the curve only as", 19, ORANGE),
+            M("the method converges.", 19, ORANGE),
+            M("160×40 cantilever: NAND has 6 400", 19, INK),
+            M("variables, SAND 6 400 + 13 202 = 19 602.", 19, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.13)
+        side.move_to([3.85, -0.2, 0])
+        self.add(side)

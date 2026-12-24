@@ -30,8 +30,8 @@ println("$(length(node_points)) nodes, $ncells candidate bars")
 
 ```{julia}
 #| label: fig-truss-3d-ground
-#| fig-cap: "The 3D ground structure (all candidate bars at equal width) with supports and load. Drag to rotate."
-display_app(visualize(problem; static=true, topology=ones(ncells), default_exagg_scale=0.0))
+#| fig-cap: "The 3D ground structure (all candidate bars at equal width) with supports and load. Open the viewer under the image to rotate it."
+display_app(show_scene(problem; topology=ones(ncells), default_exagg_scale=0.0))
 ```
 
 ## Optimize for minimum compliance
@@ -69,6 +69,27 @@ println("bars kept (x > 1e-3): ", count(>(1e-3), x), " of $ncells")
 plot_history(["compliance / start" => rec.fs, "volume fraction" => rec.gs])
 ```
 
+```{julia}
+#| label: fig-truss-3d-snapshots
+#| fig-cap: "Bar areas at iterations spread over the run (line width ∝ area; bars with x < 10⁻³ hidden), drawn in 3D with CairoMakie."
+its = snapshot_iterations(length(rec.xs), 4)
+fig = Figure(; size=(1000, 560))
+for (j, k) in enumerate(its)
+    ax = Axis3(fig[fld1(j, 2), mod1(j, 2)]; title="iteration $k", aspect=:data, azimuth=0.4π, elevation=0.12π, protrusions=0)
+    hidedecorations!(ax)
+    hidespines!(ax)
+    xk = rec.xs[k]
+    keep = [e for e in 1:ncells if xk[e] > 1e-3]
+    pts = Point3f[]
+    for e in keep
+        a, b = elements[e]
+        push!(pts, Point3f(node_points[a]...), Point3f(node_points[b]...))
+    end
+    linesegments!(ax, pts; color=:black, linewidth=repeat(0.2 .+ 1.6 .* xk[keep]; inner=2))
+end
+png(fig)
+```
+
 Read the printed numbers critically. The run stops after a handful of evaluations, with a KKT residual near machine zero and the volume *below* the 50% limit. Such a point is possible with p = 4: once a bar's area reaches 0, the penalized stiffness x⁴ has zero derivative, so the removed bars no longer feel the objective, and the bars at the upper bound cannot grow. That is a KKT point, but a poor local one, reached early because the penalty acts from the first iteration. As in 2D, continuation (p = 1 → 4) is the remedy; see [Truss Topology Optimization](truss.html).
 
 ## Visualize the optimized 3D truss
@@ -77,13 +98,13 @@ The viewer draws the displacement stored in the solver, so solve once more at th
 
 ```{julia}
 #| label: fig-truss-3d
-#| fig-cap: "Optimized 3D truss, bar thickness ∝ area. Drag to rotate."
+#| fig-cap: "Optimized 3D truss, bar thickness ∝ area. Open the viewer under the image to rotate it."
 solver.vars .= x
 solver()
-display_app(visualize(problem; static=true, u=solver.u, topology=x, default_exagg_scale=0.0, exagg_range=100.0))
+display_app(show_scene(problem; u=solver.u, topology=x, default_exagg_scale=0.0, exagg_range=100.0))
 ```
 
-`visualize(...; static=true)` returns a `Bonito.App` with camera controls (reset, view presets, orthographic toggle, zoom-to-cursor, pan/zoom), a legend and Save/Browser buttons; `static=true` keeps them working in the exported HTML.
+`show_scene` (from the helpers file) draws each scene twice. The image comes from CairoMakie, so it loads fast and needs no WebGL. Under it, "Show interactive 3D viewer" opens the `visualize(...; static=true)` viewer: a `Bonito.App` with camera controls (reset, view presets, orthographic toggle, zoom-to-cursor, pan/zoom), a legend and Save/Browser buttons. `static=true` keeps those controls working in the exported HTML, with no Julia process behind the page.
 
 ## Try this
 

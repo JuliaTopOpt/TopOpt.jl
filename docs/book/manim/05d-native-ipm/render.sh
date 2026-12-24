@@ -39,6 +39,6 @@ render_static barrier_choices BarrierChoices
 render_static primal_slacked_run PrimalSlackedRun
 render_static barrier_family_paths BarrierFamilyPaths
 render_static logdet_eigenvalues LogDetEigenvalues
-render_anim trace_logdet TraceLogDet
+RESOLUTION=1600,442 render_static trace_logdet TraceLogDetStatic
 
 echo "Wrote figures to $OUT"

@@ -498,3 +498,21 @@ nav[role="doc-toc"] a.active:hover {
     border-bottom: 1px solid CanvasText;
   }
 }
+
+/* Level / runtime / prerequisite badges on the tutorial cards (index page). */
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  padding: 0.05rem 0.45rem;
+  margin: 0 0.25rem 0.25rem 0;
+  border-radius: 0.6rem;
+  background: #e8eef6;
+  color: #1f3a5f;
+  font-style: normal;
+}
+.badge.needs { background: #f3efe4; color: #5a4a1f; }
+
+/* show_scene: static image, interactive viewer behind a toggle. */
+.viewer3d details { margin-top: 0.4rem; }
+.viewer3d summary { cursor: pointer; color: #1f5fa8; }

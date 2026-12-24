@@ -831,7 +831,7 @@ class HLRFSearch(Scene):
         self.add(rounded_panel([-2.3, -0.45, 0], 8.0, 5.7), rounded_panel([4.4, -0.45, 0], 4.6, 5.7))
         c2p, ax = make_plot_axes(origin=(-5.2, -2.6), width=5.0, height=4.2, xlim=(-1, 4), ylim=(-3.2, 1.0),
                                  xticks=[0, 1, 2, 3, 4], yticks=[-3, -2, -1, 0, 1], x_label="u<sub>1</sub> (load)",
-                                 y_label="u<sub>2</sub> (resistance)", tick_font=12, label_font=14, x_label_buff=0.4, y_label_buff=0.55)
+                                 y_label="u<sub>2</sub> (resistance)", tick_font=12, label_font=14, x_label_buff=0.62, y_label_buff=0.55)
         self.add(ax)
         u1 = np.linspace(-1, 4, 300)
         u2 = (np.exp(MU_P + S_P * u1) - M_R) / S_R
@@ -912,3 +912,12 @@ class HLRFSearch(Scene):
                                 M("RIA computes β; PMA checks G at β<sub>t</sub>.", 13, INK))
                          .arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([4.4, -2.35, 0])), run_time=0.6)
         self.wait(11.0)
+
+
+class ExactSvdComplianceStatic(Storyboard, ExactSvdCompliance):
+    story_cols = 2
+    story_font_floor = 24
+
+
+class HLRFSearchStatic(FinalFrame, HLRFSearch):
+    final_font_floor = 17

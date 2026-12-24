@@ -60,6 +60,8 @@ stochastic operations.
 
 ### BESO
 
+> **In code:** the [BESO tutorial, *What BESO does at each iteration*](../tutorials/beso.html#what-beso-does-at-each-iteration) runs this update and plots the threshold.
+
 **BESO** (Bi-directional Evolutionary Structural Optimization)
 [@XieSteven1997; @HuangXie2010] starts from an initial binary topology and
 iteratively removes low-sensitivity elements and adds high-sensitivity
@@ -171,6 +173,8 @@ beam.
 
 ### GESO
 
+> **In code:** the [GESO tutorial, *How GESO updates the design*](../tutorials/geso.html#how-geso-updates-the-design) runs GESO against BESO with three seeds.
+
 **GESO** (Genetic Evolutionary Structural Optimization) [@LiuYiLiShen2008]
 can be viewed as a stochastic version of BESO. In the original interpretation,
 a single design is treated as a population whose members are the elements,
@@ -230,9 +234,9 @@ each iteration:
   as BESO.
 
 ::: {#fig-geso-classes}
-{{< video figures/05f-algorithms-practice/geso_classes.mp4 >}}
+![](figures/05f-algorithms-practice/geso_classes.png){fig-alt="Four panels: elements sorted into high, mid and low sensitivity classes; a progress bar setting the update probabilities; crossover swapping bit tails; directional mutation."}
 
-**GESO sensitivity classes and genetic updates (schematic animation).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Takeaway: GESO uses the same sensitivities as BESO but turns them into probabilities, so two runs with different seeds can end in different designs (@fig-binary-comparison).
+**GESO sensitivity classes and genetic updates (schematic).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Takeaway: GESO uses the same sensitivities as BESO but turns them into probabilities, so two runs with different seeds can end in different designs (@fig-binary-comparison).
 :::
 
 `GESO` is stochastic; the tutorial seeds the global random-number generator

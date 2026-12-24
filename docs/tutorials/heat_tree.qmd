@@ -43,18 +43,21 @@ function heat_optimize(problem; ps=(1.0, 2.0, 3.0), tols=(1e-2, 1e-3, 1e-4))
     add_ineq_constraint!(model, x -> vol(filt(PseudoDensities(x))) - V)
     x = fill(V, n)
     stages = Vector{Float64}[]
+    rec = Recorder(obj, x -> vol(filt(PseudoDensities(x))))   # history of every MMA iteration
+    stage_ends = Int[]
     for (p, tol) in zip(ps, tols)
         setpenalty!(solver, p)
-        r = optimize(model, MMA87(), x; options=MMAOptions(; verbose=false, tol=Tolerance(; kkt=tol), maxiter=500))
+        r = optimize(model, MMA87(), x; options=MMAOptions(; verbose=false, tol=Tolerance(; kkt=tol), maxiter=500), callback=rec)
         x = r.minimizer
         push!(stages, filt(PseudoDensities(x)).x)
+        push!(stage_ends, length(rec.xs))
         println("p = $p: thermal compliance ", round(obj(x); sigdigits=5), ", ", r.fcalls, " evaluations")
     end
     ρ = stages[end]
     solver.vars .= ρ
     solver()
     kcell = xmin .+ (1 - xmin) .* ρ .^ last(ps)
-    return (; stages, ρ, T=copy(solver.u), kcell, obj=obj(x))
+    return (; stages, ρ, T=copy(solver.u), kcell, obj=obj(x), rec, stage_ends)
 end
 ```
 
@@ -68,6 +71,12 @@ problem = HeatTree((80, 40), (1.0, 1.0), 1.0; q=1.0)
 ```
 
 The boundary conditions: a uniform heat flux q into the top edge (Neumann), T = 0 on the whole bottom edge (Dirichlet), insulated sides. All quantities are nondimensional.
+
+```{julia}
+#| label: fig-heat-tree-setup
+#| fig-cap: "HeatTree boundary conditions: heat enters through the top edge (red dots, sized by the nodal heat load) and leaves through the bottom edge held at T = 0 (blue squares). The sides are insulated."
+show_problems([problem], ["HeatTree, 80 × 40"]; width=650)
+```
 
 ```{julia}
 res1 = heat_optimize(problem)
@@ -102,8 +111,26 @@ vtp = HeatConductionProblem(
 ```
 
 ```{julia}
+#| label: fig-vtp-setup
+#| fig-cap: "Volume-to-point boundary conditions: every node receives the same heat load (red dots) and the only sink is the middle tenth of the bottom edge, held at T = 0 (blue squares)."
+show_problems([vtp], ["volume-to-point, 60 × 60"]; width=420, height=460)
+```
+
+```{julia}
 res2 = heat_optimize(vtp)
 heat_panels(vtp, res2.ρ, res2.T, res2.kcell; arrows_every=5)
+```
+
+```{julia}
+#| label: fig-vtp-history
+#| fig-cap: "Volume-to-point run: thermal compliance (at the current penalty, log scale) and volume fraction (linear) at every MMA iteration. Dashed lines mark the switch to p = 2 and p = 3; the compliance jumps there because the same design is penalized more."
+plot_history(["thermal compliance" => res2.rec.fs, "volume fraction" => res2.rec.gs]; marks=res2.stage_ends[1:(end - 1)] .+ 0.5, yscale=[log10, identity])
+```
+
+```{julia}
+#| label: fig-vtp-stages
+#| fig-cap: "The volume-to-point design at the end of each penalty stage."
+design_strip(vtp, res2.stages, ["p = 1", "p = 2", "p = 3"]; ncols=3, width=900)
 ```
 
 This is the tree: a trunk on the sink, branches that split repeatedly toward the corners, and fine "leaves" that collect heat from the regions between them. The temperature is highest in the corners, farthest from the sink, and the flux arrows follow the branches — the thermal counterpart of the force flow in a structural design. Compared with Setup 1, the only change is *where* the heat enters and leaves; the sink size is what creates the tree.

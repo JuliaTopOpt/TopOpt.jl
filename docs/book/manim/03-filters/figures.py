@@ -868,3 +868,8 @@ class RobustProjections(Scene):
         self.add(M("Thin members that only just reach ρ̃ = 0.5\nvanish or break in the eroded design.\n"
                    "A robust formulation optimizes all three\nat once, so no member is that thin.", 17, INK)
                  .move_to([3.4, -2.0, 0]))
+
+
+class TwoStageOperatorStatic(Storyboard, TwoStageOperator):
+    story_cols = 3
+    story_font_floor = 24

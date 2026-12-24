@@ -36,7 +36,15 @@ sensfilter = SensFilterFun(solver; rmin=2.0)
 N = getncells(problem)
 ```
 
+```{julia}
+#| label: fig-geso-setup
+#| fig-cap: "The half-MBB beam on an 80 × 20 mesh: symmetry rollers on the left edge (u_x = 0), a roller at the bottom-right corner (u_y = 0) and a unit downward load at the top-left corner."
+show_problems([problem], ["half-MBB beam, 80 × 20"]; width=700)
+```
+
 ## How GESO updates the design
+
+> **Theory:** [Algorithms in Practice, *GESO*](../book/05f-algorithms-practice.html#geso).
 
 ```{julia}
 #| output: false
@@ -76,6 +84,52 @@ println("GESO spread over seeds: ", round(minimum(cg); digits=2), " – ", round
 #| label: fig-geso
 #| fig-cap: "BESO (left) and GESO with three random seeds on the same problem."
 design_strip(problem, [[rb.topology]; [g.topology for g in rg]], ["BESO, c = $(round(rb.objval; digits=1))"; ["GESO seed $(g.seed), c = $(round(g.objval; digits=1))" for g in rg]]; ncols=2, width=900)
+```
+
+## How the runs evolve
+
+Neither method returns its history, so, as in the [BESO tutorial](beso.html), a small wrapper around the filter records the design: both methods call the filter once per iteration on the current design.
+
+```{julia}
+#| output: false
+struct RecordingFilter{F} <: TopOpt.CheqFilters.AbstractCheqFilter  # GESO requires a filter type
+    filter::F
+    xs::Vector{Vector{Float64}}
+end
+function (rf::RecordingFilter)(x::PseudoDensities)
+    Zygote.ignore_derivatives() do
+        push!(rf.xs, copy(x.x))
+    end
+    return rf.filter(x)
+end
+rec_b = RecordingFilter(sensfilter, Vector{Float64}[])
+BESO(comp, volfrac, 0.5, rec_b)(ones(N))
+rec_g = RecordingFilter(sensfilter, Vector{Float64}[])
+GESO(comp, volfrac, 0.5, rec_g)(ones(N); seed=1)   # seed 1 again
+history(xs) = ([comp(PseudoDensities(x)) for x in xs], [volfrac(PseudoDensities(x)) for x in xs])
+hb, hg = history(rec_b.xs), history(rec_g.xs)
+```
+
+```{julia}
+#| label: fig-geso-history
+#| fig-cap: "Compliance (log scale) and volume fraction per iteration for BESO and GESO seed 1, both starting from the full design. Compare how fast each reaches the volume target and where its compliance settles."
+fig = Figure(; size=(800, 440))
+ax1 = Axis(fig[1, 1]; ylabel="compliance", yscale=log10)
+ax2 = Axis(fig[2, 1]; ylabel="volume fraction", xlabel="iteration")
+for (lab, h) in (("BESO", hb), ("GESO seed 1", hg))
+    lines!(ax1, 1:length(h[1]), h[1]; label=lab, linewidth=2)
+    lines!(ax2, 1:length(h[2]), h[2]; linewidth=2)
+end
+linkxaxes!(ax1, ax2)
+axislegend(ax1; position=:lt)
+png(fig)
+```
+
+```{julia}
+#| label: fig-geso-snapshots
+#| fig-cap: "GESO seed 1 at four iterations spread over the run, ending with the last recorded design."
+its = snapshot_iterations(length(rec_g.xs), 4)
+design_strip(problem, [rec_g.xs[k] for k in its], ["iteration $k" for k in its]; ncols=4, width=1000)
 ```
 
 Read the table rather than one picture: a stochastic method has to be reported with its spread over seeds, and a single seed can be lucky or unlucky. Compare both the compliance and the number of iterations (one analysis each) with BESO's. The seed is passed with `geso(x0; seed=...)`; without it, results change from run to run. On this problem the comparison is clear-cut: every GESO seed ends with a much higher compliance than BESO, and the seeds differ widely from each other. GESO stops sooner, but at worse designs, some of which have thin or dangling members. That is consistent with Sigmund (2011): a stochastic search on a problem where gradient information is cheap and reliable buys no better optima, only noise.

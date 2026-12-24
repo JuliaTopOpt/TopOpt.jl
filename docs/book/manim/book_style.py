@@ -33,12 +33,17 @@ GREEN_STROKE = "#86EFAC"
 FONT = "Noto Sans"
 
 
+# Smallest font size T and M produce. 0 (no floor) except while a Storyboard
+# scene is being built, where small labels would be unreadable in print.
+FONT_FLOOR = 0
+
+
 def T(text, size=22, color=INK, weight=NORMAL, **kwargs):
-    return Text(text, font=FONT, font_size=size, color=color, weight=weight, **kwargs)
+    return Text(text, font=FONT, font_size=max(size, FONT_FLOOR), color=color, weight=weight, **kwargs)
 
 
 def M(markup, size=22, color=INK, weight=NORMAL, **kwargs):
-    return MarkupText(markup, font=FONT, font_size=size, color=color, weight=weight, **kwargs)
+    return MarkupText(markup, font=FONT, font_size=max(size, FONT_FLOOR), color=color, weight=weight, **kwargs)
 
 
 def header(title, subtitle=None):
@@ -245,3 +250,118 @@ def arrow(start, end, color=MUTED, stroke_width=4, tip_length=0.16):
 def on_bg(m, color=BG, opacity=0.92, buff=0.04):
     """A label on a background patch, so grid lines and curves do not run through its text."""
     return VGroup(BackgroundRectangle(m, color=color, fill_opacity=opacity, buff=buff), m)
+
+
+def _first_text(m):
+    for sub in m.get_family():
+        if isinstance(sub, (Text, MarkupText)):
+            return sub.original_text[:40]
+    return ""
+
+
+class Storyboard(Scene):
+    """Lay a slide-style scene out as one static diagram.
+
+    A slide-style ``construct`` fades in a header and then a sequence of acts
+    in the same place. Subclass the animated scene together with this class
+    (``class XStatic(Storyboard, X)``) and render it with ``-s``: every
+    top-level mobject that enters the scene is collected (a fade-out restores
+    it afterwards, so each act keeps its final look), and the acts are then
+    arranged on a grid under the header.
+
+    story_cols    acts per row
+    story_groups  lists of act indices that form one panel (default: one act each)
+    story_drop    act indices to leave out (e.g. a closing summary)
+    story_row_w   widest row before it is scaled down (the frame is ~14.2 wide)
+    story_font_floor  smallest font size for T and M while the acts are built
+    """
+
+    story_cols = 2
+    story_groups = None
+    story_drop = ()
+    story_gap = 0.45
+    story_row_w = 16.0
+    story_font_floor = 0
+    story_cards = True
+
+    def setup(self):
+        global FONT_FLOOR
+        super().setup()
+        FONT_FLOOR = self.story_font_floor
+        self._story = []
+        self._story_ids = set()
+
+    def add(self, *mobjects):
+        for m in mobjects:
+            if id(m) not in self._story_ids:
+                self._story_ids.add(id(m))
+                self._story.append(m)
+        return super().add(*mobjects)
+
+    def wait(self, *args, **kwargs):
+        return None
+
+    def story_panels(self, acts):
+        groups = self.story_groups or [[i] for i in range(len(acts)) if i not in self.story_drop]
+        return [Group(*[acts[i] for i in g]) for g in groups]
+
+    def tear_down(self):
+        header_, *acts = self._story
+        for i, a in enumerate(acts):
+            print(f"[storyboard] act {i}: {type(a).__name__} w={a.width:.2f} h={a.height:.2f} '{_first_text(a)}'")
+        self.clear()
+        panels = self.story_panels(acts)
+        gap, pad = self.story_gap, 0.35
+        cols = self.story_cols
+        rows = [panels[i : i + cols] for i in range(0, len(panels), cols)]
+        for r in rows:  # a row wider than story_row_w shrinks as a whole
+            w = sum(p.width + 2 * pad for p in r) + gap * (len(r) - 1)
+            if w > self.story_row_w:
+                for p in r:
+                    p.scale((self.story_row_w - gap * (len(r) - 1) - 2 * pad * len(r)) / (w - gap * (len(r) - 1) - 2 * pad * len(r)))
+        y = header_.get_bottom()[1] - 0.35
+        cards = VGroup()
+        for r in rows:
+            h = max(p.height for p in r) + 2 * pad
+            ws = [p.width + 2 * pad for p in r]
+            x = -(sum(ws) + gap * (len(r) - 1)) / 2
+            for p, w in zip(r, ws):
+                p.move_to([x + w / 2, y - pad - p.height / 2, 0])  # top-aligned
+                if self.story_cards:
+                    cards.add(rounded_panel([x + w / 2, y - h / 2], w, h))
+                x += w + gap
+            y -= h + gap
+        header_.move_to([0, header_.get_center()[1], 0])
+        content = Group(header_, cards, *panels)
+        w, h = content.width + 0.5, content.height + 0.5
+        print(f"[storyboard] content {w:.2f} x {h:.2f}; matching -r 1600,{round(1600 * h / w)}")
+        k = min(config.frame_width / w, config.frame_height / h)
+        content.scale(k).move_to(ORIGIN)
+        # Smallest line of text at the book's display width (~730 px for a full-width figure).
+        px = sorted(
+            m.height / (w * k) * 730
+            for m in content.get_family()
+            if isinstance(m, (Text, MarkupText)) and "\n" not in m.original_text and m.height > 0
+        )
+        if px:
+            print(f"[storyboard] text height at 730 px: min {px[0]:.1f}, 10% {px[len(px) // 10]:.1f} px")
+        super().add(cards, *panels, header_)
+        super().tear_down()
+
+
+class FinalFrame(Scene):
+    """Render an animated scene's last frame as a static figure (with -s).
+
+    For scenes whose final frame already shows every step. ``final_font_floor``
+    raises small labels to a size that is readable at the book's figure width.
+    """
+
+    final_font_floor = 20
+
+    def setup(self):
+        global FONT_FLOOR
+        super().setup()
+        FONT_FLOOR = self.final_font_floor
+
+    def wait(self, *args, **kwargs):
+        return None

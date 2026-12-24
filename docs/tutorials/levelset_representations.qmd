@@ -381,8 +381,8 @@ The shared-FEA final design is shown below.
 #| label: fig-levelset-shared-2d
 #| fig-cap: "Shared-FEA level-set compliance minimization: final cantilever design"
 new_2d_topology = LS.to_ferrite_cells(new_2d.problem, LS.area_fractions(new_2d))
-fig_shared_2d = visualize(
-    problem; static=true, topology=new_2d_topology, default_exagg_scale=0.0
+fig_shared_2d = show_scene(
+    problem; topology=new_2d_topology, default_exagg_scale=0.0
 )
 display_app(fig_shared_2d)
 ```
@@ -417,8 +417,8 @@ println(
 nucleated_topology = LS.to_ferrite_cells(
     nucleated.problem, LS.area_fractions(nucleated)
 )
-fig_shared_nucleated = visualize(
-    problem; static=true, topology=nucleated_topology, default_exagg_scale=0.0
+fig_shared_nucleated = show_scene(
+    problem; topology=nucleated_topology, default_exagg_scale=0.0
 )
 display_app(fig_shared_nucleated)
 ```
@@ -477,9 +477,8 @@ println(
 new_stress_topology = LS.to_ferrite_cells(
     new_stress.problem, LS.area_fractions(new_stress)
 )
-fig_shared_stress = visualize(
+fig_shared_stress = show_scene(
     new_stress.problem;
-    static=true,
     topology=new_stress_topology,
     default_exagg_scale=0.0,
 )
@@ -530,8 +529,8 @@ println(
 ```{julia}
 #| label: fig-levelset-shared-3d
 #| fig-cap: "Shared-FEA 3D level-set compliance minimization: final design"
-fig_shared_3d = visualize(
-    new_3d.level_set; static=true, default_exagg_scale=0.0
+fig_shared_3d = show_scene(
+    new_3d.level_set; default_exagg_scale=0.0
 )
 display_app(fig_shared_3d)
 ```
@@ -594,7 +593,7 @@ println("3D nodal map: ", design_dimension(rep3), " nodal variables, volume = ",
 ```{julia}
 #| label: fig-levelset-3d-rep
 #| fig-cap: "Area fractions of the 3D signed-distance field: a cylindrical hole through the beam and a closed spherical cavity near the tip (hidden inside; cut the view to see it)."
-display_app(visualize(problem3; static=true, topology=rep3(sd3).x, default_exagg_scale=0.0))
+display_app(show_scene(problem3; topology=rep3(sd3).x, default_exagg_scale=0.0))
 ```
 
 This field can be optimized exactly like the 2D case with `solve_mma`.

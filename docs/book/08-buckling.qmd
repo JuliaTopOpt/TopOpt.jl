@@ -740,9 +740,9 @@ minimum eigenvalue near zero is not, by itself, evidence that the structure is
 at the buckling limit.
 
 ::: {#fig-spurious-eigenmodes}
-{{< video figures/08-buckling/spurious_eigenmodes.mp4 >}}
+![](figures/08-buckling/spurious_eigenmodes.png){fig-alt="Five panels: missing supports, a disconnected island, a low-density bridge, mismatched boundary conditions, and the checklist for diagnosing a spurious mode."}
 
-**Common sources of spurious low eigenvalues (schematic animation).** Missing supports, disconnected components, low-density bridges, and mismatched boundary conditions can produce small eigenvalues of $S=K+cK_\sigma$ that are not physical buckling modes. A small eigenvalue is a reason to inspect the mode shape, not proof that the structure is near buckling.
+**Common sources of spurious low eigenvalues (schematic).** Missing supports, disconnected components, low-density bridges, and mismatched boundary conditions can produce small eigenvalues of $S=K+cK_\sigma$ that are not physical buckling modes. A small eigenvalue is a reason to inspect the mode shape, not proof that the structure is near buckling.
 :::
 
 The main sources of spurious or misinterpreted eigenvalues are the following.

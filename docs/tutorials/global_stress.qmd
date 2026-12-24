@@ -84,7 +84,15 @@ volfrac = VolumeFun(solver)
 N = length(solver.vars)
 ```
 
+```{julia}
+#| label: fig-global-stress-setup
+#| fig-cap: "The L-beam: the top edge is clamped and the downward load is spread over 5 nodes at the tip of the lower arm. The re-entrant corner is where stress concentrates."
+show_problems([problem], ["L-beam, 50 × 50"]; width=450, height=470)
+```
+
 ## Microscopic vs. relaxed stress
+
+> **Theory:** [Stress Constraints, *qp-relaxation*](../book/07-stress.html#sec-stress-qp).
 
 `von_mises_stress_function` computes the *microscopic* stress
 $\sigma = C_0 : \varepsilon$ with the base Young's modulus (the physically
@@ -136,6 +144,8 @@ end
 ```
 
 ## Approach 1: relaxed stress + normalized p-norm + adaptive normalization
+
+> **Theory:** [Stress Constraints, *Global aggregation*](../book/07-stress.html#sec-stress-aggregation).
 
 The normalized p-norm $\sigma_{PN} = \big(\frac{1}{N}\sum_e \tilde\sigma_e^P\big)^{1/P}$
 is a *lower* bound on the maximum stress (equality only for a uniform stress

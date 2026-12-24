@@ -172,7 +172,7 @@ println("feasible: $(norm(r_final) < 1e-8)")
 ```{julia}
 #| label: fig-sand-deformed
 #| fig-cap: "Deformed cantilever with the displacement field recovered by the augmented Lagrangian (the SAND solution)"
-fig = visualize(problem; static=true, topology=ones(nel), u=u, default_exagg_scale=0.5)
+fig = show_scene(problem; topology=ones(nel), u=u, default_exagg_scale=0.5)
 display_app(fig)
 ```
 
@@ -199,7 +199,18 @@ NonconvexCore.set_ad_backend!(NonconvexCore.AutoZygote())
 model = Model(z -> dot(fvec, z[nel+1:end]))
 addvar!(model, vcat(zeros(nel), fill(-1e3, ndofs)), vcat(ones(nel), fill(1e3, ndofs)))
 add_ineq_constraint!(model, z -> sum(z[1:nel]) / nel - 0.5)
-add_eq_constraint!(model, z -> K(z[1:nel]) * z[nel+1:end] - fvec; dim=ndofs)
+# The equilibrium constraint also records fᵀu and the relative residual at
+# every evaluation, for the history plot below (outside the derivative).
+hist_f, hist_r = Float64[], Float64[]
+function equilibrium(z)
+    r = K(z[1:nel]) * z[nel+1:end] - fvec
+    Zygote.ignore_derivatives() do
+        push!(hist_f, dot(fvec, z[nel+1:end]))
+        push!(hist_r, max(norm(r) / norm(fvec), 1e-16))
+    end
+    return r
+end
+add_eq_constraint!(model, equilibrium; dim=ndofs)
 solver.vars .= 0.5
 solver()
 u_start = copy(solver.u)  # equilibrium displacement of the starting design x = 0.5
@@ -214,6 +225,12 @@ z_sand = optimize(
 ).minimizer
 x_sand = z_sand[1:nel]
 u_sand = z_sand[nel+1:end]
+```
+
+```{julia}
+#| label: fig-sand-history
+#| fig-cap: "The SAND run at every evaluation of the equilibrium constraint, including line-search trials: the objective fᵀu and the relative equilibrium residual ‖K(x)u − f‖/‖f‖ (all axes logarithmic). The start is feasible; the residual grows as the optimizer trades equilibrium for a lower objective, and the augmented-Lagrangian updates pull it back down."
+plot_history(["fᵀu (SAND objective)" => hist_f, "‖K u − f‖ / ‖f‖" => hist_r]; xlabel="constraint evaluation", yscale=log10, xscale=log10)
 ```
 
 ## Feasibility of the SAND design

@@ -23,6 +23,8 @@ tutorial_setup()
 
 ## The projection functions
 
+> **Theory:** [Filters, *Projection*](../book/03-filters.html#projection-pushing-gray-to-black-and-white).
+
 TopOpt.jl provides two projections:
 
 $$
@@ -100,6 +102,12 @@ function solve_with(phys; maxiter=150, x0=x0)
     r = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, maxiter=maxiter, tol=Tolerance(; kkt=1e-4, f=1e-4)))
     return r.minimizer, obj(r.minimizer)
 end
+```
+
+```{julia}
+#| label: fig-projected-setup
+#| fig-cap: "The half-MBB beam (60 × 20) used for every run on this page: symmetry rollers on the left edge (u_x = 0), a roller at the bottom-right corner (u_y = 0) and a unit downward load at the top-left corner."
+show_problems([problem], ["half-MBB beam, 60 × 20"]; width=600)
 ```
 
 ## Four runs on the same problem

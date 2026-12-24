@@ -928,3 +928,8 @@ class BCSpectrum(Scene):
             M(f"= {d['nfixed']} · log m<sub>K</sub>: a design-dependent", 13, BLUE),
             M("term in a full-matrix log-det barrier.", 13, BLUE),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([4.2, -1.3, 0]))
+
+
+class SpuriousEigenmodesStatic(Storyboard, SpuriousEigenmodes):
+    story_cols = 2
+    story_font_floor = 26
