@@ -21,7 +21,27 @@ and the classical Hamilton–Jacobi update with hole nucleation; use
 
 ## Implementations and result types
 
-![Level-set implementations, the shared building blocks they reuse, and what each returns.](figures/12e-implementation/implementation_map.png){#fig-implementation-map}
+::: {#fig-implementation-map}
+
+::: {.content-visible when-format="html"}
+
+```{=html}
+<div class="clickable-map">
+{{< include figures/12e-implementation/implementation_map.svg >}}
+</div>
+```
+
+:::
+
+::: {.content-hidden when-format="html"}
+
+![](figures/12e-implementation/implementation_map.png)
+
+:::
+
+Level-set implementations, the shared building blocks they reuse, and what each returns. Thin arrows: the nodal map produces pseudo-densities for the shared FEA and function objects, and the `TopOpt.LevelSet` drivers use those same objects for their analysis. Thick arrow: the drivers call the `TopOpt.OpenLSTO` geometry and boundary-evolution code (level-set grid, boundary discretization, fast marching, transport, reinitialization) but not its FEA. In the online book each box is a link: click it to open the source file on GitHub.
+
+:::
 
 ::: {.callout-note collapse="true"}
 
@@ -249,6 +269,8 @@ following concrete distinctions:
 ![What each `pin_support` option protects in the 3D cantilever driver (side view, schematic). The load region is always biased to stay solid.](figures/12e-implementation/pin_support_options.png){#fig-pin-support}
 
 ## Summary table
+
+A short form of this table opens the level-set part (@tbl-levelset-glance in [Foundations](12-levelset.qmd)).
 
 ::: {.table-scroll}
 | | Shared-FEA boundary drivers | `SignedDistanceDensityMap` |

@@ -132,9 +132,9 @@ The update has the following structure:
    `maxiter` is exceeded.
 
 ::: {#fig-beso-update}
-{{< video figures/05f-algorithms-practice/beso_update.mp4 >}}
+{{< video figures/05f-algorithms-practice/beso_ranking.mp4 >}}
 
-**BESO update (illustrative animation, not a computed run; see @fig-beso-run for one).** The temporary volume target falls geometrically with rate $\mathrm{er}=0.1$ toward $V_{\mathrm{target}}=0.50$; bisection then selects the top-sensitivity cells $S_e=-\partial c/\partial x_e$ to meet that target. Takeaway: BESO removes material gradually by shrinking the target, and at each step keeps exactly the cells whose sensitivity clears a threshold.
+**BESO update, iteration by iteration (computed; the same run as @fig-beso-run).** Left: the 0/1 design after each update, with the cells removed (red) or added (green) in that iteration. Top right: the averaged sensitivities $S_e=-\partial c/\partial x_e$ sorted in decreasing order (normalized by the largest, log scale). The bisection threshold (red) is where the sorted curve crosses the temporary volume target (teal). Cells to the left of the crossing (blue) are kept solid; the rest become void. The target falls by $\mathrm{er}=2\%$ per iteration until it reaches $0.5$ at iteration 35; after that the threshold only reshuffles a few boundary cells. Bottom right: the compliance history. Takeaway: each BESO step is a ranking of the cells, and the volume target decides how many of them survive.
 :::
 
 @fig-beso-run shows the whole loop on a real problem. It is computed by a

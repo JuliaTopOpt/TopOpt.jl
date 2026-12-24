@@ -1,5 +1,5 @@
 flowchart TD
-    A{"Do you want to use a general optimizer<br/>(MMA, Ipopt) and AD-composed objectives?"}
+    A{"Use a general optimizer<br/>(MMA, Ipopt) and<br/>AD-composed objectives?"}
     A -- yes --> N["SignedDistanceDensityMap<br/>(nodal map, 2D or 3D)"]
     A -- no --> B{"2D or 3D?"}
     B -- 3D --> C3["compliance_minimization_3d<br/>(compliance only)"]

@@ -627,6 +627,10 @@ Running it reproduces the row above and shows three zero eigenvalues: the
 element alone can translate in $x$ and $y$ and rotate without storing
 energy.
 
+@fig-q4-eigenmodes draws all eight eigenvectors. Each eigenvalue is a stiffness: the energy $\tfrac12u^{\mathsf T}K_eu$ of a unit-norm mode is half of it.
+
+![The eight eigenvectors of the unit-square Q4 stiffness (plane stress, $E=1$, $\nu=0.3$, $2\times2$ Gauss points), computed and drawn in the natural basis of each repeated eigenvalue. Three rigid-body modes have $\lambda=0$. The two hourglass (bending) modes $u_x=\xi\eta$ and $u_y=\xi\eta$ have $\lambda=0.4945$, but the $1\times1$ rule gives them zero energy (@fig-hourglass). Shear $(u_x,u_y)=(\eta,\xi)$ and the volume-preserving stretch $(\xi,-\eta)$ share $\lambda=0.7692$; dilatation $(\xi,\eta)$ is the stiffest mode, $\lambda=1.4286$. Both rules agree on the last three, whose strain is constant over the element.](figures/fea/q4_eigenmodes.png){#fig-q4-eigenmodes fig-alt="Eight small deformed squares in two rows, each labelled with its eigenvalue and with the energy under one-point integration: translation in x, translation in y, rotation, hourglass x, hourglass y, shear, stretch and dilatation."}
+
 ### Numerical quadrature
 
 The element integrals are evaluated by Gauss quadrature (a numerical
@@ -674,6 +678,10 @@ functions, gradients, quadrature weights, and the Jacobian determinant) once,
 and the assembly loop reuses them for every design update.
 
 ![Isoparametric bilinear quadrilateral (schematic). The same shape functions map the reference square $\xi\in[-1,1]^2$ to a distorted physical element and interpolate $u_h$; red dots are the $2\times2$ Gauss points used to integrate element stiffness.](figures/fea/isoparametric_quadrature.png){#fig-isoparametric-quadrature}
+
+The Gauss points are also the best places to read the stress. In a Q4 element the strain is linear in each reference coordinate, so the stress at the centroid is only an element average. Postprocessors therefore extrapolate the Gauss-point values to the nodes and average them over the elements that share each node. @fig-stress-recovery compares the three readings on a beam.
+
+![Reading the bending stress of a $40\times8$ Q4 cantilever (88-line element and supports, plane stress, unit tip load; computed). Left: element-centroid values are constant in each element, while Gauss values extrapolated to the nodes and averaged give a continuous field. Right: $\sigma_{xx}$ through the thickness at mid-span, divided by the beam-theory slope $M(x)/I$ at each sample point. The Gauss points lie within 5% of the beam-theory line. The centroid values form a staircase whose top step reads $3.47$ instead of $4$: the peak stress at the surface is underestimated by 13%. Extrapolating and averaging recovers it ($4.02$). Stress constraints that use one value per element see the staircase.](figures/fea/stress_recovery.png){#fig-stress-recovery fig-alt="Left: two color images of a long beam, tension on top and compression at the bottom, one blocky and one smooth. Right: a plot of normalized stress against height, with a dashed diagonal for beam theory, blue Gauss-point dots on it, orange vertical bars forming a staircase for the element centroids, and teal squares at the nodes."}
 
 ### Degrees of freedom, sparsity, and numbering
 

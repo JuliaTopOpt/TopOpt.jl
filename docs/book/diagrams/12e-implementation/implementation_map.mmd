@@ -1,30 +1,43 @@
 flowchart LR
-    subgraph OL["TopOpt.OpenLSTO (self-contained port)"]
+    subgraph NM["Nodal map"]
+        direction TB
+        SD["SignedDistanceDensityMap"] --> PD["PseudoDensities"]
+    end
+    subgraph SH["Shared FEA and functions"]
+        direction TB
+        FEA["StiffnessTopOptProblem,<br/>FEASolver"]
+        FUN["ComplianceFun, VolumeFun,<br/>StressPNormFun, ..."]
+    end
+    subgraph OL["TopOpt.OpenLSTO"]
+        direction TB
         OLG["level-set mesh, FMM, WENO,<br/>hole nucleation, boundary"]
         OLF["own FEA and sensitivities"]
         OLR["OpenLSTO.LevelSetResult"]
+        OLG --> OLR
+        OLF --> OLR
     end
-    subgraph LS["TopOpt.LevelSet boundary drivers"]
+    subgraph LS["TopOpt.LevelSet drivers"]
+        direction TB
+        SA["LevelSetSensitivityAnalysis(3D)"]
         D2["compliance_minimization<br/>stress_minimization"]
         D3["compliance_minimization_3d"]
-        SA["LevelSetSensitivityAnalysis(3D)"]
         R2["LevelSetResult (struct)"]
         R3["named tuple"]
+        SA --> D2 --> R2
+        SA --> D3 --> R3
     end
-    subgraph NM["Nodal map"]
-        SD["SignedDistanceDensityMap"]
-        PD["PseudoDensities"]
-    end
-    FEA["shared FEA:<br/>StiffnessTopOptProblem, FEASolver"]
-    FUN["ComplianceFun, VolumeFun,<br/>StressPNormFun, ..."]
-    OLG --> D2
-    OLG --> D3
-    FEA --> SA
-    SA --> D2
-    SA --> D3
-    D2 --> R2
-    D3 --> R3
-    SD --> PD --> FUN
-    FEA --> FUN
-    OLG --> OLR
-    OLF --> OLR
+    NM --> SH
+    SH --> LS
+    OL ==> LS
+    click OLG href "https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/src/OpenLSTO" _blank
+    click OLF href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/OpenLSTO/fea.jl" _blank
+    click OLR href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/OpenLSTO/optimiser.jl" _blank
+    click D2 href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/LevelSet/level_set_drivers.jl" _blank
+    click D3 href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/LevelSet/level_set_drivers_3d.jl" _blank
+    click SA href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/LevelSet/level_set_analysis.jl" _blank
+    click R2 href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/LevelSet/level_set_drivers.jl" _blank
+    click R3 href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/LevelSet/level_set_drivers_3d.jl" _blank
+    click SD href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/LevelSet/representation.jl" _blank
+    click PD href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/TopOpt.jl" _blank
+    click FEA href "https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/src/FEA" _blank
+    click FUN href "https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/src/Functions" _blank

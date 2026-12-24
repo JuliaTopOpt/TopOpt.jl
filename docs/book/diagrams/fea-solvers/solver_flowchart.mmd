@@ -1,7 +1,7 @@
 flowchart TB
-  A{2D, or 3D with fewer than ~200k DOFs?} -->|yes| D[DirectSolver]
-  A -->|no| B{Memory for an assembled matrix?}
+  A{"2D, or 3D with<br/>fewer than ~200k DOFs?"} -->|yes| D[DirectSolver]
+  A -->|no| B{"Memory for an<br/>assembled matrix?"}
   B -->|no| M[CGMatrixFreeSolver + diagonal preconditioner]
-  B -->|yes| C{Many load cases sharing one K?}
+  B -->|yes| C{"Many load cases<br/>sharing one K?"}
   C -->|yes| D2[DirectSolver if the factor fits; reuse it]
   C -->|no| G[CGAssemblySolver + incomplete Cholesky or AMG]

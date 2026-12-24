@@ -369,7 +369,27 @@ stress objective, and demonstrates bi-directional evolutionary structural
 optimization (BESO) and genetic evolutionary structural optimization (GESO)
 alongside a density-based design.
 
-![The three optimization loops of this chapter share the problem definition, the `FEASolver`, and the response functions (`ComplianceFun`, `VolumeFun`, ...). They differ in the design representation (density with a filter, nodal level-set map, or sharp level set) and in who owns the update step: Nonconvex.jl's `optimize` for the first two, the built-in boundary-evolution loop for the third. The tutorial that demonstrates each chapter is listed in the tutorial map at the top of this chapter.](figures/15-examples/workflow_map_static.png){#fig-workflow-map}
+::: {#fig-workflow-map}
+
+::: {.content-visible when-format="html"}
+
+```{=html}
+<div class="clickable-map">
+{{< include figures/15-examples/workflow_map_static.svg >}}
+</div>
+```
+
+:::
+
+::: {.content-hidden when-format="html"}
+
+![](figures/15-examples/workflow_map_static.png)
+
+:::
+
+The three optimization loops of this chapter share the problem definition, the `FEASolver`, and the response functions (`ComplianceFun`, `VolumeFun`, ...). They differ in the design representation (density with a filter, nodal level-set map, or sharp level set) and in who owns the update step: Nonconvex.jl's `optimize` for the first two, the built-in boundary-evolution loop for the third. The tutorial that demonstrates each chapter is listed in the tutorial map at the top of this chapter. In the online book the boxes are links: the problem, solver, representation and optimizer boxes open the matching tutorial, the shared boxes open the source on GitHub.
+
+:::
 
 ## Problem definitions and I/O
 
