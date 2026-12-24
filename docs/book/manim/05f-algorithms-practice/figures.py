@@ -67,7 +67,7 @@ class BESOUpdate(Scene):
         a1.add(axes_r, target_line, schedule, pts_dots, target_lab, er_lab)
 
         self.play(FadeIn(a1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.2)
+        self.wait(3.6)
 
         # Act 2: threshold update at one iteration.
         a2 = VGroup()
@@ -124,9 +124,9 @@ class BESOUpdate(Scene):
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to(c2p_l(30.5, 0.82))
         a2.add(axes_l, bars, thresh_line, thresh_lab, leg)
 
-        self.play(FadeOut(a1), run_time=0.35)
-        self.play(FadeIn(a2, shift=UP * 0.05), run_time=0.45)
-        self.wait(4.0)
+        self.play(FadeOut(a1), run_time=0.5)
+        self.play(FadeIn(a2, shift=UP * 0.05), run_time=0.6)
+        self.wait(5.5)
 
 
 # ---------------------------------------------------------------------------
@@ -192,7 +192,7 @@ class GESOClasses(Scene):
             T("sorted by filtered compliance sensitivity", 21, MUTED).move_to([0, -1.25, 0]),
         )
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.4)
+        self.wait(3.6)
 
         # Act 2: progress controls probabilities.
         act2 = VGroup()
@@ -218,9 +218,9 @@ class GESOClasses(Scene):
         act2.add(track, fill_bar)
         act2.add(T("progress toward the volume target", 23, INK).move_to([0, -0.75, 0]))
         act2.add(M("P<sub>c</sub> and P<sub>m</sub> vary between configured limits", 21, MUTED).move_to([0, -1.40, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.4)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
+        self.wait(5.2)
 
         # Act 3: crossover.
         act3 = VGroup()
@@ -237,9 +237,9 @@ class GESOClasses(Scene):
         for x in (px, cx):
             act3.add(DashedLine([x, 0.00, 0], [x, 0.50, 0], color=INK, stroke_width=2.4, dash_length=0.07, dashed_ratio=0.5))
         act3.add(T("swap tails", 21, MUTED).move_to([0, -0.10, 0]))
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.4)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
+        self.wait(4.8)
 
         # Act 4: directional mutation.
         act4 = VGroup()
@@ -254,9 +254,9 @@ class GESOClasses(Scene):
         act4.add(bit_row([0, 1, 0, 1], [-1.45, -1.25, 0], ORANGE, cell=0.40, gap=0.07, font=16))
         act4.add(arrow([-0.36, -1.25, 0], [0.36, -1.25, 0], color=MUTED, stroke_width=3.0, tip_length=0.11))
         act4.add(bit_row([0, 0, 0, 1], [1.45, -1.25, 0], ORANGE, cell=0.40, gap=0.07, font=16))
-        self.play(FadeOut(act3), run_time=0.35)
-        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.45)
-        self.wait(4.0)
+        self.play(FadeOut(act3), run_time=0.5)
+        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.6)
+        self.wait(4.5)
 
 
 # ---------------------------------------------------------------------------
@@ -377,7 +377,10 @@ class HistoryDiagnostics(Scene):
             if n < 120:
                 parts.append(DashedLine(c2p(n - 1, 180), c2p(n - 1, top), color=ROSE, stroke_width=2, dash_length=0.06))
                 parts.append(T("stop", 12, ROSE, BOLD).next_to(c2p(n - 1, top - 10), RIGHT, buff=0.06))
-            nt = T(note, 12.5, MUTED).move_to([cx, cy - 1.12, 0])
+            nt = T(note, 12.5, MUTED)
+            if nt.width > 6.25:  # keep the note inside the 6.65-wide card
+                nt.scale_to_fit_width(6.25)
+            nt.move_to([cx, cy - 1.12, 0])
             parts.append(nt)
             g.add(*parts)
         self.add(head, g)
@@ -446,8 +449,8 @@ class BESORun(Scene):
         note = M(f"Volume reached at iteration {int(np.argmax(vols <= 0.5 + 1e-9)) + 1}; "
                  f"stopped at iteration {n} when the last 10 compliances changed by less than 0.01%. "
                  f"Final c = {float(d['cfinal']):.1f}.", 16, INK).move_to([0, -3.45, 0])
-        self.play(FadeIn(note), run_time=0.4)
-        self.wait(3.0)
+        self.play(FadeIn(note), run_time=0.6)
+        self.wait(8.0)  # about 25 words
 
 
 class BinaryComparison(Scene):

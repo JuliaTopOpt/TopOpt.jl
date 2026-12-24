@@ -32,6 +32,7 @@ class SharedFramework(Scene):
         xc = centers[0]
         t1 = T("Linear elasticity", 21, INK, BOLD).move_to([xc, 1.28, 0])
         s1 = T("2 DOFs per node: 8×8 element matrix", 16, MUTED).move_to([xc, 0.88, 0])
+        s1.scale_to_fit_width(min(s1.width, 3.8))  # stay inside the 4.15-wide card
         qx, qy = xc, -0.55
         qside = 2.00
         half = qside / 2
@@ -68,6 +69,7 @@ class SharedFramework(Scene):
         xc = centers[1]
         t2 = T("Heat conduction", 21, INK, BOLD).move_to([xc, 1.28, 0])
         s2 = T("1 DOF per node: 4×4 element matrix", 16, MUTED).move_to([xc, 0.88, 0])
+        s2.scale_to_fit_width(min(s2.width, 3.8))  # stay inside the 4.15-wide card
         rows, cols = 4, 6
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fea"))
         from fea_data import heat_field
@@ -108,7 +110,8 @@ class SharedFramework(Scene):
                 tnodes.add(Dot([px, py, 0], radius=0.032, color=INK))
         T_label = VGroup(
             M("T = 0", 14, BLUE, BOLD).move_to([xc - cols * spacing / 2 - 0.42, grid_y - rows * spacing / 2 + 0.24, 0]),
-            M(f"unit heat source; element-mean T from 0 to {Te.max():.1f} (dark), computed", 12.5, MUTED).move_to([xc, grid_y - rows * spacing / 2 - 0.3, 0]),
+            VGroup(M("unit heat source; element-mean T", 12.5, MUTED), M(f"from 0 to {Te.max():.1f} (dark), computed", 12.5, MUTED))
+            .arrange(DOWN, buff=0.05).move_to([xc, grid_y - rows * spacing / 2 - 0.42, 0]),
         )
         T_label.add(Line([xc - cols * spacing / 2, grid_y - rows * spacing / 2, 0], [xc - cols * spacing / 2, grid_y - rows * spacing / 2 + spacing, 0],
                          color=BLUE, stroke_width=6))
@@ -117,6 +120,7 @@ class SharedFramework(Scene):
         xc = centers[2]
         t3 = T("Truss bar", 21, INK, BOLD).move_to([xc, 1.28, 0])
         s3 = T("2 nodes × 2 DOFs: 4×4 element matrix", 16, MUTED).move_to([xc, 0.88, 0])
+        s3.scale_to_fit_width(min(s3.width, 3.8))  # stay inside the 4.15-wide card
         p1 = np.array([xc - 1.60, -1.05, 0.0])
         p2 = np.array([xc + 1.35, 0.25, 0.0])
         rvec = p2 - p1
@@ -331,7 +335,8 @@ class VerificationComputed(Scene):
             self.add(Polygon(*[P(PATCH_X[i]) for i in e], color=INK, stroke_width=2.5, fill_color="#EFF6FF", fill_opacity=1))
         for k, p in enumerate(PATCH_X):
             self.add(Dot(P(p), radius=0.07, color=ROSE if k == 4 else INK))
-        self.add(M("interior node (0.55, 0.45)", 14, ROSE).next_to(P(PATCH_X[4]), DR, buff=0.06))
+        inl = M("interior node (0.55, 0.45)", 14, ROSE).next_to(P(PATCH_X[4]), DR, buff=0.06)
+        self.add(VGroup(BackgroundRectangle(inl, color=BG, fill_opacity=0.9, buff=0.04), inl).set_z_index(5))
         self.add(M("boundary nodes: u = (0.01x + 0.002y, −0.003y)", 15, MUTED).move_to(P((0.5, 1.0)) + np.array([0, 0.3, 0])))
         rows = [("correct Q4, 2×2 Gauss", patch_test(GP2), TEAL),
                 ("correct Q4, 1×1 Gauss", patch_test(GP1), TEAL),
@@ -354,7 +359,12 @@ class VerificationComputed(Scene):
             pts = [c2p(np.log10(1 / n), np.log10(e[idx])) for n, e in zip(ns, errs)]
             self.add(VMobject(color=col, stroke_width=3).set_points_as_corners(pts), *[Dot(p, radius=0.06, color=col) for p in pts])
             r = np.log2(errs[-2][idx] / errs[-1][idx])
-            self.add(M(f"{lab}: rate {r:.2f}", 16, col).next_to(pts[-1], RIGHT, buff=0.15))
+            rl = M(f"{lab}: rate {r:.2f}", 16, col)
+            if idx == 0:  # below the L² line, clear of the x-axis
+                rl.next_to(pts[-2], DR, buff=0.1)
+            else:  # below the start of the H¹ line
+                rl.next_to(pts[-1], RIGHT, buff=0.15).shift(DOWN * 0.24)
+            self.add(rl)
         self.add(M("T* = sin πx sin πy, observed rate log₂(e<sub>h</sub>/e<sub>h/2</sub>)", 14, MUTED).move_to([3.6, -3.1, 0]))
 
 
@@ -473,10 +483,11 @@ class BarModes(Scene):
         self.add(hi)
         for k in range(4):
             cur["k"] = k
-            self.play(Transform(hi, SurroundingRectangle(rows[k], color=ORANGE, buff=0.06)), run_time=0.3)
+            self.play(Transform(hi, SurroundingRectangle(rows[k], color=ORANGE, buff=0.06)), run_time=0.8)
             tr.set_value(0)
             self.play(tr.animate.set_value(2 * np.pi), run_time=2.2, rate_func=linear)
-        self.wait(0.8)
+            self.wait(0.8)
+        self.wait(3.5)  # the panel has about 50 words
 
 
 class EulerColumn(Scene):
@@ -518,4 +529,4 @@ class EulerColumn(Scene):
         self.play(Create(curve), tr.animate.set_value(len(cs) - 1), run_time=6, rate_func=linear)
         self.add(M("At c = λ<sub>cr</sub> a sideways shape costs no energy:", 16, INK).move_to([3.4, 2.35, 0]))
         self.add(M("K + cK<sub>σ</sub> is singular and the column buckles.", 16, INK).move_to([3.4, 2.02, 0]))
-        self.wait(2.5)
+        self.wait(7.0)

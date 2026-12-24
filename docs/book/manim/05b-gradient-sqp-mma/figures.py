@@ -12,6 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from book_style import *  # noqa: E402,F403
 
 
+def _halo(m, pad=0.04):
+    """Label on a white backing so curves behind it do not cross the glyphs."""
+    return VGroup(BackgroundRectangle(m, color=BG, fill_opacity=0.92, buff=pad), m)
+
+
 # ---------------------------------------------------------------------------
 # 1. Gradient descent versus Newton on an ill-conditioned quadratic
 # ---------------------------------------------------------------------------
@@ -143,7 +148,7 @@ class SQPGeometry(Scene):
         x1_pt = c2p(x1[0], x1[1])
         xk_dot = Dot(xk_pt, radius=0.07, color=INK).set_stroke(BG, width=1.2)
         x1_dot = Dot(x1_pt, radius=0.07, color=ORANGE).set_stroke(BG, width=1.2)
-        xk_lab = M("x<sub>k</sub>", 15.5, INK, BOLD).move_to(c2p(-0.24, 1.30))
+        xk_lab = M("x<sub>k</sub>", 15.5, INK, BOLD).move_to(c2p(0.0, 1.2))
         x1_lab = M("x<sub>k</sub> + d", 15, INK, BOLD).move_to(c2p(0.92, 1.78))
         step_arrow = arrow(xk_pt, x1_pt, color=ORANGE, stroke_width=4.2, tip_length=0.13)
         step_lab = M("d", 16, ORANGE, BOLD).move_to(c2p(0.27, 1.65))
@@ -547,7 +552,12 @@ class TrustRegionSteps(Scene):
             dN = -np.linalg.solve(B, g)
             if np.all(np.abs(dN) < 1.9):
                 out.add(Cross(scale_factor=0.09, stroke_color=MUTED, stroke_width=3).move_to(P(dN)))
-                out.add(T("Newton point", 12, MUTED).next_to(P(dN), UR, buff=0.05))
+                nlab = T("Newton point", 12, MUTED)
+                if np.linalg.norm(dN) < Delta:  # inside the circle: keep the label off the boundary
+                    nlab.next_to(P(dN), DOWN, buff=0.1).shift(LEFT * 0.35)
+                else:
+                    nlab.next_to(P(dN), UR, buff=0.05)
+                out.add(nlab)
             # steepest descent direction
             gd = -g / np.linalg.norm(g)
             out.add(DashedLine(P((0, 0)), P(1.35 * gd), color=ORANGE, stroke_width=1.8, dash_length=0.06))
@@ -630,11 +640,11 @@ class TrustRegionRun(Scene):
         out.add(VMobject(color=BLUE, stroke_width=3).set_points_as_corners([P(v) for v in acc]))
         out.add(VGroup(*[Dot(P(v), radius=0.045, color=BLUE) for v in acc]))
         out.add(Dot(P(hist[0]["x"]), radius=0.07, color=INK), T("start", 13, INK).next_to(P(hist[0]["x"]), LEFT, buff=0.08))
-        out.add(Star(n=5, outer_radius=0.12, color=ROSE, fill_opacity=1).move_to(P((1, 1))), T("minimum (1, 1)", 13, ROSE).next_to(P((1, 1)), UP, buff=0.08))
+        out.add(Star(n=5, outer_radius=0.12, color=ROSE, fill_opacity=1).move_to(P((1, 1))), T("minimum (1, 1)", 13, ROSE).next_to(P((1, 1)), RIGHT, buff=0.12))
         out.add(T("Trust radius Δ per iteration", 16, INK, BOLD).move_to([3.55, 1.65, 0]))
         c2p, ax = make_plot_axes(origin=(0.85, -2.1), width=5.6, height=3.2, xlim=(0, n), ylim=(np.log10(0.05), np.log10(2.5)),
                                  xticks=list(range(0, n + 1, 5)), yticks=[np.log10(v) for v in [0.1, 0.25, 0.5, 1, 2]],
-                                 ytick_labels=["0.1", "0.25", "0.5", "1", "2"], x_label="iteration k", label_font=15, tick_font=12, x_label_buff=0.42)
+                                 ytick_labels=["0.1", "0.25", "0.5", "1", "2"], x_label="iteration k", label_font=15, tick_font=12, x_label_buff=0.38)
         out.add(ax)
         pts = []
         for k, h in enumerate(hist[:-1]):
@@ -765,7 +775,7 @@ class MMAOneD(Scene):
         self.add(polyline(c2q, ks, xk, INK, 2.6), polyline(c2q, ks, sg, PURPLE, 2.6))
         for k in ks:
             self.add(Dot(c2q(k, xk[k]), radius=0.04, color=INK))
-        self.add(M("xᵏ", 15, INK).next_to(c2q(11, xk[-1]), UR, buff=0.05), M("σᵏ", 15, PURPLE).next_to(c2q(11, sg[-1]), DR, buff=0.05))
+        self.add(M("xᵏ", 15, INK).next_to(c2q(11, xk[-1]), RIGHT, buff=0.12).shift(UP * 0.13), M("σᵏ", 15, PURPLE).next_to(c2q(11, sg[-1]), RIGHT, buff=0.12).shift(DOWN * 0.13))
         txt = VGroup(M("Each model is convex and matches f and f′ at xᵏ;", 15, INK),
                      M("its minimizer overshoots the optimum x* = 0.35.", 15, INK),
                      M("While the steps keep the same sign σ grows (k = 2);", 15, INK),
@@ -821,7 +831,7 @@ class LineSearchWolfe(Scene):
             col = ROSE if k < len(w["bt"]) - 1 else GREEN
             if ft > ymax:
                 self.add(Arrow(c2p(t * sc, ymax - 4), c2p(t * sc, ymax), buff=0, color=col, stroke_width=3))
-                self.add(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.0f}: rejected", 14, col).next_to(c2p(t * sc, ymax - 4), LEFT, buff=0.12))
+                self.add(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.0f}: rejected", 14, col).next_to(c2p(1.66, ymax - 3), LEFT, buff=0.12))
             else:
                 self.add(Dot(c2p(t * sc, ft), radius=0.07, color=col))
                 self.add(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.2f}: accepted", 14, col).next_to(c2p(t * sc, ft), RIGHT, buff=0.15))
@@ -835,7 +845,7 @@ class LineSearchWolfe(Scene):
                      M("the curvature test rejects steps so short", 15, INK),
                      M("that φ is still falling steeply.", 15, INK),
                      M("Backtracking halves α until Armijo holds.", 15, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
-        self.add(txt.move_to([4.7, -1.75, 0]))
+        self.add(txt.move_to([4.7, -1.55, 0]))
 
 
 class BFGSRosenbrock(Scene):
@@ -957,7 +967,7 @@ class SQPIterates(Scene):
         for k in (1, 2, 3, 4):
             self.add(Dot(c2q(*P[k]), radius=0.06, color=PURPLE))
         self.add(M("1", 14, PURPLE).next_to(c2q(*P[1]), RIGHT, buff=0.08), M("2", 14, PURPLE).next_to(c2q(*P[2]), UP, buff=0.08),
-                 M("3, 4 ≈ x*", 14, PURPLE).next_to(c2q(*P[4]), RIGHT, buff=0.25))
+                 _halo(M("3, 4 ≈ x*", 14, PURPLE).next_to(c2q(*P[4]), RIGHT, buff=0.25)))
         self.add(M("zoom at iterate 1", 16, INK, BOLD).move_to([0.4, 2.1, 0]))
         # right: values
         ks = np.arange(len(rows) - 1)
@@ -1017,7 +1027,7 @@ class OCBisection(Scene):
         self.add(M(f"densities before (update {it})", 15, INK, BOLD).move_to([-5.0, 2.1, 0]))
         self.add(M("log₁₀ B at the final λ", 15, INK, BOLD).move_to([-1.5, 2.1, 0]))
         self.add(M("change of the design variables", 15, INK, BOLD).move_to([-5.0, -0.45, 0]))
-        self.add(colorbar((-1.5, -0.35), 2.4, "B = 0.1", "10", cmap="div", size=13))
+        self.add(colorbar((-1.3, -0.35), 2.4, "B = 0.1", "10", cmap="div", size=13))
         self.add(M("orange: B > 1, grow;  blue: B &lt; 1, shrink", 13, MUTED).move_to([-1.5, -0.7, 0]))
         # bisection plot
         ls = np.logspace(-6, 9, 400)
@@ -1091,12 +1101,12 @@ class MMATwoD(Scene):
                          M(f"next x = ({h['xnew'][0]:.4f}, {h['xnew'][1]:.4f})", 16, BLUE)).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([3.6, -1.9, 0])
             self.play(FadeOut(layer), FadeIn(new), FadeOut(info), FadeIn(txt), run_time=0.8)
             layer, info = new, txt
-            self.wait(1.4)
+            self.wait(2.4)  # three lines of numbers per iteration
             seg = Line(c2p(*xk), c2p(*h["xnew"]), color=BLUE, stroke_width=3)
             self.play(Create(seg), dot.animate.move_to(c2p(*h["xnew"])), run_time=1.0)
             trail.add(seg, Dot(c2p(*xk), radius=0.045, color=BLUE))
             self.wait(0.6)
         end = VGroup(M(f"x* = ({xs_[0]:.4f}, {xs_[1]:.4f}), λ* = {lam_:.4f}", 16, INK),
                      M("within 10⁻⁴ after 5 subproblems, every iterate feasible", 16, INK)).arrange(DOWN, buff=0.1).move_to([3.6, -3.1, 0])
-        self.play(FadeOut(layer), FadeIn(end), run_time=0.6)
-        self.wait(2.0)
+        self.play(FadeOut(layer), FadeIn(end), run_time=0.8)
+        self.wait(5.0)

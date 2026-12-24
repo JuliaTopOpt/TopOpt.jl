@@ -558,11 +558,11 @@ class StrainModes(Scene):
             mode["F"], mode["label"], mode["lines"] = F, label, lines
             tr.set_value(0)
             self.play(tr.animate.set_value(1), run_time=1.6, rate_func=smooth)
-            self.wait(1.4)
-            self.play(tr.animate.set_value(0), run_time=0.6)
+            self.wait(3.6)  # time to read the panel before the next mode replaces it
+            self.play(tr.animate.set_value(0), run_time=0.8)
         mode["F"], mode["label"], mode["lines"] = acts[-1][1], acts[-1][0], acts[-1][2]
         self.play(tr.animate.set_value(1), run_time=0.8)
-        self.wait(1.5)
+        self.wait(3.5)
 
 
 def _iso_box(origin, w, h, d, fill, stroke=INK):
@@ -683,7 +683,7 @@ class HatFunctions(Scene):
                        M("derivative, so kinks are allowed.", 17, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
         info3.move_to([3.4, -1.5, 0]).align_to(info, LEFT)
         self.play(FadeIn(info3), run_time=0.6)
-        self.wait(3)
+        self.wait(9.5)  # four lines of text to read before the loop restarts
 
 
 class Q4ShapeFunctions(Scene):
@@ -777,16 +777,16 @@ class IsoparametricMap(Scene):
                 .arrange(DOWN, buff=0.2).move_to(pc)
 
         self.add(always_redraw(panel))
-        self.wait(1.0)
+        self.wait(3.0)
         text["t"] = ["Distorted element: det J varies,", "but stays positive: a valid map"]
         self.play(tr.animate.set_value(1), run_time=2.2)
-        self.wait(1.6)
+        self.wait(2.5)
         state["A"], state["B"] = good, bad
         tr.set_value(0)
         text["t"] = ["Nodes 3 and 4 listed in the wrong order:", "the element folds into a bow-tie,",
                      "det J &lt; 0 (red) somewhere. Reject it."]
         self.play(tr.animate.set_value(1), run_time=2.2)
-        self.wait(2.5)
+        self.wait(5.0)
 
 
 class GaussQuadrature(Scene):
@@ -861,8 +861,8 @@ class HourglassMode(Scene):
             M("Zero-energy modes make K singular or", 16, ROSE),
             M("produce spurious buckling modes.", 16, ROSE),
         ).arrange(DOWN, buff=0.14).move_to(pc))
-        self.play(tr.animate.set_value(4 * np.pi), run_time=6, rate_func=linear)
-        self.wait(0.5)
+        self.play(tr.animate.set_value(6 * np.pi), run_time=9, rate_func=linear)  # same speed, one more cycle
+        self.wait(5.5)  # the side panel has about 45 words
 
 
 class DofNumberingSpy(Scene):
@@ -967,7 +967,8 @@ class RigidBodyModes(Scene):
             cur["k"], lab["t"] = k, labels[k]
             tr.set_value(0)
             self.play(tr.animate.set_value(2 * np.pi), run_time=2.4, rate_func=linear)
-        self.wait(0.6)
+            self.wait(0.9)  # hold each mode's label at rest
+        self.wait(3.0)
 
 
 class BCSpectrum(Scene):
@@ -984,7 +985,7 @@ class BCSpectrum(Scene):
         self.add(header("What the diagonal value on constrained rows does",
                         f"12×6 cantilever, E = 10⁴: eigenvalues of K after zeroing the {s['nfixed']} constrained rows and columns"))
         lo, hi = 0, np.log10(one.max()) + 0.3
-        c2p, ax = make_plot_axes((-5.6, -2.2), 8.4, 4.4, (0, len(one)), (lo - 0.3, hi),
+        c2p, ax = make_plot_axes((-5.6, -2.2), 8.0, 4.4, (0, len(one)), (lo - 0.3, hi),
                                  [0, 50, 100, 150], [0, 1, 2, 3, 4, 5], None, ["1", "10", "10²", "10³", "10⁴", "10⁵"],
                                  x_label="eigenvalue index (sorted)", y_label="eigenvalue")
         self.add(ax)
@@ -1087,17 +1088,18 @@ class AssemblyScatter(Scene):
                     if (r, c) in texts:
                         old = texts[(r, c)]
                         summ = T(f"{int(acc[r, c] - vals[a][b])} + {vals[a][b]}".replace("-", "−"), 16, PURPLE, BOLD).move_to(gpos(r, c))
-                        self.play(FadeOut(old), FadeOut(local[2 * a + b][1]), FadeIn(summ), run_time=0.5)
+                        self.play(FadeOut(old), FadeOut(local[2 * a + b][1]), FadeIn(summ), run_time=0.6)
+                        self.wait(1.9)  # let the reader see the sum before it collapses
                         tot = VGroup(Square(cs * 0.94, stroke_color=PURPLE, fill_color=PURPLE, fill_opacity=0.15).move_to(gpos(r, c)),
                                      T(str(int(acc[r, c])), 20, PURPLE, BOLD).move_to(gpos(r, c)))
-                        self.play(FadeOut(local[2 * a + b][0]), ReplacementTransform(summ, tot), run_time=0.5)
+                        self.play(FadeOut(local[2 * a + b][0]), ReplacementTransform(summ, tot), run_time=0.8)
                         texts[(r, c)] = tot
                     else:
                         texts[(r, c)] = local[2 * a + b]
             self.play(table[e].animate.scale(1 / 1.15), FadeOut(ltitle), run_time=0.3)
         zeros = VGroup(*[T("0", 18, MUTED).move_to(gpos(r, c)) for r, c in ((0, 2), (2, 0))])
         self.play(FadeIn(zeros), run_time=0.4)
-        self.wait(1.0)
+        self.wait(2.5)
         part1 = VGroup(table, grid, glabels, gtitle, zeros, *texts.values())
         self.play(FadeOut(part1), run_time=0.6)
 
@@ -1147,12 +1149,13 @@ class AssemblyScatter(Scene):
                     anims.append(FadeIn(sq, scale=1.4))
             self.play(LaggedStart(*anims, lag_ratio=0.004), run_time=1.0)
             self.play(FadeOut(hl), run_time=0.2)
+            self.wait(3.0)  # read the element's DOF list before it is replaced
         nnz = int((count > 0).sum())
         shared = int((count > 1).sum())
         summary = M(f"{nnz} of {nd * nd} entries are nonzero; {shared} (dark) receive contributions from two or more elements",
                     14, INK).move_to([0, -3.3, 0])
-        self.play(ReplacementTransform(info, summary), run_time=0.5)
-        self.wait(2.0)
+        self.play(ReplacementTransform(info, summary), run_time=0.8)
+        self.wait(7.0)
 
 
 class EnergyBowl2D(Scene):
@@ -1182,13 +1185,15 @@ class EnergyBowl2D(Scene):
                 pts = [us + V @ np.array([np.sqrt(q / w[0]) * np.cos(a), np.sqrt(q / w[1]) * np.sin(a)]) for a in t]
                 g.add(VMobject(color=col, stroke_width=2.6).set_points_as_corners([c2p(*p) for p in pts]))
             g.add(Dot(c2p(*us), radius=0.08, color=ORANGE))
-            g.add(M(f"u* = ({us[0]:g}, {us[1]:g})", 15, ORANGE, BOLD).next_to(c2p(*us), RIGHT, buff=0.15))
+            ul = M(f"u* = ({us[0]:g}, {us[1]:g})", 15, ORANGE, BOLD).next_to(c2p(*us), RIGHT, buff=0.15)
+            g.add(BackgroundRectangle(ul, color=BG, fill_opacity=0.9, buff=0.04), ul)
             g.add(M(f"Π* = {Ps:g} = −c/2,  c = {f @ us:g}".replace("= -", "= −"), 15, ORANGE).move_to([cx, 2.05, 0]))
             g.add(M(title, 17, INK, BOLD).move_to([cx, 2.45, 0]))
             if old is not None:
                 P_old = 0.5 * old @ K @ old - f @ old
                 g.add(Circle(radius=0.09, color=MUTED, stroke_width=3).move_to(c2p(*old)))
-                g.add(M(f"old u*: Π = {P_old:g} here".replace("-", "−"), 14, MUTED).next_to(c2p(*old), LEFT, buff=0.15))
+                ol = M(f"old u*: Π = {P_old:g} here".replace("-", "−"), 14, MUTED).next_to(c2p(*old), LEFT, buff=0.15)
+                g.add(BackgroundRectangle(ol, color=BG, fill_opacity=0.9, buff=0.04), ol)
             return g, us, Ps
 
         gl, us1, P1 = panel(-3.4, 1.0, 1.0, "both elements k = 1")
@@ -1246,10 +1251,11 @@ class CantileverSolution(Scene):
         tip = ol + np.array([nelx * cell, nely // 2 * cell, 0]) + scale * cell * np.array([*u[2 * ((nely + 1) * nelx + nely // 2):][:2], 0])
         self.add(arrow(tip + UP * 0.7, tip, color=ORANGE, stroke_width=4, tip_length=0.14))
         ie, je = np.unravel_index(np.argmax(vm), vm.shape)
-        self.add(M(f"Largest displacement {umax:.1f}, at the loaded right edge (with a unit load, c equals the load-point deflection). "
-                   f"Stress peaks in the top and bottom fibres at the clamp (bending)", 14, MUTED).move_to([0, -2.75, 0]))
-        self.add(M(f"and at the point load, where it is singular; the colour scale stops at {vcap:g} (peak element value "
-                   f"{vm.max():.2f}, element ({ie + 1}, {je + 1})).", 14, MUTED).move_to([0, -3.1, 0]))
+        self.add(VGroup(
+            M(f"Largest displacement {umax:.1f}, at the loaded right edge (with a unit load, c equals the load-point deflection).", 14, MUTED),
+            M("Stress peaks in the top and bottom fibres at the clamp (bending) and at the point load, where it is singular;", 14, MUTED),
+            M(f"the colour scale stops at {vcap:g} (peak element value {vm.max():.2f}, element ({ie + 1}, {je + 1})).", 14, MUTED),
+        ).arrange(DOWN, buff=0.1).move_to([0, -2.85, 0]))
 
 
 class MeshRefinement(Scene):
@@ -1298,10 +1304,10 @@ class MeshRefinement(Scene):
             self.play(*anims, run_time=0.9)
             mesh_g, label = g, new_label
             pts.append(p)
-            self.wait(0.8)
+            self.wait(2.6)
         fine = runs[-1]["tip"] + (runs[-1]["tip"] - runs[-2]["tip"]) / 3
         self.add(M(f"The coarse meshes are far too stiff (one element through the depth: {tips[0]:.0f}, {100 * (1 - tips[0] / fine):.0f}% low):",
                    14, INK).move_to([0, -3.3, 0]))
         self.add(M(f"Q4 elements lock in bending. The error falls by a factor approaching 4 per halving of h (Richardson estimate of the limit: {fine:.1f}).",
                    14, INK).move_to([0, -3.65, 0]))
-        self.wait(2.0)
+        self.wait(13.0)  # two long lines (about 40 words) before the loop restarts

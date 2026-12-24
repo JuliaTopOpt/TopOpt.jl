@@ -275,9 +275,9 @@ class TwoStageOperator(Scene):
                 else:
                     act2.add(Dot([x, y, 0], radius=0.055, color=AXIS, fill_opacity=0.7))
         act2.add(T("average incident cells at each node", 24, MUTED).move_to([0, -2.55, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.4)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
+        self.wait(3.6)
 
         # Act 3: filtered cells after stage B.
         act3 = VGroup()
@@ -299,9 +299,9 @@ class TwoStageOperator(Scene):
         act3.add(M("Filtered field   ρ̃ = B A ρ", 28, INK, BOLD).move_to([0, -2.15, 0]))
         act3.add(M("0.25 + 4 × 0.125 + 4 × 0.0625 = 1: the filter spreads the cell's mass without losing any",
                    20, MUTED).move_to([0, -2.75, 0]))
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
-        self.wait(4.0)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
+        self.wait(8.0)  # formula plus a 20-word sentence
 
 
 # ---------------------------------------------------------------------------
@@ -507,7 +507,7 @@ class ProjectionContinuation(Scene):
                 self.wait(1 / 12)
         self.add(T("each rise of β gives a downward step in compliance and in grayness", 17, INK)
                  .move_to([0, -0.6, 0]))
-        self.wait(4)
+        self.wait(5)
 
 
 # ---------------------------------------------------------------------------

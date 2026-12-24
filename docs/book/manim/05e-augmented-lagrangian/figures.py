@@ -188,7 +188,7 @@ class RockafellarPenalty(Scene):
             center=c2p_l(-0.82, 1.02),
             buff=0.09,
         )
-        infeas_lab = T("infeasible", 14, ROSE, BOLD).move_to(c2p_l(0.62, 1.20))
+        infeas_lab = T("infeasible", 14, ROSE, BOLD).move_to(c2p_l(0.3, 1.15))
 
         # ---- Right: projected multiplier update ----
         rtitle = T("Projected multiplier update", 20, INK, BOLD).move_to([3.52, 1.62, 0])
@@ -227,7 +227,7 @@ class RockafellarPenalty(Scene):
         active_dot = Dot(c2p_r(0, lam), color=BLUE, radius=0.07).set_stroke(BG, width=1.1)
         active_lab = M("g = 0", 14, INK, BOLD).move_to(c2p_r(-0.20, 1.04))
         zero_lab = M("λ⁺ = 0 for g ≤ −λ/r", 14, MUTED, BOLD).move_to(c2p_r(-0.95, 0.35))
-        infeas_lab_r = T("infeasible", 14, ROSE, BOLD).move_to(c2p_r(0.62, 1.35))
+        infeas_lab_r = T("infeasible", 14, ROSE, BOLD).move_to(c2p_r(0.42, 0.35))
 
         self.add(
             head,
@@ -406,9 +406,8 @@ class ShiftedTarget(Scene):
             dots.add(Dot(c2p_l(xm, L(xm, mu)), color=col, radius=0.07).set_stroke(BG, width=1.1))
             rows.append(T(f"k={len(rows)}", 13, col, BOLD).next_to(dots[-1], DOWN, buff=0.08))
         leg_l = VGroup(*rows)
-        leg_l[0].next_to(dots[0], DOWN, buff=0.08)
-        leg_l[2].next_to(dots[2], RIGHT, buff=0.06).shift(0.12 * DOWN)
-        leg_l[3].next_to(dots[3], UP, buff=0.08)
+        for k in range(4):  # the minimizers cluster; label each curve at its right end instead
+            leg_l[k].next_to(c2p_l(2.0, L(2.0, mus[k])), RIGHT, buff=0.1)
         note_l = T("μ = 0, 0.5, 0.75, 0.875  →  minimizer x = 1.5, 1.25, 1.125, 1.0625", 13.5, MUTED).move_to([-3.52, -2.75, 0])
 
         rtitle = T("Constraint violation", 20, INK, BOLD).move_to([3.52, 1.55, 0])
@@ -545,7 +544,7 @@ class PHRFamily(Scene):
                 fl = -lam ** 2 / (2 * r)
                 rows.append(legend_row(f"λ = {lam:g}, r = {r:g}: switch g = {gsw:.2f}, floor {fl:.2f}".replace("-0.00", "0").replace("-", "−"), col, font_size=13))
             self.add(legend_block(rows, (0, 0)).move_to([ox + 2.5, -3.35, 0]))
-            self.add(M("infeasible", 13, ROSE).move_to(c2p(0.3, 0.82)))
+            self.add(M("infeasible", 13, ROSE).move_to(c2p(0.27, -0.33)))
         self.add(M("dots: switch points (−λ/r, −λ²/(2r))", 14, MUTED).move_to([0, 2.3, 0]))
 
 
@@ -603,7 +602,7 @@ class AugLagAnimation(Scene):
         lv = lambda k, x: c2q(k, max(np.log10(abs(x - 1)), -6))
         self.add(Dot(lv(0, pen[0][1]), radius=0.05, color=ORANGE), Dot(lv(0, al[0][1]), radius=0.05, color=BLUE))
         self.add(legend_block([legend_row("penalty", ORANGE, font_size=14), legend_row("augmented Lagrangian", BLUE, font_size=14)], (0, 0)).move_to(c2q(2.3, -5.0)))
-        self.wait(1.0)
+        self.wait(2.5)
         for k in range(1, K + 1):
             ncp = curve(panels[0], pen_fn(pen[k][0]), ORANGE); nca = curve(panels[1], al_fn(al[k][0]), BLUE)
             nro = readout(k)
@@ -611,6 +610,6 @@ class AugLagAnimation(Scene):
                       Transform(ro, nro), Create(Line(lv(k - 1, pen[k - 1][1]), lv(k, pen[k][1]), color=ORANGE, stroke_width=2.6)),
                       Create(Line(lv(k - 1, al[k - 1][1]), lv(k, al[k][1]), color=BLUE, stroke_width=2.6)), run_time=1.2)
             self.add(Dot(lv(k, pen[k][1]), radius=0.05, color=ORANGE), Dot(lv(k, al[k][1]), radius=0.05, color=BLUE))
-            self.wait(0.4)
-        self.play(FadeIn(M(f"after {K} steps: penalty |h| = {pen[K][1] - 1:.1e} with curvature {1 + pen[K][0]:g};  AL |h| = {al[K][1] - 1:.1e} with curvature {1 + r_al:g}", 15, INK, BOLD).move_to([0, -3.55, 0])))
-        self.wait(2.0)
+            self.wait(1.6)  # read the two readouts before they update
+        self.play(FadeIn(M(f"after {K} steps: penalty |h| = {pen[K][1] - 1:.1e} with curvature {1 + pen[K][0]:g};  AL |h| = {al[K][1] - 1:.1e} with curvature {1 + r_al:g}", 15, INK, BOLD).move_to([0, -3.55, 0])), run_time=0.8)
+        self.wait(7.5)

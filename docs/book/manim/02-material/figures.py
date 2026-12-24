@@ -368,7 +368,7 @@ class ContinuationSIMP(Scene):
         note = T(f"continuation ends at {frames[-1][3]:.1f}: the compliance jumps when p rises, then recovers",
                  19, INK).move_to([0, -0.45, 0])
         self.add(note)
-        self.wait(4.0)
+        self.wait(7.5)  # two annotations (about 23 words) before the loop restarts
 
 
 class PenaltyComparison(Scene):
@@ -507,9 +507,15 @@ class HashinShtrikman(Scene):
         for p, col in [(2, BLUE), (2.5, ORANGE), (3, ROSE), (4, PURPLE)]:
             ratio = lambda t, p=p: min(1.4, max(t ** p / kfun(t), t ** p / mfun(t)))
             self.add(plot_curve(c2q, ratio, (0.02, 1), col, stroke_width=3.6))
-            xl = {2: 0.72, 2.5: 0.93, 3: 0.62, 4: 0.6}[p]
-            self.add(T(f"p = {p:g}", 16, col, BOLD).next_to(c2q(xl, ratio(xl)), UP if p < 3 else RIGHT,
-                                                          buff=0.1))
+            xl = {2: 0.72, 2.5: 0.93, 3: 0.5, 4: 0.6}[p]
+            lab = T(f"p = {p:g}", 16, col, BOLD)
+            if p == 2:
+                lab.next_to(c2q(xl, ratio(xl)), UP, buff=0.1)
+            elif p == 2.5:
+                lab.move_to(c2q(0.9, 1.24))  # in the shaded band, clear of the blue and orange curves
+            else:
+                lab.next_to(c2q(xl, ratio(xl)), RIGHT, buff=0.28)
+            self.add(lab)
         self.add(M("p* = max{2/(1−ν), 4/(1+ν)} = 3 for ν = 1/3", 19, INK).move_to([3.8, -3.55, 0]))
         self.add(M("p = 1, 2 lie <b>above</b> the bound near ρ = 1", 19, INK).move_to([-3.4, -3.55, 0]))
 
@@ -668,11 +674,11 @@ class WeakModes(Scene):
         readout = always_redraw(lambda: M(f"x<sub>min</sub> = 10<sup>{tr.get_value():.1f}</sup>", 24, INK,
                                           BOLD).move_to(c2p(2.0, 4.7)))
         self.add(readout)
-        self.wait(0.8)
+        self.wait(1.5)
         self.play(tr.animate.set_value(lx[-1]), run_time=8, rate_func=linear)
         self.add(M("each case: c grows like 1/x<sub>min</sub>; the deformation\nconcentrates in the part held only by void",
                    17, INK).move_to([3.4, -3.65, 0]))
-        self.wait(4)
+        self.wait(6.5)
 
 
 class PenaltyEnvelope(Scene):
