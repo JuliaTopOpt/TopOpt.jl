@@ -2,7 +2,7 @@ module FEA
 
 using ..TopOpt: TopOpt, PENALTY_BEFORE_INTERPOLATION
 using ..TopOptProblems, ..Utilities
-using ..TrussTopOptProblems: TrussProblem
+using ..TrussTopOptProblems: TrussProblem, getA
 using Ferrite, Setfield, Preconditioners
 using IterativeSolvers, StaticArrays, SparseArrays
 using LinearAlgebra
@@ -22,6 +22,11 @@ export AbstractFEASolver,
     HeatTransfer,
     MatrixFreeOperator,
     MatrixOperator,
+    NonlinearFEASolver,
+    NonlinearSolveRecord,
+    solve_nonlinear!,
+    tangent_matrix,
+    solve_tangent!,
     SolverResult
 
 # FEA solvers
@@ -34,6 +39,7 @@ implementation.
 abstract type AbstractFEASolver end
 
 include("solvers_api.jl")  # Shared abstractions first
+include("nonlinear_solver.jl")
 include("matrix_free_operator.jl")
 include("convergence_criteria.jl")
 include("matrix_free_apply_bcs.jl")
