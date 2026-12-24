@@ -390,8 +390,8 @@ class HutchinsonProbes(Scene):
         self.add(curve(run_g, ORANGE), curve(run_r, BLUE))
         maps = d["maps"]; ex = d["exact_map"]
         vmax = np.abs(ex).max()
-        w = 3.2
-        self.add(M("exact sensitivity Σᵢ ∂cᵢ/∂ρₑ (24 solves)", 16, INK).move_to([3.9, 2.5, 0]))
+        w = 2.9  # images 1.45 tall, so the labels above them stay clear
+        self.add(M("exact sensitivity Σᵢ ∂cᵢ/∂ρₑ (24 solves)", 16, INK).move_to([3.9, 2.52, 0]))
         self.add(field_image(-ex, w, (3.9, 1.55), log=True, vmin=np.log10(vmax) - 3, vmax=np.log10(vmax)))
         lab = M("probe estimate, n<sub>v</sub> = 1", 16, INK).move_to([3.9, 0.52, 0])
         self.add(lab)
@@ -407,8 +407,8 @@ class HutchinsonProbes(Scene):
             if nv is not None:
                 newimg = field_image(-maps[nv], w, (3.9, -0.48), log=True, vmin=np.log10(vmax) - 3, vmax=np.log10(vmax))
                 newlab = M(f"probe estimate, n<sub>v</sub> = {nv}", 16, INK).move_to(lab)
-                self.play(FadeOut(img), FadeOut(lab), run_time=0.5)
-                self.play(FadeIn(newimg), FadeIn(newlab), run_time=0.5)
+                # cross-fade: the panel is never empty
+                self.play(FadeOut(img), FadeOut(lab), FadeIn(newimg), FadeIn(newlab), run_time=0.8)
                 img, lab = newimg, newlab
             self.wait(1.5)
         fin = M(f"{N} probes: {run_r[-1]:.0f} (±1), {run_g[-1]:.0f} (Gaussian); exact {tr:.0f}", 16, INK).move_to([-2.9, -3.55, 0])

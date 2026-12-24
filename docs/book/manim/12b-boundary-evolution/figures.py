@@ -1032,7 +1032,10 @@ class FastMarchingSets(Scene):
             T("Mines: n − 1 < |φ| < n  (n = narrow_band_cells)", 14, PURPLE, BOLD),
             T("(purple). If transport brings |φ| < 1", 14, MUTED),
             T("at a mine, the field is reinitialized.", 14, MUTED),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.55, 0])
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.05)
+        if mines_lab.width > 4.2:  # keep the block inside the 4.6-wide panel
+            mines_lab.scale_to_fit_width(4.2)
+        mines_lab.move_to([4.45, -2.4, 0])
         self.play(FadeOut(why), run_time=0.5)
         self.play(FadeIn(band), FadeIn(mines_lab), run_time=1.0)
         self.wait(10.0)

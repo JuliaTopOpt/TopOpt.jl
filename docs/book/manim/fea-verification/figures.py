@@ -471,7 +471,7 @@ class BarModes(Scene):
         self.add(DashedLine(org, org + sc * np.array([*X[1], 0]), color=GRID, stroke_width=3), always_redraw(bar))
         pc = np.array([3.9, -0.3, 0])
         self.add(rounded_panel(pc, 5.2, 4.4))
-        rows = VGroup(*[M(f"{lab}: ½uᵀK<sub>e</sub>u = {0.5 * u @ Ke @ u:.3f}", 16, TEAL if 0.5 * u @ Ke @ u > 1e-12 else MUTED)
+        rows = VGroup(*[M(f"{lab}: ½uᵀK<sub>e</sub>u = {0.5 * u @ Ke @ u:.3f}", 15, TEAL if 0.5 * u @ Ke @ u > 1e-12 else MUTED)
                         for lab, u in modes]).arrange(DOWN, aligned_edge=LEFT, buff=0.2)
         hi = SurroundingRectangle(rows[0], color=ORANGE, buff=0.06)
         grp = VGroup(rows, M("Three zero-energy motions: K<sub>e</sub> has rank 1.", 15, INK),

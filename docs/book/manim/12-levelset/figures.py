@@ -882,8 +882,8 @@ class DeltaBump(Scene):
         rp = rounded_panel([3.55, -0.55, 0], 6.75, 5.6)
         lt = M("1D: H′<sub>b</sub>(t) = sech²(t/b) / (2b)", 19, INK, BOLD).move_to([-3.55, 1.9, 0])
         rt = M("2D: H′<sub>b</sub>(φ) for the disk φ = R − |x|, R = 1", 19, INK, BOLD).move_to([3.55, 1.9, 0])
-        c2p, axes = make_plot_axes(origin=(-6.3, -1.75), width=5.4, height=3.1, xlim=(-2, 2), ylim=(0, 6.5),
-                                   xticks=[-2, -1, 0, 1, 2], yticks=[0, 2, 4, 6], x_label="t", label_font=16,
+        c2p, axes = make_plot_axes(origin=(-6.3, -1.75), width=5.4, height=3.1, xlim=(-2, 2), ylim=(0, 10.5),
+                                   xticks=[-2, -1, 0, 1, 2], yticks=[0, 5, 10], x_label="t", label_font=16,
                                    tick_font=13, x_label_buff=0.42)
         psi = lambda t: 1 + 0.45 * np.sin(1.7 * t) + 0.25 * t ** 2
         psi_curve = plot_curve(c2p, psi, (-2, 2), TEAL, stroke_width=3, dashed=True, num_dashes=40)
@@ -891,9 +891,10 @@ class DeltaBump(Scene):
 
         def left():
             b = b_tr.get_value()
-            f = lambda t: min(dHb(t, b), 6.5)
+            # peak 1/(2b) = 10 at the final b = 0.05: the axis reaches it, so the bump is never clipped
+            f = lambda t: dHb(t, b)
             curve = plot_curve(c2p, f, (-2, 2), ROSE, stroke_width=4)
-            ts = np.linspace(-2, 2, 400)
+            ts = np.linspace(-2, 2, 801)
             area_poly = Polygon(*([c2p(-2, 0)] + [c2p(t, f(t)) for t in ts] + [c2p(2, 0)]),
                                 stroke_width=0, fill_color=ROSE, fill_opacity=0.18)
             dt = tq[1] - tq[0]
@@ -907,7 +908,7 @@ class DeltaBump(Scene):
             return VGroup(area_poly, curve, txt)
 
         lft = always_redraw(left)
-        psi_lab = M("ψ(t) (dashed)", 15, TEAL).move_to(c2p(1.35, 2.6))
+        psi_lab = M("ψ(t) (dashed)", 15, TEAL).move_to(c2p(1.35, 3.0))
 
         n = 401
         xs = np.linspace(-1.6, 1.6, n)
@@ -968,7 +969,8 @@ class FrontPropagation(Scene):
         xs = np.linspace(-2.0, 2.0, n)
         X, Y = np.meshgrid(xs, xs)
         sq = sdf_box(X, Y, 0.9)
-        disks = np.maximum(0.6 - np.hypot(X - 0.95, Y), 0.6 - np.hypot(X + 0.95, Y))
+        # radius 0.5 + V_n t <= 1.1 at the end: the merged front stays inside the [-2, 2] box
+        disks = np.maximum(0.5 - np.hypot(X - 0.75, Y), 0.5 - np.hypot(X + 0.75, Y))
         cases = [("square, outward", sq, +1), ("square, inward", sq, -1), ("two disks, outward", disks, +1)]
         centers = [-4.6, 0.0, 4.6]
         S = 3.7

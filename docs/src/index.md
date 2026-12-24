@@ -1,13 +1,22 @@
-# TopOpt.jl Documentation
+# TopOpt.jl
 
-## Introduction
+*Topology optimization in Julia: continuum and truss, 2D and 3D, differentiable end to end.*
 
-`TopOpt` is a topology optimization package written in [Julia](https://github.com/JuliaLang/julia).
-It supports **structural mechanics** (linear elasticity) problems on continuum
-and truss ground meshes, and **heat transfer** (heat conduction) problems on
-continuum meshes, in 2D and 3D. Optimization is carried out through
-[`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl), which provides
-MMA, IPOPT, TOBS, Juniper, and other solvers.
+**Topology optimization** chooses where to put material inside a design region
+so that a structure performs as well as possible: stiffest for its weight,
+coolest for its heat load, safest against buckling or stress failure.
+`TopOpt` gives you the whole loop in one package: a finite-element solver for
+**structural mechanics** (linear and nonlinear elasticity) on continuum and
+truss meshes and **heat conduction** on continuum meshes, in 2D and 3D;
+density and level-set design descriptions; filters and penalties; objectives
+and constraints that are differentiable through automatic differentiation; and
+optimizers through [`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl)
+(MMA, Ipopt, TOBS, Juniper and others) as well as BESO and GESO.
+
+```@raw html
+<p align="center"><img src="assets/gifs/simp_cantilever.gif" width="100%" alt="A SIMP run on a 90 by 30 cantilever: the gray initial design sharpens into a black-and-white structure as the compliance falls from 946 to 187 over 91 iterations."></p>
+<p align="center"><b><a href="tutorials/">Tutorials</a></b> · <b><a href="book/index.html">Theory book</a></b> · <b><a href="#Features">Features</a></b> · <b><a href="https://github.com/JuliaTopOpt/TopOpt.jl">GitHub</a></b></p>
+```
 
 ## Installation
 
@@ -37,6 +46,69 @@ and to load the visualization extension together with a Makie backend, use:
 ```julia
 using TopOpt, Makie, GLMakie
 ```
+
+## Quick start
+
+A minimal 2D SIMP example — minimize the compliance of a cantilever beam
+subject to a volume-fraction constraint:
+
+```julia
+using TopOpt
+
+# Problem setup (2D)
+nels = (60, 20)
+problem = PointLoadCantilever(nels, (1.0, 1.0), 1.0, 0.3, 1.0)
+
+# FEA solver with a power-law penalty
+solver = FEASolver(DirectSolver, problem; xmin=1e-6, penalty=PowerPenaltyFun(3.0))
+
+# Differentiable objective and constraint
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver; fraction=true)
+filter = DensityFilterFun(solver; rmin=2.0)
+obj = x -> comp(filter(PseudoDensities(x)))
+constr = x -> vol(filter(PseudoDensities(x))) - 0.3
+
+# Optimize with MMA
+x0 = fill(0.3, length(solver.vars))
+model = Model(obj)
+addvar!(model, zeros(length(x0)), ones(length(x0)))
+add_ineq_constraint!(model, constr)
+result = optimize(model, MMA87(), x0)
+
+# The analysis uses the filtered physical density, so display it as well
+topo = filter(PseudoDensities(result.minimizer)).x
+
+# Visualize the result (requires Makie; the extension loads after TopOpt)
+using Makie, GLMakie
+fig = visualize(problem; topology=topo)
+Makie.display(fig)
+```
+
+For an interactive camera-control app suitable for static HTML export, use
+`visualize(problem; static=true, topology=topo)` with WGLMakie and initialize
+Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
+`Bonito.App`.
+
+## Gallery
+
+```@raw html
+<table>
+  <tr>
+    <td width="33%"><img src="assets/gifs/heat_tree.gif" alt="A volume-to-point heat-conduction tree grows branches toward a sink on the left edge as the penalty is raised from 1 to 3."></td>
+    <td width="33%"><img src="assets/gifs/tobs_run.gif" alt="A TOBS run on a cantilever: every element is 0 or 1 at every iteration, with added elements in green and removed ones in red."></td>
+    <td width="33%"><img src="assets/gifs/levelset_front.gif" alt="Level-set fronts moving at constant normal speed: an expanding square rounds its corners, a shrinking square keeps them sharp, and two disks merge."></td>
+  </tr>
+  <tr>
+    <td align="center">Heat conduction: a volume-to-point tree (<a href="book/09-heat.html">book</a>)</td>
+    <td align="center">Binary design with TOBS (<a href="book/06-tobs.html">book</a>)</td>
+    <td align="center">Level-set front propagation (<a href="book/12-levelset.html">book</a>)</td>
+  </tr>
+</table>
+```
+
+These animations are computed with the code in the theory book's figure
+scripts; the book has many more.
 
 ## Features
 
@@ -141,49 +213,6 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 - Mean and per-scenario compliance under load uncertainty
   (`MeanComplianceFun`, `BlockComplianceFun`)
 - Reliability-based topology optimization
-
-## Quick start
-
-A minimal 2D SIMP example — minimize the compliance of a cantilever beam
-subject to a volume-fraction constraint:
-
-```julia
-using TopOpt
-
-# Problem setup (2D)
-nels = (60, 20)
-problem = PointLoadCantilever(nels, (1.0, 1.0), 1.0, 0.3, 1.0)
-
-# FEA solver with a power-law penalty
-solver = FEASolver(DirectSolver, problem; xmin=1e-6, penalty=PowerPenaltyFun(3.0))
-
-# Differentiable objective and constraint
-comp = ComplianceFun(solver)
-vol = VolumeFun(solver; fraction=true)
-filter = DensityFilterFun(solver; rmin=2.0)
-obj = x -> comp(filter(PseudoDensities(x)))
-constr = x -> vol(filter(PseudoDensities(x))) - 0.3
-
-# Optimize with MMA
-x0 = fill(0.3, length(solver.vars))
-model = Model(obj)
-addvar!(model, zeros(length(x0)), ones(length(x0)))
-add_ineq_constraint!(model, constr)
-result = optimize(model, MMA87(), x0)
-
-# The analysis uses the filtered physical density, so display it as well
-topo = filter(PseudoDensities(result.minimizer)).x
-
-# Visualize the result (requires Makie; the extension loads after TopOpt)
-using Makie, GLMakie
-fig = visualize(problem; topology=topo)
-Makie.display(fig)
-```
-
-For an interactive camera-control app suitable for static HTML export, use
-`visualize(problem; static=true, topology=topo)` with WGLMakie and initialize
-Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
-`Bonito.App`.
 
 ## Where to go next
 

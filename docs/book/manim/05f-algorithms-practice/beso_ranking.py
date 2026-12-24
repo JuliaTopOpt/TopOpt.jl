@@ -98,7 +98,7 @@ class BESORanking(Scene):
             gone = VMobject(stroke_color=AXIS, stroke_width=3.2).set_points_as_corners(pts[k // 8:])
             dyn.add(kept, gone)
             dyn.add(DashedLine(c2s(0, th), c2s(1, th), color=ROSE, stroke_width=2, dash_length=0.08))
-            dyn.add(M("threshold", 14, ROSE).next_to(c2s(0.02, th), UP, buff=0.05, aligned_edge=LEFT))
+            dyn.add(on_bg(M("threshold", 14, ROSE).next_to(c2s(0.02, th), DOWN, buff=0.05, aligned_edge=LEFT)))
             dyn.add(DashedLine(c2s(vfrac, np.log10(FLOOR)), c2s(vfrac, 0), color=TEAL, stroke_width=2,
                                dash_length=0.08))
             dyn.add(M(f"target V = {vfrac:.2f}", 14, TEAL).next_to(c2s(min(vfrac, 0.84), 0), UP, buff=0.05))

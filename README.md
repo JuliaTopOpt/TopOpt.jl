@@ -1,54 +1,159 @@
 
 <p align="center">
-  <img src="assets/logo.png" width="400" alt="TopOpt.jl logo">
+  <img src="assets/logo.png" width="360" alt="TopOpt.jl logo">
 </p>
 
-# TopOpt.jl
+<h3 align="center">Topology optimization in Julia: continuum and truss, 2D and 3D,<br>differentiable end to end</h3>
+
+<p align="center">
+  <b>Documentation</b> (<a href="https://topopt.dev/stable">stable</a>, <a href="https://topopt.dev/dev">dev</a>) ·
+  <b>Tutorials</b> (<a href="https://topopt.dev/stable/tutorials/">stable</a>, <a href="https://topopt.dev/dev/tutorials/">dev</a>) ·
+  <b>Theory book</b> (<a href="https://topopt.dev/stable/book/">stable</a>, <a href="https://topopt.dev/dev/book/">dev</a>) ·
+  <a href="#how-to-cite"><b>Cite</b></a>
+</p>
+
+<p align="center">
 
 [![Actions Status](https://github.com/JuliaTopOpt/TopOpt.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/juliatopopt/TopOpt.jl/actions)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.7631277-blue.svg)](https://doi.org/10.5281/zenodo.7631277)
-[![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://topopt.dev/stable)
-[![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://topopt.dev/dev)
 [![codecov](https://codecov.io/gh/juliatopopt/TopOpt.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/juliatopopt/TopOpt.jl)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![Code Style: Blue](https://img.shields.io/badge/code%20style-Blue-4473c9.svg)](https://github.com/invenia/BlueStyle)
 [![JET](https://img.shields.io/badge/%F0%9F%9B%A9%EF%B8%8F_tested_with-JET.jl-233f9a)](https://github.com/aviatesk/JET.jl)
 
-`TopOpt` is a topology optimization package written in [Julia](https://github.com/JuliaLang/julia). It supports structural (linear elasticity) problems on continuum and truss ground meshes and heat-conduction problems on continuum meshes, in 2D and 3D, with automatic differentiation through every objective and constraint.
+</p>
+
+**Topology optimization** chooses where to put material inside a design region
+so that a structure performs as well as possible: stiffest for its weight,
+coolest for its heat load, safest against buckling or stress failure.
+TopOpt.jl gives you the whole loop in one package: a finite-element solver,
+density and level-set design descriptions, filters and penalties, objectives
+and constraints that are differentiable through automatic differentiation, and
+a range of optimizers.
+
+<p align="center">
+  <img src="docs/src/assets/gifs/simp_cantilever.gif" width="760" alt="A SIMP run on a 90 by 30 cantilever: the gray initial design sharpens into a black-and-white truss-like structure as the compliance falls from 946 to 187 over 91 iterations.">
+</p>
+
+## Installation
+
+```julia
+using Pkg
+Pkg.add("TopOpt")
+```
+
+Visualization loads automatically with [Makie](https://docs.makie.org): add
+`Makie` and a backend such as `GLMakie`, then `using TopOpt, Makie, GLMakie`.
+
+## Quick start
+
+Minimize the compliance of a cantilever with 30% of the material:
+
+```julia
+using TopOpt
+
+problem = PointLoadCantilever((60, 20), (1.0, 1.0), 1.0, 0.3, 1.0)  # elements, element size, E, ν, load
+solver = FEASolver(DirectSolver, problem; xmin=1e-6, penalty=PowerPenaltyFun(3.0))
+
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver; fraction=true)
+filter = DensityFilterFun(solver; rmin=2.0)
+obj = x -> comp(filter(PseudoDensities(x)))
+constr = x -> vol(filter(PseudoDensities(x))) - 0.3
+
+x0 = fill(0.3, length(solver.vars))
+model = Model(obj)
+addvar!(model, zeros(length(x0)), ones(length(x0)))
+add_ineq_constraint!(model, constr)
+result = optimize(model, MMA87(), x0)
+
+using Makie, GLMakie
+visualize(problem; topology=filter(PseudoDensities(result.minimizer)).x)
+```
+
+The gradients of `obj` and `constr` come from automatic differentiation, so you
+can swap in a stress, buckling or displacement function, or write your own,
+without deriving a sensitivity by hand.
+
+## What's inside
+
+| | |
+|---|---|
+| **Physics** | 2D/3D linear elasticity on continuum and truss meshes; heat conduction with flux and convective boundaries; total-Lagrangian nonlinear mechanics with hyperelastic materials; meshes generated in code or imported from Abaqus/FreeCAD `.inp` files |
+| **Design descriptions** | element densities (SIMP, RAMP, continuation); binary designs (BESO, GESO, TOBS); level sets, both a sharp boundary-evolution method and a differentiable signed-distance map; multi-material |
+| **Objectives and constraints** | compliance, volume, displacement, von Mises stress (p-norm, ε-relaxation), linear buckling, compliant mechanisms, tangent stability, thermal compliance; mean, per-scenario and reliability-based compliance under uncertain loads |
+| **Regularization** | density and sensitivity filters, Heaviside projection, fixed and non-design regions |
+| **Optimizers** | MMA, Ipopt, NLopt, augmented Lagrangian and nonlinear SDP through [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl); TOBS and Juniper for mixed-integer problems; BESO and GESO |
+| **Solvers and output** | direct sparse factorization and preconditioned CG (assembled or matrix-free); interactive Makie visualization; VTK export and STL export of 3D level-set designs |
+
+The complete, linked list is in the
+[documentation](https://topopt.dev/stable/#features)
+([dev](https://topopt.dev/dev/#features)).
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/src/assets/gifs/heat_tree.gif" alt="A volume-to-point heat-conduction tree grows branches toward a sink on the left edge as the penalty is raised from 1 to 3."></td>
+    <td width="33%"><img src="docs/src/assets/gifs/tobs_run.gif" alt="A TOBS run on a cantilever: every element is 0 or 1 at every iteration, with added elements in green and removed ones in red."></td>
+    <td width="33%"><img src="docs/src/assets/gifs/levelset_front.gif" alt="Level-set fronts moving at constant normal speed: an expanding square rounds its corners, a shrinking square keeps them sharp, and two disks merge."></td>
+  </tr>
+  <tr>
+    <td align="center">Heat conduction: a volume-to-point tree (<a href="https://topopt.dev/dev/book/09-heat.html">book</a>)</td>
+    <td align="center">Binary design with TOBS (<a href="https://topopt.dev/dev/book/06-tobs.html">book</a>)</td>
+    <td align="center">Level-set front propagation (<a href="https://topopt.dev/dev/book/12-levelset.html">book</a>)</td>
+  </tr>
+</table>
+
+<details>
+<summary>More examples: 3D, trusses, interactive visualization</summary>
 
 ![gif1](https://user-images.githubusercontent.com/19524993/138464511-2685f3fe-e7c5-482e-8b06-43ab0fb82990.gif)
 ![gif2](https://user-images.githubusercontent.com/19524993/138464828-88f0ffcb-01f7-43b7-8d17-f5d201e95aa3.gif)
 ![gif3](https://user-images.githubusercontent.com/19524993/138464845-d0b289b7-0fe9-4408-be57-fe697b5d671e.gif)
 ![gif4](https://user-images.githubusercontent.com/19524993/167059067-f08502a8-c62d-4d62-a2df-e132efc5e25c.gif)
 
-## Installation
-
-See the [installation section of the documentation](https://topopt.dev/stable/#installation)
-([dev](https://topopt.dev/dev/#installation)).
-
-## Features
-
-The full list of features is maintained in one place, the
-[documentation](https://topopt.dev/stable/#features)
-([dev](https://topopt.dev/dev/#features)).
+</details>
 
 ## Tutorials
 
-Executable, commented tutorials are hosted on the documentation site:
-[TopOpt.jl Tutorials](https://topopt.dev/stable/tutorials/)
-([dev](https://topopt.dev/dev/tutorials/)).
+The [tutorials](https://topopt.dev/stable/tutorials/)
+([dev](https://topopt.dev/dev/tutorials/)) are complete, executed examples:
+compliance and volume minimization, stress- and buckling-constrained design,
+heat sinks, multi-material design, trusses in 2D and 3D, level-set
+optimization, nonlinear mechanics, and design under uncertainty.
 
-## Theory book
+## The theory book
 
-The mathematics behind the methods is explained in a book that links each chapter to the tutorials that run it:
-[Topology Optimization with TopOpt.jl](https://topopt.dev/stable/book/index.html)
-([dev](https://topopt.dev/dev/book/index.html)).
+[**Topology Optimization with TopOpt.jl**](https://topopt.dev/stable/book/)
+([dev](https://topopt.dev/dev/book/)) explains
+the mathematics of topology optimization and of the finite-element analysis
+behind it. Each chapter states the theory in the notation the package uses,
+illustrates it with computed figures and animations, and points to a tutorial
+that runs it.
+
+<p align="center">
+  <img src="docs/book/figures/index/two_paradigms.png" width="720" alt="The same computed cantilever described two ways: element densities on the left and a signed-distance level-set function on the right, positive in the solid and negative in the void.">
+</p>
+
+The book treats both ways of describing a design from the start, and is
+organized so that you can read only the parts you need:
+
+<details>
+<summary>Chapter map</summary>
+<p align="center">
+  <img src="docs/book/figures/index/chapter_dependencies.png" width="820" alt="Chapter dependency map of the book: foundations, density-based topology optimization, derivatives and optimizers, the level-set method, extensions and applications, and practice and reference.">
+</p>
+</details>
 
 ## How to cite
 
-The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the software and the theory book. Use the entry that matches what you cite. When citing the TopOpt.jl software, cite the Zenodo archive together with the two conference papers below.
+The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the
+software and the theory book. Use the entry that matches what you cite. The
+book has a **Cite** button on every page that builds these entries for you, and
+machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and
+[`CITATION.bib`](CITATION.bib).
 
-**The book** (default):
+<details>
+<summary><b>The book</b></summary>
 
 ```bibtex
 @book{TopOptBook,
@@ -61,7 +166,8 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 }
 ```
 
-**A chapter of the book.** Use `@incollection` and give the chapter number. This example cites Chapter 6, *From Density to Stiffness*:
+A single chapter: use `@incollection` with the chapter number, for example
+Chapter 6, *From Density to Stiffness*:
 
 ```bibtex
 @incollection{TopOptBookCh6,
@@ -76,7 +182,10 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
 }
 ```
 
-**The software:**
+</details>
+
+<details>
+<summary><b>The software</b> (cite together with the two conference papers)</summary>
 
 ```bibtex
 @software{TopOptjl,
@@ -88,24 +197,14 @@ The DOI of the TopOpt.jl archive, `10.5281/zenodo.7631277`, is shared by the sof
   doi={10.5281/zenodo.7631277},
   url={https://github.com/JuliaTopOpt/TopOpt.jl}
 }
-```
 
-Cite the software entry together with both TopOpt.jl conference papers:
-
-- TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language
-
-```bibtex
 @inproceedings{tarek2019topoptjl,
   title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},
   author={Tarek, Mohamed},
   booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},
   year={2019}
 }
-```
 
-- [TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More](https://web.mit.edu/yijiangh/www/papers/topopt_jl_WCSMO2021.pdf)
-
-```bibtex
 @inproceedings{huang2021topoptjl,
   title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},
   author={Huang, Yijiang and Tarek, Mohamed},
@@ -114,16 +213,19 @@ Cite the software entry together with both TopOpt.jl conference papers:
 }
 ```
 
-The book also has a **Cite** button on every page, which builds these entries with your edition and key and copies them.
+The [2021 paper](https://web.mit.edu/yijiangh/www/papers/topopt_jl_WCSMO2021.pdf) is freely available.
 
-Machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and [`CITATION.bib`](CITATION.bib).
+</details>
 
 ## Contribute
 
-We welcome new contributors! Please see the
-[open issues](https://github.com/JuliaTopOpt/TopOpt.jl/issues) for beginner-friendly
-and research-oriented tasks, or open a new issue to discuss your idea.
+We welcome new contributors! See the
+[open issues](https://github.com/JuliaTopOpt/TopOpt.jl/issues) for
+beginner-friendly and research-oriented tasks, or open a new issue to discuss
+your idea. Corrections to the theory book are welcome too: every page has a
+**Report an issue** link.
 
 ## Questions?
 
-If you have any questions, join us on the #topopt channel in the [Julia slack](https://julialang.org/slack/), open an issue or shoot us an email.
+Join us on the #topopt channel in the [Julia Slack](https://julialang.org/slack/),
+or open an issue.
