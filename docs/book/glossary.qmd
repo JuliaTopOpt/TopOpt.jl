@@ -103,13 +103,23 @@ entry where the term is defined.
   ([Optimality](05-optimizers.qmd)).
 - **Compliance**: $c=f^{\mathsf T}u=u^{\mathsf T}Ku$, where $f$ is the load,
   $u$ the displacement, and $K$ the stiffness matrix; it is the work of the
-  load and twice the stored elastic (strain) energy, so lower compliance means
-  a stiffer structure ([Standard Problem](01-problem.qmd)).
+  load and twice the stored elastic (strain) energy in linear elasticity, so
+  lower compliance means a stiffer structure ([Standard Problem](01-problem.qmd)).
+- **ComplianceFun**: differentiable scalar linear compliance
+  `c(x)=f_extᵀu(x)=u(x)ᵀK(x)u(x)`; requires a `StiffnessTopOptProblem` with
+  homogeneous Dirichlet boundary conditions. Minimizing it maximizes stiffness
+  and rewards small displacement along the load. It is not the
+  compliant-mechanism objective; use `NonlinearComplianceFun` for the
+  finite-deformation counterpart and `OutputDisplacementFun` for selected
+  output motion ([Sensitivities](04-sensitivities.qmd), [Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Compliant mechanism**: a structure that transmits motion or force through
-  elastic deformation rather than rigid joints; topology optimization
-  maximizes a selected output displacement or mechanical advantage under an
-  input load, with `CompliantMechanismFun` in both linear and nonlinear
-  formulations ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
+  elastic deformation rather than rigid joints. Topology optimization
+  maximizes a selected weighted output displacement (or mechanical advantage)
+  under an input load, with `OutputDisplacementFun` in both linear and
+  nonlinear formulations; with its default `sign=-1`, minimizing the function
+  maximizes the output displacement. This is not compliance minimization: the
+  output displacement can be large or even opposite to the input load
+  ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Condition number**: $\kappa(A)=\lambda_{\max}/\lambda_{\min}$ for an SPD
   matrix; measures sensitivity of $Ax=b$ to perturbations and controls the
   iteration count of CG; the void floor and density contrast make stiffness
@@ -445,6 +455,12 @@ entry where the term is defined.
   uses stick-breaking fractions (nonnegative fractions summing to one,
   parameterized by logistic functions) and material interpolation ([Multi-Material](11-multimaterial.qmd)).
 - **Neumann boundary condition**: see **Boundary condition (Dirichlet/Neumann)**.
+- **Nodal displacement response (DisplacementFun)**: differentiable
+  vector-valued nodal displacement field $u(x)$ wrapped in `DisplacementResult`.
+  `DisplacementFun(solver)` solves the linear system; for a `NonlinearFEASolver`
+  it returns `NonlinearDisplacementFun`, which solves the nonlinear
+  equilibrium. It is a building block for stress, buckling, and arbitrary
+  functions of $u$, not a scalar objective ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Nodal level-set map**: `SignedDistanceDensityMap`, a smooth map (with
   derivatives available for optimization) from nodal level-set values to
   element area fractions via a smooth Heaviside with interface width $b$ ([Nodal Map](12c-nodal-map.qmd)).
@@ -453,6 +469,12 @@ entry where the term is defined.
   matches the nonzero boundary values) in the forward problem and, for thermal
   compliance, an extra adjoint solve because
   $Q^{\mathsf T}T\ne T^{\mathsf T}KT$ ([FEA](fea.qmd), [Sensitivities](04-sensitivities.qmd), [Heat](09-heat.qmd)).
+- **Nonlinear compliance (NonlinearComplianceFun)**: finite-deformation
+  external work $J(x)=f_{\text{ext}}(x)^{\mathsf T}u^*(x)$ at the converged
+  equilibrium of a `NonlinearFEASolver`, including dead loads and penalized
+  body loads at the current load factor. It is the nonlinear counterpart of
+  `ComplianceFun` (stiffness-oriented), not the compliant-mechanism objective
+  ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Nonlinear FEA / Newton load stepping**: solving the nonlinear equilibrium
   $R(x,u)=f_{\text{int}}(x,u)-f_{\text{ext}}=0$ by Newton iterations with the
   consistent tangent $K_T=\partial R/\partial u$, line search, and adaptive
@@ -474,6 +496,13 @@ entry where the term is defined.
 - **Optimization history**: the objective, constraints, and design changes over
   iterations; used to diagnose convergence, oscillation, feasibility, and
   continuation behavior ([Reading a Result](14-reading.qmd)).
+- **Output-displacement objective (OutputDisplacementFun)**: differentiable
+  scalar $J(x)=\text{sign}/\text{scale}\sum_i w_i u_{\text{out},i}(x)$, a
+  signed, scaled weighted sum of selected displacement components. With
+  default `sign=-1`, minimizing $J$ maximizes the weighted output displacement.
+  It works with linear and nonlinear solvers through `DisplacementFun`; this
+  is the compliant-mechanism objective, not compliance
+  ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **ParaLeSTO**: a parallel level-set topology optimization code (Parallel
   Level Set Topology Optimization) with a modular sensitivity formulation
   (gradients from differentiating the discretized equations, mapped to the

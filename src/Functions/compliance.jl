@@ -1,13 +1,33 @@
 """
     ComplianceFun(solver::AbstractFEASolver)
 
-Differentiable structural compliance objective `J = Fᵀ U = Σ ρ_e u_eᵀ K_e u_e`.
+Differentiable scalar linear compliance for a linear `GenericFEASolver` on a
+`StiffnessTopOptProblem`. Evaluating `comp(PseudoDensities(x))` solves the
+linear equilibrium `K(x) u(x) = f` and returns the total external work
 
-Construct with `ComplianceFun(solver)`. Call as `comp(PseudoDensities(x))` where `x`
-is the filtered, optionally projected design. The closed-form gradient
-`dJ/dx_e = -u_eᵀ K_e u_e · dρ_e/dx_e` is propagated via a `ChainRulesCore.rrule`.
+    c(x) = f_extᵀ u(x) = Σ_e ρ_e u_eᵀ K_e u_e,
 
-Only valid for `StiffnessTopOptProblem` with homogeneous Dirichlet BCs.
+where `f_ext` contains the applied point and distributed loads and penalized
+body loads assembled by the solver, `K_e` is the element stiffness for the base
+material, and `ρ_e` is the penalized, interpolated density. With homogeneous
+Dirichlet boundary conditions and density-independent loads this is twice the
+stored elastic strain energy, `uᵀ K u`; minimizing `c` maximizes stiffness.
+
+`ComplianceFun` is the linear stiffness objective. Use
+[`NonlinearComplianceFun`](@ref) for the finite-deformation external work
+`f_ext(x)ᵀ u*(x)` of a `NonlinearFEASolver`, and
+[`OutputDisplacementFun`](@ref) for the compliant-mechanism objective, which
+maximizes a selected weighted output displacement instead of minimizing
+compliance.
+
+The constructor rejects `StiffnessTopOptProblem`s with nonzero prescribed
+displacements because the closed-form gradient would be wrong. The gradient
+
+    ∂c/∂x_e = dρ_e/dx_e * (2 f_eᵀ u_e - u_eᵀ K_e u_e)
+
+(with `f_e = 0` when there are no penalized body loads) is propagated by a
+`ChainRulesCore.rrule`. Call as `comp(PseudoDensities(x))`, where `x` is the
+filtered, optionally projected design.
 
 See [BendsoeSigmund2003](@cite) §2.1 for compliance minimization and
 [BendsoeSigmund1999](@cite) for the SIMP interpolation used in the stiffness

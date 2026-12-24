@@ -187,8 +187,33 @@ pullbacks remain valid after another evaluation of the same solver. The
 small-strain limit reproduces the linear compliance and displacement gradient
 [@BuhlPetersenSigmund2000; @BrunsTortorelli2001].
 
+### Structural response functions
+
+The same equilibrium solve feeds four related but distinct differentiable maps
+from the design $x$ to a structural quantity:
+
+| Function | Returns | Definition and solver |
+|---|---|---|
+| `ComplianceFun(solver)` | scalar $c(x)$ | Linear small-displacement external work $c(x)=f_{\text{ext}}^{\mathsf T}u(x)=u(x)^{\mathsf T}K(x)u(x)=\sum_e\rho_e u_e^{\mathsf T}K_e u_e$ for a linear `GenericFEASolver` on a `StiffnessTopOptProblem` with homogeneous Dirichlet boundary conditions. Minimizing $c$ maximizes stiffness. |
+| `NonlinearComplianceFun(solver)` | scalar $J(x)$ | Finite-deformation external work at nonlinear equilibrium, $J(x)=f_{\text{ext}}(x)^{\mathsf T}u^*(x)$ at the solver's current load factor. Dead loads and penalized body loads contribute to $f_{\text{ext}}$; the adjoint uses $K_T^{\mathsf T}\lambda_{\mathrm{adj}}=f_{\text{ext}}$ plus the explicit body-load derivative. It is the nonlinear counterpart of `ComplianceFun`, not the mechanism objective. |
+| `DisplacementFun(solver)` | vector $u(x)$ | Nodal displacement field (`DisplacementResult`). For a linear solver it solves $K(x)u=f$; for a `NonlinearFEASolver` it returns `NonlinearDisplacementFun`, which solves $R(x,u)=0$. It is the vector-valued building block behind stress, buckling, and arbitrary differentiable functions of $u$. |
+| `OutputDisplacementFun(solver; output_dofs, output_weights=nothing, sign=-1, scale=1)` | scalar $J(x)$ | Weighted output readout $J(x)=\frac{\text{sign}}{\text{scale}}\sum_i w_i\,u_{\text{out},i}(x)$. It composes `DisplacementFun` and its adjoint for either solver; with default `sign=-1`, minimizing $J$ maximizes $\sum_i w_i u_{\text{out},i}$. This is the compliant-mechanism objective, not compliance. |
+
+The distinction is not cosmetic. `ComplianceFun` asks for a structure that
+resists the applied load with little deformation, so the displacement along
+the load is small and the total external work is small. A compliant mechanism
+asks for a structure that deforms in a controlled way to transmit motion from
+an input port to an output port; its objective is a selected output
+displacement, which can be large, can have the opposite sign to the input
+load, and can coexist with a large total compliance. The same FEA solver,
+design variables, and volume constraint can be used in both cases; only the
+scalar objective (and the chosen `output_dofs`) changes. `output_dofs` are
+1-based global displacement DOFs, `output_weights` default to all ones, and
+`scale` must be positive. Elastic input/output springs are added through the
+solver constructor's `springs` keyword, not through the objective.
+
 A **compliant mechanism** maximizes a weighted output displacement while the
-input load does work on the structure. `CompliantMechanismFun(solver;
+input load does work on the structure. `OutputDisplacementFun(solver;
 output_dofs, output_weights, sign=-1, scale=1)` returns
 
 $$
@@ -200,8 +225,20 @@ with default `sign=-1` so minimization maximizes the output displacement. It
 accepts both linear and nonlinear solvers through `DisplacementFun` and
 composes the corresponding adjoint pullback, so the same objective works for
 small-deformation and large-displacement mechanism studies
-[@Sigmund1997; @PedersenBuhlSigmund2001]. Elastic input/output springs can be
-added through the solver constructor's `springs` keyword.
+[@Sigmund1997; @PedersenBuhlSigmund2001]. @fig-compliance-vs-compliant-mechanism
+contrasts the two objectives.
+
+::: {#fig-compliance-vs-compliant-mechanism}
+{{< video figures/nonlinear-mechanics/compliance_vs_compliant_mechanism.mp4 >}}
+
+**Classical compliance versus a compliant mechanism (schematic animation).**
+Left: minimizing compliance $c=f^{\mathsf T}u$ makes a cantilever stiff, with
+small tip motion along the load. Right: a flexure lever (a schematic
+displacement inverter) is loaded downward at its input while its output port
+moves up; the objective maximizes selected output displacement
+$u_{\text{out}}$ rather than minimizing compliance. Use the controls to pause
+or scrub; the loop holds the final frame before repeating.
+:::
 
 ## SAND for nonlinear equilibrium
 
@@ -390,7 +427,7 @@ analytic curve. This is a useful verification case in the tutorial and tests.
 | Hyperelastic energies and tangents | `AbstractHyperelasticModel`, `StVenantKirchhoff`, `NeoHookean`, `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`, `TrussStVenantKirchhoff` | Reference-state, objectivity, closed-form energy, finite-difference stress/tangent, truss identity |
 | Total-Lagrangian equilibrium | `NonlinearFEASolver`, `solve_nonlinear!`, `tangent_matrix`, `solve_tangent!` | Homogeneous finite-strain patch test, small-strain linear limit, cantilever, adaptive load stepping |
 | Hyperelastic stress and tangent | `first_piola_stress`, `material_tangent`, `PlaneStressHyperelastic` | Analytic stress/tangent vs finite differences, plane-stress $P_{33}=0$ condensation, closed-form energies |
-| NAND sensitivities | `DisplacementFun(nonlinear_solver)`, `NonlinearComplianceFun`, `CompliantMechanismFun` | Adjoint vs centered differences, small-strain compliance limit, linear/nonlinear mechanism objectives |
+| NAND sensitivities | `DisplacementFun(nonlinear_solver)`, `NonlinearComplianceFun`, `OutputDisplacementFun` | Adjoint vs centered differences, small-strain compliance limit, linear/nonlinear mechanism objectives |
 | Nonlinear truss stress | `TrussStressFun` → `NonlinearTrussStressFun` | Two-bar nominal stress and adjoint gradient vs centered differences |
 | Nonlinear continuum stress | `stress_measure`, `NonlinearStressTensorFun`, `NonlinearVonMisesStressFun`, `NonlinearStressPNormFun` | Piola/Cauchy/PK2/Green–Lagrange measures, von Mises and p-norm adjoint gradients vs centered differences, plane-stress $P_{33}=0$ |
 | SAND blocks | `ElementResidualFun`, `ElementTangentFun`, `AssembleResidualFun`, `AssembleTangentFun`, `NonlinearResidualFun`, `NonlinearTangentFun`, `NonlinearSANDProblem` | Residual/tangent match solver, state/design rrule checks, free-DOF recovery, truss and continuum |

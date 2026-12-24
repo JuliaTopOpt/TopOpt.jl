@@ -55,9 +55,43 @@ linear.vars .= x
 linear()
 println("linear vs nonlinear relative displacement difference = ",
         norm(linear.u - solver.u) / norm(linear.u))
+linear_comp = ComplianceFun(linear)
+u_linear = DisplacementFun(linear)(PseudoDensities(x))
+println("linear compliance c = ", linear_comp(PseudoDensities(x)))
+println("linear displacement vector length = ", length(u_linear))
 ```
 
 ## Nonlinear NAND objectives and compliant mechanisms
+
+Four structural functions are related but return different quantities:
+
+- `ComplianceFun(linear_solver)` returns the scalar linear compliance
+  $c(x)=f_{\mathrm{ext}}^{\mathsf T}u(x)=u(x)^{\mathsf T}K(x)u(x)$ (with
+  penalized body loads included when present). It requires homogeneous
+  Dirichlet BCs and a linear `StiffnessTopOptProblem`; minimizing it maximizes
+  stiffness.
+- `NonlinearComplianceFun(nonlinear_solver)` returns the scalar
+  finite-deformation external work
+  $J(x)=f_{\mathrm{ext}}(x)^{\mathsf T}u^*(x)$ at the converged equilibrium,
+  including dead loads and penalized body loads at the solver's load factor.
+  It is the nonlinear counterpart of `ComplianceFun`, not a mechanism
+  objective.
+- `DisplacementFun(solver)` returns the full vector-valued nodal displacement
+  field `u(x)` in a `DisplacementResult`; for a `NonlinearFEASolver` it
+  returns `NonlinearDisplacementFun`. It is the response used to compute
+  stresses, buckling matrices, and arbitrary differentiable functions of `u`,
+  not a scalar objective by itself.
+- `OutputDisplacementFun(solver; output_dofs, output_weights=nothing,
+  sign=-1, scale=1)` returns the scalar
+  $J(x)=\text{sign}/\text{scale}\sum_i w_i u_{\text{out},i}(x)$ for either a
+  linear or nonlinear solver. With default `sign=-1`, minimizing it maximizes
+  the weighted output displacement: this is the compliant-mechanism objective,
+  not compliance minimization.
+
+The book's animation
+[Classical compliance versus a compliant mechanism](../book/nonlinear-mechanics.html#fig-compliance-vs-compliant-mechanism)
+shows the contrast: a stiff cantilever minimizes `fᵀu`, whereas a compliant
+flexure lever can move its output opposite to its input load.
 
 `NonlinearComplianceFun` returns external work $f_{\mathrm{ext}}^{\mathsf T}u^*$
 and supplies its adjoint gradient through a ChainRules pullback.
@@ -90,24 +124,38 @@ xt = [0.9, 1.1]
 truss_solver.vars .= xt
 truss_solver()
 println("apex displacement = ", truss_solver.u[3:4])
-mechanism = CompliantMechanismFun(truss_solver; output_dofs=4)
-val = mechanism(PseudoDensities(xt))
-gm = Zygote.gradient(z -> mechanism(PseudoDensities(z)), xt)[1]
+output_displacement = OutputDisplacementFun(truss_solver; output_dofs=4)
+val = output_displacement(PseudoDensities(xt))
+gm = Zygote.gradient(z -> output_displacement(PseudoDensities(z)), xt)[1]
 fd_grad = let h = 1e-5
     xp = xt .+ [h, 0.0]
     xm = xt .- [h, 0.0]
     yp = xt .+ [0.0, h]
     ym = xt .- [0.0, h]
     [
-        (mechanism(PseudoDensities(xp)) - mechanism(PseudoDensities(xm))) / (2h),
-        (mechanism(PseudoDensities(yp)) - mechanism(PseudoDensities(ym))) / (2h),
+        (output_displacement(PseudoDensities(xp)) - output_displacement(PseudoDensities(xm))) / (2h),
+        (output_displacement(PseudoDensities(yp)) - output_displacement(PseudoDensities(ym))) / (2h),
     ]
 end
-println("compliant-mechanism objective = ", val)
+println("output displacement objective = ", val)
 println("adjoint gradient = ", gm)
 println("finite-difference gradient = ", fd_grad)
 println("relative gradient error = ", norm(gm - fd_grad) / norm(fd_grad))
+
+u_truss = DisplacementFun(truss_solver)(PseudoDensities(xt))
+external_work = NonlinearComplianceFun(truss_solver)(PseudoDensities(xt))
+applied_load = truss_solver.load_factor .* truss_solver.external_load
+println("displacement u[4] = ", u_truss[4])
+println("OutputDisplacementFun J (sign=-1) = ",
+        output_displacement(PseudoDensities(xt)))
+println("NonlinearComplianceFun external work = ", external_work)
+println("applied load dot u* = ", dot(applied_load, truss_solver.u))
 ```
+
+Here `OutputDisplacementFun` returns `J = -u[4]` with its default `sign=-1`,
+so the printed value is the negative of `u[4]`; `NonlinearComplianceFun`
+returns the scalar external work `f_extᵀu*`, which agrees with the applied
+load dot product.
 
 ## Nonlinear SAND residual and tangent blocks
 
