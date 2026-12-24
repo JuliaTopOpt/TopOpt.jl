@@ -41,13 +41,18 @@ function TrussStressFun(solver::AbstractFEASolver; maxfevals=10^8)
             "TrussStressFun can only be used with TrussProblem. Got $(typeof(solver.problem))",
         ),
     )
+    solver isa NonlinearFEASolver && throw(
+        ArgumentError(
+            "TrussStressFun computes linear small-strain stress and does not support NonlinearFEASolver.",
+        ),
+    )
     T = eltype(solver.u)
     dim = TopOptProblems.getdim(solver.problem)
     dh = solver.problem.ch.dh
     N = getncells(dh.grid)
     σ = zeros(T, N)
     transf_matrices = Matrix{T}[]
-    u_fn = DisplacementFun(solver; maxfevals)
+    u_fn = DisplacementFun(solver; maxfevals)::DisplacementFun
     R = zeros(T, (1, 2 * dim))
     for (cellidx, cell) in enumerate(CellIterator(dh))
         u, v = cell.coords[1], cell.coords[2]

@@ -1,3 +1,13 @@
+# Explicit return types prevent zeros(T, ...) from widening to a union when T is
+# a type parameter, which triggers JET method errors downstream.
+function _zeros_vector(::Type{T}, n::Integer) where {T}
+    return zeros(T, Int(n))::Vector{T}
+end
+
+function _zeros_matrix(::Type{T}, m::Integer, n::Integer) where {T}
+    return zeros(T, Int(m), Int(n))::Matrix{T}
+end
+
 function _snapshot_nonlinear_solver(solver::NonlinearFEASolver{T}) where {T}
     return (
         vars=copy(solver.vars),
@@ -43,7 +53,7 @@ function _solve_snapshot_tangent(
     end
     all(isfinite, λfree) ||
         throw(ArgumentError("Nonlinear adjoint solve produced non-finite entries."))
-    λ = zeros(T, length(snapshot.u))
+    λ = _zeros_vector(T, length(snapshot.u))
     for (j, dof) in enumerate(free)
         λ[dof] = λfree[j]
     end
@@ -174,7 +184,7 @@ function ChainRulesCore.rrule(dp::NonlinearDisplacementFun{T}, x::PseudoDensitie
             ),
         )
         adjoint = _solve_snapshot_tangent(snapshot, rhs; transpose_tangent=true)
-        grad = zeros(T, length(snapshot.vars))
+        grad = _zeros_vector(T, length(snapshot.vars))
         _nonlinear_adjoint_design_gradient!(grad, snapshot, adjoint)
         return NoTangent(), Tangent{typeof(x)}(; x=grad)
     end
@@ -218,7 +228,7 @@ function NonlinearComplianceFun(solver::NonlinearFEASolver)
     T = eltype(solver.vars)
     ncells = length(solver.vars)
     return NonlinearComplianceFun{T,typeof(solver),Vector{T}}(
-        solver, zeros(T, ncells), zero(T)
+        solver, _zeros_vector(T, ncells), zero(T)
     )
 end
 
@@ -374,7 +384,7 @@ function ChainRulesCore.rrule(cm::CompliantMechanismFun{T}, x::PseudoDensities) 
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
         coeff = convert(T, Δ) * cm.sign / cm.scale
-        Δu = zeros(T, length(uvec))
+        Δu = _zeros_vector(T, length(uvec))
         for (d, w) in zip(cm.output_dofs, cm.output_weights)
             Δu[d] += coeff * w
         end

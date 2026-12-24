@@ -27,9 +27,9 @@ function _pseudo_mass_data(
     q > zero(T) || throw(ArgumentError("pseudo_mass_exponent must be positive."))
     floor_t > zero(T) || throw(ArgumentError("pseudo_mass floor must be positive."))
     rho = T[convert(T, get_ρ(design[e], penalty, xmin)) for e in 1:nel]
-    rho_dof = zeros(T, n)
+    rho_dof = _zeros_vector(T, n)
     mass = ones(T, n)
-    dmdrho = zeros(T, n)
+    dmdrho = _zeros_vector(T, n)
     for d in 1:n
         els = dof_elements[d]
         isempty(els) && continue
@@ -56,7 +56,7 @@ function _pseudo_mass_design_gradient(
     nloc = size(cell_dofs, 1)
     penalty = getpenalty(solver)
     xmin = solver.xmin
-    grad = zeros(T, nel)
+    grad = _zeros_vector(T, nel)
     for e in 1:nel
         _, dpx = get_ρ_dρ(design[e], penalty, xmin)
         dpx_t = convert(T, dpx)
@@ -111,7 +111,7 @@ function _stability_value_coefficients(fun, lambda::AbstractVector{T}) where {T}
     aggregate = fun.aggregate
     if aggregate === :min
         value = margin - lambda[1]
-        coeffs = zeros(T, m)
+        coeffs = _zeros_vector(T, m)
         coeffs[1] = -one(T)
         return value, coeffs
     elseif aggregate === :ks
@@ -130,7 +130,7 @@ function _stability_value_coefficients(fun, lambda::AbstractVector{T}) where {T}
         violations = [max(margin - lambda[i], zero(T)) for i in 1:m]
         S = sum(v -> v^p, violations)
         if iszero(S)
-            return zero(T), zeros(T, m)
+            return zero(T), _zeros_vector(T, m)
         end
         value = S^(inv(p))
         coeffs = T[
@@ -182,8 +182,8 @@ function _stability_eigen_analysis(
     vals = allvals[1:(fun.modes)]
     vecs = allvecs[:, 1:(fun.modes)]
     value, coeffs = _stability_value_coefficients(fun, vals)
-    Wfull = zeros(T, n, n)
-    Vfull = zeros(T, n, fun.modes)
+    Wfull = _zeros_matrix(T, n, n)
+    Vfull = _zeros_matrix(T, n, fun.modes)
     for i in 1:(fun.modes)
         for (j, dof) in enumerate(free)
             Vfull[dof, i] = vecs[j, i]
@@ -194,7 +194,7 @@ function _stability_eigen_analysis(
             Wfull[dl, dj] += c * vecs[j, i] * vecs[l, i]
         end
     end
-    Zfull = zeros(T, n)
+    Zfull = _zeros_vector(T, n)
     if mass_data !== nothing
         for i in 1:(fun.modes)
             c = convert(T, coeffs[i]) * convert(T, vals[i])
@@ -222,7 +222,7 @@ function _stability_adjoint_rhs(
     Wfull::AbstractMatrix{T},
 ) where {T}
     n = length(u_full)
-    g = zeros(T, n)
+    g = _zeros_vector(T, n)
     cell_dofs = solver.problem.metadata.cell_dofs
     nloc = size(cell_dofs, 1)
     n = length(solver.u)
@@ -270,7 +270,7 @@ function _stability_design_and_adjoint_gradient(
     nloc = size(cell_dofs, 1)
     penalty = snapshot.penalty
     xmin = snapshot.xmin
-    grad = zeros(T, nel)
+    grad = _zeros_vector(T, nel)
     for e in 1:nel
         dofs = @view cell_dofs[:, e]
         ue = T[snapshot.u[dofs[i]] for i in 1:nloc]
@@ -284,7 +284,7 @@ function _stability_design_and_adjoint_gradient(
     end
     gu = _stability_adjoint_rhs(solver, snapshot.u, design, Wfull)
     adj = _solve_snapshot_tangent(snapshot, gu; transpose_tangent=true)
-    adjgrad = zeros(T, nel)
+    adjgrad = _zeros_vector(T, nel)
     _nonlinear_adjoint_design_gradient!(adjgrad, snapshot, adj)
     grad .+= adjgrad
     return grad
@@ -301,8 +301,8 @@ function _mode_energy_fractions(
     nloc = size(cell_dofs, 1)
     penalty = getpenalty(solver)
     xmin = solver.xmin
-    total = zeros(T, m)
-    solid = zeros(T, m)
+    total = _zeros_vector(T, m)
+    solid = _zeros_vector(T, m)
     for e in axes(cell_dofs, 2)
         dofs = @view cell_dofs[:, e]
         Ke = solver.element_tangents[e]
@@ -320,7 +320,7 @@ function _mode_energy_fractions(
             end
         end
     end
-    frac = zeros(T, m)
+    frac = _zeros_vector(T, m)
     for i in 1:m
         if total[i] > zero(T)
             frac[i] = solid[i] / total[i]
@@ -481,10 +481,10 @@ function NonlinearStabilityFun(
         convert(T, load_factor),
         convert(T, solid_threshold),
         dof_elements,
-        zeros(T, modes_int),
-        zeros(T, length(solver.u), modes_int),
-        zeros(T, modes_int),
-        zeros(T, ncells),
+        _zeros_vector(T, modes_int),
+        _zeros_matrix(T, length(solver.u), modes_int),
+        _zeros_vector(T, modes_int),
+        _zeros_vector(T, ncells),
         zero(T),
     )
 end
@@ -511,8 +511,11 @@ function (fun::NonlinearStabilityFun{T})(x::PseudoDensities) where {T}
     )
     grad = _stability_design_and_adjoint_gradient(solver, snapshot, x.x, an.weights)
     if fun.pseudo_mass
+        mass_data = an.mass_data
+        mass_data === nothing &&
+            throw(ArgumentError("NonlinearStabilityFun: pseudo-mass data is missing."))
         grad .-= _pseudo_mass_design_gradient(
-            solver, x.x, fun.dof_elements, an.mass_data.dmdrho, an.mass_weights, T
+            solver, x.x, fun.dof_elements, mass_data.dmdrho, an.mass_weights, T
         )
     end
     fun.grad .= grad
@@ -672,8 +675,8 @@ function SANDStabilityFun(
         convert(T, mass_floor),
         convert(T, load_factor),
         dof_elements,
-        zeros(T, modes_int),
-        zeros(T, length(solver.u), modes_int),
+        _zeros_vector(T, modes_int),
+        _zeros_matrix(T, length(solver.u), modes_int),
         zero(T),
     )
 end
@@ -717,7 +720,7 @@ function _sand_stability_data(sf::SANDStabilityFun{T}, u, x::PseudoDensities) wh
     vals = allvals[1:(sf.modes)]
     vecs = allvecs[:, 1:(sf.modes)]
     value, coeffs = _stability_value_coefficients(sf, vals)
-    Wfree = zeros(T, nfree, nfree)
+    Wfree = _zeros_matrix(T, nfree, nfree)
     for i in 1:(sf.modes)
         c = convert(T, coeffs[i])
         iszero(c) && continue
@@ -726,7 +729,7 @@ function _sand_stability_data(sf::SANDStabilityFun{T}, u, x::PseudoDensities) wh
             Wfree[l, j] += c * v[l] * v[j]
         end
     end
-    Zfull = zeros(T, length(solver.u))
+    Zfull = _zeros_vector(T, length(solver.u))
     if mass_data !== nothing
         for i in 1:(sf.modes)
             c = convert(T, coeffs[i]) * convert(T, vals[i])
@@ -736,7 +739,7 @@ function _sand_stability_data(sf::SANDStabilityFun{T}, u, x::PseudoDensities) wh
             end
         end
     end
-    Vfull = zeros(T, length(solver.u), sf.modes)
+    Vfull = _zeros_matrix(T, length(solver.u), sf.modes)
     for i in 1:(sf.modes), (j, dof) in enumerate(free)
         Vfull[dof, i] = vecs[j, i]
     end
@@ -785,8 +788,11 @@ function ChainRulesCore.rrule(sf::SANDStabilityFun{T}, u, x::PseudoDensities) wh
         gxT = inner[3]
         gx = gxT isa ChainRulesCore.Tangent ? collect(gxT.x) : collect(gxT)
         if sf.pseudo_mass
+            mass_data = data.mass_data
+            mass_data === nothing &&
+                throw(ArgumentError("SANDStabilityFun: pseudo-mass data is missing."))
             mgrad = _pseudo_mass_design_gradient(
-                sf.solver, design, sf.dof_elements, data.mass_data.dmdrho, data.Zfull, T
+                sf.solver, design, sf.dof_elements, mass_data.dmdrho, data.Zfull, T
             )
             gx .-= mgrad
         end
@@ -886,6 +892,8 @@ function _tangent_stability_equilibrium_matrix(
         nothing
     end
     Mdiag = if sf.pseudo_mass
+        mass_data === nothing &&
+            throw(ArgumentError("TangentStabilityFun: pseudo-mass data is missing."))
         sf.reduced ? mass_data.mass[free] : mass_data.mass
     else
         ones(T, size(K, 1))
@@ -920,7 +928,7 @@ function ChainRulesCore.rrule(sf::TangentStabilityFun{T}, x::PseudoDensities) wh
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
         Δmat = Matrix(Δ)
         Tout = promote_type(T, eltype(design), eltype(Δmat))
-        Wfull = zeros(Tout, n, n)
+        Wfull = _zeros_matrix(Tout, n, n)
         if sf.reduced
             size(Δmat) == (length(free), length(free)) || throw(
                 DimensionMismatch(
@@ -942,6 +950,9 @@ function ChainRulesCore.rrule(sf::TangentStabilityFun{T}, x::PseudoDensities) wh
         end
         grad = _stability_design_and_adjoint_gradient(sf.solver, snapshot, design, Wfull)
         if sf.pseudo_mass
+            mass_data === nothing && throw(
+                ArgumentError("TangentStabilityFun: pseudo-mass data is missing.")
+            )
             Zfull = Tout[sf.margin * Wfull[d, d] for d in 1:n]
             mgrad = _pseudo_mass_design_gradient(
                 sf.solver, design, sf.dof_elements, mass_data.dmdrho, Zfull, Tout
@@ -972,14 +983,28 @@ function _tangent_stability_sand_matrix(
         nothing
     end
     if sf.reduced
-        Mdiag = sf.pseudo_mass ? mass_data.mass[free] : ones(T, length(free))
+        Mdiag = if sf.pseudo_mass
+            mass_data === nothing && throw(
+                ArgumentError("TangentStabilityFun: pseudo-mass data is missing.")
+            )
+            mass_data.mass[free]
+        else
+            ones(T, length(free))
+        end
         size(K) == (length(free), length(free)) || throw(
             DimensionMismatch(
                 "TangentStabilityFun: tangent has size $(size(K)); expected ($(length(free)), $(length(free))).",
             ),
         )
     else
-        Mdiag = sf.pseudo_mass ? mass_data.mass : ones(T, length(solver.u))
+        Mdiag = if sf.pseudo_mass
+            mass_data === nothing && throw(
+                ArgumentError("TangentStabilityFun: pseudo-mass data is missing.")
+            )
+            mass_data.mass
+        else
+            ones(T, length(solver.u))
+        end
         size(K) == (length(solver.u), length(solver.u)) || throw(
             DimensionMismatch(
                 "TangentStabilityFun: tangent has size $(size(K)); expected ($(length(solver.u)), $(length(solver.u))).",
@@ -1026,7 +1051,10 @@ function ChainRulesCore.rrule(sf::TangentStabilityFun{T}, u, x::PseudoDensities)
         gxT = inner[3]
         gx = gxT isa ChainRulesCore.Tangent ? collect(gxT.x) : collect(gxT)
         if sf.pseudo_mass
-            Zfull = zeros(Tout, n)
+            mass_data === nothing && throw(
+                ArgumentError("TangentStabilityFun: pseudo-mass data is missing.")
+            )
+            Zfull = _zeros_vector(Tout, n)
             if sf.reduced
                 for (i, d) in enumerate(free)
                     Zfull[d] = sf.margin * convert(Tout, Δmat[i, i])
@@ -1054,7 +1082,7 @@ function _truss_member_aggregate(
     if aggregate === :max
         imax = argmax(ratios)
         value = ratios[imax] - margin_t
-        coeffs = zeros(T, m)
+        coeffs = _zeros_vector(T, m)
         coeffs[imax] = one(T)
         return value, coeffs
     elseif aggregate === :ks
@@ -1070,7 +1098,7 @@ function _truss_member_aggregate(
         p_t > zero(T) || throw(ArgumentError("p_norm must be positive."))
         S = sum(r -> r^p_t, ratios)
         if iszero(S)
-            return -margin_t, zeros(T, m)
+            return -margin_t, _zeros_vector(T, m)
         end
         normval = S^(inv(p_t))
         coeffs = T[
@@ -1222,10 +1250,10 @@ function TrussMemberBucklingFun(
         convert(T, ks_gamma),
         convert(T, p_norm),
         convert(T, load_factor),
-        zeros(T, nel),
-        zeros(T, nel),
-        zeros(T, nel),
-        zeros(T, nel),
+        _zeros_vector(T, nel),
+        _zeros_vector(T, nel),
+        _zeros_vector(T, nel),
+        _zeros_vector(T, nel),
         zero(T),
     )
 end
@@ -1249,16 +1277,16 @@ function (fun::TrussMemberBucklingFun{T})(x::PseudoDensities) where {T}
     penalty = getpenalty(solver)
     xmin = solver.xmin
     Tout = promote_type(T, eltype(x.x))
-    axial = zeros(Tout, ncells)
-    caps = zeros(Tout, ncells)
-    ratios = zeros(Tout, ncells)
-    stretch_all = zeros(Tout, ncells)
-    L0_all = zeros(Tout, ncells)
-    nvec_all = zeros(Tout, xdim, ncells)
-    P_all = zeros(Tout, ncells)
-    Pprime_all = zeros(Tout, ncells)
-    A_all = zeros(Tout, ncells)
-    px_all = zeros(Tout, ncells)
+    axial = _zeros_vector(Tout, ncells)
+    caps = _zeros_vector(Tout, ncells)
+    ratios = _zeros_vector(Tout, ncells)
+    stretch_all = _zeros_vector(Tout, ncells)
+    L0_all = _zeros_vector(Tout, ncells)
+    nvec_all = _zeros_matrix(Tout, xdim, ncells)
+    P_all = _zeros_vector(Tout, ncells)
+    Pprime_all = _zeros_vector(Tout, ncells)
+    A_all = _zeros_vector(Tout, ncells)
+    px_all = _zeros_vector(Tout, ncells)
     for e in 1:ncells
         dofs = @view cell_dofs[:, e]
         nodes = grid.cells[e].nodes
@@ -1303,8 +1331,8 @@ function (fun::TrussMemberBucklingFun{T})(x::PseudoDensities) where {T}
     fun.capacities .= caps
     fun.ratios .= ratios
     fun.value = convert(T, value)
-    gu = zeros(Tout, length(snapshot.u))
-    grad = zeros(Tout, ncells)
+    gu = _zeros_vector(Tout, length(snapshot.u))
+    grad = _zeros_vector(Tout, ncells)
     for e in 1:ncells
         c = convert(Tout, coeffs[e])
         iszero(c) && continue
@@ -1323,7 +1351,7 @@ function (fun::TrussMemberBucklingFun{T})(x::PseudoDensities) where {T}
         end
     end
     adj = _solve_snapshot_tangent(snapshot, gu; transpose_tangent=true)
-    adjgrad = zeros(Tout, ncells)
+    adjgrad = _zeros_vector(Tout, ncells)
     _nonlinear_adjoint_design_gradient!(adjgrad, snapshot, adj)
     grad .+= adjgrad
     fun.grad .= grad
@@ -1428,7 +1456,7 @@ function nonlinear_critical_load(
     max_bisections >= 0 || throw(ArgumentError("max_bisections must be nonnegative."))
     max_steps >= 1 || throw(ArgumentError("max_steps must be positive."))
     n = length(solver.u)
-    u = zeros(T, n)
+    u = _zeros_vector(T, n)
     λ = zero(T)
     eig = zero(T)
     free = solver.free_dofs
@@ -1517,7 +1545,7 @@ function nonlinear_critical_load(
             )
         end
     end
-    throw(
+    return throw(
         ArgumentError(
             "nonlinear_critical_load: reached max_steps=$max_steps without detecting a critical point; raise max_load_factor/max_steps or adjust initial_step.",
         ),
@@ -1593,7 +1621,7 @@ function NonlinearCriticalLoadFun(
         zero(T),
         zero(T),
         0,
-        zeros(T, ncells),
+        _zeros_vector(T, ncells),
         zero(T),
     )
 end
@@ -1626,7 +1654,7 @@ function ChainRulesCore.rrule(
     out = fun(x)
     x0 = copy(x.x)
     ncells = length(x0)
-    grad = zeros(T, ncells)
+    grad = _zeros_vector(T, ncells)
     h = convert(T, 1e-4)
     return out,
     Δ -> begin

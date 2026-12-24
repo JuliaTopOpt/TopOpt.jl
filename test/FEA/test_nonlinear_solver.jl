@@ -29,7 +29,7 @@ function _node_component_dof(problem, nid::Int, comp::Int)
         localnode === nothing && continue
         return cell_dofs[(localnode - 1) * dim + comp, e]
     end
-    throw(ArgumentError("node $nid is not connected to any cell"))
+    return throw(ArgumentError("node $nid is not connected to any cell"))
 end
 
 function _affine_problem(F::AbstractMatrix; planestress::Bool=false)
@@ -338,5 +338,12 @@ end
         @test solver.load_factor == 0.5
         solver()
         @test solver.load_factor == 1.0
+        u = copy(solver.u)
+        r_full, _ = TopOpt.FEA._nonlinear_residual_and_tangent!(solver, u, 1.0)
+        r_full = copy(r_full)
+        r_no_tangent, _ = TopOpt.FEA._nonlinear_residual_and_tangent!(
+            solver, u, 1.0; assemble_tangent=false
+        )
+        @test r_no_tangent ≈ r_full
     end
 end

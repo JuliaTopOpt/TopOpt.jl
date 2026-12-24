@@ -113,8 +113,8 @@ function ChainRulesCore.rrule(erf::ElementResidualFun{T}, u, x::PseudoDensities)
             ),
         )
         Tout = promote_type(T, eltype(uvec), eltype(design))
-        gu = zeros(Tout, length(uvec))
-        gradx = zeros(Tout, nel)
+        gu = _zeros_vector(Tout, length(uvec))
+        gradx = _zeros_vector(Tout, nel)
         for e in 1:nel
             de = _element_cotangent(Δ, e)
             de === nothing && continue
@@ -233,8 +233,8 @@ function ChainRulesCore.rrule(etf::ElementTangentFun{T}, u, x::PseudoDensities) 
             ),
         )
         Tout = promote_type(T, eltype(uvec), eltype(design))
-        gu = zeros(Tout, length(uvec))
-        gradx = zeros(Tout, nel)
+        gu = _zeros_vector(Tout, length(uvec))
+        gradx = _zeros_vector(Tout, nel)
         h = convert(Tout, cbrt(eps(Float64)))
         for e in 1:nel
             de = _element_matrix_cotangent(Δ, e, nloc)
@@ -290,7 +290,7 @@ end
 function AssembleResidualFun(problem::StiffnessTopOptProblem)
     T = TopOptProblems.floattype(problem)
     n = ndofs(problem.ch.dh)
-    return AssembleResidualFun{T,typeof(problem),Vector{T}}(problem, zeros(T, n))
+    return AssembleResidualFun{T,typeof(problem),Vector{T}}(problem, _zeros_vector(T, n))
 end
 
 function (arf::AssembleResidualFun{T})(
@@ -309,7 +309,7 @@ function (arf::AssembleResidualFun{T})(
     for r in residuals
         Tout = promote_type(Tout, eltype(r))
     end
-    out = zeros(Tout, ndofs(problem.ch.dh))
+    out = _zeros_vector(Tout, ndofs(problem.ch.dh))
     for e in axes(cell_dofs, 2)
         re = residuals[e]
         length(re) == nloc || throw(
@@ -426,7 +426,7 @@ function _expand_sand_state(
                 "Nonlinear SAND state has length $(length(u)); expected $(length(free)) free DOFs.",
             ),
         )
-        full = zeros(T, n)
+        full = _zeros_vector(T, n)
         for (j, dof) in enumerate(free)
             full[dof] = convert(T, u[j])
         end
@@ -457,7 +457,7 @@ function _nonlinear_residual_call(rf, u, x::PseudoDensities)
     )
     Tout = promote_type(T, eltype(u), eltype(x.x))
     u_full = _expand_sand_state(solver, u, rf.reduced, rf.load_factor, Tout)
-    r = zeros(Tout, length(u_full))
+    r = _zeros_vector(Tout, length(u_full))
     penalty = getpenalty(solver)
     xmin = solver.xmin
     for e in axes(cell_dofs, 2)
@@ -490,7 +490,7 @@ function _nonlinear_full_tangent(
     for r in solver.element_unpenalized_residuals
         Tout = promote_type(Tout, eltype(r))
     end
-    K = zeros(Tout, n, n)
+    K = _zeros_matrix(Tout, n, n)
     penalty = getpenalty(solver)
     xmin = solver.xmin
     for e in 1:nel
@@ -571,7 +571,7 @@ function ChainRulesCore.rrule(rf::NonlinearResidualFun{T}, u, x::PseudoDensities
         )
         Tout = promote_type(T, eltype(uvec), eltype(design), eltype(Δ))
         u_full = _expand_sand_state(solver, uvec, rf.reduced, rf.load_factor, Tout)
-        Δfull = zeros(Tout, n)
+        Δfull = _zeros_vector(Tout, n)
         if rf.reduced
             length(Δ) == length(free) || throw(
                 DimensionMismatch(
@@ -598,7 +598,7 @@ function ChainRulesCore.rrule(rf::NonlinearResidualFun{T}, u, x::PseudoDensities
         else
             transpose(Kfull) * Δfull
         end
-        gradx = zeros(Tout, nel)
+        gradx = _zeros_vector(Tout, nel)
         fes = solver.elementinfo.fes
         for e in 1:nel
             dofs = @view cell_dofs[:, e]
@@ -690,7 +690,7 @@ function ChainRulesCore.rrule(tf::NonlinearTangentFun{T}, u, x::PseudoDensities)
         Δmat = Matrix(Δ)
         Tout = promote_type(T, eltype(uvec), eltype(design), eltype(Δmat))
         u_full = _expand_sand_state(solver, uvec, tf.reduced, tf.load_factor, Tout)
-        Δfull = zeros(Tout, n, n)
+        Δfull = _zeros_matrix(Tout, n, n)
         if tf.reduced
             size(Δmat) == (length(free), length(free)) || throw(
                 DimensionMismatch(
@@ -710,8 +710,8 @@ function ChainRulesCore.rrule(tf::NonlinearTangentFun{T}, u, x::PseudoDensities)
                 Δfull[i, j] = convert(Tout, Δmat[i, j])
             end
         end
-        gu_full = zeros(Tout, n)
-        gradx = zeros(Tout, nel)
+        gu_full = _zeros_vector(Tout, n)
+        gradx = _zeros_vector(Tout, nel)
         h = convert(Tout, cbrt(eps(Float64)))
         for e in 1:nel
             dofs = @view cell_dofs[:, e]
@@ -834,7 +834,7 @@ with `problem.load_factor * problem.fixed_values`.
 """
 function expand_state(p::NonlinearSANDProblem, u_free)
     T = promote_type(eltype(p.fixed_values), eltype(u_free))
-    full = zeros(T, length(p.solver.u))
+    full = _zeros_vector(T, length(p.solver.u))
     length(u_free) == length(p.free_dofs) || throw(
         DimensionMismatch(
             "expand_state: expected $(length(p.free_dofs)) free DOFs, got $(length(u_free)).",

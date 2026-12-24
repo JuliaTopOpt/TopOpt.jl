@@ -97,6 +97,16 @@ function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::NonlinearFEASolver)
     return println(io, "TopOpt nonlinear finite-element solver")
 end
 
+# Explicit return types keep zeros(T, ...) from widening to a union when T is a
+# type parameter.
+function _nonlinear_zeros_vector(::Type{T}, n::Integer) where {T}
+    return zeros(T, Int(n))::Vector{T}
+end
+
+function _nonlinear_zeros_matrix(::Type{T}, m::Integer, n::Integer) where {T}
+    return zeros(T, Int(m), Int(n))::Matrix{T}
+end
+
 function NonlinearFEASolver(
     problem::StiffnessTopOptProblem;
     model=nothing,
@@ -167,7 +177,7 @@ function NonlinearFEASolver(
     )
     fixed_set = Set(fixed_dofs)
     free_dofs = Int[d for d in 1:n if !(d in fixed_set)]
-    u = zeros(T, n)
+    u = _nonlinear_zeros_vector(T, n)
     elementinfo = ElementFEAInfo(problem, quad_order, Val{:Static})
     fixed_load = convert(Vector{T}, copy(elementinfo.fixedload))
     external_load = copy(fixed_load)
@@ -187,9 +197,9 @@ function NonlinearFEASolver(
     cell_dofs = problem.metadata.cell_dofs
     nloc = size(cell_dofs, 1)
     nel = size(cell_dofs, 2)
-    element_residuals = [zeros(T, nloc) for _ in 1:nel]
-    element_unpenalized_residuals = [zeros(T, nloc) for _ in 1:nel]
-    element_tangents = [zeros(T, nloc, nloc) for _ in 1:nel]
+    element_residuals = [_nonlinear_zeros_vector(T, nloc) for _ in 1:nel]
+    element_unpenalized_residuals = [_nonlinear_zeros_vector(T, nloc) for _ in 1:nel]
+    element_tangents = [_nonlinear_zeros_matrix(T, nloc, nloc) for _ in 1:nel]
     cell_cache =
         problem isa TrussProblem ? nothing : CellCache(ch.dh, UpdateFlags(; dofs=false))
     return NonlinearFEASolver{
@@ -214,7 +224,7 @@ function NonlinearFEASolver(
         fixed_load,
         external_load,
         tangent,
-        zeros(T, n),
+        _nonlinear_zeros_vector(T, n),
         spring_vec,
         element_residuals,
         element_unpenalized_residuals,
@@ -353,7 +363,7 @@ function _unpenalized_element_response(
     P = TopOptProblems.truss_axial_force_scalar(model_e, stretch)
     Pprime = TopOptProblems.truss_axial_tangent_scalar(model_e, stretch)
     force = A0 * P
-    re = zeros(T, nloc)
+    re = _nonlinear_zeros_vector(T, nloc)
     for c in 1:xdim
         re[c] = -force * nvec[c]
         re[xdim + c] = force * nvec[c]
@@ -367,7 +377,7 @@ function _unpenalized_element_response(
         δij = i == j ? one(T) : zero(T)
         M[i, j] = c_axial * nvec[i] * nvec[j] + c_trans * δij
     end
-    ke = zeros(T, nloc, nloc)
+    ke = _nonlinear_zeros_matrix(T, nloc, nloc)
     for j in 1:xdim, i in 1:xdim
         ke[i, j] = M[i, j]
         ke[i, xdim + j] = -M[i, j]
@@ -401,8 +411,8 @@ function _unpenalized_element_response(
             "Nonlinear continuum element $e expects $nloc local DOFs, got $(length(ue)).",
         ),
     )
-    re = zeros(T, nloc)
-    ke = zeros(T, nloc, nloc)
+    re = _nonlinear_zeros_vector(T, nloc)
+    ke = _nonlinear_zeros_matrix(T, nloc, nloc)
     model_e = _model_for_element(problem, model, e)
     for q in 1:Ferrite.getnquadpoints(cellvalues)
         dΩ = convert(T, Ferrite.getdetJdV(cellvalues, q))
@@ -465,6 +475,15 @@ function _assemble_external_load!(s::NonlinearFEASolver{T}) where {T}
     return s.external_load
 end
 
+function _assemble_element_tangent!(::Nothing, dofs, ke)
+    return nothing
+end
+
+function _assemble_element_tangent!(assembler::Ferrite.CSCAssembler, dofs, ke)
+    Ferrite.assemble!(assembler, dofs, ke)
+    return nothing
+end
+
 """
     _nonlinear_residual_and_tangent!(solver, u, load_factor; assemble_tangent=true)
 
@@ -487,7 +506,7 @@ function _nonlinear_residual_and_tangent!(
     nloc = size(cell_dofs, 1)
     Tk = T
     _assemble_external_load!(s)
-    r = zeros(Tk, length(u))
+    r = _nonlinear_zeros_vector(Tk, length(u))
     Kraw = s.tangent
     assemble_tangent && (Kraw.nzval .= 0)
     assembler = assemble_tangent ? Ferrite.start_assemble(Kraw; fillzero=false) : nothing
@@ -514,7 +533,7 @@ function _nonlinear_residual_and_tangent!(
             r[dofs[i]] += re[i]
         end
         if assemble_tangent
-            Ferrite.assemble!(assembler, dofs, ke)
+            _assemble_element_tangent!(assembler, dofs, ke)
         end
     end
     for (d, k) in s.springs
@@ -645,7 +664,7 @@ function solve_nonlinear!(
     target != zero(T) ||
         throw(ArgumentError("load_factor must be nonzero; got $load_factor."))
     n = length(s.u)
-    u = zeros(T, n)
+    u = _nonlinear_zeros_vector(T, n)
     if initial_u !== nothing
         length(initial_u) == n || throw(
             DimensionMismatch(
