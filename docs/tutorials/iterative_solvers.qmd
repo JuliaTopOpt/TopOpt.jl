@@ -3,44 +3,29 @@ title: "Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers"
 toc: true
 ---
 
-> **Theory:** [Finite-Element Analysis: Linear Solvers and Solver Interface](../book/fea-solvers.html) explains direct, iterative, and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the `Preconditioners.jl` families.
-
+> **Theory:** [Finite-Element Analysis: Linear Solvers and Solver Interface](../book/fea-solvers.html) explains direct, iterative and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the `Preconditioners.jl` families.
 
 ## Description
 
-For large 3D problems a direct factorization becomes expensive in time and
-memory. TopOpt.jl offers three linear-solver backends behind a single
-`FEASolver` interface, plus hooks for plugging in your own solver and
-preconditioner:
+For large 3D problems a direct factorization becomes expensive in time and memory. TopOpt.jl offers three linear-solver backends behind a single `FEASolver` interface, plus hooks for your own solver and preconditioner:
 
-- `DirectSolver` — Cholesky/QR factorization; robust, but `O(n²)`-`O(n³)`
-  memory/time.
-- `CGAssemblySolver` — conjugate gradient on the assembled sparse stiffness
-  matrix; `O(n)` memory, faster per-iteration work.
-- `CGMatrixFreeSolver` — CG without ever assembling the global matrix; element
-  matrices are applied on the fly.
+- `DirectSolver` — sparse Cholesky factorization (CHOLMOD; QR with `qr=true`); robust and accurate. With a fill-reducing (nested-dissection) ordering, a 2D finite-element matrix with n unknowns costs about O(n^1.5) time and O(n log n) memory, a 3D one about O(n²) time and O(n^4/3) memory. That is why direct solvers are fine for 2D tutorials and become the bottleneck in 3D.
+- `CGAssemblySolver` — preconditioned conjugate gradients (CG) on the assembled sparse matrix: O(n) memory, each iteration one sparse matrix–vector product; the number of iterations depends on the conditioning and the preconditioner.
+- `CGMatrixFreeSolver` — CG without assembling the global matrix; element matrices are applied on the fly.
 
-All three expose the same API, so switching is a one-line change. This tutorial
-compares them, demonstrates preconditioning, shows how to select a convergence
-criterion, and defines a custom solver and preconditioner.
+All three expose the same API, so switching is a one-line change. This tutorial checks that they agree, measures CG iteration counts with and without preconditioning, shows how the void stiffness `xmin` affects them, times the solvers on growing meshes, shows what loose tolerances do to gradients, and defines a custom solver and preconditioner.
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
+const Preconditioners = TopOpt.FEA.Preconditioners
+const IterativeSolvers = TopOpt.FEA.IterativeSolvers
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
 
 ## The three solvers agree
 
@@ -63,33 +48,50 @@ mf()
 ```
 
 ```{julia}
-#| output: true
-println("CGAssembly  vs Direct  rel. error: $(norm(cg.u - direct.u) / norm(direct.u))")
-println("CGMatrixFree vs Direct rel. error: $(norm(mf.u - direct.u) / norm(direct.u))")
+println("CGAssembly   vs Direct, rel. error: ", norm(cg.u - direct.u) / norm(direct.u))
+println("CGMatrixFree vs Direct, rel. error: ", norm(mf.u - direct.u) / norm(direct.u))
 ```
 
-The iterative solvers converge to the same displacement field as the direct
-factorization (to the requested tolerance). All three support homogeneous and
-inhomogeneous Dirichlet boundary conditions: the matrix-free solver uses the
-same mean-diagonal value for prescribed DOFs as the assembled path, so
-prescribed DOFs solve to their prescribed values.
+The built-in CG solvers stop when ‖r‖ ≤ max(√ε·‖r₀‖, `abstol`), i.e. at a relative residual of about 1.5·10⁻⁸ unless `abstol` is larger. All three support homogeneous and inhomogeneous Dirichlet conditions: the matrix-free solver uses the same mean-diagonal value for prescribed DOFs as the assembled path, so prescribed DOFs solve to their prescribed values.
 
-## Preconditioning
+## Preconditioning: iteration counts
 
-Conjugate gradient convergence depends on the conditioning of the stiffness
-matrix. A preconditioner clusters the eigenvalues so CG converges in fewer
-iterations. TopOpt.jl passes any `Preconditioners.jl`-compatible preconditioner
-through `FEASolver(...; preconditioner=...)`. The built-in
-`DiagonalPreconditioner` (Jacobi) is the cheapest useful choice. The same
-interface accepts the other `Preconditioners.jl` types, such as the
-limited-memory `CholeskyPreconditioner` and Ruge–Stuben or smoothed-aggregation
-`AMGPreconditioner`; see the preconditioner section of
-[Finite-Element Analysis: Linear Solvers and Solver Interface](../book/fea-solvers.html)
-for their construction, costs, and caveats.
+CG convergence depends on the condition number κ of the stiffness matrix: the iteration count grows roughly like √κ. A preconditioner P ≈ K makes P⁻¹K better conditioned. To *see* this, take the assembled matrix (with boundary conditions applied) from the direct solver and run IterativeSolvers' `cg` with logging, for three preconditioners:
+
+```{julia}
+#| warning: false
+# (hides the Preconditioners.jl notice that it reads the data field of a Symmetric matrix;
+# TopOpt assembles the full matrix into K.data, so the preconditioners see the whole operator)
+K, f = direct.globalinfo.K, direct.globalinfo.f
+println("residual of the direct solution: ", norm(K * direct.u - f) / norm(f))
+
+function cg_history(K, f, Pl)
+    t = @elapsed u, ch = IterativeSolvers.cg(K, f; Pl=Pl, reltol=1e-8, maxiter=20_000, log=true)
+    return ch.iters, ch[:resnorm] ./ norm(f), t
+end
+Kd = K
+precs = [
+    "none" => IterativeSolvers.Identity(),
+    "Jacobi (diagonal)" => Preconditioners.DiagonalPreconditioner(Kd),
+    "AMG (smoothed aggregation)" => Preconditioners.AMGPreconditioner{Preconditioners.SmoothedAggregation}(Kd),
+]
+fig = Figure(; size=(700, 330))
+ax = Axis(fig[1, 1]; xlabel="CG iteration", ylabel="relative residual ‖r‖/‖f‖", yscale=log10)
+for (name, P) in precs
+    its, res, t = cg_history(K, f, P)
+    println(rpad(name, 28), lpad(its, 5), " iterations, ", round(1000t; digits=1), " ms")
+    lines!(ax, 1:length(res), res; label=name)
+end
+axislegend(ax; framevisible=false)
+png(fig)
+```
+
+Jacobi divides each equation by its diagonal entry, which removes the scaling between strong and weak elements and between DOFs; it is almost free. Algebraic multigrid (AMG) removes the smooth, low-frequency error components that CG reduces slowly; it costs a setup phase but cuts the iteration count sharply (about a factor of 3 here). On this small, uniform design the setup does not pay off in wall time: compare the printed times. The matrix is well conditioned, and the next section shows where preconditioning really matters.
+
+In `FEASolver`, any `Preconditioners.jl`-compatible preconditioner is passed with `preconditioner=`:
 
 ```{julia}
 #| output: false
-const Preconditioners = TopOpt.FEA.Preconditioners
 n = length(cg.u)
 diag_prec = Preconditioners.DiagonalPreconditioner(ones(n))
 cg_prec = FEASolver(CGAssemblySolver, problem; xmin=0.01, abstol=1e-10, preconditioner=diag_prec)
@@ -97,17 +99,107 @@ cg_prec.vars .= x
 cg_prec()
 ```
 
+The vector `ones(n)` only allocates storage of the right size: it is **not** an identity preconditioner. Before the first solve, the solver calls `UpdatePreconditioner!(diag_prec, K)`, which overwrites the vector with the diagonal of the assembled stiffness matrix. See the preconditioner section of [Linear Solvers](../book/fea-solvers.html) for the limited-memory `CholeskyPreconditioner` and the AMG variants.
+
 ```{julia}
-#| output: true
-println("CGAssembly + diagonal preconditioner matches direct: $(isapprox(cg_prec.u, direct.u; rtol=1e-7))")
+println("CGAssembly + diagonal preconditioner matches direct: ", isapprox(cg_prec.u, direct.u; rtol=1e-7))
 ```
+
+## Void stiffness and conditioning
+
+During an optimization the design becomes black and white, and the void elements have stiffness `xmin`·E. The condition number grows like 1/`xmin`. Here is a black-and-white 3D design (two flanges and a web, the rest void) solved for three values of `xmin`:
+
+```{julia}
+#| warning: false
+# (hides the Preconditioners.jl notice that it reads the data field of a Symmetric matrix;
+# TopOpt assembles the full matrix into K.data, so the preconditioners see the whole operator)
+cs = cell_centroids(problem)
+bw = [(c[2] < 2 || c[2] > 8 || abs(c[2] - 5) < 1) ? 1.0 : 0.0 for c in cs]  # flanges + web
+println("solid fraction: ", round(sum(bw) / length(bw); digits=2))
+println(rpad("xmin", 8), rpad("none", 8), rpad("Jacobi", 8), "AMG")
+for xm in (1e-2, 1e-3, 1e-6)
+    s = FEASolver(DirectSolver, problem; xmin=xm)
+    s.vars .= bw
+    s()
+    Kx = s.globalinfo.K
+    its = [cg_history(s.globalinfo.K, s.globalinfo.f, P)[1] for P in
+           (IterativeSolvers.Identity(), Preconditioners.DiagonalPreconditioner(Kx),
+            Preconditioners.AMGPreconditioner{Preconditioners.SmoothedAggregation}(Kx))]
+    println(rpad(xm, 8), join(rpad.(its, 8)))
+end
+```
+
+Unpreconditioned CG needs many more iterations as `xmin` falls. Jacobi absorbs much of the stiffness contrast between solid and void elements, because it rescales each DOF by its own stiffness, but not all of it. This is the practical meaning of the condition-number bound in [Linear Solvers](../book/fea-solvers.html): with iterative solvers, `xmin = 10⁻⁹` is not a free choice.
+
+## Timing on growing meshes
+
+```{julia}
+#| label: fig-solver-scaling
+#| fig-cap: "Wall time of one linear solve (after a warm-up) on cubes of growing size, uniform density 0.5, xmin = 0.01. Log–log axes."
+function solve_time(S, nel; kw...)
+    p = PointLoadCantilever((nel, nel, nel), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0)
+    s = FEASolver(S, p; xmin=0.01, kw...)
+    s.vars .= 0.5
+    s()                      # warm-up (and preconditioner setup)
+    s.vars .= 0.5 + 1e-3     # change the design so the solve is repeated
+    return length(s.u), @elapsed s()
+end
+sizes = [6, 10, 14, 18]
+variants = [
+    "Direct" => (DirectSolver, (;)),
+    "CG + Jacobi" => (CGAssemblySolver, (; preconditioner=Preconditioners.DiagonalPreconditioner(ones(1)))),
+    "CG matrix-free" => (CGMatrixFreeSolver, (;)),
+]
+fig = Figure(; size=(650, 340))
+ax = Axis(fig[1, 1]; xlabel="number of DOFs", ylabel="time per solve [s]", xscale=log10, yscale=log10)
+for (name, (S, kw)) in variants
+    pts = map(sizes) do nel
+        kw2 = haskey(kw, :preconditioner) ? (; preconditioner=Preconditioners.DiagonalPreconditioner(ones(3 * (nel + 1)^3))) : kw
+        solve_time(S, nel; kw2...)
+    end
+    println(rpad(name, 16), join(["$(d) DOFs: $(round(t; sigdigits=2)) s" for (d, t) in pts], ", "))
+    scatterlines!(ax, first.(pts), last.(pts); label=name)
+end
+axislegend(ax; position=:lt, framevisible=false)
+png(fig)
+```
+
+The direct solver's cost grows fastest. On this uniform (well-conditioned) design, Jacobi-preconditioned CG is already faster at every size shown, and the matrix-free solver, which redoes the element products every iteration, overtakes the direct solver at the largest mesh. Where the curves cross depends on the machine, on the preconditioner and, as shown above, on how black-and-white the design is. Memory follows the same pattern and is often the harder limit: the Cholesky factor of a 3D problem is much larger than the matrix itself. On these small meshes all three are fast; this chart is the one to redo on your own hardware before choosing a solver for a large run.
+
+## Matrix-free products
+
+A matrix-free solver never forms K. CG only needs the product y = Kx, and that can be computed element by element:
+
+```
+              gather            local product           scatter-add
+  x (global) ───────▶ xₑ = Pₑ x ─────────────▶ yₑ = ρ̃ₑ-scaled Kₑ xₑ ─────────▶ y += Pₑᵀ yₑ
+              (dofs of element e)                                 (back to global dofs)
+
+  y = K x = Σₑ Pₑᵀ (Kₑ(ρ̃ₑ) (Pₑ x))
+```
+
+Pₑ picks the DOFs of element e from the global vector. With identical elements, only one Kₑ⁰ is stored and scaled by the interpolated density, so memory is O(n) with a small constant. The price is that every CG iteration redoes the element products, and matrix-based preconditioners (AMG, incomplete Cholesky) are not available without assembling.
+
+## Inexact solves give inexact gradients
+
+The compliance gradient ∂c/∂ρₑ = −(∂Eₑ/∂ρₑ) uₑᵀKₑ⁰uₑ is computed from the displacement field. If CG stops early, u is inaccurate and so is the gradient. Compare the gradient with a CG solver at several tolerances against the direct solver:
+
+```{julia}
+problem2 = HalfMBB((60, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
+x2 = fill(0.5, getncells(problem2))
+grad(S; kw...) = Zygote.gradient(ComplianceFun(FEASolver(S, problem2; xmin=1e-3, kw...)) ∘ PseudoDensities, x2)[1]
+g_ref = grad(DirectSolver)
+for tol in (1e-1, 1e-2, 1e-4, 1e-6)
+    g = grad(CGAssemblySolver; abstol=tol)
+    println("abstol = $tol:  relative gradient error ", round(norm(g - g_ref) / norm(g_ref); sigdigits=2))
+end
+```
+
+The load here has unit norm, so `abstol` is also the relative residual. Gradient errors of a few percent are tolerated by MMA in the early iterations but stall it near convergence: the KKT residual cannot fall below the gradient error, and the run ends on `maxiter` instead of a convergence test. Use tight tolerances (relative residual 10⁻⁶ or below) in optimization, or tighten them as the design converges, and run a [gradient check](simp.html#check-the-gradient-before-optimizing) with the same solver settings you optimize with.
 
 ## A custom preconditioner
 
-A preconditioner only needs `size` and `ldiv!` (to apply `P⁻¹`), plus
-`UpdatePreconditioner!` (from `Preconditioners.jl`) so TopOpt.jl can build it
-from the assembled matrix. Here is a Jacobi (diagonal) preconditioner written
-from scratch:
+A preconditioner only needs `size` and `ldiv!` (to apply `P⁻¹`), plus `UpdatePreconditioner!` (from `Preconditioners.jl`) so TopOpt.jl can build it from the assembled matrix. Here is a Jacobi (diagonal) preconditioner written from scratch:
 
 ```{julia}
 #| output: false
@@ -129,29 +221,26 @@ end
 ```
 
 ```{julia}
-#| output: true
-jacobi_prec = JacobiPreconditioner(ones(n))
+jacobi_prec = JacobiPreconditioner(ones(n))  # placeholder storage, filled by UpdatePreconditioner!
 cg_custom = FEASolver(CGAssemblySolver, problem; xmin=0.01, abstol=1e-10, preconditioner=jacobi_prec)
 cg_custom.vars .= x
 cg_custom()
-println("CGAssembly + custom Jacobi preconditioner matches direct: $(isapprox(cg_custom.u, direct.u; rtol=1e-7))")
+println("CGAssembly + custom Jacobi preconditioner matches direct: ", isapprox(cg_custom.u, direct.u; rtol=1e-7))
 ```
 
 ## Convergence criteria
 
-By default CG uses `DefaultCriteria` (relative residual norm). For stiff
-systems the residual norm can be a poor indicator; `EnergyCriteria` adds an
-energy-norm stopping test. The solver stops when both the energy test and the
-built-in residual test hold. It throws a `DomainError` if it encounters a
-non-finite or negative energy (fail-fast); an exact zero-energy state returns
-`false`, leaving termination to the residual criterion or `maxiter`.
+By default CG uses `DefaultCriteria`: the residual test above. `EnergyCriteria` adds a test on the energy E_k = x_kᵀKx_k of the current iterate, which CG can evaluate cheaply as E_k = fᵀx_k − r_kᵀx_k. It declares convergence when
+
+  |E_k − E_{k−1}| ≤ tol · E_k  and  |r_kᵀx_k| ≤ tol · E_k,
+
+*and* the residual test holds. For compliance problems this is the natural measure: at the solution E = fᵀu is exactly the compliance, so the energy test controls the error in the objective itself, while the residual norm weights all DOFs equally, including those of void regions that hardly affect the objective. The solver throws a `DomainError` if it meets a non-finite or negative energy (the matrix is not SPD); an exact zero-energy state returns `false` and leaves termination to the residual test or `maxiter`.
 
 ```{julia}
-#| output: true
 cg_energy = FEASolver(CGAssemblySolver, problem; xmin=0.01, abstol=1e-10, conv=EnergyCriteria())
 cg_energy.vars .= x
 cg_energy()
-println("CGAssembly + EnergyCriteria matches direct: $(isapprox(cg_energy.u, direct.u; rtol=1e-7))")
+println("CGAssembly + EnergyCriteria matches direct: ", isapprox(cg_energy.u, direct.u; rtol=1e-7))
 ```
 
 ## A custom linear solver
@@ -167,6 +256,8 @@ need `ω < 2/λ_max(D⁻¹K)`, and it would still need an impractical number of
 iterations because `λ_min(D⁻¹K)` is small. PCG converges for any SPD system,
 and the implementation fails loudly if its iteration budget is exhausted.
 
+The stopping test is *relative*, ‖r‖ ≤ tol·‖f‖, like the built-in solvers'. An absolute test ‖r‖ < tol would depend on the units of the load: scale the force by 1000 and the same design would need more iterations to meet it.
+
 ```{julia}
 #| output: false
 import TopOpt.FEA: solve_system!, GenericFEASolver
@@ -180,7 +271,7 @@ function solve_system!(
     f,
     lhs;
     max_iters=5000,
-    tol=1e-9,
+    tol=1e-9,  # relative: stop when ‖r‖ ≤ tol·‖f‖
     kwargs...,
 ) where {T,Physics}
     Kd = K isa Symmetric ? K.data : K
@@ -194,12 +285,13 @@ function solve_system!(
     z = r ./ d
     p = copy(z)
     rz = dot(r, z)
+    fnorm = norm(f)
     for _ in 1:max_iters
         Ap = Kd * p
         α = rz / dot(p, Ap)
         lhs .+= α .* p
         r .-= α .* Ap
-        norm(r) < tol && return nothing
+        norm(r) <= tol * fnorm && return nothing
         z .= r ./ d
         rz_new = dot(r, z)
         β = rz_new / rz
@@ -224,13 +316,14 @@ rel_error < 1e-6 || error("JacobiPCGSolver did not reproduce the direct solution
 
 ## Choosing a solver
 
-- **`DirectSolver`** for small-to-medium problems and when robustness matters
-  more than speed.
-- **`CGAssemblySolver`** for larger problems that still fit an assembled sparse
-  matrix; add a `DiagonalPreconditioner` (or your own) to cut iteration counts.
-- **`CGMatrixFreeSolver`** when assembling the global matrix is the bottleneck;
-  it skips global assembly for the identity and `DiagonalPreconditioner` (other
-  matrix-based preconditioners assemble on demand for setup) and supports both
-  homogeneous and inhomogeneous Dirichlet boundary conditions.
-- **`EnergyCriteria`** when the residual norm misjudges convergence on stiff
-  systems.
+- **`DirectSolver`** for 2D problems and small-to-medium 3D problems, and whenever robustness matters more than speed. It is insensitive to `xmin` and to the design.
+- **`CGAssemblySolver`** for larger 3D problems that still fit an assembled sparse matrix; always add a preconditioner (Jacobi at least, AMG for large or high-contrast designs).
+- **`CGMatrixFreeSolver`** when assembling or storing the global matrix is the bottleneck. It skips global assembly for the identity and `DiagonalPreconditioner` (other matrix-based preconditioners assemble on demand for setup) and supports homogeneous and inhomogeneous Dirichlet conditions.
+- **`EnergyCriteria`** when you want the stopping test tied to the compliance rather than to the residual norm.
+- With any iterative solver, keep the tolerance tight in optimization and check gradients with the solver you optimize with.
+
+## Try this
+
+- **Rerun the conditioning table with `xmin = 1e-9`.** Unpreconditioned CG may hit `maxiter`.
+- **Refine the mesh to 30×15×15** and rerun the iteration-count comparison. Which preconditioner's count grows with the mesh size, and which stays nearly constant?
+- **Change the load to 1000** in the custom solver section and verify that the relative test still stops at the same iteration.

@@ -3,169 +3,141 @@ title: "Continuation SIMP: Penalty Ramp Optimization"
 toc: true
 ---
 
-> **Theory:** [From Density to Stiffness](../book/02-material.html) explains the method behind this tutorial.
+> **Theory:** [From Density to Stiffness](../book/02-material.html) and the continuation discussion in [Reading a Result](../book/14-reading.html). Prerequisite: the [SIMP](simp.html) tutorial.
 
 ## Description
 
-Continuation SIMP (Solid Isotropic Material with Penalization) is a strategy
-to improve convergence in topology optimization by gradually increasing the
-penalty exponent from 1.0 (no penalization) to higher values (typically 3-5).
-This approach helps the optimizer escape local minima by first solving a
-relaxed convex problem, then progressively driving toward 0/1 (void/solid)
-designs.
+Continuation SIMP increases the penalty exponent gradually instead of starting at its final value. At p = 1 (with a linear density filter) the compliance problem is convex, so the first stage finds its global optimum: a gray "variable-thickness sheet". Each later stage starts from the previous design and makes intermediate densities a little less economical, until the final penalty drives the design toward 0/1.
 
-This tutorial demonstrates continuation SIMP on multiple benchmark problems
-including 3D cantilever, 2D cantilever, Half MBB beam, L-beam, and tie-beam.
-The penalty ramps from 1.0 to 5.0 over 4 steps, with exponentially decaying
-convergence tolerances to ensure each subproblem is solved accurately.
+Continuation is a well-motivated heuristic, not a guarantee: it often reaches better local optima than starting directly at the final penalty, but Stolpe and Svanberg (2001) showed that it does not always find the global optimum of the penalized problem. This tutorial runs the ramp p = 1 → 5 on the 2D cantilever, shows the design at every stage, and compares it with a run that uses p = 5 from the start.
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
 ```
 
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
+## Define the problem
 
-## Define the Problem
+The benchmark constructors are wrapped in functions, so only the selected one is built. Pick another with `i` (the 3D cantilever takes much longer).
 
-We test continuation SIMP on multiple benchmark problems. Select one by
-changing the index `i`:
+```{julia}
+E, ν, force = 1.0, 0.3, 1.0
+problems = [
+    "cantilever beam" => () -> PointLoadCantilever((160, 40), (1.0, 1.0), E, ν, force),
+    "half MBB beam" => () -> HalfMBB((60, 20), (1.0, 1.0), E, ν, force),
+    "L-beam" => () -> LBeam(Float64; force=force),
+    "tie-beam" => () -> TieBeam(Float64; celltype=:Quadratic),
+    "3d cantilever beam" => () -> PointLoadCantilever((60, 20, 20), (1.0, 1.0, 1.0), E, ν, force),
+]
+i = 1
+name, build = problems[i]
+problem = build()
+println(name, ": ", getncells(problem), " elements")
+```
+
+## Parameter settings
 
 ```{julia}
 #| output: false
-E = 1.0 # Young's modulus
-v = 0.3 # Poisson's ratio
-f = 1.0 # downward force
-
-problems = Any[
-    PointLoadCantilever((60, 20, 20), (1.0, 1.0, 1.0), E, v, f),  # 3D cantilever
-    PointLoadCantilever((160, 40), (1.0, 1.0), E, v, f),          # 2D cantilever
-    HalfMBB((60, 20), (1.0, 1.0), E, v, f),                       # Half MBB
-    LBeam(Float64; force=f),                                      # L-beam
-    TieBeam(Float64; celltype=:Quadratic),                                          # Tie-beam
-]
-problem_names = [
-    "3d cantilever beam", "cantilever beam", "half MBB beam", "L-beam", "tie-beam"
-]
-
-i = 2  # Change to select different problem (1-5)
-println(problem_names[i])
-problem = problems[i]
-```
-
-The problems range from simple 2D cantilevers to complex 3D structures and
-problems with stress concentrations (L-beam).
-
-## Parameter Settings
-
-```{julia}
-#| output: false
-V = 0.5        # volume fraction constraint (50% material usage)
-xmin = 0.001   # minimum density (prevents singular stiffness)
+V = 0.5        # volume fraction
+xmin = 0.001   # stiffness floor of void elements
 rmin = 3.0     # density filter radius
-
-x0 = fill(V, getncells(problem))  # start from uniform design
-penalty = PowerPenaltyFun(1.0)       # start with no penalization
-solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=penalty)
+x0 = fill(V, getncells(problem))
+solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(1.0))
 comp = ComplianceFun(solver)
-
-# TieBeam doesn't need filtering (already stable)
-filter = if problem isa TopOpt.TopOptProblems.TieBeam
-    identity
+filt = if problem isa TopOpt.TopOptProblems.TieBeam
+    identity   # see the note below
 else
     DensityFilterFun(solver; rmin=rmin)
 end
-
-obj = x -> comp(filter(PseudoDensities(x)))
-volfrac = VolumeFun(solver)
-constr = x -> volfrac(filter(PseudoDensities(x))) - V
-
+obj = x -> comp(filt(PseudoDensities(x)))
+vol = VolumeFun(solver)
+constr = x -> vol(filt(PseudoDensities(x))) - V
 model = Model(obj)
 addvar!(model, zeros(length(x0)), ones(length(x0)))
 add_ineq_constraint!(model, constr)
-alg = MMA87()
+physical(x) = filt(PseudoDensities(x)).x   # the field the analysis uses
 ```
 
-## Continuation Strategy
+The tie-beam is built here with quadratic (8-node) elements, which do not show the checkerboard instability of bilinear elements, so it runs without a filter. Quadratic elements do not provide mesh independence or a minimum length scale, though; only a filter (or another regularization) does.
 
-The continuation method solves a sequence of subproblems with increasing
-penalty exponents. We use 4 steps from penalty 1.0 to 5.0, with tolerances
-that decay exponentially from 10⁻² to 10⁻⁴:
+## The continuation loop
 
-```{julia}
-#| output: false
-nsteps = 4
-ps = range(1.0, 5.0; length=nsteps + 1)  # [1.0, 2.0, 3.0, 4.0, 5.0]
-tols = exp10.(range(-2, -4; length=nsteps + 1))  # [1e-2, 3.16e-3, 1e-3, 3.16e-4, 1e-4]
-
-x = x0
-convcriteria = Nonconvex.KKTCriteria()
-```
-
-## Optimization Loop
-
-Each iteration:
-
-1. Set penalty exponent `p`
-2. Set convergence tolerance `tol`
-3. Solve subproblem with MMA87
-4. Use solution as initial guess for next iteration
+Five stages, p = 1, 2, 3, 4, 5, with KKT tolerances that tighten from 10⁻² to 10⁻⁴. Each stage starts from the previous result (a warm start). The loop is wrapped in a function, so its variables are local; at the top level of a script Julia would need `global` declarations for variables assigned inside a `for` loop.
 
 ```{julia}
-#| output: true
-for j in 1:(nsteps + 1)
-    global convcriteria
-    p = ps[j]
-    tol = tols[j]
-    setpenalty!(solver, p)
-    options = MMAOptions(; tol=Tolerance(; kkt=tol), maxiter=1000, convcriteria)
-    res = optimize(model, alg, x; options)
-    global x = res.minimizer
-    println("Step $j: penalty=$p, tol=$tol, obj=$(obj(x))")
+function continuation(model, solver, x0; ps=1.0:1.0:5.0, tols=exp10.(range(-2, -4; length=length(ps))))
+    x = x0
+    stages = Vector{Vector{Float64}}()
+    for (p, tol) in zip(ps, tols)
+        setpenalty!(solver, p)
+        options = MMAOptions(; verbose=false, tol=Tolerance(; kkt=tol), maxiter=1000)
+        t = @elapsed res = optimize(model, MMA87(), x; options=options)
+        x = res.minimizer
+        push!(stages, copy(x))
+        println(
+            "p = $p: ", res.fcalls, " evaluations, ", round(t; digits=1), " s, compliance ",
+            round(obj(x); sigdigits=5), ", gray ", round(grayness(physical(x)).gray; digits=3),
+        )
+    end
+    return x, stages
 end
+x, stages = continuation(model, solver, x0)
 ```
 
-## Results
+The first stage needs the most evaluations; later stages start close to their answer and are cheaper. The compliance printed at each stage is computed with that stage's penalty, so the values are not comparable across stages: the same gray design has a higher compliance under a higher penalty.
+
+## The design at every stage
 
 ```{julia}
-#| output: true
-@show obj(x)
-@show constr(x)
+design_strip(problem, physical.(stages), ["p = $p" for p in 1:5]; ncols=5)
 ```
 
-The final design should satisfy the volume constraint (constr ≤ 0) with
-minimized compliance. The continuation strategy typically produces cleaner
-0/1 designs compared to fixed-penalty optimization.
+At p = 1 the optimum is gray: intermediate density is as efficient as solid material, so the optimizer spreads it as a variable-thickness sheet. From p = 2 on, members appear and sharpen; the layout found at p = 2–3 survives to the end.
 
-## Visualization
+## Compared with a fixed penalty
+
+The same problem started directly at p = 5:
+
+```{julia}
+setpenalty!(solver, 5.0)
+t_fixed = @elapsed r_fixed = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, tol=Tolerance(; kkt=1e-4), maxiter=1000))
+x_fixed = r_fixed.minimizer
+for (label, xx) in ("continuation 1 → 5" => x, "fixed p = 5" => x_fixed)
+    g = grayness(physical(xx))
+    println(rpad(label, 20), " compliance (p = 5) ", round(obj(xx); sigdigits=5),
+        "   gray ", round(g.gray; digits=3), "   Mnd ", round(g.Mnd; digits=3))
+end
+println("fixed-p run: ", r_fixed.fcalls, " evaluations, ", round(t_fixed; digits=1), " s")
+design_strip(problem, [physical(x), physical(x_fixed)], ["continuation 1 → 5", "fixed p = 5"]; ncols=2)
+```
+
+Both runs are evaluated with p = 5, so their compliances are comparable. On this problem the fixed-penalty run actually ends with the *lower* compliance, and it is also cheaper. The layouts differ near the support. The continuation run keeps the finer web of small members that it formed at low p, and the fixed-penalty run settles on a simpler one (compare the strips). This is exactly the Stolpe–Svanberg caveat from the introduction: continuation is a heuristic, and the numbers, not the method's reputation, decide.
+
+## How much gray remains?
+
+```{julia}
+density_histogram(["filtered ρ̃, continuation" => physical(x), "filtered ρ̃, fixed p = 5" => physical(x_fixed)])
+```
+
+Even at p = 5 the filtered field keeps a gray band of roughly `2 rmin` across every member boundary. That band comes from the filter, which averages the 0/1 design variables, and no penalty can remove it. A projection step can; see [Projected Density Filter](projected_filter.html).
+
+## Final design
 
 ```{julia}
 #| label: fig-csimp
-#| fig-cap: "Continuation SIMP optimization result with penalty ramp from 1.0 to 5.0"
-topo = filter(PseudoDensities(x)).x  # filtered physical density used by obj
-fig = visualize(
-    problem;
-    static=true,
-    topology=topo,
-    default_exagg_scale=0.07,
-    scale_range=10.0,
-    vector_arrowsize=0.5,
-)
+#| fig-cap: "Continuation SIMP result (penalty ramp 1 → 5), filtered physical density."
+fig = visualize(problem; static=true, topology=physical(x), default_exagg_scale=0.07, scale_range=10.0, vector_arrowsize=0.5)
 display_app(fig)
 ```
 
-The visualization shows the filtered physical density analyzed by the
-objective and volume constraint, not the raw design variables. The final
-material distribution reflects the full continuation cycle; intermediate
-densities should be minimal due to the high final penalty (5.0).
+## Try this
+
+- **Use a finer ramp, `ps = 1.0:0.5:5.0`.** More stages, each cheaper; the final layout often stays the same.
+- **Stop the ramp at p = 3.** The design is slightly grayer and the compliance (at p = 3) is lower.
+- **Select the L-beam (`i = 3`).** The re-entrant corner stays sharp, because compliance does not care about stress concentrations; see [Global Stress Constraints](global_stress.html).

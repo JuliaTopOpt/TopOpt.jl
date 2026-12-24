@@ -3,20 +3,21 @@ title: "Truss Problem Types"
 toc: true
 ---
 
-> **Theory:** [Truss Optimization](../book/10-truss.html) explains the method behind this tutorial.
+> **Theory:** [Truss Optimization](../book/10-truss.html) (ground structures and the truss compliance problem).
 
 ## Description
 
-Truss topology optimization finds optimal layouts of bar elements. Design
-variables are cross-sectional areas (0 = remove bar, A_max = full bar).
-This tutorial covers loading truss problems from JSON files and programmatic
-definition.
+Truss topology optimization starts from a *ground structure*: a set of nodes and many candidate bars connecting them. The design variable of each bar scales its cross-sectional area (0 = remove the bar, 1 = the reference area). This tutorial builds truss problems from JSON files and directly in Julia, and draws them so you can check supports and loads before optimizing. It is the reference for the JSON format used by all truss tutorials.
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using StaticArrays
 ```
 
 ## Loading Truss from JSON
@@ -31,6 +32,17 @@ node_points, elements, mats, crosssecs, fixities, load_cases = load_truss_json(p
 loads = load_cases["0"]
 problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 println("Loaded truss: $(length(node_points)) nodes, $(length(elements)) elements, load cases $(sort!(collect(keys(load_cases))))")
+```
+
+```{julia}
+#| label: fig-tim2d-ground
+#| fig-cap: "The `tim_2d.json` ground structure for load cases \"0\" and \"1\": 19 nodes, 42 candidate bars. Blue triangles mark fixed displacement components, red arrows the loads."
+fig = Figure(; size=(900, 300))
+for (k, lc) in enumerate(("0", "1"))
+    p = TrussProblem(node_points, elements, load_cases[lc], fixities, mats, crosssecs)
+    truss_axis!(fig[1, k], p; title="load case \"$lc\"")
+end
+png(fig)
 ```
 
 The `load_truss_json` function parses all required data structures and returns
@@ -104,7 +116,10 @@ and `cross_secs` (empty `elem_tags` lists define a default for unmatched tags).
   `lc_ind` and `ploads`, where each entry of `ploads` is
   `{node_ind, force, loadcase}`
 - `"materials"`: list of `{name, elem_tags, E, mu}` dictionaries; `E` is
-  Young's modulus and `mu` is Poisson's ratio (optional; defaults to `0.0`)
+  Young's modulus and `mu` is **Poisson's ratio** (optional; defaults to `0.0`).
+  Beware the name: in elasticity μ usually denotes the shear modulus. The
+  reader only looks for the key `"mu"`. A bar carries only axial force, with
+  stiffness EA/L, so Poisson's ratio does not affect a truss analysis at all.
 - `"cross_secs"`: list of `{name, elem_tags, A}` dictionaries
 
 ## Optional JSON Fields
@@ -118,12 +133,9 @@ and `cross_secs` (empty `elem_tags` lists define a default for unmatched tags).
 
 ## Programmatic Truss Definition
 
-For simple trusses, define directly:
+For small trusses, define the dictionaries directly. The example is a 1 × 1 square with both diagonals, clamped at the two left nodes and loaded downward at the bottom-right node:
 
 ```{julia}
-#| output: true
-using StaticArrays
-
 # 2D cantilever truss
 node_points = Dict(
     1 => SVector(0.0, 0.0),   # node 1: fixed
@@ -153,4 +165,21 @@ problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 println("Programmatic truss: $(length(node_points)) nodes, $(length(elements)) elements")
 ```
 
-For 3D trusses, use 3-element coordinate vectors and 3 DOFs per node.
+```{julia}
+#| label: fig-truss-programmatic
+#| fig-cap: "The programmatic truss with node numbers (black) and bar numbers (green). Bar 1 joins the two clamped nodes and carries no force; bars 3 and 5 are the crossing diagonals."
+fig = Figure(; size=(420, 400))
+truss_axis!(fig[1, 1], problem; node_labels=true, bar_labels=true)
+png(fig)
+```
+
+The dictionary keys are the node and bar numbers, and bar `i` is design variable `i`. For 3D trusses, use 3-element coordinate vectors; each node then has 3 DOFs and `fixities` entries need three booleans.
+
+## Next
+
+[Truss Topology Optimization](truss.html) optimizes the `tim_2d` ground structure; [3D Truss](truss_3d.html) does the same in 3D.
+
+## Try this
+
+- **Add a node and two bars** to the programmatic truss and draw it with `truss_axis!` before solving.
+- **Change a `fixities` entry** from `SVector(true, true)` to `SVector(false, true)` (a roller) and check the support markers in the figure.

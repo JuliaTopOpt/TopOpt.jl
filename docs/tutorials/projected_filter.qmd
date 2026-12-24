@@ -3,184 +3,187 @@ title: "Projected Density Filter for Crisp Black/White Designs"
 toc: true
 ---
 
-> **Theory:** [Filters and Projections](../book/03-filters.html) explains the method behind this tutorial.
+> **Theory:** [Filters and Projections](../book/03-filters.html) (projections, the gradient gate, continuation on β). Prerequisites: [SIMP](simp.html) and [Comparing Penalty Functions](penalties.html).
 
 ## Description
 
-A plain density filter smooths the design and removes checkerboards, but it
-leaves a wide band of intermediate ("gray") densities. `ProjectedDensityFilterFun`
-combines the density filter with a nonlinear projection (Heaviside or Sigmoid)
-that pushes filtered densities toward 0 or 1, producing near-binary designs —
-the standard approach for eliminating gray elements (Sigmund, 2007).
+A density filter removes checkerboards and sets a length scale, but it leaves a band of intermediate ("gray") densities about `rmin` wide around every member. A *projection* applied after the filter pushes the filtered density ρ̃ toward 0 or 1, giving the physical density ρ̄ = P_β(ρ̃) that the analysis uses (Guest et al. 2004; Sigmund 2007). `ProjectedDensityFilterFun` combines the two.
 
-This tutorial compares the plain filter with Heaviside and Sigmoid projections,
-and shows how to continue the projection steepness parameter `β` during the
-optimization.
+This tutorial plots the projections, compares the plain filter with Heaviside, sigmoid and threshold (tanh) projections on the same problem, looks at one member in cross-section, and runs a continuation on the steepness β.
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
 
 ## The projection functions
 
-The two projections use different formulas:
+TopOpt.jl provides two projections:
 
 $$
-H_\beta(x) = 1 - e^{-\beta x} + x e^{-\beta}, \qquad
-S_\beta(x) = \frac{1}{1 + \exp\!\big((\beta + 1)(-x + 0.5)\big)}.
+H_\beta(\tilde\rho) = 1 - e^{-\beta \tilde\rho} + \tilde\rho\, e^{-\beta}, \qquad
+S_\beta(\tilde\rho) = \frac{1}{1 + \exp\!\big((\beta + 1)(0.5 - \tilde\rho)\big)}.
 $$
 
-`HeavisideProjectionFun(β)` is one-sided: it fixes `H_β(0) = 0` and
-`H_β(1) = 1`, and for large `β` it maps most interior values toward 1 (for
-example, `H_10(0.5) ≈ 0.993`). `SigmoidProjectionFun(β)` is symmetric about
-`0.5` (`S_β(0.5) = 0.5` and `S_β(1 - x) = 1 - S_β(x)`) and sharpens the
-transition on both sides of the midpoint as `β` increases. Both map `[0, 1]`
-toward `{0, 1}`:
+The modern default in the literature is the threshold projection of Wang, Lazarov and Sigmund (2011), which has an adjustable threshold η:
+
+$$
+T_{\beta,\eta}(\tilde\rho) = \frac{\tanh(\beta\eta) + \tanh(\beta(\tilde\rho - \eta))}{\tanh(\beta\eta) + \tanh(\beta(1 - \eta))}.
+$$
+
+TopOpt.jl does not ship it (`HeavisideProjectionFun` has no η), but any differentiable scalar function can be broadcast over the filtered density, so it takes one line (see [The normalized tanh projection](../book/03-filters.html#the-normalized-tanh-projection)):
 
 ```{julia}
-#| output: true
-for β in (1.0, 4.0, 16.0)
-    H = HeavisideProjectionFun(β)
+#| output: false
+tanh_projection(β, η) = ρ -> (tanh(β * η) + tanh(β * (ρ - η))) / (tanh(β * η) + tanh(β * (1 - η)))
+```
+
+```{julia}
+#| label: fig-projections
+#| fig-cap: "Three projections for β = 1, 4, 16. Heaviside is one-sided: its 0.5-crossing (dot) moves toward 0 as β grows, so almost every filtered density becomes solid. Sigmoid and tanh (η = 0.5) are centered at 0.5; only tanh maps 0 to 0 and 1 to 1 exactly for every β."
+xs = range(0.0, 1.0; length=401)
+fig = Figure(; size=(1000, 320))
+for (k, (name, mk)) in enumerate((("Heaviside H_β", β -> HeavisideProjectionFun(β)), ("sigmoid S_β", β -> SigmoidProjectionFun(β)), ("tanh T_β,0.5", β -> tanh_projection(β, 0.5))))
+    ax = Axis(fig[1, k]; title=name, xlabel="filtered ρ̃", ylabel=(k == 1 ? "physical ρ̄" : ""))
+    lines!(ax, xs, xs; color=:gray, linestyle=:dot)
+    for β in (1.0, 4.0, 16.0)
+        P = mk(β)
+        y = P.(xs)
+        lines!(ax, xs, y; label="β = $(Int(β))")
+        i = findfirst(>=(0.5), y)
+        i === nothing || scatter!(ax, [xs[i]], [0.5]; markersize=7)
+    end
+    k == 1 && axislegend(ax; position=:rb, framevisible=false)
+end
+png(fig)
+```
+
+The endpoints matter:
+
+```{julia}
+for β in (4.0, 8.0, 16.0)
     S = SigmoidProjectionFun(β)
-    println("β=$β:  Heaviside(0.2)=$(round(H(0.2), digits=3)), $(round(H(0.8), digits=3));  Sigmoid(0.2)=$(round(S(0.2), digits=3)), $(round(S(0.8), digits=3))")
+    T = tanh_projection(β, 0.5)
+    println("β = $β:  S_β(0) = ", round(S(0.0); sigdigits=3), ", S_β(1) = ", round(S(1.0); sigdigits=4),
+        "   T_β(0) = ", T(0.0), ", T_β(1) = ", T(1.0))
 end
 ```
+
+The sigmoid does not map 0 to 0: at β = 8 a fully void filtered region gets ρ̄ ≈ 0.011, eleven times the solver's x_min = 0.001. That raises the stiffness of "void" regions and counts material there in the volume constraint. The Heaviside and tanh projections satisfy both endpoint conditions exactly; tanh also lets you move the threshold η, which is what robust (eroded/dilated) formulations use (see [Filters and Projections](../book/03-filters.html#length-scale-and-robust-morphology-formulations)).
 
 ## Define the problem
 
 ```{julia}
 #| output: false
-E, ν, f = 1.0, 0.3, 1.0
-nels = (60, 20)
-problem = HalfMBB(nels, (1.0, 1.0), E, ν, f)
+E, ν, force = 1.0, 0.3, 1.0
+problem = HalfMBB((60, 20), (1.0, 1.0), E, ν, force)
 solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
 comp = ComplianceFun(solver)
-volfrac = VolumeFun(solver)
-
+vol = VolumeFun(solver)
 V = 0.5
 rmin = 2.0
-N = prod(nels)
+N = getncells(problem)
 x0 = fill(V, N)
+plain = DensityFilterFun(solver; rmin=rmin)
 
-grayness(x) = count(0.1 .< x .< 0.9) / length(x)
-
-function solve_with(filt)
-    obj = x -> comp(filt(PseudoDensities(x)))
-    constr = x -> volfrac(filt(PseudoDensities(x))) - V
+# `phys` maps design variables to the physical density used by the analysis.
+function solve_with(phys; maxiter=150, x0=x0)
+    obj = x -> comp(phys(x))
     model = Model(obj)
     addvar!(model, zeros(N), ones(N))
-    add_ineq_constraint!(model, constr)
-    r = optimize(model, MMA87(), x0;
-        options=MMAOptions(; maxiter=120, tol=Tolerance(; kkt=1e-4, f=1e-4)))
-    topo = filt(PseudoDensities(r.minimizer)).x
-    println("compliance = $(round(obj(r.minimizer), digits=2)), vol = $(round(constr(r.minimizer) + V, digits=3)), gray = $(round(grayness(topo), digits=3))")
-    return topo
+    add_ineq_constraint!(model, x -> vol(phys(x)) - V)
+    r = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, maxiter=maxiter, tol=Tolerance(; kkt=1e-4, f=1e-4)))
+    return r.minimizer, obj(r.minimizer)
 end
 ```
 
-## Plain density filter (baseline)
+## Four runs on the same problem
 
 ```{julia}
-#| output: true
-plain_filter = DensityFilterFun(solver; rmin=rmin)
-topo_plain = solve_with(plain_filter)
+β = 8.0
+variants = [
+    "plain filter" => x -> plain(PseudoDensities(x)),
+    "Heaviside β = 8" => (H = ProjectedDensityFilterFun(solver; rmin=rmin, projection=HeavisideProjectionFun(β)); x -> H(PseudoDensities(x))),
+    "sigmoid β = 8" => (S = ProjectedDensityFilterFun(solver; rmin=rmin, projection=SigmoidProjectionFun(β)); x -> S(PseudoDensities(x))),
+    "tanh β = 8, η = 0.5" => (T = tanh_projection(β, 0.5); x -> PseudoDensities(T.(plain(PseudoDensities(x)).x))),
+]
+results = Dict{String,Any}()
+println(rpad("run", 22), rpad("compliance", 12), rpad("gray(ρ̄)", 10), "gray(ρ̃)")
+for (name, phys) in variants
+    x, c = solve_with(phys)
+    ρ̄ = phys(x).x
+    ρ̃ = plain(PseudoDensities(x)).x
+    results[name] = (x=x, ρ̄=ρ̄, ρ̃=ρ̃)
+    println(rpad(name, 22), rpad(round(c; digits=2), 12), rpad(round(grayness(ρ̄).gray; digits=3), 10), round(grayness(ρ̃).gray; digits=3))
+end
+design_strip(problem, [results[n].ρ̄ for (n, _) in variants], first.(variants); ncols=2, width=900)
 ```
 
+Read the two gray columns together. `gray(ρ̄)` is measured on the projected field the analysis uses and is much lower with any projection. `gray(ρ̃)` is measured on the filtered field *before* projection: it stays high, because the underlying design is still smooth. A projection hides grayness from the analysis; it does not make the filtered design binary. Report both when you compare methods.
+
+The Heaviside run puts more material into solid members: its threshold sits near ρ̃ ≈ 0.09 at β = 8, so the projection dilates every member, which sets a minimum size on the *solid* phase. Sigmoid and tanh with η = 0.5 threshold symmetrically.
+
+## One member in cross-section
+
+A vertical line through the design at x = 45 shows what the filter and the projection do to an edge:
+
 ```{julia}
-#| label: fig-proj-plain
-#| fig-cap: "Plain density filter: smooth design with visible gray boundary layer"
-fig_plain = visualize(problem; static=true, topology=topo_plain)
-display_app(fig_plain)
+#| label: fig-profile
+#| fig-cap: "Design variables x, filtered density ρ̃ and tanh-projected density ρ̄ along a vertical line through the design. The filter blurs the 0/1 design over about 2 rmin; the projection sharpens it again."
+s = results["tanh β = 8, η = 0.5"]
+_, ys, Mx = density_image(problem, s.x)
+_, _, Mf = density_image(problem, s.ρ̃)
+_, _, Mp = density_image(problem, s.ρ̄)
+col = 46  # the column of elements whose centroids are at x = 45.5
+fig = Figure(; size=(700, 300))
+ax = Axis(fig[1, 1]; xlabel="y (element centroid)", ylabel="density")
+stairs!(ax, ys, Mx[col, :]; step=:center, label="design x", color=:gray)
+lines!(ax, ys, Mf[col, :]; label="filtered ρ̃", linewidth=2)
+lines!(ax, ys, Mp[col, :]; label="projected ρ̄", linewidth=2)
+axislegend(ax; position=:ct, framevisible=false)
+png(fig)
 ```
 
-## Heaviside projection
+## Continuation on β
 
-`ProjectedDensityFilterFun(solver; rmin, projection=...)` applies the filter
-then the projection. The default projection is `HeavisideProjectionFun(10.0)`.
-Because the Heaviside formula is one-sided, it shifts the threshold below 0.5
-and pushes most intermediate filtered densities toward solid (1); the Sigmoid
-projection below thresholds symmetrically around 0.5.
+Starting directly at a large β makes the landscape steep from the first iteration and often locks in a poor layout. Instead, start mild and raise β. The projection structs are mutable, so β can be updated in place between solves:
 
 ```{julia}
-#| output: true
-heaviside_filter = ProjectedDensityFilterFun(solver; rmin=rmin, projection=HeavisideProjectionFun(8.0))
-topo_h = solve_with(heaviside_filter)
-```
-
-```{julia}
-#| label: fig-proj-heaviside
-#| fig-cap: "Heaviside projection: near-binary design with far fewer gray elements"
-fig_h = visualize(problem; static=true, topology=topo_h)
-display_app(fig_h)
-```
-
-## Sigmoid projection
-
-A sigmoid projection is a symmetric alternative: for the same `β`, its
-transition is centered at `x = 0.5`, whereas the one-sided Heaviside projection
-already maps `x = 0.5` close to 1.
-
-```{julia}
-#| output: true
-sigmoid_filter = ProjectedDensityFilterFun(solver; rmin=rmin, projection=SigmoidProjectionFun(8.0))
-topo_s = solve_with(sigmoid_filter)
-```
-
-```{julia}
-#| label: fig-proj-sigmoid
-#| fig-cap: "Sigmoid projection: similar topology with a smoother 0/1 transition"
-fig_s = visualize(problem; static=true, topology=topo_s)
-display_app(fig_s)
-```
-
-## Continuation on the projection parameter β
-
-Starting with a mild projection (`β = 2`) and ramping it up sharpens the design
-gradually, avoiding the premature lock-in that a large fixed `β` can cause. The
-projection struct is mutable, so we update `β` in place between solves.
-
-```{julia}
-#| output: true
 projection = HeavisideProjectionFun(2.0)
-filt = ProjectedDensityFilterFun(solver; rmin=rmin, projection=projection)
-obj = x -> comp(filt(PseudoDensities(x)))
-constr = x -> volfrac(filt(PseudoDensities(x))) - V
+H = ProjectedDensityFilterFun(solver; rmin=rmin, projection=projection)
+phys = x -> H(PseudoDensities(x))
+obj = x -> comp(phys(x))
 model = Model(obj)
 addvar!(model, zeros(N), ones(N))
-add_ineq_constraint!(model, constr)
-
+add_ineq_constraint!(model, x -> vol(phys(x)) - V)
+rec = Recorder(obj, x -> grayness(phys(x).x).gray)
 x = copy(x0)
+stage_ends = Int[]
 for β in (2.0, 4.0, 8.0, 16.0)
     projection.β = β
-    r = optimize(model, MMA87(), x;
-        options=MMAOptions(; maxiter=60, tol=Tolerance(; kkt=1e-3, f=1e-3)))
+    !isempty(stage_ends) && println("  raising β to $β: compliance of the same design ", round(obj(x); digits=2), ", gray(ρ̄) ", round(grayness(phys(x).x).gray; digits=3))
+    r = optimize(model, MMA87(), x; options=MMAOptions(; verbose=false, maxiter=60, tol=Tolerance(; kkt=1e-3, f=1e-3)), callback=rec)
     x = r.minimizer
-    topo = filt(PseudoDensities(x)).x
-    println("β=$β: compliance = $(round(obj(x), digits=2)), gray = $(round(grayness(topo), digits=3))")
+    push!(stage_ends, length(rec.fs))
+    println("β = $β: compliance ", round(obj(x); digits=2), ", gray(ρ̄) ", round(grayness(phys(x).x).gray; digits=3), ", ", r.fcalls, " evaluations")
 end
-topo_cont = filt(PseudoDensities(x)).x
+skip = 10  # the first MMA steps overshoot strongly; start the plot after them
+plot_history(["compliance" => rec.fs[(skip + 1):end], "gray(ρ̄)" => rec.gs[(skip + 1):end]]; marks=stage_ends[1:(end - 1)] .- skip .+ 0.5)
 ```
+
+The printed lines show what happens at each increase of β (dashed lines in the plot): the *same* design is evaluated with a sharper projection, so its physical field ρ̄ changes at once — the grayness drops, and the compliance and the volume of ρ̄ change with it (for the one-sided Heaviside projection, gray elements become more solid, which also violates the volume constraint). The optimizer then needs a burst of iterations to restore feasibility and re-settle, which shows up as spikes in the history right after each dashed line. This stage-wise pattern is the signature to recognize in a continuation run (see [Reading a Result](../book/14-reading.html)). Each `optimize` call starts a fresh MMA run, so its moving asymptotes are reset and the first steps of every stage are conservative. The alternative is to update β inside a single run from a callback, which keeps the MMA state but changes the objective under the optimizer's feet.
 
 ```{julia}
-#| label: fig-proj-cont
-#| fig-cap: "β-continuation (2 → 4 → 8 → 16): grayness decreases as the projection sharpens"
-fig_cont = visualize(problem; static=true, topology=topo_cont)
-display_app(fig_cont)
+design_strip(problem, [results["plain filter"].ρ̄, phys(x).x], ["plain filter", "Heaviside, β = 2 → 16"]; ncols=2, width=900)
 ```
 
-The reported grayness drops as `β` increases, confirming that the projection
-continuation drives the design toward a crisp 0/1 distribution.
+## Try this
+
+- **Move the tanh threshold to η = 0.3 and 0.7.** Members get thicker (dilated) and thinner (eroded); this is the basis of robust formulations.
+- **Start the continuation at β = 16 directly** and compare the compliance with the continued run.
+- **Use `rmin = 3`** and see that the filtered gray band widens, while the projected field stays crisp.

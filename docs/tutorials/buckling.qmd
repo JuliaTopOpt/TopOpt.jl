@@ -3,7 +3,7 @@ title: "Buckling-Constrained Truss Optimization with SDP Constraints"
 toc: true
 ---
 
-> **Theory:** [Buckling Constraints](../book/08-buckling.html) explains the method behind this tutorial.
+> **Theory:** [Buckling Constraints](../book/08-buckling.html) (linear buckling, the PSD condition and SDP barriers). Prerequisite: [Truss Topology Optimization](truss.html).
 
 ## Description
 
@@ -18,24 +18,16 @@ We use differentiable building blocks (`ElementKFun`, `AssembleKFun`,
 and enforce the PSD constraint via semidefinite programming (SDP) using
 NonconvexSemidefinite.jl with an IPM barrier method.
 
+[← Back to tutorials](index.html)
+
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra, Zygote
-using Nonconvex, NonconvexSemidefinite, NonconvexIpopt
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using NonconvexSemidefinite, NonconvexIpopt
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
 
 ## Load Truss Geometry
 
@@ -98,33 +90,50 @@ Five differentiable building blocks:
 
 ```{julia}
 #| output: false
-c = 1.0  # buckling load multiplier — large enough that the constraint binds
+c = 1.0  # required buckling load factor: the design must not buckle under c × the load
 
-function buckling_matrix_constr(x)
+function buckling_matrices(x)
     xd = PseudoDensities(x)
     u = dp(xd)
-    Kes = element_k(xd)
-    K = assemble_k(Kes)
-    K = apply_boundary_with_meandiag!(K, ch)
-    Kσs = truss_element_kσ(u, xd)
-    Kσ = assemble_k(Kσs)
-    Kσ = apply_boundary_with_zerodiag!(Kσ, ch)
+    K = apply_boundary_with_meandiag!(assemble_k(element_k(xd)), ch)
+    Kσ = apply_boundary_with_zerodiag!(assemble_k(truss_element_kσ(u, xd)), ch)
+    return K, Kσ
+end
+
+function buckling_matrix_constr(x)
+    K, Kσ = buckling_matrices(x)
     return Array(K + c * Kσ)
 end
 ```
 
-The constraint returns the combined matrix `K + c·Kσ` which must be PSD
-(all eigenvalues ≥ 0).
+The constraint returns the combined matrix `K + c·Kσ`, which must be positive semidefinite (all eigenvalues ≥ 0). `Array` makes it dense: the SDP barrier needs a factorization (log-determinant) of this n × n matrix at every evaluation, which is fine for a 42-bar truss but does not scale to large models; [Optimizers: Native Interior-Point Solver](../book/05d-native-ipm.html) discusses matrix-free and trace-estimation alternatives.
+
+Two numbers describe stability, and they are easy to confuse:
+
+- the **minimum eigenvalue of K + c·Kσ**: its sign says whether the design is stable at load factor c (≥ 0) or not; its size has units of stiffness and is *not* a safety factor;
+- the **critical load factor** λ_cr, the smallest λ > 0 with (K + λ·Kσ)φ = 0: the factor by which the load can be multiplied before the structure buckles, with buckling mode φ. The design satisfies the constraint exactly when λ_cr ≥ c.
+
+```{julia}
+#| output: false
+function critical_load_factor(x)
+    K, Kσ = buckling_matrices(x)
+    # (K + λKσ)φ = 0  ⇔  K⁻¹(−Kσ)φ = (1/λ)φ: λ_cr = 1 / (largest positive eigenvalue)
+    μ, Φ = eigen(Array(K) \ Array(-Kσ))
+    μr = real.(μ)
+    k = argmax(μr)
+    return 1 / μr[k], real.(Φ[:, k])
+end
+```
 
 ## Check Initial Design
 
 ```{julia}
-#| output: true
 S0 = buckling_matrix_constr(x0)
-println("Initial design minimum eigenvalue: $(minimum(eigen(S0).values))")
+println("initial design: min eigenvalue of K + cKσ = ", round(minimum(eigvals(Symmetric(S0))); sigdigits=4),
+    ", λ_cr = ", round(first(critical_load_factor(x0)); sigdigits=4))
 ```
 
-The initial all-solid design should have positive eigenvalues (stable).
+The all-solid start is stable at c = 1.
 
 ## Volume Constraint
 
@@ -141,7 +150,6 @@ average of the design variables would not be the physical volume.
 ## Compliance-Only Optimization (Baseline)
 
 ```{julia}
-#| output: true
 obj = x -> comp(PseudoDensities(x))
 
 model = Model(obj)
@@ -149,7 +157,7 @@ addvar!(model, zeros(length(x0)), ones(length(x0)))
 add_ineq_constraint!(model, vol_constr)
 
 alg = MMA87()
-options = MMAOptions(; maxiter=200, tol=Tolerance(; kkt=1e-4))
+options = MMAOptions(; verbose=false, maxiter=200, tol=Tolerance(; kkt=1e-4))
 r1 = optimize(model, alg, x0; options=options)
 
 println("ComplianceFun-only result:")
@@ -157,18 +165,50 @@ println("  obj = $(obj(r1.minimizer))")
 println("  vol = $(volfrac(PseudoDensities(r1.minimizer)))")
 ```
 
-This baseline ignores buckling — the result may be unstable.
+This baseline ignores buckling. Is it stable at c = 1?
+
+```{julia}
+λ1, φ1 = critical_load_factor(r1.minimizer)
+println("compliance-only design: min eigenvalue of K + cKσ = ", round(minimum(eigvals(Symmetric(buckling_matrix_constr(r1.minimizer)))); sigdigits=4),
+    ", λ_cr = ", round(λ1; sigdigits=4), "  (constraint requires λ_cr ≥ $c)")
+```
+
+```{julia}
+#| label: fig-buckling-mode
+#| fig-cap: "Buckling mode of the compliance-only design (red), drawn over the design (gray, width ∝ area). Members below x = 10⁻³ are hidden."
+function draw_mode!(ax, x, φ; scale=0.15)
+    grid = getdh(problem).grid
+    X = [Point2f(n.x...) for n in grid.nodes]
+    nd = problem.metadata.node_dofs
+    L = maximum(norm(X[a] - X[b]) for a in eachindex(X), b in eachindex(X))
+    φn = [Vec2f(φ[nd[1, n]], φ[nd[2, n]]) for n in eachindex(X)]
+    s = scale * L / maximum(norm, φn)
+    for (i, cell) in enumerate(grid.cells)
+        x[i] < 1e-3 && continue
+        a, b = cell.nodes
+        lines!(ax, [X[a], X[b]]; color=:gray60, linewidth=1 + 5x[i] / maximum(x))
+        lines!(ax, [X[a] + s * φn[a], X[b] + s * φn[b]]; color=:firebrick, linewidth=1.5)
+    end
+    return ax
+end
+fig = Figure(; size=(800, 300))
+ax = Axis(fig[1, 1]; aspect=DataAspect(), title="compliance-only design, λ_cr = $(round(λ1; sigdigits=3))")
+hidedecorations!(ax); hidespines!(ax)
+draw_mode!(ax, r1.minimizer, φ1)
+png(fig)
+```
+
+The mode shows which slender compression members bow out first: they are thin, because the compliance objective sees only their axial stiffness, not their stability.
 
 ## Add Buckling SDP Constraint
 
 ```{julia}
-#| output: true
 # Add semidefinite constraint: K + c·Kσ ≽ 0
 add_sd_constraint!(model, buckling_matrix_constr)
 
 alg2 = SDPBarrierAlg(; sub_alg=IpoptAlg())
 options2 = SDPBarrierOptions(; 
-    sub_options=IpoptOptions(; max_iter=200),
+    sub_options=IpoptOptions(; max_iter=200, print_level=0),
     keep_all=true
 )
 r2 = optimize(model, alg2, x0; options=options2)
@@ -178,48 +218,61 @@ println("  obj = $(obj(r2.minimizer))")
 println("  vol = $(volfrac(PseudoDensities(r2.minimizer)))")
 ```
 
-The `SDPBarrierAlg` uses an interior-point method with log-barrier for PSD
-constraints. IPOPT solves the continuous subproblems.
+The `SDPBarrierAlg` replaces the PSD constraint by the barrier −μ log det(K + cKσ) added to the objective, solves the resulting smooth problem with IPOPT, then shrinks μ by `c_decr` (default 0.1) and repeats from the previous solution, for `n_iter` (default 20) rounds. With `keep_all=true` every round is stored in `r2.results`:
+
+```{julia}
+μs = [0.1^(k - 1) for k in eachindex(r2.results)]       # c_init = 1, c_decr = 0.1
+objs = first.(r2.results)
+λmins = [minimum(eigvals(Symmetric(buckling_matrix_constr(xk)))) for xk in last.(r2.results)]
+fig = Figure(; size=(800, 330))
+ax1 = Axis(fig[1, 1]; xlabel="barrier coefficient μ", ylabel="compliance", xscale=log10, xreversed=true)
+scatterlines!(ax1, μs, objs)
+ax2 = Axis(fig[1, 2]; xlabel="barrier coefficient μ", ylabel="min eigenvalue of K + cKσ", xscale=log10, xreversed=true)
+scatterlines!(ax2, μs, λmins)
+hlines!(ax2, [0.0]; color=:gray, linestyle=:dash)
+png(fig)
+```
+
+This is interior-point behavior: with a large μ the barrier keeps the design far from the stability boundary (large minimum eigenvalue) at the cost of compliance; as μ shrinks, the design approaches the boundary and the compliance decreases toward the constrained optimum. The result is the best stored round (`r2.minimizer`).
 
 ## Check Stability
 
 ```{julia}
-#| output: true
-S1 = buckling_matrix_constr(r1.minimizer)
-S2 = buckling_matrix_constr(r2.minimizer)
-
-ev1 = eigen(S1).values
-ev2 = eigen(S2).values
-
-println("ComplianceFun-only min eigenvalue: $(minimum(ev1))")
-println("Buckling-constrained min eigenvalue: $(minimum(ev2))")
-println("Design is stable: $(minimum(ev2) ≥ -1e-6)")
+ev1 = minimum(eigvals(Symmetric(buckling_matrix_constr(r1.minimizer))))
+ev2 = minimum(eigvals(Symmetric(buckling_matrix_constr(r2.minimizer))))
+λ2, φ2 = critical_load_factor(r2.minimizer)
+println(rpad("", 22), rpad("compliance", 12), rpad("min eig(K+cKσ)", 16), "λ_cr")
+println(rpad("compliance only", 22), rpad(round(obj(r1.minimizer); sigdigits=4), 12), rpad(round(ev1; sigdigits=3), 16), round(λ1; sigdigits=4))
+println(rpad("buckling constrained", 22), rpad(round(obj(r2.minimizer); sigdigits=4), 12), rpad(round(ev2; sigdigits=3), 16), round(λ2; sigdigits=4))
 ```
 
-The buckling-constrained design should have non-negative eigenvalues
-(stable under load), while the compliance-only design may have negative
-eigenvalues (unstable).
+The buckling-constrained design has λ_cr ≥ c, paid for with a higher compliance. If its λ_cr is close to c, the constraint is active at the optimum; if the compliance-only design already had λ_cr ≥ c, the constraint would not bind and both designs would coincide — so check the λ_cr of the baseline before concluding that a buckling constraint "changed" a design. The book discusses how the choice of c matters ([Buckling Constraints](../book/08-buckling.html)).
 
 ## Visualization
 
+Member width shows the area and color the sign of the axial force (blue: tension, red: compression):
+
 ```{julia}
 #| label: fig-buckling
-#| fig-cap: "Buckling-constrained truss design (top) vs compliance-only (bottom)"
-using Makie, WGLMakie
-
-# Solve each topology so each plot has its own displacement field
-solver.vars .= r1.minimizer
-solver()
-u1 = copy(solver.u)
-solver.vars .= r2.minimizer
-solver()
-u2 = copy(solver.u)
-
-fig1 = visualize(problem; static=true, u=u1, topology=r1.minimizer, default_exagg_scale=0.0)
-fig2 = visualize(problem; static=true, u=u2, topology=r2.minimizer, default_exagg_scale=0.0)
-display_app(fig1)
-display_app(fig2)
+#| fig-cap: "Compliance-only (left) and buckling-constrained (right) designs. Blue: tension, red: compression; width ∝ area; members below x = 10⁻³ hidden."
+ts = TrussStressFun(solver)
+sgn(σ) = [v >= 0 ? :royalblue : :firebrick for v in σ]
+σ1, σ2 = ts(PseudoDensities(r1.minimizer)), ts(PseudoDensities(r2.minimizer))
+fig = Figure(; size=(1000, 280))
+truss_axis!(fig[1, 1], problem; x=r1.minimizer, color=sgn(σ1), title="compliance only, λ_cr = $(round(λ1; sigdigits=3))")
+truss_axis!(fig[1, 2], problem; x=r2.minimizer, color=sgn(σ2), title="buckling constrained, λ_cr = $(round(λ2; sigdigits=3))")
+png(fig)
 ```
 
-The buckling-constrained design typically shows thicker compression
-members and more stable load paths compared to the compliance-only design.
+```{julia}
+comp_area(x, σ) = sum(x[σ .< 0])
+println("total area in compression members: compliance only ", round(comp_area(r1.minimizer, σ1); digits=2),
+    ", buckling constrained ", round(comp_area(r2.minimizer, σ2); digits=2))
+```
+
+Compare the red members: the buckling constraint makes the compressed members thicker or shorter (bracing a long one into shorter pieces), because the geometric stiffness of a bar under compression grows with its axial force and its effect is larger for long, thin bars.
+
+## Try this
+
+- **Set `c = 5`** (the value used by Kočvara for this kind of problem) and compare λ_cr and the layouts.
+- **Plot the buckling mode of the constrained design** with `draw_mode!` and φ2.

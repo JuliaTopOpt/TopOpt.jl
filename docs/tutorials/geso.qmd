@@ -3,120 +3,89 @@ title: "GESO: Genetic Evolutionary Structural Optimization"
 toc: true
 ---
 
-> **Theory:** [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html) explains the method behind this tutorial.
+> **Theory:** [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html) (BESO and GESO). Prerequisite: [BESO](beso.html).
 
 ## Description
 
-GESO (Genetic Evolutionary Structural Optimization) is a hybrid algorithm that
-combines evolutionary structural optimization with genetic algorithm concepts.
-Unlike BESO which uses sensitivity-based element removal/addition, GESO employs
-binary encoding of design variables and genetic operators (crossover, mutation)
-to explore the design space.
+GESO (Genetic Evolutionary Structural Optimization; Liu et al. 2008) is a stochastic variant of BESO. It ranks the elements by the same sensitivity numbers, but instead of a deterministic threshold it updates the design with genetic-algorithm-style operators (crossover and mutation) on a short bit string attached to each element.
 
-This tutorial solves the same HalfMBB beam problem as the BESO tutorial, but
-using the GESO algorithm. GESO is particularly useful when dealing with
-discrete design variables and can escape local minima through its stochastic
-search strategy.
+GESO is a heuristic. On compliance problems, where gradients are cheap and reliable, stochastic and genetic methods are generally not more effective than gradient-based or BESO methods (Sigmund 2011, "On the usefulness of non-gradient approaches in topology optimization"). Treat GESO as a teaching and comparison tool. This tutorial runs it next to BESO on the same problem, with several random seeds.
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
-Load the TopOpt package:
-
 ```{julia}
-using TopOpt, Random
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
 
 ## Define the problem
 
-We use the same 2D HalfMBB benchmark with 160×40 elements:
+The half-MBB beam on an 80 × 20 mesh (half the resolution of the BESO tutorial, so that several runs stay fast):
 
 ```{julia}
-E = 1.0 # Young's modulus (normalized)
-v = 0.3 # Poisson's ratio
-f = 1.0 # downward force magnitude
-
-Random.seed!(42)  # GESO is stochastic; the seed makes the result reproducible
-
-nels = (160, 40)  # 160 elements in x, 40 in y
-problem = HalfMBB(nels, (1.0, 1.0), E, v, f)
-```
-
-## Define the FEA solver and apply material penalization
-
-The FEA solver uses power-law penalization to drive toward 0/1 designs:
-
-```{julia}
+#| output: false
+E, ν, f = 1.0, 0.3, 1.0
+problem = HalfMBB((80, 20), (1.0, 1.0), E, ν, f)
 solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
-```
-
-## Define the compliance objective and volume constraint
-
-GESO requires:
-
-1. **Objective**: Compliance to minimize
-2. **Constraint**: Volume fraction limit
-3. **Filter**: Sensitivity filter for mesh independence
-
-```{julia}
 comp = ComplianceFun(solver)
 volfrac = VolumeFun(solver)
-sensfilter = SensFilterFun(solver; rmin=4.0)
-geso = GESO(comp, volfrac, 0.5, sensfilter)  # target volume = 50%
+sensfilter = SensFilterFun(solver; rmin=2.0)
+N = getncells(problem)
 ```
 
-The GESO algorithm uses:
-
-- Binary encoding of design variables (string length = 4 bits per element)
-- Crossover probability (Pcmin=0.6, Pcmax=1.0)
-- Mutation probability (Pmmin=0.5, Pmmax=1.0)
-- Penalty parameter (Pen=3.0) for constraint handling
-
-## Run the GESO optimization
-
-The GESO algorithm iterates:
-
-1. Encode current design as binary strings
-2. Evaluate fitness (compliance + penalty for constraint violation)
-3. Apply genetic operators: selection, crossover, mutation
-4. Decode binary strings to get new design
-5. Filter sensitivities for stability
-6. Check convergence
+## How GESO updates the design
 
 ```{julia}
-x0 = ones(length(solver.vars))  # start from fully solid design
-result = geso(x0)
+#| output: false
+geso = GESO(comp, volfrac, 0.5, sensfilter; string_length=4, Pcmin=0.6, Pcmax=1.0, Pmmin=0.5, Pmmax=1.0, Pen=3.0)
 ```
 
-GESO typically requires more iterations than BESO (100-200+) due to its
-stochastic nature, but can find better global optima for complex problems.
+These keyword values are the defaults. Each element carries a *genotype* of `string_length = 4` bits and is solid if any of its bits is 1. Each iteration:
 
-## Visualize the result
+1. Computes the filtered sensitivity numbers αₑ = −∂c/∂xₑ, averaged with the previous iteration (as in BESO).
+2. Sorts the elements by α into three classes: the **high** class (the best elements, enough to fill the target volume), a **middle** and a **low** class.
+3. **Crossover:** with probability Pc, an element's bits are mixed with those of a random partner from its own class; otherwise with a partner from another class.
+4. **Mutation:** each bit flips with probability Pm, but only in one direction: in the high class 0 → 1 (toward solid), in the middle and low classes 1 → 0 (toward void).
+
+Pc and Pm grow from their minimum to their maximum as the volume approaches the target: P = P_min + (P_max − P_min)·Prgᴾᵉⁿ, where Prg ∈ [0, 1] measures the progress toward the target volume. So **`Pen` is the exponent of this schedule, not a constraint penalty**. A mutation probability of 0.5–1 would be very high in a classical genetic algorithm, where mutation is random exploration. Here mutation is directional — it only moves elements toward the state their sensitivity class favors — so a high Pm mostly makes the update more deterministic. There is no population: GESO evolves one design.
+
+## BESO and GESO on the same problem
+
+```{julia}
+beso = BESO(comp, volfrac, 0.5, sensfilter)
+t_beso = @elapsed rb = beso(ones(N))
+println(rpad("method", 14), rpad("compliance", 12), rpad("iterations", 12), "time [s]")
+println(rpad("BESO", 14), rpad(round(rb.objval; digits=2), 12), rpad(rb.fevals - 1, 12), round(t_beso; digits=1))
+rg = []
+for seed in (1, 2, 3)
+    g = GESO(comp, volfrac, 0.5, sensfilter)
+    t = @elapsed r = g(ones(N); seed=seed)
+    push!(rg, (; seed, topology=copy(r.topology), objval=r.objval, iters=r.fevals - 1, t, converged=r.converged))
+    println(rpad("GESO seed $seed", 14), rpad(round(r.objval; digits=2), 12), rpad(r.fevals - 1, 12), round(t; digits=1),
+        r.converged ? "" : "  (maxiter reached)")
+end
+cg = [g.objval for g in rg]
+println("GESO spread over seeds: ", round(minimum(cg); digits=2), " – ", round(maximum(cg); digits=2),
+    " (", round(100 * (maximum(cg) - minimum(cg)) / minimum(cg); digits=1), " %)")
+```
 
 ```{julia}
 #| label: fig-geso
-#| fig-cap: "GESO optimization result showing the evolved beam structure"
-fig = visualize(problem; static=true, topology=result.topology)
-display_app(fig)
+#| fig-cap: "BESO (left) and GESO with three random seeds on the same problem."
+design_strip(problem, [[rb.topology]; [g.topology for g in rg]], ["BESO, c = $(round(rb.objval; digits=1))"; ["GESO seed $(g.seed), c = $(round(g.objval; digits=1))" for g in rg]]; ncols=2, width=900)
 ```
 
-The result shows a truss-like structure optimized for minimum compliance under
-the 50% volume constraint.
+Read the table rather than one picture: a stochastic method has to be reported with its spread over seeds, and a single seed can be lucky or unlucky. Compare both the compliance and the number of iterations (one analysis each) with BESO's. The seed is passed with `geso(x0; seed=...)`; without it, results change from run to run. On this problem the comparison is clear-cut: every GESO seed ends with a much higher compliance than BESO, and the seeds differ widely from each other. GESO stops sooner, but at worse designs, some of which have thin or dangling members. That is consistent with Sigmund (2011): a stochastic search on a problem where gradient information is cheap and reliable buys no better optima, only noise.
 
 ## Design representations and excluded domains
 
-`GESO` accepts an optional `representation` keyword (default
-`DensityRepresentation(problem)`) and treats excluded cells from
-`getdomainmask(problem)` as fixed void outside the volume denominator. The
-[Level-Set as a Design Representation](levelset_representations.html)
-tutorial includes a masked L-beam example.
+`GESO` accepts an optional `representation` keyword (default `DensityRepresentation(problem)`) and treats excluded cells from `getdomainmask(problem)` as fixed void outside the volume denominator. The [Level-Set as a Design Representation](levelset_representations.html) tutorial includes a masked L-beam example.
+
+## Try this
+
+- **Set `Pmmin = Pmmax = 0.05`**, a classical low mutation rate, and see how the run changes.
+- **Increase `string_length` to 8**: an element then needs all eight bits cleared to become void, which slows removal.
+- **Run five more seeds** and plot a histogram of the compliance.

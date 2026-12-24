@@ -3,18 +3,19 @@ title: "Stress-Constrained Truss Optimization"
 toc: true
 ---
 
-> **Theory:** [Stress Constraints](../book/07-stress.html) explains the method behind this tutorial.
+> **Theory:** [Stress Constraints](../book/07-stress.html) (singular optima and ε-relaxation) and [Truss Optimization](../book/10-truss.html). Prerequisite: [Truss Topology Optimization](truss.html).
 
 ## Description
 
 This tutorial demonstrates stress-constrained truss optimization on the classic
 10-bar truss benchmark (Haftka & Gürdal). We first compute the axial stress in
-every member with [`TrussStressFun`](../reference/Functions.html), then optimize twice:
+every member with [`TrussStressFun`](../reference/Functions.html), then optimize twice and compare with the classic resizing rule:
 
 - **Compliance-only**: minimize compliance under a volume-fraction constraint.
-- **Fully-stressed design (FSD)**: minimize the volume subject to a limit on
+- **Stress-constrained minimum volume**: minimize the volume subject to a limit on
   every member's axial stress, using the ε-relaxed stress constraints of
   Cheng & Guo (1997).
+- **Stress-ratio fully stressed design**: resize every member to the limit.
 
 Stress-constrained truss optimization is genuinely harder than compliance
 minimization because of the **stress singularity problem** (Sved & Ginos,
@@ -23,7 +24,7 @@ constraint is violated throughout the removal path, so a plain
 gradient-based optimizer cannot reach it. ε-relaxation replaces
 `g_e = |σ_e|/σ_lim − 1 ≤ 0` with `g_e = x_e (|σ_e|/σ_lim − 1) − ε ≤ 0`:
 at `x_e = 0` the constraint becomes `−ε ≤ 0`, which opens the degenerate
-subspaces. The resulting FSD design trades stiffness for weight: its members
+subspaces. The resulting design trades stiffness for weight: its members
 carry stresses near the limit.
 
 [← Back to tutorials](index.html)
@@ -32,17 +33,9 @@ carry stresses near the limit.
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
+include("_tutorial_helpers.jl")
+tutorial_setup()
 using StaticArrays: SVector
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
 ```
 
 ## Define the 10-bar truss
@@ -70,6 +63,16 @@ problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
 ncells = length(elements)
 ```
 
+```{julia}
+#| label: fig-ten-bar
+#| fig-cap: "The 10-bar truss: node numbers (black), member numbers (green), pinned nodes 1 and 6 (blue) and the two unit loads (red). Bay width and height 360."
+fig = Figure(; size=(560, 340))
+truss_axis!(fig[1, 1], problem; node_labels=true, bar_labels=true)
+png(fig)
+```
+
+**Units.** The geometry is the classic one (bays of 360 in), but the problem is nondimensionalized: E = 1, unit loads, unit reference area. The literature version (Haftka and Gürdal) uses E = 10⁴ ksi, P = 100 kips and σ_lim = 25 ksi. Stresses here are "per unit load and unit area"; multiply by P/A_ref to compare. Because the stress limit below is set relative to the full design's peak stress rather than to 25 ksi, the resulting weights are not the literature's reference weights.
+
 ## Compute the member stresses
 
 [`TrussStressFun`](../reference/Functions.html) computes the axial stress in each
@@ -81,12 +84,11 @@ full design first:
 #| output: false
 solver = FEASolver(DirectSolver, problem; xmin=0.0001)
 ts = TrussStressFun(solver)
-vol = VolumeFun(solver; fraction=true)
+vol = VolumeFun(solver; fraction=true)  # length-weighted, relative to all members at x = 1
 comp = ComplianceFun(solver)
 ```
 
 ```{julia}
-#| output: true
 xfull = ones(ncells)
 σfull = ts(PseudoDensities(xfull))
 println("full design: peak |σ| = $(round(maximum(abs, σfull), digits=4))")
@@ -98,17 +100,16 @@ stress limit below.
 
 ## Compliance-only optimization
 
-Minimize compliance subject to a 50% volume fraction:
+Minimize compliance subject to a 50% volume fraction. The upper bound on each design variable is 3, not 1: the reference area is a starting size, not a maximum, and the bound lets the optimizer move material from inefficient members into a few heavily loaded ones, up to three times the reference area. (The volume fraction is still measured relative to all members at x = 1.)
 
 ```{julia}
-#| output: true
 obj(x) = comp(PseudoDensities(x))
 m1 = Model(obj)
 addvar!(m1, zeros(ncells), fill(3.0, ncells))
-Nonconvex.add_ineq_constraint!(m1, x -> vol(PseudoDensities(x)) - 0.5)
-r1 = Nonconvex.optimize(
+add_ineq_constraint!(m1, x -> vol(PseudoDensities(x)) - 0.5)
+r1 = optimize(
     m1, MMA87(), fill(0.5, ncells);
-    options=MMAOptions(; maxiter=200, tol=Nonconvex.Tolerance(; kkt=1e-3, f=1e-3))
+    options=MMAOptions(; verbose=false, maxiter=200, tol=Tolerance(; kkt=1e-3, f=1e-3))
 )
 x1 = r1.minimizer
 σ1 = ts(PseudoDensities(x1))
@@ -119,73 +120,132 @@ println("  volume = $(round(vol(PseudoDensities(x1)), digits=3)), peak |σ| = $(
 The compliance-only design concentrates area in the stiffest load paths; its
 peak stress (per unit area) is the value a stress constraint must cut below.
 
-## Stress-constrained (fully-stressed) design
+## Stress-constrained (minimum-volume) design
 
 Minimize the volume subject to ε-relaxed stress constraints
 `x_e (|σ_e|/σ_lim − 1) − ε ≤ 0`, starting from the full design. `σ_lim` is set
-below the full design's peak so the constraints are active, and `ε` relaxes
-them near zero area so members can be removed:
+below the full design's peak so the constraints are active.
+
+Stress constraints alone are not enough here. A member at x = 0 is not really
+removed: the solver keeps a stiffness floor (`xmin = 10⁻⁴`), and its ε-relaxed
+constraint, −ε ≤ 0, holds whatever its stress. Without further constraints the
+optimizer finds that it can delete members until the truss is a *mechanism*,
+with the load carried by "removed" members on their stiffness floor. In our
+runs that design had volume 0.23 and a compliance thousands of times larger
+than the full design's, with only three members left. A stiffness requirement
+rules this out. We add a compliance limit of twice the full design's
+compliance, which a real structure would have anyway (as a displacement
+limit):
 
 ```{julia}
-#| output: true
 σlim = 0.9 * maximum(abs, σfull)
 ε = 0.02
 g(x) = epsilon_relaxed(abs.(ts(PseudoDensities(x))), x, σlim, ε)
 m2 = Model(x -> vol(PseudoDensities(x)))
 addvar!(m2, zeros(ncells), fill(3.0, ncells))
-Nonconvex.add_ineq_constraint!(m2, g)
-r2 = Nonconvex.optimize(
+add_ineq_constraint!(m2, g)
+cfull = comp(PseudoDensities(xfull))
+add_ineq_constraint!(m2, x -> comp(PseudoDensities(x)) / (2cfull) - 1)  # stiffness requirement
+rec2 = Recorder(x -> vol(PseudoDensities(x)), x -> maximum(g(x)))
+r2 = optimize(
     m2, MMA87(), copy(xfull);
-    options=MMAOptions(; maxiter=300, tol=Nonconvex.Tolerance(; kkt=1e-3, f=1e-3), keep_best=true)
+    options=MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-3, f=1e-3), keep_best=true),
+    callback=rec2,
 )
 x2 = r2.minimizer
 σ2 = ts(PseudoDensities(x2))
 println("stress-constrained: volume = $(round(vol(PseudoDensities(x2)), digits=3)), ")
-println("  compliance = $(round(comp(PseudoDensities(x2)), digits=3)), peak |σ| = $(round(maximum(abs, σ2), digits=3))")
+println("  compliance = $(round(comp(PseudoDensities(x2)), digits=1)) (limit $(round(2cfull, digits=1))), peak |σ| = $(round(maximum(abs, σ2), digits=3))")
 println("  (σ_lim = $(round(σlim, digits=4)))")
 gvals = g(x2)
 println("  max ε-relaxed constraint = $(round(maximum(gvals), digits=6))  (all satisfied: $(maximum(gvals) <= 1e-6))")
 ```
 
-The stress-constrained design is lighter than the compliance-only design at
-the same time as its active members carry stresses near `σ_lim`. The reported
-peak can exceed `σ_lim`: the ε-relaxed constraint permits
+Compare the printed volume and peak stress with the compliance-only design.
+The peak can exceed `σ_lim`: the ε-relaxed constraint permits
 `|σ_e| ≤ σ_lim(1 + ε/x_e)`, so thin members (small `x_e`) may carry stresses
 well above the nominal limit while still satisfying the relaxed constraint.
 The printed maximum constraint value is the feasibility check: it must be
-`≤ 0` at the end. `keep_best=true` makes MMA return the most converged
+`≤ 0` at the end. `keep_best=true` makes MMA return the best feasible
 iterate: the ε-relaxed problem makes plain MMA cycle, and the final iterate
-alone is not representative.
+alone is not representative. The history shows why:
+
+```{julia}
+plot_history(["volume fraction" => rec2.fs, "max constraint" => rec2.gs])
+```
+
+The history is far from a clean convergence plot. After an initial drop, the volume jumps up and down, and the maximum stress constraint (the compliance limit is not plotted) keeps crossing zero: MMA keeps stepping across the boundary of the relaxed feasible set, which is nonsmooth wherever the most critical member changes, and the run ends on `maxiter`. `keep_best=true` returns the best feasible iterate found, which is the design printed above; its constraint values were checked there. Treat such a run as not converged: it is a feasible design, not a certified optimum.
+
+## What ε-relaxation does to the feasible set
+
+Why does this problem need ε-relaxation and `keep_best`? Take the stress-constrained design, fix eight of its members, and vary the areas of two: the member the optimizer made thinnest, and the thickest one. The stress of a member is its strain times E, and the strain is set by the deformation of the rest of the structure — it does **not** go to zero when the member's area does. So a vanishing member keeps a finite stress, and with the plain constraint |σ_e| ≤ σ_lim the design x_e → 0 is infeasible everywhere except at exactly x_e = 0, where the member no longer exists:
+
+```{julia}
+#| label: fig-feasible-slice
+#| fig-cap: "Feasible designs (shaded) in the plane of two member areas, the other eight members fixed at the stress-constrained design. Left: plain constraints x_e(|σ_e|/σ_lim − 1) ≤ 0; the thick line is the set where the thin member is exactly removed. Right: ε-relaxed constraints with ε = 0.05."
+gmax(x, ε) = maximum(epsilon_relaxed(abs.(ts(PseudoDensities(x))), x, σlim, ε))
+i = argmin(x2)   # thinnest member
+j = argmax(x2)   # thickest member
+println("varying member $i (x = $(round(x2[i]; sigdigits=2))) and member $j (x = $(round(x2[j]; digits=2)))")
+a = range(0.0, 1.2 * max(1.0, x2[j]); length=81)
+fig = Figure(; size=(900, 360))
+for (k, ε) in enumerate((0.0, 0.05))
+    G = [gmax(setindex!(setindex!(copy(x2), ai, i), aj, j), ε) for ai in a, aj in a]
+    ax = Axis(fig[1, k]; xlabel="x of member $i", ylabel="x of member $j", title=(ε == 0 ? "plain (ε = 0)" : "ε-relaxed (ε = $ε)"))
+    contourf!(ax, a, a, G; levels=[-Inf, 1e-12], colormap=[:lightsteelblue])
+    contour!(ax, a, a, G; levels=[0.0], color=:black)
+    ε == 0 && lines!(ax, [0, 0], [0, last(a)]; color=:royalblue, linewidth=5)
+end
+png(fig)
+```
+
+With the plain constraint, a member whose stress exceeds σ_lim at small area is feasible only on the line where it is removed exactly — a "degenerate spike" that a gradient method moving through the interior cannot reach, although the optimum often lies on it (Sved and Ginos 1968). Relaxing the constraint to x_e(|σ_e|/σ_lim − 1) ≤ ε (Cheng and Guo 1997) fattens the spike into a strip of width about ε/(|σ_e|/σ_lim − 1) that connects to the rest; ε is kept small, or reduced in steps, so the relaxed optimum is close to the true one.
+
+## Comparison with the stress-ratio method
+
+Classically, a *fully stressed design* (FSD) is not computed by optimization but by the stress-ratio resizing rule A_e ← A_e·|σ_e|/σ_lim: every member is resized until it is exactly at the limit (or at its minimum size). It is a few lines:
+
+```{julia}
+x_fsd = ones(ncells)
+for k in 1:50
+    σ = ts(PseudoDensities(x_fsd))
+    x_fsd .= clamp.(x_fsd .* abs.(σ) ./ σlim, 1e-4, 3.0)
+end
+σ_fsd = ts(PseudoDensities(x_fsd))
+println("stress ratio: volume = ", round(vol(PseudoDensities(x_fsd)); digits=3), ", peak |σ|/σ_lim = ", round(maximum(abs, σ_fsd) / σlim; digits=3))
+println("optimization: volume = ", round(vol(PseudoDensities(x2)); digits=3))
+```
+
+The volumes are not directly comparable: the optimization also enforces the stiffness requirement, which the stress-ratio rule ignores. The FSD satisfies the stress limit, but nothing guarantees that it meets a compliance limit. Beyond that, the two coincide only for statically determinate structures, where member forces do not depend on the areas. The 10-bar truss is statically indeterminate (10 members, 8 free DOFs), so the stress-ratio FSD and the minimum-volume design generally differ, and the minimum-volume design need not have every member fully stressed. That is why "fully stressed" and "minimum weight" are not synonyms.
 
 ## Visualize the designs
 
-Member area (line width) and axial stress (color) of the two designs:
+Member area (line width) and axial force sign (color: tension blue, compression red):
+
+```{julia}
+#| label: fig-trs-designs
+#| fig-cap: "Compliance-only (left), stress-constrained minimum volume (middle) and stress-ratio FSD (right). Line width ∝ area; blue: tension, red: compression; members below x = 10⁻³ hidden."
+sgn(σ) = [v >= 0 ? :royalblue : :firebrick for v in σ]
+fig = Figure(; size=(1000, 260))
+truss_axis!(fig[1, 1], problem; x=x1, color=sgn(σ1), title="compliance only")
+truss_axis!(fig[1, 2], problem; x=x2, color=sgn(σ2), title="min volume, stress constrained")
+truss_axis!(fig[1, 3], problem; x=x_fsd, color=sgn(σ_fsd), title="stress ratio (FSD)")
+png(fig)
+```
+
+The interactive viewer shows the stress values as colors:
 
 ```{julia}
 #| label: fig-trs-stress
-#| fig-cap: "Stress-constrained truss design: member areas and axial stresses"
-app = visualize(
-    problem;
-    static=true,
-    topology=x2,
-    cell_colors=σ2,
-    draw_legend=true,
-)
-display_app(app)
+#| fig-cap: "Stress-constrained truss design: member areas and axial stresses."
+display_app(visualize(problem; static=true, topology=x2, cell_colors=σ2, draw_legend=true))
 ```
 
-```{julia}
-#| label: fig-trs-comp
-#| fig-cap: "Compliance-only truss design for comparison"
-app = visualize(
-    problem;
-    static=true,
-    topology=x1,
-    cell_colors=σ1,
-    draw_legend=true,
-)
-display_app(app)
-```
+## Try this
+
+- **Repeat the feasible-set slice with ε = 0.2.** How does the feasible region change?
+- **Halve σ_lim** and compare the stress-constrained design with the stress-ratio (FSD) design again.
+- **Change the load** at node 2 to point upwards and see which bars switch between tension and compression.
 
 ## References
 

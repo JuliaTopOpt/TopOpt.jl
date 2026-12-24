@@ -3,7 +3,7 @@ title: "Simultaneous Analysis and Design (SAND)"
 toc: true
 ---
 
-> **Theory:** [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html) explains the method behind this tutorial.
+> **Theory:** [The Standard Problem: nested versus simultaneous formulations](../book/01-problem.html#nested-versus-simultaneous-formulations), [Sensitivities](../book/04-sensitivities.html) (adjoint method) and [Augmented Lagrangian](../book/05e-augmented-lagrangian.html).
 
 ## Description
 
@@ -28,25 +28,38 @@ maps densities to element stiffness matrices, `AssembleKFun` assembles them
 into the global matrix, and `apply_boundary_with_meandiag!` applies the
 Dirichlet boundary conditions — all differentiable through Zygote.
 
+```{julia}
+#| echo: false
+#| output: false
+include("_tutorial_helpers.jl")
+```
+
+```{julia}
+#| echo: false
+#| label: fig-sand-cartoon
+#| fig-cap: "Nested versus SAND in the space of (design x, displacement u) for a one-spring model k(x)u = f with k = x³. Nested iterates (blue) always lie on the equilibrium curve u = f/k(x); SAND iterates (orange) move through the whole plane and reach the curve only at convergence, so intermediate SAND displacements are not physical."
+xs_ = range(0.45, 1.0; length=200)
+fig = Figure(; size=(600, 340))
+ax = Axis(fig[1, 1]; xlabel="design x", ylabel="displacement u")
+lines!(ax, xs_, 1 ./ xs_ .^ 3; color=:black, label="equilibrium u = f / k(x)")
+xn = [0.5, 0.62, 0.74, 0.85, 0.92]
+scatterlines!(ax, xn, 1 ./ xn .^ 3; color=:royalblue, label="nested iterates")
+xsand = [0.5, 0.6, 0.72, 0.84, 0.92]; usand = [2.0, 5.5, 4.0, 2.2, 1 / 0.92^3]
+scatterlines!(ax, xsand, usand; color=:darkorange, label="SAND iterates")
+axislegend(ax; framevisible=false)
+png(fig)
+```
+
+[← Back to tutorials](index.html)
+
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
+tutorial_setup()  # the helpers were included above, for the figure
 using NonconvexAugLagLab
 import NonconvexCore
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
 
 ## The differentiable assembly
 
@@ -101,6 +114,8 @@ For a fixed design (analysis only) the subproblem is a convex quadratic in `u`,
 so it can be solved exactly. Below we run the multiplier/penalty loop and show
 the equilibrium residual collapse to zero, recovering the nested displacement.
 
+This loop is a *didactic check* of the augmented Lagrangian on a quadratic, not a way to save work: each subproblem below still performs two linear solves with K. SAND can only pay off when the optimizer treats (x, u) jointly *without* inner solves, for example with a sparse Newton or interior-point method that factorizes the KKT system of the whole problem.
+
 ```{julia}
 #| output: false
 function al_subproblem(λ, ρ)
@@ -116,7 +131,7 @@ end
 ρ = 1.0
 u = zeros(ndofs)
 for k in 1:6
-    global λ, ρ, u
+    global λ, ρ, u  # top-level loop: `global` lets the loop update these variables (Julia's soft scope)
     u = al_subproblem(λ, ρ)
     r = Kx * u - fvec
     println("AL iter $k: |r| = $(norm(r)),  |u - u_nested| = $(norm(u - u_nested))")
@@ -129,6 +144,14 @@ After the first multiplier update the equilibrium is satisfied to machine
 precision — in exact arithmetic the augmented Lagrangian converges in a single
 multiplier update for a quadratic equality, and in practice a few iterations
 suffice.
+
+What did the multiplier converge to?
+
+```{julia}
+println("|λ + u_nested| / |u_nested| = ", norm(λ .+ u_nested) / norm(u_nested))
+```
+
+The equilibrium multiplier is **minus the displacement**: λ = −K⁻¹f = −u. That is exactly the adjoint vector of the compliance (for c = fᵀu the adjoint equation is Kλ = −f). The adjoint method of [Sensitivities](../book/04-sensitivities.html) and the KKT multipliers of the SAND formulation are the same object: the nested method computes the multiplier of the equilibrium constraint by an extra (here trivial) linear solve.
 
 ## Feasibility of the recovered solution
 
@@ -166,6 +189,8 @@ subproblems are solved with a warm-started quasi-Newton driver. The model uses
 (`ElementKFun`, `AssembleKFun`, `apply_boundary_with_meandiag!`) are
 differentiable through Zygote:
 
+The start pairs x = 0.5 with its own equilibrium displacement, so the first iterate is feasible.
+
 ```{julia}
 #| output: true
 NonconvexCore.set_ad_backend!(NonconvexCore.AutoZygote())
@@ -173,10 +198,13 @@ model = Model(z -> dot(fvec, z[nel+1:end]))
 addvar!(model, vcat(zeros(nel), fill(-1e3, ndofs)), vcat(ones(nel), fill(1e3, ndofs)))
 add_ineq_constraint!(model, z -> sum(z[1:nel]) / nel - 0.5)
 add_eq_constraint!(model, z -> K(z[1:nel]) * z[nel+1:end] - fvec; dim=ndofs)
+solver.vars .= 0.5
+solver()
+u_start = copy(solver.u)  # equilibrium displacement of the starting design x = 0.5
 z_sand = optimize(
     model,
     NonconvexAugLagLab.AugLagAlg(),
-    vcat(fill(0.5, nel), solver.u);
+    vcat(fill(0.5, nel), u_start);
     options=NonconvexAugLagLab.AugLagOptions(;
         max_iter=50,
         sub_options=(; max_iter=300, tol=1e-6, linesearch=:trustregion),
@@ -208,20 +236,39 @@ println("nested compliance at x  = $(round(dot(fvec, u_nested_sand), digits=3))"
 println("feasible (|K u - f| ≈ 0) = $(norm(r_sand) < 1e-6)")
 ```
 
-The recovered `u` is only approximate: the problem is nonconvex and the solver
-may not find a solution that satisfies all constraints perfectly, so a
-significant residual `K(x)u - f` means the design is not actually feasible.
-Consequently `fᵀu` no longer equals the nested compliance (which satisfies
-equilibrium by construction).
+The recovered `u` is only approximate. The problem is nonconvex and the
+solver stops at a finite budget, so the residual `K(x)u - f` is small but far
+above solver precision; compare the printed relative residual with the
+10⁻¹³ of the analysis-only loop. Consequently `fᵀu` differs slightly from
+the nested compliance, which satisfies equilibrium by construction. The
+printed values show by how much. Treat the run as nearly feasible, not
+feasible, and report the nested compliance.
 
-## Visualize the SAND design
+## Where is equilibrium violated?
 
 ```{julia}
-#| label: fig-sand-design
-#| fig-cap: "The SAND design: densities from the joint optimization, deformed by the SAND displacement field"
-fig2 = visualize(problem; static=true, topology=x_sand, u=u_sand, default_exagg_scale=0.5)
-display_app(fig2)
+#| label: fig-sand-residual
+#| fig-cap: "Left: the SAND design (densities). Right: magnitude of the equilibrium residual K(x)u − f at each node, relative to the largest nodal force."
+nd = problem.metadata.node_dofs
+X = [n.x for n in getdh(problem).grid.nodes]
+rn = [hypot(r_sand[nd[1, i]], r_sand[nd[2, i]]) for i in eachindex(X)] ./ maximum(abs, fvec)
+fig = Figure(; size=(1000, 300))
+design_axis!(fig[1, 1], problem, x_sand; title="SAND design x")
+ax = Axis(fig[1, 2]; aspect=DataAspect(), title="nodal residual |K u − f| / max|f|")
+hidedecorations!(ax); hidespines!(ax)
+sc = scatter!(ax, Point2f.(X); color=rn, colormap=:magma, markersize=9)
+Colorbar(fig[1, 3], sc)
+png(fig)
 ```
+
+```{julia}
+println("x_sand range: ", round(minimum(x_sand); digits=3), " to ", round(maximum(x_sand); digits=3))
+println("compliance of the uniform start x = 0.5: ", round(dot(fvec, u_start); digits=2))
+```
+
+The design panel is the sobering part. Within this budget, the SAND design has barely moved from the uniform start: compare the printed range of x and the start compliance with the nested compliance above. The AL method starts at an equilibrium-feasible point and spends its effort keeping the joint (x, u) iterate near the equilibrium manifold, so the design hardly changes. A nested optimizer (the [SIMP tutorial](simp.html)) reaches a clear layout on a similar problem in under a hundred MMA iterations. This is the practical reason nested formulations dominate compliance problems. SAND can pay off when the analysis itself is expensive to converge, for example in nonlinear problems.
+
+The residual map shows where the joint optimizer has not yet reached equilibrium. Strictly, u_sand is therefore not the displacement field of x_sand, and fᵀu is not its compliance; only the nested compliance printed above is. The design itself can still be inspected, but it should be re-analyzed (as above) before any number is reported. Scaling u (for example by the solid compliance), tightening its bounds (±10³ is very loose compared with the actual displacements), adding a filter, or using a second-order solver with the exact sparse Jacobian (Ipopt) are the usual ways to make SAND converge.
 
 ## Discussion
 
@@ -234,7 +281,12 @@ display_app(fig2)
 - The augmented Lagrangian is the natural method for the equilibrium
   constraint; for the convex analysis-only case it converges immediately,
   while the full SAND problem is solved by `NonconvexAugLagLab.AugLagAlg`
-  (measured on this 20×10 example: the equilibrium residual lands at ~9% of
-  `|f|` with the budget above, roughly twice as close as a first-order
-  competitor, but still not machine precision — see the feasibility
-  section).
+  (on this 20×10 example the equilibrium residual stays well above machine
+  precision within the budget above — see the printed residual).
+- At an equilibrium-feasible point, the multiplier of the equilibrium constraint is the adjoint vector (−u for compliance).
+
+## Try this
+
+- **Increase the AugLag budget** and print the equilibrium residual after each outer iteration: how fast does it fall?
+- **Start the SAND run from u = 0** instead of the equilibrium displacement and compare the residual map.
+- **Use a 40×20 mesh**: the number of variables roughly quadruples (densities plus displacements). Compare the run time with the nested run.
