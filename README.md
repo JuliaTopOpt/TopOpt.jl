@@ -6,9 +6,9 @@
 <h3 align="center">Topology optimization in Julia: continuum and truss, 2D and 3D,<br>differentiable end to end</h3>
 
 <p align="center">
-  <a href="https://topopt.dev/stable"><b>Documentation</b></a> ·
-  <a href="https://topopt.dev/stable/tutorials/"><b>Tutorials</b></a> ·
-  <a href="https://topopt.dev/dev/book/"><b>Theory book</b></a> ·
+  <b>Documentation</b> (<a href="https://topopt.dev/stable">stable</a>, <a href="https://topopt.dev/dev">dev</a>) ·
+  <b>Tutorials</b> (<a href="https://topopt.dev/stable/tutorials/">stable</a>, <a href="https://topopt.dev/dev/tutorials/">dev</a>) ·
+  <b>Theory book</b> (<a href="https://topopt.dev/stable/book/">stable</a>, <a href="https://topopt.dev/dev/book/">dev</a>) ·
   <a href="#how-to-cite"><b>Cite</b></a>
 </p>
 
@@ -16,8 +16,6 @@
 
 [![Actions Status](https://github.com/JuliaTopOpt/TopOpt.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/juliatopopt/TopOpt.jl/actions)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.7631277-blue.svg)](https://doi.org/10.5281/zenodo.7631277)
-[![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://topopt.dev/stable)
-[![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://topopt.dev/dev)
 [![codecov](https://codecov.io/gh/juliatopopt/TopOpt.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/juliatopopt/TopOpt.jl)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![Code Style: Blue](https://img.shields.io/badge/code%20style-Blue-4473c9.svg)](https://github.com/invenia/BlueStyle)
@@ -89,7 +87,8 @@ without deriving a sensitivity by hand.
 | **Solvers and output** | direct sparse factorization and preconditioned CG (assembled or matrix-free); interactive Makie visualization; VTK export and STL export of 3D level-set designs |
 
 The complete, linked list is in the
-[documentation](https://topopt.dev/stable/#features).
+[documentation](https://topopt.dev/stable/#features)
+([dev](https://topopt.dev/dev/#features)).
 
 <table>
   <tr>
@@ -124,7 +123,8 @@ optimization, nonlinear mechanics, and design under uncertainty.
 
 ## The theory book
 
-[**Topology Optimization with TopOpt.jl**](https://topopt.dev/dev/book/) explains
+[**Topology Optimization with TopOpt.jl**](https://topopt.dev/stable/book/)
+([dev](https://topopt.dev/dev/book/)) explains
 the mathematics of topology optimization and of the finite-element analysis
 behind it. Each chapter states the theory in the notation the package uses,
 illustrates it with computed figures and animations, and points to a tutorial
