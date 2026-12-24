@@ -79,6 +79,7 @@ book:
       chapters:
         - 14-reading.qmd
         - 15-examples.qmd
+        - history.qmd
         - glossary.qmd
         - references.qmd
 

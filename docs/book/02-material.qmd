@@ -229,7 +229,10 @@ linear line.
 
 ## History and theoretical status of SIMP and CSIMP
 
-A short timeline for orientation:
+The wider history of topology optimization — from homogenization and level
+sets to explicit geometry and multiscale design — is in
+[Homogenization and the Evolution of Topology Optimization](history.qmd).
+Here the focus is the SIMP/CSIMP line. A short timeline for orientation:
 
 | Year | Milestone |
 |---|---|
