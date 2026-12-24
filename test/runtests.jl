@@ -94,6 +94,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_2")
         include("FEA/test_preconditioner.jl")
         include("FEA/test_regressions.jl")
         include("FEA/test_audit_fixes.jl")
+        include("FEA/test_nonlinear_solver.jl")
     end
     @safetestset "Utilities" begin
         include("Utilities/test_utils.jl")

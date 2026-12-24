@@ -7,10 +7,15 @@ a Ferrite grid.
 Arguments:
 - `grid`: a [`RectilinearGrid`](@ref) or a `Ferrite.Grid`.
 - `E`, `ν`: Young's modulus and Poisson's ratio.
-- `supports`: a collection of `(predicate, components)` pairs. For each pair,
-  nodes whose coordinate `x` satisfies `predicate(x)` are fixed with zero
-  displacement on `components` (an integer, range, or vector of displacement
-  components).
+- `supports`: a collection of `(predicate, components)` pairs or
+  `(predicate, components, value)` triples. For each pair/triple, nodes whose
+  coordinate `x` satisfies `predicate(x)` have the listed displacement
+  components constrained. `components` is an integer, range, or vector of
+  component indices. The optional `value` is zero when omitted, a scalar or
+  vector of length `length(components)`, or a callable `(x, t) -> values`
+  returning one value per constrained component. This supports both standard
+  homogeneous Dirichlet supports and prescribed finite-deformation boundary
+  displacements for verification and hyperelastic benchmarks.
 - `loads`: a collection of `(coordinate, force_vector)` pairs. Each load is
   applied to the grid node at `coordinate`; multiple loads on the same node are
   summed.
@@ -84,31 +89,86 @@ function _normalize_support_components(components, dim)
     return comps
 end
 
+function _is_support_spec(spec)
+    return spec isa Tuple &&
+           (length(spec) == 2 || length(spec) == 3) &&
+           !(spec[1] isa Tuple) &&
+           (
+               spec[2] isa Integer ||
+               spec[2] isa AbstractVector ||
+               spec[2] isa AbstractUnitRange
+           )
+end
+
 function _normalize_supports(supports, dim)
-    if supports isa Tuple &&
-        length(supports) == 2 &&
-        !(supports[1] isa Tuple) &&
-        (
-            supports[2] isa Integer ||
-            supports[2] isa AbstractVector ||
-            supports[2] isa AbstractUnitRange
-        )
+    if _is_support_spec(supports)
         supports = (supports,)
     end
-    specs = Tuple{Any,Vector{Int}}[]
+    specs = Tuple{Any,Vector{Int},Any}[]
     for spec in supports
-        (spec isa Tuple && length(spec) == 2) || throw(
+        (spec isa Tuple && (length(spec) == 2 || length(spec) == 3)) || throw(
             ArgumentError(
-                "ElasticityProblem: each support must be a (predicate, components) tuple; got $spec.",
+                "ElasticityProblem: each support must be a (predicate, components) tuple or (predicate, components, value) triple; got $spec.",
             ),
         )
-        predicate, components = spec
-        push!(specs, (predicate, _normalize_support_components(components, dim)))
+        predicate = spec[1]
+        components = spec[2]
+        value = length(spec) == 3 ? spec[3] : nothing
+        push!(specs, (predicate, _normalize_support_components(components, dim), value))
     end
     isempty(specs) && throw(
         ArgumentError("ElasticityProblem: at least one displacement support is required."),
     )
     return specs
+end
+
+function _support_value_function(value, components, ::Type{T}) where {T}
+    n = length(components)
+    if value === nothing
+        zeros_t = zeros(T, n)
+        return (x, t) -> zeros_t
+    elseif value isa Real
+        scalar = convert(T, value)
+        isfinite(scalar) || throw(
+            ArgumentError("ElasticityProblem: support value must be finite; got $value."),
+        )
+        vals = fill(scalar, n)
+        return (x, t) -> vals
+    elseif value isa AbstractVector
+        length(value) == n || throw(
+            DimensionMismatch(
+                "ElasticityProblem: support value has length $(length(value)); expected $n (one per constrained component).",
+            ),
+        )
+        vals = T[convert(T, v) for v in value]
+        all(isfinite, vals) || throw(
+            ArgumentError("ElasticityProblem: support values must be finite; got $value."),
+        )
+        return (x, t) -> vals
+    elseif value isa Function
+        return (x, t) -> begin
+            raw = value(x, t)
+            vals = raw isa Real ? [raw] : collect(raw)
+            length(vals) == n || throw(
+                DimensionMismatch(
+                    "ElasticityProblem: support value function returned $(length(vals)) values; expected $n.",
+                ),
+            )
+            out = T[convert(T, v) for v in vals]
+            all(isfinite, out) || throw(
+                ArgumentError(
+                    "ElasticityProblem: support value function returned non-finite values $(out).",
+                ),
+            )
+            return out
+        end
+    else
+        throw(
+            ArgumentError(
+                "ElasticityProblem: support value must be a number, vector, function, or omitted; got $(typeof(value)).",
+            ),
+        )
+    end
 end
 
 function _find_load_node(grid::Ferrite.AbstractGrid{dim}, coord) where {dim}
@@ -230,7 +290,7 @@ function ElasticityProblem(
     close!(dh)
 
     ch = ConstraintHandler(T, dh)
-    for (k, (predicate, components)) in enumerate(support_specs)
+    for (k, (predicate, components, value)) in enumerate(support_specs)
         setname = "_elasticity_support_$k"
         haskey(ferrite_grid.nodesets, setname) && pop!(ferrite_grid.nodesets, setname)
         addnodeset!(ferrite_grid, setname, predicate)
@@ -240,7 +300,8 @@ function ElasticityProblem(
                 "ElasticityProblem: support predicate $k selected no grid nodes."
             ),
         )
-        dbc = Dirichlet(:u, nodes, (x, t) -> zeros(T, length(components)), components)
+        value_fn = _support_value_function(value, components, T)
+        dbc = Dirichlet(:u, nodes, value_fn, components)
         add!(ch, dbc)
     end
     close!(ch)
