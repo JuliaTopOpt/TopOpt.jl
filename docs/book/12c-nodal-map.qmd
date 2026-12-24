@@ -242,11 +242,14 @@ H_b'(\phi_{h,q})\,N_{q,a}.
 $$
 
 In flattened form, let $A_{e,a}=\partial\alpha_e/\partial\phi_a$; it is sparse
-because each element depends only on its local nodes. In reverse-mode
-automatic differentiation (AD), derivatives are propagated backward from a
-scalar output: a reverse rule (`rrule`) maps the derivative with respect to an
-output—the cotangent $\bar{\alpha}$—back to the inputs, and this backward map
-is called the pullback. For an objective
+because each element depends only on its local nodes. Reverse-mode
+automatic differentiation (AD) needs the pullback of this map: the backward
+map from the cotangent $\bar{\alpha}$ (the derivative of a scalar output with
+respect to $\alpha$) to the nodal cotangent. Cotangents, pullbacks and reverse
+rules (`rrule`s) are introduced in [Automatic Differentiation](ad.qmd), which
+also gives the general recipe for the
+[pullback of a sparse local map](ad.qmd#pullback-of-a-sparse-local-map); the
+rule below is one instance of it. For an objective
 $\tilde J(\boldsymbol{\phi})=J(\alpha(\boldsymbol{\phi}))$ with cotangent
 $\bar{\alpha}_e=\partial J/\partial\alpha_e$, the pullback is
 

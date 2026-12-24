@@ -3,5 +3,5 @@ flowchart TB
   R --> P["density → stiffness<br/>(From Density to Stiffness)"]
   P --> F["solve K(ρ) u = f<br/>(Finite-Element Analysis)"]
   F --> J["objective and constraints<br/>(Standard Problem; Stress; Buckling; …)"]
-  J -.->|"adjoint = reverse-mode AD<br/>(Sensitivities; Automatic Differentiation)"| O["optimizer update<br/>(Optimizers; MMA; Ipopt; …)"]
+  J -.->|"adjoint = reverse-mode AD<br/>(Sensitivities;<br/>Automatic Differentiation)"| O["optimizer update<br/>(Optimizers; MMA; Ipopt; …)"]
   O --> X

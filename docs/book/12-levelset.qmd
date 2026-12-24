@@ -74,6 +74,22 @@ connections. It is not the core of TopOpt.jl; pick a depth:
 
 : Reading paths through the level-set sub-chapters. {#tbl-levelset-reading}
 
+The two formulations at a glance (the full version, with stress aggregation
+and volume handling, is the [summary table in 12e](12e-implementation.qmd#summary-table)):
+
+::: {.table-scroll}
+| | Boundary evolution ([12b](12b-boundary-evolution.qmd)) | Nodal map ([12c](12c-nodal-map.qmd)) |
+|---|---|---|
+| Design | signed-distance field $\phi$; sharp boundary $\Gamma=\{\phi=0\}$ | nodal vector $\phi$; zero contour of the interpolant $\phi_h$ |
+| Area fractions | marching-squares polygon area | quadrature average of the smooth Heaviside $H_b(\phi_h)$ |
+| Gradient | shape sensitivities on $\Gamma$ (`:gauss_least_squares` or `:local_perturbation`) | chain rule through $H_b'$ and the density adjoint |
+| Update | normal velocity, WENO transport, fast-marching reinitialization | MMA or another constrained optimizer on the nodal values |
+| Topology change | boundary motion; hole nucleation for the OpenLSTO mapping only | smooth nodal updates |
+| Result | `LevelSetResult`; `area_fractions(result)` | optimizer result; densities from the map at `result.minimizer` |
+
+: The two level-set formulations in TopOpt.jl, short form. {#tbl-levelset-glance}
+:::
+
 ## Notation and problem setting
 
 ::: {.callout-note}

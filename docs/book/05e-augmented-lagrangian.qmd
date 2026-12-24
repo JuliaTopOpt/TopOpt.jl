@@ -677,14 +677,20 @@ conditioned; scaling the stability matrix or the constraint before
 optimization is advisable.
 
 What a run looks like: each barrier stage solves a smooth problem with Ipopt
-and returns a design whose smallest eigenvalue $\lambda_{\min}(S)$ is
-strictly positive. As $\tau$ decreases from stage to stage, the barrier's
-push away from the boundary weakens, $\lambda_{\min}$ shrinks toward zero
-(the design uses its stability margin), and the objective improves. With
-`keep_all=true` you can plot $\lambda_{\min}$ and the objective of each
-stage's result to see this; if $\lambda_{\min}$ is still large at the last
-stage, the buckling constraint is inactive and more stages will not change
-the design.
+and, as long as the subproblem solve succeeds, returns a design whose smallest
+eigenvalue $\lambda_{\min}(S)$ is strictly positive. As $\tau$ decreases from
+stage to stage, the barrier's push away from the boundary weakens,
+$\lambda_{\min}$ shrinks toward zero (the design uses its stability margin),
+and the objective improves. With `keep_all=true` you can plot
+$\lambda_{\min}$ and the objective of each stage's result to see this; if
+$\lambda_{\min}$ is still large at the last stage, the buckling constraint is
+inactive and more stages will not change the design. @fig-buckling-sdp-run in
+[Buckling Constraints](08-buckling.qmd) shows such a plot for the tutorial
+truss. It also shows a pitfall: with a barrier coefficient of $10^{-11}$ and
+below, the Ipopt subproblems for $c=5$ return a slightly infeasible design
+($\lambda_{\min}(S)<0$). `SDPBarrierAlg` returns the stage with the smallest
+objective among all stages and does not check $\lambda_{\min}$ itself, so
+check the returned design, or stop after fewer stages.
 
 ## Notation
 

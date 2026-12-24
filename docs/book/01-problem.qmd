@@ -409,6 +409,8 @@ Two differences to watch: the MATLAB codes use plane stress while
 TopOpt.jl's 2D default is plane strain, and the MATLAB codes use the OC
 update, whose results differ slightly from MMA's.
 
+![The 88-line code block by block, next to the TopOpt.jl call that replaces each block (the calls follow the [SIMP tutorial](../tutorials/simp.html)). The element matrix, assembly pattern and SIMP interpolation move into `FEASolver`; the filter matrix into `DensityFilterFun`; the solve and the compliance into `ComplianceFun`. The hand-derived sensitivities `dc` and `dv`, including their filtering, have no counterpart: Zygote composes the reverse rules of the building blocks. The OC bisection loop becomes a call to a general optimizer with an explicit volume constraint.](figures/01-problem/top88_map.png){#fig-top88-map fig-alt="Seven pairs of code boxes joined by arrows labelled problem, element, filter, solve, gradient, volume and update. Left boxes hold excerpts of the MATLAB 88-line code; right boxes hold the TopOpt.jl calls HalfMBB, FEASolver, DensityFilterFun, ComplianceFun, Zygote.gradient, VolumeFun, and Model with optimize and MMA87."}
+
 ### The dual formulation: minimum volume with a compliance limit
 
 Instead of minimizing compliance for a fixed material budget, one can minimize
@@ -810,7 +812,7 @@ custom checks that the mesh is connected and that loaded nodes are supported
 (these are tutorial checks, not package-level validation that raises an
 immediate error).
 
-![Fixed solid cells are pinned to 1, fixed void cells to 0 while remaining in the analysis mesh at the void floor, and masked cells are excluded from the design domain and volume normalization; only free cells are design variables.](figures/01-problem/fixed_regions_masks.png){#fig-fixed-regions-masks}
+![The three kinds of non-free cells on the L-shaped beam, built on a rectangular $20\times20$ grid (schematic). The upper-right quarter is masked out, as `LBeam(...; mesh = :rectangle)` does through its domain mask: those cells are excluded from the design domain and from the volume normalization. The clamp sits on the top edge of the remaining arm and the load at the midpoint of the right edge of the lower arm. A fixed solid pad under the load is pinned to 1 so that the load always acts on material. A fixed void keep-out hole is pinned to 0 but stays in the analysis mesh at the void floor. Only the free cells are design variables.](figures/01-problem/fixed_regions_lbeam.png){#fig-fixed-regions-masks fig-alt="A 20 by 20 grid. The upper-right quarter is crossed out as masked. A round group of cells marked 0 sits in the upper-left arm, and a two-by-four block of cells marked 1 sits at the right edge of the lower arm where a downward load arrow acts. The top edge of the upper-left arm is clamped. A legend explains free, fixed solid, fixed void and masked cells."}
 
 ## Boundary conditions, loads, and benchmark problems
 

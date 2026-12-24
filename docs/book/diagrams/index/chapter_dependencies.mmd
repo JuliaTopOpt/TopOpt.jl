@@ -7,12 +7,12 @@ flowchart TD
   MAT --> FIL[Filters and Projections]
   PROB --> SENS[Sensitivities]
   SENS --> AD[Automatic Differentiation]
+  SENS --> LS[Level-set chapters]:::opt
   SENS --> OPT[Optimizers: optimality conditions]
   OPT --> MMA[Gradient, SQP, MMA]
+  FIL --> PRAC[Practical guide]
+  MMA --> PRAC
   MMA --> IPM[Ipopt / native IPM / AL]
-  MMA --> PRAC[Practical guide]
-  FIL --> PRAC
-  SENS --> LS[Level-set chapters]:::opt
   LS --> PRAC
   PRAC --> EXT["Stress, buckling, TOBS, heat,<br/>truss, multi-material, stochastic"]
   IPM --> EXT

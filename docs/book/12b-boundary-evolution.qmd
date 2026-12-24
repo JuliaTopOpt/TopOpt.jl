@@ -382,15 +382,21 @@ $dJ/d\Omega_j=\sum_e(\partial J/\partial\alpha_e)
 approximation of $\partial\alpha_e/\partial\Omega_j$
 [@Kambampati2021; @Jauregui2026, Eqs. 3.8–3.9]. The objective sensitivity is
 not clamped; the volume sensitivity clamp mirrors ParaLeSTO's implementation.
-The numbers have a simple origin: moving a boundary point outward by a unit
-distance adds an area close to its tributary length, so with unit-length
-tributaries the exact volume sensitivity is about $-1$ in the driver's sign
-convention. The clamp to $[-1.5,-0.5]$ keeps the computed value within a
-factor of $1.5$ to $2$ of that, guarding against noisy finite-difference
-estimates at nearly tangential or corner cut cells.
+The clamp guards against noisy finite-difference estimates at nearly
+tangential or corner cut cells. Its bounds are best read against what the hat
+actually measures: on a smooth boundary the perturbation moves the zero
+contour by about $\delta\max(0,1.5-r)$, and the integral of the hat along a
+straight line through its centre is $\int(1.5-|s|)\,ds=2.25$, so the
+unclamped sum $\sum_e q_{ej}$ is close to $-2$ rather than $-1$. For the
+circular hole of @fig-local-perturbation it lies between $-2.40$ and $-1.92$ at
+all 20 boundary points, so the lower bound $-1.5$ is active at every point and
+$s_{V,j}$ is effectively the constant $-1.5$. ParaLeSTO's clamp is reproduced
+as it is.
 Only cells whose area fraction changes by more than $10^{-3}\delta$ contribute
 to the sums, and the FE problem is not re-solved for each boundary point
 because the element sensitivities already contain the discrete adjoint.
+
+![The local perturbation is a forward difference (computed with NumPy, marching-squares area fractions as in OpenLSTO). An $8\times8$ patch of unit cells is cut by a circular hole of radius $2.6$ ($\phi$ is the signed distance, positive in material). Left: the hat $\delta\max(0,1.5-r)$ is nonzero at six nodes around the boundary point (dot size and color show its value); subtracting it with $\delta=0.15$ moves the discrete boundary inward by at most $0.225$ cells (dashed). Middle: the resulting $q_{ej}=(\alpha_e^{(\mathrm{pert})}-\alpha_e)/\delta$ on the five cut cells that pass the $10^{-3}\delta$ threshold; their sum is $-2.03$. Right: the largest error of $q_{ej}$ against a central difference with step $10^{-5}$, as a function of $\delta$. For large $\delta$ the truncation error falls in proportion to $\delta$; below about $10^{-8}$ round-off grows like $1/\delta$. At the default $\delta=0.15$ the largest error is $0.076$ (10% of the largest $|q_{ej}|$) and the error of the sum is $0.009$: the default trades accuracy for robustness to the kinks of the piecewise-linear area map.](figures/12b-boundary-evolution/local_perturbation.png){#fig-local-perturbation fig-alt="Three panels. Left: a grid with a polygonal circular hole, six orange nodes around a blue boundary point, and a dashed boundary slightly pushed into the material near that point. Middle: five shaded cells along the boundary labelled with values between minus 0.73 and minus 0.16. Right: a log-log V-shaped curve of error against step size, with a minimum near 1e-8 and the default step 0.15 marked near the top right."}
 
 For stress, `stress_aggregation=:gauss_point` defines the p-norm directly at
 the $2\times2$ Gauss points of each 2D cell:

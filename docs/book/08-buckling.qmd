@@ -713,6 +713,21 @@ make the effect of the stability constraint more pronounced. The load factor
 should be chosen from the engineering safety requirement, not from a desire to
 see a more dramatic plot.
 
+@fig-buckling-sdp-run runs the tutorial problem for $c=1$ and $c=5$
+(`manim/08-buckling/buckling_sdp_run.jl`). The compliance-only design leaves
+the diagonals of the last bay at zero, so the end bay is a mechanism held only
+by the void floor and its critical load factor is $\lambda_{\mathrm{cr}}=0.0565$:
+it buckles for both load factors. The constrained designs meet the constraint
+exactly ($\lambda_{\mathrm{cr}}=1.000$ and $5.006$) and differ from the baseline
+only in a few thin members near the tip. Their compliance, $0.0059871$ and
+$0.0059876$, equals that of Ipopt's compliance-only optimum ($0.0059869$) to
+within $0.01\%$; the MMA baseline stopped slightly short of it ($0.006015$, at
+volume $0.492$). On this truss stability therefore costs almost nothing. Many
+designs have nearly the same compliance, and the constraint selects a stable
+one among them.
+
+![Compliance-only and buckling-constrained designs of the tutorial truss, and one SDP barrier run (computed with TopOpt.jl, `SDPBarrierAlg` with Ipopt, 20 stages, barrier coefficient $10^{1-k}$ at stage $k$). The truss is pinned at its left end and loaded axially at the tip. Left: member width is proportional to the design variable; red is the critical buckling mode of $K\phi=-\lambda K_\sigma\phi$, drawn only where it moves. The compliance-only design buckles in its empty end bay at $\lambda_{\mathrm{cr}}=0.0565$; the constrained designs reach $\lambda_{\mathrm{cr}}=1.000$ and $5.006$ at the same compliance. Right: compliance, $\lambda_{\mathrm{cr}}$ and $\lambda_{\min}(S)$ of each stage's result. The compliance settles by stage 5, then the barrier weakens, $\lambda_{\mathrm{cr}}$ falls onto the required load factor and $\lambda_{\min}(S)$ falls toward zero. For $c=5$ the Ipopt subproblems from stage 12 on return a design with $\lambda_{\min}(S)<0$ and volume $0.496$; `SDPBarrierAlg` returns the stage with the lowest objective among all stages, here stage 10, which is feasible. For $c=1$ it returns stage 15.](figures/08-buckling/buckling_sdp_run.png){#fig-buckling-sdp-run fig-alt="Left: three drawings of a long rectangular truss with crossed diagonals, pinned on the left and pushed axially at a pointed tip; the top one has an empty end bay that the red buckling mode swings sideways, the other two have thin end diagonals and red modes spread over several bays. Right: three line plots against barrier stage 1 to 20 for c equal to 1 and 5: compliance dropping from 8 to 6 by stage 5, critical load factor falling onto 1 and 5, and the smallest eigenvalue of S falling on a log scale, with crosses marking negative values for c equal to 5 after stage 11."}
+
 ## Spurious eigenmodes {#sec-spurious-eigenmodes}
 
 A stability analysis is only useful if the small eigenvalues of

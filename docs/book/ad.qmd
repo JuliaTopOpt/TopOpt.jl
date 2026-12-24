@@ -252,6 +252,34 @@ Zygote then composes these rules with ordinary Julia code that the user writes,
 such as `x -> comp(filter(PseudoDensities(x)))`, so any composition of
 building blocks is differentiable without new derivations.
 
+### Pullback of a sparse local map
+
+The density filter and the level-set nodal map share a structure: each output
+$y_e$ depends on a few inputs only (the elements in a filter radius, or the
+nodes of one cell). Their Jacobian $J_{e,a}=\partial y_e/\partial x_a$ is sparse,
+and the pullback
+
+$$
+\bar x_a=\sum_e \bar y_e\,\frac{\partial y_e}{\partial x_a}
+$$
+
+never needs $J$ as a matrix. The rule loops over outputs and scatters into
+the inputs:
+
+1. recompute (or reuse from the forward pass) the local values that the
+   derivative needs, for example the field at the quadrature points;
+2. evaluate the local derivatives $\partial y_e/\partial x_a$ for the few
+   inputs $a$ of output $e$;
+3. bring the incoming cotangent $\bar y$ into the order the loop uses, if the
+   caller stores outputs in a different order (TopOpt.jl uses Ferrite cell
+   order outside and grid order inside the level-set code);
+4. accumulate `xbar[a] += ybar[e] * dy_e_dx_a`.
+
+The cost is the same as one forward evaluation, and the memory is that of the
+inputs. The nodal map's rule in
+[Nodal Map: reverse mode](12c-nodal-map.qmd#fig-reverse-mode-pullback)
+follows these four steps literally, with a small numerical example.
+
 **Memory.** Reverse mode needs the forward values when it runs backwards.
 The custom rules store only what the pullback needs (typically $u$ and the
 element gradient), rather than every intermediate of the solver. For long

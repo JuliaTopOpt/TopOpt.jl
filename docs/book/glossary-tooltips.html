@@ -1,0 +1,173 @@
+<!--
+  Glossary tooltips. On every page except the glossary itself, this script
+  fetches glossary.html once, reads its "- **Term**: definition" entries, and
+  links the first use of each term in the page body to the glossary entry.
+  Hovering (or focusing) such a link shows the definition in a small popover.
+  Links written by hand as [term](glossary.qmd#gl-term-slug) get the same
+  popover. On the glossary page each entry gets the id gl-<slug> so that the
+  links scroll to it. Nothing is changed when JavaScript is off.
+-->
+<style>
+  a.gloss-term { color: inherit; text-decoration: underline dotted #64748B; text-underline-offset: 3px; }
+  a.gloss-term:hover { color: #2563EB; }
+  #gloss-pop { position: absolute; z-index: 2000; max-width: 380px; padding: 8px 11px; background: #FFFFFF;
+    border: 1px solid #CBD5E1; border-radius: 6px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
+    font-size: 0.86rem; line-height: 1.38; color: #1E293B; display: none; pointer-events: none; }
+  #gloss-pop b { display: block; margin-bottom: 3px; color: #0F172A; }
+  #gloss-pop .gloss-more { display: block; margin-top: 4px; color: #64748B; font-size: 0.78rem; }
+  li.gloss-target { scroll-margin-top: 80px; }
+  li.gloss-target:target { background: #FEF9C3; }
+</style>
+<script>
+(function () {
+  "use strict";
+  var GLOSSARY = "glossary.html";
+  // Terms too common to auto-link (they are still reachable by explicit links).
+  var SKIP = { "evaluation": 1, "function evaluation": 1, "consistency": 1, "penalty": 1, "projection": 1,
+    "assembly": 1, "continuation": 1, "level set": 1, "design variable": 1, "duality": 1, "compliance": 1,
+    "forward": 1, "tensile": 1, "barrier": 1, "perturbation": 1, "worst-case": 1, "dirichlet": 1, "simplex": 1,
+    "traction": 1, "neumann": 1 };
+
+  function slug(s) {
+    return s.toLowerCase().replace(/\\\(|\\\)/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function cleanTerm(s) {
+    return s.replace(/\\\(.*?\\\)/g, "").replace(/\$[^$]*\$/g, "").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim();
+  }
+  // Light clean-up of inline TeX left in definition text by the fetched page.
+  var TEX = { "\\sigma": "σ", "\\rho": "ρ", "\\phi": "φ", "\\lambda": "λ", "\\beta": "β", "\\eta": "η",
+    "\\nabla": "∇", "\\min": "min", "\\max": "max", "\\le": "≤", "\\ge": "≥", "\\top": "T", "\\mathsf": "",
+    "\\mathrm": "", "\\tilde": "", "\\bar": "", "\\hat": "", "\\partial": "∂", "\\gamma": "γ", "\\varepsilon": "ε",
+    "\\epsilon": "ε", "\\alpha": "α", "\\Gamma": "Γ", "\\Omega": "Ω", "\\cdot": "·", "\\infty": "∞", "\\mu": "μ", "\\nu": "ν" };
+  function untex(s) {
+    return s.replace(/\\([a-zA-Z]+)/g, function (m, name) { var r = TEX["\\" + name]; return r === undefined ? "" : r; })
+      .replace(/[{}]/g, "").replace(/\s+/g, " ");
+  }
+
+  // "AMG (algebraic multigrid)" -> ["AMG", "algebraic multigrid"]; "BFGS / L-BFGS" -> ["BFGS", "L-BFGS"]
+  function keysOf(term) {
+    var keys = [], t = cleanTerm(term), paren = /\(([^)]*)\)/.exec(t), base = t.replace(/\([^)]*\)/g, " ");
+    base.split(/\s*\/\s*/).forEach(function (k) { k = k.trim(); if (k.length > 2) keys.push(k); });
+    if (paren) paren[1].split(/\s*[\/,]\s*/).forEach(function (k) { k = k.trim(); if (k.length > 2 && !/^[a-z]$/.test(k)) keys.push(k); });
+    return keys.filter(function (k) { return !SKIP[k.toLowerCase()]; });
+  }
+  function isAcronym(k) { return /^[A-Z0-9][A-Za-z0-9\-]*[A-Z][A-Za-z0-9\-]*$/.test(k) && k === k.replace(/[a-z]{3,}/g, ""); }
+
+  function parseGlossary(doc) {
+    var entries = [];
+    var main = doc.querySelector("main") || doc.body;
+    main.querySelectorAll("li").forEach(function (li) {
+      var st = li.firstElementChild;
+      if (!st || st.tagName !== "STRONG" || li.firstChild !== st && li.firstChild.textContent.trim() !== "") return;
+      var term = st.textContent.trim();
+      var def = li.textContent.slice(li.textContent.indexOf(st.textContent) + st.textContent.length)
+        .replace(/^\s*:\s*/, "").replace(/\\\(|\\\)/g, "").replace(/\s+/g, " ").trim();
+      def = untex(def).trim();
+      if (def.length > 360) def = def.slice(0, def.lastIndexOf(" ", 350)) + " …";
+      entries.push({ term: cleanTerm(term), id: "gl-" + slug(cleanTerm(term)), def: def, li: li, keys: keysOf(term) });
+    });
+    return entries;
+  }
+
+  var pop;
+  function popup() {
+    if (!pop) { pop = document.createElement("div"); pop.id = "gloss-pop"; pop.setAttribute("role", "tooltip"); document.body.appendChild(pop); }
+    return pop;
+  }
+  function show(a, e) {
+    var p = popup();
+    p.innerHTML = "";
+    var b = document.createElement("b"); b.textContent = e.term; p.appendChild(b);
+    p.appendChild(document.createTextNode(e.def));
+    var m = document.createElement("span"); m.className = "gloss-more"; m.textContent = "Glossary: click for the full entry"; p.appendChild(m);
+    p.style.display = "block";
+    var r = a.getBoundingClientRect(), w = p.offsetWidth;
+    var left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - w - 8));
+    var top = window.scrollY + r.bottom + 6;
+    if (r.bottom + p.offsetHeight + 12 > window.innerHeight) top = window.scrollY + r.top - p.offsetHeight - 6;
+    p.style.left = left + "px"; p.style.top = top + "px";
+  }
+  function hide() { if (pop) pop.style.display = "none"; }
+  function attach(a, e) {
+    a.addEventListener("mouseenter", function () { show(a, e); });
+    a.addEventListener("focus", function () { show(a, e); });
+    a.addEventListener("mouseleave", hide);
+    a.addEventListener("blur", hide);
+  }
+
+  function autoLink(entries, byId) {
+    var root = document.querySelector("main#quarto-document-content") || document.querySelector("main");
+    if (!root) return;
+    var keyMap = {}, keys = [];
+    entries.forEach(function (e) {
+      e.keys.forEach(function (k) {
+        var norm = isAcronym(k) ? k : k.toLowerCase();
+        if (!keyMap[norm]) { keyMap[norm] = e; keys.push(k); }
+      });
+    });
+    keys.sort(function (a, b) { return b.length - a.length; });
+    function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    var acr = keys.filter(isAcronym), words = keys.filter(function (k) { return !isAcronym(k); });
+    var reA = acr.length ? new RegExp("(^|[^A-Za-z0-9\\-])(" + acr.map(esc).join("|") + ")(?![A-Za-z0-9])") : null;
+    var reW = words.length ? new RegExp("(^|[^A-Za-z0-9\\-])(" + words.map(esc).join("|") + ")(?![A-Za-z0-9])", "i") : null;
+    var used = {};
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentElement;
+        if (!p || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        if (p.closest("a, code, pre, h1, h2, h3, h4, h5, h6, .math, mjx-container, script, style, .topopt-widget, figcaption, .figure-caption, .quarto-title, nav, .callout-title-container, table"))
+          return NodeFilter.FILTER_REJECT;
+        if (!p.closest("p, li")) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var guard = 0;
+      while (node && guard++ < 20) {
+        var text = node.nodeValue, best = null;
+        [reA, reW].forEach(function (re) {
+          if (!re) return;
+          var r = new RegExp(re.source, re.flags + "g"), m;
+          while ((m = r.exec(text)) !== null) {
+            var k = m[2], e = keyMap[isAcronym(k) ? k : k.toLowerCase()];
+            if (!e || used[e.id]) continue;
+            var at = m.index + m[1].length;
+            if (!best || at < best.at) best = { at: at, len: k.length, e: e };
+            break;
+          }
+        });
+        if (!best) break;
+        used[best.e.id] = 1;
+        var mid = node.splitText(best.at), rest = mid.splitText(best.len);
+        var a = document.createElement("a");
+        a.className = "gloss-term"; a.href = GLOSSARY + "#" + best.e.id; a.textContent = mid.nodeValue;
+        mid.parentNode.replaceChild(a, mid);
+        attach(a, best.e);
+        node = rest;
+      }
+    });
+    document.querySelectorAll('a[href*="glossary.html#gl-"]:not(.gloss-term)').forEach(function (a) {
+      var e = byId[a.getAttribute("href").split("#")[1]];
+      if (e) attach(a, e);
+    });
+  }
+
+  function onGlossaryPage() { return /(^|\/)glossary\.html$/.test(location.pathname); }
+
+  function init() {
+    if (onGlossaryPage()) {
+      parseGlossary(document).forEach(function (e) { e.li.id = e.li.id || e.id; e.li.classList.add("gloss-target"); });
+      if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+      return;
+    }
+    if (!window.fetch || !window.DOMParser) return;
+    fetch(GLOSSARY).then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); }).then(function (html) {
+      var entries = parseGlossary(new DOMParser().parseFromString(html, "text/html"));
+      var byId = {}; entries.forEach(function (e) { byId[e.id] = e; });
+      autoLink(entries, byId);
+    }).catch(function () { /* offline or file://: leave the page as it is */ });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
