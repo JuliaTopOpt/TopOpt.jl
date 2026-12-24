@@ -158,6 +158,12 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 
 *Advanced.* Use `element_mass_matrices` and `EigenfrequencyFun` to maximize the lowest angular frequency of a cantilever under a volume constraint with MMA and exact `ChainRules` gradients.
 :::
+
+::: {.tutorial-card}
+[**Nonlinear Mechanics and Stability**](nonlinear_mechanics.html)
+
+Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-mechanism sensitivities, differentiable nonlinear SAND residual/tangent blocks, pseudo-mass spurious-mode diagnostics, truss member Euler buckling, and critical-load continuation.
+:::
 :::
 
 ## Stochastic and uncertainty

@@ -54,9 +54,9 @@ state. `springs` is a collection of `(dof, stiffness)` pairs added to the
 residual and tangent, useful for stabilizing compliant-mechanism and SAND
 models and for modeling elastic supports.
 
-See [BuhlPetersenSigmund2000](@cite), [BrunsTortorelli2001](@cite), and
-[DeLeonEtAl2014](@cite) for geometrically nonlinear topology optimization and
-finite-strain analysis formulations.
+See [BuhlPetersenSigmund2000](@cite) and [BrunsTortorelli2001](@cite) for
+geometrically nonlinear topology optimization and finite-strain analysis
+formulations.
 """
 mutable struct NonlinearFEASolver{
     T,TP<:StiffnessTopOptProblem,TM,TE<:ElementFEAInfo,TCache,TMat<:SparseMatrixCSC{T,Int}

@@ -334,3 +334,47 @@ end-to-end demonstration.
   x_free = fill(0.5, get_free_variable_count(projector))
   ρ = projector(x_free)
   ```
+
+## Nonlinear mechanics and SAND
+
+`NonlinearFEASolver(problem; model=..., penalty=..., xmin=...)` solves the
+total-Lagrangian equilibrium `R(x,u)=0` for hyperelastic continua
+(`StVenantKirchhoff`, `NeoHookean`, `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`) or
+finite-deformation trusses (`TrussStVenantKirchhoff`), using Newton line search
+and adaptive load stepping. Model `nothing` selects problem material data; use
+the same `PseudoDensities` design pipeline and `VolumeFun` as the linear
+solver.
+
+- **Function names**: `NonlinearDisplacementFun`, `NonlinearComplianceFun`,
+  `CompliantMechanismFun`
+- **Description**: `DisplacementFun(nonlinear_solver)` returns
+  `NonlinearDisplacementFun`; `NonlinearComplianceFun` returns external work
+  `f_extᵀu*` with an adjoint gradient; `CompliantMechanismFun(solver;
+  output_dofs, output_weights, sign=-1, scale=1)` maximizes weighted output
+  displacement for both linear and nonlinear solvers. All keep `PseudoDensities`
+  and explicit ChainRulesCore `rrule`s.
+- **Usage example**:
+  `sn = NonlinearFEASolver(problem; model=StVenantKirchhoff(1.0,0.3), load_steps=10)`;
+  `comp = NonlinearComplianceFun(sn)`, `cm = CompliantMechanismFun(sn; output_dofs=[dof])`.
+
+The nonlinear SAND layer exposes `ElementResidualFun(solver)(u, x)`,
+`ElementTangentFun(solver)(u, x)`, `AssembleResidualFun(problem)`,
+`AssembleTangentFun(problem)`, `NonlinearResidualFun(solver; reduced=true)`,
+`NonlinearTangentFun(solver; reduced=true)`, and `NonlinearSANDProblem(solver)`
+with `sand_residual`, `sand_tangent`, and `expand_state`. Free-DOF reduction is
+used for Dirichlet constraints; derivatives with respect to state and design
+are explicit reverse rules. See [Simultaneous Analysis and Design](https://topopt.dev/dev/tutorials/simultaneous.html)
+and the [nonlinear mechanics chapter](https://topopt.dev/dev/book/nonlinear-mechanics.html).
+
+- **Function names**: `NonlinearStabilityFun`, `SANDStabilityFun`,
+  `TangentStabilityFun`, `stability_diagnostics`, `TrussMemberBucklingFun`,
+  `nonlinear_critical_load`, `NonlinearCriticalLoadFun`
+- **Description**: `NonlinearStabilityFun` enforces `λ_min(K_T) ≥ margin` at
+  equilibrium via `:min`, conservative `:ks`, or `:pnorm` eigenvalue
+  aggregation, with optional pseudo-mass generalized eigenproblem filtering;
+  `TangentStabilityFun` returns the PSD matrix `K_T - margin I/M`;
+  `TrussMemberBucklingFun` enforces per-bar Euler compression limits; and
+  `nonlinear_critical_load` traces the path to the first limit point/fold.
+- **Usage example**:
+  `stab = NonlinearStabilityFun(sn; modes=3, aggregate=:ks, margin=1e-3)`;
+  `crit = nonlinear_critical_load(sn; initial_step=0.1, tol=1e-4)`.

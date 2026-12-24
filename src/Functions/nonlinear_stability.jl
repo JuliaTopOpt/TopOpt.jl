@@ -1143,7 +1143,7 @@ conservative maximum, default), `:max`, or `:pnorm`; the returned constraint is
 `aggregate - margin`, so a feasibility check is `≤ 0`. The gradient uses the
 member-force chain rule and the equilibrium adjoint. This is the local member
 Euler-buckling counterpart to the global nodal tangent stability in
-[`NonlinearStabilityFun`](@ref); see [Li et al. (2017)](@cite) and the
+[`NonlinearStabilityFun`](@ref); see [Li2017](@cite) and the
 Euler-column discussion in [Bathe1996](@cite) and [CookMalkusPlesha1989](@cite).
 """
 mutable struct TrussMemberBucklingFun{T,Ts<:NonlinearFEASolver} <: AbstractFunction{T}

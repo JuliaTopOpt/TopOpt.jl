@@ -221,6 +221,19 @@ function _embed_F(F::AbstractMatrix)
     return F3
 end
 
+"""
+    strain_energy_density(model, F)
+
+Evaluate the strain-energy density `W(F)` of a hyperelastic model at a square
+2D plane-strain or 3D deformation gradient `F` with `det(F) > 0`. For the 1D
+truss model `TrussStVenantKirchhoff`, the second argument is the scalar bar
+stretch `λ`.
+
+The continuum models use the standard compressible forms of St. Venant–Kirchhoff,
+neo-Hookean, Mooney–Rivlin, Yeoh, and five-term Arruda–Boyce energies
+[@Bathe1996; @Holzapfel2000]; two-dimensional problems use the plane-strain
+embedding `F₃₃ = 1`.
+"""
 function strain_energy_density(model::StVenantKirchhoff, F::AbstractMatrix)
     F3 = _embed_F(F)
     C = transpose(F3) * F3

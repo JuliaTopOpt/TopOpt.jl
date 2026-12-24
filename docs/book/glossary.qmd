@@ -105,6 +105,11 @@ entry where the term is defined.
   $u$ the displacement, and $K$ the stiffness matrix; it is the work of the
   load and twice the stored elastic (strain) energy, so lower compliance means
   a stiffer structure ([Standard Problem](01-problem.qmd)).
+- **Compliant mechanism**: a structure that transmits motion or force through
+  elastic deformation rather than rigid joints; topology optimization
+  maximizes a selected output displacement or mechanical advantage under an
+  input load, with `CompliantMechanismFun` in both linear and nonlinear
+  formulations ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Condition number**: $\kappa(A)=\lambda_{\max}/\lambda_{\min}$ for an SPD
   matrix; measures sensitivity of $Ax=b$ to perturbations and controls the
   iteration count of CG; the void floor and density contrast make stiffness
@@ -184,6 +189,12 @@ entry where the term is defined.
   robust compliance or stress ([Optimality](05-optimizers.qmd), [Stochastic](13-stochastic.qmd)).
 - **Epistemic uncertainty**: uncertainty due to lack of knowledge or modeling
   assumptions, potentially reducible by data or better models; see also **Aleatory uncertainty** ([Stochastic](13-stochastic.qmd)).
+- **Critical load / limit point**: the load factor at which the tangent
+  stiffness of a nonlinear equilibrium loses positive definiteness; a limit
+  point (fold) corresponds to a maximum load on the equilibrium path and a
+  bifurcation to a branching of equilibrium branches. `nonlinear_critical_load`
+  discovers the first critical point by continuation and bisection
+  ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Error estimator**: an estimate of the finite-element discretization error,
   used to check convergence or drive adaptive mesh refinement ([FEA verification](fea-verification.qmd)).
 - **Evaluation/function evaluation**: one call to an objective or constraint,
@@ -200,6 +211,11 @@ entry where the term is defined.
 - **Filter radius ($r_{\min}$)**: the smoothing radius of a density or
   sensitivity filter, in mesh coordinate units; sets an approximate minimum
   length scale ([Filters](03-filters.qmd)).
+- **Finite-strain hyperelasticity**: a constitutive framework in which the
+  strain-energy density $W(F)$ is a function of the deformation gradient
+  $F=I+\nabla_X u$, with first Piola stress $P=\partial W/\partial F$ and
+  material tangent $\partial P/\partial F$; used by `NonlinearFEASolver` for
+  hyperelastic continua and finite-deformation trusses ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **FORM**: first-order reliability method; linearizes the safe/failed boundary
   (limit state) at the most probable point in standard normal space and
   approximates the failure probability by $\Phi(-\beta_{\mathrm{rel}})$, where
@@ -437,6 +453,16 @@ entry where the term is defined.
   matches the nonzero boundary values) in the forward problem and, for thermal
   compliance, an extra adjoint solve because
   $Q^{\mathsf T}T\ne T^{\mathsf T}KT$ ([FEA](fea.qmd), [Sensitivities](04-sensitivities.qmd), [Heat](09-heat.qmd)).
+- **Nonlinear FEA / Newton load stepping**: solving the nonlinear equilibrium
+  $R(x,u)=f_{\text{int}}(x,u)-f_{\text{ext}}=0$ by Newton iterations with the
+  consistent tangent $K_T=\partial R/\partial u$, line search, and adaptive
+  load increments that roll back failed steps
+  ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
+- **Nonlinear stability constraint**: the finite-deformation condition
+  $K_T(x,u^*)\succeq\mu I$ at the converged equilibrium, enforced by an
+  eigenvalue aggregate (`NonlinearStabilityFun`), a PSD matrix barrier
+  (`TangentStabilityFun`), or the SAND form (`SANDStabilityFun`)
+  ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **OpenLSTO**: an open-source C++ level-set topology optimization code from
   the M2DO project; `TopOpt.OpenLSTO` is its self-contained Julia translation
   ([Level-Set Implementation](12e-implementation.qmd)).
@@ -491,6 +517,10 @@ entry where the term is defined.
 - **PseudoDensities**: a Julia array type that records which interpolation,
   penalization, and filtering stages have been applied, so density-based and
   level-set objectives can use the same interface ([Standard Problem](01-problem.qmd), [Density to Stiffness](02-material.qmd), [Sensitivities](04-sensitivities.qmd)).
+- **Pseudo-mass filtering**: a diagonal pseudo-mass matrix assembled from
+  nodal averages of adjacent element densities, used to solve a generalized
+  eigenproblem $K_Tv=\lambda Mv$ that pushes low-density void modes out of the
+  lowest spectrum ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Pullback / rrule**: the reverse-mode derivative of one function: given the
   cotangent of its output, the pullback returns the cotangents of its inputs
   ($\bar x=J^{\mathsf T}\bar y$); a ChainRules `rrule` returns the function
@@ -545,7 +575,9 @@ entry where the term is defined.
   $K(x)u=f$ as an explicit optimization constraint with both the design $x$ and
   displacement $u$ as variables, as opposed to nested analysis and design
   (NAND), where the equilibrium solve is inside each objective evaluation
-  ([Standard Problem](01-problem.qmd), [Ipopt](05c-ipopt.qmd), [Other Algorithms](05f-algorithms-practice.qmd)).
+  ([Standard Problem](01-problem.qmd), [Ipopt](05c-ipopt.qmd), [Other Algorithms](05f-algorithms-practice.qmd)). The nonlinear SAND form uses
+  $R(x,u)=0$ on free DOFs via `NonlinearSANDProblem` and differentiable
+  residual/tangent functions ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Scaled KKT residual**: convergence test that scales the KKT residual by
   objective or multiplier magnitudes so that large problem scales do not make
   the test misleading; `ScaledKKTCriteria` uses the automatic objective-scale
@@ -638,7 +670,16 @@ entry where the term is defined.
   small hole or inclusion, used for hole nucleation in level-set methods
   ([Boundary Evolution](12b-boundary-evolution.qmd)).
 - **Traction**: surface force per unit area on a Neumann boundary ([FEA](fea.qmd)).
+- **Total-Lagrangian formulation**: a finite-element formulation in which the
+  weak form and integrals are evaluated on the undeformed reference
+  configuration, with kinematics expressed through the deformation gradient
+  $F=I+\nabla_Xu$ ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **Truss ground structure**: see **Ground structure**.
+- **Truss member (Euler) buckling**: local bending instability of a compressed
+  individual bar, $N_{\mathrm{cr}}=\pi^2EI/(K_{\mathrm{eff}}L_0)^2$; because a
+  two-node pin-jointed bar carries no bending stiffness, this is separate from
+  global/nodal tangent stability and is constrained by
+  `TrussMemberBucklingFun` ([Nonlinear Mechanics](nonlinear-mechanics.qmd)).
 - **VaR (value at risk)**: a quantile of a loss distribution,
   $\operatorname{VaR}_\eta(z)=\inf\{\gamma:\mathbb P(z\le\gamma)\ge\eta\}$,
   the smallest loss level exceeded with probability at most $1-\eta$; appears
