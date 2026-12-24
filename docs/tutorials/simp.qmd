@@ -3,164 +3,183 @@ title: "SIMP: Solid Isotropic Material with Penalization"
 toc: true
 ---
 
-> **Theory:** [From Density to Stiffness](../book/02-material.html) explains the method behind this tutorial.
+> **Theory:** [The Standard Problem](../book/01-problem.html), [From Density to Stiffness](../book/02-material.html), [Filters and Projections](../book/03-filters.html) and [Sensitivities](../book/04-sensitivities.html). This is the first optimization tutorial of the core path; read [Continuum Problem Types](problems_continuum.html) first if you have not built a problem object before.
 
 ## Description
 
-The SIMP (Solid Isotropic Material with Penalization) method is the most widely used approach in topology optimization. It parametrizes the design as a continuous density field (0 = void, 1 = solid) and uses gradient-based optimization to find the optimal material distribution.
+SIMP (Solid Isotropic Material with Penalization) is the most widely used approach in topology optimization. Every element gets a density between 0 (void) and 1 (solid), the element stiffness is a penalized function of the density, and a gradient-based optimizer distributes a fixed amount of material to make the structure as stiff as possible.
 
-This tutorial solves a 3D cantilever beam problem: a beam fixed at one end with a point load at the free end. We minimize compliance (maximize stiffness) subject to using only 30% of the available material volume. The problem demonstrates:
-
-- 3D finite element modeling with hexahedral elements
-- Density filtering for smooth, mesh-independent designs
-- Nonconvex.jl integration for constrained optimization with MMA87
+This tutorial solves the classic 2D half-MBB beam, the same problem as the well-known 88-line MATLAB code, so you can compare numbers with the literature. Then it repeats the run on a 3D cantilever. Along the way it shows the outputs you should look at in every run: the convergence history, intermediate designs, the density histogram and a gradient check.
 
 [← Back to tutorials](index.html)
 
 ## Setup
 
-Load TopOpt and then WGLMakie so the Makie-backed extension is available to the tutorial:
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")  # plotting and diagnostics shared by all tutorials
+tutorial_setup()
+```
+
+`_tutorial_helpers.jl` loads TopOpt.jl and the plotting packages and defines a few small helpers (`plot_history`, `design_strip`, `check_gradient`, ...). They are plain Julia functions that only draw and print; the topology optimization itself uses nothing but the TopOpt.jl API shown on this page.
+
+## The problem: half of an MBB beam
+
+The MBB beam is a simply supported beam with a load at mid-span. It is symmetric, so only the right half is modeled. The left edge is the symmetry line: it may slide vertically but not horizontally (rollers with u_x = 0). The bottom-right corner rests on a roller (u_y = 0). A unit downward load acts at the top-left corner, i.e. at mid-span of the full beam. [Continuum Problem Types](problems_continuum.html#half-mbb-beam) draws the symmetry argument.
 
 ```{julia}
 #| output: false
-using TopOpt
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+nels = (60, 20)         # elements in x and y (the 88-line code's default mesh)
+E, ν, force = 1.0, 0.3, 1.0
+problem = HalfMBB(nels, (1.0, 1.0), E, ν, force; planestress=true)
 ```
 
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
+`planestress=true` selects the plane-stress law used by the 88-line code and most of the literature. TopOpt.jl's 2D default is plane strain, which is stiffer, so compliance values differ (see [Continuum Problem Types](problems_continuum.html)). All quantities are nondimensional: element size 1, E = 1, unit load.
 
-## Define the 3D cantilever problem
-
-We create a 3D point-load cantilever with 30×10×10 hexahedral elements. The boundary conditions are:
-
-- Fixed support (all DOFs constrained) on the left face
-- Downward point load at the center of the right face
+## Material model: penalized stiffness
 
 ```{julia}
 #| output: false
-E = 1.0 # Young's modulus (normalized)
-v = 0.3 # Poisson's ratio
-f = 1.0 # downward force magnitude
-
-nels = (30, 10, 10)  # 30 elements in x, 10 in y, 10 in z
-problem = PointLoadCantilever(nels, (1.0, 1.0, 1.0), E, v, f)
+V = 0.5        # allowed volume fraction
+xmin = 1e-3    # stiffness floor of void elements
+rmin = 1.5     # density filter radius, in elements
+solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(3.0))
 ```
 
-The default `celltype=:Linear` specifies linear (trilinear) hexahedral elements. The problem object contains the 3D mesh, Dirichlet boundary conditions on the fixed face, and the point load definition.
+With the default ordering, the stiffness matrix of element e is
 
-## Parameter settings
+  K_e(ρ̃_e) = (x_min + (1 − x_min) ρ̃_e³) K_e⁰,
 
-We target a 30% volume fraction with a density filter radius of 2.0 elements to ensure smooth transitions and prevent checkerboarding:
+where K_e⁰ is the stiffness of a solid element and ρ̃_e is the filtered density defined below. The floor x_min keeps the global stiffness matrix nonsingular when elements become void; the exponent 3 makes intermediate densities uneconomical (half the material gives only an eighth of the stiffness), which pushes the design toward 0/1. [From Density to Stiffness](../book/02-material.html) explains both choices and the alternative ordering.
+
+## Objective, filter and constraint
 
 ```{julia}
 #| output: false
-V = 0.3       # target volume fraction (30% of domain)
-xmin = 1e-6   # minimum density (prevents singular stiffness matrix)
-rmin = 2.0    # filter radius in element units
+comp = ComplianceFun(solver)                     # c = fᵀu (compliance)
+filt = DensityFilterFun(solver; rmin=rmin)       # ρ̃ = weighted average of x over radius rmin
+vol = VolumeFun(solver)                          # volume fraction Σ vₑρₑ / Σ vₑ
+obj = x -> comp(filt(PseudoDensities(x)))
+constr = x -> vol(filt(PseudoDensities(x))) - V  # feasible when ≤ 0
 ```
 
-## Define the finite element solver
+Compliance c = fᵀu = uᵀKu is the work done by the load; it equals *twice* the strain energy stored in the structure. Minimizing it maximizes stiffness.
 
-The `FEASolver` handles stiffness matrix assembly and linear system solution. We use a direct solver for robustness. The power-law penalty raises element densities to the power of 3.0, strongly penalizing intermediate densities and pushing the solution toward 0/1 (void/solid):
+The composition `comp(filt(PseudoDensities(x)))` is the whole method in one line:
+
+```
+x  ──PseudoDensities──▶  filt  ──▶  ρ̃  ──▶  K(ρ̃)  ──solve Ku = f──▶  u  ──▶  c = fᵀu
+◀───────────────── gradient ∂c/∂x flows back through the same chain (adjoint + filter transpose)
+```
+
+`PseudoDensities` only labels the vector so that functions can check what they receive. The filter replaces each design variable by a weighted average of its neighbours within `rmin`; this removes checkerboards and makes the result independent of the mesh. The volume constraint is evaluated on the same filtered field ρ̃, because ρ̃ is the material the analysis sees: constraining the raw `x` would let the optimizer spend material that the model does not count.
+
+## Check the gradient before optimizing
+
+The optimizer relies on the gradient that Zygote computes through TopOpt.jl's adjoint rules. Compare it with central finite differences on a few entries:
+
+```{julia}
+x0 = fill(V, length(solver.vars))  # uniform start at the volume fraction
+check_gradient(obj, x0);           # default step h = 1e-3
+```
+
+The agreement is 4–6 digits on the large entries. The smallest entry (an element far from the load, with a derivative of order 10⁻⁴) agrees less well, because the finite difference subtracts two compliances of order 10³. With a much smaller step the finite differences themselves go wrong, because each evaluation contains a linear solve with a relative error far above machine precision, and that error is divided by 2h:
+
+```{julia}
+check_gradient(obj, x0; h=1e-6);
+```
+
+The adjoint gradient did not change; the reference did. When a gradient check fails, try a few step sizes before suspecting your derivatives.
+
+## Run MMA
 
 ```{julia}
 #| output: false
-penalty = PowerPenaltyFun(3.0)  # ρ³ penalty
-solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=penalty)
+n = length(x0)
+model = Model(obj)
+addvar!(model, zeros(n), ones(n))   # 0 ≤ x ≤ 1
+add_ineq_constraint!(model, constr)
+rec = Recorder(obj, x -> constr(x) + V)   # records design, compliance and volume per iteration
+options = MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; x=1e-3, f=1e-4, kkt=1e-3))
+r = optimize(model, MMA87(), x0; options=options, callback=rec)
 ```
 
-The penalized element stiffness is: `Kₑ(ρ) = ρ³ · Kₑ₀`, where `Kₑ₀` is the stiffness of a solid element.
-
-## Define the filtered compliance objective
-
-The objective is compliance (strain energy): `f(x) = uᵀKu`. We wrap it with a density filter to ensure smooth designs and avoid mesh-dependent solutions. The filter computes weighted averages of neighboring element densities:
+The tolerance object sets three stopping tests: `x` bounds the change of the design between iterations, `f` the relative change of the objective, and `kkt` the residual of the optimality (KKT) conditions. MMA stops when its convergence criterion is met; with the default `KKTCriteria` that is the KKT residual together with feasibility. `report_run` prints which tests were satisfied:
 
 ```{julia}
-#| output: false
-comp = ComplianceFun(solver)           # f(x) = uᵀKu
-filter = DensityFilterFun(solver; rmin=rmin)  # smooths density field
-obj = x -> comp(filter(PseudoDensities(x)))  # compose: filter → compliance
+report_run(r, rec)
+ρ = filt(PseudoDensities(r.minimizer)).x
+println("final compliance: ", round(obj(r.minimizer); digits=2))
+println("final volume fraction: ", round(vol(PseudoDensities(ρ)); digits=4))
 ```
 
-## Define the volume constraint
+For comparison, the NumPy port of the 88-line code used by the book (optimality-criteria updates instead of MMA, the same density filter, E_min = 10⁻³) reaches c = 217.97 on this mesh. The two optimizers end within about 1% of each other on slightly different layouts.
 
-The volume constraint limits total material usage to 30% of the domain:
+## Convergence history and intermediate designs
 
 ```{julia}
-#| output: false
-volfrac = VolumeFun(solver)  # g(x) = Σ(ρᵢ·Vᵢ) / V_total
-constr = x -> volfrac(filter(PseudoDensities(x))) - V  # g(x) ≤ 0
+plot_history(["compliance c" => rec.fs, "volume fraction" => rec.gs])
 ```
 
-## Set up and run the MMA87 optimizer
-
-We use the Method of Moving Asymptotes (MMA87), a gradient-based optimizer well-suited for topology optimization:
+The compliance falls steeply in the first few iterations, while MMA briefly undershoots the volume budget, and then settles. A run that has not flattened out by the end is not converged, whatever the printed numbers say.
 
 ```{julia}
-#| output: false
-x0 = fill(V, length(solver.vars))  # start from uniform 30% density
-model = Model(obj)                  # minimize objective
-addvar!(model, zeros(length(x0)), ones(length(x0)))  # box: 0 ≤ x ≤ 1
-add_ineq_constraint!(model, constr)  # g(x) ≤ 0
-alg = MMA87()                       # Method of Moving Asymptotes
-convcriteria = Nonconvex.KKTCriteria()  # KKT conditions for convergence
-options = MMAOptions(; maxiter=200, tol=Nonconvex.Tolerance(; x=1e-3, f=1e-3, kkt=0.001))
-history = Vector{Vector{Float64}}()  # per-iteration design snapshots
-# The callback is invoked as `callback(solution; update=...)`; the closure
-# must accept the keyword even though the recorder does not use it.
-r = optimize(model, alg, x0; options, callback=(s; kwargs...) -> push!(history, copy(s.x)))
-```
-
-```{julia}
-#| output: false
-@show obj(r.minimizer)  # print final compliance
-```
-
-The optimization typically converges in 40-60 iterations for this problem, achieving a final compliance around 39-40 (normalized units).
-
-## Iteration history (per-iteration snapshots)
-
-`Nonconvex.optimize` accepts a `callback` keyword that is called once per
-iteration with the current solution object (whose `x` field holds the design
-vector), so intermediate designs can be recorded or exported without
-re-running the optimization:
-
-```{julia}
-#| output: true
-println("recorded ", length(history), " designs (one per iteration)")
-println("objective decreased: ", obj(history[1]), " -> ", obj(history[end]))
-```
-
-The objective and constraint analyze the filtered physical density, so display
-and export that field rather than the raw design variables:
-`topo10 = filter(PseudoDensities(history[10])).x`,
-`visualize(problem; topology=topo10)`, and
-`save_mesh("step_10", problem, topo10)`.
-
-## Visualize the result
-
-```{julia}
-#| label: fig-simp
-#| fig-cap: "SIMP optimization result: 3D cantilever with 30% volume fraction"
-topo_opt = filter(PseudoDensities(r.minimizer)).x
-app = visualize(
-    problem;
-    static=true,
-    topology=topo_opt,
+its = [1, 5, 10, 20, length(rec.xs)]
+design_strip(
+    problem,
+    [filt(PseudoDensities(rec.xs[k])).x for k in its],
+    ["iteration $k" for k in its],
 )
+```
+
+Early iterations are a gray "composite"; members form around iteration 10–20 and the last iterations only sharpen them. The final design has two flanges (top and bottom) joined by diagonal members, a truss-like layout that carries the mid-span load to the roller support.
+
+## How much gray is left?
+
+```{julia}
+println(grayness(ρ))
+density_histogram(["filtered density ρ̃" => ρ, "design variables x" => r.minimizer])
+```
+
+The design variables are almost all 0 or 1, but the filtered field ρ̃, which is what the analysis uses, keeps a gray transition band about `rmin` wide around every member: averaging a sharp 0/1 edge over a radius always produces intermediate values. A higher penalty cannot remove this band. Removing it is the job of a projection step; see [Projected Density Filter](projected_filter.html). `gray` is the share of elements with 0.1 < ρ̃ < 0.9 and `Mnd` is Sigmund's measure of non-discreteness (mean of 4ρ̃(1 − ρ̃)).
+
+## From 2D to 3D
+
+The same code runs in 3D; only the problem changes. A 3D cantilever with 30×10×10 hexahedral elements, 30% material:
+
+```{julia}
+#| output: false
+problem3 = PointLoadCantilever((30, 10, 10), (1.0, 1.0, 1.0), E, ν, force)
+solver3 = FEASolver(DirectSolver, problem3; xmin=1e-3, penalty=PowerPenaltyFun(3.0))
+comp3 = ComplianceFun(solver3)
+filt3 = DensityFilterFun(solver3; rmin=2.0)
+vol3 = VolumeFun(solver3)
+obj3 = x -> comp3(filt3(PseudoDensities(x)))
+model3 = Model(obj3)
+n3 = length(solver3.vars)
+addvar!(model3, zeros(n3), ones(n3))
+add_ineq_constraint!(model3, x -> vol3(filt3(PseudoDensities(x))) - 0.3)
+t3 = @elapsed r3 = optimize(
+    model3, MMA87(), fill(0.3, n3); options=MMAOptions(; verbose=false, maxiter=200, tol=Tolerance(; kkt=1e-3))
+)
+```
+
+```{julia}
+println("3D: compliance ", round(obj3(r3.minimizer); digits=2), ", ", r3.fcalls, " evaluations, ", round(t3; digits=1), " s")
+```
+
+```{julia}
+#| label: fig-simp-3d
+#| fig-cap: "SIMP result for the 3D cantilever (filtered density, 30% volume). Drag to rotate; the legend marks the load and the supports."
+app = visualize(problem3; static=true, topology=filt3(PseudoDensities(r3.minimizer)).x)
 display_app(app)
 ```
 
-The visualization shows the filtered physical density used by the objective and
-volume constraint (not the raw design variables): the optimized 3D structure —
-typically an L-shaped or curved truss-like form that efficiently transfers the
-load from the free end to the fixed support while using only 30% of the material
-volume. Passing `static=true` to `visualize` returns a `Bonito.App` with a top-right load/support legend and client-side camera controls (Reset, view presets, orthographic toggle, zoom-to-cursor, and the cross-button zoom/pan) — so they keep working in the exported HTML alongside mouse rotate and zoom.
+The 3D run has 3,000 design variables instead of 1,200, and each linear solve is much more expensive, which is why 2D is the place to experiment. The viewer shows the filtered physical density; the interior is hidden, so 3D results are harder to judge than 2D ones.
+
+## Try this
+
+- **Halve `rmin` to 0.75.** The filter now barely averages and thin members and checkerboard-like patterns appear; compliance drops a little because the design is less constrained.
+- **Set the penalty to `PowerPenaltyFun(1.0)`.** The problem becomes convex and the result is a gray variable-thickness sheet with lower compliance; this is the starting point of [Continuation SIMP](csimp.html).
+- **Refine the mesh to (120, 40) and keep `rmin = 3.0`.** The layout stays the same because the filter radius fixes the length scale in physical units.
+- **Drop `planestress=true`.** Plane strain is stiffer, so the compliance is lower for the same layout.

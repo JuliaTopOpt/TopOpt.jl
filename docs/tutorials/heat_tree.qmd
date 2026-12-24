@@ -3,189 +3,125 @@ title: "Heat Conduction: Conductivity Tree Benchmark"
 toc: true
 ---
 
-> **Theory:** [Heat Conduction](../book/09-heat.html) explains the method behind this tutorial.
+> **Theory:** [Heat Conduction](../book/09-heat.html) (thermal compliance, its adjoint, and the analogy with structural compliance). Prerequisite: [SIMP](simp.html).
 
 ## Description
 
-This tutorial demonstrates heat conduction topology optimization using the
-classic "conductivity tree" benchmark from Bendsøe & Sigmund's *Topology
-Optimization* textbook (§1.3). The problem minimizes thermal compliance
-(temperature work) subject to a volume constraint.
+Heat conduction topology optimization distributes a limited amount of a good conductor (conductivity 1) in a poor one (conductivity x_min) so that heat leaves the domain as easily as possible. The objective is the *thermal compliance* J = QᵀT, the heat load times the temperature it causes, the analogue of structural compliance fᵀu.
 
-The setup: distributed heat flux enters the top edge, the bottom edge is
-held at T = 0 (heat sink), and the sides are insulated. The optimal design
-forms a branching tree structure that efficiently conducts heat from the
-top to the bottom boundary — analogous to structural force flow paths.
+This tutorial solves two setups that look similar but behave very differently:
+
+1. `HeatTree`: heat flux over the whole top edge, the whole bottom edge held at T = 0;
+2. the classic **volume-to-point** problem (Bejan 1997; Bendsøe and Sigmund 2003, §1.3; Gersborg-Hansen et al. 2006): heat generated uniformly in the whole domain, removed through a small sink. This is the one that produces the branching "conductivity tree".
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
 ```
 
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
-
-## Define the Problem
-
-The `HeatTree` problem sets up the standard benchmark with heat flux on top
-and fixed temperature at the bottom:
+## A shared optimization routine
 
 ```{julia}
 #| output: false
-nels = (80, 40)  # 80×40 rectangular mesh
-k = 1.0          # thermal conductivity
-q = 1.0          # heat flux on top boundary
-problem = HeatTree(nels, (1.0, 1.0), k; q=q)
-```
+V, xmin, rmin = 0.3, 1e-3, 2.0
 
-The boundary conditions:
-
-- **Top edge**: Distributed heat flux q (Neumann BC)
-- **Bottom edge**: Fixed temperature T = 0 (Dirichlet BC)
-- **Left/Right edges**: Insulated (zero heat flux)
-
-## Parameter Settings
-
-```{julia}
-#| output: false
-V = 0.3       # volume fraction (30% high-conductivity material)
-xmin = 1e-3   # minimum density
-rmin = 2.0    # density filter radius
-
-x0 = fill(V, getncells(problem))  # start from uniform 30% density
-solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(1.0))
-comp = ThermalComplianceFun(solver)
-filter = DensityFilterFun(solver; rmin=rmin)
-```
-
-The 30% volume constraint forces the optimizer to strategically place high-
-conductivity material for maximum heat dissipation.
-
-## Objective and Constraint
-
-```{julia}
-#| output: false
-obj = x -> comp(filter(PseudoDensities(x)))  # thermal compliance
-volfrac = VolumeFun(solver)
-constr = x -> volfrac(filter(PseudoDensities(x))) - V  # volume constraint
-```
-
-Thermal compliance measures the work done by the heat flux against the
-temperature field: `J = QᵀT`. Minimizing it drives heat efficiently toward
-the cold boundary.
-
-## Optimization Setup
-
-```{julia}
-#| output: false
-model = Model(obj)
-addvar!(model, zeros(length(x0)), ones(length(x0)))
-add_ineq_constraint!(model, constr)
-alg = MMA87()
-convcriteria = Nonconvex.KKTCriteria()
-```
-
-## Continuation Strategy
-
-A fixed penalty often leaves intermediate (gray) densities. We use a
-continuation strategy that ramps the penalty exponent through 1.0, 2.0, and
-3.0, with exponentially decaying KKT tolerances so each subproblem is solved
-accurately before the penalty increases:
-
-```{julia}
-#| output: false
-ps = [1.0, 2.0, 3.0]
-tols = [1e-2, 1e-3, 1e-4]
-
-x = x0
-```
-
-## Run Optimization
-
-Each continuation step:
-
-1. Set the penalty exponent `p`
-2. Set the convergence tolerance `tol`
-3. Solve the subproblem with MMA87
-4. Warm-start the next step from the current solution
-
-```{julia}
-#| output: true
-for j in eachindex(ps)
-    global x, convcriteria, res
-    p = ps[j]
-    tol = tols[j]
-    setpenalty!(solver, p)
-    options = MMAOptions(; tol=Tolerance(; kkt=tol), maxiter=1000, convcriteria)
-    res = optimize(model, alg, x; options)
-    global x = res.minimizer
-    println("Step $j: penalty=$p, tol=$tol, obj=$(obj(x))")
+# Penalty continuation p = 1 → 2 → 3, warm-starting each stage from the previous one.
+function heat_optimize(problem; ps=(1.0, 2.0, 3.0), tols=(1e-2, 1e-3, 1e-4))
+    solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(1.0))
+    comp = ThermalComplianceFun(solver)
+    filt = DensityFilterFun(solver; rmin=rmin)
+    vol = VolumeFun(solver)
+    obj = x -> comp(filt(PseudoDensities(x)))
+    model = Model(obj)
+    n = getncells(problem)
+    addvar!(model, zeros(n), ones(n))
+    add_ineq_constraint!(model, x -> vol(filt(PseudoDensities(x))) - V)
+    x = fill(V, n)
+    stages = Vector{Float64}[]
+    for (p, tol) in zip(ps, tols)
+        setpenalty!(solver, p)
+        r = optimize(model, MMA87(), x; options=MMAOptions(; verbose=false, tol=Tolerance(; kkt=tol), maxiter=500))
+        x = r.minimizer
+        push!(stages, filt(PseudoDensities(x)).x)
+        println("p = $p: thermal compliance ", round(obj(x); sigdigits=5), ", ", r.fcalls, " evaluations")
+    end
+    ρ = stages[end]
+    solver.vars .= ρ
+    solver()
+    kcell = xmin .+ (1 - xmin) .* ρ .^ last(ps)
+    return (; stages, ρ, T=copy(solver.u), kcell, obj=obj(x))
 end
 ```
 
-The MMA87 optimizer iteratively updates the density field to minimize
-thermal compliance while satisfying the volume constraint. Ramping the
-penalty drives the final design toward a crisp 0/1 distribution.
+The continuation runs inside a function, so `x` is an ordinary local variable. (In a script at top level, a `for` loop that reassigns a global variable needs `global x`, Julia's soft-scope rule; wrapping the loop in a function avoids that.)
 
-## Results
+## Setup 1: `HeatTree`
 
 ```{julia}
-#| output: true
-@show obj(res.minimizer)
-@show constr(res.minimizer)
+#| output: false
+problem = HeatTree((80, 40), (1.0, 1.0), 1.0; q=1.0)
 ```
 
-The final design should show the characteristic branching "tree" pattern
-that efficiently conducts heat from the top to the bottom boundary.
-
-## Visualization
+The boundary conditions: a uniform heat flux q into the top edge (Neumann), T = 0 on the whole bottom edge (Dirichlet), insulated sides. All quantities are nondimensional.
 
 ```{julia}
-#| label: fig-heat-tree
-#| fig-cap: "Conductivity tree: optimal heat conduction paths from top flux to bottom sink"
-topo_tree = filter(PseudoDensities(res.minimizer)).x  # filtered physical density
-fig = visualize(problem; static=true, topology=topo_tree)
-display_app(fig)
-
+res1 = heat_optimize(problem)
+design_strip(problem, res1.stages, ["p = 1", "p = 2", "p = 3"]; ncols=3)
 ```
 
-The objective and volume constraint analyze the filtered physical density, so
-the figure shows `topo_tree` rather than the raw design variables. The
-visualization reveals the tree-like structure — high-conductivity material
-forms branching paths similar to how structural members carry loads in
-compliance minimization. This analogy between heat conduction and structural
-mechanics is a fundamental insight in topology optimization.
+At p = 1 the conductivity is linear in the density and the thermal compliance is convex, so the first stage finds the **global** optimum of the unpenalized problem. Here that optimum is the uniform start itself. Every point of the top edge is equally far from the sink, so the problem is one-dimensional: heat flows straight down, and for vertical flow in series the best linear-law conductivity is uniform. MMA therefore stops after 2 evaluations (printed above). With the penalty the uniform layer is still a stationary point, since the KKT conditions hold by symmetry, but it is no longer a minimum: the fins below have a much lower thermal compliance than the penalized uniform layer. MMA leaves the saddle only because round-off breaks the symmetry. In a test with the objective normalized by its start value, the KKT test passed at once and every stage stopped at the uniform design. If that happens, perturb the start, for example with `x .+= 0.01 .* randn(n)`. Here the material gathers into vertical fins that fork just below the heated edge: a set of fins, not a tree.
+
+```{julia}
+#| label: fig-heat-tree-fields
+#| fig-cap: "HeatTree result: design, temperature with isotherms, and heat-flux magnitude with flux arrows."
+heat_panels(problem, res1.ρ, res1.T, res1.kcell)
+```
+
+## Setup 2: volume-to-point — the conductivity tree
+
+Now heat is generated everywhere (a uniform nodal heat load, approximating a uniform volumetric source) and leaves through a sink at T = 0 that covers only the middle tenth of the bottom edge. Heat produced far from the sink must first be collected and then funnelled to it, and that creates branching.
+
+```{julia}
+#| output: false
+nx, ny = 60, 60
+grid0 = getdh(HeatTree((nx, ny), (1.0, 1.0), 1.0)).grid
+nodes = grid0.nodes
+sink = Dict(i => 0.0 for (i, n) in enumerate(nodes) if n.x[2] <= 1e-9 && abs(n.x[1] - nx / 2) <= nx / 20)
+qnode = 1.0 / length(nodes)  # total heat 1, spread evenly over the nodes
+vtp = HeatConductionProblem(
+    (nx, ny), (1.0, 1.0), 1.0;
+    Tleft=nothing, Tright=nothing, Ttop=nothing, Tbottom=nothing,
+    cload=Dict(i => qnode for i in eachindex(nodes)),
+    Tfix=sink,
+)
+```
+
+```{julia}
+res2 = heat_optimize(vtp)
+heat_panels(vtp, res2.ρ, res2.T, res2.kcell; arrows_every=5)
+```
+
+This is the tree: a trunk on the sink, branches that split repeatedly toward the corners, and fine "leaves" that collect heat from the regions between them. The temperature is highest in the corners, farthest from the sink, and the flux arrows follow the branches — the thermal counterpart of the force flow in a structural design. Compared with Setup 1, the only change is *where* the heat enters and leaves; the sink size is what creates the tree.
 
 ## Related preset: SideHeatFluxRectangle
 
-For the side-heated rectangle benchmark, TopOpt.jl provides the
-`SideHeatFluxRectangle` convenience constructor. It returns a
-`HeatConductionProblem` with heat flux on the right edge, `T = 0` on the left
-edge, and insulated top/bottom edges:
+`SideHeatFluxRectangle` is the side-heated rectangle of Bendsøe and Sigmund (§1.5.2): heat flux into the right edge, T = 0 on the left edge, insulated top and bottom:
 
 ```{julia}
-#| output: true
-side_problem = SideHeatFluxRectangle((40, 20), (1.0, 1.0), k; flux=1.0)
-side_solver = FEASolver(
-    DirectSolver, side_problem; xmin=1e-3, penalty=PowerPenaltyFun(3.0)
-)
-side_comp = ThermalComplianceFun(side_solver)
-side_solver.vars .= 0.5
-println(
-    "SideHeatFluxRectangle compliance: ",
-    side_comp(PseudoDensities(side_solver.vars)),
-)
+side_problem = SideHeatFluxRectangle((60, 30), (1.0, 1.0), 1.0; flux=1.0)
+res3 = heat_optimize(side_problem)
+heat_panels(side_problem, res3.ρ, res3.T, res3.kcell)
 ```
 
-The optimization setup is otherwise identical to the workflow above: filter
-the design, constrain its volume, and minimize `ThermalComplianceFun`.
+Heat enters along the whole right edge and leaves along the whole left edge, so, as in Setup 1, the problem is one-dimensional. The uniform start is optimal at p = 1, and at p = 2 it is still a stationary point (the saddle described above): both stages stop after 2 evaluations. Only at p = 3 does round-off let the design leave it. It becomes a single horizontal conductor that forks at the heated edge to collect the flux, and it hits the 500-iteration limit before converging. Compare the printed evaluation counts.
+
+## Try this
+
+- **Make the sink smaller** (`nx / 40`) or move it to a corner and watch the tree reorganize.
+- **Stop the continuation at p = 1** (`ps=(1.0,)`) for the volume-to-point problem: the convex optimum is gray, but its darkest regions already show the trunk and main branches.
+- **Increase the volume fraction to 0.5**: branches thicken and the finest leaves merge.

@@ -1,150 +1,141 @@
 ---
-title: "TOBS: Topological Optimization of Binary Structures"
+title: "TOBS: Topology Optimization of Binary Structures"
 toc: true
 ---
 
-> **Theory:** [Binary Optimization with TOBS](../book/06-tobs.html) explains the method behind this tutorial.
+> **Theory:** [Binary Optimization with TOBS](../book/06-tobs.html) (sequential linearization, target relaxation, move caps). Prerequisite: [SIMP](simp.html).
 
 ## Description
 
-TOBS (Topological Optimization of Binary Structures) is a heuristic algorithm
-for binary topology optimization. Unlike SIMP which uses continuous densities,
-TOBS directly optimizes 0/1 (void/solid) designs by linearizing the objective
-and constraints, then solving a binary linear program. The subproblem is solved
-by HiGHS (`HiGHS.Optimizer`) by default, which determines which binary variables
-must be flipped in each iteration.
+TOBS (Topology Optimization of Binary Structures; Sivapuram and Picelli 2018) keeps every design variable at exactly 0 or 1 throughout the run. At each iteration it linearizes the objective and constraints around the current binary design and solves a small integer linear program (with HiGHS) that decides which variables to flip, subject to caps on how many may flip. It is a heuristic: there is no optimality guarantee, but every iterate is a binary design.
 
-NonconvexTOBS provides two algorithms. `TOBSAlg` is the original method of
-Sivapuram and Picelli (2018) and is used here. It requires every inequality
-constraint to be written with a nonzero bound (the right-hand side) and a
-positive constraint value. `GTOBSAlg` is a generalization for other binary
-nonlinear programs and is not covered in this tutorial.
+NonconvexTOBS provides two algorithms. `TOBSAlg`, the original method, is used here. It requires every inequality constraint to have a nonzero bound (right-hand side) and a positive constraint value. `GTOBSAlg` generalizes it to other binary nonlinear programs and is not covered here.
 
-This tutorial demonstrates TOBS on a 2D cantilever beam with 80×50 elements
-(4,000 design variables). The algorithm efficiently handles the combinatorial
-challenge of binary optimization through sequential linearization and branch-
-and-cut solving.
+This tutorial runs TOBS on a 2D cantilever with 80×50 elements (4,000 binary variables), records its iterations, shows the flips, varies the target relaxation and compares the result with SIMP on the same mesh.
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using NonconvexTOBS, TopOpt
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using NonconvexTOBS
 ```
 
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
-
-## Problem Definition
-
-We use a large 2D cantilever beam to demonstrate TOBS scalability:
+## Problem definition
 
 ```{julia}
 #| output: false
-E = 1.0 # Young's modulus
-v = 0.3 # Poisson's ratio
-f = 1.0 # downward force
-rmin = 6.0 # filter radius
-xmin = 0.001 # minimum density
-V = 0.5 # maximum volume fraction
-p = 3.0 # topological optimization penalty
-
-problem_size = (80, 50)  # 4,000 elements
-x0 = fill(1.0, prod(problem_size))  # start from fully solid design
-problem = PointLoadCantilever(problem_size, (1.0, 1.0), E, v, f)
-```
-
-The mesh (80×50) tests TOBS ability to handle high-dimensional binary
-optimization problems.
-
-## FEA Solver and Filter
-
-```{julia}
-#| output: false
-solver = FEASolver(DirectSolver, problem; xmin=xmin)
-cheqfilter = DensityFilterFun(solver; rmin=rmin)  # mesh-independent filtering
+E, ν, f = 1.0, 0.3, 1.0
+rmin = 6.0    # filter radius (elements)
+xmin = 0.001  # stiffness floor of void elements
+V = 0.5       # volume fraction bound
+p = 3.0       # penalty exponent
+nels = (80, 50)
+N = prod(nels)
+problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, f)
+solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(p))
+filt = DensityFilterFun(solver; rmin=rmin)
 comp = ComplianceFun(solver)
+obj(x) = comp(filt(PseudoDensities(x)))           # compliance c = fᵀu of the filtered design
+vol(x) = sum(filt(PseudoDensities(x)).x) / N      # volume fraction of the filtered design (positive, as TOBSAlg requires)
 ```
 
-The density filter ensures smooth designs and prevents checkerboarding,
-critical for binary optimization where small features can cause numerical
-instability.
+**Why such a large filter (rmin = 6)?** TOBS linearizes the objective and flips whole elements from 0 to 1 or back. A flip of a single unfiltered element is a large, local change, for which the linearization is a poor predictor. The filter spreads each flip over a neighborhood of radius rmin, so every flip changes the analyzed (filtered) field smoothly and by a small amount, and the linear model stays meaningful. Binary methods therefore use wider filters than SIMP (see [Binary Optimization with TOBS](../book/06-tobs.html)).
 
-## Objective and Constraint
+## Run TOBS and record the iterations
+
+`TOBSAlg` has no callback, so the iterates are recorded by wrapping the objective: TOBS evaluates the objective and its gradient once per iteration, at the current design. `Zygote.ignore_derivatives` keeps the recording out of the derivative computation.
 
 ```{julia}
 #| output: false
-obj(x) = comp(cheqfilter(PseudoDensities(x)))  # compliance objective
-vol(x) = sum(cheqfilter(PseudoDensities(x))) / length(x)  # volume fraction, positive
+function run_tobs(; eps1=0.01, maxiter=200)
+    xs = Vector{Vector{Float64}}()
+    rec_obj = x -> begin
+        Zygote.ignore_derivatives() do
+            push!(xs, copy(x))
+        end
+        obj(x)
+    end
+    m = Model(rec_obj)
+    addvar!(m, zeros(N), ones(N))
+    setinteger!(m, 1:N, trues(N))  # binary design variables
+    add_ineq_constraint!(m, vol, V) # vol(x) ≤ V; the bound V is the right-hand side
+    options = TOBSOptions(; maxiter=maxiter, eps1=eps1, eps2=0.01, betaAdd=0.1, betaRemove=0.1)
+    t = @elapsed r = optimize(m, TOBSAlg(), ones(N); options=options)
+    return r, xs[1:(end - 1)], t   # the last evaluation is the final report, not an iteration
+end
+r, xs, t = run_tobs()
 ```
-
-The objective minimizes compliance (strain energy) while the volume fraction
-is limited to `V`. The bound `V` is passed as the right-hand side of the
-constraint below, which is how `TOBSAlg` reads it.
-
-## Optimization Setup
 
 ```{julia}
-#| output: false
-m = Model(obj)
-addvar!(m, zeros(length(x0)), ones(length(x0)))  # bounds: 0 ≤ xᵢ ≤ 1
-setinteger!(m, 1:length(x0), trues(length(x0)))  # binary design variables
-add_ineq_constraint!(m, vol, V)  # vol(x) ≤ V, bound V is the rhs
-# betaAdd and betaRemove cap the fraction of elements that may be added and
-# removed per iteration. Removing the initial 50% excess from the fully solid
-# start needs about 2,000 removals, so betaRemove = 0.1 (400 per iteration)
-# reaches the target in a few iterations.
-options = TOBSOptions(; maxiter=100, betaAdd=0.1, betaRemove=0.1)
-setpenalty!(solver, p)
+println("iterations: ", length(xs), ", wall time ", round(t; digits=1), " s (", round(t / length(xs); digits=2), " s per iteration)")
+println("final compliance ", round(obj(r.minimizer); digits=2), ", volume ", round(vol(r.minimizer); digits=4), ", constraint violation ", r.error)
+plot_history(["compliance" => obj.(xs), "volume fraction" => vol.(xs)])
 ```
 
-TOBS uses binary variables (0 or 1) with bound constraints. The penalty
-exponent p=3.0 penalizes intermediate densities in the FEA solution.
+The run starts from the fully solid design, which violates the volume bound by 50%. The options cap additions and removals at `betaAdd = betaRemove = 0.1` (400 elements) per iteration, but that cap is not what sets the pace. The **target relaxation** ε₁ = 0.01 limits the constraint target of each subproblem to about 1% of the current volume, so the volume falls by about 1% of its current value per iteration and reaches V after roughly 70 iterations. TOBS then switches to balanced additions and removals. Ideally this continues until no flip improves the linearized objective. In this run it never gets there: the history shows a two-iteration cycle, with the same elements flipped back and forth, and the run stops at `maxiter` without a fixed point. (NonconvexTOBS warns about this; the warning shows up in the ε₁ comparison below.) The design is usable, but report it as not converged.
 
-## Run TOBS Optimization
+## Watching the flips
 
 ```{julia}
-#| output: true
-@time r = optimize(m, TOBSAlg(), x0; options=options)
+#| label: fig-tobs-flips
+#| fig-cap: "Flips at selected iterations: solid (black), elements removed in that iteration (red), elements added (green)."
+its = unique(clamp.([2, 10, 30, length(xs) ÷ 2, length(xs)], 2, length(xs)))
+fig = Figure(; size=(1000, 200))
+for (k, it) in enumerate(its)
+    code = copy(xs[it])                       # 0 void, 1 solid
+    code[(xs[it - 1] .== 1) .& (xs[it] .== 0)] .= 2  # removed
+    code[(xs[it - 1] .== 0) .& (xs[it] .== 1)] .= 3  # added
+    design_axis!(fig[1, k], problem, code; title="iteration $it", colormap=cgrad([:white, :black, :red, :green]; categorical=true), colorrange=(0, 3))
+end
+png(fig)
 ```
 
-The TOBS algorithm iterates:
+Early iterations remove material in thin layers from the low-sensitivity regions (paced by ε₁); late iterations flip a few elements back and forth at the boundary.
 
-1. Linearize objective and constraints around current design
-2. Solve the binary subproblem with HiGHS
-3. Determine which variables to flip (0→1 or 1→0)
-4. Update design and repeat
-
-## Results
-
-```{julia}
-#| output: true
-@show obj(r.minimizer)
-@show vol(r.minimizer)
-```
-
-The final design should be nearly binary (values close to 0 or 1) with
-satisfied volume constraint. TOBS typically produces crisp black/white
-designs without intermediate densities.
-
-## Visualization
+## Binary design and physical field
 
 ```{julia}
 #| label: fig-tobs
-#| fig-cap: "TOBS optimization result showing binary (0/1) material distribution"
-topology = r.minimizer
-fig = visualize(problem; static=true, topology=topology)
-display_app(fig)
-
+#| fig-cap: "The binary design variables x (left) and the filtered field that the analysis uses (right)."
+ρ = filt(PseudoDensities(r.minimizer)).x
+println("binary x: ", grayness(r.minimizer))
+println("filtered ρ̃: ", grayness(ρ))
+design_strip(problem, [r.minimizer, ρ], ["binary design x", "filtered (analyzed) field ρ̃"]; ncols=2, width=900)
 ```
 
-The visualization shows the final binary structure — TOBS naturally produces
-clean 0/1 designs without the gray regions common in SIMP results.
+The design variables are binary, but the compliance is computed on the filtered field, which has a gray band about rmin wide at every boundary. Which one is "the design"? For manufacturing, the binary x (or a threshold of ρ̃); for the analysis, ρ̃. The compliance reported above belongs to ρ̃, not to the crisp binary picture.
+
+## A larger target relaxation
+
+```{julia}
+r5, xs5, t5 = run_tobs(; eps1=0.05)
+println("ε₁ = 0.05: ", length(xs5), " iterations, ", round(t5; digits=1), " s, compliance ", round(obj(r5.minimizer); digits=2))
+println("ε₁ = 0.01: ", length(xs), " iterations, ", round(t; digits=1), " s, compliance ", round(obj(r.minimizer); digits=2))
+design_strip(problem, [r.minimizer, r5.minimizer], ["ε₁ = 0.01", "ε₁ = 0.05"]; ncols=2, width=900)
+```
+
+A larger ε₁ lets each subproblem remove more material, so TOBS reaches the volume bound sooner; the larger, less accurate linear steps can give a rougher design or a higher compliance (compare the printed values). Both runs end at the iteration limit here, so their total iteration counts are equal and say nothing about convergence speed.
+
+## Comparison with SIMP on the same mesh
+
+```{julia}
+m_simp = Model(obj)
+addvar!(m_simp, zeros(N), ones(N))
+add_ineq_constraint!(m_simp, x -> vol(x) - V)
+t_simp = @elapsed r_simp = optimize(m_simp, MMA87(), fill(V, N); options=MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-3)))
+println("SIMP (MMA): ", r_simp.fcalls, " evaluations, ", round(t_simp; digits=1), " s, compliance ", round(obj(r_simp.minimizer); digits=2),
+    ", gray(x) ", round(grayness(r_simp.minimizer).gray; digits=3))
+println("TOBS:       ", length(xs), " iterations, ", round(t; digits=1), " s, compliance ", round(obj(r.minimizer); digits=2), ", gray(x) 0")
+```
+
+On this problem SIMP reaches a lower compliance (compare the printed values), in fewer iterations and much less time. Its design variables are nearly, but not exactly, binary, while TOBS's are exactly binary. TOBS's cycling at the end also costs it: its final design is whichever of the two alternating states the iteration limit lands on. The cost per iteration of TOBS is one analysis plus one small integer program; whether it is faster overall depends on the problem and on the MILP time limit (`timeLimit`, 1 s per subproblem by default).
+
+## Try this
+
+- **Halve the filter radius to `rmin = 3`** and watch the flips become noisier and the design less smooth.
+- **Lower `betaRemove` to 0.005** (20 elements per iteration) so that the move cap, not ε₁, becomes the limit, and compare the iteration count.
+- **Replace HiGHS** with another MILP solver through `TOBSOptions(; optimizer=...)`.

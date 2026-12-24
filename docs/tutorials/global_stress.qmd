@@ -3,7 +3,7 @@ title: "Global Stress: Relaxation and Aggregation for Stress Constraints"
 toc: true
 ---
 
-> **Theory:** [Stress Constraints](../book/07-stress.html) explains the method behind this tutorial.
+> **Theory:** [Stress Constraints](../book/07-stress.html) (singular optima, relaxation, aggregation). See also [Local Stress](local_stress.html).
 
 ## Description
 
@@ -38,30 +38,22 @@ The standard toolkit, demonstrated here, combines:
   normalization to control the true maximum (Le et al., 2010).
 
 We compare three formulations on the classical L-bracket benchmark. All
-three produce the signature feature of stress-constrained design — the
-**rounded re-entrant corner**, which a compliance-driven design keeps sharp:
+should produce the signature feature of stress-constrained design — a
+**rounded re-entrant corner** — and the tutorial compares them with the compliance-optimal design at the same volume:
 the relaxed-stress p-mean with adaptive normalization, the conservative KS
-upper bound, and ε-relaxation of the microscopic stress enforced by the
+upper bound (plain and normalized), and ε-relaxation of the microscopic stress enforced by the
 augmented Lagrangian.
+
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
-using StatsFuns: logsumexp
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
+logsumexp(v) = (m = maximum(v); m + log(sum(exp.(v .- m))))  # numerically stable log Σ exp
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
 
 ## The benchmark problem
 
@@ -87,7 +79,7 @@ problem = LBeam(
 xmin = 1e-3
 # Fixed SIMP exponent p = 3, as standard for stress problems (Le et al., 2010)
 solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(3.0))
-filter = DensityFilterFun(solver; rmin=2.0)
+filt = DensityFilterFun(solver; rmin=2.0)
 volfrac = VolumeFun(solver)
 N = length(solver.vars)
 ```
@@ -110,21 +102,18 @@ SIMP exponent `p` used for the stiffness.
 σ_rel = von_mises_stress_function(solver; stress_exponent=0.5)
 
 x_solid = ones(N)
-σ_solid = σ_rel(filter(PseudoDensities(x_solid)))
+σ_solid = σ_rel(filt(PseudoDensities(x_solid)))
 println("peak stress of the solid L-bracket: ", maximum(σ_solid))
 ```
 
 ## The stress limit
 
-The stress limit is a material property, not a multiple of the solid design's
-average stress: fully-stressed low-volume designs run *hotter* than the solid
-block. Here we set σ_lim to 1.75× the solid block's peak, which places the
-optimum at roughly 40–60% volume — the interesting regime for this benchmark.
+In practice the stress limit is a material property (a yield or fatigue strength divided by a safety factor). This benchmark is nondimensional, so there is no material to take it from; instead σ_lim is chosen relative to the solid block's peak stress, 1.75 times it, to place the optimum in an interesting regime (a design that removes a large part of the material but must still round the corner). Removing material raises the stresses in what remains, so a lighter design runs *hotter* than the solid block; a limit below the solid peak would make even the solid design infeasible.
 
 ```{julia}
 #| output: false
 σlim = 1.75 * maximum(σ_solid)
-obj = x -> volfrac(filter(PseudoDensities(x)))
+obj = x -> volfrac(filt(PseudoDensities(x)))
 alg = MMA87(; dualoptimizer=ConjugateGradient())
 
 function run_chunks(
@@ -136,8 +125,8 @@ function run_chunks(
     x = copy(x0)
     for j in 1:chunks
         update!(x, j)
-        tol = j == chunks ? Nonconvex.Tolerance(; kkt=1e-4) : Nonconvex.Tolerance(; kkt=1e-3)
-        options = MMAOptions(; maxiter, tol, keep_best)
+        tol = j == chunks ? Tolerance(; kkt=1e-4) : Tolerance(; kkt=1e-3)
+        options = MMAOptions(; verbose=false, maxiter, tol, keep_best)
         r = optimize(model, alg, x; options)
         x = r.minimizer
         println("$label chunk $j: V=$(round(obj(x), digits=3)), constr=$(round(constr(x), digits=4))")
@@ -152,7 +141,7 @@ The normalized p-norm $\sigma_{PN} = \big(\frac{1}{N}\sum_e \tilde\sigma_e^P\big
 is a *lower* bound on the maximum stress (equality only for a uniform stress
 state), so it cannot be constrained directly. Following Le et al. (2010), we
 rescale it by an adaptive factor $c \approx \max(\tilde\sigma)/\sigma_{PN}$
-— updated between optimization chunks — so that $c\,\sigma_{PN}$ tracks the
+— updated between optimization chunks (every 70 MMA iterations) — so that $c\,\sigma_{PN}$ tracks the
 true maximum. The p-norm's gradient is spread over all moderately stressed
 elements, which makes this the most robust of the three formulations in
 practice.
@@ -162,12 +151,12 @@ practice.
 P = 8
 c = Ref(maximum(σ_solid) / (norm(σ_solid, P) / N^(1 / P)))
 constr_pnorm = x -> begin
-    s = σ_rel(filter(PseudoDensities(x)))
+    s = σ_rel(filt(PseudoDensities(x)))
     c[] * (norm(s, P) / N^(1 / P)) / σlim - 1
 end
 # Adaptive normalization: c tracks max(σ̃)/σ_PN between chunks
 update_pnorm! = x -> begin
-    s = σ_rel(filter(PseudoDensities(x)))
+    s = σ_rel(filt(PseudoDensities(x)))
     c[] = maximum(s) / (norm(s, P) / N^(1 / P))
 end
 x1 = run_chunks(constr_pnorm, x_solid, 4, 70; update! = (x, j) -> update_pnorm!(x), label = "p-norm")
@@ -181,16 +170,18 @@ no normalization factor is needed, and `σ_KS ≤ σ_lim` certifies
 `max(σ̃) ≤ σ_lim`. Its conservatism is well known: the optimum keeps extra
 material and the true maximum stress ends well below the limit. The solid
 design satisfies the KS bound at `γ = 10`, so the optimization warm-starts
-from a feasible point; `γ = 20` makes the gradient too sharp for MMA to stay
+from a feasible point (printed below; the slack bound log(N)/γ is large here, so feasibility of the solid design depends on the stress distribution, not only on the peak); `γ = 20` makes the gradient too sharp for MMA to stay
 feasible.
 
 ```{julia}
 #| output: true
 γ = 10.0
 constr_ks = x -> begin
-    s = σ_rel(filter(PseudoDensities(x))) ./ σlim
+    s = σ_rel(filt(PseudoDensities(x))) ./ σlim
     logsumexp(γ .* s) / γ - 1
 end
+println("KS constraint at the solid design: ", round(constr_ks(x_solid); digits=4), " (≤ 0: feasible)")
+println("max σ̃/σlim at the solid design: ", round(maximum(σ_solid) / σlim; digits=3), ", slack bound log(N)/γ = ", round(log(N) / γ; digits=3))
 # Warm-start from the solid design, which satisfies the KS bound at this γ.
 x2 = run_chunks(constr_ks, x_solid, 2, 80; label = "KS")
 ```
@@ -198,21 +189,19 @@ x2 = run_chunks(constr_ks, x_solid, 2, 80; label = "KS")
 Verbart et al. (2017) relax the KS bound: subtracting the worst-case slack
 `log(N)/γ` turns it into a *lower* bound,
 `Ψ_KS^L = KS − log(N)/γ ≤ max(σ̃)`, and a normalization factor
-`c = max(σ̃)/Ψ_KS^L`, **updated at every iteration**, rescales it to track
+`c = max(σ̃)/Ψ_KS^L` rescales it to track
 the true maximum — the KS counterpart of the adaptive p-mean of Approach 1.
-The constraint becomes `c·Ψ_KS^L ≤ σ_lim`. This removes most of the
-conservatism: the design below ends lighter and closer to the stress limit
-than the plain KS result above.
+The constraint becomes `c·Ψ_KS^L ≤ σ_lim`. Verbart et al. update c at every iteration; here, as for the p-mean, it is updated between the 70-iteration chunks, so it has the same lag. The aim is to remove most of the conservatism of the plain KS bound; the summary table below shows how much it does.
 
 ```{julia}
 #| output: true
-Ψ_KS_L(x) = logsumexp(γ .* (σ_rel(filter(PseudoDensities(x))) ./ σlim)) / γ - log(N) / γ
-c_ks = Ref(maximum(σ_rel(filter(PseudoDensities(x_solid))) ./ σlim) / Ψ_KS_L(x_solid))
+Ψ_KS_L(x) = logsumexp(γ .* (σ_rel(filt(PseudoDensities(x))) ./ σlim)) / γ - log(N) / γ
+c_ks = Ref(maximum(σ_rel(filt(PseudoDensities(x_solid))) ./ σlim) / Ψ_KS_L(x_solid))
 constr_ks_l = x -> c_ks[] * Ψ_KS_L(x) - 1
 # Iterative normalization: c tracks max(σ̃)/Ψ_KS^L between chunks.
 x2l = run_chunks(
     constr_ks_l, x_solid, 4, 70;
-    update! = (x, j) -> (c_ks[] = maximum(σ_rel(filter(PseudoDensities(x))) ./ σlim) / Ψ_KS_L(x)),
+    update! = (x, j) -> (c_ks[] = maximum(σ_rel(filt(PseudoDensities(x))) ./ σlim) / Ψ_KS_L(x)),
     label = "normalized KS",
 )
 ```
@@ -232,12 +221,15 @@ aggregate bound), so we enforce them as the *local* constraints they are
 with the augmented Lagrangian method (`NonconvexAugLagLab`), the same solver
 used in the `local_stress` tutorial. We drive `ε` down with a continuation
 (`0.25 → 0.05 → 0.02 → 0.01`): each stage re-solves from the previous
-design, which tightens the true stress bound and removes the disconnected
-gray regions a single fixed `ε` leaves behind. Driving `ε → 0` recovers the
+design, which tightens the true stress bound step by step (see the ε strip
+below) instead of asking the optimizer to satisfy the tightest bound from a
+poor start. Driving `ε → 0` recovers the
 original local constraints, though the global optimum of the relaxed problem
 can jump discontinuously (Stolpe & Svanberg, 2001) — which is why
 ε-relaxation is paired with augmented-Lagrangian solvers (Fancello &
 Pereira, 2006).
+
+The constraints are divided by ε: g_e/ε = ρ_e(σ_e/σ_lim − 1)/ε − 1 ≤ 0. Without this, the size of a violation shrinks with ε, and the AL penalty, whose strength is tuned to O(1) constraint values, would barely act at ε = 0.01. Dividing by ε keeps the constraint values O(1) at every stage of the continuation. If you copy this pattern, keep the scaling consistent with your AL penalty parameter.
 
 ```{julia}
 #| output: true
@@ -247,10 +239,11 @@ import NonconvexCore
 εs = [0.25, 0.05, 0.02, 0.01]
 εref = Ref(εs[1])
 g_eps = x -> begin
-    xfil = filter(PseudoDensities(x))
+    xfil = filt(PseudoDensities(x))
     epsilon_relaxed(σ_micro(xfil), xfil.x, σlim, εref[]) ./ εref[]
 end
 x3 = copy(x_solid)
+x3_stages = Vector{Float64}[]
 for εv in εs
     εref[] = εv
     model_eps = Model(obj)
@@ -263,125 +256,116 @@ for εv in εs
         ),
     )
     global x3 = NonconvexCore.optimize!(ws_eps).minimizer
+    push!(x3_stages, filt(PseudoDensities(x3)).x)
     println("ε=$εv: V=$(round(obj(x3), digits=3)), max g=$(round(maximum(g_eps(x3)), digits=4))")
 end
+design_strip(problem, x3_stages, ["ε = $εv" for εv in εs]; ncols=4)
 ```
 
-## Results and verification
+## A compliance design for comparison
+
+The compliance-optimal L-bracket at the volume of the p-mean design:
 
 ```{julia}
-#| output: true
-function report(label, x, constr)
-    topo = collect(filter(PseudoDensities(x)).x)
-    srel = σ_rel(filter(PseudoDensities(x)))
-    smic = σ_micro(filter(PseudoDensities(x)))
+comp = ComplianceFun(solver)
+V1 = obj(x1)
+model_c = Model(x -> comp(filt(PseudoDensities(x))))
+addvar!(model_c, zeros(N), ones(N))
+add_ineq_constraint!(model_c, x -> obj(x) - V1)
+xc = optimize(model_c, MMA87(), fill(V1, N); options=MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-4))).minimizer
+println("compliance design at V = ", round(V1; digits=3))
+```
+
+## What happens without relaxation
+
+The same p-mean formulation as Approach 1, but on the microscopic stress (`stress_exponent = 0`), for one 70-iteration chunk:
+
+```{julia}
+c0 = Ref(maximum(σ_micro(filt(PseudoDensities(x_solid)))) / (norm(σ_micro(filt(PseudoDensities(x_solid))), P) / N^(1 / P)))
+constr_micro = x -> begin
+    s = σ_micro(filt(PseudoDensities(x)))
+    c0[] * (norm(s, P) / N^(1 / P)) / σlim - 1
+end
+x0r = run_chunks(constr_micro, x_solid, 1, 70; label = "no relaxation")
+```
+
+Without relaxation, removing material from a member raises its microscopic stress, so every element in a load path blocks its own removal: the optimizer cannot reach the light designs above and stalls at a much larger volume or with a violated constraint (compare the numbers with Approach 1). This is the stress singularity in practice.
+
+## Results
+
+```{julia}
+designs = [("compliance", xc, nothing), ("p-mean", x1, constr_pnorm), ("KS", x2, constr_ks), ("normalized KS", x2l, constr_ks_l),
+           ("ε-relaxed", x3, x -> maximum(g_eps(x))), ("no relaxation", x0r, constr_micro)]
+println(rpad("design", 15), rpad("volume", 8), rpad("constr", 9), rpad("max σ̃/σlim", 12), rpad("max σ/σlim (solid)", 20), "connected")
+fields = Dict{String,Any}()
+for (name, x, constr) in designs
+    ρf = filt(PseudoDensities(x))
+    topo = collect(ρf.x)
+    srel, smic = σ_rel(ρf), σ_micro(ρf)
     solid = topo .> 0.5
-    smic_solid = smic[solid]
-    # A non-binary final design (every filtered density ≤ 0.5) has no solid
-    # elements to report a microscopic stress on.
-    max_micro = isempty(smic_solid) ? NaN : maximum(smic_solid)
-    println(
-        "$label: V = $(round(obj(x), digits=3)), aggregate constraint = $(round(constr(x), digits=4)), " *
-        "max relaxed σ = $(round(maximum(srel), digits=3)), " *
-        "max microscopic σ (solid elements) = $(isnan(max_micro) ? "n/a (no solid elements)" : round(max_micro, digits=3)), " *
-        "σlim = $(round(σlim, digits=3))",
-    )
-    return topo
-end
-topo1 = report("p-norm   ", x1, constr_pnorm)
-topo2 = report("KS       ", x2, constr_ks)
-topo2l = report("norm. KS ", x2l, constr_ks_l)
-topo3 = report("ε-relaxed", x3, x -> maximum(g_eps(x)))
-```
-
-All four runs end feasible for their own constraint. The p-mean's adaptive
-factor `c` was estimated on the *previous* chunk, so the true maximum relaxed
-stress is about 1% above `σlim`. The plain KS upper bound is conservative by
-construction: its maximum relaxed stress stays near `0.7·σlim` and the design
-keeps more material. The normalized (lower-bound) KS removes most of that
-conservatism and lands close to the p-mean design. The ε-relaxed run
-satisfies every local constraint (`max g ≈ 0`) with a maximum relaxed stress
-above `σlim` — the bound applies to the *microscopic* stress with a
-per-element slack `σ_e ≤ σlim(1 + ε/ρ_e)`, not to the relaxed measure.
-
-## Connectivity verification
-
-Every design must remain a single connected structure — a stress-driven
-design with floating islands would not be a usable result:
-
-```{julia}
-#| output: true
-grid = problem.ch.dh.grid
-function connectivity(topo; threshold=0.4)
-    solid = findall(topo .> threshold)
-    isempty(solid) && return (0, 0)
-    parent = collect(1:length(solid))
-    function root(i)
-        while parent[i] != i
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        end
-        return i
-    end
-    edges = Dict{Tuple{Int,Int},Vector{Int}}()
-    for (i, c) in enumerate(solid)
-        cell = grid.cells[c]
-        for e in 1:4
-            a, b = minmax(cell.nodes[e], cell.nodes[mod1(e + 1, 4)])
-            push!(get!(() -> Int[], edges, (a, b)), i)
-        end
-    end
-    for v in values(edges), i in 1:length(v), j in (i + 1):length(v)
-        ra, rb = root(v[i]), root(v[j])
-        parent[ra] = rb
-    end
-    counts = Dict{Int,Int}()
-    for i in eachindex(solid)
-        r = root(i)
-        counts[r] = get(counts, r, 0) + 1
-    end
-    return maximum(values(counts)), length(counts)
-end
-
-for (name, x) in (("p-norm      ", x1), ("KS          ", x2), ("normalized KS", x2l), ("ε-relaxed   ", x3))
-    topo = collect(filter(PseudoDensities(x)).x)
-    largest, ncomp = connectivity(topo)
-    println("$name: connected = $(ncomp == 1) (largest component $largest at threshold 0.4)")
+    msol = any(solid) ? maximum(smic[solid]) / σlim : NaN
+    _, ncomp = connected_components(problem, topo; threshold=0.4)
+    fields[name] = (; topo, srel, smic)
+    println(rpad(name, 15), rpad(round(obj(x); digits=3), 8), rpad(constr === nothing ? "–" : round(constr(x); digits=4), 9),
+        rpad(round(maximum(srel) / σlim; digits=3), 12), rpad(round(msol; digits=3), 20), ncomp == 1 ? "yes" : "no ($ncomp parts)")
 end
 ```
 
-The microscopic stress is reported over solid elements only: with a density
-filter, the gray boundary layer is penalized material whose true stress
-exceeds the relaxed measure by $\rho^{-q}$, a well-documented artifact of
-filtered SIMP stress evaluation (da Silva et al., 2019).
+Read the table column by column. The adaptive p-mean and the normalized KS use a factor estimated on the previous chunk, so their true maximum relaxed stress can end above σ_lim. The p-mean overshoots by a large margin here, and its last chunk also ends with a positive (violated) aggregate constraint: four chunks were not enough for its factor to settle. The plain KS bound is conservative by construction and keeps more material at a lower peak. The ε-relaxed run satisfies its local constraints, but they bound the *microscopic* stress with a per-element slack σ_e ≤ σ_lim(1 + ε/ρ_e), not the relaxed measure. The microscopic stress is reported over solid elements only: in the gray boundary layer of a filtered design it exceeds the relaxed measure by ρ^(−q), a known artifact of filtered SIMP stress evaluation (da Silva et al., 2019).
+
+**Connectivity** is checked with `connected_components` from the tutorial helpers (elements with ρ̃ > 0.4, adjacent when they share an edge). Elements that touch only at a corner count as separate parts: one-node hinges are a known artifact and should not count as a connection.
 
 ```{julia}
 #| label: fig-global-stress
-#| fig-cap: "Stress-constrained L-bracket, relaxed stress + p-norm (approach 1)"
-fig = visualize(problem; static=true, topology=topo1, default_exagg_scale=0.0)
-display_app(fig)
+#| fig-cap: "Rows: compliance design, p-mean, normalized KS, ε-relaxed. Columns: design ρ̃, relaxed stress σ̃/σlim, microscopic stress σ/σlim on elements with ρ̃ > 0.5 (others blank). Common color scale, clipped at 1.2."
+names = ["compliance", "p-mean", "normalized KS", "ε-relaxed"]
+fig = Figure(; size=(900, 860))
+for (i, name) in enumerate(names)
+    F = fields[name]
+    design_axis!(fig[i, 1], problem, F.topo; title=(i == 1 ? "design" : ""))
+    Label(fig[i, 0], name; rotation=pi / 2, tellheight=false)
+    design_axis!(fig[i, 2], problem, min.(F.srel ./ σlim, 1.2); title=(i == 1 ? "relaxed σ̃/σlim" : ""), colormap=:turbo, colorrange=(0, 1.2))
+    m = [F.topo[e] > 0.5 ? min(F.smic[e] / σlim, 1.2) : NaN for e in 1:N]
+    _, hm = design_axis!(fig[i, 3], problem, m; title=(i == 1 ? "microscopic σ/σlim (solid)" : ""), colormap=:turbo, colorrange=(0, 1.2))
+    i == 1 && Colorbar(fig[1:4, 4], hm)
+end
+png(fig)
+```
+
+Look at the re-entrant corner in each row. The compliance design keeps material up to the corner, where the stress concentrates (bright spot in the stress columns); the stress-constrained designs pull material away and round the corner, which spreads the stress.
+
+## Where the aggregates put their gradient
+
+```{julia}
+#| label: fig-aggregation-weights
+#| fig-cap: "Sensitivity of each aggregate to the element stresses, ∂(aggregate)/∂σ̃_e, at the p-mean design (log color scale). Left: p-mean with P = 8. Right: KS with γ = 10."
+s1 = fields["p-mean"].srel ./ σlim
+w_pm = Zygote.gradient(s -> norm(s, P) / N^(1 / P), s1)[1]
+w_ks = Zygote.gradient(s -> logsumexp(γ .* s) / γ, s1)[1]
+fig = Figure(; size=(900, 300))
+for (k, (w, t)) in enumerate(((w_pm, "p-mean, P = 8"), (w_ks, "KS, γ = 10")))
+    lw = log10.(max.(w ./ maximum(w), 1e-6))
+    _, hm = design_axis!(fig[1, k], problem, lw; title=t, colormap=:viridis, colorrange=(-6, 0))
+    k == 2 && Colorbar(fig[1, 3], hm; label="log₁₀(weight / max)")
+end
+png(fig)
 ```
 
 ```{julia}
-#| label: fig-global-stress-ks
-#| fig-cap: "Stress-constrained L-bracket, relaxed stress + normalized lower-bound KS with iterative normalization (approach 2)"
-fig = visualize(problem; static=true, topology=topo2l, default_exagg_scale=0.0)
-display_app(fig)
+for (w, t) in ((w_pm, "p-mean"), (w_ks, "KS"))
+    sw = sort(w ./ sum(w); rev=true)
+    println(rpad(t, 8), "share of the gradient on the 1% most-weighted elements: ", round(sum(sw[1:cld(N, 100)]); digits=3))
+end
 ```
 
-```{julia}
-#| label: fig-global-stress-eps
-#| fig-cap: "Stress-constrained L-bracket, ε-relaxation (approach 3)"
-fig = visualize(problem; static=true, topology=topo3, default_exagg_scale=0.0)
-display_app(fig)
-```
+The KS weights concentrate on a few elements near the peak, while the p-mean spreads them over all moderately stressed elements. A concentrated gradient changes abruptly when the location of the peak moves, which is why a sharp KS (large γ) is hard for MMA, and why the p-mean is the more robust choice in practice.
 
 ## Discussion
 
 - **Relaxation is not optional.** Without `stress_exponent` (or
   `epsilon_relaxed`), the microscopic stress is finite in vanishing material
   and the stress-constrained problem has singular optima that MMA cannot
-  reach — the optimization stalls or collapses.
+  reach — see the "no relaxation" run above.
 - **Aggregation bounds.** The plain p-norm and the KS function are *upper*
   bounds on the maximum stress: constraining them is conservative and needs
   no normalization. The normalized form `N^(-1/P) * norm(σ, P)` used here is
@@ -400,8 +384,8 @@ display_app(fig)
   enforced by `NonconvexAugLagLab` under an `ε` continuation that tightens
   the true bound `σ ≤ σlim(1 + ε)` on solid elements; the reported relaxed
   stress exceeds `σlim` because the bound applies to the microscopic stress.
-  A single fixed `ε` leaves gray, disconnected regions, which the
-  continuation removes.
+  Starting directly at a small `ε` is a harder problem for the optimizer
+  (the degenerate feasible regions are narrow); the continuation avoids it.
 - **Point loads and supports** are singular stress sources; distribute them
   (`load_width` here) or exclude their vicinity from the aggregation.
 - Deeper discussion of the theory and the failure modes of the naive
@@ -420,7 +404,7 @@ parameters and their sensible ranges:
 | `σlim` (stress limit) | 1.75× solid peak | 1.5–2× solid peak | larger feasible set; the constraint binds less |
 | p-norm `P` | 8 | 6–12 | tighter to `max`, but gradient concentrates |
 | KS `γ` | 10 | 8–15 | tighter bound; too sharp and MMA leaves the feasible region |
-| `ε` (ε-relaxation) | continuation 0.25→0.01 | 0.1–0.5 start | shrink it in stages; a single fixed `ε` leaves gray, disconnected regions |
+| `ε` (ε-relaxation) | continuation 0.25→0.01 | 0.1–0.5 start | shrink it in stages; a small fixed `ε` from the start is hard to optimize |
 | filter `rmin` | 2.0 | 1.5–3 elements | smoother designs, wider gray layer |
 | `load_width` | 5 | 3–8 | distribute the point load to remove its stress singularity |
 
@@ -429,6 +413,12 @@ stress limit is below the solid block's peak), which parks the optimizer at
 `x = 1`; always calibrate `σlim` from the solid design first. The second is a
 point load/support dominating the aggregation — distribute the load
 (`load_width`) or exclude its vicinity.
+
+## Try this
+
+- **Raise the aggregation parameter** (P in the p-norm, ρ in KS) and watch the gap between the aggregate and the true maximum shrink. How does the history change?
+- **Drop the ε-continuation** and start directly at the final ε: compare the final volume with the continuation result.
+- **Lower σ_lim by 20%** and see which members thicken first in the stress-field figure.
 
 ## References
 

@@ -3,7 +3,7 @@ title: "Local Stress: Element-Wise Constraints with NonconvexAugLagLab"
 toc: true
 ---
 
-> **Theory:** [Stress Constraints](../book/07-stress.html) explains the method behind this tutorial.
+> **Theory:** [Stress Constraints](../book/07-stress.html) (relaxation, singular optima, local versus aggregated constraints) and [Augmented Lagrangian](../book/05e-augmented-lagrangian.html). See also [Global Stress](global_stress.html).
 
 ## Description
 
@@ -34,25 +34,17 @@ driver. Its `warm_continue` option carries the multipliers and the L-BFGS
 curvature across the SIMP continuation stages (penalty 1.0 → 3.0), so each
 stage continues from the previous one instead of restarting.
 
+[← Back to tutorials](index.html)
+
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
+include("_tutorial_helpers.jl")
+tutorial_setup()
 using NonconvexAugLagLab
 import NonconvexCore
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
 
 ## Define the Problem
 
@@ -83,7 +75,7 @@ penalty = PowerPenaltyFun(1.0)  # start with no penalization
 solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=penalty)
 # Relaxed stress (q = 0.5): removes the stress singularity at low densities
 stress = von_mises_stress_function(solver; stress_exponent=0.5)
-filter = DensityFilterFun(solver; rmin=rmin)
+filt = DensityFilterFun(solver; rmin=rmin)
 volfrac = VolumeFun(solver)
 ```
 
@@ -93,21 +85,23 @@ volfrac = VolumeFun(solver)
 #| output: true
 comp = ComplianceFun(solver)
 λ = 1e-4
-# Minimize volume with a compliance regularization term. The regularizer
-# steers the optimizer toward stiff layouts, preventing the trivial
-# all-void solution that pure volume minimization would produce.
-obj = x -> volfrac(filter(PseudoDensities(x))) - V + λ * comp(filter(PseudoDensities(x)))
+# Minimize volume plus a small compliance regularization term.
+obj = x -> volfrac(filt(PseudoDensities(x))) + λ * comp(filt(PseudoDensities(x)))
 
 # Calibrate the stress limit from the solid design's peak relaxed stress:
 # slightly above it, so the constraint is active but the problem feasible
-thr = 1.2 * maximum(stress(filter(PseudoDensities(ones(N)))))
+σ_solid = stress(filt(PseudoDensities(ones(N))))
+thr = 1.2 * maximum(σ_solid)
 println("stress threshold: $thr")
+imax = argmax(σ_solid)
+println("solid-design peak at the element centered at ", round.(cell_centroids(problem)[imax]; digits=1))
+println("all-void design: max relaxed stress / thr = ", round(maximum(stress(filt(PseudoDensities(zeros(N))))) / thr; sigdigits=3))
 
 # Local constraints: σ̃ᵢ/thr - 1 ≤ 0 for each element (scaled to O(1)
 # magnitudes; scaling by N instead would dilute violations below the
 # solver's tolerances)
 constr = x -> begin
-    s = stress(filter(PseudoDensities(x)))
+    s = stress(filt(PseudoDensities(x)))
     return s ./ thr .- 1
 end
 ```
@@ -116,9 +110,12 @@ Each element's relaxed von Mises stress must satisfy the threshold. The
 constraint function returns a vector (one constraint per element), which the
 augmented Lagrangian handles efficiently: the constraints fold into the AL
 objective as penalty terms (evaluated as a vector — no constraint Jacobian
-is ever materialized) and the sub-solver only sees box bounds. The compliance
-regularizer (`λ·uᵀKu`) penalizes overly compliant (near-void) designs,
-keeping the optimization away from the degenerate empty-domain solution.
+is ever materialized) and the sub-solver only sees box bounds.
+
+Two remarks on the printed numbers:
+
+- **The all-void design is not feasible.** It is tempting to think that minimizing volume under relaxed stress constraints has the trivial solution x = 0. It does not here: the relaxation uses the *floored* physical density ρ = x_min + (1 − x_min)x, so at x = 0 the stiffness is 10⁻⁴ times the solid one, the strains and microscopic stresses are 10⁴ times larger, and ρ^q σ ≈ (10⁻⁴)^0.5 · 10⁴ σ_solid = 100 σ_solid — far above the threshold. The compliance term λ·c is therefore not needed to exclude the void design; it is a mild regularizer that favours stiff layouts among the stress-feasible ones and improves the conditioning of the AL subproblems. (The constant −V that earlier versions subtracted from the objective changed nothing and has been removed.)
+- **The threshold is calibrated on a singular peak.** The solid design's peak stress sits at the point load or at a support corner, where the continuum stress is singular: it grows under mesh refinement, so "1.2 × the solid peak" depends on the mesh and the constraint is governed by these singular points. For a mesh-independent setup, distribute the load over a patch (as [Global Stress](global_stress.html) does with `load_width`) or exclude the elements next to loads and supports from the stress constraints.
 
 ## Optimization with Continuation
 
@@ -133,41 +130,37 @@ options = NonconvexAugLagLab.AugLagOptions(;
 model = Model(obj)
 addvar!(model, zeros(N), ones(N))
 add_ineq_constraint!(model, constr)
-vm, x0f, _ = NonconvexCore.tovecmodel(model, x0)
-ws = Workspace(vm, alg, x0f; options=options)
+vm, x0f, _ = NonconvexCore.tovecmodel(model, x0)  # flatten the model to plain vectors
+ws = Workspace(vm, alg, x0f; options=options)    # solver state that persists between calls
 
 x = copy(x0)
 for p in [1.0, 2.0, 3.0]
     setpenalty!(solver, p)
     global r = NonconvexCore.optimize!(ws)
     global x = r.minimizer
-    println("Penalty $p: obj=$(obj(x)), max_stress=$(maximum(stress(filter(PseudoDensities(x)))))")
+    println("Penalty $p: obj=$(obj(x)), max_stress=$(maximum(stress(filt(PseudoDensities(x)))))")
 end
 ```
 
 The continuation strategy (penalty 1.0 → 2.0 → 3.0) helps converge to feasible
 designs by first solving a relaxed problem, then progressively penalizing
-intermediate densities. One workspace is reused across the stages:
-`warm_continue = true` restarts each stage from the previous design with the
-carried multipliers and L-BFGS curvature. Measured on the released
-NonconvexAugLagLab (0.2.5): warm continuation is consistently faster than
-cold restarts (26% on this coarse 3-step schedule) and holds the design
-exactly at the stress threshold, while cold restarts end with a lighter
-objective but a slight stress-limit violation.
+intermediate densities.
+
+`optimize(model, alg, x0)` would create a fresh solver state each time. For a warm continuation the state must survive between stages, so the model is converted once with `NonconvexCore.tovecmodel` (which flattens the variables and constraints into plain vectors, the form the algorithms work on) and a `Workspace` is built from it. Each `optimize!(ws)` call then continues from the stored state: with `warm_continue = true` it restarts from the previous design with the carried AL multipliers and L-BFGS curvature, instead of starting cold. Changing the penalty with `setpenalty!` between calls changes the objective the workspace sees, because the model's functions read the solver's current penalty.
 
 ## Verify Results
 
 ```{julia}
 #| output: true
-@show maximum(stress(filter(PseudoDensities(x0))))  # initial max stress
-@show maximum(stress(filter(PseudoDensities(x))))   # final max stress
+@show maximum(stress(filt(PseudoDensities(x0))))  # initial max stress
+@show maximum(stress(filt(PseudoDensities(x))))   # final max stress
 
 # Verify peak stress on solid elements doesn't exceed the threshold.
 # Gray boundary-layer elements are penalized material whose true stress
 # exceeds the relaxed measure by ρ^(-q) — a known artifact of filtered SIMP
 # stress evaluation (da Silva et al., 2019) — so they are excluded here.
-topo = filter(PseudoDensities(x)).x
-s = stress(filter(PseudoDensities(x)))
+topo = filt(PseudoDensities(x)).x
+s = stress(filt(PseudoDensities(x)))
 s_solid = s[topo .> 0.5]
 if isempty(s_solid)
     # A non-binary final design (every filtered density ≤ 0.5) has no solid
@@ -184,18 +177,22 @@ end
 
 ```{julia}
 #| label: fig-local-stress
-#| fig-cap: "Local stress-constrained design with element-wise relaxed stress limits"
-fig = visualize(
-    problem;
-    static=true,
-    topology=topo,
-    default_exagg_scale=0.07,
-    scale_range=10.0,
-    vector_arrowsize=0.5,
-)
-display_app(fig)
-
+#| fig-cap: "Top: the design (filtered density) and the active-constraint map (solid elements in gray, those with σ̃ ≥ 0.98 thr in red). Bottom: relaxed stress σ̃/thr and microscopic stress σ/thr, both clipped at 1.5."
+stress_micro = von_mises_stress_function(solver; stress_exponent=0)
+σm = stress_micro(filt(PseudoDensities(x)))
+active = (s ./ thr .>= 0.98) .& (topo .> 0.5)
+println("solid elements: ", count(topo .> 0.5), ", of which at the limit (σ̃ ≥ 0.98 thr): ", count(active))
+fig = Figure(; size=(1000, 360))
+design_axis!(fig[1, 1], problem, topo; title="design ρ̃")
+design_axis!(fig[1, 2], problem, Float64.(active) .+ Float64.(topo .> 0.5); title="active constraints",
+    colormap=cgrad([:white, :gray70, :red]; categorical=true), colorrange=(-0.5, 2.5))
+_, h1 = design_axis!(fig[2, 1], problem, min.(s ./ thr, 1.5); title="relaxed σ̃ / thr", colormap=:turbo, colorrange=(0, 1.5))
+_, h2 = design_axis!(fig[2, 2], problem, min.(σm ./ thr, 1.5); title="microscopic σ / thr", colormap=:turbo, colorrange=(0, 1.5))
+Colorbar(fig[2, 3], h2)
+png(fig)
 ```
+
+The active-constraint map shows the structure that makes the augmented Lagrangian attractive here: there are 1,600 constraints, but only the elements in red are at the limit — the AL multipliers of all the others go to zero. In the relaxed field the void regions are dark (σ̃ → 0 as ρ → 0), which is the purpose of the relaxation. The microscopic field is large in void and gray elements, which carry no real load; on solid elements both fields agree.
 
 The reported design satisfies the relaxed element-wise stress bound on the
 solid elements. This verifies the relaxed measure only: the microscopic
@@ -222,4 +219,8 @@ As in the global case, the threshold must be calibrated from the solid design's
 peak stress — an arbitrary value is either vacuous or infeasible, and the
 latter stalls the optimizer at the solid design.
 
+## Try this
 
+- **Calibrate the threshold** to 0.8 and to 1.2 times the solid peak and compare the active-constraint maps.
+- **Skip the penalty continuation** (start at p = 3) and compare the final volume and the maximum stress.
+- **Refine the mesh** around the re-entrant corner (a finer grid) and see how the design near the corner changes.

@@ -3,198 +3,159 @@ title: "Comparing Penalty Functions"
 toc: true
 ---
 
-> **Theory:** [From Density to Stiffness](../book/02-material.html) explains the method behind this tutorial.
+> **Theory:** [From Density to Stiffness](../book/02-material.html) (penalty families, matched parameters) and [Filters and Projections](../book/03-filters.html). Prerequisite: the [SIMP](simp.html) tutorial.
 
 ## Description
 
-The SIMP penalty maps the design density `x` to the effective stiffness
-material used in the finite-element assembly. A steeper penalty suppresses
-intermediate ("gray") densities, but too steep a penalty makes the problem
-non-convex and hard to optimize. TopOpt.jl provides these material interpolation/penalty families:
+The penalty (or material interpolation) maps the filtered density ρ̃ of an element to its stiffness: E_e = E₀ (x_min + (1 − x_min) P(ρ̃_e)). A convex P with P(0.5) < 0.5 makes intermediate densities uneconomical and pushes the design toward 0/1; too steep a P makes the optimization landscape rugged. TopOpt.jl provides these interpolations:
 
-- `PowerPenaltyFun(p)` — the classic SIMP power law `x^p`.
-- `RationalPenaltyFun(p)` — `x / (1 + p(1 - x))`, smoother than the power law
-  for the same exponent.
-- `SinhPenaltyFun(p)` — `sinh(p·x) / sinh(p)`, another smooth alternative.
-- `LinearPenaltyFun()` — the linear material law `x` with no penalization,
-  used for ersatz/area-fraction formulations such as the level-set design
-  representation. It has the same numerical behavior as `PowerPenaltyFun(1.0)`
-  but refuses `setpenalty!` so a linear material cannot silently become
-  nonlinear.
+- `PowerPenaltyFun(p)`: the classic SIMP power law P(x) = xᵖ.
+- `RationalPenaltyFun(q)`: RAMP, P(x) = x / (1 + q(1 − x)).
+- `SinhPenaltyFun(p)`: P(x) = sinh(p x) / sinh(p).
+- `LinearPenaltyFun()`: P(x) = x, no penalization. It behaves like `PowerPenaltyFun(1.0)` but refuses `setpenalty!`, so a linear material (as in the level-set representation) cannot silently become nonlinear.
 
-Interpolation sharpness alone does not guarantee a binary optimized design,
-so we additionally demonstrate a **Heaviside projection** applied to the
-filtered physical density. The same projected field is used for the
-stiffness, the volume constraint, and the displayed topology, so grayness is
-measured on the field the analysis actually sees (Sigmund, 2007).
+A *projection* is a different kind of map: it acts on the filtered density itself (ρ̄ = H(ρ̃)) and sharpens the geometry, before any interpolation. This tutorial compares the interpolations, shows why penalization makes the problem nonconvex, and contrasts them with a Heaviside projection.
 
-This tutorial compares the penalty curves, their effect on the optimized
-design, and the sensitivity of the result to the penalty parameter.
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
 ```
 
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
-
-## The penalty curves
-
-```{julia}
-#| output: true
-p = 3.0
-curves = [
-    ("power", PowerPenaltyFun(p)),
-    ("rational", RationalPenaltyFun(p)),
-    ("sinh", SinhPenaltyFun(p)),
-    ("linear", LinearPenaltyFun()),
-    ("heaviside β=10", HeavisideProjectionFun(10.0)),
-]
-for x in (0.1, 0.3, 0.5, 0.8, 1.0)
-    vals = [round(P(x), digits=3) for (_, P) in curves]
-    println("x=$x → ", join(["$(n)=$v" for ((n, _), v) in zip(curves, vals)], "  "))
-end
-```
+## Interpolations and projections are different maps
 
 ```{julia}
 #| label: fig-penalties-curves
-#| fig-cap: "Penalty functions (p = 3) and the Heaviside projection: P(x) vs design density x"
-using Makie
-xs = range(0.0, 1.0; length=101)
-fig = Figure()
-ax = Axis(fig[1, 1]; xlabel="design density x", ylabel="penalty P(x)")
-for (name, P) in curves
-    lines!(ax, xs, P.(xs); label=name)
+#| fig-cap: "Left: stiffness interpolations P(ρ̃). Solid lines use the same parameter 3; dashed lines use parameters matched so that P(0.5) = 0.125 (RAMP q = 6, sinh p = 4.13). Right: a projection maps the filtered density to the physical density and is not a stiffness law."
+xs = range(0.0, 1.0; length=201)
+fig = Figure(; size=(1000, 380))
+ax1 = Axis(fig[1, 1]; xlabel="filtered density ρ̃", ylabel="stiffness fraction P(ρ̃)", title="interpolations")
+lines!(ax1, xs, xs; color=:gray, linestyle=:dot, label="linear")
+for (name, P, col) in (("power p = 3", PowerPenaltyFun(3.0), :black), ("RAMP q = 3", RationalPenaltyFun(3.0), :dodgerblue), ("sinh p = 3", SinhPenaltyFun(3.0), :orangered))
+    lines!(ax1, xs, P.(xs); color=col, label=name)
 end
-axislegend(ax)
-display_app(fig)
+lines!(ax1, xs, RationalPenaltyFun(6.0).(xs); color=:dodgerblue, linestyle=:dash, label="RAMP q = 6")
+lines!(ax1, xs, SinhPenaltyFun(2acosh(4.0)).(xs); color=:orangered, linestyle=:dash, label="sinh p = 4.13")
+axislegend(ax1; position=:lt, framevisible=false)
+ax2 = Axis(fig[1, 2]; xlabel="filtered density ρ̃", ylabel="physical density ρ̄", title="projections")
+for β in (1.0, 4.0, 10.0)
+    lines!(ax2, xs, HeavisideProjectionFun(β).(xs); label="Heaviside β = $(Int(β))")
+end
+lines!(ax2, xs, xs; color=:gray, linestyle=:dot, label="no projection")
+axislegend(ax2; position=:rb, framevisible=false)
+png(fig)
 ```
 
-At `x = 0.5` the rational and sinh penalties are milder than the power law
-(more intermediate stiffness), while the Heaviside projection already maps it
-to `≈ 0.99`.
+```{julia}
+for (name, P) in (("power p=3", PowerPenaltyFun(3.0)), ("RAMP q=3", RationalPenaltyFun(3.0)), ("RAMP q=6", RationalPenaltyFun(6.0)), ("sinh p=3", SinhPenaltyFun(3.0)), ("sinh p=4.13", SinhPenaltyFun(2acosh(4.0))))
+    h = 1e-6
+    println(rpad(name, 12), " P(0.5) = ", round(P(0.5); digits=3), "   slope at 0: ", round((P(h) - P(0.0)) / h; digits=3))
+end
+```
 
-## Optimize with each penalty
+The same parameter value means different things in different families: at "3" RAMP and sinh are much milder than the power law (P(0.5) = 0.2 and 0.21 against 0.125). Compare families at matched strength instead (dashed lines). The real difference is the slope at ρ̃ = 0: the power law has zero slope, so a void element gets a zero stiffness gradient and cannot "come back", while RAMP (slope 1/(1 + q)) and sinh keep a nonzero slope. That matters for design-dependent loads such as self-weight.
 
-We solve the same Half MBB compliance problem with each penalty (exponent 3),
-plus one run with the Heaviside projection applied to the filtered physical
-density, and measure the resulting grayness — the fraction of elements in the
-intermediate band `(0.1, 0.9)`.
+## Why penalization makes the problem nonconvex
+
+Two springs in parallel share one unit of material, ρ₁ + ρ₂ = 1, and carry a unit load. Their stiffness is ρ₁ᵖ + ρ₂ᵖ, so the compliance along the material budget is c(ρ₁) = 1 / (ρ₁ᵖ + (1 − ρ₁)ᵖ):
+
+```{julia}
+#| label: fig-two-springs
+#| fig-cap: "Compliance of two parallel springs sharing one unit of material. At p = 1 every split is equally good; for p > 1 the even split becomes the worst design and the two 0/1 designs are separate minima."
+ρ1 = range(0.0, 1.0; length=201)
+fig = Figure(; size=(600, 330))
+ax = Axis(fig[1, 1]; xlabel="ρ₁ (ρ₂ = 1 − ρ₁)", ylabel="compliance c")
+for p in (1.0, 2.0, 3.0, 5.0)
+    lines!(ax, ρ1, @. 1 / (ρ1^p + (1 - ρ1)^p); label="p = $(Int(p))")
+end
+axislegend(ax; position=:ct, framevisible=false)
+png(fig)
+```
+
+At p = 1 the compliance is constant along the budget line. For p > 1 the gray split ρ₁ = 0.5 turns into a maximum and the problem has two minima: the penalty has made intermediate density bad, which is the point, but it has also made the problem nonconvex. In a mesh with thousands of elements this creates many local minima, and the optimizer's path decides which one it reaches. [Continuation SIMP](csimp.html) uses exactly this picture: it starts at p = 1 and raises p gradually.
+
+## Optimize with each interpolation
+
+The same half-MBB problem is solved with the three interpolations at matched strength, plus one run with a Heaviside projection (β = 10) of the filtered density.
 
 ```{julia}
 #| output: false
-E, ν, f = 1.0, 0.3, 1.0
-nels = (60, 20)
-N = prod(nels)
+E, ν, force = 1.0, 0.3, 1.0
+problem = HalfMBB((60, 20), (1.0, 1.0), E, ν, force)
+N = getncells(problem)
 V = 0.5
 rmin = 2.0
+opts = MMAOptions(; verbose=false, maxiter=150, tol=Tolerance(; kkt=1e-4, f=1e-4))
 
-problem = HalfMBB(nels, (1.0, 1.0), E, ν, f)
-grayness(x) = count(0.1 .< x .< 0.9) / length(x)
-
-function solve_with(penalty)
+function solve_with(penalty; projection=identity)
     solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=penalty)
-    filter = DensityFilterFun(solver; rmin=rmin)
+    filt = DensityFilterFun(solver; rmin=rmin)
     comp = ComplianceFun(solver)
-    volfrac = VolumeFun(solver)
-    obj = x -> comp(filter(PseudoDensities(x)))
-    constr = x -> volfrac(filter(PseudoDensities(x))) - V
-    model = Model(obj)
-    addvar!(model, zeros(N), ones(N))
-    add_ineq_constraint!(model, constr)
-    r = optimize(model, MMA87(), fill(V, N);
-        options=MMAOptions(; maxiter=120, tol=Tolerance(; kkt=1e-4, f=1e-4)))
-    topo = filter(PseudoDensities(r.minimizer)).x
-    return obj(r.minimizer), constr(r.minimizer) + V, grayness(topo), topo
-end
-
-# Heaviside projection: the projection acts on the filtered physical density,
-# and the same field is used by the stiffness, the volume constraint, and the
-# displayed topology.
-function solve_projected()
-    solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
-    filter = DensityFilterFun(solver; rmin=rmin)
-    comp = ComplianceFun(solver)
-    volfrac = VolumeFun(solver)
-    proj = HeavisideProjectionFun(10.0)
-    phys = x -> PseudoDensities(proj.(filter(PseudoDensities(x)).x))
+    vol = VolumeFun(solver)
+    phys = x -> PseudoDensities(projection.(filt(PseudoDensities(x)).x))
     obj = x -> comp(phys(x))
-    constr = x -> volfrac(phys(x)) - V
     model = Model(obj)
     addvar!(model, zeros(N), ones(N))
-    add_ineq_constraint!(model, constr)
-    r = optimize(model, MMA87(), fill(V, N);
-        options=MMAOptions(; maxiter=120, tol=Tolerance(; kkt=1e-4, f=1e-4)))
+    add_ineq_constraint!(model, x -> vol(phys(x)) - V)
+    r = optimize(model, MMA87(), fill(V, N); options=opts)
     topo = phys(r.minimizer).x
-    return obj(r.minimizer), constr(r.minimizer) + V, grayness(topo), topo
+    return (c=obj(r.minimizer), vol=vol(PseudoDensities(topo)), g=grayness(topo), topo=topo, fcalls=r.fcalls)
 end
 ```
 
 ```{julia}
-#| output: true
-results = Dict{String,Any}()
-for (name, P) in curves[1:3]
-    c, vol, g, topo = solve_with(P)
-    results[name] = topo
-    println("$(lpad(name, 10)): compliance = $(round(c, digits=2)), vol = $(round(vol, digits=3)), gray = $(round(g, digits=3))")
+runs = [
+    "power p = 3" => solve_with(PowerPenaltyFun(3.0)),
+    "RAMP q = 6" => solve_with(RationalPenaltyFun(6.0)),
+    "sinh p = 4.13" => solve_with(SinhPenaltyFun(2acosh(4.0))),
+    "power p = 3 + Heaviside β = 10" => solve_with(PowerPenaltyFun(3.0); projection=HeavisideProjectionFun(10.0)),
+]
+println(rpad("run", 32), rpad("compliance", 12), rpad("volume", 9), rpad("gray", 8), "Mnd")
+for (name, s) in runs
+    println(rpad(name, 32), rpad(round(s.c; digits=2), 12), rpad(round(s.vol; digits=3), 9), rpad(round(s.g.gray; digits=3), 8), round(s.g.Mnd; digits=3))
 end
-c_p, v_p, g_p, topo_p = solve_projected()
-results["projected"] = topo_p
-println("$(lpad("projected", 10)): compliance = $(round(c_p, digits=2)), vol = $(round(v_p, digits=3)), gray = $(round(g_p, digits=3))")
+design_strip(problem, [s.topo for (_, s) in runs], first.(runs); ncols=2, width=900)
+```
+
+How to read the table:
+
+- **compliance** is each run's own objective, computed with its own interpolation, so it is not a common yardstick across rows.
+- **volume** is measured on the field each run constrains: the filtered density ρ̃ for the first three rows, the projected density ρ̄ for the last one. The constraint is active in every run, but the two kinds of "volume" are different quantities.
+- **gray** is the share of elements with 0.1 < ρ < 0.9 (the convention used throughout the tutorials and the book), and **Mnd** is Sigmund's measure of non-discreteness, the mean of 4ρ(1 − ρ), which is often quoted in the literature. Both are measured on the field the analysis uses.
+
+At matched strength the three interpolations give similar layouts and grayness: most of the remaining gray is the filter's transition band, which no interpolation removes. The projection reduces it, but at β = 10 only partly (compare the gray column). The projected run starts directly at β = 10 from a uniform design, which is only illustrative: without continuation on β such runs often end in a poorer local optimum. [Projected Density Filter](projected_filter.html) does it properly.
+
+## The penalty exponent: a sweep
+
+```{julia}
+sweep = [p => solve_with(PowerPenaltyFun(p)) for p in (1.0, 2.0, 3.0, 4.0, 5.0)]
+ps = first.(sweep)
+fig = Figure(; size=(800, 300))
+ax1 = Axis(fig[1, 1]; xlabel="penalty exponent p", ylabel="compliance (own penalty)")
+scatterlines!(ax1, ps, [s.c for (_, s) in sweep])
+ax2 = Axis(fig[1, 2]; xlabel="penalty exponent p", ylabel="gray fraction")
+scatterlines!(ax2, ps, [s.g.gray for (_, s) in sweep]; color=:orangered)
+png(fig)
 ```
 
 ```{julia}
-#| label: fig-penalties-power
-#| fig-cap: "PowerPenaltyFun(p=3): standard SIMP result"
-fig_p = visualize(problem; static=true, topology=results["power"])
-display_app(fig_p)
+design_strip(problem, [s.topo for (_, s) in sweep], ["p = $(Int(p))" for p in ps]; ncols=5)
 ```
 
-```{julia}
-#| label: fig-penalties-projected
-#| fig-cap: "Heaviside projection of the filtered density (β = 10): near-binary design"
-fig_proj = visualize(problem; static=true, topology=results["projected"])
-display_app(fig_proj)
-```
-
-The power, rational, and sinh penalties produce comparable topologies with
-varying amounts of gray. The projected case measures grayness on the
-projected physical field, so its grayness reflects the field used by the
-analysis rather than the raw design variables.
-
-## Parameter sensitivity
-
-Ramping the exponent of the power-law penalty trades stiffness for binary
-crispness. We sweep `p` and report the grayness and final compliance.
-
-```{julia}
-#| output: true
-for p in (2.0, 3.0, 4.0, 5.0)
-    c, vol, g, _ = solve_with(PowerPenaltyFun(p))
-    println("p=$p: compliance = $(round(c, digits=2)), gray = $(round(g, digits=3))")
-end
-```
+Grayness falls steeply from p = 1 (where gray material is as efficient as solid) to p = 3 and then levels off at the filter's transition band. Compliance rises with p partly because each run is scored with its own, harsher penalty.
 
 ## Guidance
 
-- **Power law** with `p = 3` is the most widely reported choice for 2D
-  continuum problems. `FEASolver` defaults to `PowerPenaltyFun(1)` (linear,
-  unpenalized `x^1`), so set the exponent explicitly.
-- **Rational / sinh** penalties transition more smoothly, which can help
-  continuation strategies converge from a uniform start.
-- **Heaviside projection** is the go-to when a crisp 0/1 design matters more
-  than a slight stiffness penalty. Apply it to the filtered physical density
-  and use that same field in the volume constraint, otherwise the constraint
-  no longer bounds the material the analysis sees; combine it with a
-  continuation on the projection `β` (see the `projected_filter` tutorial).
+- **Power law with p = 3** is the most common choice for 2D continuum problems. `FEASolver` defaults to `PowerPenaltyFun(1.0)` (no penalization), so set the exponent explicitly.
+- **RAMP or sinh** when void elements must keep a nonzero stiffness gradient (design-dependent loads). Compare them with the power law at matched strength, not at equal parameter.
+- **Projection** when a crisp 0/1 design matters. Apply it to the filtered density, use the same projected field in the volume constraint, and raise β gradually.
+
+## Try this
+
+- **Run RAMP with q = 3** and compare its grayness with q = 6.
+- **Change `rmin` to 1.5** and watch the gray fraction of every run drop: most of the gray is the filter band.
+- **Add a fourth spring curve with p = 10** to the two-spring plot and see how flat the middle becomes.

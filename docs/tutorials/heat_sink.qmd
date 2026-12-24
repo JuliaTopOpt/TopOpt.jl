@@ -3,139 +3,109 @@ title: "Heat Sink: Thermal Compliance with Temperature BCs"
 toc: true
 ---
 
-> **Theory:** [Heat Conduction](../book/09-heat.html) explains the method behind this tutorial.
+> **Theory:** [Heat Conduction](../book/09-heat.html) (thermal compliance with prescribed temperatures and its adjoint). Prerequisite: [Heat Conduction: Conductivity Tree](heat_tree.html).
 
 ## Description
 
-This tutorial demonstrates heat conduction topology optimization with
-multiple temperature boundary conditions. A distributed heat flux enters
-the top edge, the left edge is held at T = 100 (hot boundary), and the right
-edge is held at T = 0 (cold boundary/heat sink). The optimizer redistributes
-a fixed volume of high-conductivity material to conduct heat from the top
-flux and the hot left boundary toward the cold right boundary.
+This tutorial optimizes a conductor with two prescribed temperatures: a heat flux enters the top edge, the left edge is held at T = 100 and the right edge at T = 0. It checks the gradient of the thermal compliance, which involves the subtle case of nonzero prescribed temperatures, and plots the temperature field to show what the objective actually rewards.
 
-Unlike the simpler `HeatTree` benchmark, this problem has asymmetric
-temperature BCs on both sides, creating complex heat flow patterns that
-challenge the optimizer to find efficient conduction paths.
+[← Back to tutorials](index.html)
 
 ## Setup
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
+include("_tutorial_helpers.jl")
+tutorial_setup()
 ```
 
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
-
-## Define the Problem
+## Define the problem
 
 ```{julia}
 #| output: false
-nels = (60, 30)         # mesh resolution (60×30 elements)
-sizes = (1.0, 1.0)      # element sizes
-k = 1.0                 # thermal conductivity
-heatflux = Dict("top" => 100.0)  # heat flux on top boundary (W/m²)
-V = 0.5                 # volume fraction constraint
-
-# Tleft=100 (hot boundary) and Tright=0 (cold boundary) fix temperatures at
-# the left and right edges, while flux enters from the top
+nels = (60, 30)
 problem = HeatConductionProblem(
-    nels, sizes, k;
-    Tleft=100.0, Tright=0.0, heatflux=heatflux
+    nels, (1.0, 1.0), 1.0;      # conductivity of the solid phase: 1
+    Tleft=100.0, Tright=0.0,    # prescribed temperatures on the left and right edges
+    heatflux=Dict("top" => 100.0),  # heat flux into the top edge
 )
-
-println("Created heat conduction problem with $(getncells(problem)) elements")
+V = 0.5
 ```
 
-The boundary conditions:
+The bottom edge is insulated. All quantities are nondimensional (element size 1, conductivity 1); the numbers 100 only set the relative size of the flux and the temperature difference.
 
-- **Top edge**: Distributed heat flux (100 W/m²)
-- **Left edge**: Fixed temperature T = 100 (hot boundary)
-- **Right edge**: Fixed temperature T = 0 (cold boundary/heat sink)
-- **Bottom edge**: Insulated
-
-## FEA Solver and Objective
+## Objective and constraint
 
 ```{julia}
 #| output: false
-solver = FEASolver(DirectSolver, problem; xmin=0.001)
+xmin, p = 0.001, 3.0
+solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(p))
 comp = ThermalComplianceFun(solver)
-vol = VolumeFun(solver; fraction=true)
-filter = DensityFilterFun(solver; rmin=2.0)
-
-f = x -> comp(filter(PseudoDensities(x)))
-g = x -> [vol(filter(PseudoDensities(x))) - V]
+vol = VolumeFun(solver)
+filt = DensityFilterFun(solver; rmin=2.0)
+f = x -> comp(filt(PseudoDensities(x)))
+g = x -> [vol(filt(PseudoDensities(x))) - V]
 ```
 
-Thermal compliance `J = QᵀT` measures the work done by the external heat
-flux against the temperature field. Minimizing it drives material into
-paths that conduct heat from the top flux and hot left boundary toward the
-cold right boundary.
+`g` returns a one-element vector; Nonconvex accepts a scalar or a vector for `add_ineq_constraint!` (a vector adds one constraint per entry), so `x -> vol(...) - V` would work equally well.
 
-## Run Optimization
+**What does J = QᵀT measure here?** Q is the vector of applied nodal heat loads, which is nonzero only on the top edge. So J is a flux-weighted sum of the *top-edge* temperatures: minimizing it keeps the top edge cool. The prescribed temperatures enter only through the temperature field they produce. In this example the flux heats the domain far above 100 (see the plots below), so heat leaves through *both* side edges.
+
+## Check the gradient
+
+With prescribed nonzero temperatures, the adjoint of the thermal compliance is not simply the temperature field (see [Heat Conduction](../book/09-heat.html)). Compare the adjoint gradient with finite differences before trusting it:
 
 ```{julia}
-#| output: true
 x0 = fill(V, length(solver.vars))
+check_gradient(f, x0);
+```
 
-println("Starting topology optimization...")
-println("VolumeFun constraint: $V")
-println("Number of design variables: $(length(x0))")
-println("Initial objective value (thermal compliance): $(f(x0))")
+## Optimize
 
+```{julia}
 model = Model(f)
 addvar!(model, zeros(length(x0)), ones(length(x0)))
 add_ineq_constraint!(model, g)
-alg = MMA87()
-options = MMAOptions(; tol=Tolerance(; kkt=1e-4))
-result = optimize(model, alg, x0; options=options)
-
-println("\nOptimization finished")
-println("Final objective value (thermal compliance): $(result.minimum)")
-println("Iterations: $(result.iter)")
-println("Iteration budget exhausted: $(result.maxiter_reached)")
+rec = Recorder(f, x -> g(x)[1] + V)
+result = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, tol=Tolerance(; kkt=1e-4), maxiter=300), callback=rec)
+report_run(result, rec)
+println("thermal compliance: initial ", round(f(x0); sigdigits=5), ", final ", round(f(result.minimizer); sigdigits=5))
 ```
 
-## Inspect Results
+## Inspect the temperature field
 
 ```{julia}
-#| output: true
-x_opt = result.minimizer
-x_phys = filter(PseudoDensities(x_opt)).x  # filtered physical density used by obj
-
-solver.vars .= x_phys
+ρ = filt(PseudoDensities(result.minimizer)).x  # the filtered field the analysis uses
+solver.vars .= ρ
 solver()
-T_max = maximum(solver.u)
-println("Maximum temperature: $T_max")
-
-println("\nPhysical (filtered) design statistics:")
-println("  Maximum density: $(maximum(x_phys))")
-println("  Minimum density: $(minimum(x_phys))")
-println("  Mean density: $(sum(x_phys) / length(x_phys))")
+T = solver.u
+nodes = getdh(problem).grid.nodes
+nd = problem.metadata.node_dofs
+top = [i for (i, n) in enumerate(nodes) if n.x[2] >= nels[2] - 1e-9]
+interior = [i for (i, n) in enumerate(nodes) if 1e-9 < n.x[1] < nels[1] - 1e-9]
+println("mean top-edge temperature (what J weights): ", round(sum(T[nd[1, i]] for i in top) / length(top); digits=2))
+println("highest interior temperature: ", round(maximum(T[nd[1, i]] for i in interior); digits=2), "  (left boundary: 100)")
 ```
 
-The objective and volume constraint analyze the filtered physical density
-`x_phys`, so the solve and statistics above evaluate that same field rather
-than the raw design variables.
-
-## Visualization
+The maximum of T over the whole domain is at least 100, fixed by the boundary condition, so it says nothing about the design; the mean top-edge temperature is the quantity the objective controls.
 
 ```{julia}
 #| label: fig-heat-sink
-#| fig-cap: "Heat sink optimization: conduction paths from the top flux and hot left boundary to the cold right boundary"
-fig = visualize(problem; static=true, topology=x_phys)
-display_app(fig)
-
+#| fig-cap: "Design (filtered density), temperature with isotherms, and heat-flux magnitude with flux arrows."
+heat_panels(problem, ρ, T, xmin .+ (1 - xmin) .* ρ .^ p)
 ```
 
-The optimal design shows branching conduction paths that conduct heat from
-the top flux and the hot left boundary toward the cold right boundary.
+The temperature plot shows what the optimizer did. The incoming flux heats
+the top edge to temperatures in the thousands, far above both side boundaries
+(100 on the left, 0 on the right). Both sides therefore act as heat sinks, and
+the design is nearly symmetric: conductors run from the top edge down to the
+two side edges, and the flux arrows follow them. The lower part of the domain
+carries almost no flux and is left void. The 100-degree difference between
+the sides is small compared with the temperature rise the flux causes, so it
+barely shifts the layout.
+
+## Try this
+
+- **Raise `Tleft` to 2000**, comparable to the top-edge temperatures. Does the left conductor disappear, now that the left edge is no longer a good sink?
+- **Remove the top flux** (`heatflux=Dict{String,Float64}()`). J = QᵀT is then zero for every design: the objective needs an applied heat load.
+- **Change `V` to 0.3** and compare the top-edge temperature.

@@ -182,7 +182,7 @@ x = x0
 for p in ps
     global x, result
     setpenalty!(solver, p)
-    options = MMAOptions(; tol=Tolerance(; kkt=5e-3), maxiter=60)
+    options = MMAOptions(; verbose=false, tol=Tolerance(; kkt=5e-3), maxiter=60)
     result = optimize(model, alg, x; options=options)
     x = result.minimizer
     println(
@@ -234,3 +234,8 @@ itself changed with the topology, the boundary operator and ambient load would
 depend on the design and an additional adjoint boundary term would be required;
 see the convection section of [Heat Conduction](../book/09-heat.html) for that
 distinction.
+
+## Try this
+
+- **Raise the convection coefficient** ten-fold and compare the designs. Does more material reach the convective top boundary?
+- **Turn convection off** (no `convection` keyword) and compare with the [heat sink tutorial](heat_sink.html).

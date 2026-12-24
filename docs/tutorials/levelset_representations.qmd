@@ -3,7 +3,9 @@ title: "Level-Set as a Design Representation"
 toc: true
 ---
 
-> **Theory:** The five level-set chapters, starting at [The Level-Set Method](../book/12-levelset.html), explain the method behind this tutorial.
+> **Theory:** [The Level-Set Method](../book/12-levelset.html), in particular [the nodal map](../book/12c-nodal-map.html). Prerequisite: [Level-Set Topology Optimization (OpenLSTO)](levelset.html).
+
+[← Back to tutorials](index.html)
 
 ## Description
 
@@ -27,23 +29,12 @@ drivers compared against the faithful `TopOpt.OpenLSTO` translation.
 
 ```{julia}
 #| output: false
-using TopOpt, LinearAlgebra
+include("_tutorial_helpers.jl")
+tutorial_setup()
 
 const LS = TopOpt.LevelSet
 const OL = TopOpt.OpenLSTO
-
-using WGLMakie
-WGLMakie.activate!(; resize_to=:parent)
-using Bonito
-if haskey(ENV, "QUARTO_PROJECT_DIR")
-    Bonito.Page(exportable=true, offline=true)
-else
-    Bonito.browser_display()
-end
-display_app(app) = display(app)
 ```
-
-`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the final-design figures do not require a running Julia process.
 
 ## Canonical problem definition
 
@@ -70,8 +61,9 @@ available on `PointLoadCantilever`, `HalfMBB`, `LBeam`, and `TieBeam`.
 ## Two design representations on one problem
 
 Both representations compose with the same `FEASolver`, `ComplianceFun`, and
-`VolumeFun`. `LinearPenaltyFun` is the linear material law (`ρ -> ρ`) used with
-area-fraction densities.
+`VolumeFun`. `LinearPenaltyFun` is the linear material law (`ρ -> ρ`): the
+stiffness of a cut cell is proportional to its material area fraction, which
+is the natural law for a level set.
 
 ```{julia}
 rep_density = DensityRepresentation(problem)
@@ -84,21 +76,43 @@ comp = ComplianceFun(solver)
 vol = VolumeFun(solver)
 
 x_density = fill(0.5, design_dimension(rep_density))
-sd = LS.initial_signed_distance(problem, [(10, 8, 3.0), (28, 10, 3.0)])
+sd = LS.initial_signed_distance(problem, [(10, 8, 3.0), (28, 10, 3.0)])  # holes (x, y, r)
 
-println(
-    "density representation: compliance=",
-    round(comp(rep_density(x_density)); digits=4),
-    ", volume=",
-    round(vol(rep_density(x_density)); digits=4),
-)
-println(
-    "level-set representation: compliance=",
-    round(comp(rep_levelset(sd)); digits=4),
-    ", volume=",
-    round(vol(rep_levelset(sd)); digits=4),
-)
+println("density representation:   ", design_dimension(rep_density), " element variables, compliance = ",
+    round(comp(rep_density(x_density)); digits=4), ", volume = ", round(vol(rep_density(x_density)); digits=4))
+println("level-set representation:  ", design_dimension(rep_levelset), " nodal variables, compliance = ",
+    round(comp(rep_levelset(sd)); digits=4), ", volume = ", round(vol(rep_levelset(sd)); digits=4))
 ```
+
+The level-set design variables are nodal values of φ (x fastest), so they can
+be drawn on the node grid. Element densities are the area fractions α_e that
+the smooth Heaviside H_b(φ) = (1 + tanh(φ/b))/2 assigns, integrated over each
+cell. The **interface width** b controls how diffuse the band is:
+
+```{julia}
+#| label: fig-interface-width
+#| fig-cap: "Top: the initial φ (two holes) with its zero contour. Bottom: the element area fractions α_e of the same φ for three interface widths b (gray: 0.02 < α_e < 0.98)."
+nx, ny = 40, 20
+fig = Figure(; size=(1000, 520))
+ax = Axis(fig[1, 1:3]; title="initial φ (nodal design variables)", aspect=DataAspect(), titlesize=12)
+hidedecorations!(ax)
+φmat = reshape(sd, nx + 1, ny + 1)
+hm = heatmap!(ax, 0:nx, 0:ny, φmat; colormap=:RdBu, colorrange=(-4, 4))
+contour!(ax, 0:nx, 0:ny, φmat; levels=[0.0], color=:black)
+Colorbar(fig[1, 4], hm; label="φ (clipped)")
+for (k, b) in enumerate((0.25, 0.5, 2.0))
+    α = LS.SignedDistanceDensityMap(problem; interface_width=b)(sd).x
+    design_axis!(fig[2, k], problem, α; title="α_e, b = $b: $(count(a -> 0.02 < a < 0.98, α)) gray cells")
+end
+png(fig)
+```
+
+With b = 0.25 (a quarter cell) the band is about one cell wide, as in the
+OpenLSTO area-fraction approach. With b = 2 it spans several cells, and the
+"level-set" design is analysed much like a gray density design. Away from the
+interface, H_b saturates: a node with |φ| ≫ b has almost no influence on
+α_e, and hence almost no gradient (the dead zone of the book's nodal-map
+chapter).
 
 ## Define the objective and constraint
 
@@ -113,13 +127,13 @@ objective(rho) = comp(rho)
 constraint(rho) = vol(rho) - volume_limit
 
 # The same Nonconvex/MMA workflow as density-based optimization.
-function solve_mma(representation, objective, constraint, x0, lower, upper; maxiter=20)
+function solve_mma(representation, objective, constraint, x0, lower, upper; maxiter=100)
     obj = x -> objective(representation(x))
     con = x -> constraint(representation(x))
     model = Model(obj)
     addvar!(model, lower, upper)
     add_ineq_constraint!(model, con)
-    options = MMAOptions(; maxiter, tol=Nonconvex.Tolerance(; kkt=1e-3), verbose=false)
+    options = MMAOptions(; maxiter, tol=Tolerance(; kkt=1e-3), verbose=false)
     result = optimize(model, MMA87(), x0; options)
     return (
         minimizer=result.minimizer,
@@ -129,68 +143,72 @@ function solve_mma(representation, objective, constraint, x0, lower, upper; maxi
 end
 ```
 
+The box bounds of the nodal variables need care. The representation stores a
+default half-width `phi_bound = 4b` (here 2). That is the box the book's
+nodal-map chapter recommends: four transition widths cover the whole
+Heaviside, and a larger box only adds dead zone. But the initial signed
+distance reaches far beyond ±2: it is a true distance, up to half the beam
+height. MMA needs a start point inside the box, so below we use
+`maximum(abs, sd) + phi_bound`. The alternative is to clamp the start,
+`clamp.(sd, -rep.phi_bound, rep.phi_bound)`, which keeps the same zero
+contour and the same α_e (to about 10⁻³), and then use ±phi_bound. That is
+the better choice for a real run; the "Try this" section asks you to compare
+the two.
+
 ```{julia}
-#| output: false
 n_density = design_dimension(rep_density)
-res_density = solve_mma(
-    rep_density,
-    objective,
-    constraint,
-    fill(0.5, n_density),
-    zeros(n_density),
-    ones(n_density),
+t_d = @elapsed res_density = solve_mma(
+    rep_density, objective, constraint, fill(0.5, n_density), zeros(n_density), ones(n_density),
 )
 n_levelset = design_dimension(rep_levelset)
 bound = maximum(abs, sd) + rep_levelset.phi_bound
-res_levelset = solve_mma(
-    rep_levelset,
-    objective,
-    constraint,
-    sd,
-    fill(-bound, n_levelset),
-    fill(bound, n_levelset),
+t_l = @elapsed res_levelset = solve_mma(
+    rep_levelset, objective, constraint, sd, fill(-bound, n_levelset), fill(bound, n_levelset),
 )
+
+# A standard density baseline for comparison: SIMP p = 3 with a density filter.
+simp_solver = FEASolver(DirectSolver, problem; xmin=1e-3, penalty=PowerPenaltyFun(3.0))
+simp_filt = DensityFilterFun(simp_solver; rmin=2.0)
+simp_comp, simp_vol = ComplianceFun(simp_solver), VolumeFun(simp_solver)
+t_s = @elapsed res_simp = solve_mma(
+    x -> simp_filt(PseudoDensities(x)), simp_comp, ρ -> simp_vol(ρ) - volume_limit,
+    fill(0.5, n_density), zeros(n_density), ones(n_density),
+)
+# Score all three designs with the same law: linear stiffness on the
+# analysed densities (for SIMP, the thresholded black-and-white design).
+ρ_simp_bw = PseudoDensities(Float64.(res_simp.densities.x .> 0.5))
+for (name, ρ, t) in (("element density, p = 1", res_density.densities, t_d),
+                     ("level set (nodal map)", res_levelset.densities, t_l),
+                     ("SIMP p = 3 + filter, thresholded", ρ_simp_bw, t_s))
+    println(rpad(name, 34), "compliance = ", round(comp(ρ); digits=2), ", volume = ",
+        round(vol(ρ); digits=3), ", gray = ", round(grayness(ρ.x)[1]; digits=3), ", ", round(t; digits=1), " s")
+end
 ```
 
 ```{julia}
-println("Compliance minimization comparison (final design):")
-println(
-    "  element-density representation: objective=",
-    round(objective(res_density.densities); digits=4),
-    ", volume=",
-    round(vol(res_density.densities); digits=4),
-)
-println(
-    "  level-set representation:       objective=",
-    round(objective(res_levelset.densities); digits=4),
-    ", volume=",
-    round(vol(res_levelset.densities); digits=4),
-)
+#| label: fig-levelset-rep-compare
+#| fig-cap: "Compliance minimization with the three set-ups, at volume fraction 0.5."
+design_strip(problem,
+    [res_density.densities.x, res_levelset.densities.x, res_simp.densities.x],
+    ["element density, p = 1 (variable thickness)", "level set, b = 0.5", "SIMP p = 3 + filter"]; width=1100)
 ```
 
-The final designs for the two representations are shown below. Both are
-analyzed by the same compliance objective and volume constraint; the printed
-objective values and the visible geometry show how the element-density
-parameterization and the smooth signed-distance level-set map approach the
-same stiffness problem differently.
+Read this comparison with care. With the linear law, both p = 1 runs solve a
+**variable-thickness sheet** problem, where gray is optimal. They reach
+essentially the same compliance and the same gray layout. The level-set run
+is *not* crisp: the optimizer pulls φ at many nodes into the transition band
+(|φ| ≲ b), where H_b gives intermediate area fractions. The smooth nodal map
+can represent gray, and with a linear stiffness law nothing penalizes it.
+The book's discussion of the nodal map makes the same point with its dead-zone
+figure. A crisp level-set design needs either the boundary-tracking OpenLSTO
+algorithm, a penalized stiffness law, or a small interface width with
+continuation.
 
-```{julia}
-#| label: fig-levelset-rep-density
-#| fig-cap: "Compliance minimization: final element-density representation design"
-fig_rep_density = visualize(
-    problem; static=true, topology=res_density.densities.x, default_exagg_scale=0.0
-)
-display_app(fig_rep_density)
-```
-
-```{julia}
-#| label: fig-levelset-rep-levelset
-#| fig-cap: "Compliance minimization: final smooth signed-distance level-set design"
-fig_rep_levelset = visualize(
-    problem; static=true, topology=res_levelset.densities.x, default_exagg_scale=0.0
-)
-display_app(fig_rep_levelset)
-```
+The SIMP baseline (p = 3 with a filter) is the standard density-based design.
+After thresholding at 0.5 it is black and white, and scored with the same
+linear law its compliance is higher than the gray optima (its thresholded
+volume is also slightly above 0.5). This is the price of a manufacturable
+0/1 layout, not a defect of either representation.
 
 ## L-beam domain masks and stress minimization
 
@@ -199,13 +217,12 @@ marks the missing corner in `getdomainmask(problem)`. The mask is respected by
 both representations and by `VolumeFun`.
 
 ```{julia}
-#| output: false
 lbeam = LBeam(
     Float64;
-    length=12,
-    height=12,
-    upperslab=5,
-    lowerslab=5,
+    length=30,
+    height=30,
+    upperslab=12,
+    lowerslab=12,
     force=1.0,
     planestress=true,
     mesh=:rectangle,
@@ -224,147 +241,79 @@ stress_rep_density = DensityRepresentation(lbeam)
 stress_rep_levelset = LS.SignedDistanceDensityMap(lbeam; interface_width=0.5)
 n_stress_density = design_dimension(stress_rep_density)
 n_stress_levelset = design_dimension(stress_rep_levelset)
-sd_stress = LS.initial_signed_distance(lbeam, [(9, 3, 1.5)])
+sd_stress = LS.initial_signed_distance(lbeam, [(6, 6, 3.0), (6, 16, 3.0), (16, 6, 3.0)])
 stress_bound = maximum(abs, sd_stress) + stress_rep_levelset.phi_bound
 
-stress_density = solve_mma(
-    stress_rep_density,
-    stress_objective,
-    stress_constraint,
-    fill(0.4, n_stress_density),
-    zeros(n_stress_density),
-    ones(n_stress_density);
-    maxiter=10,
-)
-stress_levelset = solve_mma(
-    stress_rep_levelset,
-    stress_objective,
-    stress_constraint,
-    sd_stress,
-    fill(-stress_bound, n_stress_levelset),
-    fill(stress_bound, n_stress_levelset);
-    maxiter=10,
-)
-```
-
-```{julia}
+t = @elapsed begin
+    stress_density = solve_mma(
+        stress_rep_density, stress_objective, stress_constraint,
+        fill(0.4, n_stress_density), zeros(n_stress_density), ones(n_stress_density);
+        maxiter=60,
+    )
+    stress_levelset = solve_mma(
+        stress_rep_levelset, stress_objective, stress_constraint,
+        sd_stress, fill(-stress_bound, n_stress_levelset), fill(stress_bound, n_stress_levelset);
+        maxiter=60,
+    )
+end
 mask = getdomainmask(lbeam)
-println("active L-beam cells: ", count(mask), " / ", length(mask))
-println("Stress minimization comparison (final design):")
-println(
-    "  element-density representation: objective=",
-    round(stress_objective(stress_density.densities); digits=4),
-    ", volume=",
-    round(stress_vol(stress_density.densities); digits=4),
-)
-println(
-    "  level-set representation:       objective=",
-    round(stress_objective(stress_levelset.densities); digits=4),
-    ", volume=",
-    round(stress_vol(stress_levelset.densities); digits=4),
-)
+println("active L-beam cells: ", count(mask), " / ", length(mask), "  (both runs: ", round(t; digits=1), " s)")
+for (name, r) in (("element density", stress_density), ("level set", stress_levelset))
+    println(rpad(name, 17), "p-norm stress = ", round(stress_objective(r.densities); digits=4),
+        ", volume = ", round(stress_vol(r.densities); digits=4))
+end
 ```
 
 ```{julia}
-#| label: fig-levelset-rep-stress-density
-#| fig-cap: "Stress minimization on the masked L-beam: final element-density representation design"
-fig_stress_density = visualize(
-    lbeam;
-    static=true,
-    topology=stress_density.densities.x,
-    default_exagg_scale=0.0,
-)
-display_app(fig_stress_density)
+#| label: fig-levelset-rep-stress
+#| fig-cap: "Stress minimization (p-norm, p = 6) on the masked 30×30 L-beam after 60 MMA iterations; the excluded corner is white."
+ρd, ρl = copy(stress_density.densities.x), copy(stress_levelset.densities.x)
+ρd[.!mask] .= NaN; ρl[.!mask] .= NaN
+design_strip(lbeam, [ρd, ρl], ["element density, p = 1", "level set, b = 0.5"]; width=800)
 ```
 
-```{julia}
-#| label: fig-levelset-rep-stress-levelset
-#| fig-cap: "Stress minimization on the masked L-beam: final smooth level-set design"
-fig_stress_levelset = visualize(
-    lbeam;
-    static=true,
-    topology=stress_levelset.densities.x,
-    default_exagg_scale=0.0,
-)
-display_app(fig_stress_levelset)
-```
+The p-norm objective is `StressPNormFun`, and `VolumeFun` is normalized over
+the active domain. Both are ordinary TopOpt functions and can be swapped for
+any differentiable objective or constraint.
 
-The p-norm objective is `StressPNormFun` and `VolumeFun` is normalized over
-the active domain. Both are ordinary TopOpt functions and can be replaced by
-any differentiable objective or constraint, just as in density-based
-optimization. Compare the printed final p-norm stress values and the two final
-L-beam designs above; the level-set representation keeps the boundary smooth
-while the density representation can vary independently in every cell.
+Treat this section as an **API demonstration**, not as stress designs. Both
+final volumes are far below the 0.4 limit, and neither design carries the
+load to the support cleanly. With `weight_exponent = 1`, the p-norm weights
+each element's stress by its density, so deleting material also lowers the
+objective, and the optimizer drifts toward a near-empty domain. A meaningful
+stress design minimizes volume subject to relaxed local stress constraints, or
+keeps the volume fixed with an equality constraint. See the
+[local stress tutorial](local_stress.html) for a converged stress-constrained
+L-beam.
 
 ## BESO and GESO with representations and masks
 
 BESO and GESO accept an optional `representation` keyword (default
 `DensityRepresentation(problem)`) and treat excluded domain cells as fixed
-void.
+void. Here both run to completion on the same masked L-beam, with the usual
+SIMP p = 3 interpolation and a sensitivity filter:
 
 ```{julia}
-#| output: false
-small_grid = RectilinearGrid((8, 4), (1.0, 1.0))
-small_mask = trues(8 * 4)
-for e in eachindex(small_mask)
-    ix = (e - 1) % 8
-    iy = (e - 1) ÷ 8
-    if ix >= 6 && iy >= 2
-        small_mask[e] = false
-    end
+eso_solver = FEASolver(DirectSolver, lbeam; xmin=1e-3, penalty=PowerPenaltyFun(3.0))
+eso_comp, eso_vol = ComplianceFun(eso_solver), VolumeFun(eso_solver)
+eso_filter = SensFilterFun(eso_solver; rmin=2.0)
+x_start = ones(getncells(lbeam))
+bres_fast = BESO(eso_comp, eso_vol, 0.4, eso_filter; maxiter=300, er=0.02)(x_start)
+println("BESO with er = 0.02: compliance = ", round(bres_fast.objval; digits=1), ", converged = ", bres_fast.converged)
+t_b = @elapsed bres = BESO(eso_comp, eso_vol, 0.4, eso_filter; maxiter=300, er=0.01)(x_start)
+t_g = @elapsed gres = GESO(eso_comp, eso_vol, 0.4, eso_filter; maxiter=500)(x_start; seed=1)
+for (name, r, t) in (("BESO", bres, t_b), ("GESO", gres, t_g))
+    println(rpad(name, 5), "masked cells void = ", all(iszero, r.topology[.!mask]),
+        ", compliance = ", round(r.objval; digits=2),
+        ", volume = ", round(sum(r.topology .* mask) / count(mask); digits=3),
+        ", converged = ", r.converged, ", ", round(t; digits=1), " s")
 end
-small_problem = ElasticityProblem(
-    small_grid,
-    1.0,
-    0.3;
-    supports = [(x -> abs(x[1]) <= 1e-9, 1:2)],
-    loads = [((8.0, 2.0), (0.0, -1.0))],
-    domain_mask = small_mask,
-    planestress = true,
-)
-small_solver = FEASolver(
-    DirectSolver, small_problem; xmin=1e-3, penalty=PowerPenaltyFun(1.0)
-)
-small_comp = ComplianceFun(small_solver)
-small_vol = VolumeFun(small_solver)
-small_filter = DensityFilterFun(small_solver; rmin=1.5)
-beso = BESO(small_comp, small_vol, 0.5, small_filter; maxiter=2, tol=0.1, p=1.0)
-bres = beso(fill(0.5, getncells(small_problem)))
-geso = GESO(small_comp, small_vol, 0.5, small_filter; maxiter=2, tol=0.1, p=1.0)
-gres = geso(fill(0.5, getncells(small_problem)); seed=1)
+tb, tg = Float64.(bres.topology), Float64.(gres.topology)
+tb[.!mask] .= NaN; tg[.!mask] .= NaN
+design_strip(lbeam, [tb, tg], ["BESO (er = 0.01)", "GESO (seed 1)"]; width=800)
 ```
 
-```{julia}
-active_cells = count(small_mask)
-println("BESO/GESO comparison (final masked designs):")
-println(
-    "  BESO: masked cells void=", all(iszero, bres.topology[.!small_mask]),
-    ", objective=", round(bres.objval; digits=4),
-    ", volume=", round(sum(bres.topology .* small_mask) / active_cells; digits=4),
-)
-println(
-    "  GESO: masked cells void=", all(iszero, gres.topology[.!small_mask]),
-    ", objective=", round(gres.objval; digits=4),
-    ", volume=", round(sum(gres.topology .* small_mask) / active_cells; digits=4),
-)
-```
-
-```{julia}
-#| label: fig-levelset-rep-beso
-#| fig-cap: "Masked-domain final design: BESO"
-fig_rep_beso = visualize(small_problem; static=true, topology=bres.topology)
-display_app(fig_rep_beso)
-```
-
-```{julia}
-#| label: fig-levelset-rep-geso
-#| fig-cap: "Masked-domain final design: GESO"
-fig_rep_geso = visualize(small_problem; static=true, topology=gres.topology)
-display_app(fig_rep_geso)
-```
-
-Both algorithms respect the mask; compare their printed final compliance
-objectives and the two final masked designs above.
+Look at the first printed line. With the default evolution rate `er = 0.02`, BESO on this coarse mesh removes the elements that connect the load to the rest of the structure. The compliance then jumps by more than an order of magnitude, even though the run may report convergence. Halving the rate to `er = 0.01` gives a sound design. Hard-kill evolutionary methods can cut a load path within a single step, so always check the compliance (or the connectivity) of an ESO-type result. On a coarse mesh, use a smaller `er`.
 
 ## Shared-FEA level-set drivers compared with OpenLSTO
 
@@ -406,15 +355,27 @@ println(
     round(old_2d.objectives[end]; digits=4),
     ", area fraction=", round(old_2d.areas[end]; digits=4),
 )
-println("shared result type: ", typeof(new_2d))
+println("shared result type: ", nameof(typeof(new_2d)))
 println(
     "final per-cell geometric area fractions: ",
     length(LS.area_fractions(new_2d)),
 )
 ```
 
-The shared-FEA final design is shown below; its objective and geometry match
-the faithful OpenLSTO run printed above.
+Both runs use the same set-up: the left edge fully fixed, a load of
+(0, −0.5) at node (40, 10), E = 1, ν = 0.3, plane stress, the same nine seed
+holes and 5 iterations. (`problem` above was built to match OpenLSTO's
+built-in cantilever.) The relative differences:
+
+```{julia}
+rel(a, b) = abs(a - b) / abs(b)
+println("relative difference in compliance: ", round(rel(new_2d.objectives[end], old_2d.objectives[end]); sigdigits=2))
+println("relative difference in area:       ", round(rel(new_2d.areas[end], old_2d.areas[end]); sigdigits=2))
+println("max |Δ| of per-cell area fractions: ",
+    round(maximum(abs, LS.area_fractions(new_2d) .- OL.area_fractions(old_2d)); sigdigits=2))
+```
+
+The shared-FEA final design is shown below.
 
 ```{julia}
 #| label: fig-levelset-shared-2d
@@ -427,7 +388,9 @@ display_app(fig_shared_2d)
 ```
 
 With `hole_nucleation=true`, the shared-FEA driver can add holes when the
-volume constraint is far from being met:
+volume constraint is far from being met. The 8-iteration run below only shows
+the API; the [OpenLSTO tutorial](levelset.html#hole-nucleation) compares runs
+with and without nucleation at length.
 
 ```{julia}
 #| output: false
@@ -460,8 +423,8 @@ fig_shared_nucleated = visualize(
 display_app(fig_shared_nucleated)
 ```
 
-For the L-beam stress benchmark, the shared-FEA stress driver uses the same
-problem setup as OpenLSTO and the shared `LevelSetSensitivityAnalysis3D` /
+For the L-beam stress benchmark (3 iterations: an equivalence check, not a
+design), the shared-FEA stress driver uses the same problem setup as OpenLSTO and the shared `LevelSetSensitivityAnalysis3D` /
 `LevelSetSensitivityAnalysis` adjoint machinery.
 
 ```{julia}
@@ -523,7 +486,8 @@ fig_shared_stress = visualize(
 display_app(fig_shared_stress)
 ```
 
-The same shared-FEA approach covers 3D compliance minimization:
+The same shared-FEA approach covers 3D compliance minimization (2 iterations
+on an 8×4×4 grid: again an equivalence check, not a converged design):
 
 ```{julia}
 #| output: false
@@ -577,26 +541,44 @@ display_app(fig_shared_3d)
 `SignedDistanceDensityMap` and `LevelSetAreaFractionsFun` support both 2D and
 3D rectilinear grids: the nodal field uses bilinear interpolation with four
 quadrature points in 2D and trilinear interpolation with eight quadrature
-points in 3D. The boundary driver above uses the 3D marching-cubes
-`compliance_minimization_3d` path; the differentiable nodal map can be used
-directly on a 3D `ElasticityProblem` as well. `initial_signed_distance` derives
-its grid dimensions from the problem but currently supports 2D; initialize a
-3D signed-distance field directly on the nodal grid.
+points in 3D. `initial_signed_distance` currently supports 2D only, but a 3D
+initializer is a few lines: the nodes are numbered x fastest, then y, then z,
+and the signed distance is the minimum of the distance to the box faces and
+the (negative inside) distances to each hole. Here a cantilever with a
+cylindrical hole along z and a spherical hole:
 
 ```{julia}
 #| output: false
-grid3 = RectilinearGrid((4, 2, 2), (1.0, 1.0, 1.0))
+nels3 = (16, 8, 8)
+grid3 = RectilinearGrid(nels3, (1.0, 1.0, 1.0))
 problem3 = ElasticityProblem(
     grid3,
     1.0,
     0.3;
     supports = [(x -> abs(x[1]) <= 1e-9, 1:3)],
-    loads = [((4.0, 1.0, 1.0), (0.0, 0.0, -1.0))],
+    loads = [((16.0, 4.0, 4.0), (0.0, 0.0, -1.0))],
     planestress = false,
 )
+
+function signed_distance_3d(nels; spheres=(), cylinders_z=())
+    L = nels  # unit element size
+    sd = Vector{Float64}(undef, prod(nels .+ 1))
+    for k in 0:nels[3], j in 0:nels[2], i in 0:nels[1]
+        x, y, z = i, j, k
+        d = min(x, L[1] - x, y, L[2] - y, z, L[3] - z)      # distance to the box faces
+        for (cx, cy, cz, r) in spheres
+            d = min(d, hypot(x - cx, y - cy, z - cz) - r)
+        end
+        for (cx, cy, r) in cylinders_z
+            d = min(d, hypot(x - cx, y - cy) - r)
+        end
+        sd[i + (nels[1] + 1) * j + (nels[1] + 1) * (nels[2] + 1) * k + 1] = d
+    end
+    return sd
+end
+sd3 = signed_distance_3d(nels3; spheres=[(11.0, 4.0, 4.0, 2.5)], cylinders_z=[(5.0, 4.0, 2.0)])
+
 rep3 = LS.SignedDistanceDensityMap(problem3; interface_width=0.5)
-n3 = design_dimension(rep3)
-sd3 = [sin(0.3 * i) for i in 1:n3]
 solver3 = FEASolver(
     DirectSolver, problem3; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
 )
@@ -605,12 +587,29 @@ vol3 = VolumeFun(solver3)
 ```
 
 ```{julia}
-println(
-    "3D nodal map: n=", n3,
-    ", volume=", round(vol3(rep3(sd3)); digits=4),
-    ", compliance=", round(comp3(rep3(sd3)); digits=4),
-)
+println("3D nodal map: ", design_dimension(rep3), " nodal variables, volume = ",
+    round(vol3(rep3(sd3)); digits=4), ", compliance = ", round(comp3(rep3(sd3)); digits=4))
 ```
 
+```{julia}
+#| label: fig-levelset-3d-rep
+#| fig-cap: "Area fractions of the 3D signed-distance field: a cylindrical hole through the beam and a closed spherical cavity near the tip (hidden inside; cut the view to see it)."
+display_app(visualize(problem3; static=true, topology=rep3(sd3).x, default_exagg_scale=0.0))
+```
+
+This field can be optimized exactly like the 2D case with `solve_mma`.
+
 See the [faithful OpenLSTO tutorial](levelset.html) for the self-contained
-translation, hole nucleation, STL/VTK export, and visualization workflows.
+translation, hole nucleation, boundary-evolution plots, STL/VTK export, and
+visualization workflows.
+
+## Try this
+
+- **Clamp the start** in the compliance comparison:
+  `sd_c = clamp.(sd, -rep_levelset.phi_bound, rep_levelset.phi_bound)` with
+  bounds ±`phi_bound`. Compare the final compliance and the history with the
+  wide-box run.
+- **Change the interface width** to 0.25 and to 2 in the compliance comparison.
+  Count the gray cells in the final designs, as in the interface-width figure.
+- **Give the density run p = 3 and a filter** in the stress comparison, and
+  see how the stress design changes.
