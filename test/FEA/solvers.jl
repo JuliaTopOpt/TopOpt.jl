@@ -4,10 +4,10 @@ import TopOpt.FEA: solve_system!, GenericFEASolver
 
 # Custom linear solver used to exercise the physics-inferred generic
 # `FEASolver(Solver, problem)` constructor (a weighted-Jacobi iteration).
-struct JacobiSolver <: TopOpt.AbstractLinearSolver end
+struct JacobiPCGSolver <: TopOpt.AbstractLinearSolver end
 function solve_system!(
-    ::Type{JacobiSolver},
-    solver::GenericFEASolver{T,Physics,JacobiSolver},
+    ::Type{JacobiPCGSolver},
+    solver::GenericFEASolver{T,Physics,JacobiPCGSolver},
     K,
     f,
     lhs;
@@ -18,7 +18,7 @@ function solve_system!(
 ) where {T,Physics}
     Kd = K isa Symmetric ? K.data : K
     d = diag(Kd)
-    any(iszero, d) && throw(ArgumentError("JacobiSolver: zero diagonal entry"))
+    any(iszero, d) && throw(ArgumentError("JacobiPCGSolver: zero diagonal entry"))
     fill!(lhs, zero(T))
     for _ in 1:max_iters
         r = f .- Kd * lhs
@@ -430,9 +430,10 @@ end
     @testset "Custom linear solver via generic FEASolver constructor" begin
         problem = PointLoadCantilever((10, 6), (1.0, 1.0), 1.0, 0.3, 1.0)
         # physics is inferred from the problem type by the generic constructor
-        jacobi = FEASolver(JacobiSolver, problem; xmin=0.01)
-        @test jacobi isa
-            TopOpt.FEA.GenericFEASolver{Float64,TopOpt.FEA.LinearElasticity,JacobiSolver}
+        jacobi = FEASolver(JacobiPCGSolver, problem; xmin=0.01)
+        @test jacobi isa TopOpt.FEA.GenericFEASolver{
+            Float64,TopOpt.FEA.LinearElasticity,JacobiPCGSolver
+        }
         direct = FEASolver(DirectSolver, problem; xmin=0.01)
         x = fill(0.5, getncells(problem))
         jacobi.vars .= x
