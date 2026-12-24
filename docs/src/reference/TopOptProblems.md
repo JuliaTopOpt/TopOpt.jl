@@ -215,6 +215,28 @@ PoissonRatio
 getplanestress
 ```
 
+## Hyperelastic constitutive models
+
+Hyperelastic materials provide the strain-energy density, first Piola–Kirchhoff
+stress, and material tangent used by `NonlinearFEASolver`. Two-dimensional
+continuum models use the plane-strain embedding `F₃₃ = 1`; `TrussStVenantKirchhoff`
+is the 1D bar model used by nonlinear trusses.
+
+```@docs
+AbstractHyperelasticModel
+StVenantKirchhoff
+NeoHookean
+MooneyRivlin
+Yeoh
+ArrudaBoyce
+TrussStVenantKirchhoff
+strain_energy_density
+first_piola_stress
+material_tangent
+truss_axial_force_scalar
+truss_axial_tangent_scalar
+```
+
 ## Buckling analysis
 
 ```@docs

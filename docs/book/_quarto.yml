@@ -61,6 +61,7 @@ book:
         - 07-stress.qmd
         - 07b-stress-implementation.qmd
         - 08-buckling.qmd
+        - nonlinear-mechanics.qmd
         - 09-heat.qmd
         - 10-truss.qmd
         - 11-multimaterial.qmd

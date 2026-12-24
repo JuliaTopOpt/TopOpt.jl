@@ -57,6 +57,13 @@ algorithms drive the optimization. Every feature links to its reference page.
 - **Structural truss** (2D/3D): `TrussProblem` and `PointLoadCantileverTruss`,
   with stress and buckling constraints
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
+- **Nonlinear mechanics** (2D/3D continuum and truss): total-Lagrangian
+  `NonlinearFEASolver` with hyperelastic models, nonlinear NAND/SAND
+  compatibilities, compliant mechanisms, tangent-stability constraints,
+  pseudo-mass spurious-mode filtering, truss member Euler buckling, and
+  critical-load continuation
+  ([`FEA`](reference/FEA.md), [`Functions`](reference/Functions.md),
+  [theory book](https://topopt.dev/dev/book/nonlinear-mechanics.html))
 - **Heat conduction on continuum meshes** (2D/3D): `HeatConductionProblem`
   with Dirichlet, Neumann heat-flux, and fixed convective (Robin) boundary
   conditions, plus `HeatTree` and `SideHeatFluxRectangle`
@@ -90,11 +97,17 @@ algorithms drive the optimization. Every feature links to its reference page.
 Composable, Zygote-differentiable building blocks for objectives and
 constraints ([guide](functions.md), [reference](reference/Functions.md)):
 
-- **Objectives**: `ComplianceFun`, `ThermalComplianceFun`, `VolumeFun`,
-  `MeanComplianceFun`, `BlockComplianceFun`
-- **Responses**: `DisplacementFun`, `TemperatureFun`, `StressTensorFun`,
-  `von_mises_stress_function`, `StressPNormFun`, `epsilon_relaxed`,
-  `TrussStressFun`
+- **Objectives**: `ComplianceFun`, `NonlinearComplianceFun`, `VolumeFun`,
+  `ThermalComplianceFun`, `MeanComplianceFun`, `BlockComplianceFun`
+- **Responses**: `DisplacementFun`, `NonlinearDisplacementFun`,
+  `TemperatureFun`, `StressTensorFun`, `von_mises_stress_function`,
+  `StressPNormFun`, `epsilon_relaxed`, `TrussStressFun`,
+  `CompliantMechanismFun`
+- **Nonlinear SAND and stability**: `ElementResidualFun`,
+  `ElementTangentFun`, `NonlinearResidualFun`, `NonlinearTangentFun`,
+  `NonlinearSANDProblem`, `NonlinearStabilityFun`, `SANDStabilityFun`,
+  `TangentStabilityFun`, `TrussMemberBucklingFun`,
+  `nonlinear_critical_load`, `NonlinearCriticalLoadFun`
 - **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`,
   `ContinuumElementKσFun`
 - **Parametrization**: `AbstractDesignRepresentation`,

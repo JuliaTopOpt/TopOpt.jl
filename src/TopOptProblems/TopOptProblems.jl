@@ -87,7 +87,6 @@ export PointLoadCantilever,
     material_tangent,
     truss_axial_force_scalar,
     truss_axial_tangent_scalar,
-    truss_axial_tangent_scalar,
     save_mesh,
     RandomMagnitudeFun,
     MultiLoad

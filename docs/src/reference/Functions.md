@@ -58,6 +58,58 @@ formulation is inspired by openCFS's eigenfrequency optimization.
 EigenfrequencyFun
 ```
 
+## Nonlinear NAND and compliant mechanisms
+
+These functions extend the differentiable NAND workflow to geometrically
+nonlinear continuum and truss problems. `NonlinearDisplacementFun` is returned
+by `DisplacementFun(nonlinear_solver)`; `NonlinearComplianceFun` and
+`CompliantMechanismFun` provide adjoint gradients through the equilibrium.
+
+```@docs
+NonlinearDisplacementFun
+NonlinearComplianceFun
+CompliantMechanismFun
+```
+
+## Nonlinear SAND building blocks
+
+The nonlinear SAND API mirrors the linear `ElementKFun`/`AssembleKFun` blocks
+with differentiable element residuals and tangents, free-DOF reduction, and a
+convenience SAND problem view.
+
+```@docs
+ElementResidualFun
+ElementTangentFun
+AssembleResidualFun
+AssembleTangentFun
+NonlinearResidualFun
+NonlinearTangentFun
+NonlinearSANDProblem
+sand_residual
+sand_tangent
+expand_state
+```
+
+## Nonlinear stability and buckling
+
+`NonlinearStabilityFun` evaluates eigenvalue constraints at the nonlinear
+equilibrium; `SANDStabilityFun` evaluates the same spectral constraints on the
+SAND state; `TangentStabilityFun` exposes the PSD matrix constraint; and
+`TrussMemberBucklingFun`, `stability_diagnostics`, `nonlinear_critical_load`,
+and `NonlinearCriticalLoadFun` provide per-member Euler limits, spurious-mode
+diagnostics/pseudo-mass filtering, and limit-point continuation.
+
+```@docs
+NonlinearStabilityFun
+SANDStabilityFun
+TangentStabilityFun
+stability_diagnostics
+TrussMemberBucklingFun
+NonlinearCriticalLoadResult
+nonlinear_critical_load
+NonlinearCriticalLoadFun
+```
+
 ## DisplacementFun and stress
 
 ```@docs

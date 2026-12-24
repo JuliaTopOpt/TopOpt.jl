@@ -35,6 +35,22 @@ GenericFEASolver
 FEASolver
 ```
 
+## Nonlinear solvers
+
+`NonlinearFEASolver` is the geometrically nonlinear total-Lagrangian solver
+for hyperelastic continua and finite-deformation trusses. It uses Newton line
+search, adaptive load stepping, free-DOF Dirichlet reduction, and consistent
+tangents, and is exposed to NAND/SAND functions through differentiable residual
+and tangent building blocks.
+
+```@docs
+NonlinearFEASolver
+NonlinearSolveRecord
+solve_nonlinear!
+tangent_matrix
+solve_tangent!
+```
+
 ## Matrix-free operators
 
 ```@docs

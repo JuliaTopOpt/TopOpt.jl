@@ -1,0 +1,216 @@
+---
+title: "Nonlinear Mechanics, Compliant Mechanisms, and Stability"
+toc: true
+---
+
+> **Theory:** [Nonlinear Mechanics, Compliant Mechanisms, and Stability](../book/nonlinear-mechanics.html)
+> derives the total-Lagrangian equilibrium, adjoint sensitivities, nonlinear
+> NAND/SAND formulations, tangent-stability constraints, pseudo-mass filtering,
+> truss member Euler buckling, and critical-load continuation.
+
+This tutorial exercises the nonlinear mechanics layer on small, reproducible
+meshes. The same functions compose with the linear `GenericFEASolver` and
+`PseudoDensities` pipeline.
+
+## Setup
+
+```{julia}
+using TopOpt, LinearAlgebra, Zygote, StaticArrays
+```
+
+## Hyperelastic continuum equilibrium
+
+A finite-strain St. Venant–Kirchhoff cantilever is solved with Newton line
+search and load stepping. The free-DOF residual and smallest tangent
+eigenvalue verify convergence and stability at the design load.
+
+```{julia}
+problem = PointLoadCantilever((4, 2), (0.5, 0.5), 1.0, 0.3, 1e-4; planestress=true)
+model = StVenantKirchhoff(1.0, 0.3; planestress=true)
+solver = NonlinearFEASolver(
+    problem;
+    model,
+    penalty=PowerPenaltyFun(3.0),
+    xmin=1e-3,
+    load_steps=5,
+    newton_tol=1e-9,
+)
+x = fill(0.8, getncells(problem))
+solver.vars .= x
+solver()
+println("converged = ", solver.converged)
+println("Newton iterations = ", solver.newton_iters)
+println("accepted load steps = ", length(solver.history))
+println("free residual norm = ", norm(solver.residual[solver.free_dofs]))
+println("smallest tangent eigenvalue = ", minimum(eigvals(tangent_matrix(solver))))
+```
+
+At this small load the nonlinear displacement approaches the linear solution.
+Increasing the load produces finite-deformation differences captured by the
+nonlinear solver.
+
+```{julia}
+linear = FEASolver(DirectSolver, problem; penalty=PowerPenaltyFun(3.0), xmin=1e-3)
+linear.vars .= x
+linear()
+println("linear vs nonlinear relative displacement difference = ",
+        norm(linear.u - solver.u) / norm(linear.u))
+```
+
+## Nonlinear NAND objectives and compliant mechanisms
+
+`NonlinearComplianceFun` returns external work $f_{\mathrm{ext}}^{\mathsf T}u^*$
+and supplies its adjoint gradient through a ChainRules pullback.
+
+```{julia}
+xd = PseudoDensities(x)
+compliance = NonlinearComplianceFun(solver)
+value = compliance(xd)
+grad = Zygote.gradient(z -> compliance(PseudoDensities(z)), x)[1]
+println("nonlinear compliance = ", value)
+println("gradient norm = ", norm(grad))
+```
+
+The two-bar truss is the classical nonlinear benchmark with the apex loaded
+vertically. The default truss material is the St. Venant–Kirchhoff bar using
+each member's `E`; the output tip displacement is also the basis of the
+compliant-mechanism objective.
+
+```{julia}
+a, h, E, A = 1.0, 1.0, 2.0, 1.0
+nodes = Dict(1 => SVector{2}(-a, 0.0), 2 => SVector{2}(a, 0.0), 3 => SVector{2}(0.0, h))
+elems = Dict(1 => (1, 3), 2 => (2, 3))
+loads = Dict(3 => SVector{2}(0.0, -0.05))
+supports = Dict(1 => SVector{2}(true, true), 2 => SVector{2}(true, true))
+truss = TrussProblem(nodes, elems, loads, supports,
+                     TrussFEAMaterial(E, 0.3), TrussFEACrossSec(A))
+truss_solver = NonlinearFEASolver(truss; load_steps=5, newton_tol=1e-10,
+                                  penalty=PowerPenaltyFun(1.0), xmin=0.0)
+xt = [0.9, 1.1]
+truss_solver.vars .= xt
+truss_solver()
+println("apex displacement = ", truss_solver.u[3:4])
+mechanism = CompliantMechanismFun(truss_solver; output_dofs=4)
+val = mechanism(PseudoDensities(xt))
+gm = Zygote.gradient(z -> mechanism(PseudoDensities(z)), xt)[1]
+fd_grad = let h = 1e-5
+    xp = xt .+ [h, 0.0]
+    xm = xt .- [h, 0.0]
+    yp = xt .+ [0.0, h]
+    ym = xt .- [0.0, h]
+    [
+        (mechanism(PseudoDensities(xp)) - mechanism(PseudoDensities(xm))) / (2h),
+        (mechanism(PseudoDensities(yp)) - mechanism(PseudoDensities(ym))) / (2h),
+    ]
+end
+println("compliant-mechanism objective = ", val)
+println("adjoint gradient = ", gm)
+println("finite-difference gradient = ", fd_grad)
+println("relative gradient error = ", norm(gm - fd_grad) / norm(fd_grad))
+```
+
+## Nonlinear SAND residual and tangent blocks
+
+The nonlinear SAND API mirrors the linear `ElementKFun`/`AssembleKFun` blocks
+with `ElementResidualFun`, `ElementTangentFun`, `AssembleResidualFun`,
+`AssembleTangentFun`, and the free-DOF reduced `NonlinearSANDProblem`.
+
+```{julia}
+erf = ElementResidualFun(solver)
+etf = ElementTangentFun(solver)
+arf = AssembleResidualFun(problem)
+atf = AssembleTangentFun(problem)
+Rint = arf(erf(solver.u, xd))
+Rfull = Rint - solver.load_factor .* solver.external_load
+K = atf(etf(solver.u, xd))
+println("assembled residual vs solver residual = ", norm(Rfull - solver.residual))
+println("assembled tangent vs solver tangent = ",
+        norm(Matrix(K) - Matrix(solver.tangent)))
+sand = NonlinearSANDProblem(solver)
+uf = solver.u[solver.free_dofs]
+println("free-DOF SAND residual norm = ", norm(sand(xd, uf)))
+println("free-DOF SAND tangent matches solver = ",
+        norm(sand_tangent(sand, xd, uf) - Matrix(solver.tangent[solver.free_dofs, solver.free_dofs])))
+println("expanded state matches solver = ", norm(expand_state(sand, uf) - solver.u))
+```
+
+`sand(x, u_free)` and `sand_tangent(sand, x, u_free)` are differentiable with
+respect to both `x` and `u_free`; the same blocks can be placed in a joint
+design/state optimization with an equality constraint $R(x,u_f)=0$.
+
+## Nonlinear stability and spurious-mode diagnostics
+
+For a tangent stiffness on the free DOFs, `NonlinearStabilityFun` returns a
+scalar constraint from the lowest eigenvalue aggregate. `stability_diagnostics`
+reports where the modal energy lives, and `pseudo_mass=true` filters modes
+dominated by low-density elements.
+
+```{julia}
+p_v = PointLoadCantilever((4, 2), (0.5, 0.5), 1.0, 0.3, 1e-4; planestress=true)
+n = getncells(p_v)
+xv = fill(0.9, n)
+grid = p_v.ch.dh.grid
+for e in 1:n
+    nds = grid.cells[e].nodes
+    cx = sum(grid.nodes[i].x[1] for i in nds) / length(nds)
+    cx > 1.4 && (xv[e] = 1e-3)
+end
+sv = NonlinearFEASolver(p_v; model=StVenantKirchhoff(1.0, 0.3; planestress=true),
+                        load_steps=1, newton_tol=1e-10,
+                        penalty=PowerPenaltyFun(3.0), xmin=1e-3)
+raw = stability_diagnostics(sv, PseudoDensities(xv); modes=2, aggregate=:ks)
+filtered = stability_diagnostics(sv, PseudoDensities(xv); modes=2, aggregate=:ks,
+                                 pseudo_mass=true, pseudo_mass_exponent=4.0,
+                                 mass_floor=1e-8)
+println("raw lowest eigenvalues = ", raw.eigenvalues)
+println("raw solid-energy fractions = ", raw.solid_energy_fraction)
+println("pseudo-mass lowest eigenvalues = ", filtered.eigenvalues)
+println("pseudo-mass solid-energy fractions = ", filtered.solid_energy_fraction)
+stab = NonlinearStabilityFun(sv; modes=2, aggregate=:ks, margin=0.0,
+                             pseudo_mass=true, pseudo_mass_exponent=4.0,
+                             mass_floor=1e-8)
+println("pseudo-mass stability constraint = ", stab(PseudoDensities(xv)))
+
+member = TrussMemberBucklingFun(truss_solver; bending_stiffness=0.01,
+                                aggregate=:ks, margin=1.0)
+member_val = member(PseudoDensities(xt))
+println("truss axial forces = ", member.axial_forces)
+println("Euler capacities = ", member.capacities)
+println("compression ratios = ", member.ratios)
+println("member buckling constraint = ", member_val)
+```
+
+## Critical-load continuation
+
+Finally, follow the equilibrium path of the symmetric two-bar toggle under a
+unit downward reference load. The load factor at the first limit point can be
+checked against the maximum of the equilibrium load curve $P(v)$.
+
+```{julia}
+unit_loads = Dict(3 => SVector{2}(0.0, -1.0))
+unit_truss = TrussProblem(nodes, elems, unit_loads, supports,
+                          TrussFEAMaterial(E, 0.3), TrussFEACrossSec(A))
+crit_solver = NonlinearFEASolver(unit_truss; load_steps=1, newton_tol=1e-10,
+                                 penalty=PowerPenaltyFun(1.0), xmin=0.0)
+crit_solver.vars .= ones(2)
+crit = nonlinear_critical_load(crit_solver; initial_step=0.1, min_step=1e-4,
+                               tol=1e-5, max_steps=500)
+L0 = hypot(a, h)
+function toggle_load(v)
+    L = hypot(a, h + v)
+    lam = L / L0
+    Pa = E / 2 * lam * (lam^2 - 1)
+    return -2A * Pa * (h + v) / L
+end
+vgrid = range(-h + 0.02, 0.0; length=20_001)
+Pmax = maximum(toggle_load.(vgrid))
+println("critical load factor (continuation) = ", crit.load_factor)
+println("critical load factor (analytic path maximum) = ", Pmax)
+println("bracket = ", (crit.load_factor_lower, crit.load_factor_upper))
+println("smallest tangent eigenvalue at lower bound = ", crit.eigenvalue)
+```
+
+The continuation result brackets the analytic limit point, and the
+`NonlinearCriticalLoadFun` constraint can be added to a design optimization
+when a required critical load factor is prescribed. See the theory chapter for
+the full derivations, citations, and limitations.
