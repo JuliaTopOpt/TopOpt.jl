@@ -26,6 +26,10 @@ function _snapshot_nonlinear_solver(solver::NonlinearFEASolver{T}) where {T}
         element_unpenalized_residuals=[
             copy(r) for r in solver.element_unpenalized_residuals
         ],
+        element_residual_design_factors=[
+            copy(r) for r in solver.element_residual_design_factors
+        ],
+        has_strain_energy_interpolation=solver.strain_energy_interpolation !== nothing,
         external_load=copy(solver.external_load),
         body_loads=solver.elementinfo.fes,
         cell_dofs=solver.problem.metadata.cell_dofs,
@@ -40,24 +44,37 @@ function _solve_snapshot_tangent(
 )
     T = eltype(snapshot.u)
     free = snapshot.free_dofs
-    Kff = Matrix(snapshot.tangent[free, free])
-    transpose_tangent && (Kff = transpose(Kff))
-    Ksym = Matrix(Symmetric((Kff .+ transpose(Kff)) ./ 2))
-    fact = cholesky(Symmetric(Ksym); check=false)
+    Kraw = snapshot.tangent[free, free]
     rhs_free = collect(rhs_full[free])
-    λfree = if issuccess(fact)
-        fact \ rhs_free
-    else
-        fact_lu = lu(Ksym; check=false)
-        try
-            fact_lu \ rhs_free
-        catch err
-            throw(
-                ArgumentError(
-                    "Nonlinear adjoint solve failed: tangent matrix is singular or not factorable ($(sprint(showerror, err))).",
-                ),
-            )
+    n = size(Kraw, 1)
+    sparse_path = Kraw isa SparseMatrixCSC && n >= 256
+    λfree = try
+        if sparse_path
+            Ksym = transpose_tangent ? sparse(transpose(Kraw)) : Kraw
+            fact = cholesky(Symmetric(Ksym); check=false)
+            if issuccess(fact)
+                fact \ rhs_free
+            else
+                fact_lu = lu(Ksym; check=false)
+                fact_lu \ rhs_free
+            end
+        else
+            Kff = transpose_tangent ? transpose(Matrix(Kraw)) : Matrix(Kraw)
+            Ksym = Matrix(Symmetric((Kff .+ transpose(Kff)) ./ 2))
+            fact = cholesky(Symmetric(Ksym); check=false)
+            if issuccess(fact)
+                fact \ rhs_free
+            else
+                fact_lu = lu(Ksym; check=false)
+                fact_lu \ rhs_free
+            end
         end
+    catch err
+        throw(
+            ArgumentError(
+                "Nonlinear adjoint solve failed: tangent matrix is singular or not factorable ($(sprint(showerror, err))).",
+            ),
+        )
     end
     all(isfinite, λfree) ||
         throw(ArgumentError("Nonlinear adjoint solve produced non-finite entries."))
@@ -75,7 +92,7 @@ function _nonlinear_adjoint_design_gradient!(grad, snapshot, adjoint)
     load_factor = snapshot.load_factor
     for e in axes(cell_dofs, 2)
         _, dρ = get_ρ_dρ(snapshot.vars[e], snapshot.penalty, snapshot.xmin)
-        r0 = snapshot.element_unpenalized_residuals[e]
+        r0 = snapshot.element_residual_design_factors[e]
         body = body_loads[e]
         acc = zero(T)
         for l in axes(cell_dofs, 1)
@@ -114,10 +131,13 @@ end
 """
     NonlinearDisplacementFun(solver::NonlinearFEASolver; maxfevals=10^8)
 
-Differentiable nodal displacement function for a `NonlinearFEASolver`.
+Differentiable vector-valued nodal displacement function for a
+`NonlinearFEASolver`, returned by `DisplacementFun(nonlinear_solver)`.
 Evaluating `fun(PseudoDensities(x))` sets the solver design to `x`, solves the
 nonlinear equilibrium problem, and returns a `DisplacementResult`
-containing a copy of the converged displacement field.
+containing a copy of the converged displacement field. It is the nonlinear
+counterpart of `DisplacementFun`; use `NonlinearComplianceFun` or
+`OutputDisplacementFun` for scalar objectives.
 
 The reverse-mode rule solves the linearized equilibrium adjoint
 `K_Tᵀ λ = Δu` on the free DOFs and evaluates
@@ -201,20 +221,24 @@ end
 """
     NonlinearComplianceFun(solver::NonlinearFEASolver)
 
-Differentiable finite-deformation compliance objective for a
-`NonlinearFEASolver`. The objective is the external work at the solved
-equilibrium,
+Differentiable scalar external work at the converged finite-deformation
+equilibrium of a `NonlinearFEASolver`:
 
     J(x) = f_ext(x)ᵀ u*(x),
 
-where `f_ext` includes concentrated/distributed dead loads and penalized body
-loads, and `u*(x)` is the nonlinear equilibrium displacement at the solver's
-current load factor. At equilibrium this is the nonlinear counterpart of the
-linear `fᵀu` compliance. The analytic gradient uses the adjoint equation with
-`K_Tᵀ λ = f_ext` on the free DOFs plus the explicit derivative of penalized
-body loads. See [BuhlPetersenSigmund2000](@cite) and
-[BrunsTortorelli2001](@cite) for geometrically nonlinear compliance
-sensitivity.
+where `f_ext` includes concentrated and distributed dead loads and penalized
+body loads at the solver's current load factor, and `u*(x)` solves
+`R(x, u*) = 0`. At small strains this approaches the linear [`ComplianceFun`](@ref)
+value `fᵀu`; minimizing it is the stiffness-oriented objective for
+geometrically nonlinear structures. It is not the compliant-mechanism
+objective: [`OutputDisplacementFun`](@ref) returns a signed weighted output
+displacement and is used to maximize motion.
+
+The analytic gradient uses the adjoint equation with `K_Tᵀ λ = f_ext` on the
+free DOFs plus the explicit derivative of penalized body loads. The solver
+state is snapshotted so a pullback remains valid after another evaluation. See
+[BuhlPetersenSigmund2000](@cite) and [BrunsTortorelli2001](@cite) for
+geometrically nonlinear compliance sensitivity.
 """
 mutable struct NonlinearComplianceFun{T,Ts<:NonlinearFEASolver,TG<:AbstractVector{T}} <:
                AbstractFunction{T}
@@ -275,24 +299,38 @@ function ChainRulesCore.rrule(o::NonlinearComplianceFun{T}, x::PseudoDensities) 
 end
 
 """
-    CompliantMechanismFun(solver; output_dofs, output_weights=nothing,
+    OutputDisplacementFun(solver; output_dofs, output_weights=nothing,
         sign=-1, scale=1)
 
-Differentiable compliant-mechanism objective for either a linear
-`GenericFEASolver` or a nonlinear `NonlinearFEASolver`. It returns
+Differentiable scalar weighted output-displacement function for either a
+linear `GenericFEASolver` or a nonlinear `NonlinearFEASolver`. It returns
 
     J(x) = sign / scale * Σ_i output_weights[i] * u[output_dofs[i]](x),
 
-so the default `sign=-1` makes Nonconvex minimization maximize the weighted
-output displacement. Use `output_dofs=[dof]` for a displacement inverter or
-force inverter, optionally adding input/output springs through the solver's
-`springs` keyword. The gradient composes the adjoint rule of
-[`DisplacementFun`](@ref) for the selected solver, so linear and nonlinear
-mechanisms share the same formulation. See [Sigmund1997](@cite) for the
-displacement-inverter benchmark and [PedersenBuhlSigmund2001](@cite) and
-[BrunsTortorelli2001](@cite) for nonlinear compliant mechanisms.
+where `u[output_dofs[i]]` are selected components of the full displacement
+field returned by [`DisplacementFun`](@ref). The default `sign=-1` makes
+Nonconvex minimization maximize the weighted output displacement, as in
+compliant-mechanism design.
+
+`output_dofs` is required and contains 1-based global displacement DOF indices
+(an integer or a collection); `output_weights` is an optional finite weight
+vector aligned with `output_dofs` (default all ones); `sign` must be finite and
+`scale` must be positive and finite. Use `output_dofs=[dof]` for a displacement
+inverter or force inverter, optionally adding input/output springs through the
+solver's `springs` keyword.
+
+The returned quantity is an output displacement, not structural compliance
+`fᵀu`: use [`ComplianceFun`](@ref) for linear compliance and
+[`NonlinearComplianceFun`](@ref) for nonlinear external work. A compliant
+mechanism is therefore optimized by minimizing `OutputDisplacementFun` with
+its default negative sign, not by minimizing compliance. The gradient composes
+the adjoint rule of `DisplacementFun` for the selected solver, so linear and
+nonlinear mechanisms share the same formulation. See [Sigmund1997](@cite) for
+the displacement-inverter benchmark and
+[PedersenBuhlSigmund2001](@cite) and [BrunsTortorelli2001](@cite) for
+nonlinear compliant mechanisms.
 """
-mutable struct CompliantMechanismFun{T,Ts<:AbstractFEASolver,TD,TW<:AbstractVector{T}} <:
+mutable struct OutputDisplacementFun{T,Ts<:AbstractFEASolver,TD,TW<:AbstractVector{T}} <:
                AbstractFunction{T}
     solver::Ts
     displacement::TD
@@ -302,26 +340,26 @@ mutable struct CompliantMechanismFun{T,Ts<:AbstractFEASolver,TD,TW<:AbstractVect
     scale::T
 end
 
-function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::CompliantMechanismFun)
-    return println(io, "TopOpt compliant mechanism function")
+function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::OutputDisplacementFun)
+    return println(io, "TopOpt output displacement function")
 end
-Utilities.getpenalty(c::CompliantMechanismFun) = getpenalty(getsolver(c))
-Utilities.getprevpenalty(c::CompliantMechanismFun) = getprevpenalty(getsolver(c))
-Utilities.setpenalty!(c::CompliantMechanismFun, p) = setpenalty!(getsolver(c), p)
-Nonconvex.NonconvexCore.getdim(::CompliantMechanismFun) = 1
-getsolver(c::CompliantMechanismFun) = c.solver
+Utilities.getpenalty(f::OutputDisplacementFun) = getpenalty(getsolver(f))
+Utilities.getprevpenalty(f::OutputDisplacementFun) = getprevpenalty(getsolver(f))
+Utilities.setpenalty!(f::OutputDisplacementFun, p) = setpenalty!(getsolver(f), p)
+Nonconvex.NonconvexCore.getdim(::OutputDisplacementFun) = 1
+getsolver(f::OutputDisplacementFun) = f.solver
 
-function CompliantMechanismFun(
+function OutputDisplacementFun(
     solver::AbstractFEASolver; output_dofs, output_weights=nothing, sign=-1, scale=1
 )
     T = eltype(solver.vars)
     dofs = output_dofs isa Integer ? [Int(output_dofs)] : collect(Int, output_dofs)
     isempty(dofs) &&
-        throw(ArgumentError("CompliantMechanismFun: output_dofs must not be empty."))
+        throw(ArgumentError("OutputDisplacementFun: output_dofs must not be empty."))
     ndofs = length(solver.u)
     for d in dofs
         1 <= d <= ndofs || throw(
-            ArgumentError("CompliantMechanismFun: output DOF $d is outside 1:$ndofs.")
+            ArgumentError("OutputDisplacementFun: output DOF $d is outside 1:$ndofs.")
         )
     end
     weights = if output_weights === nothing
@@ -329,71 +367,71 @@ function CompliantMechanismFun(
     else
         length(output_weights) == length(dofs) || throw(
             DimensionMismatch(
-                "CompliantMechanismFun: output_weights has length $(length(output_weights)); expected $(length(dofs)).",
+                "OutputDisplacementFun: output_weights has length $(length(output_weights)); expected $(length(dofs)).",
             ),
         )
         converted = T[convert(T, w) for w in output_weights]
         all(isfinite, converted) || throw(
             ArgumentError(
-                "CompliantMechanismFun: output_weights must be finite; got $output_weights.",
+                "OutputDisplacementFun: output_weights must be finite; got $output_weights.",
             ),
         )
         converted
     end
     all(isfinite, weights) || throw(
         ArgumentError(
-            "CompliantMechanismFun: output_weights must be finite; got $output_weights."
+            "OutputDisplacementFun: output_weights must be finite; got $output_weights."
         ),
     )
     sign_t = convert(T, sign)
     scale_t = convert(T, scale)
     isfinite(sign_t) ||
-        throw(ArgumentError("CompliantMechanismFun: sign must be finite; got $sign."))
+        throw(ArgumentError("OutputDisplacementFun: sign must be finite; got $sign."))
     isfinite(scale_t) && scale_t > zero(T) || throw(
         ArgumentError(
-            "CompliantMechanismFun: scale must be positive and finite; got $scale."
+            "OutputDisplacementFun: scale must be positive and finite; got $scale."
         ),
     )
     displacement = DisplacementFun(solver)
-    return CompliantMechanismFun{T,typeof(solver),typeof(displacement),typeof(weights)}(
+    return OutputDisplacementFun{T,typeof(solver),typeof(displacement),typeof(weights)}(
         solver, displacement, dofs, weights, sign_t, scale_t
     )
 end
 
-function _compliant_displacement_vector(u)
+function _displacement_vector(u)
     return hasproperty(u, :u) ? u.u : u
 end
 
-function _compliant_output_value(cm::CompliantMechanismFun{T}, u) where {T}
-    uvec = _compliant_displacement_vector(u)
+function _output_displacement_value(f::OutputDisplacementFun{T}, u) where {T}
+    uvec = _displacement_vector(u)
     val = zero(T)
-    for (d, w) in zip(cm.output_dofs, cm.output_weights)
+    for (d, w) in zip(f.output_dofs, f.output_weights)
         val += w * convert(T, uvec[d])
     end
-    return cm.sign / cm.scale * val
+    return f.sign / f.scale * val
 end
 
-function (cm::CompliantMechanismFun{T})(x::PseudoDensities) where {T}
-    u = cm.displacement(x)
-    return convert(T, _compliant_output_value(cm, u))
+function (f::OutputDisplacementFun{T})(x::PseudoDensities) where {T}
+    u = f.displacement(x)
+    return convert(T, _output_displacement_value(f, u))
 end
 
-function (cm::CompliantMechanismFun)(x::AbstractVector)
-    @warn "A vector input was passed in to the compliant mechanism function. It will be assumed to be the filtered, unpenalized and uninterpolated pseudo-densities. Please use the `PseudoDensities` constructor to wrap the input vector to avoid ambiguity."
-    return cm(PseudoDensities(x))
+function (f::OutputDisplacementFun)(x::AbstractVector)
+    @warn "A vector input was passed in to the output displacement function. It will be assumed to be the filtered, unpenalized and uninterpolated pseudo-densities. Please use the `PseudoDensities` constructor to wrap the input vector to avoid ambiguity."
+    return f(PseudoDensities(x))
 end
 
-function ChainRulesCore.rrule(cm::CompliantMechanismFun{T}, x::PseudoDensities) where {T}
-    u, disp_pullback = ChainRulesCore.rrule(cm.displacement, x)
-    val = convert(T, _compliant_output_value(cm, u))
-    uvec = _compliant_displacement_vector(u)
+function ChainRulesCore.rrule(f::OutputDisplacementFun{T}, x::PseudoDensities) where {T}
+    u, disp_pullback = ChainRulesCore.rrule(f.displacement, x)
+    val = convert(T, _output_displacement_value(f, u))
+    uvec = _displacement_vector(u)
     return val,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
-        coeff = convert(T, Δ) * cm.sign / cm.scale
+        coeff = convert(T, Δ) * f.sign / f.scale
         Δu = _zeros_vector(T, length(uvec))
-        for (d, w) in zip(cm.output_dofs, cm.output_weights)
+        for (d, w) in zip(f.output_dofs, f.output_weights)
             Δu[d] += coeff * w
         end
         inner = disp_pullback(DisplacementResult(Δu))

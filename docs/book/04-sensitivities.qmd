@@ -1145,12 +1145,35 @@ value. A curve that flattens at $10^{-2}$ instead means a wrong derivative.
 
 ## In TopOpt.jl
 
-`ComplianceFun(solver)` returns the compliance as a scalar. It requires a
+`ComplianceFun(solver)` returns the linear scalar compliance
+$c(x)=f_{\text{ext}}^{\mathsf T}u(x)=u(x)^{\mathsf T}K(x)u(x)$. It requires a
 `StiffnessTopOptProblem` (the elasticity problem type) and homogeneous
-Dirichlet boundary conditions; the
-constructor rejects nonzero prescribed displacements because the closed-form
-gradient would be wrong. Its reverse rule uses the expression above, so a
-gradient-based optimizer needs no additional derivative code.
+Dirichlet boundary conditions; the constructor rejects nonzero prescribed
+displacements because the closed-form gradient would be wrong. Its reverse
+rule uses the expression above, so a gradient-based optimizer needs no
+additional derivative code. Minimizing $c$ maximizes stiffness.
+
+`NonlinearComplianceFun(solver)` is the finite-deformation counterpart for a
+`NonlinearFEASolver`: it returns the external work
+$f_{\text{ext}}(x)^{\mathsf T}u^*(x)$ at the converged nonlinear equilibrium,
+including dead loads and penalized body loads at the current load factor, and
+computes its gradient with an adjoint solve using the tangent stiffness
+$K_T$. At small strains it approaches `ComplianceFun`; it is the nonlinear
+stiffness objective, not a compliant-mechanism objective.
+
+`DisplacementFun(solver)` returns the full vector-valued nodal displacement
+field $u(x)$ (`DisplacementResult`) and solves one adjoint system per nonzero
+output cotangent; for a `NonlinearFEASolver`, `DisplacementFun` returns
+`NonlinearDisplacementFun`. It is a response and building block for stress,
+buckling, and arbitrary differentiable functions of $u$, not itself a scalar
+objective. To turn selected displacement components into a scalar use
+`OutputDisplacementFun(solver; output_dofs, output_weights, sign=-1, scale=1)`,
+which returns the signed, scaled weighted sum
+$J(x)=\text{sign}/\text{scale}\sum_i w_i u_{\text{out},i}(x)$. With the
+default `sign=-1`, minimizing $J$ maximizes the output displacement: this is
+the compliant-mechanism objective, not compliance minimization. It works with
+both linear and nonlinear solvers through `DisplacementFun`'s adjoint rule
+([Nonlinear Mechanics, Compliant Mechanisms, and Stability](nonlinear-mechanics.qmd)).
 
 `VolumeFun(solver)` returns the volume fraction `V/total_volume` by default;
 `VolumeFun(solver; fraction=false)` returns the absolute volume. Its
@@ -1158,9 +1181,8 @@ derivative is the element volume, normalized by the active total volume in
 the default fraction mode, multiplied by the chain rule through the filter or
 projection.
 
-`DisplacementFun(solver)` returns a displacement vector and solves one
-adjoint system per nonzero output cotangent. `TemperatureFun(solver)` is its
-thermal analog. `ThermalComplianceFun(solver)` returns
+`TemperatureFun(solver)` is the thermal analog of `DisplacementFun`.
+`ThermalComplianceFun(solver)` returns
 $Q^{\mathsf T}T$ and handles the homogeneous shortcut and the nonhomogeneous
 Dirichlet adjoint. `MeanComplianceFun` and `BlockComplianceFun` operate on a
 `MultiLoad` problem (a problem carrying multiple load cases):

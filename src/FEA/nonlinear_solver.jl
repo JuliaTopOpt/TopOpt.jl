@@ -17,7 +17,7 @@ end
     NonlinearFEASolver(problem; model=nothing, penalty=nothing, xmin=nothing,
         load_steps=10, newton_tol=nothing, newton_maxiter=25, springs=[],
         adaptive_load_steps=true, max_cutbacks=8, min_load_increment=nothing,
-        quad_order=default_quad_order(problem))
+        quad_order=default_quad_order(problem), strain_energy_interpolation=nothing)
 
 Newton–Raphson finite-element solver for geometrically nonlinear continuum and
 truss problems. The solver uses a total-Lagrangian formulation: the reference
@@ -54,12 +54,25 @@ state. `springs` is a collection of `(dof, stiffness)` pairs added to the
 residual and tangent, useful for stabilizing compliant-mechanism and SAND
 models and for modeling elastic supports.
 
+Set `strain_energy_interpolation=true` (or a
+[`StrainEnergyInterpolation`](@ref)) to blend the finite-strain element energy
+with the linearized energy in low-density elements, avoiding distorted void
+elements during large-displacement topology optimization. The switch depends
+on the element SIMP density factor and is differentiated in the nonlinear
+adjoints.
+
 See [BuhlPetersenSigmund2000](@cite) and [BrunsTortorelli2001](@cite) for
 geometrically nonlinear topology optimization and finite-strain analysis
 formulations.
 """
 mutable struct NonlinearFEASolver{
-    T,TP<:StiffnessTopOptProblem,TM,TE<:ElementFEAInfo,TCache,TMat<:SparseMatrixCSC{T,Int}
+    T,
+    TP<:StiffnessTopOptProblem,
+    TM,
+    TE<:ElementFEAInfo,
+    TCache,
+    TMat<:SparseMatrixCSC{T,Int},
+    TSEI,
 } <: AbstractFEASolver
     problem::TP
     model::TM
@@ -79,7 +92,11 @@ mutable struct NonlinearFEASolver{
     springs::Vector{Tuple{Int,T}}
     element_residuals::Vector{Vector{T}}
     element_unpenalized_residuals::Vector{Vector{T}}
+    element_residual_design_factors::Vector{Vector{T}}
+    element_linear_tangents::Vector{Matrix{T}}
+    element_energy_switch::Vector{T}
     element_tangents::Vector{Matrix{T}}
+    strain_energy_interpolation::TSEI
     cell_cache::TCache
     converged::Bool
     newton_iters::Int
@@ -120,6 +137,7 @@ function NonlinearFEASolver(
     max_cutbacks::Integer=8,
     min_load_increment=nothing,
     quad_order=default_quad_order(problem),
+    strain_energy_interpolation=nothing,
 )
     load_steps >= 1 || throw(
         ArgumentError("NonlinearFEASolver: load_steps must be positive; got $load_steps."),
@@ -197,11 +215,36 @@ function NonlinearFEASolver(
     cell_dofs = problem.metadata.cell_dofs
     nloc = size(cell_dofs, 1)
     nel = size(cell_dofs, 2)
+    seei = _normalize_strain_energy_interpolation(strain_energy_interpolation, T)
+    if seei !== nothing && problem isa TrussProblem
+        throw(
+            ArgumentError(
+                "NonlinearFEASolver: strain_energy_interpolation is only implemented for continuum problems; got TrussProblem.",
+            ),
+        )
+    end
     element_residuals = [_nonlinear_zeros_vector(T, nloc) for _ in 1:nel]
     element_unpenalized_residuals = [_nonlinear_zeros_vector(T, nloc) for _ in 1:nel]
+    element_residual_design_factors = [_nonlinear_zeros_vector(T, nloc) for _ in 1:nel]
+    element_linear_tangents = Matrix{T}[]
+    element_energy_switch = ones(T, nel)
     element_tangents = [_nonlinear_zeros_matrix(T, nloc, nloc) for _ in 1:nel]
     cell_cache =
         problem isa TrussProblem ? nothing : CellCache(ch.dh, UpdateFlags(; dofs=false))
+    if seei !== nothing
+        cell_cache isa CellCache || throw(
+            ArgumentError(
+                "NonlinearFEASolver: strain_energy_interpolation requires a continuum cell cache.",
+            ),
+        )
+        for e in 1:nel
+            ue0 = _nonlinear_zeros_vector(T, nloc)
+            _, k0 = _unpenalized_element_response(
+                problem, model, e, ue0, elementinfo.cellvalues, cell_cache
+            )
+            push!(element_linear_tangents, Matrix{T}(k0))
+        end
+    end
     return NonlinearFEASolver{
         T,
         typeof(problem),
@@ -209,6 +252,7 @@ function NonlinearFEASolver(
         typeof(elementinfo),
         typeof(cell_cache),
         typeof(tangent),
+        typeof(seei),
     }(
         problem,
         model,
@@ -228,7 +272,11 @@ function NonlinearFEASolver(
         spring_vec,
         element_residuals,
         element_unpenalized_residuals,
+        element_residual_design_factors,
+        element_linear_tangents,
+        element_energy_switch,
         element_tangents,
+        seei,
         cell_cache,
         false,
         0,
@@ -474,6 +522,76 @@ function _assemble_external_load!(s::NonlinearFEASolver{T}) where {T}
     return s.external_load
 end
 
+function _solver_element_response(s::NonlinearFEASolver, e::Integer, ue::AbstractVector)
+    if s.problem isa TrussProblem
+        return _unpenalized_element_response(s.problem, s.model, e, ue)
+    else
+        return _unpenalized_element_response(
+            s.problem, s.model, e, ue, s.elementinfo.cellvalues, s.cell_cache
+        )
+    end
+end
+
+function _nonlinear_element_state(
+    solver::NonlinearFEASolver,
+    e::Integer,
+    ue::AbstractVector,
+    xe,
+    ::Type{T};
+    need_tangent_design_factor::Bool=false,
+    penalty=getpenalty(solver),
+    xmin=solver.xmin,
+) where {T}
+    local_ue = T[convert(T, ue[i]) for i in eachindex(ue)]
+    px_val, dpx_val = get_ρ_dρ(xe, penalty, xmin)
+    px = convert(T, px_val)
+    dpx = convert(T, dpx_val)
+    if solver.strain_energy_interpolation === nothing
+        re0, ke0 = _solver_element_response(solver, e, local_ue)
+        return (
+            px=px,
+            dpx=dpx,
+            re0=re0,
+            ke0=ke0,
+            design_factor=re0,
+            tangent_design_factor=ke0,
+            gamma=one(T),
+        )
+    end
+    sei = solver.strain_energy_interpolation
+    γ_raw, dγ_raw = _strain_energy_switch(px, sei)
+    γ = convert(T, γ_raw)
+    dγ_dpx = convert(T, dγ_raw)
+    re_nl, ke_nl = _solver_element_response(solver, e, γ .* local_ue)
+    KL0 = solver.element_linear_tangents[e]
+    KL = T === eltype(KL0) ? KL0 : Matrix{T}(KL0)
+    rL = KL * local_ue
+    γ2 = γ * γ
+    one_minus_γ2 = one(T) - γ2
+    re0 = γ .* re_nl .+ one_minus_γ2 .* rL
+    ke0 = γ2 .* ke_nl .+ one_minus_γ2 .* KL
+    dr_dgamma = re_nl .+ γ .* (ke_nl * local_ue) .- (2 * γ) .* rL
+    design_factor = re0 .+ (px * dγ_dpx) .* dr_dgamma
+    tangent_design_factor = ke0
+    if need_tangent_design_factor
+        h = convert(T, 1e-6)
+        _, ke_nl_plus = _solver_element_response(solver, e, (γ + h) .* local_ue)
+        _, ke_nl_minus = _solver_element_response(solver, e, (γ - h) .* local_ue)
+        dke_dgamma =
+            (2 * γ) .* ke_nl .+ γ2 .* ((ke_nl_plus .- ke_nl_minus) ./ (2h)) .- (2 * γ) .* KL
+        tangent_design_factor = ke0 .+ (px * dγ_dpx) .* dke_dgamma
+    end
+    return (
+        px=px,
+        dpx=dpx,
+        re0=re0,
+        ke0=ke0,
+        design_factor=design_factor,
+        tangent_design_factor=tangent_design_factor,
+        gamma=γ,
+    )
+end
+
 function _assemble_element_tangent!(::Nothing, dofs, ke)
     return nothing
 end
@@ -515,15 +633,31 @@ function _nonlinear_residual_and_tangent!(
         for i in 1:nloc
             ue[i] = convert(Tk, u[dofs[i]])
         end
-        re0, ke0 = if s.problem isa TrussProblem
-            _unpenalized_element_response(s.problem, s.model, e, ue)
+        px_val, dpx_val = get_ρ_dρ(s.vars[e], getpenalty(s), s.xmin)
+        px = convert(Tk, px_val)
+        dpx = convert(Tk, dpx_val)
+        if s.strain_energy_interpolation === nothing
+            re0, ke0 = _solver_element_response(s, e, ue)
+            design_factor = re0
+            s.element_energy_switch[e] = one(Tk)
         else
-            _unpenalized_element_response(
-                s.problem, s.model, e, ue, s.elementinfo.cellvalues, s.cell_cache
-            )
+            sei = s.strain_energy_interpolation
+            γ_raw, dγ_raw = _strain_energy_switch(px, sei)
+            γ = convert(Tk, γ_raw)
+            dγ_dpx = convert(Tk, dγ_raw)
+            s.element_energy_switch[e] = γ
+            re_nl, ke_nl = _solver_element_response(s, e, γ .* ue)
+            KL = s.element_linear_tangents[e]
+            rL = KL * ue
+            γ2 = γ * γ
+            one_minus_γ2 = one(Tk) - γ2
+            re0 = γ .* re_nl .+ one_minus_γ2 .* rL
+            ke0 = γ2 .* ke_nl .+ one_minus_γ2 .* KL
+            dr_dgamma = re_nl .+ γ .* (ke_nl * ue) .- (2 * γ) .* rL
+            design_factor = re0 .+ (px * dγ_dpx) .* dr_dgamma
         end
         s.element_unpenalized_residuals[e] .= re0
-        px = convert(Tk, TopOptProblems._element_density(s.vars[e], getpenalty(s), s.xmin))
+        s.element_residual_design_factors[e] .= design_factor
         re = px .* re0
         ke = px .* ke0
         s.element_residuals[e] .= re
@@ -558,20 +692,42 @@ function _solve_reduced_tangent_system(
 ) where {T}
     all(isfinite, Kff) ||
         throw(_NonlinearStepFailure("tangent matrix contains non-finite entries"))
-    Ksym = Matrix(Symmetric((Matrix(Kff) .+ transpose(Matrix(Kff))) ./ 2))
-    fact = cholesky(Symmetric(Ksym); check=false)
-    if issuccess(fact)
-        Δ = -(fact \ rhs)
+    n = size(Kff, 1)
+    sparse_path = Kff isa SparseMatrixCSC && n >= 256
+    if sparse_path
+        Ksym = Kff
+        fact = cholesky(Symmetric(Ksym); check=false)
+        if issuccess(fact)
+            Δ = -(fact \ rhs)
+        else
+            fact_lu = lu(Ksym; check=false)
+            Δ = try
+                -(fact_lu \ rhs)
+            catch err
+                throw(
+                    _NonlinearStepFailure(
+                        "tangent matrix is singular or factorization failed ($(sprint(showerror, err)))",
+                    ),
+                )
+            end
+        end
     else
-        fact_lu = lu(Ksym; check=false)
-        Δ = try
-            -(fact_lu \ rhs)
-        catch err
-            throw(
-                _NonlinearStepFailure(
-                    "tangent matrix is singular or factorization failed ($(sprint(showerror, err)))",
-                ),
-            )
+        A = Matrix(Kff)
+        Ksym = Matrix(Symmetric((A .+ transpose(A)) ./ 2))
+        fact = cholesky(Symmetric(Ksym); check=false)
+        if issuccess(fact)
+            Δ = -(fact \ rhs)
+        else
+            fact_lu = lu(Ksym; check=false)
+            Δ = try
+                -(fact_lu \ rhs)
+            catch err
+                throw(
+                    _NonlinearStepFailure(
+                        "tangent matrix is singular or factorization failed ($(sprint(showerror, err)))",
+                    ),
+                )
+            end
         end
     end
     all(isfinite, Δ) ||
@@ -600,7 +756,7 @@ function _newton_solve_step!(
         iters += 1
         rfree = collect(r[free])
         norm_r = norm(rfree)
-        Kff = Matrix(K[free, free])
+        Kff = K[free, free]
         Δ = _solve_reduced_tangent_system(Kff, rfree)
         α = one(T)
         accepted = false
@@ -764,25 +920,39 @@ function solve_tangent!(
         DimensionMismatch("solve_tangent!: rhs has length $(length(rhs)); expected $n.")
     )
     free = solver.free_dofs
-    Kff = Matrix(solver.tangent[free, free])
-    transpose_tangent && (Kff = transpose(Kff))
+    Kff = solver.tangent[free, free]
     all(isfinite, Kff) ||
         throw(ArgumentError("solve_tangent!: tangent matrix contains non-finite entries."))
-    Ksym = Matrix(Symmetric((Kff .+ transpose(Kff)) ./ 2))
-    fact = cholesky(Symmetric(Ksym); check=false)
-    λ = if issuccess(fact)
-        fact \ collect(rhs[free])
-    else
-        fact_lu = lu(Ksym; check=false)
-        try
-            fact_lu \ collect(rhs[free])
-        catch err
-            throw(
-                ArgumentError(
-                    "solve_tangent!: tangent matrix is singular or not factorable ($(sprint(showerror, err))).",
-                ),
-            )
+    rhs_free = collect(rhs[free])
+    n = size(Kff, 1)
+    sparse_path = Kff isa SparseMatrixCSC && n >= 256
+    λ = try
+        if sparse_path
+            Ksym = transpose_tangent ? sparse(transpose(Kff)) : Kff
+            fact = cholesky(Symmetric(Ksym); check=false)
+            if issuccess(fact)
+                fact \ rhs_free
+            else
+                fact_lu = lu(Ksym; check=false)
+                fact_lu \ rhs_free
+            end
+        else
+            A = transpose_tangent ? transpose(Matrix(Kff)) : Matrix(Kff)
+            Ksym = Matrix(Symmetric((A .+ transpose(A)) ./ 2))
+            fact = cholesky(Symmetric(Ksym); check=false)
+            if issuccess(fact)
+                fact \ rhs_free
+            else
+                fact_lu = lu(Ksym; check=false)
+                fact_lu \ rhs_free
+            end
         end
+    catch err
+        throw(
+            ArgumentError(
+                "solve_tangent!: tangent matrix is singular or not factorable ($(sprint(showerror, err))).",
+            ),
+        )
     end
     all(isfinite, λ) || throw(
         ArgumentError("solve_tangent!: tangent solution contains non-finite entries.")

@@ -97,12 +97,12 @@ algorithms drive the optimization. Every feature links to its reference page.
 Composable, Zygote-differentiable building blocks for objectives and
 constraints ([guide](functions.md), [reference](reference/Functions.md)):
 
-- **Objectives**: `ComplianceFun`, `NonlinearComplianceFun`, `VolumeFun`,
-  `ThermalComplianceFun`, `MeanComplianceFun`, `BlockComplianceFun`
+- **Objectives**: `ComplianceFun`, `NonlinearComplianceFun`,
+  `OutputDisplacementFun` (compliant-mechanism output-displacement objective),
+  `VolumeFun`, `ThermalComplianceFun`, `MeanComplianceFun`, `BlockComplianceFun`
 - **Responses**: `DisplacementFun`, `NonlinearDisplacementFun`,
   `TemperatureFun`, `StressTensorFun`, `von_mises_stress_function`,
-  `StressPNormFun`, `epsilon_relaxed`, `TrussStressFun`,
-  `CompliantMechanismFun`
+  `StressPNormFun`, `epsilon_relaxed`, `TrussStressFun`
 - **Nonlinear SAND and stability**: `ElementResidualFun`,
   `ElementTangentFun`, `NonlinearResidualFun`, `NonlinearTangentFun`,
   `NonlinearSANDProblem`, `NonlinearStabilityFun`, `SANDStabilityFun`,

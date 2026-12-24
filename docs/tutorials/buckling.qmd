@@ -80,8 +80,8 @@ truss_element_kσ = TrussElementKσFun(problem, solver)
 
 Five differentiable building blocks:
 
-1. **ComplianceFun** — objective to minimize
-2. **DisplacementFun** — solves `K·u = f` for displacements
+1. **ComplianceFun** — scalar linear compliance `c = fᵀu`; minimizing it maximizes stiffness
+2. **DisplacementFun** — full vector-valued nodal displacement `u` from `K·u = f`; feeds the geometric stiffness below, not a scalar objective
 3. **ElementKFun** — per-element stiffness matrices
 4. **AssembleKFun** — assembles global sparse matrix
 5. **TrussElementKσFun** — geometric (stress) stiffness matrices

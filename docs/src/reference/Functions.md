@@ -9,6 +9,18 @@ entries below render the full docstrings.
 CurrentModule = TopOpt.Functions
 ```
 
+## Structural response functions at a glance
+
+| Function | Returns | Meaning |
+|---|---|---|
+| `ComplianceFun(solver)` | scalar `c(x)` | Linear compliance (total external work) `f_extᵀu = uᵀKu`; minimize it to maximize stiffness. Requires a linear `GenericFEASolver` on a `StiffnessTopOptProblem` with homogeneous Dirichlet BCs. |
+| `NonlinearComplianceFun(solver)` | scalar `J(x)` | Finite-deformation external work `f_ext(x)ᵀu*(x)` at nonlinear equilibrium; the nonlinear stiffness objective. |
+| `DisplacementFun(solver)` | vector `u(x)` (`DisplacementResult`) | Full nodal displacement response; `DisplacementFun(nonlinear_solver)` returns `NonlinearDisplacementFun`. A building block, not a scalar objective. |
+| `OutputDisplacementFun(solver; output_dofs, output_weights=nothing, sign=-1, scale=1)` | scalar `J(x)` | Signed, scaled weighted sum of selected output displacement components. With default `sign=-1`, minimizing `J` maximizes weighted output displacement; this is the compliant-mechanism objective, not compliance. Works with linear and nonlinear solvers. |
+
+See [Differentiable functions](../functions.md) for the full comparison and
+examples.
+
 ## Abstract type
 
 ```@docs
@@ -40,6 +52,13 @@ checkerboard_measure
 
 ## ComplianceFun and volume
 
+`ComplianceFun(solver)` returns the scalar linear external work
+`c(x) = f_extᵀu(x) = u(x)ᵀK(x)u(x)` for a linear `GenericFEASolver` on a
+`StiffnessTopOptProblem` with homogeneous Dirichlet BCs; minimizing it
+maximizes stiffness. It is not the compliant-mechanism objective: use
+`OutputDisplacementFun` to maximize a selected output displacement, or
+`NonlinearComplianceFun` for finite-deformation external work.
+
 ```@docs
 ComplianceFun
 VolumeFun
@@ -61,14 +80,21 @@ EigenfrequencyFun
 ## Nonlinear NAND and compliant mechanisms
 
 These functions extend the differentiable NAND workflow to geometrically
-nonlinear continuum and truss problems. `NonlinearDisplacementFun` is returned
-by `DisplacementFun(nonlinear_solver)`; `NonlinearComplianceFun` and
-`CompliantMechanismFun` provide adjoint gradients through the equilibrium.
+nonlinear continuum and truss problems. `DisplacementFun(nonlinear_solver)`
+returns `NonlinearDisplacementFun`, the vector-valued nodal displacement
+response. `NonlinearComplianceFun` returns the scalar external work
+`f_extᵀu*` at the nonlinear equilibrium, the nonlinear counterpart of
+`ComplianceFun`. `OutputDisplacementFun` returns a signed, scaled weighted sum
+of selected displacement components for either a linear or a nonlinear solver;
+with default `sign=-1`, minimizing it maximizes the weighted output
+displacement, which is the compliant-mechanism objective rather than
+compliance minimization. All three provide adjoint gradients through the
+equilibrium.
 
 ```@docs
 NonlinearDisplacementFun
 NonlinearComplianceFun
-CompliantMechanismFun
+OutputDisplacementFun
 ```
 
 ## Nonlinear SAND building blocks
@@ -126,6 +152,13 @@ NonlinearCriticalLoadFun
 ```
 
 ## DisplacementFun and stress
+
+`DisplacementFun(solver)` is the vector-valued nodal displacement response: it
+returns the full `DisplacementResult` `u(x)` and dispatches to
+`NonlinearDisplacementFun` for a `NonlinearFEASolver`. It is not a scalar
+objective; use `ComplianceFun` or `NonlinearComplianceFun` for scalar external
+work, or `OutputDisplacementFun` for a scalar weighted output displacement.
+Stress functions consume `DisplacementResult` and are listed below.
 
 ```@docs
 DisplacementFun

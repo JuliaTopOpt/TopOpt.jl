@@ -41,11 +41,16 @@ FEASolver
 for hyperelastic continua and finite-deformation trusses. It uses Newton line
 search, adaptive load stepping, free-DOF Dirichlet reduction, and consistent
 tangents, and is exposed to NAND/SAND functions through differentiable residual
-and tangent building blocks.
+and tangent building blocks. The optional `strain_energy_interpolation`
+keyword enables [`StrainEnergyInterpolation`](@ref), which blends the
+finite-strain element energy with the linearized energy in low-density
+elements so distorted void elements do not prevent convergence in
+large-displacement topology optimization.
 
 ```@docs
 NonlinearFEASolver
 NonlinearSolveRecord
+StrainEnergyInterpolation
 solve_nonlinear!
 tangent_matrix
 solve_tangent!

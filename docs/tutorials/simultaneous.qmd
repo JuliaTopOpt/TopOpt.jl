@@ -83,8 +83,10 @@ K(x) = apply_boundary_with_meandiag!(assemble_k(element_k(PseudoDensities(x))), 
 ```
 
 We verify these blocks reproduce the solver's own equilibrium: assembling
-`K(x)` and solving `K u = f` matches the nested displacement field, and the
-compliance `fᵀu` matches `ComplianceFun`.
+`K(x)` and solving `K u = f` matches the vector-valued displacement response
+`u` returned by `DisplacementFun`, and the scalar compliance `fᵀu` matches
+`ComplianceFun` (which is not the compliant-mechanism objective; see
+`OutputDisplacementFun` in the [nonlinear mechanics tutorial](nonlinear_mechanics.html)).
 
 ```{julia}
 #| output: true

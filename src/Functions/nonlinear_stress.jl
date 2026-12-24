@@ -114,6 +114,11 @@ function NonlinearStressTensorFun(
             "NonlinearStressTensorFun is for continuum problems; use TrussStressFun for nonlinear trusses.",
         ),
     )
+    solver.strain_energy_interpolation === nothing || throw(
+        ArgumentError(
+            "NonlinearStressTensorFun does not yet support strain_energy_interpolation; use a full nonlinear solver for stress measures.",
+        ),
+    )
     measure = TopOptProblems._canonical_stress_measure(measure)
     maxfevals >= 0 ||
         throw(ArgumentError("NonlinearStressTensorFun: maxfevals must be nonnegative."))
