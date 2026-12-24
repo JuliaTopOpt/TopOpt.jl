@@ -228,7 +228,7 @@ class StressAggregation(Scene):
             self.add(plot_curve(c2r, lambda lg: 1 + lg * np.log(10) / g_, (1, 5), col, stroke_width=3.5))
         self.add(M("p-norm, p = 8:  N<sup>1/8</sup>", 13, ORANGE, BOLD).move_to(c2r(2.4, 3.55)))
         self.add(M("p = 16", 13, "#9A3412", BOLD).move_to(c2r(4.5, 1.6)))
-        self.add(M("KS, γ = 10:  1 + log(N)/γ", 13, TEAL, BOLD).move_to(c2r(2.75, 2.25)))
+        self.add(M("KS, γ = 10:\n1 + log(N)/γ", 13, TEAL, BOLD).move_to(c2r(4.3, 2.55)))
         self.add(M(f"N = 10⁴, p = 8: factor {1e4 ** (1 / 8):.1f}", 13, INK).move_to([4.45, -3.45, 0]))
 
 
@@ -554,13 +554,13 @@ class StressSingularOptimum(Scene):
         reg_l = M("best regular design, V = 4", 15, ORANGE, BOLD).next_to(reg, RIGHT, buff=0.12)
         sing = Dot(plot.c2p(1 / np.sqrt(2), 0), radius=0.09, color=ROSE)
         sing_l = M("singular optimum, V = 2", 15, ROSE, BOLD).move_to(plot.c2p(2.3, 0.55))
-        self.play(FadeIn(reg), FadeIn(reg_l), run_time=0.6)
-        self.play(FadeIn(sing), FadeIn(sing_l), run_time=0.6)
+        self.play(FadeIn(reg), FadeIn(reg_l), run_time=0.8)
+        self.play(FadeIn(sing), FadeIn(sing_l), run_time=0.8)
         note = M("The spike (A<sub>m</sub> = 0) touches the main region only at A<sub>s</sub> = 4√2:\n"
                  "a gradient method moving inside the green region never reaches V = 2.",
                  15, INK).move_to([0, -3.55, 0])
-        self.play(FadeIn(note), run_time=0.6)
-        self.wait(2.2)
+        self.play(FadeIn(note), run_time=0.8)
+        self.wait(7.0)
 
         eps_t = ValueTracker(0.0)
         lab = always_redraw(lambda: M(f"ε-relaxation, ε = {eps_t.get_value():.2f}", 19, PURPLE, BOLD)
@@ -577,7 +577,8 @@ class StressSingularOptimum(Scene):
                   "a thin middle bar may be over-stressed, so the spike fattens\n"
                   "into a band the optimizer can slide along; as ε → 0 its optimum returns to V = 2.",
                   15, INK).move_to([0, -3.55, 0])
-        self.play(FadeOut(note), FadeIn(note2), FadeIn(relaxed), FadeIn(lab), FadeIn(od), run_time=0.6)
+        self.play(FadeOut(note), FadeIn(note2), FadeIn(relaxed), FadeIn(lab), FadeIn(od), run_time=1.0)
+        self.wait(2.5)
         self.play(eps_t.animate.set_value(0.20), run_time=4.0, rate_func=linear)
         self.wait(1.0)
         self.play(eps_t.animate.set_value(0.01), run_time=3.5, rate_func=linear)
@@ -593,7 +594,7 @@ class StressSingularOptimum(Scene):
                   "the final design must be checked with the true stress.", 15, INK).move_to([0, -3.55, 0])
         self.play(FadeOut(relaxed), FadeOut(lab), FadeOut(od), FadeOut(note2),
                   FadeIn(qreg), FadeIn(qlab), FadeIn(qdot), FadeIn(note3), run_time=0.8)
-        self.wait(4.0)
+        self.wait(8.5)
 
 
 # ---------------------------------------------------------------------------
@@ -679,7 +680,7 @@ class VonMisesEllipse(Scene):
         self.add(header("The von Mises limit is an ellipse",
                         "plane stress in principal axes: σ<sub>1</sub>² − σ<sub>1</sub>σ<sub>2</sub> + σ<sub>2</sub>² ≤ σ<sub>lim</sub>²"))
         self.add(rounded_panel([-2.3, -0.45, 0], 7.6, 5.75), rounded_panel([4.25, -0.45, 0], 4.3, 5.75))
-        c2p, axes = make_plot_axes(origin=(-4.9, -3.05), width=5.2, height=5.2, xlim=(-1.6, 1.6), ylim=(-1.6, 1.6),
+        c2p, axes = make_plot_axes(origin=(-4.75, -2.6), width=4.6, height=4.6, xlim=(-1.6, 1.6), ylim=(-1.6, 1.6),
                                    xticks=[-1.5, -1, -0.5, 0, 0.5, 1, 1.5], yticks=[-1.5, -1, -0.5, 0, 0.5, 1, 1.5],
                                    x_label="σ<sub>1</sub> / σ<sub>lim</sub>", y_label="σ<sub>2</sub> / σ<sub>lim</sub>",
                                    tick_font=12, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
@@ -692,22 +693,30 @@ class VonMisesEllipse(Scene):
                for tt in t]
         ell = Polygon(*pts, color=BLUE, stroke_width=4, fill_color=BLUE, fill_opacity=0.10)
         self.add(ell)
-        self.add(M("safe: σ<sub>vm</sub> &lt; σ<sub>lim</sub>", 15, BLUE, BOLD).move_to(c2p(-0.25, 0.55)))
+        inside = interpolate_color(ManimColor(PANEL), ManimColor(BLUE), 0.10)   # panel seen through the ellipse fill
+
+        def backed(m, bg=PANEL):
+            # labels sit on an opaque backing so grid and axis lines never run through them
+            m.add_background_rectangle(color=bg, opacity=1, buff=0.04)
+            return m
+
         # principal axes of the quadratic form
         self.add(DashedLine(c2p(-1.05, -1.05), c2p(1.05, 1.05), color=PURPLE, stroke_width=2),
                  DashedLine(c2p(-0.6, 0.6), c2p(0.6, -0.6), color=PURPLE, stroke_width=2))
-        self.add(M("semi-axis √2", 13, PURPLE).move_to(c2p(1.25, 1.22)))
-        self.add(M("semi-axis √(2/3)", 13, PURPLE).move_to(c2p(0.95, -0.72)))
+        self.add(backed(M("safe:\nσ<sub>vm</sub> &lt; σ<sub>lim</sub>", 15, BLUE, BOLD).move_to(c2p(-0.5, -0.2)), inside))
+        self.add(backed(M("semi-axis √2", 13, PURPLE).move_to(c2p(1.25, 1.24))))
+        self.add(backed(M("semi-axis √(2/3)", 13, PURPLE).move_to(c2p(-0.98, 0.86))))
         states = [((1, 0), "uniaxial", INK), ((1, 1), "equibiaxial", INK),
                   ((1 / np.sqrt(3), -1 / np.sqrt(3)), "pure shear", INK), ((0.5, 0.2), "safe", GREEN),
                   ((1.2, -0.3), "yields", ROSE)]
-        offs = {"uniaxial": (0.32, 0.12), "equibiaxial": (-0.5, 0.18), "pure shear": (-0.46, -0.12),
-                "safe": (0.22, -0.12), "yields": (0.25, -0.15)}
+        # every label sits clear of the ellipse outline, the dashed axes and the other dots
+        offs = {"uniaxial": (0.5, 0.22), "equibiaxial": (0.42, -0.08), "pure shear": (0.37, -0.22),
+                "safe": (0.14, -0.3), "yields": (0.3, -0.2)}
         for (x, y), lab, col in states:
             vm = np.sqrt(x * x - x * y + y * y)
             self.add(Dot(c2p(x, y), radius=0.065, color=col))
             dx, dy = offs[lab]
-            self.add(M(f"{lab}\nσ<sub>vm</sub> = {vm:.2f}", 12, col).move_to(c2p(x + dx, y + dy)))
+            self.add(backed(M(f"{lab}\nσ<sub>vm</sub> = {vm:.2f}", 11 if lab == "safe" else 12, col).move_to(c2p(x + dx, y + dy)), inside if lab == "safe" else PANEL))
         txt = VGroup(
             T("Why an ellipse", 18, INK, BOLD),
             M("σ<sub>vm</sub>² = σ<sup>T</sup>Vσ is a quadratic form.", 15, INK),
@@ -742,9 +751,10 @@ class StressLBracketJulia(Scene):
                         "50 × 50, p = 3, r<sub>min</sub> = 2, qp q = 0.5, normalized p-mean (P = 8), adaptive c, MMA (computed)"))
         comp, stress = load_julia("compliance"), load_julia("stress")
         slim = comp["slim"]
+        # one card holds both designs, so the shared colour bar below them stays inside it
+        self.add(rounded_panel([-3.125, -0.45, 0], 7.3, 5.7))
         for k, (d, title) in enumerate([(comp, "compliance design"), (stress, "p-norm stress design")]):
             cx = -5.0 + 3.75 * k
-            self.add(rounded_panel([cx, -0.45, 0], 3.55, 5.7))
             self.add(T(title, 15, INK, BOLD).move_to([cx, 1.95, 0]))
             r = d["micro"] / slim
             show = np.where(d["rho"] > 0.5, np.clip(r / 1.4, 0, 1), np.nan)
@@ -872,7 +882,7 @@ class GrayLayerLine(Scene):
         self.add(legend_block([legend_row(M("density ρ", 12, INK), MUTED),
                                legend_row(M("microscopic σ<sub>vm</sub> / σ<sub>lim</sub>", 12, INK), ROSE),
                                legend_row(M("relaxed ρ<sup>q</sup>σ<sub>vm</sub> / σ<sub>lim</sub> (what is constrained)", 12, INK), BLUE)],
-                              [2.45, 1.5, 0]))
+                              [2.45, 1.62, 0]))
         k = int(np.argmax(np.where(gray, d["micro"], -1)))
         self.add(M(f"shaded: gray elements (0.2 &lt; ρ &lt; 0.8). At x = {x[k]:.1f}, ρ = {d['rho'][k]:.2f}: relaxed {d['rel'][k]:.2f} σ<sub>lim</sub>, "
                    f"microscopic {d['micro'][k]:.2f} σ<sub>lim</sub>", 12, INK).move_to([2.45, -3.0, 0]))
@@ -966,14 +976,14 @@ class StressCalibrationComputed(Scene):
                       M(f"{int(n)} × {int(n)} mesh", 20, INK, BOLD).move_to([2.2, 0.6, 0]),
                       M(f"corner peak σ<sub>vm</sub> = {pk:.1f}", 20, ROSE, BOLD).move_to([2.2, 0.0, 0]))
             if prev is None:
-                self.play(FadeIn(g), run_time=0.4)
+                self.play(FadeIn(g), run_time=0.8)
             else:
-                self.play(FadeOut(prev), FadeIn(g), run_time=0.4)
-            self.wait(1.1)
+                self.play(FadeOut(prev), FadeIn(g), run_time=0.8)
+            self.wait(1.8)
             prev = g
         note = M("The peak keeps growing as the mesh is refined:\nit is a property of the mesh, not of the structure.", 16, INK).move_to([2.2, -1.2, 0])
-        self.play(FadeIn(note), run_time=0.4)
-        self.wait(2.0)
+        self.play(FadeIn(note), run_time=0.8)
+        self.wait(6.5)
 
         # Act 2: set the limit
         a2 = Group(stage("2 · Set the limit above the solid peak of the mesh you optimize on"))
@@ -987,8 +997,8 @@ class StressCalibrationComputed(Scene):
         a2.add(Dot([sc(d["slim"]), 0, 0], radius=0.09, color=ORANGE),
                M(f"σ<sub>lim</sub> = 1.75 × peak = {d['slim']:.3f}", 15, ORANGE, BOLD).move_to([sc(d["slim"]), -0.9, 0]))
         a2.add(M("stress (TopOpt.jl units: 50 × 50 L-bracket, unit load)", 13, MUTED).move_to([0, -1.6, 0]))
-        self.play(FadeOut(a1), FadeOut(prev), FadeOut(note), FadeIn(a2), run_time=0.6)
-        self.wait(3.0)
+        self.play(FadeOut(a1), FadeOut(prev), FadeOut(note), FadeIn(a2), run_time=1.0)
+        self.wait(7.0)
 
         # Act 3: optimize
         a3 = Group(stage("3 · Optimize with relaxed stress and a p-norm"))
@@ -996,8 +1006,8 @@ class StressCalibrationComputed(Scene):
         a3.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im)
         a3.add(M(f"relaxed peak ρ<sup>q</sup>σ = {d['peak_rel']:.2f} σ<sub>lim</sub>", 20, GREEN, BOLD).move_to([2.2, 0.4, 0]),
                M("the constraint the optimizer saw is satisfied", 16, INK).move_to([2.2, -0.2, 0]))
-        self.play(FadeOut(a2), FadeIn(a3), run_time=0.6)
-        self.wait(3.0)
+        self.play(FadeOut(a2), FadeIn(a3), run_time=1.0)
+        self.wait(6.0)
 
         # Act 4: verify
         a4 = Group(stage("4 · Verify the microscopic stress on the solid elements"))
@@ -1008,5 +1018,5 @@ class StressCalibrationComputed(Scene):
                M(f"(compliance design at the same volume: {d['peak_comp']:.2f} σ<sub>lim</sub>)", 15, INK).move_to([2.2, -0.5, 0]),
                colorbar(HEAT, [-3.2, -3.05, 0], 3.0, 0.14, [(0, "0"), (1 / 1.4, "1"), (1, "≥ 1.4")],
                         title="σ<sub>micro</sub> / σ<sub>lim</sub> on ρ &gt; 0.5", size=12))
-        self.play(FadeOut(a3), FadeIn(a4), run_time=0.6)
-        self.wait(4.0)
+        self.play(FadeOut(a3), FadeIn(a4), run_time=1.0)
+        self.wait(8.0)

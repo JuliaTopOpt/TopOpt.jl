@@ -149,7 +149,7 @@ class TOBSMoveCaps(Scene):
                 T("−", 15, ROSE, BOLD).move_to([x, y, 0]),
             )
 
-        gnote = T("schematic 10×10 binary design", 18, MUTED).move_to([grid_cx, -2.35, 0])
+        gnote = T("schematic 10×10 binary design", 18, MUTED).move_to([grid_cx, -2.5, 0])
 
         xcol = 1.95
 
@@ -435,7 +435,7 @@ class TOBSRun(Scene):
         vc = VMobject(color=ROSE, stroke_width=3.5).set_fill(opacity=0)
         cc = VMobject(color=ORANGE, stroke_width=3.5).set_fill(opacity=0)
         self.add(vc, cc)
-        self.wait(0.8)
+        self.wait(2.5)
         for k in range(1, n + 1):
             new = _flip_image(X[k - 1], X[k]).move_to(pos)
             new.width = w
@@ -449,10 +449,10 @@ class TOBSRun(Scene):
             lab.become(M(f"iteration {k}", 17, INK, BOLD).move_to([-2.95, 2.1, 0]))
             stat.become(M(f"added {add[k - 1]},  removed {rem[k - 1]},  volume {vol[k]:.3f},  compliance {c[k]:.1f}", 14, INK)
                         .move_to([-2.95, -2.75, 0]))
-            self.wait(0.12 if k < 90 else 0.2)
+            self.wait(0.15 if k < 90 else 0.3)
         self.add(M("After the volume reaches 0.5 (iteration 68) each step swaps up to 400 elements in and 400 out:"
                    " compliance oscillates until the iteration limit.", 13, MUTED).move_to([0.4, -3.6, 0]))
-        self.wait(3)
+        self.wait(8)
 
 
 def _knapsack_data():
@@ -503,13 +503,13 @@ class TOBSKnapsack(Scene):
             self.add(Line(c2p(i, lo), c2p(i, np.log10(max(allr[i], 10 ** lo))), color=col, stroke_width=1.2))
         self.add(DashedLine(c2p(len(rs), lo), c2p(len(rs), hi), color=MUTED))
         self.add(M("solid elements (ascending):\nleast useful first", 13, INK).move_to(c2p(len(rs) * 0.3, hi - 0.25)))
-        self.add(M("void elements\n(descending)", 13, MUTED).move_to(c2p(len(rs) + len(rv) * 0.5, hi - 0.25)))
+        self.add(M("void elements\n(descending)", 13, MUTED).move_to(c2p(len(rs) + len(rv) * 0.6, hi - 0.25)))
         nr, na = int(((x > 0.5) & (z < 0.5)).sum()), int(((x < 0.5) & (z > 0.5)).sum())
         self.add(VGroup(M(f"volume {d['vol']:.3f}, target Δg = {dg:+.4f}", 14, INK),
                         M(f"<span foreground='{ROSE}'>removed: {nr}</span> solids, mostly the least valuable", 14, INK),
                         M(f"<span foreground='{GREEN}'>added: {na}</span> voids, the most valuable", 14, INK),
                         M("The LP spends the volume budget like a knapsack:\nremove cheap solids, add valuable voids,\nuntil Δg and the caps are used up.", 14, MUTED))
-                 .arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([4.35, -0.3, 0]))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([3.95, -0.3, 0]))
 
 
 class TOBSStepCaps(Scene):
@@ -537,7 +537,7 @@ class TOBSStepCaps(Scene):
             self.add(VGroup(*[M(t, 15, INK) for t in txt]).arrange(DOWN, buff=0.08).move_to([cx, -1.9, 0]))
         self.add(M("<span foreground='#16A34A'>green: added</span>,  <span foreground='#E11D48'>red: removed</span>.  "
                    "Both steps meet the same volume target; the 2% step flips far fewer elements and lowers the compliance more,\nbecause the linear model is accurate only for small steps.",
-                   14, MUTED).move_to([0, -3.55, 0]))
+                   14, MUTED).move_to([0, -3.65, 0]))
 
 
 class TOBSBinaryCube(Scene):
@@ -576,7 +576,9 @@ class TOBSBinaryCube(Scene):
             if (v == x0).all():
                 col = BLUE
             self.add(Dot(P(v), radius=0.1, color=col))
-            self.add(M(f"{tuple(int(t) for t in v)}", 12, INK if col != "#CBD5E1" else MUTED).next_to(P(v), UR, buff=0.05))
+            # clear the dot (and the optimum ring, radius 0.2) so the label never sits on them
+            lbuf = 0.24 if (v == best).all() else 0.12
+            self.add(M(f"{tuple(int(t) for t in v)}", 12, INK if col != "#CBD5E1" else MUTED).next_to(P(v), UR, buff=lbuf))
         self.add(Circle(radius=0.2, color=ROSE, stroke_width=4).move_to(P(best)))
         self.add(arrow(P(x0), P(best), color=ROSE, stroke_width=3.5, tip_length=0.12))
         self.add(VGroup(M("∇J = (−1, −3, −2)", 15, INK),
@@ -624,9 +626,10 @@ class TOBSBranchBound(Scene):
                            fill_opacity=0.35).move_to([(c2p(0, 0)[0] + c2p(t_pre, 0)[0]) / 2, c2p(0, -89)[1], 0]))
         self.add(M("presolve and root LP:\nno integer point yet", 13, MUTED).move_to(c2p(3.4, -87.2)))
         self.add(ax)
-        for tl, lab in ((1.0, "TOBSAlg default\ntimeLimit = 1 s"), (2.0, "limit used in\nthe run (2 s)")):
+        # the 1 s label sits left of its line so it does not run into the 2 s line
+        for tl, lab, side in ((1.0, "TOBSAlg default\ntimeLimit = 1 s", LEFT), (2.0, "limit used in\nthe run (2 s)", RIGHT)):
             self.add(DashedLine(c2p(tl, -92), c2p(tl, -86), color=ROSE, stroke_width=2))
-            self.add(M(lab, 11, ROSE).next_to(c2p(tl, -91.2), RIGHT, buff=0.08))
+            self.add(M(lab, 11, ROSE).next_to(c2p(tl, -91.2), side, buff=0.08))
         tb = [r[0] for r in rows]
         bounds = [r[1] for r in rows]
         bpts = []

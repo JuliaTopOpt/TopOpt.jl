@@ -489,16 +489,20 @@ class HeatPlatePenalty(Scene):
         qx, qy = d["qx"], d["qy"]
         qmax = np.hypot(qx, qy).max()
         x0, y0 = img.get_left()[0], img.get_top()[1]
+        arrows = VGroup()
         for i in range(1, 20, 3):
             for j in range(1, 40, 4):
                 c = np.array([x0 + (j + 0.5) * h, y0 - (i + 0.5) * h, 0])
                 v = np.array([qx[i, j], qy[i, j], 0]) / qmax * 0.55
                 if np.linalg.norm(v) > 0.05:
-                    self.add(Arrow(c - v / 2, c + v / 2, buff=0, color=INK, stroke_width=2.2,
-                                   max_tip_length_to_length_ratio=0.35, tip_length=0.09))
-        self.add(M("flux arrows q = −k∇T: straight down, as in a 1D bar", 14, MUTED).next_to(img, DOWN, buff=0.12))
+                    arrows.add(Arrow(c - v / 2, c + v / 2, buff=0, color=INK, stroke_width=2.2,
+                                     max_tip_length_to_length_ratio=0.35, tip_length=0.09))
+        self.add(arrows)
+        # captions go below the arrows, which reach past the bottom of the image
+        below = Group(img, arrows)
+        self.add(M("flux arrows q = −k∇T: straight down, as in a 1D bar", 14, MUTED).next_to(below, DOWN, buff=0.12))
         self.add(M(f"T from 0 (bottom) to {T_.max():.1f} (top);  J<sub>T</sub> = {d['c_solid']:.1f} at full volume", 14, INK)
-                 .next_to(img, DOWN, buff=0.48))
+                 .next_to(below, DOWN, buff=0.48))
         # right: p = 1 vs continuation
         self.add(rounded_panel([3.45, -0.45, 0], 7.0, 5.7))
         self.add(T("80 × 40, volume 0.3: penalty p = 1 versus p = 1 → 2 → 3", 16, INK, BOLD).move_to([3.45, 1.95, 0]))
@@ -540,7 +544,7 @@ class HeatConductivityBounds(Scene):
                   (ser, ROSE, "series laminate (lower bound, layers across the flux)")]
         for y, col, _ in curves:
             self.add(VMobject(color=col, stroke_width=4).set_points_as_corners([c2p(a, b) for a, b in zip(rho, y)]))
-        self.add(legend_block([legend_row(M(lab, 14, INK), col) for _, col, lab in curves], [3.55, 1.2, 0]))
+        self.add(legend_block([legend_row(M(lab, 13, INK), col) for _, col, lab in curves], [3.45, 1.2, 0]))
         i = 100
         self.add(VGroup(M("at ρ = 0.5:", 15, INK, BOLD),
                         M(f"parallel {par[i]:.3f},  Hashin–Shtrikman {hs_up[i]:.3f}", 14, INK),
@@ -588,6 +592,7 @@ class VolumeToPointTree(Scene):
         self.add(lab)
         curve = VMobject(color=ORANGE, stroke_width=3.5)
         self.add(curve)
+        self.wait(2.5)
         for k in range(1, len(snaps)):
             it = min(5 * k + 1, len(hist))
             new_img = _img(snaps[k], density_color, w).move_to(pos)
@@ -601,9 +606,9 @@ class VolumeToPointTree(Scene):
         timg = _img(Tn, _HEAT, w).move_to(pos)
         self.play(FadeIn(timg), run_time=1.0)
         self.add(M(f"final temperature, 0 (white) to {d['T'].max():.3g} (red)", 14, MUTED).next_to(timg, DOWN, buff=0.1))
-        self.wait(1.0)
+        self.wait(3.0)
         self.add(M("Branches merge as they approach the sink, because\nthe heat they carry grows toward it.", 14, MUTED).move_to([3.4, 2.0, 0]))
-        self.wait(2.5)
+        self.wait(7.0)
 
 
 # ---------------------------------------------------------------------------

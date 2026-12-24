@@ -452,7 +452,8 @@ class WenoUpwindStencil(Scene):
             "Hamilton–Jacobi WENO reconstruction",
             "Three one-sided stencils, smoothness weights, and upwind selection",
         )
-        self.play(FadeIn(head), run_time=0.6)
+        self.play(FadeIn(head), run_time=0.8)
+        self.wait(1.0)
 
         # Act 1: five differences on the six-node stencil.
         act1 = VGroup()
@@ -478,7 +479,7 @@ class WenoUpwindStencil(Scene):
             act1.add(M(v_lbls[k], 25, MUTED, BOLD).move_to([xm, yn - 0.50, 0]))
         act1.add(M("v<sub>k</sub> = difference across one grid interval", 21, INK).move_to([0, -1.35, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.2)
+        self.wait(3.5)
 
         # Act 2: three candidate third-order stencils.
         act2 = VGroup()
@@ -494,9 +495,9 @@ class WenoUpwindStencil(Scene):
             act2.add(M(label, 22, color, BOLD).move_to([-3.55, y, 0]))
             act2.add(M(formula, 27, INK, BOLD).move_to([0.55, y, 0]))
         act2.add(M("Three third-order reconstructions of the same one-sided derivative", 20, MUTED).move_to([0, -2.35, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.4)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.8)
+        self.wait(6.0)
 
         # Act 3: adaptive weights for smooth versus kinked data.
         def weno_weights(phi):
@@ -549,9 +550,9 @@ class WenoUpwindStencil(Scene):
         legend.move_to([0, 1.35, 0])
         act3.add(legend)
         act3.add(M("α<sub>j</sub> = C<sub>j</sub> / (S<sub>j</sub> + ε)²,   w<sub>j</sub> = α<sub>j</sub> / Σ α<sub>k</sub>", 22, INK).move_to([0, -2.35, 0]))
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.4)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.8)
+        self.wait(6.0)
 
         # Act 4: Godunov upwind selection.
         act4 = VGroup()
@@ -574,10 +575,10 @@ class WenoUpwindStencil(Scene):
             M("+ max(D<sub>y</sub><sup>−</sup>φ, 0)² + min(D<sub>y</sub><sup>+</sup>φ, 0)² ]", 24, INK, BOLD).move_to([0, -0.92, 0])
         )
         act4.add(M("v &lt; 0 reverses the signs;   φ<sub>i</sub> ← φ<sub>i</sub> − Δt |∇φ|<sub>i</sub> v<sub>i</sub>", 22, MUTED).move_to([0, -1.78, 0]))
-        self.play(FadeOut(act3), run_time=0.35)
-        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(act3), run_time=0.5)
+        self.play(FadeIn(act4, shift=UP * 0.05), run_time=0.8)
         # Hold the final frame before the looping animation restarts.
-        self.wait(4.0)
+        self.wait(8.0)
 
 
 # ---------------------------------------------------------------------------
@@ -624,9 +625,10 @@ class UpwindCFL(Scene):
             g.add(rounded_panel([cx, -0.35, 0], 6.65, 4.55))
             g.add(T(title, 19, INK, BOLD).move_to([cx, 1.55, 0]))
             c2p, axes = make_plot_axes(
-                origin=(cx - 2.4, -1.95), width=4.6, height=2.55,
+                # plot top kept below the legend so clipped spikes (drawn up to 1.5) do not cross it
+                origin=(cx - 2.3, -2.0), width=4.5, height=2.2,
                 xlim=(0, 1), ylim=(-1.5, 1.5), xticks=[0, 0.5, 1], yticks=[-1, 0, 1],
-                x_label="x", y_label="φ", label_font=16, tick_font=13, x_label_buff=0.45, y_label_buff=0.45,
+                x_label="x", y_label="φ", label_font=16, tick_font=13, x_label_buff=0.42, y_label_buff=0.6,
             )
             g.add(axes)
             g.add(DashedVMobject(VMobject(color=INK, stroke_width=2.4).set_points_as_corners([c2p(a, b) for a, b in zip(x0, exact)]), num_dashes=60))
@@ -768,7 +770,7 @@ class MarchingSquaresCases(Scene):
             "Blue corners φ &gt; 0 (solid), amber corners φ &lt; 0; red chords join the edge crossings",
         )
         g = VGroup()
-        size = 0.66
+        size = 0.6
         for idx in range(16):
             bits = [(idx >> k) & 1 for k in range(4)]  # corner k inside?
             f = [1.0 if b else -1.0 for b in bits]
@@ -776,11 +778,11 @@ class MarchingSquaresCases(Scene):
             if saddle:
                 f[1 if idx == 5 else 0] *= 1.4  # make the centre sum negative -> centre void
             row, col = divmod(idx, 8)
-            cx, cy = -5.25 + col * 1.5, 1.95 - row * 1.15
+            cx, cy = -5.25 + col * 1.5, 2.12 - row * 1.0
             g.add(ms_cell(f, (cx, cy), size))
-            g.add(T(str(idx), 13, ROSE if saddle else MUTED, BOLD if saddle else NORMAL).move_to([cx, cy - 0.47, 0]))
+            g.add(T(str(idx), 13, ROSE if saddle else MUTED, BOLD if saddle else NORMAL).move_to([cx, cy - 0.43, 0]))
         top_note = M("Case number = Σ<sub>k</sub> 2<sup>k</sup> [φ<sub>k</sub> &gt; 0], corners k = 0…3 counter-clockwise from bottom-left. "
-                     "14 cases have one unambiguous chord (or none); 5 and 10 are saddles.", 13, MUTED).move_to([0, 0.05, 0])
+                     "14 cases have one unambiguous chord (or none); 5 and 10 are saddles.", 12, MUTED).move_to([0, 0.38, 0])
 
         # bottom: one saddle cell, three ways
         sv = (1.0, -1.0, 1.0, -1.5)
@@ -793,13 +795,13 @@ class MarchingSquaresCases(Scene):
         ]
         for k, (f, mode, t1, t2) in enumerate(specs):
             cx = -4.3 + k * 4.3
-            bottom.add(rounded_panel([cx, -2.13, 0], 3.9, 3.75))
-            bottom.add(ms_cell(f, (cx, -1.82), 1.5, show_vals=True, hyperbola=True, mode=mode))
-            bottom.add(M(t1, 13.5, INK, BOLD).move_to([cx, -0.5, 0]))
-            bottom.add(M(t2, 14, ROSE if mode == "ms" else TEAL, BOLD).move_to([cx, -3.3, 0]))
-            bottom.add(M(f"exact bilinear α = {LG.bilinear_area(np.array(f)):.3f}", 13.5, PURPLE).move_to([cx, -3.65, 0]))
+            bottom.add(rounded_panel([cx, -1.68, 0], 3.9, 3.38))
+            bottom.add(ms_cell(f, (cx, -1.48), 1.25, show_vals=True, hyperbola=True, mode=mode))
+            bottom.add(M(t1, 13.5, INK, BOLD).move_to([cx, -0.2, 0]))
+            bottom.add(M(t2, 14, ROSE if mode == "ms" else TEAL, BOLD).move_to([cx, -2.75, 0]))
+            bottom.add(M(f"exact bilinear α = {LG.bilinear_area(np.array(f)):.3f}", 13.5, PURPLE).move_to([cx, -3.08, 0]))
         leg = VGroup(legend_row("marching-squares chords", ROSE), legend_row("true bilinear zero set (hyperbola)", PURPLE)
-                     ).arrange(RIGHT, buff=0.5).scale(0.85).move_to([0, -4.22, 0])
+                     ).arrange(RIGHT, buff=0.5).scale(0.85).move_to([0, -3.7, 0])  # was below the frame
         self.add(head, g, top_note, bottom, leg)
 
 
@@ -1012,9 +1014,9 @@ class FastMarchingSets(Scene):
             T("smallest trial value can never change.", 14, MUTED),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.55, 0])
         self.add(head, panel, grid, circ, st, why)
-        self.wait(1.0)
+        self.wait(4.5)
         self.play(k_tr.animate.set_value(len(snaps) - 1), run_time=10, rate_func=linear)
-        self.wait(0.8)
+        self.wait(1.5)
         # narrow band and mines (narrow band of 4 cells here; the drivers default to 6)
         bw = 4
         band = VGroup()
@@ -1031,8 +1033,9 @@ class FastMarchingSets(Scene):
             T("(purple). If transport brings |φ| < 1", 14, MUTED),
             T("at a mine, the field is reinitialized.", 14, MUTED),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.55, 0])
-        self.play(FadeIn(band), FadeOut(why), FadeIn(mines_lab), run_time=1.0)
-        self.wait(3.0)
+        self.play(FadeOut(why), run_time=0.5)
+        self.play(FadeIn(band), FadeIn(mines_lab), run_time=1.0)
+        self.wait(10.0)
 
 
 class VelocityExtension(Scene):

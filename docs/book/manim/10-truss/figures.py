@@ -502,9 +502,9 @@ class TrussConvexity(Scene):
             cx = -3.55 + 7.1 * k
             self.add(rounded_panel([cx, -0.45, 0], 6.7, 5.7))
             self.add(M(f"p = {p:g}", 18, INK, BOLD).move_to([cx, 1.95, 0]))
-            c2p, axes = make_plot_axes(origin=(cx - 2.9, -2.2), width=3.3, height=3.3, xlim=(0, 1), ylim=(0, 1),
+            c2p, axes = make_plot_axes(origin=(cx - 2.75, -2.2), width=3.15, height=3.3, xlim=(0, 1), ylim=(0, 1),
                                        xticks=[0, 0.5, 1], yticks=[0, 0.5, 1], x_label="ρ<sub>1</sub>", y_label="ρ<sub>2</sub>",
-                                       tick_font=12, label_font=15, x_label_buff=0.4, y_label_buff=0.4)
+                                       tick_font=12, label_font=15, x_label_buff=0.4, y_label_buff=0.55)
             self.add(axes)
             cmin = two_bar_compliance(1, 1, p)
             for lv in cmin * np.array([1.25, 1.6, 2.2, 3.2, 5.0, 8.0]):
@@ -591,7 +591,7 @@ class TrussThreshold(Scene):
         la = np.log10(A / A.max())
         bins = np.arange(-10, 0.01, 0.5)
         H = np.histogram(np.clip(la, -9.99, 0), bins)[0]
-        c2p, ax = make_plot_axes(origin=(-6.3, -1.9), width=3.5, height=3.2, xlim=(-10, 0), ylim=(0, np.log10(H.max() + 1) * 1.05),
+        c2p, ax = make_plot_axes(origin=(-6.3, -1.9), width=3.5, height=3.2, xlim=(-10, 0), ylim=(0, np.log10(H.max() + 1) * 1.2),
                                  xticks=[-10, -8, -6, -4, -2, 0], yticks=[0, 1, 2],
                                  ytick_labels=["1", "10", "100"], x_label="log<sub>10</sub>(A / A<sub>max</sub>)",
                                  y_label="bars", tick_font=11, label_font=13, x_label_buff=0.4, y_label_buff=0.45)
@@ -604,7 +604,7 @@ class TrussThreshold(Scene):
                          .move_to([(c2p(b0, 0)[0] + c2p(b0 + 0.5, 0)[0]) / 2, (c2p(0, 0)[1] + c2p(0, y)[1]) / 2, 0]))
         for t, col in ((1e-3, GREEN), (3e-2, ROSE)):
             self.add(DashedLine(c2p(np.log10(t), 0), c2p(np.log10(t), 2.9), color=col, stroke_width=2))
-        self.add(M(f"{int((A < 1e-8 * A.max()).sum())} bars at the floor (A = 10⁻⁹)", 12, MUTED).move_to(c2p(-5.9, 2.85)))
+        self.add(M(f"{int((A < 1e-8 * A.max()).sum())} bars at the floor (A = 10⁻⁹)", 12, MUTED).move_to(c2p(-5.9, np.log10(H.max() + 1) * 1.14)))
         self.add(M("bar count is log-scaled", 11, MUTED).move_to([-4.55, -2.85, 0]))
         cases = [(1e-3, GREEN), (3e-2, ROSE)]
         for k, (t, col) in enumerate(cases):

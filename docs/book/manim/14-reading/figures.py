@@ -289,9 +289,9 @@ class VerificationDashboardComputed(Scene):
         cx, cy = P[4][:2]
         out.add(_panel_title("5  Gradient check (adjoint vs finite differences)", [cx, cy + 1.15, 0], ROSE))
         gc = _gradcheck(d["good_raw"].T.ravel())
-        c2p, ax = make_plot_axes(origin=(cx - 2.2, cy - 0.95), width=3.3, height=1.85, xlim=(-10, -1), ylim=(-11, 0),
+        c2p, ax = make_plot_axes(origin=(cx - 2.2, cy - 0.78), width=3.3, height=1.55, xlim=(-10, -1), ylim=(-11, 0.5),
                                  xticks=[-10, -7, -4, -1], yticks=[-10, -5, 0], xtick_labels=["1e-10", "1e-7", "1e-4", "0.1"],
-                                 ytick_labels=["1e-10", "1e-5", "1"], tick_font=10, label_font=12, x_label="step h", x_label_buff=0.42)
+                                 ytick_labels=["1e-10", "1e-5", "1"], tick_font=10, label_font=12, x_label="step h", x_label_buff=0.36)  # raised: the label sat on the panel border
         out.add(ax)
         lh = np.log10(gc["h"])
         for key, col in [("central", BLUE), ("forward", ORANGE)]:
@@ -364,17 +364,23 @@ class HistoryDiagnosticsComputed(Scene):
         c2p, ax = make_plot_axes(origin=(cx - 1.6, 0.05), width=3.5, height=1.55, xlim=(0, n), ylim=(np.log10(130), np.log10(230)),
                                  xticks=xt, xtick_labels=[None] * len(xt), yticks=[np.log10(v) for v in (150, 200)],
                                  ytick_labels=["150", "200"], tick_font=10)
-        out.add(ax, T("compliance", 11, BLUE).move_to(c2p(300, np.log10(150))))
+        out.add(ax)
         out.add(VMobject(color=BLUE, stroke_width=2.6).set_points_as_corners([c2p(i + 1, np.log10(np.clip(v, 130, 230))) for i, v in enumerate(h5[:, 0])]))
         c2k, axk = make_plot_axes(origin=(cx - 1.6, -2.45), width=3.5, height=2.1, xlim=(0, n), ylim=(-4, 3),
                                   xticks=xt, yticks=[-4, -2, 0, 2], ytick_labels=["1e-4", "0.01", "1", "100"],
                                   x_label="MMA iteration", label_font=13, tick_font=10, x_label_buff=0.38)
-        out.add(axk, T("KKT residual", 11, ROSE).move_to(c2k(300, 2.4)))
+        out.add(axk)
         kk = np.log10(np.maximum(kkt, 1e-4))
         out.add(VMobject(color=ROSE, stroke_width=2.0).set_points_as_corners([c2k(i + 1, np.clip(v, -4, 3)) for i, v in enumerate(kk)]))
         for m in marks[:-1]:
             out.add(DashedLine(c2p(m + 0.5, np.log10(130)), c2p(m + 0.5, np.log10(230)), color=AXIS, stroke_width=1.1, dash_length=0.05))
             out.add(DashedLine(c2k(m + 0.5, -4), c2k(m + 0.5, 3), color=AXIS, stroke_width=1.1, dash_length=0.05))
+        # labels added after the dashed p-steps, on a panel-coloured backing so no dash runs through them
+        # top-right corners, right of the last p-step: the stages are narrower than the labels
+        for lab in (T("compliance", 11, BLUE).move_to(c2p(n, np.log10(221)), aligned_edge=RIGHT).shift(RIGHT * 0.3),
+                    T("KKT residual", 11, ROSE).move_to(c2k(n, 2.4), aligned_edge=RIGHT).shift(RIGHT * 0.3)):
+            lab.add_background_rectangle(color=PANEL, opacity=1, buff=0.04)
+            out.add(lab)
         out.add(T("dashed: p raised; only the last stage meets kkt ≤ 1e-4", 10, MUTED).move_to([cx, 1.85, 0]))
         # (b) OC oscillation
         cx = 0.0
@@ -388,7 +394,7 @@ class HistoryDiagnosticsComputed(Scene):
         for arr, col in [(osc, ORANGE), (ok, GREEN)]:
             out.add(VMobject(color=col, stroke_width=2.6).set_points_as_corners([c2q(i + 1, np.clip(np.log10(v), 2, 10)) for i, v in enumerate(arr)]))
         out.add(VGroup(legend_row("move 0.2, η = 0.5", GREEN, font_size=11), legend_row("move 1.0, η = 2", ORANGE, font_size=11)).arrange(DOWN, aligned_edge=LEFT, buff=0.04).move_to([cx + 0.7, 1.45, 0]))
-        out.add(T(f"final c: {ok[-1]:.0f} vs {osc[-1]:.0f}, still jumping", 11, MUTED).move_to([cx, 0.85, 0]))
+        out.add(T(f"final c: {ok[-1]:.0f} vs {osc[-1]:.0f}, still jumping", 11, MUTED).move_to([cx + 0.75, 0.85, 0]))  # right of the spikes
         # (c) infeasible
         cx = 4.75
         inf = np.loadtxt(_RUNS / "path_infeas.txt")
