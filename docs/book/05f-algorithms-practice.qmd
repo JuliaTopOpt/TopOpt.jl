@@ -160,8 +160,8 @@ threshold or gray-level check is needed afterwards.
 The final objective is re-evaluated on the returned topology. `BESOResult`
 contains `topology`, `objval` (objective value), `change` (final relative
 objective change), `converged`, and `fevals` (function evaluations). BESO is
-deterministic for a given initial design and filter, but it is a heuristic:
-there is no Karush–Kuhn–Tucker (KKT) optimality guarantee, the discrete
+deterministic for a given initial design and filter, but it is a heuristic
+[@HuangXie2010; @ZhouRozvany2001]: there is no Karush–Kuhn–Tucker (KKT) optimality guarantee, the discrete
 topology can depend on the filter radius and the evolutionary schedule, and
 the bisection threshold assumes a volume-constrained compliance-like
 sensitivity. It is nevertheless very effective on simple compliance problems

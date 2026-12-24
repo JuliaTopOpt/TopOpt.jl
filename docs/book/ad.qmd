@@ -49,7 +49,9 @@ Take a function $J(x)$ with $n$ inputs and one output.
    operations the program actually executes. It is exact up to floating-point
    round-off and, in reverse mode, costs a small multiple of one function
    evaluation regardless of $n$: in practice a gradient costs 2 to 5 function
-   evaluations in time (the "cheap gradient principle"). The price is memory,
+   evaluations in time (the "cheap gradient principle"; @GriewankWalther2008
+   bound the ratio by a small constant, about 3 to 5 depending on the cost
+   model). The price is memory,
    because the reverse pass needs values stored during the forward pass.
 
 ## Forward mode: dual numbers

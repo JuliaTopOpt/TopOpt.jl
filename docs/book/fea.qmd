@@ -266,7 +266,7 @@ TopOpt.jl stores the choice in the problem through
 ## TopOpt.jl's 2D default is plane strain
 
 Most classic 2D topology optimization codes and papers (the 99-line and
-88-line MATLAB codes, for example) use **plane stress**. TopOpt.jl's 2D
+88-line MATLAB codes [@Sigmund2001; @Andreassen2011], for example) use **plane stress**. TopOpt.jl's 2D
 problems default to **plane strain**. For $\nu=0.3$ the normal-block entries
 of $C_{\mathrm{pe}}$ are about 22% larger than those of $C_{\mathrm{ps}}$
 ($\lambda+2\mu=1.346E$ versus $E/(1-\nu^2)=1.099E$), so plane-strain
@@ -646,7 +646,7 @@ polynomials because the odd moments vanish and the even moments match.
 | 2 | $\pm1/\sqrt3$ | $1,1$ | 3 |
 | 3 | $0,\ \pm\sqrt{3/5}$ | $8/9,\ 5/9,\ 5/9$ | 5 |
 
-An $n$-point Gauss rule is exact up to degree $2n-1$. For an undistorted
+An $n$-point Gauss rule is exact up to degree $2n-1$ [@Hughes2000]. For an undistorted
 Q4 element the stiffness integrand $B^{\mathsf T}CB$ is quadratic in each
 reference coordinate, so the $2\times2$ rule integrates it exactly ("full"
 integration). A $1\times1$ rule does not, and it misses deformation modes
@@ -717,10 +717,10 @@ The ordering of the degrees of freedom does not change the exact solution,
 but it changes fill-in in a sparse factorization (the elimination process
 inside a direct solver, which creates new nonzero entries) and the convergence
 of incomplete factorizations (approximate triangular factors that discard some
-fill). A bandwidth-reducing ordering such as Cuthill–McKee renumbers
+fill). A bandwidth-reducing ordering such as Cuthill–McKee [@CuthillMcKee1969] renumbers
 neighboring unknowns close to one another, clustering the nonzeros around the
 diagonal. Sparse direct solvers use more sophisticated fill-reducing orderings
-internally; iterative methods and incomplete factorizations benefit directly
+internally [@Davis2006]; iterative methods and incomplete factorizations benefit directly
 from a good numbering. Preconditioners are auxiliary approximations of the
 matrix that speed up iterative solvers; incomplete factorizations are one
 common source of them. When diagnosing slow factorization or poor

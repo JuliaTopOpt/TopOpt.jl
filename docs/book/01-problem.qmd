@@ -386,7 +386,8 @@ local stresses, can buckle under compression, can have poor dynamic or fatigue
 properties, and can be sensitive to load uncertainty. The stress, buckling,
 heat, multi-material, and stochastic chapters extend the same framework to
 these concerns. The compliance problem with a volume limit was used in the
-99-line code of @Sigmund2001 and its successor, the 88-line code, compact
+99-line code of @Sigmund2001 and its successor, the 88-line code
+[@Andreassen2011], compact
 MATLAB implementations of the method in this book. Many readers arrive
 knowing one of them; the table maps their blocks to TopOpt.jl.
 
@@ -876,7 +877,7 @@ TopOpt.jl includes standard benchmark constructors:
   pressure $2F$ pushing on the right face and a pressure $-F$ (a pull) on the
   beam's bottom face under the column. It follows the tie-beam example that
   Zhou and Rozvany used to show that removing elements one at a time by
-  sensitivity can fail. The top of the column rests on a roller (the
+  sensitivity can fail [@ZhouRozvany2001]. The top of the column rests on a roller (the
   `"toproller"` facet set): its vertical displacement is fixed and it may
   slide horizontally.
 

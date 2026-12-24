@@ -13,7 +13,8 @@ explains the capsule map implemented by `PillFeatureMapping`, how its
 derivatives are propagated, and how it plugs into TopOpt.jl's design
 representation interface. The capsule formulation is inspired by openCFS's
 `FeatureMappingDesign` (openCFS is an open-source multiphysics finite-element
-package; see <https://www.opencfs.org/>), reimplemented here in Julia around
+package; see <https://www.opencfs.org/>) and by the feature-mapping methods
+reviewed by @WeinDunningNorato2020, reimplemented here in Julia around
 TopOpt.jl's `AbstractDesignRepresentation` and `ChainRulesCore` conventions.
 
 ## Why feature mapping
@@ -39,9 +40,12 @@ representations, not a replacement for them.
 
 ## Capsule geometry and signed distance
 
-A capsule in dimension $d$ is the set of points within distance $r$ of the
-line segment joining endpoints $P,Q\in\mathbb{R}^d$. For a cell centroid $x$,
-let
+A capsule in spatial dimension $d$ (2 or 3) is the set of points within
+distance $r$ of the line segment joining endpoints $P,Q\in\mathbb{R}^d$. To
+measure how far a point is from the capsule, first find the point $c$ of the
+segment closest to it. For a cell centroid $x$ (in this chapter $x$ is a
+position in space, not the design vector), project $x$ onto the line through
+$P$ and $Q$ and clamp the projection parameter $t$ to the segment:
 
 $$
 t = \operatorname{clamp}\!\left(
@@ -51,11 +55,11 @@ c = P + t(Q-P),
 $$
 
 where for a degenerate segment ($P=Q$) we set $t=0$ and $c=P$. The distance
-from the centroid to the segment is $d=\lVert x-c\rVert$, and the signed
+from the centroid to the segment is $\delta=\lVert x-c\rVert$, and the signed
 distance to the capsule boundary is
 
 $$
-s(x;P,Q,r) = r - d.
+s(x;P,Q,r) = r - \delta.
 $$
 
 Points with $s>0$ are inside the capsule, $s=0$ lies on its boundary, and
@@ -65,32 +69,38 @@ solver.
 
 ## Boundary transition and density
 
-A hard indicator $s\ge 0$ has a zero derivative almost everywhere and makes
-the map discontinuous as a feature crosses an element centroid. TopOpt.jl uses
-a smooth transition of half-width $w$ (the `transition` keyword). Define
+A hard indicator (density 1 if $s\ge 0$, else 0) has a zero derivative almost
+everywhere and makes the map jump as a feature boundary crosses an element
+centroid, so a gradient-based optimizer would get no useful information.
+TopOpt.jl instead ramps the density from 0 to 1 across a band of half-width
+$w$ (the `transition` keyword) around the boundary, that is, for
+$-w\le s\le w$. The normalized position $\tau$ in this band is
 
 $$
 \tau = \operatorname{clamp}\!\left(\frac{s+w}{2w},\,0,\,1\right).
 $$
 
-Inside the transition band, the boundary profile is either linear or a
-quintic smoothstep:
+Inside the transition band, the boundary profile $\psi$ is either linear or a
+quintic smoothstep (keyword `boundary=:linear` or `boundary=:quintic`):
 
 $$
-g_{\mathrm{linear}}(\tau) = \tau,
+\psi_{\mathrm{linear}}(\tau) = \tau,
 \qquad
-g_{\mathrm{quintic}}(\tau) = \tau^3(10 - 15\tau + 6\tau^2)
+\psi_{\mathrm{quintic}}(\tau) = \tau^3(10 - 15\tau + 6\tau^2)
 = 10\tau^3 - 15\tau^4 + 6\tau^5.
 $$
 
 The quintic profile has zero first and second derivatives at both ends of the
 transition, which reduces sharp density changes in the optimizer. Outside the
-band the profile saturates at $0$ ($\tau=0$) or $1$ ($\tau=1$). With the
-optional existence variable $a=\alpha_f$ and exponent $q=\texttt{alpha\_power}$,
-one feature contributes
+band the profile saturates at $0$ ($\tau=0$) or $1$ ($\tau=1$). Each feature
+can also carry an optional **existence variable** $a\in[0,1]$ (enabled with
+`alpha = true`; written $\alpha_f$ for feature $f$) that scales its whole
+density, so the optimizer can fade a feature out instead of having to shrink
+it. With the exponent $q$ (keyword `alpha_power`, $q\ge1$), one feature
+contributes
 
 $$
-\rho_f(x) = a^q g(\tau) \in [0,1]
+\rho_f(x) = a^q \psi(\tau) \in [0,1]
 $$
 
 for each cell centroid $x$. Setting $q=1$ makes the density linear in
@@ -103,6 +113,10 @@ per element. TopOpt.jl supports two combinations:
 
 - **Pointwise maximum:** $\rho = \max_f \rho_f$.
 - **$p$-norm:** $\rho = \min\!\left(1, \left(\sum_f \rho_f^p\right)^{1/p}\right)$.
+
+The keyword is `combine=:max` or `combine=:pnorm`, with the exponent set by
+`p`. This $p$ is unrelated to the SIMP penalty exponent of
+[Material Interpolation](02-material.qmd).
 
 The maximum keeps the density from exceeding one even when features overlap,
 but its derivative selects only one feature per cell (ties pick the first
@@ -145,35 +159,35 @@ cell centroid $x$ and a nondegenerate segment, the distance derivative with
 respect to the endpoints is
 
 $$
-\frac{\partial d}{\partial P} = (1-t)\frac{c-x}{d},
+\frac{\partial \delta}{\partial P} = (1-t)\frac{c-x}{\delta},
 \qquad
-\frac{\partial d}{\partial Q} = t\frac{c-x}{d},
+\frac{\partial \delta}{\partial Q} = t\frac{c-x}{\delta},
 $$
 
 with the corresponding expression for a degenerate segment obtained by setting
-$t=0$. Since $s=r-d$ and $\tau=(s+w)/(2w)$, the derivative of the transition
-with respect to the signed distance is $-g'(\tau)/(2w)$, and
+$t=0$. Since $s=r-\delta$ and $\tau=(s+w)/(2w)$, the derivative of the transition
+with respect to the signed distance is $-\psi'(\tau)/(2w)$, and
 
 $$
-\frac{\partial g}{\partial r} = \frac{g'(\tau)}{2w},
+\frac{\partial \psi}{\partial r} = \frac{\psi'(\tau)}{2w},
 \qquad
 \frac{\partial \rho_f}{\partial P}
-= a^q \left(-\frac{g'(\tau)}{2w}\right)\frac{\partial d}{\partial P},
+= a^q \left(-\frac{\psi'(\tau)}{2w}\right)\frac{\partial \delta}{\partial P},
 \qquad
 \frac{\partial \rho_f}{\partial Q}
-= a^q \left(-\frac{g'(\tau)}{2w}\right)\frac{\partial d}{\partial Q},
+= a^q \left(-\frac{\psi'(\tau)}{2w}\right)\frac{\partial \delta}{\partial Q},
 $$
 
 where for the quintic profile
-$g'(\tau)=30\tau^2(1-\tau)^2$ and for the linear profile $g'(\tau)=1$. The
+$\psi'(\tau)=30\tau^2(1-\tau)^2$ and for the linear profile $\psi'(\tau)=1$. The
 existence derivative is
 
 $$
 \frac{\partial \rho_f}{\partial a}
-= q a^{q-1} g(\tau),
+= q a^{q-1} \psi(\tau),
 $$
 
-including the saturated region $\tau\ge 1$ where $g(\tau)=1$; this is why the
+including the saturated region $\tau\ge 1$ where $\psi(\tau)=1$; this is why the
 existence variable can remove or restore an entire feature even when the
 centroid is far inside or outside its boundary. The endpoint and radius
 derivatives are zero where $\tau$ saturates outside the transition band. The
@@ -202,9 +216,9 @@ filter or projection: the representation maps feature variables to raw
 densities, and the filter maps those densities to the physical field used by
 the physics, just as in a density-based workflow. For a pure geometric
 parameterization, a linear material penalty (`LinearPenaltyFun`) with a small
-`xmin` floor is often used; the smooth transition already provides the
-boundary layer, and SIMP penalization would sharpen it further at the cost of
-additional nonlinearity.
+`xmin` floor is a natural choice: the smooth transition already provides the
+boundary layer, and SIMP penalization would additionally penalize the gray
+transition cells at the cost of more nonlinearity.
 
 ## Implementation map in TopOpt.jl
 
@@ -246,13 +260,14 @@ additional nonlinearity.
 |---|---|
 | $P,Q$ | capsule endpoints in $\mathbb{R}^d$ |
 | $r$ | capsule radius |
-| $x$ | cell centroid |
-| $t,c,d,s$ | segment projection parameter, closest point, Euclidean distance, and signed distance $r-d$ |
+| $x$ | cell centroid (a spatial position in this chapter) |
+| $d$ | spatial dimension (2 or 3) |
+| $t,c,\delta,s$ | segment projection parameter, closest point, Euclidean distance, and signed distance $r-\delta$ |
 | $w$ | transition half-width (`transition`) |
-| $\tau$, $g(\tau)$ | normalized transition coordinate and boundary profile |
+| $\tau$, $\psi(\tau)$ | normalized transition coordinate and boundary profile (not the stiffness interpolation $g(\rho)$) |
 | $\rho_f$, $\rho$ | feature density and combined element density |
 | $a$, $q$ | optional existence variable $\alpha_f$ and its power |
-| $p$ | exponent of the $p$-norm overlap combination |
+| $p$ | exponent of the $p$-norm overlap combination (not the SIMP penalty) |
 
 ::: {.callout-tip}
 
@@ -276,6 +291,6 @@ additional nonlinearity.
   <https://www.opencfs.org/>.
 - The [feature-mapping tutorial](../tutorials/feature_mapping.html) shows a
   complete capsule optimization workflow.
-- Wein, Dunning, and Norato's review of feature-mapping methods for structural
-  optimization provides the broader family of pill, spline, and moving-morphable
-  component formulations referenced by this design.
+- @WeinDunningNorato2020 review feature-mapping methods for structural
+  optimization, including the pill, spline, and moving-morphable-component
+  formulations that this design belongs to.

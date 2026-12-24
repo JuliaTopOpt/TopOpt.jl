@@ -6,7 +6,8 @@ Static compliance measures how much a structure deforms under a load, but it
 does not measure how the structure responds to vibration. Natural frequencies
 determine resonances, dynamic amplification, and—when raised above operating
 frequencies—the vibration performance of a design. Eigenfrequency topology
-optimization redistributes material to raise selected natural frequencies.
+optimization redistributes material to raise selected natural frequencies
+[@MaKikuchiCheng1995; @Pedersen2000; @DuOlhoff2007].
 This chapter derives the consistent mass matrix and generalized eigenproblem,
 computes the derivative of an eigenvalue with respect to element densities, and
 explains TopOpt.jl's `EigenfrequencyFun` and `element_mass_matrices`. The
@@ -18,7 +19,12 @@ TopOpt's `StiffnessTopOptProblem`, `AbstractFunction`, `PseudoDensities`, and
 ## Mass matrices for linear elasticity
 
 The stiffness matrix relates nodal forces to nodal displacements; for
-vibration a mass matrix is also needed. For a linear-elasticity mesh with
+vibration a mass matrix is also needed. It plays the same role for inertia
+that $K$ plays for elasticity: the kinetic energy of nodal velocities
+$\dot u$ is $\tfrac12\dot u^{\mathsf T}M\dot u$, just as the strain energy is
+$\tfrac12 u^{\mathsf T}Ku$. "Consistent" means that $M$ is built with the same
+shape functions as $K$, instead of lumping each element's mass at its nodes.
+For a linear-elasticity mesh with
 element shape functions $N_a$ and base mass density $\varrho_0$ (`mass_density`),
 the consistent element mass matrix in TopOpt.jl is
 
@@ -40,7 +46,7 @@ stiffness assembly. `element_mass_matrices(problem; density=1)` returns one
 dense symmetric positive-definite matrix per element.
 
 The assembled stiffness and mass matrices use element design factors derived
-from the element densities $x_e$:
+from the element design variables $x_e$ (the raw element densities):
 
 $$
 K(\rho) = \sum_e \rho_K(x_e)\,K_e^0,
@@ -61,7 +67,7 @@ The mass factor uses a separate `mass_penalty` (default:
 stiffness and a different penalty for mass is a modeling choice: if low-density
 elements retain significant mass while losing stiffness (linear mass with
 SIMP stiffness), artificial low-frequency modes can appear in nearly void
-regions. Matching the mass penalty to a higher power reduces that artifact,
+regions [@Pedersen2000]. Matching the mass penalty to a higher power reduces that artifact,
 while a linear mass law is often used for physical mass. Report the chosen
 penalties and check the mode shapes near low-density regions.
 
@@ -73,7 +79,9 @@ $$
 M(\rho)\,\ddot u + K(\rho)\,u = 0.
 $$
 
-Substituting a harmonic mode $u(t)=\phi e^{i\omega t}$ gives the generalized
+A natural mode is a shape $\phi$ (a vector of nodal displacements) that
+vibrates in place at one angular frequency $\omega$. Substituting such a
+harmonic motion $u(t)=\phi e^{i\omega t}$ gives the generalized
 symmetric eigenvalue problem
 
 $$
@@ -108,7 +116,9 @@ quantities.
 For a simple eigenvalue $\lambda$ with $M_{ff}$-normalized eigenvector $\phi$,
 differentiate the eigen-equation $K\phi=\lambda M\phi$ along a design
 perturbation. Multiplying on the left by $\phi^{\mathsf T}$ and using the
-symmetry of $K$ and $M$ gives the standard eigenvalue derivative
+symmetry of $K$ and $M$ and the normalization $\phi^{\mathsf T}M_{ff}\phi=1$
+eliminates the unknown eigenvector derivative and gives the standard
+eigenvalue derivative [@HaftkaGurdal1992]
 
 $$
 \frac{d\lambda}{dx_e}
@@ -146,12 +156,14 @@ beyond the eigenanalysis itself.
 
 ## Mode selection and numerical scope
 
-The lowest eigenvalue is usually the fundamental angular frequency; `mode`
-selects the $m$-th eigenvalue in ascending order. The derivative formula is
+The lowest eigenvalue gives the fundamental (lowest) natural frequency;
+`mode` $=m$ selects the $m$-th eigenvalue in ascending order. The derivative formula is
 valid for a **simple** (non-repeated) eigenvalue. At a degenerate or crossing
 eigenvalue the selected mode is not unique, and the derivative of an individual
-eigenvalue is not well defined; mode-tracking or a smooth aggregation over
-nearby modes is then needed. The current TopOpt.jl implementation uses a dense
+eigenvalue is not well defined [@SeyranianLundOlhoff1994]; mode-tracking or a
+smooth aggregation over nearby modes is then needed. Repeated eigenvalues are
+not exotic: maximizing the lowest frequency tends to drive the lowest two
+together, because raising one eventually lowers the other [@DuOlhoff2007]. The current TopOpt.jl implementation uses a dense
 reduced generalized eigensolve on the free DOFs, which is appropriate for small
 and medium models and teaching workflows but becomes memory- and time-heavy
 for large 3D meshes. Sparse or iterative shift-and-invert eigensolvers and
@@ -164,8 +176,9 @@ first eigenfrequency slice.
 
 ## Using eigenfrequency in optimization
 
-A typical stiffness-target problem maximizes the first angular frequency
-subject to a volume or mass constraint:
+A typical problem maximizes the first angular frequency subject to a volume
+or mass constraint (`solver` is a FEA solver as in earlier chapters, `N` the
+number of elements and `V` the volume limit):
 
 ```julia
 eig = EigenfrequencyFun(solver; mode=1, mass_penalty=PowerPenaltyFun(3.0),
@@ -236,8 +249,8 @@ compliance and volume.
 | $\rho_K(x_e)$, $\rho_M(x_e)$ | stiffness and mass material factors |
 | $N_a$, $\varrho_0$ | scalar element shape function and base mass density |
 | $K_{ff}, M_{ff}$ | reduced stiffness and mass matrices on free DOFs |
-| $\lambda$, $\omega$, $f$ | eigenvalue, angular frequency $\sqrt{\lambda}$, cyclic frequency $\omega/(2\pi)$ |
-| $\phi$, $\phi_e$ | normalized global mode shape and its local element entries |
+| $\lambda$, $\omega$, $f$ | eigenvalue, angular frequency $\sqrt{\lambda}$, cyclic frequency $\omega/(2\pi)$ (here $f$ is not the load vector) |
+| $\phi$, $\phi_e$ | normalized global mode shape and its local element entries (not a level-set function) |
 | $m$ (`mode`) | 1-based selected eigenvalue index in ascending order |
 
 ::: {.callout-tip}
@@ -262,6 +275,9 @@ compliance and volume.
 
 - openCFS: <https://www.opencfs.org/> for the multiphysics eigenfrequency
   optimization inspiration.
+- @Pedersen2000 on spurious localized modes in low-density regions, and
+  @DuOlhoff2007 and @SeyranianLundOlhoff1994 on repeated (multiple)
+  eigenvalues and how to optimize them.
 - [Finite-Element Analysis](fea.qmd) and [Buckling Constraints](08-buckling.qmd)
   for the stiffness assembly, boundary conditions, and the related
   eigenvalue problem for stability.

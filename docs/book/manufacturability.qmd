@@ -16,14 +16,19 @@ translated from its C++ code.
 ## Perimeter as discrete total variation
 
 The perimeter of a binary material region measures the length of the boundary
-between solid and void. For a smooth density field on a mesh, the analogous
-quantity is the total variation. TopOpt.jl's `PerimeterFun` defines it on the
-graph of cells that share an interior facet:
+between solid and void. Penalizing or bounding it removes small holes and
+wiggly boundaries and makes the problem well posed [@HaberJogBendsoe1996].
+For a density field on a mesh, the analogous quantity is the total variation:
+add up, over every facet shared by two cells, the jump in density across it
+times the facet size. For a 0/1 design this is exactly the length (2D) or area
+(3D) of the solid–void boundary. TopOpt.jl's `PerimeterFun` uses a smoothed
+absolute value $\varphi$ of each jump, so that the functional is
+differentiable:
 
 $$
-P(\rho) = \sum_{f=(i,j)} w_f\, \varphi(\rho_i - \rho_j),
+\mathcal P(\rho) = \sum_{f=(i,j)} w_f\, \varphi(\rho_i - \rho_j),
 \qquad
-\varphi(d) = \sqrt{d^2 + \varepsilon^2} - \varepsilon,
+\varphi(\delta) = \sqrt{\delta^2 + \varepsilon^2} - \varepsilon,
 $$
 
 where the sum runs once over every interior facet shared by cells $i$ and $j$,
@@ -34,14 +39,14 @@ satisfies
 $$
 \varphi(0)=0,
 \qquad
-\varphi'(d)=\frac{d}{\sqrt{d^2+\varepsilon^2}},
+\varphi'(\delta)=\frac{\delta}{\sqrt{\delta^2+\varepsilon^2}},
 \qquad
-|\varphi'(d)|<1.
+|\varphi'(\delta)|<1.
 $$
 
 The derivative is finite and continuous even when $\rho_i=\rho_j$, so a
 uniform density field has zero perimeter and zero gradient without a
-singularity. As $\varepsilon$ decreases, $\varphi(d)\to |d|$ and the functional
+singularity. As $\varepsilon$ decreases, $\varphi(\delta)\to |\delta|$ and the functional
 approaches the discrete total variation of the density field. Increasing
 $\varepsilon$ broadens the transition between zero and linear behavior, which
 can improve conditioning during optimization.
@@ -78,7 +83,9 @@ constr(x) = perim(filter(PseudoDensities(x))) - P_max
 
 When a filter or projection is used, apply it consistently to the field that
 enters both the physics and the perimeter. The reverse-mode rule for
-`PerimeterFun` accumulates, for each pair $(i,j)$, the cotangent contribution
+`PerimeterFun` accumulates, for each pair $(i,j)$ and incoming cotangent
+$\Delta=\partial J/\partial\mathcal P$ (the sensitivity of the final objective
+$J$ to the perimeter value), the cotangent contribution
 
 $$
 \Delta\rho_i \mathrel{+}= \Delta\, w_f\, \frac{\rho_i-\rho_j}
@@ -95,8 +102,9 @@ element solve is needed to evaluate or differentiate the perimeter.
 ### Perimeter versus filtering
 
 A density filter suppresses checkerboards by averaging a neighborhood, while a
-perimeter penalty directly prices jumps between neighboring cells. The two are
-complementary: a filter enforces a minimum length scale and smooths the
+perimeter penalty directly prices jumps between neighboring cells. Both were
+introduced to make the density problem well posed and mesh independent
+[@HaberJogBendsoe1996; @SigmundPetersson1998]. The two are complementary: a filter enforces a minimum length scale and smooths the
 optimization landscape, whereas a perimeter term controls total interface
 length and can be tightened as a manufacturability constraint. A perimeter
 penalty alone does not guarantee a minimum member thickness; thickness or
@@ -185,8 +193,9 @@ t_e = \frac{x_e - \mathrm{lower}}{\mathrm{upper} - \mathrm{lower}},
 \mathrm{grayness}(x) = \frac{1}{N}\sum_{e=1}^N 4 t_e (1 - t_e).
 $$
 
-This is the normalized average grayness used in TopOpt's tutorials and
-inspired by openCFS's density diagnostics. A binary field ($x_e\in\{0,1\}$)
+This is the measure of non-discreteness of @Sigmund2007 (there reported as a
+percentage), also used in TopOpt.jl's tutorials and in openCFS's density
+diagnostics. A binary field ($x_e\in\{0,1\}$)
 has grayness zero; a uniform midpoint field ($x_e=0.5$) has grayness one.
 `grayness(x; lower=0, upper=1)` accepts plain arrays and `PseudoDensities`,
 validates finite values and `upper > lower`, and rejects empty inputs. For a
@@ -198,16 +207,19 @@ density range to be normalized before measuring.
 ### Checkerboard measure
 
 For a scalar 2D field stored as a matrix, consider an interior entry $v$ with
-left/right neighbors $l,r$ and top/bottom neighbors $t,b$. Define
+left/right neighbors $l,r$ and top/bottom neighbors $t,b$. A checkerboard
+[@DiazSigmund1995] is a pattern in which each cell is a local peak or valley
+relative to its four neighbors, so the measure adds up how far each entry
+sticks out. Define the peak height $s_+$ and valley depth $s_-$:
 
 $$
-s = \max(0,\ v - \max(l,r),\ v - \max(t,b)),
+s_+ = \max(0,\ v - \max(l,r),\ v - \max(t,b)),
 \qquad
-w = \max(0,\ \min(l,r) - v,\ \min(t,b) - v).
+s_- = \max(0,\ \min(l,r) - v,\ \min(t,b) - v).
 $$
 
-The entry contributes $s$ when $s > \mathrm{tol}$ and $s > w$, and contributes
-$w$ when $w > \mathrm{tol}$ and $w \ge s$; the sum is divided by the number of
+The entry contributes $s_+$ when $s_+ > \mathrm{tol}$ and $s_+ > s_-$, and
+contributes $s_-$ when $s_- > \mathrm{tol}$ and $s_- \ge s_+$; the sum is divided by the number of
 interior entries. The first term detects an isolated peak relative to four
 neighbors, while the second detects an isolated valley. Uniform and smooth
 fields give zero, and an alternating 0/1 checkerboard gives a value near one.
@@ -258,7 +270,7 @@ the C++/XML workflow. In TopOpt.jl:
    `checkerboard_measure(problem, rho.x)` on 2D rectilinear problems, or the
    matrix overload on a reshaped field.
 6. **Check the perimeter bound.** If perimeter is used as a constraint, verify
-   `P(rho) <= P_max` at the final design and that the value is computed on the
+   $\mathcal P(\rho)\le P_{\max}$ at the final design and that the value is computed on the
    same field as the physics.
 
 ## Notation
@@ -267,13 +279,14 @@ the C++/XML workflow. In TopOpt.jl:
 |---|---|
 | $\rho_i$ | density of cell $i$ |
 | $f=(i,j)$, $w_f$ | interior facet pair and facet measure weight |
-| $\varphi(d)$ | smooth absolute value $\sqrt{d^2+\varepsilon^2}-\varepsilon$ |
+| $\varphi(\delta)$ | smooth absolute value $\sqrt{\delta^2+\varepsilon^2}-\varepsilon$ of a density jump $\delta$ |
 | $\varepsilon$ | smoothing parameter (`eps`) |
-| $P(\rho)$ | normalized or unnormalized discrete perimeter |
+| $\mathcal P(\rho)$ | normalized or unnormalized discrete perimeter (not the penalty function $P$ of Material Interpolation) |
 | $\xi_o$ | design variable of symmetry orbit $o$ |
 | $o(e)$ | orbit index containing cell $e$ |
 | $t_e$ | normalized density in the grayness formula |
-| $s$, $w$, $\mathrm{tol}$ | isolated-peak and isolated-valley terms and tolerance in `checkerboard_measure` |
+| $v$; $l,r,t,b$ | an interior entry and its left, right, top, bottom neighbors |
+| $s_+$, $s_-$, $\mathrm{tol}$ | isolated-peak and isolated-valley terms and tolerance in `checkerboard_measure` |
 
 ::: {.callout-tip}
 
@@ -294,6 +307,8 @@ the C++/XML workflow. In TopOpt.jl:
 ## Further reading
 
 - openCFS: <https://www.opencfs.org/>.
+- @HaberJogBendsoe1996 for perimeter control and @Sigmund2007 for the
+  non-discreteness (grayness) measure.
 - [Filters and Projections](03-filters.qmd) for length-scale control,
   checkerboards, and projections.
 - The [manufacturability tutorial](../tutorials/manufacturability.html) for a

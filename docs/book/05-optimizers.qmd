@@ -66,7 +66,7 @@ one compliance constraint per load scenario).
 
 Each algorithm uses a different subset or transformation of this form:
 the method of moving asymptotes (MMA) uses $J$ and $g_i\le0$ with box bounds
-and no equality constraints; the interior-point method used by Ipopt (a
+and no equality constraints; the interior-point method used by Ipopt [@WachterBiegler2006] (a
 widely used solver that approaches inequality constraints from the strictly
 feasible interior using a barrier, while updating the design variables and
 constraint multipliers together) handles equalities, inequalities via slack variables (nonnegative
@@ -170,7 +170,7 @@ solver with interior-point methods and trust-region methods, which restrict
 each step to a region where the local model is trusted) are mature local
 solvers [@WachterBiegler2006; @ByrdNocedalWaltz2006]. What is genuinely hard
 for nonconvex problems is guaranteeing a global optimum: nonconvex continuous
-optimization contains NP-hard problems (a complexity class for which no
+optimization contains NP-hard problems [@MurtyKabadi1987] (a complexity class for which no
 polynomial-time algorithm is known, and which is widely believed to require
 exponential time in the worst case), and global methods may require
 exponential time in the worst case. The algorithms in this chapter are local
@@ -325,7 +325,7 @@ a convex problem, any feasible KKT point with multipliers is sufficient for
 global optimality; constraint qualifications are needed for necessity, strong
 duality (the statement that the best dual lower bound equals the primal
 optimum, derived below), and existence of multipliers, not for sufficiency
-once multipliers exist.
+once multipliers exist [@NocedalWright2006, Ch. 12; @BoydVandenberghe2004, Sec. 5.5].
 
 ### Why the KKT conditions hold
 
@@ -382,6 +382,10 @@ condition on the constraint gradients. Common CQs are:
   affine and there exists a feasible point satisfying every nonlinear
   inequality strictly (all inequalities strictly in the standard form).
 
+The proofs that each of these conditions makes the KKT conditions necessary
+are in @NocedalWright2006 [Ch. 12] (LICQ, MFCQ) and
+@BoydVandenberghe2004 [Sec. 5.2] (Slater).
+
 Regularity is not automatic. The standard example is
 
 $$
@@ -395,7 +399,7 @@ nonregular optimum. LICQ and MFCQ fail because the feasible set has empty
 interior. A related failure is dependent active gradients: for constraints
 $x_1\le0$ and $2x_1\le0$ at $x_1=0$, the gradients are parallel, LICQ fails,
 and the multipliers are nonunique even though optimality holds. A third
-classic failure is a **cusp** (Kuhn and Tucker's example): minimize $-x_1$
+classic failure is a **cusp** (Kuhn and Tucker's example [@KuhnTucker1951]): minimize $-x_1$
 subject to $x_2-(1-x_1)^3\le0$ and $-x_2\le0$. The feasible set is a thin
 horn that narrows to a point at the optimum $(1,0)$, where the two
 constraint gradients are $(0,1)$ and $(0,-1)$, parallel and opposite. No
@@ -720,7 +724,7 @@ The dual function is concave in $\lambda$ because it is the pointwise infimum
 of affine functions of $\lambda$, even when the primal problem is nonconvex.
 Weak duality always holds; strong duality (the maximum dual value equals
 $J^\ast$) holds for convex problems satisfying a constraint qualification
-such as Slater's condition. For nonconvex problems the duality gap
+such as Slater's condition [@BoydVandenberghe2004, Sec. 5.2.3]. For nonconvex problems the duality gap
 $J^\ast-\max_{\lambda\ge0}d(\lambda)$ can be positive, but the dual still
 gives a valid lower bound. The sign of a multiplier is tied to the direction
 of the constraint: for a $\le$ constraint the multiplier must be nonnegative
