@@ -15,7 +15,11 @@ multipliers, $r$ (or $r_k$ at outer iteration $k$) for the penalty parameter,
 $S(x)\succeq0$ for a positive-semidefinite matrix constraint, $c$ for the
 load-scale factor inside the stability matrix (as in
 [Buckling Constraints](08-buckling.qmd)), and $\tau$ for the SDP barrier
-parameter. The packages use their own names for some of these:
+parameter. In this chapter $\mu$ always carries the index $j$ of an equality
+constraint and means its multiplier; the interior-point chapters
+([Ipopt](05c-ipopt.qmd), [native IPM](05d-native-ipm.qmd)) use an unindexed
+$\mu$ for the barrier parameter, which this chapter calls $\tau$. The
+packages use their own names for some of these:
 
 | Book symbol | Meaning | `NonconvexAugLagLab` | `NonconvexSemidefinite` |
 |---|---|---|---|

@@ -14,10 +14,10 @@ RESOLUTION="1600,900"
 mkdir -p "$OUT" "$MEDIA"
 
 render_static() {
-    local name="$1" scene="$2"
+    local name="$1" scene="$2" file="${3:-figures.py}" res="${4:-$RESOLUTION}"
     local media="$MEDIA/static-$scene"
-    "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
-        -o "$scene" "$HERE/figures.py" "$scene"
+    "$MANIM_BIN" -qm -r "$res" -s --media_dir "$media" \
+        -o "$scene" "$HERE/$file" "$scene"
     local png
     png="$(find "$media/images" -name "$scene.png" -print -quit)"
     cp "$png" "$OUT/$name.png"
@@ -43,5 +43,6 @@ render_static history_diagnostics HistoryDiagnostics
 # data/bin_*.txt come from ../05b-gradient-sqp-mma/data/runs1.jl (TopOpt.jl BESO, GESO, SIMP+MMA87)
 render_static binary_comparison BinaryComparison
 render_static beso_averaging BESOAveraging
+render_static optimizer_flowchart OptimizerFlowchart flowchart.py 2400,1270
 
 echo "Wrote figures to $OUT"
