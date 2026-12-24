@@ -442,6 +442,15 @@ full verification procedure; the short list is:
   $\partial W/\partial\lambda$, not the linear small-strain stress. Check the
   sign (tension positive, compression negative), the member stretch, and the
   design gradient against finite differences.
+- For continuum nonlinear stress, report the stress measure
+  (`:piola`, `:cauchy`, `:pk2`, or `:green_lagrange`), the stress relaxation
+  exponent `stress_exponent`, and whether the aggregation uses `p`,
+  `weight_exponent`, and `area_threshold`. For finite-strain plane stress,
+  verify $P_{33}=0$ with `StressTensorFun`/`NonlinearStressTensorFun`; for
+  `:piola`, remember it is generally nonsymmetric and not the same tensor as
+  the Cauchy stress used for current-configuration von Mises yield checks.
+  Check `von_mises` and p-norm gradients against finite differences of the
+  equilibrium-adjoint response.
 - For stability at a nonlinear equilibrium, evaluate the tangent at the solved
   equilibrium state and report the load factor, the smallest free-DOF
   eigenvalue, and whether an aggregate (`:min`, `:ks`, or `:pnorm`) was used.

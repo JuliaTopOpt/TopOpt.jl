@@ -346,7 +346,8 @@ the same `PseudoDensities` design pipeline and `VolumeFun` as the linear
 solver.
 
 - **Function names**: `NonlinearDisplacementFun`, `NonlinearComplianceFun`,
-  `CompliantMechanismFun`
+  `CompliantMechanismFun`, `NonlinearStressTensorFun`,
+  `NonlinearVonMisesStressFun`, `NonlinearStressPNormFun`
 - **Description**: `DisplacementFun(nonlinear_solver)` returns
   `NonlinearDisplacementFun`; `NonlinearComplianceFun` returns external work
   `f_extᵀu*` with an adjoint gradient; `CompliantMechanismFun(solver;

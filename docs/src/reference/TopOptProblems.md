@@ -237,6 +237,7 @@ PlaneStressHyperelastic
 strain_energy_density
 first_piola_stress
 material_tangent
+stress_measure
 truss_axial_force_scalar
 truss_axial_tangent_scalar
 ```

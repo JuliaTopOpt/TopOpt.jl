@@ -91,6 +91,16 @@ $W(\lambda)=\tfrac{E}{2}\bigl((\lambda^2-1)/2\bigr)^2$ [@Bathe1996;
 axial stress $\sigma_e=\partial W/\partial\lambda$ with an adjoint pullback
 through the nonlinear equilibrium.
 
+For continuum stress constraints, `stress_measure(model, F; measure)` returns
+the element-level `:piola` (first Piola–Kirchhoff), `:cauchy`, `:pk2` (second
+Piola–Kirchhoff), or `:green_lagrange` measure. `NonlinearStressTensorFun`
+computes differentiable element-averaged stress matrices at the nonlinear
+equilibrium; `NonlinearVonMisesStressFun` converts them to element von Mises
+stress with optional density relaxation `stress_exponent=q`; and
+`NonlinearStressPNormFun` aggregates those stresses with an optional
+`weight_exponent` and `area_threshold`. These compose with `epsilon_relaxed`
+and the same Nonconvex work flows as the linear stress functions.
+
 In the solver the design enters through the same SIMP factor as the linear
 solver, $\rho_e = \text{penalty}(\text{density}(x_e,x_{\min}))$, and the
 assembly is
@@ -380,6 +390,7 @@ analytic curve. This is a useful verification case in the tutorial and tests.
 | Hyperelastic stress and tangent | `first_piola_stress`, `material_tangent`, `PlaneStressHyperelastic` | Analytic stress/tangent vs finite differences, plane-stress $P_{33}=0$ condensation, closed-form energies |
 | NAND sensitivities | `DisplacementFun(nonlinear_solver)`, `NonlinearComplianceFun`, `CompliantMechanismFun` | Adjoint vs centered differences, small-strain compliance limit, linear/nonlinear mechanism objectives |
 | Nonlinear truss stress | `TrussStressFun` → `NonlinearTrussStressFun` | Two-bar nominal stress and adjoint gradient vs centered differences |
+| Nonlinear continuum stress | `stress_measure`, `NonlinearStressTensorFun`, `NonlinearVonMisesStressFun`, `NonlinearStressPNormFun` | Piola/Cauchy/PK2/Green–Lagrange measures, von Mises and p-norm adjoint gradients vs centered differences, plane-stress $P_{33}=0$ |
 | SAND blocks | `ElementResidualFun`, `ElementTangentFun`, `AssembleResidualFun`, `AssembleTangentFun`, `NonlinearResidualFun`, `NonlinearTangentFun`, `NonlinearSANDProblem` | Residual/tangent match solver, state/design rrule checks, free-DOF recovery, truss and continuum |
 | Stability at target load | `NonlinearStabilityFun`, `SANDStabilityFun`, `TangentStabilityFun` | Dense and sparse/generalized eigenvalue checks, `:min`/`:ks`/`:pnorm` gradients, PSD matrix, compressed column, two-bar toggle |
 | Spurious modes | `stability_diagnostics`, `pseudo_mass=true` | Void-gap/weak-element example: low-density mode energy fraction and pseudo-mass spectrum shift |
