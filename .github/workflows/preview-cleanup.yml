@@ -1,0 +1,59 @@
+name: Preview Cleanup
+
+# Remove the docs preview of a pull request from gh-pages once it is closed, so
+# that stale previews do not pile up and push the Pages site over its size
+# limit. Run it manually to remove the previews of all closed pull requests
+# (for example one that a late CI run deployed after its pull request closed).
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+# Same group as the deploy jobs in CI.yml, so gh-pages has one writer at a time.
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: "deploy: Remove stale PR previews"
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+          sparse-checkout: preview
+      - name: Remove previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PR_NUMBER" ]; then
+            stale="PR$PR_NUMBER"
+          else
+            open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 \
+              --json number --jq '.[] | "PR\(.number)"')
+            stale=$(ls preview 2>/dev/null | grep -vxF -f <(printf '%s\n' $open __none__) || true)
+          fi
+          removed=""
+          for d in $stale; do
+            if [ -d "preview/$d" ]; then
+              git rm -r -q "preview/$d"
+              removed="$removed $d"
+            fi
+          done
+          if [ -z "$removed" ]; then
+            echo "No previews to remove."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Remove PR previews:$removed"
+          git push origin HEAD:gh-pages
+          echo "Removed:$removed"
