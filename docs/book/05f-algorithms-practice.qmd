@@ -60,6 +60,8 @@ stochastic operations.
 
 ### BESO
 
+> **In code:** the [BESO tutorial, *What BESO does at each iteration*](../tutorials/beso.html#what-beso-does-at-each-iteration) runs this update and plots the threshold.
+
 **BESO** (Bi-directional Evolutionary Structural Optimization)
 [@XieSteven1997; @HuangXie2010] starts from an initial binary topology and
 iteratively removes low-sensitivity elements and adds high-sensitivity
@@ -170,6 +172,8 @@ runs it on a half MBB (Messerschmitt–Bölkow–Blohm) beam, a standard benchma
 beam.
 
 ### GESO
+
+> **In code:** the [GESO tutorial, *How GESO updates the design*](../tutorials/geso.html#how-geso-updates-the-design) runs GESO against BESO with three seeds.
 
 **GESO** (Genetic Evolutionary Structural Optimization) [@LiuYiLiShen2008]
 can be viewed as a stochastic version of BESO. In the original interpretation,

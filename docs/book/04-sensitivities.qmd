@@ -260,6 +260,8 @@ multi-load problems.
 
 ### Special case: compliance with a design-independent load
 
+> **In code:** the [SIMP tutorial, *Check the gradient*](../tutorials/simp.html#check-the-gradient-before-optimizing) compares this adjoint gradient with finite differences.
+
 For compliance with a fixed load,
 
 $$

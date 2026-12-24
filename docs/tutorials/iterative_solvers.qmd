@@ -135,36 +135,53 @@ Unpreconditioned CG needs many more iterations as `xmin` falls. Jacobi absorbs m
 
 ```{julia}
 #| label: fig-solver-scaling
-#| fig-cap: "Wall time of one linear solve (after a warm-up) on cubes of growing size, uniform density 0.5, xmin = 0.01. Log–log axes."
-function solve_time(S, nel; kw...)
+#| fig-cap: "Left: wall time of one linear solve (after a warm-up; for AMG including the hierarchy setup, which is redone whenever the design changes) on cubes of growing size, uniform density 0.5, xmin = 0.01. Right: stored matrix entries, K plus the Cholesky factor (direct) or plus the multigrid hierarchy (AMG). The matrix-free solver stores no global matrix and is not on the right. Log–log axes."
+#| warning: false
+using SparseArrays
+const SA = Preconditioners.SmoothedAggregation
+# Entries stored by each method once K is assembled.
+factor_entries(K) = nnz(sparse(cholesky(Symmetric(sparse(K))).L))
+hierarchy_entries(ml) = sum(nnz(l.A) + nnz(l.P) + nnz(l.R) for l in ml.levels) + nnz(ml.final_A)
+function scaling_point(name, nel)
     p = PointLoadCantilever((nel, nel, nel), (1.0, 1.0, 1.0), 1.0, 0.3, 1.0)
-    s = FEASolver(S, p; xmin=0.01, kw...)
+    n = 3 * (nel + 1)^3
+    prec = name == "CG + Jacobi" ? Preconditioners.DiagonalPreconditioner(ones(n)) :
+           name == "CG + AMG" ? Preconditioners.AMGPreconditioner{SA}(sparse(1.0I, n, n)) : nothing
+    S = name == "Direct" ? DirectSolver : name == "CG matrix-free" ? CGMatrixFreeSolver : CGAssemblySolver
+    s = prec === nothing ? FEASolver(S, p; xmin=0.01) : FEASolver(S, p; xmin=0.01, preconditioner=prec)
     s.vars .= 0.5
     s()                      # warm-up (and preconditioner setup)
     s.vars .= 0.5 + 1e-3     # change the design so the solve is repeated
-    return length(s.u), @elapsed s()
+    t = @elapsed s()
+    stored = if name == "Direct"
+        nnz(sparse(s.globalinfo.K)) + factor_entries(s.globalinfo.K)
+    elseif name == "CG + Jacobi"
+        nnz(sparse(s.globalinfo.K))
+    elseif name == "CG + AMG"
+        nnz(sparse(s.globalinfo.K)) + hierarchy_entries(prec.ml)
+    else
+        missing
+    end
+    return (; ndofs=length(s.u), t, stored)
 end
 sizes = [6, 10, 14, 18]
-variants = [
-    "Direct" => (DirectSolver, (;)),
-    "CG + Jacobi" => (CGAssemblySolver, (; preconditioner=Preconditioners.DiagonalPreconditioner(ones(1)))),
-    "CG matrix-free" => (CGMatrixFreeSolver, (;)),
-]
-fig = Figure(; size=(650, 340))
-ax = Axis(fig[1, 1]; xlabel="number of DOFs", ylabel="time per solve [s]", xscale=log10, yscale=log10)
-for (name, (S, kw)) in variants
-    pts = map(sizes) do nel
-        kw2 = haskey(kw, :preconditioner) ? (; preconditioner=Preconditioners.DiagonalPreconditioner(ones(3 * (nel + 1)^3))) : kw
-        solve_time(S, nel; kw2...)
-    end
-    println(rpad(name, 16), join(["$(d) DOFs: $(round(t; sigdigits=2)) s" for (d, t) in pts], ", "))
-    scatterlines!(ax, first.(pts), last.(pts); label=name)
+names = ["Direct", "CG + Jacobi", "CG + AMG", "CG matrix-free"]
+results = Dict(name => [scaling_point(name, nel) for nel in sizes] for name in names)
+fig = Figure(; size=(950, 360))
+ax1 = Axis(fig[1, 1]; xlabel="number of DOFs", ylabel="time per solve [s]", xscale=log10, yscale=log10)
+ax2 = Axis(fig[1, 2]; xlabel="number of DOFs", ylabel="stored matrix entries", xscale=log10, yscale=log10)
+for name in names
+    r = results[name]
+    println(rpad(name, 16), join(["$(q.ndofs) DOFs: $(round(q.t; sigdigits=2)) s" *
+        (q.stored === missing ? "" : ", $(round(q.stored / 1e6; sigdigits=3))M entries") for q in r], "; "))
+    scatterlines!(ax1, [q.ndofs for q in r], [q.t for q in r]; label=name)
+    name == "CG matrix-free" || scatterlines!(ax2, [q.ndofs for q in r], [q.stored for q in r]; label=name)
 end
-axislegend(ax; position=:lt, framevisible=false)
+axislegend(ax1; position=:lt, framevisible=false)
 png(fig)
 ```
 
-The direct solver's cost grows fastest. On this uniform (well-conditioned) design, Jacobi-preconditioned CG is already faster at every size shown, and the matrix-free solver, which redoes the element products every iteration, overtakes the direct solver at the largest mesh. Where the curves cross depends on the machine, on the preconditioner and, as shown above, on how black-and-white the design is. Memory follows the same pattern and is often the harder limit: the Cholesky factor of a 3D problem is much larger than the matrix itself. On these small meshes all three are fast; this chart is the one to redo on your own hardware before choosing a solver for a large run.
+Read the printed numbers with the plot. The direct solver's time and storage grow fastest: the Cholesky factor of a 3D problem holds many times the entries of K, and the ratio grows with the mesh. AMG's hierarchy adds only a fraction of K's entries, and Jacobi none, so the iterative solvers' storage grows in proportion to the number of DOFs. On this uniform, well-conditioned design the AMG setup is not repaid by the fewer CG iterations at these sizes; on a black-and-white design with a small `xmin` (the previous section) the balance shifts toward AMG. Where the curves cross depends on the machine, on the preconditioner and on the design. Memory is often the harder limit: a 3D direct solve that fits in time can still run out of memory. On these small meshes all three are fast; this chart is the one to redo on your own hardware before choosing a solver for a large run.
 
 ## Matrix-free products
 

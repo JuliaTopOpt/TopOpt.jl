@@ -29,7 +29,7 @@ using NonconvexTOBS
 ```{julia}
 #| output: false
 E, ν, f = 1.0, 0.3, 1.0
-rmin = 6.0    # filter radius (elements)
+rmin = 3.0    # sensitivity-filter radius (elements)
 xmin = 0.001  # stiffness floor of void elements
 V = 0.5       # volume fraction bound
 p = 3.0       # penalty exponent
@@ -37,21 +37,29 @@ nels = (80, 50)
 N = prod(nels)
 problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, f)
 solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(p))
-filt = DensityFilterFun(solver; rmin=rmin)
+sfilt = SensFilterFun(solver; rmin=rmin)          # filters the gradient only; the analysis sees x itself
 comp = ComplianceFun(solver)
-obj(x) = comp(filt(PseudoDensities(x)))           # compliance c = fᵀu of the filtered design
-vol(x) = sum(filt(PseudoDensities(x)).x) / N      # volume fraction of the filtered design (positive, as TOBSAlg requires)
+obj(x) = comp(sfilt(PseudoDensities(x)))          # compliance c = fᵀu of the binary design
+vol(x) = sum(x) / N                               # volume fraction (positive, as TOBSAlg requires)
 ```
 
-**Why such a large filter (rmin = 6)?** TOBS linearizes the objective and flips whole elements from 0 to 1 or back. A flip of a single unfiltered element is a large, local change, for which the linearization is a poor predictor. The filter spreads each flip over a neighborhood of radius rmin, so every flip changes the analyzed (filtered) field smoothly and by a small amount, and the linear model stays meaningful. Binary methods therefore use wider filters than SIMP (see [Binary Optimization with TOBS](../book/06-tobs.html)).
+```{julia}
+#| label: fig-tobs-setup
+#| fig-cap: "The cantilever on an 80 × 50 mesh: the left edge is clamped and a unit downward point load acts at the middle of the right edge."
+show_problems([problem], ["cantilever, 80 × 50"]; width=520, height=380)
+```
+
+**Why a sensitivity filter?** TOBS analyzes the binary design itself and filters only the sensitivities, as in the original method (Sivapuram and Picelli 2018) and the 101-line TOBS code (Picelli et al. 2021). The filter averages each element's sensitivity over a radius of rmin elements. This removes checkerboards and makes the result independent of the mesh, while every analyzed design stays exactly 0/1. Filtering the design instead (a `DensityFilterFun` inside `obj` and `vol`) makes the analyzed field gray, and on this problem TOBS then ends in a much cruder layout (binary compliance about 42 instead of 34) whose compliance oscillates between two states; see *Try this* below and [Binary Optimization with TOBS](../book/06-tobs.html).
 
 ## Run TOBS and record the iterations
+
+> **Theory:** [Binary Optimization with TOBS, *The TOBS loop*](../book/06-tobs.html#the-tobs-loop).
 
 `TOBSAlg` has no callback, so the iterates are recorded by wrapping the objective: TOBS evaluates the objective and its gradient once per iteration, at the current design. `Zygote.ignore_derivatives` keeps the recording out of the derivative computation.
 
 ```{julia}
 #| output: false
-function run_tobs(; eps1=0.01, maxiter=200)
+function run_tobs(; eps1=0.01, beta=0.1, maxiter=150)
     xs = Vector{Vector{Float64}}()
     rec_obj = x -> begin
         Zygote.ignore_derivatives() do
@@ -63,20 +71,33 @@ function run_tobs(; eps1=0.01, maxiter=200)
     addvar!(m, zeros(N), ones(N))
     setinteger!(m, 1:N, trues(N))  # binary design variables
     add_ineq_constraint!(m, vol, V) # vol(x) ≤ V; the bound V is the right-hand side
-    options = TOBSOptions(; maxiter=maxiter, eps1=eps1, eps2=0.01, betaAdd=0.1, betaRemove=0.1)
+    # timeLimit: seconds per integer subproblem. These knapsack-like subproblems
+    # usually solve in well under a second, but on a busy machine the default 1 s
+    # can expire before HiGHS has a feasible point, which stops the run early.
+    options = TOBSOptions(; maxiter=maxiter, eps1=eps1, eps2=0.01, betaAdd=beta, betaRemove=beta, timeLimit=10.0)
     t = @elapsed r = optimize(m, TOBSAlg(), ones(N); options=options)
-    return r, xs[1:(end - 1)], t   # the last evaluation is the final report, not an iteration
+    # TOBS evaluates the objective at the start design more than once and once more
+    # for the final report. Every accepted step changes the design, so dropping
+    # consecutive repeats leaves one entry per iterate.
+    xs = [xs[k] for k in eachindex(xs) if k == 1 || xs[k] != xs[k - 1]]
+    return r, xs, t
 end
 r, xs, t = run_tobs()
 ```
 
 ```{julia}
-println("iterations: ", length(xs), ", wall time ", round(t; digits=1), " s (", round(t / length(xs); digits=2), " s per iteration)")
+println("iterations: ", length(xs) - 1, ", wall time ", round(t; digits=1), " s (", round(t / (length(xs) - 1); digits=2), " s per iteration)")
+# Where the time goes: one analysis plus its gradient, timed on its own (best of 3).
+# The rest of each iteration is the integer subproblem (HiGHS) and bookkeeping.
+t_fe = minimum(@elapsed(Zygote.gradient(obj, r.minimizer)) for _ in 1:3)
+t_it = t / (length(xs) - 1)
+println("per iteration: analysis + gradient ", round(t_fe; digits=3), " s, integer subproblem and the rest ≈ ",
+    round(max(t_it - t_fe, 0.0); digits=3), " s (", round(100 * max(t_it - t_fe, 0.0) / t_it; digits=0), " %)")
 println("final compliance ", round(obj(r.minimizer); digits=2), ", volume ", round(vol(r.minimizer); digits=4), ", constraint violation ", r.error)
 plot_history(["compliance" => obj.(xs), "volume fraction" => vol.(xs)])
 ```
 
-The run starts from the fully solid design, which violates the volume bound by 50%. The options cap additions and removals at `betaAdd = betaRemove = 0.1` (400 elements) per iteration, but that cap is not what sets the pace. The **target relaxation** ε₁ = 0.01 limits the constraint target of each subproblem to about 1% of the current volume, so the volume falls by about 1% of its current value per iteration and reaches V after roughly 70 iterations. TOBS then switches to balanced additions and removals. Ideally this continues until no flip improves the linearized objective. In this run it never gets there: the history shows a two-iteration cycle, with the same elements flipped back and forth, and the run stops at `maxiter` without a fixed point. (NonconvexTOBS warns about this; the warning shows up in the ε₁ comparison below.) The design is usable, but report it as not converged.
+The run starts from the fully solid design, which violates the volume bound by 50%. The options cap additions and removals at `betaAdd = betaRemove = 0.1` (400 elements) per iteration, but that cap is not what sets the pace. The **target relaxation** ε₁ = 0.01 limits the constraint target of each subproblem to about 1% of the current volume, so the volume falls by about 1% of its current value per iteration and reaches V after roughly 70 iterations. TOBS then switches to balanced additions and removals: each step swaps a few dozen elements along the boundary, and the compliance settles to within a fraction of a percent of its final value. `TOBSAlg` stops only when a subproblem returns no change, which these small swaps never allow, so the run ends at `maxiter` and NonconvexTOBS warns that no fixed point was reached. The published method instead stops when the compliance has stopped changing over the last several iterations; by that test this run has converged about ten iterations after the volume reaches V. Read the history, not the warning, to judge convergence here.
 
 ## Watching the flips
 
@@ -94,27 +115,27 @@ end
 png(fig)
 ```
 
-Early iterations remove material in thin layers from the low-sensitivity regions (paced by ε₁); late iterations flip a few elements back and forth at the boundary.
+Early iterations remove material in thin layers from the low-sensitivity regions (paced by ε₁); late iterations swap a few dozen elements along the boundary without changing the layout.
 
-## Binary design and physical field
+## The final design
 
 ```{julia}
 #| label: fig-tobs
-#| fig-cap: "The binary design variables x (left) and the filtered field that the analysis uses (right)."
-ρ = filt(PseudoDensities(r.minimizer)).x
+#| fig-cap: "The final TOBS design. The analysis uses this binary design directly, so the reported compliance belongs to exactly this picture."
 println("binary x: ", grayness(r.minimizer))
-println("filtered ρ̃: ", grayness(ρ))
-design_strip(problem, [r.minimizer, ρ], ["binary design x", "filtered (analyzed) field ρ̃"]; ncols=2, width=900)
+design_strip(problem, [r.minimizer], ["TOBS design, compliance $(round(obj(r.minimizer); digits=2))"]; ncols=1, width=520)
 ```
 
-The design variables are binary, but the compliance is computed on the filtered field, which has a gray band about rmin wide at every boundary. Which one is "the design"? For manufacturing, the binary x (or a threshold of ρ̃); for the analysis, ρ̃. The compliance reported above belongs to ρ̃, not to the crisp binary picture.
+Because the filter acts on the sensitivities, not on the design, there is no gray band to interpret: the design that is analyzed, reported and manufactured is the same 0/1 field.
 
 ## A larger target relaxation
 
+> **Theory:** [Binary Optimization with TOBS, *Target relaxation*](../book/06-tobs.html#target-relaxation).
+
 ```{julia}
 r5, xs5, t5 = run_tobs(; eps1=0.05)
-println("ε₁ = 0.05: ", length(xs5), " iterations, ", round(t5; digits=1), " s, compliance ", round(obj(r5.minimizer); digits=2))
-println("ε₁ = 0.01: ", length(xs), " iterations, ", round(t; digits=1), " s, compliance ", round(obj(r.minimizer); digits=2))
+println("ε₁ = 0.05: ", length(xs5) - 1, " iterations, ", round(t5; digits=1), " s, compliance ", round(obj(r5.minimizer); digits=2))
+println("ε₁ = 0.01: ", length(xs) - 1, " iterations, ", round(t; digits=1), " s, compliance ", round(obj(r.minimizer); digits=2))
 design_strip(problem, [r.minimizer, r5.minimizer], ["ε₁ = 0.01", "ε₁ = 0.05"]; ncols=2, width=900)
 ```
 
@@ -123,19 +144,23 @@ A larger ε₁ lets each subproblem remove more material, so TOBS reaches the vo
 ## Comparison with SIMP on the same mesh
 
 ```{julia}
-m_simp = Model(obj)
+dfilt = DensityFilterFun(solver; rmin=rmin)       # SIMP needs the true gradient, so it uses a density filter
+obj_simp(x) = comp(dfilt(PseudoDensities(x)))
+vol_simp(x) = sum(dfilt(PseudoDensities(x)).x) / N
+m_simp = Model(obj_simp)
 addvar!(m_simp, zeros(N), ones(N))
-add_ineq_constraint!(m_simp, x -> vol(x) - V)
+add_ineq_constraint!(m_simp, x -> vol_simp(x) - V)
 t_simp = @elapsed r_simp = optimize(m_simp, MMA87(), fill(V, N); options=MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-3)))
-println("SIMP (MMA): ", r_simp.fcalls, " evaluations, ", round(t_simp; digits=1), " s, compliance ", round(obj(r_simp.minimizer); digits=2),
+println("SIMP (MMA): ", r_simp.fcalls, " evaluations, ", round(t_simp; digits=1), " s, compliance ", round(obj_simp(r_simp.minimizer); digits=2),
     ", gray(x) ", round(grayness(r_simp.minimizer).gray; digits=3))
-println("TOBS:       ", length(xs), " iterations, ", round(t; digits=1), " s, compliance ", round(obj(r.minimizer); digits=2), ", gray(x) 0")
+println("TOBS:       ", length(xs) - 1, " iterations, ", round(t; digits=1), " s, compliance ", round(obj(r.minimizer); digits=2), ", gray(x) 0")
 ```
 
-On this problem SIMP reaches a lower compliance (compare the printed values), in fewer iterations and much less time. Its design variables are nearly, but not exactly, binary, while TOBS's are exactly binary. TOBS's cycling at the end also costs it: its final design is whichever of the two alternating states the iteration limit lands on. The cost per iteration of TOBS is one analysis plus one small integer program; whether it is faster overall depends on the problem and on the MILP time limit (`timeLimit`, 1 s per subproblem by default).
+Compare the printed values with care: SIMP's compliance belongs to its filtered density field, which keeps some gray at the boundaries, while TOBS's compliance belongs to an exactly binary design. SIMP gets there in fewer iterations and less time on this mesh. The cost per iteration of TOBS is one analysis plus one integer program over all N = 4,000 binary variables; the split printed after the TOBS run shows how much of each iteration the integer program takes on this mesh. Whether TOBS is faster overall depends on the problem and on the MILP time limit (`timeLimit`, 1 s per subproblem by default, 10 s here). This small problem does not show how TOBS scales: the integer program grows with the number of elements, so report the per-iteration split and the SIMP wall time whenever you compare the two on a larger mesh.
 
 ## Try this
 
-- **Halve the filter radius to `rmin = 3`** and watch the flips become noisier and the design less smooth.
-- **Lower `betaRemove` to 0.005** (20 elements per iteration) so that the move cap, not ε₁, becomes the limit, and compare the iteration count.
+- **Filter the design instead of the sensitivities:** use `DensityFilterFun(solver; rmin=6.0)` inside `obj` and `vol`. The analyzed field becomes gray, and the run ends in a cruder layout whose compliance oscillates between two states.
+- **Lower the flip caps** with `run_tobs(; beta=0.02)` (80 flips of each kind per iteration). With the sensitivity filter the result hardly changes, because the steps after the volume phase are far below either cap.
+- **Change the filter radius** (`rmin = 2` or `6`) and compare the member sizes.
 - **Replace HiGHS** with another MILP solver through `TOBSOptions(; optimizer=...)`.

@@ -244,20 +244,34 @@ mean_std  = x -> begin
 end
 volconstr = x -> volfrac(filt(PseudoDensities(x))) - V
 
-function solve_design(obj, label; x0=nothing)
+function solve_design(obj, label; x0=nothing, rec=Returns(nothing))
     model = Model(obj)
     addvar!(model, zeros(length(x)), ones(length(x)))
     add_ineq_constraint!(model, volconstr)
     r = optimize(model, MMA87(), x0 === nothing ? fill(V, length(x)) : x0;
-        options=MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-3, f=1e-4)))
+        options=MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-3, f=1e-4)), callback=rec)
     println("$label: obj = $(round(obj(r.minimizer), digits=3)), vol = $(round(volconstr(r.minimizer) + V, digits=3))")
     return r.minimizer
 end
 ```
 
 ```{julia}
-x_mean = solve_design(mean_only, "mean only      ")
+rec_mean = Recorder(mean_only, x -> volconstr(x) + V)   # history of the mean-only run
+x_mean = solve_design(mean_only, "mean only      "; rec=rec_mean)
 x_meanstd = solve_design(mean_std, "mean + 0.25 std"; x0=x_mean)
+```
+
+```{julia}
+#| label: fig-stochastic-history
+#| fig-cap: "The mean-only run: mean compliance over the 16 scenarios (log scale) and volume fraction at every MMA iteration."
+plot_history(["mean compliance" => rec_mean.fs, "volume fraction" => rec_mean.gs]; yscale=[log10, identity])
+```
+
+```{julia}
+#| label: fig-stochastic-snapshots
+#| fig-cap: "The mean-only design (filtered density) at four iterations spread over the run, ending with the final design."
+its = snapshot_iterations(length(rec_mean.xs), 4)
+design_strip(problem.problem, [filt(PseudoDensities(rec_mean.xs[k])).x for k in its], ["iteration $k" for k in its]; ncols=4, width=1000)
 ```
 
 The gradient of the standard deviation needs no extra solves: std depends on the per-scenario compliances C_i, and the gradient of every C_i comes from the same per-scenario adjoints (for compliance, the scenario displacements themselves), so the risk-averse objective costs the same as the mean (TarekRay2021).
@@ -376,27 +390,27 @@ for i in 1:nloads
         v[comp] += F[dof, i]
     end
 end
-cloaddict = Dict(n => [v[1], v[2], 0.0] for (n, v) in load_vecs)
+cloaddict = load_vecs  # one 2-component load vector per node
 ```
 
 ```{julia}
 #| label: fig-stochastic-mean
 #| fig-cap: "Stochastic design minimizing mean compliance over random tip loads"
-fig1 = visualize(problem.problem; static=true, topology=filt(PseudoDensities(x_mean)).x, cloaddict=cloaddict)
+fig1 = show_scene(problem.problem; topology=filt(PseudoDensities(x_mean)).x, cloaddict=cloaddict)
 display_app(fig1)
 ```
 
 ```{julia}
 #| label: fig-stochastic-meanstd
 #| fig-cap: "Risk-averse design minimizing mean + 0.25·std, trading average stiffness for consistency across scenarios"
-fig2 = visualize(problem.problem; static=true, topology=filt(PseudoDensities(x_meanstd)).x, cloaddict=cloaddict)
+fig2 = show_scene(problem.problem; topology=filt(PseudoDensities(x_meanstd)).x, cloaddict=cloaddict)
 display_app(fig2)
 ```
 
 ```{julia}
 #| label: fig-stochastic-al
 #| fig-cap: "Minimum-volume design subject to a maximum-compliance bound (augmented Lagrangian)"
-fig3 = visualize(problem.problem; static=true, topology=filt(PseudoDensities(x_al)).x, cloaddict=cloaddict)
+fig3 = show_scene(problem.problem; topology=filt(PseudoDensities(x_al)).x, cloaddict=cloaddict)
 display_app(fig3)
 ```
 

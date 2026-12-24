@@ -87,7 +87,7 @@ println("compliance = $(round(obj(r.minimizer), digits=1)), volume = $(round(con
 ```{julia}
 #| label: fig-io-inp
 #| fig-cap: "Cantilever design imported from an Abaqus INP file (triangular mesh) and optimized"
-fig = visualize(problem; static=true, topology=topo)
+fig = show_scene(problem; topology=topo)
 display_app(fig)
 ```
 

@@ -63,3 +63,22 @@ end
     @test result.areas[end] ≈ ref_area[end] atol = 1e-2
     @test result.objectives[end] ≈ ref_compliance[end] rtol = 1e-2
 end
+
+@testset "OpenLSTO compliance callback" begin
+    # The callback sees every iteration, after the boundary update; recording
+    # it must not change the run.
+    snaps = Vector{Vector{Float64}}()
+    iters = Int[]
+    cb = (ls, k) -> (push!(snaps, copy(ls.signedDistance)); push!(iters, k))
+    r_cb = L.compliance_minimization(;
+        nelx=40, nely=20, holes=HOLES, max_iterations=6, verbose=false, callback=cb
+    )
+    r_plain = L.compliance_minimization(;
+        nelx=40, nely=20, holes=HOLES, max_iterations=6, verbose=false
+    )
+    @test iters == 1:6
+    @test length(snaps) == length(r_cb.objectives)
+    @test snaps[end] == r_cb.level_set.signedDistance
+    @test r_cb.objectives == r_plain.objectives
+    @test snaps[1] != snaps[end]
+end

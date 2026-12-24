@@ -46,12 +46,12 @@ The compliance bound is expressed relative to the compliance of the fully solid 
 #| output: false
 options = MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-4, f=1e-5))
 
-function min_volume(k)
+function min_volume(k; rec=Returns(nothing))
     C_t = k * C_solid
     model = Model(v_of)
     addvar!(model, zeros(N), ones(N))
     add_ineq_constraint!(model, x -> c_of(x) - C_t)
-    r = optimize(model, MMA87(; dualoptimizer=ConjugateGradient()), ones(N); options=options)
+    r = optimize(model, MMA87(; dualoptimizer=ConjugateGradient()), ones(N); options=options, callback=rec)
     return r.minimizer
 end
 
@@ -71,12 +71,19 @@ Two choices in `min_volume` deserve a word:
 
 ```{julia}
 k = 4.0
-x_v = min_volume(k)
+rec = Recorder(v_of, x -> c_of(x) / (k * C_solid))   # volume and c/C_t at every iteration
+x_v = min_volume(k; rec=rec)
 println("volume fraction  = ", round(v_of(x_v); digits=4))
 println("compliance / C_t = ", round(c_of(x_v) / (k * C_solid); digits=4), "   (≈ 1: the bound is active)")
 ```
 
 The ratio c/C_t ≈ 1 shows that the optimizer removed material until the compliance bound became active, as it must: any design with slack in the constraint could lose more material.
+
+```{julia}
+#| label: fig-volmin-overview
+#| fig-cap: "The k = 4 run. Top: the cantilever (left edge clamped, unit downward load at the middle of the right edge), the volume fraction (the objective) and the constraint ratio c/C_t per MMA iteration. The run starts from the solid design (c/C_t = 1/4) and removes material until c/C_t reaches 1. Bottom: the filtered density at four iterations."
+run_overview(problem, rec; physical=x -> filt(PseudoDensities(x)).x, fname="volume fraction", gname="c / C_t")
+```
 
 ## The trade-off curve
 
@@ -149,7 +156,7 @@ The printed numbers show the trade. The convex p = 1 problem finds a much lighte
 #| label: fig-volmin-truss2d
 #| fig-cap: "2D truss, minimum volume with c ≤ 2 c_solid and p = 4. Line width shows the cross-section scale."
 s2 = truss_min_volume(problem_2d, nbars, 4.0)
-display_app(visualize(problem_2d; static=true, u=s2.solver.u, topology=s2.x, default_exagg_scale=0.0))
+display_app(show_scene(problem_2d; u=s2.solver.u, topology=s2.x, default_exagg_scale=0.0))
 ```
 
 ## 3D truss {#truss-3d}
@@ -164,7 +171,7 @@ println("3D truss: volume fraction ", round(s3.vol; digits=3), ", c/C_t ", round
 ```{julia}
 #| label: fig-volmin-truss3d
 #| fig-cap: "3D truss, minimum volume with c ≤ 2 c_solid and p = 4."
-display_app(visualize(problem_3d; static=true, u=s3.solver.u, topology=s3.x, default_exagg_scale=0.0))
+display_app(show_scene(problem_3d; u=s3.solver.u, topology=s3.x, default_exagg_scale=0.0))
 ```
 
 The trusses use k = 2, the continuum k = 4 by default: a ground-structure truss with all bars at full size is heavily over-designed, so even halving its stiffness removes most bars, while a solid continuum block has to lose material more gradually. The trade-off curve above is the systematic way to choose k.

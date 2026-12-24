@@ -303,6 +303,8 @@ estimate [@TarekRay2020].
 
 ## Penalty families in TopOpt.jl
 
+> **In code:** the [SIMP tutorial, *Material model*](../tutorials/simp.html#material-model-penalized-stiffness) sets up the power penalty; [Penalty Functions](../tutorials/penalties.html) compares the families on one problem.
+
 The package implements several scalar penalty functions. Each is a subtype of
 the parameterized abstract type `AbstractPenalty{T}` (where `T` is the numeric
 type) and is applied elementwise to a density in $[0,1]$.

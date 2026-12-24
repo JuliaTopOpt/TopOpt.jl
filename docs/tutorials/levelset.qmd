@@ -89,11 +89,20 @@ about 75×75. For other meshes, pass your own `LevelSetHole(x, y, r)` list:
 centre (x, y) and radius r, in element units.
 
 ```{julia}
+#| label: fig-levelset-setup
+#| fig-cap: "The cantilever and the initial level set: the left edge is clamped (black) and a downward load acts at the middle of the right edge (orange). Blue φ > 0 is material, red φ < 0 is void, and the black line is the zero contour."
 nelx, nely = 80, 40
 holes = [LevelSetHole(x, y, 4) for (x, y) in
          ((16, 8), (32, 8), (48, 8), (24, 16), (40, 16), (56, 16), (16, 24), (32, 24), (48, 24))]
 ls0 = LevelSet(LevelSetMesh(nelx, nely), holes, 0.5, 6, false)
-phi_strip([ls0], ["initial level set: 9 holes of radius 4"]; width=600)
+fig = Figure(; size=(640, 400))
+ax, hm = phi_axis!(fig[1, 1], ls0; title="initial level set (9 holes of radius 4), supports and load")
+lines!(ax, [0, 0], [0, nely]; color=:black, linewidth=6)                  # clamped left edge
+arrows2d!(ax, [Point2f(nelx, nely / 2 + 9)], [Vec2f(0, -9)]; color=:darkorange, shaftwidth=3, tipwidth=12)
+text!(ax, 1, nely - 1; text="clamped", align=(:left, :top), fontsize=12)
+text!(ax, nelx - 1, nely / 2 + 9; text="load", align=(:right, :center), fontsize=12, color=:darkorange)
+Colorbar(fig[2, 1], hm; vertical=false, label="φ (clipped)", flipaxis=false)
+png(fig)
 ```
 
 The seed is lopsided on purpose: there are no holes in the top quarter or the
@@ -106,7 +115,9 @@ compute area fractions, run the FE solve, compute boundary sensitivities,
 take the Newton step for the area constraint, and advect φ.
 
 ```{julia}
-t = @elapsed result = compliance_minimization(; nelx=nelx, nely=nely, holes=holes, verbose=false)
+phis = Vector{Vector{Float64}}()   # φ after every iteration, recorded by the callback
+t = @elapsed result = compliance_minimization(; nelx=nelx, nely=nely, holes=holes, verbose=false,
+    callback=(ls, k) -> push!(phis, copy(ls.signedDistance)))
 println("iterations: ", length(result.objectives), "  (", round(t; digits=1), " s)")
 println("final compliance: ", round(result.objectives[end]; digits=4))
 println("final area fraction: ", round(result.areas[end]; digits=4), "  (target 0.5)")
@@ -130,16 +141,56 @@ lightly to heavily stressed regions at constant area.
 
 ### Boundary evolution
 
-The algorithm is deterministic, so a run stopped after k iterations is
-exactly the k-th iterate of the full run. Re-running with a few
-`max_iterations` values gives snapshots of the moving boundary:
+> **Theory:** [Level-Set Methods, *Transport equation*](../book/12-levelset.html#transport-equation).
+
+The `callback` keyword of `compliance_minimization` is called as
+`callback(level_set, k)` at the end of every iteration, after the boundary
+update. The run above used it to copy φ every iteration into `phis`; the
+copy matters, because the same `level_set` object is updated in place.
+`phi_axis!` only reads the `mesh` and `signedDistance` fields, so a named
+tuple with those two fields stands in for a level set:
 
 ```{julia}
 #| label: fig-levelset-evolution
 #| fig-cap: "The level set φ and its zero contour (black) after k iterations."
-ks = [5, 15, 30, 60]
-snaps = [compliance_minimization(; nelx=nelx, nely=nely, holes=holes, max_iterations=k, verbose=false).level_set for k in ks]
+ks = filter(<=(length(phis)), [5, 15, 30, 60])
+snaps = [(; mesh=ls0.mesh, signedDistance=phis[k]) for k in ks]
 phi_strip([ls0; snaps; result.level_set], ["start"; ["k = $k" for k in ks]; "final"]; ncols=3)
+```
+
+The animation shows every recorded iteration: watch the holes grow, merge
+and vanish while the compliance (right) first rises during the material
+removal and then falls.
+
+```{julia}
+#| label: fig-levelset-animation
+#| fig-cap: "Boundary evolution of the cantilever run: φ (blue material, red void) and its zero contour after each iteration, with the compliance history; the red dot marks the compliance of the design shown."
+nfr = length(phis) - 1                 # frame k shows φ after k iterations, whose compliance is objectives[k + 1]
+frames = 1:max(1, cld(nfr, 150)):nfr   # at most about 150 frames
+mls = ls0.mesh
+xs_ls, ys_ls = 0:(mls.width), 0:(mls.height)
+k_obs = Observable(first(frames))
+φ_obs = @lift reshape(phis[$k_obs], mls.width + 1, mls.height + 1)
+fig = Figure(; size=(900, 330))
+ax = Axis(fig[1, 1]; aspect=DataAspect(), title=@lift("after $($k_obs) iterations"))
+hidedecorations!(ax)
+heatmap!(ax, xs_ls, ys_ls, φ_obs; colormap=:RdBu, colorrange=(-4, 4))
+contour!(ax, xs_ls, ys_ls, φ_obs; levels=[0.0], color=:black, linewidth=1.5)
+ax2 = Axis(fig[1, 2]; xlabel="iteration", ylabel="compliance")
+lines!(ax2, 1:length(result.objectives), result.objectives; color=:gray40)
+scatter!(ax2, @lift([Point2f($k_obs + 1, result.objectives[$k_obs + 1])]); color=:firebrick, markersize=10)
+colsize!(fig.layout, 1, Relative(0.62))
+mp4 = tempname() * ".mp4"
+CairoMakie.activate!()  # record frames with CairoMakie, as png() does
+try
+    record(fig, mp4, frames; framerate=12) do k
+        k_obs[] = k
+    end
+finally
+    WGLMakie.activate!(; resize_to=:parent)
+end
+Base.HTML("<video controls loop muted autoplay playsinline style=\"width:100%;max-width:900px\" " *
+     "src=\"data:video/mp4;base64,$(base64encode(read(mp4)))\"></video>")
 ```
 
 The holes grow and merge. Void also enters from the domain edge, at the
@@ -174,7 +225,7 @@ interactive SIMP viewer, with the load and support arrows:
 ```{julia}
 #| label: fig-levelset
 #| fig-cap: "Level-set compliance minimization: cantilever design in the shared viewer."
-display_app(visualize(result; static=true))
+display_app(show_scene(result))
 ```
 
 ## Hole nucleation
@@ -255,7 +306,7 @@ area fractions with the L-beam's own load and supports:
 ```{julia}
 #| label: fig-levelset-stress
 #| fig-cap: "Level-set stress minimization: L-beam design"
-display_app(visualize(lresult; static=true))
+display_app(show_scene(lresult))
 ```
 
 ## 3D level-set (API demonstration)
@@ -300,13 +351,13 @@ println("hard-pinned support layer mean: ", round(sum(x0) / 16; digits=3))
 ```{julia}
 #| label: fig-levelset-3d
 #| fig-cap: "3D level-set API demonstration (10×4×4, 4 iterations; not converged)"
-display_app(visualize(r3.level_set; static=true))
+display_app(show_scene(r3.level_set))
 ```
 
 ```{julia}
 #| label: fig-levelset-3d-hard
 #| fig-cap: "The same with hard-pinned supports (not converged)"
-display_app(visualize(r3_hard.level_set; static=true))
+display_app(show_scene(r3_hard.level_set))
 ```
 
 ## Exporting the design

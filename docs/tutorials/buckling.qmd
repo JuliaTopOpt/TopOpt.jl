@@ -158,11 +158,18 @@ add_ineq_constraint!(model, vol_constr)
 
 alg = MMA87()
 options = MMAOptions(; verbose=false, maxiter=200, tol=Tolerance(; kkt=1e-4))
-r1 = optimize(model, alg, x0; options=options)
+rec1 = Recorder(obj, x -> volfrac(PseudoDensities(x)))   # history of the baseline run
+r1 = optimize(model, alg, x0; options=options, callback=rec1)
 
 println("ComplianceFun-only result:")
 println("  obj = $(obj(r1.minimizer))")
 println("  vol = $(volfrac(PseudoDensities(r1.minimizer)))")
+```
+
+```{julia}
+#| label: fig-buckling-overview
+#| fig-cap: "The compliance-only baseline. Top: the ground structure with its supports (blue) and load (red), the compliance (log scale) and the volume fraction per MMA iteration. Bottom: the member areas at four iterations (width ∝ area), starting from the all-solid design."
+run_overview(problem, rec1; truss=true, fname="compliance", gname="volume fraction")
 ```
 
 This baseline ignores buckling. Is it stable at c = 1?
@@ -233,6 +240,17 @@ hlines!(ax2, [0.0]; color=:gray, linestyle=:dash)
 png(fig)
 ```
 
+```{julia}
+#| label: fig-buckling-rounds
+#| fig-cap: "The design after four of the barrier rounds (width ∝ area). As μ shrinks, the barrier lets the design move toward the stability boundary."
+ks = snapshot_iterations(length(r2.results), 4)
+fig = Figure(; size=(1000, 150))
+for (j, k) in enumerate(ks)
+    truss_axis!(fig[1, j], problem; x=last(r2.results[k]), maxwidth=3, title="round $k, μ = $(k == 1 ? "1" : "1e-$(k - 1)")")
+end
+png(fig)
+```
+
 This is interior-point behavior: with a large μ the barrier keeps the design far from the stability boundary (large minimum eigenvalue) at the cost of compliance; as μ shrinks, the design approaches the boundary and the compliance decreases toward the constrained optimum. The result is the best stored round (`r2.minimizer`).
 
 ## Check Stability
@@ -258,7 +276,7 @@ Member width shows the area and color the sign of the axial force (blue: tension
 ts = TrussStressFun(solver)
 sgn(σ) = [v >= 0 ? :royalblue : :firebrick for v in σ]
 σ1, σ2 = ts(PseudoDensities(r1.minimizer)), ts(PseudoDensities(r2.minimizer))
-fig = Figure(; size=(1000, 280))
+fig = Figure(; size=(1000, 180))
 truss_axis!(fig[1, 1], problem; x=r1.minimizer, color=sgn(σ1), title="compliance only, λ_cr = $(round(λ1; sigdigits=3))")
 truss_axis!(fig[1, 2], problem; x=r2.minimizer, color=sgn(σ2), title="buckling constrained, λ_cr = $(round(λ2; sigdigits=3))")
 png(fig)

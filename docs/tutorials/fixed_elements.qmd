@@ -91,12 +91,12 @@ pin(ρ) = isfree .* ρ .+ isblack   # free: keep; black: 1; white: 0
 phys_bleed = x -> filt(PseudoDensities(projector(x)))
 phys_exact = x -> PseudoDensities(pin(filt(PseudoDensities(projector(x))).x))
 
-function solve(phys)
+function solve(phys; rec=Returns(nothing))
     model = Model(x -> comp(phys(x)))
     addvar!(model, zeros(nfree), ones(nfree))
     add_ineq_constraint!(model, x -> vol(phys(x)) - V)
     x0 = fill((V * nel - nb) / nfree, nfree)
-    r = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, maxiter=200, tol=Tolerance(; kkt=1e-4, f=1e-4)))
+    r = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, maxiter=200, tol=Tolerance(; kkt=1e-4, f=1e-4)), callback=rec)
     return phys(r.minimizer).x, comp(phys(r.minimizer))
 end
 ```
@@ -105,7 +105,8 @@ end
 
 ```{julia}
 ρ_bleed, c_bleed = solve(phys_bleed)
-ρ_exact, c_exact = solve(phys_exact)
+rec = Recorder(x -> comp(phys_exact(x)), x -> vol(phys_exact(x)))   # history of the pinned run
+ρ_exact, c_exact = solve(phys_exact; rec=rec)
 for (name, ρ, c) in (("fix → filter", ρ_bleed, c_bleed), ("fix → filter → pin", ρ_exact, c_exact))
     println(rpad(name, 20), "compliance ", round(c; digits=2),
         ", max ρ in hole ", round(maximum(ρ[projector.white]); digits=3),
@@ -115,6 +116,12 @@ design_strip(problem, [ρ_bleed, ρ_exact], ["fix → filter", "fix → filter �
 ```
 
 With fix → filter the hole is no longer empty: elements inside its edge get densities well above zero, and the analysis counts their stiffness and volume. With the extra pinning step the hole is exactly void and the columns exactly solid. **Recommendation:** pin after filtering whenever the fixed regions are requirements (a keep-out zone, a bolt pad). The price is a sharp jump at the region boundary instead of the filter's smooth transition, which is what the requirement asks for anyway. If a projection is used as well (see [Projected Density Filter](projected_filter.html)), apply filter → projection → pin.
+
+```{julia}
+#| label: fig-fixed-overview
+#| fig-cap: "The fix → filter → pin run. Top: the problem, the compliance (log scale) and the volume fraction per MMA iteration. Bottom: the physical density at four iterations. The fixed hole and columns are exact from the first iteration on; only the free elements evolve."
+run_overview(problem, rec; physical=x -> phys_exact(x).x, fname="compliance", gname="volume fraction", fscale=log10)
+```
 
 Gradients flow only through the free elements in both versions: the projector's `rrule` returns zero cotangent for black and white elements, so the fixed regions never change.
 

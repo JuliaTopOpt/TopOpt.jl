@@ -40,6 +40,12 @@ problem = build()
 println(name, ": ", getncells(problem), " elements")
 ```
 
+```{julia}
+#| label: fig-csimp-setup
+#| fig-cap: "The selected problem (the cantilever, i = 1): the left edge is clamped and a unit downward load acts at the middle of the right edge."
+show_problems([problem], [name]; width=700)
+```
+
 ## Parameter settings
 
 ```{julia}
@@ -71,26 +77,35 @@ The tie-beam is built here with quadratic (8-node) elements, which do not show t
 Five stages, p = 1, 2, 3, 4, 5, with KKT tolerances that tighten from 10⁻² to 10⁻⁴. Each stage starts from the previous result (a warm start). The loop is wrapped in a function, so its variables are local; at the top level of a script Julia would need `global` declarations for variables assigned inside a `for` loop.
 
 ```{julia}
-function continuation(model, solver, x0; ps=1.0:1.0:5.0, tols=exp10.(range(-2, -4; length=length(ps))))
+function continuation(model, solver, x0; ps=1.0:1.0:5.0, tols=exp10.(range(-2, -4; length=length(ps))), rec=Returns(nothing))
     x = x0
     stages = Vector{Vector{Float64}}()
+    stage_ends = Int[]
     for (p, tol) in zip(ps, tols)
         setpenalty!(solver, p)
         options = MMAOptions(; verbose=false, tol=Tolerance(; kkt=tol), maxiter=1000)
-        t = @elapsed res = optimize(model, MMA87(), x; options=options)
+        t = @elapsed res = optimize(model, MMA87(), x; options=options, callback=rec)
         x = res.minimizer
         push!(stages, copy(x))
+        rec isa Recorder && push!(stage_ends, length(rec.xs))
         println(
             "p = $p: ", res.fcalls, " evaluations, ", round(t; digits=1), " s, compliance ",
             round(obj(x); sigdigits=5), ", gray ", round(grayness(physical(x)).gray; digits=3),
         )
     end
-    return x, stages
+    return x, stages, stage_ends
 end
-x, stages = continuation(model, solver, x0)
+rec = Recorder(obj, x -> grayness(physical(x)).gray)   # compliance and grayness at every MMA iteration
+x, stages, stage_ends = continuation(model, solver, x0; rec=rec)
 ```
 
 The first stage needs the most evaluations; later stages start close to their answer and are cheaper. The compliance printed at each stage is computed with that stage's penalty, so the values are not comparable across stages: the same gray design has a higher compliance under a higher penalty.
+
+```{julia}
+#| label: fig-csimp-history
+#| fig-cap: "Compliance (at the current penalty) and grayness at every MMA iteration of the continuation. Dashed lines mark the switch to the next penalty: the compliance jumps up there because the same design is penalized more, and the grayness falls in the early stages, then levels off: the gray band that remains comes from the filter (see *How much gray remains?* below)."
+plot_history(["compliance (current p)" => rec.fs, "gray fraction" => rec.gs]; marks=stage_ends[1:(end - 1)] .+ 0.5, yscale=identity)
+```
 
 ## The design at every stage
 
@@ -132,7 +147,7 @@ Even at p = 5 the filtered field keeps a gray band of roughly `2 rmin` across ev
 ```{julia}
 #| label: fig-csimp
 #| fig-cap: "Continuation SIMP result (penalty ramp 1 → 5), filtered physical density."
-fig = visualize(problem; static=true, topology=physical(x), default_exagg_scale=0.07, scale_range=10.0, vector_arrowsize=0.5)
+fig = show_scene(problem; topology=physical(x), default_exagg_scale=0.07, scale_range=10.0, vector_arrowsize=0.5)
 display_app(fig)
 ```
 
