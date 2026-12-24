@@ -402,9 +402,13 @@ end-to-end demonstration.
 total-Lagrangian equilibrium `R(x,u)=0` for hyperelastic continua
 (`StVenantKirchhoff`, `NeoHookean`, `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`) or
 finite-deformation trusses (`TrussStVenantKirchhoff`), using Newton line search
-and adaptive load stepping. Model `nothing` selects problem material data; use
-the same `PseudoDensities` design pipeline and `VolumeFun` as the linear
-solver.
+and adaptive load stepping. `J2DeformationPlasticity` provides a
+path-independent J2 deformation-theory potential with bilinear hardening, and
+`HyperelasticDamage(base; critical_energy, max_damage)` degrades a base
+hyperelastic energy with a consistent softening tangent; both work through the
+same solver and differentiable functions for monotonic loading. Model `nothing`
+selects problem material data; use the same `PseudoDensities` design pipeline
+and `VolumeFun` as the linear solver.
 
 The nonlinear structural response functions are distinct:
 
