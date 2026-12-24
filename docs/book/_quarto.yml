@@ -4,6 +4,7 @@ project:
   resources:
     - "figures/**/*_poster.png"
     - "widgets/*.json"
+    - "figures/**/*.svg"
 
 book:
   title: "Topology Optimization with TopOpt.jl"
