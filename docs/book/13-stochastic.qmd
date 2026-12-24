@@ -152,7 +152,8 @@ unit-variance normal variable), $\beta_t$ is the target reliability index, and
 $P_f^{\mathrm{target}}=\Phi(-\beta_t)$ for a standard normal response under the
 first-order approximation (developed in
 [Reliability analysis and FORM](#reliability-analysis-and-form) below). RBDO is
-classically associated with sizing and shape optimization; RBTO applies the
+classically associated with sizing and shape optimization
+[@ValdebenitoSchueller2010]; RBTO applies the
 same reliability constraint to a topology design. @MauteFrangopol2003 applied
 reliability-based design to microelectromechanical systems (MEMS) by topology
 optimization; @TuChoiPark1999 developed the performance-measure approach (PMA;
@@ -480,7 +481,7 @@ evaluation, the optimizer sees noise unrelated to the design and its line
 search/convergence can fail. The gradient and value for a fixed set of probes
 are consistent with a fixed randomized objective (a "sample average" over
 probes), although the objective is still a noisy approximation of the true
-mean. This is a **sample-average approximation**: the optimizer converges to
+mean. This is a **sample-average approximation** [@ShapiroDentchevaRuszczynski2009]: the optimizer converges to
 the optimum of a *different* deterministic problem, defined by the particular
 probes drawn. With few probes, that design can differ visibly from the
 exact-mean design. Compare the two (and the exact mean compliance of the
@@ -731,7 +732,7 @@ or maximize $G$ depending on the sign convention, and define the performance
 measure $G_p(\rho)=G(\rho,u^\ast)$ at the point on the sphere of radius
 $\beta_t$ that is worst in the limit-state sense. The reliability constraint
 is then the deterministic constraint $G_p(\rho)\ge0$ (or the corresponding
-inequality). PMA is often easier numerically than RIA because the inner
+inequality). PMA is often easier numerically than RIA [@TuChoiPark1999] because the inner
 problem is an optimization over a sphere, and its gradient requires only the
 partial derivative of $G$ at the MPP rather than differentiating the
 constraint surface. Both RIA and PMA convert RBTO into a bi-level

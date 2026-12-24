@@ -148,7 +148,7 @@ it applies the penalty elementwise to each fraction and sums: $E_e(m_e) = \sum_{
 $P(m)=m$ for mass). The void phase is represented by a small modulus such as
 $E_{\mathrm{void}}=10^{-5}$ rather than a separate zero-stiffness branch, so
 all phases use the same formula. The power penalty is the multi-material
-analog of SIMP: intermediate mixtures have stiffness less than the
+analog of SIMP [@SigmundTorquato1997; @BendsoeSigmund1999; @StegmannLund2005]: intermediate mixtures have stiffness less than the
 volume-weighted average of the constituent moduli, so the optimizer prefers
 each element to select one material (or void) rather than a mixture. The
 interpolation order and floor are handled by the same penalty machinery as in
@@ -274,7 +274,8 @@ to each phase fraction through the filter; the phase-boundary interpretation
 is different from a single density filter because the fractions compete in
 the simplex. If phase interfaces must be crisp geometrically, the density
 fraction method needs a phase-field formulation (a diffuse-interface model
-with a smooth indicator field for each phase) or a level-set formulation rather
+with a smooth indicator field for each phase) [@ZhouWang2006] or a level-set
+formulation [@WangWang2004Color] rather
 than a simple componentwise projection.
 
 ::: {#fig-filter-simplex}
@@ -288,6 +289,8 @@ than a simple componentwise projection.
 ## Multi-phase level-set alternative
 
 The thesis of @Michailidis2014 develops a multi-phase level-set formulation
+(an earlier multi-phase level-set method is the "color" level set of
+@WangWang2004Color)
 that is the geometric counterpart of the density fraction method. Each phase
 region is separated by interfaces, and the material properties are either
 piecewise constant across a sharp interface or smoothly interpolated across a

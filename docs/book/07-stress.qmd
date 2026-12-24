@@ -252,7 +252,7 @@ guaranteed to converge to the true optimum: @StolpeSvanberg2001b showed that
 the global optimum of the ε-relaxed problem can jump discontinuously as
 $\varepsilon$ decreases, so a sequence of relaxed solutions need not trace a
 continuous branch to the true optimum. In practice, ε-relaxation is often
-paired with an augmented Lagrangian solver because the local constraints are
+paired with an augmented Lagrangian solver [@Senhora2020] because the local constraints are
 signed (each entry can be negative or positive) and vector-valued (one entry
 per element); the [global stress tutorial](../tutorials/global_stress.html)
 drives $\varepsilon$ through $0.25\to0.05\to0.02\to0.01$ with
@@ -326,9 +326,10 @@ most sensitive to the stress singularity. Two practical strategies are:
 1. **Augmented Lagrangian.** Fold the vector constraint into the augmented
    Lagrangian objective. `NonconvexAugLagLab` is designed for this: the local
    constraint is passed as a vector-valued inequality, and the inner
-   box-constrained subproblem sees only a scalar objective. This is why the
+   box-constrained subproblem sees only a scalar objective (the same idea,
+   with a full study of local stress constraints, is in @Senhora2020). This is why the
 augmented Lagrangian is so much cheaper here. Its merit function
-$\mathcal L_A(\rho)=f(\rho)+\sum_e\psi(g_e(\rho),\lambda_e,r)$ is one scalar,
+$\mathcal L_A(\rho)=J(\rho)+\sum_e\psi(g_e(\rho),\lambda_e,r)$ is one scalar,
 so its gradient needs a single adjoint solve with the combined right-hand side
 $\sum_e w_e\,\partial g_e/\partial u$, where
 $w_e=\partial\psi/\partial g_e$ is the current multiplier estimate
@@ -477,12 +478,14 @@ the augmented Lagrangian solver instead.
 
 For large meshes, even a single global aggregate can be dominated by one
 local stress concentration, and gradient contributions can vary widely in
-magnitude across elements. Two refinements appear in the literature:
+magnitude across elements. Two refinements appear in the literature
+[@Paris2010; @Le2010]:
 
 - **Regional aggregation.** Partition the domain into regions (for example,
   one aggregate per material or per geometric region) and constrain each
   region. This keeps the number of constraints small while allowing different
-  stress limits or normalization factors in different areas.
+  stress limits or normalization factors in different areas. @Paris2010
+  call this block aggregation.
 - **Elemental or adaptive normalization.** Normalize each stress term by a
   per-element or per-region reference stress, or update the normalization
   factor adaptively, so that the aggregate reflects relative rather than
@@ -704,8 +707,10 @@ design. A good workflow is:
    benchmark choices, not universal rules. A limit defined relative to the
    solid peak is **mesh-dependent** when the peak sits at a re-entrant corner
    or a point load: there the elastic stress is singular, so the computed peak
-   grows without bound as the mesh is refined (like $r^{-0.46}$ at a 90°
-   re-entrant corner in 2D). Calibrate against a peak measured away from such
+   grows without bound as the mesh is refined (the elastic stress grows like
+   $r^{-0.46}$ near a 90° re-entrant corner in 2D, where $r$ is the distance
+   from the corner [@Williams1952]; @fig-stress-corner-convergence measures
+   this on the book's own L-bracket). Calibrate against a peak measured away from such
    singularities, or fix the mesh before choosing the factor.
 3. If $\sigma_{\lim}$ is below the all-solid design's peak, the problem may be
    infeasible at the all-solid design and the optimizer can stall at the upper
@@ -718,7 +723,8 @@ design. A good workflow is:
 Two geometric sources of spurious stress peaks deserve special attention:
 
 - **Point loads and point supports.** A concentrated force on a continuum
-  produces a singular stress field at the load point, which the finite-element
+  produces a singular stress field at the load point (in 2D the stress
+  grows like $1/r$, the classical Flamant solution [@Barber2010]), which the finite-element
   mesh represents as a finite peak that grows as the mesh is refined. The peak
   is an artifact of how the load is introduced into the model, not a property
   of the topology. The global stress tutorial distributes the load over five

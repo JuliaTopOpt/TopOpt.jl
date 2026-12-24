@@ -5,7 +5,7 @@ title: "Heat Conduction"
 Topology optimization also applies to heat flow. The same density-based
 machinery designs a conductor that carries heat from a source to a sink (a
 region held at a fixed temperature that absorbs heat), and the result is often
-a branching, tree-like conducting structure. The finite-element structure is
+a branching, tree-like conducting structure [@Bejan1997; @GersborgHansen2006]. The finite-element structure is
 the same as in linear elasticity with a scalar temperature field instead of a
 vector displacement and conductivity instead of elastic stiffness. The
 mathematical analogy is useful because it lets the same filters, penalties,
@@ -121,7 +121,8 @@ The same arguments about the penalty apply:
   gray regions: intermediate conductivity is as efficient as a fine mixture of
   solid and void, so nothing pushes toward 0/1. The crisp trees seen in the
   literature are produced by penalization (or projection), and without a
-  filter their branches become finer as the mesh is refined.
+  filter their branches become finer as the mesh is refined
+  [@GersborgHansen2006].
 - $P(\rho)=\rho^p$ with $p>1$ makes intermediate conductivity inefficient
   relative to volume, so the optimizer tends toward solid conducting paths and
   void insulation.
@@ -263,10 +264,11 @@ The `HeatTree` preset is a rectangle with:
 - the whole bottom edge held at temperature $T=0$ (a heat sink);
 - the side edges insulated (zero flux).
 
-This is not identical to the classic *volume-to-point* problem, in which heat
+This is not identical to the classic *volume-to-point* problem
+[@Bejan1997; @GersborgHansen2006], in which heat
 is generated uniformly throughout the domain and leaves through a *small*
 sink on one edge. The small sink is what forces the strongly branched tree in
-the literature. With a sink along the whole bottom edge, the optimizer can
+the literature, as @fig-volume-to-point shows with the book's own code. With a sink along the whole bottom edge, the optimizer can
 build many short parallel conductors instead, so expect a comb-like pattern
 whose number of "teeth" depends on the volume fraction and filter radius. To
 reproduce the classic tree, use a volumetric source and restrict the

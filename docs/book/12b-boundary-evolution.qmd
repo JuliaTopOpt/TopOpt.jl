@@ -113,7 +113,8 @@ a Ferrite-ordered vector by hand) should not rely on this coincidence.
 ### Marching squares: boundary points and element area fractions
 
 The zero contour of the piecewise-linear nodal field is extracted cell by cell
-with marching squares, which connect the zero crossings on cell edges with
+with marching squares (the 2D version of marching cubes
+[@LorensenCline1987]), which connect the zero crossings on cell edges with
 straight segments. For a cell with nodal values $\phi_a$ and an edge
 connecting nodes $a$ and $b$ whose signs differ, the level set varies linearly
 along the edge: $\phi(s) = (1-s)\phi_a + s\phi_b = 0 \quad\Longrightarrow\quad s = \frac{\phi_a}{\phi_a-\phi_b}$. The cut point is $x_\Gamma = (1-s)x_a + s x_b = x_a + \frac{\phi_a}{\phi_a-\phi_b}(x_b-x_a)$, which is exactly the interpolation `d = sd[n1]/(sd[n1]-sd[n2])` in
@@ -481,7 +482,8 @@ g_m(\Omega)+\sum_i L_i\,g_{m,i}\,\delta_i \le 0,
 \end{aligned}
 $$
 
-The box bounds encode the Courant–Friedrichs–Lewy (CFL) step limit (a
+The box bounds encode the Courant–Friedrichs–Lewy (CFL) step limit
+[@CourantFriedrichsLewy1928] (a
 stability bound on how far the boundary can move in one step) and, where
 needed, the distance to the design-domain boundary. Multiple constraints and
 general bounds are permitted; with only a linear objective, linear
@@ -613,7 +615,9 @@ until they dominate. Taking the difference from the side the motion comes
 from (upwind) is stable as long as the front moves at most one cell per step,
 $\text{CFL}=|v|\Delta t/h\le1$, and becomes unstable beyond it. First-order
 upwinding also smears kinks (numerical diffusion, visible at CFL 0.5), which
-is what the higher-order WENO reconstruction below reduces.
+is what the higher-order WENO reconstruction below reduces. These are
+standard results for transport equations [@LeVeque2002]; the figure shows them
+on the book's own 1D example.
 
 ![Transport of a signed-distance-like profile by $\phi_t+\phi_x=0$ on 100 cells (computed). Left: central differences blow up, while upwind differences at CFL 0.5 are stable but smooth the kinks. Right: upwind differences at CFL 0.5, 1, and 1.5; CFL 1 reproduces the exact shift in 1D and CFL 1.5 is unstable (shown after 7 steps).](figures/12b-boundary-evolution/upwind_cfl.png){#fig-upwind-cfl}
 
@@ -843,7 +847,8 @@ fields, following the M2DO/OpenLSTO implementation
 [@Kambampati2018OpenLSTO]. Dynamic hole nucleation is specific to the OpenLSTO
 variant and is not part of the ParaLeSTO variant in `TopOpt.LevelSet`.
 
-For compliance the topological derivative has a closed form. In plane stress, a
+For compliance the topological derivative has a closed form
+[@SokolowskiZochowski1999; @AmstutzAndrae2006]. In plane stress, a
 small traction-free circular hole of radius $r$ placed where the stress is
 $\sigma$ increases the compliance by $r^2D_T$ with
 
@@ -854,7 +859,7 @@ $$
 
 where $\sigma_1,\sigma_2$ are the principal stresses. For uniaxial stress $s$
 this gives $3\pi r^2s^2/E$, twice the classical extra strain energy of a hole
-in a plate under load. The OpenLSTO secondary field is instead driven by the
+in a plate under load [@Barber2010]. The OpenLSTO secondary field is instead driven by the
 nodal compliance boundary sensitivity, the strain energy density
 $w=\bigl(\sigma_1^2+\sigma_2^2-2\nu\sigma_1\sigma_2\bigr)/(2E)$. The two
 quadratic forms are almost proportional: $D_T=6\pi w$ exactly when
