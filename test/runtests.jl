@@ -80,6 +80,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_1")
         include("Functions/test_pullback_state.jl")
         include("Functions/test_capsule_density_map.jl")
         include("Functions/test_component_density_map.jl")
+        include("Functions/test_bspline_density_map.jl")
         include("Functions/test_master_audit.jl")
         include("Functions/test_manufacturability.jl")
     end

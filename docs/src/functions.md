@@ -50,6 +50,16 @@ and optimizer machinery work for element-density and level-set formulations:
   symmetry constraints, design variables are cell orbits under reflections
   across the mesh bounding-box midplane(s); excluded cells from the mask are
   held at zero density with zero gradient.
+- `BSplineDensityMap(problem; degree=2, spans)` — the coefficients of a
+  tensor-product B-spline field over the mesh's bounding box are the design
+  variables (Qian 2013), and each cell's density is the field at its centroid,
+  `ρ = N c` with a constant sparse matrix `N`. The basis functions are
+  nonnegative and sum to one, so coefficients in `[0, 1]` give densities in
+  `[0, 1]`. Each basis function spans `degree + 1` knot intervals, so the
+  B-spline space acts as a built-in density filter: fewer `spans` or a higher
+  `degree` give smoother designs with thicker members, without a separate
+  filter. 2D and 3D; `bspline_control_points(rep)` gives the coefficient
+  locations and `bspline_field(rep, c, x)` evaluates the field anywhere.
 - `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)` — nodal
   signed-distance values are the design variables and map differentiably to
   element area fractions, with the same domain-mask behavior.

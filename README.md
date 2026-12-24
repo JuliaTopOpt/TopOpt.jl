@@ -81,7 +81,7 @@ without deriving a sensitivity by hand.
 | | |
 |---|---|
 | **Physics** | 2D/3D linear elasticity on continuum and truss meshes; heat conduction with flux and convective boundaries; total-Lagrangian nonlinear mechanics with hyperelastic materials; meshes generated in code or imported from Abaqus/FreeCAD `.inp` files |
-| **Design descriptions** | element densities (SIMP, RAMP, continuation); binary designs (BESO, GESO, TOBS); level sets, both a sharp boundary-evolution method and a differentiable signed-distance map; feature mapping with capsules and moving morphable components or voids (MMC/MMV) in 2D and 3D; multi-material |
+| **Design descriptions** | element densities (SIMP, RAMP, continuation), also in B-spline space; binary designs (BESO, GESO, TOBS); level sets, both a sharp boundary-evolution method and a differentiable signed-distance map; feature mapping with capsules and moving morphable components or voids (MMC/MMV) in 2D and 3D; multi-material |
 | **Objectives and constraints** | compliance, volume, displacement, von Mises stress (p-norm, ε-relaxation), linear buckling, compliant mechanisms, tangent stability, thermal compliance; mean, per-scenario and reliability-based compliance under uncertain loads |
 | **Regularization** | density and sensitivity filters, Heaviside projection, fixed and non-design regions |
 | **Optimizers** | MMA, Ipopt, NLopt, augmented Lagrangian and nonlinear SDP through [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl); TOBS and Juniper for mixed-integer problems; BESO and GESO |

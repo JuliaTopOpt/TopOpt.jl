@@ -85,6 +85,9 @@ export VolumeFun,
     DensityRepresentation,
     design_dimension,
     CapsuleDensityMap,
+    BSplineDensityMap,
+    bspline_control_points,
+    bspline_field,
     MorphableComponentDensityMap,
     initial_components,
     nodal_tdf,
@@ -153,6 +156,7 @@ include("fixed_element.jl")
 include("design_representation.jl")
 include("capsule_density_map.jl")
 include("component_density_map.jl")
+include("bspline_density_map.jl")
 
 # Manufacturability regularization, symmetry, and diagnostics
 include("perimeter.jl")

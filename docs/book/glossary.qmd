@@ -48,6 +48,9 @@ entry where the term is defined.
   objective) and adds elements with high sensitivity while driving toward a
   volume target, using a smoothed sensitivity field and a moving-average
   convergence check ([Other Algorithms](05f-algorithms-practice.qmd)).
+- **B-spline density**: a density described by the coefficients of a
+  B-spline field over the mesh (`BSplineDensityMap`); the knot spacing and
+  degree act as a built-in filter ([Filters](03-filters.qmd#sec-bspline-filters)).
 - **BFGS / L-BFGS**: quasi-Newton methods that build a Hessian approximation
   from successive gradient differences; L-BFGS stores only the last few pairs
   and is used by Ipopt's limited-memory mode ([MMA](05b-gradient-sqp-mma.qmd),

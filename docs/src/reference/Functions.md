@@ -38,6 +38,9 @@ AbstractDesignRepresentation
 design_dimension
 DensityRepresentation
 SymmetricDensityRepresentation
+BSplineDensityMap
+bspline_control_points
+bspline_field
 CapsuleDensityMap
 MorphableComponentDensityMap
 feature_variable_bounds

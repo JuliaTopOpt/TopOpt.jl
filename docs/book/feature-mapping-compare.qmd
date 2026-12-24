@@ -156,13 +156,15 @@ The truss literature uses a few other representations:
 
 ## Representations not yet in TopOpt.jl
 
+B-spline densities [@Qian2013], where the coefficients of a spline field are
+the variables and the knot spacing acts as a filter radius, are implemented
+as `BSplineDensityMap`; they are discussed with the filters in
+[B-spline spaces as built-in filters](03-filters.qmd#sec-bspline-filters).
+
 The literature uses several more representations, all of which map to
 element densities and would fit the same interface. They are tracked as
 issues:
 
-- **B-spline or NURBS densities** [@Qian2013]: the density is a spline
-  field whose control coefficients are the variables; the knot spacing acts
-  as a filter radius ([#438](https://github.com/JuliaTopOpt/TopOpt.jl/issues/438)).
 - **Parameterized level sets** [@WangWang2006]: the level-set function is
   an expansion in radial basis functions, and MMA moves the coefficients
   instead of a Hamilton–Jacobi equation moving the nodal values
