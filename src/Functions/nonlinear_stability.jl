@@ -1686,9 +1686,14 @@ Differentiable scalar constraint requiring the nonlinear critical load factor
 to satisfy `λ_cr(x) >= required_factor`. It evaluates
 [`nonlinear_critical_load`](@ref) and returns
 `required_factor - λ_cr(x)` (nonpositive when feasible). The reverse rule uses
-centered finite differences of the critical-load continuation with respect to
-the design, which is expensive but valid for the follow-up critical-load
-constraint workflow of Dunning (2023).
+the fold sensitivity at the lower stable bracket state,
+
+    dλ_cr/dx_e = - φᵀ (∂R/∂x_e) / (φᵀ ∂R/∂λ),
+
+where `φ` is the lowest tangent eigenvector and `∂R/∂λ = -f_ext`; it follows
+the critical-load constraint workflow of Dunning (2023). For a bifurcation
+rather than a limit point, interpret the lowest-mode derivative as the
+bifurcation sensitivity and verify the mode with `stability_diagnostics`.
 """
 mutable struct NonlinearCriticalLoadFun{T,Ts<:NonlinearFEASolver} <: AbstractFunction{T}
     solver::Ts
@@ -1750,6 +1755,52 @@ function NonlinearCriticalLoadFun(
     )
 end
 
+function _critical_load_analytic_gradient(
+    solver::NonlinearFEASolver{T}, res::NonlinearCriticalLoadResult, x::PseudoDensities
+) where {T}
+    snapshot = _snapshot_nonlinear_solver(solver)
+    free = snapshot.free_dofs
+    nfree = length(free)
+    nfree >= 1 || throw(
+        ArgumentError(
+            "NonlinearCriticalLoadFun: critical-load sensitivity requires free DOFs."
+        ),
+    )
+    _, vecs = _smallest_eigenpairs(snapshot.tangent[free, free], nothing, 1)
+    phi = _zeros_vector(T, length(snapshot.u))
+    for (j, dof) in enumerate(free)
+        phi[dof] = convert(T, vecs[j, 1])
+    end
+    denom = -dot(phi, snapshot.external_load)
+    fscale = max(one(T), norm(snapshot.external_load))
+    abs(denom) > fscale * eps(T) * convert(T, 100) || throw(
+        ArgumentError(
+            "NonlinearCriticalLoadFun: critical-load sensitivity denominator φᵀ ∂R/∂λ is zero or below roundoff ($denom).",
+        ),
+    )
+    design = snapshot.vars
+    cell_dofs = snapshot.cell_dofs
+    penalty = snapshot.penalty
+    xmin = snapshot.xmin
+    λ = convert(T, res.load_factor)
+    grad = _zeros_vector(T, length(x.x))
+    for e in axes(cell_dofs, 2)
+        dofs = @view cell_dofs[:, e]
+        _, dpx = get_ρ_dρ(design[e], penalty, xmin)
+        dpx_t = convert(T, dpx)
+        r0 = snapshot.element_unpenalized_residuals[e]
+        body = snapshot.body_loads[e]
+        acc = zero(T)
+        for l in axes(dofs, 1)
+            d = dofs[l]
+            eff = convert(T, r0[l]) - λ * convert(T, body[l])
+            acc += phi[d] * dpx_t * eff
+        end
+        grad[e] = acc / denom
+    end
+    return grad
+end
+
 function (fun::NonlinearCriticalLoadFun{T})(x::PseudoDensities) where {T}
     solver = fun.solver
     ncells = length(solver.vars)
@@ -1764,6 +1815,7 @@ function (fun::NonlinearCriticalLoadFun{T})(x::PseudoDensities) where {T}
     fun.eigenvalue = convert(T, res.eigenvalue)
     fun.iterations = res.iterations
     fun.value = convert(T, fun.required_factor) - fun.critical_load
+    fun.grad .= _critical_load_analytic_gradient(solver, res, x)
     return fun.value
 end
 
@@ -1776,24 +1828,11 @@ function ChainRulesCore.rrule(
     fun::NonlinearCriticalLoadFun{T}, x::PseudoDensities
 ) where {T}
     out = fun(x)
-    x0 = copy(x.x)
-    ncells = length(x0)
-    grad = _zeros_vector(T, ncells)
-    h = convert(T, 1e-4)
+    grad = copy(fun.grad)
     return out,
     Δ -> begin
         Δ = ChainRulesCore.unthunk(Δ)
         Δ isa ChainRulesCore.AbstractZero && return NoTangent(), ZeroTangent()
-        for e in 1:ncells
-            xp = copy(x0)
-            xm = copy(x0)
-            xp[e] += h
-            xm[e] -= h
-            fp = fun(PseudoDensities(xp))
-            fm = fun(PseudoDensities(xm))
-            grad[e] = (fp - fm) / (2h)
-        end
-        fun.grad .= grad
         return NoTangent(), Tangent{typeof(x)}(; x=grad .* Δ)
     end
 end

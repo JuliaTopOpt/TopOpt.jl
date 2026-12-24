@@ -479,6 +479,22 @@ end
         @test length(gcrit) == 2
         @test all(isfinite, gcrit)
         @test gcrit[1] ≈ gcrit[2] rtol = 2e-2
+        # Fold sensitivity agrees with centered finite differences at tighter
+        # continuation tolerance.
+        cfun_fd = NonlinearCriticalLoadFun(
+            solver;
+            required_factor=result.load_factor + 0.05,
+            initial_step=0.1,
+            min_step=1e-6,
+            tol=1e-7,
+            max_bisections=50,
+            max_steps=1000,
+        )
+        hfd = 1e-4
+        xp = [1.0 + hfd, 1.0]
+        xm = [1.0 - hfd, 1.0]
+        fd = (cfun_fd(PseudoDensities(xp)) - cfun_fd(PseudoDensities(xm))) / (2hfd)
+        @test gcrit[1] ≈ fd rtol = 2e-3
         # Continuous dependence on a symmetric design perturbation.
         @test_throws "initial_step must be positive" nonlinear_critical_load(
             solver; initial_step=-0.1

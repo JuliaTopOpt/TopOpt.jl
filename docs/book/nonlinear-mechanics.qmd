@@ -370,10 +370,12 @@ with the bracketing load factors, the smallest eigenvalue at the stable lower
 bound, the displacement, and iteration count. `NonlinearCriticalLoadFun`
 wraps this into the constraint $\lambda_{\mathrm{req}}-\lambda_{\mathrm{cr}}(x)
 \le0$ (feasible when the required load factor does not exceed the critical
-one); its reverse rule uses centered finite differences because the critical
-load itself is defined by a continuation procedure. This is the direct
-critical-load viewpoint compared with fixed-load tangent constraints by
-@Dunning2023 and used with nonlinear stability constraints by
+one). Its reverse rule uses the fold sensitivity at the lower stable bracket
+state, $d\lambda_{\mathrm{cr}}/dx_e = -\phi^{\mathsf T}(\partial R/\partial
+x_e)/(\phi^{\mathsf T}\partial R/\partial\lambda)$, where $\phi$ is the lowest
+tangent eigenvector and $\partial R/\partial\lambda=-f_{\mathrm{ext}}$. This
+is the direct critical-load viewpoint compared with fixed-load tangent
+constraints by @Dunning2023 and used with nonlinear stability constraints by
 @ZhangKhandelwalGuo2023.
 
 For a symmetric two-bar toggle under a vertical apex load, the equilibrium
@@ -426,11 +428,12 @@ pseudo-mass filtering, member buckling, and critical-load continuation.
   Lamé parameter. Use `PlaneStressHyperelastic(model)` for finite-strain plane
   stress, which solves $P_{33}=0$ for the thickness stretch and condenses the
   tangent. It requires a 2D continuum model and is rejected for trusses.
-- **Critical-load sensitivity.** `NonlinearCriticalLoadFun` currently obtains
-  design sensitivities by centered finite differences of the critical-load
-  continuation; this is accurate but costs two continuation runs per design
-  variable. Prefer it for validation or low-dimensional studies until an
-  adjoint fold sensitivity is substituted.
+- **Critical-load sensitivity uses the lower bracket state.** The fold
+  sensitivity in `NonlinearCriticalLoadFun` evaluates the lowest tangent
+  eigenvector and residual design derivative at the stable lower bracket state.
+  For a bifurcation rather than a limit point, verify the critical mode and
+  bracket tolerance with `stability_diagnostics`; a repeated or near-repeated
+  lowest eigenvalue requires special care.
 - **Load stepping is part of the model.** The converged nonlinear solution can
   depend on the load path when multiple equilibrium branches exist. The solver
   reports accepted steps and fails fast when the continuation cannot stay on a

@@ -459,9 +459,10 @@ full verification procedure; the short list is:
   solid-energy fractions to identify spurious low-density modes.
 - For critical-load studies, check that the lower bracket has a positive tangent
   eigenvalue, the upper bracket has lost positive definiteness, and the solver is
-  left at the accepted stable lower state. Remember that
-  `NonlinearCriticalLoadFun` sensitivities are currently centered finite
-  differences of the continuation.
+  left at the accepted stable lower state. `NonlinearCriticalLoadFun` uses the
+  fold sensitivity at the lower bracket state; for a bifurcation or repeated
+  eigenvalue, inspect the critical mode and verify the sensitivity against a
+  continuation finite difference on a small perturbation before trusting it.
 
 ### Heat conduction
 
