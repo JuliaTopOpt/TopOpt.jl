@@ -1,6 +1,6 @@
 module TopOptProblems
 
-using Ferrite, StaticArrays, LinearAlgebra
+using Ferrite, StaticArrays, LinearAlgebra, ForwardDiff
 using SparseArrays, Setfield
 using ..TopOpt.Utilities
 using ..TopOpt: PENALTY_BEFORE_INTERPOLATION
@@ -27,6 +27,7 @@ include("grids.jl")
 include("metadata.jl")
 include("problem_types.jl")
 include("elasticity_problem.jl")
+include("hyperelasticity.jl")
 include("multiload.jl")
 include("elementmatrix.jl")
 include("matrices_and_vectors.jl")
@@ -74,6 +75,19 @@ export PointLoadCantilever,
     rawmatrix,
     bcmatrix,
     element_mass_matrices,
+    AbstractHyperelasticModel,
+    StVenantKirchhoff,
+    NeoHookean,
+    MooneyRivlin,
+    Yeoh,
+    ArrudaBoyce,
+    TrussStVenantKirchhoff,
+    strain_energy_density,
+    first_piola_stress,
+    material_tangent,
+    truss_axial_force_scalar,
+    truss_axial_tangent_scalar,
+    truss_axial_tangent_scalar,
     save_mesh,
     RandomMagnitudeFun,
     MultiLoad
