@@ -34,7 +34,7 @@ render_anim() {
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-render_anim levelset_methods_overview LevelSetMethodsOverview
+RESOLUTION=1600,1719 render_static levelset_methods_overview LevelSetMethodsOverviewStatic
 render_static signed_distance_field SignedDistanceField
 render_static levelset_shift LevelSetShift
 render_static normal_velocity_transport NormalVelocityTransport

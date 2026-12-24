@@ -34,7 +34,6 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
-render_anim implementation_map ImplementationMap
 render_static pin_support_options PinSupportOptions
 
 echo "Wrote figures to $OUT"

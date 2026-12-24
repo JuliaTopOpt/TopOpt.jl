@@ -279,9 +279,9 @@ formulation [@WangWang2004Color] rather
 than a simple componentwise projection.
 
 ::: {#fig-filter-simplex}
-{{< video figures/11-multimaterial/filter_preserves_simplex.mp4 >}}
+![](figures/11-multimaterial/filter_preserves_simplex.png){fig-alt="Three panels of stacked phase-fraction bars: raw fractions summing to one, filtered fractions still summing to one, and componentwise projection overflowing the unit boxes."}
 
-**Filtering preserves the simplex; componentwise projection does not (animation).** A row-stochastic filter keeps every element's three stacked phase fractions nonnegative and summing to one, while componentwise projection breaks the row sum and overflows the unit boxes (red outlines). Any post-processing of phase fractions must be checked against the constraint that they sum to one.
+**Filtering preserves the simplex; componentwise projection does not.** A row-stochastic filter keeps every element's three stacked phase fractions nonnegative and summing to one, while componentwise projection breaks the row sum and overflows the unit boxes (red outlines). Any post-processing of phase fractions must be checked against the constraint that they sum to one.
 :::
 
 ![The same statement with explicit numbers (computed). Left: three neighbouring elements with fractions $(0.6,0.3,0.1)$, $(0.4,0.35,0.25)$ and $(0.1,0.2,0.7)$ as points in the phase triangle (filled) and after a filter with weights $\tfrac12$ for the element itself and $\tfrac14$ for each neighbour (open circles). Filtered points are convex combinations, so they move toward each other and stay inside the triangle. Right: the vectors before and after filtering and after a componentwise tanh projection ($\eta=0.5$, $\beta=8$). The filtered sums are exactly 1; the projected sums are 0.87, 0.27 and 0.97, so the projected vectors are no longer points of the triangle at all.](figures/11-multimaterial/simplex_filter_projection.png){#fig-simplex-filter-projection}

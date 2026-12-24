@@ -36,7 +36,7 @@ render_anim() {
 
 render_static stress_relaxation StressRelaxation
 render_static stress_aggregation StressAggregation
-render_anim stress_calibration StressCalibrationComputed
+RESOLUTION=1600,1010 render_static stress_calibration StressCalibrationStatic
 render_anim stress_singular_optimum StressSingularOptimum
 render_static stress_corner_convergence StressCornerConvergence
 render_static von_mises_ellipse VonMisesEllipse

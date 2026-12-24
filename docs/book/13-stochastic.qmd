@@ -282,9 +282,9 @@ singular value; $\epsilon$ is machine epsilon, the gap between 1 and the next
 representable floating-point number.
 
 ::: {#fig-exact-svd-compliance}
-{{< video figures/13-stochastic/exact_svd_compliance.mp4 >}}
+![](figures/13-stochastic/exact_svd_compliance.png){fig-alt="Five panels: the load matrix F, its truncated SVD, r reduced solves, recovery of every scenario compliance, and the weighted gradient that reuses Q."}
 
-**Exact SVD-based mean-compliance evaluation (animation).** The matrix widths are drawn to scale for the rank-3 example of @fig-load-rank-spectrum ($n=1680$ free DOFs, $L=100$ scenarios, $r=3$; heights are not to scale): $U$ and $Q$ are three columns wide where $F$ is a hundred. Factoring the load matrix $F=USV^{\mathsf T}$ and truncating to numerical rank $r$ replaces $L$ load-case solves with $r$ reduced solves for $Q$; the final frames summarize how the same reduced solutions recover every scenario compliance and the weighted gradient. The saving is exactly $L-r$ solves, so it depends entirely on the rank of $F$.
+**Exact SVD-based mean-compliance evaluation.** The matrix widths are drawn to scale for the rank-3 example of @fig-load-rank-spectrum ($n=1680$ free DOFs, $L=100$ scenarios, $r=3$; heights are not to scale): $U$ and $Q$ are three columns wide where $F$ is a hundred. Factoring the load matrix $F=USV^{\mathsf T}$ and truncating to numerical rank $r$ replaces $L$ load-case solves with $r$ reduced solves for $Q$; the final frames summarize how the same reduced solutions recover every scenario compliance and the weighted gradient. The saving is exactly $L-r$ solves, so it depends entirely on the rank of $F$.
 :::
 
 Whether the SVD helps depends on the loads, not on the method.
@@ -749,9 +749,9 @@ should not be conflated.
 ![From physical variables to FORM and Monte Carlo (computed). A lognormal load $P$ (median 1, log-standard deviation 0.25) acts against a normal resistance $R$ (mean 2, standard deviation 0.2); failure is $G=R-P<0$. Left: samples in physical space, red when they fail; the limit state is the straight line $R=P$. Middle: the same limit state in standard normal space, $u_1=(\ln P)/0.25$, $u_2=(R-2)/0.2$, where it becomes curved. The HL-RF iteration (orange) converges in about four steps to the most probable point $u^\ast$, the closest point of the limit state to the origin, at distance $\beta=2.555$; the dashed line is the FORM tangent. Right: the Monte Carlo estimate of $P_f$ against the number of samples with its 95% band, the exact value $P_f=0.00563$ (1-D quadrature) and the FORM value $\Phi(-\beta)=0.00532$, 5.6% low because the curved limit state bends away from the failure region, which is therefore larger than the half-plane beyond the tangent. The Monte Carlo band narrows only like $1/\sqrt N$: about $\pm26\%$ at $10^4$ samples and $\pm2.6\%$ at $10^6$.](figures/13-stochastic/form_monte_carlo.png){#fig-form-monte-carlo}
 
 ::: {#fig-hlrf-search}
-{{< video figures/13-stochastic/hlrf_search.mp4 >}}
+![](figures/13-stochastic/hlrf_search.png){fig-alt="Standard normal space with the limit state G(u) = 0: the HL-RF iterates converge to the most probable point at distance beta = 2.555, and the PMA circle of radius 3 finds a worst point with G < 0."}
 
-**The HL-RF search and PMA (computed; same limit state as @fig-form-monte-carlo).** Each step linearizes $G$ at the current point (dashed teal line) and jumps to the point of that line closest to the origin. From $u=0$ the iterates settle at $u^\ast$ after about four steps with $\beta=2.555$ and $\Phi(-\beta)=0.0053$. The last act fixes a target $\beta_t=3$ instead (PMA): it searches the circle $\|u\|=3$ for the smallest $G$, finds $G<0$, and so reports that the design misses the target, without computing $\beta$. RIA measures the distance to the limit state; PMA checks the limit state at a fixed distance.
+**The HL-RF search and PMA (computed; same limit state as @fig-form-monte-carlo).** Each step linearizes $G$ at the current point and jumps to the point of that line closest to the origin (orange path). From $u=0$ the iterates settle at $u^\ast$ after about four steps with $\beta=2.555$ and $\Phi(-\beta)=0.0053$. The purple circle shows the alternative, PMA, which fixes a target $\beta_t=3$ instead: it searches the circle $\|u\|=3$ for the smallest $G$, finds $G<0$, and so reports that the design misses the target, without computing $\beta$. RIA measures the distance to the limit state; PMA checks the limit state at a fixed distance.
 :::
 
 The **first-order second-moment method (FOSM)** is the simpler moment-based

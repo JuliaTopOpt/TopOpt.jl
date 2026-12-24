@@ -39,7 +39,7 @@ render_static conjugate_gradient_geometry ConjugateGradientGeometry
 render_static krylov_subspace KrylovSubspace
 render_static chebyshev_polynomials ChebyshevPolynomials
 render_static smooth_error SmoothError
-render_anim v_cycle VCycle
+RESOLUTION=1600,1000 render_static v_cycle VCycleStatic
 render_static rounding_disconnects RoundingDisconnects
 render_static solver_scaling SolverScaling
 render_anim fill_in_elimination FillInElimination

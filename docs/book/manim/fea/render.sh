@@ -45,13 +45,13 @@ render_static gauss_quadrature GaussQuadrature
 render_static dof_numbering_spy DofNumberingSpy
 render_static bc_spectrum BCSpectrum
 render_anim strain_modes StrainModes
-render_anim hat_functions HatFunctions
-render_anim isoparametric_map IsoparametricMap
+RESOLUTION=1600,1000 render_static hat_functions HatFunctionsStatic
+RESOLUTION=1600,1000 render_static isoparametric_map IsoparametricMapStatic
 render_anim hourglass_mode HourglassMode
 render_anim rigid_body_modes RigidBodyModes
 render_anim assembly_scatter AssemblyScatter
 render_static energy_bowl_2d EnergyBowl2D
 render_static cantilever_solution CantileverSolution
-render_anim mesh_refinement MeshRefinement
+RESOLUTION=1600,900 render_static mesh_refinement MeshRefinementStatic
 
 echo "Wrote figures to $OUT"

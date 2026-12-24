@@ -1089,3 +1089,73 @@ class StressGradientPaths(Scene):
 
         self.add(head, back_top, back_top_tip, back_bot, back_bot_tip, arrows,
                  rho, stiff, solve, stress, weight, out, lab_top, lab_bot, p1, g1, p2, g2, plus)
+
+
+class StressCalibrationStatic(Scene):
+    """The four acts of StressCalibrationComputed as one 2 × 2 diagram."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        d = cached("calib", _calib)
+        lo, hi = np.log10(0.1), np.log10(20.0)
+        tn = lambda v: (np.log10(np.maximum(v, 0.1)) - lo) / (hi - lo)
+        W, H = 8.4, 5.6  # panel size
+
+        def panel(title, cx, cy):
+            return Group(rounded_panel([cx, cy], W, H), T(title, 24, BLUE, BOLD).move_to([cx, cy + H / 2 - 0.42, 0]))
+
+        # 1: the solid peak grows under refinement
+        p1 = panel("1 · The all-solid corner peak grows with the mesh", -W / 2 - 0.2, H / 2 + 0.2)
+        cx, cy = p1[0].get_center()[:2]
+        for k, (n, pk) in enumerate(zip(d["ns"], d["peaks"])):
+            x = cx - W / 2 + 1.1 + k * 2.07
+            img = field_img(tn(d[f"img{int(n)}"]), HEAT, 1.75, scale=max(1, 320 // int(n))).move_to([x, cy + 0.75, 0])
+            p1.add(img, Circle(radius=0.1, color=INK, stroke_width=2).move_to(img),
+                   M(f"{int(n)} × {int(n)}", 20, INK, BOLD).next_to(img, DOWN, buff=0.15),
+                   M(f"peak {pk:.1f}", 20, ROSE, BOLD).next_to(img, DOWN, buff=0.55))
+        p1.add(M("The peak is a property of the mesh,\nnot of the structure.", 20, INK).move_to([cx + 1.3, cy - 2.0, 0]),
+               colorbar(HEAT, [cx - W / 2 + 1.9, cy - 2.35, 0], 2.6, 0.13,
+                        [(tn(0.1), "0.1"), (tn(1), "1"), (1, "≥ 20")], title="σ<sub>vm</sub> (log scale)", size=16))
+
+        # 2: set the limit
+        p2 = panel("2 · Set the limit above the solid peak", W / 2 + 0.2, H / 2 + 0.2)
+        cx, cy = p2[0].get_center()[:2]
+        xa, xb = cx - 3.4, cx + 3.4
+        sc = lambda v: xa + (xb - xa) * v / 1.5
+        p2.add(Line([xa, cy, 0], [xb, cy, 0], color=AXIS, stroke_width=2.5))
+        for v in (0, 0.5, 1.0, 1.5):
+            p2.add(Line([sc(v), cy - 0.08, 0], [sc(v), cy + 0.08, 0], color=AXIS), T(f"{v:.1f}", 18, MUTED).move_to([sc(v), cy - 0.38, 0]))
+        p2.add(Dot([sc(d["solid_peak"]), cy, 0], radius=0.1, color=INK),
+               M(f"solid peak on the 50 × 50 mesh: {d['solid_peak']:.3f}", 20, INK).move_to([cx, cy + 0.85, 0]),
+               Dot([sc(d["slim"]), cy, 0], radius=0.1, color=ORANGE),
+               M(f"σ<sub>lim</sub> = 1.75 × peak = {d['slim']:.3f}", 21, ORANGE, BOLD).move_to([cx, cy - 1.05, 0]),
+               M("stress in TopOpt.jl units (50 × 50 L-bracket, unit load)", 18, MUTED).move_to([cx, cy - 1.85, 0]))
+        p2.add(DashedLine([sc(d["solid_peak"]), cy + 0.12, 0], [sc(d["solid_peak"]), cy + 0.6, 0], color=INK, stroke_width=1.5),
+               )
+
+        # 3: optimize with the relaxed stress
+        p3 = panel("3 · Optimize with relaxed stress and a p-norm", -W / 2 - 0.2, -H / 2 - 0.2)
+        cx, cy = p3[0].get_center()[:2]
+        im = field_img(d["rho"], GRAYS, 3.3, scale=4).move_to([cx - 2.1, cy - 0.35, 0])
+        p3.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im,
+               M(f"relaxed peak\nρ<sup>q</sup>σ = {d['peak_rel']:.2f} σ<sub>lim</sub>", 22, GREEN, BOLD).move_to([cx + 1.85, cy + 0.25, 0]),
+               M("the constraint the\noptimizer saw holds", 20, INK).move_to([cx + 1.85, cy - 0.95, 0]))
+
+        # 4: verify the microscopic stress
+        p4 = panel("4 · Verify the microscopic stress", W / 2 + 0.2, -H / 2 - 0.2)
+        cx, cy = p4[0].get_center()[:2]
+        im = field_img(np.clip(d["micro"] / 1.4, 0, 1), HEAT, 3.3, scale=4).move_to([cx - 2.1, cy - 0.15, 0])
+        p4.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im,
+               M(f"peak σ<sub>micro</sub> on ρ &gt; 0.5\n= {d['peak_micro']:.2f} σ<sub>lim</sub>", 22, ROSE, BOLD).move_to([cx + 1.85, cy + 0.7, 0]),
+               M("the physical check fails", 20, ROSE).move_to([cx + 1.85, cy - 0.2, 0]),
+               M(f"compliance design at the\nsame volume: {d['peak_comp']:.2f} σ<sub>lim</sub>", 19, INK).move_to([cx + 1.85, cy - 1.0, 0]),
+               colorbar(HEAT, [cx - 2.1, cy - 2.3, 0], 2.6, 0.13, [(0, "0"), (1 / 1.4, "1"), (1, "≥ 1.4")],
+                        title="σ<sub>micro</sub> / σ<sub>lim</sub> on ρ &gt; 0.5", size=16))
+
+        head = header("Calibrating and checking a stress limit",
+                      "computed: NumPy Q4 solid L-bracket (panels 1–2), TopOpt.jl 50 × 50 run (panels 3–4)")
+        grid = Group(p1, p2, p3, p4)
+        head.next_to(grid, UP, buff=0.3)
+        allg = Group(head, grid)
+        allg.scale(min(config.frame_width / (allg.width + 0.4), config.frame_height / (allg.height + 0.4))).move_to(ORIGIN)
+        self.add(allg)

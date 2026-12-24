@@ -461,9 +461,9 @@ of hats scaled by the nodal values, $u_h=\sum_iN_i(x)\,d_i$
 (@fig-hat-functions).
 
 ::: {#fig-hat-functions}
-{{< video figures/fea/hat_functions.mp4 >}}
+![](figures/fea/hat_functions.png){fig-alt="Two panels: node 2's global hat assembled from two element shape functions, and the hats scaled by nodal values summing to u_h, which matches the dashed exact solution at the nodes."}
 
-**Building $u_h$ hat by hat** for the three-element bar of Exercise 3 ($EA=1$, $q=1$, left end fixed). First, node 2's hat is assembled from two element shape functions. Then each hat is scaled by its nodal value $d_i$ and the scaled hats are summed. The result (blue) equals the exact solution $u=3x-x^2/2$ (dashed) at the nodes and has kinks between elements.
+**Building $u_h$ hat by hat** for the three-element bar of Exercise 3 ($EA=1$, $q=1$, left end fixed). Panel 1: node 2's hat is assembled from two element shape functions. Panel 2: each hat is scaled by its nodal value $d_i$ and the scaled hats are summed. The result (blue) equals the exact solution $u=3x-x^2/2$ (dashed) at the nodes and has kinks between elements.
 :::
 
 **Assembly with gather matrices.** In general, element $e$ sees only its own
@@ -550,7 +550,7 @@ provided by Ferrite.jl.
 ![The four Q4 shape functions on the reference square, shaded from 0 (white) to 1 (dark blue). Each $M_a$ equals 1 at its own node (red) and 0 at the other three. Along each edge it is linear, so two elements that share an edge agree on it and $u_h$ is continuous.](figures/fea/q4_shape_functions.png){#fig-q4-shape}
 
 ::: {#fig-isoparametric-map}
-{{< video figures/fea/isoparametric_map.mp4 >}}
+![](figures/fea/isoparametric_map.png){fig-alt="Three panels: the reference square, a distorted element shaded by a positive det J, and the same element with nodes 3 and 4 swapped, folded into a bow-tie with negative det J in red."}
 
 **The isoparametric map and $\det J$.** The reference square is mapped to a distorted quadrilateral. The shading shows $\det J_e$, the local area scaling: it varies over the element but stays positive, so the map is valid. When nodes 3 and 4 are listed in the wrong order, the element folds into a bow-tie and $\det J_e<0$ (red) in part of it. Such an element must be rejected.
 :::
@@ -1140,7 +1140,7 @@ also producing spurious shear strain), which is one reason topology
 optimization uses many small elements.
 
 ::: {#fig-mesh-refinement}
-{{< video figures/fea/mesh_refinement.mp4 >}}
+![](figures/fea/mesh_refinement.png){fig-alt="Four deformed beam meshes from 4x1 to 32x8 with their tip deflections, and a plot of tip deflection against number of DOFs converging toward the Timoshenko value 268.5."}
 
 **Mesh refinement on a clamped $4\times1$ beam under a unit end shear (computed, plane stress, $\nu=0.3$).** With one element through the depth the tip deflection is 180, 33% below the converged value; refining gives 236, 258, 265, 266.6 and 267.1 (8,514 DOFs). The error falls by a factor approaching 4 each time $h$ is halved, the $O(h^2)$ rate of bilinear elements for this quantity, and Richardson extrapolation estimates the limit as 267.3. Timoshenko beam theory gives 268.5 and Euler–Bernoulli theory 256; the small gap to Timoshenko theory is expected, because beam theory idealizes the clamp and the end load differently from the plane-stress model.
 :::

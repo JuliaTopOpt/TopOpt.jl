@@ -36,7 +36,7 @@ render_anim() {
 
 render_static checkerboard Checkerboard
 render_static density_filter_kernel DensityFilterKernel
-render_anim two_stage_operator TwoStageOperator
+RESOLUTION=1600,536 render_static two_stage_operator TwoStageOperatorStatic
 render_static density_vs_sensitivity DensityVsSensitivity
 render_static projection_maps ProjectionMaps
 render_anim projection_continuation ProjectionContinuation

@@ -342,9 +342,9 @@ mesh before choosing the factor and report it with the result.
 @fig-stress-calibration runs the whole workflow.
 
 ::: {#fig-stress-calibration}
-{{< video figures/07-stress/stress_calibration.mp4 >}}
+![](figures/07-stress/stress_calibration.png){fig-alt="Four panels: the solid L-bracket corner peak growing with the mesh, the stress limit set above the solid peak, the optimized design, and its microscopic stress exceeding the limit."}
 
-**Calibrating and checking a stress limit (computed animation).** Act 1: the von Mises field of the solid L-bracket (NumPy Q4, unit size and load) on 20, 40, 80 and 160 elements per side; the corner peak grows 19.7 → 27.1 → 36.9 → 50.1, as in @fig-stress-corner-convergence. Act 2: the TopOpt.jl run sets $\sigma_{\lim}=1.75\times0.598=1.047$ from the solid peak of its own 50 × 50 mesh. Act 3: the p-norm design meets the relaxed constraint (peak $0.96\,\sigma_{\lim}$). Act 4: the microscopic stress on elements with $\rho>0.5$ peaks at $1.28\,\sigma_{\lim}$, while the compliance design at the same volume peaks at $0.78\,\sigma_{\lim}$. A stress limit is only meaningful on a stated mesh, and the final design must be checked with the microscopic stress. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+**Calibrating and checking a stress limit (computed).** Panel 1: the von Mises field of the solid L-bracket (NumPy Q4, unit size and load) on 20, 40, 80 and 160 elements per side; the corner peak grows 19.7 → 27.1 → 36.9 → 50.1, as in @fig-stress-corner-convergence. Panel 2: the TopOpt.jl run sets $\sigma_{\lim}=1.75\times0.598=1.047$ from the solid peak of its own 50 × 50 mesh. Panel 3: the p-norm design meets the relaxed constraint (peak $0.96\,\sigma_{\lim}$). Panel 4: the microscopic stress on elements with $\rho>0.5$ peaks at $1.28\,\sigma_{\lim}$, while the compliance design at the same volume peaks at $0.78\,\sigma_{\lim}$. A stress limit is only meaningful on a stated mesh, and the final design must be checked with the microscopic stress. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
 :::
 
 The [global stress tutorial](../tutorials/global_stress.html) compares three

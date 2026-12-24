@@ -539,9 +539,9 @@ design, since randomized estimates trade exact KKT residuals for
 scalability.
 
 ::: {#fig-native-trace-logdet}
-{{< video figures/05d-native-ipm/trace_logdet.mp4 >}}
+![](figures/05d-native-ipm/trace_logdet.png){fig-alt="Three panels: an SPD matrix oracle with matvecs and shifted solves, probe estimates of tr log X, and the trace-barrier terms in the KKT loop."}
 
-**Trace-mode log-determinant barrier (animation).** The SPD oracle supplies matrix-vector products and shifted solves, randomized probes estimate $\operatorname{tr}\log X=\log\det X$, and the resulting barrier terms feed the KKT Newton loop (schematic; @fig-multiload-estimators in [Sensitivities](04-sensitivities.qmd) shows the convergence of the same Hutchinson estimator on a computed example). Takeaway: the barrier never forms $X$ or $\log X$ explicitly; it needs only products and solves with $X$, at the price of a random error that falls like $1/\sqrt{n_v}$.
+**Trace-mode log-determinant barrier.** The SPD oracle supplies matrix-vector products and shifted solves, randomized probes estimate $\operatorname{tr}\log X=\log\det X$, and the resulting barrier terms feed the KKT Newton loop (schematic; @fig-multiload-estimators in [Sensitivities](04-sensitivities.qmd) shows the convergence of the same Hutchinson estimator on a computed example). Takeaway: the barrier never forms $X$ or $\log X$ explicitly; it needs only products and solves with $X$, at the price of a random error that falls like $1/\sqrt{n_v}$.
 :::
 
 ### Options and comparison with Ipopt

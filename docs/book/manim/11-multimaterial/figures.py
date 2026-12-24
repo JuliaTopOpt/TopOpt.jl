@@ -546,3 +546,8 @@ class MultiMaterialRun(Scene):
                 self.add(VMobject(color=cols[k] if k else "#94A3B8", stroke_width=2.5).set_points_as_corners([c2p(0, 0)] + pts + [c2p(1, 0)]))
             self.add(M(f'count (log):  <span foreground="#94A3B8">void</span>,  <span foreground="{ORANGE}">soft</span>,  <span foreground="{INK}">stiff</span>',
                        12, MUTED, BOLD).move_to([4.4, cy + 0.95, 0]))
+
+
+class FilterPreservesSimplexStatic(Storyboard, FilterPreservesSimplex):
+    story_cols = 3
+    story_font_floor = 24
