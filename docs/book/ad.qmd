@@ -8,7 +8,8 @@ variables, at every iteration, for roughly the cost of one finite-element
 solve. [Sensitivities](04-sensitivities.qmd) derives these derivatives by hand
 with the adjoint method. This chapter explains the general machinery behind
 them, **automatic differentiation (AD)**, and shows that the adjoint method
-*is* reverse-mode AD applied to a linear solve.
+*is* reverse-mode AD applied to a linear solve. @GriewankWalther2008 is the
+standard reference on AD, and @Baydin2018 a readable survey.
 
 ::: {.callout-tip}
 ## After this chapter you can
@@ -36,8 +37,8 @@ Take a function $J(x)$ with $n$ inputs and one output.
 
 1. **Symbolic differentiation** writes a formula for $\partial J/\partial x$.
    It is exact, but the formula can grow exponentially because shared
-   subexpressions are copied rather than reused ("expression swell"), and it
-   does not apply to a program with loops, branches, and a sparse linear
+   subexpressions are copied rather than reused ("expression swell"
+   [@Baydin2018]), and it does not apply to a program with loops, branches, and a sparse linear
    solver inside.
 2. **Finite differences** approximate
    $\partial J/\partial x_i\approx\bigl(J(x+he_i)-J(x)\bigr)/h$. This needs
@@ -81,7 +82,8 @@ and $\sin(a+\dot a\varepsilon)=\sin a+\cos a\,\dot a\,\varepsilon$.
 | 4 | $f=ab$ | 3.6372 | $a\dot b+\dot ab=4(-0.4161)+4(0.9093)=1.9726$ |
 
 The exact derivative $2x\sin x+x^2\cos x$ at $x=2$ is $1.9726$. Julia's
-`ForwardDiff` package does exactly this with a `Dual` number type. TopOpt.jl
+`ForwardDiff` package [@RevelsLubinPapamarkou2016] does exactly this with a
+`Dual` number type. TopOpt.jl
 uses it for the scalar derivative $g'(\rho)$ of any penalty or projection
 function that has no hand-written derivative, so a new user-defined penalty
 needs no hand-coded derivative. (The built-in power, RAMP, linear and sinh
@@ -139,6 +141,14 @@ cotangent is the *sum* of the contributions coming back along each use. This
 is the multivariable chain rule, and it is the rule beginners most often get
 wrong.
 
+::: {.callout-tip}
+## Predict before you look
+Before reading the reverse-mode table below, write down the two local
+partial derivatives that reach $x$ (one through $a=x^2$, one through
+$b=\sin x$) and decide how to combine them. Do you expect the same 1.9726 as
+forward mode?
+:::
+
 **Worked example, reverse mode.** Take the same $f(x)=x^2\sin x$ at $x=2$.
 The forward pass stores $a=4$ and $b=0.9093$. The reverse pass then reads the
 table from the bottom up:
@@ -162,7 +172,9 @@ still needs one.
 
 For $y=f(x)$ with $x\in\mathbb R^n$ and $y\in\mathbb R^m$, the Jacobian is
 $m\times n$. Forward mode fills it **one column per pass** ($n$ passes);
-reverse mode fills it **one row per pass** ($m$ passes). Topology
+reverse mode fills it **one row per pass** ($m$ passes). (In
+@fig-jacobian-columns-rows the Jacobian is labelled $J$; everywhere else in
+the book $J$ is the objective and Jacobians carry a subscript, $J_h$.) Topology
 optimization has $m$ = a handful of objectives and constraints and $n$ = up to
 millions of design variables, so reverse mode wins by orders of magnitude.
 Forward mode wins for small maps with few inputs, such as a scalar penalty
@@ -215,8 +227,8 @@ loop line by line. That would be slow, would store every intermediate of
 the factorization or every CG iterate for the reverse pass, and would
 differentiate the *approximation error* of an iterative solver rather than
 the equilibrium equation. Instead, TopOpt.jl gives each finite-element
-building block a hand-written **ChainRules `rrule`**: a forward function
-plus its pullback. For example, `ComplianceFun`'s rule computes $c$ and the
+building block a hand-written **ChainRules `rrule`** [@ChainRulesCorejl]: a
+forward function plus its pullback. For example, `ComplianceFun`'s rule computes $c$ and the
 element gradient $-g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$ during the forward
 evaluation, and its pullback just scales that stored gradient by the incoming
 cotangent. Lightly simplified from `src/Functions/compliance.jl`:
@@ -248,7 +260,7 @@ computed cotangent. Other rules you will meet:
 | `SignedDistanceDensityMap` | nodal $\phi\mapsto$ area fractions $\alpha$ | $\bar\phi=A^{\mathsf T}\bar\alpha$ |
 | `SensFilterFun` | identity | smooths the cotangent with $P$ (*not* the derivative of its forward map; a deliberate heuristic) |
 
-Zygote then composes these rules with ordinary Julia code that the user writes,
+Zygote [@Zygote2018] then composes these rules with ordinary Julia code that the user writes,
 such as `x -> comp(filter(PseudoDensities(x)))`, so any composition of
 building blocks is differentiable without new derivations.
 
@@ -284,7 +296,7 @@ follows these four steps literally, with a small numerical example.
 The custom rules store only what the pullback needs (typically $u$ and the
 element gradient), rather than every intermediate of the solver. For long
 chains, *checkpointing* stores a few states and recomputes the rest during
-the reverse pass, trading time for memory.
+the reverse pass, trading time for memory [@GriewankWalther2008].
 
 ## Second derivatives: Hessian-vector products
 
@@ -300,8 +312,8 @@ $$
 $$
 
 This is **forward-over-reverse**: one forward-mode pass through one
-reverse-mode gradient. It costs a small multiple (about 2 to 4) of one
-gradient, independent of $n$. For a finite-element objective the inner
+reverse-mode gradient [@Pearlmutter1994]. It costs a small multiple (about 2
+to 4) of one gradient, independent of $n$ [@GriewankWalther2008]. For a finite-element objective the inner
 gradient contains a linear solve, so each Hessian-vector product costs two
 extra solves (one incremental state solve and one incremental adjoint solve).
 That is why a CG inner loop that needs 10 to 50 Hessian-vector products is
@@ -327,7 +339,7 @@ iterations.
   heuristic. A finite-difference check of a function that uses it will fail
   by design.
 
-## Checking a gradient
+## Checking a gradient {#sec-gradient-check}
 
 Always compare an AD gradient with finite differences on a small problem.
 Use a random direction $d$ rather than individual coordinates, and compare
@@ -338,7 +350,7 @@ $\bigl(J(x+hd)-J(x-hd)\bigr)/(2h)$. The error has two parts:
   one-sided), which shrinks with $h$;
 - **round-off error** $\approx\epsilon_{\mathrm{mach}}|J|/h$ with
   $\epsilon_{\mathrm{mach}}\approx2.2\times10^{-16}$, which grows as $h$
-  shrinks.
+  shrinks [@NocedalWright2006].
 
 On a log-log plot of error against $h$, the result is a V: slope 2 on the
 right, slope $-1$ on the left. Balancing the two terms gives the best step
@@ -349,7 +361,15 @@ $\delta\approx\epsilon_{\mathrm{mach}}$, so $h^\ast\approx\epsilon_{\mathrm{mach
 $10^{-10}$.
 
 A finite-element objective is noisier, because the linear solve returns $u$
-only to a relative accuracy that grows with $\kappa(K)$. @fig-gradient-check
+only to a relative accuracy that grows with $\kappa(K)$ [@GolubVanLoan1996].
+
+::: {.callout-tip}
+## Predict before you look
+@fig-gradient-check repeats the check on a real compliance. Will the best
+step be larger or smaller than the $6\times10^{-6}$ of a function computed to
+full precision, and will the best error be better or worse than $10^{-10}$?
+:::
+ @fig-gradient-check
 shows a real check on a $20\times10$ SIMP cantilever. The noise in $c$ is
 about $200\,\epsilon_{\mathrm{mach}}$, the best central-difference error is
 $3\times10^{-9}$ at $h\approx3\times10^{-4}$, and forward differences bottom
@@ -420,8 +440,8 @@ Exercise 5.
 4. **Two-spring adjoint.** Two springs in series with stiffnesses $k_1$, $k_2$
    carry a load $F$ at the free end. Compute $c=Fu_2$ and $\partial c/\partial k_1$
    (a) directly, and (b) with the adjoint formula. Show that $\lambda=u$.
-5. **Gradient check (coding).** For the SIMP tutorial objective on a $10\times5$
-   mesh, plot the relative error between Zygote's directional derivative and
+5. **Gradient check (coding).** For the
+   [SIMP tutorial](../tutorials/simp.html) objective on a $10\times5$ mesh, plot the relative error between Zygote's directional derivative and
    central differences for $h=10^{-1},\dots,10^{-12}$. Identify the two slopes
    and the best $h$.
 6. **Fan-out.** Compute $f'(1)$ for $f(x)=x\,e^x$ by a reverse pass on the

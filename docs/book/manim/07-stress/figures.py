@@ -748,7 +748,7 @@ class StressLBracketJulia(Scene):
         from stress_data import JULIA_OUT, load_julia, to_grid
         self.camera.background_color = BG
         self.add(header("A stress-constrained L-bracket in TopOpt.jl, checked",
-                        "50 × 50, p = 3, r<sub>min</sub> = 2, qp q = 0.5, normalized p-mean (P = 8), adaptive c, MMA (computed)"))
+                        "50 × 50, SIMP exponent 3, r<sub>min</sub> = 2, qp q = 0.5, normalized p-mean (p = 8), adaptive c, MMA (computed)"))
         comp, stress = load_julia("compliance"), load_julia("stress")
         slim = comp["slim"]
         # one card holds both designs, so the shared colour bar below them stays inside it
@@ -908,7 +908,7 @@ class StressSensitivityFields(Scene):
         self.camera.background_color = BG
         d = cached("sensfields", _sens)
         self.add(header("The two parts of the p-norm stress gradient, as fields",
-                        "dJ/dρ<sub>e</sub> for J = p-mean (P = 8) of ρ<sup>q</sup>σ<sub>vm</sub> on the TopOpt.jl stress design (computed, checked by finite differences)"))
+                        "dJ/dρ<sub>e</sub> for J = p-mean (p = 8) of ρ<sup>q</sup>σ<sub>vm</sub> on the TopOpt.jl stress design (computed, checked by finite differences)"))
         S = np.percentile(np.abs(d["tot"]), 99)
         titles = [("explicit term", "ex", "weight ρ<sup>q</sup> at fixed u: local"),
                   ("adjoint term", "ad", "through u: reaches far from the peak"),
@@ -1020,3 +1020,72 @@ class StressCalibrationComputed(Scene):
                         title="σ<sub>micro</sub> / σ<sub>lim</sub> on ρ &gt; 0.5", size=12))
         self.play(FadeOut(a3), FadeIn(a4), run_time=1.0)
         self.wait(8.0)
+
+
+# ---------------------------------------------------------------------------
+# The two gradient routes of the p-norm stress (replaces the old flowchart)
+# ---------------------------------------------------------------------------
+
+
+class StressGradientPaths(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Two routes from the densities to the stress measure",
+            "each route gives one term of the gradient ∂J<sub>σ</sub>/∂ρ<sub>e</sub>",
+        )
+
+        def box(text, center, width, fill=PANEL, stroke=PANEL_STROKE):
+            panel = rounded_panel(center, width, 0.95, fill=fill, stroke=stroke, radius=0.14)
+            label = M(text, 21, INK).move_to([center[0], center[1], 0])
+            if label.width > width - 0.3:
+                label.scale_to_fit_width(width - 0.3)
+            return VGroup(panel, label)
+
+        y_top, y_bot = 1.25, -1.05
+        rho = box("densities ρ", [-5.75, 0.1], 2.1, fill=AMBER_BG, stroke=AMBER_STROKE)
+        stiff = box("K = Σ g(ρ<sub>e</sub>) K<sub>e</sub><sup>0</sup>", [-2.75, y_top], 2.7)
+        solve = box("solve K u = f", [0.15, y_top], 2.3)
+        stress = box("stresses s<sub>e</sub>(u)", [2.95, y_top], 2.4)
+        weight = box("weights ρ<sub>e</sub><sup>q<sub>w</sub></sup>", [0.15, y_bot], 2.5)
+        out = box("J<sub>σ</sub> = S<sup>1/p</sup>", [5.85, 0.1], 2.0, fill=GREEN_BG, stroke=GREEN_STROKE)
+
+        def fwd(a, b, sa=RIGHT, sb=LEFT):
+            return arrow(a.get_edge_center(sa), b.get_edge_center(sb), color=INK, stroke_width=3.2, tip_length=0.15)
+
+        arrows = VGroup(
+            arrow(rho.get_corner(UR) + np.array([-0.3, 0, 0]), stiff.get_edge_center(LEFT), color=INK, stroke_width=3.2, tip_length=0.15),
+            fwd(stiff, solve),
+            fwd(solve, stress),
+            arrow(stress.get_edge_center(RIGHT), out.get_corner(UL) + np.array([0.3, 0, 0]), color=INK, stroke_width=3.2, tip_length=0.15),
+            arrow(rho.get_corner(DR) + np.array([-0.3, 0, 0]), weight.get_edge_center(LEFT), color=INK, stroke_width=3.2, tip_length=0.15),
+            arrow(weight.get_edge_center(RIGHT), out.get_corner(DL) + np.array([0.3, 0, 0]), color=INK, stroke_width=3.2, tip_length=0.15),
+        )
+
+        # backward (gradient) paths, dashed, drawn beside each route
+        back_top = DashedVMobject(
+            CubicBezier([5.6, 0.75, 0], [5.0, 2.3, 0], [-4.6, 2.3, 0], [-5.55, 0.75, 0]),
+            num_dashes=60, dashed_ratio=0.55,
+        ).set_color(BLUE).set_stroke(width=3.2)
+        back_top_tip = Triangle(fill_color=BLUE, fill_opacity=1, stroke_width=0).scale(0.09).rotate(PI).move_to([-5.55, 0.78, 0])
+        back_bot = DashedVMobject(
+            CubicBezier([5.6, -0.55, 0], [4.6, -1.95, 0], [-4.4, -1.95, 0], [-5.55, -0.55, 0]),
+            num_dashes=50, dashed_ratio=0.55,
+        ).set_color(ORANGE).set_stroke(width=3.2)
+        back_bot_tip = Triangle(fill_color=ORANGE, fill_opacity=1, stroke_width=0).scale(0.09).move_to([-5.55, -0.58, 0])
+
+        lab_top = M("through u: one adjoint solve K λ<sub>σ</sub> = ∂J<sub>σ</sub>/∂u", 19, BLUE).move_to([0.0, 2.32, 0])
+        lab_bot = M("at fixed u: differentiate the weight", 19, ORANGE).move_to([0.0, -1.98, 0])
+
+        p1 = rounded_panel([-3.35, -3.0], 6.3, 1.1, fill="#EFF6FF", stroke="#BFDBFE", radius=0.14)
+        t1a = M("adjoint term", 19, BLUE, BOLD)
+        t1b = M("− g′(ρ<sub>e</sub>) λ<sub>σ,e</sub><sup>T</sup> K<sub>e</sub><sup>0</sup> u<sub>e</sub>", 22, INK)
+        g1 = VGroup(t1a, t1b).arrange(DOWN, buff=0.12).move_to(p1)
+        p2 = rounded_panel([3.35, -3.0], 6.3, 1.1, fill=AMBER_BG, stroke=AMBER_STROKE, radius=0.14)
+        t2a = M("explicit term", 19, ORANGE, BOLD)
+        t2b = M("q<sub>w</sub> J<sub>σ</sub><sup>1−p</sup> ρ<sub>e</sub><sup>q<sub>w</sub>p−1</sup> s<sub>e</sub><sup>p</sup>", 22, INK)
+        g2 = VGroup(t2a, t2b).arrange(DOWN, buff=0.12).move_to(p2)
+        plus = T("+", 34, MUTED, BOLD).move_to([0, -3.0, 0])
+
+        self.add(head, back_top, back_top_tip, back_bot, back_bot_tip, arrows,
+                 rho, stiff, solve, stress, weight, out, lab_top, lab_bot, p1, g1, p2, g2, plus)

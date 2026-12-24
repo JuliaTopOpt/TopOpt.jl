@@ -27,7 +27,7 @@ next chapter, [Stress Sensitivities and Implementation](07b-stress-implementatio
 The history and comparison of methods is treated in
 @DuysinxBendsoe1998, @Le2010, @Verbart2017, and the thesis of @Verbart2015.
 
-## Stress in linear elasticity
+## Stress in linear elasticity {#sec-stress-elasticity}
 
 For an isotropic linear elastic material, the stress tensor is $\sigma = C_0:\varepsilon(u) = \lambda\operatorname{tr}(\varepsilon)I + 2\mu\varepsilon$, where $C_0$ is the solid elasticity tensor (the stress-strain law of full-density material), $\lambda$ and $\mu$ are the Lamé constants, $\operatorname{tr}$ is the trace (the sum of the diagonal entries), $I$ is the identity tensor, and
 $\varepsilon(u)=\tfrac12(\nabla u+\nabla u^{\mathsf T})$. In Voigt notation
@@ -137,7 +137,7 @@ fixed strain and its holes grow, what happens to the stress in its struts?
 
 ![Microscopic versus homogenized stress in a porous cell (computed with a NumPy plane-stress Q4 model, 60 × 60 elements per cell). A unit square cell with a central square hole is stretched by a fixed macroscopic strain $\varepsilon_x$ (left edge $u_x=0$, right edge $u_x=\varepsilon_x$). Left: the von Mises field for hole side 0.8 ($\rho=0.36$); the two struts along the load carry about $E_0\varepsilon_x$ and the cross struts carry almost nothing. Right: as the hole grows, the homogenized stress $\Sigma_x$ (reaction per unit height) falls toward zero (0.067 at $\rho=0.13$), but the peak strut stress stays above $E_0\varepsilon_x$ (1.05 at $\rho=0.13$; near $\rho=1$ the small hole is a stress raiser and the peak reaches 2.05). The microscopic stress is what can break the material, and it does not vanish with the density, which is why a stress constraint on a vanishing element still bites.](figures/07-stress/porous_cell_stress.png){#fig-porous-cell-stress}
 
-## Why the naive stress constraint fails
+## Why the naive stress constraint fails {#sec-stress-singular}
 
 The obvious local stress constraint is $\frac{\sigma_{\mathrm{vm},e}}{\sigma_{\lim}} \le 1 \qquad e=1,\dots,n_e$, where $\sigma_{\lim}$ is the allowable stress and $n_e$ is the number of elements. As an element density
 $\rho_e\to0$, the element carries almost no load, but its microscopic stress
@@ -193,7 +193,7 @@ uses an aggregation function that simultaneously perturbs the feasible domain,
 so that a separate relaxation parameter is not needed. These ideas are
 discussed after the basic relaxation formulas.
 
-### qp-relaxation: relaxed stress
+### qp-relaxation: relaxed stress {#sec-stress-qp}
 
 The **qp-approach** of @Bruggi2008 (the label refers to its stress-relaxation
 exponent $q$ and the SIMP stiffness exponent $p$ used with it), used by @Le2010
@@ -367,7 +367,7 @@ relaxed stress is about $x_{\min}^{q-1}=100$ times the solid stress. The
 compliance regularizer or a compliance (stiffness) constraint keeps the
 optimizer away from these degenerate low-density designs.
 
-## Global aggregation
+## Global aggregation {#sec-stress-aggregation}
 
 Because local constraints are numerous, it is common to replace them with one
 or a few smooth aggregates. The two standard aggregates are the p-norm/p-mean
@@ -581,10 +581,10 @@ appropriate value depends on the mesh size and the stress scale.
 2. All entries equal gives $\|s\|_p=N^{1/p}s$; you need $N^{1/p}\le1.1$, so
    $p\ge\log N/\log1.1\approx77$. Similarly $\log(N)/\gamma\le0.1\max g$.
    Those values are far too large for a smooth optimizer, which is why
-   normalization is used instead. 3. At $\gamma=100$ almost all weight is on
-   the first entry. 4. The microscopic-stress feasible set has a spike along
-   the $\rho_2=0$ axis that is disconnected from the rest; relaxation fattens
-   it.
+   normalization is used instead.
+3. At $\gamma=100$ almost all weight is on the first entry.
+4. The microscopic-stress feasible set has a spike along the $\rho_2=0$ axis
+   that is disconnected from the rest; relaxation fattens it.
 :::
 
 <!-- software-versions:start -->

@@ -52,15 +52,17 @@ chapter.
   Lagrangian is $\mathcal L=J-\lambda^{\mathsf T}(Ku-f)$, and for compliance
   $\lambda=u$. Some references use the opposite sign ($\lambda=-u$); the
   final gradient is the same.
-- In level-set chapters the solid is $\{\phi>0\}$, the normal $\nu$ points
-  outward from the solid, $V_n$ is the outward normal speed, and the transport
+- In level-set chapters the solid is $\{\phi>0\}$, the normal
+  $m=-\nabla\phi/|\nabla\phi|$ points outward from the solid, $V_n$ is the
+  outward normal speed, and the transport
   equation is $\partial_t\phi-V_n|\nabla\phi|=0$, equivalently
   $\partial_t\phi+v|\nabla\phi|=0$ with $v=-V_n$.
 - Vectors are columns; $a^{\mathsf T}b$ is the dot product.
 
 ## Index notation and Voigt notation
 
-In index notation a repeated index is summed. An index that appears twice in
+In index notation (the Einstein summation convention) a repeated index is
+summed [@Bathe1996]. An index that appears twice in
 a term is a **dummy** index: it is summed away and could be renamed. An index
 that appears once is a **free** index. It must appear exactly once in every
 term of the equation, and the equation holds for each of its values. In
@@ -152,12 +154,15 @@ For a vector $x\in\mathbb R^n$ and a square matrix $A$ (symmetric where stated):
 | $J(u(p))$ with $A(p)u=f$ | $\dfrac{dJ}{dp}=-\lambda^{\mathsf T}\dfrac{dA}{dp}u$, where $A^{\mathsf T}\lambda=\dfrac{\partial J}{\partial u}$ |
 
 The inverse rule comes from differentiating $AA^{-1}=I$:
-$\frac{dA}{dp}A^{-1}+A\frac{dA^{-1}}{dp}=0$.
+$\frac{dA}{dp}A^{-1}+A\frac{dA^{-1}}{dp}=0$; multiply on the left by
+$A^{-1}$. These and many more rules, including the
+log-determinant rule below, are derived in @MagnusNeudecker2019.
 
 The log-determinant rule (Jacobi's formula) follows from
 $\det(A+dA)=\det A\,\det(I+A^{-1}dA)$ and $\det(I+E)\approx1+\operatorname{tr}E$
-for small $E$ (the determinant of a near-identity matrix is one plus the sum of
-its small diagonal entries, to first order). For an SPD matrix,
+for small $E$ (to first order, the determinant of a near-identity matrix is
+one plus the sum of its small diagonal entries; every other term of the
+determinant multiplies at least two small entries). For an SPD matrix,
 $\log\det A=\sum_i\log\lambda_i$, so the rule says how fast the sum of the
 log-eigenvalues changes. It is used for the log-det barrier
 $-\mu\log\det S$ in [Buckling](08-buckling.qmd), which goes to $+\infty$ as the
@@ -180,12 +185,21 @@ Jacobians applied right to left.
 
 $\|v\|_2=\sqrt{v^{\mathsf T}v}$, $\|v\|_1=\sum|v_i|$,
 $\|v\|_\infty=\max|v_i|$, and more generally
-$\|v\|_p=(\sum|v_i|^p)^{1/p}$. As $p\to\infty$, $\|v\|_p\to\|v\|_\infty$ from
-above. This is the basis of the p-norm stress aggregate, which therefore
+$\|v\|_p=(\sum|v_i|^p)^{1/p}$. For example, $v=(3,4)$ has $\|v\|_1=7$,
+$\|v\|_2=5$, $\|v\|_4=(81+256)^{1/4}=4.28$ and $\|v\|_\infty=4$.
+
+::: {.callout-tip}
+## Predict before you look
+Take the five numbers $(1,\,0.9,\,0.7,\,0.5,\,0.3)$. Is $\|v\|_8$ above
+or below their maximum 1, and by roughly how much? Check your guess against
+the right panel of @fig-norm-balls.
+:::
+
+As $p\to\infty$, $\|v\|_p\to\|v\|_\infty$ from above. This is the basis of the p-norm stress aggregate, which therefore
 always overestimates the peak stress (@fig-norm-balls). For a symmetric
 positive-definite matrix $K$, the **energy norm** $\|v\|_K=\sqrt{v^{\mathsf T}Kv}$
 measures strain energy and is the norm in which the conjugate-gradient method
-is optimal.
+is optimal [@Saad2003].
 
 ![Left: the unit balls $\|v\|_p\le1$ grow from a diamond ($p=1$) to a square ($p=\infty$). Right: $\|\sigma\|_p$ for five element stresses decreases toward $\max\sigma_i=1$ as $p$ grows, but stays above it (1.05 at $p=8$).](figures/primer/norm_balls.png){#fig-norm-balls}
 
@@ -206,6 +220,13 @@ $v^{\mathsf T}Av>0$ for every $v\neq0$, and **positive semidefinite**
 $v^{\mathsf T}Av$ is a bowl for SPD, a flat-bottomed trough for semidefinite,
 and a saddle for indefinite matrices (@fig-quadratic-forms).
 
+::: {.callout-tip}
+## Predict before you look
+A stiffness matrix of a structure with no supports at all: which of the three
+shapes in @fig-quadratic-forms does its quadratic form $v^{\mathsf T}Kv$ have,
+and along which directions $v$ is it flat?
+:::
+
 ![Contours of $v^{\mathsf T}Av$ for three symmetric matrices with the same eigenvectors $e_1$, $e_2$. Closed ellipses (bowl) when both eigenvalues are positive; parallel lines (trough) when one is zero, so moving along $e_2$ costs nothing; hyperbolas of both signs (saddle) when one is negative. The ellipse axes lie along the eigenvectors and are longest along the smallest eigenvalue.](figures/primer/quadratic_forms.png){#fig-quadratic-forms}
 
 A stiffness matrix with enough supports is SPD: every nonzero displacement
@@ -214,7 +235,7 @@ because rigid-body motions store no energy. An SPD matrix has a **Cholesky
 factorization** $A=LL^{\mathsf T}$ with $L$ lower triangular; this is what a
 direct solver computes. Cholesky succeeds exactly when $A$ is SPD (it would
 need the square root of a nonpositive number otherwise), so it is also the
-cheapest practical test of definiteness.
+cheapest practical test of definiteness [@GolubVanLoan1996].
 
 *Remember:* SPD means "every deformation costs energy". Buckling is the loss
 of this property, not by $K$ itself but by the combined matrix
@@ -232,7 +253,7 @@ The **Rayleigh quotient** $R(v)=\dfrac{v^{\mathsf T}Av}{v^{\mathsf T}v}$
 lies between the smallest and largest eigenvalues. Its minimum is
 $\lambda_{\min}$ and its maximum is $\lambda_{\max}$, each attained at the
 corresponding eigenvector, and its stationary points are exactly the
-eigenvectors (@fig-eigen-ellipse, right). That is why vibration and buckling
+eigenvectors (@fig-eigen-ellipse, right) [@Parlett1998]. That is why vibration and buckling
 codes can find the lowest mode by minimizing $R$.
 
 ![Left: a symmetric $A$ maps the unit circle (dashed) to an ellipse. The eigenvectors are only stretched, by 2.5 and 0.8; a general vector $v$ is also turned. Right: the Rayleigh quotient of $v=(\cos\theta,\sin\theta)$ swings between $\lambda_{\min}=0.8$ and $\lambda_{\max}=2.5$ and is stationary at the eigenvector directions.](figures/primer/eigen_ellipse.png){#fig-eigen-ellipse}
@@ -245,8 +266,10 @@ Eigenvalues appear in this book as:
 - **the condition number** $\kappa(A)=\lambda_{\max}/\lambda_{\min}$ (for SPD
   $A$), which controls how much a linear solve amplifies errors and how many
   iterations the conjugate-gradient method needs: the iterations needed to
-  reduce the error by a fixed factor grow like $\sqrt\kappa$. For a stiffness
-  matrix, $\kappa(K)$ grows like $h^{-2}$ under mesh refinement and, in SIMP,
+  reduce the error by a fixed factor grow like $\sqrt\kappa$
+  [@Saad2003]. For a stiffness matrix with element size $h$, $\kappa(K)$
+  grows like $h^{-2}$ under mesh refinement [@ZienkiewiczTaylorZhu2005] and,
+  in SIMP,
   roughly in proportion to the stiffness contrast $E_0/E_{\min}$ between solid
   and void (which is $x_{\min}^{-p}$ if the floor is placed on the density
   rather than on the modulus).
@@ -272,7 +295,7 @@ eigenvalues. The number of nonzero singular values is the **rank**.
 If only $r$ singular values are significant, keep the first $r$ columns of
 $U$ and $V$: $F\approx U_rS_rV_r^{\mathsf T}$. This truncation is the best
 rank-$r$ approximation (the Eckart–Young theorem), and its error in the
-2-norm is exactly $\sigma_{r+1}$. In the stochastic chapter, a load matrix
+2-norm is exactly $\sigma_{r+1}$ [@GolubVanLoan1996]. In the stochastic chapter, a load matrix
 with $L$ load cases but rank $r$ needs only $r$ linear solves.
 
 *Remember:* every matrix is a rotation, an axis stretch and a rotation; the
@@ -287,8 +310,10 @@ node touches 9 nodes with 2 degrees of freedom each, so every row has at most
 18 nonzeros, whatever the mesh size. Codes therefore store only the nonzeros.
 Julia's `SparseMatrixCSC` uses **compressed sparse column** (CSC) storage:
 the nonzero values column by column, their row indices, and one pointer per
-column to where it starts. A 100,000-DOF stiffness matrix then needs about 30
-megabytes instead of the 80 GB of a dense array.
+column to where it starts [@Davis2006]. A 100,000-DOF stiffness matrix has
+about $1.8\times10^6$ nonzeros; at 8 bytes for each value and 8 for its row
+index it needs about 30 megabytes, against $10^{10}\times8$ bytes $=80$ GB for
+a dense array.
 
 Direct solvers factor $K=LL^{\mathsf T}$, but the factor $L$ has more nonzeros
 than $K$ (*fill-in*), and in 3D the fill-in limits what fits in memory.
@@ -298,7 +323,8 @@ built from the initial residual $r_0=f-Ku_0$. The conjugate-gradient method
 picks the point of $u_0+\mathcal K_k$ with the smallest error in the energy
 norm. Its convergence depends on $\kappa(K)$, which is why preconditioners,
 which make the system look better conditioned, matter so much
-([Linear Solvers](fea-solvers.qmd)).
+([Linear Solvers](fea-solvers.qmd) and the
+[iterative solvers tutorial](../tutorials/iterative_solvers.html)).
 
 *Remember:* store only the nonzeros; a Krylov method needs nothing from the
 matrix except products with vectors, and its speed is governed by the
@@ -316,7 +342,7 @@ $$
 $$
 
 The matrix $S=C-B^{\mathsf T}A^{-1}B$ is the **Schur complement** of $A$.
-Once $y$ is known, back-substitution gives $x=A^{-1}(a-By)$. If the whole
+Once $y$ is known, back-substitution gives $x=A^{-1}(a-By)$ [@GolubVanLoan1996]. If the whole
 block matrix is SPD, so is $S$, so the reduced system can still be solved by
 Cholesky or CG. The same elimination appears three times in this book: when prescribed
 displacements are moved to the right-hand side (Finite-Element Analysis),
@@ -334,7 +360,7 @@ smooth functions) if its Hessian is positive semidefinite
 (@fig-convexity). For a convex
 problem (convex objective, convex inequality constraints, linear
 equalities), **every local minimum is a global minimum**, and the KKT
-conditions are sufficient for optimality.
+conditions are sufficient for optimality [@BoydVandenberghe2004].
 
 Topology optimization with a SIMP penalty is *not* convex, so different
 starting points and parameter schedules can give different designs. Some
