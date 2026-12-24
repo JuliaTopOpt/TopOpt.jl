@@ -13,6 +13,7 @@ The penalty (or material interpolation) maps the filtered density ρ̃ of an ele
 - `RationalPenaltyFun(q)`: RAMP, P(x) = x / (1 + q(1 − x)).
 - `SinhPenaltyFun(p)`: P(x) = sinh(p x) / sinh(p).
 - `LinearPenaltyFun()`: P(x) = x, no penalization. It behaves like `PowerPenaltyFun(1.0)` but refuses `setpenalty!`, so a linear material (as in the level-set representation) cannot silently become nonlinear.
+- `ProjectedPenaltyFun(penalty, projection)`: composite penalty P(Π(x)) that applies a projection before the penalty (default `HeavisideProjectionFun(10)`). It is compared with the plain penalties below, with a warning about how it interacts with the volume constraint.
 
 A *projection* is a different kind of map: it acts on the filtered density itself (ρ̄ = H(ρ̃)) and sharpens the geometry, before any interpolation. This tutorial compares the interpolations, shows why penalization makes the problem nonconvex, and contrasts them with a Heaviside projection.
 
@@ -58,6 +59,62 @@ end
 ```
 
 The same parameter value means different things in different families: at "3" RAMP and sinh are much milder than the power law (P(0.5) = 0.2 and 0.21 against 0.125). Compare families at matched strength instead (dashed lines). The real difference is the slope at ρ̃ = 0: the power law has zero slope, so a void element gets a zero stiffness gradient and cannot "come back", while RAMP (slope 1/(1 + q)) and sinh keep a nonzero slope. That matters for design-dependent loads such as self-weight.
+
+## Composite projection–penalty: `ProjectedPenaltyFun`
+
+`ProjectedPenaltyFun(penalty, projection)` applies a projection and then a
+penalty, $P_{\text{proj}}(x)=P(\Pi(x))$, with derivative
+$P'(\Pi(x))\Pi'(x)$ by the chain rule. It is exported for workflows that
+assemble the map explicitly. Here is its effect for the default one-sided
+Heaviside projection at $\beta=10$:
+
+```{julia}
+#| label: fig-penalties-projected
+#| fig-cap: "Left: the power penalty P(ρ) = ρ³, the Heaviside projection Π₁₀(ρ), and the composite ProjectedPenaltyFun. Right: stiffness delivered per unit of unprojected volume; the composite exceeds 1 for gray densities because the projection is only inside the stiffness."
+P = PowerPenaltyFun(3.0)
+Π = HeavisideProjectionFun(10.0)
+Pproj = ProjectedPenaltyFun(P, Π)
+xs_nz = range(0.01, 1.0; length=300)
+fig = Figure(; size=(1000, 360))
+ax1 = Axis(fig[1, 1]; xlabel="density x", ylabel="value", title="maps")
+lines!(ax1, xs, P.(xs); label="power penalty P(x) = x³", color=:black)
+lines!(ax1, xs, Π.(xs); label="Heaviside Π₁₀(x)", color=:dodgerblue)
+lines!(ax1, xs, Pproj.(xs); label="P(Π(x))", color=:orangered, linewidth=2)
+axislegend(ax1; position=:lt, framevisible=false)
+ax2 = Axis(fig[1, 2]; xlabel="density x", ylabel="stiffness per unit volume", title="efficiency")
+lines!(ax2, [0.01, 1.0], [1.0, 1.0]; color=:gray, linestyle=:dash, label="solid material")
+lines!(ax2, xs_nz, P.(xs_nz) ./ xs_nz; label="P(x)/x", color=:black)
+lines!(ax2, xs_nz, Pproj.(xs_nz) ./ xs_nz; label="P(Π(x))/x", color=:orangered, linewidth=2)
+axislegend(ax2; position=:rt, framevisible=false)
+png(fig)
+```
+
+```{julia}
+println("identity check: max |Pproj(x) - P(Π(x))| = ", maximum(abs.(Pproj.(xs) .- P.(Π.(xs)))))
+for ρ in (0.1, 0.2, 0.25, 0.5)
+    println(rpad("ρ = $ρ", 10), " Π(ρ) = ", round(Π(ρ); digits=4),
+            "  stiffness/value = ", round(Pproj(ρ); digits=4),
+            "  stiffness per unit volume = ", round(Pproj(ρ) / ρ; digits=3))
+end
+```
+
+This exposes an important trap. `VolumeFun` does not read the solver's
+penalty object, so if `ProjectedPenaltyFun` is passed as the solver penalty
+and the volume constraint sees the unprojected filtered density, gray material
+gets credit for more stiffness than its volume cost: at $\rho=0.25$ the
+composite delivers about 0.77 of solid stiffness for 0.25 of the volume, more
+than three times solid efficiency. The optimizer then fills the design with
+gray material hidden behind a projection that appears black in the stiffness
+field alone.
+
+When a projection is used, apply it to the field the volume constraint sees as
+well: either use `ProjectedDensityFilterFun` (described in
+[Projected Density Filter](projected_filter.html)), which maps the filtered
+density to physical density and applies the penalty outside, or explicitly
+pass `PseudoDensities(Π.(filtered_density.x))` to `VolumeFun` for the volume
+constraint while passing the filtered density to the compliance solver. In
+both cases the stiffness and the volume refer to the same physical density
+field.
 
 ## Why penalization makes the problem nonconvex
 

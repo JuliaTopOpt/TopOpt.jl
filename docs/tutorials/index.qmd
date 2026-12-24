@@ -50,7 +50,7 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Comparing Penalty Functions**](penalties.html)
 
-*Intro.* Power, rational (RAMP) and hyperbolic-sine interpolations, plotted and compared on the same problem, and how the penalty affects gray elements.
+*Intro.* Power, rational (RAMP), hyperbolic-sine, linear, and projected composite penalties, plotted and compared on the same problem, how the penalty affects gray elements, and the volume-accounting trap of composite projection–penalty maps.
 :::
 
 ::: {.tutorial-card}
@@ -118,7 +118,7 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 ::: {.tutorial-card}
 [**Heat Sink with Temperature BCs**](heat_sink.html)
 
-*Intermediate.* Asymmetric temperature BCs (T = 100 left, T = 0 right), distributed flux from the top, and a gradient check of the thermal adjoint with a nonzero Dirichlet temperature.
+*Intermediate.* Asymmetric temperature BCs (T = 100 left, T = 0 right), distributed flux from the top, a gradient check of the thermal adjoint with a nonzero Dirichlet temperature, and nodal/cell temperature extraction with `TemperatureFun` and `cell_temperature`.
 :::
 
 ::: {.tutorial-card}
@@ -144,13 +144,19 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 :::
 
 ::: {.tutorial-card}
+[**Nonlinear Stress Constraints**](nonlinear_stress.html)
+
+*Advanced.* Finite-strain stress tensors and measures, relaxed von Mises stress, p-norm aggregation with adjoint checks, a stress-constrained sizing example, and finite-deformation truss stress.
+:::
+
+::: {.tutorial-card}
 [**Buckling-Constrained Truss Optimization**](buckling.html)
 
 *Advanced.* Semidefinite programming (SDP) constraints for stability via NonconvexSemidefinite.jl. Enforces K + c·Kσ ≽ 0.
 :::
 :::
 
-## Dynamics and eigenfrequency
+## Dynamics and nonlinear mechanics
 
 ::: {.tutorial-grid}
 ::: {.tutorial-card}
@@ -163,6 +169,18 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 [**Nonlinear Mechanics and Stability**](nonlinear_mechanics.html)
 
 Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-mechanism sensitivities, differentiable nonlinear SAND residual/tangent blocks, pseudo-mass spurious-mode diagnostics, truss member Euler buckling, and critical-load continuation.
+:::
+
+::: {.tutorial-card}
+[**Hyperelasticity and Finite-Strain Plane Stress**](hyperelasticity.html)
+
+*Intermediate.* Compare St. Venant–Kirchhoff, neo-Hookean, Mooney–Rivlin, Yeoh, and Arruda–Boyce models, use `PlaneStressHyperelastic`, evaluate stress measures, and verify material and assembled tangents.
+:::
+
+::: {.tutorial-card}
+[**Nonlinear SAND Blocks and Tangent Stability**](nonlinear_sand_stability.html)
+
+*Advanced.* Element and global residual/tangent blocks, reverse rules, the reduced `NonlinearSANDProblem` view, SAND/NAND stability functions, and the differentiable tangent-stability matrix constraint.
 :::
 :::
 
