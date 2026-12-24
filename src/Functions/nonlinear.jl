@@ -114,9 +114,9 @@ end
 """
     NonlinearDisplacementFun(solver::NonlinearFEASolver; maxfevals=10^8)
 
-Differentiable nodal displacement function for a [`NonlinearFEASolver`](@ref).
+Differentiable nodal displacement function for a `NonlinearFEASolver`.
 Evaluating `fun(PseudoDensities(x))` sets the solver design to `x`, solves the
-nonlinear equilibrium problem, and returns a [`DisplacementResult`](@ref)
+nonlinear equilibrium problem, and returns a `DisplacementResult`
 containing a copy of the converged displacement field.
 
 The reverse-mode rule solves the linearized equilibrium adjoint
@@ -202,7 +202,7 @@ end
     NonlinearComplianceFun(solver::NonlinearFEASolver)
 
 Differentiable finite-deformation compliance objective for a
-[`NonlinearFEASolver`](@ref). The objective is the external work at the solved
+`NonlinearFEASolver`. The objective is the external work at the solved
 equilibrium,
 
     J(x) = f_ext(x)ᵀ u*(x),
@@ -279,7 +279,7 @@ end
         sign=-1, scale=1)
 
 Differentiable compliant-mechanism objective for either a linear
-`GenericFEASolver` or a nonlinear [`NonlinearFEASolver`](@ref). It returns
+`GenericFEASolver` or a nonlinear `NonlinearFEASolver`. It returns
 
     J(x) = sign / scale * Σ_i output_weights[i] * u[output_dofs[i]](x),
 

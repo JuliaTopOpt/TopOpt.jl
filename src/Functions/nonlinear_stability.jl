@@ -543,10 +543,12 @@ end
     stability_diagnostics(solver::NonlinearFEASolver, x::PseudoDensities;
         modes=1, aggregate=:ks, margin=0, ...)
 
-Evaluate the nonlinear stability eigenproblem and return a diagnostic named
-tuple with eigenvalues, full eigenvectors, solid-energy fractions per mode,
-void-energy fractions, spurious-mode flags (`solid_energy_fraction < 0.5`),
-the constraint value, and its gradient. Additional keyword arguments are
+Compute nonlinear stability diagnostics for design `x`.
+
+Return a named tuple with eigenvalues, full eigenvectors, solid-energy
+fractions per mode, void-energy fractions, spurious-mode flags
+(`solid_energy_fraction < 0.5`), the constraint value, and its gradient.
+Additional keyword arguments are
 forwarded to [`NonlinearStabilityFun`](@ref), including `pseudo_mass` and
 `pseudo_mass_exponent` for low-density mode filtering.
 """
@@ -1429,6 +1431,8 @@ end
         min_step=1e-4, tol=1e-4, max_bisections=30, max_steps=500,
         max_load_factor=nothing, tangent_tol=0.0,
         newton_tol=solver.newton_tol, newton_maxiter=solver.newton_maxiter)
+
+Estimate the first nonlinear critical load factor.
 
 Trace the nonlinear equilibrium path in load factor `λ` from zero using Newton
 continuation and detect the first limit point or bifurcation where the free-DOF

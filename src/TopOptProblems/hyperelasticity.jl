@@ -2,7 +2,7 @@
     AbstractHyperelasticModel
 
 Abstract supertype for hyperelastic constitutive models used by
-[`NonlinearFEASolver`](@ref). A model defines the strain-energy density
+`NonlinearFEASolver`. A model defines the strain-energy density
 `W(F)` for a deformation gradient `F`; the first Piola–Kirchhoff stress is
 `P = ∂W/∂F` and the material tangent is `∂P/∂F`. Two-dimensional continuum
 problems use the plane-strain embedding `F₃₃ = 1`.

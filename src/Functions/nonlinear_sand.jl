@@ -24,8 +24,8 @@ end
 
 Differentiable element internal-residual map for nonlinear SAND. Call as
 `residuals = erf(u, x)` where `u` is a full nodal displacement vector (or a
-[`DisplacementResult`](@ref)) and `x` is a
-[`PseudoDensities`](@ref) design vector. Returns one local residual vector per
+`DisplacementResult`) and `x` is a
+`PseudoDensities` design vector. Returns one local residual vector per
 element,
 
     r_e = ρ_e(x_e) r₀,e(u_e),
@@ -517,7 +517,7 @@ the prescribed Dirichlet values are inserted at `load_factor * solver.fixed_valu
 before assembling the full residual; the returned vector is restricted to the
 free DOFs. With `reduced=false`, `u` is a full DOF vector and the full residual
 is returned. Both argument orders `(u, x)` and `(x, u)` are accepted when `x` is
-a [`PseudoDensities`](@ref) wrapper. The residual includes internal element
+a `PseudoDensities` wrapper. The residual includes internal element
 forces, springs, and external dead loads (fixed loads plus penalized body loads).
 """
 mutable struct NonlinearResidualFun{T,Ts<:NonlinearFEASolver} <: AbstractFunction{T}
