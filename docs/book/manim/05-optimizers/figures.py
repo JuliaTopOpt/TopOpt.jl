@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 9, "Optimizers: Problems and Optimality"."""
+"""Static Manim figures for Chapter 10, "Optimizers: Problems and Optimality"."""
 
 from __future__ import annotations
 

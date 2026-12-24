@@ -1,4 +1,4 @@
-"""A conduction-convection fin computed with bilinear elements (Chapter 9).
+"""A conduction-convection fin computed with bilinear elements (Chapter 25).
 
 Solid elements conduct (k = 1); every edge between a solid element and the
 fluid (an empty element or the outer boundary, except the bottom edge of the

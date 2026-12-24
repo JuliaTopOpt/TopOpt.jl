@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 12 (Heat Conduction) static figures.
+# Re-render the Chapter 25 (Heat Conduction) static figures.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

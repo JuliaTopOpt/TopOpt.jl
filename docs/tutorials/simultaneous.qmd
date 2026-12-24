@@ -3,7 +3,7 @@ title: "Simultaneous Analysis and Design (SAND)"
 toc: true
 ---
 
-> **Theory:** Chapter 19, [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html), explains the method behind this tutorial.
+> **Theory:** [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html) explains the method behind this tutorial.
 
 ## Description
 

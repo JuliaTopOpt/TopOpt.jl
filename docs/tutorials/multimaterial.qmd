@@ -3,7 +3,7 @@ title: "Multi-Material Topology Optimization with Stick-Breaking Logistic Parame
 toc: true
 ---
 
-> **Theory:** Chapter 25, [Multi-Material Design](../book/11-multimaterial.html), explains the method behind this tutorial.
+> **Theory:** [Multi-Material Design](../book/11-multimaterial.html) explains the method behind this tutorial.
 
 ## Description
 

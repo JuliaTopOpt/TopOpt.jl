@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 12b (Level-Set Method: Boundary Evolution) figures and animation.
+# Re-render the Chapter 18 (Level-Set Method: Boundary Evolution) figures and animation.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

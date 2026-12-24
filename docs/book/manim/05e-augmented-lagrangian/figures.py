@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 5e, "Optimizers: Augmented Lagrangian and SDP Barriers"."""
+"""Static Manim figures for Chapter 14, "Optimizers: Augmented Lagrangian and SDP Barriers"."""
 
 from __future__ import annotations
 

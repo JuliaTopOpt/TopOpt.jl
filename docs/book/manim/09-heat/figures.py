@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 12, "Heat Conduction"."""
+"""Static Manim figures for Chapter 25, "Heat Conduction"."""
 
 from __future__ import annotations
 

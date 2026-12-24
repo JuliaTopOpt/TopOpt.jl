@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 25 (Multi-Material Design) figures.
+# Re-render the Chapter 27 (Multi-Material Design) figures.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

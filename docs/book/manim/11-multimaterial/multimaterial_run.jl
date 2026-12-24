@@ -1,4 +1,4 @@
-# Real three-phase (void, soft, stiff) cantilever runs for the Chapter 11 figure.
+# Real three-phase (void, soft, stiff) cantilever runs for the Chapter 27 figure.
 # Mirrors docs/tutorials/multimaterial.qmd on a smaller mesh (80 x 20, rmin = 2)
 # for two density sets: the tutorial's (soft density 0.5) and one where the soft
 # phase has the better stiffness-to-mass ratio (soft density 0.2).

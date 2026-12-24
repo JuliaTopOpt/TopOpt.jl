@@ -1,4 +1,4 @@
-"""Static figures and animation for Chapter 12b, "Level-Set Method: Boundary Evolution"."""
+"""Static figures and animation for Chapter 18, "Level-Set Method: Boundary Evolution"."""
 
 from __future__ import annotations
 

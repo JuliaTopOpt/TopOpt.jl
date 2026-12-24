@@ -12,6 +12,17 @@ formulation). It uses $x$
 for design variables, $f(x)$ for the objective, $c_E(x)=0$ for equalities,
 $c_I(x)\le0$ for inequalities, and $\mu>0$ for the barrier parameter.
 
+::: {.callout-note}
+
+## Reading note
+
+This sub-chapter is a deep dive on the native interior-point solver in the
+Nonconvex ecosystem. On a first pass, read "What to take from this
+sub-chapter" below and skip the collapsed package and implementation details;
+return here when using `IPMAlg` or matrix-free semidefinite barriers.
+
+:::
+
 ## NonconvexInteriorPoint: native `IPMAlg` interior-point solver
 
 `NonconvexInteriorPoint.jl` is a companion package in the JuliaNonconvex

@@ -3,7 +3,7 @@ title: "Stress-Constrained Truss Optimization"
 toc: true
 ---
 
-> **Theory:** Chapter 20, [Stress Constraints](../book/07-stress.html), explains the method behind this tutorial.
+> **Theory:** [Stress Constraints](../book/07-stress.html) explains the method behind this tutorial.
 
 ## Description
 

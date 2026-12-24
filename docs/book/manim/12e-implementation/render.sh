@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 12e (Level-Set Method: Implementation and Scope) animation.
+# Re-render the Chapter 21 (Level-Set Method: Implementation and Scope) animation.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

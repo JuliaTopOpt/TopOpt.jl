@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the Chapter 12c (Level-Set Method: Nodal Parameterization) static figures.
+# Re-render the Chapter 19 (Level-Set Method: Nodal Parameterization) static figures.
 # Override the Manim executable with MANIM=/path/to/manim if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

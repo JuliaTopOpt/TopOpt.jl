@@ -3,7 +3,7 @@ title: "Level-Set Topology Optimization (OpenLSTO)"
 toc: true
 ---
 
-> **Theory:** Chapters 8–12, [The Level-Set Method](../book/12-levelset.html), explains the method behind this tutorial.
+> **Theory:** The five level-set chapters, starting at [The Level-Set Method](../book/12-levelset.html), explain the method behind this tutorial.
 
 ## Description
 

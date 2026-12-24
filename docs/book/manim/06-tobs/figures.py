@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 6, "Binary Optimization with TOBS"."""
+"""Static Manim figures for Chapter 16, "Binary Optimization with TOBS"."""
 
 from __future__ import annotations
 

@@ -3,7 +3,7 @@ title: "Heat Conduction: Conductivity Tree Benchmark"
 toc: true
 ---
 
-> **Theory:** Chapter 23, [Heat Conduction](../book/09-heat.html), explains the method behind this tutorial.
+> **Theory:** [Heat Conduction](../book/09-heat.html) explains the method behind this tutorial.
 
 ## Description
 

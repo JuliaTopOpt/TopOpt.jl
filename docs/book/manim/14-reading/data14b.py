@@ -1,4 +1,4 @@
-"""Extra computed runs for the Chapter 14 figures (NumPy 88-line reference, simp88.py).
+"""Extra computed runs for the Chapter 32 figures (NumPy 88-line reference, simp88.py).
 
 * local-minima gallery: half-MBB from six starts/schedules;
 * OC update with a healthy and an over-aggressive step (oscillating history).

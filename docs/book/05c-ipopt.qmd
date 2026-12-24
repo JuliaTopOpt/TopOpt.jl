@@ -33,12 +33,18 @@ something different from the rest of the book:
 Only within this sub-chapter do these meanings apply.
 :::
 
-**Reading guide.** The main thread (overview, barrier and central path,
-Newton system, step-size rule, and usage) reads in about fifteen minutes.
-The implementation details that make Ipopt robust (one-sided damping,
-residual scaling, the barrier-update formula, filter switching conditions,
-second-order correction, and multiplier clamping) are in collapsed
-"Deep dive" boxes and can be skipped on a first reading.
+::: {.callout-note}
+
+## Reading note
+
+This sub-chapter is a deep dive on Ipopt. The main thread (overview, barrier
+and central path, Newton system, step-size rule, and usage) reads in about
+fifteen minutes. The implementation details that make Ipopt robust
+(one-sided damping, residual scaling, the barrier-update formula, filter
+switching conditions, second-order correction, and multiplier clamping) are
+in collapsed "Deep dive" boxes and can be skipped on a first reading.
+
+:::
 
 ## Interior-point methods: Ipopt
 

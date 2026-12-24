@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 12d, "Level-Set Method: Connections, Limits, Special Cases"."""
+"""Static Manim figures for Chapter 20, "Level-Set Method: Connections, Limits, Special Cases"."""
 
 from __future__ import annotations
 

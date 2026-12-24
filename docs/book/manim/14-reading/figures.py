@@ -1,4 +1,4 @@
-"""Manim figures for Chapter 27, "Reading a Result"."""
+"""Manim figures for Chapter 32, "Reading a Result"."""
 
 from __future__ import annotations
 

@@ -10,6 +10,17 @@ reading. It uses $T$, $k$, and $q$ for temperature, thermal conductivity, and
 volumetric heat source, and $A$ for truss member area, in addition to the
 symbols from the previous FEA sub-chapters.
 
+::: {.callout-note}
+
+## Reading note
+
+This sub-chapter is reference material on heat conduction, trusses, geometric
+stiffness, and verification checks for an FEA implementation. It can be
+skipped on a first pass and revisited before trusting a new physics
+implementation or solver.
+
+:::
+
 ## Heat conduction and trusses in the same framework
 
 **Strong form.** Steady heat conduction (the temperature no longer changes

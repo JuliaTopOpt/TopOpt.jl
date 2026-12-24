@@ -3,7 +3,7 @@ title: "SIMP: Solid Isotropic Material with Penalization"
 toc: true
 ---
 
-> **Theory:** Chapter 6, [From Density to Stiffness](../book/02-material.html), explains the method behind this tutorial.
+> **Theory:** [From Density to Stiffness](../book/02-material.html) explains the method behind this tutorial.
 
 ## Description
 

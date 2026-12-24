@@ -1,4 +1,4 @@
-"""Static Manim figures for Chapter 24, "Truss Optimization"."""
+"""Static Manim figures for Chapter 26, "Truss Optimization"."""
 
 from __future__ import annotations
 

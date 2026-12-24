@@ -1,4 +1,4 @@
-"""Static and animated Manim figures for Chapter 5d, "Optimizers: Native Interior-Point Solver"."""
+"""Static and animated Manim figures for Chapter 13, "Optimizers: Native Interior-Point Solver"."""
 
 from __future__ import annotations
 

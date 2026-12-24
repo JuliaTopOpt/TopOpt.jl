@@ -12,8 +12,10 @@ checks for [stress limits](07-stress.qmd),
 axial members), [multi-material design](11-multimaterial.qmd),
 [level sets](12-levelset.qmd) (implicit boundary representations),
 [stochastic/reliability formulations](13-stochastic.qmd) (probabilistic loads
-and failure constraints), and [binary methods](06-tobs.qmd) (solid/void
-designs).
+and failure constraints), [binary methods](06-tobs.qmd) (solid/void designs),
+[feature mapping](feature-mapping.qmd) (capsule geometry),
+[manufacturability diagnostics](manufacturability.qmd), and
+[eigenfrequency optimization](eigenfrequency.qmd) (natural frequencies).
 
 The checks are easiest to learn from failures, so most of them are
 illustrated below with real runs of the same $120\times40$ cantilever
@@ -551,6 +553,61 @@ full verification procedure; the short list is:
   status/tolerance (branch-and-bound is a tree search that branches on binary
   variables and solves continuous relaxations at each node), and recompute the
   physical objective and constraints on the rounded/binary design.
+
+### Feature mapping
+
+- Evaluate the objective and the volume constraint on the same `rep(x)` field;
+  if a filter or projection is inserted, apply it to both.
+- Check that the transition half-width `transition` is small compared with the
+  feature size but at least about one element; otherwise the gradient is zero
+  almost everywhere.
+- Check that capsule endpoints and radii stay inside the physical domain, and
+  that the chosen feature family can represent the intended load path.
+- For overlapping features, inspect the density histogram and count cells
+  clamped at one by the $p$-norm overlap; confirm that objective and volume use
+  the same combined field.
+- For a new feature geometry or combination, compare `Zygote.gradient` with
+  central finite differences along a random direction, and refine the mesh
+  while keeping `transition` fixed in physical units.
+- The full checklist is in the [Feature Mapping verification
+  checklist](feature-mapping.qmd#verification-checklist).
+
+### Manufacturability
+
+- Confirm that excluded cells are omitted from the perimeter and receive zero
+  gradient, and that the same filter or projection is applied to the field used
+  by the objective, constraints, perimeter, and diagnostics.
+- Check that supports and loads match any imposed symmetry, and that
+  `SymmetricDensityRepresentation` constructs without a mirror-partner error on
+  the actual mesh.
+- Report grayness and `checkerboard_measure` on the physical field, not on the
+  raw design variables; remember that the checkerboard measure also flags
+  one-element-thick members.
+- If the perimeter is a constraint, verify
+  $\mathcal P(\rho)\le P_{\max}$ at the final design using the same field as
+  the physics.
+- The full checklist is in the [Manufacturability verification
+  checklist](manufacturability.qmd#verification-checklist).
+
+### Eigenfrequency
+
+- Check that the mass matrix is symmetric and positive definite, that each
+  element's mass block sums to the element mass, and that the matrix scales
+  linearly with the physical density.
+- Verify the selected eigenpair's residual
+  $\lVert K_{ff}\phi-\lambda M_{ff}\phi\rVert$ and its
+  $M$-normalization $\phi^{\mathsf T}M_{ff}\phi=1$.
+- Inspect the first few mode shapes for motion concentrated in gray or void
+  regions, which signals spurious local modes; document the mass penalty next
+  to the stiffness penalty.
+- Confirm that the reported value is the requested quantity
+  ($\lambda=\omega^2$, $f=\omega/(2\pi)$), print the neighboring eigenvalues,
+  and treat the simple-eigenvalue derivative as unreliable when modes approach
+  one another.
+- For a new problem or penalty combination, check a mode gradient against
+  central finite differences along a random direction.
+- The full checklist is in the [Eigenfrequency verification
+  checklist](eigenfrequency.qmd#verification-checklist).
 
 ## Reading an optimization history
 
