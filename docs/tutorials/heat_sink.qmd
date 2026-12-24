@@ -110,6 +110,53 @@ carries almost no flux and is left void. The 100-degree difference between
 the sides is small compared with the temperature rise the flux causes, so it
 barely shifts the layout.
 
+## Nodal and cell temperatures
+
+The solver stores nodal temperatures in `solver.u`, and two helpers expose
+that field for objectives and post-processing:
+
+- `TemperatureFun(solver)` returns a differentiable nodal temperature field
+  `TemperatureResult`; scalar responses of the temperatures can be
+  differentiated with Zygote.
+- `cell_temperature(T, problem)` averages a nodal temperature field over each
+  cell, giving one value per element for reporting or mesh coloring. It is a
+  post-processing helper; build gradient objectives from the nodal
+  `TemperatureResult` (or nodal weights) rather than from the cell averages.
+
+```{julia}
+Tfun = TemperatureFun(solver)
+ρ_final = filt(PseudoDensities(result.minimizer))
+T_field = Tfun(ρ_final)
+cellT = cell_temperature(T_field, problem)
+println("nodal temperatures: ", length(T_field), " entries, range ", round.(extrema(T_field.data); digits=2))
+println("cell temperatures:  ", length(cellT), " cells, range ", round.(extrema(cellT); digits=2))
+println("difference from direct solver.u: ", maximum(abs.(T_field.data .- T)))
+```
+
+A scalar response of the nodal temperatures has the same adjoint gradient as
+the thermal compliance workflow, including the inhomogeneous Dirichlet
+temperatures. Check the mean nodal temperature against finite differences:
+
+```{julia}
+mean_nodal_temperature = x -> begin
+    Tf = Tfun(filt(PseudoDensities(x)))
+    return sum(Tf) / length(Tf)
+end
+check_gradient(mean_nodal_temperature, result.minimizer; h=1e-4)
+```
+
+```{julia}
+#| label: fig-heat-cell-temperature
+#| fig-cap: "Per-cell average temperature computed with cell_temperature from the TemperatureFun field of the final heat-sink design."
+show_design(
+    problem,
+    cellT;
+    title="Cell-average temperature",
+    colormap=:inferno,
+    colorrange=extrema(cellT),
+)
+```
+
 ## Try this
 
 - **Raise `Tleft` to 2000**, comparable to the top-edge temperatures. Does the left conductor disappear, now that the left edge is no longer a good sink?

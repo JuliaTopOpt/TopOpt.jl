@@ -58,7 +58,7 @@ The [book](../book/index.html) holds the theory behind all of them: the complian
 
 [Intro]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
 
-Power, rational (RAMP) and hyperbolic-sine interpolations, plotted and compared on the same problem, and how the penalty affects gray elements.
+Power, rational (RAMP), hyperbolic-sine, linear, and projected composite penalties, plotted and compared on the same problem, how the penalty affects gray elements, and the volume-accounting trap of composite projection–penalty maps.
 :::
 
 ::: {.tutorial-card}
@@ -166,7 +166,7 @@ Thermal compliance minimization with the classic branching tree benchmark and th
 
 [Intermediate]{.badge} [about 2 min]{.badge} [needs: heat tree tutorial]{.badge .needs}
 
-Asymmetric temperature BCs (T = 100 left, T = 0 right), distributed flux from the top, and a gradient check of the thermal adjoint with a nonzero Dirichlet temperature.
+Asymmetric temperature BCs (T = 100 left, T = 0 right), distributed flux from the top, a gradient check of the thermal adjoint with a nonzero Dirichlet temperature, and nodal/cell temperature extraction with `TemperatureFun` and `cell_temperature`.
 :::
 
 ::: {.tutorial-card}
@@ -198,6 +198,14 @@ Element-wise stress limits using NonconvexAugLagLab for large-scale constrained 
 :::
 
 ::: {.tutorial-card}
+[**Nonlinear Stress Constraints**](nonlinear_stress.html)
+
+[Advanced]{.badge} [about 5 min]{.badge} [needs: global stress tutorial; nonlinear mechanics chapter (book)]{.badge .needs}
+
+Finite-strain stress tensors and measures, relaxed von Mises stress, p-norm aggregation with adjoint checks, a stress-constrained sizing example, and finite-deformation truss stress.
+:::
+
+::: {.tutorial-card}
 [**Buckling-Constrained Truss Optimization**](buckling.html)
 
 [Advanced]{.badge} [about 3 min]{.badge} [needs: truss tutorial; buckling chapter (book)]{.badge .needs}
@@ -206,7 +214,7 @@ Semidefinite programming (SDP) constraints for stability via NonconvexSemidefini
 :::
 :::
 
-## Dynamics and eigenfrequency
+## Dynamics and nonlinear mechanics
 
 ::: {.tutorial-grid}
 ::: {.tutorial-card}
@@ -223,6 +231,22 @@ Maximize the lowest angular frequency of a cantilever with `EigenfrequencyFun` a
 [Advanced]{.badge} [about 1 min]{.badge} [needs: SIMP tutorial; nonlinear mechanics chapter (book)]{.badge .needs}
 
 Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-mechanism sensitivities, differentiable nonlinear SAND residual/tangent blocks, pseudo-mass spurious-mode diagnostics, truss member Euler buckling, and critical-load continuation.
+:::
+
+::: {.tutorial-card}
+[**Hyperelasticity and Finite-Strain Plane Stress**](hyperelasticity.html)
+
+[Intermediate]{.badge} [about 4 min]{.badge} [needs: nonlinear mechanics tutorial; nonlinear mechanics chapter (book)]{.badge .needs}
+
+Compare St. Venant–Kirchhoff, neo-Hookean, Mooney–Rivlin, Yeoh, and Arruda–Boyce models, use `PlaneStressHyperelastic`, evaluate stress measures, and verify material and assembled tangents.
+:::
+
+::: {.tutorial-card}
+[**Nonlinear SAND Blocks and Tangent Stability**](nonlinear_sand_stability.html)
+
+[Advanced]{.badge} [about 4 min]{.badge} [needs: nonlinear mechanics tutorial; buckling chapter (book)]{.badge .needs}
+
+Element and global residual/tangent blocks, reverse rules, the reduced `NonlinearSANDProblem` view, SAND/NAND stability functions, and the differentiable tangent-stability matrix constraint.
 :::
 :::
 

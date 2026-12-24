@@ -332,14 +332,17 @@ This problem differs from the heat tree in two important ways:
 The heat-sink tutorial visualizes the filtered design and inspects the
 temperature field directly from `solver.u` (thermal solves store the
 temperature vector in the same solution field `u` used for displacements in
-structural solves); the
-[input/output (IO) tutorial](../tutorials/io_workflows.html) demonstrates `TemperatureFun`
-and `save_mesh` with a temperature field; the
+structural solves). It also demonstrates `TemperatureFun` with a finite-difference
+adjoint check of the mean nodal temperature and uses `cell_temperature` to
+produce per-cell averages for reporting and plotting; the
+[input/output (IO) tutorial](../tutorials/io_workflows.html) shows
+`TemperatureFun` and `save_mesh` with a temperature field, and the
 [convection tutorial](../tutorials/heat_convection.html) adds a convective
 top boundary to the heat-sink workflow and verifies the Robin terms and
-gradient. `cell_temperature` is an available
-helper but is not used by these tutorials (both `TemperatureFun` and
-`cell_temperature` are described in the implementation section below). The final design should be
+gradient. `cell_temperature` is a post-processing helper; objectives that need
+gradients should use the nodal `TemperatureResult` from `TemperatureFun` (both
+`TemperatureFun` and `cell_temperature` are described in the implementation
+section below). The final design should be
 checked for conduction paths from every heat source to the sink, for correct
 boundary temperatures, and for a thermal compliance that is lower than the
 uniform-material baseline at the same volume fraction.
