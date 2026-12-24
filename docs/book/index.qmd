@@ -151,8 +151,9 @@ here chapters are referred to by title.
 6. **Practice and reference.** [Reading a Result](14-reading.qmd),
    [Examples in the Software](15-examples.qmd),
    [Homogenization and the Evolution of Topology Optimization](history.qmd)
-   (the history and reading map, including multiscale homogenization), the
-   [Glossary](glossary.qmd), and [References](references.qmd).
+   (the history and reading map, including truss ground structures and
+   multiscale homogenization), the [Glossary](glossary.qmd), and
+   [References](references.qmd).
 
 The dependency graph below shows which chapters you need before which. Several
 reference and deep-dive chapters carry a reading note at the top.
@@ -182,8 +183,9 @@ reference and deep-dive chapters carry a reading note at the top.
   chapters.
 - *History and context track:* after the first course, read
   [Homogenization and the Evolution of Topology Optimization](history.qmd)
-  for the historical thread through the density, level-set, and feature-mapping
-  chapters; follow any section's links to the chapters that develop its ideas.
+  for the historical thread through truss optimization, the density, level-set,
+  and feature-mapping chapters; follow any section's links to the chapters that
+  develop its ideas.
 
 **Prerequisites.** The book is written for a final-year undergraduate or
 beginning graduate student in engineering, applied mathematics, or physics.
