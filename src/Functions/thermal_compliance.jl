@@ -207,8 +207,9 @@ end
 Solve the condensed system `K_cond lhs = rhs` using the same linear solver as
 the forward pass. `K_cond` is the already-assembled, boundary-condition-applied
 matrix stored in `solver.globalinfo` (for `DirectSolver` and
-`CGAssemblySolver`); for `CGMatrixFreeSolver` the matrix-free operator is
-rebuilt and solved with CG.
+`CGAssemblySolver`); for `CGMatrixFreeSolver` the solve goes through
+`solve_system!`, which rebuilds the matrix-free operator and sets up the
+preconditioner from the cached diagonal.
 """
 function solve_adjoint! end
 
@@ -237,23 +238,9 @@ end
 function solve_adjoint!(
     solver::GenericFEASolver{T,Physics,CGMatrixFreeSolver}, lhs, rhs
 ) where {T,Physics}
-    @unpack elementinfo, meandiag, vars, xes, fixed_dofs, free_dofs = solver
-    penalty = getpenalty(solver)
-    operator = MatrixFreeOperator(
-        rhs,
-        elementinfo,
-        meandiag,
-        vars,
-        xes,
-        fixed_dofs,
-        free_dofs,
-        solver.xmin,
-        penalty,
-        solver.conv,
+    TopOpt.FEA.solve_system!(
+        CGMatrixFreeSolver, solver, solver.globalinfo.K, rhs, lhs; initially_zero=true
     )
-    _K = solver.globalinfo.K
-    _K = _K isa Symmetric ? _K.data : _K
-    cg_solve!(solver, operator, rhs, lhs, _K; initially_zero=true)
     return nothing
 end
 

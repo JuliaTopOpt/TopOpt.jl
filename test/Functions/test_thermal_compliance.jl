@@ -89,6 +89,21 @@ end
     end
 end
 
+@testset "Thermal ComplianceFun - Diagonal preconditioned matrix-free gradient" begin
+    problem = HeatConductionProblem(
+        (2, 2), (1.0, 1.0); Tleft=1.0, Tright=0.0, heatflux=Dict("bottom" => 1.0)
+    )
+    pc = TopOpt.FEA.Preconditioners.DiagonalPreconditioner(
+        ones(TopOpt.ndofs(problem.ch.dh))
+    )
+    solver = FEASolver(CGMatrixFreeSolver, problem; preconditioner=pc)
+    comp = ThermalComplianceFun(solver)
+    f = x -> comp(PseudoDensities(x))
+    x = fill(0.6, 4)
+    val, _ = grad_vs_fd("matrix-free diagonal inhomogeneous", f, x; rtol=1e-5)
+    @test f(x) ≈ val
+end
+
 @testset "Thermal ComplianceFun - Objective Correctness" begin
     @testset "J == Q^T T for homogeneous Dirichlet" begin
         problem = HeatConductionProblem(
