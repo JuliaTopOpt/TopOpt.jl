@@ -94,8 +94,13 @@ end
     model = Model(obj)
     addvar!(model, zeros(N), ones(N))
     add_ineq_constraint!(model, constr)
+    # A moderate initial move limit avoids a first-step collapse into the
+    # near-void penalty floor under PENALTY_BEFORE_INTERPOLATION=false.
     options = MMAOptions(
-        verbose=false, maxiter=20, tol=Tolerance(; kkt=1e-3, f=1e-4, x=1e-4)
+        verbose=false,
+        maxiter=20,
+        s_init=0.1,
+        tol=Tolerance(; kkt=1e-3, f=1e-4, x=1e-4),
     )
     result = optimize(model, MMA87(), x0; options)
     x = result.minimizer
