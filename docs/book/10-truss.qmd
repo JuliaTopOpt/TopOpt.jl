@@ -16,7 +16,7 @@ variables to be binary choices) can be stated directly on the members.
 
 ## Ground structure
 
-The method begins with a **ground structure**: a set of nodes in two- or
+The method begins with a **ground structure** [@GilbertTyas2003]: a set of nodes in two- or
 three-dimensional space and a dense set of candidate bars connecting pairs of
 nodes. The bars are a graph, not a continuum mesh: each member has two end
 nodes, a length $L_e$, an orientation, a material $(E_e,\nu_e)$ (though the
@@ -239,7 +239,8 @@ energy per unit volume is the same in every bar, which for equal $E$ means
 $|\sigma_e|$ is the same in every active bar: the single-load stiffness
 optimum is **fully stressed**. Dense ground structures of this kind
 approximate the classical **Michell** layouts, with orthogonal families of
-tension and compression members [@BendsoeSigmund2003].
+tension and compression members [@Michell1904; @BendsoeSigmund2003].
+@fig-truss-refinement shows this convergence on the book's own example.
 
 ![Ground-structure refinement toward a Michell layout (computed by linear programming). A 13 × 9 grid of nodes with unit spacing is pinned along its left column and carries a unit downward load at the middle of its right column. Connectivity level $k$ connects each node to all nodes within $k$ grid steps (without overlapping bars): 404, 748 and 1796 candidates. The optimal volume falls from 40.00 to 37.33 ($-6.7\%$) and 36.61 ($-8.5\%$), with diminishing returns. As longer bars become available, the layout develops fans of tension (blue) and compression (red) members that cross at nearly right angles, the pattern of Michell's analytical solution.](figures/10-truss/truss_refinement.png){#fig-truss-refinement}
 
@@ -282,8 +283,8 @@ in [Buckling Constraints](08-buckling.qmd) apply directly.
 With a binary design, each candidate bar is either present at its full area or
 absent. The continuous relaxation is convenient for large ground structures;
 the binary problem is a mixed-integer nonlinear program (MINLP) or, for a
-linearized compliance objective, a mixed-integer program. The two formulations
-have different practical trade-offs.
+linearized compliance objective, a mixed-integer program; @Stolpe2016
+reviews both. The two formulations have different practical trade-offs.
 
 ### Mixed-integer truss with Juniper and IPOPT
 
@@ -295,10 +296,10 @@ continuous truss, then declares the variables integer with
 `addvar!(model, zeros(n), ones(n); integer=trues(n))`. It solves the model
 with `NonconvexJuniper`'s `JuniperIpoptAlg`:
 
-- Juniper performs branch-and-bound over the binary variables (a tree search
+- Juniper [@Kroger2018Juniper] performs branch-and-bound [@LandDoig1960] over the binary variables (a tree search
   that fixes variables to 0 or 1 and prunes branches that cannot improve the
   objective);
-- IPOPT solves the continuous relaxation at each branch-and-bound node;
+- IPOPT [@WachterBiegler2006] solves the continuous relaxation at each branch-and-bound node;
 - the resulting design is binary up to the branch-and-bound and integrality
   tolerances.
 

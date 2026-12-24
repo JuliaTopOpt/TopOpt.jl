@@ -124,7 +124,7 @@ tests whether the design sharpens.
 A single grayness number hides the shape of the distribution, so plot the
 histogram as well (@fig-density-histograms). A good result has a U-shaped
 histogram with two tall bars at 0 and 1; a broad hump means a gray design.
-Papers often report Sigmund's *measure of non-discreteness*
+Papers often report Sigmund's *measure of non-discreteness* [@Sigmund2007]
 $M_{\mathrm{nd}}=\frac{4}{n}\sum_i\hat\rho_i(1-\hat\rho_i)$, which is 0 for a
 0/1 design and 1 (100%) when every element has density 0.5; it weights a
 density of 0.5 most and densities near 0 or 1 hardly at all.
@@ -147,7 +147,8 @@ the contour/area calculation or the representation is inconsistent.
 
 ### 2. Mesh dependence and convergence
 
-@fig-mesh-gallery is the standard demonstration. With the filter radius fixed
+Mesh dependence of unfiltered or element-scaled designs is well documented
+[@SigmundPetersson1998]; @fig-mesh-gallery shows it with the book's own runs. With the filter radius fixed
 in *elements* (top row), each refinement lets thinner members appear and the
 compliance keeps falling (210, 186, 179): there is no converged design, only
 a sequence that depends on the mesh. With the radius fixed in *length*
@@ -294,9 +295,9 @@ full verification procedure; the short list is:
    Negative energy or a large discrepancy indicates a wrong sign, load, or
    boundary condition.
 3. **Patch/manufactured-solution tests.** A linear displacement field should
-   be reproduced by conforming elements (elements whose shape functions match
+   be reproduced by conforming elements [@ZienkiewiczTaylorZhu2005] (elements whose shape functions match
    across shared edges); a manufactured-solution test chooses a known smooth
-   solution and derives loads and boundary data so it is exact, then checks
+   solution and derives loads and boundary data so it is exact [@Roache2001], then checks
    that the error converges at the expected rate under mesh refinement. A
    sudden lack of convergence points to a bug in the element, assembly, or
    quadrature (numerical integration).

@@ -240,10 +240,10 @@ $K\propto x_{\min}$ is tiny, while the stress computed from the *solid*
 constitutive law can be large, so $K+cK_\sigma$ can lose definiteness inside
 the void. The standard remedies are to interpolate $K_\sigma$ with a
 different (smaller) factor than $K$, or to drop the geometric stiffness of
-elements below a density threshold [@BendsoeSigmund2003]. In TopOpt.jl, `get_Kσs` and `TopOptProblems.buckling` scale $K_\sigma$
+elements below a density threshold [@Neves1995; @BendsoeSigmund2003; @GaoMa2015]. In TopOpt.jl, `get_Kσs` and `TopOptProblems.buckling` scale $K_\sigma$
 with the `penalty` and `xmin` arguments they are given. There is no separate
 built-in interpolation for $K_\sigma$, but you can pass a different penalty to
-the $K_\sigma$ assembly than to the elastic one. See the spurious-eigenmodes section below for how to
+the $K_\sigma$ assembly than to the elastic one. See @sec-spurious-eigenmodes for how to
 recognize these modes. The unpenalized element map is in
 `TopOptProblems.element_kσ`; `get_Kσs` and `TopOptProblems.buckling` assemble
 the global geometric stiffness consistently with `assemble!`, the routine that
@@ -428,7 +428,8 @@ different models. The physically meaningful safety margin is the load factor
 itself: enforce $S\succeq0$ at $c=5$ to guarantee $\lambda_{\mathrm{cr}}\ge5$.
 The KS normalization $\lambda_0$ and target $\lambda_{\mathrm{target}}$
 below are scaling-dependent in the same way. A
-direct constraint $\lambda_1\ge0$ is nonsmooth where two eigenvalues cross,
+direct constraint $\lambda_1\ge0$ is nonsmooth where two eigenvalues cross
+[@SeyranianLundOlhoff1994] (@fig-eigenvalue-crossing shows the kink on a $2\times2$ example),
 and an optimizer based on a single eigenpair can become ill-conditioned at
 a repeated eigenvalue (multiple modes sharing the same eigenvalue). If only
 the $m$ lowest eigenvalues are computed, one
@@ -458,12 +459,10 @@ constraint is usually posed with a normalized margin or a target
 $\lambda_{\mathrm{target}}<0$ so that the finite-$m$/finite-$\gamma$ bias
 does not force an unnecessarily large positive eigenvalue. A $p$-norm or $p$-mean aggregate can also be used,
 especially for positive violation functions, but for signed eigenvalues a
-signed-safe smooth maximum such as KS is cleaner. Dunning et al.
-[@Dunning2016] used many linear buckling eigenmodes in level-set topology
+signed-safe smooth maximum such as KS is cleaner. @Dunning2016 used many linear buckling eigenmodes in level-set topology
 optimization together with aggregation functions such as $p$-norm and KS to
 avoid having to track a changing list of active modes in an inner optimization
-loop; Ferrari and Sigmund
-[@FerrariSigmund2019] revisited buckling-constrained topology optimization
+loop; @FerrariSigmund2019 revisited buckling-constrained topology optimization
 and discussed the need to account for many modes and aggregation effects.
 
 A useful structural observation is that the KS aggregate of the eigenvalues
@@ -556,14 +555,13 @@ prevents an already converged vector from re-entering, and deflation projects
 it out of later iterations),
 and checks matrix-scale residual norms such as
 $\|R_{k,i}\|_2/(\|S\|_2+|\theta_{k,i}|)$ to certify convergence (dividing
-only by $|\theta|$ is unstable when buckling eigenvalues are near zero). Duersch et al.
-[@Duersch2018] describe a robust implementation addressing loss of
+only by $|\theta|$ is unstable when buckling eigenvalues are near zero). @Duersch2018 describe a robust implementation addressing loss of
 orthogonality, deflation, and convergence for clustered eigenvalues;
-Knyazev [@Knyazev2001] gives the original LOBPCG formulation and local
+@Knyazev2001 gives the original LOBPCG formulation and local
 optimality theory. These features are important in topology optimization
 because modes can cross or become nearly degenerate (have nearly equal
 eigenvalues) as members are added or removed, and because early design iterations do not need high-accuracy
-eigenpairs while the final iterations do. Dunning et al. [@Dunning2016]
+eigenpairs while the final iterations do. @Dunning2016
 studied a related block Jacobi preconditioned conjugate-gradient eigensolver
 for many linear buckling constraints, with optimal shift estimates,
 eigenvector reuse, adaptive eigenvector tolerances, and multiple shifts; the
@@ -593,7 +591,7 @@ The weights sum to one and automatically shift toward the currently most
 critical modes; if several eigenvalues are equal, the weights are equal and
 the derivative is a symmetric combination of their derivatives. If the
 eigenvectors are only approximate, the Rayleigh-quotient eigenvalue error is
-second order in the eigenvector residual, while the gradient accuracy is
+second order in the eigenvector residual [@Parlett1998], while the gradient accuracy is
 controlled by the eigensolver tolerance; adaptive tolerances can be tight
 near convergence. For the displacement part, the adjoint right-hand side
 uses the weighted eigenvector outer product
@@ -668,7 +666,7 @@ consistently boundary-conditioned, that the eigenvalue problem is posed on
 the same free subspace as $K$, and that the computed eigenvalues are not
 spurious modes (artificial low eigenvalues caused by the discretization or
 boundary conditioning rather than physical instability) from the causes listed
-in the spurious-eigenmodes section below. With
+in @sec-spurious-eigenmodes. With
 LOBPCG, check residual norms, orthogonality, the gap between included and
 omitted eigenvalues, and that the aggregate's smoothing bias is smaller than
 the design margin. With an SDP barrier, check that $S$ remains positive
@@ -715,7 +713,7 @@ make the effect of the stability constraint more pronounced. The load factor
 should be chosen from the engineering safety requirement, not from a desire to
 see a more dramatic plot.
 
-## Spurious eigenmodes
+## Spurious eigenmodes {#sec-spurious-eigenmodes}
 
 A stability analysis is only useful if the small eigenvalues of
 $S=K+cK_\sigma$ correspond to real buckling modes of the supported structure.

@@ -6,14 +6,14 @@ The density methods use continuous variables and push them toward 0 or 1 with
 penalties, filters, and projections. A different route works directly with
 binary variables $x_e\in\{0,1\}$, where each element is either solid or void.
 This chapter explains TOBS (Topology Optimization of Binary Structures), the
-method of Sivapuram and Picelli (2018), which the NonconvexTOBS.jl package
+method of @SivapuramPicelli2018, which the NonconvexTOBS.jl package
 implements as `TOBSAlg` and extends as the generalized variant `GTOBSAlg`. The
 method replaces the nonlinear binary problem by a sequence of binary linear
 programs (LPs), each solved by a mixed-integer linear programming (MILP)
 solver. A linear program has a linear objective and linear constraints; when
 some or all variables must be integer, the solver typically uses
-branch-and-bound, a search tree that solves relaxations with the integer
-requirement dropped and branches on fractional values.
+branch-and-bound [@LandDoig1960], a search tree that solves relaxations with
+the integer requirement dropped and branches on fractional values.
 
 ## The binary problem
 
@@ -115,15 +115,17 @@ direction, must be controlled.
 ### With one constraint, the binary LP is a knapsack
 
 With only a volume constraint, the subproblem has a transparent solution.
-Each removal of a solid element $e$ changes the objective by $-\partial f/\partial x_e\ge0$
+Each removal of a solid element $e$ changes the objective by $-\partial J/\partial x_e\ge0$
 and frees volume $v_e$; each addition of a void element changes the objective
-by $\partial f/\partial x_e\le0$ and costs volume $v_e$. This is a *knapsack*
+by $\partial J/\partial x_e\le0$ and costs volume $v_e$. This is a *knapsack*
 problem: choose the items with the best value per unit weight until the
 budget $\Delta g$ is used. The greedy solution sorts elements by
 sensitivity per unit volume and draws a cut line where the cumulative
 volume change reaches $\Delta g$: add the best void elements above the line,
 remove the worst solid elements below it, subject to the caps. For equal
-element volumes the greedy choice is optimal, up to rounding at the cut line.
+element volumes the greedy choice is optimal, up to rounding at the cut line:
+swapping any chosen element for an unchosen one with a worse ratio can only
+raise the objective.
 This is exactly BESO's thresholding rule (see
 [Optimizers: Other Algorithms and Practical Guide](05f-algorithms-practice.qmd)),
 and both are the binary versions of the optimality-criteria comparison of
@@ -266,7 +268,7 @@ compliance?
 ::: {#fig-tobs-run}
 {{< video figures/06-tobs/tobs_run.mp4 >}}
 
-**A real TOBS run of the tutorial problem (computed).** 80 × 50 cantilever, filter radius 6, linear stiffness interpolation (the `FEASolver` default), $x_{\min}=10^{-3}$, $\varepsilon_1=\varepsilon_2=0.01$, $\beta_a=\beta_r=0.1$, starting from the full design; reproduced with the NumPy code `manim/06-tobs/tobs_data.py` rather than NonconvexTOBS.jl. Each frame shows the binary design with the elements added (green) and removed (red) in that step; the plots show the volume against the target schedule and the compliance. HiGHS did not find an integer point within the 2 s time limit at any step (presolve alone took about 4.8 s, see @fig-tobs-branch-bound), so every step used the rounded LP relaxation, which for one volume constraint and two caps has at most three fractional entries (rounding them down can exceed a cap by one element). The volume follows the $(1-\varepsilon_1)^k$ schedule down to 0.50 at iteration 68. After that, every step swaps up to 400 elements in and 400 out, the compliance oscillates between about 42.3 and 43.4, and the run ends at the 100-iteration limit with compliance 43.35. With a binary method the design is always crisp, and the iteration limit and the caps, not a convergence test, decide where it stops.
+**A real TOBS run of the tutorial problem (computed).** 80 × 50 cantilever, filter radius 6, linear stiffness interpolation (the `FEASolver` default), $x_{\min}=10^{-3}$, $\varepsilon_1=\varepsilon_2=0.01$, $\beta_a=\beta_r=0.1$, starting from the full design; reproduced with the NumPy code `manim/06-tobs/tobs_data.py` rather than NonconvexTOBS.jl. Each frame shows the binary design with the elements added (green) and removed (red) in that step; the plots show the volume against the target schedule and the compliance. HiGHS did not find an integer point within the 2 s time limit at any step (presolve alone took about 4.8 s, see @fig-tobs-branch-bound), so every step used the rounded LP relaxation. A vertex of that LP has at most three entries strictly between 0 and 1, one per constraint besides the 0–1 bounds (one volume constraint and two caps), so rounding changes at most three elements (rounding them down can exceed a cap by one element). The volume follows the $(1-\varepsilon_1)^k$ schedule down to 0.50 at iteration 68. After that, every step swaps up to 400 elements in and 400 out, the compliance oscillates between about 42.3 and 43.4, and the run ends at the 100-iteration limit with compliance 43.35. With a binary method the design is always crisp, and the iteration limit and the caps, not a convergence test, decide where it stops.
 :::
 
 ![The TOBS loop. Each iteration analyzes the current binary design, linearizes the objective and constraints in the binary steps $\Delta x_e\in\{-x_e,1-x_e\}$, solves an integer linear program with the relaxed constraint targets and the flip caps $\beta_a,\beta_r$, and flips the selected elements. What happens when the integer program has no solution, and the exact stopping tests of `TOBSAlg` and `GTOBSAlg`, are described in the text below. The method never leaves the set of 0/1 designs.](figures/06-tobs/tobs_loop.png){#fig-tobs-loop}
@@ -321,8 +323,8 @@ that distinction matters.
   right-hand sides.
 - `timeLimit` is the time limit in seconds for each MILP solve (default 1.0).
 - `optimizer` is the JuMP optimizer type for the MILP subproblems (JuMP is a
-  Julia mathematical-programming modeling layer; the default is
-  `HiGHS.Optimizer`, the HiGHS MILP solver).
+  Julia mathematical-programming modeling layer [@Lubin2023JuMP]; the default
+  is `HiGHS.Optimizer`, the HiGHS MILP solver [@HuangfuHall2017]).
 - `maxiter` is the maximum number of outer iterations (default 200).
 
 The subproblems of the original TOBS of Sivapuram and Picelli are obtained in
@@ -380,10 +382,11 @@ proven-optimal subproblem is required.
 
 ## Relationship to other binary methods
 
-TOBS, BESO (bi-directional evolutionary structural optimization), GESO
-(genetic evolutionary structural optimization), and density-based SIMP (solid
-isotropic material with penalization), usually paired with MMA (method of
-moving asymptotes), all choose a material distribution over a fixed mesh, but
+TOBS, BESO (bi-directional evolutionary structural optimization)
+[@HuangXie2010], GESO (genetic evolutionary structural optimization)
+[@LiuYiLiShen2008], and density-based SIMP (solid isotropic material with
+penalization), usually paired with MMA (method of moving asymptotes)
+[@Svanberg1987], all choose a material distribution over a fixed mesh, but
 they differ in how they handle the discrete solid/void choice:
 
 ::: {.table-scroll}
@@ -393,11 +396,11 @@ they differ in how they handle the discrete solid/void choice:
 | BESO | binary topology | yes (element sensitivities) | one volume target | sensitivity-ranked threshold | heuristic (no optimality guarantee); stops when the objective stalls |
 | GESO | binary topology with per-element bit strings (genotypes) | yes (to form classes) | one volume target | sensitivity classes + genetic crossover/mutation | stochastic heuristic; stops when the objective stalls |
 | TOBS | binary design | yes | several linearized inequalities | sequential binary linear program solved by MILP | optimal for each linearized subproblem when the MILP finishes within `timeLimit` (otherwise the best incumbent found, subject to the algorithm's acceptance rule); stops on a zero step or stalled objective |
-| Juniper/Ipopt | binary/integer NLP | yes (in relaxations) | general nonlinear constraints | branch-and-bound with the Ipopt solver | binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations |
+| Juniper/Ipopt [@Kroger2018Juniper; @WachterBiegler2006] | binary/integer NLP | yes (in relaxations) | general nonlinear constraints | branch-and-bound with the Ipopt solver | binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations |
 :::
 
 Which to try first? For compliance with a volume constraint, SIMP with MMA is
-the most robust starting point; if an exactly binary design is required,
+the most widely used and best-tested starting point [@SigmundMaute2013]; if an exactly binary design is required,
 BESO is the simplest and TOBS the most flexible, because it can handle
 additional constraints through the MILP.
 
@@ -514,7 +517,7 @@ visualizes the final binary design.
 
 ## Exercises
 
-1. **Knapsack by hand.** Six elements of equal volume have sensitivities $\partial f/\partial x_e=(-5,-4,-3,-2,-1,-0.5)$; elements 1–3 are solid and 4–6 void. With a volume target $\Delta g=-1$ element and caps of two additions and two removals, solve the binary LP by sorting, and check your answer by enumerating all feasible steps.
+1. **Knapsack by hand.** Six elements of equal volume have sensitivities $\partial J/\partial x_e=(-5,-4,-3,-2,-1,-0.5)$; elements 1–3 are solid and 4–6 void. With a volume target $\Delta g=-1$ element and caps of two additions and two removals, solve the binary LP by sorting, and check your answer by enumerating all feasible steps.
 2. **Target relaxation.** Show that Eq. (4) never asks for a reduction larger than $\varepsilon_1 g$, and compute the number of iterations needed to reduce a volume fraction from 1 to 0.4 with $\varepsilon_1=0.02$.
 3. **Linearization error.** Explain why removing 400 elements at once underestimates the compliance increase by a factor of four in @fig-tobs-filtered-linear, while removing 10 elements is predicted accurately. What happens to the ratio if the filter radius is increased?
 4. **Incumbent and bound.** A MILP solve stops at the time limit with incumbent objective $-2.10$ and bound $-2.25$. What is the relative gap, and what does it say about the TOBS step?

@@ -185,7 +185,7 @@ update must therefore raise $\phi$ by $V_n|\nabla\phi|\,\Delta t$, which is
 the transport equation. For a signed distance, $|\nabla\phi|=1$ and the
 change in $\phi$ equals the boundary displacement, which is why
 signed-distance fields are convenient and why they are restored by
-reinitialization: advection with a non-uniform velocity steepens the profile
+reinitialization [@Sussman1994]: advection with a non-uniform velocity steepens the profile
 in some places and flattens it in others, and the same velocity then moves
 different parts of the boundary at different effective rates.
 @fig-reinit-drift shows the effect on a disk moved outward with a speed that
@@ -197,8 +197,9 @@ Constant-speed motion of a signed distance has an exact solution:
 $\Gamma(t)=\{\phi=-V_nt\}$, the level set of the original field at height
 $-V_nt$. @fig-front-propagation uses it to show two classic facts. Corners
 round off when a square grows and stay sharp when it shrinks (the
-*entropy* or viscosity solution, which upwind schemes reproduce and central
-schemes do not), and two growing disks merge without any special treatment.
+*entropy* or viscosity solution [@CrandallLions1983], which upwind schemes
+reproduce and central schemes do not [@OsherSethian1988]), and two growing
+disks merge without any special treatment.
 
 ::: {#fig-front-propagation}
 {{< video figures/12-levelset/front_propagation.mp4 >}}
@@ -582,7 +583,7 @@ no counterpart in ordinary density-based optimization:
 
 6. **Hamilton–Jacobi transport with WENO5.** The level-set field is advanced by
    an explicit upwind Hamilton–Jacobi update with a fifth-order WENO
-   (weighted essentially non-oscillatory) reconstruction. Here explicit means
+   (weighted essentially non-oscillatory) reconstruction [@JiangPeng2000]. Here explicit means
    each new value is computed directly from the current values, upwind means
    derivatives are taken from the direction from which information propagates,
    and WENO5 is a high-order interpolation that avoids oscillations near steep

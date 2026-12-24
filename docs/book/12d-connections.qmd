@@ -416,7 +416,8 @@ the same compliance derivative represented three ways in 1D:
   velocity $V_n=-\tau G$ that lives on the boundary only;
 - in the Euclidean metric on nodal values (the nodal map with MMA), it is
   $g_\phi=A^\mathsf{T}g_\alpha$, smeared over the nodes within a few interface widths;
-- in an $H^1$ (Sobolev) metric, common in shape optimization, it is the
+- in an $H^1$ (Sobolev) metric, common in shape optimization
+  [@Burger2003; @deGournay2006], it is the
   solution of $(1-\ell^2\partial^2)V=-G\,\delta_\Gamma$, a smooth bump of length
   scale $\ell$; velocity extension in the boundary method plays a similar
   smoothing role.
