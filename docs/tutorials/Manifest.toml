@@ -2,7 +2,7 @@
 
 julia_version = "1.12.6"
 manifest_format = "2.0"
-project_hash = "5269870cf403e087b3bc33822f889e2080416004"
+project_hash = "3a73b9c0f8386fc54773513c175a3377eb634611"
 
 [[deps.ADNLPModels]]
 deps = ["ADTypes", "ForwardDiff", "LinearAlgebra", "NLPModels", "Requires", "ReverseDiff", "SparseArrays", "SparseConnectivityTracer", "SparseMatrixColorings"]
@@ -551,12 +551,6 @@ deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "e3290f2d49e661fbd94046d7e3726ffcb2d41053"
 uuid = "5ae413db-bbd1-5e63-b57d-d24a61df00f5"
 version = "2.2.4+0"
-
-[[deps.Einsum]]
-deps = ["Compat"]
-git-tree-sha1 = "4a6b3eee0161c89700b6c1949feae8b851da5494"
-uuid = "b7d42ee7-0b51-5a75-98ca-779d3107e4c0"
-version = "0.4.1"
 
 [[deps.EnumX]]
 git-tree-sha1 = "c49898e8438c828577f04b92fc9368c388ac783c"
@@ -1662,9 +1656,9 @@ version = "0.6.0"
 
 [[deps.NonconvexMMA]]
 deps = ["ChainRulesCore", "ForwardDiff", "LinearAlgebra", "NonconvexCore", "Optim", "Parameters", "Reexport", "Zygote"]
-git-tree-sha1 = "2c4dab8124c9216e08c0b309a6948f9ad77acdd1"
+git-tree-sha1 = "0d9391abe8ccee71dbd4b1bb492b23048641cdd1"
 uuid = "d3d89cbb-4ecd-4604-818d-8d1ff343e4da"
-version = "1.3.1"
+version = "1.3.7"
 
 [[deps.NonconvexPercival]]
 deps = ["ADNLPModels", "ForwardDiff", "LinearAlgebra", "LinearOperators", "NLPModels", "NLPModelsModifiers", "NonconvexCore", "Parameters", "Percival", "Reexport", "Zygote"]
@@ -2622,10 +2616,10 @@ version = "0.5.29"
     FlameGraphs = "08572546-2f56-4bcf-ba4e-bab62c3a3f89"
 
 [[deps.TopOpt]]
-deps = ["ChainRulesCore", "DifferentiationInterface", "Distributions", "Einsum", "Ferrite", "FileIO", "ForwardDiff", "GeometryBasics", "GeometryTypes", "IterativeSolvers", "JSON", "LinearAlgebra", "MacroTools", "NearestNeighbors", "Nonconvex", "NonconvexMMA", "NonconvexPercival", "NonconvexSemidefinite", "Parameters", "Pkg", "Preconditioners", "Preferences", "Random", "Reexport", "Setfield", "SparseArrays", "StaticArrays", "Statistics", "StatsFuns", "Tensors", "Test", "TimerOutputs", "VTKDataTypes", "WriteVTK", "Zygote"]
-git-tree-sha1 = "a7b52fd0f62cc3021838c3eba500e549d8fda62a"
+deps = ["Arpack", "ChainRulesCore", "DifferentiationInterface", "Distributions", "Ferrite", "FileIO", "ForwardDiff", "GeometryBasics", "GeometryTypes", "IterativeSolvers", "JSON", "LinearAlgebra", "MacroTools", "NearestNeighbors", "Nonconvex", "NonconvexMMA", "NonconvexPercival", "NonconvexSemidefinite", "Parameters", "Pkg", "Preconditioners", "Preferences", "Random", "Reexport", "Setfield", "SparseArrays", "StaticArrays", "Statistics", "StatsFuns", "Tensors", "Test", "TimerOutputs", "VTKDataTypes", "WriteVTK", "Zygote"]
+path = "../.."
 uuid = "53a1e1a5-51bb-58a9-8a02-02056cc81109"
-version = "0.16.8"
+version = "0.18.0"
 
     [deps.TopOpt.extensions]
     TopOptFluxExt = "Flux"

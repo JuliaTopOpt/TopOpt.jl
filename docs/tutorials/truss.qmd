@@ -73,6 +73,12 @@ report_run(r, rec)
 println("compliance ", round(obj(r.minimizer); digits=4), ", volume fraction ", round(vol(PseudoDensities(r.minimizer)); digits=4), " (limit $V)")
 ```
 
+```{julia}
+#| label: fig-truss-overview
+#| fig-cap: "Top: the ground structure, the compliance (log scale) and the volume fraction per MMA iteration. Bottom: the bar areas at four iterations (line width ∝ area), from the uniform start to the final layout."
+run_overview(problem, rec; truss=true, fname="compliance", gname="volume fraction", fscale=log10)
+```
+
 ## Result
 
 ```{julia}
@@ -119,7 +125,7 @@ The interactive viewer draws the same result with the deformed shape available (
 #| fig-cap: "Optimized truss in the interactive viewer."
 solver.vars .= r.minimizer
 solver()
-display_app(visualize(problem; static=true, u=solver.u, topology=r.minimizer, default_exagg_scale=0.0))
+display_app(show_scene(problem; u=solver.u, topology=r.minimizer, default_exagg_scale=0.0))
 ```
 
 ## Try this

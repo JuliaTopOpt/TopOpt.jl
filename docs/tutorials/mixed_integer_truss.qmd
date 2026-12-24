@@ -30,7 +30,15 @@ ncells = length(elements)
 problem = TrussProblem(node_points, elements, load_cases["0"], fixities, mats, crosssecs)
 ```
 
-The `tim_2d.json` ground structure has 19 nodes and 42 candidate bars; [Truss Problem Types](problems_truss.html) draws it.
+The `tim_2d.json` ground structure has 19 nodes and 42 candidate bars ([Truss Problem Types](problems_truss.html) describes the format):
+
+```{julia}
+#| label: fig-mit-ground
+#| fig-cap: "The ground structure: every candidate bar, with the supports (blue) and the load (red). Each bar is a binary variable: kept or removed."
+fig = Figure(; size=(800, 260))
+truss_axis!(fig[1, 1], problem; title="ground structure: 19 nodes, 42 candidate bars")
+png(fig)
+```
 
 ## Objective, volume and why p = 1
 

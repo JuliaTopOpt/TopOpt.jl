@@ -170,6 +170,8 @@ design, and with the density filter both oscillate.
 
 ## Target relaxation
 
+> **In code:** the [TOBS tutorial, *A larger target relaxation*](../tutorials/tobs.html#a-larger-target-relaxation) compares ε₁ = 0.01 and 0.05.
+
 The linearized constraint could be infeasible (no binary step satisfies it) or
 could ask for an enormous jump if the target were set carelessly. TOBS sets a
 *target* $\Delta g$ for the constraint value; for constraint $i$ this is the
@@ -283,6 +285,8 @@ change, a much coarser filter, or a density-filtered objective, and then they
 act as a trust region.
 
 ## The TOBS loop
+
+> **In code:** the [TOBS tutorial, *Run TOBS*](../tutorials/tobs.html#run-tobs-and-record-the-iterations) runs this loop and records every flip.
 
 ::: {#fig-tobs-run}
 {{< video figures/06-tobs/tobs_run.mp4 >}}

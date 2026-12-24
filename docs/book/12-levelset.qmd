@@ -179,6 +179,8 @@ $\phi$.
 
 ### Transport equation
 
+> **In code:** the [Level-Set tutorial, *Boundary evolution*](../tutorials/levelset.html#boundary-evolution) records φ every iteration and animates the moving boundary.
+
 Let $x(t)$ be a point on the moving interface $\Gamma(t)$ and suppose the
 interface point moves with velocity $\dot{x} = V_n m + V_t \tau = -V_n n + V_t \tau$, where $m$ is the outward normal, $n$ is the inward normal, $\tau$ is tangent
 to $\Gamma$, and $V_n$ is the outward normal speed. Because $\phi(x(t),t)=0$

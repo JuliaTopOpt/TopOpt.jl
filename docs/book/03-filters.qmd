@@ -92,6 +92,8 @@ otherwise silently leave the design unchanged and impose no length scale.
 
 ## The density filter
 
+> **In code:** the [SIMP tutorial, *Objective, filter and constraint*](../tutorials/simp.html#objective-filter-and-constraint) builds this filter and composes it with the compliance.
+
 The **density filter** [@Bourdin2001] replaces the design field $\rho$ by a
 smoothed field $\tilde\rho$ before the stiffness and volume are evaluated:
 $\tilde\rho = P\rho$, where $P$ is a sparse (mostly zero) matrix whose rows
@@ -311,6 +313,8 @@ the density-based examples use the density filter.
 ![Density filter versus sensitivity filter, computed with the NumPy 88-line reference (half-MBB $120\times40$, $p=3$, radius 2.5, OC). Top: both remove checkerboards; the density filter ends at $c=214.4$ after 207 iterations with the gray edges of $P\rho$, the sensitivity filter at $c=204.2$ after 187 iterations with a crisper design (its physics sees the raw $\rho$). Bottom: derivatives along one random direction $d$ on a $30\times10$ test design. For the density filter the finite difference of $c(P\rho)$ (8.398) matches the chain rule $P^{\mathsf T}\partial c/\partial\tilde\rho$ to four digits. For the sensitivity filter the true slope of $c(\rho)$ is $-10.72$, but the filtered vector reports $-2.65$; its cosine with the true gradient is 0.96, so it still points downhill, but it is not the gradient of any objective. The takeaway: the density filter changes the problem and keeps exact gradients; the sensitivity filter keeps the problem and changes the gradient.](figures/03-filters/density_vs_sensitivity.png){#fig-density-vs-sensitivity}
 
 ## Projection: pushing gray to black and white
+
+> **In code:** the [Projected Density Filter, *The projection functions*](../tutorials/projected_filter.html#the-projection-functions) plots the three projections and runs them with continuation.
 
 A density filter alone leaves a smooth transition band of intermediate
 densities around every boundary. Projection applies a smooth step function

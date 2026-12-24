@@ -31,6 +31,12 @@ problem = HalfMBB(nels, (1.0, 1.0), E, ν, f)
 solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
 ```
 
+```{julia}
+#| label: fig-beso-setup
+#| fig-cap: "The half-MBB beam on a 160 × 40 mesh: symmetry rollers on the left edge (u_x = 0), a roller at the bottom-right corner (u_y = 0) and a unit downward load at the top-left corner."
+show_problems([problem], ["half-MBB beam, 160 × 40"]; width=700)
+```
+
 `xmin = 0.01` makes this a *soft-kill* BESO: removed elements keep 1% of the stiffness instead of being deleted from the mesh, so the stiffness matrix stays nonsingular and removed elements still have a sensitivity, which is what allows them to come back. With the penalty p = 3, the element stiffness is (x_min + (1 − x_min)x³)E₀ as in SIMP, but x only takes the values 0 and 1.
 
 ## Objective, volume, filter and the BESO object
@@ -46,6 +52,8 @@ beso = BESO(comp, volfrac, 0.5, sensfilter)   # target volume fraction 0.5; er =
 **Why a sensitivity filter?** The design stays 0/1, so a density filter, which would make the analyzed field gray, is not used. Instead the sensitivity numbers are smoothed over a radius of 4 elements before ranking; that removes checkerboards and makes the result mesh independent, as in Huang and Xie's method.
 
 ## What BESO does at each iteration
+
+> **Theory:** [Algorithms in Practice, *BESO*](../book/05f-algorithms-practice.html#beso).
 
 1. Solve K(x)u = f and compute the **sensitivity number** of each element, αₑ = −∂c/∂xₑ (filtered). Compliance sensitivities are negative, so αₑ is positive: large αₑ means removing element e would increase the compliance a lot. For p = 3 and a solid element, αₑ is proportional to its strain energy.
 2. **Average with the previous iteration**: αₑ ← (αₑ + αₑ_old)/2. Huang and Xie introduced this history averaging to damp oscillations; TopOpt.jl's BESO does it.

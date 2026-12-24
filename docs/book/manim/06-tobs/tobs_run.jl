@@ -52,7 +52,7 @@ end
 r, xs = run_tobs(ones(N); maxiter=150)
 xs = dedup([xs; [r.minimizer]])
 open(joinpath(out, "run_x.txt"), "w") do io
-    foreach(x -> println(io, img(x)), xs)
+    return foreach(x -> println(io, img(x)), xs)
 end
 open(joinpath(out, "run_hist.txt"), "w") do io
     println(io, "# k compliance volume added removed")
@@ -69,12 +69,24 @@ x30 = xs[k30]
 g_filt = Zygote.gradient(obj, x30)[1]
 g_true = Zygote.gradient(x -> comp(PseudoDensities(x)), x30)[1]
 g0 = vol(x30)
-dg = V < (1 - eps1) * g0 ? -eps1 * g0 : V > (1 + eps2) * g0 ? eps2 * g0 : V - g0
+dg = if V < (1 - eps1) * g0
+    -eps1 * g0
+elseif V > (1 + eps2) * g0
+    eps2 * g0
+else
+    V - g0
+end
 open(joinpath(out, "iter30.txt"), "w") do io
-    @printf(io, "# compliance %.6f volume %.6f target_change %.6f\n", comp(PseudoDensities(x30)), g0, dg)
+    @printf(
+        io,
+        "# compliance %.6f volume %.6f target_change %.6f\n",
+        comp(PseudoDensities(x30)),
+        g0,
+        dg
+    )
     println(io, img(x30))
     println(io, fimg(g_filt))
-    println(io, fimg(g_true))
+    return println(io, fimg(g_true))
 end
 
 # 3. The same problem with the design filtered instead of the sensitivities
@@ -90,7 +102,7 @@ open(joinpath(out, "density_filter_run.txt"), "w") do io
     for (k, x) in enumerate(xsd)
         @printf(io, "%d %.6f %.6f\n", k - 1, obj_d(x), vol_d(x))
     end
-    println(io, img(rd.minimizer))
+    return println(io, img(rd.minimizer))
 end
 
 # 4. Accuracy of the linear model on the final binary design: remove the k least
@@ -107,7 +119,14 @@ open(joinpath(out, "linearization.txt"), "w") do io
     for k in (1, 10, 40, 80, 200, 400)
         dx = zeros(N)
         dx[order[1:k]] .= -1
-        @printf(io, "%d %.6f %.6f %.6f\n", k, dot(gt, dx), dot(gf, dx), comp(PseudoDensities(xf .+ dx)) - cf)
+        @printf(
+            io,
+            "%d %.6f %.6f %.6f\n",
+            k,
+            dot(gt, dx),
+            dot(gf, dx),
+            comp(PseudoDensities(xf .+ dx)) - cf
+        )
     end
 end
 
@@ -120,9 +139,25 @@ let
     JuMP.set_attribute(m, "log_to_console", false)
     JuMP.set_time_limit_sec(m, 10.0)
     nt = (targetRelax=(eps1, eps2), constrBounds=[V], betaAdd=beta, betaRemove=beta)
-    d = NonconvexTOBS._build_subproblem!(m, x30, [vol(x30) - V], jac; movelimit=0.0,
-        constrRelax=0.0, restore=false, nt, strict=true)
+    d = NonconvexTOBS._build_subproblem!(
+        m,
+        x30,
+        [vol(x30) - V],
+        jac;
+        movelimit=0.0,
+        constrRelax=0.0,
+        restore=false,
+        nt,
+        strict=true,
+    )
     JuMP.@objective(m, Min, g_filt' * d)
     JuMP.optimize!(m)
 end
-println("iterations ", length(xs) - 1, ", final compliance ", round(cf; digits=3), ", volume ", vol(xf))
+println(
+    "iterations ",
+    length(xs) - 1,
+    ", final compliance ",
+    round(cf; digits=3),
+    ", volume ",
+    vol(xf),
+)

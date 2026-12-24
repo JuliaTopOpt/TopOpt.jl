@@ -128,9 +128,17 @@ alg = MMA87()
 options = MMAOptions(; verbose=false, s_init=0.1, tol=Tolerance(; kkt=1e-3))
 
 y0 = zeros(ncells * (nmats - 1))
-res = optimize(model, alg, y0; options=options)
+rec = Recorder(obj, y -> constr(y) + 0.4)   # compliance and mass fraction at every iteration
+res = optimize(model, alg, y0; options=options, callback=rec)
 y = res.minimizer
 println(res.fcalls, " evaluations, compliance ", round(obj(y); digits=2))
+```
+
+```{julia}
+#| label: fig-multimaterial-overview
+#| fig-cap: "Top: the cantilever (left edge clamped, unit downward load at the middle of the right edge), the compliance (log scale) and the mass fraction per MMA iteration. Bottom: the element mass density Σ_m ρ_m fraction_m at four iterations, so stiff material is black, soft material light gray and void white."
+mass_field(y) = interp2(filt(tounit(MultiMaterialVariablesFun(y, nmats)))).x
+run_overview(problem, rec; physical=mass_field, fname="compliance", gname="mass fraction", fscale=log10)
 ```
 
 `s_init` is the initial distance of MMA's moving asymptotes from the current point, as a fraction of the variable range (default 0.5). The logistic variables range over [−10, 10], so the default would allow first steps of up to ±10 in y, enough to drive the logistic map from 0.5 into saturation (fraction ≈ 0 or 1) in one iteration, where its gradient vanishes. `s_init = 0.1` limits the first steps to ±2 in y; density variables on [0, 1] do not need this.
