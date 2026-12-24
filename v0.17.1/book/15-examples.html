@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>28&nbsp; Examples in the Software – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./glossary.html" rel="next">
+<link href="./14-reading.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./15-examples.html"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#tutorial-map" id="toc-tutorial-map" class="nav-link active" data-scroll-target="#tutorial-map"><span class="header-section-number">28.1</span> Tutorial map</a></li>
+  <li><a href="#density-based-complete-loop" id="toc-density-based-complete-loop" class="nav-link" data-scroll-target="#density-based-complete-loop"><span class="header-section-number">28.2</span> Density-based complete loop</a></li>
+  <li><a href="#level-set-complete-loops" id="toc-level-set-complete-loops" class="nav-link" data-scroll-target="#level-set-complete-loops"><span class="header-section-number">28.3</span> Level-set complete loops</a>
+  <ul class="collapse">
+  <li><a href="#sharp-boundary-evolution-openlsto-and-shared-fea-drivers" id="toc-sharp-boundary-evolution-openlsto-and-shared-fea-drivers" class="nav-link" data-scroll-target="#sharp-boundary-evolution-openlsto-and-shared-fea-drivers"><span class="header-section-number">28.3.1</span> Sharp boundary evolution (OpenLSTO and shared-FEA drivers)</a></li>
+  <li><a href="#differentiable-nodal-level-set-map" id="toc-differentiable-nodal-level-set-map" class="nav-link" data-scroll-target="#differentiable-nodal-level-set-map"><span class="header-section-number">28.3.2</span> Differentiable nodal level-set map</a></li>
+  </ul></li>
+  <li><a href="#problem-definitions-and-io" id="toc-problem-definitions-and-io" class="nav-link" data-scroll-target="#problem-definitions-and-io"><span class="header-section-number">28.4</span> Problem definitions and I/O</a>
+  <ul class="collapse">
+  <li><a href="#continuum-problems" id="toc-continuum-problems" class="nav-link" data-scroll-target="#continuum-problems"><span class="header-section-number">28.4.1</span> Continuum problems</a></li>
+  <li><a href="#truss-problems" id="toc-truss-problems" class="nav-link" data-scroll-target="#truss-problems"><span class="header-section-number">28.4.2</span> Truss problems</a></li>
+  <li><a href="#input-and-output" id="toc-input-and-output" class="nav-link" data-scroll-target="#input-and-output"><span class="header-section-number">28.4.3</span> Input and output</a></li>
+  </ul></li>
+  <li><a href="#solvers-and-convergence" id="toc-solvers-and-convergence" class="nav-link" data-scroll-target="#solvers-and-convergence"><span class="header-section-number">28.5</span> Solvers and convergence</a></li>
+  <li><a href="#visualization-and-export" id="toc-visualization-and-export" class="nav-link" data-scroll-target="#visualization-and-export"><span class="header-section-number">28.6</span> Visualization and export</a></li>
+  <li><a href="#tutorial-conventions" id="toc-tutorial-conventions" class="nav-link" data-scroll-target="#tutorial-conventions"><span class="header-section-number">28.7</span> Tutorial conventions</a></li>
+  <li><a href="#running-and-testing" id="toc-running-and-testing" class="nav-link" data-scroll-target="#running-and-testing"><span class="header-section-number">28.8</span> Running and testing</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">28.9</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">28.10</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="Review disclaimer">
+  <strong>This book may contain mistakes.</strong>
+  <span>Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Each chapter of this book has executable tutorials that implement its concepts in code. The tutorials live in the <a href="../tutorials/index.html">TopOpt.jl tutorial site</a> and are built as a Quarto project (Quarto is a document-rendering system for literate programming, where prose and executable code live in the same document), so parameters can be changed and results re-rendered. This chapter maps topics to tutorials, shows complete density-based and level-set scripts, and explains the shared visualization, input/output (I/O), and problem-definition workflows.</p>
+<section id="tutorial-map" class="level2" data-number="28.1">
+<h2 data-number="28.1" class="anchored" data-anchor-id="tutorial-map"><span class="header-section-number">28.1</span> Tutorial map</h2>
+<p>Tutorials by the chapter that develops their theory:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Chapter</th>
+<th>Topic</th>
+<th>Tutorials</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2–4</td>
+<td>Finite-element analysis (FEA), linear solvers, preconditioners, convergence, I/O</td>
+<td><a href="../tutorials/iterative_solvers.html">Iterative and matrix-free solvers</a>, <a href="../tutorials/problems_continuum.html">Continuum problems</a>, <a href="../tutorials/io_workflows.html">Input and output workflows</a></td>
+</tr>
+<tr class="even">
+<td>5</td>
+<td>Standard compliance problem, fixed regions, volume minimization</td>
+<td><a href="../tutorials/fixed_elements.html">Fixed elements</a>, <a href="../tutorials/volume_minimization.html">Volume minimization</a></td>
+</tr>
+<tr class="odd">
+<td>6</td>
+<td>Penalty families, SIMP (Solid Isotropic Material with Penalization), and continuation SIMP</td>
+<td><a href="../tutorials/simp.html">SIMP</a>, <a href="../tutorials/penalties.html">Comparing penalty functions</a>, <a href="../tutorials/csimp.html">Continuation SIMP</a></td>
+</tr>
+<tr class="even">
+<td>7</td>
+<td>Density filter, projections, projection-steepness (β) continuation</td>
+<td><a href="../tutorials/projected_filter.html">Projected density filter</a></td>
+</tr>
+<tr class="odd">
+<td>8–12</td>
+<td>Level-set boundary evolution, shared-FEA drivers, hole nucleation (inserting new holes), nodal level-set representation</td>
+<td><a href="../tutorials/levelset.html">Level set</a>, <a href="../tutorials/levelset_representations.html">Level set as a design representation</a></td>
+</tr>
+<tr class="even">
+<td>13</td>
+<td>Sensitivities, adjoint gradients, filters/projections, level-set maps</td>
+<td><a href="../tutorials/simp.html">SIMP</a>, <a href="../tutorials/levelset_representations.html">Level set as a design representation</a></td>
+</tr>
+<tr class="odd">
+<td>14–19</td>
+<td>Gradient-based, simultaneous analysis and design (SAND), evolutionary, binary optimizers</td>
+<td><a href="../tutorials/simultaneous.html">Simultaneous optimization</a>, <a href="../tutorials/beso.html">BESO</a>, <a href="../tutorials/geso.html">GESO</a></td>
+</tr>
+<tr class="even">
+<td>20</td>
+<td>Local and global stress constraints</td>
+<td><a href="../tutorials/local_stress.html">Local stress</a>, <a href="../tutorials/global_stress.html">Global stress</a>, <a href="../tutorials/truss_stress.html">Truss stress</a></td>
+</tr>
+<tr class="odd">
+<td>21</td>
+<td>Buckling and semidefinite stability constraints</td>
+<td><a href="../tutorials/buckling.html">Buckling-constrained truss optimization</a></td>
+</tr>
+<tr class="even">
+<td>22</td>
+<td>Sequential binary optimization with topology optimization of binary structures (TOBS)</td>
+<td><a href="../tutorials/tobs.html">TOBS</a></td>
+</tr>
+<tr class="odd">
+<td>23</td>
+<td>Heat conduction and thermal compliance</td>
+<td><a href="../tutorials/heat_tree.html">Heat tree</a>, <a href="../tutorials/heat_sink.html">Heat sink</a></td>
+</tr>
+<tr class="even">
+<td>24</td>
+<td>Truss optimization, 3D trusses, mixed-integer trusses, truss input</td>
+<td><a href="../tutorials/truss.html">Truss</a>, <a href="../tutorials/truss_3d.html">3D truss</a>, <a href="../tutorials/mixed_integer_truss.html">Mixed-integer truss</a>, <a href="../tutorials/problems_truss.html">Truss problems</a></td>
+</tr>
+<tr class="odd">
+<td>25</td>
+<td>Multi-material fraction parameterization and mass constraint</td>
+<td><a href="../tutorials/multimaterial.html">Multi-material</a></td>
+</tr>
+<tr class="even">
+<td>26</td>
+<td>Mean/risk-averse compliance, trace estimators (randomized approximations of a matrix trace), reliability-based topology optimization (RBTO)</td>
+<td><a href="../tutorials/stochastic.html">Stochastic compliance minimization</a>, <a href="../tutorials/rbto.html">Reliability-based topology optimization</a></td>
+</tr>
+<tr class="odd">
+<td>27</td>
+<td>Result verification and checks</td>
+<td>Use the checks in <a href="./14-reading.html">Reading a Result</a> on any tutorial result.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="density-based-complete-loop" class="level2" data-number="28.2">
+<h2 data-number="28.2" class="anchored" data-anchor-id="density-based-complete-loop"><span class="header-section-number">28.2</span> Density-based complete loop</h2>
+<p>The pieces from <a href="./fea.html">Finite-Element Analysis</a> and <a href="./01-problem.html">The Standard Problem</a> through <a href="./02-material.html">From Density to Stiffness</a>, <a href="./03-filters.html">Filters and Projections</a>, and <a href="./05-optimizers.html">Optimizers</a> map onto one short density-based script optimized with the method of moving asymptotes (MMA):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Mesh, material, load, and supports</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">160</span>, <span class="fl">80</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># FEA solver with SIMP power-law penalty and small void floor</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem;</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.001</span>, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>))</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Density filter: raw design -&gt; physical filtered density</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>filter <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Wrap the raw design vector as PseudoDensities (TopOpt's type-tracked</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># density array), filter it, and evaluate compliance/volume on the physical field</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>vol  <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(x) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">filter</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="fu">con</span>(x) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">filter</span>(<span class="fu">PseudoDensities</span>(x))) <span class="op">-</span> <span class="fl">0.5</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Optimization model: box bounds and volume ≤ 0.5</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="fu">Model</span>(obj)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(model, <span class="fu">zeros</span>(<span class="fl">160</span> <span class="op">*</span> <span class="fl">80</span>), <span class="fu">ones</span>(<span class="fl">160</span> <span class="op">*</span> <span class="fl">80</span>))</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(model, con)</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co"># MMA with stopping tolerances on the optimality residual (`kkt`) and</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="co"># objective change (`f`)</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> <span class="fu">optimize</span>(model, <span class="fu">MMA87</span>(), <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fl">160</span> <span class="op">*</span> <span class="fl">80</span>);</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    options<span class="op">=</span><span class="fu">MMAOptions</span>(; maxiter<span class="op">=</span><span class="fl">100</span>, tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-4</span>, f<span class="op">=</span><span class="fl">1e-4</span>)))</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Physical topology for plotting and verification</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>topo <span class="op">=</span> <span class="fu">filter</span>(<span class="fu">PseudoDensities</span>(r.minimizer)).x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Here <code>r.minimizer</code> is the optimized design vector, <code>kkt</code> bounds the Karush–Kuhn–Tucker (KKT) optimality residual (a measure of how closely the first-order optimality conditions are satisfied), and <code>f</code> bounds the objective change between iterations. The <a href="../tutorials/simp.html">SIMP tutorial</a> shows the full 3D cantilever with iteration snapshots, visualization, and a <code>save_mesh</code> suggestion; continuation (gradually raising the penalty exponent so the problem is easier at first) is demonstrated in the <a href="../tutorials/csimp.html">Continuation SIMP tutorial</a> and VTK (Visualization Toolkit) export in the <a href="../tutorials/io_workflows.html">IO tutorial</a>. The same loop with a level-set nodal representation replaces the density design vector by nodal signed-distance values (the signed distance to the material boundary at each mesh node, positive inside the material) and replaces <code>filter</code> by <code>SignedDistanceDensityMap</code>.</p>
+</section>
+<section id="level-set-complete-loops" class="level2" data-number="28.3">
+<h2 data-number="28.3" class="anchored" data-anchor-id="level-set-complete-loops"><span class="header-section-number">28.3</span> Level-set complete loops</h2>
+<p>TopOpt.jl has two level-set paths. Both represent the material region by the zero contour of a level-set field (a scalar function whose sign distinguishes material from void) and use signed-distance geometry, element area fractions (the fraction of each element inside the material), and the same finite-element analysis (FEA), but they optimize the design differently.</p>
+<section id="sharp-boundary-evolution-openlsto-and-shared-fea-drivers" class="level3" data-number="28.3.1">
+<h3 data-number="28.3.1" class="anchored" data-anchor-id="sharp-boundary-evolution-openlsto-and-shared-fea-drivers"><span class="header-section-number">28.3.1</span> Sharp boundary evolution (OpenLSTO and shared-FEA drivers)</h3>
+<p>The boundary-evolution drivers (the shared-FEA drivers that reuse TopOpt’s finite-element analysis, and the faithful <code>TopOpt.OpenLSTO</code> translation of the original C++ OpenLSTO level-set code) solve for a normal boundary velocity (the speed of the boundary perpendicular to itself) from the shape derivative (how the objective changes as the boundary moves), advance the level set by solving the Hamilton–Jacobi transport equation with a fifth-order weighted essentially non-oscillatory (WENO5) scheme, extend the boundary velocity to nearby grid nodes, reinitialize the field to restore its signed-distance property, and optionally nucleate holes (insert new holes inside solid material). The 2D compliance driver on a standard problem looks like:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> LS <span class="op">=</span> TopOpt.LevelSet</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 40-by-20 plane-stress cantilever: left edge x=0 fixed in both</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># displacement components, downward load at (40, 10).</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">ElasticityProblem</span>(</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">RectilinearGrid</span>((<span class="fl">40</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>)), <span class="fl">1.0</span>, <span class="fl">0.3</span>;</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    supports <span class="op">=</span> [(x <span class="op">-&gt;</span> <span class="fu">abs</span>(x[<span class="fl">1</span>]) <span class="op">&lt;=</span> <span class="fl">1e-9</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>)],</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    loads <span class="op">=</span> [((<span class="fl">40.0</span>, <span class="fl">10.0</span>), (<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">0.5</span>))],</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    planestress <span class="op">=</span> <span class="cn">true</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>holes <span class="op">=</span> [TopOpt.OpenLSTO.<span class="fu">LevelSetHole</span>(<span class="fl">10</span>, <span class="fl">5</span>, <span class="fl">2.0</span>),  <span class="co"># circle at (10, 5), radius 2</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>         TopOpt.OpenLSTO.<span class="fu">LevelSetHole</span>(<span class="fl">25</span>, <span class="fl">8</span>, <span class="fl">2.0</span>)]</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> LS.<span class="fu">compliance_minimization</span>(</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    problem; holes<span class="op">=</span>holes, max_iterations<span class="op">=</span><span class="fl">100</span>,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    hole_nucleation<span class="op">=</span><span class="cn">true</span>, verbose<span class="op">=</span><span class="cn">false</span>,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Convert area fractions from level-set cell order to Ferrite cell order</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>topo <span class="op">=</span> LS.<span class="fu">to_ferrite_cells</span>(problem, LS.<span class="fu">area_fractions</span>(result))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>result</code> is a <code>LevelSetResult</code> with the final level set, boundary, objective history, and area history; <code>LS.area_fractions(result)</code> recomputes per-cell geometric area fractions in level-set cell order. <code>LS.to_ferrite_cells(problem, ...)</code> converts per-cell values to the cell order of the finite-element mesh (Ferrite cell order) for plotting. The faithful translation of the original C++ OpenLSTO code (<code>TopOpt.OpenLSTO.compliance_minimization(...)</code>) provides the reference implementation, including 3D compliance, L-beam p-norm stress minimization (a smooth approximation to minimizing the maximum stress), hole nucleation, and VTK/plain-text export; the <a href="../tutorials/levelset.html">level-set tutorial</a> runs it. The <a href="../tutorials/levelset_representations.html">level-set representation tutorial</a> compares the shared-FEA <code>LS.compliance_minimization</code> and <code>LS.stress_minimization</code> drivers with the faithful OpenLSTO path on the same grids; the sensitivity-mapping variants (methods for converting element sensitivities into boundary velocities) are documented in the chapter rather than exercised in that tutorial.</p>
+</section>
+<section id="differentiable-nodal-level-set-map" class="level3" data-number="28.3.2">
+<h3 data-number="28.3.2" class="anchored" data-anchor-id="differentiable-nodal-level-set-map"><span class="header-section-number">28.3.2</span> Differentiable nodal level-set map</h3>
+<p>The nodal map is a design representation that can be optimized with the standard Nonconvex.jl model interface and MMA:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> LS <span class="op">=</span> TopOpt.LevelSet</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">ElasticityProblem</span>(</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">RectilinearGrid</span>((<span class="fl">40</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>)), <span class="fl">1.0</span>, <span class="fl">0.3</span>;</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    supports <span class="op">=</span> [(x <span class="op">-&gt;</span> <span class="fu">abs</span>(x[<span class="fl">1</span>]) <span class="op">&lt;=</span> <span class="fl">1e-9</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>)],</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    loads <span class="op">=</span> [((<span class="fl">40.0</span>, <span class="fl">10.0</span>), (<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">0.5</span>))],</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    planestress <span class="op">=</span> <span class="cn">true</span>,</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>rep <span class="op">=</span> LS.<span class="fu">SignedDistanceDensityMap</span>(problem; bandwidth<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem;</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>, penalty<span class="op">=</span><span class="fu">LinearPenaltyFun</span><span class="dt">{Float64}</span>())</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>vol  <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Nodal signed-distance values for two circular holes: (x, y, radius)</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>sd <span class="op">=</span> LS.<span class="fu">initial_signed_distance</span>(problem, [(<span class="fl">10</span>, <span class="fl">8</span>, <span class="fl">3.0</span>), (<span class="fl">28</span>, <span class="fl">10</span>, <span class="fl">3.0</span>)])</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Box bound around the initial field; phi_bound is four bandwidths by default</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>bound <span class="op">=</span> <span class="fu">maximum</span>(abs, sd) <span class="op">+</span> rep.phi_bound</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(phi) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">rep</span>(phi))</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="fu">con</span>(phi) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">rep</span>(phi)) <span class="op">-</span> <span class="fl">0.5</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="fu">Model</span>(obj)</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(model, <span class="fu">fill</span>(<span class="op">-</span>bound, <span class="fu">length</span>(sd)), <span class="fu">fill</span>(bound, <span class="fu">length</span>(sd)))</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(model, con)</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> <span class="fu">optimize</span>(model, <span class="fu">MMA87</span>(), sd;</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    options<span class="op">=</span><span class="fu">MMAOptions</span>(; maxiter<span class="op">=</span><span class="fl">100</span>, tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-3</span>)))</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>rho <span class="op">=</span> <span class="fu">rep</span>(r.minimizer)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>rep</code> maps nodal <span class="math inline">\(\phi\)</span> values (the signed-distance values at each level-set node) in level-set node order to element area fractions in Ferrite cell order (the cell ordering of the finite-element mesh) through the smooth Heaviside step <span class="math inline">\(H_b\)</span>, which transitions from 0 to 1 over a bandwidth <span class="math inline">\(b\)</span>; the reverse rule returns the nodal cotangent (the derivative of the scalar output with respect to each nodal value <span class="math inline">\(\phi\)</span>). The <a href="../tutorials/levelset_representations.html">level-set representation tutorial</a> compares <code>DensityRepresentation</code> and <code>SignedDistanceDensityMap</code> on the same standard benchmark problem, shows an L-beam with a domain mask and p-norm stress objective, and demonstrates bi-directional evolutionary structural optimization (BESO) and genetic evolutionary structural optimization (GESO) alongside a density-based design.</p>
+</section>
+</section>
+<section id="problem-definitions-and-io" class="level2" data-number="28.4">
+<h2 data-number="28.4" class="anchored" data-anchor-id="problem-definitions-and-io"><span class="header-section-number">28.4</span> Problem definitions and I/O</h2>
+<section id="continuum-problems" class="level3" data-number="28.4.1">
+<h3 data-number="28.4.1" class="anchored" data-anchor-id="continuum-problems"><span class="header-section-number">28.4.1</span> Continuum problems</h3>
+<p><code>ElasticityProblem(grid, E, ν; supports, loads, planestress, domain_mask)</code> is the standard continuum constructor, where <code>grid</code> is the mesh, <code>E</code> is Young’s modulus, and <code>ν</code> is Poisson’s ratio. Supports are <code>(predicate, components)</code> pairs—a predicate is a function returning <code>true</code> at supported coordinates, and <code>components</code> lists the constrained displacement directions (for example <code>1:2</code> fixes both components in 2D)—and loads are <code>(coordinate, force_vector)</code> pairs. It handles arbitrary Ferrite grids and rectilinear grids, plane stress or plane strain, and optional domain masks (a boolean flag per element selecting the active design region). The <a href="../tutorials/problems_continuum.html">continuum problems tutorial</a> also covers <code>PointLoadCantilever</code>, <code>HalfMBB</code>, <code>LBeam</code> (a mesh shaped like an L or a full rectangle with a mask), <code>TieBeam</code>, custom <code>StiffnessTopOptProblem</code> subtypes (custom problem types built on that interface), plane-stress/plane-strain comparisons, and import of Abaqus <code>.inp</code> mesh files with <code>InpStiffness</code> (Abaqus is a finite-element analysis program).</p>
+</section>
+<section id="truss-problems" class="level3" data-number="28.4.2">
+<h3 data-number="28.4.2" class="anchored" data-anchor-id="truss-problems"><span class="header-section-number">28.4.2</span> Truss problems</h3>
+<p><code>TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)</code> builds a 2D or 3D truss from dictionaries of <code>SVector</code> coordinates and force vectors (<code>SVector</code> is a fixed-length static vector from StaticArrays.jl). <code>load_truss_json</code> reads a JSON (JavaScript Object Notation) ground structure (the set of candidate nodes and bars) with zero-based indices, material/cross-section tags, supports, and named load cases; <code>load_truss_geo</code> reads the legacy <code>.geo</code> format. The <a href="../tutorials/problems_truss.html">truss problems tutorial</a> documents the JSON schema and programmatic definition.</p>
+</section>
+<section id="input-and-output" class="level3" data-number="28.4.3">
+<h3 data-number="28.4.3" class="anchored" data-anchor-id="input-and-output"><span class="header-section-number">28.4.3</span> Input and output</h3>
+<p><code>InpStiffness(path)</code> parses an Abaqus <code>.inp</code> mesh into a <code>StiffnessTopOptProblem</code> with nodes, elements, material, constraints, and loads; supported element types include linear/quadratic quadrilateral (<code>quad</code>) and triangular elements and 3D hexahedral/tetrahedral elements. The <a href="../tutorials/io_workflows.html">IO workflow tutorial</a> imports a triangular cantilever, optimizes it, and exports the result as a <code>.vtu</code> mesh (VTK unstructured-grid format) with <code>save_mesh(filename, problem, topology)</code>. It also shows the accepted <code>save_mesh</code> call forms (problem only, topology, solver, optimization result, algorithm object, and heat conduction with a temperature field). For imported meshes, filter radii and other lengths must use the mesh’s coordinate units (for example, a mesh with spacing 10 needs <code>rmin=20</code> to span a couple of elements), not an assumed element count.</p>
+</section>
+</section>
+<section id="solvers-and-convergence" class="level2" data-number="28.5">
+<h2 data-number="28.5" class="anchored" data-anchor-id="solvers-and-convergence"><span class="header-section-number">28.5</span> Solvers and convergence</h2>
+<p>The <a href="../tutorials/iterative_solvers.html">iterative solvers tutorial</a> builds the same 3D cantilever with <code>DirectSolver</code>, <code>CGAssemblySolver</code>, and <code>CGMatrixFreeSolver</code> (direct factorization, assembled conjugate-gradient (CG), and matrix-free CG solvers), verifies that all three agree, and demonstrates:</p>
+<ul>
+<li>the built-in <code>DiagonalPreconditioner</code> (Jacobi diagonal scaling) and a custom <code>JacobiPreconditioner</code> implementing <code>ldiv!</code> (applying the preconditioner to a vector) and <code>Preconditioners.UpdatePreconditioner!</code> (rebuilding it after the matrix changes);</li>
+<li><code>EnergyCriteria</code> for stiff (ill-conditioned) systems where the residual norm (the size of the equation error <span class="math inline">\(f-Ku\)</span>) is a poor convergence indicator;</li>
+<li>a custom <code>AbstractLinearSolver</code> (<code>JacobiSolver</code>) implementing <code>solve_system!</code> (the solver entry point) with Jacobi-preconditioned CG;</li>
+<li>how to choose a solver based on size, conditioning (how sensitive the solve is to rounding errors and how quickly iterative methods converge), and reuse of factorizations for adjoint and multi-load solves (extra linear solves sharing the same matrix, used for derivatives or several load cases).</li>
+</ul>
+<p>For a cleaned, binary (solid-or-void) design, <code>simulate(problem, topology; round=true, hard=true)</code> builds a direct solver and returns a <code>LinearElasticityResult</code> with the recomputed compliance <code>comp</code> and displacement <code>u</code>; this is a convenient way to verify a density rounded to 0/1 or a truss topology, provided the cleaned design has no singular mechanism (a zero-stiffness deformation mode, such as a disconnected or freely hinged part, that makes the stiffness matrix singular).</p>
+<p>The <a href="../tutorials/simultaneous.html">simultaneous analysis and design (SAND) tutorial</a> uses the differentiable assembly functions to keep equilibrium as an explicit constraint. It contrasts the nested <span class="math inline">\(K(x)u=f\)</span> solve (solving equilibrium for <span class="math inline">\(u\)</span> inside every objective evaluation) with a SAND augmented-Lagrangian formulation (a constrained formulation combining multipliers with a penalty term) where <span class="math inline">\(x\)</span> and <span class="math inline">\(u\)</span> are optimized together, and checks feasibility of the recovered displacement and design. The <a href="../tutorials/volume_minimization.html">volume minimization tutorial</a> solves the dual problem (minimum volume with a compliance bound) on a continuum cantilever and on 2D/3D trusses.</p>
+</section>
+<section id="visualization-and-export" class="level2" data-number="28.6">
+<h2 data-number="28.6" class="anchored" data-anchor-id="visualization-and-export"><span class="header-section-number">28.6</span> Visualization and export</h2>
+<p><code>visualize(problem; static=true, topology=..., u=..., cell_colors=...)</code> is provided by the Makie visualization extension in <code>ext/TopOptMakieExt/</code> (an optional package extension loaded when Makie is imported). With <code>WGLMakie.activate!(; resize_to=:parent)</code> (WGLMakie is Makie’s browser-graphics (WebGL) backend) and <code>Bonito.Page(exportable=true, offline=true)</code> (Bonito is the interactive browser-app package), the tutorials embed an interactive browser view in the static Quarto output. The plots show:</p>
+<ul>
+<li>element topology/transparency for continuum or truss designs;</li>
+<li>deformed shapes when <code>u</code> (displacement) is passed;</li>
+<li>custom per-cell colors <code>cell_colors</code> (for example material Young’s modulus, axial stress, or temperature);</li>
+<li>load arrows from a <code>cloaddict</code> (the problem’s concentrated-load dictionary) and support markers;</li>
+<li>legends and camera controls for 2D/3D inspection.</li>
+</ul>
+<p><code>save_mesh(name, problem, ...)</code> writes a single <code>.vtu</code> file (VTK unstructured-grid format) for ParaView (a scientific visualization application). For heat conduction, the four-argument form <code>save_mesh(name, problem, topology, temperature)</code> stores the nodal temperature field alongside the design. The <a href="../tutorials/io_workflows.html">IO tutorial</a> demonstrates the heat/temperature export workflow; the heat-sink tutorial visualizes the design without a VTK export cell.</p>
+</section>
+<section id="tutorial-conventions" class="level2" data-number="28.7">
+<h2 data-number="28.7" class="anchored" data-anchor-id="tutorial-conventions"><span class="header-section-number">28.7</span> Tutorial conventions</h2>
+<p>The tutorials share a common setup:</p>
+<ul>
+<li><code>using TopOpt</code> loads the core package; <code>WGLMakie</code> and <code>Bonito</code> are loaded for visualization; external optimizer packages (<code>NonconvexTOBS</code>, <code>NonconvexAugLagLab</code>, <code>NonconvexInteriorPoint</code>, <code>NonconvexSemidefinite</code>, <code>NonconvexJuniper</code>, <code>NonconvexIpopt</code>, <code>ReliabilityOptimization</code>, etc.) are loaded where needed by the tutorial that uses them.</li>
+<li>Julia code blocks are executable Quarto cells; <code>#| output: false</code> cells define problems/objectives and <code>#| output: true</code> cells print results or show figures.</li>
+<li>Visualizations use <code>static=true</code> to return a self-contained Bonito app and call <code>display_app(app)</code> (defined in the tutorial setup as <code>display(app)</code>).</li>
+<li>Tutorials use small enough meshes and iteration limits for continuous integration (CI, automated test runs); increase them for production runs and check convergence and mesh dependence.</li>
+<li>Most tutorials link back to the relevant theory chapter at the top, and utility tutorials follow the same convention; chapter numbers follow the reading order of this book.</li>
+</ul>
+</section>
+<section id="running-and-testing" class="level2" data-number="28.8">
+<h2 data-number="28.8" class="anchored" data-anchor-id="running-and-testing"><span class="header-section-number">28.8</span> Running and testing</h2>
+<p>The tutorials project is in <code>docs/tutorials/</code> and can be rendered with Quarto from that directory, for example:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> docs/tutorials</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render simp.qmd <span class="at">--execute</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The book is in <code>docs/book/</code> and is rendered with:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> docs/book</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render <span class="at">--to</span> html</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The package test suite is run with <code>Pkg.test()</code> or by selecting a named test group with the <code>GROUP</code> environment variable; see the repository’s CI configuration and contributing documentation for the current group list. Before committing code changes, run the JuliaFormatter.jl formatter and check formatting in the repository’s standard way.</p>
+</section>
+<section id="further-reading" class="level2" data-number="28.9">
+<h2 data-number="28.9" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">28.9</span> Further reading</h2>
+<ul>
+<li><span class="citation" data-cites="SivapuramPicelli2018">Sivapuram and Picelli (<a href="references.html#ref-SivapuramPicelli2018" role="doc-biblioref">2018</a>)</span>: the binary TOBS example used in the TOBS tutorial.</li>
+<li><span class="citation" data-cites="Sigmund2001">Sigmund (<a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001</a>)</span>: the 99-line compliance code behind the density example.</li>
+<li><span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span>: textbook formulations for compliance, heat, and truss examples.</li>
+<li><span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026</a>)</span> and <span class="citation" data-cites="Kambampati2020">Kambampati et al. (<a href="references.html#ref-Kambampati2020" role="doc-biblioref">2020</a>)</span>: large-scale level-set workflows and the OpenLSTO/ParaLeSTO comparison between the two boundary-evolution implementations.</li>
+<li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span> and <span class="citation" data-cites="TarekRay2022">Tarek and Ray (<a href="references.html#ref-TarekRay2022" role="doc-biblioref">2022</a>)</span>: the stochastic and estimator examples.</li>
+</ul>
+</section>
+<section id="notation" class="level2" data-number="28.10">
+<h2 data-number="28.10" class="anchored" data-anchor-id="notation"><span class="header-section-number">28.10</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(x\)</span>, <span class="math inline">\(x^{\mathrm{L}}\)</span>, <span class="math inline">\(x^{\mathrm{U}}\)</span></td>
+<td>design vector and its lower and upper bounds</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\rho\)</span>, <span class="math inline">\(\tilde\rho\)</span>, <span class="math inline">\(\hat\rho\)</span></td>
+<td>raw, filtered, and projected density</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(r_{\min}\)</span>, <span class="math inline">\(\beta\)</span>, <span class="math inline">\(p\)</span>, <span class="math inline">\(x_{\min}\)</span></td>
+<td>filter radius, projection steepness, penalty exponent, and void floor</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\alpha_e\)</span>, <span class="math inline">\(\phi\)</span>, <span class="math inline">\(b\)</span></td>
+<td>area fraction, level-set field, and diffuse-interface bandwidth</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(K(\rho)\)</span>, <span class="math inline">\(u\)</span>, <span class="math inline">\(f\)</span>, <span class="math inline">\(c\)</span>, <span class="math inline">\(V\)</span></td>
+<td>stiffness matrix, displacement, load, compliance, and volume</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(T\)</span></td>
+<td>temperature field</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(V_n\)</span></td>
+<td>normal boundary velocity in the boundary-evolution scripts</td>
+</tr>
+<tr class="even">
+<td><code>result</code> fields</td>
+<td><code>minimizer</code>, <code>minimum</code>, <code>converged</code>, <code>status</code>, and related solver result fields</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>The tutorials are organized by the theory chapters and are executable examples of the same solver, functions, filters, and optimizers.</li>
+<li>A density loop composes a problem, <code>FEASolver</code>, <code>DensityFilterFun</code>, <code>ComplianceFun</code>, <code>VolumeFun</code>, and the Nonconvex.jl model interface with MMA.</li>
+<li>A level-set loop is either a boundary-evolution driver (<code>TopOpt.LevelSet</code>/<code>TopOpt.OpenLSTO</code>) with shape sensitivities and Hamilton–Jacobi transport, or a nodal <code>SignedDistanceDensityMap</code> optimized with MMA through the same density functions.</li>
+<li>Problem types cover continuum benchmarks, the standard <code>ElasticityProblem</code> constructor, heat conduction, trusses, multi-material, and imported Abaqus meshes; <code>save_mesh</code> exports <code>.vtu</code> mesh files and temperature fields for heat-conduction results.</li>
+<li>The solver tutorial shows direct, assembled CG, and matrix-free CG with preconditioners, energy criteria, and custom solvers.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-BendsoeSigmund2003" class="csl-entry" role="listitem">
+Bendsøe, Martin P., and Ole Sigmund. 2003. <em>Topology Optimization: Theory, Methods, and Applications</em>. 2nd ed. Springer.
+</div>
+<div id="ref-Jauregui2026" class="csl-entry" role="listitem">
+Jauregui, Carolina M. 2026. <span>“Large-Scale Multi-Physics Topology Optimization with the Level Set Method.”</span> PhD thesis, University of California, San Diego. <a href="https://escholarship.org/uc/item/23z6g10r">https://escholarship.org/uc/item/23z6g10r</a>.
+</div>
+<div id="ref-Kambampati2020" class="csl-entry" role="listitem">
+Kambampati, Sandilya, Carolina Jauregui, Ken Museth, and Hyunsun A. Kim. 2020. <span>“Large-Scale Level Set Topology Optimization for Elasticity and Heat Conduction.”</span> <em>Structural and Multidisciplinary Optimization</em> 61 (1): 19–38. <a href="https://doi.org/10.1007/s00158-019-02440-2">https://doi.org/10.1007/s00158-019-02440-2</a>.
+</div>
+<div id="ref-Sigmund2001" class="csl-entry" role="listitem">
+Sigmund, Ole. 2001. <span>“A 99 Line Topology Optimization Code Written in <span>Matlab</span>.”</span> <em>Structural and Multidisciplinary Optimization</em> 21 (2): 120–27. <a href="https://doi.org/10.1007/s001580050176">https://doi.org/10.1007/s001580050176</a>.
+</div>
+<div id="ref-SivapuramPicelli2018" class="csl-entry" role="listitem">
+Sivapuram, Rahul, and Renan Picelli. 2018. <span>“Topology Optimization of Binary Structures Using Integer Linear Programming.”</span> <em>Finite Elements in Analysis and Design</em> 139: 49–61. <a href="https://doi.org/10.1016/j.finel.2017.10.006">https://doi.org/10.1016/j.finel.2017.10.006</a>.
+</div>
+<div id="ref-Tarek2021thesis" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021. <span>“Computational Advances in Continuum Topology Optimization Algorithms.”</span> PhD thesis, University of New South Wales Canberra.
+</div>
+<div id="ref-TarekRay2022" class="csl-entry" role="listitem">
+Tarek, Mohamed, and Tapabrata Ray. 2022. <span>“Approximation Schemes for Stochastic Compliance-Based Topology Optimization with Many Loading Scenarios.”</span> <em>Structural and Multidisciplinary Optimization</em> 65 (5): 138. <a href="https://doi.org/10.1007/s00158-022-03221-0">https://doi.org/10.1007/s00158-022-03221-0</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-theory-book",
+    title: "Review: Topology Optimization with TopOpt.jl",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js"></script>
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;padding:.55rem .95rem;border:0;border-radius:999px;background:#2b5f8a;color:#fff;font:600 14px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 9rem);overflow:auto;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:1rem;font:14px/1.4 system-ui,sans-serif;display:none}
+#cite-panel.open{display:block}
+#cite-panel h2{font-size:1.05rem;margin:0 0 .4rem}
+#cite-panel label{display:block;margin:.55rem 0 .15rem;font-weight:600}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:.3rem;font:inherit}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;margin-top:.6rem;padding:.4rem}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.5rem}
+#cite-panel button{padding:.35rem .75rem;cursor:pointer}
+#cite-panel .note{font-size:12px;color:#555;margin-top:.4rem}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <h2 id="cite-title">How to cite</h2>
+  <label for="cite-type">What are you citing?</label>
+  <select id="cite-type">
+    <option value="book">The book</option>
+    <option value="chapter">This chapter</option>
+    <option value="software">The software (TopOpt.jl)</option>
+  </select>
+  <label for="cite-edition">Edition</label>
+  <input id="cite-edition" value="1">
+  <label for="cite-year">Year</label>
+  <input id="cite-year" value="2026">
+  <label for="cite-key">BibTeX key</label>
+  <input id="cite-key">
+  <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+  <div class="row">
+    <button id="cite-copy" type="button">Copy BibTeX</button>
+    <span id="cite-status" aria-live="polite"></span>
+  </div>
+  <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.1";
+  var BOOK_ROOT = SITE + "/v0.17.1/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./14-reading.html" class="pagination-link" aria-label="Reading a Result">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./glossary.html" class="pagination-link" aria-label="Glossary">
+        <span class="nav-page-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

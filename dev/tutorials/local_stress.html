@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Local Stress: Element-Wise Constraints with NonconvexAugLagLab – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#define-the-problem" id="toc-define-the-problem" class="nav-link" data-scroll-target="#define-the-problem">Define the Problem</a></li>
+  <li><a href="#parameter-settings" id="toc-parameter-settings" class="nav-link" data-scroll-target="#parameter-settings">Parameter Settings</a></li>
+  <li><a href="#local-stress-constraints" id="toc-local-stress-constraints" class="nav-link" data-scroll-target="#local-stress-constraints">Local Stress Constraints</a></li>
+  <li><a href="#optimization-with-continuation" id="toc-optimization-with-continuation" class="nav-link" data-scroll-target="#optimization-with-continuation">Optimization with Continuation</a></li>
+  <li><a href="#verify-results" id="toc-verify-results" class="nav-link" data-scroll-target="#verify-results">Verify Results</a></li>
+  <li><a href="#visualization" id="toc-visualization" class="nav-link" data-scroll-target="#visualization">Visualization</a></li>
+  <li><a href="#hyper-parameter-guide" id="toc-hyper-parameter-guide" class="nav-link" data-scroll-target="#hyper-parameter-guide">Hyper-parameter guide</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="How this page was produced">
+  <strong>Every output on this page was produced by the code shown, executed when the site was built.</strong>
+  <span>Found something unclear or wrong? Use the <strong>Review</strong> button at the bottom right to comment on this page or propose a change.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Local Stress: Element-Wise Constraints with NonconvexAugLagLab</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/07-stress.html">Stress Constraints</a> (relaxation, singular optima, local versus aggregated constraints) and <a href="../book/05e-augmented-lagrangian.html">Augmented Lagrangian</a>. See also <a href="global_stress.html">Global Stress</a>.</p>
+</blockquote>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>This tutorial demonstrates local stress constraints in topology optimization. Unlike global stress aggregation (p-norm or KS; see the <code>global_stress</code> tutorial), local constraints enforce stress limits at every element individually. This provides stricter stress control but requires handling thousands of constraints efficiently.</p>
+<p>Two ingredients from the stress-constrained literature are essential even in the local setting (Duysinx &amp; Bendsøe, 1998; Le et al., 2010):</p>
+<ol type="1">
+<li><strong>Relaxed stress.</strong> The raw microscopic stress <code>σ = C_0 : ε</code> stays finite as an element’s density vanishes, so the local constraint <code>σ_e ≤ σ_lim</code> has <em>singular optima</em>: gradient methods cannot remove a stressed member. We therefore constrain the relaxed stress <code>σ̃_e = ρ_e^q σ_e</code> (<code>stress_exponent = q = 0.5</code>), which vanishes at zero density and makes the true optima reachable.</li>
+<li><strong>A calibrated threshold.</strong> The stress limit must be on the scale of the actual stresses in the structure — an arbitrary value is either vacuous (never active) or makes the problem infeasible. We calibrate it from the solid design below.</li>
+</ol>
+<p>We use NonconvexAugLagLab.jl, an augmented Lagrangian solver that folds the 1,600 element-wise stress constraints into the objective and solves the resulting bound-constrained subproblems with a warm-started quasi-Newton driver. Its <code>warm_continue</code> option carries the multipliers and the L-BFGS curvature across the SIMP continuation stages (penalty 1.0 → 3.0), so each stage continues from the previous one instead of restarting.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">NonconvexAugLagLab</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="bu">NonconvexCore</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="define-the-problem" class="level2">
+<h2 class="anchored" data-anchor-id="define-the-problem">Define the Problem</h2>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>E <span class="op">=</span> <span class="fl">1.0</span> <span class="co"># Young's modulus</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>v <span class="op">=</span> <span class="fl">0.3</span> <span class="co"># Poisson's ratio</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="fl">1.0</span> <span class="co"># downward force</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>rmin <span class="op">=</span> <span class="fl">3.0</span> <span class="co"># filter radius</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">80</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), E, v, f)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="cell-fig-local-stress-setup" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_problems</span>([problem], [<span class="st">"cantilever, 80 × 20"</span>]; width<span class="op">=</span><span class="fl">700</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-local-stress-setup" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-local-stress-setup-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="local_stress_files/figure-html/fig-local-stress-setup-output-1.png" width="700" height="355" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-local-stress-setup-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The cantilever on an 80 × 20 mesh: the left edge is clamped and a unit downward point load acts at the middle of the right edge.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>A 80×20 mesh (1,600 elements) keeps 1,600 local stress constraints affordable for repeated subproblem solves in CI.</p>
+</section>
+<section id="parameter-settings" class="level2">
+<h2 class="anchored" data-anchor-id="parameter-settings">Parameter Settings</h2>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>V <span class="op">=</span> <span class="fl">0.5</span>        <span class="co"># volume fraction</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>xmin <span class="op">=</span> <span class="fl">0.0001</span>  <span class="co"># minimum density</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>x0 <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fl">80</span> <span class="op">*</span> <span class="fl">20</span>)  <span class="co"># initial design</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>N <span class="op">=</span> <span class="fu">length</span>(x0)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>penalty <span class="op">=</span> <span class="fu">PowerPenaltyFun</span>(<span class="fl">1.0</span>)  <span class="co"># start with no penalization</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span>xmin, penalty<span class="op">=</span>penalty)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Relaxed stress (q = 0.5): removes the stress singularity at low densities</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>stress <span class="op">=</span> <span class="fu">von_mises_stress_function</span>(solver; stress_exponent<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>filt <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span>rmin)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>volfrac <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="local-stress-constraints" class="level2">
+<h2 class="anchored" data-anchor-id="local-stress-constraints">Local Stress Constraints</h2>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>λ <span class="op">=</span> <span class="fl">1e-4</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Minimize volume plus a small compliance regularization term.</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>obj <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">volfrac</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x))) <span class="op">+</span> λ <span class="op">*</span> <span class="fu">comp</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Calibrate the stress limit from the solid design's peak relaxed stress:</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># slightly above it, so the constraint is active but the problem feasible</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>σ_solid <span class="op">=</span> <span class="fu">stress</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(<span class="fu">ones</span>(N))))</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>thr <span class="op">=</span> <span class="fl">1.2</span> <span class="op">*</span> <span class="fu">maximum</span>(σ_solid)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"stress threshold: </span><span class="sc">$</span>thr<span class="st">"</span>)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>imax <span class="op">=</span> <span class="fu">argmax</span>(σ_solid)</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"solid-design peak at the element centered at "</span>, <span class="fu">round</span>.(<span class="fu">cell_centroids</span>(problem)[imax]; digits<span class="op">=</span><span class="fl">1</span>))</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"all-void design: max relaxed stress / thr = "</span>, <span class="fu">round</span>(<span class="fu">maximum</span>(<span class="fu">stress</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(<span class="fu">zeros</span>(N))))) <span class="op">/</span> thr; sigdigits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Local constraints: σ̃ᵢ/thr - 1 ≤ 0 for each element (scaled to O(1)</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="co"># magnitudes; scaling by N instead would dilute violations below the</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="co"># solver's tolerances)</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="co"># The constraint also records the volume and the peak stress ratio at every</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="co"># evaluation, for the history plot below (outside the derivative).</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>hist_v, hist_s <span class="op">=</span> <span class="dt">Float64</span>[], <span class="dt">Float64</span>[]</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>constr <span class="op">=</span> x <span class="op">-&gt;</span> <span class="cf">begin</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    ρ̃ <span class="op">=</span> <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x))</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> <span class="fu">stress</span>(ρ̃)</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    Zygote.<span class="fu">ignore_derivatives</span>() <span class="cf">do</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>        <span class="fu">push!</span>(hist_v, <span class="fu">volfrac</span>(ρ̃))</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>        <span class="fu">push!</span>(hist_s, <span class="fu">maximum</span>(s) <span class="op">/</span> thr)</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s <span class="op">./</span> thr <span class="op">.-</span> <span class="fl">1</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>stress threshold: 1.2231831909399133
+solid-design peak at the element centered at [0.5, 0.5]
+all-void design: max relaxed stress / thr = 83.3</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>#108 (generic function with 1 method)</code></pre>
+</div>
+</div>
+<p>Each element’s relaxed von Mises stress must satisfy the threshold. The constraint function returns a vector (one constraint per element), which the augmented Lagrangian handles efficiently: the constraints fold into the AL objective as penalty terms (evaluated as a vector — no constraint Jacobian is ever materialized) and the sub-solver only sees box bounds.</p>
+<p>Two remarks on the printed numbers:</p>
+<ul>
+<li><strong>The all-void design is not feasible.</strong> It is tempting to think that minimizing volume under relaxed stress constraints has the trivial solution x = 0. It does not here: the relaxation uses the <em>floored</em> physical density ρ = x_min + (1 − x_min)x, so at x = 0 the stiffness is 10⁻⁴ times the solid one, the strains and microscopic stresses are 10⁴ times larger, and ρ^q σ ≈ (10⁻⁴)^0.5 · 10⁴ σ_solid = 100 σ_solid — far above the threshold. The compliance term λ·c is therefore not needed to exclude the void design; it is a mild regularizer that favours stiff layouts among the stress-feasible ones and improves the conditioning of the AL subproblems. (The constant −V that earlier versions subtracted from the objective changed nothing and has been removed.)</li>
+<li><strong>The threshold is calibrated on a singular peak.</strong> The solid design’s peak stress sits at the point load or at a support corner, where the continuum stress is singular: it grows under mesh refinement, so “1.2 × the solid peak” depends on the mesh and the constraint is governed by these singular points. For a mesh-independent setup, distribute the load over a patch (as <a href="global_stress.html">Global Stress</a> does with <code>load_width</code>) or exclude the elements next to loads and supports from the stress constraints.</li>
+</ul>
+</section>
+<section id="optimization-with-continuation" class="level2">
+<h2 class="anchored" data-anchor-id="optimization-with-continuation">Optimization with Continuation</h2>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>alg <span class="op">=</span> NonconvexAugLagLab.<span class="fu">AugLagAlg</span>()</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>options <span class="op">=</span> NonconvexAugLagLab.<span class="fu">AugLagOptions</span>(;</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">20</span>,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    sub_options<span class="op">=</span>(; max_iter<span class="op">=</span><span class="fl">100</span>, tol<span class="op">=</span><span class="fl">1e-6</span>, linesearch<span class="op">=:</span>trustregion),</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    warm_continue<span class="op">=</span><span class="cn">true</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="fu">Model</span>(obj)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(model, <span class="fu">zeros</span>(N), <span class="fu">ones</span>(N))</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(model, constr)</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>vm, x0f, _ <span class="op">=</span> NonconvexCore.<span class="fu">tovecmodel</span>(model, x0)  <span class="co"># flatten the model to plain vectors</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>ws <span class="op">=</span> <span class="fu">Workspace</span>(vm, alg, x0f; options<span class="op">=</span>options)    <span class="co"># solver state that persists between calls</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> <span class="fu">copy</span>(x0)</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>stage_ends, stage_designs <span class="op">=</span> <span class="dt">Int</span>[], <span class="dt">Vector</span>{<span class="dt">Float64</span>}[]</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> p <span class="kw">in</span> [<span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">3.0</span>]</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">setpenalty!</span>(solver, p)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> r <span class="op">=</span> NonconvexCore.<span class="fu">optimize!</span>(ws)</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> x <span class="op">=</span> r.minimizer</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(stage_ends, <span class="fu">length</span>(hist_s))</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(stage_designs, <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)).x)</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"Penalty </span><span class="sc">$</span>p<span class="st">: obj=</span><span class="sc">$</span>(<span class="fu">obj</span>(x))<span class="st">, max_stress=</span><span class="sc">$</span>(<span class="fu">maximum</span>(<span class="fu">stress</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))))<span class="st">"</span>)</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Penalty 1.0: obj=0.26418090778117714, max_stress=1.2231836609660987
+Penalty 2.0: obj=0.4778279310456262, max_stress=1.2232501520782921
+Penalty 3.0: obj=0.7053203290450621, max_stress=1.2231831904757406</code></pre>
+</div>
+</div>
+<p>The continuation strategy (penalty 1.0 → 2.0 → 3.0) helps converge to feasible designs by first solving a relaxed problem, then progressively penalizing intermediate densities.</p>
+<div id="cell-fig-local-stress-history" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_history</span>([<span class="st">"volume fraction"</span> <span class="op">=&gt;</span> hist_v, <span class="st">"max σ̃ / thr"</span> <span class="op">=&gt;</span> hist_s]; xlabel<span class="op">=</span><span class="st">"constraint evaluation"</span>, marks<span class="op">=</span>stage_ends[<span class="fl">1</span><span class="op">:</span>(<span class="kw">end</span> <span class="op">-</span> <span class="fl">1</span>)] <span class="op">.+</span> <span class="fl">0.5</span>, yscale<span class="op">=</span>[identity, log10])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-local-stress-history" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-local-stress-history-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="local_stress_files/figure-html/fig-local-stress-history-output-1.png" width="800" height="440" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-local-stress-history-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Volume fraction and peak relaxed stress ratio max σ̃/thr (log scale) at every constraint evaluation, including line-search trials. Dashed lines mark the switch to p = 2 and p = 3. The peak ratio settles near 1 as the stress constraints become active.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="cell-fig-local-stress-stages" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(problem, stage_designs, [<span class="st">"p = 1"</span>, <span class="st">"p = 2"</span>, <span class="st">"p = 3"</span>]; ncols<span class="op">=</span><span class="fl">3</span>, width<span class="op">=</span><span class="fl">1000</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-local-stress-stages" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-local-stress-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="local_stress_files/figure-html/fig-local-stress-stages-output-1.png" width="1000" height="143" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-local-stress-stages-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: The filtered design at the end of each penalty stage.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The volume grows at each stage. At p = 1 an intermediate density is as stiff per unit volume as solid material, so a thin gray sheet carries the load at a low volume. A higher penalty makes intermediate densities weak, so the optimizer has to turn them into solid members, and more material is needed to keep the peak stress at the limit. The low p = 1 volume is not reachable by a 0/1 design; the volume of the final stage is the one to report.</p>
+<p><code>optimize(model, alg, x0)</code> would create a fresh solver state each time. For a warm continuation the state must survive between stages, so the model is converted once with <code>NonconvexCore.tovecmodel</code> (which flattens the variables and constraints into plain vectors, the form the algorithms work on) and a <code>Workspace</code> is built from it. Each <code>optimize!(ws)</code> call then continues from the stored state: with <code>warm_continue = true</code> it restarts from the previous design with the carried AL multipliers and L-BFGS curvature, instead of starting cold. Changing the penalty with <code>setpenalty!</code> between calls changes the objective the workspace sees, because the model’s functions read the solver’s current penalty.</p>
+</section>
+<section id="verify-results" class="level2">
+<h2 class="anchored" data-anchor-id="verify-results">Verify Results</h2>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="pp">@show</span> <span class="fu">maximum</span>(<span class="fu">stress</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x0))))  <span class="co"># initial max stress</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="pp">@show</span> <span class="fu">maximum</span>(<span class="fu">stress</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x))))   <span class="co"># final max stress</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Verify peak stress on solid elements doesn't exceed the threshold.</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Gray boundary-layer elements are penalized material whose true stress</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="co"># exceeds the relaxed measure by ρ^(-q) — a known artifact of filtered SIMP</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="co"># stress evaluation (da Silva et al., 2019) — so they are excluded here.</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>topo <span class="op">=</span> <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)).x</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> <span class="fu">stress</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>s_solid <span class="op">=</span> s[topo <span class="op">.&gt;</span> <span class="fl">0.5</span>]</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="fu">isempty</span>(s_solid)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># A non-binary final design (every filtered density ≤ 0.5) has no solid</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># elements to report a stress on.</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"no solid elements in the final design (max density </span><span class="sc">$</span>(<span class="fu">round</span>(<span class="fu">maximum</span>(topo), digits<span class="op">=</span><span class="fl">3</span>))<span class="st">)"</span>)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    max_solid <span class="op">=</span> <span class="fu">maximum</span>(s_solid)</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"max stress on solid elements: </span><span class="sc">$</span>max_solid<span class="st"> (threshold: </span><span class="sc">$</span>thr<span class="st">)"</span>)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"stress constraint satisfied: </span><span class="sc">$</span>((max_solid <span class="op">-</span> thr) <span class="op">/</span> thr <span class="op">&lt;</span> <span class="fl">0.01</span>)<span class="st">"</span>)</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>maximum(stress(filt(PseudoDensities(x0)))) = 5.76239548260928
+maximum(stress(filt(PseudoDensities(x)))) = 1.2231831904757406
+max stress on solid elements: 1.2231831904757406 (threshold: 1.2231831909399133)
+stress constraint satisfied: true</code></pre>
+</div>
+</div>
+</section>
+<section id="visualization" class="level2">
+<h2 class="anchored" data-anchor-id="visualization">Visualization</h2>
+<div id="cell-fig-local-stress" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>stress_micro <span class="op">=</span> <span class="fu">von_mises_stress_function</span>(solver; stress_exponent<span class="op">=</span><span class="fl">0</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>σm <span class="op">=</span> <span class="fu">stress_micro</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>active <span class="op">=</span> (s <span class="op">./</span> thr <span class="op">.&gt;=</span> <span class="fl">0.98</span>) <span class="op">.&amp;</span> (topo <span class="op">.&gt;</span> <span class="fl">0.5</span>)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"solid elements: "</span>, <span class="fu">count</span>(topo <span class="op">.&gt;</span> <span class="fl">0.5</span>), <span class="st">", of which at the limit (σ̃ ≥ 0.98 thr): "</span>, <span class="fu">count</span>(active))</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">1000</span>, <span class="fl">360</span>))</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="fu">design_axis!</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>], problem, topo; title<span class="op">=</span><span class="st">"design ρ̃"</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="fu">design_axis!</span>(fig[<span class="fl">1</span>, <span class="fl">2</span>], problem, <span class="fu">Float64</span>.(active) <span class="op">.+</span> <span class="fu">Float64</span>.(topo <span class="op">.&gt;</span> <span class="fl">0.5</span>); title<span class="op">=</span><span class="st">"active constraints"</span>,</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    colormap<span class="op">=</span><span class="fu">cgrad</span>([<span class="op">:</span>white, <span class="op">:</span>gray70, <span class="op">:</span>red]; categorical<span class="op">=</span><span class="cn">true</span>), colorrange<span class="op">=</span>(<span class="op">-</span><span class="fl">0.5</span>, <span class="fl">2.5</span>))</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>_, h1 <span class="op">=</span> <span class="fu">design_axis!</span>(fig[<span class="fl">2</span>, <span class="fl">1</span>], problem, <span class="fu">min</span>.(s <span class="op">./</span> thr, <span class="fl">1.5</span>); title<span class="op">=</span><span class="st">"relaxed σ̃ / thr"</span>, colormap<span class="op">=:</span>turbo, colorrange<span class="op">=</span>(<span class="fl">0</span>, <span class="fl">1.5</span>))</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>_, h2 <span class="op">=</span> <span class="fu">design_axis!</span>(fig[<span class="fl">2</span>, <span class="fl">2</span>], problem, <span class="fu">min</span>.(σm <span class="op">./</span> thr, <span class="fl">1.5</span>); title<span class="op">=</span><span class="st">"microscopic σ / thr"</span>, colormap<span class="op">=:</span>turbo, colorrange<span class="op">=</span>(<span class="fl">0</span>, <span class="fl">1.5</span>))</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="fu">Colorbar</span>(fig[<span class="fl">2</span>, <span class="fl">3</span>], h2)</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>solid elements: 1234, of which at the limit (σ̃ ≥ 0.98 thr): 27</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-local-stress" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-local-stress-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="local_stress_files/figure-html/fig-local-stress-output-2.png" width="1000" height="360" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-local-stress-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: Top: the design (filtered density) and the active-constraint map (solid elements in gray, those with σ̃ ≥ 0.98 thr in red). Bottom: relaxed stress σ̃/thr and microscopic stress σ/thr, both clipped at 1.5.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The active-constraint map shows the structure that makes the augmented Lagrangian attractive here: there are 1,600 constraints, but only the elements in red are at the limit — the AL multipliers of all the others go to zero. In the relaxed field the void regions are dark (σ̃ → 0 as ρ → 0), which is the purpose of the relaxation. The microscopic field is large in void and gray elements, which carry no real load; on solid elements both fields agree.</p>
+<p>The reported design satisfies the relaxed element-wise stress bound on the solid elements. This verifies the relaxed measure only: the microscopic stress and pointwise quadrature values are not certified by this check. See <a href="../book/07-stress.html">Stress Constraints</a> in the theory book for the theory and the comparison with global aggregation approaches.</p>
+</section>
+<section id="hyper-parameter-guide" class="level2">
+<h2 class="anchored" data-anchor-id="hyper-parameter-guide">Hyper-parameter guide</h2>
+<p>The reliable defaults and their ranges:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 18%">
+<col style="width: 24%">
+<col style="width: 12%">
+<col style="width: 44%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Parameter</th>
+<th>Default here</th>
+<th>Range</th>
+<th>Effect of increasing it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>stress_exponent</code> (<code>q</code>)</td>
+<td>0.5</td>
+<td>0.3–0.5</td>
+<td>stronger relaxation: <code>ρ^q</code> vanishes faster at low density</td>
+</tr>
+<tr class="even">
+<td>SIMP <code>p</code></td>
+<td>continuation 1→3</td>
+<td>1→3</td>
+<td>skip the p=1 warm start if the design is already feasible</td>
+</tr>
+<tr class="odd">
+<td>stress threshold <code>thr</code></td>
+<td>1.2× solid peak</td>
+<td>1.1–1.5× solid peak</td>
+<td>larger feasible set; the constraint binds less</td>
+</tr>
+<tr class="even">
+<td>compliance weight <code>λ</code></td>
+<td>1e-4</td>
+<td>1e-5–1e-3</td>
+<td>stronger regularizer → stiffer but less volume-reduced designs</td>
+</tr>
+<tr class="odd">
+<td>filter <code>rmin</code></td>
+<td>3.0</td>
+<td>1.5–3 elements</td>
+<td>smoother designs</td>
+</tr>
+<tr class="even">
+<td>AugLagLab <code>max_iter</code></td>
+<td>20</td>
+<td>10–40</td>
+<td>more outer AL iterations</td>
+</tr>
+<tr class="odd">
+<td><code>sub_options.max_iter</code></td>
+<td>100</td>
+<td>50–200</td>
+<td>more subproblem iterations per outer step</td>
+</tr>
+<tr class="even">
+<td><code>warm_continue</code></td>
+<td><code>true</code></td>
+<td>—</td>
+<td>reuse multipliers and curvature across SIMP stages</td>
+</tr>
+</tbody>
+</table>
+<p>As in the global case, the threshold must be calibrated from the solid design’s peak stress — an arbitrary value is either vacuous or infeasible, and the latter stalls the optimizer at the solid design.</p>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Calibrate the threshold</strong> to 0.8 and to 1.2 times the solid peak and compare the active-constraint maps.</li>
+<li><strong>Skip the penalty continuation</strong> (start at p = 3) and compare the final volume and the maximum stress.</li>
+<li><strong>Refine the mesh</strong> around the re-entrant corner (a finer grid) and see how the design near the corner changes.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-tutorials",
+    title: "Review: TopOpt.jl Tutorials",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "TopOpt.jl Tutorials";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/tutorials/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Tutorial] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this tutorial or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this tutorial on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

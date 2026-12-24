@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>27&nbsp; Reading a Result – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./15-examples.html" rel="next">
+<link href="./13-stochastic.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./14-reading.html"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#first-check-what-was-actually-solved" id="toc-first-check-what-was-actually-solved" class="nav-link active" data-scroll-target="#first-check-what-was-actually-solved"><span class="header-section-number">27.1</span> First: check what was actually solved</a></li>
+  <li><a href="#the-four-basic-design-checks" id="toc-the-four-basic-design-checks" class="nav-link" data-scroll-target="#the-four-basic-design-checks"><span class="header-section-number">27.2</span> The four basic design checks</a>
+  <ul class="collapse">
+  <li><a href="#near-binary-design-or-the-intended-diffuse-interface" id="toc-near-binary-design-or-the-intended-diffuse-interface" class="nav-link" data-scroll-target="#near-binary-design-or-the-intended-diffuse-interface"><span class="header-section-number">27.2.1</span> 1. Near-binary design (or the intended diffuse interface)</a></li>
+  <li><a href="#mesh-dependence-and-convergence" id="toc-mesh-dependence-and-convergence" class="nav-link" data-scroll-target="#mesh-dependence-and-convergence"><span class="header-section-number">27.2.2</span> 2. Mesh dependence and convergence</a></li>
+  <li><a href="#constraint-activity-and-feasibility" id="toc-constraint-activity-and-feasibility" class="nav-link" data-scroll-target="#constraint-activity-and-feasibility"><span class="header-section-number">27.2.3</span> 3. Constraint activity and feasibility</a></li>
+  <li><a href="#starting-design-and-path-dependence" id="toc-starting-design-and-path-dependence" class="nav-link" data-scroll-target="#starting-design-and-path-dependence"><span class="header-section-number">27.2.4</span> 4. Starting-design and path dependence</a></li>
+  </ul></li>
+  <li><a href="#fea-level-checks" id="toc-fea-level-checks" class="nav-link" data-scroll-target="#fea-level-checks"><span class="header-section-number">27.3</span> FEA-level checks</a></li>
+  <li><a href="#comparison-of-numerical-values" id="toc-comparison-of-numerical-values" class="nav-link" data-scroll-target="#comparison-of-numerical-values"><span class="header-section-number">27.4</span> Comparison of numerical values</a></li>
+  <li><a href="#topic-specific-checks" id="toc-topic-specific-checks" class="nav-link" data-scroll-target="#topic-specific-checks"><span class="header-section-number">27.5</span> Topic-specific checks</a>
+  <ul class="collapse">
+  <li><a href="#stress-chapter-20" id="toc-stress-chapter-20" class="nav-link" data-scroll-target="#stress-chapter-20"><span class="header-section-number">27.5.1</span> Stress (Chapter 20)</a></li>
+  <li><a href="#buckling-chapter-21" id="toc-buckling-chapter-21" class="nav-link" data-scroll-target="#buckling-chapter-21"><span class="header-section-number">27.5.2</span> Buckling (Chapter 21)</a></li>
+  <li><a href="#heat-conduction-chapter-23" id="toc-heat-conduction-chapter-23" class="nav-link" data-scroll-target="#heat-conduction-chapter-23"><span class="header-section-number">27.5.3</span> Heat conduction (Chapter 23)</a></li>
+  <li><a href="#truss-optimization-chapter-24" id="toc-truss-optimization-chapter-24" class="nav-link" data-scroll-target="#truss-optimization-chapter-24"><span class="header-section-number">27.5.4</span> Truss optimization (Chapter 24)</a></li>
+  <li><a href="#multi-material-design-chapter-25" id="toc-multi-material-design-chapter-25" class="nav-link" data-scroll-target="#multi-material-design-chapter-25"><span class="header-section-number">27.5.5</span> Multi-material design (Chapter 25)</a></li>
+  <li><a href="#level-set-method-chapters-812" id="toc-level-set-method-chapters-812" class="nav-link" data-scroll-target="#level-set-method-chapters-812"><span class="header-section-number">27.5.6</span> Level-set method (Chapters 8–12)</a></li>
+  <li><a href="#stochastic-and-reliability-based-design-chapter-26" id="toc-stochastic-and-reliability-based-design-chapter-26" class="nav-link" data-scroll-target="#stochastic-and-reliability-based-design-chapter-26"><span class="header-section-number">27.5.7</span> Stochastic and reliability-based design (Chapter 26)</a></li>
+  <li><a href="#binary-and-mixed-integer-methods-chapters-19-22-and-24" id="toc-binary-and-mixed-integer-methods-chapters-19-22-and-24" class="nav-link" data-scroll-target="#binary-and-mixed-integer-methods-chapters-19-22-and-24"><span class="header-section-number">27.5.8</span> Binary and mixed-integer methods (Chapters 19, 22, and 24)</a></li>
+  </ul></li>
+  <li><a href="#reading-an-optimization-history" id="toc-reading-an-optimization-history" class="nav-link" data-scroll-target="#reading-an-optimization-history"><span class="header-section-number">27.6</span> Reading an optimization history</a></li>
+  <li><a href="#reproducible-reporting-template" id="toc-reproducible-reporting-template" class="nav-link" data-scroll-target="#reproducible-reporting-template"><span class="header-section-number">27.7</span> Reproducible reporting template</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">27.8</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">27.9</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>An optimizer returns a design regardless of its quality. A result is not a validated structure until it has passed checks on the physics, the constraints, the discretization, and the optimization. This chapter collects the checks that apply to any topology-optimization result, followed by the topic-specific checks for stress limits (Chapter 20), buckling (loss of stability under compressive load; Chapter 21), heat conduction (Chapter 23), trusses (bar structures with axial members; Chapter 24), multi-material design (Chapter 25), level sets (implicit boundary representations; Chapters 8–12), stochastic/reliability formulations (probabilistic loads and failure constraints; Chapter 26), and binary methods (solid/void designs; Chapters 19 and 22).</p>
+<section id="first-check-what-was-actually-solved" class="level2" data-number="27.1">
+<h2 data-number="27.1" class="anchored" data-anchor-id="first-check-what-was-actually-solved"><span class="header-section-number">27.1</span> First: check what was actually solved</h2>
+<p>Before comparing numbers or interpreting a plot, write down the problem that was solved. A compliance value (the work of the loads, equal to twice the stored elastic strain energy; lower means a stiffer structure), volume fraction (the fraction of the design domain filled with material), stress limit, or reliability index (a scalar safety measure, roughly the number of standard deviations between the response and its failure limit) is meaningless without the model that produced it. Record:</p>
+<ul>
+<li><strong>Geometry and mesh:</strong> domain dimensions, element type (linear/quadratic, triangle/quadrilateral, hexahedral/tetrahedral), number of elements and degrees of freedom (DOFs), any imported Abaqus <code>.inp</code> mesh, domain masks (cells excluded from the design domain), and excluded cells.</li>
+<li><strong>Material:</strong> Young’s modulus <span class="math inline">\(E\)</span>, Poisson’s ratio <span class="math inline">\(\nu\)</span>, plane stress or plane strain (2D thin-plate or long constrained-body assumptions), conductivity <span class="math inline">\(k\)</span>, material densities, and units of length, force, stiffness, and compliance.</li>
+<li><strong>Loads and supports:</strong> every load and support, including distributed load width, point-load location, symmetry boundaries, prescribed nonzero displacements or temperatures, and load cases.</li>
+<li><strong>Design representation:</strong> density, fixed-element projector (pins selected elements to solid or void and optimizes only the free variables), domain mask, sharp boundary level set, or nodal <code>SignedDistanceDensityMap</code> (maps nodal signed-distance values to element area fractions through a smooth interface); design dimension and initial design.</li>
+<li><strong>Density/material parameters:</strong> penalty family (such as a power law) and exponent <span class="math inline">\(p\)</span>, void floor <code>xmin</code> (<span class="math inline">\(x_{\min}\)</span>), penalty/interpolation order (<code>PENALTY_BEFORE_INTERPOLATION</code>, which selects whether the floor or the penalty is applied first), filter type and radius <span class="math inline">\(r_{\min}\)</span> (in mesh coordinates), projection type and steepness <span class="math inline">\(\beta\)</span>, continuation schedule (the staged sequence in which penalty and projection parameters are tightened), multi-material interpolation and penalty, truss reference areas (the pre-optimization bar areas used to weight volume), level-set diffuse-interface bandwidth <span class="math inline">\(b\)</span> (width of the smooth material-void transition) or sharp-method narrow-band width (size of the grid band around the boundary that is updated).</li>
+<li><strong>Objective and constraints:</strong> exact formulations, scaling factors, stress-relaxation parameters (<span class="math inline">\(q\)</span>, the exponent in relaxed stress <span class="math inline">\(\rho^q\sigma\)</span> with <span class="math inline">\(\rho\)</span> the density, and <span class="math inline">\(\varepsilon\)</span>, the relaxation slack in the local constraint), aggregation (<span class="math inline">\(p\)</span> and <span class="math inline">\(\gamma\)</span>, which turn many local stresses into one smooth maximum; here <span class="math inline">\(p\)</span> is the aggregation exponent, distinct from the density penalty exponent, plus any normalization), stress/buckling load factor (the multiplier <span class="math inline">\(c\)</span> on the reference load at which stability must hold), scenario matrix (the load cases stored as columns of a matrix) and estimator (exact, singular-value-decomposition (SVD)-based, or randomized), probability distributions and target reliability index <span class="math inline">\(\beta_t\)</span>.</li>
+<li><strong>Optimizer:</strong> algorithm and variant, starting design, options/stopping criteria, maximum iterations, random seed, and whether <code>keep_best</code> was used (returning the best visited iterate rather than the last one).</li>
+<li><strong>Final physical quantities:</strong> independently re-evaluated objective, constraints, grayness (the fraction of elements with intermediate density), physical stress, stability eigenvalues, temperature boundary values, or reliability estimate on the returned design.</li>
+</ul>
+<p>If any of these is missing, the result cannot be reproduced or compared. The thesis of <span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span> and the benchmark discussions in <span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span> and <span class="citation" data-cites="Sigmund2001">Sigmund (<a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001</a>)</span> emphasize that comparing density-penalization variants (SIMP, Solid Isotropic Material with Penalization) requires the same mesh, material, filter, penalty, and objective conventions; changing one changes the number.</p>
+</section>
+<section id="the-four-basic-design-checks" class="level2" data-number="27.2">
+<h2 data-number="27.2" class="anchored" data-anchor-id="the-four-basic-design-checks"><span class="header-section-number">27.2</span> The four basic design checks</h2>
+<div id="fig-verification-dashboard" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-verification-dashboard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/14-reading/verification_dashboard.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-verification-dashboard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;27.1: <strong>Four basic checks on a returned design (illustrative animation).</strong> Grayness on the physical field, mesh dependence, constraint feasibility, and starting-design dependence each reveal result issues the final figure can hide. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+</figcaption>
+</figure>
+</div>
+<section id="near-binary-design-or-the-intended-diffuse-interface" class="level3" data-number="27.2.1">
+<h3 data-number="27.2.1" class="anchored" data-anchor-id="near-binary-design-or-the-intended-diffuse-interface"><span class="header-section-number">27.2.1</span> 1. Near-binary design (or the intended diffuse interface)</h3>
+<p>Measure grayness on the <strong>physical field</strong> that enters the stiffness and the volume constraint, the filtered and projected density <span class="math inline">\(\hat\rho\)</span> (or element area fraction for a level-set design). For <span class="math inline">\(n\)</span> elements with physical densities <span class="math inline">\(\hat\rho_i\)</span>, <span class="math inline">\(\text{grayness}(\hat\rho) = \frac{1}{n}\#\{i : 0.1&lt;\hat\rho_i&lt;0.9\}\)</span>. The thresholds <span class="math inline">\(0.1\)</span> and <span class="math inline">\(0.9\)</span> are conventions; report them. A high grayness can mean that the density penalty <span class="math inline">\(p\)</span> is too small, the projection is too weak, the optimizer stopped before convergence, or the problem genuinely prefers a mixture (for example a multi-material mixture, a diffuse nodal level-set interface, or a heat problem where a gray conductor is efficient). Increasing <span class="math inline">\(p\)</span> (the penalty exponent) or <span class="math inline">\(\beta\)</span> (the projection steepness) and re-running tests whether the design sharpens.</p>
+<p>For a <strong>density</strong> result, compare grayness on raw design, filtered density, and projected density; only the physical field used by the analysis counts. For a <strong>multi-material</strong> result, inspect the phase fractions per element (the shares of each material phase in an element, which sum to one) and the mass-weighted distribution; a fraction vector that is not close to a vertex (a single pure phase) is a mixture. For a <strong>nodal level-set</strong> result, the diffuse interface (smooth transition between material and void) is intentional and its width is controlled by the bandwidth <span class="math inline">\(b\)</span>; grayness in a band of width <span class="math inline">\(O(b)\)</span> is expected, while grayness far outside the interface is not. For a <strong>sharp level-set</strong> result, the area fractions should be geometric cut-cell values (0, 1, or partial only in elements cut by the boundary) and should shrink as the mesh is refined; a large region of intermediate fractions is a sign that the contour/area calculation or the representation is inconsistent.</p>
+</section>
+<section id="mesh-dependence-and-convergence" class="level3" data-number="27.2.2">
+<h3 data-number="27.2.2" class="anchored" data-anchor-id="mesh-dependence-and-convergence"><span class="header-section-number">27.2.2</span> 2. Mesh dependence and convergence</h3>
+<p>If the topology changes significantly when the mesh is refined, the result is not a converged design. Common causes are:</p>
+<ul>
+<li>the filter radius is too small in physical units, or was not scaled with the element size;</li>
+<li>a checkerboard (alternating solid and void elements) or hourglass (zero-energy element deformation) pattern is exploiting the finite-element discretization;</li>
+<li>the shape or topology is unresolved at the current mesh;</li>
+<li>the optimizer is trapped in a mesh-dependent local minimum;</li>
+<li>the filter/projection or level-set bandwidth is tied to element size without a physical length scale.</li>
+</ul>
+<p>Refine the mesh (or use two meshes) while keeping the physical geometry, length-scale parameters, loads, and supports fixed. Recompute the objective, constraints, and the design on the finer mesh. For a density result, apply the same filter/projection to the finer design and check that the main members remain. For a level-set result, check that the contour and area fractions converge and that narrow-band/reinitialization parameters are adequate: the narrow band is the thin set of grid nodes near the boundary that is updated, and reinitialization periodically restores the signed-distance property <span class="math inline">\(|\nabla\phi|\approx1\)</span>. A stress concentration at a point load or re-entrant (inward-pointing) corner will not converge pointwise; integrated compliance and elastic strain energy (half the load work) should converge, and stress at a regular point away from singularities should converge with mesh refinement.</p>
+</section>
+<section id="constraint-activity-and-feasibility" class="level3" data-number="27.2.3">
+<h3 data-number="27.2.3" class="anchored" data-anchor-id="constraint-activity-and-feasibility"><span class="header-section-number">27.2.3</span> 3. Constraint activity and feasibility</h3>
+<p>A volume fraction well below the limit can indicate that:</p>
+<ul>
+<li>the optimizer stopped early (check the convergence history and the optimality, or Karush–Kuhn–Tucker (KKT), residual, which measures how closely the design satisfies the first-order optimality conditions);</li>
+<li>the objective genuinely prefers less material (possible for a constraint that penalizes material or an objective that improves when material is removed);</li>
+<li>the volume limit is inactive because another constraint (stress, stability, or displacement) limits the design;</li>
+<li>the volume is being measured on a different field or different reference volume than intended.</li>
+</ul>
+<p>Check every constraint independently on the returned design using the same physical field and units. For a volume constraint <span class="math inline">\(V_f\le V^\ast\)</span>, report the actual volume fraction <span class="math inline">\(V_f\)</span> and the bound <span class="math inline">\(V^\ast\)</span>. For a stress constraint, report the aggregate constraint value and the maximum physical (microscopic) and relaxed stress (the density-weighted stress, such as <span class="math inline">\(\rho^q\sigma\)</span>, used in the constraint). For a compliance constraint, report the actual compliance and whether it is within the bound. A small numerical violation may be acceptable at the optimizer tolerance; document the tolerance and the violation. A large violation is a failed result, regardless of the optimizer’s <code>converged</code> flag.</p>
+</section>
+<section id="starting-design-and-path-dependence" class="level3" data-number="27.2.4">
+<h3 data-number="27.2.4" class="anchored" data-anchor-id="starting-design-and-path-dependence"><span class="header-section-number">27.2.4</span> 4. Starting-design and path dependence</h3>
+<p>Topology optimization is nonconvex (it can have several local minima). A single run from a uniform design is one local result. Assess robustness by:</p>
+<ul>
+<li>running from a second initial design (for example a different uniform density, a perturbed design, or a design from a different algorithm);</li>
+<li>varying the continuation schedule (penalty and projection ramps, tolerance decay, initial penalty);</li>
+<li>varying the filter radius and checking whether the topology is qualitatively stable;</li>
+<li>checking whether a small parameter change (load width, penalty exponent, mesh) produces a completely different topology with nearly the same objective (a sign of near-degenerate competing optima);</li>
+<li>for stochastic algorithms (GESO, Genetic Evolutionary Structural Optimization; randomized estimators), running with different seeds and reporting the spread.</li>
+</ul>
+<p>If multiple runs reach similar objectives with different topologies, report that non-uniqueness rather than selecting one run as “the” optimum. If runs reach very different objectives, the optimizer/filter/continuation needs attention.</p>
+</section>
+</section>
+<section id="fea-level-checks" class="level2" data-number="27.3">
+<h2 data-number="27.3" class="anchored" data-anchor-id="fea-level-checks"><span class="header-section-number">27.3</span> FEA-level checks</h2>
+<p>The design checks assume the finite-element analysis (FEA) solution is correct. The <a href="./fea-verification.html">FEA verification sub-chapter</a> gives the full verification procedure; the short list is:</p>
+<ol type="1">
+<li><strong>Residual and solver status.</strong> Check the residual norm <span class="math inline">\(\|Ku-f\|\)</span> on the free DOFs (the unknowns not fixed by supports; here <span class="math inline">\(K\)</span> is the stiffness matrix, <span class="math inline">\(u\)</span> the displacement vector, and <span class="math inline">\(f\)</span> the load vector), the solver’s convergence/status, and whether a direct factorization succeeded. A direct factorization is the matrix decomposition (for example sparse Cholesky) used by a direct solver. The solver warnings on singularity or failed factorization must not be ignored. Compare direct (factorization-based) and iterative solvers on a small problem.</li>
+<li><strong>Energy and sign.</strong> For a stable elastic problem, <span class="math inline">\(c=f^{\mathsf T}u\)</span> (compliance) is nonnegative and equals <span class="math inline">\(\sum_e g(\rho_e)u_e^{\mathsf T}K_e^0u_e\)</span>, where <span class="math inline">\(g(\rho_e)\)</span> is the stiffness interpolation factor, <span class="math inline">\(\rho_e\)</span> the element density, <span class="math inline">\(K_e^0\)</span> the solid element stiffness matrix, and <span class="math inline">\(u_e\)</span> the element displacement. Negative energy or a large discrepancy indicates a wrong sign, load, or boundary condition.</li>
+<li><strong>Patch/manufactured-solution tests.</strong> A linear displacement field should be reproduced by conforming elements (elements whose shape functions match across shared edges); a manufactured-solution test chooses a known smooth solution and derives loads and boundary data so it is exact, then checks that the error converges at the expected rate under mesh refinement. A sudden lack of convergence points to a bug in the element, assembly, or quadrature (numerical integration).</li>
+<li><strong>Boundary conditions.</strong> Confirm supports actually constrain the intended components, nonzero Dirichlet values (prescribed boundary values) are applied, loaded nodes are not constrained in the loaded direction unless intentional, and symmetry conditions are applied consistently with the half-model.</li>
+<li><strong>Matrix-free/iterative agreement.</strong> If using the matrix-free conjugate-gradient solver (<code>CGMatrixFreeSolver</code>, which applies element matrices without assembling a global matrix) or the assembled iterative solver (<code>CGAssemblySolver</code>), check agreement with the direct solver (<code>DirectSolver</code>) on a small problem and verify the relative residual/energy criterion is met. A matrix-free operator that differs from the assembled one indicates a cache or boundary-handling bug.</li>
+</ol>
+</section>
+<section id="comparison-of-numerical-values" class="level2" data-number="27.4">
+<h2 data-number="27.4" class="anchored" data-anchor-id="comparison-of-numerical-values"><span class="header-section-number">27.4</span> Comparison of numerical values</h2>
+<ul>
+<li><strong>Compliance</strong> is meaningful only relative to the same problem: same mesh, same load, same supports, same material, same volume fraction, same objective scaling, and same units. A compliance of 42 and a compliance of 417 can describe the same structure on different meshes or with different units. Report the unscaled physical compliance and the model.</li>
+<li><strong>Compliance scaling.</strong> Some workflows divide the objective by its initial value or another reference. The optimizer sees the scaled objective; report both the scaled objective used for convergence and the unscaled physical compliance.</li>
+<li><strong>Volume/mass.</strong> State whether the volume is a fraction of the total mesh volume or the active design-domain volume, whether masked cells are excluded, whether fixed solid cells are included, and whether volume or physical mass is constrained. With multi-material designs, report the mass and phase fractions, not only a density average.</li>
+<li><strong>Stress.</strong> Distinguish microscopic stress (the physical stress computed from the strain), relaxed stress (for example <span class="math inline">\(\rho^q\sigma\)</span>, with <span class="math inline">\(\rho\)</span> the density and <span class="math inline">\(q&gt;0\)</span> the relaxation exponent), and aggregated stress (a smooth maximum of many local stresses: p-norm or p-mean with exponent <span class="math inline">\(p\)</span>, or the Kreisselmeier–Steinhauser (KS) smooth maximum with parameter <span class="math inline">\(\gamma\)</span>, optionally normalized to track the peak). Report the stress limit <span class="math inline">\(\sigma_{\lim}\)</span>, relaxation, aggregation parameters, and the physical stress on solid elements. A constraint value near zero does not mean the physical stress is below the limit if a relaxation was used.</li>
+<li><strong>Stability.</strong> Report the load factor <span class="math inline">\(c\)</span> (the multiplier on the reference load; distinct from the compliance symbol <span class="math inline">\(c\)</span> above), the minimum eigenvalue of <span class="math inline">\(K+cK_\sigma\)</span> on the free subspace (the DOFs not fixed by supports), where <span class="math inline">\(K_\sigma\)</span> is the geometric (stress) stiffness matrix, and whether the matrix was checked with the same boundary conditions as the optimization. A small negative eigenvalue within solver tolerance may be acceptable for an active constraint; a large negative eigenvalue is instability.</li>
+<li><strong>Thermal compliance.</strong> Report the heat load vector <span class="math inline">\(Q\)</span> and boundary temperatures <span class="math inline">\(T\)</span>; with nonzero prescribed temperatures, the thermal compliance <span class="math inline">\(Q^{\mathsf T}T\)</span> is not equal to <span class="math inline">\(T^{\mathsf T}KT\)</span> (where <span class="math inline">\(K\)</span> here is the conductivity matrix) because prescribed temperatures carry boundary reactions. Check that the reported objective is the one the optimizer used.</li>
+<li><strong>Reliability.</strong> Report the limit-state definition (the function whose sign separates safe from failed designs), random variable distributions and correlation, target reliability index <span class="math inline">\(\beta_t\)</span> or failure probability <span class="math inline">\(P_f\)</span>, first-order or second-order reliability method (FORM or SORM), and a Monte Carlo estimate (an average over random samples) with sample size and uncertainty. A reliability index without its limit state and distribution is meaningless.</li>
+</ul>
+</section>
+<section id="topic-specific-checks" class="level2" data-number="27.5">
+<h2 data-number="27.5" class="anchored" data-anchor-id="topic-specific-checks"><span class="header-section-number">27.5</span> Topic-specific checks</h2>
+<section id="stress-chapter-20" class="level3" data-number="27.5.1">
+<h3 data-number="27.5.1" class="anchored" data-anchor-id="stress-chapter-20"><span class="header-section-number">27.5.1</span> Stress (Chapter 20)</h3>
+<ul>
+<li>Re-evaluate the <strong>microscopic</strong> von Mises stress (the scalar equivalent stress used to compare with material strength) on solid elements (for example densities above 0.5) and compare with the stress limit <span class="math inline">\(\sigma_{\lim}\)</span>. The relaxed stress used in optimization can be below the limit while the microscopic stress is above it; the gray boundary layer is a known artifact.</li>
+<li>Check the aggregate constraint value and the actual maximum relaxed stress. For an adaptive p-mean or normalized lower-bound KS (a smooth estimate of the peak stress rescaled to track it), the normalization factor may lag the changing peak and allow a slight overshoot; report the true peak.</li>
+<li>Check connectivity and that every loaded/supported node has a solid path. A stress-constrained design with a floating island is not valid.</li>
+<li>Check that the stress limit is feasible at the solid design and is not dominated by a point-load/support singularity. If the peak is at a point load, distribute the load or exclude the singular neighborhood from the aggregate; compare refined meshes.</li>
+<li>For ε-relaxation (with relaxation parameter <span class="math inline">\(\varepsilon&gt;0\)</span>), check that every local relaxed constraint is satisfied and report the maximum physical stress on thin members; the allowed stress is <span class="math inline">\(\sigma_{\lim}(1+\varepsilon/\rho_e)\)</span>.</li>
+</ul>
+</section>
+<section id="buckling-chapter-21" class="level3" data-number="27.5.2">
+<h3 data-number="27.5.2" class="anchored" data-anchor-id="buckling-chapter-21"><span class="header-section-number">27.5.2</span> Buckling (Chapter 21)</h3>
+<ul>
+<li>Compute the eigenvalues of <span class="math inline">\(K+cK_\sigma\)</span> on the <strong>free subspace</strong> (the DOFs not fixed by supports, or with the prescribed-DOF convention used by the optimizer). Check that the minimum eigenvalue is nonnegative within tolerance, and that the constraint is active (near zero) if volume was minimized.</li>
+<li>Inspect the first few <strong>eigenvectors</strong> (mode shapes) to distinguish true buckling from spurious (nonphysical) modes: rigid-body translation/rotation, disconnected component, support-localized mode, void-floor/low-density mode, hourglass/checkerboard mode, truss mechanism (unstable linkage or free-motion mode) or zero-force bar, or a generalized eigenvalue problem assembled with the wrong sign or ordering convention. The detailed diagnostics are in <a href="./08-buckling.html">Buckling Constraints</a>.</li>
+<li>Verify the sign convention: compression must make <span class="math inline">\(K_\sigma\)</span> negative and destabilize; tension must stabilize. Check a simple compressed bar/column if the sign or magnitude is in doubt.</li>
+<li>Verify boundary conditioning: impose supports on <span class="math inline">\(K\)</span> by replacing constrained diagonal entries with the mean diagonal (<code>apply_boundary_with_meandiag!</code>) and on <span class="math inline">\(K_\sigma\)</span> by zeroing constrained rows and columns (<code>apply_boundary_with_zerodiag!</code>), with the same support-constraint handler and density state. Check <span class="math inline">\(K\)</span> alone is positive definite; if not, the spurious mode is an elastic mechanism (a motion with no elastic stiffness), not buckling.</li>
+<li>Recheck the design with a refined mesh and, for safety-critical design, a nonlinear prebuckling analysis or a conservative knockdown factor (an empirical reduction of the critical load for imperfections). The linearized buckling constraint, a semidefinite-programming (SDP) matrix inequality <span class="math inline">\(K+cK_\sigma\succeq0\)</span>, is a design tool, not a full stability certification.</li>
+</ul>
+</section>
+<section id="heat-conduction-chapter-23" class="level3" data-number="27.5.3">
+<h3 data-number="27.5.3" class="anchored" data-anchor-id="heat-conduction-chapter-23"><span class="header-section-number">27.5.3</span> Heat conduction (Chapter 23)</h3>
+<ul>
+<li>Check that the boundary temperatures are reproduced and that the heat sources/sinks are as intended.</li>
+<li>Verify that every heated region is connected through high-conductivity material to a heat sink; isolated conducting islands waste volume.</li>
+<li>Recompute thermal compliance as <span class="math inline">\(Q^{\mathsf T}T\)</span>, especially when nonzero Dirichlet (prescribed) temperatures are present; check the gradient with nonzero Dirichlet data using a finite-difference test if a custom thermal objective is used.</li>
+<li>Check grayness on the physical conductivity field and mesh/filter independence. A heat tree should converge to a branching structure; fine unphysical branches on refinement indicate insufficient filtering.</li>
+</ul>
+</section>
+<section id="truss-optimization-chapter-24" class="level3" data-number="27.5.4">
+<h3 data-number="27.5.4" class="anchored" data-anchor-id="truss-optimization-chapter-24"><span class="header-section-number">27.5.4</span> Truss optimization (Chapter 24)</h3>
+<ul>
+<li>Check support/load connectivity; a node held only by zero or near-zero area bars is a mechanism.</li>
+<li>Check that the volume uses <span class="math inline">\(A_e^0L_e\)</span> weights, where <span class="math inline">\(A_e^0\)</span> is each member’s reference (pre-optimization) cross-sectional area and <span class="math inline">\(L_e\)</span> its length; an unweighted average is wrong when lengths or areas differ.</li>
+<li>After thresholding small areas (setting areas below a threshold to zero), recompute compliance, volume, stress, and stability eigenvalues on the cleaned topology. Report the threshold and the changed values.</li>
+<li>For stress-constrained trusses, check the axial stress sign (tension positive, compression negative), the ε-relaxed constraint values, and the physical stress on members with meaningful area.</li>
+<li>For buckling-constrained trusses, check the stability matrix on the free subspace and inspect for rigid/mechanism/zero-force modes; a constraint on the full matrix including constrained zero rows and columns is not meaningful.</li>
+<li>Report the ground-structure definition (the fixed set of nodes and candidate bars, and the connectivity rule) because the result is optimal only within that candidate set.</li>
+</ul>
+</section>
+<section id="multi-material-design-chapter-25" class="level3" data-number="27.5.5">
+<h3 data-number="27.5.5" class="anchored" data-anchor-id="multi-material-design-chapter-25"><span class="header-section-number">27.5.5</span> Multi-material design (Chapter 25)</h3>
+<ul>
+<li>Verify that every element’s phase fractions are nonnegative and sum to one within tolerance after filtering (the simplex constraint).</li>
+<li>Recompute physical mass from the fractions, physical densities, and element volumes; compare with the constraint. Check that stiffness and mass use the same filtered fractions.</li>
+<li>Report phase concentration: how many elements are nearly a single phase, and how much mixed-phase material remains. A large mixed fraction may mean the penalty is too weak or the filter is too broad.</li>
+<li>Check that the material property interpolation used in stiffness matches the intended moduli/penalty and that the mass interpolation is linear/physical.</li>
+<li>Refine the mesh and check that phase boundaries and material distribution converge; report any remaining mesh-scale mixtures.</li>
+</ul>
+</section>
+<section id="level-set-method-chapters-812" class="level3" data-number="27.5.6">
+<h3 data-number="27.5.6" class="anchored" data-anchor-id="level-set-method-chapters-812"><span class="header-section-number">27.5.6</span> Level-set method (Chapters 8–12)</h3>
+<ul>
+<li>Check the final boundary contour (the zero level set) and area fractions against the physical geometry: the area fraction is in <code>[0,1]</code>, cut cells shrink with refinement, and the reported volume/mass matches the contour.</li>
+<li>For the <strong>sharp boundary method</strong>, check that the signed-distance field <span class="math inline">\(\phi\)</span> (positive inside material, negative outside, with magnitude equal to the distance to the boundary) is approximately a distance (<span class="math inline">\(|\nabla\phi|\approx1\)</span> away from the skeleton, the medial axis or ridge of the distance field), that the normal velocity (the speed at which the boundary moves in its normal direction) is smooth enough, that reinitialization did not move the zero contour unduly, and that the final boundary is not jagged at the grid scale. Check whether hole nucleation (creating new holes inside solid material) was enabled and whether the final topology contains holes created by the nucleation step.</li>
+<li>For the <strong>nodal level-set map</strong>, check the bandwidth <span class="math inline">\(b\)</span> relative to the mesh, the nodal bounds, and the diffuse-interface width. The interface is intentionally diffuse; compare the result at two bandwidths/meshes and check convergence toward a sharp geometry as <span class="math inline">\(b\)</span> decreases.</li>
+<li>Check starting-design dependence. A level-set method can converge to different local optima depending on the initial holes and contour; a topology that cannot nucleate holes without the hole-nucleation step may be trapped.</li>
+<li>Check the shape-sensitivity variant: the OpenLSTO level-set code’s mapping fits a weighted least-squares polynomial to sensitivities sampled at Gauss quadrature points (the points where element integrals are evaluated), while the ParaLeSTO level-set code’s discrete-adjoint mapping converts exact element sensitivities to boundary motion by locally perturbing the level-set field; the two can differ on stress problems. For a compliance result, the shared-FEA driver (which reuses TopOpt’s finite-element solver) and the faithful OpenLSTO translation should agree when the same geometry and update are used. Stress aggregation (element-average OpenLSTO versus Gauss-point p-norm) must be reported, because the stress fields are different.</li>
+</ul>
+</section>
+<section id="stochastic-and-reliability-based-design-chapter-26" class="level3" data-number="27.5.7">
+<h3 data-number="27.5.7" class="anchored" data-anchor-id="stochastic-and-reliability-based-design-chapter-26"><span class="header-section-number">27.5.7</span> Stochastic and reliability-based design (Chapter 26)</h3>
+<ul>
+<li>Compare exact, singular-value-decomposition (SVD), trace, and diagonal estimates at the same design on a small test. The exact and SVD methods solve the scenario load matrix directly or after low-rank compression; the trace estimator estimates average compliance from probe vectors (random or deterministic sampling vectors used by the estimator), and the diagonal estimator estimates every scenario compliance from probe vectors. The exact SVD result should match the exact mean/statistics to solver tolerance; estimate errors should decrease with more probes.</li>
+<li>Check <code>sample_once</code>: when true, the random probe vectors stay fixed during optimization; report the probe count and sampler (<code>:hutch</code> for Hutchinson random probes, <code>:hadamard</code> for deterministic probes from a Hadamard matrix, a <span class="math inline">\(\pm1\)</span> matrix with orthogonal columns, etc.). A result optimized with redrawn probes on every call is optimizing a noisy objective; verify with fixed probes or a larger sample.</li>
+<li>For a variance/standard-deviation objective, check the bias (systematic error) of the diagonal estimator and any correction factor; verify the final estimated risk measure against exact or high-probe evaluations.</li>
+<li>For maximum-compliance constraints, check every scenario compliance on the final design, check loaded-node support and solid connectivity, and compare the augmented-Lagrangian result (a penalty-and-multiplier method for constraints) with an independent evaluation, for example the epigraph reformulation that bounds the maximum scenario compliance by an extra variable.</li>
+<li>For reliability-based topology optimization (RBTO), verify the limit state, distributions, and correlation, compare FORM with Monte Carlo, report the Monte Carlo sample size and failure probability uncertainty, and check that the design meets <span class="math inline">\(\beta_t\)</span> within the documented tolerance. Do not present a FORM index as exact for a strongly nonlinear limit state; use SORM or Monte Carlo or report the discrepancy.</li>
+</ul>
+</section>
+<section id="binary-and-mixed-integer-methods-chapters-19-22-and-24" class="level3" data-number="27.5.8">
+<h3 data-number="27.5.8" class="anchored" data-anchor-id="binary-and-mixed-integer-methods-chapters-19-22-and-24"><span class="header-section-number">27.5.8</span> Binary and mixed-integer methods (Chapters 19, 22, and 24)</h3>
+<ul>
+<li>For TOBS (Topology Optimization of Binary Structures), confirm the returned design is binary within tolerance, check the volume/constraint values against the bound, check the reported maximum violation, and check whether the mixed-integer linear program (MILP) solves reached optimality within the time limit. A time-limited MILP returns an incumbent (the best feasible binary solution found so far), not necessarily an optimal binary step.</li>
+<li>For BESO (Bi-directional Evolutionary Structural Optimization) and GESO, confirm the final topology respects fixed black/white (forced solid/void) and masked cells, check the volume target, and check connectivity. GESO is stochastic; report the seed and multiple runs if possible.</li>
+<li>For Juniper/IPOPT mixed-integer trusses, where Juniper is a branch-and-bound optimizer that uses the interior-point solver IPOPT (Interior Point Optimizer) for continuous relaxations, confirm integrality (variables are binary or integer within tolerance), check the branch-and-bound status/tolerance (branch-and-bound is a tree search that branches on binary variables and solves continuous relaxations at each node), and recompute the physical objective and constraints on the rounded/binary design.</li>
+</ul>
+</section>
+</section>
+<section id="reading-an-optimization-history" class="level2" data-number="27.6">
+<h2 data-number="27.6" class="anchored" data-anchor-id="reading-an-optimization-history"><span class="header-section-number">27.6</span> Reading an optimization history</h2>
+<p>The optimization history is often more informative than the final image:</p>
+<ul>
+<li><strong>Monotone vs oscillatory objective.</strong> An oscillatory objective can be normal for a nonconvex problem or an aggressive method of moving asymptotes (MMA) or TOBS step, but persistent oscillation without feasibility indicates the move limits (caps on how far variables may change in one iteration), damping (under-relaxation of updates), continuation, or tolerance need attention. <code>keep_best</code> can return a better visited iterate, but the history shows whether the run actually converged.</li>
+<li><strong>Constraint feasibility over iterations.</strong> A run can converge to a good objective while violating a constraint; check the constraint history, not only the objective. An augmented-Lagrangian method (which adds penalty and multiplier terms for constraint violations) and an SDP barrier (which enforces a matrix inequality from the interior) often show an initially infeasible path that becomes feasible as multipliers/barrier update.</li>
+<li><strong>Grayness over continuation.</strong> During penalty/projection continuation, a design can be deliberately gray at early stages and sharpen later. Check the physical field at the final stage; early-stage grayness is not a failure if the continuation is specified.</li>
+<li><strong>Sudden jumps.</strong> A sudden topology or objective jump may be a genuine continuation event, a step-size/move-limit jump, an active-set switch (a change in which constraints are treated as active), or an optimizer failure. Inspect the intermediate designs and constraints.</li>
+<li><strong>Iteration/function-evaluation cost.</strong> Report the number of function evaluations or FEA solves (<code>fevals</code> is the function-evaluation count in BESO/GESO; use the optimizer history for MMA/IPOPT). The adaptive penalty continuation and randomized trace estimators of <span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span> are motivated by reducing this cost; a comparison should report solves or elapsed (wall-clock) time under the same hardware and tolerance, not just final objective.</li>
+</ul>
+<div id="fig-optimization-history" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-optimization-history-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/14-reading/optimization_history.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-optimization-history-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;27.2: <strong>Illustrative optimization histories (animation).</strong> An oscillatory objective with a continuation jump, an initially infeasible constraint path approaching zero violation, and grayness that is high during continuation but lower in the final physical field. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="reproducible-reporting-template" class="level2" data-number="27.7">
+<h2 data-number="27.7" class="anchored" data-anchor-id="reproducible-reporting-template"><span class="header-section-number">27.7</span> Reproducible reporting template</h2>
+<p>A compact result report can use this structure:</p>
+<pre class="text"><code>Problem and mesh: [geometry, element type, mesh size, active cells, input file]
+Material and units: [E, nu, plane stress/strain, k (conductivity), densities,
+                     length/force units]
+Representation: [density/fixed projector/mask/sharp level set/nodal map/truss]
+Density/material law: [penalty, p, xmin, order, filter rmin, projection β,
+                       continuation schedule, bandwidth b]
+Loads/supports/scenarios: [loads, supports, nonzero Dirichlet, scenario count]
+Objective/constraints: [formula, scaling, relaxation/aggregation, limits]
+Optimizer: [algorithm, options, tolerance, maxiter, starting design, seed]
+Result: [unscaled objective, constraint values, grayness/phase fractions,
+         connectivity, physical stress/eigenvalue/temperature/reliability checks]
+Cost: [function evaluations, iterations, wall time if relevant]
+Verification: [mesh refinement, second start, Monte Carlo/estimator comparison]</code></pre>
+<p>If the result uses a random estimator or stochastic algorithm, include the seed(s) and probe count; if it uses a level-set method, include the initialization and hole-nucleation settings; if it uses a stress or buckling constraint, include the relaxation/aggregation and the physical verification.</p>
+</section>
+<section id="further-reading" class="level2" data-number="27.8">
+<h2 data-number="27.8" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">27.8</span> Further reading</h2>
+<ul>
+<li><span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span>, <span class="citation" data-cites="ChristensenKlarbring2008">Christensen and Klarbring (<a href="references.html#ref-ChristensenKlarbring2008" role="doc-biblioref">2008</a>)</span>, and <span class="citation" data-cites="SigmundMaute2013">Sigmund and Maute (<a href="references.html#ref-SigmundMaute2013" role="doc-biblioref">2013</a>)</span>: standard benchmark conventions and modeling assumptions.</li>
+<li><span class="citation" data-cites="Sigmund2001">Sigmund (<a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001</a>)</span> and <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>: grayness, filters, projection, and the compact 99-line SIMP benchmark code.</li>
+<li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>, <span class="citation" data-cites="TarekRay2020">Tarek and Ray (<a href="references.html#ref-TarekRay2020" role="doc-biblioref">2020</a>)</span>, <span class="citation" data-cites="TarekRay2021">Tarek and Ray (<a href="references.html#ref-TarekRay2021" role="doc-biblioref">2021</a>)</span>, and <span class="citation" data-cites="TarekRay2022">Tarek and Ray (<a href="references.html#ref-TarekRay2022" role="doc-biblioref">2022</a>)</span>: continuation, scaling, estimator verification, and multi-load benchmarks.</li>
+<li><span class="citation" data-cites="DuysinxBendsoe1998">Duysinx and Bendsøe (<a href="references.html#ref-DuysinxBendsoe1998" role="doc-biblioref">1998</a>)</span>, <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span>, <span class="citation" data-cites="Verbart2017">Verbart et al. (<a href="references.html#ref-Verbart2017" role="doc-biblioref">2017</a>)</span>, and <span class="citation" data-cites="daSilvaBeckSigmund2019">Silva et al. (<a href="references.html#ref-daSilvaBeckSigmund2019" role="doc-biblioref">2019</a>)</span>: stress relaxation, aggregation, and physical stress checks.</li>
+<li><span class="citation" data-cites="Kocvara2002">Kočvara (<a href="references.html#ref-Kocvara2002" role="doc-biblioref">2002</a>)</span> and <span class="citation" data-cites="Browne2013">Browne (<a href="references.html#ref-Browne2013" role="doc-biblioref">2013</a>)</span>: stability constraints and truss buckling.</li>
+<li><span class="citation" data-cites="ValdebenitoSchueller2010">Valdebenito and Schuëller (<a href="references.html#ref-ValdebenitoSchueller2010" role="doc-biblioref">2010</a>)</span> and <span class="citation" data-cites="DerKiureghian2009">Der Kiureghian and Ditlevsen (<a href="references.html#ref-DerKiureghian2009" role="doc-biblioref">2009</a>)</span>: reliability verification and uncertainty interpretation.</li>
+<li><span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026</a>)</span> and <span class="citation" data-cites="Jauregui2023">Jauregui et al. (<a href="references.html#ref-Jauregui2023" role="doc-biblioref">2023</a>)</span>: level-set software verification and reproducibility.</li>
+</ul>
+</section>
+<section id="notation" class="level2" data-number="27.9">
+<h2 data-number="27.9" class="anchored" data-anchor-id="notation"><span class="header-section-number">27.9</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(\hat\rho\)</span>, <span class="math inline">\(\rho_e\)</span></td>
+<td>physical (filtered/projected) density and element density</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(n\)</span>, <span class="math inline">\(i\)</span></td>
+<td>number of elements and element index in grayness and verification sums</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(r_{\min}\)</span>, <span class="math inline">\(\beta\)</span></td>
+<td>filter radius and projection steepness</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(q\)</span>, <span class="math inline">\(\varepsilon\)</span>, <span class="math inline">\(p\)</span>, <span class="math inline">\(\gamma\)</span></td>
+<td>stress-relaxation and aggregation parameters; in stress sums <span class="math inline">\(p\)</span> is the aggregation exponent, distinct from the density penalty exponent <span class="math inline">\(p\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(g(\rho_e)\)</span>, <span class="math inline">\(K_e^0\)</span>, <span class="math inline">\(u_e\)</span></td>
+<td>stiffness interpolation factor, solid element stiffness matrix, and element displacement</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(x_{\min}\)</span>, <span class="math inline">\(b\)</span>, <span class="math inline">\(\phi\)</span></td>
+<td>density floor, level-set bandwidth, and level-set/signed-distance field</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(V_f\)</span>, <span class="math inline">\(V^\ast\)</span></td>
+<td>volume fraction and its bound</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\sigma\)</span>, <span class="math inline">\(\sigma_{\lim}\)</span></td>
+<td>stress and stress limit</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(K\)</span>, <span class="math inline">\(u\)</span>, <span class="math inline">\(f\)</span>, <span class="math inline">\(c\)</span></td>
+<td>stiffness matrix, displacement, load, and compliance</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(K_\sigma\)</span></td>
+<td>geometric (stress) stiffness matrix; in <span class="math inline">\(K+cK_\sigma\)</span>, <span class="math inline">\(c\)</span> is the buckling load factor, not compliance</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(Q\)</span>, <span class="math inline">\(T\)</span></td>
+<td>heat load vector and temperature vector; thermal compliance is <span class="math inline">\(Q^{\mathsf T}T\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(A_e^0\)</span>, <span class="math inline">\(L_e\)</span></td>
+<td>truss member reference area and length</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(P_f\)</span>, <span class="math inline">\(\beta_t\)</span>, <span class="math inline">\(\beta_{\mathrm{rel}}\)</span></td>
+<td>failure probability, target reliability index, and computed reliability index</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Report the complete model (mesh, material, loads, representation, filter, penalty, projection, constraints, optimizer, units) before comparing results.</li>
+<li>Check grayness on the physical field, mesh dependence, constraint feasibility/activity, and starting-design sensitivity.</li>
+<li>Verify the FEA independently: residual, energy positivity, boundary conditions, solver agreement, and mesh/manufactured-solution convergence.</li>
+<li>Stress: check microscopic stress and connectivity, not only the relaxed aggregate. Buckling: check the smallest eigenvalues/eigenvectors on the free subspace and rule out spurious rigid/mechanism/void/hourglass modes. Heat: check boundary temperatures, conduction paths, and <span class="math inline">\(Q^{\mathsf T}T\)</span>. Trusses: check volume weights, thresholded designs, and mechanisms. Multi-material: check simplex sums and physical mass. Level sets: check contour/area fractions, signed distance, bandwidth, and initialization. Stochastic: compare exact/approximate estimates and verify reliability with Monte Carlo. Binary: check integrality and MILP/branch-and-bound (B&amp;B) status.</li>
+<li>Inspect the optimization history and report cost, not only the final figure.</li>
+<li>Use the reporting template so another reader can reproduce and audit the result.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-BendsoeSigmund2003" class="csl-entry" role="listitem">
+Bendsøe, Martin P., and Ole Sigmund. 2003. <em>Topology Optimization: Theory, Methods, and Applications</em>. 2nd ed. Springer.
+</div>
+<div id="ref-Browne2013" class="csl-entry" role="listitem">
+Browne, Philip Anthony. 2013. <span>“Topology Optimization of Linear Elastic Structures.”</span> PhD thesis, University of Bath. <a href="https://researchportal.bath.ac.uk/en/studentTheses/topology-optimization-of-linear-elastic-structures">https://researchportal.bath.ac.uk/en/studentTheses/topology-optimization-of-linear-elastic-structures</a>.
+</div>
+<div id="ref-ChristensenKlarbring2008" class="csl-entry" role="listitem">
+Christensen, Peter W., and Anders Klarbring. 2008. <em>An Introduction to Structural Optimization</em>. Solid Mechanics and Its Applications. Springer. <a href="https://doi.org/10.1007/978-1-4020-8666-3">https://doi.org/10.1007/978-1-4020-8666-3</a>.
+</div>
+<div id="ref-DerKiureghian2009" class="csl-entry" role="listitem">
+Der Kiureghian, Armen, and Ove Ditlevsen. 2009. <span>“Aleatory or Epistemic? Does It Matter?”</span> <em>Structural Safety</em> 31 (2): 105–12. <a href="https://doi.org/10.1016/j.strusafe.2008.06.020">https://doi.org/10.1016/j.strusafe.2008.06.020</a>.
+</div>
+<div id="ref-DuysinxBendsoe1998" class="csl-entry" role="listitem">
+Duysinx, Pierre, and Martin P. Bendsøe. 1998. <span>“Topology Optimization of Continuum Structures with Local Stress Constraints.”</span> <em>International Journal for Numerical Methods in Engineering</em> 43 (8): 1453–78. <a href="https://doi.org/10.1002/(sici)1097-0207(19981230)43:8<1453::aid-nme480>3.0.co;2-2">https://doi.org/10.1002/(sici)1097-0207(19981230)43:8&lt;1453::aid-nme480&gt;3.0.co;2-2</a>.
+</div>
+<div id="ref-Jauregui2026" class="csl-entry" role="listitem">
+Jauregui, Carolina M. 2026. <span>“Large-Scale Multi-Physics Topology Optimization with the Level Set Method.”</span> PhD thesis, University of California, San Diego. <a href="https://escholarship.org/uc/item/23z6g10r">https://escholarship.org/uc/item/23z6g10r</a>.
+</div>
+<div id="ref-Jauregui2023" class="csl-entry" role="listitem">
+Jauregui, Carolina M., Jaeyub Hyun, Andreas Neofytou, Justin S. Gray, and Hyunsun Alicia Kim. 2023. <span>“Avoiding Reinventing the Wheel: Reusable Open-Source Topology Optimization Software.”</span> <em>Structural and Multidisciplinary Optimization</em> 66 (6): 145. <a href="https://doi.org/10.1007/s00158-023-03589-7">https://doi.org/10.1007/s00158-023-03589-7</a>.
+</div>
+<div id="ref-Kocvara2002" class="csl-entry" role="listitem">
+Kočvara, Michal. 2002. <span>“On the Modelling and Solving of the Truss Design Problem with Global Stability Constraints.”</span> <em>Structural and Multidisciplinary Optimization</em> 23 (3): 189–203. <a href="https://doi.org/10.1007/s00158-002-0177-3">https://doi.org/10.1007/s00158-002-0177-3</a>.
+</div>
+<div id="ref-Le2010" class="csl-entry" role="listitem">
+Le, Chau, Julian Norato, Tyler E. Bruns, Christopher Ha, and Daniel A. Tortorelli. 2010. <span>“Stress-Based Topology Optimization for Continua.”</span> <em>Structural and Multidisciplinary Optimization</em> 41 (4): 605–20. <a href="https://doi.org/10.1007/s00158-009-0440-y">https://doi.org/10.1007/s00158-009-0440-y</a>.
+</div>
+<div id="ref-Sigmund2001" class="csl-entry" role="listitem">
+Sigmund, Ole. 2001. <span>“A 99 Line Topology Optimization Code Written in <span>Matlab</span>.”</span> <em>Structural and Multidisciplinary Optimization</em> 21 (2): 120–27. <a href="https://doi.org/10.1007/s001580050176">https://doi.org/10.1007/s001580050176</a>.
+</div>
+<div id="ref-Sigmund2007" class="csl-entry" role="listitem">
+Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 33 (4-5): 401–24. <a href="https://doi.org/10.1007/s00158-006-0087-x">https://doi.org/10.1007/s00158-006-0087-x</a>.
+</div>
+<div id="ref-SigmundMaute2013" class="csl-entry" role="listitem">
+Sigmund, Ole, and Kurt Maute. 2013. <span>“Topology Optimization Approaches.”</span> <em>Structural and Multidisciplinary Optimization</em> 48 (6): 1031–55. <a href="https://doi.org/10.1007/s00158-013-0978-6">https://doi.org/10.1007/s00158-013-0978-6</a>.
+</div>
+<div id="ref-daSilvaBeckSigmund2019" class="csl-entry" role="listitem">
+Silva, Gustavo Assis da, André Teófilo Beck, and Ole Sigmund. 2019. <span>“Stress-Constrained Topology Optimization Considering Uniform Manufacturing Uncertainties.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 344: 512–37. <a href="https://doi.org/10.1016/j.cma.2018.10.020">https://doi.org/10.1016/j.cma.2018.10.020</a>.
+</div>
+<div id="ref-Tarek2021thesis" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021. <span>“Computational Advances in Continuum Topology Optimization Algorithms.”</span> PhD thesis, University of New South Wales Canberra.
+</div>
+<div id="ref-TarekRay2020" class="csl-entry" role="listitem">
+Tarek, Mohamed, and Tapabrata Ray. 2020. <span>“Adaptive Continuation Solid Isotropic Material with Penalization for Volume Constrained Compliance Minimization.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 363 (May): 112880. <a href="https://doi.org/10.1016/j.cma.2020.112880">https://doi.org/10.1016/j.cma.2020.112880</a>.
+</div>
+<div id="ref-TarekRay2021" class="csl-entry" role="listitem">
+Tarek, Mohamed, and Tapabrata Ray. 2021. <span>“Robust and Stochastic Compliance-Based Topology Optimization with Finitely Many Loading Scenarios.”</span> <em>Structural and Multidisciplinary Optimization</em> 64 (6): 3439–52. <a href="https://doi.org/10.1007/s00158-021-03022-x">https://doi.org/10.1007/s00158-021-03022-x</a>.
+</div>
+<div id="ref-TarekRay2022" class="csl-entry" role="listitem">
+Tarek, Mohamed, and Tapabrata Ray. 2022. <span>“Approximation Schemes for Stochastic Compliance-Based Topology Optimization with Many Loading Scenarios.”</span> <em>Structural and Multidisciplinary Optimization</em> 65 (5): 138. <a href="https://doi.org/10.1007/s00158-022-03221-0">https://doi.org/10.1007/s00158-022-03221-0</a>.
+</div>
+<div id="ref-ValdebenitoSchueller2010" class="csl-entry" role="listitem">
+Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches for Reliability-Based Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 42 (5): 645–63. <a href="https://doi.org/10.1007/s00158-010-0518-6">https://doi.org/10.1007/s00158-010-0518-6</a>.
+</div>
+<div id="ref-Verbart2017" class="csl-entry" role="listitem">
+Verbart, Alexander, Matthijs Langelaar, and Fred van Keulen. 2017. <span>“A Unified Aggregation and Relaxation Approach for Stress-Constrained Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 55 (2): 663–79. <a href="https://doi.org/10.1007/s00158-016-1524-0">https://doi.org/10.1007/s00158-016-1524-0</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#cite-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.38)}
+#cite-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #075e45,0 10px 28px rgba(7,69,51,.32)}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 9rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
+#cite-panel.open{display:flex}
+.cite-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+.cite-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#cite-title{font-size:16px;line-height:1.25;letter-spacing:-.01em;margin:0}
+#cite-version{font-weight:400;color:#5d6c65;font-size:.9em}
+#cite-panel #cite-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#cite-panel #cite-close:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel #cite-close:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+.cite-body{padding:1rem;overflow:auto;min-height:0}
+#cite-panel label{display:block;margin:.65rem 0 .2rem;font-size:12.5px;font-weight:600;color:#13201c}
+#cite-panel label:first-child{margin-top:0}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:inherit}
+#cite-panel input:focus-visible,#cite-panel select:focus-visible,#cite-panel textarea:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:.6rem;padding:.5rem;border:1px solid #d9e2de;border-radius:9px;background:#f7f9f8;color:#13201c;resize:vertical}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
+#cite-panel button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-size:12.5px;font-weight:600;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
+#cite-panel button:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel button:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel #cite-copy{background:#0b7a5a;border-color:#0b7a5a;color:#fff}
+#cite-panel #cite-copy:hover{background:#075e45;border-color:#075e45}
+#cite-status{font-size:12px;color:#5d6c65}
+#cite-panel .note{font-size:12px;color:#5d6c65;line-height:1.45;margin-top:.55rem}
+#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border:1px solid #efddb0;border-radius:9px;background:#fff4d6;color:#8a5a00}
+@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible,#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <header class="cite-header">
+    <div>
+      <div class="cite-eyebrow">TopOpt.jl</div>
+      <h2 id="cite-title">How to cite <span id="cite-version"></span></h2>
+    </div>
+    <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
+  </header>
+  <div class="cite-body">
+    <label for="cite-type">What are you citing?</label>
+    <select id="cite-type">
+      <option value="book">The book</option>
+      <option value="chapter">This chapter</option>
+      <option value="software">The software (TopOpt.jl)</option>
+    </select>
+    <label for="cite-edition">Edition</label>
+    <input id="cite-edition" value="1">
+    <label for="cite-year">Year</label>
+    <input id="cite-year" value="2026">
+    <label for="cite-key">BibTeX key</label>
+    <input id="cite-key">
+    <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+    <div class="row">
+      <button id="cite-copy" type="button">Copy BibTeX</button>
+      <span id="cite-status" aria-live="polite"></span>
+    </div>
+    <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+    <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.3";
+  var BOOK_ROOT = SITE + "/v0.17.3/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+  var close = document.getElementById("cite-close");
+  var versionEl = document.getElementById("cite-version");
+  var versionLabel = "v" + VERSION;
+  fab.textContent = "Cite " + versionLabel;
+  if (versionEl) versionEl.textContent = versionLabel;
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  close.addEventListener("click", function () { setOpen(false); fab.focus(); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>
+<script>
+(function () {
+  function enhanceVideos() {
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.setAttribute("playsinline", "");
+      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+        var player = window.videojs.getPlayer(video.id);
+        if (player) {
+          player.loop(true);
+          player.muted(true);
+          player.autoplay(true);
+          if (typeof player.poster === "function") player.poster(poster);
+          var p = player.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } else if (typeof video.play === "function") {
+        var p2 = video.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      }
+    });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./13-stochastic.html" class="pagination-link" aria-label="Stochastic and Reliability-Based Design">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./15-examples.html" class="pagination-link" aria-label="Examples in the Software">
+        <span class="nav-page-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<script>videojs(video_shortcode_videojs_video1);</script>
+<script>videojs(video_shortcode_videojs_video2);</script>
+
+
+
+
+</body></html>

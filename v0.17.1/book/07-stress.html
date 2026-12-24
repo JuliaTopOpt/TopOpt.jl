@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>20&nbsp; Stress Constraints – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./08-buckling.html" rel="next">
+<link href="./05f-algorithms-practice.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#stress-in-linear-elasticity" id="toc-stress-in-linear-elasticity" class="nav-link active" data-scroll-target="#stress-in-linear-elasticity"><span class="header-section-number">20.1</span> Stress in linear elasticity</a></li>
+  <li><a href="#why-the-naive-stress-constraint-fails" id="toc-why-the-naive-stress-constraint-fails" class="nav-link" data-scroll-target="#why-the-naive-stress-constraint-fails"><span class="header-section-number">20.2</span> Why the naive stress constraint fails</a>
+  <ul class="collapse">
+  <li><a href="#qp-relaxation-relaxed-stress" id="toc-qp-relaxation-relaxed-stress" class="nav-link" data-scroll-target="#qp-relaxation-relaxed-stress"><span class="header-section-number">20.2.1</span> qp-relaxation: relaxed stress</a></li>
+  <li><a href="#ε-relaxation-relaxed-constraint" id="toc-ε-relaxation-relaxed-constraint" class="nav-link" data-scroll-target="#ε-relaxation-relaxed-constraint"><span class="header-section-number">20.2.2</span> ε-relaxation: relaxed constraint</a></li>
+  <li><a href="#unified-aggregation-and-relaxation-and-damage" id="toc-unified-aggregation-and-relaxation-and-damage" class="nav-link" data-scroll-target="#unified-aggregation-and-relaxation-and-damage"><span class="header-section-number">20.2.3</span> Unified aggregation and relaxation, and damage</a></li>
+  </ul></li>
+  <li><a href="#local-constraints" id="toc-local-constraints" class="nav-link" data-scroll-target="#local-constraints"><span class="header-section-number">20.3</span> Local constraints</a></li>
+  <li><a href="#global-aggregation" id="toc-global-aggregation" class="nav-link" data-scroll-target="#global-aggregation"><span class="header-section-number">20.4</span> Global aggregation</a>
+  <ul class="collapse">
+  <li><a href="#regional-aggregation-and-normalization" id="toc-regional-aggregation-and-normalization" class="nav-link" data-scroll-target="#regional-aggregation-and-normalization"><span class="header-section-number">20.4.1</span> Regional aggregation and normalization</a></li>
+  </ul></li>
+  <li><a href="#p-norm-stress-sensitivity" id="toc-p-norm-stress-sensitivity" class="nav-link" data-scroll-target="#p-norm-stress-sensitivity"><span class="header-section-number">20.5</span> p-norm stress sensitivity</a>
+  <ul class="collapse">
+  <li><a href="#explicit-density-derivative" id="toc-explicit-density-derivative" class="nav-link" data-scroll-target="#explicit-density-derivative"><span class="header-section-number">20.5.1</span> Explicit density derivative</a></li>
+  <li><a href="#stress-derivative" id="toc-stress-derivative" class="nav-link" data-scroll-target="#stress-derivative"><span class="header-section-number">20.5.2</span> Stress derivative</a></li>
+  <li><a href="#adjoint-and-total-sensitivity" id="toc-adjoint-and-total-sensitivity" class="nav-link" data-scroll-target="#adjoint-and-total-sensitivity"><span class="header-section-number">20.5.3</span> Adjoint and total sensitivity</a></li>
+  <li><a href="#truss-stress" id="toc-truss-stress" class="nav-link" data-scroll-target="#truss-stress"><span class="header-section-number">20.5.4</span> Truss stress</a></li>
+  </ul></li>
+  <li><a href="#stress-limits-load-singularities-and-calibration" id="toc-stress-limits-load-singularities-and-calibration" class="nav-link" data-scroll-target="#stress-limits-load-singularities-and-calibration"><span class="header-section-number">20.6</span> Stress limits, load singularities, and calibration</a></li>
+  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">20.7</span> In TopOpt.jl</a></li>
+  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">20.8</span> Implementation map in TopOpt.jl</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">20.9</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">20.10</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="Review disclaimer">
+  <strong>This book may contain mistakes.</strong>
+  <span>Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Minimum compliance keeps a structure stiff on average, but it says nothing about where the material is overloaded. A design can be stiff and still concentrate stress at a few points until the material yields (deforms permanently). Stress constraints limit the peak stress, and they are harder to handle than compliance for two independent reasons:</p>
+<ol type="1">
+<li><strong>Locality.</strong> Stress is computed element by element from the displacement field, so a stress limit requires one constraint per element (or per quadrature point) rather than one global constraint.</li>
+<li><strong>Singularity.</strong> The stress computed in a nearly void element can remain finite even as its density goes to zero, producing <em>singular optima</em>: isolated optimal designs surrounded by infeasible designs (explained below), which gradient-based optimizers cannot reach.</li>
+</ol>
+<p>This chapter develops the stress measures, the relaxation and aggregation methods that make stress-constrained optimization tractable (stress relaxation modifies the stress measure at low density; aggregation combines many local constraints into a few smooth measures; both are defined below), the adjoint sensitivity of the aggregated stress, and the checks needed to verify a stress-constrained result. The history and comparison of methods is treated in <span class="citation" data-cites="DuysinxBendsoe1998">Duysinx and Bendsøe (<a href="references.html#ref-DuysinxBendsoe1998" role="doc-biblioref">1998</a>)</span>, <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span>, <span class="citation" data-cites="Verbart2017">Verbart et al. (<a href="references.html#ref-Verbart2017" role="doc-biblioref">2017</a>)</span>, and the thesis of <span class="citation" data-cites="Verbart2015">Verbart (<a href="references.html#ref-Verbart2015" role="doc-biblioref">2015</a>)</span>.</p>
+<section id="stress-in-linear-elasticity" class="level2" data-number="20.1">
+<h2 data-number="20.1" class="anchored" data-anchor-id="stress-in-linear-elasticity"><span class="header-section-number">20.1</span> Stress in linear elasticity</h2>
+<p>For an isotropic linear elastic material, the stress tensor is <span class="math inline">\(\sigma = C_0:\varepsilon(u) = \lambda\operatorname{tr}(\varepsilon)I + 2\mu\varepsilon\)</span>, where <span class="math inline">\(C_0\)</span> is the solid elasticity tensor (the stress-strain law of full-density material), <span class="math inline">\(\lambda\)</span> and <span class="math inline">\(\mu\)</span> are the Lamé constants, <span class="math inline">\(\operatorname{tr}\)</span> is the trace (the sum of the diagonal entries), <span class="math inline">\(I\)</span> is the identity tensor, and <span class="math inline">\(\varepsilon(u)=\tfrac12(\nabla u+\nabla u^{\mathsf T})\)</span>. In Voigt notation (which stores the independent components of a symmetric tensor as a vector), the six independent components in 3D are <span class="math inline">\((\sigma_{xx},\sigma_{yy},\sigma_{zz},\sigma_{xy},\sigma_{yz},\sigma_{zx})\)</span>. In 2D plane stress, <span class="math inline">\(\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0\)</span>; in plane strain, <span class="math inline">\(\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})\)</span> is nonzero and contributes to the von Mises measure (the scalar equivalent stress defined next).</p>
+<p>The <strong>von Mises equivalent stress</strong> is a scalar measure of the stress state used to compare a multiaxial stress against a uniaxial material limit such as the yield stress:</p>
+<p><span class="math display">\[
+\sigma_{\mathrm{vm}}
+= \sqrt{
+  \frac{1}{2}\bigl[(\sigma_{xx}-\sigma_{yy})^2
+  +(\sigma_{yy}-\sigma_{zz})^2
+  +(\sigma_{zz}-\sigma_{xx})^2\bigr]
+  + 3\bigl(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2\bigr)
+}.
+\]</span></p>
+<p>For plane stress with <span class="math inline">\(\sigma_{zz}=0\)</span>, this reduces to</p>
+<p><span class="math display">\[
+\sigma_{\mathrm{vm}}^2
+= \sigma_{xx}^2-\sigma_{xx}\sigma_{yy}
+  +\sigma_{yy}^2+3\sigma_{xy}^2
+= \sigma_{\mathrm{vc}}^{\mathsf T}V_{\mathrm{vm}}\sigma_{\mathrm{vc}},
+\]</span></p>
+<p>where <span class="math inline">\(\sigma_{\mathrm{vc}}=(\sigma_{xx},\sigma_{yy},\sigma_{xy})\)</span> and</p>
+<p><span class="math display">\[
+V_{\mathrm{vm}}
+=
+\begin{pmatrix}
+1 &amp; -\tfrac12 &amp; 0 \\
+-\tfrac12 &amp; 1 &amp; 0 \\
+0 &amp; 0 &amp; 3
+\end{pmatrix}.
+\]</span></p>
+<p>The same quadratic form written with a 3D stress vector and the corresponding six-component symmetric matrix gives the 3D von Mises measure; the off-diagonal scalar shear terms carry a factor of three in the quadratic form. TopOpt.jl’s <code>von_mises(σ)</code> evaluates the 3×3 tensor formula for both 2D (including the plane-strain <span class="math inline">\(\sigma_{zz}\)</span> term) and 3D stress tensors. <code>StressTensorFun(solver)</code> precomputes a linear map from element nodal displacements to the element stress tensor; evaluating the map and its reverse rule is a matrix-vector product, not a new finite-element solve. <code>ElementStressTensorFun</code> provides the same map for a single element, and <code>ElementStressTensorKernelFun</code> provides the local quadrature-point map used in tests and AD compositions.</p>
+<p>The physical stress of a porous (intermediate-density) or SIMP element is the <strong>microscopic</strong> stress, evaluated with the solid elasticity tensor on that element’s strain field: <span class="math inline">\(\sigma = C_0:\varepsilon(u)\)</span> restricted to element <span class="math inline">\(e\)</span>. It does not contain a factor of <span class="math inline">\(\rho_e^p\)</span>: the stiffness matrix of an intermediate-density element is reduced by the interpolation, but the strain field it experiences is a local strain, and the microscopic stress in the solid phase is obtained by applying the solid law to that strain. This differs from the <strong>homogenized</strong> (or <strong>macroscopic</strong>) stress, which is the density-weighted average stress of an equivalent porous material and does vanish with density. The contrast between the two is the source of the stress singularity.</p>
+</section>
+<section id="why-the-naive-stress-constraint-fails" class="level2" data-number="20.2">
+<h2 data-number="20.2" class="anchored" data-anchor-id="why-the-naive-stress-constraint-fails"><span class="header-section-number">20.2</span> Why the naive stress constraint fails</h2>
+<p>The obvious local stress constraint is <span class="math inline">\(\frac{\sigma_{\mathrm{vm},e}}{\sigma_{\lim}} \le 1 \qquad e=1,\dots,n_e\)</span>, where <span class="math inline">\(\sigma_{\lim}\)</span> is the allowable stress and <span class="math inline">\(n_e\)</span> is the number of elements. As an element density <span class="math inline">\(\rho_e\to0\)</span>, the element carries almost no load, but its microscopic stress does not necessarily tend to zero: the strain in the surrounding material can remain finite. A void element therefore carries a constraint <span class="math inline">\(g_e(\rho)=\sigma_{\mathrm{vm},e}/\sigma_{\lim}-1\le0\)</span> that does not become automatically satisfied at <span class="math inline">\(\rho_e=0\)</span>. If a load-bearing member has to be removed to reach the optimum, the path of densities toward zero crosses a region where the constraint is violated; the true optimum is an isolated feasible point separated from the connected feasible region, which gradient-based optimizers cannot reach. This is the <strong>singular optimum</strong> phenomenon, first observed in a three-bar truss by <span class="citation" data-cites="SvedGinos1968">Sved and Ginos (<a href="references.html#ref-SvedGinos1968" role="doc-biblioref">1968</a>)</span> and analyzed for continuum SIMP by <span class="citation" data-cites="DuysinxBendsoe1998">Duysinx and Bendsøe (<a href="references.html#ref-DuysinxBendsoe1998" role="doc-biblioref">1998</a>)</span> and <span class="citation" data-cites="ChengGuo1997">Cheng and Guo (<a href="references.html#ref-ChengGuo1997" role="doc-biblioref">1997</a>)</span>.</p>
+<p>In the relaxation formulas below, <span class="math inline">\(\sigma_e\)</span> denotes the scalar element stress magnitude (for example the von Mises stress <span class="math inline">\(\sigma_{\mathrm{vm},e}\)</span>), <span class="math inline">\(\tilde\sigma_e\)</span> denotes a relaxed stress, and <span class="math inline">\(\varepsilon\)</span> in a relaxation formula is a scalar parameter, not the strain tensor <span class="math inline">\(\varepsilon(u)\)</span> used above.</p>
+<p>There are two principal ways to remove the singularity:</p>
+<ol type="1">
+<li><strong>Stress relaxation.</strong> Modify the stress measure so that it vanishes in void material, for example <span class="math inline">\(\tilde\sigma_e=\rho_e^q\sigma_e\)</span> with <span class="math inline">\(q&gt;0\)</span>.</li>
+<li><strong>Constraint relaxation.</strong> Multiply the constraint by a density and add a small positive relaxation, for example <span class="math inline">\(\rho_e(\sigma_e/\sigma_{\lim}-1)-\varepsilon\le0\)</span>, and drive <span class="math inline">\(\varepsilon\to0\)</span> by continuation (solving a sequence of problems with decreasing <span class="math inline">\(\varepsilon\)</span>).</li>
+</ol>
+<p>A third, less common route is the <strong>damage approach</strong> of <span class="citation" data-cites="Verbart2015">Verbart (<a href="references.html#ref-Verbart2015" role="doc-biblioref">2015</a>)</span>, in which a stress violation degrades the material stiffness where the stress exceeds the allowable value, so the optimizer is encouraged to remove overstressed material without adding a separate local constraint. The unified aggregation and relaxation approach of <span class="citation" data-cites="Verbart2015">Verbart (<a href="references.html#ref-Verbart2015" role="doc-biblioref">2015</a>)</span> and <span class="citation" data-cites="Verbart2017">Verbart et al. (<a href="references.html#ref-Verbart2017" role="doc-biblioref">2017</a>)</span> uses an aggregation function that simultaneously perturbs the feasible domain, so that a separate relaxation parameter is not needed. These ideas are discussed after the basic relaxation formulas.</p>
+<section id="qp-relaxation-relaxed-stress" class="level3" data-number="20.2.1">
+<h3 data-number="20.2.1" class="anchored" data-anchor-id="qp-relaxation-relaxed-stress"><span class="header-section-number">20.2.1</span> qp-relaxation: relaxed stress</h3>
+<p>The <strong>qp-approach</strong> of <span class="citation" data-cites="Bruggi2008">Bruggi (<a href="references.html#ref-Bruggi2008" role="doc-biblioref">2008</a>)</span> (the label refers to its stress-relaxation exponent <span class="math inline">\(q\)</span> and the SIMP stiffness exponent <span class="math inline">\(p\)</span> used with it), used by <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span> and in TopOpt.jl, constrains the relaxed stress <span class="math inline">\(\tilde\sigma_e = \rho_e^q\,\sigma_{\mathrm{vm},e} \le \sigma_{\lim}\)</span> with <span class="math inline">\(q&gt;0\)</span>. The relaxation acts on the <strong>physical density</strong> (the floored filtered density, i.e.&nbsp;the filtered density after applying the <span class="math inline">\(x_{\min}\)</span> floor) rather than on the penalized stiffness density, so it is independent of the SIMP exponent <span class="math inline">\(p\)</span> used for stiffness. The common choice is <span class="math inline">\(q=0.5\)</span> with <span class="math inline">\(p=3\)</span>; the stress exponent <span class="math inline">\(q\)</span> is smaller than the stiffness exponent <span class="math inline">\(p\)</span>, so the relaxed stress vanishes more slowly than the stiffness factor at intermediate densities. Since <span class="math inline">\(\tilde\sigma_e\to0\)</span> as <span class="math inline">\(\rho_e\to0\)</span>, a sufficiently low-density element automatically satisfies a bounded relaxed stress limit; the isolated singular optima become reachable.</p>
+<p>The price is that the relaxed stress is not the physical stress. In an intermediate element, <span class="math inline">\(\sigma_{\mathrm{vm},e} = \rho_e^{-q}\,\tilde\sigma_e\)</span>, so the physical stress is larger than the relaxed measure by <span class="math inline">\(\rho_e^{-q}\)</span>. In particular, a gray (intermediate-density) element in the transition layer at the boundary of the solid can have a relaxed stress below the limit while its microscopic stress exceeds the limit. The qp-relaxation is therefore a mathematical device for reaching a good topology, not a guarantee that the physical stress obeys the limit. Always re-evaluate the final design with the microscopic stress, especially on solid or near-solid elements, and be aware that the gray transition layer is a known artifact of filtered SIMP stress evaluation <span class="citation" data-cites="daSilvaBeckSigmund2019">(<a href="references.html#ref-daSilvaBeckSigmund2019" role="doc-biblioref">Silva et al. 2019</a>)</span>.</p>
+<p>In TopOpt.jl, <code>von_mises_stress_function(solver; stress_exponent=q)</code> returns the element-wise relaxed von Mises stress using the physical density floor, with <span class="math inline">\(q=0\)</span> giving the microscopic stress. The <code>stress_exponent</code> keyword is the qp-relaxation parameter; it is distinct from the p-norm exponent (defined later in this chapter) and from the SIMP exponent.</p>
+</section>
+<section id="ε-relaxation-relaxed-constraint" class="level3" data-number="20.2.2">
+<h3 data-number="20.2.2" class="anchored" data-anchor-id="ε-relaxation-relaxed-constraint"><span class="header-section-number">20.2.2</span> ε-relaxation: relaxed constraint</h3>
+<p>The <strong>ε-relaxation</strong> of <span class="citation" data-cites="ChengGuo1997">Cheng and Guo (<a href="references.html#ref-ChengGuo1997" role="doc-biblioref">1997</a>)</span> and <span class="citation" data-cites="DuysinxBendsoe1998">Duysinx and Bendsøe (<a href="references.html#ref-DuysinxBendsoe1998" role="doc-biblioref">1998</a>)</span> keeps the microscopic stress but relaxes the constraint:</p>
+<p><span class="math display">\[
+g_e(\rho) = \rho_e\left(\frac{\sigma_e}{\sigma_{\lim}}-1\right)-\varepsilon \le0, \qquad \varepsilon&gt;0.
+\]</span></p>
+<p>The density multiplying the constraint coefficient is the raw or filtered design density (in TopOpt.jl’s <code>epsilon_relaxed</code>, pass the density without the <span class="math inline">\(x_{\min}\)</span> floor so that at <span class="math inline">\(\rho_e=0\)</span> the constraint is exactly <span class="math inline">\(-\varepsilon\le0\)</span> and the relaxation is independent of the void floor). For sufficiently small <span class="math inline">\(\rho_e\)</span>, the constraint is satisfied regardless of the stress; the isolated singular optima become reachable. As <span class="math inline">\(\varepsilon\to0\)</span>, the original constraint <span class="math inline">\(\sigma_e\le\sigma_{\lim}\)</span> is recovered on the material domain.</p>
+<p>The relaxed constraint allows a thin member with density <span class="math inline">\(\rho_e\)</span> to carry a stress up to <span class="math inline">\(\sigma_e \le \sigma_{\lim}\left(1+\frac{\varepsilon}{\rho_e}\right)\)</span>, so as with qp-relaxation the final physical stress must be checked and the relaxation driven small. A continuation on <span class="math inline">\(\varepsilon\)</span> is common. It is not guaranteed to converge to the true optimum: <span class="citation" data-cites="StolpeSvanberg2001b">Stolpe and Svanberg (<a href="references.html#ref-StolpeSvanberg2001b" role="doc-biblioref">2001</a>)</span> showed that the global optimum of the ε-relaxed problem can jump discontinuously as <span class="math inline">\(\varepsilon\)</span> decreases, so a sequence of relaxed solutions need not trace a continuous branch to the true optimum. In practice, ε-relaxation is often paired with an augmented Lagrangian solver because the local constraints are signed (each entry can be negative or positive) and vector-valued (one entry per element); the <a href="../tutorials/global_stress.html">global stress tutorial</a> drives <span class="math inline">\(\varepsilon\)</span> through <span class="math inline">\(0.25\to0.05\to0.02\to0.01\)</span> with <code>NonconvexAugLagLab</code>.</p>
+<p><code>epsilon_relaxed(σv, ρ, σlim, ε)</code> in TopOpt.jl evaluates this constraint elementwise. Its returned values are signed, so if they are aggregated they must be aggregated with a signed-safe smooth maximum such as KS (Kreisselmeier–Steinhauser, an upper-bound smooth maximum defined in the aggregation section below), not a p-norm of absolute values. The <a href="../tutorials/local_stress.html">local stress tutorial</a> and the ε-relaxation approach in the <a href="../tutorials/global_stress.html">global stress tutorial</a> show both usages.</p>
+</section>
+<section id="unified-aggregation-and-relaxation-and-damage" class="level3" data-number="20.2.3">
+<h3 data-number="20.2.3" class="anchored" data-anchor-id="unified-aggregation-and-relaxation-and-damage"><span class="header-section-number">20.2.3</span> Unified aggregation and relaxation, and damage</h3>
+<p>The thesis of <span class="citation" data-cites="Verbart2015">Verbart (<a href="references.html#ref-Verbart2015" role="doc-biblioref">2015</a>)</span> and the paper <span class="citation" data-cites="Verbart2017">Verbart et al. (<a href="references.html#ref-Verbart2017" role="doc-biblioref">2017</a>)</span> make two conceptual points that are useful even when using the simpler qp or ε relaxation:</p>
+<ul>
+<li><strong>Aggregation can also relax.</strong> A lower-bound aggregation such as the p-mean or a lower-bound KS function (both defined in the aggregation section below) is bounded above by the true maximum. Constraining a normalized lower bound perturbs the feasible set in a way that can make singular optima accessible, while the normalization factor controls how far the aggregate lies from the true maximum. The “unified aggregation and relaxation” formulation thereby replaces two separate parameters (an aggregation exponent and a relaxation parameter) with one normalization parameter, reducing the parameter sensitivity. The normalized p-mean and normalized lower-bound KS used in the <a href="../tutorials/global_stress.html">global stress tutorial</a> are implementations of this idea: the normalization factor <span class="math inline">\(c\approx\max_e\tilde\sigma_e/\Psi(\tilde\sigma)\)</span> is updated between optimization chunks (successive short runs of the optimizer) or outer iterations so that the aggregate tracks the true maximum.</li>
+<li><strong>The damage approach.</strong> Instead of enforcing every stress constraint explicitly, the material stiffness is reduced where the stress exceeds the allowable stress. The degradation affects the structural response, so the optimizer improves the design by removing the overstress rather than by satisfying a separate local inequality. The damage field can be computed from a smooth penalty function that grows with the amount by which the stress exceeds the limit, and the overall response is controlled by a single global or a few regional constraints. This is a different modeling strategy from constraint aggregation, but it shares the goal of handling many local failure conditions with a small number of global measures. It is not implemented as a built-in TopOpt.jl function, but it is a useful reference when choosing a stress formulation for a new problem class.</li>
+</ul>
+</section>
+</section>
+<section id="local-constraints" class="level2" data-number="20.3">
+<h2 data-number="20.3" class="anchored" data-anchor-id="local-constraints"><span class="header-section-number">20.3</span> Local constraints</h2>
+<p>The <strong>local formulation</strong> enforces one constraint per element: <span class="math inline">\(g_e(\rho) = \frac{\tilde\sigma_e(\rho)}{\sigma_{\lim}}-1 \le 0 \qquad e=1,\dots,n_e\)</span>, or the ε-relaxed constraint <span class="math inline">\(\rho_e(\sigma_e/\sigma_{\lim}-1)-\varepsilon\le0\)</span>. With <span class="math inline">\(n_e\)</span> elements there are <span class="math inline">\(n_e\)</span> scalar constraints in addition to the volume or compliance constraint. The constraint Jacobian (the matrix of derivatives of every constraint with respect to the design variables) is dense: every element’s stress depends on the displacement field and hence on many densities through the adjoint. The constraint vector itself has a simple element-block structure: each entry is associated with one element.</p>
+<p>Local constraints are the strictest interpretation of a stress limit: every element must satisfy its own bound. They are also the most expensive and the most sensitive to the stress singularity. Two practical strategies are:</p>
+<ol type="1">
+<li><strong>Augmented Lagrangian.</strong> Fold the vector constraint into the augmented Lagrangian objective. <code>NonconvexAugLagLab</code> is designed for this: the local constraint is passed as a vector-valued inequality, and the inner box-constrained subproblem sees only a scalar objective. The <a href="../tutorials/local_stress.html">local stress tutorial</a> uses an 80×20-element cantilever with 1,600 local stress constraints, sets the stress limit from the all-solid design, adds a small compliance term to the objective (a regularizer) to avoid the trivial all-void solution of pure volume minimization, and runs a SIMP penalty continuation (<span class="math inline">\(p=1\to2\to3\)</span>) with a shared warm-started workspace (one solver state reused across the continuation stages).</li>
+<li><strong>Interior-point method.</strong> <code>IpoptAlg</code> can handle thousands of nonlinear inequality constraints, but the per-iteration linear algebra and a dense constraint Jacobian become expensive as <span class="math inline">\(n_e\)</span> grows. It is more suitable for moderate mesh sizes or for regional constraints that reduce the number of constraints (rows).</li>
+</ol>
+<p>The local tutorial reports a final design that satisfies the relaxed element-wise stress bound on solid elements. It explicitly notes that this verifies the relaxed measure only: the microscopic stress and stress values at individual quadrature points are not certified by that check. For a purely volume-driven objective with a stress constraint and no compliance term, the all-void design is trivially feasible for the relaxed constraint; a compliance regularizer or a compliance (stiffness) constraint prevents that degenerate solution.</p>
+</section>
+<section id="global-aggregation" class="level2" data-number="20.4">
+<h2 data-number="20.4" class="anchored" data-anchor-id="global-aggregation"><span class="header-section-number">20.4</span> Global aggregation</h2>
+<p>Because local constraints are numerous, it is common to replace them with one or a few smooth aggregates. The two standard aggregates are the p-norm/p-mean and the Kreisselmeier–Steinhauser (KS) function.</p>
+<p>Let <span class="math inline">\(s_e\ge0\)</span> be a stress magnitude (for example the relaxed von Mises stress) and let <span class="math inline">\(N=n_e\)</span> be the number of elements in the sum. The <span class="math inline">\(\ell_p\)</span> norm (the power mean of the element magnitudes) is <span class="math inline">\(\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p}, \qquad p&gt;0\)</span>, and the <strong>p-mean</strong> is <span class="math inline">\(s_{\mathrm{PN}} = \left(\frac{1}{N}\sum_{e=1}^{N}s_e^p\right)^{1/p} = \frac{\|s\|_p}{N^{1/p}}\)</span>. For nonnegative entries, the bounds <span class="math inline">\(\max_e s_e\le\|s\|_p\le N^{1/p}\max_e s_e\)</span> and <span class="math inline">\(\frac{1}{N^{1/p}}\max_e s_e\le s_{\mathrm{PN}}\le\max_e s_e\)</span> hold. Thus the unnormalized norm is an upper bound on the maximum, tightening as <span class="math inline">\(p\)</span> grows; the p-mean is a lower bound, also tightening as <span class="math inline">\(p\)</span> grows. The upper-bound interpretation requires nonnegative stress magnitudes. For signed values (values that can be positive or negative, such as the constraint violations <span class="math inline">\(g_e\)</span>), a <span class="math inline">\(p\)</span>-norm is not a bound on the signed maximum in the intended way, and a signed aggregate such as KS must be used instead.</p>
+<p>The p-norm aggregation follows <span class="citation" data-cites="DuysinxSigmund1998">Duysinx and Sigmund (<a href="references.html#ref-DuysinxSigmund1998" role="doc-biblioref">1998</a>)</span> and <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span>. The <a href="../tutorials/global_stress.html">global stress tutorial</a> uses the normalized p-mean with an adaptive factor <span class="math inline">\(c\)</span> because the unnormalized p-norm is conservative and the p-mean alone underestimates the peak:</p>
+<p><span class="math display">\[
+\Psi_{\mathrm{PN}}(\tilde\sigma)
+= \left(\frac{1}{N}\sum_e\tilde\sigma_e^p\right)^{1/p},
+\qquad
+c \approx \frac{\max_e\tilde\sigma_e}{\Psi_{\mathrm{PN}}},
+\qquad
+c\,\Psi_{\mathrm{PN}}\le\sigma_{\lim}.
+\]</span></p>
+<p>The factor <span class="math inline">\(c\)</span> is updated between optimization chunks; if the true maximum moves faster than the update, the final design can violate the limit slightly, so the tutorial reports the actual peak relaxed stress as well as the aggregated constraint value.</p>
+<p>The <strong>KS function</strong> <span class="citation" data-cites="KreisselmeierSteinhauser1979 YangChen1996">(<a href="references.html#ref-KreisselmeierSteinhauser1979" role="doc-biblioref">Kreisselmeier and Steinhauser 1979</a>; <a href="references.html#ref-YangChen1996" role="doc-biblioref">Yang and Chen 1996</a>)</span> of values <span class="math inline">\(g_e\)</span> is <span class="math inline">\(\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_{e=1}^{N}\exp(\gamma g_e), \qquad \gamma&gt;0\)</span>, with the bounds <span class="math inline">\(\max_e g_e\le\mathrm{KS}_\gamma(g)\le\max_e g_e+\frac{\log N}{\gamma}\)</span>. Unlike the p-norm of magnitudes, KS accepts signed values and is a true smooth upper bound on the maximum. Constraining <span class="math inline">\(\mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim})\le1\)</span> therefore certifies <span class="math inline">\(\max_e\tilde\sigma_e\le\sigma_{\lim}\)</span>. The cost is conservatism: the slack is at most <span class="math inline">\(\log(N)/\gamma\)</span>, and a large <span class="math inline">\(\gamma\)</span> concentrates the gradient on the few largest stresses, which can make the aggregate hard for a gradient optimizer to follow. The tutorial finds <span class="math inline">\(\gamma=10\)</span> workable on its L-bracket (the L-shaped beam with a re-entrant corner from <a href="./01-problem.html">The Standard Problem</a>) while <span class="math inline">\(\gamma=20\)</span> is too sharp for MMA to remain feasible.</p>
+<p>The <strong>lower-bound KS</strong> of <span class="citation" data-cites="Verbart2017">Verbart et al. (<a href="references.html#ref-Verbart2017" role="doc-biblioref">2017</a>)</span> subtracts the worst-case slack:</p>
+<p><span class="math display">\[
+\Psi_{\mathrm{KS}}^L(\tilde\sigma)
+= \mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim})
+  - \frac{\log N}{\gamma}
+\le \max_e\frac{\tilde\sigma_e}{\sigma_{\lim}} .
+\]</span></p>
+<p>Multiplying it by an adaptive factor <span class="math inline">\(c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L\)</span>, updated between chunks, turns the lower bound into a much tighter constraint <span class="math inline">\(c_{\mathrm{KS}}\Psi_{\mathrm{KS}}^L\le1\)</span> than the conservative upper-bound KS. This is the normalized lower-bound KS approach in the <a href="../tutorials/global_stress.html">global stress tutorial</a>, and it is the aggregation-side counterpart of Verbart’s unified relaxation idea.</p>
+<p>For an aggregate of <strong>signed</strong> constraints (for example the ε-relaxed local constraints <span class="math inline">\(g_e\)</span>, which are negative when satisfied and positive when violated), use KS or another signed-safe smooth maximum. The <a href="../tutorials/global_stress.html">global stress tutorial</a> notes that aggregating these signed values (for example with a p-mean) can stall with plain MMA (treating the constraints directly, without the augmented Lagrangian wrapper) and with Ipopt using only first-order derivative information; the ε-relaxed local constraints are therefore enforced as local constraints with the augmented Lagrangian solver instead.</p>
+<section id="regional-aggregation-and-normalization" class="level3" data-number="20.4.1">
+<h3 data-number="20.4.1" class="anchored" data-anchor-id="regional-aggregation-and-normalization"><span class="header-section-number">20.4.1</span> Regional aggregation and normalization</h3>
+<p>For large meshes, even a single global aggregate can be dominated by one local stress concentration, and gradient contributions can vary widely in magnitude across elements. Two refinements appear in the literature:</p>
+<ul>
+<li><strong>Regional aggregation.</strong> Partition the domain into regions (for example, one aggregate per material or per geometric region) and constrain each region. This keeps the number of constraints small while allowing different stress limits or normalization factors in different areas.</li>
+<li><strong>Elemental or adaptive normalization.</strong> Normalize each stress term by a per-element or per-region reference stress, or update the normalization factor adaptively, so that the aggregate reflects relative rather than absolute violations of differently scaled elements. <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span> uses adaptive normalization of regional p-norm measures; the tutorial’s scalar factor <span class="math inline">\(c\)</span> is the simplest global version.</li>
+</ul>
+<p>The p-norm exponent <span class="math inline">\(p\)</span> and the KS parameter <span class="math inline">\(\gamma\)</span> play analogous roles: larger values make the aggregate closer to the true maximum but concentrate the gradient and worsen conditioning (make the optimization problem numerically more sensitive to small changes). The tutorial’s parameter ranges are a reasonable starting point (<span class="math inline">\(p=6\)</span>–<span class="math inline">\(12\)</span>, <span class="math inline">\(\gamma=8\)</span>–<span class="math inline">\(15\)</span>), but the appropriate value depends on the mesh size and the stress scale.</p>
+</section>
+</section>
+<section id="p-norm-stress-sensitivity" class="level2" data-number="20.5">
+<h2 data-number="20.5" class="anchored" data-anchor-id="p-norm-stress-sensitivity"><span class="header-section-number">20.5</span> p-norm stress sensitivity</h2>
+<p>This section derives the adjoint sensitivity of the weighted p-norm stress response <code>StressPNormFun</code> (used as a stress constraint or objective). The general adjoint formula is in <a href="./04-sensitivities.html">Sensitivities</a>.</p>
+<p>Let <span class="math inline">\(s_e(u)\ge0\)</span> be the element von Mises stress, evaluated from the element strain or from the element-average stress map <code>StressTensorFun</code> in the implementation. <code>StressPNormFun</code> uses the input density values directly for both the weight and the active-set comparison (whether an element is included in the sum), with default <code>area_threshold=0.0</code>, whereas <code>von_mises_stress_function(stress_exponent=q)</code> applies the floored physical density relaxation. For a p-norm exponent <span class="math inline">\(p&gt;0\)</span>, a weight exponent <span class="math inline">\(q\ge0\)</span>, and an active set <span class="math inline">\(\mathcal A_\sigma=\{e:\rho_e&gt;\rho_{\mathrm{thr}}\}\)</span> (the elements above the density cutoff <span class="math inline">\(\rho_{\mathrm{thr}}\)</span>; the element-average/OpenLSTO boundary path uses <span class="math inline">\(\rho_{\mathrm{thr}}=0.1\)</span>, while the level-set path that shares the Gauss-point stress evaluation defaults to <span class="math inline">\(0\)</span>), define</p>
+<p><span class="math display">\[
+S(\rho,u) = \sum_{e\in\mathcal A_\sigma} \bigl(\rho_e^q\,s_e(u)\bigr)^p, \qquad J_\sigma(\rho,u)=S^{1/p}.
+\]</span></p>
+<p>Here <span class="math inline">\(p\)</span> is the p-norm exponent, distinct from the SIMP penalty, and <span class="math inline">\(q\)</span> is the stress weight exponent (<code>weight_exponent</code>), distinct from the qp stress relaxation exponent. With <span class="math inline">\(q=1\)</span> the weighting is linear in density. The response is differentiated through both the explicit density weight and the displacement dependence of the stress.</p>
+<section id="explicit-density-derivative" class="level3" data-number="20.5.1">
+<h3 data-number="20.5.1" class="anchored" data-anchor-id="explicit-density-derivative"><span class="header-section-number">20.5.1</span> Explicit density derivative</h3>
+<p>At fixed displacement <span class="math inline">\(u\)</span>, only the weight <span class="math inline">\(\rho_e^q\)</span> depends on <span class="math inline">\(\rho_e\)</span>. Using <span class="math inline">\(J_\sigma=S^{1/p}\)</span> and differentiating,</p>
+<p><span class="math display">\[
+\frac{\partial J_\sigma}{\partial\rho_e}\Big|_u
+= \frac{1}{p}S^{1/p-1}\,
+  p\bigl(\rho_e^q s_e\bigr)^{p-1}
+  q\rho_e^{q-1}s_e
+= q\,J_\sigma^{1-p}\,\rho_e^{qp-1}s_e^p .
+\]</span></p>
+<p>For <span class="math inline">\(q=1\)</span> this reduces to <span class="math inline">\(J_\sigma^{1-p}\rho_e^{p-1}s_e^p\)</span>. In the implementation the formula is written with explicit checks for <span class="math inline">\(\rho_e=0\)</span> and for <span class="math inline">\(S=0\)</span> to avoid <span class="math inline">\(0/0\)</span> or <span class="math inline">\(0^{-1}\)</span>; the active-set threshold also keeps excluded elements out of the sum.</p>
+</section>
+<section id="stress-derivative" class="level3" data-number="20.5.2">
+<h3 data-number="20.5.2" class="anchored" data-anchor-id="stress-derivative"><span class="header-section-number">20.5.2</span> Stress derivative</h3>
+<p>For a quadratic stress measure (one whose square is a quadratic form in the stress, as for von Mises), write the von Mises stress as <span class="math inline">\(s=\sqrt{\sigma^{\mathsf T}V_{\mathrm{vm}}\sigma}\)</span> in Voigt notation, with <span class="math inline">\(\sigma=C_0\varepsilon\)</span>. Then</p>
+<p><span class="math display">\[
+\frac{\partial s}{\partial\varepsilon}
+= \frac{1}{s}C_0^{\mathsf T}V_{\mathrm{vm}}\sigma,
+\qquad
+\frac{\partial s}{\partial u_e}
+= \frac{1}{s}B_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}
+  C_0B_eu_e .
+\]</span></p>
+<p>Here <span class="math inline">\(B_e\)</span> is the strain-displacement map of the stress measure (the element-average operator used by <code>StressTensorFun</code> computes the average stress before mapping the derivative back to displacements), and <span class="math inline">\(V_{\mathrm{vm}}\)</span> is the symmetric matrix of the von Mises quadratic form. In plane stress the contraction uses the <span class="math inline">\(3\times3\)</span> <span class="math inline">\(V_{\mathrm{vm}}\)</span> above on the Voigt vector <span class="math inline">\((\sigma_{xx},\sigma_{yy},\sigma_{xy})\)</span>; in 2D plane strain the out-of-plane stress <span class="math inline">\(\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})\)</span> enters the 3D von Mises formula and its in-plane strain derivative must be included; in 3D the six-component Voigt form is used with the same engineering-shear convention as the constitutive matrix (shear strain stored as <span class="math inline">\(2\varepsilon_{xy}\)</span>). For each active element,</p>
+<p><span class="math display">\[
+\frac{\partial J_\sigma}{\partial s_e}
+= \frac{1}{p}S^{1/p-1}\,
+  p\rho_e^{qp}s_e^{p-1}
+= J_\sigma^{1-p}\,\rho_e^{qp}s_e^{p-1},
+\]</span></p>
+<p>so the full displacement derivative is</p>
+<p><span class="math display">\[
+\frac{\partial J_\sigma}{\partial u}
+= J_\sigma^{1-p}
+  \sum_{e\in\mathcal A_\sigma}
+  \rho_e^{qp}\,s_e^{p-2}
+  B_e^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0B_eu_e .
+\]</span></p>
+</section>
+<section id="adjoint-and-total-sensitivity" class="level3" data-number="20.5.3">
+<h3 data-number="20.5.3" class="anchored" data-anchor-id="adjoint-and-total-sensitivity"><span class="header-section-number">20.5.3</span> Adjoint and total sensitivity</h3>
+<p>Let the stress adjoint <span class="math inline">\(\lambda_\sigma\)</span> solve <span class="math inline">\(K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}\)</span>. Here <span class="math inline">\(u_e\)</span> and <span class="math inline">\(\lambda_{\sigma,e}\)</span> below are the element blocks of the global vectors <span class="math inline">\(u\)</span> and <span class="math inline">\(\lambda_\sigma\)</span>. Using the equilibrium derivative <span class="math inline">\(\partial u/\partial\rho_e=-K^{-1}(\partial K/\partial\rho_e)u\)</span> and the symmetry of <span class="math inline">\(K\)</span>,</p>
+<p><span class="math display">\[
+\frac{\partial J_\sigma}{\partial\rho_e}
+= \frac{\partial J_\sigma}{\partial\rho_e}\Big|_u
+  - \lambda_{\sigma,e}^{\mathsf T}
+    \frac{\partial K}{\partial\rho_e}u_e .
+\]</span></p>
+<p>For the element stiffness <span class="math inline">\(K(\rho)=\sum_e g(\rho_e)K_e^0\)</span> with <span class="math inline">\(\partial K/\partial\rho_e=g'(\rho_e)K_e^0\)</span>, where <span class="math inline">\(g(\rho)\)</span> is the material interpolation factor from <a href="./02-material.html">From Density to Stiffness</a> and <span class="math inline">\(K_e^0\)</span> is the solid element stiffness matrix, the second term is <span class="math inline">\(-g'(\rho_e)\,\lambda_{\sigma,e}^{\mathsf T}K_e^0u_e\)</span>. The boxed formula is therefore</p>
+<p><span class="math display">\[
+\boxed{
+\frac{\partial J_\sigma}{\partial\rho_e}
+=
+q\,J_\sigma^{1-p}\rho_e^{qp-1}s_e^p
+-
+g'(\rho_e)\,\lambda_{\sigma,e}^{\mathsf T}K_e^0u_e .
+}
+\]</span></p>
+<p>In pointwise continuum form, for a density field <span class="math inline">\(\rho(x)\)</span> and stress magnitude <span class="math inline">\(s(x)\)</span> at position <span class="math inline">\(x\)</span> (so <span class="math inline">\(\delta J_\sigma/\delta\rho\)</span> is the functional derivative with respect to the density field),</p>
+<p><span class="math display">\[
+\frac{\delta J_\sigma}{\delta\rho(x)}
+=
+\begin{cases}
+q\,J_\sigma^{1-p}\rho^{qp-1}s^p
+-g'(\rho)\,\varepsilon(u):C_0:\varepsilon(\lambda_\sigma),
+&amp; \rho&gt;\rho_{\mathrm{thr}},\\[2pt]
+0, &amp; \rho\le\rho_{\mathrm{thr}}.
+\end{cases}
+\]</span></p>
+<p>The first term is the explicit stress-weight derivative; the second is the adjoint term from the displacement dependence of the stress (with the adjoint vector interpreted as an adjoint displacement field). <code>StressPNormFun</code> computes this with the element stress maps of <code>StressTensorFun</code> and the displacement adjoint of <code>DisplacementFun</code>; it does not differentiate through the linear solver directly. The Gauss-point level-set stress analyses use the same two-component structure but evaluate the stress and sensitivity at Gauss points rather than as element averages; the distinction is documented in <a href="./12-levelset.html">The Level-Set Method</a>.</p>
+</section>
+<section id="truss-stress" class="level3" data-number="20.5.4">
+<h3 data-number="20.5.4" class="anchored" data-anchor-id="truss-stress"><span class="header-section-number">20.5.4</span> Truss stress</h3>
+<p>For a truss member <span class="math inline">\(e\)</span> (a one-dimensional bar that carries only axial force) of cross-sectional area <span class="math inline">\(A_e\)</span>, the axial stress is <span class="math inline">\(\sigma_e = -\frac{1}{A_e}(R_eK_e^0u_e)_1\)</span>, where <span class="math inline">\(R_e\)</span> is the row that projects the member’s global nodal displacements onto its axis (the axial row of the local-to-global transformation), <span class="math inline">\(K_e^0\)</span> is the unpenalized axial element stiffness (the bare bar stiffness before the design weighting), and the subscript <span class="math inline">\(1\)</span> selects the single axial component of the resulting force vector. Compressive stress is negative and tensile stress is positive. The microscopic stress depends on the design through the global stiffness and the displacement, not through a direct density factor; <code>TrussStressFun</code> therefore supplies the adjoint rule for the displacement dependence, and <code>epsilon_relaxed(abs.(σ), x, σlim, ε)</code> applies the ε-relaxed local stress constraint to the stress magnitude <code>abs.(σ)</code> (so tensile and compressive members are bounded symmetrically), where <code>x</code> is the truss design vector of normalized member areas. The tutorial shows that the stress-constrained fully stressed design (active members at or near the stress limit) is lighter than the compliance-only design (compliance minimization without a stress constraint) and has active members near the stress limit, while a thin member can still exceed the nominal limit by the ε-relaxation slack.</p>
+</section>
+</section>
+<section id="stress-limits-load-singularities-and-calibration" class="level2" data-number="20.6">
+<h2 data-number="20.6" class="anchored" data-anchor-id="stress-limits-load-singularities-and-calibration"><span class="header-section-number">20.6</span> Stress limits, load singularities, and calibration</h2>
+<p>In an application, the stress limit <span class="math inline">\(\sigma_{\lim}\)</span> is the material’s allowable stress (for example its yield stress), not an arbitrary multiple of the all-solid design’s average stress. In the benchmark tutorials, where the load magnitude is arbitrary, the limit is instead set relative to the peak stress of the all-solid design (every element at full density) so that the constraint is feasible at the all-solid design and active at the optimized design. A good workflow is:</p>
+<ol type="1">
+<li>Evaluate the stress field of the all-solid design on the chosen mesh.</li>
+<li>Set <span class="math inline">\(\sigma_{\lim}\)</span> from the all-solid design’s peak stress so that the constraint is feasible at the all-solid design but active at the optimized design. The global stress tutorial uses <span class="math inline">\(1.75\times\)</span> the solid peak on its L-bracket; the local stress tutorial uses <span class="math inline">\(1.2\times\)</span> the solid relaxed peak. These are benchmark choices, not universal rules.</li>
+<li>If <span class="math inline">\(\sigma_{\lim}\)</span> is below the all-solid design’s peak, the problem may be infeasible at the all-solid design and the optimizer can stall at the upper bound; always check the all-solid-design feasibility first.</li>
+<li>After optimization, evaluate the <strong>microscopic</strong> stress on solid elements and compare with <span class="math inline">\(\sigma_{\lim}\)</span>. The relaxed stress and the aggregated constraint are optimization measures; the physical stress is the engineering check.</li>
+</ol>
+<p>Two geometric sources of spurious stress peaks deserve special attention:</p>
+<ul>
+<li><strong>Point loads and point supports.</strong> A concentrated force on a continuum produces a singular stress field at the load point, which the finite-element mesh represents as a finite peak that grows as the mesh is refined. The peak is an artifact of how the load is introduced into the model, not a property of the topology. The global stress tutorial distributes the load over five nodes with <code>load_width=5</code>. The alternative is to exclude a fixed neighborhood around the load and support from the aggregation or to use regional measures.</li>
+<li><strong>Re-entrant corners.</strong> A sharp corner concentrates stress. A stress constraint naturally rounds the corner, which is the signature feature of the L-bracket stress-constrained design; the rounded corner should not be dismissed as an artifact, but its absolute peak still depends on mesh resolution and its convergence as the mesh is refined should be checked.</li>
+</ul>
+<p>The stress-constrained L-bracket tutorial compares three approaches on the same problem:</p>
+<ul>
+<li>relaxed stress plus normalized p-norm with adaptive normalization (robust in practice, but the adaptive factor lags by one chunk and the true peak can be slightly above the limit);</li>
+<li>relaxed stress plus conservative KS (feasible and conservative, with a true peak well below the limit), and normalized lower-bound KS (less conservative, closer to the p-norm design);</li>
+<li>ε-relaxation of the microscopic stress with augmented Lagrangian and continuation, which satisfies every local relaxed constraint but permits a larger microscopic stress on thin members by the relaxation slack.</li>
+</ul>
+<p>The tutorial also checks connectivity of the solid region and verifies that no disconnected floating pieces (islands) remain. A stress-constrained design with a disconnected piece is not a usable structure even if the stress aggregate is low.</p>
+</section>
+<section id="in-topopt.jl" class="level2" data-number="20.7">
+<h2 data-number="20.7" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">20.7</span> In TopOpt.jl</h2>
+<ul>
+<li><code>StressTensorFun(solver)</code> computes element stress tensors from the displacement field using the problem’s plane-stress or plane-strain law and the solid Young’s modulus. It precomputes (caches) per-element linear stress maps and has a reverse rule.</li>
+<li><code>StressTensorFun(solver)[cellidx]</code> returns an <code>ElementStressTensorFun</code> for a single element’s volume-averaged stress tensor; <code>ElementStressTensorKernelFun</code> evaluates one basis-function/quadrature-point contribution for automatic differentiation (AD) tests.</li>
+<li><code>von_mises_stress_function(solver; stress_exponent=q)</code> returns element-wise von Mises stresses; <code>q=0</code> is the microscopic stress, <code>q&gt;0</code> is the relaxed stress <span class="math inline">\(\rho^q\sigma\)</span>.</li>
+<li><code>epsilon_relaxed(σv, ρ, σlim, ε)</code> returns the local ε-relaxed constraint values <span class="math inline">\(g_e=\rho_e(\sigma_e/\sigma_{\lim}-1)-\varepsilon\)</span>.</li>
+<li><code>StressPNormFun(solver; p, weight_exponent, area_threshold)</code> returns the weighted p-norm objective and its reverse-mode gradient. The <code>p</code> is the aggregation exponent; <code>weight_exponent</code> is <span class="math inline">\(q\)</span>; <code>area_threshold</code> is the active-set density threshold.</li>
+<li><code>TrussStressFun(solver)</code> returns element axial stresses for trusses and has an adjoint reverse rule.</li>
+</ul>
+<p>The stress functions accept the same filtered/projected <code>PseudoDensities</code> as compliance and volume, so a stress constraint should be evaluated on the same physical field as the stiffness. The <a href="../tutorials/local_stress.html">local stress tutorial</a>, <a href="../tutorials/global_stress.html">global stress tutorial</a>, and <a href="../tutorials/truss_stress.html">truss stress tutorial</a> give complete workflows.</p>
+</section>
+<section id="implementation-map-in-topopt.jl" class="level2" data-number="20.8">
+<h2 data-number="20.8" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">20.8</span> Implementation map in TopOpt.jl</h2>
+<ul>
+<li><code>src/Functions/stress_tensor.jl</code>: <code>StressTensorFun</code>, <code>ElementStressTensorFun</code>, <code>ElementStressTensorKernelFun</code>, <code>von_mises</code>, and the local stress-map construction.</li>
+<li><code>src/Functions/stress_pnorm.jl</code>: <code>StressPNormFun</code> and its reverse rule.</li>
+<li><code>src/Functions/stress_relaxation.jl</code>: <code>epsilon_relaxed</code>.</li>
+<li><code>src/Functions/stress_tensor.jl</code>: <code>von_mises_stress_function</code> (including its <code>stress_exponent</code> relaxation keyword) in addition to the stress maps.</li>
+<li><code>src/Functions/truss_stress.jl</code>: <code>TrussStressFun</code> and its adjoint rule.</li>
+<li><code>src/LevelSet/level_set_analysis.jl</code> and <code>level_set_analysis_3d.jl</code>: Gauss-point stress measures and the OpenLSTO element-average form for the boundary level-set path.</li>
+<li><code>test/</code> stress tensor, p-norm, ε-relaxation, truss stress, level-set stress, and finite-difference tests.</li>
+</ul>
+</section>
+<section id="further-reading" class="level2" data-number="20.9">
+<h2 data-number="20.9" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">20.9</span> Further reading</h2>
+<ul>
+<li><span class="citation" data-cites="DuysinxBendsoe1998">Duysinx and Bendsøe (<a href="references.html#ref-DuysinxBendsoe1998" role="doc-biblioref">1998</a>)</span>: continuum stress constraints and the stress singularity.</li>
+<li><span class="citation" data-cites="DuysinxSigmund1998">Duysinx and Sigmund (<a href="references.html#ref-DuysinxSigmund1998" role="doc-biblioref">1998</a>)</span> and <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span>: p-norm aggregation and adaptive normalization.</li>
+<li><span class="citation" data-cites="ChengGuo1997">Cheng and Guo (<a href="references.html#ref-ChengGuo1997" role="doc-biblioref">1997</a>)</span> and <span class="citation" data-cites="StolpeSvanberg2001b">Stolpe and Svanberg (<a href="references.html#ref-StolpeSvanberg2001b" role="doc-biblioref">2001</a>)</span>: ε-relaxation and the continuity of its optimal solutions.</li>
+<li><span class="citation" data-cites="Bruggi2008">Bruggi (<a href="references.html#ref-Bruggi2008" role="doc-biblioref">2008</a>)</span>: the qp-approach and relaxed stress.</li>
+<li><span class="citation" data-cites="SvedGinos1968">Sved and Ginos (<a href="references.html#ref-SvedGinos1968" role="doc-biblioref">1968</a>)</span>: the first observation of singular optima in a truss.</li>
+<li><span class="citation" data-cites="YangChen1996">Yang and Chen (<a href="references.html#ref-YangChen1996" role="doc-biblioref">1996</a>)</span> and <span class="citation" data-cites="KreisselmeierSteinhauser1979">Kreisselmeier and Steinhauser (<a href="references.html#ref-KreisselmeierSteinhauser1979" role="doc-biblioref">1979</a>)</span>: KS aggregation.</li>
+<li><span class="citation" data-cites="Verbart2015">Verbart (<a href="references.html#ref-Verbart2015" role="doc-biblioref">2015</a>)</span> and <span class="citation" data-cites="Verbart2017">Verbart et al. (<a href="references.html#ref-Verbart2017" role="doc-biblioref">2017</a>)</span>: stress-constrained topology optimization, unified aggregation and relaxation, and the damage approach.</li>
+<li><span class="citation" data-cites="Holmberg2013">Holmberg et al. (<a href="references.html#ref-Holmberg2013" role="doc-biblioref">2013</a>)</span>: p-norm and KS stress aggregation with qp-relaxation.</li>
+<li><span class="citation" data-cites="daSilvaBeckSigmund2019">Silva et al. (<a href="references.html#ref-daSilvaBeckSigmund2019" role="doc-biblioref">2019</a>)</span>: manufacturing uncertainties and stress constraints.</li>
+<li><span class="citation" data-cites="Bathe1996">Bathe (<a href="references.html#ref-Bathe1996" role="doc-biblioref">1996</a>)</span>: plane stress, plane strain, and stress tensor conventions.</li>
+<li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>: stress-constrained problem setup and augmented Lagrangian solution of block constraints.</li>
+</ul>
+</section>
+<section id="notation" class="level2" data-number="20.10">
+<h2 data-number="20.10" class="anchored" data-anchor-id="notation"><span class="header-section-number">20.10</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(\sigma\)</span>, <span class="math inline">\(\varepsilon(u)\)</span>, <span class="math inline">\(C_0\)</span></td>
+<td>stress tensor, strain tensor, and solid elasticity tensor</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\sigma_{\mathrm{vm}}\)</span>, <span class="math inline">\(\sigma_{\mathrm{vm},e}\)</span></td>
+<td>von Mises equivalent stress and its element value</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\sigma_e\)</span></td>
+<td>scalar element stress magnitude (for example <span class="math inline">\(\sigma_{\mathrm{vm},e}\)</span>)</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\sigma_{\lim}\)</span></td>
+<td>allowable stress limit</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\tilde\sigma_e\)</span>, <span class="math inline">\(q\)</span></td>
+<td>relaxed element stress and qp-relaxation exponent</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\varepsilon\)</span></td>
+<td>scalar ε-relaxation parameter (distinct from the strain tensor <span class="math inline">\(\varepsilon(\cdot)\)</span>)</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(g_e\)</span>, <span class="math inline">\(\rho_e\)</span>, <span class="math inline">\(x_{\min}\)</span></td>
+<td>local stress constraint, design density, and void floor</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(g(\rho_e)\)</span></td>
+<td>stiffness interpolation factor</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(s_e\)</span>, <span class="math inline">\(S\)</span>, <span class="math inline">\(N\)</span></td>
+<td>element stress magnitude, p-norm stress sum, and number of elements in the sum</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(p\)</span>, <span class="math inline">\(\mathcal A_\sigma\)</span>, <span class="math inline">\(\rho_{\mathrm{thr}}\)</span></td>
+<td>p-norm exponent, active stress set, and density threshold</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\Psi_{\mathrm{PN}}\)</span>, <span class="math inline">\(c\)</span></td>
+<td>normalized p-mean and adaptive normalization factor</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\mathrm{KS}_\gamma\)</span>, <span class="math inline">\(\gamma\)</span>, <span class="math inline">\(\Psi_{\mathrm{KS}}^L\)</span>, <span class="math inline">\(c_{\mathrm{KS}}\)</span></td>
+<td>KS aggregate, smoothing parameter, lower-bound KS, and its normalization</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(u\)</span>, <span class="math inline">\(B_e\)</span>, <span class="math inline">\(\lambda_\sigma\)</span></td>
+<td>displacement, element strain-displacement map, and stress-adjoint vector</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(R_e\)</span>, <span class="math inline">\(A_e\)</span>, <span class="math inline">\(K_e^0\)</span>, <span class="math inline">\(\sigma_e\)</span></td>
+<td>truss axial projection, area, reference stiffness, and axial stress</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>The microscopic stress <span class="math inline">\(\sigma=C_0:\varepsilon\)</span> of a void element can stay finite, producing singular optima; stress-constrained optimization needs a relaxation.</li>
+<li>qp-relaxation constrains <span class="math inline">\(\rho^q\sigma\)</span>; ε-relaxation constrains <span class="math inline">\(\rho(\sigma/\sigma_{\lim}-1)-\varepsilon\le0\)</span>. Both change the feasible problem and require a physical stress check afterward.</li>
+<li>Local stress constraints enforce the limit element by element but are numerous and naturally suited to augmented Lagrangian or interior-point solvers. Global p-norm/KS aggregates are cheaper but conservative unless normalized; signed constraints require KS, not a p-norm of absolute values.</li>
+<li>The p-norm stress sensitivity is the explicit density-weight derivative plus an adjoint stress/strain term.</li>
+<li>Calibrate the stress limit from an all-solid design, distribute point loads or exclude their singular neighborhoods, check connectivity, and verify the microscopic stress on solid elements at the end.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-Bathe1996" class="csl-entry" role="listitem">
+Bathe, Klaus-Jürgen. 1996. <em>Finite Element Procedures</em>. Prentice-Hall.
+</div>
+<div id="ref-Bruggi2008" class="csl-entry" role="listitem">
+Bruggi, Matteo. 2008. <span>“On an Alternative Approach to Stress Constraints Relaxation in Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 36 (2): 125–41. <a href="https://doi.org/10.1007/s00158-007-0203-6">https://doi.org/10.1007/s00158-007-0203-6</a>.
+</div>
+<div id="ref-ChengGuo1997" class="csl-entry" role="listitem">
+Cheng, G. D., and X. Guo. 1997. <span>“<span class="nocase">ε</span>-Relaxed Approach in Structural Topology Optimization.”</span> <em>Structural Optimization</em> 13 (4): 258–66. <a href="https://doi.org/10.1007/BF01197454">https://doi.org/10.1007/BF01197454</a>.
+</div>
+<div id="ref-DuysinxBendsoe1998" class="csl-entry" role="listitem">
+Duysinx, Pierre, and Martin P. Bendsøe. 1998. <span>“Topology Optimization of Continuum Structures with Local Stress Constraints.”</span> <em>International Journal for Numerical Methods in Engineering</em> 43 (8): 1453–78. <a href="https://doi.org/10.1002/(sici)1097-0207(19981230)43:8<1453::aid-nme480>3.0.co;2-2">https://doi.org/10.1002/(sici)1097-0207(19981230)43:8&lt;1453::aid-nme480&gt;3.0.co;2-2</a>.
+</div>
+<div id="ref-DuysinxSigmund1998" class="csl-entry" role="listitem">
+Duysinx, Pierre, and Ole Sigmund. 1998. <span>“New Developments in Handling Stress Constraints in Optimal Material Distribution.”</span> <em>7th AIAA/USAF/NASA/ISSMo Symposium on Multidisciplinary Analysis and Optimization</em>, 1501–9. <a href="https://doi.org/10.2514/6.1998-4906">https://doi.org/10.2514/6.1998-4906</a>.
+</div>
+<div id="ref-Holmberg2013" class="csl-entry" role="listitem">
+Holmberg, Erik, Bo Torstenfelt, and Anders Klarbring. 2013. <span>“Stress Constrained Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 48 (1): 33–47. <a href="https://doi.org/10.1007/s00158-012-0880-7">https://doi.org/10.1007/s00158-012-0880-7</a>.
+</div>
+<div id="ref-KreisselmeierSteinhauser1979" class="csl-entry" role="listitem">
+Kreisselmeier, G., and R. Steinhauser. 1979. <span>“Systematic Control Design by Optimizing a Vector Performance Index.”</span> <em>IFAC Proceedings Volumes</em> 12 (7): 113–17. <a href="https://doi.org/10.1016/S1474-6670(17)65584-8">https://doi.org/10.1016/S1474-6670(17)65584-8</a>.
+</div>
+<div id="ref-Le2010" class="csl-entry" role="listitem">
+Le, Chau, Julian Norato, Tyler E. Bruns, Christopher Ha, and Daniel A. Tortorelli. 2010. <span>“Stress-Based Topology Optimization for Continua.”</span> <em>Structural and Multidisciplinary Optimization</em> 41 (4): 605–20. <a href="https://doi.org/10.1007/s00158-009-0440-y">https://doi.org/10.1007/s00158-009-0440-y</a>.
+</div>
+<div id="ref-daSilvaBeckSigmund2019" class="csl-entry" role="listitem">
+Silva, Gustavo Assis da, André Teófilo Beck, and Ole Sigmund. 2019. <span>“Stress-Constrained Topology Optimization Considering Uniform Manufacturing Uncertainties.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 344: 512–37. <a href="https://doi.org/10.1016/j.cma.2018.10.020">https://doi.org/10.1016/j.cma.2018.10.020</a>.
+</div>
+<div id="ref-StolpeSvanberg2001b" class="csl-entry" role="listitem">
+Stolpe, Mathias, and Krister Svanberg. 2001. <span>“On the Trajectories of the Epsilon-Relaxation Approach for Stress-Constrained Truss Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 21 (2): 140–51. <a href="https://doi.org/10.1007/s001580050178">https://doi.org/10.1007/s001580050178</a>.
+</div>
+<div id="ref-SvedGinos1968" class="csl-entry" role="listitem">
+Sved, G., and Z. Ginos. 1968. <span>“Structural Optimization Under Multiple Loading.”</span> <em>International Journal of Mechanical Sciences</em> 10 (10): 803–5. <a href="https://doi.org/10.1016/0020-7403(68)90021-0">https://doi.org/10.1016/0020-7403(68)90021-0</a>.
+</div>
+<div id="ref-Tarek2021thesis" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021. <span>“Computational Advances in Continuum Topology Optimization Algorithms.”</span> PhD thesis, University of New South Wales Canberra.
+</div>
+<div id="ref-Verbart2015" class="csl-entry" role="listitem">
+Verbart, Alexander. 2015. <span>“Topology Optimization with Stress Constraints.”</span> PhD thesis, Delft University of Technology. <a href="https://doi.org/10.4233/uuid:ee24b186-5db6-4c57-aa50-3b736110ff2a">https://doi.org/10.4233/uuid:ee24b186-5db6-4c57-aa50-3b736110ff2a</a>.
+</div>
+<div id="ref-Verbart2017" class="csl-entry" role="listitem">
+Verbart, Alexander, Matthijs Langelaar, and Fred van Keulen. 2017. <span>“A Unified Aggregation and Relaxation Approach for Stress-Constrained Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 55 (2): 663–79. <a href="https://doi.org/10.1007/s00158-016-1524-0">https://doi.org/10.1007/s00158-016-1524-0</a>.
+</div>
+<div id="ref-YangChen1996" class="csl-entry" role="listitem">
+Yang, R. J., and C. J. Chen. 1996. <span>“Stress-Based Topology Optimization.”</span> <em>Structural Optimization</em> 12 (2-3): 98–105. <a href="https://doi.org/10.1007/BF01196941">https://doi.org/10.1007/BF01196941</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-theory-book",
+    title: "Review: Topology Optimization with TopOpt.jl",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js"></script>
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;padding:.55rem .95rem;border:0;border-radius:999px;background:#2b5f8a;color:#fff;font:600 14px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 9rem);overflow:auto;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:1rem;font:14px/1.4 system-ui,sans-serif;display:none}
+#cite-panel.open{display:block}
+#cite-panel h2{font-size:1.05rem;margin:0 0 .4rem}
+#cite-panel label{display:block;margin:.55rem 0 .15rem;font-weight:600}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:.3rem;font:inherit}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;margin-top:.6rem;padding:.4rem}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.5rem}
+#cite-panel button{padding:.35rem .75rem;cursor:pointer}
+#cite-panel .note{font-size:12px;color:#555;margin-top:.4rem}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <h2 id="cite-title">How to cite</h2>
+  <label for="cite-type">What are you citing?</label>
+  <select id="cite-type">
+    <option value="book">The book</option>
+    <option value="chapter">This chapter</option>
+    <option value="software">The software (TopOpt.jl)</option>
+  </select>
+  <label for="cite-edition">Edition</label>
+  <input id="cite-edition" value="1">
+  <label for="cite-year">Year</label>
+  <input id="cite-year" value="2026">
+  <label for="cite-key">BibTeX key</label>
+  <input id="cite-key">
+  <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+  <div class="row">
+    <button id="cite-copy" type="button">Copy BibTeX</button>
+    <span id="cite-status" aria-live="polite"></span>
+  </div>
+  <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.1";
+  var BOOK_ROOT = SITE + "/v0.17.1/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./05f-algorithms-practice.html" class="pagination-link" aria-label="Optimizers: Other Algorithms and Practical Guide">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./08-buckling.html" class="pagination-link" aria-label="Buckling Constraints">
+        <span class="nav-page-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

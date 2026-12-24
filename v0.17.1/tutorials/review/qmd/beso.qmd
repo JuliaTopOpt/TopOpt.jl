@@ -1,0 +1,148 @@
+---
+title: "BESO: Bi-directional Evolutionary Structural Optimization"
+toc: true
+---
+
+> **Theory:** Chapter 19, [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html), explains the method behind this tutorial.
+
+## Description
+
+The BESO (Bi-directional Evolutionary Structural Optimization) method is an
+iterative algorithm that evolves a structure by removing inefficient material
+and adding material where it's most effective. Unlike SIMP which uses continuous
+densities, BESO works with discrete 0/1 (void/solid) elements, making it
+intuitive and computationally efficient.
+
+This tutorial solves the classic HalfMBB beam problem: a half beam with a
+symmetry boundary on the left edge and a point load at the top-left corner.
+The goal is to minimize compliance (maximize stiffness) subject to a 50%
+volume constraint.
+
+## Setup
+
+First, load the TopOpt package which provides all the building blocks for
+topology optimization:
+
+```{julia}
+#| output: false
+using TopOpt
+using WGLMakie
+WGLMakie.activate!(; resize_to=:parent)
+using Bonito
+if haskey(ENV, "QUARTO_PROJECT_DIR")
+    Bonito.Page(exportable=true, offline=true)
+else
+    Bonito.browser_display()
+end
+display_app(app) = display(app)
+```
+
+`WGLMakie.activate!(; resize_to=:parent)` selects the browser renderer and fills the Quarto output column. `Bonito.Page(exportable=true, offline=true)` embeds the assets needed by `visualize(...; static=true)` in the Quarto output, so the visualization does not require a running Julia process.
+
+## Define the problem
+
+We set up a 2D HalfMBB (half Messerschmitt-Bölkow-Blohm) beam — a standard
+benchmark in topology optimization. The problem is defined on a rectilinear grid
+with 160×40 elements. Due to symmetry, we only model half the beam with:
+
+- Horizontal displacement fixed on the left edge (symmetry)
+- Vertical displacement fixed at the bottom-right node (roller)
+- A downward point load at the top-left corner
+
+```{julia}
+#| output: false
+E = 1.0 # Young's modulus (normalized)
+v = 0.3 # Poisson's ratio
+f = 1.0 # downward force magnitude
+
+nels = (160, 40)  # 160 elements in x, 40 in y
+problem = HalfMBB(nels, (1.0, 1.0), E, v, f)
+```
+
+The default `celltype=:Linear` specifies linear (bilinear) quadrilateral elements. The
+problem object contains the finite element mesh, boundary conditions, and load
+definition.
+
+## Define the FEA solver and apply material penalization
+
+The `FEASolver` assembles the global stiffness matrix and solves the equilibrium
+equations `K·u = f` for displacements. We use a direct solver for robustness.
+The power-law penalty with exponent 3.0 penalizes intermediate densities,
+driving the design toward black/white (solid/void) solutions:
+
+```{julia}
+#| output: false
+solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+```
+
+- `xmin=0.01` prevents numerical singularity by keeping a minimum stiffness
+- `penalty=PowerPenaltyFun(3.0)` applies the SIMP-style penalty ρ³ to element
+  stiffnesses
+
+## Define the compliance objective and volume constraint
+
+BESO requires:
+
+1. **Objective**: Compliance (strain energy) to minimize — lower compliance means
+   stiffer structure
+2. **Constraint**: Volume fraction ≤ 50%
+3. **Filter**: Sensitivity filter with radius 4.0 elements to prevent
+   checkerboarding and ensure mesh independence
+
+```{julia}
+#| output: false
+comp = ComplianceFun(solver)           # f(x) = uᵀKu (strain energy)
+volfrac = VolumeFun(solver)            # g(x) = ΣρᵢVᵢ / V_total
+sensfilter = SensFilterFun(solver; rmin=4.0)  # mesh-independent filtering
+beso = BESO(comp, volfrac, 0.5, sensfilter)  # target volume = 50%
+```
+
+The sensitivity filter smooths the elemental sensitivities (∂f/∂ρᵢ) by averaging
+over neighboring elements within the filter radius, preventing artificially high
+sensitivities in small features.
+
+## Run the BESO optimization
+
+The BESO algorithm iterates:
+
+1. Solve FEA: `K·u = f`
+2. Compute elemental sensitivities (compliance derivatives)
+3. Filter sensitivities
+4. Remove elements with lowest sensitivity (inefficient material)
+5. Add elements with highest sensitivity (efficient locations)
+6. Check convergence: relative change between the older and newer halves of
+   the internal moving-average objective window (`obj_trace`, length `k = 10`
+   by default) is below `tol` and the target volume is met
+
+```{julia}
+#| output: true
+x0 = ones(length(solver.vars))  # start from fully solid design
+result = beso(x0)
+```
+
+The returned `BESOResult` has fields `topology`, `objval`, `change`,
+`converged`, and `fevals` (no full history array). The algorithm stores only a
+short sliding window of recent objective values internally (`obj_trace`) to
+compute `change`. BESO typically converges in 50-100 iterations for this
+problem size.
+
+## Visualize the result
+
+```{julia}
+#| label: fig-beso
+#| fig-cap: "BESO optimization result showing the evolved beam structure"
+fig = visualize(problem; static=true, topology=result.topology)
+display_app(fig)
+```
+
+The visualization shows the final material distribution — a truss-like structure
+that efficiently transfers the load from the center to the supports while using
+only 50% of the available material volume.
+
+## Design representations and excluded domains
+
+`BESO` accepts an optional `representation` keyword (default
+`DensityRepresentation(problem)`) and respects excluded cells from
+`getdomainmask(problem)`, treating them as fixed void and excluding them from
+the volume fraction. The [Level-Set as a Design Representation](levelset_representations.html)
+tutorial provides a masked L-beam example with both BESO and GESO.

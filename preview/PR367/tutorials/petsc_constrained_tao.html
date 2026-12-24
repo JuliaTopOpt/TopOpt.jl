@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Constrained and Distributed Optimization with PETSc TAO – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#what-this-tutorial-covers" id="toc-what-this-tutorial-covers" class="nav-link active" data-scroll-target="#what-this-tutorial-covers">What this tutorial covers</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#bound-constrained-quadratic-minimization" id="toc-bound-constrained-quadratic-minimization" class="nav-link" data-scroll-target="#bound-constrained-quadratic-minimization">1. Bound-constrained quadratic minimization</a></li>
+  <li><a href="#recording-an-objective-history-with-monitor" id="toc-recording-an-objective-history-with-monitor" class="nav-link" data-scroll-target="#recording-an-objective-history-with-monitor">2. Recording an objective history with <code>monitor</code></a></li>
+  <li><a href="#exact-constraints-with-taoalmm" id="toc-exact-constraints-with-taoalmm" class="nav-link" data-scroll-target="#exact-constraints-with-taoalmm">3. Exact constraints with <code>TAOALMM</code></a>
+  <ul class="collapse">
+  <li><a href="#equality-constraint-minimize-sumx2-subject-to-sumx-1" id="toc-equality-constraint-minimize-sumx2-subject-to-sumx-1" class="nav-link" data-scroll-target="#equality-constraint-minimize-sumx2-subject-to-sumx-1">Equality constraint: minimize <code>sum(x^2)</code> subject to <code>sum(x) = 1</code></a></li>
+  <li><a href="#inequality-constraint-cx-sumx---1-0" id="toc-inequality-constraint-cx-sumx---1-0" class="nav-link" data-scroll-target="#inequality-constraint-cx-sumx---1-0">Inequality constraint: <code>c(x) = sum(x) - 1 &gt;= 0</code></a></li>
+  <li><a href="#constraint-conventions-and-fail-fast-behavior" id="toc-constraint-conventions-and-fail-fast-behavior" class="nav-link" data-scroll-target="#constraint-conventions-and-fail-fast-behavior">Constraint conventions and fail-fast behavior</a></li>
+  </ul></li>
+  <li><a href="#hessian-and-hessian-vector-callbacks" id="toc-hessian-and-hessian-vector-callbacks" class="nav-link" data-scroll-target="#hessian-and-hessian-vector-callbacks">4. Hessian and Hessian-vector callbacks</a></li>
+  <li><a href="#topopt-recipe-compliance-with-an-exact-volume-constraint" id="toc-topopt-recipe-compliance-with-an-exact-volume-constraint" class="nav-link" data-scroll-target="#topopt-recipe-compliance-with-an-exact-volume-constraint">5. TopOpt recipe: compliance with an exact volume constraint</a></li>
+  <li><a href="#distributed-tao-over-local-design-vectors" id="toc-distributed-tao-over-local-design-vectors" class="nav-link" data-scroll-target="#distributed-tao-over-local-design-vectors">6. Distributed TAO over local design vectors</a></li>
+  <li><a href="#choosing-the-right-optimization-path" id="toc-choosing-the-right-optimization-path" class="nav-link" data-scroll-target="#choosing-the-right-optimization-path">7. Choosing the right optimization path</a></li>
+  <li><a href="#what-you-learned" id="toc-what-you-learned" class="nav-link" data-scroll-target="#what-you-learned">What you learned</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Constrained and Distributed Optimization with PETSc TAO</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="what-this-tutorial-covers" class="level2">
+<h2 class="anchored" data-anchor-id="what-this-tutorial-covers">What this tutorial covers</h2>
+<p>PETSc’s <code>TAO</code> package is a toolkit for large-scale optimization. The <code>petsc_tao_minimize</code> wrapper works both as a lightweight companion to TopOpt’s continuum/truss solvers and as a distributed optimizer over local design vectors.</p>
+<p>In this tutorial we will:</p>
+<ol type="1">
+<li>Minimize a smooth objective with variable bounds.</li>
+<li>Add an objective monitor callback to record convergence history.</li>
+<li>Enforce exact equality and inequality constraints with <code>TAOALMM</code>.</li>
+<li>Supply second-order Hessian or Hessian-vector-product callbacks.</li>
+<li>Run a distributed bound-constrained optimization over local vectors with <code>MPI.COMM_WORLD</code>.</li>
+<li>Learn the current boundaries of the wrapper: which callbacks are serial and how to choose between TAO penalties, OC, and exact constraints.</li>
+</ol>
+<p>The callback convention is simple:</p>
+<ul>
+<li><code>fg(x, g)</code> receives a <strong>local copy</strong> of the current iterate <code>x</code>, fills <code>g</code> with the gradient of the same length, and returns the scalar objective.</li>
+<li>For distributed runs the objective must be the <strong>global</strong> objective (usually via <code>MPI.Allreduce</code>) and <code>g</code> is the local contribution to the global gradient, matching the local <code>x</code> slice.</li>
+</ul>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">PETSc</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">LinearAlgebra</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">SparseArrays</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>PETScExt <span class="op">=</span> <span class="bu">Base</span>.<span class="fu">get_extension</span>(TopOpt, <span class="op">:</span>TopOptPETScExt)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="pp">@assert</span> PETScExt <span class="op">!==</span> <span class="cn">nothing</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> PETSC_LIB <span class="op">=</span> PETSc.petsclibs[<span class="fl">1</span>]</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">isinitialized</span>(PETSC_LIB) <span class="op">||</span> PETSc.<span class="fu">initialize</span>(PETSC_LIB)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> MPI <span class="op">=</span> PETSc.MPI</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="bound-constrained-quadratic-minimization" class="level2">
+<h2 class="anchored" data-anchor-id="bound-constrained-quadratic-minimization">1. Bound-constrained quadratic minimization</h2>
+<p>We minimize <code>f(x) = sum((x - 1)^2)</code> over <code>0 &lt;= x &lt;= 1</code>. The unconstrained minimum is <code>x = 1</code>, exactly on the upper bound:</p>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>quadratic_fg <span class="op">=</span> (x, g) <span class="op">-&gt;</span> <span class="cf">begin</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    g <span class="op">.=</span> <span class="fl">2</span> <span class="op">.*</span> (x <span class="op">.-</span> <span class="fl">1.0</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">sum</span>(abs2, x <span class="op">.-</span> <span class="fl">1.0</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>bounded <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    quadratic_fg,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">zeros</span>(<span class="fl">4</span>);</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    lower<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    upper<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"blmvm"</span>,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    gatol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    grtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    gttol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">50</span>,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(x = [1.0, 1.0, 1.0, 1.0], minimum = 0.0, gradient_norm = 0.0, constraint_norm = 0.0, x_diff = 1.0, iterations = 1, reason = PETSc.LibPETSc.TAO_CONVERGED_GATOL, function_evaluations = 2)</code></pre>
+</div>
+</div>
+<div id="6" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimizer: "</span>, <span class="fu">round</span>.(bounded.x; digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimum:   "</span>, <span class="fu">round</span>(bounded.minimum; sigdigits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"iterations: "</span>, bounded.iterations)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"reason: "</span>, bounded.reason)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"function evaluations: "</span>, bounded.function_evaluations)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>minimizer: [1.0, 1.0, 1.0, 1.0]
+minimum:   0.0
+iterations: 1
+reason: TAO_CONVERGED_GATOL
+function evaluations: 2</code></pre>
+</div>
+</div>
+<p>The result named tuple always contains:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>x</code></td>
+<td>Minimizer (local slice on multi-rank communicators)</td>
+</tr>
+<tr class="even">
+<td><code>minimum</code></td>
+<td>Final objective value</td>
+</tr>
+<tr class="odd">
+<td><code>gradient_norm</code></td>
+<td>Projected/free gradient norm at the final iterate</td>
+</tr>
+<tr class="even">
+<td><code>constraint_norm</code></td>
+<td>Constraint violation norm (<code>0</code> for unconstrained problems)</td>
+</tr>
+<tr class="odd">
+<td><code>x_diff</code></td>
+<td>Last step size or update norm reported by TAO</td>
+</tr>
+<tr class="even">
+<td><code>iterations</code></td>
+<td>TAO iteration count</td>
+</tr>
+<tr class="odd">
+<td><code>reason</code></td>
+<td>PETSc <code>TaoConvergedReason</code></td>
+</tr>
+<tr class="even">
+<td><code>function_evaluations</code></td>
+<td>Number of objective/gradient evaluations performed</td>
+</tr>
+</tbody>
+</table>
+<p>There is also a convenience form taking separate objective and gradient functions:</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>separate <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    x <span class="op">-&gt;</span> <span class="fu">sum</span>(abs2, x <span class="op">.-</span> <span class="fl">1.0</span>),</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">-&gt;</span> <span class="fl">2</span> <span class="op">.*</span> (x <span class="op">.-</span> <span class="fl">1.0</span>),</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">zeros</span>(<span class="fl">4</span>);</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    lower<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    upper<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="pp">@assert</span> separate.x <span class="op">≈</span> <span class="fu">ones</span>(<span class="fl">4</span>) atol <span class="op">=</span> <span class="fl">1e-6</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"separate objective/gradient callbacks agree: "</span>,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">round</span>.(separate.x; digits<span class="op">=</span><span class="fl">4</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>separate objective/gradient callbacks agree: [1.0, 1.0, 1.0, 1.0]</code></pre>
+</div>
+</div>
+</section>
+<section id="recording-an-objective-history-with-monitor" class="level2">
+<h2 class="anchored" data-anchor-id="recording-an-objective-history-with-monitor">2. Recording an objective history with <code>monitor</code></h2>
+<p>A monitor lets you collect iteration information without writing a custom TAO loop. It is called as <code>monitor(x, objective, evaluations)</code> after every objective evaluation. The vector <code>x</code> is already a copy, so you may store it if needed.</p>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> <span class="dt">Tuple</span>{<span class="dt">Int</span>,<span class="dt">Float64</span>}[]</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>monitored <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    quadratic_fg,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">zeros</span>(<span class="fl">4</span>);</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    lower<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    upper<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">15</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    monitor<span class="op">=</span>(x, obj, evals) <span class="op">-&gt;</span> <span class="fu">push!</span>(history, (evals, obj)),</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(x = [1.0, 1.0, 1.0, 1.0], minimum = 0.0, gradient_norm = 0.0, constraint_norm = 0.0, x_diff = 1.0, iterations = 1, reason = PETSc.LibPETSc.TAO_CONVERGED_GATOL, function_evaluations = 2)</code></pre>
+</div>
+</div>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"monitor evaluations: "</span>, <span class="fu">length</span>(history))</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"first/last objective: "</span>,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">round</span>(history[<span class="fl">1</span>][<span class="fl">2</span>]; digits<span class="op">=</span><span class="fl">4</span>), <span class="st">" -&gt; "</span>, <span class="fu">round</span>(history[<span class="kw">end</span>][<span class="fl">2</span>]; digits<span class="op">=</span><span class="fl">4</span>))</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"final TAO iterations: "</span>, monitored.iterations)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>monitor evaluations: 2
+first/last objective: 4.0 -&gt; 0.0
+final TAO iterations: 1</code></pre>
+</div>
+</div>
+<p>Use monitors to log objective decay, compare preconditioners/choices, or feed a live plot in an interactive session.</p>
+</section>
+<section id="exact-constraints-with-taoalmm" class="level2">
+<h2 class="anchored" data-anchor-id="exact-constraints-with-taoalmm">3. Exact constraints with <code>TAOALMM</code></h2>
+<p>Exact constraints are passed as callbacks:</p>
+<ul>
+<li><code>constraints(x) -&gt; AbstractVector</code> returns the constraint values;</li>
+<li><code>constraint_jacobian(x) -&gt; AbstractMatrix</code> returns their Jacobian;</li>
+<li><code>constraint_lower</code> and <code>constraint_upper</code> are scalars or local vectors defining the allowed range.</li>
+</ul>
+<p>PETSc’s constrained augmented-Lagrangian method is selected by default when <code>constraints</code> are supplied (<code>tao_type="almm"</code>). It expects inequality constraints in <code>c(x) &gt;= 0</code> form. The default bounds when both <code>constraint_lower</code> and <code>constraint_upper</code> are omitted are therefore <code>lower = 0</code> and <code>upper = +Inf</code>.</p>
+<section id="equality-constraint-minimize-sumx2-subject-to-sumx-1" class="level3">
+<h3 class="anchored" data-anchor-id="equality-constraint-minimize-sumx2-subject-to-sumx-1">Equality constraint: minimize <code>sum(x^2)</code> subject to <code>sum(x) = 1</code></h3>
+<p>With equality bounds <code>lower = upper = 0</code>, the constraint <code>c(x) = sum(x) - 1</code> must equal zero:</p>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">objective</span>(x, g) <span class="op">=</span> (g <span class="op">.=</span> <span class="fl">2</span> <span class="op">.*</span> x; <span class="fu">sum</span>(abs2, x))</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">constraint</span>(x) <span class="op">=</span> [<span class="fu">sum</span>(x) <span class="op">-</span> <span class="fl">1.0</span>]</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="fu">constraint_jacobian</span>(x) <span class="op">=</span> <span class="fu">sparse</span>(<span class="fu">ones</span>(<span class="fl">1</span>, <span class="fl">4</span>))</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>equality <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    objective,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fl">4</span>);</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    constraints<span class="op">=</span>constraint,</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    constraint_jacobian<span class="op">=</span>constraint_jacobian,</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    constraint_lower<span class="op">=</span>[<span class="fl">0.0</span>],</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    constraint_upper<span class="op">=</span>[<span class="fl">0.0</span>],</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"almm"</span>,</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    gatol<span class="op">=</span><span class="fl">1e-9</span>,</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    grtol<span class="op">=</span><span class="fl">1e-9</span>,</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    gttol<span class="op">=</span><span class="fl">1e-9</span>,</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    catol<span class="op">=</span><span class="fl">1e-9</span>,</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    crtol<span class="op">=</span><span class="fl">1e-9</span>,</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">100</span>,</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(x = [0.24999999979519172, 0.24999999979519172, 0.24999999979519172, 0.24999999979519172], minimum = 0.24999999959038344, gradient_norm = 9.50350909079134e-14, constraint_norm = 8.192331257816932e-10, x_diff = 1.0, iterations = 13, reason = PETSc.LibPETSc.TAO_CONVERGED_GATOL, function_evaluations = 53)</code></pre>
+</div>
+</div>
+<div id="16" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"equality minimizer: "</span>, <span class="fu">round</span>.(equality.x; digits<span class="op">=</span><span class="fl">5</span>))</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"objective: "</span>, <span class="fu">round</span>(equality.minimum; digits<span class="op">=</span><span class="fl">5</span>))</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"constraint norm: "</span>, equality.constraint_norm)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"sum(x) - 1: "</span>, <span class="fu">sum</span>(equality.x) <span class="op">-</span> <span class="fl">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>equality minimizer: [0.25, 0.25, 0.25, 0.25]
+objective: 0.25
+constraint norm: 8.192331257816932e-10
+sum(x) - 1: -8.192331257816932e-10</code></pre>
+</div>
+</div>
+</section>
+<section id="inequality-constraint-cx-sumx---1-0" class="level3">
+<h3 class="anchored" data-anchor-id="inequality-constraint-cx-sumx---1-0">Inequality constraint: <code>c(x) = sum(x) - 1 &gt;= 0</code></h3>
+<p>If we leave the constraint bounds at their defaults, the same constraint is one-sided <code>c(x) &gt;= 0</code>. The minimum of <code>sum(x^2)</code> under <code>sum(x) &gt;= 1</code> is still at <code>sum(x) = 1</code>, so the solution should match the equality case:</p>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>inequality <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    objective,</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fl">4</span>);</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    constraints<span class="op">=</span>constraint,</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    constraint_jacobian<span class="op">=</span>constraint_jacobian,</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"almm"</span>,</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">100</span>,</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(x = [0.2499999978421526, 0.2499999978421526, 0.2499999978421526, 0.2499999978421526], minimum = 0.24999999568430523, gradient_norm = 7.771561172376096e-16, constraint_norm = 8.631389603053208e-9, x_diff = 1.0, iterations = 6, reason = PETSc.LibPETSc.TAO_CONVERGED_GATOL, function_evaluations = 35)</code></pre>
+</div>
+</div>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"inequality minimizer: "</span>, <span class="fu">round</span>.(inequality.x; digits<span class="op">=</span><span class="fl">5</span>))</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"sum(x) satisfies &gt;= 1: "</span>, <span class="fu">sum</span>(inequality.x) <span class="op">&gt;=</span> <span class="fl">1</span> <span class="op">-</span> <span class="fl">1e-6</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"constraint norm: "</span>, inequality.constraint_norm)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>inequality minimizer: [0.25, 0.25, 0.25, 0.25]
+sum(x) satisfies &gt;= 1: true
+constraint norm: 8.631389603053208e-9</code></pre>
+</div>
+</div>
+</section>
+<section id="constraint-conventions-and-fail-fast-behavior" class="level3">
+<h3 class="anchored" data-anchor-id="constraint-conventions-and-fail-fast-behavior">Constraint conventions and fail-fast behavior</h3>
+<ul>
+<li><code>TAOALMM</code> requires <code>c(x) &gt;= 0</code>; if you pass <code>constraint_upper=0</code> with a negative-infinite lower bound for <code>tao_type="almm"</code>, the wrapper tells you that <code>almm</code> expects the <code>c(x) &gt;= 0</code> convention and suggests equality or a different method. Other TAO types can receive general inequality bounds.</li>
+<li>For two-sided inequalities with <code>almm</code>, either represent the problem as one-sided constraints or choose a TAO method that supports two-sided bounds.</li>
+<li><code>constraints</code> must be paired with <code>constraint_jacobian</code>; missing Jacobian callbacks fail fast.</li>
+<li>The Jacobian sparsity pattern must stay fixed between evaluations (PETSc updates the same matrix in place).</li>
+<li>Constraint Jacobians use local constraint rows and global design columns on distributed communicators; the same local-row/global-column convention applies to explicit sparse Hessian matrices.</li>
+</ul>
+</section>
+</section>
+<section id="hessian-and-hessian-vector-callbacks" class="level2">
+<h2 class="anchored" data-anchor-id="hessian-and-hessian-vector-callbacks">4. Hessian and Hessian-vector callbacks</h2>
+<p>TAO algorithms that use curvature (for example trust-region Newton <code>ntr</code>) accept either a sparse Hessian <code>hessian(x) -&gt; AbstractMatrix</code> or a matrix-free Hessian product <code>hessian_vector!(y, v, x)</code>. For the quadratic objective <code>f(x) = ||x||^2</code>, the Hessian is constant <code>2I</code>.</p>
+<div id="22" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">hessian</span>(x) <span class="op">=</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu">sparse</span>(I, <span class="fl">2</span>, <span class="fl">2</span>)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">hessian_vector!</span>(y, v, x) <span class="op">=</span> (y <span class="op">.=</span> <span class="fl">2</span> <span class="op">.*</span> v)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="fu">fg_2d</span>(x, g) <span class="op">=</span> (g <span class="op">.=</span> <span class="fl">2</span> <span class="op">.*</span> x; <span class="fu">sum</span>(abs2, x))</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>newton_matrix <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    fg_2d,</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    [<span class="fl">1.0</span>, <span class="fl">2.0</span>];</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    hessian<span class="op">=</span>hessian,</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"ntr"</span>,</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    gatol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    grtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    gttol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>newton_jvp <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    fg_2d,</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    [<span class="fl">1.0</span>, <span class="fl">2.0</span>];</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    hessian_vector! <span class="op">=</span> hessian_vector!,</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"ntr"</span>,</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>    gatol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>    grtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>    gttol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(x = [0.0, 0.0], minimum = 0.0, gradient_norm = 0.0, constraint_norm = 0.0, x_diff = 3200.0, iterations = 1, reason = PETSc.LibPETSc.TAO_CONVERGED_GATOL, function_evaluations = 8)</code></pre>
+</div>
+</div>
+<div id="24" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Hessian minimizer:        "</span>, <span class="fu">round</span>.(newton_matrix.x; digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Hessian-vector minimizer: "</span>, <span class="fu">round</span>.(newton_jvp.x; digits<span class="op">=</span><span class="fl">6</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Hessian minimizer:        [0.0, 0.0]
+Hessian-vector minimizer: [0.0, 0.0]</code></pre>
+</div>
+</div>
+<p>Use a Hessian when the second derivative is cheap to assemble; use <code>hessian_vector!</code> when only matrix-free products are practical. On distributed communicators <code>hessian(x)</code> returns local rows with global column indices, so a diagonal Hessian for local slice <code>x</code> is <code>sparse(1:length(x), offset .+ (1:length(x)), fill(2.0, length(x)), length(x), global_n)</code>. Specifying both <code>hessian</code> and <code>hessian_vector!</code> is rejected.</p>
+</section>
+<section id="topopt-recipe-compliance-with-an-exact-volume-constraint" class="level2">
+<h2 class="anchored" data-anchor-id="topopt-recipe-compliance-with-an-exact-volume-constraint">5. TopOpt recipe: compliance with an exact volume constraint</h2>
+<p>With an analytical objective the constraint handling is transparent. In a real TopOpt run you can obtain both the compliance gradient and the volume constraint rows from the existing differentiable functions. The construction is:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">4</span>, <span class="fl">2</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>))</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>compliance <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>volume <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">topopt_fg</span>(x, g)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> <span class="fu">compliance</span>(<span class="fu">PseudoDensities</span>(x))</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    g <span class="op">.=</span> compliance.grad</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> c</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">topopt_volume_constraint</span>(x)</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [<span class="fu">volume</span>(<span class="fu">PseudoDensities</span>(x)) <span class="op">-</span> <span class="fl">0.5</span>]</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">topopt_volume_jacobian</span>(x)</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> <span class="fu">volume</span>(<span class="fu">PseudoDensities</span>(x))</span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">sparse</span>(<span class="fu">reshape</span>(volume.grad, <span class="fl">1</span>, <span class="fu">length</span>(volume.grad)))</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Then pass these functions to <code>petsc_tao_minimize</code> with <code>constraints=topopt_volume_constraint</code>, <code>constraint_jacobian=topopt_volume_jacobian</code>, <code>lower=0.01</code>, <code>upper=1.0</code>, and <code>tao_type="almm"</code>. The same pattern works for any smooth TopOpt objective and constraint that exposes gradients through <code>.grad</code> after evaluation. This tutorial keeps the executable optimization cells on small analytic problems so the focus stays on the PETSc callbacks rather than topology optimization parameters.</p>
+</section>
+<section id="distributed-tao-over-local-design-vectors" class="level2">
+<h2 class="anchored" data-anchor-id="distributed-tao-over-local-design-vectors">6. Distributed TAO over local design vectors</h2>
+<p>For distributed optimization, pass a communicator and a local slice <code>x0</code> on each rank. PETSc creates a distributed vector whose global length is the sum of local lengths. The objective callback is collective and should return the same global scalar on every rank; the gradient is local.</p>
+<p>The example below works on one process and can be launched with multiple MPI ranks using the command in the last section:</p>
+<div id="26" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>comm <span class="op">=</span> MPI.COMM_WORLD</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">distributed_fg</span>(x, g)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    g <span class="op">.=</span> <span class="fl">2</span> <span class="op">.*</span> (x <span class="op">.-</span> <span class="fl">1.0</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> MPI.<span class="fu">Allreduce</span>(<span class="fu">sum</span>(abs2, x <span class="op">.-</span> <span class="fl">1.0</span>), <span class="op">+</span>, comm)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>distributed <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    distributed_fg,</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">zeros</span>(<span class="fl">3</span>);</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>comm,</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    lower<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>    upper<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"blmvm"</span>,</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">50</span>,</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    gatol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    grtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>    gttol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>(x = [1.0, 1.0, 1.0], minimum = 0.0, gradient_norm = 0.0, constraint_norm = 0.0, x_diff = 1.0, iterations = 1, reason = PETSc.LibPETSc.TAO_CONVERGED_GATOL, function_evaluations = 2)</code></pre>
+</div>
+</div>
+<div id="28" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"processors: "</span>, MPI.<span class="fu">Comm_size</span>(comm))</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"local minimizer length: "</span>, <span class="fu">length</span>(distributed.x))</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"local minimizer: "</span>, <span class="fu">round</span>.(distributed.x; digits<span class="op">=</span><span class="fl">5</span>))</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"global objective: "</span>, <span class="fu">round</span>(distributed.minimum; sigdigits<span class="op">=</span><span class="fl">6</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>processors: 1
+local minimizer length: 3
+local minimizer: [1.0, 1.0, 1.0]
+global objective: 0.0</code></pre>
+</div>
+</div>
+<p>To test the cross-rank behavior, put the same code in a script and run it with:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="ex">julia</span> <span class="at">--project</span><span class="op">=</span>test/petsc <span class="at">-e</span> <span class="st">'using Pkg; Pkg.instantiate()'</span> <span class="co"># once</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="ex">mpiexec</span> <span class="at">-n</span> 4 julia <span class="at">--project</span><span class="op">=</span>test/petsc tao_distributed.jl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Every rank must execute the same TAO calls. Use <code>MPI.Allreduce</code> for global objective, constraint, and diagnostic values; each rank receives its local minimizer slice in <code>result.x</code>.</p>
+</section>
+<section id="choosing-the-right-optimization-path" class="level2">
+<h2 class="anchored" data-anchor-id="choosing-the-right-optimization-path">7. Choosing the right optimization path</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Need</th>
+<th>Recommended tool</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Unconstrained or box-constrained smooth objective</td>
+<td><code>petsc_tao_minimize</code> with <code>lmvm</code>/<code>blmvm</code></td>
+</tr>
+<tr class="even">
+<td>Smooth exact equality/inequality constraints</td>
+<td><code>petsc_tao_minimize</code> + <code>constraints</code>/<code>constraint_jacobian</code> + <code>almm</code></td>
+</tr>
+<tr class="odd">
+<td>Second-order convergence</td>
+<td>TAO with local-row/global-column <code>hessian</code> or <code>hessian_vector!</code></td>
+</tr>
+<tr class="even">
+<td>Distributed box-constrained optimization</td>
+<td><code>petsc_tao_minimize(...; comm=...)</code></td>
+</tr>
+<tr class="odd">
+<td>Distributed compliance/heat topology optimization</td>
+<td><code>petsc_dmda_optimize!</code> or <code>petsc_dmplex_optimize!</code> with OC</td>
+</tr>
+<tr class="even">
+<td>Distributed exact volume/regional constraints</td>
+<td><code>petsc_tao_dmda_optimize!</code> or <code>petsc_tao_dmplex_optimize!</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="what-you-learned" class="level2">
+<h2 class="anchored" data-anchor-id="what-you-learned">What you learned</h2>
+<ul>
+<li>TAO callbacks receive a local copy of <code>x</code> and fill the local gradient.</li>
+<li>Box bounds are supplied through <code>lower</code> and <code>upper</code>.</li>
+<li>Exact constraints use <code>constraints</code>, <code>constraint_jacobian</code>, and constraint bounds; <code>almm</code> expects <code>c(x) &gt;= 0</code> unless equality bounds are used.</li>
+<li>Monitors collect objective histories without a hand-written loop.</li>
+<li>Local-row/global-column explicit Hessians and matrix-free Hessian-vector callbacks accelerate second-order methods, including distributed runs.</li>
+<li>Distributed TAO operates on local vector slices with collective objective callbacks and distributed constraint/Hessian rows.</li>
+</ul>
+<p>See the <a href="../petsc_reference.html#tao-reference">TAO reference table</a> for every keyword and result field.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

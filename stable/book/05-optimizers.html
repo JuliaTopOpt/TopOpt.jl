@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>14&nbsp; Optimizers: Problems and Optimality – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./05b-gradient-sqp-mma.html" rel="next">
+<link href="./04-sensitivities.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./05-optimizers.html">Optimizers</a></li><li class="breadcrumb-item"><a href="./05-optimizers.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#the-nonlinear-program" id="toc-the-nonlinear-program" class="nav-link active" data-scroll-target="#the-nonlinear-program"><span class="header-section-number">14.1</span> The nonlinear program</a></li>
+  <li><a href="#optimality-conditions" id="toc-optimality-conditions" class="nav-link" data-scroll-target="#optimality-conditions"><span class="header-section-number">14.2</span> Optimality conditions</a>
+  <ul class="collapse">
+  <li><a href="#convexity-cones-and-duality-of-sets" id="toc-convexity-cones-and-duality-of-sets" class="nav-link" data-scroll-target="#convexity-cones-and-duality-of-sets"><span class="header-section-number">14.2.1</span> Convexity, cones, and duality of sets</a></li>
+  <li><a href="#the-lagrangian-and-the-kkt-conditions" id="toc-the-lagrangian-and-the-kkt-conditions" class="nav-link" data-scroll-target="#the-lagrangian-and-the-kkt-conditions"><span class="header-section-number">14.2.2</span> The Lagrangian and the KKT conditions</a></li>
+  <li><a href="#why-the-kkt-conditions-hold" id="toc-why-the-kkt-conditions-hold" class="nav-link" data-scroll-target="#why-the-kkt-conditions-hold"><span class="header-section-number">14.2.3</span> Why the KKT conditions hold</a></li>
+  <li><a href="#regularity-and-constraint-qualifications" id="toc-regularity-and-constraint-qualifications" class="nav-link" data-scroll-target="#regularity-and-constraint-qualifications"><span class="header-section-number">14.2.4</span> Regularity and constraint qualifications</a></li>
+  <li><a href="#second-order-conditions" id="toc-second-order-conditions" class="nav-link" data-scroll-target="#second-order-conditions"><span class="header-section-number">14.2.5</span> Second-order conditions</a></li>
+  <li><a href="#duality-in-plain-terms-relaxation-prices-and-bounds" id="toc-duality-in-plain-terms-relaxation-prices-and-bounds" class="nav-link" data-scroll-target="#duality-in-plain-terms-relaxation-prices-and-bounds"><span class="header-section-number">14.2.6</span> Duality in plain terms: relaxation, prices, and bounds</a></li>
+  <li><a href="#formal-weak-duality-and-the-dual-function" id="toc-formal-weak-duality-and-the-dual-function" class="nav-link" data-scroll-target="#formal-weak-duality-and-the-dual-function"><span class="header-section-number">14.2.7</span> Formal weak duality and the dual function</a></li>
+  <li><a href="#a-duality-recipe-multiplier-domains-and-optimality-certificates" id="toc-a-duality-recipe-multiplier-domains-and-optimality-certificates" class="nav-link" data-scroll-target="#a-duality-recipe-multiplier-domains-and-optimality-certificates"><span class="header-section-number">14.2.8</span> A duality recipe, multiplier domains, and optimality certificates</a></li>
+  <li><a href="#reformulations" id="toc-reformulations" class="nav-link" data-scroll-target="#reformulations"><span class="header-section-number">14.2.9</span> Reformulations</a></li>
+  <li><a href="#scaling" id="toc-scaling" class="nav-link" data-scroll-target="#scaling"><span class="header-section-number">14.2.10</span> Scaling</a></li>
+  </ul></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">14.3</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./05-optimizers.html">Optimizers</a></li><li class="breadcrumb-item"><a href="./05-optimizers.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Given a design representation, a physics model, and gradients, an optimizer produces the next design. Topology optimization problems are large, nonconvex, equality- and inequality-constrained nonlinear programs (optimization problems whose objective or constraints are nonlinear), and no single algorithm is best for every formulation. This sub-chapter introduces the standard nonlinear-programming (NLP) formulation, convexity (bowl-shaped problems whose local optima are global) and cones (sets closed under nonnegative scaling, used to describe structured constraints and their dual problems), Lagrangians and duality (turning constraints into priced or penalized terms that provide lower bounds), and the Karush–Kuhn–Tucker (KKT) conditions (the first-order optimality equations for a constrained problem) together with second-order conditions based on curvature (second derivatives) that distinguish minima from maxima or saddle points (points that are minima in some directions and maxima in others). The algorithm families and practical selection guidance follow in the remaining optimizer sub-chapters.</p>
+<section id="the-nonlinear-program" class="level2" data-number="14.1">
+<h2 data-number="14.1" class="anchored" data-anchor-id="the-nonlinear-program"><span class="header-section-number">14.1</span> The nonlinear program</h2>
+<p>There is no single universal standard form in nonlinear programming; each algorithm below has a form that suits its mechanics. We therefore use the general problem</p>
+<p><span class="math display">\[
+\begin{aligned}
+\min_{x\in\mathbb R^n}\quad &amp; f_0(x) \\
+\text{s.t.}\quad
+  &amp; f_i(x) \le 0, &amp;&amp; i=1,\dots,m, \\
+  &amp; h_j(x) = 0, &amp;&amp; j=1,\dots,p, \\
+  &amp; l_k \le x_k \le u_k, &amp;&amp; k=1,\dots,n.
+\end{aligned}
+\]</span></p>
+<p>The decision vector <span class="math inline">\(x\)</span> has components <span class="math inline">\(x_k\)</span>, and <span class="math inline">\(l_k,u_k\)</span> are finite or infinite lower and upper bounds (box bounds). The vector <span class="math inline">\(x\)</span> may be raw densities, filtered variables, nodal level-set values, material fractions (volume fractions of different materials), or truss member cross-sectional areas. The objective may be compliance, volume, an aggregated stress (a combined measure of local stresses), a risk measure that trades average performance against variability over uncertain scenarios, or volume subject to a compliance constraint. Constraints may be scalar (volume, compliance bound, p-norm stress, a smooth approximation to the maximum stress) or vector-valued (a stack of constraints, such as one local stress constraint per element or one compliance constraint per load scenario).</p>
+<p>Each algorithm uses a different subset or transformation of this form: the method of moving asymptotes (MMA) uses <span class="math inline">\(f_0\)</span> and <span class="math inline">\(f_i\le0\)</span> with box bounds and no equality constraints; the interior-point method used by Ipopt (a widely used solver that approaches inequality constraints from the strictly feasible interior using a barrier, while updating the design variables and constraint multipliers together) handles equalities, inequalities via slack variables (nonnegative variables that turn each inequality into an equality), and bounds; augmented Lagrangian methods add a weighted penalty plus a multiplier term for selected constraints to the objective while keeping box bounds in the subproblem solved at each iteration; and sequential quadratic programming (SQP) solves a sequence of quadratic programs (problems with a quadratic objective and linear constraints) with linearized equality and inequality constraints. Two formulations are equivalent for optimization when their optimal solutions map to one another with the same optimal value.</p>
+<p>The bounds <span class="math inline">\(l_k\le x_k\le u_k\)</span> are handled separately by most algorithms because they are simple and often active at the solution (that is, binding, with <span class="math inline">\(x_k\)</span> equal to one of its bounds). The physics equilibrium <span class="math inline">\(K(x)u=f\)</span> is usually eliminated in the nested formulation, so <span class="math inline">\(f_0\)</span>, <span class="math inline">\(f_i\)</span>, and <span class="math inline">\(h_j\)</span> are functions of <span class="math inline">\(x\)</span> alone; in the simultaneous formulation it is an additional equality constraint with <span class="math inline">\(u\)</span> as a variable.</p>
+<p>TopOpt.jl builds on Nonconvex.jl’s model interface:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="fu">Model</span>(obj)                       <span class="co"># objective</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(model, lower, upper)             <span class="co"># box bounds; integer=true for discrete variables</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(model, g)           <span class="co"># g(x) ≤ 0; vector g is allowed</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">add_eq_constraint!</span>(model, h)             <span class="co"># h(x) = 0</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">add_sd_constraint!</span>(model, S)             <span class="co"># S(x) ⪰ 0 for semidefinite constraints</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="fu">optimize</span>(model, algorithm, x0; options<span class="op">=</span>options)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A semidefinite constraint <span class="math inline">\(S(x)\succeq0\)</span> requires the symmetric matrix <span class="math inline">\(S(x)\)</span> to be positive semidefinite, meaning <span class="math inline">\(v^{\mathsf T}S(x)v\ge0\)</span> for every vector <span class="math inline">\(v\)</span>. The result contains the minimizer (the best design found), objective value, constraint values, and convergence information. The algorithms differ in which constraints they can handle, what derivative information they use, and how they ensure convergence or feasibility.</p>
+<p>For the two design paradigms introduced in <a href="./01-problem.html">The Standard Problem</a>, the optimizer families are:</p>
+<ol type="1">
+<li><strong>Density/NLP optimizers</strong> — <code>MMA87</code>/<code>MMA02</code> (original and globally convergent variants of MMA; here globally convergent means they converge to a local optimum from a wide range of starting designs, not that they guarantee a global optimum), <code>IpoptAlg</code> (interior-point solver), <code>AugLagAlg</code> (augmented Lagrangian), and related methods optimize continuous element densities (or nodal level-set values) in a Nonconvex.jl model.</li>
+<li><strong>Level-set boundary evolution</strong> — the Hamilton–Jacobi drivers in <code>TopOpt.LevelSet</code> and <code>TopOpt.OpenLSTO</code> do not call a generic NLP solver on element densities. They compute a normal boundary velocity from shape sensitivities and advance the signed-distance field, with velocity extension, reinitialization, and optional hole nucleation.</li>
+<li><strong>Evolutionary methods</strong> — <code>BESO</code> and <code>GESO</code> (bi-directional evolutionary structural optimization and genetic evolutionary structural optimization, respectively; see the evolutionary-methods section) update binary element topologies (solid/void element layouts) directly.</li>
+<li><strong>Sequential binary methods</strong> — <code>TOBSAlg</code>/<code>GTOBSAlg</code> (topology optimization of binary structures and its generalized variant) solve a sequence of binary linear programs (linear optimization problems with each variable fixed at 0 or 1); branch-and-bound (a search tree over integer variables) with Juniper (the NonconvexJuniper mixed-integer branch-and-bound solver) and Ipopt solves exact mixed-integer truss models (some variables are restricted to integer values).</li>
+</ol>
+<p>The differentiable nodal level-set map <code>SignedDistanceDensityMap</code> belongs to the first family: once nodal <span class="math inline">\(\phi\)</span> values are mapped to area fractions, an ordinary Nonconvex model with <code>MMA87</code> (or another optimizer) applies. The sharp boundary-evolution drivers belong to the second family and have their own velocity/transport iteration.</p>
+<p>Convex optimization (minimizing a convex function over a convex feasible set) and conic optimization (problems written with cone constraints) have a mature theory and many efficient algorithms, which explains the large research literature devoted to them. Nonconvex nonlinear programming nevertheless remains central in engineering and physics because most physical models contain nonlinear equality constraints, such as nonlinear equilibrium equations or, in simultaneous analysis and design (SAND) form, the finite-element state equation. The classical SUMT (sequential unconstrained minimization technique) work of <span class="citation" data-cites="FiaccoMcCormick1968">Fiacco and McCormick (<a href="references.html#ref-FiaccoMcCormick1968" role="doc-biblioref">1968</a>)</span> addressed generic nonlinear equality-constrained problems, and modern solvers such as Ipopt and Knitro (a commercial local NLP solver with interior-point methods and trust-region methods, which restrict each step to a region where the local model is trusted) are mature local solvers <span class="citation" data-cites="WachterBiegler2006 ByrdNocedalWaltz2006">(<a href="references.html#ref-WachterBiegler2006" role="doc-biblioref">Wächter and Biegler 2006</a>; <a href="references.html#ref-ByrdNocedalWaltz2006" role="doc-biblioref">Byrd et al. 2006</a>)</span>. What is genuinely hard for nonconvex problems is guaranteeing a global optimum: nonconvex continuous optimization contains NP-hard problems (a complexity class for which no polynomial-time algorithm is known, and which is widely believed to require exponential time in the worst case), and global methods may require exponential time in the worst case. The algorithms in this chapter are local methods (they converge to an optimum near the starting design rather than a certified global one), and their output should be judged by feasibility, the KKT residual (how closely the KKT optimality equations are satisfied), sensitivity to initialization (how much the result depends on the starting design), and engineering quality rather than by a global optimality claim. This chapter complements the accessible presentation in <span class="citation" data-cites="Tarek2021popular">Tarek (<a href="references.html#ref-Tarek2021popular" role="doc-biblioref">2021</a>)</span> and the standard references <span class="citation" data-cites="NocedalWright2006 Fletcher1987 Wright1997">(<a href="references.html#ref-NocedalWright2006" role="doc-biblioref">Nocedal and Wright 2006</a>; <a href="references.html#ref-Fletcher1987" role="doc-biblioref">Fletcher 1987</a>; <a href="references.html#ref-Wright1997" role="doc-biblioref">Wright 1997</a>)</span> with direct derivations.</p>
+</section>
+<section id="optimality-conditions" class="level2" data-number="14.2">
+<h2 data-number="14.2" class="anchored" data-anchor-id="optimality-conditions"><span class="header-section-number">14.2</span> Optimality conditions</h2>
+<section id="convexity-cones-and-duality-of-sets" class="level3" data-number="14.2.1">
+<h3 data-number="14.2.1" class="anchored" data-anchor-id="convexity-cones-and-duality-of-sets"><span class="header-section-number">14.2.1</span> Convexity, cones, and duality of sets</h3>
+<p>A set <span class="math inline">\(C\)</span> is <strong>convex</strong> if for every <span class="math inline">\(x,y\in C\)</span> and every <span class="math inline">\(\theta\in[0,1]\)</span>, <span class="math inline">\(\theta x+(1-\theta)y\in C\)</span>; geometrically, the segment between any two points of <span class="math inline">\(C\)</span> lies in <span class="math inline">\(C\)</span>. The intersection of convex sets is convex or empty.</p>
+<p>Function convexity can be defined through the epigraph. The epigraph of <span class="math inline">\(f:\mathbb R^n\to\mathbb R\cup\{+\infty\}\)</span> is <span class="math inline">\(\operatorname{epi} f=\{(x,t): f(x)\le t\}\)</span>, and <span class="math inline">\(f\)</span> is <strong>convex</strong> if and only if <span class="math inline">\(\operatorname{epi} f\)</span> is a convex set; here <span class="math inline">\(+\infty\)</span> allows the function to mark infeasible points. In particular every sublevel set <span class="math inline">\(\{x: f(x)\le c\}\)</span> of a convex function is convex. The converse is false: functions with convex sublevel sets are quasiconvex, not necessarily convex. This definition does not require differentiability <span class="citation" data-cites="Rockafellar1970">(<a href="references.html#ref-Rockafellar1970" role="doc-biblioref">Rockafellar 1970</a>)</span>. In the smooth setting there are useful progressive characterizations:</p>
+<ul>
+<li>If <span class="math inline">\(f\)</span> is continuously differentiable, <span class="math inline">\(f\)</span> is convex if and only if <span class="math inline">\(f(y)\ge f(x)+\nabla f(x)^{\mathsf T}(y-x) \qquad\text{for all }x,y\)</span>, so the graph lies above every tangent hyperplane (the flat plane touching the graph at <span class="math inline">\(x\)</span>).</li>
+<li>If <span class="math inline">\(f\)</span> is twice continuously differentiable, <span class="math inline">\(f\)</span> is convex if and only if <span class="math inline">\(\nabla^2 f(x)\succeq0\)</span> for all <span class="math inline">\(x\)</span> in its domain. Here <span class="math inline">\(\nabla^2 f(x)\)</span> is the Hessian (the matrix of second partial derivatives), and <span class="math inline">\(\succeq0\)</span> means positive semidefinite.</li>
+<li>A function is <strong>strongly convex</strong> with modulus <span class="math inline">\(m&gt;0\)</span> if <span class="math inline">\(f(\theta x+(1-\theta)y) \le \theta f(x)+(1-\theta)f(y) -\frac{m}{2}\theta(1-\theta)\|x-y\|^2\)</span>, or, for a twice differentiable function, <span class="math inline">\(\nabla^2 f(x)\succeq m I\)</span> (where <span class="math inline">\(I\)</span> is the identity matrix). Strong convexity gives a unique minimizer and linear convergence (the error shrinks by a constant factor each iteration) for many first-order methods (methods that use only function values and gradients).</li>
+</ul>
+<p>A constraint <span class="math inline">\(f_i(x)\le0\)</span> is convex when <span class="math inline">\(f_i\)</span> is convex; a constraint <span class="math inline">\(f_i(x)\ge0\)</span> is convex when <span class="math inline">\(f_i\)</span> is concave (meaning <span class="math inline">\(-f_i\)</span> is convex) because it is equivalent to <span class="math inline">\(-f_i(x)\le0\)</span>. A linear equality <span class="math inline">\(a^{\mathsf T}x=b\)</span> has a hyperplane (a flat surface defined by a linear equation up to a constant) as its feasible set and is convex. A nonlinear equality <span class="math inline">\(h(x)=0\)</span> generally defines a curved manifold (a smooth curved surface) and is not a convex constraint; its feasible set is usually nonconvex. A problem with a convex minimization objective and convex constraints is a <strong>convex program</strong>; under mild assumptions local optimality is global optimality. Maximizing a convex function over a convex set is NP-hard in general, so convex programming is minimization of a convex function (equivalently maximization of a concave one).</p>
+<p>Cones provide a common language for structured constraints and duality. A <strong>convex cone</strong> is a convex set closed under nonnegative scaling: <span class="math inline">\(x\in K\)</span> and <span class="math inline">\(\theta\ge0\)</span> imply <span class="math inline">\(\theta x\in K\)</span>. The nonnegative orthant (the vectors with all components nonnegative), the second-order cone <span class="math inline">\(\{(y,t):\|y\|_2\le t\}\)</span> (where <span class="math inline">\(\|y\|_2\)</span> is the Euclidean norm), and the cone of positive semidefinite matrices are standard examples. For a cone <span class="math inline">\(K\)</span>, the <strong>dual cone</strong> and <strong>polar cone</strong> are</p>
+<p><span class="math display">\[
+K^*=\{y: y^{\mathsf T}x\ge0\ \forall x\in K\}, \qquad K^\circ=\{y: y^{\mathsf T}x\le0\ \forall x\in K\}=-K^*.
+\]</span></p>
+<p>For a convex set <span class="math inline">\(C\)</span>, the normal cone <span class="math inline">\(N_C(x)=(C-x)^\circ\)</span> is the polar cone of the tangent cone of <span class="math inline">\(C\)</span> at <span class="math inline">\(x\)</span> (the cone of directions leaving <span class="math inline">\(x\)</span> into <span class="math inline">\(C\)</span>). First-order optimality of minimizing a smooth <span class="math inline">\(f\)</span> over <span class="math inline">\(C\)</span> is <span class="math inline">\(\nabla f(x)\in -N_C(x)\)</span>. For an active inequality constraint <span class="math inline">\(f_i(x)\le0\)</span> (one with <span class="math inline">\(f_i(x)=0\)</span>), the outward normal is <span class="math inline">\(\nabla f_i(x)\)</span>, so the normal-cone condition becomes the KKT stationarity condition with nonnegative multipliers. Constraint qualifications ensure that the specific active constraint normals can generate the whole normal cone; this is the geometric reason regularity is needed. A conic constraint <span class="math inline">\(x\in K\)</span> or an affine image of a cone (the result of applying a linear map and then adding a constant vector) is handled by conic algorithms when <span class="math inline">\(K\)</span> has efficient self-concordant barriers (smooth convex barrier functions that keep iterates inside the cone and whose derivatives are controlled by a single parameter). Nesterov and Nemirovskii showed that if a convex problem admits a self-concordant barrier, interior-point methods have polynomial-time worst-case complexity (the work grows only polynomially with problem size and accuracy, not exponentially) in the problem dimension and required accuracy, governed by the self-concordant barrier parameter <span class="citation" data-cites="NesterovNemirovskii1994 Wright1997">(<a href="references.html#ref-NesterovNemirovskii1994" role="doc-biblioref">Nesterov and Nemirovskii 1994</a>; <a href="references.html#ref-Wright1997" role="doc-biblioref">Wright 1997</a>)</span>.</p>
+<div id="fig-cones-duality" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cones-duality-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05-optimizers/cones_duality.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cones-duality-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.1: A two-dimensional cone <span class="math inline">\(K\)</span>, its dual <span class="math inline">\(K^*\)</span>, and its polar <span class="math inline">\(K^\circ=-K^*\)</span> (schematic). The dual cone collects <span class="math inline">\(y\)</span> with <span class="math inline">\(y^{\mathsf T}x\ge0\)</span> on <span class="math inline">\(K\)</span>; the polar cone flips that sign.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-lagrangian-and-the-kkt-conditions" class="level3" data-number="14.2.2">
+<h3 data-number="14.2.2" class="anchored" data-anchor-id="the-lagrangian-and-the-kkt-conditions"><span class="header-section-number">14.2.2</span> The Lagrangian and the KKT conditions</h3>
+<p>For the general problem above, define the <strong>Lagrangian</strong> with multipliers (weights attached to the constraints) <span class="math inline">\(\lambda_i\ge0\)</span> for the inequalities, <span class="math inline">\(\mu_j\in\mathbb R\)</span> for the equalities, and <span class="math inline">\(\nu_k,\omega_k\ge0\)</span> for the lower and upper bounds. The design vector <span class="math inline">\(x\)</span> is called the <strong>primal variable</strong>, and the multipliers are the <strong>dual variables</strong> of the problem (the dual problem is introduced below):</p>
+<p><span class="math display">\[
+\mathcal L(x,\lambda,\mu,\nu,\omega)
+= f_0(x)
+  + \sum_{i=1}^m \lambda_i f_i(x)
+  + \sum_{j=1}^p \mu_j h_j(x)
+  - \sum_{k=1}^n \nu_k(x_k-l_k)
+  + \sum_{k=1}^n \omega_k(x_k-u_k).
+\]</span></p>
+<p>The signs of the bound terms are chosen so that <span class="math inline">\(\nu_k,\omega_k\ge0\)</span> for the constraints <span class="math inline">\(l_k-x_k\le0\)</span> and <span class="math inline">\(x_k-u_k\le0\)</span>. At a point <span class="math inline">\(x\)</span> satisfying a constraint qualification (a regularity condition on the active constraint gradients; see below), the first-order <strong>Karush–Kuhn–Tucker (KKT) conditions</strong> are</p>
+<p><span class="math display">\[
+\boxed{
+\begin{aligned}
+&amp;\text{stationarity:} &amp;&amp; \nabla_x\mathcal L = 0, \\
+&amp;\text{primal feasibility:} &amp;&amp; f_i(x)\le0,\quad h_j(x)=0,\quad l_k\le x_k\le u_k, \\
+&amp;\text{dual feasibility:} &amp;&amp; \lambda_i\ge0,\quad \nu_k\ge0,\quad \omega_k\ge0, \\
+&amp;\text{complementarity:} &amp;&amp; \lambda_i f_i(x)=0,\quad
+   \nu_k(x_k-l_k)=0,\quad \omega_k(x_k-u_k)=0.
+\end{aligned}
+}
+\]</span></p>
+<p>The last line is <strong>complementary slackness</strong>: an inactive inequality (one satisfied strictly, <span class="math inline">\(f_i(x)&lt;0\)</span>) has zero multiplier, and a constraint with a positive multiplier is active. For a lower bound, <span class="math inline">\(x_k&gt;l_k\)</span> forces <span class="math inline">\(\nu_k=0\)</span>; at <span class="math inline">\(x_k=l_k\)</span>, <span class="math inline">\(\nu_k\ge0\)</span> may be positive. Equality multipliers are unrestricted in sign because feasible motions tangent to an equality are allowed in both directions.</p>
+<p>The KKT conditions are first-order necessary conditions at a regular local minimizer: every such minimizer satisfies them. They are not sufficient in general, meaning that satisfying them alone does not guarantee an optimum. For a convex problem, any feasible KKT point with multipliers is sufficient for global optimality; constraint qualifications are needed for necessity, strong duality (the statement that the best dual lower bound equals the primal optimum, derived below), and existence of multipliers, not for sufficiency once multipliers exist.</p>
+</section>
+<section id="why-the-kkt-conditions-hold" class="level3" data-number="14.2.3">
+<h3 data-number="14.2.3" class="anchored" data-anchor-id="why-the-kkt-conditions-hold"><span class="header-section-number">14.2.3</span> Why the KKT conditions hold</h3>
+<p>At a feasible point, an inequality <span class="math inline">\(f_i(x)\le0\)</span> is <strong>active</strong> if <span class="math inline">\(f_i(x)=0\)</span> and inactive if <span class="math inline">\(f_i(x)&lt;0\)</span>. A small step <span class="math inline">\(d\)</span> remains feasible to first order when <span class="math inline">\(\nabla f_i(x)^{\mathsf T}d\le0\)</span> for every active inequality and <span class="math inline">\(\nabla h_j(x)^{\mathsf T}d=0\)</span> for every equality. If a feasible direction had <span class="math inline">\(\nabla f_0(x)^{\mathsf T}d&lt;0\)</span>, moving a small amount in that direction would decrease the objective while remaining feasible, so <span class="math inline">\(x\)</span> could not be a local minimizer.</p>
+<p>The separating-hyperplane (Farkas) lemma states that the absence of such a descent direction is equivalent to the existence of nonnegative multipliers <span class="math inline">\(\lambda_i\ge0\)</span> and unrestricted <span class="math inline">\(\mu_j\)</span> with <span class="math inline">\(\nabla f_0(x)+\sum_{i\in\mathcal A(x)}\lambda_i\nabla f_i(x) +\sum_{j=1}^p\mu_j\nabla h_j(x)=0\)</span>, where <span class="math inline">\(\mathcal A(x)\)</span> is the active set; inactive constraints receive zero multiplier, which is complementary slackness. Bounds are just two additional inequalities, <span class="math inline">\(l_k-x_k\le0\)</span> and <span class="math inline">\(x_k-u_k\le0\)</span>, with multipliers <span class="math inline">\(\nu_k\)</span> and <span class="math inline">\(\omega_k\)</span>. This is the algebraic form of the normal-cone condition <span class="math inline">\(\nabla f_0(x)\in -N_{\mathcal F}(x)\)</span>, where <span class="math inline">\(\mathcal F\)</span> is the feasible set.</p>
+<div id="fig-kkt-geometry" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-kkt-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05-optimizers/kkt_geometry.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-kkt-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.2: KKT stationarity at an active constraint (schematic): at <span class="math inline">\(x^*\)</span> the objective contours are tangent to the feasible boundary <span class="math inline">\(g_1(x)=0\)</span>, and <span class="math inline">\(-\nabla f_0(x^*)=\lambda\nabla g_1(x^*)\)</span> with <span class="math inline">\(\lambda&gt;0\)</span>.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="regularity-and-constraint-qualifications" class="level3" data-number="14.2.4">
+<h3 data-number="14.2.4" class="anchored" data-anchor-id="regularity-and-constraint-qualifications"><span class="header-section-number">14.2.4</span> Regularity and constraint qualifications</h3>
+<p>The Farkas argument requires that the active constraint gradients generate the normal cone; this is a <strong>constraint qualification (CQ)</strong>, a regularity condition on the constraint gradients. Common CQs are:</p>
+<ul>
+<li><strong>Linear constraint qualification (LCQ):</strong> all constraints are affine (linear plus a constant).</li>
+<li><strong>Linear independence constraint qualification (LICQ):</strong> the gradients of all active inequalities, all equalities, and the active bounds are linearly independent.</li>
+<li><strong>Mangasarian–Fromovitz constraint qualification (MFCQ):</strong> the equality gradients are linearly independent and there is a direction <span class="math inline">\(d\)</span> with <span class="math inline">\(\nabla h_j(x)^{\mathsf T}d=0\)</span> for every <span class="math inline">\(j\)</span> and <span class="math inline">\(\nabla f_i(x)^{\mathsf T}d&lt;0\)</span> for every active inequality (with the analogous strict sign for active bounds).</li>
+<li><strong>Slater’s condition</strong> for a convex problem: all equality constraints are affine and there exists a feasible point satisfying every nonlinear inequality strictly (all inequalities strictly in the standard form).</li>
+</ul>
+<p>Regularity is not automatic. The standard example is</p>
+<p><span class="math display">\[
+\min_{x\in\mathbb R}\ x \qquad\text{subject to } x^2\le0.
+\]</span></p>
+<p>The only feasible point is <span class="math inline">\(x=0\)</span>, the global minimizer, and the constraint gradient is <span class="math inline">\(2x=0\)</span> there. Stationarity requires <span class="math inline">\(1+\lambda\cdot0=0\)</span>, which is impossible for any <span class="math inline">\(\lambda\ge0\)</span>: the KKT conditions do not hold at a nonregular optimum. LICQ and MFCQ fail because the feasible set has empty interior. A related failure is dependent active gradients: for constraints <span class="math inline">\(x_1\le0\)</span> and <span class="math inline">\(2x_1\le0\)</span> at <span class="math inline">\(x_1=0\)</span>, the gradients are parallel, LICQ fails, and the multipliers are nonunique even though optimality holds. Equality constraints such as <span class="math inline">\(Ax=b\)</span> define an affine subspace (a linear subspace shifted by a constant vector) whose <strong>relative interior</strong> in that subspace is nonempty even though its interior in <span class="math inline">\(\mathbb R^n\)</span> is empty. This is why interior-point methods treat equalities separately from inequalities and why MMA’s standard convergence analysis, which assumes a feasible interior, does not apply directly to nonlinear equality constraints.</p>
+</section>
+<section id="second-order-conditions" class="level3" data-number="14.2.5">
+<h3 data-number="14.2.5" class="anchored" data-anchor-id="second-order-conditions"><span class="header-section-number">14.2.5</span> Second-order conditions</h3>
+<p>The KKT conditions are first-order and do not distinguish minima from maxima or saddle points (points that are minima along some directions and maxima along others). Let <span class="math inline">\(\nabla^2_{xx}\mathcal L\)</span> be the Hessian of the Lagrangian (the matrix of second partial derivatives) and define the <strong>critical cone</strong> as the set of directions <span class="math inline">\(d\)</span> satisfying <span class="math inline">\(\nabla h_j(x)^{\mathsf T}d=0\)</span> for all <span class="math inline">\(j\)</span>, <span class="math inline">\(\nabla f_i(x)^{\mathsf T}d\le0\)</span> for active <span class="math inline">\(i\)</span>, and <span class="math inline">\(\lambda_i\nabla f_i(x)^{\mathsf T}d=0\)</span> for active <span class="math inline">\(i\)</span>. A second-order necessary condition for a local minimizer is <span class="math inline">\(d^{\mathsf T}\nabla^2_{xx}\mathcal L\,d\ge0\)</span> for every <span class="math inline">\(d\)</span> in the critical cone. A second-order sufficient condition is the strict inequality <span class="math inline">\(d^{\mathsf T}\nabla^2_{xx}\mathcal L\,d&gt;0\)</span> for every nonzero <span class="math inline">\(d\)</span> in the critical cone, which together with KKT and regularity guarantees an isolated local minimizer (no other local minimizer lies arbitrarily close). The strict condition is not part of the first-order KKT system; first-order algorithms rely on descent and globalization (the line search that chooses a step length, trust-region limit that restricts step size, or filter that tracks objective/constraint trade-offs and rejects bad steps) instead of explicitly checking curvature, and nonconvex optimization results can be KKT saddle points.</p>
+</section>
+<section id="duality-in-plain-terms-relaxation-prices-and-bounds" class="level3" data-number="14.2.6">
+<h3 data-number="14.2.6" class="anchored" data-anchor-id="duality-in-plain-terms-relaxation-prices-and-bounds"><span class="header-section-number">14.2.6</span> Duality in plain terms: relaxation, prices, and bounds</h3>
+<p>Duality starts with a simple question: if the <strong>primal</strong> problem (the optimization problem we actually want to solve) is hard because of its constraints, can we replace the constraints by a penalty or a price and solve an easier problem instead? The answer is yes, and the resulting problem is called the <strong>dual</strong>. The crucial point is that the dual does not approximate the primal answer from above or below arbitrarily: every feasible dual solution gives a provable lower bound on the optimal primal value, and under the right conditions the best lower bound equals the optimum.</p>
+<p>There are two complementary ways to read this.</p>
+<ul>
+<li><strong>Resource-price view.</strong> Think of each constraint as a scarce resource or a requirement. Assign it a price <span class="math inline">\(\lambda_i\)</span>; relaxing <span class="math inline">\(f_i(x)\le0\)</span> is allowed if we pay (or receive) <span class="math inline">\(\lambda_i f_i(x)\)</span>. The dual problem chooses the prices that give the strongest possible lower bound. In economics these are <strong>shadow prices</strong>; in structural and electrical networks the primal/dual pairs can be seen as forces/displacements or currents/voltages <span class="citation" data-cites="Freund2004MIT MIT15053Duality VanRoyMason">(<a href="references.html#ref-Freund2004MIT" role="doc-biblioref">Freund 2004</a>; <a href="references.html#ref-MIT15053Duality" role="doc-biblioref">Bradley et al. 1977</a>; <a href="references.html#ref-VanRoyMason" role="doc-biblioref">Van Roy and Mason, n.d.</a>)</span>. In topology optimization, write the volume constraint as <span class="math inline">\(V(\rho)-V^\ast\le0\)</span> with multiplier <span class="math inline">\(\lambda\ge0\)</span>. At an optimum, increasing the allowed volume <span class="math inline">\(V^\ast\)</span> by one unit lowers the optimal compliance by approximately <span class="math inline">\(\lambda^\ast\)</span>: the multiplier is the shadow price of material volume. In the same way, the multiplier of a stress or stability constraint measures how much the optimal compliance improves per unit relaxation of that constraint.</li>
+<li><strong>Game / minimax view.</strong> The primal player chooses a design <span class="math inline">\(x\)</span>; the dual player chooses multipliers <span class="math inline">\(\lambda\ge0\)</span> and <span class="math inline">\(\mu\)</span>. The Lagrangian <span class="math inline">\(\mathcal L(x,\lambda,\mu)\)</span> is the payoff. The primal minimizes, the dual maximizes, and weak duality says that whichever player moves second has an advantage: <span class="math display">\[
+\max_{\lambda\ge0,\mu}\ \min_x\ \mathcal L(x,\lambda,\mu)
+\;\le\;
+\min_x\ \max_{\lambda\ge0,\mu}\ \mathcal L(x,\lambda,\mu).
+\]</span> The right-hand side is the primal optimal value <span class="math inline">\(f_0^\ast\)</span> (or <span class="math inline">\(+\infty\)</span> if the primal is infeasible): for a fixed <span class="math inline">\(x\)</span>, the inner maximum over <span class="math inline">\(\lambda\ge0,\mu\)</span> equals <span class="math inline">\(f_0(x)\)</span> when all constraints are satisfied and <span class="math inline">\(+\infty\)</span> when any constraint is violated. The left-hand side is the best dual lower bound. This inequality holds for any function and is just the minimax inequality; strong duality is the statement that it is an equality. Geometrically, equality means there is a saddle point or a supporting hyperplane (a flat surface touching the feasible set without crossing it) separating the feasible objective values, which is why convexity and a constraint qualification enter the theorem <span class="citation" data-cites="Freund2004MIT Bertsekas2012MIT Rockafellar1970">(<a href="references.html#ref-Freund2004MIT" role="doc-biblioref">Freund 2004</a>; <a href="references.html#ref-Bertsekas2012MIT" role="doc-biblioref">Bertsekas 2012</a>; <a href="references.html#ref-Rockafellar1970" role="doc-biblioref">Rockafellar 1970</a>)</span>. For a mixed-integer problem with finitely many feasible designs, the dual value equals the optimum of the convex relaxation that allows convex combinations (weighted averages with nonnegative weights summing to one) of feasible designs, so a positive duality gap (the difference between the primal optimum and the best dual lower bound) measures the cost of integrality (the restriction to discrete designs) relative to that relaxation; this is the bound used inside branch-and-bound for discrete problems <span class="citation" data-cites="Freund2004MIT">(<a href="references.html#ref-Freund2004MIT" role="doc-biblioref">Freund 2004</a>)</span>.</li>
+</ul>
+<p>The <strong>relaxation view</strong> makes the bound concrete. For <span class="math inline">\(f_i(x)\le0\)</span> and <span class="math inline">\(\lambda_i\ge0\)</span>, a point that violates a constraint contributes a positive term <span class="math inline">\(\lambda_i f_i(x)\)</span> to <span class="math inline">\(\mathcal L\)</span>, while a feasible point contributes a nonpositive term. Thus for every primal feasible <span class="math inline">\(x\)</span>, <span class="math inline">\(\mathcal L(x,\lambda,\mu) =f_0(x)+\sum_i\lambda_i f_i(x)+\sum_j\mu_j h_j(x) \le f_0(x)\)</span>. Minimizing over all <span class="math inline">\(x\)</span> (including infeasible ones) can only lower the value, so <span class="math inline">\(d(\lambda,\mu)=\inf_x\mathcal L(x,\lambda,\mu)\le f_0(x)\)</span> for every feasible <span class="math inline">\(x\)</span>, where <span class="math inline">\(\inf\)</span> denotes the infimum (the greatest lower bound, equal to the minimum when it is attained). This is weak duality, and it holds even for nonconvex problems and even if the minimizer of <span class="math inline">\(\mathcal L\)</span> violates the constraints.</p>
+<section id="a-worked-one-dimensional-example" class="level4" data-number="14.2.6.1">
+<h4 data-number="14.2.6.1" class="anchored" data-anchor-id="a-worked-one-dimensional-example"><span class="header-section-number">14.2.6.1</span> A worked one-dimensional example</h4>
+<p>Consider <span class="math display">\[
+\min_{x\in\mathbb R}\ x^2
+\qquad\text{subject to}\qquad
+1-x\le0 \quad (x\ge1).
+\]</span> The primal optimum is clearly <span class="math inline">\(x^*=1\)</span>, with value <span class="math inline">\(1\)</span>. Introduce a multiplier <span class="math inline">\(\lambda\ge0\)</span> for the constraint and form <span class="math inline">\(\mathcal L(x,\lambda)=x^2+\lambda(1-x)\)</span>. For fixed <span class="math inline">\(\lambda\)</span>, minimizing the convex quadratic in <span class="math inline">\(x\)</span> gives <span class="math inline">\(2x-\lambda=0\)</span>, so <span class="math inline">\(x(\lambda)=\lambda/2\)</span> and</p>
+<p><span class="math display">\[
+d(\lambda)=\mathcal L(\lambda/2,\lambda)=\frac{\lambda^2}{4}+\lambda-\frac{\lambda^2}{2}=\lambda-\frac{\lambda^2}{4}.
+\]</span></p>
+<p>This dual function is concave in <span class="math inline">\(\lambda\)</span>. Maximizing over <span class="math inline">\(\lambda\ge0\)</span> gives <span class="math inline">\(d'(\lambda)=1-\lambda/2=0\)</span>, hence <span class="math inline">\(\lambda^*=2\)</span>, and <span class="math inline">\(d(\lambda^*)=1\)</span>. At <span class="math inline">\(\lambda^*=2\)</span> the relaxed minimizer is <span class="math inline">\(x(2)=1\)</span>, which is primal feasible; the dual value <span class="math inline">\(1\)</span> equals the primal value <span class="math inline">\(1\)</span>, and there is no duality gap (the gap between the primal optimum and the best dual lower bound is zero). The multiplier also has a <strong>shadow-price</strong> meaning: replacing the constraint by <span class="math inline">\(1-x\le b\)</span>, the optimal value is <span class="math inline">\((1-b)^2\)</span>, so <span class="math inline">\(\frac{d}{db}f_0^\ast(0)=-2=-\lambda^\ast\)</span>. Increasing <span class="math inline">\(b\)</span> relaxes the constraint and lowers the minimum; the sensitivity is the negative of the multiplier because <span class="math inline">\(b\)</span> enters on the right-hand side of <span class="math inline">\(1-x\le b\)</span> with a minus sign in the Lagrangian. Complementary slackness holds: <span class="math inline">\(\lambda^\ast(1-x^\ast)=2\cdot0=0\)</span>.</p>
+<p>This example also shows a warning: the minimizer of <span class="math inline">\(\mathcal L(x,\lambda)\)</span> for an arbitrary <span class="math inline">\(\lambda\)</span> need not be feasible. For <span class="math inline">\(\lambda=1\)</span>, <span class="math inline">\(x(1)=1/2\)</span> violates <span class="math inline">\(x\ge1\)</span>, yet <span class="math inline">\(d(1)=3/4\)</span> is still a valid lower bound on the optimal value <span class="math inline">\(1\)</span>.</p>
+<div id="fig-duality-example" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-duality-example-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05-optimizers/duality_example.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-duality-example-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.3: Weak and strong duality for <span class="math inline">\(\min x^2\)</span> subject to <span class="math inline">\(x\ge1\)</span>. Every <span class="math inline">\(\lambda\ge0\)</span> gives a lower bound <span class="math inline">\(d(\lambda)\le f_0^*=1\)</span>; at <span class="math inline">\(\lambda^*=2\)</span> the relaxed minimizer is primal feasible and the gap closes.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="linear-programming-and-shadow-prices" class="level4" data-number="14.2.6.2">
+<h4 data-number="14.2.6.2" class="anchored" data-anchor-id="linear-programming-and-shadow-prices"><span class="header-section-number">14.2.6.2</span> Linear programming and shadow prices</h4>
+<p>For a linear program (LP)—an optimization problem with a linear objective and linear constraints—in inequality form,</p>
+<p><span class="math display">\[
+\max_{x\ge0}\ c^{\mathsf T}x
+\quad\text{subject to}\quad
+Ax\le b,
+\]</span></p>
+<p>the same recipe gives the dual linear program</p>
+<p><span class="math display">\[
+\min_{y\ge0}\ b^{\mathsf T}y
+\quad\text{subject to}\quad
+A^{\mathsf T}y\ge c.
+\]</span></p>
+<p>Weak duality is a one-line chain: for any primal-feasible <span class="math inline">\(x\)</span> and dual-feasible <span class="math inline">\(y\)</span>, <span class="math inline">\(c^{\mathsf T}x \le x^{\mathsf T}A^{\mathsf T}y =(Ax)^{\mathsf T}y \le b^{\mathsf T}y\)</span>, because <span class="math inline">\(x\ge0\)</span>, <span class="math inline">\(A^{\mathsf T}y\ge c\)</span>, <span class="math inline">\(Ax\le b\)</span>, and <span class="math inline">\(y\ge0\)</span> <span class="citation" data-cites="BurkeDuality MIT15053Duality">(<a href="references.html#ref-BurkeDuality" role="doc-biblioref">Burke, n.d.</a>; <a href="references.html#ref-MIT15053Duality" role="doc-biblioref">Bradley et al. 1977</a>)</span>. At an optimal pair every inequality in the chain is tight (holds with equality), which is complementary slackness: <span class="math inline">\(y_i(b_i-a_i^{\mathsf T}x)=0\)</span> and <span class="math inline">\(x_j((A^{\mathsf T}y)_j-c_j)=0\)</span>. The dual variables are the shadow prices of the capacities <span class="math inline">\(b_i\)</span>: <span class="math inline">\(y_i\)</span> is the marginal change in optimal profit per unit increase in <span class="math inline">\(b_i\)</span> <span class="citation" data-cites="VanRoyMason">(<a href="references.html#ref-VanRoyMason" role="doc-biblioref">Van Roy and Mason, n.d.</a>)</span>. A linear program has the special property that if either the primal or the dual has a finite optimal value, then so does the other and the two values coincide; if one is unbounded, the other is infeasible <span class="citation" data-cites="BurkeDuality">(<a href="references.html#ref-BurkeDuality" role="doc-biblioref">Burke, n.d.</a>)</span>. The dual of the dual returns the original primal <span class="citation" data-cites="BurkeDuality">(<a href="references.html#ref-BurkeDuality" role="doc-biblioref">Burke, n.d.</a>)</span>. For mixed-integer linear programs (MILPs) such as the MILP subproblems in <code>TOBSAlg</code>, the LP relaxation (the LP obtained by dropping the integer restrictions) supplies the lower bound used inside branch-and-bound, and a gap between the relaxed and integer optima does not violate weak duality.</p>
+</section>
+<section id="what-duality-means-in-topology-optimization" class="level4" data-number="14.2.6.3">
+<h4 data-number="14.2.6.3" class="anchored" data-anchor-id="what-duality-means-in-topology-optimization"><span class="header-section-number">14.2.6.3</span> What duality means in topology optimization</h4>
+<p>In a density-based compliance problem, write the primal as</p>
+<p><span class="math display">\[
+\min_{\rho}\ c(\rho)
+\qquad\text{s.t.}\qquad
+V(\rho)-V^\ast\le0,\qquad l\le\rho\le u.
+\]</span></p>
+<p>Relaxing only the volume constraint gives <span class="math inline">\(\mathcal L(\rho,\lambda) =c(\rho)+\lambda\bigl(V(\rho)-V^\ast\bigr), \qquad \lambda\ge0\)</span>, and the dual function is the minimum of this penalized objective over the box bounds. Because <span class="math inline">\(c(\rho)\)</span> is nonconvex under SIMP penalization, the resulting lower bound need not be tight (equal to the true optimum): its gap measures how much the nonconvexity and penalization cost relative to a convex relaxation; in the binary 0-1 limit (densities forced to 0 or 1) it also reflects the integer design choice. Nevertheless, the dual has concrete uses:</p>
+<ul>
+<li><strong>Shadow prices and sensitivity.</strong> The optimal multiplier is the marginal change in compliance per unit volume change; in an active volume constraint it tells how much stiffness one extra unit of material is worth.</li>
+<li><strong>Closed-form dual algorithms.</strong> MMA replaces the true objective and constraints by separable convex approximations (convex models in which each design variable appears separately); their dual has one variable per inequality constraint and a closed-form inner primal solution <span class="math inline">\(x^\ast(\lambda)\)</span> (an explicit formula, with no inner iterative solve; the next optimizer sub-chapter develops this construction). Solving the dual is cheap once the physics gradient has been evaluated once.</li>
+<li><strong>Linear programming relaxations.</strong> The MILP solver behind <code>TOBSAlg</code> uses LP duality to compute bounds and multipliers; branch-and-bound relies on the dual lower bound to discard regions of the search tree that cannot contain a better integer solution.</li>
+<li><strong>Primal-dual algorithms.</strong> Interior-point methods (IPM; Ipopt and <code>IPMAlg</code>) solve primal and dual KKT conditions simultaneously with a barrier; augmented Lagrangian methods perform an outer dual ascent (updating the multipliers to raise the dual lower bound) on a penalized objective; a semidefinite-programming (SDP) barrier treats an optimization problem over symmetric positive semidefinite matrices, including a matrix inequality <span class="math inline">\(S(x)\succeq0\)</span>, with a matrix dual multiplier.</li>
+<li><strong>Certificates.</strong> A feasible primal design and a feasible dual multiplier with nearly equal objective values bound the remaining suboptimality even when neither is exact.</li>
+</ul>
+</section>
+<section id="primal-versus-dual-at-a-glance" class="level4" data-number="14.2.6.4">
+<h4 data-number="14.2.6.4" class="anchored" data-anchor-id="primal-versus-dual-at-a-glance"><span class="header-section-number">14.2.6.4</span> Primal versus dual at a glance</h4>
+<div class="table-scroll">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Primal</th>
+<th>Dual</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Optimization</td>
+<td>minimize <span class="math inline">\(f_0(x)\)</span></td>
+<td>maximize <span class="math inline">\(d(\lambda,\mu)\)</span></td>
+</tr>
+<tr class="even">
+<td>Variables</td>
+<td>design variables <span class="math inline">\(x\)</span></td>
+<td>constraint multipliers <span class="math inline">\(\lambda\ge0\)</span>, <span class="math inline">\(\mu\)</span></td>
+</tr>
+<tr class="odd">
+<td>Constraints</td>
+<td>original inequalities, equalities, bounds</td>
+<td>multiplier sign/domain constraints (and possibly implicit dual constraints)</td>
+</tr>
+<tr class="even">
+<td>Guarantee</td>
+<td>feasible point gives an upper bound <span class="math inline">\(f_0(x)\)</span></td>
+<td>dual-feasible point gives a lower bound <span class="math inline">\(d(\lambda,\mu)\)</span></td>
+</tr>
+<tr class="odd">
+<td>Strong duality</td>
+<td>primal and dual values equal</td>
+<td>same statement</td>
+</tr>
+<tr class="even">
+<td>When tight</td>
+<td>convex problem with a constraint qualification</td>
+<td>strong duality / saddle point</td>
+</tr>
+<tr class="odd">
+<td>Typical algorithm</td>
+<td>projected descent (gradient steps projected back onto the bounds), SQP, level-set velocity</td>
+<td>MMA dual solve, augmented Lagrangian dual update, primal-dual IPM</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>This is why the same word “dual” appears in several superficially different places in this book: the linear-programming dual and shadow prices, the Lagrange multipliers in KKT conditions, MMA’s separable dual, and the primal-dual barrier in Ipopt are all instances of the same relaxation/game construction. The standard constructive recipe, multiplier signs, cone polarity, and optimality certificates are collected in the next subsection, and the formal weak-duality argument follows after it.</p>
+</section>
+</section>
+<section id="formal-weak-duality-and-the-dual-function" class="level3" data-number="14.2.7">
+<h3 data-number="14.2.7" class="anchored" data-anchor-id="formal-weak-duality-and-the-dual-function"><span class="header-section-number">14.2.7</span> Formal weak duality and the dual function</h3>
+<p>The price argument above can be made algebraic without any convexity assumption. The Lagrangian defines a lower bound on the optimal value. To keep the notation light, first consider only inequality constraints and box bounds; equality constraints enter through unrestricted multipliers and vanish at feasible points. For <span class="math inline">\(\lambda\ge0\)</span>, define the <strong>dual function</strong> <span class="math inline">\(d(\lambda)=\inf_{x\in\mathcal X}\mathcal L(x,\lambda)\)</span>, where <span class="math inline">\(\mathcal X=\{x: l\le x\le u\}\)</span> retains the box bounds (the inequalities being dualized are excluded from <span class="math inline">\(\mathcal X\)</span>). For any feasible <span class="math inline">\(x\)</span> and any <span class="math inline">\(\lambda\ge0\)</span>, <span class="math inline">\(\mathcal L(x,\lambda)=f_0(x)+\sum_i\lambda_i f_i(x)\le f_0(x)\)</span>, because each term satisfies <span class="math inline">\(\lambda_i\ge0\)</span> and <span class="math inline">\(f_i(x)\le0\)</span>. Taking the infimum over <span class="math inline">\(\mathcal X\)</span> can only decrease the value, so <span class="math inline">\(d(\lambda)\le f_0(x)\quad\text{for every feasible }x \quad\Longrightarrow\quad d(\lambda)\le f_0^*\)</span>, where <span class="math inline">\(f_0^*\)</span> is the primal optimal value. This is <strong>weak duality</strong>. Maximizing the best lower bound gives the <strong>dual problem</strong></p>
+<p><span class="math display">\[
+\max_{\lambda\ge0}\ d(\lambda)
+=\max_{\lambda\ge0}\ \min_{x\in\mathcal X}\ \mathcal L(x,\lambda).
+\]</span></p>
+<p>The dual function is concave in <span class="math inline">\(\lambda\)</span> because it is the pointwise infimum of affine functions of <span class="math inline">\(\lambda\)</span>, even when the primal problem is nonconvex. Weak duality always holds; strong duality (the maximum dual value equals <span class="math inline">\(f_0^\ast\)</span>) holds for convex problems satisfying a constraint qualification such as Slater’s condition. For nonconvex problems the duality gap <span class="math inline">\(f_0^\ast-\max_{\lambda\ge0}d(\lambda)\)</span> can be positive, but the dual still gives a valid lower bound. The sign of a multiplier is tied to the direction of the constraint: for a <span class="math inline">\(\le\)</span> constraint the multiplier must be nonnegative so the Lagrangian stays a lower bound; for an equality the multiplier is unrestricted. The dual viewpoint underlies MMA’s separable subproblems and augmented Lagrangian dual updates.</p>
+<p>A primal-dual pair <span class="math inline">\((x^\ast,\lambda^\ast,\mu^\ast)\)</span> is a <strong>saddle point</strong> of the Lagrangian if <span class="math inline">\(x^\ast\)</span> minimizes it in <span class="math inline">\(x\)</span> and the multipliers maximize it at the same point:</p>
+<p><span class="math display">\[
+\mathcal L(x^\ast,\lambda,\mu)
+\le \mathcal L(x^\ast,\lambda^\ast,\mu^\ast)
+\le \mathcal L(x,\lambda^\ast,\mu^\ast)
+\qquad\forall x\in\mathcal X,\ \lambda\ge0,\ \mu\in\mathbb R.
+\]</span></p>
+<p>This is equivalent to four conditions holding together: <span class="math inline">\(x^\ast\)</span> minimizes <span class="math inline">\(x\mapsto\mathcal L(x,\lambda^\ast,\mu^\ast)\)</span> (so its value is the dual function at the multipliers), <span class="math inline">\(x^\ast\)</span> is primal feasible, complementary slackness holds, and the primal and dual values agree with no gap <span class="citation" data-cites="Freund2004MIT">(<a href="references.html#ref-Freund2004MIT" role="doc-biblioref">Freund 2004</a>)</span>. Under convexity and a constraint qualification, a KKT point is a saddle point and a global optimum. In a nonconvex problem a KKT point need not be a global minimum or even a saddle point with respect to all directions, so the explicit gap certificate <span class="math inline">\(f_0(x)-d(\lambda,\mu)\)</span> is more informative than stationarity alone.</p>
+</section>
+<section id="a-duality-recipe-multiplier-domains-and-optimality-certificates" class="level3" data-number="14.2.8">
+<h3 data-number="14.2.8" class="anchored" data-anchor-id="a-duality-recipe-multiplier-domains-and-optimality-certificates"><span class="header-section-number">14.2.8</span> A duality recipe, multiplier domains, and optimality certificates</h3>
+<p>The survey appendix of <span class="citation" data-cites="Khamis2023">Khamis et al. (<a href="references.html#ref-Khamis2023" role="doc-biblioref">2023</a>)</span> summarizes duality in a useful, algorithm-oriented way. The general recipe is:</p>
+<ol type="1">
+<li>Form the Lagrangian function by adding the relaxed constraints to the objective with multipliers.</li>
+<li>Form the Lagrangian relaxation: minimize over the primal variables subject only to the constraints retained in <span class="math inline">\(\mathcal X\)</span> (usually bounds).</li>
+<li>Define the Lagrangian dual function <span class="math inline">\(d(\lambda,\mu)=\inf_{x\in\mathcal X}
+\mathcal L(x,\lambda,\mu)\)</span>.</li>
+<li>Maximize <span class="math inline">\(d\)</span> over the dual feasible multiplier domain (the sign or cone conditions listed in the table below).</li>
+<li>Simplify the dual, often by evaluating the inner infimum in closed form; this may produce additional implicit equality or inequality constraints on the dual variables.</li>
+</ol>
+<p>The dual variable domain is chosen to guarantee that the Lagrangian term is nonpositive on every primal feasible point, so the relaxation is always a lower bound. The standard multiplier signs are:</p>
+<div class="table-scroll">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Primal constraint</th>
+<th>Multiplier domain</th>
+<th>Condition ensuring lower bound</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(f_i(x)\le0\)</span></td>
+<td><span class="math inline">\(\lambda_i\ge0\)</span></td>
+<td><span class="math inline">\(\lambda_i f_i(x)\le0\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(f_i(x)\ge0\)</span></td>
+<td><span class="math inline">\(\lambda_i\le0\)</span> (or use <span class="math inline">\(-f_i\le0\)</span> with <span class="math inline">\(\lambda_i\ge0\)</span>)</td>
+<td><span class="math inline">\(\lambda_i f_i(x)\le0\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(h_j(x)=0\)</span></td>
+<td><span class="math inline">\(\mu_j\in\mathbb R\)</span></td>
+<td><span class="math inline">\(\mu_j h_j(x)=0\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(x\in C\)</span>, <span class="math inline">\(C\)</span> a cone, relaxed</td>
+<td><span class="math inline">\(\lambda\in C^\circ\)</span> (polar cone)</td>
+<td><span class="math inline">\(\langle\lambda,x\rangle\le0\)</span> for all <span class="math inline">\(x\in C\)</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The last row is the conic analog of the nonnegative multiplier sign: for a constraint <span class="math inline">\(x\in C\)</span> relaxed with a multiplier <span class="math inline">\(\lambda\)</span>, the term <span class="math inline">\(\langle\lambda,x\rangle\)</span> is nonpositive on <span class="math inline">\(C\)</span> exactly when <span class="math inline">\(\lambda\in C^\circ=-C^\ast\)</span>, where <span class="math inline">\(C^\ast=\{y:\langle y,x\rangle\ge0\ \forall x\in C\}\)</span> is the dual cone <span class="citation" data-cites="Rockafellar1970 WikipediaDualCone2025">(<a href="references.html#ref-Rockafellar1970" role="doc-biblioref">Rockafellar 1970</a>; <a href="references.html#ref-WikipediaDualCone2025" role="doc-biblioref">Wikipedia contributors 2025</a>)</span>. Box bounds can either remain in <span class="math inline">\(\mathcal X\)</span> or be dualized with lower/upper multipliers <span class="math inline">\(\nu_k,\omega_k\ge0\)</span> using the terms <span class="math inline">\(\nu_k(l_k-x_k)\)</span> and <span class="math inline">\(\omega_k(x_k-u_k)\)</span> in the Lagrangian above.</p>
+<section id="conic-duality-in-standard-form" class="level4" data-number="14.2.8.1">
+<h4 data-number="14.2.8.1" class="anchored" data-anchor-id="conic-duality-in-standard-form"><span class="header-section-number">14.2.8.1</span> Conic duality in standard form</h4>
+<p>The sign convention is easiest to see by keeping the cone constraint in the domain and dualizing an affine equality. Consider the standard conic primal <span class="citation" data-cites="Freund2004MIT AndersonDaddio2016">(<a href="references.html#ref-Freund2004MIT" role="doc-biblioref">Freund 2004</a>; <a href="references.html#ref-AndersonDaddio2016" role="doc-biblioref">Anderson and D’Addio 2016</a>)</span></p>
+<p><span class="math display">\[
+\min_x\ c^{\mathsf T}x
+\quad\text{subject to}\quad
+Ax=b,\qquad x\in K,
+\]</span></p>
+<p>where <span class="math inline">\(K\)</span> is a closed convex cone. The multiplier <span class="math inline">\(y\)</span> of <span class="math inline">\(Ax=b\)</span> is unrestricted, and the Lagrangian is <span class="math inline">\(\mathcal L(x,y)=c^{\mathsf T}x+y^{\mathsf T}(b-Ax)\)</span> with <span class="math inline">\(x\in K\)</span>. Its infimum over <span class="math inline">\(K\)</span> is finite only when <span class="math inline">\(c-A^{\mathsf T}y\in K^\ast\)</span>, in which case the infimum is <span class="math inline">\(b^{\mathsf T}y\)</span>: if <span class="math inline">\(c-A^{\mathsf T}y\notin K^\ast\)</span>, some <span class="math inline">\(x\in K\)</span> has <span class="math inline">\((c-A^{\mathsf T}y)^{\mathsf T}x&lt;0\)</span>, and scaling <span class="math inline">\(x\)</span> sends the infimum to <span class="math inline">\(-\infty\)</span>. Hence the dual problem is</p>
+<p><span class="math display">\[
+\max_{y,s}\ b^{\mathsf T}y
+\quad\text{subject to}\quad
+A^{\mathsf T}y+s=c,\qquad s\in K^\ast,
+\]</span> where <span class="math inline">\(s\)</span> is a slack vector.</p>
+<p>Weak duality follows from <span class="math inline">\(c^{\mathsf T}x-b^{\mathsf T}y=s^{\mathsf T}x\ge0\)</span> for primal- and dual-feasible points. For the nonnegative orthant and the positive semidefinite (PSD) matrix cone (with the trace inner product <span class="math inline">\(\langle A,B\rangle=\operatorname{tr}(A^{\mathsf T}B)\)</span>, where the trace <span class="math inline">\(\operatorname{tr}\)</span> is the sum of the diagonal entries), <span class="math inline">\(K^\ast=K\)</span>, so these cones are self-dual; for a general cone <span class="math inline">\(K\)</span> the dual cone may be different, and the polar cone is <span class="math inline">\(K^\circ=-K^\ast\)</span> (the opposite sign convention) <span class="citation" data-cites="WikipediaDualCone2025 Freund2004MIT">(<a href="references.html#ref-WikipediaDualCone2025" role="doc-biblioref">Wikipedia contributors 2025</a>; <a href="references.html#ref-Freund2004MIT" role="doc-biblioref">Freund 2004</a>)</span>.</p>
+<p>Strong duality for this conic pair requires a constraint qualification, in particular a Slater point (a feasible point strictly inside <span class="math inline">\(K\)</span>, or in the relative interior of <span class="math inline">\(K\)</span> when equalities restrict the feasible set). Without one, even a self-dual cone can have a nonzero duality gap <span class="citation" data-cites="AndersonDaddio2016">(<a href="references.html#ref-AndersonDaddio2016" role="doc-biblioref">Anderson and D’Addio 2016</a>)</span>. The same caveat applies to the semidefinite formulations of compliance and buckling constraints in this book (matrix inequalities <span class="math inline">\(S(x)\succeq0\)</span>): the conic dual provides a rigorous lower bound, but equality with the primal optimum requires strict feasibility or another regularity condition.</p>
+<p>The practical value of a dual solution is a <strong>certificate</strong>. If <span class="math inline">\(x\)</span> is any primal feasible point and <span class="math inline">\((\lambda,\mu)\)</span> is dual feasible, then <span class="math inline">\(d(\lambda,\mu)\le f_0^*\le f_0(x), \qquad f_0(x)-f_0^*\le f_0(x)-d(\lambda,\mu)\)</span>. Thus the primal-dual gap <span class="math inline">\(f_0(x)-d(\lambda,\mu)\)</span> bounds how far any feasible candidate can be from the optimum. When strong duality holds, a zero gap certifies global optimality; when there is a duality gap, the bound is still valid but may be conservative. It is essential that <span class="math inline">\(x\)</span> be primal feasible for the upper bound and that <span class="math inline">\((\lambda,\mu)\)</span> be dual feasible for the lower bound: the minimizer of the inner Lagrangian relaxation need not satisfy the relaxed constraints. In a barrier or augmented Lagrangian method the multipliers and primal iterates are updated simultaneously toward such a certificate; in a pure dual method one must separately verify or recover primal feasibility.</p>
+<p>The dual is sometimes preferable to the primal, but not universally. If the inner minimization has a closed-form solution and the primal can be recovered cheaply from the dual multipliers, solving the dual alone can be much cheaper than solving the primal. This is exactly the structure of MMA: its dual dimension is the number of inequality constraints, and the paired separable variables have a closed-form primal formula <span class="math inline">\(x^*(\lambda)\)</span>. The cost flips when the number of constraints is large: thousands of local stress constraints produce thousands of dual variables, so aggregation, augmented Lagrangian group updates, or primal-dual methods become attractive. More generally, the dual variables scale with the number of relaxed constraints, not necessarily with the number of design variables. The survey’s appendix illustrates the same principle on linear programs and optimal transport (the problem of moving mass between distributions at minimum cost): adding an entropy term smooths the problem so that its dual is an unconstrained smooth maximization with a closed-form way to recover the primal (the Sinkhorn iteration, which alternates row and column scaling), whereas the unregularized dual has a local constraint for every source–destination pair and many more variables <span class="citation" data-cites="Khamis2023">(<a href="references.html#ref-Khamis2023" role="doc-biblioref">Khamis et al. 2023</a>, Appendix C)</span>. That optimal-transport example is not part of TopOpt.jl, but it is a useful reminder that “solve the dual and recover the primal” is an algorithmic choice that depends on closed-form inner solves, strong duality, and the relative dimensions of primal variables and constraints.</p>
+</section>
+</section>
+<section id="reformulations" class="level3" data-number="14.2.9">
+<h3 data-number="14.2.9" class="anchored" data-anchor-id="reformulations"><span class="header-section-number">14.2.9</span> Reformulations</h3>
+<p>There is no single standard form that every algorithm prefers, but a few reformulations appear throughout the literature.</p>
+<ul>
+<li><strong>Epigraph variable for a general or minimax objective.</strong> Any scalar objective can be made linear by introducing <span class="math inline">\(t\)</span>: <span class="math inline">\(\min_x f_0(x)\)</span> becomes <span class="math inline">\(\min_{x,t} t\)</span> subject to <span class="math inline">\(f_0(x)-t\le0\)</span>. For fixed <span class="math inline">\(x\)</span>, the smallest feasible <span class="math inline">\(t\)</span> is <span class="math inline">\(f_0(x)\)</span>, so the formulations have the same minimizers. In particular, <span class="math inline">\(\min_x\max_i f_i(x)\)</span> becomes <span class="math inline">\(\min_{x,t}t\)</span> subject to <span class="math inline">\(f_i(x)-t\le0\)</span>, turning a nonsmooth minimax objective (one that is not differentiable everywhere, for example where two <span class="math inline">\(f_i\)</span> tie for the maximum) into a linear objective with additional smooth inequalities. Robust minimax compliance (worst-case over load or material scenarios) and minimax stress use this construction.</li>
+<li><strong>Slack variables for inequalities.</strong> Introduce <span class="math inline">\(s_i\)</span> and replace <span class="math inline">\(f_i(x)\le0\)</span> by <span class="math inline">\(f_i(x)+s_i=0\)</span>, <span class="math inline">\(s_i\ge0\)</span>. If <span class="math inline">\(x\)</span> is feasible then <span class="math inline">\(s_i=-f_i(x)\ge0\)</span> is feasible, and conversely <span class="math inline">\(s_i\ge0\)</span> implies <span class="math inline">\(f_i(x)\le0\)</span>; the objectives agree, so the formulations are equivalent. Interior-point methods use this to replace inequalities by equalities with strictly positive slacks and complementarity <span class="math inline">\(s_i z_i=\mu\)</span>, where <span class="math inline">\(z_i\ge0\)</span> is the multiplier of the nonnegativity constraint on <span class="math inline">\(s_i\)</span> and <span class="math inline">\(\mu&gt;0\)</span> is the barrier parameter. Slacks do not remove the equality constraints; they move inequalities into nonnegativity and complementarity.</li>
+<li><strong>Equality constraints, interior, and nullspace parametrization.</strong> An equality <span class="math inline">\(h(x)=0\)</span> generally defines a lower-dimensional manifold with empty interior in <span class="math inline">\(\mathbb R^n\)</span> (though it has a nonempty relative interior in that manifold). Writing it as <span class="math inline">\(0\le h(x)\le0\)</span> does not restore a full-dimensional interior. For affine equalities <span class="math inline">\(Ax=b\)</span>, choose a particular solution <span class="math inline">\(x_0\)</span> (for example <span class="math inline">\(x_0=A^+b\)</span>, where <span class="math inline">\(A^+\)</span> is the Moore–Penrose pseudoinverse, a generalized inverse matrix chosen so that <span class="math inline">\(A^+b\)</span> is a particular solution) and a matrix <span class="math inline">\(N\)</span> whose columns form a basis of the nullspace of <span class="math inline">\(A\)</span> (the set of vectors <span class="math inline">\(v\)</span> with <span class="math inline">\(Av=0\)</span>), so <span class="math inline">\(AN=0\)</span>. Every feasible <span class="math inline">\(x\)</span> has the form <span class="math inline">\(x=x_0+Ny,\qquad y\in\mathbb R^{n-\operatorname{rank}(A)}\)</span>. Substituting into the objective, inequalities, and bounds eliminates the equality and gives a problem in <span class="math inline">\(y\)</span>; when the original feasible set has interior points satisfying the inequalities strictly, the reduced problem can have a nonempty interior. Similar parametrizations work for some nonlinear manifolds, such as a sphere. For a general nonlinear equality, MMA’s theoretical assumptions are not satisfied; one must use Ipopt, augmented Lagrangian, or SQP, or relax the equality to <span class="math inline">\(-\epsilon\le h(x)\le\epsilon\)</span> as a modeling approximation. A relaxed constraint has a larger feasible set and should not be confused with the exact requirement.</li>
+</ul>
+<div id="fig-reformulations" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-reformulations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05-optimizers/reformulations.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-reformulations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.4: Epigraph and slack-variable reformulations (illustrative). Minimizing <span class="math inline">\(t\)</span> over <span class="math inline">\(t\ge f_0(x)\)</span> leaves the minimizers unchanged; replacing <span class="math inline">\(g_i(x)\le0\)</span> by <span class="math inline">\(g_i(x)+s_i=0\)</span>, <span class="math inline">\(s_i\ge0\)</span> expresses the slack <span class="math inline">\(s_i=-g_i(x)\)</span>.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="scaling" class="level3" data-number="14.2.10">
+<h3 data-number="14.2.10" class="anchored" data-anchor-id="scaling"><span class="header-section-number">14.2.10</span> Scaling</h3>
+<p>Scaling is a modeling decision whose effect on numerical optimization is often comparable to the choice of algorithm. A diagonal variable scaling <span class="math inline">\(x=D\tilde x\)</span> with <span class="math inline">\(D_{kk}&gt;0\)</span> (a diagonal matrix <span class="math inline">\(D\)</span> scales each variable separately), an objective scaling <span class="math inline">\(\tilde f_0=\gamma_0 f_0\)</span> with <span class="math inline">\(\gamma_0&gt;0\)</span>, and constraint scalings <span class="math inline">\(\tilde f_i=\gamma_i f_i\)</span> with <span class="math inline">\(\gamma_i&gt;0\)</span> preserve minimizers and feasible sets. In practice choose <span class="math inline">\(D\)</span> so scaled variables have comparable ranges, and choose <span class="math inline">\(\gamma_0,\gamma_i\)</span> so that the objective and constraints have <span class="math inline">\(O(1)\)</span> values and gradients (order one, neither very large nor very small) near the initial design. For example, divide compliance by its initial value, divide a stress constraint by the stress limit, scale the volume constraint to <span class="math inline">\(O(1)\)</span>, and scale each constraint group so its gradient norm (the size of the gradient vector) is comparable to the others.</p>
+<p>Scaling matters because the KKT stationarity condition <span class="math inline">\(\nabla f_0+\sum_i\lambda_i\nabla f_i=0\)</span> sets the relative size of multipliers: a constraint gradient <span class="math inline">\(10^6\)</span> times larger than another produces a multiplier <span class="math inline">\(10^{-6}\)</span> times smaller, so dual iterations need many steps to resolve both scales. The Hessian and reduced KKT matrices (the matrices of the linear systems solved at each step) in Newton and quasi-Newton methods (which use second derivatives, or approximate them from gradients) also become ill-conditioned (small changes or roundoff then produce large errors and slow convergence) when rows and variables differ by many orders of magnitude, and line-search or KKT tolerances applied to unscaled quantities can stop prematurely. Simpler rescaling before optimization is usually more predictable than adjusting solver tolerances. The best scaling can depend on the design point, so dynamic rescaling must be implemented carefully to keep gradients consistent and report physical units at the end. For topology optimization, compliance scales with modulus and mesh size while a volume fraction does not, and the infinity norm (the largest absolute entry) of a volume gradient shrinks with the number of elements; scaling these to comparable magnitude is often essential. MMA’s <code>auto_scale</code> option attempts this automatically, but explicit and documented scaling is preferable.</p>
+</section>
+</section>
+<section id="notation" class="level2" data-number="14.3">
+<h2 data-number="14.3" class="anchored" data-anchor-id="notation"><span class="header-section-number">14.3</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(x\)</span>, <span class="math inline">\(f_0\)</span>, <span class="math inline">\(f_i\)</span>, <span class="math inline">\(h_j\)</span>, <span class="math inline">\(l\)</span>, <span class="math inline">\(u\)</span></td>
+<td>design vector, objective, inequalities, equalities, and bounds</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\mathcal L\)</span></td>
+<td>Lagrangian of the optimization problem</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\lambda_i\)</span>, <span class="math inline">\(\mu_j\)</span>, <span class="math inline">\(\nu_k\)</span>, <span class="math inline">\(\omega_k\)</span></td>
+<td>inequality, equality, lower-bound, and upper-bound multipliers</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(d(\lambda,\mu)\)</span>, <span class="math inline">\(f_0^\ast\)</span></td>
+<td>dual function and primal optimal value</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\mathcal A(x)\)</span>, <span class="math inline">\(\nabla^2_{xx}\mathcal L\)</span></td>
+<td>active set and Hessian of the Lagrangian</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(K\)</span>, <span class="math inline">\(K^\ast\)</span>, <span class="math inline">\(K^\circ\)</span>, <span class="math inline">\(N_C(x)\)</span></td>
+<td>cone, dual cone, polar cone, and normal cone used in convex/KKT geometry</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>The Lagrangian defines the KKT conditions: stationarity, primal and dual feasibility, and complementary slackness. They are necessary at a regular local optimum and sufficient for a convex problem with a constraint qualification; second-order conditions are separate.</li>
+<li>Convexity, cone geometry, duality, and constraint qualifications determine when a KKT point is a global optimum and when a dual certificate closes the duality gap.</li>
+<li>Reformulating a problem (epigraph, slacks, nullspace elimination, scaling) changes the algorithm-facing form without changing the mathematical optimum when done correctly.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-AndersonDaddio2016" class="csl-entry" role="listitem">
+Anderson, Thomas, and Nathan D’Addio. 2016. <em>Duality in Conic Programming</em>. Student project notes, University of Queensland. <a href="https://people.smp.uq.edu.au/YoniNazarathy/teaching_projects/studentWork/Duality.pdf">https://people.smp.uq.edu.au/YoniNazarathy/teaching_projects/studentWork/Duality.pdf</a>.
+</div>
+<div id="ref-Bertsekas2012MIT" class="csl-entry" role="listitem">
+Bertsekas, Dimitri P. 2012. <em>Convex Analysis and Optimization: Lecture Notes</em>. 6.253 Convex Analysis and Optimization, MIT OpenCourseWare. <a href="https://ocw.mit.edu/courses/6-253-convex-analysis-and-optimization-spring-2012/">https://ocw.mit.edu/courses/6-253-convex-analysis-and-optimization-spring-2012/</a>.
+</div>
+<div id="ref-MIT15053Duality" class="csl-entry" role="listitem">
+Bradley, Stephen P., Arnoldo C. Hax, and Thomas L. Magnanti. 1977. <span>“Duality in Linear Programming.”</span> Chap. 4 in <em>Applied Mathematical Programming</em>. Addison-Wesley. <a href="https://web.mit.edu/15.053/www/AMP-Chapter-04.pdf">https://web.mit.edu/15.053/www/AMP-Chapter-04.pdf</a>.
+</div>
+<div id="ref-BurkeDuality" class="csl-entry" role="listitem">
+Burke, James V. n.d. <em>Duality Theory: Math 407 Lecture Notes</em>. University of Washington. <a href="https://sites.math.washington.edu/~burke/crs/407/notes/section4.pdf">https://sites.math.washington.edu/~burke/crs/407/notes/section4.pdf</a>.
+</div>
+<div id="ref-ByrdNocedalWaltz2006" class="csl-entry" role="listitem">
+Byrd, Richard H., Jorge Nocedal, and Richard A. Waltz. 2006. <span>“<span>KNITRO</span>: An Integrated Package for Nonlinear Optimization.”</span> In <em>Large-Scale Nonlinear Optimization</em>, edited by G. Di Pillo and M. Roma. Springer.
+</div>
+<div id="ref-FiaccoMcCormick1968" class="csl-entry" role="listitem">
+Fiacco, Anthony V., and Garth P. McCormick. 1968. <em>Nonlinear Programming: Sequential Unconstrained Minimization Techniques</em>. Wiley.
+</div>
+<div id="ref-Fletcher1987" class="csl-entry" role="listitem">
+Fletcher, Roger. 1987. <em>Practical Methods of Optimization</em>. 2nd ed. Wiley.
+</div>
+<div id="ref-Freund2004MIT" class="csl-entry" role="listitem">
+Freund, Robert M. 2004. <em>Duality Theory of Constrained Optimization</em>. Lecture 18 notes, 15.084J Nonlinear Programming, MIT OpenCourseWare. <a href="https://ocw.mit.edu/courses/15-084j-nonlinear-programming-spring-2004/lecture-notes/lec18_duality_thy.pdf">https://ocw.mit.edu/courses/15-084j-nonlinear-programming-spring-2004/lecture-notes/lec18_duality_thy.pdf</a>.
+</div>
+<div id="ref-Khamis2023" class="csl-entry" role="listitem">
+Khamis, Abdelwahed, Russell Tsuchida, Mohamed Tarek, Vivien Rolland, and Lars Petersson. 2023. <em>Earth Movers in the Big Data Era: A Review of Optimal Transport in Machine Learning</em>. <a href="https://doi.org/10.48550/arXiv.2305.05080">https://doi.org/10.48550/arXiv.2305.05080</a>.
+</div>
+<div id="ref-NesterovNemirovskii1994" class="csl-entry" role="listitem">
+Nesterov, Yurii, and Arkadii Nemirovskii. 1994. <em>Interior-Point Polynomial Algorithms in Convex Programming</em>. SIAM.
+</div>
+<div id="ref-NocedalWright2006" class="csl-entry" role="listitem">
+Nocedal, Jorge, and Stephen J. Wright. 2006. <em>Numerical Optimization</em>. 2nd ed. Springer Series in Operations Research and Financial Engineering. Springer.
+</div>
+<div id="ref-Rockafellar1970" class="csl-entry" role="listitem">
+Rockafellar, R. Tyrrell. 1970. <em>Convex Analysis</em>. Princeton University Press.
+</div>
+<div id="ref-Tarek2021popular" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021. <em>Some Popular Nonlinear Programming Algorithms</em>. <a href="https://www.researchgate.net/publication/355362612_Some_popular_nonlinear_programming_algorithms">https://www.researchgate.net/publication/355362612_Some_popular_nonlinear_programming_algorithms</a>.
+</div>
+<div id="ref-VanRoyMason" class="csl-entry" role="listitem">
+Van Roy, Benjamin, and Kahn Mason. n.d. <em>Chapter 4: Duality</em>. MS&amp;E 111 course notes, Stanford University. <a href="https://web.stanford.edu/~ashishg/msande111/notes/chapter4.pdf">https://web.stanford.edu/~ashishg/msande111/notes/chapter4.pdf</a>.
+</div>
+<div id="ref-WachterBiegler2006" class="csl-entry" role="listitem">
+Wächter, Andreas, and Lorenz T. Biegler. 2006. <span>“On the Implementation of an Interior-Point Filter Line-Search Algorithm for Large-Scale Nonlinear Programming.”</span> <em>Mathematical Programming</em> 106 (1): 25–57. <a href="https://doi.org/10.1007/s10107-004-0559-y">https://doi.org/10.1007/s10107-004-0559-y</a>.
+</div>
+<div id="ref-WikipediaDualCone2025" class="csl-entry" role="listitem">
+Wikipedia contributors. 2025. <em>Dual Cone and Polar Cone</em>. Wikipedia, The Free Encyclopedia. <a href="https://en.wikipedia.org/wiki/Dual_cone_and_polar_cone">https://en.wikipedia.org/wiki/Dual_cone_and_polar_cone</a>.
+</div>
+<div id="ref-Wright1997" class="csl-entry" role="listitem">
+Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:1.2rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#cite-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.38)}
+#cite-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #075e45,0 10px 28px rgba(7,69,51,.32)}
+#cite-panel{position:fixed;right:1.2rem;bottom:4.2rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 5.4rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
+#cite-panel.open{display:flex}
+.cite-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+.cite-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#cite-title{font-size:16px;line-height:1.25;letter-spacing:-.01em;margin:0}
+#cite-version{font-weight:400;color:#5d6c65;font-size:.9em}
+#cite-panel #cite-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#cite-panel #cite-close:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel #cite-close:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+.cite-body{padding:1rem;overflow:auto;min-height:0}
+#cite-panel label{display:block;margin:.65rem 0 .2rem;font-size:12.5px;font-weight:600;color:#13201c}
+#cite-panel label:first-child{margin-top:0}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:inherit}
+#cite-panel input:focus-visible,#cite-panel select:focus-visible,#cite-panel textarea:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:.6rem;padding:.5rem;border:1px solid #d9e2de;border-radius:9px;background:#f7f9f8;color:#13201c;resize:vertical}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
+#cite-panel button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-size:12.5px;font-weight:600;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
+#cite-panel button:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel button:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel #cite-copy{background:#0b7a5a;border-color:#0b7a5a;color:#fff}
+#cite-panel #cite-copy:hover{background:#075e45;border-color:#075e45}
+#cite-status{font-size:12px;color:#5d6c65}
+#cite-panel .note{font-size:12px;color:#5d6c65;line-height:1.45;margin-top:.55rem}
+#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border:1px solid #efddb0;border-radius:9px;background:#fff4d6;color:#8a5a00}
+@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible,#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <header class="cite-header">
+    <div>
+      <div class="cite-eyebrow">TopOpt.jl</div>
+      <h2 id="cite-title">How to cite <span id="cite-version"></span></h2>
+    </div>
+    <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
+  </header>
+  <div class="cite-body">
+    <label for="cite-type">What are you citing?</label>
+    <select id="cite-type">
+      <option value="book">The book</option>
+      <option value="chapter">This chapter</option>
+      <option value="software">The software (TopOpt.jl)</option>
+    </select>
+    <label for="cite-edition">Edition</label>
+    <input id="cite-edition" value="1">
+    <label for="cite-year">Year</label>
+    <input id="cite-year" value="2026">
+    <label for="cite-key">BibTeX key</label>
+    <input id="cite-key">
+    <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+    <div class="row">
+      <button id="cite-copy" type="button">Copy BibTeX</button>
+      <span id="cite-status" aria-live="polite"></span>
+    </div>
+    <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+    <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.4";
+  var BOOK_ROOT = SITE + "/v0.17.4/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+  var close = document.getElementById("cite-close");
+  var versionEl = document.getElementById("cite-version");
+  var versionLabel = "v" + VERSION;
+  fab.textContent = "Cite " + versionLabel;
+  if (versionEl) versionEl.textContent = versionLabel;
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  close.addEventListener("click", function () { setOpen(false); fab.focus(); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>
+<script>
+(function () {
+  function enhanceVideos() {
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.setAttribute("playsinline", "");
+      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+        var player = window.videojs.getPlayer(video.id);
+        if (player) {
+          player.loop(true);
+          player.muted(true);
+          player.autoplay(true);
+          if (typeof player.poster === "function") player.poster(poster);
+          var p = player.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } else if (typeof video.play === "function") {
+        var p2 = video.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      }
+    });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./04-sensitivities.html" class="pagination-link" aria-label="Sensitivities">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./05b-gradient-sqp-mma.html" class="pagination-link" aria-label="Optimizers: Gradient, SQP, and MMA">
+        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

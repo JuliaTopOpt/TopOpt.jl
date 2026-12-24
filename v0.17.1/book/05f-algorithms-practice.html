@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>19&nbsp; Optimizers: Other Algorithms and Practical Guide – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./07-stress.html" rel="next">
+<link href="./05e-augmented-lagrangian.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./05-optimizers.html">Optimizers</a></li><li class="breadcrumb-item"><a href="./05f-algorithms-practice.html"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#level-set-boundary-evolution-and-nodal-map-optimization" id="toc-level-set-boundary-evolution-and-nodal-map-optimization" class="nav-link active" data-scroll-target="#level-set-boundary-evolution-and-nodal-map-optimization"><span class="header-section-number">19.1</span> Level-set boundary evolution and nodal-map optimization</a>
+  <ul class="collapse">
+  <li><a href="#boundary-velocity-optimization-and-hamiltonjacobi-evolution" id="toc-boundary-velocity-optimization-and-hamiltonjacobi-evolution" class="nav-link" data-scroll-target="#boundary-velocity-optimization-and-hamiltonjacobi-evolution"><span class="header-section-number">19.1.1</span> Boundary velocity optimization and Hamilton–Jacobi evolution</a></li>
+  <li><a href="#nodal-level-set-map-with-standard-nlp-optimizers" id="toc-nodal-level-set-map-with-standard-nlp-optimizers" class="nav-link" data-scroll-target="#nodal-level-set-map-with-standard-nlp-optimizers"><span class="header-section-number">19.1.2</span> Nodal level-set map with standard NLP optimizers</a></li>
+  <li><a href="#choosing-the-level-set-optimizer" id="toc-choosing-the-level-set-optimizer" class="nav-link" data-scroll-target="#choosing-the-level-set-optimizer"><span class="header-section-number">19.1.3</span> Choosing the level-set optimizer</a></li>
+  </ul></li>
+  <li><a href="#evolutionary-methods-beso-and-geso" id="toc-evolutionary-methods-beso-and-geso" class="nav-link" data-scroll-target="#evolutionary-methods-beso-and-geso"><span class="header-section-number">19.2</span> Evolutionary methods: BESO and GESO</a>
+  <ul class="collapse">
+  <li><a href="#beso" id="toc-beso" class="nav-link" data-scroll-target="#beso"><span class="header-section-number">19.2.1</span> BESO</a></li>
+  <li><a href="#geso" id="toc-geso" class="nav-link" data-scroll-target="#geso"><span class="header-section-number">19.2.2</span> GESO</a></li>
+  <li><a href="#comparison" id="toc-comparison" class="nav-link" data-scroll-target="#comparison"><span class="header-section-number">19.2.3</span> Comparison</a></li>
+  </ul></li>
+  <li><a href="#mixed-integer-and-sequential-binary-methods" id="toc-mixed-integer-and-sequential-binary-methods" class="nav-link" data-scroll-target="#mixed-integer-and-sequential-binary-methods"><span class="header-section-number">19.3</span> Mixed-integer and sequential binary methods</a>
+  <ul class="collapse">
+  <li><a href="#tobs" id="toc-tobs" class="nav-link" data-scroll-target="#tobs"><span class="header-section-number">19.3.1</span> TOBS</a></li>
+  <li><a href="#mixed-integer-truss-optimization-with-juniper" id="toc-mixed-integer-truss-optimization-with-juniper" class="nav-link" data-scroll-target="#mixed-integer-truss-optimization-with-juniper"><span class="header-section-number">19.3.2</span> Mixed-integer truss optimization with Juniper</a></li>
+  </ul></li>
+  <li><a href="#sand-barriers-and-merit-functions" id="toc-sand-barriers-and-merit-functions" class="nav-link" data-scroll-target="#sand-barriers-and-merit-functions"><span class="header-section-number">19.4</span> SAND, barriers, and merit functions</a></li>
+  <li><a href="#choosing-an-optimizer" id="toc-choosing-an-optimizer" class="nav-link" data-scroll-target="#choosing-an-optimizer"><span class="header-section-number">19.5</span> Choosing an optimizer</a></li>
+  <li><a href="#stopping-criteria-and-scaling" id="toc-stopping-criteria-and-scaling" class="nav-link" data-scroll-target="#stopping-criteria-and-scaling"><span class="header-section-number">19.6</span> Stopping criteria and scaling</a></li>
+  <li><a href="#diagnostics-and-robustness" id="toc-diagnostics-and-robustness" class="nav-link" data-scroll-target="#diagnostics-and-robustness"><span class="header-section-number">19.7</span> Diagnostics and robustness</a></li>
+  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">19.8</span> Implementation map in TopOpt.jl</a></li>
+  <li><a href="#conclusion" id="toc-conclusion" class="nav-link" data-scroll-target="#conclusion"><span class="header-section-number">19.9</span> Conclusion</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">19.10</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">19.11</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="Review disclaimer">
+  <strong>This book may contain mistakes.</strong>
+  <span>Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./05-optimizers.html">Optimizers</a></li><li class="breadcrumb-item"><a href="./05f-algorithms-practice.html"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>This final optimizer sub-chapter covers the remaining algorithm families: level-set velocity optimization (updating an implicit material boundary from a boundary speed), evolutionary methods (sensitivity-ranked binary solid/void updates), mixed-integer and sequential binary optimization (algorithms that enforce exactly binary designs), and simultaneous analysis and design (SAND, which keeps the equilibrium equations as explicit optimization constraints), then distills the practical guidance on choosing an optimizer, stopping and scaling, and interpreting diagnostics. It also maps the algorithms to their implementation in TopOpt.jl.</p>
+<section id="level-set-boundary-evolution-and-nodal-map-optimization" class="level2" data-number="19.1">
+<h2 data-number="19.1" class="anchored" data-anchor-id="level-set-boundary-evolution-and-nodal-map-optimization"><span class="header-section-number">19.1</span> Level-set boundary evolution and nodal-map optimization</h2>
+<p>The level-set method, developed in full in <a href="./12-levelset.html">The Level-Set Method</a>, has two optimization algorithms that should be distinguished from the density-based nonlinear programming (NLP) loop, where continuous element densities are optimized by a general NLP solver.</p>
+<section id="boundary-velocity-optimization-and-hamiltonjacobi-evolution" class="level3" data-number="19.1.1">
+<h3 data-number="19.1.1" class="anchored" data-anchor-id="boundary-velocity-optimization-and-hamiltonjacobi-evolution"><span class="header-section-number">19.1.1</span> Boundary velocity optimization and Hamilton–Jacobi evolution</h3>
+<p>In the sharp boundary-evolution method, the design is the material boundary <span class="math inline">\(\Gamma\)</span> (the zero contour separating solid from void), and a small boundary displacement is described by a normal velocity <span class="math inline">\(V_n\)</span> along <span class="math inline">\(\Gamma\)</span>. The shape sensitivity from <a href="./04-sensitivities.html">Sensitivities</a> linearizes (approximates to first order for a small boundary displacement) the objective and active constraints in the boundary-point normal displacements:</p>
+<p><span class="math display">\[
+f(\Gamma+\delta\Gamma)
+\approx f(\Gamma)+\int_\Gamma g_f V_n\,ds,
+\qquad
+g_i(\Gamma+\delta\Gamma)
+\approx g_i(\Gamma)+\int_\Gamma g_{g_i} V_n\,ds .
+\]</span></p>
+<p>Here <span class="math inline">\(ds\)</span> is the arc-length element along <span class="math inline">\(\Gamma\)</span>, and <span class="math inline">\(g_f\)</span> and <span class="math inline">\(g_{g_i}\)</span> are the boundary shape-sensitivity densities of the objective and constraint <span class="math inline">\(i\)</span> (the rate of change per unit normal displacement). A general boundary-velocity subproblem minimizes the linearized objective subject to the linearized constraints, Courant–Friedrichs–Lewy (CFL)/move bounds on <span class="math inline">\(|V_n|\)</span> (step-size limits that keep the boundary from moving too far in one iteration), and domain-boundary constraints. It is a small continuous linear program or quadratic program in the boundary-point velocities, not in one variable per element. TopOpt.jl’s shared 2D/3D drivers implement a <strong>single-volume specialization</strong>: they form a pointwise velocity from the boundary-point objective and volume sensitivities, solve for the volume Lagrange multiplier <span class="math inline">\(\lambda_f\)</span> by scalar Newton iteration on the predicted area, and apply move limits and domain-distance clamps (stopping points from crossing the design-domain boundary) or L-beam box bounds (lower and upper velocity limits in the L-beam stress driver). <code>VolumeFun</code> is not passed as an optimizer constraint in this specialization; the volume target is enforced inside the velocity solve. The original ParaLeSTO implementation can also solve the broader linear subproblem with another numerical optimizer; that broader formulation is separate from the shared single-volume specialization.</p>
+<p>Once the normal velocity is known on the boundary, it is extended to nearby grid nodes (sensitivity fields are fitted to the boundary by weighted least squares; boundary velocities are initialized from nearby boundary values using inverse-distance weights and extended away from the boundary by fast marching, a distance-propagation method), the level-set field is advanced by the upwind (information-following) Hamilton–Jacobi equation <span class="math inline">\(\frac{\partial\phi}{\partial t}+V_n|\nabla\phi|=0\)</span> using fifth-order weighted essentially non-oscillatory (WENO5) reconstruction and a CFL/move-limited time step, and the field is periodically reinitialized to a signed distance by fast marching. The contour can merge or split during the update. New holes inside solid material are created by a separate <strong>hole-nucleation</strong> step driven by smoothed sensitivity fields and topological-derivative ideas (the topological derivative measures the first-order change in the objective from inserting an infinitesimal hole; available in the OpenLSTO variant; the local-perturbation ParaLeSTO variant rejects <code>hole_nucleation=true</code>).</p>
+<p>This is a gradient-based shape-optimization iteration, but it is not a black-box <code>optimize(model, alg)</code> call on element densities. The optimization variables are boundary velocity samples (or the level-set field update), the constraints and volume target are enforced through the velocity subproblem, and the topology changes are handled by the transport/nucleation steps. The level-set chapter documents the two boundary sensitivity variants in detail: the OpenLSTO weighted least-squares Gauss-point mapping (fitting sensitivity values at element Gauss/quadrature points to boundary points) and the ParaLeSTO discrete-adjoint local-perturbation mapping (mapping exact element sensitivities to boundary points by small local perturbations of the level-set field).</p>
+</section>
+<section id="nodal-level-set-map-with-standard-nlp-optimizers" class="level3" data-number="19.1.2">
+<h3 data-number="19.1.2" class="anchored" data-anchor-id="nodal-level-set-map-with-standard-nlp-optimizers"><span class="header-section-number">19.1.2</span> Nodal level-set map with standard NLP optimizers</h3>
+<p>The differentiable nodal representation <code>SignedDistanceDensityMap</code>, which maps nodal signed-distance values to element area fractions, is optimized with the same Nonconvex.jl model as a density problem (in the snippet, <code>holes</code> describes the initial circular holes):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>rep <span class="op">=</span> TopOpt.LevelSet.<span class="fu">SignedDistanceDensityMap</span>(problem; bandwidth<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span><span class="fl">1e-3</span>, penalty<span class="op">=</span><span class="fu">LinearPenaltyFun</span><span class="dt">{Float64}</span>())</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>vol <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>phi0 <span class="op">=</span> TopOpt.LevelSet.<span class="fu">initial_signed_distance</span>(rep, holes)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>nphi <span class="op">=</span> TopOpt.<span class="fu">design_dimension</span>(rep)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>bound <span class="op">=</span> <span class="fu">maximum</span>(abs, phi0) <span class="op">+</span> rep.phi_bound</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>volume_limit <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">rep</span>(phi0)) <span class="op">-</span> <span class="fl">0.1</span>   <span class="co"># example target</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(phi) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">rep</span>(phi))</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="fu">constr</span>(phi) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">rep</span>(phi)) <span class="op">-</span> volume_limit</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="fu">Model</span>(obj)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(model, <span class="fu">fill</span>(<span class="op">-</span>bound, nphi), <span class="fu">fill</span>(bound, nphi))</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(model, constr)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> <span class="fu">optimize</span>(model, <span class="fu">MMA87</span>(), phi0; options<span class="op">=</span><span class="fu">MMAOptions</span>(; maxiter<span class="op">=</span><span class="fl">100</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The box bounds on the nodal values keep the signed-distance field in a finite range around the initial configuration; the default <code>phi_bound</code> is four bandwidths. The method of moving asymptotes (MMA) sees a smooth area-fraction map (the fraction of each element occupied by solid material) through the chain-rule pullback <span class="math inline">\(A^{\mathsf T}\)</span>: if <span class="math inline">\(A=\partial\alpha/\partial\phi\)</span> is the Jacobian of the nodal-to-area-fraction map, gradients with respect to density or area fraction are propagated back to the nodal variables by multiplying by <span class="math inline">\(A^{\mathsf T}\)</span>. MMA therefore optimizes a smooth volume constraint and objective on the same physical fields through a smooth map from nodal geometry parameters, not raw element densities, even though the objective and constraint functions are the same density-consumer functions. A large bandwidth makes the map smooth but diffuse; a small bandwidth makes the interface sharper but the nodal sensitivity narrower and the optimization harder. The map can change topology by smooth nodal updates without a separate hole-nucleation step.</p>
+</section>
+<section id="choosing-the-level-set-optimizer" class="level3" data-number="19.1.3">
+<h3 data-number="19.1.3" class="anchored" data-anchor-id="choosing-the-level-set-optimizer"><span class="header-section-number">19.1.3</span> Choosing the level-set optimizer</h3>
+<ul>
+<li>Use <strong>sharp boundary evolution</strong> when a crisp geometric boundary, explicit hole nucleation, and shape-derivative physics are desired, and when the problem is a structural compliance/stress problem supported by the level-set drivers.</li>
+<li>Use the <strong>nodal level-set map</strong> when a standard gradient-based NLP optimizer and box constraints are desired, when the diffuse interface is acceptable, and when the same density functions and Nonconvex model should be reused. It is the more direct bridge between the density and level-set worlds.</li>
+<li>Do not compare a boundary-evolution result and a nodal-map result only by their reported volume or compliance: they use different interface regularizations (<code>band_width</code>, the narrow-band grid width in the boundary method, and velocity extension versus <code>bandwidth</code> <span class="math inline">\(b\)</span>, the physical diffuse-interface width in the nodal map), and the physical fields differ.</li>
+</ul>
+</section>
+</section>
+<section id="evolutionary-methods-beso-and-geso" class="level2" data-number="19.2">
+<h2 data-number="19.2" class="anchored" data-anchor-id="evolutionary-methods-beso-and-geso"><span class="header-section-number">19.2</span> Evolutionary methods: BESO and GESO</h2>
+<p>The heuristic methods in <code>TopOpt.Algorithms</code> (rule-based updates that do not guarantee optimality) do not use a general NLP solver. They operate on binary (solid/void) element topologies directly and update a set of elements using sensitivity ranking, a volume target, and optionally genetic-inspired stochastic operations.</p>
+<section id="beso" class="level3" data-number="19.2.1">
+<h3 data-number="19.2.1" class="anchored" data-anchor-id="beso"><span class="header-section-number">19.2.1</span> BESO</h3>
+<p><strong>BESO</strong> (Bi-directional Evolutionary Structural Optimization) <span class="citation" data-cites="XieSteven1997 HuangXie2010">(<a href="references.html#ref-XieSteven1997" role="doc-biblioref">Xie and Steven 1997</a>; <a href="references.html#ref-HuangXie2010" role="doc-biblioref">Huang and Xie 2010</a>)</span> starts from an initial binary topology and iteratively removes low-sensitivity elements and adds high-sensitivity elements while driving the volume toward a target. In TopOpt.jl, <code>BESO(comp, vol, vol_limit, filter; ...)</code> takes a <code>ComplianceFun</code>, a <code>VolumeFun</code>, a target volume fraction, and a filter (typically <code>SensFilterFun</code>, which smooths the sensitivity field). It checks that the compliance and volume functions use the same solver and that <code>0 &lt; vol_limit &lt; 1</code>. Fixed solid/void (<code>black</code>/<code>white</code>) elements and domain-mask cells (cells excluded from the active design domain) are treated as fixed void/fixed solid as appropriate.</p>
+<p>The sensitivity ranking has a simple linearized interpretation. If <span class="math inline">\(x_e\in\{0,1\}\)</span> are binary element indicators with element volumes <span class="math inline">\(v_e\)</span>, the volume-constrained compliance problem is <span class="math inline">\(\min_x c(x)\)</span> subject to <span class="math inline">\(\sum_e v_e x_e\le V\)</span>. Around the current binary design, a small change <span class="math inline">\(\Delta x_e\in\{-1,0,1\}\)</span> changes compliance approximately by <span class="math inline">\(\Delta c\approx\sum_e s_e\Delta x_e\)</span>, where <span class="math inline">\(s_e=\partial c/\partial x_e\)</span>. Relaxing the volume constraint with multiplier <span class="math inline">\(\tau\ge0\)</span> gives the Lagrangian approximation <span class="math inline">\(\sum_e(s_e+\tau v_e)\Delta x_e\)</span>. With <span class="math inline">\(s_e=\partial c/\partial x_e&lt;0\)</span> for compliance, keeping an element solid decreases the linearized Lagrangian when <span class="math inline">\(s_e+\tau v_e&lt;0\)</span>, i.e. <span class="math inline">\(s_e/v_e&lt;-\tau\)</span>; equivalently define the positive sensitivity <span class="math inline">\(S_e=-s_e\ge0\)</span> and retain the largest <span class="math inline">\(S_e/v_e\)</span> up to the volume budget. TopOpt.jl’s BESO uses the positive-sensitivity convention (<code>sens = -grad</code>), so elements with the largest positive filtered sensitivity are kept and bisection (a binary search on the threshold) finds the threshold meeting the temporary volume target. The true discrete problem is combinatorial (each element is solid or void, giving <span class="math inline">\(2^n\)</span> combinations) and sensitivities ignore interactions that appear when elements are removed or added together, so the threshold update is a heuristic rather than an exact binary optimization.</p>
+<p>The update has the following structure:</p>
+<ol type="1">
+<li>Evaluate compliance and its element sensitivities at the current binary topology (with the penalty set to the BESO penalty <code>p</code>).</li>
+<li>Filter the sensitivities and average with the previous iteration’s filtered sensitivity to damp oscillations.</li>
+<li>Reduce the temporary target volume by the evolutionary rate <code>er</code> toward the final target: <span class="math inline">\(V^{(t+1)}=\max(V^{(t)}(1-er), V_{\mathrm{target}})\)</span>.</li>
+<li>Find a sensitivity threshold <span class="math inline">\(s_{\mathrm{th}}\)</span> by bisection so that the elements with sensitivity above <span class="math inline">\(s_{\mathrm{th}}\)</span> occupy the temporary target volume; set those elements to solid and the rest to void (with fixed regions restored).</li>
+<li>Track a moving average of objective values over the last <span class="math inline">\(k=10\)</span> iterations by default; stop when the relative change between the older and newer halves of the window (the mean of the first half versus the mean of the second half) is below <code>tol</code> and the target volume is reached, or when <code>maxiter</code> is exceeded.</li>
+</ol>
+<p>The final objective is re-evaluated on the returned topology. <code>BESOResult</code> contains <code>topology</code>, <code>objval</code> (objective value), <code>change</code> (final relative objective change), <code>converged</code>, and <code>fevals</code> (function evaluations). BESO is deterministic for a given initial design and filter, but it is a heuristic: there is no Karush–Kuhn–Tucker (KKT) optimality guarantee, the discrete topology can depend on the filter radius and the evolutionary schedule, and the bisection threshold assumes a volume-constrained compliance-like sensitivity. It is nevertheless very effective on simple compliance problems and produces exactly binary designs. The <a href="../tutorials/beso.html">BESO tutorial</a> runs it on a half MBB (Messerschmitt–Bölkow–Blohm) beam, a standard benchmark beam.</p>
+</section>
+<section id="geso" class="level3" data-number="19.2.2">
+<h3 data-number="19.2.2" class="anchored" data-anchor-id="geso"><span class="header-section-number">19.2.2</span> GESO</h3>
+<p><strong>GESO</strong> (Genetic Evolutionary Structural Optimization) <span class="citation" data-cites="LiuYiLiShen2008">(<a href="references.html#ref-LiuYiLiShen2008" role="doc-biblioref">Liu et al. 2008</a>)</span> can be viewed as a stochastic version of BESO. In the original interpretation, a single design is treated as a population whose members are the elements, and each element carries a binary genotype (a small string of bits). The <code>sensitivity class</code> of an element (high, mid, or low) determines which other elements it may mate with, and crossover (mixing bit strings from two elements) and mutation (randomly flipping bits) change the bit strings and therefore the solid/void state.</p>
+<p>TopOpt.jl’s <code>GESO(comp, vol, vol_limit, filter; ...)</code> accepts parameters <code>Pcmin</code>, <code>Pcmax</code>, <code>Pmmin</code>, <code>Pmmax</code>, <code>Pen</code>, <code>string_length</code>, <code>k</code>, <code>tol</code>, <code>sens_tol</code>, and <code>maxiter</code>. Here <code>Pcmin</code>/<code>Pcmax</code> and <code>Pmmin</code>/<code>Pmmax</code> bound the crossover and mutation probabilities, <code>string_length</code> is the number of bits per element genotype, <code>Pen</code> is the exponent controlling how the probabilities change with progress, <code>k</code>, <code>tol</code>, and <code>sens_tol</code> control the moving-average stopping test and bisection tolerance, and <code>maxiter</code> caps the iterations. At each iteration:</p>
+<ul>
+<li>it computes the filtered compliance sensitivity and averages it with the previous iteration;</li>
+<li>it sorts elements by sensitivity and partitions them into classes using the cumulative volume target (accumulating element volumes from the most sensitive element until the target is reached; an element is solid if any genotype bit is true);</li>
+<li>the progress measure <span class="math display">\[
+P_{\mathrm{rg}} = \operatorname{clamp}\!\left(
+\min\!\left(\frac{V_{\mathrm{total}}-V_{\mathrm{cur}}}{V_{\mathrm{total}}-V_{\mathrm{target}}},
+\frac{V_{\mathrm{cur}}}{V_{\mathrm{target}}}\right),0,1\right)
+\]</span> determines the crossover probability <span class="math inline">\(P_c\)</span> and mutation probability <span class="math inline">\(P_m\)</span> between their configured limits, where <span class="math inline">\(V_{\mathrm{total}}\)</span> is the total domain volume, <span class="math inline">\(V_{\mathrm{cur}}\)</span> is the current solid volume, <span class="math inline">\(V_{\mathrm{target}}=V_{\mathrm{lim}}V_{\mathrm{total}}\)</span> is the absolute target solid volume, <span class="math inline">\(V_{\mathrm{lim}}\)</span> is the target volume fraction (<code>vol_limit</code>), and <span class="math inline">\(\operatorname{clamp}(\cdot,0,1)\)</span> limits the result to <span class="math inline">\([0,1]\)</span>;</li>
+<li>crossover samples a partner from the sensitivity-class-dependent partner set (high can mix with mid or low, low with mid or high, and mid likewise with high or low) and mixes the bit strings; mutation is directional: high-class elements flip zeros to ones while mid/low-class elements flip ones to zero, with probability <span class="math inline">\(P_m\)</span>; fixed black/white or masked elements are excluded;</li>
+<li>the moving-average objective change is checked with the same window logic as BESO.</li>
+</ul>
+<p><code>GESO</code> is stochastic; the tutorial seeds the global random-number generator with <code>Random.seed!(42)</code> for reproducibility. The <code>GESO</code> algorithm object itself does not take a <code>seed</code> constructor keyword; the callable algorithm instance (often named <code>geso</code>) accepts one. It typically needs more iterations than BESO and can escape some local optima through the sensitivity-class crossover/mutation mechanism, but it remains a heuristic with no global optimality guarantee. <code>GESOResult</code> has the same fields as <code>BESOResult</code>.</p>
+</section>
+<section id="comparison" class="level3" data-number="19.2.3">
+<h3 data-number="19.2.3" class="anchored" data-anchor-id="comparison"><span class="header-section-number">19.2.3</span> Comparison</h3>
+<p>Both BESO and GESO require a binary-appropriate formulation, a volume target, and a sensitivity filter; they are most useful for compliance minimization where the sensitivity is a scalar element criterion. They do not directly accept arbitrary vector constraints such as local stress (one stress constraint per element) or semidefinite stability constraints (matrix inequalities that keep a compressed structure stable), although a Lagrangian relaxation could be constructed for specific cases. Density-based gradient methods (MMA, Ipopt, augmented Lagrangian (AL)) handle a much wider range of objectives and constraints and are the appropriate choice when stress, buckling, multi-material, or stochastic constraints are present.</p>
+</section>
+</section>
+<section id="mixed-integer-and-sequential-binary-methods" class="level2" data-number="19.3">
+<h2 data-number="19.3" class="anchored" data-anchor-id="mixed-integer-and-sequential-binary-methods"><span class="header-section-number">19.3</span> Mixed-integer and sequential binary methods</h2>
+<section id="tobs" class="level3" data-number="19.3.1">
+<h3 data-number="19.3.1" class="anchored" data-anchor-id="tobs"><span class="header-section-number">19.3.1</span> TOBS</h3>
+<p><strong>TOBS</strong> (Topology Optimization of Binary Structures) <span class="citation" data-cites="SivapuramPicelli2018">(<a href="references.html#ref-SivapuramPicelli2018" role="doc-biblioref">Sivapuram and Picelli 2018</a>)</span> solves a sequence of binary linear programs. It is covered in detail in <a href="./06-tobs.html">Binary Optimization with TOBS</a>. In the optimizer landscape, it occupies the same binary-design niche as BESO/GESO but with an explicit mixed-integer linear programming (MILP) subproblem, first-order constraint linearization, and cap constraints on additions/removals (limits on how many elements may switch solid/void per iteration). It is implemented in NonconvexTOBS.jl as <code>TOBSAlg</code> and generalized as <code>GTOBSAlg</code>.</p>
+</section>
+<section id="mixed-integer-truss-optimization-with-juniper" class="level3" data-number="19.3.2">
+<h3 data-number="19.3.2" class="anchored" data-anchor-id="mixed-integer-truss-optimization-with-juniper"><span class="header-section-number">19.3.2</span> Mixed-integer truss optimization with Juniper</h3>
+<p>For truss designs that must be exactly binary, the <a href="../tutorials/mixed_integer_truss.html">mixed-integer truss tutorial</a> uses <code>NonconvexJuniper</code> with <code>JuniperIpoptAlg</code>. The initially continuous member-area variables are declared integer with <code>addvar!(model, zeros(n), ones(n); integer=trues(n))</code>. Juniper performs branch-and-bound on the integer variables (branching on fractional values and pruning the search tree using bounds from continuous relaxations) and solves the continuous relaxations (problems where the integer variables are temporarily allowed to take continuous values) with IPOPT. This gives a binary-feasible branch-and-bound solution—an incumbent, the best feasible integer design found so far—at a much higher computational cost than a continuous density method; global optimality is guaranteed only when the continuous relaxations are convex and solved globally (IPOPT solves them locally). It is suitable for small ground structures (a fixed set of candidate bar connections) where branch-and-bound incumbents are worth the cost, not for large continuum meshes.</p>
+</section>
+</section>
+<section id="sand-barriers-and-merit-functions" class="level2" data-number="19.4">
+<h2 data-number="19.4" class="anchored" data-anchor-id="sand-barriers-and-merit-functions"><span class="header-section-number">19.4</span> SAND, barriers, and merit functions</h2>
+<p>The simultaneous analysis and design (SAND) formulation is naturally paired with an interior-point or Newton method. A complete SAND model for SIMP (Solid Isotropic Material with Penalization) compliance optimization introduces the density filter as an equality constraint, slack variables for the density bounds (nonnegative auxiliary variables that turn inequalities into equalities), a log barrier for the slacks (a term that grows without bound near zero to keep them strictly positive), Lagrange multipliers for the equilibrium and filter constraints, and a Newton system for the KKT conditions. The nonlinear solver uses a watchdog line search (a guarded line-search variant that can temporarily accept a step based on a backup criterion and reverts if progress fails) and an exact <span class="math inline">\(\ell_1\)</span> merit function (a scalar progress measure that combines the objective with the penalty-weighted sum of absolute constraint violations, with a penalty parameter large enough to match local optimality). The merit function is updated with a penalty parameter, and the barrier is reduced only after the KKT error at the current barrier is sufficiently small. This is the same skeleton as a general interior-point method: barrier subproblems, primal-dual KKT linearization, fraction-to-boundary line search (a step-size limit that stays strictly inside the bounds) or merit line search, and barrier reduction. It is more work to implement than MMA, but it scales to equality-constrained formulations and provides a direct route to SAND topology optimization.</p>
+<p>A related optimization viewpoint uses nonlocal scalar variables (a small number of global unknowns not tied to individual mesh elements): the PDE (partial differential equation) constraint is enforced by a Lagrange multiplier field, and the KKT system couples the field unknowns with the scalar design variables. The epigraph variable in a minimax problem (an extra scalar variable that bounds the worst-case objective) and the scenario multipliers in an augmented Lagrangian (one multiplier per load case) are the same kind of nonlocal unknowns. This is useful for understanding why an optimizer can solve a constrained PDE problem by solving a larger KKT system rather than by nesting a black-box NLP solver around the PDE solve.</p>
+</section>
+<section id="choosing-an-optimizer" class="level2" data-number="19.5">
+<h2 data-number="19.5" class="anchored" data-anchor-id="choosing-an-optimizer"><span class="header-section-number">19.5</span> Choosing an optimizer</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Algorithm</th>
+<th>Handles</th>
+<th>Derivative need</th>
+<th>Main strength</th>
+<th>Main limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>MMA87</code></td>
+<td>inequalities, bounds</td>
+<td>first-order (gradients)</td>
+<td>fast separable dual subproblems, standard for density topology optimization</td>
+<td>no nonlinear equalities or semidefinite programming (SDP) constraints; local; heuristics</td>
+</tr>
+<tr class="even">
+<td><code>MMA02</code>/<code>GCMMA</code> (globally convergent MMA)</td>
+<td>inequalities, bounds</td>
+<td>first-order (gradients)</td>
+<td>conservative globally convergent variant</td>
+<td>more inner solves; still local in nonconvex setting</td>
+</tr>
+<tr class="odd">
+<td><code>IpoptAlg</code></td>
+<td>equalities, inequalities, bounds</td>
+<td>gradient + Hessian or L-BFGS (limited-memory BFGS)</td>
+<td>robust general NLP; handles SAND and local stress</td>
+<td>per-iteration cost; scaling/tuning</td>
+</tr>
+<tr class="even">
+<td><code>AugLagAlg</code></td>
+<td>equalities, inequalities, bounds</td>
+<td>gradient + matrix-free Jacobian-vector products</td>
+<td>natural for vector constraints/constraint groups and continuation</td>
+<td>penalty conditioning; tuning; local</td>
+</tr>
+<tr class="odd">
+<td><code>PercivalAlg</code></td>
+<td>general constraints</td>
+<td>first-order, limited memory</td>
+<td>compact augmented Lagrangian (AL) alternative</td>
+<td>same AL conditioning issues</td>
+</tr>
+<tr class="even">
+<td><code>SDPBarrierAlg</code></td>
+<td>positive semidefinite (PSD) matrix constraints</td>
+<td>gradient/Hessian via sub-solver</td>
+<td>handles buckling/stability matrix inequalities</td>
+<td>depends on sub-solver; matrix scaling</td>
+</tr>
+<tr class="odd">
+<td><code>BESO</code></td>
+<td>volume-constrained binary</td>
+<td>element sensitivities</td>
+<td>simple, crisp, fast for compliance</td>
+<td>heuristic; limited constraints</td>
+</tr>
+<tr class="even">
+<td><code>GESO</code></td>
+<td>volume-constrained binary</td>
+<td>element sensitivities</td>
+<td>stochastic escape; binary</td>
+<td>more iterations; stochastic; heuristic</td>
+</tr>
+<tr class="odd">
+<td><code>TOBSAlg</code></td>
+<td>binary linearized constraints</td>
+<td>gradients + MILP</td>
+<td>explicit binary constraints and caps</td>
+<td>MILP cost; linearization; original target relaxation requires positive constraint values</td>
+</tr>
+<tr class="even">
+<td><code>JuniperIpoptAlg</code></td>
+<td>mixed-integer nonlinear program (MINLP)</td>
+<td>gradient + branch-and-bound</td>
+<td>binary-feasible branch-and-bound incumbent (local continuous relaxations)</td>
+<td>exponential worst-case cost; not global for nonconvex relaxations</td>
+</tr>
+<tr class="odd">
+<td>Level-set boundary drivers</td>
+<td>volume-constrained boundary shape</td>
+<td>shape gradient/velocity</td>
+<td>crisp boundary, hole nucleation, shape derivatives</td>
+<td>specialized drivers; not a general NLP model; CFL/velocity/reinitialization steps</td>
+</tr>
+<tr class="even">
+<td>Nodal <code>SignedDistanceDensityMap</code> + <code>MMA87</code></td>
+<td>box bounds + volume</td>
+<td>density-function adjoint + map pullback</td>
+<td>same NLP stack as density, smooth topology changes</td>
+<td>diffuse interface; bandwidth tuning</td>
+</tr>
+</tbody>
+</table>
+<p>Practical selection guidance:</p>
+<ul>
+<li><strong>Compliance minimization with a single volume constraint and filtered densities:</strong> <code>MMA87</code> is the default. Use a density filter and continuation; start with a uniform design at the volume fraction; use <code>keep_best=true</code> if you observe cycling.</li>
+<li><strong>Stress-constrained compliance or volume minimization:</strong> global aggregation (replacing many local stress constraints with one or a few smooth aggregate measures, such as a p-norm) with <code>MMA87</code> is a good first try; local constraints (one per element) are naturally handled by <code>AugLagAlg</code> or <code>IpoptAlg</code>. Use the tutorial’s calibrated stress limit (chosen to match the intended peak stress) and distribute point loads (spreading them over small patches avoids artificial stress concentrations).</li>
+<li><strong>Buckling with a semidefinite stability constraint</strong> (a matrix inequality that keeps the compressed structure stable): <code>SDPBarrierAlg</code> with <code>IpoptAlg</code> as the sub-solver.</li>
+<li><strong>SAND or equality-constrained formulations:</strong> <code>IpoptAlg</code>, <code>AugLagAlg</code>, or a custom Newton/interior-point method; MMA is not the right default.</li>
+<li><strong>Many load scenarios with a maximum-compliance constraint:</strong> <code>AugLagAlg</code> with a <code>BlockComplianceFun</code> (a function returning one compliance value per load case) and a vector constraint; see <a href="./13-stochastic.html">Stochastic and Reliability-Based Design</a>.</li>
+<li><strong>Binary design with a simple compliance/volume problem:</strong> BESO, GESO, or TOBS. Use BESO when a deterministic heuristic is enough; GESO when you want a stochastic search; TOBS when you want the linearized binary program and explicit constraint handling.</li>
+<li><strong>Binary truss with a small number of members:</strong> Juniper/IPOPT branch-and-bound (global only with convex, globally solved relaxations).</li>
+</ul>
+</section>
+<section id="stopping-criteria-and-scaling" class="level2" data-number="19.6">
+<h2 data-number="19.6" class="anchored" data-anchor-id="stopping-criteria-and-scaling"><span class="header-section-number">19.6</span> Stopping criteria and scaling</h2>
+<p>Nonconvex.jl’s <code>Tolerance</code> object has fields <code>x</code> (maximum change in the design variables), <code>fabs</code> (absolute objective change), <code>frel</code> (relative objective change), <code>kkt</code> (KKT residual threshold, measuring how far the optimality conditions are from holding), and <code>infeas</code> (maximum allowed constraint violation); the constructor shorthand <code>f</code> sets both <code>fabs</code> and <code>frel</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>tol <span class="op">=</span> <span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-4</span>, f<span class="op">=</span><span class="fl">1e-4</span>, infeas<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>KKTCriteria</code> checks the KKT residual and infeasibility; <code>ScaledKKTCriteria</code> rescales the KKT residual by the automatic objective-scaling factor <span class="math inline">\(\max(|m|,1/|m|)\)</span>, where <span class="math inline">\(m\)</span> is the objective scaling factor (not the multipliers); <code>GenericCriteria</code> requires an objective/variable-change test plus feasibility; and <code>IpoptCriteria</code> computes a scaled KKT residual similar to Ipopt’s convergence test (not Ipopt’s internal solver status). The tutorials frequently specify <code>Tolerance(; kkt=1e-4, f=1e-4)</code> for MMA and <code>Tolerance(; kkt=1e-3)</code> for cheaper runs. The exact stopping criterion matters:</p>
+<ul>
+<li>A loose KKT tolerance can leave the volume constraint slightly violated or the design visibly gray; tighten it for the final run.</li>
+<li>A relative objective tolerance can stop early when the objective is large and the first few iterations change it by less than the tolerance relative to its scale, even though the design is still poor; check the constraint violation and the design change.</li>
+<li>The <code>keep_best</code> iterate is selected by the optimizer’s combined KKT/infeasibility measure, not necessarily by your preferred engineering metric; re-evaluate the actual physical objective and constraints on the returned design.</li>
+</ul>
+<p>Scaling is equally important. Compliance has units and can be very large or very small; volume fraction is dimensionless and usually <span class="math inline">\(O(1)\)</span> (of order one); stress and buckling eigenvalues may have different units. If the objective and constraints differ by many orders of magnitude, an optimizer’s line search, dual scaling, or KKT tolerance may prioritize the wrong quantity. Common remedies are to divide compliance by its initial value, normalize stress by the stress limit, scale the volume constraint to <span class="math inline">\(O(1)\)</span>, and report the unscaled physical values after optimization. Multi-load studies often scale mean, mean-standard-deviation, and maximum-compliance objectives—average compliance, compliance penalized by its variation across load cases, and worst-case compliance—by their initial values <span class="citation" data-cites="TarekRay2021 Tarek2021thesis">(<a href="references.html#ref-TarekRay2021" role="doc-biblioref">Tarek and Ray 2021</a>; <a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">Tarek 2021a</a>)</span>. Scaling is a modeling choice, not a cosmetic step; document it when reporting results.</p>
+</section>
+<section id="diagnostics-and-robustness" class="level2" data-number="19.7">
+<h2 data-number="19.7" class="anchored" data-anchor-id="diagnostics-and-robustness"><span class="header-section-number">19.7</span> Diagnostics and robustness</h2>
+<p>A converged optimizer is not a guarantee of a good design. Useful diagnostics include:</p>
+<ul>
+<li>the objective and constraint history, including feasibility at every iterate;</li>
+<li>the KKT residual and which constraints are active;</li>
+<li>the convergence fields of the specific result: <code>r.convstate.converged</code> and <code>r.maxiter_reached</code> for <code>GenericResult</code>-based solvers (Nonconvex’s generic result and convergence-state types), <code>r.converged</code>/ <code>r.change</code> for BESO/GESO, and <code>r.status</code>/<code>r.convstate</code> for augmented Lagrangian and sequential quadratic semidefinite programming (AugLag/SQSDP) results (TOBS results expose only <code>minimizer</code>, <code>minimum</code>, and <code>error</code>, the last being a constraint-violation or convergence measure);</li>
+<li>the final physical compliance, volume, stress, or stability measures evaluated independently of the optimizer’s internal scaling;</li>
+<li>dependence on the starting design, penalty, filter, and continuation path;</li>
+<li>for stochastic algorithms, the random seed and multiple runs.</li>
+</ul>
+<p>Because topology optimization is nonconvex, a single run from a uniform design can converge to one of several local optima. Continuation on penalty and projection, a different starting design, or a small perturbation of the filter radius can reveal whether the result is robust. The verification checklist is in <a href="./14-reading.html">Reading a Result</a>.</p>
+</section>
+<section id="implementation-map-in-topopt.jl" class="level2" data-number="19.8">
+<h2 data-number="19.8" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">19.8</span> Implementation map in TopOpt.jl</h2>
+<ul>
+<li><code>src/TopOpt.jl</code>: re-exports Nonconvex, NonconvexMMA, NonconvexSemidefinite, and NonconvexPercival; defines the <code>FEASolver</code> and problem/problem-function integration used by the models.</li>
+<li><code>src/Algorithms/beso.jl</code>: <code>BESO</code>, <code>BESOResult</code>, sensitivity update, volume-threshold bisection, moving-average convergence.</li>
+<li><code>src/Algorithms/geso.jl</code>: <code>GESO</code>, <code>GESOResult</code>, sensitivity classes, genotype crossover/mutation, progress-dependent probabilities, fixed-element handling.</li>
+<li><code>src/LevelSet/</code>: <code>SignedDistanceDensityMap</code> (nodal map optimized by Nonconvex/MMA), shared finite-element analysis (FEA) boundary drivers (<code>compliance_minimization</code>, <code>stress_minimization</code>, 3D compliance) with velocity/transport steps, and the discrete-adjoint local-perturbation sensitivity mapping.</li>
+<li><code>src/OpenLSTO/</code>: faithful OpenLSTO boundary-evolution implementation with Hamilton–Jacobi WENO5 update, fast marching, velocity extension, hole nucleation, and its own optimizer loop.</li>
+<li><code>src/Functions/</code> and <code>src/CheqFilters/</code>: the differentiable functions and filters passed to the optimizers.</li>
+<li><code>NonconvexMMA</code> (external): <code>MMA87</code>, <code>MMA02</code>, <code>MMAOptions</code>, the separable approximation and dual model.</li>
+<li><code>NonconvexIpopt</code> / <code>Ipopt.jl</code> (external): <code>IpoptAlg</code>, <code>IpoptOptions</code>.</li>
+<li><code>NonconvexAugLagLab</code> (external): <code>AugLagAlg</code>, <code>AugLagOptions</code>, <code>RelaxConstraintSelection</code> (selects which constraint groups enter the augmented objective), the built-in quasi-Newton/trust-region sub-solver, <code>:quadratic</code>/<code>:pbm</code> (penalty-barrier-multiplier)/<code>:mixed</code> penalties, adaptive two-way penalty updates, filter globalization (accepting steps that improve either objective or feasibility), Anderson acceleration (fixed-point extrapolation from a short iterate history), elastic mode (slack relaxation of equalities to avoid infeasible inner problems), and warm continuation (reusing the previous solution and multipliers). Its practical adaptive AL lineage is Birgin–Martínez <span class="citation" data-cites="BirginMartinez2014">(<a href="references.html#ref-BirginMartinez2014" role="doc-biblioref">Birgin and Martínez 2014</a>)</span>, Curtis–Jiang–Robinson <span class="citation" data-cites="CurtisJiangRobinson2015">(<a href="references.html#ref-CurtisJiangRobinson2015" role="doc-biblioref">Curtis et al. 2015</a>)</span>, Curtis–Gould–Jiang–Robinson <span class="citation" data-cites="CurtisGouldJiangRobinson2016">(<a href="references.html#ref-CurtisGouldJiangRobinson2016" role="doc-biblioref">Curtis et al. 2016</a>)</span>, Ben-Tal–Zibulevsky <span class="citation" data-cites="BenTalZibulevsky1997">(<a href="references.html#ref-BenTalZibulevsky1997" role="doc-biblioref">Ben-Tal and Zibulevsky 1997</a>)</span>, and Fletcher–Leyffer <span class="citation" data-cites="FletcherLeyffer2002">(<a href="references.html#ref-FletcherLeyffer2002" role="doc-biblioref">Fletcher and Leyffer 2002</a>)</span>; its inner quasi-Newton components follow <span class="citation" data-cites="Nocedal1980 Fletcher1995 Powell1978 Steihaug1983 Toint1981 ConnGouldToint2000 LinMore1999">(<a href="references.html#ref-Nocedal1980" role="doc-biblioref">Nocedal 1980</a>; <a href="references.html#ref-Fletcher1995" role="doc-biblioref">Fletcher 1995</a>; <a href="references.html#ref-Powell1978" role="doc-biblioref">Powell 1978</a>; <a href="references.html#ref-Steihaug1983" role="doc-biblioref">Steihaug 1983</a>; <a href="references.html#ref-Toint1981" role="doc-biblioref">Toint 1981</a>; <a href="references.html#ref-ConnGouldToint2000" role="doc-biblioref">Conn et al. 2000</a>; <a href="references.html#ref-LinMore1999" role="doc-biblioref">Lin and Moré 1999</a>)</span>.</li>
+<li><code>NonconvexInteriorPoint</code> (external companion package, not a core TopOpt dependency): <code>IPMAlg</code> (interior-point method algorithm), <code>IPMOptions</code>, <code>IPMResult</code>, <code>BarrierSelection</code>, <code>IPMEvaluationSelection</code>, and <code>FirstOrderInnerAlg</code>; primal barrier and slacked interior-point methods, regularized inertia-corrected KKT systems (diagonal regularization with eigenvalue-inertia checks), dense or matrix-free Krylov (iterative) solves, per-constraint scalar/PSD barriers, and randomized trace-estimated log-determinants (estimates that avoid forming or factoring the full matrix). Its algorithmic lineage is Ipopt <span class="citation" data-cites="WachterBiegler2006">(<a href="references.html#ref-WachterBiegler2006" role="doc-biblioref">Wächter and Biegler 2006</a>)</span>, MadNLP <span class="citation" data-cites="Shin2024MadNLP">(<a href="references.html#ref-Shin2024MadNLP" role="doc-biblioref">Shin et al. 2024</a>)</span>, Uno <span class="citation" data-cites="VanaretMontoison2026">(<a href="references.html#ref-VanaretMontoison2026" role="doc-biblioref">Vanaret and Montoison 2026</a>)</span>, and Hypatia’s barrier-oracle decomposition <span class="citation" data-cites="Coey2022Hypatia">(<a href="references.html#ref-Coey2022Hypatia" role="doc-biblioref">Coey et al. 2022</a>)</span>; trace estimation follows <span class="citation" data-cites="Hutchinson1990 Meyer2021HutchPP Ubaru2017SLQ GolubMeurant2009 Higham2008">(<a href="references.html#ref-Hutchinson1990" role="doc-biblioref">Hutchinson 1990</a>; <a href="references.html#ref-Meyer2021HutchPP" role="doc-biblioref">Meyer et al. 2021</a>; <a href="references.html#ref-Ubaru2017SLQ" role="doc-biblioref">Ubaru et al. 2017</a>; <a href="references.html#ref-GolubMeurant2009" role="doc-biblioref">Golub and Meurant 2009</a>; <a href="references.html#ref-Higham2008" role="doc-biblioref">Higham 2008</a>)</span>.</li>
+<li><code>NonconvexSemidefinite</code> (external): <code>BarrierAlg</code>/<code>SDPBarrierAlg</code>, dense log-det barrier, projections/chordal helpers (chordal decomposition splits a sparse PSD matrix constraint into smaller blocks), and <code>SDPQuadAlg</code>; the PSD oracle/trace API used by <code>IPMAlg</code> requires a newer <code>NonconvexSemidefinite</code> oracle/extension (an oracle is an object supplying barrier values, gradients, and Hessian-vector products). The <code>AugLagAlg</code> SDP extension uses <code>project_psd</code>/<code>psd_infeasibility</code> (projection onto the PSD cone and a violation measure) and projected-quadratic terms.</li>
+<li><code>NonconvexPercival</code> (external): <code>PercivalAlg</code>, <code>PercivalOptions</code> and the <code>AugLag</code> aliases.</li>
+<li><code>NonconvexTOBS</code> (external): <code>TOBSAlg</code>, <code>GTOBSAlg</code>, <code>TOBSOptions</code>, <code>GTOBSOptions</code>, <code>TOBSResult</code>, <code>GTOBSResult</code>.</li>
+<li><code>NonconvexJuniper</code> (external): branch-and-bound for mixed-integer models.</li>
+</ul>
+</section>
+<section id="conclusion" class="level2" data-number="19.9">
+<h2 data-number="19.9" class="anchored" data-anchor-id="conclusion"><span class="header-section-number">19.9</span> Conclusion</h2>
+<p>This chapter has covered the optimality conditions and the main optimizer families used in topology optimization. KKT conditions combine stationarity, primal and dual feasibility, and complementary slackness; they give necessary conditions at a regular local optimum and sufficient conditions for a convex problem with a constraint qualification. Convexity, cones, duality, and scaling were developed from first principles because they explain both the signs in KKT conditions and the numerical behavior of solvers.</p>
+<p>The algorithms differ in the problem form they favor and the information they need. MMA builds separable convex approximations with moving asymptotes and solves a low-dimensional concave dual in closed form; it is particularly effective for many variables, few inequality constraints, and no nonlinear equalities. Ipopt uses slacks, a barrier central path, and regularized primal-dual Newton or quasi-Newton systems with a filter line search; it handles general equality and inequality constraints robustly at higher per-iteration cost. Augmented Lagrangian methods fold selected constraint groups into a bound-constrained inner problem and update multipliers through a projected dual step; they are natural when matrix-free adjoint Jacobian actions (products with the transposed constraint Jacobian) are available or when vector constraints form a group, but they require careful penalty conditioning (the numerical difficulty caused by large penalty weights) and inner tolerances. Sequential quadratic programming (SQP) provides the conceptual bridge between Newton’s method on KKT systems and interior-point/trust-region solvers, while evolutionary and sequential binary methods trade optimality guarantees for binary designs and simpler per-iteration updates.</p>
+<p>All these methods are local optimization algorithms. With sensible scaling, constraint qualification, and formulation choices they solve the large nonconvex programs of topology optimization in practice, but their output must be checked for feasibility, KKT residual, sensitivity to initialization, and the engineering quality of the resulting design.</p>
+</section>
+<section id="further-reading" class="level2" data-number="19.10">
+<h2 data-number="19.10" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">19.10</span> Further reading</h2>
+<ul>
+<li><span class="citation" data-cites="Svanberg1987">Svanberg (<a href="references.html#ref-Svanberg1987" role="doc-biblioref">1987</a>)</span> and <span class="citation" data-cites="Svanberg2002">Svanberg (<a href="references.html#ref-Svanberg2002" role="doc-biblioref">2002</a>)</span>: MMA and the globally convergent conservative convex separable approximation (CCSA) method.</li>
+<li><span class="citation" data-cites="Fleury1989">Fleury (<a href="references.html#ref-Fleury1989" role="doc-biblioref">1989</a>)</span>: CONLIN, the convex linearization method related to MMA.</li>
+<li><span class="citation" data-cites="WachterBiegler2006">Wächter and Biegler (<a href="references.html#ref-WachterBiegler2006" role="doc-biblioref">2006</a>)</span> and <span class="citation" data-cites="Wright1997">Wright (<a href="references.html#ref-Wright1997" role="doc-biblioref">1997</a>)</span>: the Ipopt interior-point filter line-search algorithm and primal-dual interior-point methods.</li>
+<li><span class="citation" data-cites="NocedalWright2006">Nocedal and Wright (<a href="references.html#ref-NocedalWright2006" role="doc-biblioref">2006</a>)</span> and <span class="citation" data-cites="Fletcher1987">Fletcher (<a href="references.html#ref-Fletcher1987" role="doc-biblioref">1987</a>)</span>: numerical optimization, KKT conditions, line searches, SQP, and quasi-Newton methods.</li>
+<li><span class="citation" data-cites="Bertsekas1996">Bertsekas (<a href="references.html#ref-Bertsekas1996" role="doc-biblioref">1996</a>)</span> and <span class="citation" data-cites="Bertsekas1982">Bertsekas (<a href="references.html#ref-Bertsekas1982" role="doc-biblioref">1982</a>)</span>: augmented Lagrangian methods, multiplier methods, and convergence analysis.</li>
+<li><span class="citation" data-cites="Hestenes1969">Hestenes (<a href="references.html#ref-Hestenes1969" role="doc-biblioref">1969</a>)</span> and <span class="citation" data-cites="Powell1969">Powell (<a href="references.html#ref-Powell1969" role="doc-biblioref">1969</a>)</span>: original method-of-multipliers papers.</li>
+<li><span class="citation" data-cites="BoydVandenberghe2004">Boyd and Vandenberghe (<a href="references.html#ref-BoydVandenberghe2004" role="doc-biblioref">2004</a>)</span> and <span class="citation" data-cites="Rockafellar1970">Rockafellar (<a href="references.html#ref-Rockafellar1970" role="doc-biblioref">1970</a>)</span>: convex optimization, duality, cones, and the KKT conditions.</li>
+<li><span class="citation" data-cites="NesterovNemirovskii1994">Nesterov and Nemirovskii (<a href="references.html#ref-NesterovNemirovskii1994" role="doc-biblioref">1994</a>)</span>: self-concordant barriers and polynomial-time interior-point complexity.</li>
+<li><span class="citation" data-cites="FiaccoMcCormick1968">Fiacco and McCormick (<a href="references.html#ref-FiaccoMcCormick1968" role="doc-biblioref">1968</a>)</span> and <span class="citation" data-cites="Nash1998">Nash (<a href="references.html#ref-Nash1998" role="doc-biblioref">1998</a>)</span>: sequential unconstrained minimization (SUMT) and barrier methods.</li>
+<li><span class="citation" data-cites="ByrdGilbertNocedal2000">Byrd et al. (<a href="references.html#ref-ByrdGilbertNocedal2000" role="doc-biblioref">2000</a>)</span> and <span class="citation" data-cites="ByrdNocedalWaltz2006">Byrd et al. (<a href="references.html#ref-ByrdNocedalWaltz2006" role="doc-biblioref">2006</a>)</span>: trust-region interior-point methods, SQP/trust-region relations, and Knitro.</li>
+<li><span class="citation" data-cites="Bergamaschi2004Gondzio">Bergamaschi et al. (<a href="references.html#ref-Bergamaschi2004Gondzio" role="doc-biblioref">2004</a>)</span>: preconditioning indefinite systems in interior-point methods.</li>
+<li><span class="citation" data-cites="Khamis2023">Khamis et al. (<a href="references.html#ref-Khamis2023" role="doc-biblioref">2023</a>)</span>, Appendix C: an accessible derivation of Lagrangian duality, multiplier domains, linear-program and optimal-transport duals, and primal-dual gap certificates.</li>
+<li><span class="citation" data-cites="Farina2025MIT">Farina (<a href="references.html#ref-Farina2025MIT" role="doc-biblioref">2025</a>)</span> and <span class="citation" data-cites="Freund2004MIT">Freund (<a href="references.html#ref-Freund2004MIT" role="doc-biblioref">2004</a>)</span>: MIT lecture notes on Lagrangian and constrained-optimization duality, including certification, penalization, weak/strong duality, saddle points, discrete-optimization convexification and duality gaps, conic duality, and failure of strong duality.</li>
+<li><span class="citation" data-cites="BurkeDuality">Burke (<a href="references.html#ref-BurkeDuality" role="doc-biblioref">n.d.</a>)</span>, <span class="citation" data-cites="MIT15053Duality">Bradley et al. (<a href="references.html#ref-MIT15053Duality" role="doc-biblioref">1977</a>)</span>, and <span class="citation" data-cites="VanRoyMason">Van Roy and Mason (<a href="references.html#ref-VanRoyMason" role="doc-biblioref">n.d.</a>)</span>: linear-programming (LP) weak/strong duality, complementary slackness, unboundedness/infeasibility pairing, shadow prices, and graphical production-capacity interpretations.</li>
+<li><span class="citation" data-cites="AndersonDaddio2016">Anderson and D’Addio (<a href="references.html#ref-AndersonDaddio2016" role="doc-biblioref">2016</a>)</span>, <span class="citation" data-cites="WikipediaDualCone2025">Wikipedia contributors (<a href="references.html#ref-WikipediaDualCone2025" role="doc-biblioref">2025</a>)</span>, and <span class="citation" data-cites="Bertsekas2012MIT">Bertsekas (<a href="references.html#ref-Bertsekas2012MIT" role="doc-biblioref">2012</a>)</span>: conic primal-dual pairs, dual versus polar cone conventions, Slater’s condition and a counterexample to strong duality, and the min-common/max-crossing geometric view.</li>
+<li><span class="citation" data-cites="Tarek2021popular">Tarek (<a href="references.html#ref-Tarek2021popular" role="doc-biblioref">2021b</a>)</span>: an accessible synthesis of MMA, Ipopt, and augmented Lagrangian algorithms that this chapter improves upon.</li>
+<li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021a</a>)</span>: adaptive penalty continuation and multi-load topology-optimization studies.</li>
+<li><span class="citation" data-cites="BirginMartinez2014">Birgin and Martínez (<a href="references.html#ref-BirginMartinez2014" role="doc-biblioref">2014</a>)</span>, <span class="citation" data-cites="CurtisJiangRobinson2015">Curtis et al. (<a href="references.html#ref-CurtisJiangRobinson2015" role="doc-biblioref">2015</a>)</span>, <span class="citation" data-cites="CurtisGouldJiangRobinson2016">Curtis et al. (<a href="references.html#ref-CurtisGouldJiangRobinson2016" role="doc-biblioref">2016</a>)</span>, <span class="citation" data-cites="BenTalZibulevsky1997">Ben-Tal and Zibulevsky (<a href="references.html#ref-BenTalZibulevsky1997" role="doc-biblioref">1997</a>)</span>, and <span class="citation" data-cites="FletcherLeyffer2002">Fletcher and Leyffer (<a href="references.html#ref-FletcherLeyffer2002" role="doc-biblioref">2002</a>)</span>: practical adaptive augmented Lagrangian methods, penalty updates and scaling, penalty-barrier-multiplier methods, and filter globalization behind <code>NonconvexAugLagLab</code>.</li>
+<li><span class="citation" data-cites="Anderson1965">Anderson (<a href="references.html#ref-Anderson1965" role="doc-biblioref">1965</a>)</span>, <span class="citation" data-cites="WalkerNi2011">Walker and Ni (<a href="references.html#ref-WalkerNi2011" role="doc-biblioref">2011</a>)</span>, <span class="citation" data-cites="Nocedal1980">Nocedal (<a href="references.html#ref-Nocedal1980" role="doc-biblioref">1980</a>)</span>, <span class="citation" data-cites="Fletcher1995">Fletcher (<a href="references.html#ref-Fletcher1995" role="doc-biblioref">1995</a>)</span>, <span class="citation" data-cites="Powell1978">Powell (<a href="references.html#ref-Powell1978" role="doc-biblioref">1978</a>)</span>, <span class="citation" data-cites="Steihaug1983">Steihaug (<a href="references.html#ref-Steihaug1983" role="doc-biblioref">1983</a>)</span>, <span class="citation" data-cites="Toint1981">Toint (<a href="references.html#ref-Toint1981" role="doc-biblioref">1981</a>)</span>, <span class="citation" data-cites="ConnGouldToint2000">Conn et al. (<a href="references.html#ref-ConnGouldToint2000" role="doc-biblioref">2000</a>)</span>, and <span class="citation" data-cites="LinMore1999">Lin and Moré (<a href="references.html#ref-LinMore1999" role="doc-biblioref">1999</a>)</span>: acceleration and inner quasi-Newton/trust-region components used by <code>NonconvexAugLagLab</code>.</li>
+<li><span class="citation" data-cites="Shin2024MadNLP">Shin et al. (<a href="references.html#ref-Shin2024MadNLP" role="doc-biblioref">2024</a>)</span>, <span class="citation" data-cites="VanaretMontoison2026">Vanaret and Montoison (<a href="references.html#ref-VanaretMontoison2026" role="doc-biblioref">2026</a>)</span>, and <span class="citation" data-cites="Coey2022Hypatia">Coey et al. (<a href="references.html#ref-Coey2022Hypatia" role="doc-biblioref">2022</a>)</span>: the MadNLP/Uno interior-point lineage and barrier-oracle decomposition relevant to <code>NonconvexInteriorPoint</code>.</li>
+<li><span class="citation" data-cites="Hutchinson1990">Hutchinson (<a href="references.html#ref-Hutchinson1990" role="doc-biblioref">1990</a>)</span>, <span class="citation" data-cites="Meyer2021HutchPP">Meyer et al. (<a href="references.html#ref-Meyer2021HutchPP" role="doc-biblioref">2021</a>)</span>, <span class="citation" data-cites="Ubaru2017SLQ">Ubaru et al. (<a href="references.html#ref-Ubaru2017SLQ" role="doc-biblioref">2017</a>)</span>, <span class="citation" data-cites="GolubMeurant2009">Golub and Meurant (<a href="references.html#ref-GolubMeurant2009" role="doc-biblioref">2009</a>)</span>, and <span class="citation" data-cites="Higham2008">Higham (<a href="references.html#ref-Higham2008" role="doc-biblioref">2008</a>)</span>: stochastic trace, Hutch++, stochastic Lanczos quadrature, and matrix-function approximations used in trace-estimated log-determinant barriers.</li>
+<li><span class="citation" data-cites="TarekRay2020">Tarek and Ray (<a href="references.html#ref-TarekRay2020" role="doc-biblioref">2020</a>)</span>, <span class="citation" data-cites="TarekRay2021">Tarek and Ray (<a href="references.html#ref-TarekRay2021" role="doc-biblioref">2021</a>)</span>, and <span class="citation" data-cites="TarekRay2022">Tarek and Ray (<a href="references.html#ref-TarekRay2022" role="doc-biblioref">2022</a>)</span>: adaptive continuation and AL-based multi-load optimization.</li>
+<li><span class="citation" data-cites="XieSteven1997">Xie and Steven (<a href="references.html#ref-XieSteven1997" role="doc-biblioref">1997</a>)</span>, <span class="citation" data-cites="HuangXie2010">Huang and Xie (<a href="references.html#ref-HuangXie2010" role="doc-biblioref">2010</a>)</span>, and <span class="citation" data-cites="LiuYiLiShen2008">Liu et al. (<a href="references.html#ref-LiuYiLiShen2008" role="doc-biblioref">2008</a>)</span>: evolutionary structural optimization (ESO), BESO, and GESO.</li>
+<li><span class="citation" data-cites="SivapuramPicelli2018">Sivapuram and Picelli (<a href="references.html#ref-SivapuramPicelli2018" role="doc-biblioref">2018</a>)</span>: TOBS.</li>
+<li><span class="citation" data-cites="Kocvara2002">Kočvara (<a href="references.html#ref-Kocvara2002" role="doc-biblioref">2002</a>)</span> and <span class="citation" data-cites="BenTalNemirovski2001">Ben-Tal and Nemirovski (<a href="references.html#ref-BenTalNemirovski2001" role="doc-biblioref">2001</a>)</span>: semidefinite programming and stability constraints.</li>
+<li><span class="citation" data-cites="Browne2013">Browne (<a href="references.html#ref-Browne2013" role="doc-biblioref">2013</a>)</span>: binary gradient-based topology optimization for linear elastic structures.</li>
+<li><span class="citation" data-cites="WangWangGuo2003">Wang et al. (<a href="references.html#ref-WangWangGuo2003" role="doc-biblioref">2003</a>)</span>, <span class="citation" data-cites="AllaireJouveToader2004">Allaire et al. (<a href="references.html#ref-AllaireJouveToader2004" role="doc-biblioref">2004</a>)</span>, <span class="citation" data-cites="OsherSethian1988">Osher and Sethian (<a href="references.html#ref-OsherSethian1988" role="doc-biblioref">1988</a>)</span>, <span class="citation" data-cites="OsherFedkiw2003">Osher and Fedkiw (<a href="references.html#ref-OsherFedkiw2003" role="doc-biblioref">2003</a>)</span>, <span class="citation" data-cites="vanDijk2013">Dijk et al. (<a href="references.html#ref-vanDijk2013" role="doc-biblioref">2013</a>)</span>, and <span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026</a>)</span>: level-set boundary evolution, shape sensitivity, Hamilton–Jacobi transport, and large-scale level-set optimization.</li>
+<li><span class="citation" data-cites="HuangXie2010">Huang and Xie (<a href="references.html#ref-HuangXie2010" role="doc-biblioref">2010</a>)</span> and <span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021a</a>)</span>: comparisons between evolutionary and gradient-based topology optimization methods.</li>
+</ul>
+</section>
+<section id="notation" class="level2" data-number="19.11">
+<h2 data-number="19.11" class="anchored" data-anchor-id="notation"><span class="header-section-number">19.11</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(V_n\)</span>, <span class="math inline">\(\lambda_f\)</span></td>
+<td>normal boundary velocity and volume multiplier in level-set velocity optimization</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(x_e\in\{0,1\}\)</span>, <span class="math inline">\(\Delta x\)</span>, <span class="math inline">\(\Delta g\)</span></td>
+<td>binary design variable, binary step, and TOBS target constraint change</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\varepsilon_1\)</span>, <span class="math inline">\(\varepsilon_2\)</span>, <span class="math inline">\(\beta_a\)</span>, <span class="math inline">\(\beta_r\)</span></td>
+<td>TOBS target-relaxation parameters and addition/removal caps</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(s_e\)</span>, <span class="math inline">\(\tau\)</span>, <span class="math inline">\(s_{\mathrm{th}}\)</span></td>
+<td>element sensitivity, volume-constraint multiplier, and sensitivity threshold in BESO</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>BESO and GESO are binary heuristics for volume-constrained problems; TOBS solves a sequence of binary linear programs; Juniper/IPOPT solves exact mixed-integer truss problems at higher cost.</li>
+<li>SAND formulations solve the PDE and design constraints as a larger coupled KKT system, while level-set velocity optimization and nodal-map optimization provide two different level-set update strategies.</li>
+<li>Scale objectives and constraints deliberately, choose stopping criteria consciously, verify physical quantities independently of the optimizer tolerance, and use the implementation map to locate each algorithm.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-AllaireJouveToader2004" class="csl-entry" role="listitem">
+Allaire, Grégoire, François Jouve, and Anca-Maria Toader. 2004. <span>“Structural Optimization Using Sensitivity Analysis and a Level-Set Method.”</span> <em>Journal of Computational Physics</em> 194 (1): 363–93. <a href="https://doi.org/10.1016/j.jcp.2003.09.032">https://doi.org/10.1016/j.jcp.2003.09.032</a>.
+</div>
+<div id="ref-Anderson1965" class="csl-entry" role="listitem">
+Anderson, Donald G. 1965. <span>“Iterative Procedures for Nonlinear Integral Equations.”</span> <em>Journal of the ACM</em> 12 (4): 547–60. <a href="https://doi.org/10.1145/321296.321305">https://doi.org/10.1145/321296.321305</a>.
+</div>
+<div id="ref-AndersonDaddio2016" class="csl-entry" role="listitem">
+Anderson, Thomas, and Nathan D’Addio. 2016. <em>Duality in Conic Programming</em>. Student project notes, University of Queensland. <a href="https://people.smp.uq.edu.au/YoniNazarathy/teaching_projects/studentWork/Duality.pdf">https://people.smp.uq.edu.au/YoniNazarathy/teaching_projects/studentWork/Duality.pdf</a>.
+</div>
+<div id="ref-BenTalNemirovski2001" class="csl-entry" role="listitem">
+Ben-Tal, Aharon, and Arkadi Nemirovski. 2001. <em>Lectures on Modern Convex Optimization: Analysis, Algorithms, and Engineering Applications</em>. SIAM. <a href="https://doi.org/10.1137/1.9780898718829">https://doi.org/10.1137/1.9780898718829</a>.
+</div>
+<div id="ref-BenTalZibulevsky1997" class="csl-entry" role="listitem">
+Ben-Tal, Aharon, and Michael Zibulevsky. 1997. <span>“Penalty/Barrier Multiplier Methods for Convex Programming Problems.”</span> <em>SIAM Journal on Optimization</em> 7 (2): 347–66. <a href="https://doi.org/10.1137/S1052623493259215">https://doi.org/10.1137/S1052623493259215</a>.
+</div>
+<div id="ref-Bergamaschi2004Gondzio" class="csl-entry" role="listitem">
+Bergamaschi, Luca, Jacek Gondzio, and Giovanni Zilli. 2004. <span>“Preconditioning Indefinite Systems in Interior Point Methods for Optimization.”</span> <em>Computational Optimization and Applications</em> 28 (2): 149–71.
+</div>
+<div id="ref-Bertsekas1982" class="csl-entry" role="listitem">
+Bertsekas, Dimitri P. 1982. <em>Constrained Optimization and Lagrange Multiplier Methods</em>. Academic Press.
+</div>
+<div id="ref-Bertsekas1996" class="csl-entry" role="listitem">
+Bertsekas, Dimitri P. 1996. <em>Constrained Optimization and Lagrange Multiplier Methods</em>. Athena Scientific.
+</div>
+<div id="ref-Bertsekas2012MIT" class="csl-entry" role="listitem">
+Bertsekas, Dimitri P. 2012. <em>Convex Analysis and Optimization: Lecture Notes</em>. 6.253 Convex Analysis and Optimization, MIT OpenCourseWare. <a href="https://ocw.mit.edu/courses/6-253-convex-analysis-and-optimization-spring-2012/">https://ocw.mit.edu/courses/6-253-convex-analysis-and-optimization-spring-2012/</a>.
+</div>
+<div id="ref-BirginMartinez2014" class="csl-entry" role="listitem">
+Birgin, Ernesto G., and José Mario Martínez. 2014. <em>Practical Augmented Lagrangian Methods for Constrained Optimization</em>. SIAM.
+</div>
+<div id="ref-BoydVandenberghe2004" class="csl-entry" role="listitem">
+Boyd, Stephen, and Lieven Vandenberghe. 2004. <em>Convex Optimization</em>. Cambridge University Press. <a href="https://doi.org/10.1017/CBO9780511804441">https://doi.org/10.1017/CBO9780511804441</a>.
+</div>
+<div id="ref-MIT15053Duality" class="csl-entry" role="listitem">
+Bradley, Stephen P., Arnoldo C. Hax, and Thomas L. Magnanti. 1977. <span>“Duality in Linear Programming.”</span> Chap. 4 in <em>Applied Mathematical Programming</em>. Addison-Wesley. <a href="https://web.mit.edu/15.053/www/AMP-Chapter-04.pdf">https://web.mit.edu/15.053/www/AMP-Chapter-04.pdf</a>.
+</div>
+<div id="ref-Browne2013" class="csl-entry" role="listitem">
+Browne, Philip Anthony. 2013. <span>“Topology Optimization of Linear Elastic Structures.”</span> PhD thesis, University of Bath. <a href="https://researchportal.bath.ac.uk/en/studentTheses/topology-optimization-of-linear-elastic-structures">https://researchportal.bath.ac.uk/en/studentTheses/topology-optimization-of-linear-elastic-structures</a>.
+</div>
+<div id="ref-BurkeDuality" class="csl-entry" role="listitem">
+Burke, James V. n.d. <em>Duality Theory: Math 407 Lecture Notes</em>. University of Washington. <a href="https://sites.math.washington.edu/~burke/crs/407/notes/section4.pdf">https://sites.math.washington.edu/~burke/crs/407/notes/section4.pdf</a>.
+</div>
+<div id="ref-ByrdGilbertNocedal2000" class="csl-entry" role="listitem">
+Byrd, Richard H., Jean Charles Gilbert, and Jorge Nocedal. 2000. <span>“A Trust Region Method Based on Interior Point Techniques for Nonlinear Programming.”</span> <em>Mathematical Programming</em> 89 (1): 149–85. <a href="https://doi.org/10.1007/PL00011391">https://doi.org/10.1007/PL00011391</a>.
+</div>
+<div id="ref-ByrdNocedalWaltz2006" class="csl-entry" role="listitem">
+Byrd, Richard H., Jorge Nocedal, and Richard A. Waltz. 2006. <span>“<span>KNITRO</span>: An Integrated Package for Nonlinear Optimization.”</span> In <em>Large-Scale Nonlinear Optimization</em>, edited by G. Di Pillo and M. Roma. Springer.
+</div>
+<div id="ref-Coey2022Hypatia" class="csl-entry" role="listitem">
+Coey, Chris, Lea Kapelevich, and Juan Pablo Vielma. 2022. <span>“Solving Natural Conic Formulations with <span class="nocase">Hypatia.jl</span>.”</span> <em>INFORMS Journal on Computing</em> 34 (5): 2686–99. <a href="https://doi.org/10.1287/ijoc.2022.1202">https://doi.org/10.1287/ijoc.2022.1202</a>.
+</div>
+<div id="ref-ConnGouldToint2000" class="csl-entry" role="listitem">
+Conn, Andrew R., Nicholas I. M. Gould, and Philippe L. Toint. 2000. <em>Trust-Region Methods</em>. SIAM. <a href="https://doi.org/10.1137/1.9780898719857">https://doi.org/10.1137/1.9780898719857</a>.
+</div>
+<div id="ref-CurtisGouldJiangRobinson2016" class="csl-entry" role="listitem">
+Curtis, Frank E., Nicholas I. M. Gould, Hao Jiang, and Daniel P. Robinson. 2016. <span>“Adaptive Augmented <span>L</span>agrangian Methods: Algorithms and Practical Numerical Experience.”</span> <em>Optimization Methods and Software</em> 31 (1): 157–86.
+</div>
+<div id="ref-CurtisJiangRobinson2015" class="csl-entry" role="listitem">
+Curtis, Frank E., Hao Jiang, and Daniel P. Robinson. 2015. <span>“An Adaptive Augmented <span>L</span>agrangian Method for Large-Scale Constrained Optimization.”</span> <em>Mathematical Programming</em> 152 (1–2): 201–45. <a href="https://doi.org/10.1007/s10107-014-0784-y">https://doi.org/10.1007/s10107-014-0784-y</a>.
+</div>
+<div id="ref-vanDijk2013" class="csl-entry" role="listitem">
+Dijk, N. P. van, K. Maute, M. Langelaar, and F. van Keulen. 2013. <span>“Level-Set Methods for Structural Topology Optimization: A Review.”</span> <em>Structural and Multidisciplinary Optimization</em> 48 (3): 437–72. <a href="https://doi.org/10.1007/s00158-013-0912-y">https://doi.org/10.1007/s00158-013-0912-y</a>.
+</div>
+<div id="ref-Farina2025MIT" class="csl-entry" role="listitem">
+Farina, Gabriele. 2025. <em>Lagrangian Duality</em>. Lecture 8 notes, 6.7220/15.084 Nonlinear Optimization, MIT OpenCourseWare. <a href="https://ocw.mit.edu/courses/6-7220j-nonlinear-optimization-spring-2025/mit6_7220_s25_lec08.pdf">https://ocw.mit.edu/courses/6-7220j-nonlinear-optimization-spring-2025/mit6_7220_s25_lec08.pdf</a>.
+</div>
+<div id="ref-FiaccoMcCormick1968" class="csl-entry" role="listitem">
+Fiacco, Anthony V., and Garth P. McCormick. 1968. <em>Nonlinear Programming: Sequential Unconstrained Minimization Techniques</em>. Wiley.
+</div>
+<div id="ref-Fletcher1987" class="csl-entry" role="listitem">
+Fletcher, Roger. 1987. <em>Practical Methods of Optimization</em>. 2nd ed. Wiley.
+</div>
+<div id="ref-Fletcher1995" class="csl-entry" role="listitem">
+Fletcher, Roger. 1995. <span>“An Optimal Positive Definite Update for Sparse <span>H</span>essian Matrices.”</span> <em>SIAM Journal on Optimization</em> 5 (1): 192–218. <a href="https://doi.org/10.1137/0805010">https://doi.org/10.1137/0805010</a>.
+</div>
+<div id="ref-FletcherLeyffer2002" class="csl-entry" role="listitem">
+Fletcher, Roger, and Sven Leyffer. 2002. <span>“Nonlinear Programming Without a Penalty Function.”</span> <em>Mathematical Programming</em> 91 (2): 239–69. <a href="https://doi.org/10.1007/s101070100244">https://doi.org/10.1007/s101070100244</a>.
+</div>
+<div id="ref-Fleury1989" class="csl-entry" role="listitem">
+Fleury, Claude. 1989. <span>“<span>CONLIN</span>: An Efficient Dual Optimizer Based on Convex Approximation Concepts.”</span> <em>Structural Optimization</em> 1 (2): 81–89. <a href="https://doi.org/10.1007/BF01637664">https://doi.org/10.1007/BF01637664</a>.
+</div>
+<div id="ref-Freund2004MIT" class="csl-entry" role="listitem">
+Freund, Robert M. 2004. <em>Duality Theory of Constrained Optimization</em>. Lecture 18 notes, 15.084J Nonlinear Programming, MIT OpenCourseWare. <a href="https://ocw.mit.edu/courses/15-084j-nonlinear-programming-spring-2004/lecture-notes/lec18_duality_thy.pdf">https://ocw.mit.edu/courses/15-084j-nonlinear-programming-spring-2004/lecture-notes/lec18_duality_thy.pdf</a>.
+</div>
+<div id="ref-GolubMeurant2009" class="csl-entry" role="listitem">
+Golub, Gene H., and Gérard Meurant. 2009. <em>Matrices, Moments and Quadrature with Applications</em>. Princeton University Press.
+</div>
+<div id="ref-Hestenes1969" class="csl-entry" role="listitem">
+Hestenes, Magnus R. 1969. <span>“Multiplier and Gradient Methods.”</span> <em>Journal of Optimization Theory and Applications</em> 4 (5): 303–20.
+</div>
+<div id="ref-Higham2008" class="csl-entry" role="listitem">
+Higham, Nicholas J. 2008. <em>Functions of Matrices: Theory and Computation</em>. SIAM. <a href="https://doi.org/10.1137/1.9780898717778">https://doi.org/10.1137/1.9780898717778</a>.
+</div>
+<div id="ref-HuangXie2010" class="csl-entry" role="listitem">
+Huang, Xiaodong, and Yi-Min Xie. 2010. <span>“A Further Review of ESO Type Methods for Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 41 (5): 671–83. <a href="https://doi.org/10.1007/s00158-010-0487-9">https://doi.org/10.1007/s00158-010-0487-9</a>.
+</div>
+<div id="ref-Hutchinson1990" class="csl-entry" role="listitem">
+Hutchinson, M. F. 1990. <span>“A Stochastic Estimator of the Trace of the Influence Matrix for <span>Laplacian</span> Smoothing Splines.”</span> <em>Communications in Statistics – Simulation and Computation</em> 19 (2): 433–50. <a href="https://doi.org/10.1080/03610919008812866">https://doi.org/10.1080/03610919008812866</a>.
+</div>
+<div id="ref-Jauregui2026" class="csl-entry" role="listitem">
+Jauregui, Carolina M. 2026. <span>“Large-Scale Multi-Physics Topology Optimization with the Level Set Method.”</span> PhD thesis, University of California, San Diego. <a href="https://escholarship.org/uc/item/23z6g10r">https://escholarship.org/uc/item/23z6g10r</a>.
+</div>
+<div id="ref-Khamis2023" class="csl-entry" role="listitem">
+Khamis, Abdelwahed, Russell Tsuchida, Mohamed Tarek, Vivien Rolland, and Lars Petersson. 2023. <em>Earth Movers in the Big Data Era: A Review of Optimal Transport in Machine Learning</em>. <a href="https://doi.org/10.48550/arXiv.2305.05080">https://doi.org/10.48550/arXiv.2305.05080</a>.
+</div>
+<div id="ref-Kocvara2002" class="csl-entry" role="listitem">
+Kočvara, Michal. 2002. <span>“On the Modelling and Solving of the Truss Design Problem with Global Stability Constraints.”</span> <em>Structural and Multidisciplinary Optimization</em> 23 (3): 189–203. <a href="https://doi.org/10.1007/s00158-002-0177-3">https://doi.org/10.1007/s00158-002-0177-3</a>.
+</div>
+<div id="ref-LinMore1999" class="csl-entry" role="listitem">
+Lin, Chih-Jen, and Jorge J. Moré. 1999. <span>“Newton’s Method for Large Bound-Constrained Optimization Problems.”</span> <em>SIAM Journal on Optimization</em> 9 (4): 1100–1127. <a href="https://doi.org/10.1137/S1052623498345075">https://doi.org/10.1137/S1052623498345075</a>.
+</div>
+<div id="ref-LiuYiLiShen2008" class="csl-entry" role="listitem">
+Liu, Xia, Wei-Jian Yi, Q. S. Li, and Pu-Sheng Shen. 2008. <span>“Genetic Evolutionary Structural Optimization.”</span> <em>Journal of Constructional Steel Research</em> 64 (3): 305–11. <a href="https://doi.org/10.1016/j.jcsr.2007.08.002">https://doi.org/10.1016/j.jcsr.2007.08.002</a>.
+</div>
+<div id="ref-Meyer2021HutchPP" class="csl-entry" role="listitem">
+Meyer, Raphael A., Cameron Musco, Christopher Musco, and David P. Woodruff. 2021. <span>“<span>Hutch++</span>: Optimal Stochastic Trace Estimation.”</span> <em>Proceedings of the 4th Symposium on Simplicity in Algorithms (SOSA)</em>, 142–55. <a href="https://doi.org/10.1137/1.9781611976496.16">https://doi.org/10.1137/1.9781611976496.16</a>.
+</div>
+<div id="ref-Nash1998" class="csl-entry" role="listitem">
+Nash, Stephen G. 1998. <span>“<span>SUMT</span> (Revisited).”</span> <em>Operations Research</em> 46 (6): 763–75.
+</div>
+<div id="ref-NesterovNemirovskii1994" class="csl-entry" role="listitem">
+Nesterov, Yurii, and Arkadii Nemirovskii. 1994. <em>Interior-Point Polynomial Algorithms in Convex Programming</em>. SIAM.
+</div>
+<div id="ref-Nocedal1980" class="csl-entry" role="listitem">
+Nocedal, Jorge. 1980. <span>“Updating Quasi-<span>N</span>ewton Matrices with Limited Storage.”</span> <em>Mathematics of Computation</em> 35 (151): 773–82. <a href="https://doi.org/10.1090/S0025-5718-1980-0572855-7">https://doi.org/10.1090/S0025-5718-1980-0572855-7</a>.
+</div>
+<div id="ref-NocedalWright2006" class="csl-entry" role="listitem">
+Nocedal, Jorge, and Stephen J. Wright. 2006. <em>Numerical Optimization</em>. 2nd ed. Springer Series in Operations Research and Financial Engineering. Springer.
+</div>
+<div id="ref-OsherFedkiw2003" class="csl-entry" role="listitem">
+Osher, Stanley, and Ronald Fedkiw. 2003. <em>Level Set Methods and Dynamic Implicit Surfaces</em>. Vol. 153. Applied Mathematical Sciences. Springer. <a href="https://doi.org/10.1007/b98879">https://doi.org/10.1007/b98879</a>.
+</div>
+<div id="ref-OsherSethian1988" class="csl-entry" role="listitem">
+Osher, Stanley, and James A. Sethian. 1988. <span>“Fronts Propagating with Curvature-Dependent Speed: Algorithms Based on <span>Hamilton–Jacobi</span> Formulations.”</span> <em>Journal of Computational Physics</em> 79 (1): 12–49. <a href="https://doi.org/10.1016/0021-9991(88)90002-2">https://doi.org/10.1016/0021-9991(88)90002-2</a>.
+</div>
+<div id="ref-Powell1969" class="csl-entry" role="listitem">
+Powell, M. J. D. 1969. <span>“A Method for Nonlinear Constraints in Minimization Problems.”</span> In <em>Optimization</em>, edited by R. Fletcher. Academic Press.
+</div>
+<div id="ref-Powell1978" class="csl-entry" role="listitem">
+Powell, M. J. D. 1978. <span>“Algorithms for Nonlinear Constraints That Use <span>L</span>agrangian Functions.”</span> <em>Mathematical Programming</em> 14 (2): 224–48. <a href="https://doi.org/10.1007/BF01588967">https://doi.org/10.1007/BF01588967</a>.
+</div>
+<div id="ref-Rockafellar1970" class="csl-entry" role="listitem">
+Rockafellar, R. Tyrrell. 1970. <em>Convex Analysis</em>. Princeton University Press.
+</div>
+<div id="ref-Shin2024MadNLP" class="csl-entry" role="listitem">
+Shin, Sungho, Mihai Anitescu, and François Pacaud. 2024. <span>“Accelerating Optimal Power Flow with <span>GPUs</span>: <span>SIMD</span> Abstraction of Nonlinear Programs and Condensed-Space Interior-Point Methods.”</span> <em>Electric Power Systems Research</em> 236: 110651.
+</div>
+<div id="ref-SivapuramPicelli2018" class="csl-entry" role="listitem">
+Sivapuram, Rahul, and Renan Picelli. 2018. <span>“Topology Optimization of Binary Structures Using Integer Linear Programming.”</span> <em>Finite Elements in Analysis and Design</em> 139: 49–61. <a href="https://doi.org/10.1016/j.finel.2017.10.006">https://doi.org/10.1016/j.finel.2017.10.006</a>.
+</div>
+<div id="ref-Steihaug1983" class="csl-entry" role="listitem">
+Steihaug, Trond. 1983. <span>“The Conjugate Gradient Method and Trust Regions in Large Scale Optimization.”</span> <em>SIAM Journal on Numerical Analysis</em> 20 (3): 626–37. <a href="https://doi.org/10.1137/0720042">https://doi.org/10.1137/0720042</a>.
+</div>
+<div id="ref-Svanberg1987" class="csl-entry" role="listitem">
+Svanberg, Krister. 1987. <span>“The Method of Moving Asymptotes—a New Method for Structural Optimization.”</span> <em>International Journal for Numerical Methods in Engineering</em> 24 (2): 359–73. <a href="https://doi.org/10.1002/nme.1620240207">https://doi.org/10.1002/nme.1620240207</a>.
+</div>
+<div id="ref-Svanberg2002" class="csl-entry" role="listitem">
+Svanberg, Krister. 2002. <span>“A Class of Globally Convergent Optimization Methods Based on Conservative Convex Separable Approximations.”</span> <em>SIAM Journal on Optimization</em> 12 (2): 555–73. <a href="https://doi.org/10.1137/S1052623499362822">https://doi.org/10.1137/S1052623499362822</a>.
+</div>
+<div id="ref-Tarek2021thesis" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021a. <span>“Computational Advances in Continuum Topology Optimization Algorithms.”</span> PhD thesis, University of New South Wales Canberra.
+</div>
+<div id="ref-Tarek2021popular" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021b. <em>Some Popular Nonlinear Programming Algorithms</em>. <a href="https://www.researchgate.net/publication/355362612_Some_popular_nonlinear_programming_algorithms">https://www.researchgate.net/publication/355362612_Some_popular_nonlinear_programming_algorithms</a>.
+</div>
+<div id="ref-TarekRay2020" class="csl-entry" role="listitem">
+Tarek, Mohamed, and Tapabrata Ray. 2020. <span>“Adaptive Continuation Solid Isotropic Material with Penalization for Volume Constrained Compliance Minimization.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 363 (May): 112880. <a href="https://doi.org/10.1016/j.cma.2020.112880">https://doi.org/10.1016/j.cma.2020.112880</a>.
+</div>
+<div id="ref-TarekRay2021" class="csl-entry" role="listitem">
+Tarek, Mohamed, and Tapabrata Ray. 2021. <span>“Robust and Stochastic Compliance-Based Topology Optimization with Finitely Many Loading Scenarios.”</span> <em>Structural and Multidisciplinary Optimization</em> 64 (6): 3439–52. <a href="https://doi.org/10.1007/s00158-021-03022-x">https://doi.org/10.1007/s00158-021-03022-x</a>.
+</div>
+<div id="ref-TarekRay2022" class="csl-entry" role="listitem">
+Tarek, Mohamed, and Tapabrata Ray. 2022. <span>“Approximation Schemes for Stochastic Compliance-Based Topology Optimization with Many Loading Scenarios.”</span> <em>Structural and Multidisciplinary Optimization</em> 65 (5): 138. <a href="https://doi.org/10.1007/s00158-022-03221-0">https://doi.org/10.1007/s00158-022-03221-0</a>.
+</div>
+<div id="ref-Toint1981" class="csl-entry" role="listitem">
+Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span>N</span>ewton Method for Minimization.”</span> In <em>Sparse Matrices and Their Uses</em>, edited by Iain S. Duff. Academic Press.
+</div>
+<div id="ref-Ubaru2017SLQ" class="csl-entry" role="listitem">
+Ubaru, Shashanka, Jie Chen, and Yousef Saad. 2017. <span>“Fast Estimation of <span class="math inline">\(\operatorname{tr}(f(A))\)</span> via Stochastic <span>L</span>anczos Quadrature.”</span> <em>SIAM Journal on Matrix Analysis and Applications</em> 38 (4): 1075–99. <a href="https://doi.org/10.1137/16M1104974">https://doi.org/10.1137/16M1104974</a>.
+</div>
+<div id="ref-VanRoyMason" class="csl-entry" role="listitem">
+Van Roy, Benjamin, and Kahn Mason. n.d. <em>Chapter 4: Duality</em>. MS&amp;E 111 course notes, Stanford University. <a href="https://web.stanford.edu/~ashishg/msande111/notes/chapter4.pdf">https://web.stanford.edu/~ashishg/msande111/notes/chapter4.pdf</a>.
+</div>
+<div id="ref-VanaretMontoison2026" class="csl-entry" role="listitem">
+Vanaret, Charlie, and Alexis Montoison. 2026. <span>“Uno: A Composable Framework for Nonlinearly Constrained Optimization.”</span> <em>Journal of Open Source Software</em> 11 (123): 10229. <a href="https://doi.org/10.21105/joss.10229">https://doi.org/10.21105/joss.10229</a>.
+</div>
+<div id="ref-WachterBiegler2006" class="csl-entry" role="listitem">
+Wächter, Andreas, and Lorenz T. Biegler. 2006. <span>“On the Implementation of an Interior-Point Filter Line-Search Algorithm for Large-Scale Nonlinear Programming.”</span> <em>Mathematical Programming</em> 106 (1): 25–57. <a href="https://doi.org/10.1007/s10107-004-0559-y">https://doi.org/10.1007/s10107-004-0559-y</a>.
+</div>
+<div id="ref-WalkerNi2011" class="csl-entry" role="listitem">
+Walker, Homer F., and Peng Ni. 2011. <span>“Anderson Acceleration for Fixed-Point Iterations.”</span> <em>SIAM Journal on Numerical Analysis</em> 49 (4): 1715–35.
+</div>
+<div id="ref-WangWangGuo2003" class="csl-entry" role="listitem">
+Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Method for Structural Topology Optimization.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 192 (1–2): 227–46. <a href="https://doi.org/10.1016/S0045-7825(02)00559-5">https://doi.org/10.1016/S0045-7825(02)00559-5</a>.
+</div>
+<div id="ref-WikipediaDualCone2025" class="csl-entry" role="listitem">
+Wikipedia contributors. 2025. <em>Dual Cone and Polar Cone</em>. Wikipedia, The Free Encyclopedia. <a href="https://en.wikipedia.org/wiki/Dual_cone_and_polar_cone">https://en.wikipedia.org/wiki/Dual_cone_and_polar_cone</a>.
+</div>
+<div id="ref-Wright1997" class="csl-entry" role="listitem">
+Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
+</div>
+<div id="ref-XieSteven1997" class="csl-entry" role="listitem">
+Xie, Yi Min, and Grant P. Steven. 1997. <em>Evolutionary Structural Optimization</em>. Springer. <a href="https://doi.org/10.1007/978-1-4471-0985-3">https://doi.org/10.1007/978-1-4471-0985-3</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-theory-book",
+    title: "Review: Topology Optimization with TopOpt.jl",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js"></script>
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;padding:.55rem .95rem;border:0;border-radius:999px;background:#2b5f8a;color:#fff;font:600 14px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 9rem);overflow:auto;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:1rem;font:14px/1.4 system-ui,sans-serif;display:none}
+#cite-panel.open{display:block}
+#cite-panel h2{font-size:1.05rem;margin:0 0 .4rem}
+#cite-panel label{display:block;margin:.55rem 0 .15rem;font-weight:600}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:.3rem;font:inherit}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;margin-top:.6rem;padding:.4rem}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.5rem}
+#cite-panel button{padding:.35rem .75rem;cursor:pointer}
+#cite-panel .note{font-size:12px;color:#555;margin-top:.4rem}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <h2 id="cite-title">How to cite</h2>
+  <label for="cite-type">What are you citing?</label>
+  <select id="cite-type">
+    <option value="book">The book</option>
+    <option value="chapter">This chapter</option>
+    <option value="software">The software (TopOpt.jl)</option>
+  </select>
+  <label for="cite-edition">Edition</label>
+  <input id="cite-edition" value="1">
+  <label for="cite-year">Year</label>
+  <input id="cite-year" value="2026">
+  <label for="cite-key">BibTeX key</label>
+  <input id="cite-key">
+  <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+  <div class="row">
+    <button id="cite-copy" type="button">Copy BibTeX</button>
+    <span id="cite-status" aria-live="polite"></span>
+  </div>
+  <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.1";
+  var BOOK_ROOT = SITE + "/v0.17.1/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./05e-augmented-lagrangian.html" class="pagination-link" aria-label="Optimizers: Augmented Lagrangian and SDP Barriers">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./07-stress.html" class="pagination-link" aria-label="Stress Constraints">
+        <span class="nav-page-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

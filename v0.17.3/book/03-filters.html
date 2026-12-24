@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>7&nbsp; Filters and Projections – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./12-levelset.html" rel="next">
+<link href="./02-material.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./03-filters.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#checkerboards-and-mesh-dependence" id="toc-checkerboards-and-mesh-dependence" class="nav-link active" data-scroll-target="#checkerboards-and-mesh-dependence"><span class="header-section-number">7.1</span> Checkerboards and mesh dependence</a></li>
+  <li><a href="#the-density-filter" id="toc-the-density-filter" class="nav-link" data-scroll-target="#the-density-filter"><span class="header-section-number">7.2</span> The density filter</a>
+  <ul class="collapse">
+  <li><a href="#the-two-stage-operator" id="toc-the-two-stage-operator" class="nav-link" data-scroll-target="#the-two-stage-operator"><span class="header-section-number">7.2.1</span> The two-stage operator</a></li>
+  <li><a href="#applying-the-filter-and-its-derivative" id="toc-applying-the-filter-and-its-derivative" class="nav-link" data-scroll-target="#applying-the-filter-and-its-derivative"><span class="header-section-number">7.2.2</span> Applying the filter and its derivative</a></li>
+  </ul></li>
+  <li><a href="#the-sensitivity-filter" id="toc-the-sensitivity-filter" class="nav-link" data-scroll-target="#the-sensitivity-filter"><span class="header-section-number">7.3</span> The sensitivity filter</a></li>
+  <li><a href="#projection-pushing-gray-to-black-and-white" id="toc-projection-pushing-gray-to-black-and-white" class="nav-link" data-scroll-target="#projection-pushing-gray-to-black-and-white"><span class="header-section-number">7.4</span> Projection: pushing gray to black and white</a>
+  <ul class="collapse">
+  <li><a href="#exponential-heaviside-projection" id="toc-exponential-heaviside-projection" class="nav-link" data-scroll-target="#exponential-heaviside-projection"><span class="header-section-number">7.4.1</span> Exponential Heaviside projection</a></li>
+  <li><a href="#sigmoid-projection" id="toc-sigmoid-projection" class="nav-link" data-scroll-target="#sigmoid-projection"><span class="header-section-number">7.4.2</span> Sigmoid projection</a></li>
+  <li><a href="#the-normalized-tanh-projection" id="toc-the-normalized-tanh-projection" class="nav-link" data-scroll-target="#the-normalized-tanh-projection"><span class="header-section-number">7.4.3</span> The normalized tanh projection</a></li>
+  <li><a href="#continuation-on-β" id="toc-continuation-on-β" class="nav-link" data-scroll-target="#continuation-on-β"><span class="header-section-number">7.4.4</span> Continuation on β</a></li>
+  <li><a href="#composition-order" id="toc-composition-order" class="nav-link" data-scroll-target="#composition-order"><span class="header-section-number">7.4.5</span> Composition order</a></li>
+  </ul></li>
+  <li><a href="#filters-projection-and-the-level-set-view" id="toc-filters-projection-and-the-level-set-view" class="nav-link" data-scroll-target="#filters-projection-and-the-level-set-view"><span class="header-section-number">7.5</span> Filters, projection, and the level-set view</a>
+  <ul class="collapse">
+  <li><a href="#why-a-sharp-boundary-needs-different-regularization" id="toc-why-a-sharp-boundary-needs-different-regularization" class="nav-link" data-scroll-target="#why-a-sharp-boundary-needs-different-regularization"><span class="header-section-number">7.5.1</span> Why a sharp boundary needs different regularization</a></li>
+  <li><a href="#the-nodal-level-set-map-bandwidth-is-not-a-filter-radius" id="toc-the-nodal-level-set-map-bandwidth-is-not-a-filter-radius" class="nav-link" data-scroll-target="#the-nodal-level-set-map-bandwidth-is-not-a-filter-radius"><span class="header-section-number">7.5.2</span> The nodal level-set map: bandwidth is not a filter radius</a></li>
+  <li><a href="#thickness-and-manufacturing-constraints-with-signed-distance" id="toc-thickness-and-manufacturing-constraints-with-signed-distance" class="nav-link" data-scroll-target="#thickness-and-manufacturing-constraints-with-signed-distance"><span class="header-section-number">7.5.3</span> Thickness and manufacturing constraints with signed distance</a></li>
+  </ul></li>
+  <li><a href="#length-scale-and-robust-morphology-formulations" id="toc-length-scale-and-robust-morphology-formulations" class="nav-link" data-scroll-target="#length-scale-and-robust-morphology-formulations"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</a></li>
+  <li><a href="#manufacturing-constraints-and-multi-phase-interfaces" id="toc-manufacturing-constraints-and-multi-phase-interfaces" class="nav-link" data-scroll-target="#manufacturing-constraints-and-multi-phase-interfaces"><span class="header-section-number">7.7</span> Manufacturing constraints and multi-phase interfaces</a></li>
+  <li><a href="#practical-guidance" id="toc-practical-guidance" class="nav-link" data-scroll-target="#practical-guidance"><span class="header-section-number">7.8</span> Practical guidance</a></li>
+  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">7.9</span> Implementation map in TopOpt.jl</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">7.10</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">7.11</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A design that minimizes compliance with no further rules is often neither a good engineering design nor a well-posed numerical problem (one with a stable solution that does not change under mesh refinement). Two problems appear on a fixed mesh, and filters are the standard remedy. Filters also provide the geometric length scale needed for manufacturing, meaning a minimum size for solid and void features, while projections (smooth step functions) turn a smooth filtered field into a nearly binary design. This chapter covers the density filter and sensitivity filter, which smooth the design field and its derivative (gradient), respectively; projection and continuation, which gradually sharpen the projection during optimization; robust morphology formulations (eroded, nominal, and dilated projections that shift the transition point to model under- and over-material); and geometric manufacturing constraints such as minimum thickness or molding direction.</p>
+<section id="checkerboards-and-mesh-dependence" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="checkerboards-and-mesh-dependence"><span class="header-section-number">7.1</span> Checkerboards and mesh dependence</h2>
+<p>Left alone, the optimizer can produce <strong>checkerboards</strong> <span class="citation" data-cites="DiazSigmund1995 SigmundPetersson1998">(<a href="references.html#ref-DiazSigmund1995" role="doc-biblioref">Dı́az and Sigmund 1995</a>; <a href="references.html#ref-SigmundPetersson1998" role="doc-biblioref">Sigmund and Petersson 1998</a>)</span>: alternating solid and void elements. A checkerboard can have a surprisingly low compliance in the finite-element model because the bilinear or trilinear displacement field overestimates the stiffness of a pattern whose solid and void phases meet only at points or edges. The pattern is a discretization artifact, not a manufacturable structure. The same underlying cause produces <strong>mesh dependence</strong>: as the mesh is refined, the optimizer can introduce finer and finer features, so the topological result never converges.</p>
+<p>There are three common remedies:</p>
+<ol type="1">
+<li><strong>Use higher-order elements.</strong> Quadratic or higher-order displacement fields reduce the artificial stiffness of checkerboards, but increase the number of degrees of freedom and the cost of every finite-element analysis (FEA) solve.</li>
+<li><strong>Filter the density field.</strong> Replace the raw design by a weighted neighborhood average before the physics. This removes the independent degree of freedom at each element and imposes a length scale.</li>
+<li><strong>Filter the sensitivity.</strong> The <strong>sensitivity</strong> is the derivative (gradient) of the objective and constraints with respect to the design variables. Average these derivatives with a neighborhood <strong>kernel</strong> (a weighting function that decays with distance) before giving them to the optimizer. This does not change the physical design (the design variables remain independent per element) and removes checkerboards in practice, but it modifies the optimization step rather than the analyzed structure.</li>
+</ol>
+<p>TopOpt.jl provides both a differentiable density filter (one with a well-defined derivative) and a sensitivity filter, plus projection maps for producing crisp (nearly binary) designs. The filter radius <span class="math inline">\(r_{\min}\)</span> is given in <strong>mesh coordinate units</strong>. On the unit-element meshes used by most tutorials, one mesh coordinate unit is one element width, so <span class="math inline">\(r_{\min}=2\)</span> corresponds roughly to two elements. On an imported mesh with physical coordinates, the radius must be expressed in those same units; a radius smaller than the element size finds no neighbors and triggers an error. This is a deliberate check that raises an error early, because a filter with an empty neighborhood would otherwise silently leave the design unchanged and impose no length scale.</p>
+<div id="fig-checkerboard" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-checkerboard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/03-filters/checkerboard.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-checkerboard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.1: Unfiltered element densities can form a checkerboard (left) that exploits finite-element error; neighborhood averaging produces a smooth field (right) whose transition width is controlled by the filter radius. (Schematic.)
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-density-filter" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="the-density-filter"><span class="header-section-number">7.2</span> The density filter</h2>
+<p>The <strong>density filter</strong> <span class="citation" data-cites="Bourdin2001">(<a href="references.html#ref-Bourdin2001" role="doc-biblioref">Bourdin 2001</a>)</span> replaces the design field <span class="math inline">\(\rho\)</span> by a smoothed field <span class="math inline">\(\tilde\rho\)</span> before the stiffness and volume are evaluated: <span class="math inline">\(\tilde\rho = P\rho\)</span>, where <span class="math inline">\(P\)</span> is a sparse (mostly zero) matrix whose rows are normalized to sum to one, so each row computes a weighted average. A simple weighted average has the form</p>
+<p><span class="math display">\[
+\tilde\rho_i
+= \frac{\sum_j w_{ij}\,v_j\,\rho_j}
+       {\sum_j w_{ij}\,v_j},
+\qquad
+w_{ij} = \max(0,\ r_{\min}-\operatorname{dist}(i,j)).
+\]</span></p>
+<p>Here <span class="math inline">\(v_j\)</span> is the volume of element <span class="math inline">\(j\)</span>, <span class="math inline">\(\operatorname{dist}(i,j)\)</span> is a distance between element centers (or a center-to-node distance in the implementation), and the weight <span class="math inline">\(w_{ij}\)</span> is largest at zero distance and decreases linearly to zero at <span class="math inline">\(r_{\min}\)</span>. The exact operator in TopOpt.jl is a two-stage average built from the mesh adjacency (which cells share which nodes), which is why the chapter describes both stages explicitly.</p>
+<div id="fig-density-filter-kernel" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-density-filter-kernel-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/03-filters/density_filter_kernel.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-density-filter-kernel-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.2: The density filter’s linear hat kernel (schematic): neighbors within <span class="math inline">\(r_{\min}\)</span> receive weights that decrease linearly to zero at <span class="math inline">\(r_{\min}\)</span>, and dot size indicates the relative weight around cell <span class="math inline">\(i\)</span>. Rows are normalized, so each filtered density is a weighted average rather than a sum.
+</figcaption>
+</figure>
+</div>
+<section id="the-two-stage-operator" class="level3" data-number="7.2.1">
+<h3 data-number="7.2.1" class="anchored" data-anchor-id="the-two-stage-operator"><span class="header-section-number">7.2.1</span> The two-stage operator</h3>
+<p>TopOpt.jl’s <code>DensityFilterFun</code> constructs the filter in two stages:</p>
+<ol type="1">
+<li><p><strong>Cell-to-node average.</strong> Each node value is the volume-weighted average of the densities of the elements incident to that node. If <span class="math inline">\(\mathcal E(n)\)</span> is the set of cells (elements) touching node <span class="math inline">\(n\)</span> and <span class="math inline">\(v_e\)</span> is the cell volume, the node value is <span class="math inline">\(\rho^{\mathrm{node}}_n = \frac{\sum_{e\in\mathcal E(n)} v_e\,\rho_e} {\sum_{e\in\mathcal E(n)} v_e}\)</span>. In matrix form this is multiplication by a sparse node-by-cell matrix <span class="math inline">\(A\)</span> with entries <span class="math inline">\(A_{n,e}=v_e/\sum_{e'\in\mathcal E(n)}v_{e'}\)</span> for <span class="math inline">\(e\in\mathcal E(n)\)</span>.</p></li>
+<li><p><strong>Node-to-cell average.</strong> For each cell <span class="math inline">\(i\)</span>, the nodes within the filter radius of the cell center are collected. Each node receives the distance weight <span class="math inline">\(w_{in} = \max(0,\ r_{\min}-\lVert x_n-x_i^{\mathrm{center}}\rVert)\)</span>.</p>
+<p>The cell density is the normalized weighted average of those node values:</p></li>
+</ol>
+<p><span class="math display">\[
+\tilde\rho_i
+   = \frac{\sum_{n\in\mathcal N(i)} w_{in}\,\rho^{\mathrm{node}}_n}
+          {\sum_{n\in\mathcal N(i)} w_{in}}.
+\]</span></p>
+<p>This is multiplication by a sparse cell-by-node matrix <span class="math inline">\(B\)</span> with normalized rows. Combining the two stages gives the linear operator <span class="math inline">\(P = B A, \qquad \tilde\rho = P\rho\)</span>. The implementation constructs sparse <span class="math inline">\(A\)</span> and <span class="math inline">\(B\)</span> and multiplies them once to build <span class="math inline">\(P\)</span>; only the product is cached in a <code>FilterMetadata</code> object and can be reused between a density filter and a sensitivity filter on the same mesh and radius. The two stages are not identical to a single center-to-center distance average, because the first stage averages incident cells at nodes and the second stage averages neighboring nodes at cells. The result is still a sparse, row-normalized, linear filtering operator with the same qualitative effect: a one-element solid feature is spread over a neighborhood of radius <span class="math inline">\(r_{\min}\)</span>.</p>
+<p>Cells whose neighborhood contains no node within the radius, for example an isolated cell in a disconnected mesh, keep their own density (the matrix gets an identity row for those cells). The constructor throws an <code>ArgumentError</code> if no neighboring nodes are found at all or if the node-cell adjacency is empty. <code>FilterMetadata</code> also checks that the number of cells matches the solver and that a supplied metadata object was built for the same radius, so an out-of-date filter cannot be silently applied to a different mesh or radius.</p>
+<div id="fig-two-stage-operator" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-two-stage-operator-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/03-filters/two_stage_operator.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-two-stage-operator-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.3: <strong>The two-stage density filter operator <span class="math inline">\(P=BA\)</span> (animation).</strong> Stage A averages incident cells at nodes (one solid cell produces 0.25 at its four corners), and stage B averages neighboring nodes back at each cell. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="applying-the-filter-and-its-derivative" class="level3" data-number="7.2.2">
+<h3 data-number="7.2.2" class="anchored" data-anchor-id="applying-the-filter-and-its-derivative"><span class="header-section-number">7.2.2</span> Applying the filter and its derivative</h3>
+<p>In the optimization, the objective and the volume constraint use the filtered field:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>filter <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>vol <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(x) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">filter</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">constr</span>(x) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">filter</span>(<span class="fu">PseudoDensities</span>(x))) <span class="op">-</span> V</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Here <span class="math inline">\(V\)</span> is the allowed material volume budget (written <span class="math inline">\(V^\ast\)</span> in <a href="./01-problem.html">The Standard Problem</a>). Because <span class="math inline">\(f\)</span> depends on <span class="math inline">\(\rho\)</span> only through <span class="math inline">\(\tilde\rho\)</span>, the chain rule (multiply the derivatives of the intermediate steps) gives the derivative with respect to the raw design:</p>
+<p><span class="math display">\[
+\frac{\partial f}{\partial \rho_i}
+= \sum_j \frac{\partial f}{\partial \tilde\rho_j}
+       \frac{\partial \tilde\rho_j}{\partial \rho_i}
+= \sum_j P_{ji}\,\frac{\partial f}{\partial\tilde\rho_j},
+\]</span></p>
+<p>which is the transpose of the filter matrix, <span class="math inline">\(P^{\mathsf T}\)</span>, applied to the gradient with respect to the filtered density. In reverse-mode automatic differentiation (the technique that computes derivatives by propagating them backward through a computation), the filter’s rule calls <code>gradient!(out, filter, dy)</code>. Here <code>dy</code> is the incoming derivative with respect to the filtered field (the cotangent), and the call multiplies it by <code>adjoint(P)</code> (the sparse matrix transpose). This is not a new finite-element solve. Because the filter is linear and does not depend on the design values, its Jacobian (the matrix of partial derivatives) and pullback are constant; only the density values change between iterations.</p>
+<p>Two consequences of applying the chain rule are worth stating:</p>
+<ul>
+<li>The volume constraint must be evaluated on the same filtered field as the stiffness. If the objective uses <span class="math inline">\(P\rho\)</span> and the volume uses raw <span class="math inline">\(\rho\)</span>, the volume constraint is not the volume of the material the analysis sees. The optimizer can then under- or over-use material in the physical field.</li>
+<li>A fixed-region projector (which pins chosen black/white cells to 1/0, as in <a href="./01-problem.html">The Standard Problem</a>) can be composed with the filter, but neither density-filter constructor is mask-aware: neither knows about fixed or masked cells. Filtering after applying the fixed projector smears fixed values into neighbors; to keep fixed cells exact, reapply <code>FixedElementProjectorFun</code> (or a mask) after filtering. Applying the Heaviside projection defined below after filtering is not equivalent: a small nonzero filtered value in a void cell can project to a gray/solid value. State the chosen composition explicitly when reporting a result.</li>
+</ul>
+</section>
+</section>
+<section id="the-sensitivity-filter" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="the-sensitivity-filter"><span class="header-section-number">7.3</span> The sensitivity filter</h2>
+<p>A <strong>sensitivity filter</strong> <span class="citation" data-cites="Sigmund1997 Sigmund2001">(<a href="references.html#ref-Sigmund1997" role="doc-biblioref">Sigmund 1997</a>, <a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001</a>)</span> leaves the design field unchanged and smooths only the gradient:</p>
+<p><span class="math display">\[
+\widehat{\nabla f}_i
+= \frac{\sum_j w_{ij}\,\rho_j\,(\nabla f)_j}
+       {\sum_j w_{ij}\,\rho_j}
+\quad\text{or a normalized linear form,}
+\]</span></p>
+<p>with a local weighting kernel of radius <span class="math inline">\(r_{\min}\)</span>. In TopOpt.jl, <code>SensFilterFun(solver; rmin)</code> is a design-independent linear operator built from the same two-stage <span class="math inline">\(P=BA\)</span> cell-node adjacency as the density filter. Its forward call leaves the design field unchanged (it only marks the filter stage of <code>PseudoDensities</code>), and its pullback computes <span class="math inline">\(P\,dy\)</span>: an unweighted average of the incoming derivative (cotangent), with no density weighting. Thus the objective itself is unchanged, but the gradient given to the optimizer is the filtered gradient. This differs from the design-weighted sensitivity filter <span class="math inline">\(\sum_j w_{ij}\rho_j(\nabla f)_j/\sum_j w_{ij}\rho_j\)</span> often shown in the literature and the 99-line code.</p>
+<p>The sensitivity filter is widely used with BESO (bi-directional evolutionary structural optimization), GESO (genetic evolutionary structural optimization), and the 99-line SIMP (Solid Isotropic Material with Penalization) code because it is simple and effective at suppressing checkerboards. It is also <strong>not a mathematically proper filter</strong> in the same sense as the density filter: the smoothed vector is not generally the gradient of a modified objective. An optimizer that builds a local model of the objective from the gradient may see a gradient field that is not consistent with any objective, and its choice of step length (line search) or convergence behavior can be less predictable <span class="citation" data-cites="Tarek2021thesis Bruns2005">(<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">Tarek 2021</a>; <a href="references.html#ref-Bruns2005" role="doc-biblioref">Bruns 2005</a>)</span>. When a gradient-based optimizer requires a true descent direction for a differentiable objective, the density filter is the safer choice; the sensitivity filter is best regarded as a heuristic (rule-of-thumb) regularization of the search direction, rather than a change to the objective.</p>
+<p>The <code>FilterMetadata</code> object can be shared between <code>DensityFilterFun</code> and <code>SensFilterFun</code> on the same solver, mesh, and radius:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>metadata <span class="op">=</span> TopOpt.CheqFilters.<span class="fu">FilterMetadata</span>(solver, <span class="fl">2.0</span>, <span class="dt">Int</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>density_filter <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>, metadata<span class="op">=</span>metadata)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>sens_filter <span class="op">=</span> <span class="fu">SensFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>, metadata<span class="op">=</span>metadata)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The final <code>Int</code> argument sets the integer type used in the neighbor tables. The shared metadata avoids rebuilding the neighbor tables and sparse operator. The two filters still differ in what they do with the operator: the density filter applies <span class="math inline">\(P\)</span> in the forward pass and <span class="math inline">\(P^{\mathsf T}\)</span> in the pullback, while the sensitivity filter uses the operator on the gradient only. The <a href="../tutorials/beso.html">BESO</a> and <a href="../tutorials/geso.html">GESO</a> tutorials use the sensitivity filter; the <a href="../tutorials/simp.html">SIMP tutorial</a> and the density-based examples use the density filter.</p>
+<div id="fig-density-vs-sensitivity" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-density-vs-sensitivity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/03-filters/density_vs_sensitivity.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-density-vs-sensitivity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.4: <strong>Density filter versus sensitivity filter (animation).</strong> The density filter smooths the field entering the finite-element solve, objective, and volume constraint; the sensitivity filter leaves the design and physics unchanged and smooths only the gradient passed to the optimizer. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="projection-pushing-gray-to-black-and-white" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="projection-pushing-gray-to-black-and-white"><span class="header-section-number">7.4</span> Projection: pushing gray to black and white</h2>
+<p>A density filter alone leaves a smooth transition band of intermediate densities around every boundary. Projection applies a smooth step function (a map that switches from near 0 to near 1) to the filtered density: <span class="math inline">\(\hat\rho = \Pi(\tilde\rho)\)</span>, with <span class="math inline">\(\Pi(0)=0\)</span>, <span class="math inline">\(\Pi(1)=1\)</span>. The <strong>threshold</strong> is the input value around which the output switches from near 0 to near 1, and the <strong>steepness</strong> parameter controls how sharp the transition is: larger values make it sharper. TopOpt.jl implements two projections.</p>
+<section id="exponential-heaviside-projection" class="level3" data-number="7.4.1">
+<h3 data-number="7.4.1" class="anchored" data-anchor-id="exponential-heaviside-projection"><span class="header-section-number">7.4.1</span> Exponential Heaviside projection</h3>
+<p>The name refers to the Heaviside step function, which jumps discontinuously from 0 to 1; this is a smooth, one-sided (asymmetric) version of that step. <code>HeavisideProjectionFun(β)</code> implements <span class="math inline">\(\Pi_\beta(x) = 1 - e^{-\beta x} + x e^{-\beta}\)</span>. The map sends <span class="math inline">\(0\mapsto0\)</span> and <span class="math inline">\(1\mapsto1\)</span>. Its derivatives are</p>
+<p><span class="math display">\[
+\Pi'_\beta(x) = \beta e^{-\beta x} + e^{-\beta} &gt; 0,
+\qquad
+\Pi''_\beta(x) = -\beta^2 e^{-\beta x} &lt; 0
+\quad\text{on }(0,1).
+\]</span></p>
+<p>The map is increasing and concave (its slope decreases, so the curve bends downward), with no interior inflection point (no point where the curvature changes sign). As <span class="math inline">\(\beta\)</span> grows, the transition moves toward <span class="math inline">\(x=0\)</span>: most of the interval is pushed toward 1, and the effective threshold is small. For example, <span class="math inline">\(\Pi_{10}(0.5)\approx0.993\)</span> and <span class="math inline">\(\Pi_{10}(0.25)\approx0.918\)</span>. This one-sided behavior is important when interpreting a projected design: it does not preserve the volume of the filtered field (the sum of projected densities generally differs from the sum of filtered densities), and the threshold is not the midpoint. The default projection in <code>ProjectedDensityFilterFun</code> is <code>HeavisideProjectionFun(10.0)</code>.</p>
+</section>
+<section id="sigmoid-projection" class="level3" data-number="7.4.2">
+<h3 data-number="7.4.2" class="anchored" data-anchor-id="sigmoid-projection"><span class="header-section-number">7.4.2</span> Sigmoid projection</h3>
+<p><code>SigmoidProjectionFun(β)</code> implements the symmetric map</p>
+<p><span class="math display">\[
+\Pi_\beta(x)
+= \frac{1}{1+\exp\!\bigl(-(\beta+1)(x-0.5)\bigr)}
+= \frac{1}{1+\exp\!\bigl((\beta+1)(-x+0.5)\bigr)} .
+\]</span></p>
+<p>It satisfies <span class="math inline">\(\Pi_\beta(0.5)=0.5\)</span> and <span class="math inline">\(\Pi_\beta(1-x)=1-\Pi_\beta(x)\)</span>, and its derivative is <span class="math inline">\(\Pi'_\beta(x) = (\beta+1)\,\Pi_\beta(x)\bigl(1-\Pi_\beta(x)\bigr)\)</span>. The derivative at the midpoint is <span class="math inline">\((\beta+1)/4\)</span>, so increasing <span class="math inline">\(\beta\)</span> sharpens the transition symmetrically around 0.5. Unlike the one-sided exponential Heaviside, the sigmoid thresholds at the midpoint and preserves symmetry. The projected filter tutorial compares <code>HeavisideProjectionFun(8.0)</code> and <code>SigmoidProjectionFun(8.0)</code> and shows the effect on grayness.</p>
+<div id="fig-projection-maps" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-projection-maps-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/03-filters/projection_maps.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-projection-maps-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.5: Exponential Heaviside projections (left, <span class="math inline">\(\beta=2,5,10\)</span>) are one-sided and meet 0 and 1 exactly; sigmoid projections (right, <span class="math inline">\(\beta=4,8,16\)</span>) are symmetric about 0.5. The dashed diagonal is the identity.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-normalized-tanh-projection" class="level3" data-number="7.4.3">
+<h3 data-number="7.4.3" class="anchored" data-anchor-id="the-normalized-tanh-projection"><span class="header-section-number">7.4.3</span> The normalized tanh projection</h3>
+<p>The literature tanh (hyperbolic tangent) projection of <span class="citation" data-cites="WangLazarovSigmund2011">Wang et al. (<a href="references.html#ref-WangLazarovSigmund2011" role="doc-biblioref">2011</a>)</span> uses a threshold <span class="math inline">\(\eta\)</span>:</p>
+<p><span class="math display">\[
+\Pi_{\beta,\eta}(x)
+= \frac{\tanh(\beta\eta) + \tanh\bigl(\beta(x-\eta)\bigr)}
+       {\tanh(\beta\eta) + \tanh\bigl(\beta(1-\eta)\bigr)} .
+\]</span></p>
+<p>Here <span class="math inline">\(\eta\)</span> is the threshold (the input at which the transition is centered). It maps <span class="math inline">\(0\mapsto0\)</span> and <span class="math inline">\(1\mapsto1\)</span>, and at the threshold <span class="math inline">\(x=\eta\)</span> its value is <span class="math inline">\(\Pi_{\beta,\eta}(\eta)=\tanh(\beta\eta)/(\tanh(\beta\eta)+
+\tanh(\beta(1-\eta)))\)</span>, which equals <span class="math inline">\(0.5\)</span> only when <span class="math inline">\(\eta=0.5\)</span>; when <span class="math inline">\(\eta=0.5\)</span> the map is antisymmetric around the midpoint. It is not the same function as TopOpt.jl’s <code>HeavisideProjectionFun</code> (which has no <span class="math inline">\(\eta\)</span> parameter), and a shift of the threshold is not available through that constructor. If a published tanh projection with a nontrivial threshold is required, define a custom projection function; the filter composition accepts any <code>AbstractProjection</code> type that can be evaluated and differentiated on a scalar.</p>
+</section>
+<section id="continuation-on-β" class="level3" data-number="7.4.4">
+<h3 data-number="7.4.4" class="anchored" data-anchor-id="continuation-on-β"><span class="header-section-number">7.4.4</span> Continuation on β</h3>
+<p>Starting with a large <span class="math inline">\(\beta\)</span> can lock the design into a poor binary pattern before the optimizer has found a good layout. A common strategy, called <strong>continuation</strong>, is to solve a sequence of related problems: start with a mild projection (or none), increase <span class="math inline">\(\beta\)</span> in stages <span class="math inline">\(\beta_0 &lt; \beta_1 &lt; \dots &lt; \beta_K\)</span>, and use the previous solution as the starting point for the next stage. The projection object is mutable (its fields can be changed after construction), so the steepness can be updated in place between optimization calls:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>projection <span class="op">=</span> <span class="fu">HeavisideProjectionFun</span>(<span class="fl">2.0</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>filt <span class="op">=</span> <span class="fu">ProjectedDensityFilterFun</span>(solver; rmin<span class="op">=</span>rmin, projection<span class="op">=</span>projection)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(x) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="fu">constr</span>(x) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x))) <span class="op">-</span> V</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> β <span class="kw">in</span> (<span class="fl">2.0</span>, <span class="fl">4.0</span>, <span class="fl">8.0</span>, <span class="fl">16.0</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    projection.β <span class="op">=</span> β</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># solve the next optimization problem starting from the previous solution</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <a href="../tutorials/projected_filter.html">projected filter tutorial</a> shows this continuation on a 2D problem and prints grayness at each stage. The tutorial’s grayness drops as <span class="math inline">\(\beta\)</span> increases, but a binary-looking design is not automatically a good design: check compliance, constraint feasibility (whether the volume constraint is satisfied), and mesh dependence in <a href="./14-reading.html">Reading a Result</a>.</p>
+<div id="fig-projection-continuation" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-projection-continuation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video3" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/03-filters/projection_continuation.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-projection-continuation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.6: <strong>Continuation on <span class="math inline">\(\beta\)</span> (animation).</strong> One smooth filtered transition is projected with sigmoid <span class="math inline">\(\beta=4,8,16\)</span>; increasing <span class="math inline">\(\beta\)</span> narrows the gray transition band and lowers grayness. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="composition-order" class="level3" data-number="7.4.5">
+<h3 data-number="7.4.5" class="anchored" data-anchor-id="composition-order"><span class="header-section-number">7.4.5</span> Composition order</h3>
+<p><code>ProjectedDensityFilterFun</code> has two composition forms:</p>
+<ul>
+<li><code>ProjectedDensityFilterFun(solver; rmin, projection=...)</code> creates a density filter followed by the projection: <span class="math inline">\(\hat\rho = \Pi(P\rho)\)</span> (filter first, then projection).</li>
+<li><code>ProjectedDensityFilterFun(filter, preproj, postproj)</code> applies an optional <code>preproj</code> to the raw density, then the density filter, then <code>postproj</code>: <span class="math inline">\(\hat\rho = \mathrm{postproj}\bigl(P\,\mathrm{preproj}(\rho)\bigr)\)</span>.</li>
+</ul>
+<p>Here <code>preproj</code> and <code>postproj</code> are arbitrary elementwise functions applied before and after the linear filter. A pointwise pre-map cannot perform spatial erosion or dilation (shrinking or growing the solid region by a neighborhood minimum or maximum); those effects are realized by threshold projections with thresholds below and above the nominal value, as described in the robust morphology section below. The standard robust morphology filters apply eroded/nominal/dilated threshold projections after filtering with custom projection functions, not through <code>preproj</code>. The order determines the physical meaning of the filtered/projected field, and the same chain must be used in the objective, the volume constraint, and the displayed result.</p>
+</section>
+</section>
+<section id="filters-projection-and-the-level-set-view" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="filters-projection-and-the-level-set-view"><span class="header-section-number">7.5</span> Filters, projection, and the level-set view</h2>
+<p>The filters and projections above control fine-scale detail in an <strong>element-density field</strong> (one density per element). The level-set representation, developed in <a href="./12-levelset.html">The Level-Set Method</a>, controls a <strong>geometric boundary</strong> instead. The two approaches solve different numerical problems, and their length-scale parameters are not interchangeable.</p>
+<section id="why-a-sharp-boundary-needs-different-regularization" class="level3" data-number="7.5.1">
+<h3 data-number="7.5.1" class="anchored" data-anchor-id="why-a-sharp-boundary-needs-different-regularization"><span class="header-section-number">7.5.1</span> Why a sharp boundary needs different regularization</h3>
+<p>In a density-based method, the design variables are independent element values, so the optimizer can choose a checkerboard pattern that exploits FEA error; a density filter or sensitivity filter is needed to remove that artificial freedom. In a sharp level-set boundary method, the boundary is a zero contour (the curve where the level-set function equals zero) of a continuous function; cells are not independent design variables. A checkerboard of independent element densities does not exist in the same way, and the material field is determined by geometry. The boundary method still needs regularization (control of fine-scale detail), but of a different kind:</p>
+<ul>
+<li><strong>Signed-distance maintenance.</strong> The level-set field is kept near a signed distance (the distance to the boundary, positive in solid and negative in void, so <span class="math inline">\(|\nabla\phi|\approx1\)</span>) by periodic reinitialization, which recomputes it as a distance field (for example by fast marching, a numerical algorithm that propagates distances outward from the boundary by solving the Eikonal equation <span class="math inline">\(|\nabla\phi|=1\)</span>, the distance equation). Without reinitialization, repeated Hamilton–Jacobi updates (time steps of the boundary transport equation) accumulate numerical slope errors and the velocity/curvature formulas become inaccurate.</li>
+<li><strong>Velocity extension.</strong> The shape derivative (the derivative of the objective with respect to boundary motion) gives a normal velocity only on the boundary. To advance the level-set field on a grid, the velocity must be extended into a neighborhood of the boundary (by fast marching or a local extension equation) so that the contour moves consistently and the extension does not create spurious transverse motion.</li>
+<li><strong>Numerical Hamilton–Jacobi scheme.</strong> The transport equation <span class="math inline">\(\partial_t\phi+V_n|\nabla\phi|=0\)</span> is solved with an upwind, high-order weighted essentially non-oscillatory (WENO) scheme — upwind means information is propagated in the direction of motion, and WENO is designed to avoid spurious oscillations — and a Courant–Friedrichs–Lewy (CFL)/move-limit time step. The update size is limited by the CFL condition (a stability restriction relative to grid spacing and velocity) and by a move limit (a cap on how far the boundary can move in one step). A bad scheme can create oscillations near the boundary or lose the signed-distance property; the level-set chapter discusses the fifth-order WENO (WENO5) update and time-step control.</li>
+<li><strong>Narrow band.</strong> Only a band of grid nodes near <span class="math inline">\(\phi=0\)</span> is updated and reinitialized. The <code>band_width</code> parameter (an integer number of grid cells in the boundary drivers) is a computational bookkeeping parameter; it is not a physical length scale.</li>
+<li><strong>Curvature or perimeter regularization.</strong> A small boundary-length or curvature penalty can suppress rapid boundary wiggles (high-frequency oscillations) that are not resolved by the grid. This is the geometric analog of a filter: it penalizes fine boundary detail rather than averaging element densities.</li>
+<li><strong>Hole nucleation.</strong> Smooth boundary motion can merge or split existing contours but cannot create a new hole inside solid material. The OpenLSTO level-set driver and the shared boundary drivers use a secondary level-set field driven by smoothed sensitivity fields and topological-derivative ideas (objective changes caused by inserting an infinitesimal hole) to insert holes. Density methods create/remove material locally without a separate nucleation step.</li>
+</ul>
+<p>The level-set boundary method therefore does not use a <code>DensityFilterFun</code> or <code>SensFilterFun</code> to regularize the design. It uses the signed-distance and velocity machinery described in <a href="./12-levelset.html">The Level-Set Method</a>.</p>
+</section>
+<section id="the-nodal-level-set-map-bandwidth-is-not-a-filter-radius" class="level3" data-number="7.5.2">
+<h3 data-number="7.5.2" class="anchored" data-anchor-id="the-nodal-level-set-map-bandwidth-is-not-a-filter-radius"><span class="header-section-number">7.5.2</span> The nodal level-set map: bandwidth is not a filter radius</h3>
+<p><code>SignedDistanceDensityMap</code> maps nodal signed-distance values <span class="math inline">\(\phi_a\)</span> to element area fractions through the smooth Heaviside</p>
+<p><span class="math display">\[
+H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
+\qquad
+\alpha_e(\phi)=\sum_q w_q H_b\bigl(\phi_h(x_q)\bigr).
+\]</span></p>
+<p>Here <span class="math inline">\(\phi_h\)</span> is the level-set field interpolated from the nodal values <span class="math inline">\(\phi_a\)</span> inside each element, <span class="math inline">\(x_q\)</span> are the quadrature points with weights <span class="math inline">\(w_q\)</span>, and <span class="math inline">\(\alpha_e\)</span> is the resulting element area fraction. The parameter <span class="math inline">\(b\)</span> is a physical <strong>bandwidth</strong> in mesh coordinate units. It controls the width of the diffuse interface and the smoothness of the map: as <span class="math inline">\(b\to0\)</span>, the map approaches the sharp indicator of <span class="math inline">\(\{\phi&gt;0\}\)</span>; for finite <span class="math inline">\(b\)</span>, the map is differentiable even when contours merge or split, so an ordinary nonlinear programming (NLP) optimizer can update the nodal values. <span class="math inline">\(b\)</span> is not the density-filter radius <span class="math inline">\(r_{\min}\)</span> (which averages element densities over neighboring elements), and it is not the projection steepness <span class="math inline">\(\beta\)</span> (which sharpens a filtered density field). A large <span class="math inline">\(b\)</span> blurs the topology like a diffuse interface; a small <span class="math inline">\(b\)</span> makes the material field closer to sharp geometry, but the region where the map changes is narrower and the optimization becomes stiffer (harder to converge). The default bandwidth is half the smallest cell size, balancing differentiability and resolution.</p>
+<p>The nodal map produces an area-fraction field that enters the same <code>ComplianceFun</code>, <code>VolumeFun</code>, and <code>StressPNormFun</code> as a density field. With <code>LinearPenaltyFun</code> and <span class="math inline">\(x_{\min}=0\)</span>, the stiffness is <span class="math inline">\(\sum_e\alpha_eK_e^0\)</span>; with the default floor <span class="math inline">\(x_{\min}=10^{-3}\)</span> it is <span class="math inline">\(\sum_e(x_{\min}+(1-x_{\min})\alpha_e)K_e^0\)</span> (the sharp boundary drivers pass <code>xmin=zero(T)</code>, where <code>T</code> is the numeric type of the problem, such as <code>Float64</code>). The interface is diffuse by construction; that is the modeling choice that makes the nodal parameterization differentiable, and it is not removed by a density projection. To compare a nodal level-set result with a sharp boundary result, one must account for the bandwidth and the different definition of the physical field.</p>
+</section>
+<section id="thickness-and-manufacturing-constraints-with-signed-distance" class="level3" data-number="7.5.3">
+<h3 data-number="7.5.3" class="anchored" data-anchor-id="thickness-and-manufacturing-constraints-with-signed-distance"><span class="header-section-number">7.5.3</span> Thickness and manufacturing constraints with signed distance</h3>
+<p>A density filter controls an approximate length scale statistically; it does not enforce an exact minimum/maximum member thickness or a minimum distance between members. The signed-distance function of a level set is well suited to such constraints because it directly measures distance to the boundary. The thesis of <span class="citation" data-cites="Michailidis2014">Michailidis (<a href="references.html#ref-Michailidis2014" role="doc-biblioref">2014</a>)</span> formulates constraints related to casting (making a part by pouring material into a mold) as constraints on this signed-distance field:</p>
+<ul>
+<li><strong>Maximum thickness.</strong> Penalize regions where the distance to the boundary is too large (solid regions that are too thick).</li>
+<li><strong>Minimum thickness.</strong> Penalize regions where a member is too thin; for a point inside the solid, the distance to the boundary bounds the local thickness, and a functional of the signed-distance field measures the violation.</li>
+<li><strong>Minimum member distance.</strong> Penalize two solid branches that approach one another more closely than a prescribed gap, using the distance function of the solid boundary.</li>
+<li><strong>Molding direction.</strong> Constrain the boundary normal or the signed-distance gradient relative to the mold-removal direction so that the part can be removed from the mold.</li>
+<li><strong>Thermal constraint.</strong> Couple a heat-transfer model of solidification (the process of cooling and freezing) to the shape and constrain a thermal criterion, with its own shape derivative.</li>
+</ul>
+<p>These constraints are expressed as integral penalties (often with shape derivatives computed using the coarea formula, the layer-cake identity that converts boundary integrals over level sets into volume integrals, and the shape derivative of the signed-distance function) and are added to the level-set objective or handled by an augmented Lagrangian optimization method (a constrained optimization technique that adds the constraints to the objective with penalty terms and repeatedly updates multipliers; see <a href="./05-optimizers.html">Optimizers</a>). They are more faithful to a manufacturing process than a single filter radius, but they also require a correct geometric model of the process. The <a href="./12-levelset.html">level-set chapter</a> and the manufacturing-constraint section below put them in context.</p>
+</section>
+</section>
+<section id="length-scale-and-robust-morphology-formulations" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="length-scale-and-robust-morphology-formulations"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</h2>
+<p>A projection sharpens a filtered density, but a plain projection does not by itself guarantee a strict minimum length scale in both solid and void phases (the solid and void regions). The length scale of the density filter is an approximate average radius; it allows a small solid island if the surrounding values are high enough, and it does not distinguish a thin solid member from a thin void slot. <span class="citation" data-cites="Guest2004">Guest et al. (<a href="references.html#ref-Guest2004" role="doc-biblioref">2004</a>)</span> addressed minimum length scale with nodal design variables and projection functions; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> introduced morphology-based black-and-white filters, which push designs toward solid (black) and void (white); and <span class="citation" data-cites="WangLazarovSigmund2011">Wang et al. (<a href="references.html#ref-WangLazarovSigmund2011" role="doc-biblioref">2011</a>)</span> gave a systematic projection, continuation, and robust-formulation framework.</p>
+<p>A robust morphology formulation (morphology here means the shape of the solid region) uses a <strong>threshold projection</strong> with a nominal (unchanged) threshold <span class="math inline">\(\eta\)</span>, plus eroded and dilated variants:</p>
+<p><span class="math display">\[
+\Pi_{\beta,\eta}(x) = \frac{\tanh(\beta\eta)+\tanh(\beta(x-\eta))} {\tanh(\beta\eta)+\tanh(\beta(1-\eta))},
+\]</span></p>
+<p>with <span class="math inline">\(\eta=0.5\)</span> nominal, <span class="math inline">\(\eta&lt;0.5\)</span> dilated (the solid grows), and <span class="math inline">\(\eta&gt;0.5\)</span> eroded (the solid shrinks). A larger threshold removes more solid material and a smaller threshold adds it. The robust optimization problem enforces performance for the eroded, nominal, and dilated designs simultaneously, or minimizes the worst-case compliance over them; it is called robust because the design must perform for all these shifted versions of the geometry. The difference between the eroded and dilated fields sets a minimum length scale in both phases. In the usual robust formulation <span class="math inline">\(\beta\)</span> is ramped while the three threshold offsets remain fixed around <span class="math inline">\(0.5\)</span>.</p>
+<p>TopOpt.jl’s <code>HeavisideProjectionFun</code> and <code>SigmoidProjectionFun</code> do not expose a threshold parameter, so the robust morphology formulation is not a built-in filter option. It is nevertheless the conceptual reference for interpreting a projected design and for making a stronger length-scale guarantee than a single density filter provides.</p>
+<div id="fig-robust-morphology" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-robust-morphology-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/03-filters/robust_morphology.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-robust-morphology-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.7: Robust morphology via threshold offsets (schematic): the filtered profile is intersected by thresholds <span class="math inline">\(\eta=0.60\)</span> (eroded), <span class="math inline">\(0.50\)</span> (nominal), and <span class="math inline">\(0.40\)</span> (dilated) on the left, giving the solid intervals on the right. A larger threshold removes solid and a smaller threshold adds it.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="manufacturing-constraints-and-multi-phase-interfaces" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="manufacturing-constraints-and-multi-phase-interfaces"><span class="header-section-number">7.7</span> Manufacturing constraints and multi-phase interfaces</h2>
+<p>A length scale from filtering is only one manufacturability condition. The thesis of <span class="citation" data-cites="Michailidis2014">Michailidis (<a href="references.html#ref-Michailidis2014" role="doc-biblioref">2014</a>)</span> gives a systematic treatment of casting-related constraints—maximum and minimum thickness, minimum distance between members, molding direction, and thermal solidification—in a level-set framework, as summarized in the signed-distance subsection above and in <a href="./12-levelset.html">The Level-Set Method</a>. The same machinery extends to multi-phase interfaces (interfaces between more than one material): the material properties are either piecewise constant across a sharp interface or smoothly interpolated across a smoothed interface, and the compliance shape derivative is derived for the multi-material setting. The smoothed-interface problem is shown to converge to the sharp-interface problem as the smoothing width tends to zero, and the formulation extends to more than two phases and functionally graded properties (properties that vary spatially with material composition).</p>
+<p>These constraints and multi-phase models are geometric or multi-physics (coupling more than one physical field) constraints, not replaceable by a simple density-filter radius. TopOpt.jl’s current filter interface covers density and sensitivity filtering and two projection families; density-based multi-material fractions are provided separately by the multi-material helpers <code>MaterialInterpolationFun</code>/<code>MultiMaterialVariablesFun</code> in <code>src/Functions/interpolation.jl</code> (see <a href="./11-multimaterial.html">Multi-Material Design</a>). A manufacturing constraint such as a molding direction would be implemented as an additional differentiable constraint or as a level-set velocity modification in the shared level-set path. The value of the thesis for a density-based user is the modeling discipline it provides: state the physical manufacturing limit, write it as a constraint on the geometry or the physics, differentiate it consistently, and check the final design against the constraint rather than assuming that a filter implements it.</p>
+</section>
+<section id="practical-guidance" class="level2" data-number="7.8">
+<h2 data-number="7.8" class="anchored" data-anchor-id="practical-guidance"><span class="header-section-number">7.8</span> Practical guidance</h2>
+<ul>
+<li><strong>Start with a density filter.</strong> It is a true differentiable smoothing of the design, composes cleanly with gradient-based optimizers, and has a well-defined derivative. Use a sensitivity filter mainly with BESO/GESO or as a heuristic regularization.</li>
+<li><strong>Keep the physical field consistent.</strong> Stiffness, volume, stress, and any design-dependent load (a load whose magnitude depends on the density field) should see the same filtered/projected field. If a plot shows the raw design while the analysis uses the filtered field, the plot is misleading.</li>
+<li><strong>Choose the radius in physical units.</strong> <code>rmin</code> is in mesh coordinate units. Refine the mesh and scale <code>rmin</code> with the physical element size if the same length scale is desired. A radius of 2 on a 20-element mesh is coarse; a radius of 2 on a 200-element mesh is a much smaller physical length.</li>
+<li><strong>Ramp the projection.</strong> Start mild and increase <span class="math inline">\(\beta\)</span>; do not use <span class="math inline">\(\beta=100\)</span> at the first iteration. The sigmoid and exponential Heaviside have different thresholds, so a design that is crisp with one at a given <span class="math inline">\(\beta\)</span> is not the same design with the other.</li>
+<li><strong>Check the fixed-region composition.</strong> Filtering across a fixed black/white (solid/void) boundary can blur it. Filters are not mask-aware, and a Heaviside projection is not a mask; reapply <code>FixedElementProjectorFun</code> (or handle the mask explicitly) after filtering if fixed regions must remain exact, and verify the final densities in those elements.</li>
+<li><strong>Do not conflate a filter with a manufacturing constraint.</strong> A filter controls an approximate length scale; minimum/maximum thickness, member spacing, molding direction, and thermal solidification constraints are additional constraints that must be formulated and checked.</li>
+<li><strong>Check the result on a refined mesh.</strong> A filtered design can still depend on the mesh outside the nominal radius, especially with a weak projection or a small radius. The verification chapter lists the checks.</li>
+</ul>
+</section>
+<section id="implementation-map-in-topopt.jl" class="level2" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">7.9</span> Implementation map in TopOpt.jl</h2>
+<ul>
+<li><code>src/CheqFilters/CheqFilters.jl</code>: <code>AbstractCheqFilter</code>, <code>AbstractDensityFilter</code>, <code>AbstractSensFilter</code>, <code>FilterMetadata</code>, neighbor search, two-stage sparse filter-matrix construction (<code>_build_filter_matrix</code>, <code>_node_cell_weights</code>, <code>_neighbour_flat</code>), and <code>gradient!</code>.</li>
+<li><code>src/CheqFilters/density_filter.jl</code>: <code>DensityFilterFun</code>, <code>ProjectedDensityFilterFun</code>, and reverse rules.</li>
+<li><code>src/CheqFilters/sens_filter.jl</code>: <code>SensFilterFun</code>, the sensitivity operator, and its reverse rule.</li>
+<li><code>src/Utilities/penalties.jl</code>: <code>HeavisideProjectionFun</code>, <code>SigmoidProjectionFun</code>, <code>ProjectedPenaltyFun</code>, and projection derivatives.</li>
+<li><code>test/</code> filter, projection, and chain-rule tests; fixed-element tests live separately in <code>test/Functions/test_fixed_element.jl</code>.</li>
+</ul>
+</section>
+<section id="further-reading" class="level2" data-number="7.10">
+<h2 data-number="7.10" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">7.10</span> Further reading</h2>
+<ul>
+<li><span class="citation" data-cites="Bourdin2001">Bourdin (<a href="references.html#ref-Bourdin2001" role="doc-biblioref">2001</a>)</span>: the density filter.</li>
+<li><span class="citation" data-cites="Sigmund1997">Sigmund (<a href="references.html#ref-Sigmund1997" role="doc-biblioref">1997</a>)</span> and <span class="citation" data-cites="Sigmund2001">Sigmund (<a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001</a>)</span>: sensitivity filtering and the 99-line code.</li>
+<li><span class="citation" data-cites="Bruns2005">Bruns (<a href="references.html#ref-Bruns2005" role="doc-biblioref">2005</a>)</span>: a reevaluation of SIMP with filtering.</li>
+<li><span class="citation" data-cites="DiazSigmund1995">Dı́az and Sigmund (<a href="references.html#ref-DiazSigmund1995" role="doc-biblioref">1995</a>)</span> and <span class="citation" data-cites="SigmundPetersson1998">Sigmund and Petersson (<a href="references.html#ref-SigmundPetersson1998" role="doc-biblioref">1998</a>)</span>: checkerboards and numerical instabilities.</li>
+<li><span class="citation" data-cites="Guest2004">Guest et al. (<a href="references.html#ref-Guest2004" role="doc-biblioref">2004</a>)</span>: nodal design variables and projection for minimum length scale.</li>
+<li><span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>: morphology-based black-and-white filters.</li>
+<li><span class="citation" data-cites="WangLazarovSigmund2011">Wang et al. (<a href="references.html#ref-WangLazarovSigmund2011" role="doc-biblioref">2011</a>)</span>: projection, continuation, and robust formulations.</li>
+<li><span class="citation" data-cites="LazarovSigmund2011">Lazarov and Sigmund (<a href="references.html#ref-LazarovSigmund2011" role="doc-biblioref">2011</a>)</span>: Helmholtz-type filters, which define the smoothed field implicitly by solving a partial differential equation (PDE) instead of averaging over an explicit neighborhood, as an alternative to explicit density filters.</li>
+<li><span class="citation" data-cites="Michailidis2014">Michailidis (<a href="references.html#ref-Michailidis2014" role="doc-biblioref">2014</a>)</span>: signed-distance manufacturing constraints (thickness, molding direction, thermal) and multi-phase level-set optimization.</li>
+<li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>: filter types and their effect on gradient-based optimization.</li>
+<li><span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span>: textbook treatment of filtering and projection.</li>
+</ul>
+</section>
+<section id="notation" class="level2" data-number="7.11">
+<h2 data-number="7.11" class="anchored" data-anchor-id="notation"><span class="header-section-number">7.11</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(r_{\min}\)</span></td>
+<td>filter radius in mesh coordinate units</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\rho\)</span>, <span class="math inline">\(\tilde\rho\)</span>, <span class="math inline">\(\hat\rho\)</span></td>
+<td>raw, filtered, and projected density</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(P\)</span></td>
+<td>linear density or sensitivity filter matrix, factored as <span class="math inline">\(P=BA\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(w_{ij}\)</span>, <span class="math inline">\(w_{in}\)</span></td>
+<td>distance-based filter weights between cells or between a cell and a node</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(A\)</span>, <span class="math inline">\(B\)</span></td>
+<td>node-by-cell and cell-by-node averaging matrices in the two-stage filter</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\mathcal E(n)\)</span>, <span class="math inline">\(\mathcal N(i)\)</span>, <span class="math inline">\(v_e\)</span></td>
+<td>incident cells of node <span class="math inline">\(n\)</span>, neighboring nodes of cell <span class="math inline">\(i\)</span>, and cell volume</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(V\)</span></td>
+<td>allowed material volume budget in the code examples</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(x\)</span></td>
+<td>generic scalar density argument in the projection formulas</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\Pi_\beta(x)\)</span>, <span class="math inline">\(\Pi_{\beta,\eta}(x)\)</span></td>
+<td>one-sided exponential Heaviside projection and tanh threshold projection</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\beta\)</span>, <span class="math inline">\(\eta\)</span></td>
+<td>projection steepness and projection threshold</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\phi\)</span>, <span class="math inline">\(\alpha_e\)</span>, <span class="math inline">\(V_n\)</span></td>
+<td>level-set field, area fraction, and normal velocity in the level-set comparison</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\phi_h\)</span>, <span class="math inline">\(x_q\)</span>, <span class="math inline">\(w_q\)</span></td>
+<td>interpolated level-set field, quadrature point, and quadrature weight</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(H_b(t)\)</span>, <span class="math inline">\(b\)</span></td>
+<td>smooth Heaviside map and its physical bandwidth</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Checkerboards and mesh dependence come from the discretization; filters impose a length scale and smooth the field or its gradient.</li>
+<li>TopOpt.jl’s density filter is a two-stage linear operator <span class="math inline">\(P=BA\)</span>: a cell-to-node volume average (stage 1) followed by a node-to-cell distance average (stage 2). Its pullback uses <span class="math inline">\(P^{\mathsf T}\)</span>.</li>
+<li>The sensitivity filter smooths only the gradient and is a heuristic regularization, not a true objective filter.</li>
+<li><code>HeavisideProjectionFun</code> is one-sided and concave; <code>SigmoidProjectionFun</code> is symmetric around 0.5; the normalized tanh form with threshold <span class="math inline">\(\eta\)</span> is a different literature map.</li>
+<li>Projection is continued by increasing <span class="math inline">\(\beta\)</span>. Grayness must be measured on the physical filtered/projected field.</li>
+<li>Manufacturing constraints such as thickness, member spacing, molding direction, and thermal solidification are additional geometric/physical constraints, not replacements for a filter.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-BendsoeSigmund2003" class="csl-entry" role="listitem">
+Bendsøe, Martin P., and Ole Sigmund. 2003. <em>Topology Optimization: Theory, Methods, and Applications</em>. 2nd ed. Springer.
+</div>
+<div id="ref-Bourdin2001" class="csl-entry" role="listitem">
+Bourdin, Blaise. 2001. <span>“Filters in Topology Optimization.”</span> <em>International Journal for Numerical Methods in Engineering</em> 50 (9): 2143–58. <a href="https://doi.org/10.1002/nme.116">https://doi.org/10.1002/nme.116</a>.
+</div>
+<div id="ref-Bruns2005" class="csl-entry" role="listitem">
+Bruns, Tyler E. 2005. <span>“A Reevaluation of the SIMP Method with Filtering and an Alternative Formulation for Solid–Void Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 30 (6): 428–36. <a href="https://doi.org/10.1007/s00158-005-0537-x">https://doi.org/10.1007/s00158-005-0537-x</a>.
+</div>
+<div id="ref-DiazSigmund1995" class="csl-entry" role="listitem">
+Dı́az, Alejandro, and Ole Sigmund. 1995. <span>“Checkerboard Patterns in Layout Optimization.”</span> <em>Structural Optimization</em> 10 (1): 40–45. <a href="https://doi.org/10.1007/BF01743693">https://doi.org/10.1007/BF01743693</a>.
+</div>
+<div id="ref-Guest2004" class="csl-entry" role="listitem">
+Guest, James K., Jean H. Prévost, and Ted Belytschko. 2004. <span>“Achieving Minimum Length Scale in Topology Optimization Using Nodal Design Variables and Projection Functions.”</span> <em>International Journal for Numerical Methods in Engineering</em> 61 (2): 238–54. <a href="https://doi.org/10.1002/nme.1064">https://doi.org/10.1002/nme.1064</a>.
+</div>
+<div id="ref-LazarovSigmund2011" class="csl-entry" role="listitem">
+Lazarov, Boyan S., and Ole Sigmund. 2011. <span>“Filters in Topology Optimization Based on <span>Helmholtz</span>-Type Differential Equations.”</span> <em>International Journal for Numerical Methods in Engineering</em> 86 (6): 765–81. <a href="https://doi.org/10.1002/nme.3072">https://doi.org/10.1002/nme.3072</a>.
+</div>
+<div id="ref-Michailidis2014" class="csl-entry" role="listitem">
+Michailidis, Georgios. 2014. <span>“Manufacturing Constraints and Multi-Phase Shape and Topology Optimization via a Level-Set Method.”</span> PhD thesis, <span>É</span>cole Polytechnique. <a href="https://pastel.hal.science/pastel-00937306">https://pastel.hal.science/pastel-00937306</a>.
+</div>
+<div id="ref-Sigmund1997" class="csl-entry" role="listitem">
+Sigmund, Ole. 1997. <span>“On the Design of Compliant Mechanisms Using Topology Optimization.”</span> <em>Mechanics of Structures and Machines</em> 25 (4): 493–524. <a href="https://doi.org/10.1080/08905459708945415">https://doi.org/10.1080/08905459708945415</a>.
+</div>
+<div id="ref-Sigmund2001" class="csl-entry" role="listitem">
+Sigmund, Ole. 2001. <span>“A 99 Line Topology Optimization Code Written in <span>Matlab</span>.”</span> <em>Structural and Multidisciplinary Optimization</em> 21 (2): 120–27. <a href="https://doi.org/10.1007/s001580050176">https://doi.org/10.1007/s001580050176</a>.
+</div>
+<div id="ref-Sigmund2007" class="csl-entry" role="listitem">
+Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 33 (4-5): 401–24. <a href="https://doi.org/10.1007/s00158-006-0087-x">https://doi.org/10.1007/s00158-006-0087-x</a>.
+</div>
+<div id="ref-SigmundPetersson1998" class="csl-entry" role="listitem">
+Sigmund, Ole, and Joakim Petersson. 1998. <span>“Numerical Instabilities in Topology Optimization: A Survey on Procedures Dealing with Checkerboards, Mesh-Dependencies and Local Minima.”</span> <em>Structural Optimization</em> 16 (1): 68–75. <a href="https://doi.org/10.1007/BF01214002">https://doi.org/10.1007/BF01214002</a>.
+</div>
+<div id="ref-Tarek2021thesis" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021. <span>“Computational Advances in Continuum Topology Optimization Algorithms.”</span> PhD thesis, University of New South Wales Canberra.
+</div>
+<div id="ref-WangLazarovSigmund2011" class="csl-entry" role="listitem">
+Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projection Methods, Convergence and Robust Formulations in Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 43 (6): 767–84. <a href="https://doi.org/10.1007/s00158-010-0602-y">https://doi.org/10.1007/s00158-010-0602-y</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#cite-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.38)}
+#cite-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #075e45,0 10px 28px rgba(7,69,51,.32)}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 9rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
+#cite-panel.open{display:flex}
+.cite-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+.cite-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#cite-title{font-size:16px;line-height:1.25;letter-spacing:-.01em;margin:0}
+#cite-version{font-weight:400;color:#5d6c65;font-size:.9em}
+#cite-panel #cite-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#cite-panel #cite-close:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel #cite-close:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+.cite-body{padding:1rem;overflow:auto;min-height:0}
+#cite-panel label{display:block;margin:.65rem 0 .2rem;font-size:12.5px;font-weight:600;color:#13201c}
+#cite-panel label:first-child{margin-top:0}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:inherit}
+#cite-panel input:focus-visible,#cite-panel select:focus-visible,#cite-panel textarea:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:.6rem;padding:.5rem;border:1px solid #d9e2de;border-radius:9px;background:#f7f9f8;color:#13201c;resize:vertical}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
+#cite-panel button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-size:12.5px;font-weight:600;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
+#cite-panel button:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel button:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel #cite-copy{background:#0b7a5a;border-color:#0b7a5a;color:#fff}
+#cite-panel #cite-copy:hover{background:#075e45;border-color:#075e45}
+#cite-status{font-size:12px;color:#5d6c65}
+#cite-panel .note{font-size:12px;color:#5d6c65;line-height:1.45;margin-top:.55rem}
+#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border:1px solid #efddb0;border-radius:9px;background:#fff4d6;color:#8a5a00}
+@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible,#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <header class="cite-header">
+    <div>
+      <div class="cite-eyebrow">TopOpt.jl</div>
+      <h2 id="cite-title">How to cite <span id="cite-version"></span></h2>
+    </div>
+    <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
+  </header>
+  <div class="cite-body">
+    <label for="cite-type">What are you citing?</label>
+    <select id="cite-type">
+      <option value="book">The book</option>
+      <option value="chapter">This chapter</option>
+      <option value="software">The software (TopOpt.jl)</option>
+    </select>
+    <label for="cite-edition">Edition</label>
+    <input id="cite-edition" value="1">
+    <label for="cite-year">Year</label>
+    <input id="cite-year" value="2026">
+    <label for="cite-key">BibTeX key</label>
+    <input id="cite-key">
+    <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+    <div class="row">
+      <button id="cite-copy" type="button">Copy BibTeX</button>
+      <span id="cite-status" aria-live="polite"></span>
+    </div>
+    <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+    <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.3";
+  var BOOK_ROOT = SITE + "/v0.17.3/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+  var close = document.getElementById("cite-close");
+  var versionEl = document.getElementById("cite-version");
+  var versionLabel = "v" + VERSION;
+  fab.textContent = "Cite " + versionLabel;
+  if (versionEl) versionEl.textContent = versionLabel;
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  close.addEventListener("click", function () { setOpen(false); fab.focus(); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>
+<script>
+(function () {
+  function enhanceVideos() {
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.setAttribute("playsinline", "");
+      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+        var player = window.videojs.getPlayer(video.id);
+        if (player) {
+          player.loop(true);
+          player.muted(true);
+          player.autoplay(true);
+          if (typeof player.poster === "function") player.poster(poster);
+          var p = player.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } else if (typeof video.play === "function") {
+        var p2 = video.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      }
+    });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./02-material.html" class="pagination-link" aria-label="From Density to Stiffness">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./12-levelset.html" class="pagination-link" aria-label="Level-Set Method: Foundations and Structural Model">
+        <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<script>videojs(video_shortcode_videojs_video1);</script>
+<script>videojs(video_shortcode_videojs_video2);</script>
+<script>videojs(video_shortcode_videojs_video3);</script>
+
+
+
+
+</body></html>

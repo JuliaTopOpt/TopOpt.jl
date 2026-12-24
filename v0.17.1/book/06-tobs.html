@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>22&nbsp; Binary Optimization with TOBS – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./09-heat.html" rel="next">
+<link href="./08-buckling.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./06-tobs.html"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#the-binary-problem" id="toc-the-binary-problem" class="nav-link active" data-scroll-target="#the-binary-problem"><span class="header-section-number">22.1</span> The binary problem</a></li>
+  <li><a href="#one-linearized-step" id="toc-one-linearized-step" class="nav-link" data-scroll-target="#one-linearized-step"><span class="header-section-number">22.2</span> One linearized step</a>
+  <ul class="collapse">
+  <li><a href="#linearizing-with-a-filter" id="toc-linearizing-with-a-filter" class="nav-link" data-scroll-target="#linearizing-with-a-filter"><span class="header-section-number">22.2.1</span> Linearizing with a filter</a></li>
+  </ul></li>
+  <li><a href="#target-relaxation" id="toc-target-relaxation" class="nav-link" data-scroll-target="#target-relaxation"><span class="header-section-number">22.3</span> Target relaxation</a></li>
+  <li><a href="#caps-on-additions-and-removals" id="toc-caps-on-additions-and-removals" class="nav-link" data-scroll-target="#caps-on-additions-and-removals"><span class="header-section-number">22.4</span> Caps on additions and removals</a></li>
+  <li><a href="#the-tobs-loop" id="toc-the-tobs-loop" class="nav-link" data-scroll-target="#the-tobs-loop"><span class="header-section-number">22.5</span> The TOBS loop</a>
+  <ul class="collapse">
+  <li><a href="#strict-positivity-and-nonzero-bounds" id="toc-strict-positivity-and-nonzero-bounds" class="nav-link" data-scroll-target="#strict-positivity-and-nonzero-bounds"><span class="header-section-number">22.5.1</span> Strict positivity and nonzero bounds</a></li>
+  <li><a href="#time-limits-and-milp-optimality" id="toc-time-limits-and-milp-optimality" class="nav-link" data-scroll-target="#time-limits-and-milp-optimality"><span class="header-section-number">22.5.2</span> Time limits and MILP optimality</a></li>
+  </ul></li>
+  <li><a href="#relationship-to-other-binary-methods" id="toc-relationship-to-other-binary-methods" class="nav-link" data-scroll-target="#relationship-to-other-binary-methods"><span class="header-section-number">22.6</span> Relationship to other binary methods</a></li>
+  <li><a href="#in-nonconvextobs.jl" id="toc-in-nonconvextobs.jl" class="nav-link" data-scroll-target="#in-nonconvextobs.jl"><span class="header-section-number">22.7</span> In NonconvexTOBS.jl</a></li>
+  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">22.8</span> Implementation map in TopOpt.jl</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">22.9</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">22.10</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="Review disclaimer">
+  <strong>This book may contain mistakes.</strong>
+  <span>Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>The density methods use continuous variables and push them toward 0 or 1 with penalties, filters, and projections. A different route works directly with binary variables <span class="math inline">\(x_e\in\{0,1\}\)</span>, where each element is either solid or void. This chapter explains TOBS (Topology Optimization of Binary Structures), the method of Sivapuram and Picelli (2018), which the NonconvexTOBS.jl package implements as <code>TOBSAlg</code> and extends as the generalized variant <code>GTOBSAlg</code>. The method replaces the nonlinear binary problem by a sequence of binary linear programs (LPs), each solved by a mixed-integer linear programming (MILP) solver. A linear program has a linear objective and linear constraints; when some or all variables must be integer, the solver typically uses branch-and-bound, a search tree that solves relaxations with the integer requirement dropped and branches on fractional values.</p>
+<section id="the-binary-problem" class="level2" data-number="22.1">
+<h2 data-number="22.1" class="anchored" data-anchor-id="the-binary-problem"><span class="header-section-number">22.1</span> The binary problem</h2>
+<p>A binary optimization problem has the form</p>
+<p><span class="math display">\[
+\begin{aligned}
+\min_{x}\quad &amp; f(x) \\
+\text{s.t.}\quad &amp; g_i(x) \le \bar g_i \qquad i=1,\dots,m, \\
+&amp; x_e \in \{0,1\} \qquad e=1,\dots,n .
+\end{aligned}
+\]</span></p>
+<p>where <span class="math inline">\(f\)</span> is the objective, <span class="math inline">\(g_i\)</span> for <span class="math inline">\(i=1,\dots,m\)</span> are inequality constraints with upper bounds <span class="math inline">\(\bar g_i\)</span>, and <span class="math inline">\(x=(x_1,\dots,x_n)\)</span> collects the <span class="math inline">\(n\)</span> element variables.</p>
+<p>Exhaustive search over <span class="math inline">\(2^n\)</span> designs is impossible for a topology problem with thousands of elements. TOBS takes a sequential-linearization approach: at each iterate it replaces the objective and inequality constraints by first-order Taylor models—linear approximations built from the current values and gradients—around the current binary design and solves the resulting binary linear program. The feasible set of that linear program is a local approximation; the quality of the next design depends on the move limits (caps on how many variables may flip in one step), the target relaxation (the rule for choosing the bound on the right-hand side of each linearized constraint, defined below), and the accuracy of the first-order model.</p>
+<p>The binary variable is not relaxed during the optimization. The finite-element analysis (FEA) can still use a penalty on intermediate (gray) densities if the objective or a constraint is evaluated on a filtered field, but the outer design variables themselves are binary. In the <a href="../tutorials/tobs.html">TOBS tutorial</a>, the solver is built with a <code>DensityFilterFun</code> and a power penalty; the filtered binary design is what enters compliance, so the filter smooths the geometry and suppresses checkerboards while the outer variables remain 0/1.</p>
+</section>
+<section id="one-linearized-step" class="level2" data-number="22.2">
+<h2 data-number="22.2" class="anchored" data-anchor-id="one-linearized-step"><span class="header-section-number">22.2</span> One linearized step</h2>
+<p>At the current design <span class="math inline">\(x^k\)</span> (iteration <span class="math inline">\(k\)</span>), define the step <span class="math inline">\(\Delta x = x - x^k\)</span> to a candidate design <span class="math inline">\(x\)</span>. Because <span class="math inline">\(x^k\)</span> is binary, each component satisfies <span class="math inline">\(\Delta x_e \in \{-x_e^k,\ 1-x_e^k\}\)</span>, meaning that element <span class="math inline">\(e\)</span> can stay unchanged, be removed (if it was solid), or be added (if it was void). The objective and constraint are linearized:</p>
+<p><span class="math display">\[
+f(x^k+\Delta x) \approx f(x^k) + \nabla f(x^k)^{\mathsf T}\Delta x,
+\qquad
+g_i(x^k+\Delta x)
+\approx g_i(x^k) + \nabla g_i(x^k)^{\mathsf T}\Delta x .
+\]</span></p>
+<p>Here <span class="math inline">\(\nabla f(x^k)\)</span> and <span class="math inline">\(\nabla g_i(x^k)\)</span> are the gradients (vectors of partial derivatives) at <span class="math inline">\(x^k\)</span>. Dropping the constant <span class="math inline">\(f(x^k)\)</span> gives the binary linear subproblem of Sivapuram and Picelli (their Eq. (2)):</p>
+<p><span class="math display">\[
+\begin{aligned}
+\min_{\Delta x}\quad &amp; \nabla f(x^k)^{\mathsf T}\Delta x \\
+\text{s.t.}\quad
+&amp; \nabla g_i(x^k)^{\mathsf T}\Delta x \le \Delta g_i, \\
+&amp; \Delta x_e \in \{-x_e^k,\ 1-x_e^k\}.
+\end{aligned}
+\]</span></p>
+<p>The right-hand side <span class="math inline">\(\Delta g_i\)</span> is a <strong>target</strong> change in constraint <span class="math inline">\(i\)</span>, not simply <span class="math inline">\(\bar g_i-g_i(x^k)\)</span>. The target is what allows the method to make progress without requiring the linearized constraint to hit its bound exactly at every step. The objective and constraint gradients are obtained from the same adjoint and multi-load functions as in density-based optimization (gradient routines that reuse linear solves and handle several load cases); TOBS does not require a different sensitivity formula.</p>
+<section id="linearizing-with-a-filter" class="level3" data-number="22.2.1">
+<h3 data-number="22.2.1" class="anchored" data-anchor-id="linearizing-with-a-filter"><span class="header-section-number">22.2.1</span> Linearizing with a filter</h3>
+<p>If the objective is <span class="math inline">\(f(x)=J(Px)\)</span>, where <span class="math inline">\(P\)</span> is a linear density filter and <span class="math inline">\(J\)</span> is a density-based objective evaluated on the filtered field <span class="math inline">\(\rho=Px\)</span>, the gradient with respect to the binary design is <span class="math inline">\(\nabla_x f(x^k) = P^{\mathsf T}\nabla_\rho J(Px^k)\)</span>. The same chain rule applies to a constraint. The tutorial’s objective <code>comp(cheqfilter(PseudoDensities(x)))</code> and constraint <code>sum(cheqfilter(PseudoDensities(x))) / length(x)</code> use this composition, where <code>comp</code> is the compliance function and <code>cheqfilter</code> is the tutorial’s filter object (a <code>DensityFilterFun</code> instance). The filter is continuous and linear; the fact that <span class="math inline">\(x\)</span> is binary does not change the chain rule, but it does mean that the filtered field can take intermediate (gray) values between 0 and 1 even though the outer design is binary.</p>
+</section>
+</section>
+<section id="target-relaxation" class="level2" data-number="22.3">
+<h2 data-number="22.3" class="anchored" data-anchor-id="target-relaxation"><span class="header-section-number">22.3</span> Target relaxation</h2>
+<p>The linearized constraint could be infeasible (no binary step satisfies it) or could ask for an enormous jump if the target were set carelessly. TOBS sets a <em>target</em> <span class="math inline">\(\Delta g\)</span> for the constraint value; for constraint <span class="math inline">\(i\)</span> this is the quantity written <span class="math inline">\(\Delta g_i\)</span> above. Let <span class="math inline">\(g=g_i(x^k)\)</span> be the current value of the constraint function and <span class="math inline">\(\bar g=\bar g_i\)</span> its bound, so feasibility is <span class="math inline">\(g\le\bar g\)</span>. Sivapuram and Picelli’s Eq. (4) uses two parameters <span class="math inline">\(\varepsilon_1,\varepsilon_2&gt;0\)</span>:</p>
+<p><span class="math display">\[
+\Delta g =
+\begin{cases}
+-\varepsilon_1\,g , &amp; \bar g &lt; (1-\varepsilon_1)\,g, \\
+\bar g - g , &amp; (1-\varepsilon_1)\,g \le \bar g \le (1+\varepsilon_2)\,g, \\
+\varepsilon_2\,g , &amp; \bar g &gt; (1+\varepsilon_2)\,g .
+\end{cases}
+\]</span></p>
+<p>Interpretation:</p>
+<ul>
+<li>If the bound is far below the current value (the constraint is strongly violated), the step requires reducing the constraint by a fraction <span class="math inline">\(\varepsilon_1\)</span> of its current value rather than trying to reach the bound in one step.</li>
+<li>If the bound is near the current value, the target is the bound itself.</li>
+<li>If the bound is far above the current value (the constraint is comfortably feasible), the step permits the constraint to rise by a fraction <span class="math inline">\(\varepsilon_2\)</span> of its current value, preventing an unnecessarily large change.</li>
+</ul>
+<p>The original paper’s cantilever example uses <span class="math inline">\(\varepsilon_1=\varepsilon_2=0.01\)</span>. The target relaxation is relative to <span class="math inline">\(g\)</span>. For it to make sense in the paper’s positive-constraint setting, <span class="math inline">\(g\)</span> must be positive; if <span class="math inline">\(g\le0\)</span>, the intervals <span class="math inline">\((1-\varepsilon_1)g\)</span> to <span class="math inline">\((1+\varepsilon_2)g\)</span> do not bracket a positive bound in the intended way. <code>TOBSAlg</code> therefore checks the sign of the current constraint value at run time and rejects <span class="math inline">\(g\le0\)</span> with an error. This is a separate check from the zero-bound check in <code>TOBSAlg</code>, which rejects an explicit or default zero right-hand side (the constraint’s bound) because omitted bounds silently default to zero in the model interface; <code>GTOBSAlg</code> does not have that zero-bound check and relies on the model and constraint definition.</p>
+<p>The generalized method <code>GTOBSAlg</code> is not tied to positive constraint values. Only when its target relaxation is enabled (for example, with the <code>targetRelax=(ε1, ε2)</code> option) does it use the magnitude <span class="math inline">\(|g|\)</span> in place of <span class="math inline">\(g\)</span>:</p>
+<p><span class="math display">\[
+\Delta g =
+\begin{cases}
+-\varepsilon_1 |g|, &amp; \bar g &lt; g-\varepsilon_1|g|, \\
+\bar g-g, &amp; g-\varepsilon_1|g|\le\bar g\le g+\varepsilon_2|g|, \\
+\varepsilon_2 |g|, &amp; \bar g &gt; g+\varepsilon_2|g| .
+\end{cases}
+\]</span></p>
+<p>For <span class="math inline">\(g&gt;0\)</span> this coincides with the original Eq. (4); for <span class="math inline">\(g\le0\)</span> it limits the change to a fraction of the current magnitude. This is an extension of the paper, not part of the original method.</p>
+</section>
+<section id="caps-on-additions-and-removals" class="level2" data-number="22.4">
+<h2 data-number="22.4" class="anchored" data-anchor-id="caps-on-additions-and-removals"><span class="header-section-number">22.4</span> Caps on additions and removals</h2>
+<p>Equation (10) of the paper limits how many elements change per iteration, separately for additions and removals. With <span class="math inline">\(N_d\)</span> design variables (equal to <span class="math inline">\(n\)</span> in this chapter), the caps are <span class="math inline">\(\sum_{x_e^k=0}\Delta x_e \le \beta_a N_d, \qquad \sum_{x_e^k=1}\Delta x_e \ge -\beta_r N_d\)</span>. Because <span class="math inline">\(\Delta x_e\)</span> is 0 or 1 for a void element and 0 or <span class="math inline">\(-1\)</span> for a solid element, the first sum bounds the number of additions and the second bounds the number of removals. The fractions <span class="math inline">\(\beta_a\)</span> and <span class="math inline">\(\beta_r\)</span> control how fast material is added and removed. The paper’s algorithm listing uses <span class="math inline">\(\beta_a=\beta_r=0.1\)</span>, which is also the default in the original <code>TOBSAlg</code> options. The <a href="../tutorials/tobs.html">TOBS tutorial</a> uses an 80×50 cantilever with <span class="math inline">\(N_d=4{,}000\)</span> elements and starts from a fully solid design. The <span class="math inline">\(\beta_r=0.1\)</span> cap allows up to 400 removals per iteration, but it is an upper cap, not the active rate limiter: the Eq. (4) target relaxation with <span class="math inline">\(\varepsilon_1=0.01\)</span> limits the constraint/volume reduction to about 1% per iteration on a strongly violated volume constraint, requiring on the order of 50–70 iterations to approach the 50% target (consistent with the tutorial’s <code>maxiter=100</code>), not the five iterations that the 10% removal cap alone might suggest.</p>
+<p>The package also supports a combined move limit. In <code>GTOBSOptions</code>, <code>movelimit</code> bounds the total number of flipped variables (variables that change from 0 to 1 or from 1 to 0) as a fraction of <span class="math inline">\(n\)</span>, using extra auxiliary variables to represent <span class="math inline">\(|\Delta x_e|\)</span> and the constraint <span class="math inline">\(\sum_e|\Delta x_e|\le\mathrm{movelimit}\cdot n\)</span>. For each non-<code>nothing</code> option among <code>betaAdd</code>/<code>betaRemove</code>, the separate direction cap is added; an omitted direction is uncapped, and <code>movelimit</code> is ignored whenever either beta cap is provided. With neither provided, the default combined <code>movelimit=0.1</code> applies. The cap ensures that each MILP is a local step and that the linearization remains relevant to the nonlinear problem.</p>
+</section>
+<section id="the-tobs-loop" class="level2" data-number="22.5">
+<h2 data-number="22.5" class="anchored" data-anchor-id="the-tobs-loop"><span class="header-section-number">22.5</span> The TOBS loop</h2>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">%%{init: {'themeVariables': {'fontSize': '20px'}}}%%
+flowchart TB
+    S["Start: binary design x⁰"] --&gt; L["Evaluate f and g; linearize&lt;br/&gt;gradients at xᵏ"]
+    L --&gt; M["Solve binary LP with&lt;br/&gt;target Δg and move caps"]
+    M --&gt; F{"MILP feasible?"}
+    F -- "yes" --&gt; U["Update xᵏ⁺¹ = xᵏ + Δx"]
+    F -- "no" --&gt; R["Feasibility restoration /&lt;br/&gt;relax move limits"]
+    U --&gt; C{"Converged or&lt;br/&gt;maxiter?"}
+    R --&gt; C
+    C -- "no" --&gt; L
+    C -- "yes" --&gt; O["Return final iterate&lt;br/&gt;and reported violation"]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p><code>TOBSAlg</code> stops when the subproblem returns no change (zero binary step) or when an iteration limit is reached; it returns the <strong>final iterate</strong>, stores the maximum positive constraint violation <span class="math inline">\(\max_i\max(0,g_i(x)-\bar g_i)\)</span> in <code>r.error</code>, and warns if the design still violates constraints. If a MILP returns no solution, the loop stops early with a warning. The result contains only <code>minimizer</code>, <code>minimum</code>, and <code>error</code> (the returned design, objective value, and error field); callers must recompute constraint values from <code>r.minimizer</code>. <code>GTOBSAlg</code> uses a moving-window test on the relative objective change and constraint feasibility, stores a <code>best_sol</code> (the best design seen), and returns that <strong>best</strong> iterate; its <code>r.error</code> is the convergence measure <code>er</code>, not a maximum violation. Neither result exposes the MILP termination status (whether the solver proved optimality, hit the time limit, or returned another status), so check the solver log/options if that distinction matters.</p>
+<p><code>GTOBSAlg</code> adds a more elaborate outer loop:</p>
+<ul>
+<li><code>pastN</code> (default 20) and <code>convParam</code> (default 0.001) define a moving-average convergence test on the relative objective change over the last <code>pastN</code> iterations.</li>
+<li><code>constrRelax</code> (default 0.9) is an alternative constraint relaxation: a satisfied constraint may rise by up to its current slack (the amount by which it lies below its bound), while a violated constraint must reduce its violation (the amount by which it exceeds its bound) by a fraction <span class="math inline">\(1-\mathrm{constrRelax}\)</span>.</li>
+<li><code>timeStable=true</code> averages the objective gradient with the previous iteration’s gradient to damp oscillation.</li>
+<li><code>relaxDecay</code> (default 0.9) shrinks an inflated move limit or constraint relaxation back toward the configured defaults after successful steps.</li>
+<li><code>maxInfeasible</code> (default 5) is the number of consecutive infeasible MILP subproblems (linearized constraints with no binary solution) before switching to a <strong>feasibility-restoration</strong> phase. In the restoration phase the linearized constraints are omitted and the subproblem minimizes the total linearized constraint violation—the sum (<span class="math inline">\(\ell_1\)</span> norm) of the positive parts <span class="math inline">\(\max(0, g_i(x^k)+\nabla g_i(x^k)^{\mathsf T}\Delta x-\bar g_i)\)</span> over constraints—under the binary move restrictions. This prevents a single infeasible linearization from terminating the whole run.</li>
+<li><code>targetRelax=(ε1, ε2)</code> selects the original target-relaxation rule, replacing <code>constrRelax</code>. The bounds <span class="math inline">\(\bar g_i\)</span> are read from the model’s right-hand sides.</li>
+<li><code>timeLimit</code> is the time limit in seconds for each MILP solve (default 1.0).</li>
+<li><code>optimizer</code> is the JuMP optimizer type for the MILP subproblems (JuMP is a Julia mathematical-programming modeling layer; the default is <code>HiGHS.Optimizer</code>, the HiGHS MILP solver).</li>
+<li><code>maxiter</code> is the maximum number of outer iterations (default 200).</li>
+</ul>
+<p>The subproblems of the original TOBS of Sivapuram and Picelli are obtained in the generalized package with <code>targetRelax=(ε1, ε2)</code>, <code>betaAdd</code>, <code>betaRemove</code>, <code>timeStable=false</code>, and a <code>maxInfeasible</code> larger than <code>maxiter</code> (which disables restoration). The package’s outer stopping rule and choice of returned design are its own and are not covered by that correspondence; this is why the chapter describes both the original algorithm and the package implementation separately.</p>
+<section id="strict-positivity-and-nonzero-bounds" class="level3" data-number="22.5.1">
+<h3 data-number="22.5.1" class="anchored" data-anchor-id="strict-positivity-and-nonzero-bounds"><span class="header-section-number">22.5.1</span> Strict positivity and nonzero bounds</h3>
+<p>Two runtime checks are easy to miss:</p>
+<ol type="1">
+<li><strong>Original relaxation requires positive constraint values.</strong> The intervals in Eq. (4) are relative to <span class="math inline">\(g\)</span>. <code>TOBSAlg</code> rejects a current constraint value <span class="math inline">\(g\le0\)</span> with an error when its original target relaxation is active. If a problem has a constraint that can take negative values, use <code>GTOBSAlg</code> (which uses <span class="math inline">\(|g|\)</span>) or reformulate the constraint so the relevant value is positive on the domain of interest.</li>
+<li><strong>The bound must be nonzero.</strong> In <code>TOBSAlg</code>, the solver reads the bound <span class="math inline">\(\bar g\)</span> from the constraint’s right-hand side. A zero bound leaves the relative comparison meaningless and is rejected. This applies whether the bound was given explicitly as <code>add_ineq_constraint!(m, g, gbar)</code> (the optional third argument is the right-hand side bound) or left at its default (zero). Provide the actual bound.</li>
+</ol>
+</section>
+<section id="time-limits-and-milp-optimality" class="level3" data-number="22.5.2">
+<h3 data-number="22.5.2" class="anchored" data-anchor-id="time-limits-and-milp-optimality"><span class="header-section-number">22.5.2</span> Time limits and MILP optimality</h3>
+<p>Each MILP has a time limit (<code>timeLimit=1.0</code> by default). A large binary subproblem may not be solved to proven optimality within the limit; the solver returns the best incumbent found (the best feasible integer solution found so far). The TOBS iterate is therefore only as exact as the MILP solve. For small problems on a fast solver, a one-second limit may be ample; for large problems, increasing it changes both the quality and the runtime. The tutorial prints the result and the final objective; callers should recompute constraint values from <code>r.minimizer</code>. The MILP termination status is not part of the result object, so inspect the solver output/options if a proven-optimal subproblem is required.</p>
+</section>
+</section>
+<section id="relationship-to-other-binary-methods" class="level2" data-number="22.6">
+<h2 data-number="22.6" class="anchored" data-anchor-id="relationship-to-other-binary-methods"><span class="header-section-number">22.6</span> Relationship to other binary methods</h2>
+<p>TOBS, BESO (bi-directional evolutionary structural optimization), GESO (genetic evolutionary structural optimization), and density-based SIMP (solid isotropic material with penalization), usually paired with MMA (method of moving asymptotes), all choose a material distribution over a fixed mesh, but they differ in how they handle the discrete solid/void choice:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Design variable</th>
+<th>Update</th>
+<th>Guarantee</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SIMP + MMA</td>
+<td>continuous density, penalized</td>
+<td>gradient-based nonlinear program (NLP)</td>
+<td>local Karush–Kuhn–Tucker (KKT, first-order optimality) point of the continuous relaxation (problem without the 0/1 restriction)</td>
+</tr>
+<tr class="even">
+<td>BESO</td>
+<td>binary topology</td>
+<td>sensitivity-ranked threshold</td>
+<td>heuristic (no optimality guarantee)</td>
+</tr>
+<tr class="odd">
+<td>GESO</td>
+<td>binary topology with per-element bit strings (genotypes)</td>
+<td>sensitivity classes + genetic crossover/mutation</td>
+<td>stochastic heuristic</td>
+</tr>
+<tr class="even">
+<td>TOBS</td>
+<td>binary design</td>
+<td>sequential binary linear program solved by MILP</td>
+<td>optimal for each linearized subproblem when the MILP finishes within <code>timeLimit</code> (otherwise the best incumbent found, subject to the algorithm’s acceptance rule)</td>
+</tr>
+<tr class="odd">
+<td>Juniper/Ipopt</td>
+<td>binary/integer NLP</td>
+<td>branch-and-bound with the Ipopt solver</td>
+<td>binary-feasible branch-and-bound solution; global only for convex globally solved continuous relaxations</td>
+</tr>
+</tbody>
+</table>
+<p>TOBS is useful when a crisp binary design and explicit constraint handling are more important than the continuous-density representation of SIMP. It still needs a filter or other regularization to avoid checkerboards and mesh dependence, because the binary subproblem is built from element gradients on the mesh. The <a href="https://github.com/jump-dev/HiGHS.jl">MILP solver</a> used by default is HiGHS; any JuMP-compatible MILP optimizer can be supplied through <code>TOBSOptions</code> or <code>GTOBSOptions</code>.</p>
+</section>
+<section id="in-nonconvextobs.jl" class="level2" data-number="22.7">
+<h2 data-number="22.7" class="anchored" data-anchor-id="in-nonconvextobs.jl"><span class="header-section-number">22.7</span> In NonconvexTOBS.jl</h2>
+<p>The method is implemented in the <strong>NonconvexTOBS.jl</strong> package, not in TopOpt.jl. The tutorial uses the original <code>TOBSAlg</code> with <code>TOBSOptions</code>. Here <code>obj</code> and <code>vol</code> are the objective and volume-constraint functions, <code>n</code> is the number of elements, and <code>x0</code> is the starting (all-solid) binary design:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> <span class="fu">Model</span>(obj)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(m, <span class="fu">zeros</span>(n), <span class="fu">ones</span>(n))</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">setinteger!</span>(m, <span class="fl">1</span><span class="op">:</span>n, <span class="fu">trues</span>(n))  <span class="co"># mark variables 1:n as binary</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(m, vol, V)   <span class="co"># vol(x) ≤ V; V is the right-hand side</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>options <span class="op">=</span> <span class="fu">TOBSOptions</span>(;</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    maxiter<span class="op">=</span><span class="fl">100</span>, betaAdd<span class="op">=</span><span class="fl">0.1</span>, betaRemove<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    eps1<span class="op">=</span><span class="fl">0.01</span>, eps2<span class="op">=</span><span class="fl">0.01</span>, timeLimit<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> <span class="fu">optimize</span>(m, <span class="fu">TOBSAlg</span>(), x0; options<span class="op">=</span>options)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In the model setup, <code>addvar!</code> adds the variables with lower and upper bounds 0 and 1, <code>setinteger!</code> marks all <span class="math inline">\(n\)</span> variables as integer so those bounds make them binary, and <code>add_ineq_constraint!</code> adds <code>vol(x) ≤ V</code> with right-hand-side bound <code>V</code>. <code>TOBSOptions</code> also accepts <code>optimizer=HiGHS.Optimizer</code>. The generalized method uses <code>GTOBSAlg</code> with <code>GTOBSOptions</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>options <span class="op">=</span> <span class="fu">GTOBSOptions</span>(;</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    targetRelax<span class="op">=</span>(<span class="fl">0.01</span>, <span class="fl">0.01</span>), betaAdd<span class="op">=</span><span class="fl">0.1</span>, betaRemove<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    movelimit<span class="op">=</span><span class="fl">0.1</span>, maxiter<span class="op">=</span><span class="fl">200</span>, timeLimit<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> <span class="fu">optimize</span>(m, <span class="fu">GTOBSAlg</span>(), x0; options<span class="op">=</span>options)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>All variables must have bounds <code>[0,1]</code> and be binary. Equality constraints are not supported. The solver reports <code>minimizer</code>, <code>minimum</code>, and <code>error</code>; the caller should recompute constraint values, check binary-ness and constraint feasibility, and inspect solver output for MILP optimality/time-limit status. The <a href="../tutorials/tobs.html">TOBS tutorial</a> runs the method on a 2D cantilever and visualizes the final binary design.</p>
+</section>
+<section id="implementation-map-in-topopt.jl" class="level2" data-number="22.8">
+<h2 data-number="22.8" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">22.8</span> Implementation map in TopOpt.jl</h2>
+<ul>
+<li>The method itself lives in the separate <strong>NonconvexTOBS.jl</strong> package: <code>TOBSAlg</code>, <code>TOBSOptions</code>, <code>GTOBSAlg</code>, <code>GTOBSOptions</code>, <code>TOBSResult</code>, <code>GTOBSResult</code>, the linearized subproblem builder, target-relaxation rule, move-limit and addition/removal caps, feasibility restoration, and the JuMP/HiGHS MILP interface.</li>
+<li>TopOpt.jl provides the solver, filters, objectives, constraints, and sensitivities composed into the model; <code>NonconvexTOBS</code> is used in the <a href="../tutorials/tobs.html">TOBS tutorial</a>.</li>
+<li><code>test/</code> TOBS tests cover options, checks that variables are binary, strict positivity, target relaxation, feasibility restoration, and convergence.</li>
+</ul>
+</section>
+<section id="further-reading" class="level2" data-number="22.9">
+<h2 data-number="22.9" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">22.9</span> Further reading</h2>
+<ul>
+<li><span class="citation" data-cites="SivapuramPicelli2018">Sivapuram and Picelli (<a href="references.html#ref-SivapuramPicelli2018" role="doc-biblioref">2018</a>)</span>: the original TOBS paper, Eqs. (2), (4), and (10), on which this chapter is based.</li>
+<li><span class="citation" data-cites="SigmundMaute2013">Sigmund and Maute (<a href="references.html#ref-SigmundMaute2013" role="doc-biblioref">2013</a>)</span>: a review comparing discrete/binary approaches with density and level-set methods.</li>
+<li><span class="citation" data-cites="HuangXie2010">Huang and Xie (<a href="references.html#ref-HuangXie2010" role="doc-biblioref">2010</a>)</span> and <span class="citation" data-cites="LiuYiLiShen2008">Liu et al. (<a href="references.html#ref-LiuYiLiShen2008" role="doc-biblioref">2008</a>)</span>: BESO and GESO, the heuristic binary alternatives.</li>
+<li><span class="citation" data-cites="XieSteven1997">Xie and Steven (<a href="references.html#ref-XieSteven1997" role="doc-biblioref">1997</a>)</span>: evolutionary structural optimization.</li>
+<li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>: a survey of binary and continuous topology optimization formulations and the computational cost of zero-order (derivative-free) versus first-order (gradient-based) methods.</li>
+</ul>
+</section>
+<section id="notation" class="level2" data-number="22.10">
+<h2 data-number="22.10" class="anchored" data-anchor-id="notation"><span class="header-section-number">22.10</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(x_e\in\{0,1\}\)</span>, <span class="math inline">\(x\)</span>, <span class="math inline">\(x^k\)</span>, <span class="math inline">\(\Delta x\)</span></td>
+<td>binary element variables, design vector, iterate, and binary step</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(f(x)\)</span>, <span class="math inline">\(g_i(x)\)</span>, <span class="math inline">\(\bar g_i\)</span></td>
+<td>objective, constraint, and constraint bound</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(J\)</span>, <span class="math inline">\(P\)</span></td>
+<td>density-based objective and linear filter matrix; the filtered physical density is <span class="math inline">\(Px\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\Delta g_i\)</span></td>
+<td>target change in constraint <span class="math inline">\(i\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\varepsilon_1\)</span>, <span class="math inline">\(\varepsilon_2\)</span></td>
+<td>TOBS target-relaxation parameters</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\beta_a\)</span>, <span class="math inline">\(\beta_r\)</span></td>
+<td>caps on added and removed elements</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(n\)</span>, <span class="math inline">\(m\)</span></td>
+<td>number of elements and constraints</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(V\)</span>, <span class="math inline">\(\bar V\)</span></td>
+<td>material volume and its target bound in the examples</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>TOBS solves a sequence of binary linear programs obtained by linearizing the objective and inequalities at the current binary design.</li>
+<li>Sivapuram and Picelli’s Eq. (4) sets a target constraint change using <span class="math inline">\(\varepsilon_1,\varepsilon_2\)</span>; Eq. (10) caps additions and removals with <span class="math inline">\(\beta_a,\beta_r\)</span>.</li>
+<li>The original method requires positive constraint values and a nonzero bound; <code>GTOBSAlg</code> generalizes the relaxation with <span class="math inline">\(|g|\)</span>, adds move limits and feasibility restoration, and uses target or slack relaxation.</li>
+<li>Each MILP has a time limit; a suboptimal incumbent or infeasible subproblem affects the result. <code>TOBSAlg</code> returns the final iterate with violation in <code>error</code>; <code>GTOBSAlg</code> returns the best iterate with convergence measure <code>er</code> in <code>error</code>.</li>
+<li>TOBS produces crisp binary designs with explicit constraint handling; it still needs filtering/regularization and careful verification.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-HuangXie2010" class="csl-entry" role="listitem">
+Huang, Xiaodong, and Yi-Min Xie. 2010. <span>“A Further Review of ESO Type Methods for Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 41 (5): 671–83. <a href="https://doi.org/10.1007/s00158-010-0487-9">https://doi.org/10.1007/s00158-010-0487-9</a>.
+</div>
+<div id="ref-LiuYiLiShen2008" class="csl-entry" role="listitem">
+Liu, Xia, Wei-Jian Yi, Q. S. Li, and Pu-Sheng Shen. 2008. <span>“Genetic Evolutionary Structural Optimization.”</span> <em>Journal of Constructional Steel Research</em> 64 (3): 305–11. <a href="https://doi.org/10.1016/j.jcsr.2007.08.002">https://doi.org/10.1016/j.jcsr.2007.08.002</a>.
+</div>
+<div id="ref-SigmundMaute2013" class="csl-entry" role="listitem">
+Sigmund, Ole, and Kurt Maute. 2013. <span>“Topology Optimization Approaches.”</span> <em>Structural and Multidisciplinary Optimization</em> 48 (6): 1031–55. <a href="https://doi.org/10.1007/s00158-013-0978-6">https://doi.org/10.1007/s00158-013-0978-6</a>.
+</div>
+<div id="ref-SivapuramPicelli2018" class="csl-entry" role="listitem">
+Sivapuram, Rahul, and Renan Picelli. 2018. <span>“Topology Optimization of Binary Structures Using Integer Linear Programming.”</span> <em>Finite Elements in Analysis and Design</em> 139: 49–61. <a href="https://doi.org/10.1016/j.finel.2017.10.006">https://doi.org/10.1016/j.finel.2017.10.006</a>.
+</div>
+<div id="ref-Tarek2021thesis" class="csl-entry" role="listitem">
+Tarek, Mohamed. 2021. <span>“Computational Advances in Continuum Topology Optimization Algorithms.”</span> PhD thesis, University of New South Wales Canberra.
+</div>
+<div id="ref-XieSteven1997" class="csl-entry" role="listitem">
+Xie, Yi Min, and Grant P. Steven. 1997. <em>Evolutionary Structural Optimization</em>. Springer. <a href="https://doi.org/10.1007/978-1-4471-0985-3">https://doi.org/10.1007/978-1-4471-0985-3</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-theory-book",
+    title: "Review: Topology Optimization with TopOpt.jl",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js"></script>
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;padding:.55rem .95rem;border:0;border-radius:999px;background:#2b5f8a;color:#fff;font:600 14px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 9rem);overflow:auto;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:1rem;font:14px/1.4 system-ui,sans-serif;display:none}
+#cite-panel.open{display:block}
+#cite-panel h2{font-size:1.05rem;margin:0 0 .4rem}
+#cite-panel label{display:block;margin:.55rem 0 .15rem;font-weight:600}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:.3rem;font:inherit}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;margin-top:.6rem;padding:.4rem}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.5rem}
+#cite-panel button{padding:.35rem .75rem;cursor:pointer}
+#cite-panel .note{font-size:12px;color:#555;margin-top:.4rem}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <h2 id="cite-title">How to cite</h2>
+  <label for="cite-type">What are you citing?</label>
+  <select id="cite-type">
+    <option value="book">The book</option>
+    <option value="chapter">This chapter</option>
+    <option value="software">The software (TopOpt.jl)</option>
+  </select>
+  <label for="cite-edition">Edition</label>
+  <input id="cite-edition" value="1">
+  <label for="cite-year">Year</label>
+  <input id="cite-year" value="2026">
+  <label for="cite-key">BibTeX key</label>
+  <input id="cite-key">
+  <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+  <div class="row">
+    <button id="cite-copy" type="button">Copy BibTeX</button>
+    <span id="cite-status" aria-live="polite"></span>
+  </div>
+  <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.1";
+  var BOOK_ROOT = SITE + "/v0.17.1/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./08-buckling.html" class="pagination-link" aria-label="Buckling Constraints">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./09-heat.html" class="pagination-link" aria-label="Heat Conduction">
+        <span class="nav-page-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

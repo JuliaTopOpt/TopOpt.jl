@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Heat Conduction with Convection (Robin) Boundary Conditions – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#the-problem" id="toc-the-problem" class="nav-link" data-scroll-target="#the-problem">The problem</a></li>
+  <li><a href="#verify-the-robin-terms" id="toc-verify-the-robin-terms" class="nav-link" data-scroll-target="#verify-the-robin-terms">Verify the Robin terms</a></li>
+  <li><a href="#objective-constraint-and-gradient-check" id="toc-objective-constraint-and-gradient-check" class="nav-link" data-scroll-target="#objective-constraint-and-gradient-check">Objective, constraint and gradient check</a></li>
+  <li><a href="#optimize-with-penalty-continuation" id="toc-optimize-with-penalty-continuation" class="nav-link" data-scroll-target="#optimize-with-penalty-continuation">Optimize with penalty continuation</a></li>
+  <li><a href="#inspect-the-result" id="toc-inspect-the-result" class="nav-link" data-scroll-target="#inspect-the-result">Inspect the result</a></li>
+  <li><a href="#does-the-stem-pay-off" id="toc-does-the-stem-pay-off" class="nav-link" data-scroll-target="#does-the-stem-pay-off">Does the stem pay off?</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading">Further reading</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="How this page was produced">
+  <strong>Every output on this page was produced by the code shown, executed when the site was built.</strong>
+  <span>Found something unclear or wrong? Use the <strong>Review</strong> button at the bottom right to comment on this page or propose a change.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Heat Conduction with Convection (Robin) Boundary Conditions</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/09-heat.html">Heat Conduction</a> (the weak form with a convective boundary, thermal compliance, and its adjoint with nonzero prescribed temperatures). Prerequisite: <a href="heat_sink.html">Heat Sink</a>.</p>
+</blockquote>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>Many thermal designs lose heat to a surrounding fluid by convection rather than through a fixed-temperature sink. Newton’s law of cooling gives the convective (Robin) boundary condition</p>
+<p><span class="math display">\[
+-k\nabla T\cdot n = h(T - T_\infty) \qquad\text{on }\Gamma_c,
+\]</span></p>
+<p>where h is the heat-transfer coefficient and T∞ the ambient temperature. In the weak form this adds a boundary conductance matrix K_c = ∫_Γc h NᵀN ds to the left side and an ambient load Q_c = ∫_Γc h T∞ N ds to the right side.</p>
+<p>This tutorial passes <code>convection</code> to <code>HeatConductionProblem</code>, verifies the Robin terms and the gradient, and optimizes a plate heated from below, held at a fixed temperature on its sides and cooled by convection on top. It then checks the result: how much heat actually leaves through the convective edge, and whether the conductor that the optimizer grows toward it pays off. Here h and T∞ are fixed and the convective edge does not move, so K_c and Q_c do not depend on the design; design-dependent convection would need an extra sensitivity term (see the book chapter).</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="the-problem" class="level2">
+<h2 class="anchored" data-anchor-id="the-problem">The problem</h2>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>nels <span class="op">=</span> (<span class="fl">40</span>, <span class="fl">20</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>k0 <span class="op">=</span> <span class="fl">1.0</span>                                  <span class="co"># conductivity of the solid phase</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>heatflux <span class="op">=</span> <span class="fu">Dict</span>(<span class="st">"bottom"</span> <span class="op">=&gt;</span> <span class="fl">50.0</span>)         <span class="co"># heat flux into the bottom edge</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>convection <span class="op">=</span> <span class="fu">Dict</span>(<span class="st">"top"</span> <span class="op">=&gt;</span> (<span class="fl">10.0</span>, <span class="fl">20.0</span>))  <span class="co"># faceset =&gt; (h, T∞)</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">HeatConductionProblem</span>(</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    nels, (<span class="fl">1.0</span>, <span class="fl">1.0</span>), k0;</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    Tleft<span class="op">=</span><span class="fl">20.0</span>, Tright<span class="op">=</span><span class="fl">20.0</span>,              <span class="co"># prescribed temperatures on the sides</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    heatflux<span class="op">=</span>heatflux,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    convection<span class="op">=</span>convection,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"elements: "</span>, <span class="fu">getncells</span>(problem))</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"convective boundaries: "</span>, <span class="fu">getconvectiondict</span>(problem))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>elements: 800
+convective boundaries: Dict("top" =&gt; (10.0, 20.0))</code></pre>
+</div>
+</div>
+<div id="cell-fig-convection-problem" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">650</span>, <span class="fl">360</span>))</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> <span class="fu">Axis</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>]; aspect<span class="op">=</span><span class="fu">DataAspect</span>())</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">hidedecorations!</span>(ax)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">hidespines!</span>(ax)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="fu">poly!</span>(ax, <span class="fu">Rect2f</span>(<span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">40</span>, <span class="fl">20</span>); color<span class="op">=:</span>gray90, strokecolor<span class="op">=:</span>gray60, strokewidth<span class="op">=</span><span class="fl">1</span>)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">arrows2d!</span>(ax, [<span class="fu">Point2f</span>(x, <span class="op">-</span><span class="fl">3</span>) for x <span class="kw">in</span> <span class="fl">2</span><span class="op">:</span><span class="fl">4</span><span class="op">:</span><span class="fl">38</span>], <span class="fu">fill</span>(<span class="fu">Vec2f</span>(<span class="fl">0</span>, <span class="fl">2.6</span>), <span class="fl">10</span>); color<span class="op">=:</span>red)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax, [<span class="fu">Point2f</span>(<span class="fl">0</span>, <span class="fl">0</span>), <span class="fu">Point2f</span>(<span class="fl">0</span>, <span class="fl">20</span>)]; color<span class="op">=:</span>royalblue, linewidth<span class="op">=</span><span class="fl">5</span>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax, [<span class="fu">Point2f</span>(<span class="fl">40</span>, <span class="fl">0</span>), <span class="fu">Point2f</span>(<span class="fl">40</span>, <span class="fl">20</span>)]; color<span class="op">=:</span>royalblue, linewidth<span class="op">=</span><span class="fl">5</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax, [<span class="fu">Point2f</span>(<span class="fl">0</span>, <span class="fl">20</span>), <span class="fu">Point2f</span>(<span class="fl">40</span>, <span class="fl">20</span>)]; color<span class="op">=:</span>seagreen, linewidth<span class="op">=</span><span class="fl">5</span>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="fu">text!</span>(ax, <span class="fu">Point2f</span>(<span class="fl">20</span>, <span class="fl">21</span>); text<span class="op">=</span><span class="st">"convection: h = 10, T∞ = 20"</span>, align<span class="op">=</span>(<span class="op">:</span>center, <span class="op">:</span>bottom), color<span class="op">=:</span>seagreen)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">text!</span>(ax, <span class="fu">Point2f</span>(<span class="fl">20</span>, <span class="op">-</span><span class="fl">3.5</span>); text<span class="op">=</span><span class="st">"heat flux 50 in"</span>, align<span class="op">=</span>(<span class="op">:</span>center, <span class="op">:</span>top), color<span class="op">=:</span>red)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="fu">text!</span>(ax, <span class="fu">Point2f</span>(<span class="op">-</span><span class="fl">1</span>, <span class="fl">10</span>); text<span class="op">=</span><span class="st">"T = 20"</span>, align<span class="op">=</span>(<span class="op">:</span>right, <span class="op">:</span>center), color<span class="op">=:</span>royalblue)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="fu">text!</span>(ax, <span class="fu">Point2f</span>(<span class="fl">41</span>, <span class="fl">10</span>); text<span class="op">=</span><span class="st">"T = 20"</span>, align<span class="op">=</span>(<span class="op">:</span>left, <span class="op">:</span>center), color<span class="op">=:</span>royalblue)</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="fu">xlims!</span>(ax, <span class="op">-</span><span class="fl">9</span>, <span class="fl">49</span>)</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="fu">ylims!</span>(ax, <span class="op">-</span><span class="fl">7</span>, <span class="fl">24</span>)</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-convection-problem" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-convection-problem-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="heat_convection_files/figure-html/fig-convection-problem-output-1.png" width="650" height="360" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-convection-problem-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The plate: heat flux 50 into the bottom edge (red), temperature 20 on the left and right edges (blue), convection with h = 10 to T∞ = 20 on the top edge (green).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>All quantities are nondimensional (element size 1, solid conductivity 1). The total heat input is 50 × 40 = 2000. It can leave through the two side edges, held at 20, and through the top edge by convection. With h = 10 and a solid conductivity of 1, the Biot number of one element, h·1/k₀ = 10, is large: a solid element at the top edge stays close to T∞.</p>
+</section>
+<section id="verify-the-robin-terms" class="level2">
+<h2 class="anchored" data-anchor-id="verify-the-robin-terms">Verify the Robin terms</h2>
+<p>A uniform temperature equal to the ambient temperature must satisfy the discrete equations exactly, because no heat flows anywhere. This holds only if the ambient load h T∞ is added on the right-hand side and the convection matrix is assembled before the Dirichlet conditions are applied. A 2 × 2 plate of width 0.1 with sides at T∞ = 60 checks it:</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>Tair, width, h_test <span class="op">=</span> <span class="fl">60.0</span>, <span class="fl">0.1</span>, <span class="fl">10.0</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>equilibrium <span class="op">=</span> <span class="fu">HeatConductionProblem</span>(</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">2</span>, <span class="fl">2</span>), (width <span class="op">/</span> <span class="fl">2</span>, width <span class="op">/</span> <span class="fl">2</span>), <span class="fl">1.0</span>;</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    Tleft<span class="op">=</span>Tair, Tright<span class="op">=</span>Tair,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    convection<span class="op">=</span><span class="fu">Dict</span>(<span class="st">"top"</span> <span class="op">=&gt;</span> (h_test, Tair)),</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>eq_solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, equilibrium)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="fu">eq_solver</span>()</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"largest deviation from T∞: "</span>, <span class="fu">maximum</span>(<span class="fu">abs</span>.(eq_solver.u <span class="op">.-</span> Tair)))</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"total ambient load: "</span>, <span class="fu">sum</span>(eq_solver.elementinfo.fixedload), <span class="st">"  (h · width · T∞ = "</span>, h_test <span class="op">*</span> width <span class="op">*</span> Tair, <span class="st">")"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>largest deviation from T∞: 1.4210854715202004e-14
+total ambient load: 59.999999999999986  (h · width · T∞ = 60.0)</code></pre>
+</div>
+</div>
+</section>
+<section id="objective-constraint-and-gradient-check" class="level2">
+<h2 class="anchored" data-anchor-id="objective-constraint-and-gradient-check">Objective, constraint and gradient check</h2>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>V <span class="op">=</span> <span class="fl">0.4</span>        <span class="co"># volume fraction of conducting material</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>xmin <span class="op">=</span> <span class="fl">0.001</span>   <span class="co"># conductivity floor of void</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>rmin <span class="op">=</span> <span class="fl">2.0</span>     <span class="co"># density filter radius</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span>xmin, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">1.0</span>))</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ThermalComplianceFun</span>(solver)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>vol <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>filt <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span>rmin)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">comp</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">vol</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x))) <span class="op">-</span> V</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The conductivity of element e is k₀(x_min + (1 − x_min)ρ̃_e^p) on the filtered density ρ̃, with the penalty p raised by continuation below.</p>
+<p><strong>What J = QᵀT measures here.</strong> <code>ThermalComplianceFun</code> evaluates J = QᵀT, where Q contains the bottom heat flux <em>and</em> the convective ambient load h T∞ on the top edge (in total 2000 and 10 × 20 × 40 = 8000). So J is a weighted sum of the bottom-edge temperatures (weight 50 per unit length) and the top-edge temperatures (weight 200 per unit length). The top edge stays within a fraction of a degree of T∞, though, so in practice J tracks the bottom temperature, the quantity a designer would want to keep low. One consequence: J depends on the temperature datum. Shifting all temperatures (sides and T∞) by the same amount gives the same physics but changes J by a constant plus the term h T∞ times the top-edge temperatures. On this problem that term is tiny and the designs do not change, but with a hot convective edge it could matter.</p>
+<p>The sides are held at a nonzero temperature, so the gradient needs the inhomogeneous-Dirichlet adjoint (see the book chapter and the <a href="heat_sink.html">heat sink tutorial</a>). Compare it with finite differences:</p>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>x0 <span class="op">=</span> <span class="fu">fill</span>(V, <span class="fu">length</span>(solver.vars))</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(f, x0);</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> entry     adjoint/AD        finite diff.      rel. error
+     1   -6.14523067e+04   -6.14523230e+04    2.65e-07
+   201   -1.24694384e+04   -1.24694389e+04    4.43e-08
+   400   -4.50983317e+03   -4.50983336e+03    4.24e-08
+   600   -1.05905016e+03   -1.05905020e+03    3.94e-08
+   800   -7.45506357e+01   -7.45506401e+01    5.80e-08
+largest relative error: 2.65e-07</code></pre>
+</div>
+</div>
+</section>
+<section id="optimize-with-penalty-continuation" class="level2">
+<h2 class="anchored" data-anchor-id="optimize-with-penalty-continuation">Optimize with penalty continuation</h2>
+<p>As in the <a href="heat_tree.html">heat tree tutorial</a>, the penalty is raised from p = 1 (a convex problem, gray optimum) through 2 to 3, each stage starting from the previous result with a fresh MMA run of at most 60 iterations and the KKT tolerance 5 × 10⁻³. The loop lives in a function, so it needs no <code>global</code>.</p>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">continuation</span>(f, g, solver, x0; ps<span class="op">=</span>(<span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">3.0</span>), maxiter<span class="op">=</span><span class="fl">60</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> <span class="fu">copy</span>(x0)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    J, vols, marks <span class="op">=</span> <span class="dt">Float64</span>[], <span class="dt">Float64</span>[], <span class="dt">Int</span>[]</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    t0 <span class="op">=</span> <span class="fu">time</span>()</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> p <span class="kw">in</span> ps</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        <span class="fu">setpenalty!</span>(solver, p)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>        model <span class="op">=</span> <span class="fu">Model</span>(f)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        <span class="fu">addvar!</span>(model, <span class="fu">zeros</span>(<span class="fu">length</span>(x)), <span class="fu">ones</span>(<span class="fu">length</span>(x)))</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>        <span class="fu">add_ineq_constraint!</span>(model, g)</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>        rec <span class="op">=</span> <span class="fu">Recorder</span>(f, x <span class="op">-&gt;</span> <span class="fu">g</span>(x) <span class="op">+</span> V)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>        options <span class="op">=</span> <span class="fu">MMAOptions</span>(; verbose<span class="op">=</span><span class="cn">false</span>, tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">5e-3</span>), maxiter)</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> <span class="fu">optimize</span>(model, <span class="fu">MMA87</span>(), x; options, callback<span class="op">=</span>rec)</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> result.minimizer</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>        <span class="fu">append!</span>(J, rec.fs)</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>        <span class="fu">append!</span>(vols, rec.gs)</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>        <span class="fu">push!</span>(marks, <span class="fu">length</span>(J))</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>        <span class="pp">@printf</span>(<span class="st">"p = %.0f: J = %.6g, %d iterations, %d evaluations, KKT tolerance met: %s</span><span class="sc">\n</span><span class="st">"</span>, p, <span class="fu">f</span>(x), result.iter, result.fcalls, result.convstate.kkt_converged)</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    <span class="pp">@printf</span>(<span class="st">"total wall time: %.1f s</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">time</span>() <span class="op">-</span> t0)</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x, J, vols, marks</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"start: J = "</span>, <span class="fu">round</span>(<span class="fu">f</span>(x0); sigdigits<span class="op">=</span><span class="fl">6</span>), <span class="st">" (p = 1)"</span>)</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>x_opt, J_hist, V_hist, marks <span class="op">=</span> <span class="fu">continuation</span>(f, g, solver, x0);</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>start: J = 2.70701e6 (p = 1)
+p = 1: J = 1.82948e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
+p = 2: J = 1.99351e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
+p = 3: J = 2.09202e+06, 31 iterations, 32 evaluations, KKT tolerance met: true
+total wall time: 16.4 s</code></pre>
+</div>
+</div>
+<p>The p = 1 and p = 2 stages use their whole iteration budget; only the last stage meets the KKT tolerance. The wall time includes compilation.</p>
+<div id="cell-fig-convection-history" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">800</span>, <span class="fl">440</span>))</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>ax1 <span class="op">=</span> <span class="fu">Axis</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>]; ylabel<span class="op">=</span><span class="st">"J"</span>, yscale<span class="op">=</span>log10)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax1, J_hist; linewidth<span class="op">=</span><span class="fl">2</span>)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>ax2 <span class="op">=</span> <span class="fu">Axis</span>(fig[<span class="fl">2</span>, <span class="fl">1</span>]; ylabel<span class="op">=</span><span class="st">"volume fraction"</span>, xlabel<span class="op">=</span><span class="st">"iteration (all stages)"</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax2, V_hist; linewidth<span class="op">=</span><span class="fl">2</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax <span class="kw">in</span> (ax1, ax2)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">vlines!</span>(ax, marks[<span class="fl">1</span><span class="op">:</span>(<span class="kw">end</span> <span class="op">-</span> <span class="fl">1</span>)]; color<span class="op">=:</span>gray, linestyle<span class="op">=:</span>dash)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-convection-history" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-convection-history-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="heat_convection_files/figure-html/fig-convection-history-output-1.png" width="800" height="440" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-convection-history-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: History of the continuation: thermal compliance J (log scale) and volume fraction. Dashed lines mark the ends of the p = 1 and p = 2 stages; J jumps up when p is raised, because the same design then has a lower conductivity.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="inspect-the-result" class="level2">
+<h2 class="anchored" data-anchor-id="inspect-the-result">Inspect the result</h2>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>nodes <span class="op">=</span> <span class="fu">getdh</span>(problem).grid.nodes</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>nd <span class="op">=</span> problem.metadata.node_dofs</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>top <span class="op">=</span> <span class="fu">sort</span>([i for (i, n) <span class="kw">in</span> <span class="fu">enumerate</span>(nodes) if n.x[<span class="fl">2</span>] <span class="op">&gt;=</span> nels[<span class="fl">2</span>] <span class="op">-</span> <span class="fl">1e-9</span>]; by<span class="op">=</span>i <span class="op">-&gt;</span> nodes[i].x[<span class="fl">1</span>])</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>bottom <span class="op">=</span> [i for (i, n) <span class="kw">in</span> <span class="fu">enumerate</span>(nodes) if n.x[<span class="fl">2</span>] <span class="op">&lt;=</span> <span class="fl">1e-9</span>]</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="st">"""Mean bottom and top temperatures and the heat leaving by convection, for the filtered field ρ."""</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">thermal_report</span>(ρ; name<span class="op">=</span><span class="st">""</span>)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    solver.vars <span class="op">.=</span> ρ</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">solver</span>()</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> solver.u</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    Ttop <span class="op">=</span> [T[nd[<span class="fl">1</span>, i]] for i <span class="kw">in</span> top]</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    h, Tinf <span class="op">=</span> convection[<span class="st">"top"</span>]</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ∫ h (T − T∞) ds along the top edge; T is linear on each edge, so the trapezoid rule is exact</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    q_conv <span class="op">=</span> h <span class="op">*</span> <span class="fu">sum</span>((Ttop[i] <span class="op">+</span> Ttop[i <span class="op">+</span> <span class="fl">1</span>]) <span class="op">/</span> <span class="fl">2</span> <span class="op">-</span> Tinf <span class="cf">for</span> i <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span>(<span class="fu">length</span>(Ttop) <span class="op">-</span> <span class="fl">1</span>))</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>    <span class="pp">@printf</span>(<span class="st">"%-28s J = %.5g   mean T bottom %.1f   mean T top %.2f   convective heat out %.0f of 2000</span><span class="sc">\n</span><span class="st">"</span>, name, <span class="fu">comp</span>(<span class="fu">PseudoDensities</span>(ρ)), <span class="fu">mean</span>(T[nd[<span class="fl">1</span>, i]] <span class="cf">for</span> i <span class="kw">in</span> bottom), <span class="fu">mean</span>(Ttop), q_conv)</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> T</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>ρ_opt <span class="op">=</span> <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x_opt)).x  <span class="co"># the filtered field the analysis uses</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>T_opt <span class="op">=</span> <span class="fu">thermal_report</span>(ρ_opt; name<span class="op">=</span><span class="st">"optimized design"</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>g_opt <span class="op">=</span> <span class="fu">grayness</span>(ρ_opt)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"gray elements: %.0f%%, Mnd: %.3f, volume fraction: %.3f</span><span class="sc">\n</span><span class="st">"</span>, <span class="fl">100</span> <span class="op">*</span> g_opt.gray, g_opt.Mnd, <span class="fu">vol</span>(<span class="fu">PseudoDensities</span>(ρ_opt)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>optimized design             J = 2.092e+06   mean T bottom 941.1   mean T top 20.46   convective heat out 189 of 2000
+gray elements: 21%, Mnd: 0.193, volume fraction: 0.400</code></pre>
+</div>
+</div>
+<div id="cell-fig-convection-fields" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">heat_panels</span>(problem, ρ_opt, T_opt, xmin <span class="op">.+</span> (<span class="fl">1</span> <span class="op">-</span> xmin) <span class="op">.*</span> ρ_opt <span class="op">.^</span> <span class="fl">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-convection-fields" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-convection-fields-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="heat_convection_files/figure-html/fig-convection-fields-output-1.png" width="1000" height="237" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-convection-fields-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Optimized design (filtered density), temperature with isotherms, and heat-flux magnitude with flux arrows.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The design has two parts: a thick conducting layer along the bottom that spreads the incoming heat and thickens toward the two cold sides, and a single vertical stem in the middle that reaches the convective top edge. The temperature plot shows why the bottom runs so much hotter than 20: the heat must travel up to 20 elements sideways through a layer of limited thickness. The flux plot and the printed budget show where it goes: only about a tenth of the heat leaves through the convective top edge, which stays within half a degree of T∞; the rest leaves through the sides.</p>
+</section>
+<section id="does-the-stem-pay-off" class="level2">
+<h2 class="anchored" data-anchor-id="does-the-stem-pay-off">Does the stem pay off?</h2>
+<p>The stem toward the convective edge uses material that could thicken the bottom layer instead. A simple test: optimize the same plate <em>without</em> convection, then evaluate that design in the problem <em>with</em> convection. Adding a heat sink can only lower the temperatures, so the no-convection design must do at least as well there as in its own problem.</p>
+<div id="24" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>problem_nc <span class="op">=</span> <span class="fu">HeatConductionProblem</span>(nels, (<span class="fl">1.0</span>, <span class="fl">1.0</span>), k0; Tleft<span class="op">=</span><span class="fl">20.0</span>, Tright<span class="op">=</span><span class="fl">20.0</span>, heatflux<span class="op">=</span>heatflux)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>solver_nc <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem_nc; xmin<span class="op">=</span>xmin, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">1.0</span>))</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>comp_nc <span class="op">=</span> <span class="fu">ThermalComplianceFun</span>(solver_nc)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>filt_nc <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver_nc; rmin<span class="op">=</span>rmin)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>vol_nc <span class="op">=</span> <span class="fu">VolumeFun</span>(solver_nc)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>f_nc <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">comp_nc</span>(<span class="fu">filt_nc</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>g_nc <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">vol_nc</span>(<span class="fu">filt_nc</span>(<span class="fu">PseudoDensities</span>(x))) <span class="op">-</span> V</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>x_nc, _, _, _ <span class="op">=</span> <span class="fu">continuation</span>(f_nc, g_nc, solver_nc, x0)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>ρ_nc <span class="op">=</span> <span class="fu">filt_nc</span>(<span class="fu">PseudoDensities</span>(x_nc)).x</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="fu">setpenalty!</span>(solver, <span class="fl">3.0</span>)</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>T_nc <span class="op">=</span> <span class="fu">thermal_report</span>(ρ_nc; name<span class="op">=</span><span class="st">"no-convection design"</span>)</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>T_opt <span class="op">=</span> <span class="fu">thermal_report</span>(ρ_opt; name<span class="op">=</span><span class="st">"optimized with convection"</span>);</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>p = 1: J = 1.73306e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
+p = 2: J = 1.81778e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
+p = 3: J = 1.86392e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
+total wall time: 6.2 s
+no-convection design         J = 2.023e+06   mean T bottom 909.2   mean T top 20.00   convective heat out 2 of 2000
+optimized with convection    J = 2.092e+06   mean T bottom 941.1   mean T top 20.46   convective heat out 189 of 2000</code></pre>
+</div>
+</div>
+<div id="cell-fig-convection-compare" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(problem, [ρ_opt, ρ_nc], [<span class="st">"optimized with convection"</span>, <span class="st">"optimized without convection"</span>]; width<span class="op">=</span><span class="fl">800</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-convection-compare" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-convection-compare-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="heat_convection_files/figure-html/fig-convection-compare-output-1.png" width="800" height="260" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-convection-compare-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: Left: the design optimized with convection. Right: the design optimized without convection; evaluated with convection, it has the lower J.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The design optimized <em>without</em> convection has no stem, and in the convective problem it has a lower thermal compliance and a cooler bottom edge than the design that was optimized for that problem. So the stem is not an improvement but a local optimum that the continuation ended in: once the stem has formed, removing it gradually does not lower J along the way, so MMA keeps it. In our runs, a p = 3 stage started from the no-convection design did not bring the stem back either. Always compare an optimized design with a few simple alternatives before reading physics into its features.</p>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Raise the convection coefficient</strong> to h = 100. In our runs the top edge then stays within 0.1 of T∞, but the design and the bottom temperature barely change: the bottleneck is conduction through the plate, not the convective film.</li>
+<li><strong>Shift the temperature datum</strong>: set the side temperatures and T∞ to 0. The temperatures drop by exactly 20 everywhere and the design is the same, but J changes by a constant (20 times the total load, 20 × (2000 + 8000)) plus the small h T∞ term described above.</li>
+<li><strong>Raise <code>V</code> to 0.6</strong> and see whether a stem toward the top edge now pays off when compared with the no-convection design.</li>
+<li><strong>Turn convection off</strong> entirely and compare with the <a href="heat_sink.html">heat sink tutorial</a>, where the flux enters at the top and the two sides are held at different temperatures.</li>
+</ul>
+</section>
+<section id="further-reading" class="level2">
+<h2 class="anchored" data-anchor-id="further-reading">Further reading</h2>
+<ul>
+<li>The convection section of <a href="../book/09-heat.html">Heat Conduction</a> derives the Robin terms and explains when convection becomes design-dependent (a wetted boundary that moves with the design), which needs an extra sensitivity term.</li>
+<li>The <a href="heat_tree.html">heat tree</a> and <a href="heat_sink.html">heat sink</a> tutorials cover thermal compliance with fixed temperatures only.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-tutorials",
+    title: "Review: TopOpt.jl Tutorials",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "TopOpt.jl Tutorials";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/tutorials/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Tutorial] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this tutorial or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this tutorial on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

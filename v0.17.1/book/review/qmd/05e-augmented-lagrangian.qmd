@@ -1,0 +1,580 @@
+---
+title: "Optimizers: Augmented Lagrangian and SDP Barriers"
+---
+
+Augmented Lagrangian methods handle constraints by adding a penalty term and
+an adjustable multiplier term for each constraint folded into the objective.
+This sub-chapter covers them for equality, inequality, and grouped
+(vector-valued) constraints, together with semidefinite programming (SDP)
+barrier methods for matrix stability constraints---constraints that require a
+symmetric matrix $S(x)$ to be positive semidefinite, meaning
+$v^{\mathsf T}S(x)v\ge0$ for every vector $v$. It uses $x$ for design
+variables, $f_0$ for the objective, $g_i(x)\le0$ and $h_j(x)=0$ for
+inequality and equality constraints, $\lambda_i$ and $\mu_j$ for their
+multipliers, $c$ (or $c_k$ at outer iteration $k$) for the penalty parameter,
+and $S(x)\succeq0$ for a positive-semidefinite matrix constraint. Two symbols
+are reused with different meanings later, as noted where they occur: $\mu$ as
+the barrier parameter in the SDP section, and $c$ as the load-scale factor
+inside the stability matrix.
+
+## Augmented Lagrangian methods
+
+The **augmented Lagrangian (AL)** family [@Hestenes1969; @Powell1969;
+@Bertsekas1996] is another major option. It is particularly relevant in
+TopOpt.jl for constraints that are vectors or groups, such as one local stress
+constraint per element or one compliance constraint per load scenario, and it
+works well when the constraint Jacobian is available through matrix-free
+adjoint or vector-Jacobian products.
+
+### From penalty to the augmented Lagrangian
+
+Consider the general problem with inequalities $g_i(x)\le0$,
+equalities $h_j(x)=0$, and bounds $l\le x\le u$, with $E$ equality and $I$
+inequality constraints. A pure quadratic penalty $P_c(x)=f_0(x)+\frac{c}{2}\sum_{j=1}^E h_j(x)^2$ makes violations expensive and drives iterates toward feasibility as
+$c\to\infty$. At finite $c$, however, the minimizer generally violates
+$h_j=0$ slightly, and the implied multiplier estimate scales like $c h_j(x)$;
+accurate multipliers and small violation require very large $c$. Large $c$
+makes the Hessian ill-conditioned, so the inner problem---the minimization
+over $x$ for fixed multipliers---becomes hard to solve.
+
+For equality constraints, introduce multipliers $\mu_j$ and define
+
+$$
+\begin{aligned}
+\mathcal L_c(x,\mu)
+&=f_0(x)+\sum_{j=1}^E\mu_j h_j(x)
+  +\frac{c}{2}\sum_{j=1}^E h_j(x)^2 \\
+&=f_0(x)+\frac{c}{2}\sum_{j=1}^E
+  \left(h_j(x)+\frac{\mu_j}{c}\right)^2
+ -\frac{1}{2c}\sum_{j=1}^E\mu_j^2 .
+\end{aligned}
+$$
+
+For fixed $\mu$, minimizing $\mathcal L_c$ is a quadratic penalty on the
+shifted constraint $h_j+\mu_j/c$; the last term does not depend on $x$. The
+inner stationarity condition is $\nabla f_0(x)+\sum_{j=1}^E\left(\mu_j+c h_j(x)\right)\nabla h_j(x)=0$. If we set $\mu_j^{\text{new}}=\mu_j+c h_j(x)$, this becomes the KKT
+stationarity condition with the improved multiplier, while the shifted penalty
+drives $h_j$ to zero. At a fixed point with $h_j(x)=0$,
+$\mu^{\text{new}}=\mu$ gives the true Lagrange multiplier under regularity (a
+constraint qualification, as defined in the optimality chapter). This gives
+an alternating view: minimize in $x$ for fixed multipliers, then take a dual
+step on the multipliers.
+
+The dual view makes the update precise. Define the smoothed dual function $d_c(\mu)=\min_{l\le x\le u}\mathcal L_c(x,\mu)$. For fixed $x$, $\mathcal L_c$ is affine in $\mu$, so $d_c$ is concave as a
+pointwise infimum of affine functions [@Bertsekas1996]. If $x(\mu)$ is the
+unique minimizer, the envelope theorem gives
+$\nabla_\mu d_c(\mu)=h(x(\mu))$. A gradient-ascent step with step length $c$
+is therefore $\mu\leftarrow\mu+c h(x(\mu))$, exactly the multiplier update.
+The quadratic term makes the dual continuously differentiable and lets
+practical convergence occur at moderate finite penalty parameters.
+
+### Rockafellar's penalty for inequalities
+
+Inequality constraints need care; a naive penalty on the positive part,
+$\frac{c}{2}\max(g_i(x),0)^2$, is not the standard construction, which first
+introduces a slack variable and then eliminates it. For $g_i(x)\le0$,
+introduce a slack variable $s_i\ge0$ and replace the inequality by the
+equality $g_i(x)+s_i=0$ with multiplier $\lambda_i\ge0$. The equality augmented Lagrangian term is $\lambda_i(g_i(x)+s_i)+\frac{c}{2}(g_i(x)+s_i)^2$. For fixed $x$, let $t=g_i(x)+s_i$; minimizing over $s_i\ge0$ is minimizing the
+convex quadratic $\lambda_i t+\frac{c}{2}t^2$ over $t\ge g_i(x)$. Its
+unconstrained minimizer is $t=-\lambda_i/c\le0$, so
+
+$$
+t^*(g_i)=
+\begin{cases}
+g_i(x), & \lambda_i+c g_i(x)\ge0,\\
+-\lambda_i/c, & \lambda_i+c g_i(x)<0.
+\end{cases}
+$$
+
+Substituting gives **Rockafellar's inequality penalty** (also called the Powell--Hestenes--Rockafellar, or PHR, penalty) $\psi(g_i(x);\lambda_i,c)=\frac{1}{2c}\left([\lambda_i+c g_i(x)]_+^2-\lambda_i^2\right)$, where $[z]_+=\max(z,0)$. When $\lambda_i+cg_i\ge0$, it equals
+$\lambda_i g_i+\frac{c}{2}g_i^2$; when $\lambda_i+cg_i\le0$, it is the
+$x$-independent constant $-\lambda_i^2/(2c)$. Its gradient with respect to
+$x$ is $\nabla_x\psi =[\lambda_i+c g_i(x)]_+\,\nabla g_i(x)$, which is continuous at the switching surface $\lambda_i+cg_i=0$, so $\psi$ is
+continuously differentiable. Its second derivative jumps across that surface
+in general; at a KKT point satisfying strict complementarity (active
+$g_i=0$ has $\lambda_i>0$; inactive $g_i<0$ has $\lambda_i=0$), the active
+branch has $\lambda_i+c g_i>0$ in a neighborhood and the inactive branch stays
+in the constant region, so $\psi$ is twice differentiable near the solution.
+If strict complementarity fails or a globally smooth Hessian is required, use
+a formulation with explicit slacks $s_i\ge0$ and only equality constraints
+$g_i(x)+s_i=0$, or a smooth approximation.
+
+The multiplier update follows from the equality update on the slack: at the
+minimizing slack, $g_i+s_i=t^*(g_i)=\max(g_i,-\lambda_i/c)$, so
+$\lambda_i\leftarrow\lambda_i+c(g_i+s_i)$ becomes $\lambda_i^+=\max(0,\lambda_i+c g_i(x))$. Define the projected multiplier set $Y=\mathbb R^E\times\mathbb R_+^I =\{(\mu,\lambda):\mu\in\mathbb R^E,\ \lambda_i\ge0\}$, where $\mathbb R_+^I$ is the set of componentwise nonnegative vectors. Let $G(x)=(h_1(x),\dots,h_E(x),g_1(x),\dots,g_I(x))$ be the combined
+constraint vector, and let $\operatorname{proj}_Y$ be componentwise projection
+onto $Y$: equality components are unchanged and inequality components are
+replaced by positive parts. Then $(\mu_{k+1},\lambda_{k+1}) =\operatorname{proj}_Y\!\left((\mu_k,\lambda_k)+c_k\,G(x_k)\right)$, i.e. $\mu_{k+1}=\mu_k+c_k h(x_k)$ and
+$\lambda_{i,k+1}=\max(0,\lambda_{i,k}+c_k g_i(x_k))$. For inequalities,
+$G(x_k)$ contains $g_i(x_k)$ itself, not $\max(g_i(x_k),0)$; the projection
+after adding $c_k g_i$ produces the positive part. Here and below, a subscript
+$k$ on $c$, $x$, $\mu$, or $\lambda$ denotes the outer iteration, while $j$
+and $i$ index individual equality and inequality constraints.
+
+### The augmented Lagrangian method
+
+Combining equality and inequality terms,
+
+$$
+\begin{aligned}
+\mathcal L_c(x,\mu,\lambda)
+&=f_0(x)
+  +\sum_{j=1}^E\left(\mu_j h_j(x)+\frac{c}{2}h_j(x)^2\right) \\
+&\quad+\sum_{i=1}^I
+  \frac{1}{2c}\left([\lambda_i+c g_i(x)]_+^2-\lambda_i^2\right),
+\end{aligned}
+$$
+
+and the method is the max-min iteration
+
+$$
+\max_{(\mu,\lambda)\in Y}
+\min_{l\le x\le u}
+\mathcal L_c(x,\mu,\lambda).
+$$
+
+The outer maximization is over a concave dual function; the inner
+minimization is a bound-constrained problem that can be nonconvex and is
+solved locally. One iteration is:
+
+1. Solve (approximately) the inner problem
+   $\min_{l\le x\le u}\mathcal L_{c_k}(x,\mu_k,\lambda_k)$ to get $x_k$.
+2. Update multipliers by the projected rule above.
+3. If constraint violation has not decreased sufficiently, increase
+   $c_k$ (for example $c_{k+1}=\gamma c_k$, $\gamma>1$), or use an adaptive
+   penalty rule; some variants cautiously decrease $c$ when progress is good.
+4. Check convergence using primal violation, change in the augmented
+   Lagrangian or objective, and change in multipliers.
+
+The gradient of the augmented Lagrangian is
+
+$$
+\begin{aligned}
+\nabla_x\mathcal L_c
+&=\nabla f_0(x)
+  +\sum_{j=1}^E\left(\mu_j+c h_j(x)\right)\nabla h_j(x)\\
+&\quad+\sum_{i=1}^I
+  [\lambda_i+c g_i(x)]_+\,\nabla g_i(x).
+\end{aligned}
+$$
+
+If the inner minimization keeps the box bounds $l\le x\le u$ explicitly, no
+bound derivative is needed; if bounds are also penalized, append the
+Rockafellar terms with multipliers $z_{l,r},z_{u,r}\ge0$ for bound coordinate $r$.
+In a matrix-free implementation, form the vector $w$ with components
+$[\lambda_i+c g_i(x)]_+$ and compute one transpose Jacobian-vector product (an
+adjoint Jacobian product) $J_g(x)^{\mathsf T}w=\sum_{i=1}^I w_i\nabla g_i(x)$
+instead of assembling the full Jacobian matrix $J_g(x)$, whose $i$-th row is
+$\nabla g_i(x)^{\mathsf T}$ (one row per inequality and one column per design
+variable). The term
+"constraint block" is sometimes used informally for such a group of
+constraints with a shared matrix-free operator; in standard optimization
+terminology a block constraint usually refers to decomposability across
+variable blocks, which is a different notion. To avoid confusion we refer to
+these as constraint groups with efficient adjoint actions.
+
+### Convergence and convergence assumptions
+
+Assume that the original problem has an isolated compact (closed and bounded)
+set of local minima $X^*$, that the penalties form a sequence $0<c_k<c_{k+1}$ with
+$c_k\to\infty$, and that the multipliers remain in a bounded sequence
+$\{(\mu_k,\lambda_k)\}$. Then there is a subsequence of inner iterates
+$\{x_k\}$ converging to some $x^*\in X^*$, where each $x_k$ is a local
+minimizer of the corresponding AL subproblem (or an approximate minimizer with
+sufficiently accurate inner tolerance) [@Bertsekas1996]. If additionally each
+$x_k$ is a global minimizer of its subproblem and the feasible set is compact
+(for example finite $l,u$), every limit point is a global minimizer of the
+original problem. If a limit point satisfies a constraint qualification, the
+projected multiplier sequence converges to multipliers $(\mu^*,\lambda^*)$ such
+that $(x^*,\mu^*,\lambda^*)$ satisfies the first-order KKT conditions. These
+are the standard Bertsekas results; the projection handles the inequality
+multiplier sign.
+
+Important subtleties: if the original problem is infeasible, the quadratic
+term dominates as $c\to\infty$, inner iterates violate the constraints
+increasingly, and limit points remain infeasible and do not satisfy the original constraints;
+robust implementations therefore include explicit termination statuses and
+infeasibility diagnostics. The inner problem is nonconvex, so convergence is to a local
+minimum only when the inner solve finds a local minimum (or an appropriately
+accurate stationary point). If the original feasible set is unbounded and the
+objective is not coercive (does not grow without bound as $\|x\|\to\infty$),
+an AL subproblem can be unbounded below even when
+the original optimum is finite; explicit box bounds eliminate this issue.
+Global optimality requires global inner solves and a compact feasible set.
+
+### First-order versus second-order variants
+
+The inner minimization can use a first-order method with the gradient above
+and only function values plus adjoint Jacobian actions. A quasi-Newton method
+such as L-BFGS is often used when the Hessian is too large to form.
+Second-order variants use Newton–conjugate-gradient (Newton-CG) or other
+matrix-free methods and need
+Hessian-vector products of the Lagrangian (products of its Hessian with a
+vector, computed without forming the Hessian). That Hessian includes the
+weighted sum of constraint Hessians $\sum w_i\nabla^2 g_i$ plus
+$J^{\mathsf T}J$-type penalty curvature, where $J$ is the constraint Jacobian
+and the weights $w_i$ are the current multiplier estimates; they still do not
+form the full Jacobian or Hessian. Both variants require only
+matrix-vector products; the second-order variant additionally uses
+Hessian-vector products of the Lagrangian, which can substantially improve
+inner convergence. The main numerical difficulty is conditioning as the
+penalty grows: the Hessian of $\mathcal L_c$ contains terms proportional to
+$c$, so its condition number can grow like $c$ along constraint directions.
+Rockafellar's inequality penalty also has a discontinuous Hessian at the
+switching surface in general; strict complementarity makes it smooth near the
+optimum, but trial iterates can cross the surface, so formulations with
+explicit slack variables or smooth approximations may be preferable. Practical remedies
+include scaling each constraint group so its gradients have comparable
+magnitude near the initial design, a decreasing tolerance schedule for inner
+solves, warm-starting each inner solve, adaptive penalty updates, and
+careful tuning of the initial penalty and growth rate. The price is an outer
+loop of inner nonlinear solves with penalty management, whereas an
+interior-point method follows a barrier-parameter sequence without an outer
+quadratic-penalty parameter.
+
+### NonconvexAugLagLab: `AugLagAlg`
+
+`NonconvexAugLagLab.jl` is a companion Nonconvex optimizer package used
+explicitly in the stress, stochastic, and simultaneous tutorials (it is a
+dependency of the tutorials environment, not a core TopOpt.jl dependency).
+Its `AugLagAlg` and `AugLagOptions` implement a practical augmented
+Lagrangian meta-algorithm (an outer algorithm that repeatedly calls a separate
+inner optimization routine on a subproblem) with pluggable inner sub-solvers.
+
+#### Algorithmic lineage and references
+
+The package documentation and source describe a layered algorithm assembled
+from the following published methods. In this package's notation the penalty
+parameter is $\rho$---the same role as $c$ above, not a material
+density---inequality multipliers are $\lambda$, and the elastic-mode formula
+below writes the equality multiplier as $y$ (the multiplier-update formulas
+above use $\mu$):
+
+- **Classical augmented Lagrangian / method of multipliers.** The equality
+  update and projected inequality update derive from the multiplier methods
+  of Hestenes and Powell [@Hestenes1969; @Powell1969], analyzed in
+  Bertsekas [@Bertsekas1982; @Bertsekas1996], with Rockafellar's augmented
+  Lagrangian and its proximal-point interpretation (a dual update stabilized
+  by a quadratic term around the previous multiplier) [@Rockafellar1976] and
+  the slack-eliminated inequality penalty used in the previous section. The
+  package's outer loop follows the practical augmented Lagrangian of Birgin
+  and Martínez [@BirginMartinez2014]: a feasibility-driven adaptive penalty,
+  tolerance targets $\eta_k$ (constraint violation) and $\omega_k$
+  (inner-solve accuracy) that decide when multiplier updates are accepted,
+  multiplier safeguards (clamping updates to avoid blow-up), and explicit
+  termination diagnostics.
+- **Adaptive and two-way penalty updates.** The implementation incorporates
+  the adaptive augmented Lagrangian ideas for large-scale constrained
+  optimization of Curtis, Jiang, and Robinson [@CurtisJiangRobinson2015] and
+  the adaptive algorithms and practical numerical experience of Curtis,
+  Gould, Jiang, and Robinson [@CurtisGouldJiangRobinson2016]. In these
+  methods the penalty parameter is increased when feasibility is not
+  improving and can be cautiously decreased (`ρ_decr`) once feasibility is
+  achieved, rather than only increasing monotonically; selective penalty
+  weights target the most violated constraint groups.
+- **Jacobian-free constraint scaling.** The scaling option normalizes each
+  relaxed constraint group (one folded into the AL objective rather than kept
+  as an explicit constraint) by its gradient magnitude at the initial point
+  (estimated with a directional finite-difference probe, so no full Jacobian
+  is formed) and the objective by its initial magnitude, following the
+  scaling philosophy of Curtis--Jiang--Robinson [@CurtisJiangRobinson2015].
+  This balances constraint groups with different physical units or mesh
+  scaling before a single penalty parameter is applied.
+- **PHR inequality kernel and PBM modes.** Starting with v0.6.0, the
+  `:quadratic` mode uses the Powell--Hestenes--Rockafellar (PHR) kernel
+  $\frac{1}{2\rho}(\max(0,\lambda_i+\rho g_i)^2-\lambda_i^2)$ throughout the
+  objective, gradient, Hessian, elastic, and split-secant (penalty-curvature
+  plus quasi-Newton remainder) model paths; its derivative is the projected
+  multiplier update $\max(0,\lambda_i+\rho g_i)$ and its activity set (the
+  indices where this derivative is nonzero) is $\lambda_i+\rho g_i>0$. This
+  removes the nondifferentiable point on the inactive side of the older
+  positive-part form. `penalty=:pbm` uses the penalty-barrier-multiplier
+  (PBM) construction of Ben-Tal and Zibulevsky [@BenTalZibulevsky1997] with a
+  $C^2$ (twice continuously differentiable) quadratic-log barrier on the
+  feasible side and PHR on the infeasible side; `:mixed` uses PBM for
+  inequalities and quadratic terms for equalities, while the experimental
+  `:logdet`/`:mixed_logdet` modes use a smooth spectral log-det extension on
+  semidefinite blocks (constraint groups requiring a matrix to remain positive
+  semidefinite; "spectral log-det" is a smooth log-determinant function of the
+  matrix eigenvalues, described below). The `NonconvexSemidefinite` extension
+  otherwise squares the distance of the matrix to the positive-semidefinite
+  (PSD) cone and reports residuals measuring cone feasibility and
+  complementarity. The earlier
+  `:pbm`/`:mixed` sharing of the inequality path and the positive-part
+  variant described in v0.2.x are historical; cite the PHR/Rockafellar
+  construction [@Rockafellar1976; @BirginMartinez2014; @Bertsekas1996].
+- **Fletcher--Leyffer filter globalization.** The outer loop evaluates trial
+  iterates with a Fletcher--Leyffer-style filter [@FletcherLeyffer2002] on
+  scaled augmented-Lagrangian merit (the scalar objective including penalty
+  and multiplier terms) and constraint violation: the filter keeps a list of
+  objective/violation pairs and accepts a trial only if earlier points do not
+  dominate it in both measures. In the current transactional implementation
+  (a trial is either accepted in full or discarded and rolled back) the filter
+  stores state-independent pairs with additive objective and multiplicative
+  violation margins; a rejected or blown-up trial is discarded, its departure
+  point is blocked, and the penalty escalates from there, preventing cycles
+  and scale-dependent acceptance reversals.
+- **Multiplier acceleration.** Anderson acceleration (extrapolating a repeated
+  update toward its fixed point using a short history of previous iterates)
+  [@Anderson1965; @WalkerNi2011], of depth two in the package, is applied to
+  the equality multiplier update map
+  $\mu\mapsto\mu+c\,h(x(\mu))$ to accelerate convergence without solving a
+  full quasi-Newton problem on the dual; the inequality history uses the
+  projected-map residual $\max(0,\lambda+\theta\rho w\cdot g)-\lambda$ so
+  the old multiplier is reconstructed when projection is active (here
+  $\theta\le1$ is an achieved-accuracy factor and $w$ the per-group penalty
+  weight). Equality multipliers can also be initialized by a matrix-free
+  least-squares fit to the stationarity condition at the initial point $x^0$:
+  choose $\mu$ to minimize
+  $\|\nabla f_0(x^0)+J(x^0)^{\mathsf T}\mu\|^2$, using conjugate-gradient
+  least-squares (CGLS) with only the products $Jv$ and $J^{\mathsf T}v$, where
+  $J$ is the constraint Jacobian [@HestenesStiefel1952].
+- **Inner quasi-Newton solvers.** The built-in subproblem solver uses
+  L-BFGS [@Nocedal1980] with a curvature history reused across outer
+  iterations and a penalty-scaled initial Hessian model $H_0=(1+\rho)I$ when
+  `h0=:penalty` (the default), whose inverse starts at
+  $H_0^{-1}=(1+\rho)^{-1}I$ and reflects the scale of the augmented
+  objective. Optional structured BFGS approximates the Hessian on a
+  user-provided sparsity pattern (the entries allowed to be nonzero) using
+  structure-preserving sparse BFGS [@Fletcher1995], and an exact-Hessian
+  Newton trust-region mode is also available. For nonconvex subproblems,
+  Powell damping of secant pairs [@Powell1978] keeps the BFGS model
+  well-behaved by blending a new secant pair with the current model when it
+  would destroy positive definiteness, and trust-region steps use
+  Steihaug--Toint truncated conjugate gradients (a trust-region
+  conjugate-gradient solver that stops at the trust-region boundary or on
+  negative curvature) [@Steihaug1983; @Toint1981; @ConnGouldToint2000] or
+  the projected conjugate-gradient TRON method for bound-constrained
+  subproblems [@LinMore1999]. Backtracking (Armijo), strong Wolfe (sufficient
+  decrease plus curvature), and trust-region line-search variants are
+  selectable; Levenberg damping (a diagonal shift added to the model) and a
+  stall retry (restarting with a relaxed tolerance when progress stalls)
+  further stabilize hard subproblems.
+- **Elastic mode and infeasibility handling.** With `elastic=true`, equality
+  constraints $h(x)=0$ are relaxed through slack vectors $s$ that absorb the
+  violation, with an elastic penalty
+  $y^{\mathsf T}(h-s)+\frac{\rho}{2}\|h-s\|^2+
+  \mu\sum_i\sqrt{s_i^2+\varepsilon^2}$
+  (with $\rho$ the penalty, $y$ the multiplier, $\mu$ the slack penalty
+  coefficient---a different use of $\mu$ from the barrier parameter
+  below---and $\varepsilon>0$ a small smoothing constant), following the
+  elastic AL treatment in [@BirginMartinez2014; @Bertsekas1996]. This avoids
+  subproblem infeasibility when constraints are inconsistent or the inner
+  solve starts far from feasibility. Version 0.6 reports explicit statuses
+  (`:kkt_converged`, `:feasibility_completed`, `:infeasible_stationary`,
+  `:iteration_limit`, `:inner_failure`, etc.) and a residual snapshot on the
+  solver workspace (the reusable object that holds the model and solver
+  state) instead of silently continuing; `:infeasible_stationary` says the
+  constraint-violation measure is stationary (its projected gradient
+  vanishes), a first-order diagnostic for that measure rather than a proof
+  that the problem is infeasible.
+- **Semidefinite extension and SQSDP.** The `NonconvexAugLagLabSDPExt`
+  extension hooks `NonconvexSemidefinite` cone projections (nearest-matrix
+  projections onto the positive-semidefinite cone) into the augmented
+  objective and multiplier updates and reports residuals for primal cone
+  feasibility, multiplier-cone projection, and complementarity. The companion
+  `SQSDPAlg` (`SQSDPOptions`, `SQSDPResult`) solves a sequential quadratic
+  semidefinite-programming (SQSDP) model of the AL merit: like SQP (a sequence
+  of quadratic models with linearized constraints), but with a linearized
+  semidefinite cone constraint. It uses a multiplier-aware merit (including
+  multiplier-weighted violation), linearized cone maps (first-order
+  approximations of the matrix constraint), trust-region/backtracking
+  safeguards, and dual recovery (recovering the matrix multiplier from the
+  final iterate). `SDPBarrierAlg` remains the separate log-det barrier
+  meta-algorithm described in
+  [Semidefinite barrier methods](#semidefinite-barrier-methods) below.
+
+The source comments also note that the package's convergence guarantees are
+those of the practical adaptive AL family: they are local guarantees with
+explicit assumptions on the subproblem accuracy and bounded multipliers, not
+global optimality guarantees for nonconvex problems.
+
+#### Practical components
+
+The user-facing components of `AugLagOptions` and `AugLagAlg` are:
+
+- **Built-in quasi-Newton sub-solver.** With no sub-solver argument,
+  `AugLagAlg()` uses a box-constrained quasi-Newton (`QuasiNewtonAlg`) method
+  for the inner subproblem. Its `sub_options` control `max_iter`,
+  `linesearch` (`:backtracking`, `:wolfe`, `:trustregion`, or `:tron`),
+  `reset` (discard stored curvature memory), `nonmonotone` (allow temporary
+  objective increases in the line search), and `soc` (second-order
+  correction steps, as in the Ipopt sub-chapter); `memory` and `h0` are
+  top-level `AugLagOptions` keywords (`memory=50`, `h0=:penalty` default
+  giving $H_0^{-1}=(1+\rho)^{-1}I$), and `qn_outer_reset` controls whether
+  secant memory is carried across outer iterations. To use structured BFGS or
+  the exact-Hessian `NewtonTRApprox`, pass a configured
+  `QuasiNewtonAlg(approx=...)` as the sub-solver rather than trying to select
+  the Hessian type through `sub_options`. The built-in solver needs only
+  function values and gradients and assumes a box-constrained inner problem
+  (relaxed constraints are folded into the objective; kept-hard constraints
+  use a quadratic penalty with weight `hard_rho` when no external sub-solver
+  is supplied).
+- **External sub-solver.** `AugLagAlg(IpoptAlg())` or another compatible
+  optimizer can solve inner subproblems when additional structure or a more
+  robust inner solve is needed. `AugLagOptions(sub_options=...)` passes
+  options to that solver.
+- **Relaxation and scaling.** `relaxed` is a `RelaxConstraintSelection`
+  selecting which equalities, inequalities, and semidefinite constraints are
+  relaxed into the AL objective (the rest are kept as explicit constraints in
+  the inner subproblem); box constraints are always handled by the
+  sub-solver. `weights` assigns per-group penalty weights, `scaling=true`
+  enables the Jacobian-free Curtis--Jiang--Robinson-style scaling described
+  above, and `safeguard`/`selective` control multiplier clamping (bounding
+  multiplier updates to prevent blow-up) and selective penalty escalation
+  (raising only the weights of violated groups).
+- **Penalty and outer-loop controls.** `penalty=:quadratic`, `:pbm`,
+  `:mixed` (and experimental `:logdet`/`:mixed_logdet`) selects the penalty
+  mode; `ρ_init`, `ρ_max`, `ρ_incr`, and `ρ_decr` control the two-way
+  adaptive penalty; `max_iter`, `ctol`, `η₀`, `ω₀`, `sub_tol_schedule`,
+  `first_sub_tol`, `filter`, `two_way`, `levenberg`, `stall_retry`,
+  `selective`, `safeguard`, `pbm_adaptive`, `auto_rho_init`, and `hard_rho`
+  control the outer stopping, inner-tolerance schedule, filter, and
+  safeguards (`ctol` is the constraint-violation tolerance, while `η₀` and
+  `ω₀` are the initial feasibility and inner-solve accuracy targets);
+  `stop_kkt=true` (default) and `kkt_tol` require a complete primal-dual KKT
+  residual check (stationarity projected onto the box bounds, scalar and cone
+  complementarity residuals, distance of matrix iterates from the PSD cone,
+  and feasibility of constraints kept out of the penalty) rather than
+  feasibility alone. `lsq_multipliers` enables the matrix-free least-squares
+  equality-multiplier initialization.
+- **Elastic mode.** With `elastic=true`, equalities are relaxed via slack
+  variables with `elastic_μ` as the slack penalty coefficient (the same
+  $\mu$ as in the elastic penalty above), which is a robust option for
+  infeasible or difficult-to-satisfy subproblems.
+- **`warm_continue`.** When a SIMP continuation or a sequence of related
+  problems is solved with one workspace, `warm_continue=true` carries the
+  previous iterate, rescaled multipliers, weights, and quasi-Newton
+  curvature into the next solve. The local-stress tutorial reports a
+  significant speed-up on its 3-stage continuation compared with cold
+  restarts, and notes that warm continuation holds the design near the
+  stress threshold more consistently. The option must be used with the same
+  workspace and a compatible dimension.
+- **`keep_all` and `AugLagResult`.** `keep_all=true` stores the outer-loop
+  trajectory as `(x, f(x), violation)` tuples; `AugLagResult` contains
+  `minimizer`, `minimum`, `results`, `trajectory` (or `nothing`), explicit
+  `status`, and `convstate` (a convergence-state record of residuals and
+  iteration information). Constraint values must be recomputed from
+  `r.minimizer`; the per-iterate violation is the third trajectory element,
+  and residuals are available on the workspace state (for example
+  `ws.state.residuals`).
+
+Augmented Lagrangian methods are not a magic replacement for a good
+formulation. Their performance depends on initial penalty, penalty growth
+and decrease rates, inner tolerance, and constraint scaling. The inner
+subproblem becomes ill-conditioned as penalty grows, so an inexact inner
+solve is normal; the outer loop should reduce violation without driving the
+penalty so high that the inner solver stalls. Starting near feasibility and
+warm-starting continuation are often more important than fine-tuning the
+penalty multiplier.
+
+### `PercivalAlg` and the augmented-Lagrangian family
+
+TopOpt.jl also re-exports `NonconvexPercival.jl`, which provides `PercivalAlg`
+and `PercivalOptions` as an augmented-Lagrangian-style solver for Nonconvex.jl
+models. `PercivalAlg` is the canonical name; `AugLag` and `AugLagOptions` are
+aliases kept by the package (of `NonconvexPercival`, distinct from
+`NonconvexAugLagLab`'s `AugLagAlg` and `AugLagOptions` despite the overlapping
+option name). Its options include `first_order=true` (use an L-BFGS Hessian
+approximation rather than exact second derivatives), a limited-memory
+parameter `memory=5`, and a selectable automatic differentiation (AD) backend
+(default `:zygote`, the Zygote.jl reverse-mode package described in
+[Sensitivities](04-sensitivities.qmd)). It is useful as a compact alternative when a model has general
+constraints and one wants an AL solver with a small dependency footprint. The
+same caution about constraint scaling and penalty growth applies.
+
+## Semidefinite barrier methods
+
+Buckling constraints are matrix inequalities $S(x)\succeq0$ (positive
+semidefinite). A typical example is the stability matrix
+$S(x)=K(x)+cK_\sigma(u(x),x)$, where $K(x)$ is the elastic stiffness matrix,
+$u(x)$ the displacement, $K_\sigma$ the geometric (stress) stiffness matrix
+introduced in [FEA: Physics Variants and Verification](fea-verification.qmd),
+and $c>0$ the load-scale factor
+(this $c$ is the load factor, not the AL penalty parameter above). A
+positive-semidefinite constraint is handled by a **logarithmic barrier**:
+$-\mu\log\det S(x)$ added to the objective, with $\mu>0$ decreased toward
+zero; here $\mu$ is the barrier parameter (as in the Ipopt sub-chapter), not
+an equality multiplier. To derive its
+properties, let $S\succ0$ (symmetric and strictly positive definite, meaning
+all its eigenvalues are positive, so that $S^{-1}$ and $\log\det S$ are
+defined) and consider a symmetric perturbation $S+tH$. Since
+$\det(S+tH)=\det S\det(I+tS^{-1/2}HS^{-1/2})$, the derivative of
+$\log\det S$ is
+$\frac{d}{dt}\log\det(S+tH)|_{t=0}=\operatorname{tr}(S^{-1}H)$; with respect
+to the matrix argument this means the gradient of $\log\det S$ is $S^{-1}$
+(in the Frobenius inner product $\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)$,
+the sum of entrywise products). Hence the gradient of $-\mu\log\det S$ is
+$-\mu S^{-1}$, and its second directional derivative is $\mu\operatorname{tr}(S^{-1}HS^{-1}H)$,
+which is positive for nonzero symmetric $H$ because $S\succ0$. Thus
+$-\log\det S$ is convex in the matrix argument $S$ and its matrix Hessian is
+positive definite on symmetric perturbations; as a function of design
+variables it is not necessarily convex because $S(x)$ may be nonlinear. The
+barrier value, gradient, and Hessian-vector products require factorizations
+of $S$ and traces/products involving $S^{-1}$ and derivatives of $S$, while
+design-space Newton/Hessian-vector products still require derivatives of
+$S(x)$ (not merely $S$ and $S^{-1}$). As an eigenvalue of $S$ approaches zero,
+$-\log\det S=-\sum_i\log\lambda_i(S)\to+\infty$, so the barrier keeps the
+iterate strictly positive definite; as $\mu\to0$, barrier minimizers approach
+the boundary and converge to a feasible point under standard barrier theory.
+If $S$ is scaled by a factor $\alpha>0$, the barrier shifts by
+$-\mu n\log\alpha$, where $n$ is the dimension of the matrix $S$. That shift
+is constant in the design variables and therefore does not change the
+theoretical central path or minimizer for fixed $\mu$; scaling $S$ to have
+eigenvalues of order one is important for matrix-factorization conditioning
+and solver scaling/tolerances. Because the barrier is defined only for
+$S\succ0$, the initial matrix (or a relaxed/slacked formulation) must be
+strictly positive definite. Log-determinant barriers are
+self-concordant, so the polynomial-complexity results for convex conic
+programming apply [@NesterovNemirovskii1994].
+
+TopOpt.jl re-exports `NonconvexSemidefinite.jl`, which provides `BarrierAlg`
+(also exported as `SDPBarrierAlg`) and `BarrierOptions` (`SDPBarrierOptions`). The barrier meta-algorithm wraps a conventional
+sub-solver, typically `IpoptAlg()`, and solves a sequence of barrier
+subproblems with a decreasing barrier parameter. The options include the
+initial barrier parameter `c_init`, its decrease factor `c_decr`, and the
+number of barrier stages `n_iter`, plus `sub_options` for Ipopt. The package
+calls this barrier coefficient `c` (so each stage adds
+$c\,(-\log\det S(x))$ and multiplies `c` by `c_decr` afterward); it is the
+same role as $\mu$ in the formula above and is not the AL penalty parameter.
+The [buckling tutorial](../tutorials/buckling.html) uses this combination
+(`keep_all=true` stores the result of every barrier stage for inspection):
+
+```julia
+alg = SDPBarrierAlg(sub_alg=IpoptAlg())
+options = SDPBarrierOptions(;
+    sub_options=IpoptOptions(; max_iter=200),
+    keep_all=true,
+)
+```
+
+The [Buckling Constraints](08-buckling.qmd) chapter later derives the
+stability matrix and its sensitivity; from the optimizer's point of view, the
+key point is that the SDP barrier is a meta-algorithm and must be paired with
+a sub-solver and a carefully scaled matrix constraint. A poorly scaled
+stiffness/geometric-stiffness matrix makes the log-determinant barrier badly
+conditioned; scaling the stability matrix or the constraint before
+optimization is advisable.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $c$, $c_k$, $P_c$, $\mathcal L_c$ | augmented Lagrangian penalty parameter (and its outer-iteration values), quadratic penalty, and augmented Lagrangian |
+| $\rho$ | penalty parameter in `NonconvexAugLagLab` notation (not material density) |
+| $\mu_j$, $\lambda_i$, $Y$ | equality and inequality multipliers and the projected multiplier set |
+| $G(x)$ | combined equality-plus-inequality constraint vector |
+| $J$, $J_g$ | constraint Jacobian and its inequality part |
+| $\psi(g;\lambda,c)$ | Rockafellar/PHR inequality penalty term |
+| $\eta_k$, $\omega_k$ | constraint-violation and inner-solve accuracy targets in the practical AL loop |
+| $S(x)\succeq0$, $-\mu\log\det S(x)$ | positive-semidefinite matrix constraint and log-determinant barrier (here $\mu>0$ is the barrier parameter) |
+| $c$ (stability matrix) | load-scale factor in $S(x)=K(x)+cK_\sigma(u(x),x)$ |
+| $c_{\mathrm{init}}$, $c_{\mathrm{decr}}$, $n_{\mathrm{iter}}$ | SDP barrier stage parameters in `NonconvexSemidefinite`: barrier coefficient, decrease factor, and number of stages |
+
+::: {.callout-tip}
+
+## Key points
+- Augmented Lagrangian methods fold selected constraint groups into a scalar objective and update multipliers through a projected dual step, using Rockafellar\'s slack-eliminated penalty for inequalities.
+- `NonconvexAugLagLab` applies practical adaptive augmented Lagrangian methods with projection, penalty updates, filter-based step acceptance, and quasi-Newton/trust-region inner solvers.
+- Semidefinite programming (SDP) barriers use the convex log-determinant barrier for matrix stability constraints and are wrapped around a sub-solver such as Ipopt.
+:::

@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Mohamed Tarek">
+<meta name="author" content="The TopOpt.jl contributors">
+<meta name="dcterms.date" content="2026-12-22">
+
+<title>Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./fea.html" rel="next">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+<meta name="citation_title" content="Topology Optimization with TopOpt.jl">
+<meta name="citation_author" content="Mohamed Tarek">
+<meta name="citation_author" content="The TopOpt.jl contributors">
+<meta name="citation_publication_date" content="2026">
+<meta name="citation_cover_date" content="2026">
+<meta name="citation_year" content="2026">
+<meta name="citation_online_date" content="2026-12-22">
+<meta name="citation_fulltext_html_url" content="https://topopt.dev/v0.17.3/book/">
+<meta name="citation_doi" content="10.5281/zenodo.7631277">
+<meta name="citation_language" content="en">
+<meta name="citation_reference" content="citation_title=A further review of ESO type methods for topology optimization;,citation_author=Xiaodong Huang;,citation_author=Yi-Min Xie;,citation_publication_date=2010-05;,citation_cover_date=2010-05;,citation_year=2010;,citation_issue=5;,citation_doi=10.1007/s00158-010-0487-9;,citation_issn=1615-1488;,citation_volume=41;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Adaptive continuation solid isotropic material with penalization for volume constrained compliance minimization;,citation_author=Mohamed Tarek;,citation_author=Tapabrata Ray;,citation_publication_date=2020-05;,citation_cover_date=2020-05;,citation_year=2020;,citation_doi=10.1016/j.cma.2020.112880;,citation_issn=0045-7825;,citation_volume=363;,citation_journal_title=Computer Methods in Applied Mechanics and Engineering;">
+<meta name="citation_reference" content="citation_title=Concepts and applications of finite element analysis;,citation_author=Robert D. Cook;,citation_author=David S. Malkus;,citation_author=Michael E. Plesha;,citation_publication_date=1989;,citation_cover_date=1989;,citation_year=1989;">
+<meta name="citation_reference" content="citation_title=Finite element procedures;,citation_author=Klaus-Jürgen Bathe;,citation_publication_date=1996;,citation_cover_date=1996;,citation_year=1996;">
+<meta name="citation_reference" content="citation_title=On the modelling and solving of the truss design problem with global stability constraints;,citation_author=Michal Kočvara;,citation_publication_date=2002-04;,citation_cover_date=2002-04;,citation_year=2002;,citation_issue=3;,citation_doi=10.1007/s00158-002-0177-3;,citation_volume=23;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Geometric stiffness effects in 2D trusses;,citation_author=Henri P. Gavin;,citation_publication_date=2014;,citation_cover_date=2014;,citation_year=2014;,citation_fulltext_html_url=https://people.duke.edu/~hpgavin/cee421/truss-finite-def.pdf;">
+<meta name="citation_reference" content="citation_title=Topology optimization of continuum structures with local stress constraints;,citation_author=Pierre Duysinx;,citation_author=Martin P. Bendsøe;,citation_publication_date=1998;,citation_cover_date=1998;,citation_year=1998;,citation_issue=8;,citation_doi=10.1002/(sici)1097-0207(19981230)43:8&amp;amp;amp;lt;1453::aid-nme480&amp;gt;3.0.co;2-2;,citation_volume=43;,citation_journal_title=International Journal for Numerical Methods in Engineering;">
+<meta name="citation_reference" content="citation_title=Structural optimization under multiple loading;,citation_author=G. Sved;,citation_author=Z. Ginos;,citation_publication_date=1968;,citation_cover_date=1968;,citation_year=1968;,citation_issue=10;,citation_doi=10.1016/0020-7403(68)90021-0;,citation_volume=10;,citation_journal_title=International Journal of Mechanical Sciences;">
+<meta name="citation_reference" content="citation_title=Systematic control design by optimizing a vector performance index;,citation_author=G. Kreisselmeier;,citation_author=R. Steinhauser;,citation_publication_date=1979;,citation_cover_date=1979;,citation_year=1979;,citation_issue=7;,citation_doi=10.1016/S1474-6670(17)65584-8;,citation_volume=12;,citation_journal_title=IFAC Proceedings Volumes;">
+<meta name="citation_reference" content="citation_title=Stress-based topology optimization;,citation_author=R. J. Yang;,citation_author=C. J. Chen;,citation_publication_date=1996;,citation_cover_date=1996;,citation_year=1996;,citation_issue=2-3;,citation_doi=10.1007/BF01196941;,citation_volume=12;,citation_journal_title=Structural Optimization;">
+<meta name="citation_reference" content="citation_title=ε-relaxed approach in structural topology optimization;,citation_author=G. D. Cheng;,citation_author=X. Guo;,citation_publication_date=1997;,citation_cover_date=1997;,citation_year=1997;,citation_issue=4;,citation_doi=10.1007/BF01197454;,citation_volume=13;,citation_journal_title=Structural Optimization;">
+<meta name="citation_reference" content="citation_title=New developments in handling stress constraints in optimal material distribution;,citation_author=Pierre Duysinx;,citation_author=Ole Sigmund;,citation_publication_date=1998;,citation_cover_date=1998;,citation_year=1998;,citation_doi=10.2514/6.1998-4906;,citation_conference_title=7th AIAA/USAF/NASA/ISSMo symposium on multidisciplinary analysis and optimization;">
+<meta name="citation_reference" content="citation_title=On the trajectories of the epsilon-relaxation approach for stress-constrained truss topology optimization;,citation_author=Mathias Stolpe;,citation_author=Krister Svanberg;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=2;,citation_doi=10.1007/s001580050178;,citation_volume=21;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=On an alternative approach to stress constraints relaxation in topology optimization;,citation_author=Matteo Bruggi;,citation_publication_date=2008;,citation_cover_date=2008;,citation_year=2008;,citation_issue=2;,citation_doi=10.1007/s00158-007-0203-6;,citation_volume=36;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Stress-based topology optimization for continua;,citation_author=Chau Le;,citation_author=Julian Norato;,citation_author=Tyler E. Bruns;,citation_author=Christopher Ha;,citation_author=Daniel A. Tortorelli;,citation_publication_date=2010;,citation_cover_date=2010;,citation_year=2010;,citation_issue=4;,citation_doi=10.1007/s00158-009-0440-y;,citation_volume=41;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Stress constrained topology optimization;,citation_author=Erik Holmberg;,citation_author=Bo Torstenfelt;,citation_author=Anders Klarbring;,citation_publication_date=2013;,citation_cover_date=2013;,citation_year=2013;,citation_issue=1;,citation_doi=10.1007/s00158-012-0880-7;,citation_volume=48;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=A unified aggregation and relaxation approach for stress-constrained topology optimization;,citation_author=Alexander Verbart;,citation_author=Matthijs Langelaar;,citation_author=Fred Keulen;,citation_publication_date=2017;,citation_cover_date=2017;,citation_year=2017;,citation_issue=2;,citation_doi=10.1007/s00158-016-1524-0;,citation_volume=55;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Topology optimization: Theory, methods, and applications;,citation_author=Martin P. Bendsøe;,citation_author=Ole Sigmund;,citation_publication_date=2003;,citation_cover_date=2003;,citation_year=2003;">
+<meta name="citation_reference" content="citation_title=Material interpolation schemes in topology optimization;,citation_author=Martin P. Bendsøe;,citation_author=Ole Sigmund;,citation_publication_date=1999;,citation_cover_date=1999;,citation_year=1999;,citation_issue=9-10;,citation_doi=10.1007/s004190050248;,citation_volume=69;,citation_journal_title=Archive of Applied Mechanics;">
+<meta name="citation_reference" content="citation_title=A reevaluation of the SIMP method with filtering and an alternative formulation for solid–void topology optimization;,citation_author=Tyler E. Bruns;,citation_publication_date=2005;,citation_cover_date=2005;,citation_year=2005;,citation_issue=6;,citation_doi=10.1007/s00158-005-0537-x;,citation_volume=30;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Topology optimization for thermal conductors considering design-dependent effects, including heat conduction and convection;,citation_author=Atsushi Iga;,citation_author=Shinji Nishiwaki;,citation_author=Kazuhiro Izui;,citation_author=Masataka Yoshimura;,citation_publication_date=2009;,citation_cover_date=2009;,citation_year=2009;,citation_issue=11-12;,citation_doi=10.1016/j.ijheatmasstransfer.2008.12.013;,citation_volume=52;,citation_journal_title=International Journal of Heat and Mass Transfer;">
+<meta name="citation_reference" content="citation_title=A survey on approaches for reliability-based optimization;,citation_author=M. A. Valdebenito;,citation_author=G. I. Schuëller;,citation_publication_date=2010;,citation_cover_date=2010;,citation_year=2010;,citation_issue=5;,citation_doi=10.1007/s00158-010-0518-6;,citation_volume=42;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Morphology-based black and white filters for topology optimization;,citation_author=Ole Sigmund;,citation_publication_date=2007;,citation_cover_date=2007;,citation_year=2007;,citation_issue=4-5;,citation_doi=10.1007/s00158-006-0087-x;,citation_volume=33;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Topology optimization of binary structures using integer linear programming;,citation_author=Rahul Sivapuram;,citation_author=Renan Picelli;,citation_publication_date=2018;,citation_cover_date=2018;,citation_year=2018;,citation_doi=10.1016/j.finel.2017.10.006;,citation_volume=139;,citation_journal_title=Finite Elements in Analysis and Design;">
+<meta name="citation_reference" content="citation_title=On projection methods, convergence and robust formulations in topology optimization;,citation_author=Fengwen Wang;,citation_author=Boyan Stefanov Lazarov;,citation_author=Ole Sigmund;,citation_publication_date=2011;,citation_cover_date=2011;,citation_year=2011;,citation_issue=6;,citation_doi=10.1007/s00158-010-0602-y;,citation_volume=43;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=The method of moving asymptotes—a new method for structural optimization;,citation_author=Krister Svanberg;,citation_publication_date=1987;,citation_cover_date=1987;,citation_year=1987;,citation_issue=2;,citation_doi=10.1002/nme.1620240207;,citation_volume=24;,citation_journal_title=International Journal for Numerical Methods in Engineering;">
+<meta name="citation_reference" content="citation_title=Generating optimal topologies in structural design using a homogenization method;,citation_author=Martin Philip Bendsøe;,citation_author=Noboru Kikuchi;,citation_publication_date=1988;,citation_cover_date=1988;,citation_year=1988;,citation_issue=2;,citation_doi=10.1016/0045-7825(88)90086-2;,citation_volume=71;,citation_journal_title=Computer Methods in Applied Mechanics and Engineering;">
+<meta name="citation_reference" content="citation_title=Optimal shape design as a material distribution problem;,citation_author=Martin Philip Bendsøe;,citation_publication_date=1989;,citation_cover_date=1989;,citation_year=1989;,citation_issue=4;,citation_doi=10.1007/BF01650949;,citation_volume=1;,citation_journal_title=Structural Optimization;">
+<meta name="citation_reference" content="citation_title=A 99 line topology optimization code written in Matlab;,citation_author=Ole Sigmund;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=2;,citation_doi=10.1007/s001580050176;,citation_volume=21;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Topology optimization approaches;,citation_author=Ole Sigmund;,citation_author=Kurt Maute;,citation_publication_date=2013;,citation_cover_date=2013;,citation_year=2013;,citation_issue=6;,citation_doi=10.1007/s00158-013-0978-6;,citation_volume=48;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Fronts propagating with curvature-dependent speed: Algorithms based on Hamilton–Jacobi formulations;,citation_author=Stanley Osher;,citation_author=James A. Sethian;,citation_publication_date=1988;,citation_cover_date=1988;,citation_year=1988;,citation_issue=1;,citation_doi=10.1016/0021-9991(88)90002-2;,citation_volume=79;,citation_journal_title=Journal of Computational Physics;">
+<meta name="citation_reference" content="citation_title=Structural optimization using sensitivity analysis and a level-set method;,citation_author=Grégoire Allaire;,citation_author=François Jouve;,citation_author=Anca-Maria Toader;,citation_publication_date=2004;,citation_cover_date=2004;,citation_year=2004;,citation_issue=1;,citation_doi=10.1016/j.jcp.2003.09.032;,citation_volume=194;,citation_journal_title=Journal of Computational Physics;">
+<meta name="citation_reference" content="citation_title=A level set method for structural topology optimization;,citation_author=Michael Yu Wang;,citation_author=Xiaoming Wang;,citation_author=Dongming Guo;,citation_publication_date=2003;,citation_cover_date=2003;,citation_year=2003;,citation_issue=1–2;,citation_doi=10.1016/S0045-7825(02)00559-5;,citation_volume=192;,citation_journal_title=Computer Methods in Applied Mechanics and Engineering;">
+<meta name="citation_reference" content="citation_title=Topology optimization of non-linear elastic structures and compliant mechanisms;,citation_author=Tyler E. Bruns;,citation_author=Daniel A. Tortorelli;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=26–27;,citation_doi=10.1016/S0045-7825(00)00278-4;,citation_volume=190;,citation_journal_title=Computer Methods in Applied Mechanics and Engineering;">
+<meta name="citation_reference" content="citation_title=A class of globally convergent optimization methods based on conservative convex separable approximations;,citation_author=Krister Svanberg;,citation_publication_date=2002;,citation_cover_date=2002;,citation_year=2002;,citation_issue=2;,citation_doi=10.1137/S1052623499362822;,citation_volume=12;,citation_journal_title=SIAM Journal on Optimization;">
+<meta name="citation_reference" content="citation_title=Filters in topology optimization;,citation_author=Blaise Bourdin;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=9;,citation_doi=10.1002/nme.116;,citation_volume=50;,citation_journal_title=International Journal for Numerical Methods in Engineering;">
+<meta name="citation_reference" content="citation_title=Achieving minimum length scale in topology optimization using nodal design variables and projection functions;,citation_author=James K. Guest;,citation_author=Jean H. Prévost;,citation_author=Ted Belytschko;,citation_publication_date=2004;,citation_cover_date=2004;,citation_year=2004;,citation_issue=2;,citation_doi=10.1002/nme.1064;,citation_volume=61;,citation_journal_title=International Journal for Numerical Methods in Engineering;">
+<meta name="citation_reference" content="citation_title=Filters in topology optimization based on Helmholtz-type differential equations;,citation_author=Boyan S. Lazarov;,citation_author=Ole Sigmund;,citation_publication_date=2011;,citation_cover_date=2011;,citation_year=2011;,citation_issue=6;,citation_doi=10.1002/nme.3072;,citation_volume=86;,citation_journal_title=International Journal for Numerical Methods in Engineering;">
+<meta name="citation_reference" content="citation_title=A critical review of established methods of structural topology optimization;,citation_author=George I. N. Rozvany;,citation_publication_date=2008;,citation_cover_date=2008;,citation_year=2008;,citation_issue=3;,citation_doi=10.1007/s00158-007-0217-0;,citation_volume=37;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=A survey of structural and multidisciplinary continuum topology optimization: Post 2000;,citation_author=Joshua D. Deaton;,citation_author=Ramana V. Grandhi;,citation_publication_date=2014;,citation_cover_date=2014;,citation_year=2014;,citation_issue=1;,citation_doi=10.1007/s00158-013-0956-z;,citation_volume=49;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Robust truss topology design via semidefinite programming;,citation_author=Aharon Ben-Tal;,citation_author=Arkadi Nemirovski;,citation_publication_date=1997;,citation_cover_date=1997;,citation_year=1997;,citation_issue=4;,citation_doi=10.1137/S1052623495291951;,citation_volume=7;,citation_journal_title=SIAM Journal on Optimization;">
+<meta name="citation_reference" content="citation_title=Lectures on modern convex optimization: Analysis, algorithms, and engineering applications;,citation_author=Aharon Ben-Tal;,citation_author=Arkadi Nemirovski;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_doi=10.1137/1.9780898718829;">
+<meta name="citation_reference" content="citation_title=Aleatory or epistemic? Does it matter?;,citation_author=Armen Der Kiureghian;,citation_author=Ove Ditlevsen;,citation_publication_date=2009;,citation_cover_date=2009;,citation_year=2009;,citation_issue=2;,citation_doi=10.1016/j.strusafe.2008.06.020;,citation_volume=31;,citation_journal_title=Structural Safety;">
+<meta name="citation_reference" content="citation_title=A stochastic estimator of the trace of the influence matrix for Laplacian smoothing splines;,citation_author=M. F. Hutchinson;,citation_publication_date=1990;,citation_cover_date=1990;,citation_year=1990;,citation_issue=2;,citation_doi=10.1080/03610919008812866;,citation_volume=19;,citation_journal_title=Communications in Statistics – Simulation and Computation;">
+<meta name="citation_reference" content="citation_title=An alternative interpolation scheme for minimum compliance topology optimization;,citation_author=Mathias Stolpe;,citation_author=Krister Svanberg;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=2;,citation_doi=10.1007/s001580100129;,citation_volume=22;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=On the design of compliant mechanisms using topology optimization;,citation_author=Ole Sigmund;,citation_publication_date=1997;,citation_cover_date=1997;,citation_year=1997;,citation_issue=4;,citation_doi=10.1080/08905459708945415;,citation_volume=25;,citation_journal_title=Mechanics of Structures and Machines;">
+<meta name="citation_reference" content="citation_title=A topology optimization method based on the level set method incorporating a fictitious interface energy;,citation_author=Takayuki Yamada;,citation_author=Kazuhiro Izui;,citation_author=Shinji Nishiwaki;,citation_author=Akihiro Takezawa;,citation_publication_date=2010;,citation_cover_date=2010;,citation_year=2010;,citation_issue=45–48;,citation_doi=10.1016/j.cma.2010.05.013;,citation_volume=199;,citation_journal_title=Computer Methods in Applied Mechanics and Engineering;">
+<meta name="citation_reference" content="citation_title=Shape optimization by the homogenization method;,citation_author=Grégoire Allaire;,citation_publication_date=2002;,citation_cover_date=2002;,citation_year=2002;,citation_doi=10.1007/978-1-4684-9286-6;,citation_volume=146;,citation_series_title=Applied mathematical sciences;">
+<meta name="citation_reference" content="citation_title=An introduction to structural optimization;,citation_author=Peter W. Christensen;,citation_author=Anders Klarbring;,citation_publication_date=2008;,citation_cover_date=2008;,citation_year=2008;,citation_doi=10.1007/978-1-4020-8666-3;,citation_series_title=Solid mechanics and its applications;">
+<meta name="citation_reference" content="citation_title=Evolutionary structural optimization;,citation_author=Yi Min Xie;,citation_author=Grant P. Steven;,citation_publication_date=1997;,citation_cover_date=1997;,citation_year=1997;,citation_doi=10.1007/978-1-4471-0985-3;">
+<meta name="citation_reference" content="citation_title=Checkerboard patterns in layout optimization;,citation_author=Alejandro Dı́az;,citation_author=Ole Sigmund;,citation_publication_date=1995;,citation_cover_date=1995;,citation_year=1995;,citation_issue=1;,citation_doi=10.1007/BF01743693;,citation_volume=10;,citation_journal_title=Structural Optimization;">
+<meta name="citation_reference" content="citation_title=Numerical instabilities in topology optimization: A survey on procedures dealing with checkerboards, mesh-dependencies and local minima;,citation_author=Ole Sigmund;,citation_author=Joakim Petersson;,citation_publication_date=1998;,citation_cover_date=1998;,citation_year=1998;,citation_issue=1;,citation_doi=10.1007/BF01214002;,citation_volume=16;,citation_journal_title=Structural Optimization;">
+<meta name="citation_reference" content="citation_title=Reliability-based design of MEMS mechanisms by topology optimization;,citation_author=Kurt Maute;,citation_author=Dan M. Frangopol;,citation_publication_date=2003;,citation_cover_date=2003;,citation_year=2003;,citation_issue=8–11;,citation_doi=10.1016/S0045-7949(03)00008-7;,citation_volume=81;,citation_journal_title=Computers &amp;amp;amp; Structures;">
+<meta name="citation_reference" content="citation_title=A new study on reliability-based design optimization;,citation_author=Jian Tu;,citation_author=Kyung K. Choi;,citation_author=Young H. Park;,citation_publication_date=1999;,citation_cover_date=1999;,citation_year=1999;,citation_issue=4;,citation_doi=10.1115/1.2829499;,citation_volume=121;,citation_journal_title=Journal of Mechanical Design;">
+<meta name="citation_reference" content="citation_title=Exact and invariant second-moment code format;,citation_author=Abraham M. Hasofer;,citation_author=Nathan C. Lind;,citation_publication_date=1974;,citation_cover_date=1974;,citation_year=1974;,citation_issue=1;,citation_doi=10.1061/JMCEA3.0001848;,citation_volume=100;,citation_journal_title=Journal of the Engineering Mechanics Division;">
+<meta name="citation_reference" content="citation_title=Generalized shape optimization without homogenization;,citation_author=George I. N. Rozvany;,citation_author=Mi Zhou;,citation_author=Torben Birker;,citation_publication_date=1992;,citation_cover_date=1992;,citation_year=1992;,citation_issue=3–4;,citation_doi=10.1007/BF01742754;,citation_volume=4;,citation_journal_title=Structural Optimization;">
+<meta name="citation_reference" content="citation_title=Genetic evolutionary structural optimization;,citation_author=Xia Liu;,citation_author=Wei-Jian Yi;,citation_author=Q. S. Li;,citation_author=Pu-Sheng Shen;,citation_publication_date=2008;,citation_cover_date=2008;,citation_year=2008;,citation_issue=3;,citation_doi=10.1016/j.jcsr.2007.08.002;,citation_volume=64;,citation_journal_title=Journal of Constructional Steel Research;">
+<meta name="citation_reference" content="citation_title=A fast level set method for propagating interfaces;,citation_author=David Adalsteinsson;,citation_author=James A. Sethian;,citation_publication_date=1995;,citation_cover_date=1995;,citation_year=1995;,citation_issue=2;,citation_doi=10.1006/jcph.1995.1098;,citation_volume=118;,citation_journal_title=Journal of Computational Physics;">
+<meta name="citation_reference" content="citation_title=A fast marching level set method for monotonically advancing fronts;,citation_author=James A. Sethian;,citation_publication_date=1996;,citation_cover_date=1996;,citation_year=1996;,citation_issue=4;,citation_doi=10.1073/pnas.93.4.1591;,citation_volume=93;,citation_journal_title=Proceedings of the National Academy of Sciences;">
+<meta name="citation_reference" content="citation_title=The fast construction of extension velocities in level set methods;,citation_author=David Adalsteinsson;,citation_author=James A. Sethian;,citation_publication_date=1999;,citation_cover_date=1999;,citation_year=1999;,citation_issue=1;,citation_doi=10.1006/jcph.1998.6090;,citation_volume=148;,citation_journal_title=Journal of Computational Physics;">
+<meta name="citation_reference" content="citation_title=Weighted ENO schemes for hamilton–jacobi equations;,citation_author=Guang-Shan Jiang;,citation_author=Danping Peng;,citation_publication_date=2000;,citation_cover_date=2000;,citation_year=2000;,citation_issue=6;,citation_doi=10.1137/S106482759732455X;,citation_volume=21;,citation_journal_title=SIAM Journal on Scientific Computing;">
+<meta name="citation_reference" content="citation_title=Level set methods and dynamic implicit surfaces;,citation_author=Stanley Osher;,citation_author=Ronald Fedkiw;,citation_publication_date=2003;,citation_cover_date=2003;,citation_year=2003;,citation_doi=10.1007/b98879;,citation_volume=153;,citation_series_title=Applied mathematical sciences;">
+<meta name="citation_reference" content="citation_title=Radial basis functions and level set method for structural topology optimization;,citation_author=Shengyin Wang;,citation_author=Michael Yu Wang;,citation_publication_date=2006;,citation_cover_date=2006;,citation_year=2006;,citation_issue=12;,citation_doi=10.1002/nme.1536;,citation_volume=65;,citation_journal_title=International Journal for Numerical Methods in Engineering;">
+<meta name="citation_reference" content="citation_title=A new algorithm for topology optimization using a level-set method;,citation_author=Samuel Amstutz;,citation_author=Heiko Andrä;,citation_publication_date=2006;,citation_cover_date=2006;,citation_year=2006;,citation_issue=2;,citation_doi=10.1016/j.jcp.2005.12.015;,citation_volume=216;,citation_journal_title=Journal of Computational Physics;">
+<meta name="citation_reference" content="citation_title=On the topological derivative in shape optimization;,citation_author=Jan Sokolowski;,citation_author=Antoni Zochowski;,citation_publication_date=1999;,citation_cover_date=1999;,citation_year=1999;,citation_issue=4;,citation_doi=10.1137/S0363012997323230;,citation_volume=37;,citation_journal_title=SIAM Journal on Control and Optimization;">
+<meta name="citation_reference" content="citation_title=Level-set methods for structural topology optimization: A review;,citation_author=N. P. Dijk;,citation_author=K. Maute;,citation_author=M. Langelaar;,citation_author=F. Keulen;,citation_publication_date=2013;,citation_cover_date=2013;,citation_year=2013;,citation_issue=3;,citation_doi=10.1007/s00158-013-0912-y;,citation_volume=48;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=OpenLSTO: Open-source software for level set topology optimization;,citation_author=Sandilya Kambampati;,citation_author=Zongliang Du;,citation_author=Hayoung Chung;,citation_author=Hyunsun A. Kim;,citation_author=Carolina Jauregui;,citation_author=Scott Townsend;,citation_author=Renato Picelli;,citation_author=Xiao-Yi Zhou;,citation_publication_date=2018;,citation_cover_date=2018;,citation_year=2018;,citation_doi=10.2514/6.2018-3882;,citation_conference_title=2018 multidisciplinary analysis and optimization conference;">
+<meta name="citation_reference" content="citation_title=Large-scale level set topology optimization for elasticity and heat conduction;,citation_author=Sandilya Kambampati;,citation_author=Carolina Jauregui;,citation_author=Ken Museth;,citation_author=Hyunsun A. Kim;,citation_publication_date=2020;,citation_cover_date=2020;,citation_year=2020;,citation_issue=1;,citation_doi=10.1007/s00158-019-02440-2;,citation_volume=61;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=A discrete adjoint based level set topology optimization method for stress constraints;,citation_author=Sandilya Kambampati;,citation_author=Hayoung Chung;,citation_author=Hyunsun Alicia Kim;,citation_publication_date=2021;,citation_cover_date=2021;,citation_year=2021;,citation_doi=10.1016/j.cma.2020.113563;,citation_volume=377;,citation_journal_title=Computer Methods in Applied Mechanics and Engineering;">
+<meta name="citation_reference" content="citation_title=Avoiding reinventing the wheel: Reusable open-source topology optimization software;,citation_author=Carolina M. Jauregui;,citation_author=Jaeyub Hyun;,citation_author=Andreas Neofytou;,citation_author=Justin S. Gray;,citation_author=Hyunsun Alicia Kim;,citation_publication_date=2023;,citation_cover_date=2023;,citation_year=2023;,citation_issue=6;,citation_doi=10.1007/s00158-023-03589-7;,citation_volume=66;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Large-scale multi-physics topology optimization with the level set method;,citation_author=Carolina M. Jauregui;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_fulltext_html_url=https://escholarship.org/uc/item/23z6g10r;,citation_dissertation_institution=University of California, San Diego;">
+<meta name="citation_reference" content="citation_title=Evaluating derivatives: Principles and techniques of algorithmic differentiation;,citation_author=Andreas Griewank;,citation_author=Andrea Walther;,citation_publication_date=2008;,citation_cover_date=2008;,citation_year=2008;">
+<meta name="citation_reference" content="citation_title=Automatic differentiation in machine learning: A survey;,citation_author=Atilim Gunes Baydin;,citation_author=Barak A. Pearlmutter;,citation_author=Alexey Andreyevich Radul;,citation_author=Jeffrey Mark Siskind;,citation_publication_date=2018;,citation_cover_date=2018;,citation_year=2018;,citation_issue=153;,citation_volume=18;,citation_journal_title=Journal of Machine Learning Research;">
+<meta name="citation_reference" content="citation_title=Forward-mode automatic differentiation in Julia;,citation_author=J. Revels;,citation_author=M. Lubin;,citation_author=T. Papamarkou;,citation_publication_date=2016;,citation_cover_date=2016;,citation_year=2016;,citation_fulltext_html_url=https://arxiv.org/abs/1607.07892;,citation_journal_title=arXiv:1607.07892 [cs.MS];">
+<meta name="citation_reference" content="citation_title=Don’t unroll adjoint: Differentiating SSA-form programs;,citation_author=Michael Innes;,citation_publication_date=2018;,citation_cover_date=2018;,citation_year=2018;,citation_fulltext_html_url=https://arxiv.org/abs/1810.07951;,citation_volume=abs/1810.07951;,citation_journal_title=CoRR;">
+<meta name="citation_reference" content="citation_title=ChainRulesCore.jl;,citation_author=ChainRulesCore.jl Dev Team;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_fulltext_html_url=https://github.com/JuliaDiff/ChainRulesCore.jl;">
+<meta name="citation_reference" content="citation_title=DifferentiationInterface.jl;,citation_author=DifferentiationInterface.jl Dev Team;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_fulltext_html_url=https://github.com/JuliaDiff/DifferentiationInterface.jl;">
+<meta name="citation_reference" content="citation_title=Computational advances in continuum topology optimization algorithms;,citation_author=Mohamed Tarek;,citation_publication_date=2021;,citation_cover_date=2021;,citation_year=2021;,citation_dissertation_institution=University of New South Wales Canberra;">
+<meta name="citation_reference" content="citation_title=Robust and stochastic compliance-based topology optimization with finitely many loading scenarios;,citation_author=Mohamed Tarek;,citation_author=Tapabrata Ray;,citation_publication_date=2021;,citation_cover_date=2021;,citation_year=2021;,citation_issue=6;,citation_doi=10.1007/s00158-021-03022-x;,citation_volume=64;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Approximation schemes for stochastic compliance-based topology optimization with many loading scenarios;,citation_author=Mohamed Tarek;,citation_author=Tapabrata Ray;,citation_publication_date=2022;,citation_cover_date=2022;,citation_year=2022;,citation_issue=5;,citation_doi=10.1007/s00158-022-03221-0;,citation_volume=65;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Topology optimization with stress constraints;,citation_author=Alexander Verbart;,citation_publication_date=2015;,citation_cover_date=2015;,citation_year=2015;,citation_doi=10.4233/uuid:ee24b186-5db6-4c57-aa50-3b736110ff2a;,citation_dissertation_institution=Delft University of Technology;">
+<meta name="citation_reference" content="citation_title=Manufacturing constraints and multi-phase shape and topology optimization via a level-set method;,citation_author=Georgios Michailidis;,citation_publication_date=2014;,citation_cover_date=2014;,citation_year=2014;,citation_fulltext_html_url=https://pastel.hal.science/pastel-00937306;,citation_dissertation_institution=École Polytechnique;">
+<meta name="citation_reference" content="citation_title=System reliability-based design and multiresolution topology optimization;,citation_author=Tam H. Nguyen;,citation_publication_date=2010;,citation_cover_date=2010;,citation_year=2010;,citation_fulltext_html_url=https://hdl.handle.net/2142/18408;,citation_dissertation_institution=University of Illinois at Urbana-Champaign;">
+<meta name="citation_reference" content="citation_title=Reliability-based topology optimization frameworks for the design of structures subjected to random excitations;,citation_author=Junho Chun;,citation_publication_date=2016;,citation_cover_date=2016;,citation_year=2016;,citation_fulltext_html_url=https://hdl.handle.net/2142/93063;,citation_dissertation_institution=University of Illinois at Urbana-Champaign;">
+<meta name="citation_reference" content="citation_title=Topology optimization of linear elastic structures;,citation_author=Philip Anthony Browne;,citation_publication_date=2013;,citation_cover_date=2013;,citation_year=2013;,citation_fulltext_html_url=https://researchportal.bath.ac.uk/en/studentTheses/topology-optimization-of-linear-elastic-structures;,citation_dissertation_institution=University of Bath;">
+<meta name="citation_reference" content="citation_title=Matrix computations;,citation_author=Gene H. Golub;,citation_author=Charles F. Van Loan;,citation_publication_date=1996;,citation_cover_date=1996;,citation_year=1996;">
+<meta name="citation_reference" content="citation_title=Numerical optimization;,citation_author=Jorge Nocedal;,citation_author=Stephen J. Wright;,citation_publication_date=2006;,citation_cover_date=2006;,citation_year=2006;,citation_series_title=Springer series in operations research and financial engineering;">
+<meta name="citation_reference" content="citation_title=Constrained optimization and lagrange multiplier methods;,citation_author=Dimitri P. Bertsekas;,citation_publication_date=1996;,citation_cover_date=1996;,citation_year=1996;">
+<meta name="citation_reference" content="citation_title=On the implementation of an interior-point filter line-search algorithm for large-scale nonlinear programming;,citation_author=Andreas Wächter;,citation_author=Lorenz T. Biegler;,citation_publication_date=2006;,citation_cover_date=2006;,citation_year=2006;,citation_issue=1;,citation_doi=10.1007/s10107-004-0559-y;,citation_volume=106;,citation_journal_title=Mathematical Programming;">
+<meta name="citation_reference" content="citation_title=Convex optimization;,citation_author=Stephen Boyd;,citation_author=Lieven Vandenberghe;,citation_publication_date=2004;,citation_cover_date=2004;,citation_year=2004;,citation_doi=10.1017/CBO9780511804441;">
+<meta name="citation_reference" content="citation_title=CONLIN: An efficient dual optimizer based on convex approximation concepts;,citation_author=Claude Fleury;,citation_publication_date=1989;,citation_cover_date=1989;,citation_year=1989;,citation_issue=2;,citation_doi=10.1007/BF01637664;,citation_volume=1;,citation_journal_title=Structural Optimization;">
+<meta name="citation_reference" content="citation_title=Automatic penalty continuation in structural topology optimization;,citation_author=Susana Rojas-Labanda;,citation_author=Mathias Stolpe;,citation_publication_date=2015;,citation_cover_date=2015;,citation_year=2015;,citation_issue=6;,citation_doi=10.1007/s00158-015-1277-1;,citation_volume=52;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Sufficiency of a finite exponent in SIMP (power law) methods;,citation_author=A. Rietz;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=2;,citation_doi=10.1007/s001580050180;,citation_volume=21;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=An estimator for the diagonal of a matrix;,citation_author=C. Bekas;,citation_author=E. Kokiopoulou;,citation_author=Y. Saad;,citation_publication_date=2007;,citation_cover_date=2007;,citation_year=2007;,citation_issue=11–12;,citation_doi=10.1016/j.apnum.2007.01.003;,citation_volume=57;,citation_journal_title=Applied Numerical Mathematics;">
+<meta name="citation_reference" content="citation_title=Theory and applications of robust optimization;,citation_author=Dimitris Bertsimas;,citation_author=David B. Brown;,citation_author=Constantine Caramanis;,citation_publication_date=2011;,citation_cover_date=2011;,citation_year=2011;,citation_issue=3;,citation_doi=10.1137/080734510;,citation_volume=53;,citation_journal_title=SIAM Review;">
+<meta name="citation_reference" content="citation_title=Lectures on stochastic programming: Modeling and theory;,citation_author=Alexander Shapiro;,citation_author=Darinka Dentcheva;,citation_author=Andrzej Ruszczyński;,citation_publication_date=2009;,citation_cover_date=2009;,citation_year=2009;,citation_doi=10.1137/1.9781611971751;">
+<meta name="citation_reference" content="citation_title=Reliability-based structural design;,citation_author=Seung-Kyum Choi;,citation_author=Ramana V. Grandhi;,citation_author=Robert A. Canfield;,citation_publication_date=2007;,citation_cover_date=2007;,citation_year=2007;">
+<meta name="citation_reference" content="citation_title=Stress-constrained topology optimization considering uniform manufacturing uncertainties;,citation_author=Gustavo Assis Silva;,citation_author=André Teófilo Beck;,citation_author=Ole Sigmund;,citation_publication_date=2019;,citation_cover_date=2019;,citation_year=2019;,citation_doi=10.1016/j.cma.2018.10.020;,citation_volume=344;,citation_journal_title=Computer Methods in Applied Mechanics and Engineering;">
+<meta name="citation_reference" content="citation_title=Elements of structural optimization;,citation_author=Raphael T. Haftka;,citation_author=Zafer Gürdal;,citation_publication_date=1992;,citation_cover_date=1992;,citation_year=1992;">
+<meta name="citation_reference" content="citation_title=The finite element method: Its basis and fundamentals;,citation_author=O. C. Zienkiewicz;,citation_author=R. L. Taylor;,citation_author=J. Z. Zhu;,citation_publication_date=2005;,citation_cover_date=2005;,citation_year=2005;">
+<meta name="citation_reference" content="citation_title=The finite element method: Linear static and dynamic finite element analysis;,citation_author=Thomas J. R. Hughes;,citation_publication_date=2000;,citation_cover_date=2000;,citation_year=2000;">
+<meta name="citation_reference" content="citation_title=Direct methods for sparse linear systems;,citation_author=Timothy A. Davis;,citation_publication_date=2006;,citation_cover_date=2006;,citation_year=2006;,citation_doi=10.1137/1.9780898718291;">
+<meta name="citation_reference" content="citation_title=Iterative methods for sparse linear systems;,citation_author=Yousef Saad;,citation_publication_date=2003;,citation_cover_date=2003;,citation_year=2003;,citation_doi=10.1137/1.9780898718003;">
+<meta name="citation_reference" content="citation_title=The deal.II finite element library: Design, features, and insights;,citation_author=Daniel Arndt;,citation_author=Wolfgang Bangerth;,citation_author=Bruno Blais;,citation_author=Marc Fehling;,citation_author=Rene Gassmöller;,citation_author=Timo Heister;,citation_author=Luca Heltai;,citation_author=Uwe Köcher;,citation_author=Martin Kronbichler;,citation_author=Matthias Maier;,citation_author=Peter Munch;,citation_author=Jean-Paul Pelteret;,citation_author=Sebastian Proell;,citation_author=Konrad Simon;,citation_author=Bruno Turcksin;,citation_author=David Wells;,citation_author=Stefano Zampini;,citation_publication_date=2021;,citation_cover_date=2021;,citation_year=2021;,citation_doi=10.1016/j.camwa.2020.02.022;,citation_volume=81;,citation_journal_title=Computers &amp;amp;amp; Mathematics with Applications;">
+<meta name="citation_reference" content="citation_title=Deal.II—a general-purpose object-oriented finite element library;,citation_author=Wolfgang Bangerth;,citation_author=Ralf Hartmann;,citation_author=Guido Kanschat;,citation_publication_date=2007;,citation_cover_date=2007;,citation_year=2007;,citation_issue=4;,citation_doi=10.1145/1268776.1268779;,citation_volume=33;,citation_journal_title=ACM Transactions on Mathematical Software;">
+<meta name="citation_reference" content="citation_title=The deal.II tutorial programs;,citation_author=deal.II authors;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_publisher=https://dealii.org/current/doxygen/deal.II/Tutorial.html;">
+<meta name="citation_reference" content="citation_title=Some popular nonlinear programming algorithms;,citation_author=Mohamed Tarek;,citation_publication_date=2021;,citation_cover_date=2021;,citation_year=2021;,citation_fulltext_html_url=https://www.researchgate.net/publication/355362612_Some_popular_nonlinear_programming_algorithms;">
+<meta name="citation_reference" content="citation_title=Primal-dual interior-point methods;,citation_author=Stephen J. Wright;,citation_publication_date=1997;,citation_cover_date=1997;,citation_year=1997;">
+<meta name="citation_reference" content="citation_title=Multiplier and gradient methods;,citation_author=Magnus R. Hestenes;,citation_publication_date=1969;,citation_cover_date=1969;,citation_year=1969;,citation_issue=5;,citation_volume=4;,citation_journal_title=Journal of Optimization Theory and Applications;">
+<meta name="citation_reference" content="citation_title=A method for nonlinear constraints in minimization problems;,citation_author=M. J. D. Powell;,citation_editor=R. Fletcher;,citation_publication_date=1969;,citation_cover_date=1969;,citation_year=1969;,citation_inbook_title=Optimization;">
+<meta name="citation_reference" content="citation_title=Convex analysis;,citation_author=R. Tyrrell Rockafellar;,citation_publication_date=1970;,citation_cover_date=1970;,citation_year=1970;">
+<meta name="citation_reference" content="citation_title=Interior-point polynomial algorithms in convex programming;,citation_author=Yurii Nesterov;,citation_author=Arkadii Nemirovskii;,citation_publication_date=1994;,citation_cover_date=1994;,citation_year=1994;">
+<meta name="citation_reference" content="citation_title=Nonlinear programming: Sequential unconstrained minimization techniques;,citation_author=Anthony V. Fiacco;,citation_author=Garth P. McCormick;,citation_publication_date=1968;,citation_cover_date=1968;,citation_year=1968;">
+<meta name="citation_reference" content="citation_title=SUMT (revisited);,citation_author=Stephen G. Nash;,citation_publication_date=1998;,citation_cover_date=1998;,citation_year=1998;,citation_issue=6;,citation_volume=46;,citation_journal_title=Operations Research;">
+<meta name="citation_reference" content="citation_title=Practical methods of optimization;,citation_author=Roger Fletcher;,citation_publication_date=1987;,citation_cover_date=1987;,citation_year=1987;">
+<meta name="citation_reference" content="citation_title=A trust region method based on interior point techniques for nonlinear programming;,citation_author=Richard H. Byrd;,citation_author=Jean Charles Gilbert;,citation_author=Jorge Nocedal;,citation_publication_date=2000;,citation_cover_date=2000;,citation_year=2000;,citation_issue=1;,citation_doi=10.1007/PL00011391;,citation_volume=89;,citation_journal_title=Mathematical Programming;">
+<meta name="citation_reference" content="citation_title=KNITRO: An integrated package for nonlinear optimization;,citation_author=Richard H. Byrd;,citation_author=Jorge Nocedal;,citation_author=Richard A. Waltz;,citation_editor=G. Di Pillo;,citation_editor=M. Roma;,citation_publication_date=2006;,citation_cover_date=2006;,citation_year=2006;,citation_inbook_title=Large-scale nonlinear optimization;">
+<meta name="citation_reference" content="citation_title=Preconditioning indefinite systems in interior point methods for optimization;,citation_author=Luca Bergamaschi;,citation_author=Jacek Gondzio;,citation_author=Giovanni Zilli;,citation_publication_date=2004;,citation_cover_date=2004;,citation_year=2004;,citation_issue=2;,citation_volume=28;,citation_journal_title=Computational Optimization and Applications;">
+<meta name="citation_reference" content="citation_title=Constrained optimization and lagrange multiplier methods;,citation_author=Dimitri P. Bertsekas;,citation_publication_date=1982;,citation_cover_date=1982;,citation_year=1982;">
+<meta name="citation_reference" content="citation_title=Practical augmented lagrangian methods for constrained optimization;,citation_author=Ernesto G. Birgin;,citation_author=José Mario Martínez;,citation_publication_date=2014;,citation_cover_date=2014;,citation_year=2014;">
+<meta name="citation_reference" content="citation_title=An adaptive augmented Lagrangian method for large-scale constrained optimization;,citation_author=Frank E. Curtis;,citation_author=Hao Jiang;,citation_author=Daniel P. Robinson;,citation_publication_date=2015;,citation_cover_date=2015;,citation_year=2015;,citation_issue=1–2;,citation_doi=10.1007/s10107-014-0784-y;,citation_volume=152;,citation_journal_title=Mathematical Programming;">
+<meta name="citation_reference" content="citation_title=Adaptive augmented Lagrangian methods: Algorithms and practical numerical experience;,citation_author=Frank E. Curtis;,citation_author=Nicholas I. M. Gould;,citation_author=Hao Jiang;,citation_author=Daniel P. Robinson;,citation_publication_date=2016;,citation_cover_date=2016;,citation_year=2016;,citation_issue=1;,citation_volume=31;,citation_journal_title=Optimization Methods and Software;">
+<meta name="citation_reference" content="citation_title=Penalty/barrier multiplier methods for convex programming problems;,citation_author=Aharon Ben-Tal;,citation_author=Michael Zibulevsky;,citation_publication_date=1997;,citation_cover_date=1997;,citation_year=1997;,citation_issue=2;,citation_doi=10.1137/S1052623493259215;,citation_volume=7;,citation_journal_title=SIAM Journal on Optimization;">
+<meta name="citation_reference" content="citation_title=Nonlinear programming without a penalty function;,citation_author=Roger Fletcher;,citation_author=Sven Leyffer;,citation_publication_date=2002;,citation_cover_date=2002;,citation_year=2002;,citation_issue=2;,citation_doi=10.1007/s101070100244;,citation_volume=91;,citation_journal_title=Mathematical Programming;">
+<meta name="citation_reference" content="citation_title=Iterative procedures for nonlinear integral equations;,citation_author=Donald G. Anderson;,citation_publication_date=1965;,citation_cover_date=1965;,citation_year=1965;,citation_issue=4;,citation_doi=10.1145/321296.321305;,citation_volume=12;,citation_journal_title=Journal of the ACM;">
+<meta name="citation_reference" content="citation_title=Anderson acceleration for fixed-point iterations;,citation_author=Homer F. Walker;,citation_author=Peng Ni;,citation_publication_date=2011;,citation_cover_date=2011;,citation_year=2011;,citation_issue=4;,citation_volume=49;,citation_journal_title=SIAM Journal on Numerical Analysis;">
+<meta name="citation_reference" content="citation_title=Newton’s method for large bound-constrained optimization problems;,citation_author=Chih-Jen Lin;,citation_author=Jorge J. Moré;,citation_publication_date=1999;,citation_cover_date=1999;,citation_year=1999;,citation_issue=4;,citation_doi=10.1137/S1052623498345075;,citation_volume=9;,citation_journal_title=SIAM Journal on Optimization;">
+<meta name="citation_reference" content="citation_title=The conjugate gradient method and trust regions in large scale optimization;,citation_author=Trond Steihaug;,citation_publication_date=1983;,citation_cover_date=1983;,citation_year=1983;,citation_issue=3;,citation_doi=10.1137/0720042;,citation_volume=20;,citation_journal_title=SIAM Journal on Numerical Analysis;">
+<meta name="citation_reference" content="citation_title=Towards an efficient sparsity exploiting Newton method for minimization;,citation_author=Philippe L. Toint;,citation_editor=Iain S. Duff;,citation_publication_date=1981;,citation_cover_date=1981;,citation_year=1981;,citation_inbook_title=Sparse matrices and their uses;">
+<meta name="citation_reference" content="citation_title=Trust-region methods;,citation_author=Andrew R. Conn;,citation_author=Nicholas I. M. Gould;,citation_author=Philippe L. Toint;,citation_publication_date=2000;,citation_cover_date=2000;,citation_year=2000;,citation_doi=10.1137/1.9780898719857;">
+<meta name="citation_reference" content="citation_title=An optimal positive definite update for sparse Hessian matrices;,citation_author=Roger Fletcher;,citation_publication_date=1995;,citation_cover_date=1995;,citation_year=1995;,citation_issue=1;,citation_doi=10.1137/0805010;,citation_volume=5;,citation_journal_title=SIAM Journal on Optimization;">
+<meta name="citation_reference" content="citation_title=Algorithms for nonlinear constraints that use Lagrangian functions;,citation_author=M. J. D. Powell;,citation_publication_date=1978;,citation_cover_date=1978;,citation_year=1978;,citation_issue=2;,citation_doi=10.1007/BF01588967;,citation_volume=14;,citation_journal_title=Mathematical Programming;">
+<meta name="citation_reference" content="citation_title=Updating quasi-Newton matrices with limited storage;,citation_author=Jorge Nocedal;,citation_publication_date=1980;,citation_cover_date=1980;,citation_year=1980;,citation_issue=151;,citation_doi=10.1090/S0025-5718-1980-0572855-7;,citation_volume=35;,citation_journal_title=Mathematics of Computation;">
+<meta name="citation_reference" content="citation_title=Methods of conjugate gradients for solving linear systems;,citation_author=Magnus R. Hestenes;,citation_author=Eduard Stiefel;,citation_publication_date=1952;,citation_cover_date=1952;,citation_year=1952;,citation_issue=6;,citation_volume=49;,citation_journal_title=Journal of Research of the National Bureau of Standards;">
+<meta name="citation_reference" content="citation_title=Augmented Lagrangians and applications of the proximal point algorithm in convex programming;,citation_author=R. Tyrrell Rockafellar;,citation_publication_date=1976;,citation_cover_date=1976;,citation_year=1976;,citation_issue=2;,citation_volume=1;,citation_journal_title=Mathematics of Operations Research;">
+<meta name="citation_reference" content="citation_title=Hutch++: Optimal stochastic trace estimation;,citation_author=Raphael A. Meyer;,citation_author=Cameron Musco;,citation_author=Christopher Musco;,citation_author=David P. Woodruff;,citation_publication_date=2021;,citation_cover_date=2021;,citation_year=2021;,citation_doi=10.1137/1.9781611976496.16;,citation_conference_title=Proceedings of the 4th symposium on simplicity in algorithms (SOSA);,citation_conference=SIAM;">
+<meta name="citation_reference" content="citation_title=Fast estimation of $\operatorname{tr}(f(A))$ via stochastic Lanczos quadrature;,citation_author=Shashanka Ubaru;,citation_author=Jie Chen;,citation_author=Yousef Saad;,citation_publication_date=2017;,citation_cover_date=2017;,citation_year=2017;,citation_issue=4;,citation_doi=10.1137/16M1104974;,citation_volume=38;,citation_journal_title=SIAM Journal on Matrix Analysis and Applications;">
+<meta name="citation_reference" content="citation_title=Matrices, moments and quadrature with applications;,citation_author=Gene H. Golub;,citation_author=Gérard Meurant;,citation_publication_date=2009;,citation_cover_date=2009;,citation_year=2009;">
+<meta name="citation_reference" content="citation_title=Functions of matrices: Theory and computation;,citation_author=Nicholas J. Higham;,citation_publication_date=2008;,citation_cover_date=2008;,citation_year=2008;,citation_doi=10.1137/1.9780898717778;">
+<meta name="citation_reference" content="citation_title=Accelerating optimal power flow with GPUs: SIMD abstraction of nonlinear programs and condensed-space interior-point methods;,citation_author=Sungho Shin;,citation_author=Mihai Anitescu;,citation_author=François Pacaud;,citation_publication_date=2024;,citation_cover_date=2024;,citation_year=2024;,citation_volume=236;,citation_journal_title=Electric Power Systems Research;">
+<meta name="citation_reference" content="citation_title=Uno: A composable framework for nonlinearly constrained optimization;,citation_author=Charlie Vanaret;,citation_author=Alexis Montoison;,citation_publication_date=2026;,citation_cover_date=2026;,citation_year=2026;,citation_issue=123;,citation_doi=10.21105/joss.10229;,citation_volume=11;,citation_journal_title=Journal of Open Source Software;">
+<meta name="citation_reference" content="citation_title=Solving natural conic formulations with Hypatia.jl;,citation_author=Chris Coey;,citation_author=Lea Kapelevich;,citation_author=Juan Pablo Vielma;,citation_publication_date=2022;,citation_cover_date=2022;,citation_year=2022;,citation_issue=5;,citation_doi=10.1287/ijoc.2022.1202;,citation_volume=34;,citation_journal_title=INFORMS Journal on Computing;">
+<meta name="citation_reference" content="citation_title=Toward the optimal preconditioned eigensolver: Locally optimal block preconditioned conjugate gradient method;,citation_author=Andrew V. Knyazev;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=2;,citation_doi=10.1137/S1064827500366124;,citation_volume=23;,citation_journal_title=SIAM Journal on Scientific Computing;">
+<meta name="citation_reference" content="citation_title=A robust and efficient implementation of LOBPCG;,citation_author=Jed A. Duersch;,citation_author=Meiyue Shao;,citation_author=Chao Yang;,citation_author=Ming Gu;,citation_publication_date=2018;,citation_cover_date=2018;,citation_year=2018;,citation_issue=5;,citation_doi=10.1137/17M1129830;,citation_volume=40;,citation_journal_title=SIAM Journal on Scientific Computing;">
+<meta name="citation_reference" content="citation_title=Level-set topology optimization with many linear buckling constraints using an efficient and robust eigensolver;,citation_author=Peter D. Dunning;,citation_author=Evgueni Ovtchinnikov;,citation_author=Jennifer Scott;,citation_author=H. Alicia Kim;,citation_publication_date=2016;,citation_cover_date=2016;,citation_year=2016;,citation_issue=12;,citation_doi=10.1002/nme.5203;,citation_volume=107;,citation_journal_title=International Journal for Numerical Methods in Engineering;">
+<meta name="citation_reference" content="citation_title=Revisiting topology optimization with buckling constraints;,citation_author=Federico Ferrari;,citation_author=Ole Sigmund;,citation_publication_date=2019;,citation_cover_date=2019;,citation_year=2019;,citation_issue=5;,citation_doi=10.1007/s00158-019-02253-3;,citation_volume=59;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=Earth movers in the big data era: A review of optimal transport in machine learning;,citation_author=Abdelwahed Khamis;,citation_author=Russell Tsuchida;,citation_author=Mohamed Tarek;,citation_author=Vivien Rolland;,citation_author=Lars Petersson;,citation_publication_date=2023;,citation_cover_date=2023;,citation_year=2023;,citation_fulltext_html_url=https://arxiv.org/abs/2305.05080;,citation_doi=10.48550/arXiv.2305.05080;">
+<meta name="citation_reference" content="citation_title=Duality theory: Math 407 lecture notes;,citation_author=James V. Burke;,citation_fulltext_html_url=https://sites.math.washington.edu/~burke/crs/407/notes/section4.pdf;,citation_publisher=University of Washington;">
+<meta name="citation_reference" content="citation_title=Duality theory of constrained optimization;,citation_author=Robert M. Freund;,citation_publication_date=2004;,citation_cover_date=2004;,citation_year=2004;,citation_fulltext_html_url=https://ocw.mit.edu/courses/15-084j-nonlinear-programming-spring-2004/lecture-notes/lec18_duality_thy.pdf;,citation_publisher=Lecture 18 notes, 15.084J Nonlinear Programming, MIT OpenCourseWare;">
+<meta name="citation_reference" content="citation_title=Lagrangian duality;,citation_author=Gabriele Farina;,citation_publication_date=2025;,citation_cover_date=2025;,citation_year=2025;,citation_fulltext_html_url=https://ocw.mit.edu/courses/6-7220j-nonlinear-optimization-spring-2025/mit6_7220_s25_lec08.pdf;,citation_publisher=Lecture 8 notes, 6.7220/15.084 Nonlinear Optimization, MIT OpenCourseWare;">
+<meta name="citation_reference" content="citation_title=Duality in linear programming;,citation_author=Stephen P. Bradley;,citation_author=Arnoldo C. Hax;,citation_author=Thomas L. Magnanti;,citation_publication_date=1977;,citation_cover_date=1977;,citation_year=1977;,citation_fulltext_html_url=https://web.mit.edu/15.053/www/AMP-Chapter-04.pdf;,citation_inbook_title=Applied mathematical programming;">
+<meta name="citation_reference" content="citation_title=Chapter 4: duality;,citation_author=Benjamin Van Roy;,citation_author=Kahn Mason;,citation_fulltext_html_url=https://web.stanford.edu/~ashishg/msande111/notes/chapter4.pdf;,citation_publisher=MS&amp;amp;amp;E 111 course notes, Stanford University;">
+<meta name="citation_reference" content="citation_title=Duality in conic programming;,citation_author=Thomas Anderson;,citation_author=Nathan D’Addio;,citation_publication_date=2016;,citation_cover_date=2016;,citation_year=2016;,citation_fulltext_html_url=https://people.smp.uq.edu.au/YoniNazarathy/teaching_projects/studentWork/Duality.pdf;,citation_publisher=Student project notes, University of Queensland;">
+<meta name="citation_reference" content="citation_title=Convex analysis and optimization: Lecture notes;,citation_author=Dimitri P. Bertsekas;,citation_publication_date=2012;,citation_cover_date=2012;,citation_year=2012;,citation_fulltext_html_url=https://ocw.mit.edu/courses/6-253-convex-analysis-and-optimization-spring-2012/;,citation_publisher=6.253 Convex Analysis and Optimization, MIT OpenCourseWare;">
+<meta name="citation_reference" content="citation_title=Dual cone and polar cone;,citation_author=Wikipedia contributors;,citation_publication_date=2025;,citation_cover_date=2025;,citation_year=2025;,citation_fulltext_html_url=https://en.wikipedia.org/wiki/Dual_cone_and_polar_cone;,citation_publisher=Wikipedia, The Free Encyclopedia;">
+<meta name="citation_reference" content="citation_title=Preconditioners.jl: A flexible and extensible framework for preconditioning in iterative solvers;,citation_author=Mohamed Tarek;,citation_author=ChatGPT;,citation_publication_date=2023;,citation_cover_date=2023;,citation_year=2023;,citation_fulltext_html_url=https://mohdibntarek.github.io/pdfs/preconditioners-jl-2023.pdf;,citation_doi=10.13140/RG.2.2.26655.02721;,citation_publisher=Preprint;">
+<meta name="citation_reference" content="citation_title=Julia: A fresh approach to numerical computing;,citation_author=Jeff Bezanson;,citation_author=Alan Edelman;,citation_author=Stefan Karpinski;,citation_author=Viral B. Shah;,citation_publication_date=2017;,citation_cover_date=2017;,citation_year=2017;,citation_issue=1;,citation_doi=10.1137/141000671;,citation_volume=59;,citation_journal_title=SIAM Review;">
+<meta name="citation_reference" content="citation_title=On the trajectories of penalization methods for topology optimization;,citation_author=Mathias Stolpe;,citation_author=Krister Svanberg;,citation_publication_date=2001;,citation_cover_date=2001;,citation_year=2001;,citation_issue=2;,citation_volume=21;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=A note on the theoretical convergence properties of the SIMP method;,citation_author=José Mario Martínez;,citation_publication_date=2005;,citation_cover_date=2005;,citation_year=2005;,citation_issue=4;,citation_volume=29;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+<meta name="citation_reference" content="citation_title=A new adaptive penalization scheme for topology optimization;,citation_author=A. Dadalau;,citation_author=A. Hafla;,citation_author=A. Verl;,citation_publication_date=2009;,citation_cover_date=2009;,citation_year=2009;,citation_issue=4–5;,citation_doi=10.1007/s11740-009-0187-8;,citation_volume=3;,citation_journal_title=Production Engineering;">
+<meta name="citation_reference" content="citation_title=An adaptive continuation method for topology optimization of continuum structures considering buckling constraints;,citation_author=Xingjun Gao;,citation_author=Lijuan Li;,citation_author=Haitao Ma;,citation_publication_date=2017;,citation_cover_date=2017;,citation_year=2017;,citation_issue=7;,citation_doi=10.1142/S1758825117500922;,citation_volume=9;,citation_journal_title=International Journal of Applied Mechanics;">
+<meta name="citation_reference" content="citation_title=Benchmarking optimization solvers for structural topology optimization;,citation_author=Susana Rojas-Labanda;,citation_author=Mathias Stolpe;,citation_publication_date=2015;,citation_cover_date=2015;,citation_year=2015;,citation_issue=3;,citation_doi=10.1007/s00158-015-1250-z;,citation_volume=52;,citation_journal_title=Structural and Multidisciplinary Optimization;">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./index.html"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#preface" id="toc-preface" class="nav-link active" data-scroll-target="#preface">Preface</a>
+  <ul class="collapse">
+  <li><a href="#why-this-book-uses-julia" id="toc-why-this-book-uses-julia" class="nav-link" data-scroll-target="#why-this-book-uses-julia">Why this book uses Julia</a></li>
+  <li><a href="#reading-guide" id="toc-reading-guide" class="nav-link" data-scroll-target="#reading-guide">Reading guide</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Topology Optimization with TopOpt.jl</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Authors</div>
+    <div class="quarto-title-meta-contents">
+             <p>Mohamed Tarek </p>
+             <p>The TopOpt.jl contributors </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 22, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="preface" class="level1 unnumbered">
+<h1 class="unnumbered">Preface</h1>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Disclaimer
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>This book is a living technical reference and may contain mistakes, omissions, or statements that have not kept pace with the code. If you spot an error, ambiguity, broken reference, or mismatch between the text and TopOpt.jl, please open an issue at <a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues" class="uri">https://github.com/JuliaTopOpt/TopOpt.jl/issues</a> with the chapter or page and a short description (and a reproducer if possible). Corrections and clarifications are welcome.</p>
+</div>
+</div>
+<p>This book explains the mathematics of topology optimization—choosing the layout of material within a design region to meet a performance goal—and of finite-element analysis (FEA), the numerical method that divides a structure into small elements and approximates the governing physical equations on each element. It shows how each idea is implemented in TopOpt.jl. Each chapter states the theory first, in the notation the package uses, and then points to a runnable tutorial that puts the idea into code.</p>
+<p>TopOpt.jl is built around two complementary design paradigms, and the book treats both as fundamental from the start:</p>
+<ul>
+<li><strong>Density-based design.</strong> A design variable—a value the optimizer is free to change—is associated with every element of a fixed mesh (a grid of small subregions joined at mesh nodes). Its density, usually between 0 (void) and 1 (solid), is filtered (smoothed over neighboring elements), projected (sharpened toward 0 or 1), and penalized (intermediate densities are given disproportionately low stiffness, meaning resistance to deformation) to obtain an effective stiffness, and the design is optimized over continuous element densities that may vary smoothly between 0 and 1. The density may also be an element area fraction, as in an ersatz-material (artificial-material) discretization of a moving boundary: elements cut by the boundary carry a fractional material density equal to the fraction of their area inside the material.</li>
+<li><strong>Level-set design.</strong> The material region is represented by a signed-distance function <span class="math inline">\(\phi\)</span>, which gives the distance to the boundary with a sign: positive inside the material and negative outside. The set where <span class="math inline">\(\phi=0\)</span> (its zero contour) is the boundary. TopOpt.jl provides both a sharp boundary-evolution method and a differentiable nodal parameterization (<code>SignedDistanceDensityMap</code>, parameterized by values at mesh nodes). The sharp method evolves the boundary along a normal velocity (perpendicular to the boundary) by solving a Hamilton–Jacobi partial differential equation for <span class="math inline">\(\phi\)</span> (transport of the zero contour), extends the boundary velocity to nearby mesh nodes where it is needed for the update (velocity extension), restores <span class="math inline">\(\phi\)</span> to a true signed-distance field after it is distorted by the update (reinitialization), and can create new holes inside the material (nucleation). The nodal parameterization stores <span class="math inline">\(\phi\)</span> values at mesh nodes and maps them through a smooth Heaviside step function—a smoothed version of a jump from 0 to 1 at <span class="math inline">\(\phi=0\)</span>—to element area fractions. Because this map is differentiable (its derivatives with respect to nodal values exist), it composes with the same finite-element solver, objective and constraint functions (the quantities to be minimized or maximized and the conditions they must satisfy), and optimizers as a density representation.</li>
+</ul>
+<p>The two paradigms are not separate worlds. The density formulation and the level-set algorithms that use the shared finite-element solver share the finite-element infrastructure and much of their sensitivity machinery: derivatives of an objective or constraint with respect to design variables (sensitivities) are obtained with the adjoint method, which computes the derivative with respect to every design variable from one extra linear solve, while derivatives with respect to boundary motion are shape sensitivities. OpenLSTO is an open-source level-set topology optimization code for boundary-evolution design <span class="citation" data-cites="Kambampati2018OpenLSTO Kambampati2020">(<a href="references.html#ref-Kambampati2018OpenLSTO" role="doc-biblioref">Kambampati et al. 2018</a>, <a href="references.html#ref-Kambampati2020" role="doc-biblioref">2020</a>)</span>; the faithful Julia translation <code>TopOpt.OpenLSTO</code> is self-contained with its own mesh, fast marching (a numerical method that propagates distances from the boundary by solving the eikonal equation <span class="math inline">\(|\nabla d|=1\)</span> for the distance <span class="math inline">\(d\)</span>), and finite-element solver, while the sharp boundary methods use dedicated optimization of the boundary velocity from shape sensitivities instead of generic density objective functions. The differentiable nodal map <code>SignedDistanceDensityMap</code> does compose with the density objective/constraint functions and generic nonlinear programming (NLP) optimizers—algorithms that optimize smooth nonlinear objectives subject to smooth nonlinear constraints. The paradigms differ in how the design is represented, how the boundary moves, and how topology changes (nucleation or smooth nodal updates versus element density updates). The book introduces both representations early, derives their common adjoint and shape-sensitivity structure, and explains the density, filter, level-set, and optimizer machinery in parallel.</p>
+<section id="why-this-book-uses-julia" class="level2">
+<h2 class="anchored" data-anchor-id="why-this-book-uses-julia">Why this book uses Julia</h2>
+<p>Topology optimization is a numerical workflow with two competing demands. On one hand, it is exploratory: a new material interpolation (a rule for how stiffness depends on density), filter, constraint, or optimizer variant is easiest to understand and modify in a short, readable, interactive language. On the other hand, its inner loops run over elements, quadrature points (the locations where numerical integrals over each element are evaluated), assembly (combining element contributions into a global system), sparse matrix entries (the stored nonzero entries of large, mostly zero matrices), and Krylov iterations (iterative linear-algebra steps built from matrix-vector products, used to solve large linear systems), so the implementation must execute as compiled native code. Julia is designed for exactly this combination: high-level mathematical syntax, multiple dispatch (choosing function behavior from the types of the arguments), just-in-time specialization (compiling specialized code for the concrete argument types when first called), and automatic generation of native machine code for those types <span class="citation" data-cites="Bezanson2017Julia">(<a href="references.html#ref-Bezanson2017Julia" role="doc-biblioref">Bezanson et al. 2017</a>)</span>. A loop over elements or quadrature points does not need to be rewritten in C or wrapped in a compiled extension to be fast, and the same generic code can be specialized for <code>Float64</code> (64-bit floating-point numbers), dual numbers (number types carrying a value and derivative) used in automatic differentiation (AD), or other numeric element types.</p>
+<p>The comparison with alternative languages is therefore not about which language is universally best, but about which balance fits this book and TopOpt.jl:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Alternative</th>
+<th>What it does well</th>
+<th>Why this book uses Julia instead</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Python</td>
+<td>Very large ecosystem, readable syntax, and mature bindings to compiled numerical libraries</td>
+<td>Pure Python element, quadrature, and assembly loops are slow; speed typically requires vectorizing with NumPy (expressing work as whole-array operations) or moving hot loops into C/C++, Cython, Numba, or another compiled extension. That splits an algorithm across languages and makes generic, differentiable element loops harder to express and modify. Julia keeps the readable high-level algorithm and compiles its loops to native code.</td>
+</tr>
+<tr class="even">
+<td>MATLAB</td>
+<td>Mature matrix language, optimization toolboxes, and a long history in structural optimization</td>
+<td>MATLAB is proprietary and requires a commercial license and toolbox access for many workflows. Julia is open source, has an open package ecosystem and reproducible project environments, and can be used in teaching, continuous integration (CI), and deployment without a license server.</td>
+</tr>
+<tr class="odd">
+<td>C++</td>
+<td>Native performance, detailed control over memory and data layout, and mature finite-element and high-performance computing (HPC) libraries</td>
+<td>C++ is less interactive and user-friendly for numerical exploration, has a slow compile-link-debug cycle, and requires explicit memory and resource management through raw pointers, smart pointers, or RAII (resource acquisition is initialization, where resources are released when objects go out of scope), along with careful attention to lifetimes (how long objects remain valid), aliasing (two references to the same data), templates (generic code expanded at compile time), and undefined behavior (programming errors with no guaranteed result). Julia offers native code in compiled loops, interactive evaluation, and automatic garbage collection while still allowing calls to existing C and Fortran libraries.</td>
+</tr>
+<tr class="even">
+<td>Fortran</td>
+<td>Excellent native performance for numerical loops, mature linear algebra and HPC libraries such as BLAS (Basic Linear Algebra Subprograms) and LAPACK (Linear Algebra PACKage), and a long legacy in computational mechanics</td>
+<td>Fortran is not interactive: every experiment requires editing, compiling, linking, and rerunning a program, which slows derivation, debugging, and exploration of new algorithms. Its ecosystem for automatic differentiation, nonlinear optimization, visualization, and generic reusable scientific code is also much less integrated than Julia’s. Julia provides compiled numerical performance together with an interactive read–eval–print loop (REPL) and extensible generic abstractions.</td>
+</tr>
+<tr class="odd">
+<td>Rust</td>
+<td>Strong memory and thread safety without a garbage collector (automatic memory reclamation), predictable performance, and good tooling</td>
+<td>Rust’s ownership and borrowing rules (compile-time tracking of which code owns and may read or modify each value), explicit lifetime annotations (how long a reference remains valid), and lower-level type machinery make short numerical prototypes and generic finite-element or automatic-differentiation code more verbose. Julia is closer to mathematical pseudocode, is interactive, and still generates native code for the hot loops.</td>
+</tr>
+<tr class="even">
+<td>Go</td>
+<td>Simple language, fast compilation, garbage collection, and good concurrency support (running multiple tasks at once)</td>
+<td>Go’s scientific computing ecosystem is considerably smaller, especially for sparse linear algebra, finite elements, nonlinear optimization, eigensolvers (algorithms for eigenvalues and eigenvectors), automatic differentiation, and their interoperability. Julia has a mature, directly connected ecosystem for these tasks.</td>
+</tr>
+<tr class="odd">
+<td>Swift</td>
+<td>Modern, safe, open-source language with good performance and strong Apple-platform tooling</td>
+<td>Swift’s scientific computing, finite-element, optimization, and automatic-differentiation ecosystem is much smaller and less mature for the breadth of problems in this book. Julia’s ecosystem covers the linear algebra, meshing, optimization, and visualization components that TopOpt.jl composes.</td>
+</tr>
+<tr class="even">
+<td>Java</td>
+<td>Portable Java Virtual Machine (JVM) runtime, mature tooling, garbage collection, and a large enterprise ecosystem</td>
+<td>Java’s class-centric, explicitly object-oriented style and nominal type system (types identified by declared names and class hierarchies) make concise mathematical and generic numerical code verbose: algorithms must be organized around classes and methods, generic numeric code is constrained by boxing (primitive numbers treated as objects) and type erasure (generic type information removed at runtime), and the ecosystem for finite elements, automatic differentiation, and optimization is smaller. Julia’s multiple dispatch, mathematical syntax, and type-specialized generic functions express numerical algorithms more directly.</td>
+</tr>
+<tr class="odd">
+<td>Kotlin</td>
+<td>Concise modern JVM language with null safety (compile-time checks against missing values), coroutines (lightweight tasks that can pause and resume), and good Java interoperability (ability to call Java code)</td>
+<td>Kotlin reduces Java’s repetitive code but remains centered on the JVM and object-oriented ecosystem, and it has a much less mature scientific computing ecosystem for sparse linear algebra, finite elements, optimization, and automatic differentiation. Julia has a more mature, integrated scientific computing ecosystem for the workloads in this book.</td>
+</tr>
+</tbody>
+</table>
+<p>The Julia ecosystem that matters here is not just a collection of unrelated libraries: it is the set of packages that compose directly with TopOpt.jl’s type-generic design (code written once to work across numeric and array types). <code>LinearAlgebra</code> and <code>SparseArrays</code> supply dense (fully stored) and sparse (mostly zero) matrix operations, <code>IterativeSolvers</code> and <code>Preconditioners</code> supply Krylov solvers and preconditioners (transformations that make linear systems easier to solve and speed convergence), <code>Ferrite</code> supplies finite-element meshes and assembly, <code>ForwardDiff</code>, <code>Zygote</code>, and <code>DifferentiationInterface</code> supply the automatic-differentiation machinery, <code>Nonconvex</code> and its companion packages supply optimization algorithms, and <code>Makie</code> supplies visualization. Julia’s multiple dispatch lets these packages share the same array, number, and problem types without adapter layers; that is the same mechanism TopOpt.jl uses to keep its type-tracked density array <code>PseudoDensities</code> (whose type records which interpolation, penalization, and filtering stages are active), physics models (linear elasticity and heat transfer), and objective/constraint functions differentiable and reusable across representations.</p>
+<p>Julia also has practical advantages for the workflow this book teaches. The REPL, interactive code reloading with Revise.jl, notebooks, and package environments make it easy to inspect intermediate arrays, test a single sensitivity term, and compare an iterative solve with a direct factorization (solving a linear system by factoring its matrix). Garbage collection (automatic reclamation of unused memory) removes the burden of manual ownership management from mesh and vector data while compiled loops and sparse kernels retain native speed, and input errors surface as stack traces (error reports listing the sequence of function calls) that point directly to the failing function. Package environment files (<code>Project.toml</code> and <code>Manifest.toml</code>) record declared dependencies and exact resolved versions, so the tutorials and examples are reproducible.</p>
+<p>No language is ideal for every project. Julia has first-call compilation latency (the wait for code to compile the first time a function is called with given types) and occasional compilation overhead, its package ecosystem is younger than Python’s in some domains, and some production solvers remain written in C++, C, or Fortran. The book uses Julia because it lets the theory, the examples, and the performance-critical implementation live in one language: readable enough to derive and modify, and compiled enough to run real finite-element and optimization workloads. Where a mature compiled library is already available, Julia can call it instead of reimplementing it.</p>
+</section>
+<section id="reading-guide" class="level2">
+<h2 class="anchored" data-anchor-id="reading-guide">Reading guide</h2>
+<ul>
+<li><strong>Chapters 2–4</strong> build the finite-element foundations: the strong and weak forms (the original differential equation and an equivalent integral form suitable for approximation), Galerkin discretization (approximating the solution with simple basis or shape functions on each element), boundary conditions (prescribed supports, loads, or temperatures), direct and iterative solvers, the TopOpt.jl solver interface, physics variants (linear elasticity and heat transfer), and verification checks.</li>
+<li><strong>Chapter 5</strong> develops the standard compliance problem—minimizing compliance, the deformation energy under a load, which measures how flexible the structure is—and design representations (density and level-set), including the nested and simultaneous formulations (eliminating the equilibrium or state equation relating design to response versus retaining it as an equality constraint).</li>
+<li><strong>Chapters 6 and 7</strong> develop material interpolation and penalization (rules relating element density to stiffness and discouraging intermediate densities), density/sensitivity filtering (spatial smoothing), projections (sharpening densities toward 0 or 1), length-scale control (imposing a minimum feature size), and manufacturing constraints. Material interpolation is shared with the nodal level-set area-fraction formulation, while element-density filtering and projection are density-specific; the sharp boundary method uses signed-distance regularization (maintaining a well-behaved distance field) and geometric manufacturing constraints.</li>
+<li><strong>Chapters 8–12</strong> develop the level-set representation in full: signed-distance geometry, zero-contour extraction by marching squares/cubes (cell-by-cell algorithms that locate where the zero contour crosses each element) and the resulting element area fractions, boundary shape derivatives (sensitivities to boundary motion), Hamilton–Jacobi evolution, velocity extension, reinitialization, hole nucleation, and the differentiable nodal map. This is a core design part, not an appendix.</li>
+<li><strong>Chapter 13</strong> derives the common adjoint sensitivities.</li>
+<li><strong>Chapters 14–19</strong> cover the optimizer families, including nonlinear-programming optimality conditions (conditions that characterize an optimal solution under constraints), gradient-based methods, the method of moving asymptotes (MMA), the Ipopt software package and TopOpt.jl’s own interior-point solver (interior-point methods approach inequality constraints from the interior using barrier terms), augmented Lagrangian methods (which penalize constraint violations with a penalty term plus an adjustable multiplier term per constraint) and semidefinite barriers (barrier terms for constraints that a matrix remain positive semidefinite, meaning <span class="math inline">\(v^{\mathsf T}Mv\ge 0\)</span> for every vector <span class="math inline">\(v\)</span>), level-set boundary velocity optimization, Bi-directional Evolutionary Structural Optimization (BESO) and Genetic Evolutionary Structural Optimization (GESO), sequential binary topology optimization (TOBS, solving a sequence of binary linearized subproblems), simultaneous analysis and design (optimizing design and response variables together), and practical selection and diagnostics.</li>
+<li><strong>Chapters 20–26</strong> extend the framework to stress constraints (limits on local material stress), buckling stability (preventing sudden loss of stability under compressive load, including spurious modes—artificial modes that discretization can introduce), binary optimization (designs restricted to 0/1 choices), heat conduction, trusses (structures made of connected bars), multi-material design, and stochastic/reliability-based design (optimization under random uncertainty with limits on failure probability).</li>
+<li><strong>Chapter 27</strong> gives the checks to make on a result.</li>
+<li><strong>Chapter 28</strong> maps each topic to the tutorials that demonstrate it.</li>
+<li>The tutorials are the executable examples. They live in the <a href="../tutorials/index.html">TopOpt.jl tutorial site</a>.</li>
+</ul>
+<p>The theory assumes familiarity with derivatives and the matrix equation <span class="math inline">\(Ku=f\)</span>, where <span class="math inline">\(K\)</span> is the stiffness matrix, <span class="math inline">\(u\)</span> is the vector of nodal displacements, and <span class="math inline">\(f\)</span> is the applied load vector. The main concepts are introduced where they arise: Karush–Kuhn–Tucker (KKT) conditions (the optimality conditions for constrained nonlinear optimization) and convex approximations (replacing a nonlinear problem with convex, bowl-shaped subproblems that are easier to solve) in <a href="./05-optimizers.html">Optimizers</a>, eigenvalues (for a matrix <span class="math inline">\(A\)</span>, characteristic scalar values <span class="math inline">\(\lambda\)</span> paired with directions <span class="math inline">\(x\)</span> satisfying <span class="math inline">\(Ax=\lambda x\)</span>, describing modes of a linear system) in <a href="./fea.html">Finite-Element Analysis</a> and <a href="./08-buckling.html">Buckling Constraints</a>, mixed-integer linear programming (MILP—linear optimization with some integer-valued variables) in <a href="./06-tobs.html">Binary Optimization with TOBS</a>, Hamilton–Jacobi transport in <a href="./12-levelset.html">The Level-Set Method</a>, and singular optima (degenerate optima that standard gradient-based solvers may not reach) in <a href="./07-stress.html">Stress Constraints</a>. The <a href="./glossary.html">glossary</a> collects short definitions for reference. Each chapter introduces its notation as it is used and ends with a Notation section summarizing its symbols.</p>
+<p>The theory begins with Chapters 2–4 on finite-element analysis, starting at <a href="./fea.html">Chapter 2</a>, followed by <a href="./01-problem.html">Chapter 5</a> on the standard problem.</p>
+<p>The <a href="../index.html">TopOpt.jl documentation</a> describes the package, and the <a href="../tutorials/index.html">tutorials</a> run each method in code. Both are available from the navigation bar.</p>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-Bezanson2017Julia" class="csl-entry" role="listitem">
+Bezanson, Jeff, Alan Edelman, Stefan Karpinski, and Viral B. Shah. 2017. <span>“Julia: A Fresh Approach to Numerical Computing.”</span> <em>SIAM Review</em> 59 (1): 65–98. <a href="https://doi.org/10.1137/141000671">https://doi.org/10.1137/141000671</a>.
+</div>
+<div id="ref-Kambampati2018OpenLSTO" class="csl-entry" role="listitem">
+Kambampati, Sandilya, Zongliang Du, Hayoung Chung, et al. 2018. <span>“OpenLSTO: Open-Source Software for Level Set Topology Optimization.”</span> <em>2018 Multidisciplinary Analysis and Optimization Conference</em>. <a href="https://doi.org/10.2514/6.2018-3882">https://doi.org/10.2514/6.2018-3882</a>.
+</div>
+<div id="ref-Kambampati2020" class="csl-entry" role="listitem">
+Kambampati, Sandilya, Carolina Jauregui, Ken Museth, and Hyunsun A. Kim. 2020. <span>“Large-Scale Level Set Topology Optimization for Elasticity and Heat Conduction.”</span> <em>Structural and Multidisciplinary Optimization</em> 61 (1): 19–38. <a href="https://doi.org/10.1007/s00158-019-02440-2">https://doi.org/10.1007/s00158-019-02440-2</a>.
+</div>
+</div>
+</section>
+</section>
+
+</main> <!-- /main -->
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#cite-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.38)}
+#cite-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #075e45,0 10px 28px rgba(7,69,51,.32)}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 9rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
+#cite-panel.open{display:flex}
+.cite-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+.cite-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#cite-title{font-size:16px;line-height:1.25;letter-spacing:-.01em;margin:0}
+#cite-version{font-weight:400;color:#5d6c65;font-size:.9em}
+#cite-panel #cite-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#cite-panel #cite-close:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel #cite-close:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+.cite-body{padding:1rem;overflow:auto;min-height:0}
+#cite-panel label{display:block;margin:.65rem 0 .2rem;font-size:12.5px;font-weight:600;color:#13201c}
+#cite-panel label:first-child{margin-top:0}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:inherit}
+#cite-panel input:focus-visible,#cite-panel select:focus-visible,#cite-panel textarea:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:.6rem;padding:.5rem;border:1px solid #d9e2de;border-radius:9px;background:#f7f9f8;color:#13201c;resize:vertical}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
+#cite-panel button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-size:12.5px;font-weight:600;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
+#cite-panel button:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel button:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel #cite-copy{background:#0b7a5a;border-color:#0b7a5a;color:#fff}
+#cite-panel #cite-copy:hover{background:#075e45;border-color:#075e45}
+#cite-status{font-size:12px;color:#5d6c65}
+#cite-panel .note{font-size:12px;color:#5d6c65;line-height:1.45;margin-top:.55rem}
+#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border:1px solid #efddb0;border-radius:9px;background:#fff4d6;color:#8a5a00}
+@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible,#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <header class="cite-header">
+    <div>
+      <div class="cite-eyebrow">TopOpt.jl</div>
+      <h2 id="cite-title">How to cite <span id="cite-version"></span></h2>
+    </div>
+    <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
+  </header>
+  <div class="cite-body">
+    <label for="cite-type">What are you citing?</label>
+    <select id="cite-type">
+      <option value="book">The book</option>
+      <option value="chapter">This chapter</option>
+      <option value="software">The software (TopOpt.jl)</option>
+    </select>
+    <label for="cite-edition">Edition</label>
+    <input id="cite-edition" value="1">
+    <label for="cite-year">Year</label>
+    <input id="cite-year" value="2026">
+    <label for="cite-key">BibTeX key</label>
+    <input id="cite-key">
+    <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+    <div class="row">
+      <button id="cite-copy" type="button">Copy BibTeX</button>
+      <span id="cite-status" aria-live="polite"></span>
+    </div>
+    <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+    <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.3";
+  var BOOK_ROOT = SITE + "/v0.17.3/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+  var close = document.getElementById("cite-close");
+  var versionEl = document.getElementById("cite-version");
+  var versionLabel = "v" + VERSION;
+  fab.textContent = "Cite " + versionLabel;
+  if (versionEl) versionEl.textContent = versionLabel;
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  close.addEventListener("click", function () { setOpen(false); fab.focus(); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>
+<script>
+(function () {
+  function enhanceVideos() {
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.setAttribute("playsinline", "");
+      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+        var player = window.videojs.getPlayer(video.id);
+        if (player) {
+          player.loop(true);
+          player.muted(true);
+          player.autoplay(true);
+          if (typeof player.poster === "function") player.poster(poster);
+          var p = player.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } else if (typeof video.play === "function") {
+        var p2 = video.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      }
+    });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./fea.html" class="pagination-link" aria-label="Finite-Element Analysis: Formulation and Discretization">
+        <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

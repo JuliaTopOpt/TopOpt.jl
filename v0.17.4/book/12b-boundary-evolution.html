@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>9&nbsp; Level-Set Method: Boundary Evolution – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./12c-nodal-map.html" rel="next">
+<link href="./12-levelset.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12b-boundary-evolution.html"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#boundary-evolution-formulation" id="toc-boundary-evolution-formulation" class="nav-link active" data-scroll-target="#boundary-evolution-formulation"><span class="header-section-number">9.1</span> Boundary-evolution formulation</a>
+  <ul class="collapse">
+  <li><a href="#initialization-of-the-signed-distance-field" id="toc-initialization-of-the-signed-distance-field" class="nav-link" data-scroll-target="#initialization-of-the-signed-distance-field"><span class="header-section-number">9.1.1</span> Initialization of the signed-distance field</a></li>
+  <li><a href="#grid-ordering-and-permutation-to-ferrite-cells" id="toc-grid-ordering-and-permutation-to-ferrite-cells" class="nav-link" data-scroll-target="#grid-ordering-and-permutation-to-ferrite-cells"><span class="header-section-number">9.1.2</span> Grid ordering and permutation to Ferrite cells</a></li>
+  <li><a href="#marching-squares-boundary-points-and-element-area-fractions" id="toc-marching-squares-boundary-points-and-element-area-fractions" class="nav-link" data-scroll-target="#marching-squares-boundary-points-and-element-area-fractions"><span class="header-section-number">9.1.3</span> Marching squares: boundary points and element area fractions</a></li>
+  <li><a href="#boundary-sensitivity-mapping-variants" id="toc-boundary-sensitivity-mapping-variants" class="nav-link" data-scroll-target="#boundary-sensitivity-mapping-variants"><span class="header-section-number">9.1.4</span> Boundary sensitivity mapping variants</a></li>
+  <li><a href="#velocity-optimization-general-subproblem-and-single-volume-specialization" id="toc-velocity-optimization-general-subproblem-and-single-volume-specialization" class="nav-link" data-scroll-target="#velocity-optimization-general-subproblem-and-single-volume-specialization"><span class="header-section-number">9.1.5</span> Velocity optimization: general subproblem and single-volume specialization</a></li>
+  <li><a href="#hamiltonjacobi-weno-update" id="toc-hamiltonjacobi-weno-update" class="nav-link" data-scroll-target="#hamiltonjacobi-weno-update"><span class="header-section-number">9.1.6</span> Hamilton–Jacobi WENO update</a></li>
+  <li><a href="#velocity-extension-and-fast-marching" id="toc-velocity-extension-and-fast-marching" class="nav-link" data-scroll-target="#velocity-extension-and-fast-marching"><span class="header-section-number">9.1.7</span> Velocity extension and fast marching</a></li>
+  <li><a href="#hole-nucleation" id="toc-hole-nucleation" class="nav-link" data-scroll-target="#hole-nucleation"><span class="header-section-number">9.1.8</span> Hole nucleation</a></li>
+  </ul></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">9.2</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12b-boundary-evolution.html"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>This sub-chapter develops the boundary-evolution (Hamilton–Jacobi) level-set method: initializing the level-set field as a signed distance, extracting boundary geometry with marching squares, converting element sensitivities to boundary motion (sensitivity mapping), optimizing the boundary velocity, advancing <span class="math inline">\(\phi\)</span> with an upwind weighted essentially non-oscillatory (WENO) scheme, restoring the signed-distance property by fast-marching reinitialization (advancing distances outward from the interface), extending boundary velocities into the grid, and nucleating (inserting) new holes. Here <em>upwind</em> means using grid information from the direction the boundary motion comes from, which keeps the update stable. The chapter uses <span class="math inline">\(\phi\)</span> for the level-set field, <span class="math inline">\(V_n\)</span> for the normal boundary velocity, <span class="math inline">\(\alpha_e\)</span> for element area fractions, and the structural sensitivity symbols from <a href="./12-levelset.html">Level-Set Method: Foundations and Structural Model</a>.</p>
+<section id="boundary-evolution-formulation" class="level2" data-number="9.1">
+<h2 data-number="9.1" class="anchored" data-anchor-id="boundary-evolution-formulation"><span class="header-section-number">9.1</span> Boundary-evolution formulation</h2>
+<section id="initialization-of-the-signed-distance-field" class="level3" data-number="9.1.1">
+<h3 data-number="9.1.1" class="anchored" data-anchor-id="initialization-of-the-signed-distance-field"><span class="header-section-number">9.1.1</span> Initialization of the signed-distance field</h3>
+<p>The initial level set is constructed from the domain boundary and circular holes. For a rectangular grid <span class="math inline">\(D=[0,L_x]\times[0,L_y]\)</span>, the signed distance to the outer boundary (positive inside) is <span class="math inline">\(d_D(x,y) = \min(x,\;L_x-x,\;y,\;L_y-y)\)</span>. For a circular hole centered at <span class="math inline">\(c_j=(c_{x,j},c_{y,j})\)</span> with radius <span class="math inline">\(r_j\)</span>, the signed distance to the circle is <span class="math inline">\(d_j(x,y) = \|(x,y)-c_j\| - r_j\)</span>: positive outside the hole, negative inside. The signed distance to the boundary of the material region is the minimum of the outer-boundary distance and all hole distances:</p>
+<p><span class="math display">\[
+\phi_0(x,y) = \min\!\left( d_D(x,y),\;\min_j\left[\sqrt{(x-c_{x,j})^2+(y-c_{y,j})^2}-r_j\right] \right).
+\]</span></p>
+<p>This is exactly the formula implemented by <code>initial_signed_distance</code>: the grid nodes are visited in x-fastest order (the <span class="math inline">\(x\)</span> index changes fastest within each row), and <code>min</code> is taken with <code>hypot(x-hx,y-hy)-hr</code>, the Euclidean distance to each hole center minus its radius. <code>OpenLSTO.LevelSet</code> (TopOpt’s translation of the OpenLSTO C++ level-set code) stores the same field in its own x-fastest node numbering. When the problem grid has cell sizes <span class="math inline">\((s_x,s_y)\)</span>, the physical coordinates are <span class="math inline">\((i_x s_x, i_y s_y)\)</span> and the formula is evaluated on the physical coordinates. The problem-aware overload <code>initial_signed_distance(problem, holes)</code> reads <code>nels</code> and <code>sizes</code> from the problem’s <code>RectilinearGrid</code>, avoiding any mismatch between the signed-distance field and the FE mesh.</p>
+</section>
+<section id="grid-ordering-and-permutation-to-ferrite-cells" class="level3" data-number="9.1.2">
+<h3 data-number="9.1.2" class="anchored" data-anchor-id="grid-ordering-and-permutation-to-ferrite-cells"><span class="header-section-number">9.1.2</span> Grid ordering and permutation to Ferrite cells</h3>
+<p>The level-set grid has <span class="math inline">\((n_x+1)(n_y+1)\)</span> nodes and <span class="math inline">\(n_x n_y\)</span> cells, where <span class="math inline">\(n_x\)</span> and <span class="math inline">\(n_y\)</span> are the numbers of cells in the <span class="math inline">\(x\)</span> and <span class="math inline">\(y\)</span> directions. Level-set node/cell ordering is x-fastest: <span class="math inline">\(\mathrm{index}(i_x,i_y) = i_y(n_x+1)+i_x+1, \qquad \mathrm{cell}(i_x,i_y)=i_y n_x+i_x+1\)</span>. Ferrite uses its own cell and node order. For every Ferrite cell <span class="math inline">\(c\)</span>, its geometric center (centroid) <span class="math inline">\((c_x,c_y)\)</span> is converted to integer level-set coordinates</p>
+<p><span class="math display">\[
+i_x = \operatorname{round}(c_x/s_x - \tfrac12), \qquad i_y = \operatorname{round}(c_y/s_y - \tfrac12),
+\]</span></p>
+<p>and the permutation array entry for that Ferrite cell stores the corresponding level-set cell index <span class="math inline">\(i_y n_x+i_x+1\)</span>. The implementation checks that the mapped indices are in range, unique, and one-to-one, and throws if any check fails. <code>to_ferrite_cells(problem, v)</code> returns <code>v[perm]</code>, mapping a vector from level-set cell order to Ferrite cell order, and <code>to_level_set_cells(problem, v)</code> performs the inverse mapping. The <code>SignedDistanceDensityMap</code> applies the same permutation inside its area-fraction map, so its outputs are always in Ferrite cell order.</p>
+</section>
+<section id="marching-squares-boundary-points-and-element-area-fractions" class="level3" data-number="9.1.3">
+<h3 data-number="9.1.3" class="anchored" data-anchor-id="marching-squares-boundary-points-and-element-area-fractions"><span class="header-section-number">9.1.3</span> Marching squares: boundary points and element area fractions</h3>
+<p>The zero contour of the piecewise-linear nodal field is extracted cell by cell with marching squares, which connect the zero crossings on cell edges with straight segments. For a cell with nodal values <span class="math inline">\(\phi_a\)</span> and an edge connecting nodes <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span> whose signs differ, the level set varies linearly along the edge: <span class="math inline">\(\phi(s) = (1-s)\phi_a + s\phi_b = 0 \quad\Longrightarrow\quad s = \frac{\phi_a}{\phi_a-\phi_b}\)</span>. The cut point is <span class="math inline">\(x_\Gamma = (1-s)x_a + s x_b = x_a + \frac{\phi_a}{\phi_a-\phi_b}(x_b-x_a)\)</span>, which is exactly the interpolation <code>d = sd[n1]/(sd[n1]-sd[n2])</code> in <code>discretise!</code>. Nodes with <span class="math inline">\(|\phi|&lt;10^{-6}\)</span> are flagged as boundary nodes, nodes with <span class="math inline">\(\phi&lt;0\)</span> as outside, and nodes with <span class="math inline">\(\phi&gt;0\)</span> as inside. A cell with no outside nodes is fully inside (<span class="math inline">\(\alpha_e=1\)</span>); a cell with no inside nodes is fully outside (<span class="math inline">\(\alpha_e=0\)</span>); a cell with both is cut and produces one or two boundary segments.</p>
+<p>For the four-edge cut case (a saddle, where two opposite corners are inside and the other two outside), the two possible pairings are selected using the cell-center sign estimate</p>
+<p><span class="math display">\[
+\sum_{a=1}^4 \phi_a
+\;\begin{cases}
+&gt;0 &amp; \text{center is solid},\\
+&lt;0 &amp; \text{center is void}.
+\end{cases}
+\]</span></p>
+<p>Numbering the four cell nodes cyclically, if the first node is inside and the sum is positive, or the first node is outside and the sum is negative, the code pairs boundary points as <span class="math inline">\((1,2)\)</span> and <span class="math inline">\((3,4)\)</span>; otherwise it pairs <span class="math inline">\((1,4)\)</span> and <span class="math inline">\((2,3)\)</span>. The diagonal boundary corner cases with a zero contour through a grid corner are handled by a dedicated diagonal formula before the WENO gradient described below is used.</p>
+<p>Coincident boundary points on shared element edges are merged if their coordinates differ by less than <span class="math inline">\(10^{-6}\)</span>. Each segment stores its two endpoints and its length <span class="math inline">\(\ell_s = \sqrt{(x_1-x_2)^2+(y_1-y_2)^2}\)</span>. Each endpoint receives half of each incident segment length. For a boundary point <span class="math inline">\(i\)</span>, its tributary length is therefore <span class="math inline">\(L_i = \frac12\sum_{s\ni i}\ell_s\)</span>. This is the discrete line-integral weight used in the boundary integrals: for a piecewise-linear boundary, <span class="math inline">\(\sum_i L_i = \ell(\Gamma)\)</span> and <span class="math inline">\(\int_\Gamma g\,ds \approx \sum_i g_i L_i\)</span>. The total material area is the sum over cells of <span class="math inline">\(\alpha_e|D_e|\)</span>.</p>
+<p>The material area of a cut cell is computed geometrically. The cell polygon is formed by its inside vertices and the cut points on its edges; for a quadrilateral with vertices ordered around the cell center <span class="math inline">\((x_i,y_i)\)</span>, the shoelace formula (the standard polygon-area formula) gives <span class="math inline">\(A = \frac12\left|\sum_{i=1}^m (x_i y_{i+1}-x_{i+1}y_i)\right|, \qquad x_{m+1}=x_1,\; y_{m+1}=y_1\)</span>. If the cell is marked as center-outside (its center is on the void side), the solid fraction is <span class="math inline">\(1-A/|D_e|\)</span>; otherwise it is <span class="math inline">\(A/|D_e|\)</span>. The code sorts polygon vertices by polar angle around the cell center and removes duplicate coordinates. The fitted cut-cell area is used directly; clamping (limiting the fraction) to <span class="math inline">\([0,1]\)</span> occurs in the separate <code>hole_cut_area</code> routine used during hole nucleation. Fully inside and outside cells have fractions <span class="math inline">\(1\)</span> and <span class="math inline">\(0\)</span>.</p>
+<div id="fig-marching-squares" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-marching-squares-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/12b-boundary-evolution/marching_squares_boundary.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-marching-squares-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.1: Marching squares (schematic on a small nodal grid): piecewise-linear zero crossings give boundary points and segments; cell shading is the solid area fraction <span class="math inline">\(\alpha_e\)</span>, and the highlighted point <span class="math inline">\(j\)</span> has tributary length <span class="math inline">\(L_j=\tfrac12(\ell_1+\ell_2)\)</span>.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="boundary-sensitivity-mapping-variants" class="level3" data-number="9.1.4">
+<h3 data-number="9.1.4" class="anchored" data-anchor-id="boundary-sensitivity-mapping-variants"><span class="header-section-number">9.1.4</span> Boundary sensitivity mapping variants</h3>
+<p>The shared boundary drivers accept <code>sensitivity_mapping=:gauss_least_squares</code> (default) or <code>sensitivity_mapping=:local_perturbation</code>. This keyword selects how element-level sensitivities are converted into boundary motion: <code>:gauss_least_squares</code> fits a smooth field sampled at Gauss (quadrature) points, the continuous-style OpenLSTO mapping, while <code>:local_perturbation</code> perturbs the level-set field locally and applies the chain rule to discrete element sensitivities, the ParaLeSTO discrete-adjoint mapping. For stress, <code>stress_aggregation=:element_average</code> (default) selects the OpenLSTO element-average p-norm and <code>stress_aggregation=:gauss_point</code> selects the Gauss-point p-norm of the Jauregui/ParaLeSTO formulation <span class="citation" data-cites="Jauregui2026">(<a href="references.html#ref-Jauregui2026" role="doc-biblioref">Jauregui 2026</a>)</span>. Here stress is measured by the von Mises equivalent stress (a scalar combination of the stress components that indicates how close the material is to yielding), and the p-norm combines many local stress values into one smooth scalar objective that approximates the maximum stress. The two options are independent, so the full ParaLeSTO variant uses <code>sensitivity_mapping=:local_perturbation</code> together with <code>stress_aggregation=:gauss_point</code>.</p>
+<div id="fig-sensitivity-mapping-variants" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sensitivity-mapping-variants-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/12b-boundary-evolution/sensitivity_mapping_variants.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sensitivity-mapping-variants-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.2: Two boundary-sensitivity mappings (schematic): OpenLSTO fits Gauss-point fields to a boundary point within radius <span class="math inline">\(r\)</span> by weighted least squares (left), while ParaLeSTO maps exact element sensitivities through a local perturbation of nodal <span class="math inline">\(\phi\)</span> within a 1.5-cell support (right).
+</figcaption>
+</figure>
+</div>
+<section id="openlsto-variant-weighted-least-squares" class="level4" data-number="9.1.4.1">
+<h4 data-number="9.1.4.1" class="anchored" data-anchor-id="openlsto-variant-weighted-least-squares"><span class="header-section-number">9.1.4.1</span> OpenLSTO variant: weighted least squares</h4>
+<p>The FE sensitivity is known at element Gauss points, while the boundary velocity is needed at the contour points. The OpenLSTO boundary implementation fits a local quadratic polynomial to the Gauss-point sensitivity field. Let a boundary point have coordinates <span class="math inline">\((p_x,p_y)\)</span> and let nearby Gauss points have offset <span class="math inline">\((\xi,\eta)=(x_q-p_x,y_q-p_y)\)</span>. The fit basis is</p>
+<p><span class="math display">\[
+r(\xi,\eta) =
+\begin{pmatrix}
+1 &amp; \xi &amp; \eta &amp; \xi\eta &amp; \xi^2 &amp; \eta^2
+\end{pmatrix}^\top,
+\qquad
+p(\xi,\eta) = c^\top r(\xi,\eta).
+\]</span></p>
+<p>The coefficients <span class="math inline">\(c\)</span> minimize</p>
+<p><span class="math display">\[
+\Phi(c) = \sum_q w_q^2\big(p(\xi_q,\eta_q)-g_q\big)^2,
+\qquad
+w_q = \frac{\alpha_{e(q)}}{\sqrt{\xi_q^2+\eta_q^2}},
+\]</span></p>
+<p>where <span class="math inline">\(g_q\)</span> is the sensitivity value stored at Gauss point <span class="math inline">\(q\)</span> and the sum runs over Gauss points within radius <span class="math inline">\(r=2\)</span> of the boundary point. Because the quadratic field is linear in <span class="math inline">\(c\)</span>, setting the derivatives of <span class="math inline">\(\Phi\)</span> to zero (the stationarity condition <span class="math inline">\(\partial\Phi/\partial c=0\)</span>) gives a small linear system, the normal equations <span class="math inline">\(M c = b, \qquad M = \sum_q w_q^2\,r_q r_q^\top, \qquad b = \sum_q w_q^2\,g_q r_q\)</span>. The boundary value is <span class="math inline">\(p(0,0)=c_1=(M^{-1}b)_1\)</span>. The factor <span class="math inline">\(w_q^2=\alpha_{e(q)}^2/d_q^2\)</span> downweights far points and void elements; only points with <span class="math inline">\(d_q&lt;r\)</span> contribute, and fewer than ten contributing points returns zero. For stress, two right-hand sides are used in the same matrix solve (component 1 and component 2), then combined with the p-norm formula described below. The matrix <span class="math inline">\(M\)</span> is 6-by-6 and is solved by standard Gaussian elimination with pivoting (row swaps for numerical stability); a zero, NaN, or infinite pivot is a fatal error.</p>
+</section>
+<section id="compliance-and-stress-boundary-sensitivities-in-the-openlsto-variant" class="level4" data-number="9.1.4.2">
+<h4 data-number="9.1.4.2" class="anchored" data-anchor-id="compliance-and-stress-boundary-sensitivities-in-the-openlsto-variant"><span class="header-section-number">9.1.4.2</span> Compliance and stress boundary sensitivities in the OpenLSTO variant</h4>
+<p>For compliance, the Gauss-point field is the stored strain-energy field <span class="math inline">\(g_{c,e}(x_q) = -\alpha_e\,\varepsilon(u):C_0:\varepsilon(u)\)</span>, where <span class="math inline">\(\varepsilon(u):C_0:\varepsilon(u)\)</span> is twice the local strain-energy density, and the least-squares fit returns <span class="math inline">\(b_c(x_\Gamma)\)</span>. The driver sets the objective boundary sensitivity to <span class="math inline">\(-b_c\)</span>, a positive value. Outward motion <span class="math inline">\(V_n&gt;0\)</span> decreases compliance, because <span class="math inline">\(dJ_c/dt=\int_\Gamma g_\alpha V_n\,ds\)</span> with negative <span class="math inline">\(g_\alpha\)</span>; the positive stored sensitivity corresponds to decreasing compliance for outward motion (or increasing compliance for the driver’s positive inward velocity).</p>
+<p>For stress, the two Gauss-point component fields are</p>
+<p><span class="math display">\[
+g_{1,e}(x_q) = \alpha_e\,s_e(x_q),
+\qquad
+g_{2,e}(x_q) = \alpha_e\,\varepsilon(u(x_q)):C_0:\varepsilon(u_{\mathrm{adj}}(x_q)),
+\]</span></p>
+<p>where <span class="math inline">\(s_e(x_q)\)</span> is the von Mises stress at Gauss point <span class="math inline">\(x_q\)</span>, and <span class="math inline">\(u_{\mathrm{adj}}\)</span> is the displacement of an adjoint linear solve, <span class="math inline">\(K u_{\mathrm{adj}}=f_{\mathrm{adj}}\)</span>, with the adjoint right-hand side <span class="math inline">\(f_{\mathrm{adj}}=-p\sum_e T_{\mathrm{vm},e}^{p-2}\lambda_e\)</span> (an adjoint load, sometimes called a pseudoload). Here <span class="math inline">\(B_{\mathrm{int},e}=\sum_q B_{e,q}\det J_q\)</span> is the integrated strain-displacement matrix (the shared code absorbs the Voigt ordering into <span class="math inline">\(M_{\mathrm{int},e}=P B_{\mathrm{int},e}\)</span>, where <span class="math inline">\(P\)</span> is the permutation matrix that puts stress components into Voigt order); <span class="math inline">\(T_{\mathrm{vm},e}\)</span> is the <strong>element-average</strong> von Mises stress computed from <span class="math inline">\(C_0M_{\mathrm{int},e}u_e\)</span>, and <span class="math inline">\(\lambda_e=M_{\mathrm{int},e}^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0M_{\mathrm{int},e}u_e\)</span> where <span class="math inline">\(V_{\mathrm{vm}}\)</span> is the fixed matrix encoding the quadratic formula for squared von Mises stress in <a href="./07-stress.html">Stress Constraints</a>. Thus the pseudoload uses the element-average stress <span class="math inline">\(T_{\mathrm{vm},e}\)</span>, not the Gauss-point field <span class="math inline">\(s_e(x_q)\)</span>; the Gauss-point values are used later for the stored boundary fields. The least-squares fits give <span class="math inline">\(b_1(x_\Gamma)\)</span> and <span class="math inline">\(b_2(x_\Gamma)\)</span>, and the boundary stress sensitivity is</p>
+<p><span class="math display">\[
+\boxed{
+b_\sigma(x_\Gamma)
+= J_\sigma^{1-p}\,\frac{b_1(x_\Gamma)^p+b_2(x_\Gamma)}{p}.
+}
+\]</span></p>
+<p>This is the M2DO/OpenLSTO boundary stress-sensitivity formula implemented by <code>compute_boundary_sensitivity</code> with <code>indicator=1</code>. It combines the explicit von Mises weight contribution and the adjoint stress/strain contribution at the boundary point using the stored-field normalization <span class="math inline">\(g_{1,e}=\alpha_es_e\)</span>, <span class="math inline">\(g_{2,e}=\alpha_e\varepsilon(u):C_0:
+\varepsilon(u_{\mathrm{adj}})\)</span>, which carries an <span class="math inline">\(\alpha_e/p\)</span> normalization relative to the pointwise integrand in the shape derivative; the two aggregation paths should therefore be compared through their stored-field conventions. The shared analyzer computes the same two fields from TopOpt’s shared FEA solution, and the shared and OpenLSTO-translation drivers agree numerically up to floating-point summation order and solver tolerance, not bitwise.</p>
+</section>
+<section id="paralesto-variant-discrete-adjoint-and-local-perturbation" class="level4" data-number="9.1.4.3">
+<h4 data-number="9.1.4.3" class="anchored" data-anchor-id="paralesto-variant-discrete-adjoint-and-local-perturbation"><span class="header-section-number">9.1.4.3</span> ParaLeSTO variant: discrete adjoint and local perturbation</h4>
+<p>The ParaLeSTO variant (selected with <code>sensitivity_mapping=:local_perturbation</code>) follows the discrete-adjoint shape-sensitivity construction of <span class="citation" data-cites="Kambampati2021">Kambampati et al. (<a href="references.html#ref-Kambampati2021" role="doc-biblioref">2021</a>)</span> and <span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026, sec. 3.2.1</a>)</span>. Here <em>discrete adjoint</em> means differentiating the discretized finite-element equations: the effect of the displacement is accounted for by one adjoint linear solve rather than by sampling a continuous sensitivity field. The shared analyzer first differentiates the discrete objective with respect to the element area fractions, giving <span class="math inline">\(g_e=\partial J/\partial\alpha_e\)</span> exactly for the shared FE discretization. For compliance <span class="math inline">\(g_e=-u_e^\top K_e^0u_e\)</span>. For the Gauss-point p-norm stress defined below, <span class="math inline">\(g_e\)</span> includes both the explicit density-weight derivative and the stress adjoint through the discrete equilibrium. The boundary map then perturbs the level set locally around each boundary point <span class="math inline">\(j\)</span> instead of fitting Gauss-point fields.</p>
+<p>With the chapter’s positive-inside convention, the driver uses the inward velocity <span class="math inline">\(v=-V_n\)</span> (<code>boundary.points[i].velocity</code>); a positive inward velocity shrinks the structure. The localized nodal perturbation is</p>
+<p><span class="math display">\[
+\phi_i^{(\mathrm{pert})}
+= \phi_i - \delta\max\!\left(0,\;1.5-r_{ij}\right),
+\qquad
+r_{ij}=\|x_i-x_{\Gamma,j}\|,
+\]</span></p>
+<p>within a <span class="math inline">\(1.5\)</span>-cell support around boundary point <span class="math inline">\(j\)</span>, excluding fixed/support nodes; <code>perturbation</code> sets <span class="math inline">\(\delta\)</span> (default <span class="math inline">\(0.15\)</span>). The affected cell area fractions are recomputed with the same geometric area-fraction map (including the small minimum area fraction, or floor, used in the compliance or stress solve), and the local derivative is</p>
+<p><span class="math display">\[
+q_{ej} = \frac{\alpha_e^{(\mathrm{pert})}-\alpha_e}{\delta} \approx \frac{\partial\alpha_e}{\partial\Omega_j}.
+\]</span></p>
+<p>The boundary-point shape and volume sensitivities are then</p>
+<p><span class="math display">\[
+s_{J,j}=\sum_e g_e\,q_{ej}, \qquad s_{V,j}=\operatorname{clamp}\!\left(\sum_e q_{ej},-1.5,-0.5\right).
+\]</span></p>
+<p>This is the discrete chain rule <span class="math inline">\(dJ/d\Omega_j=\sum_e(\partial J/\partial\alpha_e)
+(\partial\alpha_e/\partial\Omega_j)\)</span> with the local perturbation approximation of <span class="math inline">\(\partial\alpha_e/\partial\Omega_j\)</span> <span class="citation" data-cites="Kambampati2021 Jauregui2026">(<a href="references.html#ref-Kambampati2021" role="doc-biblioref">Kambampati et al. 2021</a>; <a href="references.html#ref-Jauregui2026" role="doc-biblioref">Jauregui 2026</a>, Eqs. 3.8–3.9)</span>. The objective sensitivity is not clamped; the volume sensitivity clamp mirrors ParaLeSTO’s implementation. Only cells whose area fraction changes by more than <span class="math inline">\(10^{-3}\delta\)</span> contribute to the sums, and the FE problem is not re-solved for each boundary point because the element sensitivities already contain the discrete adjoint.</p>
+<p>For stress, <code>stress_aggregation=:gauss_point</code> defines the p-norm directly at the <span class="math inline">\(2\times2\)</span> Gauss points of each 2D cell:</p>
+<p><span class="math display">\[
+J_\sigma =
+\left(
+\sum_e\sum_{g=1}^{4}
+w_g\,\det J\,
+\left(\alpha_e^{q}\,\sigma_{\mathrm{vm},eg}\right)^p
+\right)^{1/p}.
+\]</span></p>
+<p>where <span class="math inline">\(w_g\)</span> is the quadrature weight, <span class="math inline">\(\det J\)</span> the Jacobian determinant, and <span class="math inline">\(\sigma_{\mathrm{vm},eg}\)</span> the von Mises stress at Gauss point <span class="math inline">\(g\)</span> of element <span class="math inline">\(e\)</span>. The default weighting is <code>stress_weight_exponent</code> <span class="math inline">\(q=1\)</span> and <code>stress_area_threshold</code> <span class="math inline">\(=0\)</span>, which corresponds to the density-dependent stress integral in Eq. (3.7) of <span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026</a>)</span> without a hard cutoff. ParaLeSTO’s C++ stress relaxation (which makes stress vanish in void material so low-density elements do not create spurious stress constraints; see <a href="./07-stress.html">Stress Constraints</a>) uses <code>qnorm = 2</code> as the density-weight exponent in <span class="math inline">\(\alpha_e^{q_{\mathrm{norm}}}\sigma^p\)</span>; in this chapter’s convention, where the density weight sits inside the p-th power, that is <code>stress_weight_exponent = 2/p_norm</code>. By contrast, <code>stress_aggregation=:element_average</code> retains the OpenLSTO element-average stress with <span class="math inline">\(q=1\)</span> and an active cutoff that ignores cells with <span class="math inline">\(\alpha_e\le0.1\)</span>.</p>
+<p>The two variants also differ in scope, not only in formulas:</p>
+<ul>
+<li><strong>Transport primitives.</strong> The shared <code>TopOpt.LevelSet</code> implementation uses the dense OpenLSTO geometry (storing <span class="math inline">\(\phi\)</span> at every grid node), fast-marching velocity extension, WENO advection, and periodic Eikonal reinitialization for both sensitivity mappings. ParaLeSTO’s VDB-LSTO branch uses OpenVDB’s sparse volumetric data structure, dual marching cubes (an adaptive variant of the 3D contouring algorithm), fast sweeping (a sparse Eikonal solver), and moving-least-squares velocity extension (local weighted polynomial fitting), and its own update path. TopOpt does not add an OpenVDB dependency, so the ParaLeSTO variant matches the discrete-adjoint sensitivity and stress formulation on the shared dense-grid primitives; it is not a port of the sparse VDB data structure.</li>
+<li><strong>Topology changes.</strong> Dynamic hole nucleation is part of the OpenLSTO variant. The ParaLeSTO variant has no dynamic hole-nucleation step and rejects <code>hole_nucleation=true</code>; topology changes come from boundary motion and the initial holes.</li>
+<li><strong>Velocity subproblem.</strong> Both shared variants use the same single-volume Newton specialization described next. ParaLeSTO’s general linearized subproblem with multiple constraints and alternative optimizers is the broader formulation derived below, not a separate solver exposed by these drivers.</li>
+</ul>
+<p>The matching API calls are</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">compliance_minimization</span>(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    sensitivity_mapping<span class="op">=:</span>local_perturbation,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    perturbation<span class="op">=</span><span class="fl">0.15</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">stress_minimization</span>(</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    sensitivity_mapping<span class="op">=:</span>local_perturbation,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    stress_aggregation<span class="op">=:</span>gauss_point,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    perturbation<span class="op">=</span><span class="fl">0.15</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="fu">compliance_minimization_3d</span>(</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    sensitivity_mapping<span class="op">=:</span>local_perturbation,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    perturbation<span class="op">=</span><span class="fl">0.15</span>,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+<section id="velocity-optimization-general-subproblem-and-single-volume-specialization" class="level3" data-number="9.1.5">
+<h3 data-number="9.1.5" class="anchored" data-anchor-id="velocity-optimization-general-subproblem-and-single-volume-specialization"><span class="header-section-number">9.1.5</span> Velocity optimization: general subproblem and single-volume specialization</h3>
+<p>Let boundary point <span class="math inline">\(i\)</span> have tributary length <span class="math inline">\(L_i\)</span>, normal displacement <span class="math inline">\(\delta_i=V_{n,i}\Delta t\)</span> over a time step <span class="math inline">\(\Delta t\)</span>, objective shape sensitivity <span class="math inline">\(g_{J,i}\)</span>, and constraint shape sensitivities <span class="math inline">\(g_{m,i}\)</span>, <span class="math inline">\(m=1,\dots,M\)</span>. Linearizing the objective and constraints about the current boundary gives the general boundary-velocity subproblem</p>
+<p><span class="math display">\[
+\begin{aligned}
+\min_{\delta}\quad &amp;
+\sum_i L_i\,g_{J,i}\,\delta_i \\
+\text{s.t.}\quad &amp;
+g_m(\Omega)+\sum_i L_i\,g_{m,i}\,\delta_i \le 0,
+\quad m=1,\dots,M,\\
+&amp; \ell_i \le \delta_i \le u_i .
+\end{aligned}
+\]</span></p>
+<p>The box bounds encode the Courant–Friedrichs–Lewy (CFL) step limit (a stability bound on how far the boundary can move in one step) and, where needed, the distance to the design-domain boundary. Multiple constraints and general bounds are permitted; with only a linear objective, linear constraints, and bounds this is a linear program, and the formulation of <span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026</a>)</span> notes that it can be solved with MMA (a gradient-based optimizer for structural problems), Ipopt (the interior-point solver described in <a href="./05c-ipopt.html">Optimizers: Interior-Point Methods (Ipopt)</a>), the simplex method for linear programs, or other numerical optimizers. The resulting normal velocities are then extended to the grid and used in Hamilton–Jacobi transport.</p>
+<p>The shared boundary drivers do not solve this general subproblem for either sensitivity mapping. They implement a particular specialization for a single volume target. Let <span class="math inline">\(s_{J,i}\)</span> be the objective sensitivity in the driver’s descending sign convention (positive <span class="math inline">\(s_{J,i}\)</span> increases the objective) and let the volume sensitivity be <span class="math inline">\(s_{V,i}=-1\)</span> for the least-squares mapping or the locally perturbed value from the previous subsection for the local-perturbation mapping. The specialization uses the regularized linearized velocity law <span class="math inline">\(z_i = \lambda_f\,s_{1,i} + \lambda_g\,s_{2,i}, \qquad v_i = -\min(z_i,\,d_{\mathrm{dom},i})\)</span>, where <span class="math inline">\(s_{1,i}\)</span> is the normalized objective sensitivity, <span class="math inline">\(s_{2,i}=s_{V,i}\)</span> (<span class="math inline">\(-1\)</span> for the weighted least-squares mapping and the clamped local-perturbation value for the local-perturbation mapping), <span class="math inline">\(\lambda_g\)</span> is the move limit (<code>lambda_g = moveLimit</code> for compliance and <code>reduced_move_limit</code> for the L-beam stress problem), and <span class="math inline">\(d_{\mathrm{dom},i}\)</span> is the signed distance from the point to the domain boundary. This pointwise form treats one scalar volume multiplier and applies the clamps directly; it is a particular specialization of the general linearized subproblem above, not the general subproblem itself. The corresponding L-beam stress implementation replaces the domain clamp by box bounds:</p>
+<p><span class="math display">\[
+z_i = \operatorname{clamp}(\lambda_g s_{2,i}+\lambda_f s_{1,i},
+                         \text{lower}_i,\text{upper}_i),
+\qquad
+v_i = -z_i.
+\]</span></p>
+<p>The scalar <span class="math inline">\(\lambda_f\)</span> is the Lagrange multiplier for the volume constraint (a scalar weight adjusted to enforce that constraint); its value is chosen by the scalar root solve below. That update is derived by linearizing the area change. Before the solve, the target material area is set to</p>
+<p><span class="math display">\[
+A_{\mathrm{target}}
+= \max\left(
+A_{\max} A_{\mathrm{mesh}},\;
+A_\Gamma + \sum_i L_i\,\theta\,(-\lambda_g)
+\right),
+\]</span></p>
+<p>where <span class="math inline">\(A_\Gamma\)</span> is the current area, <span class="math inline">\(A_{\max}\)</span> is the requested volume fraction, <span class="math inline">\(A_{\mathrm{mesh}}\)</span> is the total area of the design domain, and <span class="math inline">\(\theta=0.5\)</span> in the compliance driver and <span class="math inline">\(\theta=0.25\)</span> in the stress driver. The second term prevents a single update from shrinking the area by more than a fraction of the move limit; the maximum enforces the target volume fraction when it is lower than that step-limited area.</p>
+<p>Given a trial value <span class="math inline">\(\lambda\)</span> for <span class="math inline">\(\lambda_f\)</span>, the predicted area after the update is <span class="math inline">\(A(\lambda) = A_\Gamma + \sum_i L_i\,c_i(\lambda)\)</span>, with <span class="math inline">\(c_i(\lambda)=\min(d_{\mathrm{dom},i},\lambda_g s_{2,i}+\lambda s_{1,i})\)</span> for the unbounded compliance case and <span class="math inline">\(c_i(\lambda)=\operatorname{clamp}(\lambda_g s_{2,i}+\lambda s_{1,i},
+\text{lower}_i,\text{upper}_i)\)</span> for the bounded stress case. The Newton iteration (a scalar root-finding update using the function value and its slope) solves <span class="math inline">\(A(\lambda)-A_{\mathrm{target}}=0\)</span>:</p>
+<p><span class="math display">\[
+\lambda^{(k+1)}
+= \lambda^{(k)}
+- \frac{A(\lambda^{(k)})-A_{\mathrm{target}}}
+       {A'(\lambda^{(k)})},
+\qquad
+A'(\lambda)\approx
+\frac{A(\lambda+\delta_\lambda)-A(\lambda-\delta_\lambda)}
+     {2\delta_\lambda},
+\]</span></p>
+<p>with <span class="math inline">\(\lambda^{(0)}=0\)</span> and <span class="math inline">\(\delta_\lambda=0.1\)</span>. The compliance driver allows 50 iterations, terminates when the absolute area residual <span class="math inline">\(|A(\lambda)-A_{\mathrm{target}}|&lt;10^{-3}\)</span>, and throws on non-convergence or a NaN or infinite slope. The L-beam stress driver allows 250 iterations, terminates when the mesh-area-normalized residual <span class="math inline">\(|A(\lambda)-A_{\mathrm{target}}|/A_{\mathrm{mesh}}&lt;10^{-3}\)</span> holds on two consecutive iterations, and detects the saturated case in which every boundary point is clamped at its box bound; that saturated response has zero area slope and is accepted after the check that all points are actually clamped. The resulting velocities are then scaled if their maximum magnitude exceeds the move limit:</p>
+<p><span class="math display">\[
+v_i \leftarrow v_i\,\frac{\text{move limit}}{\max_j |v_j|} \quad\text{if}\quad \max_j|v_j|&gt;\text{move limit}.
+\]</span></p>
+<p>This scaling is the discrete CFL/move-limit condition. With grid spacing <span class="math inline">\(h=1\)</span> and <code>timeStep=1.0</code>, the interface moves by at most one move-limit fraction of a cell per iteration. In a general CFL formulation for <span class="math inline">\(\phi_t+v|\nabla\phi|=0\)</span>, the explicit scheme requires <span class="math inline">\(\Delta t \le C h / \max|v|\)</span>, where <span class="math inline">\(C\)</span> is a dimensionless safety factor (typically of order one); here the velocity rescaling enforces that condition and the periodic reinitialization removes accumulated distance drift.</p>
+<div id="fig-velocity-newton-clamp" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-velocity-newton-clamp-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/12b-boundary-evolution/velocity_newton_clamp.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-velocity-newton-clamp-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.3: Scalar velocity update (illustrative data): the predicted area <span class="math inline">\(A(\lambda)\)</span> meets the target <span class="math inline">\(A_{\mathrm{target}}\)</span> at <span class="math inline">\(\lambda_f\)</span> by a Newton step (left), and pointwise velocities are clipped by move limits and domain bounds before CFL rescaling (right).
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="hamiltonjacobi-weno-update" class="level3" data-number="9.1.6">
+<h3 data-number="9.1.6" class="anchored" data-anchor-id="hamiltonjacobi-weno-update"><span class="header-section-number">9.1.6</span> Hamilton–Jacobi WENO update</h3>
+<p>The level-set field is advanced by the first-order Hamilton–Jacobi equation <span class="math inline">\(\phi_t + v\,|\nabla\phi|=0\)</span> (first-order meaning that only first derivatives of <span class="math inline">\(\phi\)</span> appear). Let <span class="math inline">\(D_x^-\phi\)</span> and <span class="math inline">\(D_x^+\phi\)</span> be backward and forward one-sided approximations of <span class="math inline">\(\partial_x\phi\)</span> (using nodes on one side or the other of node <span class="math inline">\(i\)</span>), and similarly for <span class="math inline">\(y\)</span>. An upwind scheme takes derivatives from the side from which the interface motion arrives, rather than from the downstream side. The Godunov upwind approximation of <span class="math inline">\(|\nabla\phi|\)</span> for a speed <span class="math inline">\(v\)</span> with sign <span class="math inline">\(\operatorname{sgn}(v)\)</span> is obtained by taking positive derivatives from the upwind side and negative derivatives from the downwind side:</p>
+<p><span class="math display">\[
+|\nabla\phi| \approx
+\sqrt{
+\max(D_x^-\phi,0)^2 + \min(D_x^+\phi,0)^2
++ \max(D_y^-\phi,0)^2 + \min(D_y^+\phi,0)^2
+}
+\]</span></p>
+<p>for <span class="math inline">\(v&gt;0\)</span> (with the signs reversed for <span class="math inline">\(v&lt;0\)</span>). The implementation computes one-sided differences in the velocity sign convention and combines them with</p>
+<p><span class="math display">\[
+g^2 = \sum_{\text{positive one-sided derivatives}} (D\phi)^2
+    + \sum_{\text{negative one-sided derivatives}} (D\phi)^2,
+\qquad
+|\nabla\phi|=g.
+\]</span></p>
+<p>Each one-sided derivative is the fifth-order Hamilton–Jacobi weighted essentially non-oscillatory (WENO) reconstruction, which combines several candidate polynomial interpolations with data-dependent weights so that oscillations near sharp changes in <span class="math inline">\(\phi\)</span> are suppressed. For five consecutive differences (these <span class="math inline">\(v_k\)</span> are auxiliary differences, not velocities)</p>
+<p><span class="math display">\[
+v_1=\phi_{i+3}-\phi_{i+2},\quad
+v_2=\phi_{i+2}-\phi_{i+1},\quad
+v_3=\phi_{i+1}-\phi_i,\quad
+v_4=\phi_i-\phi_{i-1},\quad
+v_5=\phi_{i-1}-\phi_{i-2},
+\]</span></p>
+<p>the smoothness indicators are</p>
+<p><span class="math display">\[
+\begin{aligned}
+S_1 &amp;= \frac{13}{12}(v_1-2v_2+v_3)^2
+      +\frac14(v_1-4v_2+3v_3)^2,\\
+S_2 &amp;= \frac{13}{12}(v_2-2v_3+v_4)^2
+      +\frac14(v_2-v_4)^2,\\
+S_3 &amp;= \frac{13}{12}(v_3-2v_4+v_5)^2
+      +\frac14(3v_3-4v_4+v_5)^2.
+\end{aligned}
+\]</span></p>
+<p>The WENO weights are</p>
+<p><span class="math display">\[
+\alpha_1=\frac{0.1}{(S_1+\varepsilon)^2},\quad
+\alpha_2=\frac{0.6}{(S_2+\varepsilon)^2},\quad
+\alpha_3=\frac{0.3}{(S_3+\varepsilon)^2},\quad
+w_j=\frac{\alpha_j}{\alpha_1+\alpha_2+\alpha_3},
+\]</span></p>
+<p>with <span class="math inline">\(\varepsilon=10^{-6}\)</span>, and the reconstructed derivative is <span class="math inline">\(D\phi = \frac{ w_1(2v_1-7v_2+11v_3) +w_2(5v_3-v_2+2v_4) +w_3(2v_3+5v_4-v_5) }{6}\)</span>. The three linear stencils (the small sets of neighboring nodes used by each candidate formula) are third-order accurate, and the smoothness indicators suppress oscillatory contributions when the stencil crosses a curvature change or a topological feature; this is the Hamilton–Jacobi WENO reconstruction of <span class="citation" data-cites="JiangPeng2000">Jiang and Peng (<a href="references.html#ref-JiangPeng2000" role="doc-biblioref">2000</a>)</span> in the level-set framework of <span class="citation" data-cites="OsherSethian1988">Osher and Sethian (<a href="references.html#ref-OsherSethian1988" role="doc-biblioref">1988</a>)</span> and <span class="citation" data-cites="OsherFedkiw2003">Osher and Fedkiw (<a href="references.html#ref-OsherFedkiw2003" role="doc-biblioref">2003</a>)</span>. Near boundaries the stencil is mirrored or repeated so that five samples are always available; the corner cases where the zero contour passes diagonally through a grid corner use the direct diagonal expression <code>|φ - φ_opposite|√2</code> before WENO is applied; this reproduces the upstream OpenLSTO corner convention verbatim (note that a unit-grid diagonal gradient would normally divide by <span class="math inline">\(\sqrt2\)</span> rather than multiply by it). The explicit update is <span class="math inline">\(\phi_i \leftarrow \phi_i - \Delta t\,\,|\nabla\phi|_i\,v_i\)</span>, followed by the domain-boundary clamp that keeps domain nodes from becoming positive when they are constrained to the boundary. If a mine node (a warning-marker node near the edge of the narrow band) has <span class="math inline">\(|\phi|&lt;1\)</span> after the update, the field is reinitialized immediately. Otherwise the compliance driver triggers a scheduled reinitialization when its counter reaches 20, while the stress driver’s counter triggers it on each non-automatic update after the first; an automatic reinitialization resets the counter.</p>
+<div id="fig-weno-upwind-stencil" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-weno-upwind-stencil-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/12b-boundary-evolution/weno_upwind_stencil.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-weno-upwind-stencil-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.4: <strong>Hamilton–Jacobi WENO reconstruction (animation).</strong> The loop shows five differences, three candidate stencils, adaptive smoothness weights, and the Godunov upwind derivative (schematic). Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="velocity-extension-and-fast-marching" class="level3" data-number="9.1.7">
+<h3 data-number="9.1.7" class="anchored" data-anchor-id="velocity-extension-and-fast-marching"><span class="header-section-number">9.1.7</span> Velocity extension and fast marching</h3>
+<p>The boundary velocity is defined on the interface, but the Hamilton–Jacobi update needs a velocity at every grid node in the narrow band (the layer of nodes near the interface). The method first maps boundary velocities to nodes by inverse-squared-distance weighting. For a boundary point <span class="math inline">\(b\)</span> with velocity <span class="math inline">\(v_b\)</span> and nearby node <span class="math inline">\(i\)</span>, <span class="math inline">\(v_i = \frac{\sum_{b\in \mathcal{N}(i)} v_b/r_{ib}^2} {\sum_{b\in \mathcal{N}(i)} 1/r_{ib}^2}\)</span>, where <span class="math inline">\(r_{ib}\)</span> is the distance from node <span class="math inline">\(i\)</span> to boundary point <span class="math inline">\(b\)</span>; an exact coincidence <span class="math inline">\(r_{ib}^2&lt;10^{-6}\)</span> sets <span class="math inline">\(v_i=v_b\)</span> directly. The fast-marching method (FMM), a front-propagation algorithm that accepts nodes outward from the interface in order of increasing distance, follows <span class="citation" data-cites="Sethian1996">Sethian (<a href="references.html#ref-Sethian1996" role="doc-biblioref">1996</a>)</span> and <span class="citation" data-cites="AdalsteinssonSethian1995">Adalsteinsson and Sethian (<a href="references.html#ref-AdalsteinssonSethian1995" role="doc-biblioref">1995</a>)</span>; the velocity extension along normals is the approach of <span class="citation" data-cites="AdalsteinssonSethian1999">Adalsteinsson and Sethian (<a href="references.html#ref-AdalsteinssonSethian1999" role="doc-biblioref">1999</a>)</span>. The FMM then extends this nodal velocity along normals by solving the stationary advection equation <span class="math inline">\(\nabla v \cdot \nabla \phi = 0\)</span>, or equivalently keeps <span class="math inline">\(v\)</span> constant along the characteristic curves (curves that cross the level sets at right angles). In the fast-marching sweep, a newly accepted node receives the velocity of its closest already accepted (frozen) neighbor along the x- and y-directions, weighted by the distance differences: <span class="math inline">\(v_i = \frac{\Delta x_i\,v_{i-x}+\Delta y_i\,v_{i-y}} {\Delta x_i+\Delta y_i}\)</span>. This is the discrete characteristic interpolation used by <code>finalise_velocity!</code>. It requires at least one frozen neighbor with nonzero distance difference; a zero denominator is a fatal error.</p>
+<p>The fast-marching method also solves the Eikonal reinitialization problem <span class="math inline">\(|\nabla d| = 1, \qquad d=0 \text{ on } \Gamma\)</span>, which restores <span class="math inline">\(d\)</span> to a signed distance with the same sign as <span class="math inline">\(\phi\)</span>. It maintains three node sets: frozen (accepted) nodes, trial nodes in a priority queue (a sorted list that returns the smallest tentative distance first) keyed by <span class="math inline">\(|d|\)</span>, and unvisited nodes. For each direction (x and y), the second-order upwind approximation uses the nearest frozen neighbor and, when available, the next frozen neighbor in the same direction. If <span class="math inline">\(a\)</span> is the nearest distance and <span class="math inline">\(b\)</span> the next, the second-order one-sided derivative is <span class="math inline">\(D^- d \approx \frac{3d - 4a + b}{2h}\)</span>, and setting this equal to the upwind slope gives the quadratic equation. With <span class="math inline">\(h=1\)</span>, define</p>
+<p><span class="math display">\[
+\tau = \frac{4a-b}{3}, \qquad (D^-d)^2 \approx \frac94(d-\tau)^2 = \left(\frac{3d-3\tau}{2}\right)^2.
+\]</span></p>
+<p>Summing the squares over active directions gives <span class="math inline">\(\sum_{\text{active dir.}} \frac94(d-\tau_k)^2 = 1\)</span>, which is assembled as the quadratic</p>
+<p><span class="math display">\[
+a_q d^2 + b_q d + c_q = 0,
+\quad
+a_q=\frac94 N_{\mathrm{dir}},
+\quad
+b_q=-\frac{9}{2}\sum_k \tau_k,
+\quad
+c_q=\frac94\sum_k \tau_k^2-1,
+\]</span></p>
+<p>where <span class="math inline">\(N_{\mathrm{dir}}\)</span> is the number of active directions (directions with at least one frozen neighbor available). Each direction with two frozen neighbors contributes the second-order coefficients above; if only the nearest frozen neighbor <span class="math inline">\(d_1\)</span> is available in a direction, its first-order contribution is added as <span class="math inline">\(a_q\mathrel{+}=1\)</span>, <span class="math inline">\(b_q\mathrel{+}=-2d_1\)</span>, and <span class="math inline">\(c_q\mathrel{+}=d_1^2\)</span>. The code solves the quadratic with the quadratic formula and chooses the root matching the sign of the original signed distance (positive root for positive nodes and negative root for negative nodes). The initial frozen nodes are the exact zeros and the nodes next to the interface whose sign changes along an incident edge; their distance is initialized from the edge crossing fractions</p>
+<p><span class="math display">\[
+d_x = \frac{\phi_i}{\phi_i-\phi_j}, \qquad d_i = \frac{\operatorname{sgn}(\phi_i)} {\sqrt{1/d_x^2+1/d_y^2}},
+\]</span></p>
+<p>where a missing direction contributes zero to the denominator. This is the formula in <code>initialise_frozen!</code>; it gives the intersection of two edge distance estimates and preserves the sign of the original field. The narrow band is the set of nodes with <span class="math inline">\(|\phi|&lt;\text{band width}\)</span>; nodes with <span class="math inline">\(|\phi|&gt;\text{band width}-1\)</span> are marked as mines and trigger reinitialization when the front approaches them.</p>
+</section>
+<section id="hole-nucleation" class="level3" data-number="9.1.8">
+<h3 data-number="9.1.8" class="anchored" data-anchor-id="hole-nucleation"><span class="header-section-number">9.1.8</span> Hole nucleation</h3>
+<p>Smooth boundary motion can move, merge, or split existing boundaries, but it cannot create a new hole inside a simply connected solid (a solid region with no hole in it). The OpenLSTO method therefore adds a hole-nucleation step controlled by a secondary level-set field. It is based on the topological-derivative idea: for a small ball <span class="math inline">\(B_r(x)\)</span> of radius <span class="math inline">\(r\)</span> (a disk in 2D) inserted at <span class="math inline">\(x\)</span> in a solid region, the objective changes as <span class="math inline">\(J(\Omega\setminus B_r(x)) - J(\Omega) = r^d D_T(x) + o(r^d)\)</span>, where <span class="math inline">\(D_T\)</span> is the topological derivative (the leading coefficient of the change), <span class="math inline">\(d\)</span> is the spatial dimension, and <span class="math inline">\(o(r^d)\)</span> denotes terms that vanish faster than <span class="math inline">\(r^d\)</span> as <span class="math inline">\(r\to0\)</span>. Analytic formulas for <span class="math inline">\(D_T\)</span> exist for compliance and other objectives <span class="citation" data-cites="AmstutzAndrae2006 SokolowskiZochowski1999">(<a href="references.html#ref-AmstutzAndrae2006" role="doc-biblioref">Amstutz and Andrä 2006</a>; <a href="references.html#ref-SokolowskiZochowski1999" role="doc-biblioref">Sokolowski and Zochowski 1999</a>)</span>, but the OpenLSTO implementation constructs an equivalent secondary field directly from the adjoint/compliance sensitivity fields, following the M2DO/OpenLSTO implementation <span class="citation" data-cites="Kambampati2018OpenLSTO">(<a href="references.html#ref-Kambampati2018OpenLSTO" role="doc-biblioref">Kambampati et al. 2018</a>)</span>. Dynamic hole nucleation is specific to the OpenLSTO variant and is not part of the ParaLeSTO variant in <code>TopOpt.LevelSet</code>. The algorithm is:</p>
+<ol type="1">
+<li><strong>Candidate region.</strong> Nodes with <span class="math inline">\(\phi_i\ge l_{\mathrm{band}} h\)</span>, where <span class="math inline">\(h\)</span> is the grid spacing and <span class="math inline">\(l_{\mathrm{band}}=2\)</span>, lie outside the narrow band on the solid side and are candidates. A node is available when <code>signedDistance[i] &gt;= nb &amp;&amp; (node.isActive || !node.isFixed)</code> in the implementation, where <code>nb</code> is the threshold <span class="math inline">\(l_{\mathrm{band}}h\)</span>; inactive nodes must not be fixed, so fixed/support nodes are excluded. Elements with at least one available node are candidate elements.</li>
+<li><strong>Nodal sensitivity construction.</strong> For each candidate node, compute the negative objective boundary sensitivity at the node coordinate and set the volume sensitivity component to <span class="math inline">\(-1\)</span>. Smooth the nodal values to element values by the four-node average <span class="math inline">\(\bar{s}_e = \frac14\sum_{a=1}^4 s_{n_a}\)</span>, and accumulate element values back to nodes with the fixed weight <span class="math inline">\(1/4\)</span>: <span class="math inline">\(\tilde{s}_i = \frac14\sum_{e\ni i}\bar{s}_e\)</span>. At boundary or corner nodes with fewer than four incident elements this is a fixed-weight accumulation rather than a count-normalized average, and it regularizes the sensitivity field used to drive the secondary level set.</li>
+<li><strong>Secondary level-set update.</strong> On available nodes, update with the objective and volume multipliers <span class="math inline">\(\lambda_f,\lambda_g\)</span>: <span class="math inline">\(h_\phi \leftarrow h_\phi + \lambda_f\tilde{s}_1 + \lambda_g\tilde{s}_2\)</span>. The driver stores <code>lambdas = -[lambda_f, lambda_g]</code> and subtracts <code>lambdas[j]*sensitivity[j]</code>, which is the same update. When a hole was inserted on the previous iteration, the secondary field is reset to the reference value <span class="math inline">\(h_{\mathrm{bar}}\)</span>, which is initialized to the grid spacing <span class="math inline">\(h\)</span>, before this update and the detection branch is skipped for that iteration; otherwise detection runs after the update and sets the flag for the next reset.</li>
+<li><strong>Trigger and area control.</strong> If any candidate node has <span class="math inline">\(h_\phi&lt;0\)</span>, a hole is nucleated. The material area of <span class="math inline">\(h_\phi\)</span> and of the current level set are evaluated by a polygon-clipped signed-distance area routine. The ratio <span class="math inline">\(\rho_{\mathrm{hole}} = \frac{A_{\mathrm{mesh}}-A(h_\phi)} {A(\phi)}\)</span> measures the candidate hole area relative to the current material area. While <span class="math inline">\(\rho_{\mathrm{hole}}\)</span> exceeds <code>new_hole_area_limit</code>, the secondary field is shifted by <span class="math inline">\(h_\phi\leftarrow h_\phi-0.005\min_i h_{\phi,i}\)</span>; because the minimum is negative in this loop, the shift raises the field and shrinks the candidate hole. Then every available node with <span class="math inline">\(\rho_{\mathrm{hole}}&gt;10^{-3}\)</span>, <span class="math inline">\(h_{\phi,i}\le h_{\mathrm{bar}}\)</span>, and <span class="math inline">\(h_{\phi,i}&lt;\phi_i\)</span> is updated by <span class="math inline">\(\phi_i\leftarrow h_{\phi,i}\)</span>, and the primary level set is reinitialized. This inserts a small, localized hole when the volume constraint is far from met and limits its initial size.</li>
+</ol>
+<p>The area routine <code>hole_area_fractions</code> splits each quadrilateral into four triangles around its center and clips each triangle against the half-plane <span class="math inline">\(s\ge0\)</span> (the material side, where <span class="math inline">\(s\)</span> is the linearly interpolated level-set value) by linear edge interpolation, using the interpolated center value to resolve ambiguous saddle cells. This differs from marching-squares <code>compute_area_fractions!</code>, which constructs the cell polygon from the nodal sign classification. The two routines use different geometric triangulations and interpolation conventions, so they do not produce identical area fractions for the same nodal field in cut cells.</p>
+</section>
+</section>
+<section id="notation" class="level2" data-number="9.2">
+<h2 data-number="9.2" class="anchored" data-anchor-id="notation"><span class="header-section-number">9.2</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(\phi\)</span>, <span class="math inline">\(\alpha_e\)</span></td>
+<td>nodal level-set field and element area fractions</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(V_n\)</span>, <span class="math inline">\(n\)</span>, <span class="math inline">\(\nu\)</span>, <span class="math inline">\(\kappa\)</span></td>
+<td>normal velocity, inward normal, outward normal, and curvature</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(g_\Gamma\)</span>, <span class="math inline">\(g_{\alpha,e}\)</span></td>
+<td>boundary shape sensitivity density and element area-fraction sensitivity</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(F_{\mathrm{ext}}\)</span></td>
+<td>extension velocity used off the boundary</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\lambda_f\)</span></td>
+<td>volume multiplier in the boundary-velocity subproblem</td>
+</tr>
+<tr class="even">
+<td><code>band_width</code>, <code>bandwidth</code></td>
+<td>narrow-band width in grid cells and physical diffuse-interface width <span class="math inline">\(b\)</span></td>
+</tr>
+<tr class="odd">
+<td><code>sensitivity_mapping</code></td>
+<td>choice of OpenLSTO Gauss least-squares or local-perturbation velocity mapping</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>The boundary method extracts marching-squares contours and pays attention to geometric polygon areas.</li>
+<li><code>sensitivity_mapping=:gauss_least_squares</code> fits quadratic fields to Gauss-point sensitivities; <code>:local_perturbation</code> maps exact element sensitivities through local perturbations of <span class="math inline">\(\phi\)</span>.</li>
+<li>Both mappings use scalar Newton velocity updates, upwind WENO, and fast-marching reinitialization; hole nucleation is available only with the OpenLSTO (weighted least-squares) mapping.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-AdalsteinssonSethian1995" class="csl-entry" role="listitem">
+Adalsteinsson, David, and James A. Sethian. 1995. <span>“A Fast Level Set Method for Propagating Interfaces.”</span> <em>Journal of Computational Physics</em> 118 (2): 269–77. <a href="https://doi.org/10.1006/jcph.1995.1098">https://doi.org/10.1006/jcph.1995.1098</a>.
+</div>
+<div id="ref-AdalsteinssonSethian1999" class="csl-entry" role="listitem">
+Adalsteinsson, David, and James A. Sethian. 1999. <span>“The Fast Construction of Extension Velocities in Level Set Methods.”</span> <em>Journal of Computational Physics</em> 148 (1): 2–22. <a href="https://doi.org/10.1006/jcph.1998.6090">https://doi.org/10.1006/jcph.1998.6090</a>.
+</div>
+<div id="ref-AmstutzAndrae2006" class="csl-entry" role="listitem">
+Amstutz, Samuel, and Heiko Andrä. 2006. <span>“A New Algorithm for Topology Optimization Using a Level-Set Method.”</span> <em>Journal of Computational Physics</em> 216 (2): 573–88. <a href="https://doi.org/10.1016/j.jcp.2005.12.015">https://doi.org/10.1016/j.jcp.2005.12.015</a>.
+</div>
+<div id="ref-Jauregui2026" class="csl-entry" role="listitem">
+Jauregui, Carolina M. 2026. <span>“Large-Scale Multi-Physics Topology Optimization with the Level Set Method.”</span> PhD thesis, University of California, San Diego. <a href="https://escholarship.org/uc/item/23z6g10r">https://escholarship.org/uc/item/23z6g10r</a>.
+</div>
+<div id="ref-JiangPeng2000" class="csl-entry" role="listitem">
+Jiang, Guang-Shan, and Danping Peng. 2000. <span>“Weighted ENO Schemes for Hamilton–Jacobi Equations.”</span> <em>SIAM Journal on Scientific Computing</em> 21 (6): 2126–43. <a href="https://doi.org/10.1137/S106482759732455X">https://doi.org/10.1137/S106482759732455X</a>.
+</div>
+<div id="ref-Kambampati2021" class="csl-entry" role="listitem">
+Kambampati, Sandilya, Hayoung Chung, and Hyunsun Alicia Kim. 2021. <span>“A Discrete Adjoint Based Level Set Topology Optimization Method for Stress Constraints.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 377: 113563. <a href="https://doi.org/10.1016/j.cma.2020.113563">https://doi.org/10.1016/j.cma.2020.113563</a>.
+</div>
+<div id="ref-Kambampati2018OpenLSTO" class="csl-entry" role="listitem">
+Kambampati, Sandilya, Zongliang Du, Hayoung Chung, et al. 2018. <span>“OpenLSTO: Open-Source Software for Level Set Topology Optimization.”</span> <em>2018 Multidisciplinary Analysis and Optimization Conference</em>. <a href="https://doi.org/10.2514/6.2018-3882">https://doi.org/10.2514/6.2018-3882</a>.
+</div>
+<div id="ref-OsherFedkiw2003" class="csl-entry" role="listitem">
+Osher, Stanley, and Ronald Fedkiw. 2003. <em>Level Set Methods and Dynamic Implicit Surfaces</em>. Vol. 153. Applied Mathematical Sciences. Springer. <a href="https://doi.org/10.1007/b98879">https://doi.org/10.1007/b98879</a>.
+</div>
+<div id="ref-OsherSethian1988" class="csl-entry" role="listitem">
+Osher, Stanley, and James A. Sethian. 1988. <span>“Fronts Propagating with Curvature-Dependent Speed: Algorithms Based on <span>Hamilton–Jacobi</span> Formulations.”</span> <em>Journal of Computational Physics</em> 79 (1): 12–49. <a href="https://doi.org/10.1016/0021-9991(88)90002-2">https://doi.org/10.1016/0021-9991(88)90002-2</a>.
+</div>
+<div id="ref-Sethian1996" class="csl-entry" role="listitem">
+Sethian, James A. 1996. <span>“A Fast Marching Level Set Method for Monotonically Advancing Fronts.”</span> <em>Proceedings of the National Academy of Sciences</em> 93 (4): 1591–95. <a href="https://doi.org/10.1073/pnas.93.4.1591">https://doi.org/10.1073/pnas.93.4.1591</a>.
+</div>
+<div id="ref-SokolowskiZochowski1999" class="csl-entry" role="listitem">
+Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivative in Shape Optimization.”</span> <em>SIAM Journal on Control and Optimization</em> 37 (4): 1251–72. <a href="https://doi.org/10.1137/S0363012997323230">https://doi.org/10.1137/S0363012997323230</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:1.2rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#cite-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.38)}
+#cite-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #075e45,0 10px 28px rgba(7,69,51,.32)}
+#cite-panel{position:fixed;right:1.2rem;bottom:4.2rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 5.4rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
+#cite-panel.open{display:flex}
+.cite-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+.cite-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#cite-title{font-size:16px;line-height:1.25;letter-spacing:-.01em;margin:0}
+#cite-version{font-weight:400;color:#5d6c65;font-size:.9em}
+#cite-panel #cite-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#cite-panel #cite-close:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel #cite-close:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+.cite-body{padding:1rem;overflow:auto;min-height:0}
+#cite-panel label{display:block;margin:.65rem 0 .2rem;font-size:12.5px;font-weight:600;color:#13201c}
+#cite-panel label:first-child{margin-top:0}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:inherit}
+#cite-panel input:focus-visible,#cite-panel select:focus-visible,#cite-panel textarea:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:.6rem;padding:.5rem;border:1px solid #d9e2de;border-radius:9px;background:#f7f9f8;color:#13201c;resize:vertical}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
+#cite-panel button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-size:12.5px;font-weight:600;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
+#cite-panel button:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel button:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel #cite-copy{background:#0b7a5a;border-color:#0b7a5a;color:#fff}
+#cite-panel #cite-copy:hover{background:#075e45;border-color:#075e45}
+#cite-status{font-size:12px;color:#5d6c65}
+#cite-panel .note{font-size:12px;color:#5d6c65;line-height:1.45;margin-top:.55rem}
+#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border:1px solid #efddb0;border-radius:9px;background:#fff4d6;color:#8a5a00}
+@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible,#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <header class="cite-header">
+    <div>
+      <div class="cite-eyebrow">TopOpt.jl</div>
+      <h2 id="cite-title">How to cite <span id="cite-version"></span></h2>
+    </div>
+    <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
+  </header>
+  <div class="cite-body">
+    <label for="cite-type">What are you citing?</label>
+    <select id="cite-type">
+      <option value="book">The book</option>
+      <option value="chapter">This chapter</option>
+      <option value="software">The software (TopOpt.jl)</option>
+    </select>
+    <label for="cite-edition">Edition</label>
+    <input id="cite-edition" value="1">
+    <label for="cite-year">Year</label>
+    <input id="cite-year" value="2026">
+    <label for="cite-key">BibTeX key</label>
+    <input id="cite-key">
+    <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+    <div class="row">
+      <button id="cite-copy" type="button">Copy BibTeX</button>
+      <span id="cite-status" aria-live="polite"></span>
+    </div>
+    <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+    <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.4";
+  var BOOK_ROOT = SITE + "/v0.17.4/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+  var close = document.getElementById("cite-close");
+  var versionEl = document.getElementById("cite-version");
+  var versionLabel = "v" + VERSION;
+  fab.textContent = "Cite " + versionLabel;
+  if (versionEl) versionEl.textContent = versionLabel;
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  close.addEventListener("click", function () { setOpen(false); fab.focus(); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>
+<script>
+(function () {
+  function enhanceVideos() {
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.setAttribute("playsinline", "");
+      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+        var player = window.videojs.getPlayer(video.id);
+        if (player) {
+          player.loop(true);
+          player.muted(true);
+          player.autoplay(true);
+          if (typeof player.poster === "function") player.poster(poster);
+          var p = player.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } else if (typeof video.play === "function") {
+        var p2 = video.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      }
+    });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./12-levelset.html" class="pagination-link" aria-label="Level-Set Method: Foundations and Structural Model">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./12c-nodal-map.html" class="pagination-link" aria-label="Level-Set Method: Nodal Parameterization">
+        <span class="nav-page-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<script>videojs(video_shortcode_videojs_video1);</script>
+
+
+
+
+</body></html>

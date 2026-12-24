@@ -1,0 +1,420 @@
+---
+title: "Level-Set Method: Nodal Parameterization"
+---
+
+This sub-chapter develops the differentiable nodal parameterization, in which
+nodal signed-distance values are free design variables mapped to element area
+fractions through a smooth Heaviside of the interpolated field, and surveys
+extensions for manufacturing constraints (geometric limits imposed by a
+fabrication process) and multi-phase level sets (designs with several material
+regions separated by interfaces). It uses $\phi_a$ for nodal level-set values,
+$\alpha_e(\phi)$ for element area fractions, $H_b$ for the smooth Heaviside
+with bandwidth $b$, and $N_{q,a}$, $w_q$ for shape functions (interpolation
+weights of the nodes) and quadrature weights (weights of the numerical
+integration rule).
+
+## Differentiable nodal parameterization
+
+### The nodal field and the quadrature Heaviside map
+
+Parameterized level-set methods replace the free level-set function by a
+finite set of design variables [@WangWang2006]; diffuse-interface (smoothly
+blended solid-void) and parameterized formulations are reviewed in
+@vanDijk2013 and @SigmundMaute2013.
+`SignedDistanceDensityMap` treats the nodal signed-distance values as a
+finite-dimensional design vector $\boldsymbol{\phi} = (\phi_1,\ldots,\phi_N)^\top$ on a rectilinear grid (a structured rectangular grid with $n_d$ cells in coordinate direction $d$, $d=1,\ldots,\dim$, where $\dim$ is the spatial dimension, 2 or 3), with $N = \prod_{d=1}^{\dim}(n_d+1)$ nodes. On element $e$, the continuous field is the
+shape-function interpolant $\phi_h(x) = \sum_{a=1}^{n_{\mathrm{local}}} N_a(\xi(x))\,\phi_{e,a}$, where $n_{\mathrm{local}}$ is the number of nodes of element $e$, $\xi(x)$ is the reference coordinate of $x$, and $N_a$ are the bilinear (2D) or trilinear (3D) nodal shape functions. The
+element area fraction is the quadrature average of the smooth Heaviside $H_b(t) = \frac12\left(1+\tanh\frac{t}{b}\right), \qquad b>0$, over the cell:
+
+$$
+\alpha_e(\boldsymbol{\phi})
+= \sum_{q=1}^{n_q} w_q\,H_b(\phi_h(x_q))
+= \sum_{q=1}^{n_q} w_q\,H_b\!\left(\sum_a N_{q,a}\phi_{e,a}\right),
+$$
+
+where $x_q$ is quadrature point $q$, $N_{q,a}=N_a(\xi(x_q))$, and $n_q$ is the number of quadrature points. The implementation uses two-point Gauss quadrature per dimension:
+$n_q=4$ in 2D with normalized weights $w_q=1/4$, and $n_q=8$ in 3D with
+$w_q=1/8$. Because the weights sum to one, $\alpha_e$ is an area fraction in
+$[0,1]$; in the reference cell it is the average of $H_b$ over the cell. The
+default bandwidth is $b=\tfrac12\min_d\Delta x_d$, where $\Delta x_d$ is the cell size in coordinate direction $d$; the `bandwidth` keyword
+scales the physical width of the diffuse interface.
+
+The Heaviside satisfies $H_b(-t) = 1-H_b(t), \qquad \lim_{b\to 0^+} H_b(t) = H(t)\quad(t\ne 0)$, and its derivative is
+
+$$
+H_b'(t) = \frac{1}{2b}\operatorname{sech}^2\!\left(\frac tb\right)
+= \frac{1}{2b}\left(1-\tanh^2\!\left(\frac tb\right)\right)\ge 0.
+$$
+
+At $t=0$, $H_b(0)=\tfrac12$, which gives the diffuse mid-interface. For a fixed
+bandwidth, $H_b'$ is smooth and positive everywhere, so the map
+$\boldsymbol{\phi}\mapsto\alpha$ is differentiable everywhere, including at
+topological changes where two zero contours merge or split.
+
+### Role of the bandwidth and smooth Heaviside
+
+The sharp geometric area fraction is $\alpha_e^{(0)} = \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx, \qquad H(t)=\mathbf{1}_{t>0}$, where $\mathbf{1}_{t>0}$ is the indicator that equals $1$ for $t>0$ and $0$ otherwise. For a continuous bilinear or trilinear nodal interpolant $\phi_h$, the cell
+area fraction $\alpha_e^{(0)}(\phi)$ is continuous in the nodal values. The
+pointwise derivative of the indicator is the Dirac distribution
+$dH/dt=\delta(t)$ (a concentrated spike at $t=0$), and where the zero contour is regular (that is, where $\nabla\phi\ne0$) the derivative with
+respect to a nodal value is the finite contour integral
+
+$$
+\frac{\partial\alpha_e^{(0)}}{\partial\phi_a}
+=
+\frac{1}{|D_e|}\int_{\Gamma\cap D_e}
+\frac{N_a}{|\nabla\phi|}\,ds,
+$$
+
+where $\Gamma=\{\phi=0\}$ is the zero contour and $ds$ is arc length along it.
+This identity follows from the coarea formula derived later in this section.
+The sharp map is therefore differentiable at regular interfaces, but its
+derivative is concentrated on the zero contour, it is undefined where
+$\nabla\phi=0$ or where contours merge or split, and fixed-grid Gauss
+quadrature cannot accurately integrate a sharp spike concentrated on the
+moving interface. The smooth Heaviside $H_b$ removes these singular events from the
+nodal map by spreading the derivative over a band of width $O(b)$; the sharp
+boundary method instead computes the contour integral and the shape derivative
+directly and moves boundary points.
+
+The smooth Heaviside $H_b(t)=\tfrac12(1+\tanh(t/b))$ has three properties:
+
+1. **Consistency with the sharp geometry.** For every $t\ne0$,
+   $H_b(t)\to H(t)$ as $b\to0^+$. It satisfies $H_b(0)=\tfrac12$ and maps solid
+   far from the interface to $1$ and void far from the interface to $0$.
+2. **A finite, nonvanishing derivative across the interface.** Differentiating
+   gives $H_b'(t)=\frac{1}{2b}\operatorname{sech}^2(t/b)>0$. Every node whose shape function is nonzero in the transition band receives a
+   nonzero sensitivity, and the chain rule through the quadrature map is
+   smooth, including when contours merge or split. The boundary method instead
+   uses the contour derivative formula above where the interface is regular,
+   and updates the interface directly; in the OpenLSTO variant topological
+   events are supplemented by hole nucleation rather than by a
+   finite-bandwidth regularization.
+3. **A controlled regularization scale.** The transition occurs over a physical
+   distance of order $b$ in the argument $t$, and
+   $\int_{-\infty}^{\infty}H_b'(t)\,dt=1$. Hence $H_b'$ behaves like a smooth
+   approximation of $\delta$ of width $O(b)$. As $b\to0$ it
+   turns the chain-rule gradient into the boundary shape derivative derived
+   above.
+
+The keyword `bandwidth` is $b$. Its default in the underlying nodal
+area-fraction map `LevelSetAreaFractionsFun` is half the smallest cell size, $b = \frac12\min_{d\in\{1,\dots,\dim\}}\Delta x_d$, which places roughly a few quadrature samples across the transition of $H_b$
+while keeping the diffuse interface narrower than a few cells. The bandwidth
+is a physical length, not a dimensionless smoothing parameter. It controls:
+
+- **Differentiability and active sensitivity band.** Outside the interface band,
+  $H_b'$ decays exponentially like $e^{-2|t|/b}$. Nodes with no shape-function
+  support within a few $b$ of the zero contour have essentially zero gradient.
+  A larger $b$ widens the band in which nodal variables can respond and makes
+  topology changes easier; a smaller $b$ localizes the response to the
+  immediate contour.
+- **Resolution of the diffuse interface.** If $b$ is much smaller than the cell
+  size $h$, the transition lies between quadrature points and the fixed-grid
+  quadrature can miss it, producing weak or noisy gradients and effectively
+  approximating the sharp-map derivative concentration. A practical range is
+  $b$ between about $h/2$ and a few cell sizes; the default $b=h/2$ balances
+  resolution and locality.
+- **Sharpness versus gray transition material.** If $b$ is much larger than
+  $h$, the analysis contains a broad band of intermediate area fractions. That
+  is legitimate ersatz material, but it smears the interface and limits how
+  sharply the optimizer can resolve features. In the smooth, resolved regime
+  the integrated area-fraction error is $O(b^2)$ because the error $H_b(t)-H(t)$ is odd in $t$ (from $H_b(-t)=1-H_b(t)$), so its leading-order contribution cancels after integration;
+  the interface itself remains diffuse over width $O(b)$.
+- **Scale of the signed-distance variables.** Only the ratio $\phi/b$ enters
+  $H_b$. If the nodal field is rescaled without changing $b$, the represented
+  geometry changes. Conversely, keeping a fixed signed-distance field and
+  increasing $b$ widens the interface. The default signed-distance box
+  `phi_bound = 4b` covers four transition widths on either side and keeps the
+  optimizer's box bounds (the lower and upper limits on each nodal variable) outside the active band.
+
+The parameterized formulation needs no separate distance maintenance because
+$b$ supplies the length scale that a signed-distance function would otherwise
+provide. The field $\phi$ is free to evolve away from $|\nabla\phi|=1$; the
+profile of $\alpha_e$ is determined by $\phi/b$, not by a reinitialized signed
+distance.
+
+The smooth Heaviside differs from the density-based projection called
+`HeavisideProjectionFun`. In SIMP density optimization, a
+filtered density is passed through an additional one-sided projection such as $H_\beta(\rho)=1-e^{-\beta\rho}+\rho e^{-\beta}$ to push intermediate densities toward $0$ and $1$; that projection is a
+**post-filtering** operation on a density variable (applied after filtering)
+and aims to reduce gray material. In the level-set map, $H_b$ is not an
+optional post-filter applied after the physics model: it is the **forward geometry-to-density map** that converts the nodal
+signed-distance geometry into element area fractions, and the stiffness,
+volume, and stress functions all consume those area fractions. The diffuse
+band is therefore an intrinsic regularization of the geometric map; reducing it
+to the sharp boundary is the limit $b\to0$. Parameterized level-set methods
+and diffuse-interface formulations use this kind of smooth projection for
+differentiability and controlled interface width [@WangWang2006;
+@vanDijk2013; @SigmundMaute2013].
+
+The sharp boundary method does not use $H_b$ or a bandwidth because it computes
+$\alpha_e^{(0)}$ geometrically from the zero contour and carries sensitivity
+on boundary points; its sharpness is maintained by explicit geometric
+discretization, transport, and reinitialization, with optional OpenLSTO hole
+nucleation. Thus
+"bandwidth" and "Heaviside projection" are specifically the regularization
+that makes the nodal parameterization differentiable on a fixed grid, not
+additional requirements of the level-set method itself.
+
+### Derivatives of the map
+
+Differentiate $\alpha_e$ with respect to the nodal value $\phi_{e,a}$. The
+quadrature-point field is linear in the nodal values, so $\frac{\partial \phi_{h,q}}{\partial \phi_{e,a}} = N_{q,a}$, and the chain rule gives
+
+$$
+\boxed{
+\frac{\partial \alpha_e}{\partial \phi_{e,a}}
+=
+\sum_{q=1}^{n_q} w_q\,
+H_b'(\phi_{h,q})\,N_{q,a}.
+}
+$$
+
+In flattened form, let $A_{e,a}=\partial\alpha_e/\partial\phi_a$; it is sparse
+because each element depends only on its local nodes. In reverse-mode
+automatic differentiation (AD), derivatives are propagated backward from a
+scalar output: a reverse rule (`rrule`) maps the derivative with respect to an
+output—the cotangent $\bar{\alpha}$—back to the inputs, and this backward map
+is called the pullback. For an objective
+$\tilde J(\boldsymbol{\phi})=J(\alpha(\boldsymbol{\phi}))$ with cotangent
+$\bar{\alpha}_e=\partial J/\partial\alpha_e$, the pullback is
+
+$$
+\frac{\partial \tilde J}{\partial \phi_a}
+= \sum_e \bar{\alpha}_e
+       \frac{\partial \alpha_e}{\partial \phi_a}
+= \sum_{e\ni a}\sum_q
+   \bar{\alpha}_e\,w_q\,H_b'(\phi_{h,q})\,N_{q,a}.
+$$
+
+The `rrule` in `area_fractions.jl` performs exactly these steps:
+
+1. compute $\phi_{h,q}=\sum_a N_{q,a}\phi_{n_a}$, where $n_a$ is the global node index of local node $a$;
+2. compute $d_q=\tfrac12 b^{-1}(1-\tanh^2(\phi_{h,q}/b)) = H_b'(\phi_{h,q})$;
+3. reorder the density cotangent from Ferrite cell order to level-set cell
+   order using the permutation;
+4. accumulate `grad[nodes[a]] += g * w_q * d_q * N[q,a]`, where `grad` is the nodal gradient array, `g` is the incoming scalar cotangent, and `nodes[a]` is the global node index.
+
+If a domain mask is present (with $m_e=1$ for an active cell and $m_e=0$ for an
+excluded cell), the representation's forward map multiplies the
+area fractions by the mask and its pullback multiplies the density cotangent by
+the same mask before the area-fraction pullback:
+
+$$
+\begin{aligned}
+\alpha_e^{\mathrm{masked}} &= m_e\alpha_e,\\
+\frac{\partial J}{\partial \alpha_e^{\mathrm{raw}}}
+&= m_e\frac{\partial J}{\partial \alpha_e^{\mathrm{masked}}}.
+\end{aligned}
+$$
+
+Thus masked cells receive exactly zero density and zero gradient, and excluded
+cells do not contribute to volume because `VolumeFun` also masks the cell
+volumes and denominator.
+
+### Composition with density-based objectives and gradient
+
+For any differentiable objective $J(\alpha)$ such as `ComplianceFun`,
+`VolumeFun`, or `StressPNormFun`, define $\tilde J(\boldsymbol{\phi}) = J(\alpha(\boldsymbol{\phi}))$. The chain rule gives the nodal gradient
+
+$$
+\boxed{
+\frac{\partial \tilde J}{\partial \boldsymbol{\phi}}
+= A^\top \frac{\partial J}{\partial \alpha},
+\qquad
+\left(\frac{\partial \tilde J}{\partial \phi_a}\right)
+= \sum_e
+g_{\alpha,e}\,\frac{\partial \alpha_e}{\partial \phi_a}.
+}
+$$
+
+For compliance, $g_{\alpha,e}=-u_e^\top K_e^0 u_e$, where $u_e$ is the element displacement vector and $K_e^0$ is the full-solid element stiffness matrix. For volume fraction with
+active mask, $g_{\alpha,e}=|D_e|m_e/V_{\mathrm{active}}$, where $V_{\mathrm{active}}$ is the total area (or volume) of active cells. For p-norm stress,
+$g_{\alpha,e}$ combines the derivative of the explicit stress weighting with a stress-adjoint term, as derived in [Stress Constraints](07-stress.qmd).
+Because `SignedDistanceDensityMap` defines a ChainRules pullback (a reverse-mode
+differentiation rule) from the density cotangent to the nodal signed-distance
+cotangent, reverse-mode AD composes it with the existing density-based `rrules`
+automatically: evaluating `comp(sdm(phi))` (with `sdm` a `SignedDistanceDensityMap`
+representation) produces $J$ and its exact nodal gradient without any special
+level-set implementation inside `ComplianceFun` or `VolumeFun`.
+
+The optimization problem is
+
+$$
+\min_{\boldsymbol{\phi}}\;\tilde J(\boldsymbol{\phi})
+\qquad
+\text{subject to}\quad
+\tilde V(\boldsymbol{\phi}) \le V_{\max},
+$$
+
+where $\tilde V(\boldsymbol{\phi})=V(\alpha(\boldsymbol{\phi}))$ is the volume constraint composed with the map. The
+signed-distance box is $|\phi_a| \le \phi_{\mathrm{bound}}, \qquad \phi_{\mathrm{bound}} = 4b \text{ by default}$, or an explicit positive value supplied to the representation. Standard
+Nonconvex optimization with MMA [@Svanberg1987] operates on the nodal
+variables directly; no PDE transport, velocity extension, fast marching, or
+reinitialization appears in this path.
+
+### Sharp-interface limit and relation to the boundary shape derivative
+
+The finite-dimensional chain rule has a precise continuum limit. For a nodal
+perturbation $\delta\phi_h(x)$ that interpolates to a smooth field
+$\delta\phi(x)$, the induced area-fraction variation is $\delta\alpha_e = \sum_q w_q H_b'(\phi_h(x_q))\,\delta\phi_h(x_q)$. As the mesh is refined and the quadrature sum converges to the continuum integral, $\delta J = \int_D g_{\alpha}(x)\, H_b'(\phi(x))\,\delta\phi(x)\,dx + o(b)$, where $g_\alpha(x)=\delta J/\delta\alpha(x)$ is the density sensitivity field
+(for compliance $g_\alpha=-\varepsilon:C_0:\varepsilon$). Recall that $H_b'(t) = \frac{1}{2b}\operatorname{sech}^2(t/b), \qquad \int_{-\infty}^{\infty}H_b'(t)\,dt = 1$. For any smooth function $\psi$,
+
+$$
+\int_{-\infty}^{\infty} H_b'(t)\psi(t)\,dt
+= \frac12\int_{-\infty}^{\infty}
+  \operatorname{sech}^2(u)\,\psi(bu)\,du
+\;\longrightarrow\;
+\psi(0)
+\quad (b\to 0^+),
+$$
+
+because $\int \operatorname{sech}^2(u)\,du=2$. Therefore
+$H_b'(\phi)\to\delta(\phi)$ in the distributional sense (as a limit under
+integrals against smooth functions). The coarea formula (which converts a
+volume integral over the domain into a surface integral over the level set) is
+
+$$
+\int_D g_\alpha(x)\,\delta(\phi(x))\,\psi(x)\,dx
+= \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\psi(x)\,ds,
+$$
+
+which gives $\delta J = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\phi(x)\,ds \quad (b\to 0^+)$. When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
+outward with normal speed $V_n$, a signed-distance field with positive values
+inside changes according to $\delta\phi = V_n\,\delta t$ at a fixed point
+(outward motion raises $\phi$; equivalently $\partial_t\phi=V_n$ for a signed
+distance). Substituting
+$\delta\phi=V_n\,\delta t$ gives $\frac{dJ}{dt} = \int_\Gamma g_\alpha(x)\,V_n(x)\,ds$, which is exactly the material-distribution shape derivative of the boundary
+formulation. In particular:
+
+- for compliance, $g_\alpha=-\varepsilon:C_0:\varepsilon$, so $dJ_c/dt=-\int_\Gamma \varepsilon:C_0:\varepsilon\,V_n\,ds$;
+- for volume, $g_\alpha=1$, so $dV/dt=\int_\Gamma V_n\,ds$;
+- for p-norm stress, $g_\alpha$ is the explicit-weight plus adjoint-stress
+  term derived in [Stress Constraints](07-stress.qmd).
+
+This proves that the two formulations are not unrelated algorithms: they use
+the same ersatz stiffness and the same shape-sensitivity integrand. The
+boundary method evaluates the integrand on the zero contour and moves the
+contour with Hamilton–Jacobi transport; the parameterized method represents the
+same gradient through the smoothed density field and lets a constrained
+optimizer update the nodal variables. For finite $b$, the delta is replaced by
+the smooth kernel $H_b'$, which spreads the sensitivity over a band of width
+$O(b)$ and makes the map differentiable at topology events. As $b\to0$ and the
+mesh is refined, the gradient concentrates on the zero contour and converges
+to the boundary shape derivative. The parameterized method does not enforce
+$|\nabla\phi|=1$; its nodal values are optimization variables. The same zero
+contour can be represented with different nodal scalings, and $b$ controls the
+diffuse-interface thickness and the spatial range over which the map responds.
+The boundary method instead maintains a signed distance by fast marching and,
+in the OpenLSTO variant, uses hole nucleation to create new components; the
+ParaLeSTO sensitivity variant uses the same boundary transport without dynamic
+hole nucleation.
+
+## Extensions: manufacturing constraints and multi-phase level sets
+
+The TopOpt.jl level-set implementations focus on single-material compliance and
+p-norm stress with fixed supports/loads. Two important extensions in the
+level-set literature share the same signed-distance and shape-derivative
+machinery and are worth stating explicitly because they define the broader
+theory of the method.
+
+### Manufacturing constraints via the signed distance
+
+@Michailidis2014 formulates casting-related manufacturing constraints as
+constraints on a shape represented by a level set and its signed-distance
+function $d_\Omega$ to the boundary. The thesis treats:
+
+- **Maximum thickness.** Penalize solid regions whose local thickness exceeds
+  a prescribed maximum, using a functional of the signed-distance field and
+  its shape derivative (with a coarea-formula treatment of the distance
+  function). The maximum-thickness penalty prevents bulky, slow-cooling
+  regions that are difficult to cast.
+- **Minimum thickness and minimum member distance.** Penalize members that
+  are too thin or pairs of solid branches that approach one another too
+  closely. The signed-distance function measures the local distance to the
+  boundary and between boundary components; a penalty functional on $d_\Omega$
+  measures violations, and its shape derivative supplies a boundary velocity.
+- **Molding-direction constraints.** For a prescribed mold-removal direction,
+  require every boundary point to be removable along that direction. This is
+  expressed as a condition on the boundary normal or on the signed-distance
+  gradient relative to the mold direction, and in a generalized form as a
+  global averaged penalty over the boundary with its own shape derivative.
+  Uniform-cross-section surface constraints (for example extruded regions of constant cross-section) are handled similarly.
+- **Thermal constraints.** Model the heat transfer and solidification of the
+  casting process, define a thermal quality criterion, and differentiate it
+  with respect to the shape. The thesis discusses several heat models—steady
+  (elliptic), time-dependent (transient), eigenvalue (mode-based), and models
+  with discontinuous conductivity or phase change (solidification)—and their
+  shape derivatives; see also [Heat Conduction](09-heat.qmd).
+
+The constraints are handled by an augmented Lagrangian method (a constrained optimization method that combines Lagrange multipliers with a penalty term) with a descent direction (a search direction that decreases the objective) computed from the shape derivative. The signed-distance
+reinitialization and velocity extension already required by the boundary
+method are also the geometric tools used to evaluate the thickness and
+molding constraints. These manufacturing constraints are not built into
+TopOpt.jl's shared level-set drivers, but the analytic machinery is the same:
+represent the geometry by $\phi$, evaluate the shape functional and its
+derivative, convert the derivative into a normal velocity, and advance the
+boundary.
+
+### Multi-phase level-set optimization
+
+@Michailidis2014 also develops multi-phase shape and topology optimization.
+In a multi-phase problem, the domain is partitioned into several material
+regions separated by interfaces. Two formulations are compared:
+
+- **Sharp-interface model.** Each material occupies a region
+  $\Omega_j$ with its own elasticity (constitutive) tensor $C_j$, and the global stiffness
+  is piecewise constant across the interfaces. The compliance shape
+  derivative contains interface terms from both sides; in a fixed-mesh
+  numerical approximation those terms are difficult to evaluate accurately
+  because the material properties jump across the interface.
+- **Smoothed-interface model.** The material properties are interpolated
+  smoothly across an interface layer using a smooth Heaviside function of the
+  signed distance to the phase boundary. The smoothed problem is
+  differentiable on a fixed mesh, has a well-defined shape derivative, and is
+  shown to converge to the sharp-interface problem as the smoothing width
+  tends to zero. The thesis derives the compliance shape derivative for the
+  smoothed multi-material setting, compares it with earlier formulas, extends
+  the formulation to more than two materials, and applies it to
+  functionally graded material design (properties that vary smoothly through space) and inverse homogenization (designing a microstructure to achieve target effective properties).
+
+This is the level-set counterpart of the multi-material parameterization in
+[Multi-Material Design](11-multimaterial.qmd): the density-based chapter uses
+per-element material fractions with stick-breaking (a sequential parameterization that splits off one material fraction at a time using smooth logistic variables) and a material
+interpolation/penalty, while the multi-phase level-set formulation represents
+interfaces geometrically and computes their shape derivatives. Both must
+address the same modeling questions: how material properties are interpolated
+between phases, how the volume/mass constraints are imposed, and how the
+result is checked against the intended sharp-interface design.
+
+### Large-scale and multi-physics level-set optimization
+
+The OpenLSTO translation and the shared-FEA drivers in this chapter cover the
+2D and 3D compliance/stress workflows that are verified against the
+OpenLSTO/ParaLeSTO reference paths. The thesis of @Jauregui2026 and the
+OpenLSTO/ParaLeSTO papers [@Kambampati2018OpenLSTO; @Kambampati2020;
+@Kambampati2021; @Jauregui2023] extend the level-set method to large-scale
+multi-physics problems, sparse VDB (OpenVDB-style volumetric) storage, fast sweeping (a sparse solver for the Eikonal equation), and differentiable
+reusable software. Those implementations use the same conceptual ingredients
+(signed-distance field, shape derivative, Hamilton–Jacobi update, velocity
+extension, reinitialization), but different data structures and numerical
+backends; the shared-FEA drivers here should not be assumed to provide the
+full multi-physics scope of the VDB-LSTO/ParaLeSTO stack.
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $\phi_a$, $\phi_h(x_q)$ | nodal signed-distance values and interpolated level-set value at a quadrature point |
+| $\alpha_e(\phi)$, $H_b(t)$, $b$ | element area fraction, smooth Heaviside map, and physical bandwidth |
+| $N_{q,a}$, $w_q$, $A_{e,a}$ | nodal shape function, quadrature weight, and nodal-to-area-fraction chain-rule map |
+| $\bar\alpha_e$ | reverse-mode cotangent (adjoint) of an element area fraction |
+| `bandwidth` | physical diffuse-interface width $b$ used by the nodal map |
+
+::: {.callout-tip}
+
+## Key points
+- The parameterized map uses $\alpha_e=\sum_q w_q H_b(\sum_a N_{q,a}\phi_{e,a})$, $H_b(t)=\tfrac12(1+\tanh(t/b))$.
+- Its reverse-mode gradient accumulates $\bar\alpha_e w_q H_b'(\phi_{h,q})N_{q,a}$ to nodes, with masks zeroing excluded cells.
+- Because the nodal values are free optimization variables, topology changes occur through the smooth map rather than through boundary transport; manufacturing and multi-phase extensions build on the same area-fraction and sensitivity machinery.
+:::

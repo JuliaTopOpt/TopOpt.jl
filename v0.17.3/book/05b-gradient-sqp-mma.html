@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>15&nbsp; Optimizers: Gradient, SQP, and MMA – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./05c-ipopt.html" rel="next">
+<link href="./05-optimizers.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./05-optimizers.html">Optimizers</a></li><li class="breadcrumb-item"><a href="./05b-gradient-sqp-mma.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Finite-Element Analysis</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#gradient-newton-and-quasi-newton-methods" id="toc-gradient-newton-and-quasi-newton-methods" class="nav-link active" data-scroll-target="#gradient-newton-and-quasi-newton-methods"><span class="header-section-number">15.1</span> Gradient, Newton, and quasi-Newton methods</a></li>
+  <li><a href="#sequential-quadratic-programming" id="toc-sequential-quadratic-programming" class="nav-link" data-scroll-target="#sequential-quadratic-programming"><span class="header-section-number">15.2</span> Sequential quadratic programming</a></li>
+  <li><a href="#convex-approximations-and-mma" id="toc-convex-approximations-and-mma" class="nav-link" data-scroll-target="#convex-approximations-and-mma"><span class="header-section-number">15.3</span> Convex approximations and MMA</a>
+  <ul class="collapse">
+  <li><a href="#the-separable-approximation" id="toc-the-separable-approximation" class="nav-link" data-scroll-target="#the-separable-approximation"><span class="header-section-number">15.3.1</span> The separable approximation</a></li>
+  <li><a href="#deriving-the-approximation" id="toc-deriving-the-approximation" class="nav-link" data-scroll-target="#deriving-the-approximation"><span class="header-section-number">15.3.2</span> Deriving the approximation</a></li>
+  <li><a href="#solving-the-convex-subproblem-through-its-dual" id="toc-solving-the-convex-subproblem-through-its-dual" class="nav-link" data-scroll-target="#solving-the-convex-subproblem-through-its-dual"><span class="header-section-number">15.3.3</span> Solving the convex subproblem through its dual</a></li>
+  <li><a href="#moving-asymptotes" id="toc-moving-asymptotes" class="nav-link" data-scroll-target="#moving-asymptotes"><span class="header-section-number">15.3.4</span> Moving asymptotes</a></li>
+  <li><a href="#mma87-and-mma02" id="toc-mma87-and-mma02" class="nav-link" data-scroll-target="#mma87-and-mma02"><span class="header-section-number">15.3.5</span> MMA87 and MMA02</a></li>
+  <li><a href="#when-mma-is-a-good-fit" id="toc-when-mma-is-a-good-fit" class="nav-link" data-scroll-target="#when-mma-is-a-good-fit"><span class="header-section-number">15.3.6</span> When MMA is a good fit</a></li>
+  </ul></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">15.4</span> Notation</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./05-optimizers.html">Optimizers</a></li><li class="breadcrumb-item"><a href="./05b-gradient-sqp-mma.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>This sub-chapter covers the local methods (methods that improve the current design step by step and can stop at a nearby local optimum) used when gradients are available: gradient, Newton, and quasi-Newton steps (Newton uses the curvature of the objective; quasi-Newton builds an approximation to that curvature), sequential quadratic programming (SQP; solving a sequence of quadratic models of a constrained problem), and convex separable approximations with moving asymptotes (MMA; replacing the objective and constraints by simpler convex functions that split into one-variable terms and whose denominators are controlled by movable boundaries called asymptotes). It uses <span class="math inline">\(x\)</span> for the design vector, <span class="math inline">\(f_0\)</span> for the objective, and the constraint notation from <a href="./05-optimizers.html">Optimizers: Problems and Optimality</a>.</p>
+<section id="gradient-newton-and-quasi-newton-methods" class="level2" data-number="15.1">
+<h2 data-number="15.1" class="anchored" data-anchor-id="gradient-newton-and-quasi-newton-methods"><span class="header-section-number">15.1</span> Gradient, Newton, and quasi-Newton methods</h2>
+<p>Most large topology optimization problems are solved by first-order methods (which use only gradients) or quasi-Newton methods because forming the dense Hessian <span class="math inline">\(H\)</span> (the matrix of second derivatives, with one row and column per variable) is infeasible for <span class="math inline">\(10^5\)</span>–<span class="math inline">\(10^7\)</span> variables. The basic building blocks are nevertheless easy to derive from a local quadratic model. For a smooth unconstrained <span class="math inline">\(f\)</span> at <span class="math inline">\(x\)</span> with gradient <span class="math inline">\(g=\nabla f(x)\)</span> and Hessian <span class="math inline">\(H=\nabla^2 f(x)\)</span>, <span class="math inline">\(f(x+d)\approx f(x)+g^{\mathsf T}d+\frac12 d^{\mathsf T}Hd\)</span>. Setting the gradient of the quadratic model to zero gives the <strong>Newton step</strong> <span class="math inline">\(Hd=-g,\qquad d_{\text{N}}=-H^{-1}g\)</span>. Near a strict local minimum with positive-definite <span class="math inline">\(H\)</span> (all its eigenvalues are positive), Newton’s method with a full step converges quadratically (the error is roughly squared each iteration). Far from a minimum <span class="math inline">\(H\)</span> may be indefinite (having both positive and negative curvature directions) and the Newton step need not be a descent direction (a direction in which <span class="math inline">\(f\)</span> initially decreases); a <strong>damped Newton</strong> method adds a line search or trust region (a constrained region around the iterate in which the local model is trusted) and accepts a step only when it decreases <span class="math inline">\(f\)</span>. A backtracking line search tries <span class="math inline">\(x+\alpha d\)</span> with <span class="math inline">\(\alpha=1,\frac12,\frac14,\dots\)</span> until the Armijo condition <span class="math inline">\(f(x+\alpha d)\le f(x)+c_1\alpha g^{\mathsf T}d, \qquad 0&lt;c_1&lt;\tfrac12\)</span>, holds for a descent direction <span class="math inline">\(g^{\mathsf T}d&lt;0\)</span>. <strong>Gradient descent</strong> uses <span class="math inline">\(d=-g\)</span>; for a quadratic whose Hessian has largest eigenvalue <span class="math inline">\(L\)</span> and smallest eigenvalue <span class="math inline">\(\mu&gt;0\)</span> it satisfies <span class="math inline">\(f(x-\alpha g)\le f(x)-\alpha\left(1-\frac{\alpha L}{2}\right)\lVert g\rVert^2\)</span>, and choosing <span class="math inline">\(\alpha=1/L\)</span> gives decrease at least <span class="math inline">\(\|g\|^2/(2L)\)</span> and energy-norm contraction <span class="math inline">\(1-1/\kappa\)</span> (energy norm means the norm defined by the Hessian) on a quadratic with condition number <span class="math inline">\(\kappa=L/\mu\)</span>; the optimal quadratic step <span class="math inline">\(\alpha=2/(L+\mu)\)</span> gives the <span class="math inline">\((\kappa-1)/(\kappa+1)\)</span> factor. Ill-conditioning (a large ratio <span class="math inline">\(\kappa\)</span>) slows gradient descent in either case. Newton’s method removes this dependence on <span class="math inline">\(\kappa\)</span> but needs storage for an <span class="math inline">\(n\times n\)</span> matrix and a factorization whose cost grows proportional to <span class="math inline">\(n^3\)</span> for dense <span class="math inline">\(H\)</span>; in topology optimization exact Hessians are generally unavailable or too large.</p>
+<div id="fig-gd-vs-newton" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-gd-vs-newton-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05b-gradient-sqp-mma/gd_vs_newton.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gd-vs-newton-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.1: Gradient descent versus Newton on an ill-conditioned quadratic (illustrative, <span class="math inline">\(\kappa=20\)</span>). Gradient steps zigzag along the shallow direction, while the Newton step reaches the minimum in one step at the cost of curvature information.
+</figcaption>
+</figure>
+</div>
+<p><strong>Quasi-Newton</strong> methods construct an approximation <span class="math inline">\(B_k\approx H\)</span> from gradient differences. Given a step <span class="math inline">\(s_k=x_{k+1}-x_k\)</span> and gradient change <span class="math inline">\(y_k=g_{k+1}-g_k\)</span>, the <strong>secant condition</strong> is <span class="math inline">\(B_{k+1}s_k=y_k\)</span> (the approximate Hessian should reproduce the observed gradient change along the last step). The Broyden–Fletcher–Goldfarb–Shanno (BFGS) rank-two update (a sum of two rank-one outer-product corrections) satisfying this condition is</p>
+<p><span class="math display">\[
+B_{k+1}
+= B_k
+  -\frac{B_k s_k s_k^{\mathsf T}B_k}{s_k^{\mathsf T}B_k s_k}
+  +\frac{y_k y_k^{\mathsf T}}{y_k^{\mathsf T}s_k}.
+\]</span></p>
+<p>It is easy to verify the secant condition by multiplying both sides by <span class="math inline">\(s_k\)</span>: the first term subtracts <span class="math inline">\(B_ks_k\)</span> and the second adds <span class="math inline">\(y_k\)</span>. The BFGS update preserves symmetry and positive definiteness when <span class="math inline">\(y_k^{\mathsf T}s_k&gt;0\)</span>, a curvature condition maintained by a Wolfe line search (sufficient decrease plus a curvature condition) near a strict minimum. The inverse update, written here as <span class="math inline">\(C_k\approx H^{-1}\)</span> to distinguish it from the true Hessian, is a rank-two update (equivalently two rank-one inverse updates via the Sherman–Morrison–Woodbury matrix identities, costing <span class="math inline">\(O(n^2)\)</span> per step):</p>
+<p><span class="math display">\[
+C_{k+1}
+=(I-\rho_k s_k y_k^{\mathsf T})C_k(I-\rho_k y_k s_k^{\mathsf T})
++\rho_k s_k s_k^{\mathsf T},
+\qquad \rho_k=\frac{1}{y_k^{\mathsf T}s_k}.
+\]</span></p>
+<p><strong>L-BFGS</strong> (limited-memory BFGS) stores only the last <span class="math inline">\(m\)</span> pairs <span class="math inline">\((s_i,y_i)\)</span> and applies a short recursion (two loops over the stored pairs) to compute <span class="math inline">\(C_k g_k\)</span> in <span class="math inline">\(O(mn)\)</span> operations without storing an <span class="math inline">\(n\times n\)</span> matrix. A quasi-Newton method can also use SR1 (symmetric rank one) updates, which do not enforce positive definiteness and can approximate indefinite Hessians better in some settings; Ipopt (the interior-point solver of <a href="./05c-ipopt.html">Optimizers: Interior-Point Methods (Ipopt)</a>) can use exact Hessian, L-BFGS, or (in general quasi-Newton implementations) other approximations <span class="citation" data-cites="NocedalWright2006">(<a href="references.html#ref-NocedalWright2006" role="doc-biblioref">Nocedal and Wright 2006</a>)</span>. In the augmented Lagrangian inner solver (<a href="./05e-augmented-lagrangian.html">Optimizers: Augmented Lagrangian and SDP Barriers</a>), L-BFGS is used to avoid a dense Hessian; for the compliance FEA system the same quadratic model underlies the conjugate-gradient method derived in <a href="./fea-solvers.html">Finite-Element Analysis: Linear Solvers and Solver Interface</a>.</p>
+</section>
+<section id="sequential-quadratic-programming" class="level2" data-number="15.2">
+<h2 data-number="15.2" class="anchored" data-anchor-id="sequential-quadratic-programming"><span class="header-section-number">15.2</span> Sequential quadratic programming</h2>
+<p>Sequential quadratic programming (SQP) is the natural Newton-like method for nonlinearly constrained problems. For an equality-constrained problem <span class="math inline">\(\min f_0(x)\)</span> subject to <span class="math inline">\(h(x)=0\)</span> with <span class="math inline">\(p\)</span> equality constraints, Lagrangian <span class="math inline">\(\mathcal L(x,\mu)=f_0(x)+\mu^{\mathsf T}h(x)\)</span>, and equality multipliers <span class="math inline">\(\mu\in\mathbb R^p\)</span>, the Karush–Kuhn–Tucker (KKT) conditions (stationarity, primal feasibility, dual feasibility, and complementarity from the previous chapter) are</p>
+<p><span class="math display">\[
+F(x,\mu)=
+\begin{pmatrix}
+\nabla f_0(x)+A(x)^{\mathsf T}\mu\\
+h(x)
+\end{pmatrix}=0,
+\qquad A(x)=\frac{\partial h(x)}{\partial x}\in\mathbb R^{p\times n}.
+\]</span></p>
+<p>Here <span class="math inline">\(A(x)\)</span> has rows <span class="math inline">\(\nabla h_j(x)^{\mathsf T}\)</span> and <span class="math inline">\(n\)</span> columns, one per design variable; it is the Jacobian of the equality constraints.</p>
+<p>A Newton step on this system gives</p>
+<p><span class="math display">\[
+\begin{pmatrix}
+W_k &amp; A_k^{\mathsf T}\\
+A_k &amp; 0
+\end{pmatrix}
+\begin{pmatrix}
+d_x\\ \mu_{k+1}-\mu_k
+\end{pmatrix}
+=
+-\begin{pmatrix}
+\nabla f_0(x_k)+A_k^{\mathsf T}\mu_k\\
+h(x_k)
+\end{pmatrix},
+\]</span></p>
+<p>where <span class="math inline">\(W_k=\nabla^2_{xx}\mathcal L(x_k,\mu_k)\)</span> is the Hessian of the Lagrangian. The first equation is <span class="math inline">\(W_kd_x+\nabla f_0(x_k)+A_k^{\mathsf T}\mu_{k+1}=0\)</span> and the second is <span class="math inline">\(A_kd_x+h(x_k)=0\)</span>. These are exactly the KKT conditions of the <strong>quadratic program</strong> (QP; a problem with a quadratic objective and linear constraints)</p>
+<p><span class="math display">\[
+\begin{aligned}
+\min_{d}\quad &amp; \frac12 d^{\mathsf T}W_kd+\nabla f_0(x_k)^{\mathsf T}d \\
+\text{s.t.}\quad &amp; h(x_k)+A_k d=0 .
+\end{aligned}
+\]</span></p>
+<div id="fig-sqp-geometry" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sqp-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05b-gradient-sqp-mma/sqp_geometry.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sqp-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.2: One SQP step (schematic). At <span class="math inline">\(x_k\)</span> on <span class="math inline">\(h(x)=0\)</span>, the constraint is linearized to <span class="math inline">\(h(x_k)+A_kd=0\)</span> and the objective is replaced by a quadratic model; the QP step <span class="math inline">\(d\)</span> updates <span class="math inline">\(x_{k+1}=x_k+d\)</span>, and the linearization is repeated.
+</figcaption>
+</figure>
+</div>
+<p>Thus SQP solves a sequence of quadratic subproblems with linearized constraints and multiplier estimate <span class="math inline">\(\mu_{k+1}\)</span>. Inequality constraints <span class="math inline">\(f_i(x)\le0\)</span> are linearized as <span class="math inline">\(f_i(x_k)+\nabla f_i(x_k)^{\mathsf T}d\le0\)</span> and included in the QP, along with linearized bounds; the QP can be solved by an active-set method (which iteratively guesses which inequalities are active and solves equality-constrained subproblems) or an interior-point method (which approaches the solution from the strict interior of the feasible set). With exact Hessians, SQP converges locally quadratically near a regular KKT point (a KKT point satisfying a constraint qualification, as defined in the previous chapter); with quasi-Newton approximations it converges superlinearly (faster than linearly but not as fast as quadratically). An indefinite <span class="math inline">\(W_k\)</span> requires modification, trust regions, or a merit function (a scalar combination of objective and constraint violation that measures progress toward feasibility and optimality); global convergence (convergence from distant starting points to a local optimum) is often obtained with an <span class="math inline">\(\ell_1\)</span> merit function <span class="math inline">\(\phi_\rho(x)=f_0(x)+\rho(\|h(x)\|_1+\|\max(f(x),0)\|_1)\)</span>, where <span class="math inline">\(\|\cdot\|_1\)</span> is the sum of absolute values and <span class="math inline">\(\max(f(x),0)\)</span> applies entrywise to the inequality constraint values, with <span class="math inline">\(\rho\)</span> larger than the multipliers, or with a trust-region QP. SQP’s QP subproblems handle linear equilibria natively, while nonlinear equalities are handled by successive linearization; it does not avoid the need for a constraint qualification or a feasible point. TopOpt.jl does not wrap a standalone SQP solver, but SQP is useful for understanding Ipopt and Knitro: Ipopt is a line-search primal-dual interior-point filter method (it updates design and multiplier variables together, and a filter accepts a step only if it improves either the objective or constraint violation sufficiently) whose Newton steps solve a KKT/SQP-like saddle-point system (a symmetric indefinite system coupling design and multiplier unknowns), whereas trust-region interior-point methods such as those of Byrd–Gilbert–Nocedal (and Knitro) form a separate family <span class="citation" data-cites="ByrdGilbertNocedal2000 ByrdNocedalWaltz2006">(<a href="references.html#ref-ByrdGilbertNocedal2000" role="doc-biblioref">Byrd et al. 2000</a>, <a href="references.html#ref-ByrdNocedalWaltz2006" role="doc-biblioref">2006</a>)</span>.</p>
+</section>
+<section id="convex-approximations-and-mma" class="level2" data-number="15.3">
+<h2 data-number="15.3" class="anchored" data-anchor-id="convex-approximations-and-mma"><span class="header-section-number">15.3</span> Convex approximations and MMA</h2>
+<p>The <strong>method of moving asymptotes</strong> <span class="citation" data-cites="Svanberg1987 Svanberg2002">(<a href="references.html#ref-Svanberg1987" role="doc-biblioref">Svanberg 1987</a>, <a href="references.html#ref-Svanberg2002" role="doc-biblioref">2002</a>)</span> is the most widely used optimizer in density-based topology optimization. Its idea is to replace the objective and constraints at the current iterate <span class="math inline">\(x^k\)</span> by separable, strictly convex approximations (separable means the approximation is a sum of terms each depending on only one variable; strictly convex means it is curved upward with a unique minimum), minimize that approximate problem subject to move limits (bounds on how far the next iterate may move) and bounds, and adapt the asymptotes for the next iteration. The asymptotes are movable boundaries <span class="math inline">\(L_j&lt;U_j\)</span> for each variable; terms in the approximation blow up as a variable approaches either boundary, so the asymptotes control both curvature and the remaining feasible interval. MMA is a structured convex-approximation method related to convex linearization (CONLIN) <span class="citation" data-cites="Fleury1989">(<a href="references.html#ref-Fleury1989" role="doc-biblioref">Fleury 1989</a>)</span>, which uses fixed reciprocal terms such as <span class="math inline">\(1/(c-x_j)\)</span> instead of moving asymptotes; the separable structure makes its dual subproblem inexpensive.</p>
+<section id="the-separable-approximation" class="level3" data-number="15.3.1">
+<h3 data-number="15.3.1" class="anchored" data-anchor-id="the-separable-approximation"><span class="header-section-number">15.3.1</span> The separable approximation</h3>
+<p>For a scalar function <span class="math inline">\(f_i\)</span> and a variable <span class="math inline">\(x_j\)</span>, let <span class="math inline">\(\sigma_j&gt;0\)</span> be a move half-width and place the asymptotes at <span class="math inline">\(L_j=x_j^k-\sigma_j,\qquad U_j=x_j^k+\sigma_j\)</span>. (Some formulations move <span class="math inline">\(L_j\)</span> and <span class="math inline">\(U_j\)</span> independently; the symmetric half-width notation matches NonconvexMMA, the Nonconvex.jl package that implements MMA, and makes the derivative matching transparent.) The MMA approximation is</p>
+<p><span class="math display">\[
+\widetilde f_i(x) = r_i + \sum_{j=1}^{n} \left( \frac{p_{ij}}{U_j-x_j} + \frac{q_{ij}}{x_j-L_j} \right),
+\]</span></p>
+<p>with</p>
+<p><span class="math display">\[
+p_{ij}
+= \sigma_j^2
+  \left(\frac{\partial f_i}{\partial x_j}(x^k)\right)_{+}
+  + \rho_i\,\frac{\sigma_j}{4},
+\qquad
+q_{ij}
+= \sigma_j^2
+  \left(-\frac{\partial f_i}{\partial x_j}(x^k)\right)_{+}
+  + \rho_i\,\frac{\sigma_j}{4},
+\]</span></p>
+<p>where <span class="math inline">\((\cdot)_+=\max(\cdot,0)\)</span> and <span class="math inline">\(\rho_i\ge0\)</span> is the convexity (lift) parameter: zero in the original 1987 MMA and positive in the globally convergent variant. The constant <span class="math inline">\(r_i\)</span> is chosen so that <span class="math inline">\(\widetilde f_i(x^k)=f_i(x^k)\)</span>; since <span class="math inline">\(U_j-x_j^k=x_j^k-L_j=\sigma_j\)</span>, <span class="math inline">\(r_i = f_i(x^k) - \sum_{j=1}^n\frac{p_{ij}+q_{ij}}{\sigma_j}\)</span>. The approximation is defined on <span class="math inline">\(L_j&lt;x_j&lt;U_j\)</span>; evaluating it at either asymptote would divide by zero. The objective and constraints are indexed by <span class="math inline">\(i=0,1,\dots,m\)</span> where <span class="math inline">\(i=0\)</span> is the objective and <span class="math inline">\(i\ge1\)</span> are the inequality constraints <span class="math inline">\(\widetilde f_i(x)\le0\)</span>.</p>
+</section>
+<section id="deriving-the-approximation" class="level3" data-number="15.3.2">
+<h3 data-number="15.3.2" class="anchored" data-anchor-id="deriving-the-approximation"><span class="header-section-number">15.3.2</span> Deriving the approximation</h3>
+<p>The construction matches the value and gradient of <span class="math inline">\(f_i\)</span> at <span class="math inline">\(x^k\)</span> while using convex building blocks. On <span class="math inline">\(L_j&lt;x_j&lt;U_j\)</span>, both <span class="math inline">\(1/(U_j-x_j)\)</span> and <span class="math inline">\(1/(x_j-L_j)\)</span> are positive and convex; the first is increasing and the second decreasing, with derivatives <span class="math inline">\(1/\sigma_j^2\)</span> and <span class="math inline">\(-1/\sigma_j^2\)</span> at <span class="math inline">\(x^k\)</span>, respectively. Let <span class="math inline">\(g_{ij}=\partial f_i/\partial x_j(x^k)\)</span>. If <span class="math inline">\(g_{ij}&gt;0\)</span>, a positive amount <span class="math inline">\(p_{ij}=g_{ij}\sigma_j^2\)</span> multiplying <span class="math inline">\(1/(U_j-x_j)\)</span> contributes derivative <span class="math inline">\(g_{ij}\)</span> at <span class="math inline">\(x^k\)</span>. If <span class="math inline">\(g_{ij}&lt;0\)</span>, a positive amount <span class="math inline">\(q_{ij}=(-g_{ij})\sigma_j^2\)</span> multiplying <span class="math inline">\(1/(x_j-L_j)\)</span> contributes derivative <span class="math inline">\(-q_{ij}/\sigma_j^2=g_{ij}\)</span>. Splitting the gradient into positive and negative parts gives the first terms in <span class="math inline">\(p_{ij}\)</span> and <span class="math inline">\(q_{ij}\)</span>.</p>
+<p>The lift terms <span class="math inline">\(\rho_i\sigma_j/4\)</span> in both <span class="math inline">\(p_{ij}\)</span> and <span class="math inline">\(q_{ij}\)</span> are equal and cancel in the first derivative at <span class="math inline">\(x^k\)</span>: <span class="math inline">\((\rho_i\sigma_j/4)/\sigma_j^2-(\rho_i\sigma_j/4)/\sigma_j^2=0\)</span>. They do not cancel in the second derivative: <span class="math inline">\(\frac{d^2\widetilde f_i}{dx_j^2} = \frac{2p_{ij}}{(U_j-x_j)^3} + \frac{2q_{ij}}{(x_j-L_j)^3} &gt; 0\)</span> on <span class="math inline">\(L_j&lt;x_j&lt;U_j\)</span> because <span class="math inline">\(p_{ij},q_{ij}\ge0\)</span> and at least one is positive when <span class="math inline">\(\rho_i&gt;0\)</span>. The term is strictly convex in coordinate <span class="math inline">\(j\)</span> when <span class="math inline">\(p_{ij}+q_{ij}&gt;0\)</span>; the full <span class="math inline">\(n\)</span>-variable approximation is strictly convex only when this holds for every coordinate, and for <span class="math inline">\(\rho_i=0\)</span> a coordinate with <span class="math inline">\(g_{ij}=0\)</span> is flat, so the subproblem minimizer is nonunique in that coordinate (the dual solve below handles this case). The lift term also has a transparent value interpretation near <span class="math inline">\(x^k\)</span>: with <span class="math inline">\(x_j=x_j^k+\delta\)</span>, its contribution to <span class="math inline">\(\widetilde f_i\)</span> is</p>
+<p><span class="math display">\[
+\frac{\rho_i}{2}
+\left(
+  \frac{\sigma_j^2}{\sigma_j^2-\delta^2}-1
+\right)
+= \frac{\rho_i}{2}\frac{\delta^2}{\sigma_j^2-\delta^2}
+\ge 0 .
+\]</span></p>
+<p>Thus increasing <span class="math inline">\(\rho_i\)</span> raises the approximation away from <span class="math inline">\(x^k\)</span> without changing its value or gradient there, making the model more conservative; this is the mechanism of the globally convergent MMA02 update (globally convergent here means the method converges from any starting point to a local optimum, not that it finds a global optimum). The approximation has the following properties: it interpolates value and gradient at <span class="math inline">\(x^k\)</span>; it is separable so its Hessian is diagonal; it is convex on the asymptote interval, so the subproblem has a convex objective and convex inequality approximations; and the asymptote distance controls curvature and step size. Asymptotes far from <span class="math inline">\(x^k\)</span> give a nearly linear model, while close asymptotes give a strongly curved, conservative model.</p>
+<div id="fig-mma-approximation" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-mma-approximation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05b-gradient-sqp-mma/mma_approximation.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mma-approximation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.3: The separable convex MMA model for <span class="math inline">\(f(x)=x^2\)</span> at <span class="math inline">\(x^k=1\)</span>, <span class="math inline">\(\sigma=1\)</span> (illustrative). Left: the model matches value and slope at <span class="math inline">\(x^k\)</span> and diverges toward the active asymptote <span class="math inline">\(U=2\)</span>. Right: the lift parameter <span class="math inline">\(\rho&gt;0\)</span> raises the model away from <span class="math inline">\(x^k\)</span> on both sides without changing its value or slope there.
+</figcaption>
+</figure>
+</div>
+<p>At outer iteration <span class="math inline">\(k\)</span>, the MMA subproblem is</p>
+<p><span class="math display">\[
+\begin{aligned}
+\min_{x}\quad &amp; \widetilde f_0(x) \\
+\text{s.t.}\quad &amp; \widetilde f_i(x) \le 0, &amp;&amp; i=1,\dots,m, \\
+&amp; \alpha_j^k \le x_j \le \beta_j^k, &amp;&amp; j=1,\dots,n,
+\end{aligned}
+\]</span></p>
+<p>where <span class="math inline">\(\alpha_j^k,\beta_j^k\)</span> keep <span class="math inline">\(x_j\)</span> strictly between the asymptotes and within the original bounds. The standard/asymptote-respecting move limits pull the bounds slightly inside the asymptotes (as Svanberg’s margin parameter <code>albefa</code> <span class="math inline">\(=0.1\)</span> and NonconvexMMA do): <span class="math inline">\(\alpha_j^k=\max\!\left(l_j,\; L_j+0.1(x_j^k-L_j)\right)=\max(l_j,\;x_j^k-0.9\sigma_j)\)</span> and <span class="math inline">\(\beta_j^k=\min\!\left(u_j,\; U_j-0.1(U_j-x_j^k)\right)=\min(u_j,\;x_j^k+0.9\sigma_j)\)</span>. This is a trust-region-like restriction around the current iterate that keeps the denominators <span class="math inline">\(x_j-L_j\)</span> and <span class="math inline">\(U_j-x_j\)</span> bounded away from zero.</p>
+</section>
+<section id="solving-the-convex-subproblem-through-its-dual" class="level3" data-number="15.3.3">
+<h3 data-number="15.3.3" class="anchored" data-anchor-id="solving-the-convex-subproblem-through-its-dual"><span class="header-section-number">15.3.3</span> Solving the convex subproblem through its dual</h3>
+<p>The subproblem is convex and its Lagrangian is separable across variables (each variable appears in its own term). Introduce multipliers <span class="math inline">\(\lambda_i\ge0\)</span> for the constraints <span class="math inline">\(\widetilde f_i(x)\le0\)</span> (<span class="math inline">\(i=1,\dots,m\)</span>) and set the objective weight <span class="math inline">\(\lambda_0=1\)</span>. Define <span class="math inline">\(P_j=\sum_{i=0}^m \lambda_i p_{ij}\)</span>, <span class="math inline">\(Q_j=\sum_{i=0}^m \lambda_i q_{ij}\)</span>, and <span class="math inline">\(R=\sum_{i=0}^m \lambda_i r_i\)</span>. Then the Lagrangian of the subproblem is <span class="math inline">\(\mathcal L(x,\lambda) = R + \sum_{j=1}^n \left( \frac{P_j}{U_j-x_j} + \frac{Q_j}{x_j-L_j} \right)\)</span>. For fixed <span class="math inline">\(\lambda\)</span>, the Lagrangian separates completely in the variables <span class="math inline">\(x_j\)</span>. The <span class="math inline">\(j\)</span>-th term <span class="math inline">\(\phi_j(x_j)=\frac{P_j}{U_j-x_j}+\frac{Q_j}{x_j-L_j}\)</span> has first and second derivatives</p>
+<p><span class="math display">\[
+\phi_j'(x_j)=\frac{P_j}{(U_j-x_j)^2}
+  -\frac{Q_j}{(x_j-L_j)^2},
+\qquad
+\phi_j''(x_j)=\frac{2P_j}{(U_j-x_j)^3}
+  +\frac{2Q_j}{(x_j-L_j)^3}&gt;0,
+\]</span></p>
+<p>so it is strictly convex on <span class="math inline">\([\alpha_j,\beta_j]\subset(L_j,U_j)\)</span> whenever <span class="math inline">\(P_j,Q_j\ge0\)</span> and not both zero (the case <span class="math inline">\(P_j=Q_j=0\)</span> gives a constant term and can be fixed to any feasible value). Its minimizer on the box follows from the sign of the derivative at the endpoints:</p>
+<p><span class="math display">\[
+x_j^*(\lambda)=
+\begin{cases}
+\alpha_j, &amp; \phi_j'(\alpha_j)\ge0,\\[1mm]
+\beta_j, &amp; \phi_j'(\beta_j)\le0,\\[1mm]
+\dfrac{\sqrt{P_j}\,L_j+\sqrt{Q_j}\,U_j}{\sqrt{P_j}+\sqrt{Q_j}}, &amp; \text{otherwise}.
+\end{cases}
+\]</span></p>
+<p>The interior formula follows by setting <span class="math inline">\(\phi_j'=0\)</span>: <span class="math inline">\(\sqrt{P_j}/(U_j-x_j)=\sqrt{Q_j}/(x_j-L_j)\)</span>, then cross-multiplying to obtain <span class="math inline">\(x_j(\sqrt{P_j}+\sqrt{Q_j})=\sqrt{P_j}L_j+\sqrt{Q_j}U_j\)</span>. The dual function is <span class="math inline">\(d(\lambda)=\min_{\alpha\le x\le\beta}\mathcal L(x,\lambda) =R+\sum_{j=1}^n\phi_j(x_j^*(\lambda))\)</span>. It is concave in <span class="math inline">\(\lambda\)</span> as the pointwise infimum of affine functions, and for a feasible convex subproblem satisfying Slater’s condition (a strictly feasible interior point exists; see the previous chapter) strong duality holds. By the envelope theorem (the derivative of a minimized function with respect to a parameter equals the partial derivative taken while holding the minimizer fixed), its gradient is the vector of approximate constraint values at the primal minimizer: <span class="math inline">\(\frac{\partial d}{\partial\lambda_i} =\widetilde f_i(x^*(\lambda)),\qquad i=1,\dots,m\)</span>. This is the gradient used by the dual optimizer. At a maximizer over <span class="math inline">\(\lambda\ge0\)</span>, <span class="math inline">\(\lambda_i\ge0\)</span> and either <span class="math inline">\(\lambda_i=0\)</span> or <span class="math inline">\(\widetilde f_i(x(\lambda))=0\)</span>; together with stationarity of <span class="math inline">\(\mathcal L\)</span> in <span class="math inline">\(x\)</span>, these are the KKT conditions of the convex approximation. The primal solution is obtained in closed form for every dual iterate, so the inner optimization needs no calls to the physics kernel. NonconvexMMA (the companion MMA implementation for Nonconvex.jl) solves the dual with a user-selectable Optim.jl optimizer, where Optim.jl is an external general-purpose Julia optimization package; the default is <code>Optim.GradientDescent()</code>, and tutorials often pass <code>ConjugateGradient()</code> or a box-constrained method (a method that respects the box bounds). For MMA87 the objective gradient and full constraint Jacobian (the matrix whose rows are the constraint gradients) are built once per outer approximation, so the dual solve is independent of physics cost; MMA02 inner iterations evaluate the exact objective/constraints (and in the current implementation the gradient/Jacobian) at trial points to test conservativeness, so those inner solves are not entirely physics-free. The full Jacobian requirement still limits MMA’s scalability when there are many constraints.</p>
+</section>
+<section id="moving-asymptotes" class="level3" data-number="15.3.4">
+<h3 data-number="15.3.4" class="anchored" data-anchor-id="moving-asymptotes"><span class="header-section-number">15.3.4</span> Moving asymptotes</h3>
+<p>NonconvexMMA initializes the half-widths as <span class="math inline">\(\sigma_j = s_{\text{init}}\,(u_j-l_j)\)</span>, using <span class="math inline">\(1000s_{\text{init}}\)</span> when the variable has infinite range, and <span class="math inline">\(\sigma_j=0\)</span> for a fixed variable (<span class="math inline">\(l_j=u_j\)</span>). A fixed variable therefore has an empty strict asymptote domain, so fixed variables must be removed or handled separately rather than passed with <span class="math inline">\(l_j=u_j\)</span>. After outer iteration <span class="math inline">\(&gt;2\)</span>, the half-width of coordinate <span class="math inline">\(j\)</span> is updated from the last two steps:</p>
+<p><span class="math display">\[
+\sigma_j \leftarrow
+\begin{cases}
+\sigma_j, &amp; \text{if a step is zero},\\
+s_{\text{decr}}\,\sigma_j, &amp; \text{if the steps oscillate in sign},\\
+s_{\text{incr}}\,\sigma_j, &amp; \text{if the steps have the same sign},
+\end{cases}
+\]</span></p>
+<p>clamped between <span class="math inline">\(\frac{1}{100}(u_j-l_j)\)</span> and <span class="math inline">\(10(u_j-l_j)\)</span> for variables with positive range (with <span class="math inline">\([0,0]\)</span> for fixed variables and the same unbounded-range convention). The defaults are <code>s_init=0.5</code>, <code>s_incr=1.2</code>, and <code>s_decr=0.7</code>. Thus consistent progress relaxes the asymptotes and allows larger steps; oscillation tightens them to damp the iteration. The update is heuristic and does not change the correctness of the convex subproblem solution, but it strongly affects convergence speed and robustness. Aggressive tightening makes the method slow; aggressive relaxation promotes oscillation. The parameters interact with the problem scales and with tolerance continuation (gradually tightening the convergence tolerances during a run), and scaling the objective and constraints to comparable magnitudes is usually more important than tuning these heuristics.</p>
+<div id="fig-mma-asymptotes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-mma-asymptotes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/05b-gradient-sqp-mma/mma_asymptotes.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mma-asymptotes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;15.4: Moving asymptote update (schematic). After iteration 2, oscillating step signs tighten <span class="math inline">\(\sigma\)</span> by a factor <span class="math inline">\(0.7\)</span> (left), while same-sign steps widen it by <span class="math inline">\(1.2\)</span> (right).
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="mma87-and-mma02" class="level3" data-number="15.3.5">
+<h3 data-number="15.3.5" class="anchored" data-anchor-id="mma87-and-mma02"><span class="header-section-number">15.3.5</span> MMA87 and MMA02</h3>
+<p>TopOpt.jl and NonconvexMMA provide two variants:</p>
+<ul>
+<li><strong><code>MMA87</code></strong> (aliased as <code>MMA</code>): the original 1987 method, one convex subproblem solve per outer iteration. It is the default in most tutorials.</li>
+<li><strong><code>MMA02</code></strong> (aliased as <code>GCMMA</code>, for globally convergent MMA): the globally convergent variant of the 2002 paper (convergence from any starting point to a local optimum), with inner iterations that increase a lift parameter <span class="math inline">\(\rho_i\)</span> until the approximation becomes conservative for the true functions at the trial point. It is more conservative than <code>MMA87</code> and is useful when the standard method oscillates or fails to converge, at the cost of more function evaluations.</li>
+</ul>
+<p>In the implementation, <code>MMA02</code> decreases <span class="math inline">\(\rho\)</span> at the start of each outer iteration by <span class="math inline">\(\rho_i\leftarrow\max(\rho_i/10,10^{-5})\)</span> and, at an inner iterate, checks whether the exact function values exceed the approximation. If <span class="math inline">\(f_i(x)&gt;\widetilde f_i(x)\)</span>, it increases <span class="math inline">\(\rho_i\leftarrow\min\!\bigl(10\rho_i,\;1.1(\rho_i+(f_i(x)-\widetilde f_i(x))/w)\bigr)\)</span>, where <span class="math inline">\(x_j^{\text{prev}}\)</span> is the previous outer iterate and <span class="math inline">\(w=\frac12\sum_{j=1}^n \frac{(x_j-x_j^{\text{prev}})^2} {\sigma_j^2-(x_j-x_j^{\text{prev}})^2}\)</span>, and the approximation is updated using the new <span class="math inline">\(\rho_i\)</span>. When all exact values are below the approximation, the model is conservative and the inner iteration stops. The denominator is positive because trial steps stay within the asymptotes; the formula is a practical damping of the violation measured in units of the normalized squared step. A worked one-dimensional example illustrates the basic MMA step: for <span class="math inline">\(f(x)=x^2\)</span> at <span class="math inline">\(x^k=1\)</span>, <span class="math inline">\(\sigma=1\)</span>, <span class="math inline">\(\rho=0\)</span>, the gradient is <span class="math inline">\(2\)</span>, so <span class="math inline">\(p=2\)</span>, <span class="math inline">\(q=0\)</span>, and <span class="math inline">\(r=1-2=-1\)</span>; the approximation is <span class="math inline">\(\widetilde f(x)=-1+2/(2-x)\)</span>. On a move interval <span class="math inline">\([0.1,1.9]\)</span>, <span class="math inline">\(\widetilde f'(x)=2/(2-x)^2&gt;0\)</span>, so the minimum is at <span class="math inline">\(x=0.1\)</span>. With <span class="math inline">\(q=0\)</span> the only true singularity is at <span class="math inline">\(U=2\)</span>; the move limits keep the iterates strictly inside both asymptote boundaries and away from the singularity.</p>
+<p>Both variants share <code>MMAOptions</code>; the <code>Tolerance</code> object referenced below is the Nonconvex.jl container of convergence thresholds: <code>kkt</code> bounds the KKT residual (how far the optimality conditions are from holding), <code>f</code> bounds the objective-change threshold, and <code>infeas</code> bounds constraint violation (see Stopping criteria in <a href="./05f-algorithms-practice.html">Optimizers: Other Algorithms and Practical Guide</a>):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>options <span class="op">=</span> <span class="fu">MMAOptions</span>(;</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    maxiter<span class="op">=</span><span class="fl">1000</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-4</span>, f<span class="op">=</span><span class="fl">1e-4</span>, infeas<span class="op">=</span><span class="fl">1e-4</span>),</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    s_init<span class="op">=</span><span class="fl">0.5</span>, s_incr<span class="op">=</span><span class="fl">1.2</span>, s_decr<span class="op">=</span><span class="fl">0.7</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    keep_best<span class="op">=</span><span class="cn">true</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    verbose<span class="op">=</span><span class="cn">false</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> <span class="fu">optimize</span>(model, <span class="fu">MMA87</span>(), x0; options<span class="op">=</span>options)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>maxiter</code> is the maximum number of inner iterations (one per outer iteration for <code>MMA87</code>), <code>outer_maxiter</code> the maximum outer iterations, and <code>tol</code> the convergence tolerance; mathematical convergence thresholds such as <span class="math inline">\(\operatorname{tol}\)</span> are compared after scaling by the problem normalization (the characteristic scale of the objective and constraints, for example their initial values). <code>keep_best=true</code> returns the visited iterate with the best combined KKT/infeasibility measure rather than the last iterate, which matters when the final iterate cycles (repeats or oscillates) or temporarily violates a constraint. <code>store_trace=true</code> records the iteration history for diagnostics. <code>auto_scale</code> (experimental) rescales the objective relative to constraints during early iterations; in general, scaling the objective and constraints to comparable magnitudes before optimization is preferable and more predictable.</p>
+</section>
+<section id="when-mma-is-a-good-fit" class="level3" data-number="15.3.6">
+<h3 data-number="15.3.6" class="anchored" data-anchor-id="when-mma-is-a-good-fit"><span class="header-section-number">15.3.6</span> When MMA is a good fit</h3>
+<p>MMA is well suited to problems with:</p>
+<ul>
+<li>many design variables and relatively few scalar constraints;</li>
+<li>box bounds and inequality constraints only;</li>
+<li>a smooth or mildly nonsmooth objective and constraint Jacobian (differentiable, or with only isolated points where the derivative fails to exist);</li>
+<li>expensive function evaluations where a first-order method with cheap inner dual solves is desirable.</li>
+</ul>
+<p>Its limitations are:</p>
+<ul>
+<li>it is a local method and can converge to different designs from different starting points;</li>
+<li>it does not natively handle nonlinear equality constraints or semidefinite constraints (matrix inequalities of the form <span class="math inline">\(S(x)\succeq0\)</span>);</li>
+<li>it assumes differentiable functions and, for its convergence analysis, a feasible interior;</li>
+<li>the asymptote and move-limit heuristics need reasonable scaling and tolerances;</li>
+<li>vector constraints with thousands of entries make the dual problem large, even though it is separable; for such problems an augmented Lagrangian method may be more convenient.</li>
+</ul>
+</section>
+</section>
+<section id="notation" class="level2" data-number="15.4">
+<h2 data-number="15.4" class="anchored" data-anchor-id="notation"><span class="header-section-number">15.4</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(x\)</span>, <span class="math inline">\(f_0\)</span>, <span class="math inline">\(\mathcal L\)</span></td>
+<td>design vector, objective, and Lagrangian</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(g_k\)</span>, <span class="math inline">\(H\)</span>, <span class="math inline">\(B_k\)</span>, <span class="math inline">\(C_k\)</span>, <span class="math inline">\(s_k\)</span>, <span class="math inline">\(y_k\)</span></td>
+<td>gradient, true Hessian, quasi-Newton Hessian approximation, inverse-Hessian approximation, step, and gradient change</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(d\)</span>, <span class="math inline">\(\alpha\)</span></td>
+<td>search direction and step size</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\sigma_j\)</span>, <span class="math inline">\(L_j\)</span>, <span class="math inline">\(U_j\)</span></td>
+<td>MMA move half-width and lower/upper asymptotes</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(p_{ij}\)</span>, <span class="math inline">\(q_{ij}\)</span>, <span class="math inline">\(\rho_i\)</span>, <span class="math inline">\(r_i\)</span></td>
+<td>MMA approximation coefficients and lift parameter for function <span class="math inline">\(i\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\widetilde f_i\)</span>, <span class="math inline">\(\phi_j\)</span>, <span class="math inline">\(P_j\)</span>, <span class="math inline">\(Q_j\)</span>, <span class="math inline">\(R\)</span></td>
+<td>MMA convex approximation and dual coefficient/objective terms</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\alpha_j^k\)</span>, <span class="math inline">\(\beta_j^k\)</span></td>
+<td>MMA move limits</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(s_{\mathrm{init}}\)</span>, <span class="math inline">\(s_{\mathrm{incr}}\)</span>, <span class="math inline">\(s_{\mathrm{decr}}\)</span></td>
+<td>asymptote initialization and update factors</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Gradient, Newton, and quasi-Newton methods differ in what curvature they use; for large topology problems, limited-memory or diagonal Hessian approximations are usually needed because dense Hessians are infeasible.</li>
+<li>SQP solves a sequence of quadratic models with linearized constraints; it is the Newton-like method for smooth constrained problems.</li>
+<li>MMA approximates the objective and constraints by convex separable functions with moving asymptotes; its dual has a closed-form primal solution, but MMA handles inequalities and bounds rather than general nonlinear equalities or semidefinite constraints.</li>
+</ul>
+</div>
+</div>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-ByrdGilbertNocedal2000" class="csl-entry" role="listitem">
+Byrd, Richard H., Jean Charles Gilbert, and Jorge Nocedal. 2000. <span>“A Trust Region Method Based on Interior Point Techniques for Nonlinear Programming.”</span> <em>Mathematical Programming</em> 89 (1): 149–85. <a href="https://doi.org/10.1007/PL00011391">https://doi.org/10.1007/PL00011391</a>.
+</div>
+<div id="ref-ByrdNocedalWaltz2006" class="csl-entry" role="listitem">
+Byrd, Richard H., Jorge Nocedal, and Richard A. Waltz. 2006. <span>“<span>KNITRO</span>: An Integrated Package for Nonlinear Optimization.”</span> In <em>Large-Scale Nonlinear Optimization</em>, edited by G. Di Pillo and M. Roma. Springer.
+</div>
+<div id="ref-Fleury1989" class="csl-entry" role="listitem">
+Fleury, Claude. 1989. <span>“<span>CONLIN</span>: An Efficient Dual Optimizer Based on Convex Approximation Concepts.”</span> <em>Structural Optimization</em> 1 (2): 81–89. <a href="https://doi.org/10.1007/BF01637664">https://doi.org/10.1007/BF01637664</a>.
+</div>
+<div id="ref-NocedalWright2006" class="csl-entry" role="listitem">
+Nocedal, Jorge, and Stephen J. Wright. 2006. <em>Numerical Optimization</em>. 2nd ed. Springer Series in Operations Research and Financial Engineering. Springer.
+</div>
+<div id="ref-Svanberg1987" class="csl-entry" role="listitem">
+Svanberg, Krister. 1987. <span>“The Method of Moving Asymptotes—a New Method for Structural Optimization.”</span> <em>International Journal for Numerical Methods in Engineering</em> 24 (2): 359–73. <a href="https://doi.org/10.1002/nme.1620240207">https://doi.org/10.1002/nme.1620240207</a>.
+</div>
+<div id="ref-Svanberg2002" class="csl-entry" role="listitem">
+Svanberg, Krister. 2002. <span>“A Class of Globally Convergent Optimization Methods Based on Conservative Convex Separable Approximations.”</span> <em>SIAM Journal on Optimization</em> 12 (2): 555–73. <a href="https://doi.org/10.1137/S1052623499362822">https://doi.org/10.1137/S1052623499362822</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<style>
+#cite-fab{position:fixed;right:1.2rem;bottom:4.8rem;z-index:1000;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0b7a5a,#075e45);color:#fff;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.32);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#cite-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.38)}
+#cite-fab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #075e45,0 10px 28px rgba(7,69,51,.32)}
+#cite-panel{position:fixed;right:1.2rem;bottom:7.8rem;z-index:1001;width:min(480px,92vw);max-height:calc(100vh - 9rem);background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none;flex-direction:column;overflow:hidden}
+#cite-panel.open{display:flex}
+.cite-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+.cite-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#cite-title{font-size:16px;line-height:1.25;letter-spacing:-.01em;margin:0}
+#cite-version{font-weight:400;color:#5d6c65;font-size:.9em}
+#cite-panel #cite-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#cite-panel #cite-close:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel #cite-close:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+.cite-body{padding:1rem;overflow:auto;min-height:0}
+#cite-panel label{display:block;margin:.65rem 0 .2rem;font-size:12.5px;font-weight:600;color:#13201c}
+#cite-panel label:first-child{margin-top:0}
+#cite-panel input,#cite-panel select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:inherit}
+#cite-panel input:focus-visible,#cite-panel select:focus-visible,#cite-panel textarea:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel textarea{width:100%;height:13rem;box-sizing:border-box;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:.6rem;padding:.5rem;border:1px solid #d9e2de;border-radius:9px;background:#f7f9f8;color:#13201c;resize:vertical}
+#cite-panel .row{display:flex;gap:.6rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
+#cite-panel button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-size:12.5px;font-weight:600;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}
+#cite-panel button:hover{background:#f7f9f8;border-color:#b9cac3}
+#cite-panel button:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#cite-panel #cite-copy{background:#0b7a5a;border-color:#0b7a5a;color:#fff}
+#cite-panel #cite-copy:hover{background:#075e45;border-color:#075e45}
+#cite-status{font-size:12px;color:#5d6c65}
+#cite-panel .note{font-size:12px;color:#5d6c65;line-height:1.45;margin-top:.55rem}
+#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border:1px solid #efddb0;border-radius:9px;background:#fff4d6;color:#8a5a00}
+@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible,#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
+</style>
+<button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
+<div id="cite-panel" role="dialog" aria-labelledby="cite-title">
+  <header class="cite-header">
+    <div>
+      <div class="cite-eyebrow">TopOpt.jl</div>
+      <h2 id="cite-title">How to cite <span id="cite-version"></span></h2>
+    </div>
+    <button id="cite-close" type="button" aria-label="Close citation dialog">×</button>
+  </header>
+  <div class="cite-body">
+    <label for="cite-type">What are you citing?</label>
+    <select id="cite-type">
+      <option value="book">The book</option>
+      <option value="chapter">This chapter</option>
+      <option value="software">The software (TopOpt.jl)</option>
+    </select>
+    <label for="cite-edition">Edition</label>
+    <input id="cite-edition" value="1">
+    <label for="cite-year">Year</label>
+    <input id="cite-year" value="2026">
+    <label for="cite-key">BibTeX key</label>
+    <input id="cite-key">
+    <textarea id="cite-out" readonly="" aria-label="BibTeX entry"></textarea>
+    <div class="row">
+      <button id="cite-copy" type="button">Copy BibTeX</button>
+      <span id="cite-status" aria-live="polite"></span>
+    </div>
+    <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
+    <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var DOI = "10.5281/zenodo.7631277";
+  var SITE = "https://topopt.dev";
+  var BOOK = "Topology Optimization with TopOpt.jl";
+  var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
+  var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
+  var VERSION = "0.17.3";
+  var BOOK_ROOT = SITE + "/v0.17.3/book/";
+
+  var fab = document.getElementById("cite-fab");
+  var panel = document.getElementById("cite-panel");
+  var type = document.getElementById("cite-type");
+  var edition = document.getElementById("cite-edition");
+  var year = document.getElementById("cite-year");
+  var key = document.getElementById("cite-key");
+  var out = document.getElementById("cite-out");
+  var copy = document.getElementById("cite-copy");
+  var status = document.getElementById("cite-status");
+  var close = document.getElementById("cite-close");
+  var versionEl = document.getElementById("cite-version");
+  var versionLabel = "v" + VERSION;
+  fab.textContent = "Cite " + versionLabel;
+  if (versionEl) versionEl.textContent = versionLabel;
+
+  function chapterInfo() {
+    var h1 = document.querySelector("main h1") || document.querySelector("h1");
+    if (!h1) return { num: "", title: BOOK };
+    var numEl = h1.querySelector(".header-section-number");
+    var num = numEl ? numEl.textContent.replace(/\s+/g, "") : "";
+    var clone = h1.cloneNode(true);
+    var n = clone.querySelector(".header-section-number");
+    if (n) n.remove();
+    return { num: num, title: clone.textContent.trim() };
+  }
+
+  function bookRoot() {
+    return BOOK_ROOT;
+  }
+
+  function bookPageUrl() {
+    var href = window.location.href.split("#")[0];
+    var marker = "/book/";
+    var i = href.indexOf(marker);
+    var file = i >= 0 ? href.slice(i + marker.length) : "index.html";
+    return BOOK_ROOT + file;
+  }
+
+  function defaultKey(t, info) {
+    if (t === "software") return "TopOptjl";
+    if (t === "chapter") return "TopOptBookCh" + (info.num || "Pref").replace(/\./g, "");
+    return "TopOptBook" + year.value.trim();
+  }
+
+  function build() {
+    var t = type.value;
+    var info = chapterInfo();
+    var ed = edition.value.trim() || "1";
+    var yr = year.value.trim() || "2026";
+    var k = key.value.trim() || defaultKey(t, info);
+    var lines;
+    if (t === "book") {
+      lines = [
+        "@book{" + k + ",",
+        "  title={" + BOOK + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookRoot() + "index.html}",
+        "}"
+      ];
+    } else if (t === "chapter") {
+      lines = [
+        "@incollection{" + k + ",",
+        "  title={" + info.title + "},",
+        "  author={" + BOOK_AUTHOR + "},",
+        "  booktitle={" + BOOK + "},"
+      ];
+      if (info.num) lines.push("  chapter={" + info.num + "},");
+      lines = lines.concat([
+        "  edition={" + ed + "},",
+        "  year={" + yr + "},",
+        "  doi={" + DOI + "},",
+        "  url={" + bookPageUrl() + "}",
+        "}"
+      ]);
+    } else {
+      lines = [
+        "@software{" + k + ",",
+        "  title={TopOpt.jl},",
+        "  author={" + SOFTWARE_AUTHORS + "},",
+        "  version={" + VERSION + "},",
+        "  year={" + yr + "},",
+        "  license={MIT},",
+        "  doi={" + DOI + "},",
+        "  url={https://github.com/JuliaTopOpt/TopOpt.jl}",
+        "}",
+        "",
+        "@inproceedings{tarek2019topoptjl,",
+        "  title={TopOpt.jl: An efficient and high-performance package for topology optimization of continuum structures in the Julia programming language},",
+        "  author={Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 13th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2019}",
+        "}",
+        "",
+        "@inproceedings{huang2021topoptjl,",
+        "  title={TopOpt.jl: Truss and Continuum Topology Optimization, Interactive Visualization, Automatic Differentiation and More},",
+        "  author={Huang, Yijiang and Tarek, Mohamed},",
+        "  booktitle={Proceedings of the 14th World Congress of Structural and Multidisciplinary Optimization},",
+        "  year={2021}",
+        "}"
+      ];
+    }
+    out.value = lines.join("\n");
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) build();
+  }
+
+  fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+  close.addEventListener("click", function () { setOpen(false); fab.focus(); });
+  [type, edition, year, key].forEach(function (el) {
+    el.addEventListener("input", build);
+    el.addEventListener("change", build);
+  });
+  type.addEventListener("change", function () { key.value = ""; build(); });
+
+  copy.addEventListener("click", function () {
+    var text = out.value;
+    function done(ok) { status.textContent = ok ? "Copied." : "Copy failed; select the text and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
+  });
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>
+<script>
+(function () {
+  function enhanceVideos() {
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.setAttribute("playsinline", "");
+      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+        var player = window.videojs.getPlayer(video.id);
+        if (player) {
+          player.loop(true);
+          player.muted(true);
+          player.autoplay(true);
+          if (typeof player.poster === "function") player.poster(poster);
+          var p = player.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } else if (typeof video.play === "function") {
+        var p2 = video.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      }
+    });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./05-optimizers.html" class="pagination-link" aria-label="Optimizers: Problems and Optimality">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./05c-ipopt.html" class="pagination-link" aria-label="Optimizers: Interior-Point Methods (Ipopt)">
+        <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

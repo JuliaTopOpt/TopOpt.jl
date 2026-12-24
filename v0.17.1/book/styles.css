@@ -1,0 +1,128 @@
+/* Keep wide book tables inside the article column so they do not overlap the
+   floating table of contents. */
+main.content {
+  min-width: 0;
+}
+
+main.content table,
+main.content table.table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+main.content table th,
+main.content table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  min-width: 0;
+}
+
+main.content table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.table-scroll > table {
+  margin-bottom: 0;
+}
+
+
+/* Keep display equations inside the article column and scroll long ones
+   instead of allowing them to overlap the floating table of contents. Leave
+   horizontal breathing room so equations never span the full content width,
+   including when the page is zoomed. */
+/* MathJax also assigns the `.MathJax` class to inline containers, so only
+   target display-math containers here. */
+main.content .math.display,
+main.content .MathJax_Display,
+main.content mjx-container[display="true"],
+main.content .katex-display {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  max-width: calc(100% - 2.5rem);
+  margin-left: auto;
+  margin-right: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15rem 0.75rem 0.25rem;
+}
+
+main.content mjx-container[display="true"] > mjx-math,
+main.content .MathJax_Display > .MathJax,
+main.content .katex-display > .katex {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Keep math inside table cells. MathJax inline containers do not break
+   internally, so let an oversized formula scroll inside its cell rather than
+   spill into adjacent columns. */
+main.content table .math.inline,
+main.content table mjx-container:not([display="true"]) {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+}
+
+main.content table .math.display,
+main.content table .MathJax_Display,
+main.content table mjx-container[display="true"],
+main.content table .katex-display {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+main.content table mjx-container[display="true"] > mjx-math,
+main.content table .MathJax_Display > .MathJax,
+main.content table .katex-display > .katex {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Persistent notice on every book page pointing readers to the Tahrir review
+   window. */
+.tahrir-disclaimer-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem 1rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.55rem 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #e6c15a;
+  background: #fff8e1;
+  color: #4a3b00;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-align: center;
+  position: relative;
+  z-index: 1050;
+}
+
+@media (forced-colors: active) {
+  .tahrir-disclaimer-banner {
+    border-bottom: 1px solid CanvasText;
+  }
+}

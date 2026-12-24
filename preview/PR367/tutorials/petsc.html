@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>PETSc Integration: Solvers, Distributed Grids, and Filters – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup-load-topopt-and-petsc" id="toc-setup-load-topopt-and-petsc" class="nav-link" data-scroll-target="#setup-load-topopt-and-petsc">Setup: load TopOpt and PETSc</a></li>
+  <li><a href="#part-1-petsc-solvers-behind-topopts-feasolver-api" id="toc-part-1-petsc-solvers-behind-topopts-feasolver-api" class="nav-link" data-scroll-target="#part-1-petsc-solvers-behind-topopts-feasolver-api">Part 1: PETSc solvers behind TopOpt’s FEASolver API</a>
+  <ul class="collapse">
+  <li><a href="#option-prefixes-diagnostics-and-cached-state" id="toc-option-prefixes-diagnostics-and-cached-state" class="nav-link" data-scroll-target="#option-prefixes-diagnostics-and-cached-state">Option prefixes, diagnostics, and cached state</a></li>
+  <li><a href="#field-splits-direct-solver-queries-logging-and-nonlinear-snes" id="toc-field-splits-direct-solver-queries-logging-and-nonlinear-snes" class="nav-link" data-scroll-target="#field-splits-direct-solver-queries-logging-and-nonlinear-snes">Field splits, direct solver queries, logging, and nonlinear SNES</a></li>
+  </ul></li>
+  <li><a href="#part-2-distributed-structured-elasticity-on-dmda" id="toc-part-2-distributed-structured-elasticity-on-dmda" class="nav-link" data-scroll-target="#part-2-distributed-structured-elasticity-on-dmda">Part 2: Distributed structured elasticity on DMDA</a>
+  <ul class="collapse">
+  <li><a href="#custom-fixed-dofs-and-point-loads" id="toc-custom-fixed-dofs-and-point-loads" class="nav-link" data-scroll-target="#custom-fixed-dofs-and-point-loads">Custom fixed DOFs and point loads</a></li>
+  <li><a href="#multiple-load-cases" id="toc-multiple-load-cases" class="nav-link" data-scroll-target="#multiple-load-cases">Multiple load cases</a></li>
+  <li><a href="#heat-conduction-and-filtering" id="toc-heat-conduction-and-filtering" class="nav-link" data-scroll-target="#heat-conduction-and-filtering">Heat conduction and filtering</a></li>
+  <li><a href="#optimization-and-regional-constraints" id="toc-optimization-and-regional-constraints" class="nav-link" data-scroll-target="#optimization-and-regional-constraints">Optimization and regional constraints</a></li>
+  </ul></li>
+  <li><a href="#part-3-distributed-unstructured-dmplex-from-a-topopt-problem" id="toc-part-3-distributed-unstructured-dmplex-from-a-topopt-problem" class="nav-link" data-scroll-target="#part-3-distributed-unstructured-dmplex-from-a-topopt-problem">Part 3: Distributed unstructured DMPlex from a TopOpt problem</a>
+  <ul class="collapse">
+  <li><a href="#labels-refinement-repartitioning-and-hdf5-fields" id="toc-labels-refinement-repartitioning-and-hdf5-fields" class="nav-link" data-scroll-target="#labels-refinement-repartitioning-and-hdf5-fields">Labels, refinement, repartitioning, and HDF5 fields</a></li>
+  </ul></li>
+  <li><a href="#part-4-tao-optimization-backend" id="toc-part-4-tao-optimization-backend" class="nav-link" data-scroll-target="#part-4-tao-optimization-backend">Part 4: TAO optimization backend</a></li>
+  <li><a href="#part-5-transient-heat-with-petsc-ts" id="toc-part-5-transient-heat-with-petsc-ts" class="nav-link" data-scroll-target="#part-5-transient-heat-with-petsc-ts">Part 5: Transient heat with PETSc TS</a></li>
+  <li><a href="#part-6-star-forest-communication-and-tied-constraints" id="toc-part-6-star-forest-communication-and-tied-constraints" class="nav-link" data-scroll-target="#part-6-star-forest-communication-and-tied-constraints">Part 6: Star-forest communication and tied constraints</a></li>
+  <li><a href="#part-7-running-the-distributed-examples-with-mpi" id="toc-part-7-running-the-distributed-examples-with-mpi" class="nav-link" data-scroll-target="#part-7-running-the-distributed-examples-with-mpi">Part 7: Running the distributed examples with MPI</a></li>
+  <li><a href="#next-tutorials-in-this-series" id="toc-next-tutorials-in-this-series" class="nav-link" data-scroll-target="#next-tutorials-in-this-series">Next tutorials in this series</a></li>
+  <li><a href="#cleanup-and-troubleshooting" id="toc-cleanup-and-troubleshooting" class="nav-link" data-scroll-target="#cleanup-and-troubleshooting">Cleanup and troubleshooting</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">PETSc Integration: Solvers, Distributed Grids, and Filters</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>This tutorial introduces the optional PETSc.jl extension of TopOpt.jl. PETSc provides scalable linear and nonlinear solvers, distributed vectors and matrices, and parallel mesh infrastructure. The extension is loaded when both <code>TopOpt</code> and <code>PETSc</code> are available:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">Pkg</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">Pkg</span>.<span class="fu">add</span>(<span class="st">"PETSc"</span>) <span class="co"># not executed in the tutorial build</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>is the one-time installation step. This tutorial runs in a single Julia process; the last section shows how to launch the distributed backends with MPI.</p>
+<p>We will cover, in order:</p>
+<ol type="1">
+<li>Using <code>PETScSolver</code>, <code>PETScMatrixFreeSolver</code>, and <code>PETScSNESSolver</code> with the existing TopOpt <code>FEASolver</code> API.</li>
+<li>Inspecting, reusing, and cleaning up cached PETSc solver state.</li>
+<li>Solving and optimizing structured elasticity and heat problems on a PETSc <code>DMDA</code>.</li>
+<li>Applying distributed Helmholtz/cell-graph filters and regional volume constraints.</li>
+<li>Converting an existing TopOpt continuum problem to a distributed PETSc <code>DMPlex</code> and solving/optimizing it.</li>
+<li>Using the PETSc TAO backend for bound-constrained, constrained, and distributed optimization.</li>
+<li>Solving transient heat conduction with PETSc <code>TS</code>, including adaptive time stepping, time-dependent boundaries, restart, and adjoint gradients.</li>
+<li>Using field splits, direct-solver queries, DMPlex labels/adaptivity, HDF5 trajectories, <code>PetscSF</code> communication, logging, and nonlinear SNES solves.</li>
+<li>Running MPI jobs and handling common lifecycle issues.</li>
+</ol>
+<p>The extension uses PETSc-owned memory and MPI objects. You do not need to write PETSc C-style loops: TopOpt problems, objectives, and design densities remain in the usual Julia API.</p>
+</section>
+<section id="setup-load-topopt-and-petsc" class="level2">
+<h2 class="anchored" data-anchor-id="setup-load-topopt-and-petsc">Setup: load TopOpt and PETSc</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">PETSc</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">LinearAlgebra</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">SparseArrays</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>PETScExt <span class="op">=</span> <span class="bu">Base</span>.<span class="fu">get_extension</span>(TopOpt, <span class="op">:</span>TopOptPETScExt)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="pp">@assert</span> PETScExt <span class="op">!==</span> <span class="cn">nothing</span> <span class="st">"Load PETSc after TopOpt to enable TopOptPETScExt"</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> PETSC_LIB <span class="op">=</span> PETSc.petsclibs[<span class="fl">1</span>]</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">isinitialized</span>(PETSC_LIB) <span class="op">||</span> PETSc.<span class="fu">initialize</span>(PETSC_LIB)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> MPI <span class="op">=</span> PETSc.MPI</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>Base.get_extension</code> returns the extension module. <code>using TopOptPETScExt</code> is not valid because extensions are not standalone packages. The extension initializes PETSc lazily for its solvers, but initializing explicitly here lets us inspect the PETSc library and communicator.</p>
+</section>
+<section id="part-1-petsc-solvers-behind-topopts-feasolver-api" class="level2">
+<h2 class="anchored" data-anchor-id="part-1-petsc-solvers-behind-topopts-feasolver-api">Part 1: PETSc solvers behind TopOpt’s FEASolver API</h2>
+<p>TopOpt’s <code>FEASolver</code> accepts any <code>AbstractLinearSolver</code> type. We compare the built-in direct solver with the PETSc assembled KSP backend, PETSc matrix-free <code>MatShell</code> backend, and PETSc SNES backend on a small 2D cantilever:</p>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">6</span>, <span class="fl">4</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>x0 <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.5</span>, TopOpt.<span class="fu">getncells</span>(problem))</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>direct <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>direct.vars <span class="op">.=</span> x0</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">direct</span>()</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>petsc_ksp_solver <span class="op">=</span> <span class="fu">FEASolver</span>(</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    PETScExt.PETScSolver,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.01</span>,</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    ksp_type<span class="op">=</span><span class="st">"cg"</span>,</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    pc_type<span class="op">=</span><span class="st">"jacobi"</span>,</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>petsc_ksp_solver.vars <span class="op">.=</span> x0</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="fu">petsc_ksp_solver</span>()</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>petsc_mf_solver <span class="op">=</span> <span class="fu">FEASolver</span>(</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    PETScExt.PETScMatrixFreeSolver,</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.01</span>,</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    ksp_type<span class="op">=</span><span class="st">"cg"</span>,</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    pc_type<span class="op">=</span><span class="st">"jacobi"</span>,</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>petsc_mf_solver.vars <span class="op">.=</span> x0</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="fu">petsc_mf_solver</span>()</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>petsc_snes_solver <span class="op">=</span> <span class="fu">FEASolver</span>(</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>    PETScExt.PETScSNESSolver,</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.01</span>,</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>    snes_type<span class="op">=</span><span class="st">"newtonls"</span>,</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>    snes_rtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>    ksp_type<span class="op">=</span><span class="st">"cg"</span>,</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    pc_type<span class="op">=</span><span class="st">"jacobi"</span>,</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>    ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>petsc_snes_solver.vars <span class="op">.=</span> x0</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="fu">petsc_snes_solver</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="6" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"relative displacement differences from DirectSolver:"</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"  PETSc KSP:        "</span>, <span class="fu">norm</span>(petsc_ksp_solver.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"  PETSc matrix-free:"</span>, <span class="fu">norm</span>(petsc_mf_solver.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"  PETSc SNES:       "</span>, <span class="fu">norm</span>(petsc_snes_solver.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>relative displacement differences from DirectSolver:
+  PETSc KSP:        1.2958572364600206e-13
+  PETSc matrix-free:1.204829489786685e-13
+  PETSc SNES:       1.2958572364600206e-13</code></pre>
+</div>
+</div>
+<p>All three solvers reach the same discrete solution. The KSP and matrix-free backends pass options directly to PETSc; the SNES backend solves the current linear system as <code>K u = f</code> through a residual callback and is the integration point for future nonlinear physics.</p>
+<section id="option-prefixes-diagnostics-and-cached-state" class="level3">
+<h3 class="anchored" data-anchor-id="option-prefixes-diagnostics-and-cached-state">Option prefixes, diagnostics, and cached state</h3>
+<p>PETSc options can be namespaced with <code>petsc_prefix</code>. The extension prefixes unprefixed option keywords automatically:</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>prefixed <span class="op">=</span> <span class="fu">FEASolver</span>(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    PETScExt.PETScSolver,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.01</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    petsc_prefix<span class="op">=</span><span class="st">"tutorial_"</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    options_at<span class="op">=:</span>construction,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    ksp_type<span class="op">=</span><span class="st">"cg"</span>,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    pc_type<span class="op">=</span><span class="st">"jacobi"</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>prefixed.vars <span class="op">.=</span> <span class="fl">0.6</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="fu">prefixed</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>petsc_ksp</code> returns the cached PETSc <code>KSP</code> object (and <code>petsc_snes</code> returns the cached SNES object). Solving again with an updated design reuses that object; changing options or sparsity rebuilds it:</p>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>ksp_before <span class="op">=</span> PETScExt.<span class="fu">petsc_ksp</span>(prefixed)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>prefixed.vars <span class="op">.=</span> <span class="fl">0.7</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">prefixed</span>()</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>ksp_after <span class="op">=</span> PETScExt.<span class="fu">petsc_ksp</span>(prefixed)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"same KSP reused for updated design: "</span>, ksp_before <span class="op">===</span> ksp_after)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SNES cached on KSP solver: "</span>, PETScExt.<span class="fu">petsc_snes</span>(prefixed))</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SNES cached on SNES solver: "</span>, PETScExt.<span class="fu">petsc_snes</span>(petsc_snes_solver) <span class="op">!==</span> <span class="cn">nothing</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>same KSP reused for updated design: true
+SNES cached on KSP solver: nothing
+SNES cached on SNES solver: true</code></pre>
+</div>
+</div>
+<p>Release cached state explicitly when desired:</p>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">destroy_petsc_state!</span>(petsc_ksp_solver)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">destroy_petsc_state!</span>(petsc_mf_solver)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">destroy_petsc_state!</span>(petsc_snes_solver)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">destroy_petsc_state!</span>(prefixed)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>After cleanup, a later solve would recreate the cached state automatically. These serial <code>FEASolver</code> PETSc backends require a single MPI rank. The same serial backends also work with TopOpt truss problems such as <code>PointLoadCantileverTruss</code>.</p>
+</section>
+<section id="field-splits-direct-solver-queries-logging-and-nonlinear-snes" class="level3">
+<h3 class="anchored" data-anchor-id="field-splits-direct-solver-queries-logging-and-nonlinear-snes">Field splits, direct solver queries, logging, and nonlinear SNES</h3>
+<p>Cached PETSc solvers can be reconfigured with field splits, and the available direct factorization packages can be queried:</p>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"available direct solvers: "</span>, PETScExt.<span class="fu">petsc_available_direct_solvers</span>())</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"UMFPACK available: "</span>, PETScExt.<span class="fu">petsc_direct_solver_available</span>(<span class="st">"umfpack"</span>))</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>fs_solver <span class="op">=</span> <span class="fu">FEASolver</span>(</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    PETScExt.PETScSolver,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.01</span>,</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    ksp_type<span class="op">=</span><span class="st">"cg"</span>,</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    pc_type<span class="op">=</span><span class="st">"jacobi"</span>,</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>fs_solver.vars <span class="op">.=</span> x0</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="fu">fs_solver</span>()</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>n_dofs <span class="op">=</span> <span class="fu">length</span>(fs_solver.u)</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>fs_config <span class="op">=</span> PETScExt.<span class="fu">petsc_field_split!</span>(</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    fs_solver,</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    [<span class="fu">collect</span>(<span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">:</span>n_dofs), <span class="fu">collect</span>(<span class="fl">2</span><span class="op">:</span><span class="fl">2</span><span class="op">:</span>n_dofs)];</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    names<span class="op">=</span>[<span class="st">"x"</span>, <span class="st">"y"</span>],</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    split_type<span class="op">=:</span>additive,</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    sub_ksp_type<span class="op">=:</span>preonly,</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>    sub_pc_type<span class="op">=:</span>lu,</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="fu">fs_solver</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="16" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"field-split displacement error: "</span>,</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="fu">norm</span>(fs_solver.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"field-split PC type: "</span>,</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    PETSc.<span class="fu">type_name</span>(PETScExt.<span class="fu">petsc_pc</span>(fs_solver)))</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_log_stage</span>(() <span class="op">-&gt;</span> <span class="fu">fs_solver</span>(), <span class="st">"tutorial_fieldsplit_solve"</span>)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>log_path <span class="op">=</span> PETScExt.<span class="fu">petsc_log_view</span>(<span class="fu">tempname</span>() <span class="op">*</span> <span class="st">".txt"</span>)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"PETSc log written: "</span>, <span class="fu">isfile</span>(log_path))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>field-split displacement error: 2.658264636716567e-11
+field-split PC type: fieldsplit
+PETSc log written: true</code></pre>
+</div>
+</div>
+<p><code>petsc_snes_solve</code> is a generic nonlinear SNES adapter accepting residual, Jacobian, or matrix-free Jacobian-vector callbacks:</p>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nl_residual!</span>(F, x) <span class="op">=</span> (F <span class="op">.=</span> x <span class="op">.^</span> <span class="fl">3</span> <span class="op">.+</span> x <span class="op">.-</span> [<span class="fl">2.0</span>, <span class="op">-</span><span class="fl">3.0</span>])</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">nl_jacobian</span>(x) <span class="op">=</span> <span class="fu">sparse</span>(<span class="fu">Diagonal</span>(<span class="fl">3</span> <span class="op">.*</span> x <span class="op">.^</span> <span class="fl">2</span> <span class="op">.+</span> <span class="fl">1.0</span>))</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>nl_result <span class="op">=</span> PETScExt.<span class="fu">petsc_snes_solve</span>(</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    nl_residual!, <span class="fu">zeros</span>(<span class="fl">2</span>); jacobian<span class="op">=</span>nl_jacobian</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>nl_mf_result <span class="op">=</span> PETScExt.<span class="fu">petsc_snes_solve</span>(nl_residual!, <span class="fu">zeros</span>(<span class="fl">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"nonlinear SNES solution: "</span>, <span class="fu">round</span>.(nl_result.x; digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"matrix-free SNES agreement: "</span>,</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">norm</span>(nl_mf_result.x <span class="op">-</span> nl_result.x))</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"fixed-sparsity Jacobian residual check: "</span>,</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">norm</span>(<span class="fu">nl_jacobian</span>(nl_result.x) <span class="op">*</span> nl_result.x <span class="op">-</span> nl_result.x <span class="op">.^</span> <span class="fl">3</span> <span class="op">.-</span> nl_result.x <span class="op">.+</span> [<span class="fl">2.0</span>, <span class="op">-</span><span class="fl">3.0</span>]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>nonlinear SNES solution: [1.0, -1.213412]
+matrix-free SNES agreement: 1.5700924586837751e-15
+fixed-sparsity Jacobian residual check: 7.694585862401573</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="part-2-distributed-structured-elasticity-on-dmda" class="level2">
+<h2 class="anchored" data-anchor-id="part-2-distributed-structured-elasticity-on-dmda">Part 2: Distributed structured elasticity on DMDA</h2>
+<p><code>PETScDMDAProblem</code> builds a distributed structured Q1 problem on a PETSc <code>DMDA</code>. The same API handles linear elasticity and scalar heat conduction. The default cantilever constructor fixes the left face and applies a downward point load at the right-face midpoint:</p>
+<div id="22" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>dmda_prob <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAProblem</span>(</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">6</span>, <span class="fl">4</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>;</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>MPI.COMM_WORLD,</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>dmda_forward <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_forward</span>(</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    dmda_prob;</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    density<span class="op">=</span>dmda_prob.density,</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>),</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="24" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"local owned cells: "</span>, <span class="fu">length</span>(dmda_prob.density), <span class="st">" of "</span>, <span class="fu">prod</span>(dmda_prob.nels), <span class="st">" total"</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"compliance: "</span>, dmda_forward.compliance)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"volume fraction: "</span>, dmda_forward.volume_fraction)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"finite local sensitivities: "</span>, <span class="fu">all</span>(isfinite, dmda_forward.gradient))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>local owned cells: 24 of 24 total
+compliance: 32.21860929782273
+volume fraction: 0.5
+finite local sensitivities: true</code></pre>
+</div>
+</div>
+<section id="custom-fixed-dofs-and-point-loads" class="level3">
+<h3 class="anchored" data-anchor-id="custom-fixed-dofs-and-point-loads">Custom fixed DOFs and point loads</h3>
+<p>We can supply our own homogeneous fixed DOFs and point loads instead of using the cantilever preset. Nodes are grid coordinates from <code>1</code> to <code>nels[d]+1</code>; components are <code>1:2</code> for 2D elasticity and <code>1</code> for heat:</p>
+<div id="26" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>custom_elastic <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAProblem</span>(</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">4</span>, <span class="fl">2</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>;</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    fixed<span class="op">=</span>(node, comp) <span class="op">-&gt;</span> node[<span class="fl">1</span>] <span class="op">==</span> <span class="fl">1</span>,</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    loads<span class="op">=</span>[((<span class="fl">5</span>, <span class="fl">2</span>), <span class="fl">2</span>, <span class="op">-</span><span class="fl">1.0</span>)],</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>MPI.COMM_WORLD,</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>custom_result <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_forward</span>(custom_elastic; penalty<span class="op">=</span><span class="fl">1.0</span>, xmin<span class="op">=</span><span class="fl">1e-3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="28" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"custom elasticity compliance: "</span>, custom_result.compliance)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>custom elasticity compliance: 59.339445398050046</code></pre>
+</div>
+</div>
+<p><code>fixed</code> can be a predicate, a collection of <code>(node, comp)</code> pairs, or a dictionary mapping <code>(node, comp)</code> pairs to zero. <code>loads</code> can use <code>(node, comp, value)</code> tuples, named tuples, or a <code>Dict</code>. Invalid indices, loads on fixed DOFs, and non-Boolean predicates fail with descriptive errors.</p>
+</section>
+<section id="multiple-load-cases" class="level3">
+<h3 class="anchored" data-anchor-id="multiple-load-cases">Multiple load cases</h3>
+<p>Pass <code>load_cases</code> to solve several right-hand sides with one matrix and combine their compliance values with <code>load_weights</code>:</p>
+<div id="30" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>multi_problem <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAProblem</span>(</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">4</span>, <span class="fl">2</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>;</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    fixed<span class="op">=</span>(node, comp) <span class="op">-&gt;</span> node[<span class="fl">1</span>] <span class="op">==</span> <span class="fl">1</span>,</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    load_cases<span class="op">=</span>[</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        [((<span class="fl">5</span>, <span class="fl">2</span>), <span class="fl">2</span>, <span class="op">-</span><span class="fl">1.0</span>)],</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        [((<span class="fl">5</span>, <span class="fl">2</span>), <span class="fl">1</span>, <span class="fl">1.0</span>)],</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>MPI.COMM_WORLD,</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>multi_result <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_forward</span>(</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    multi_problem;</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>    load_weights<span class="op">=</span>[<span class="fl">0.7</span>, <span class="fl">0.3</span>],</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>),</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="32" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"per-case compliance: "</span>, multi_result.compliance_by_case)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"weighted compliance: "</span>, multi_result.compliance)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>per-case compliance: [59.339445398050046, 4.795193620322574]
+weighted compliance: 42.9761698647318</code></pre>
+</div>
+</div>
+<p>With no explicit weights, multiple load cases use uniform average weights and a single load case uses weight one.</p>
+</section>
+<section id="heat-conduction-and-filtering" class="level3">
+<h3 class="anchored" data-anchor-id="heat-conduction-and-filtering">Heat conduction and filtering</h3>
+<p><code>PETScDMDAHeatProblem</code> uses the same structured grid with one temperature DOF per node. Here the bottom edge is held at zero temperature and a point heat source is applied near the top:</p>
+<div id="34" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>heat_problem <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAHeatProblem</span>(</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">4</span>, <span class="fl">4</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>;</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    fixed<span class="op">=</span>(node, comp) <span class="op">-&gt;</span> node[<span class="fl">2</span>] <span class="op">==</span> <span class="fl">1</span>,</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    loads<span class="op">=</span>[((<span class="fl">3</span>, <span class="fl">5</span>), <span class="fl">1</span>, <span class="fl">1.0</span>)],</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>MPI.COMM_WORLD,</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>heat_forward <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_forward</span>(</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    heat_problem;</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    density<span class="op">=</span>heat_problem.density,</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>),</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>heat_inhomogeneous <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAHeatProblem</span>(</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">4</span>, <span class="fl">2</span>),</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">1.0</span>, <span class="fl">1.0</span>),</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1.0</span>;</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    fixed<span class="op">=</span><span class="fu">merge</span>(</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Dict</span>(((<span class="fl">1</span>, y), <span class="fl">1</span>) <span class="op">=&gt;</span> <span class="fl">100.0</span> <span class="cf">for</span> y <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>),</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>        <span class="fu">Dict</span>(((<span class="fl">5</span>, y), <span class="fl">1</span>) <span class="op">=&gt;</span> <span class="fl">0.0</span> <span class="cf">for</span> y <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>),</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>    loads<span class="op">=</span>[((<span class="fl">3</span>, <span class="fl">2</span>), <span class="fl">1</span>, <span class="fl">1.0</span>)],</span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>MPI.COMM_WORLD,</span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a>heat_inhomogeneous_forward <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_forward</span>(</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>    heat_inhomogeneous;</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>),</span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The density filter solves <code>(1 - rmin² ∇²) ρ̃ = ρ</code> with natural Neumann boundary conditions. <code>rmin</code> is a physical length in the coordinate units, and the operator is SPD so the same call also acts as the transpose filter for sensitivities:</p>
+<div id="36" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>dmda_filter <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAFilter</span>(dmda_prob; rmin<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>filtered_design <span class="op">=</span> <span class="fu">similar</span>(dmda_prob.density)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">apply!</span>(filtered_design, dmda_filter, dmda_prob.density)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="38" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"heat compliance: "</span>, heat_forward.compliance)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"inhomogeneous heat compliance: "</span>, heat_inhomogeneous_forward.compliance)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"filtered local density length: "</span>, <span class="fu">length</span>(filtered_design))</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"filter preserves constant local density: "</span>,</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">begin</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> <span class="fu">similar</span>(dmda_prob.density)</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>        PETScExt.<span class="fu">apply!</span>(y, dmda_filter, <span class="fu">ones</span>(<span class="fu">length</span>(dmda_prob.density)))</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>        <span class="fu">maximum</span>(<span class="fu">abs</span>.(y <span class="op">.-</span> <span class="fl">1.0</span>)) <span class="op">&lt;</span> <span class="fl">1e-10</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>heat compliance: 3.0777050704250026
+inhomogeneous heat compliance: 55.18817258780371
+filtered local density length: 24
+filter preserves constant local density: true</code></pre>
+</div>
+</div>
+</section>
+<section id="optimization-and-regional-constraints" class="level3">
+<h3 class="anchored" data-anchor-id="optimization-and-regional-constraints">Optimization and regional constraints</h3>
+<p><code>petsc_dmda_optimize!</code> runs a compact distributed optimality-criteria optimizer with a global volume constraint. It accepts <code>filter_rmin</code> (creating an internal filter) or an existing <code>filter</code>, plus optional disjoint regional volume caps:</p>
+<div id="40" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>dmda_opt <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_optimize!</span>(</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    dmda_prob;</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    volume_fraction<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">5</span>,</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    filter_rmin<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-8</span>),</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="42" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"global volume fraction: "</span>, dmda_opt.volume_fraction)</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"compliance history: "</span>, <span class="fu">round</span>.(dmda_opt.history; digits<span class="op">=</span><span class="fl">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>global volume fraction: 0.5
+compliance history: [128.11, 102.51, 89.45, 82.89, 78.95]</code></pre>
+</div>
+</div>
+<p>Regional constraints use masks of cells (<code>CartesianIndex</code> indices in 2D/3D). The masks must be disjoint and the global volume constraint remains active:</p>
+<div id="44" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>regional_opt <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_optimize!</span>(</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    dmda_prob;</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    volume_fraction<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">4</span>,</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    constraints<span class="op">=</span>[(mask<span class="op">=</span>cell <span class="op">-&gt;</span> cell[<span class="fl">1</span>] <span class="op">&lt;=</span> <span class="fl">3</span>, volume_fraction<span class="op">=</span><span class="fl">0.4</span>)],</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-8</span>),</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="46" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"regional volume fractions: "</span>, regional_opt.region_volume_fractions)</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"case compliance values: "</span>, regional_opt.case_compliances)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>regional volume fractions: [0.39999999999999997]
+case compliance values: [86.73361204490774]</code></pre>
+</div>
+</div>
+<p>The optimizer starts from a uniform global volume fraction, so with regional constraints the first history value corresponds to the uniform design and the first update projects it toward the regional targets. An update that cannot satisfy the constraints within the move limits fails fast with an error.</p>
+<div id="48" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(dmda_filter)</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(heat_problem)</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(heat_inhomogeneous)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(dmda_prob)</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(custom_elastic)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(multi_problem)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+<section id="part-3-distributed-unstructured-dmplex-from-a-topopt-problem" class="level2">
+<h2 class="anchored" data-anchor-id="part-3-distributed-unstructured-dmplex-from-a-topopt-problem">Part 3: Distributed unstructured DMPlex from a TopOpt problem</h2>
+<p><code>PETScDMPlexProblem</code> converts an existing continuum TopOpt problem on a linear Q1 Ferrite grid into a distributed PETSc <code>DMPlex</code>. Cells and coordinates come from the TopOpt problem; the DMPlex adapter distributes cells, maps local cell DOFs back to TopOpt elements, and exposes owned-cell design densities and sensitivities:</p>
+<div id="50" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>unstructured_problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">4</span>, <span class="fl">2</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>dprob <span class="op">=</span> PETScExt.<span class="fu">PETScDMPlexProblem</span>(unstructured_problem; comm<span class="op">=</span>MPI.COMM_WORLD)</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>dmplex_forward <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_forward</span>(</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>    dprob;</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>),</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="52" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex local cells: "</span>, <span class="fu">length</span>(dprob.density), <span class="st">" of "</span>, dprob.total_cells)</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex compliance: "</span>, dmplex_forward.compliance)</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"cell IDs on this rank: "</span>, dprob.local_cell_ids)</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"finite local DMPlex gradient: "</span>, <span class="fu">all</span>(isfinite, dmplex_forward.gradient))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>DMPlex local cells: 8 of 8
+DMPlex compliance: 59.33944539805414
+cell IDs on this rank: [1, 2, 3, 4, 5, 6, 7, 8]
+finite local DMPlex gradient: true</code></pre>
+</div>
+</div>
+<p>The adapter also builds a distributed cell-graph Helmholtz filter from Ferrite facet adjacency and cell centers, and a distributed OC optimizer:</p>
+<div id="54" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>dmplex_filter <span class="op">=</span> PETScExt.<span class="fu">PETScDMPlexFilter</span>(dprob; rmin<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>dmplex_filtered <span class="op">=</span> <span class="fu">similar</span>(dprob.density)</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">apply!</span>(dmplex_filtered, dmplex_filter, dprob.density)</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>dmplex_opt <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_optimize!</span>(</span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>    dprob;</span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a>    volume_fraction<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">4</span>,</span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a>    filter_rmin<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb39-12"><a href="#cb39-12" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-8</span>),</span>
+<span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="56" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex filtered density length: "</span>, <span class="fu">length</span>(dmplex_filtered))</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex optimization history: "</span>, <span class="fu">round</span>.(dmplex_opt.history; digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex final volume fraction: "</span>, dmplex_opt.volume_fraction)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>DMPlex filtered density length: 8
+DMPlex optimization history: [235.94, 196.78, 192.27, 191.39]
+DMPlex final volume fraction: 0.49999999999999983</code></pre>
+</div>
+</div>
+<p>For structural multi-load problems, wrap the TopOpt problem in <code>MultiLoad</code> with one column of the global load matrix <code>F</code> per load case. The DMPlex forward solve then returns per-case compliances and their weighted sum, and the optimizer accepts the same <code>load_weights</code> plus regional constraints keyed by original Ferrite cell ids:</p>
+<div id="58" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>ndofs <span class="op">=</span> TopOpt.TopOptProblems.<span class="fu">ndofs</span>(unstructured_problem.ch.dh)</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>load_node, load_force <span class="op">=</span> <span class="fu">first</span>(</span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>    TopOpt.TopOptProblems.<span class="fu">getcloaddict</span>(unstructured_problem)</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>load_dofs <span class="op">=</span> unstructured_problem.metadata.node_dofs[<span class="op">:</span>, load_node]</span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>F <span class="op">=</span> <span class="fu">zeros</span>(ndofs, <span class="fl">2</span>)</span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a>F[load_dofs, <span class="fl">1</span>] <span class="op">.=</span> load_force</span>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>F[load_dofs[<span class="fl">1</span>], <span class="fl">2</span>] <span class="op">=</span> <span class="fl">1.0</span></span>
+<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a>multi_unstructured <span class="op">=</span> <span class="fu">MultiLoad</span>(unstructured_problem, F)</span>
+<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a>multi_dprob <span class="op">=</span> PETScExt.<span class="fu">PETScDMPlexProblem</span>(multi_unstructured; comm<span class="op">=</span>MPI.COMM_WORLD)</span>
+<span id="cb42-11"><a href="#cb42-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-12"><a href="#cb42-12" aria-hidden="true" tabindex="-1"></a>multi_forward <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_forward</span>(</span>
+<span id="cb42-13"><a href="#cb42-13" aria-hidden="true" tabindex="-1"></a>    multi_dprob;</span>
+<span id="cb42-14"><a href="#cb42-14" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb42-15"><a href="#cb42-15" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb42-16"><a href="#cb42-16" aria-hidden="true" tabindex="-1"></a>    load_weights<span class="op">=</span>[<span class="fl">0.7</span>, <span class="fl">0.3</span>],</span>
+<span id="cb42-17"><a href="#cb42-17" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>),</span>
+<span id="cb42-18"><a href="#cb42-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb42-19"><a href="#cb42-19" aria-hidden="true" tabindex="-1"></a>multi_opt <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_optimize!</span>(</span>
+<span id="cb42-20"><a href="#cb42-20" aria-hidden="true" tabindex="-1"></a>    multi_dprob;</span>
+<span id="cb42-21"><a href="#cb42-21" aria-hidden="true" tabindex="-1"></a>    volume_fraction<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb42-22"><a href="#cb42-22" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">4</span>,</span>
+<span id="cb42-23"><a href="#cb42-23" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb42-24"><a href="#cb42-24" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb42-25"><a href="#cb42-25" aria-hidden="true" tabindex="-1"></a>    load_weights<span class="op">=</span>[<span class="fl">0.7</span>, <span class="fl">0.3</span>],</span>
+<span id="cb42-26"><a href="#cb42-26" aria-hidden="true" tabindex="-1"></a>    constraints<span class="op">=</span>[(mask<span class="op">=</span>cellid <span class="op">-&gt;</span> cellid <span class="op">&lt;=</span> <span class="fl">4</span>, volume_fraction<span class="op">=</span><span class="fl">0.4</span>)],</span>
+<span id="cb42-27"><a href="#cb42-27" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-8</span>),</span>
+<span id="cb42-28"><a href="#cb42-28" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="60" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex weighted compliance: "</span>, <span class="fu">round</span>(multi_forward.compliance; digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex per-case compliance: "</span>, <span class="fu">round</span>.(multi_forward.compliance_by_case; digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex regional volume fraction: "</span>, multi_opt.region_volume_fractions)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>DMPlex weighted compliance: 42.98
+DMPlex per-case compliance: [59.34, 4.8]
+DMPlex regional volume fraction: [0.39999999999999997]</code></pre>
+</div>
+</div>
+<p>Heat-transfer problems support nonzero Dirichlet temperatures and multi-load columns through the <code>load_matrix</code> keyword. Here the columns are the assembled heat-load vectors for two heat-flux magnitudes, and the DMPlex optimizer uses the thermal-compliance adjoint gradient automatically:</p>
+<div id="62" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>heat_unstructured <span class="op">=</span> <span class="fu">HeatConductionProblem</span>(</span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">4</span>, <span class="fl">2</span>),</span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">1.0</span>, <span class="fl">1.0</span>),</span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1.0</span>;</span>
+<span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a>    Tleft<span class="op">=</span><span class="fl">100.0</span>,</span>
+<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a>    Tright<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a>    heatflux<span class="op">=</span><span class="fu">Dict</span>(<span class="st">"top"</span> <span class="op">=&gt;</span> <span class="fl">1.0</span>),</span>
+<span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb45-9"><a href="#cb45-9" aria-hidden="true" tabindex="-1"></a>Q_heat <span class="op">=</span> TopOpt.TopOptProblems.<span class="fu">ElementFEAInfo</span>(heat_unstructured).fixedload</span>
+<span id="cb45-10"><a href="#cb45-10" aria-hidden="true" tabindex="-1"></a>heat_multi_dprob <span class="op">=</span> PETScExt.<span class="fu">PETScDMPlexProblem</span>(</span>
+<span id="cb45-11"><a href="#cb45-11" aria-hidden="true" tabindex="-1"></a>    heat_unstructured;</span>
+<span id="cb45-12"><a href="#cb45-12" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>MPI.COMM_WORLD,</span>
+<span id="cb45-13"><a href="#cb45-13" aria-hidden="true" tabindex="-1"></a>    load_matrix<span class="op">=</span><span class="fu">hcat</span>(Q_heat, <span class="fl">2</span> <span class="op">.*</span> Q_heat),</span>
+<span id="cb45-14"><a href="#cb45-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb45-15"><a href="#cb45-15" aria-hidden="true" tabindex="-1"></a>heat_multi_forward <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_forward</span>(</span>
+<span id="cb45-16"><a href="#cb45-16" aria-hidden="true" tabindex="-1"></a>    heat_multi_dprob;</span>
+<span id="cb45-17"><a href="#cb45-17" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb45-18"><a href="#cb45-18" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb45-19"><a href="#cb45-19" aria-hidden="true" tabindex="-1"></a>    load_weights<span class="op">=</span>[<span class="fl">0.7</span>, <span class="fl">0.3</span>],</span>
+<span id="cb45-20"><a href="#cb45-20" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-10</span>),</span>
+<span id="cb45-21"><a href="#cb45-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb45-22"><a href="#cb45-22" aria-hidden="true" tabindex="-1"></a>heat_multi_opt <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_optimize!</span>(</span>
+<span id="cb45-23"><a href="#cb45-23" aria-hidden="true" tabindex="-1"></a>    heat_multi_dprob;</span>
+<span id="cb45-24"><a href="#cb45-24" aria-hidden="true" tabindex="-1"></a>    volume_fraction<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb45-25"><a href="#cb45-25" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">3</span>,</span>
+<span id="cb45-26"><a href="#cb45-26" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb45-27"><a href="#cb45-27" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb45-28"><a href="#cb45-28" aria-hidden="true" tabindex="-1"></a>    load_weights<span class="op">=</span>[<span class="fl">0.7</span>, <span class="fl">0.3</span>],</span>
+<span id="cb45-29"><a href="#cb45-29" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-8</span>),</span>
+<span id="cb45-30"><a href="#cb45-30" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="64" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex heat per-case compliance: "</span>, <span class="fu">round</span>.(heat_multi_forward.compliance_by_case; digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex heat optimization history: "</span>, <span class="fu">round</span>.(heat_multi_opt.history; digits<span class="op">=</span><span class="fl">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>DMPlex heat per-case compliance: [233.79, 535.14]
+DMPlex heat optimization history: [324.19, 234.13, 120.7]</code></pre>
+</div>
+</div>
+<p>Distributed density fields and solution components can be exported to VTK with <code>save_mesh</code> or saved as distributed PETSc HDF5 checkpoints with <code>PETScExt.petsc_save_checkpoint</code>/<code>PETScExt.petsc_load_checkpoint</code>. Both VTK methods gather owned-cell densities in original cell order and write the file on rank 0; in this serial tutorial they write temporary files:</p>
+<div id="66" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mktempdir</span>() <span class="cf">do</span> tmpdir</span>
+<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a>    dmda_export <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAProblem</span>(</span>
+<span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>        (<span class="fl">4</span>, <span class="fl">2</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>; comm<span class="op">=</span>MPI.COMM_WORLD</span>
+<span id="cb48-4"><a href="#cb48-4" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb48-5"><a href="#cb48-5" aria-hidden="true" tabindex="-1"></a>    dmda_final <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_forward</span>(</span>
+<span id="cb48-6"><a href="#cb48-6" aria-hidden="true" tabindex="-1"></a>        dmda_export;</span>
+<span id="cb48-7"><a href="#cb48-7" aria-hidden="true" tabindex="-1"></a>        penalty<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb48-8"><a href="#cb48-8" aria-hidden="true" tabindex="-1"></a>        xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb48-9"><a href="#cb48-9" aria-hidden="true" tabindex="-1"></a>        ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-9</span>),</span>
+<span id="cb48-10"><a href="#cb48-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb48-11"><a href="#cb48-11" aria-hidden="true" tabindex="-1"></a>    dmda_vtk <span class="op">=</span> <span class="fu">save_mesh</span>(</span>
+<span id="cb48-12"><a href="#cb48-12" aria-hidden="true" tabindex="-1"></a>        <span class="fu">joinpath</span>(tmpdir, <span class="st">"dmda_design"</span>), dmda_export, dmda_final</span>
+<span id="cb48-13"><a href="#cb48-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb48-14"><a href="#cb48-14" aria-hidden="true" tabindex="-1"></a>    PETSc.<span class="fu">destroy!</span>(dmda_export)</span>
+<span id="cb48-15"><a href="#cb48-15" aria-hidden="true" tabindex="-1"></a>    heat_final <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_forward</span>(</span>
+<span id="cb48-16"><a href="#cb48-16" aria-hidden="true" tabindex="-1"></a>        heat_multi_dprob;</span>
+<span id="cb48-17"><a href="#cb48-17" aria-hidden="true" tabindex="-1"></a>        density<span class="op">=</span>heat_multi_dprob.density,</span>
+<span id="cb48-18"><a href="#cb48-18" aria-hidden="true" tabindex="-1"></a>        penalty<span class="op">=</span><span class="fl">3.0</span>,</span>
+<span id="cb48-19"><a href="#cb48-19" aria-hidden="true" tabindex="-1"></a>        xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb48-20"><a href="#cb48-20" aria-hidden="true" tabindex="-1"></a>        load_weights<span class="op">=</span>[<span class="fl">0.7</span>, <span class="fl">0.3</span>],</span>
+<span id="cb48-21"><a href="#cb48-21" aria-hidden="true" tabindex="-1"></a>        ksp_opts<span class="op">=</span>(; ksp_type<span class="op">=</span><span class="st">"cg"</span>, pc_type<span class="op">=</span><span class="st">"jacobi"</span>, ksp_rtol<span class="op">=</span><span class="fl">1e-9</span>),</span>
+<span id="cb48-22"><a href="#cb48-22" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb48-23"><a href="#cb48-23" aria-hidden="true" tabindex="-1"></a>    dmplex_vtk <span class="op">=</span> <span class="fu">save_mesh</span>(</span>
+<span id="cb48-24"><a href="#cb48-24" aria-hidden="true" tabindex="-1"></a>        <span class="fu">joinpath</span>(tmpdir, <span class="st">"dmplex_heat_design"</span>), heat_multi_dprob, heat_final</span>
+<span id="cb48-25"><a href="#cb48-25" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb48-26"><a href="#cb48-26" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"DMDA VTK file: "</span>, <span class="fu">basename</span>.(dmda_vtk))</span>
+<span id="cb48-27"><a href="#cb48-27" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"DMPlex VTK file: "</span>, <span class="fu">basename</span>.(dmplex_vtk))</span>
+<span id="cb48-28"><a href="#cb48-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb48-29"><a href="#cb48-29" aria-hidden="true" tabindex="-1"></a>    checkpoint <span class="op">=</span> <span class="fu">joinpath</span>(tmpdir, <span class="st">"heat_checkpoint.h5"</span>)</span>
+<span id="cb48-30"><a href="#cb48-30" aria-hidden="true" tabindex="-1"></a>    PETScExt.<span class="fu">petsc_save_checkpoint</span>(checkpoint, heat_multi_dprob, heat_final)</span>
+<span id="cb48-31"><a href="#cb48-31" aria-hidden="true" tabindex="-1"></a>    restored <span class="op">=</span> PETScExt.<span class="fu">petsc_load_checkpoint</span>(</span>
+<span id="cb48-32"><a href="#cb48-32" aria-hidden="true" tabindex="-1"></a>        checkpoint, heat_multi_dprob; field_name<span class="op">=</span><span class="st">"temperature"</span></span>
+<span id="cb48-33"><a href="#cb48-33" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb48-34"><a href="#cb48-34" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"checkpoint density matches: "</span>,</span>
+<span id="cb48-35"><a href="#cb48-35" aria-hidden="true" tabindex="-1"></a>        restored.density <span class="op">≈</span> heat_multi_dprob.density)</span>
+<span id="cb48-36"><a href="#cb48-36" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"checkpoint temperature matches: "</span>,</span>
+<span id="cb48-37"><a href="#cb48-37" aria-hidden="true" tabindex="-1"></a>        restored.field <span class="op">≈</span> heat_final.solution)</span>
+<span id="cb48-38"><a href="#cb48-38" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>DMDA VTK file: ["dmda_design.vtu"]
+DMPlex VTK file: ["dmplex_heat_design.vtu"]
+checkpoint density matches: true
+checkpoint temperature matches: true</code></pre>
+</div>
+</div>
+<section id="labels-refinement-repartitioning-and-hdf5-fields" class="level3">
+<h3 class="anchored" data-anchor-id="labels-refinement-repartitioning-and-hdf5-fields">Labels, refinement, repartitioning, and HDF5 fields</h3>
+<p>DMPlex labels, refinement, repartitioning, arbitrary named HDF5 fields, and trajectories are available on distributed problems:</p>
+<div id="68" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>label_names <span class="op">=</span> PETScExt.<span class="fu">petsc_dm_labels</span>(dprob)</span>
+<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>depth_cells <span class="op">=</span> PETScExt.<span class="fu">petsc_dm_label_stratum</span>(dprob, <span class="st">"depth"</span>, <span class="fl">0</span>)</span>
+<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_dm_set_label!</span>(dprob, <span class="st">"regions"</span>, depth_cells[<span class="fl">1</span>], <span class="fl">7</span>)</span>
+<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a>refined_dm <span class="op">=</span> PETScExt.<span class="fu">petsc_dm_refine</span>(dprob)</span>
+<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a>repart_dm <span class="op">=</span> PETScExt.<span class="fu">petsc_dmplex_repartition</span>(dprob; overlap<span class="op">=</span><span class="fl">0</span>)</span>
+<span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a>fields_path <span class="op">=</span> <span class="fu">tempname</span>() <span class="op">*</span> <span class="st">".h5"</span></span>
+<span id="cb50-8"><a href="#cb50-8" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_save_fields_hdf5</span>(</span>
+<span id="cb50-9"><a href="#cb50-9" aria-hidden="true" tabindex="-1"></a>    fields_path,</span>
+<span id="cb50-10"><a href="#cb50-10" aria-hidden="true" tabindex="-1"></a>    dprob;</span>
+<span id="cb50-11"><a href="#cb50-11" aria-hidden="true" tabindex="-1"></a>    fields<span class="op">=</span>(; density<span class="op">=</span><span class="fu">copy</span>(dprob.density), compliance<span class="op">=</span><span class="fu">fill</span>(dmplex_forward.compliance, <span class="fu">length</span>(dprob.density))),</span>
+<span id="cb50-12"><a href="#cb50-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb50-13"><a href="#cb50-13" aria-hidden="true" tabindex="-1"></a>loaded_fields <span class="op">=</span> PETScExt.<span class="fu">petsc_load_fields_hdf5</span>(</span>
+<span id="cb50-14"><a href="#cb50-14" aria-hidden="true" tabindex="-1"></a>    fields_path,</span>
+<span id="cb50-15"><a href="#cb50-15" aria-hidden="true" tabindex="-1"></a>    dprob,</span>
+<span id="cb50-16"><a href="#cb50-16" aria-hidden="true" tabindex="-1"></a>    (<span class="st">"density"</span>, <span class="st">"compliance"</span>);</span>
+<span id="cb50-17"><a href="#cb50-17" aria-hidden="true" tabindex="-1"></a>    local_sizes<span class="op">=</span>(density<span class="op">=</span><span class="fu">length</span>(dprob.density), compliance<span class="op">=</span><span class="fu">length</span>(dprob.density)),</span>
+<span id="cb50-18"><a href="#cb50-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb50-19"><a href="#cb50-19" aria-hidden="true" tabindex="-1"></a>trajectory_path <span class="op">=</span> <span class="fu">tempname</span>() <span class="op">*</span> <span class="st">".h5"</span></span>
+<span id="cb50-20"><a href="#cb50-20" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_save_trajectory</span>(</span>
+<span id="cb50-21"><a href="#cb50-21" aria-hidden="true" tabindex="-1"></a>    trajectory_path,</span>
+<span id="cb50-22"><a href="#cb50-22" aria-hidden="true" tabindex="-1"></a>    dprob,</span>
+<span id="cb50-23"><a href="#cb50-23" aria-hidden="true" tabindex="-1"></a>    [dmplex_forward.solution, dmplex_forward.solution];</span>
+<span id="cb50-24"><a href="#cb50-24" aria-hidden="true" tabindex="-1"></a>    times<span class="op">=</span>[<span class="fl">0.0</span>, <span class="fl">1.0</span>],</span>
+<span id="cb50-25"><a href="#cb50-25" aria-hidden="true" tabindex="-1"></a>    field_name<span class="op">=</span><span class="st">"temperature"</span>,</span>
+<span id="cb50-26"><a href="#cb50-26" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb50-27"><a href="#cb50-27" aria-hidden="true" tabindex="-1"></a>loaded_trajectory <span class="op">=</span> PETScExt.<span class="fu">petsc_load_trajectory</span>(</span>
+<span id="cb50-28"><a href="#cb50-28" aria-hidden="true" tabindex="-1"></a>    trajectory_path, dprob; field_name<span class="op">=</span><span class="st">"temperature"</span></span>
+<span id="cb50-29"><a href="#cb50-29" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="70" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb51"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex labels include depth: "</span>, <span class="st">"depth"</span> <span class="kw">in</span> label_names)</span>
+<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"custom label value: "</span>, PETScExt.<span class="fu">petsc_dm_label_value</span>(dprob, <span class="st">"regions"</span>, depth_cells[<span class="fl">1</span>]))</span>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"refined/repartitioned DMs created: "</span>,</span>
+<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a>    refined_dm <span class="op">!==</span> <span class="cn">nothing</span>, <span class="st">" / "</span>, repart_dm <span class="op">!==</span> <span class="cn">nothing</span>)</span>
+<span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"HDF5 field round trip: "</span>, loaded_fields.density <span class="op">≈</span> dprob.density)</span>
+<span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"HDF5 trajectory steps/times: "</span>,</span>
+<span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a>    loaded_trajectory.steps, <span class="st">" / "</span>, loaded_trajectory.times)</span>
+<span id="cb51-8"><a href="#cb51-8" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(refined_dm)</span>
+<span id="cb51-9"><a href="#cb51-9" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(repart_dm)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>DMPlex labels include depth: true
+custom label value: 7
+refined/repartitioned DMs created: true / true
+HDF5 field round trip: true
+HDF5 trajectory steps/times: 2 / [0.0, 1.0]</code></pre>
+</div>
+</div>
+<p>Adaptation via <code>DMAdaptLabel</code> is available on a raw DMPlex as well:</p>
+<div id="72" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>adapt_dm <span class="op">=</span> PETSc.<span class="fu">DMPlex</span>(</span>
+<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>    PETSC_LIB, MPI.COMM_WORLD; dim<span class="op">=</span><span class="fl">2</span>, simplex<span class="op">=</span><span class="cn">false</span>, faces<span class="op">=</span>[<span class="fl">2</span>, <span class="fl">2</span>], setup<span class="op">=</span><span class="cn">true</span></span>
+<span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb53-4"><a href="#cb53-4" aria-hidden="true" tabindex="-1"></a>adapt_cells <span class="op">=</span> PETScExt.<span class="fu">petsc_dm_label_stratum</span>(adapt_dm, <span class="st">"depth"</span>, <span class="fl">0</span>)</span>
+<span id="cb53-5"><a href="#cb53-5" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_dm_set_label!</span>(</span>
+<span id="cb53-6"><a href="#cb53-6" aria-hidden="true" tabindex="-1"></a>    adapt_dm, <span class="st">"adapt"</span>, adapt_cells[<span class="fl">1</span>], <span class="fu">Int</span>(PETSc.LibPETSc.DM_ADAPT_REFINE)</span>
+<span id="cb53-7"><a href="#cb53-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb53-8"><a href="#cb53-8" aria-hidden="true" tabindex="-1"></a>adapted_dm <span class="op">=</span> PETScExt.<span class="fu">petsc_dm_adapt_label</span>(adapt_dm, <span class="st">"adapt"</span>)</span>
+<span id="cb53-9"><a href="#cb53-9" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(adapted_dm)</span>
+<span id="cb53-10"><a href="#cb53-10" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(adapt_dm)</span>
+<span id="cb53-11"><a href="#cb53-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"DMPlex label-based adaptation executed"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The DMPlex adapter currently supports linear Q1 continuum elasticity and heat problems. Homogeneous structural Dirichlet BCs and homogeneous or nonzero heat-transfer Dirichlet BCs are supported; affine constraints and structural nonzero Dirichlet values fail fast. Destroy the filter and problems when finished:</p>
+<div id="74" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(dmplex_filter)</span>
+<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(dprob)</span>
+<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(multi_dprob)</span>
+<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(heat_multi_dprob)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+<section id="part-4-tao-optimization-backend" class="level2">
+<h2 class="anchored" data-anchor-id="part-4-tao-optimization-backend">Part 4: TAO optimization backend</h2>
+<p><code>PETScExt.petsc_tao_minimize</code> calls PETSc’s TAO optimizers through a serial bound-constrained wrapper. The callback receives the current design copy <code>x</code>, fills its gradient <code>g</code>, and returns the objective. Here we minimize compliance with a quadratic penalty on exceeding a target volume fraction:</p>
+<div id="76" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a>problem_tao <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">4</span>, <span class="fl">2</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a>solver_tao <span class="op">=</span> <span class="fu">FEASolver</span>(</span>
+<span id="cb55-3"><a href="#cb55-3" aria-hidden="true" tabindex="-1"></a>    DirectSolver, problem_tao; xmin<span class="op">=</span><span class="fl">0.01</span>, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>)</span>
+<span id="cb55-4"><a href="#cb55-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb55-5"><a href="#cb55-5" aria-hidden="true" tabindex="-1"></a>comp_tao <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver_tao)</span>
+<span id="cb55-6"><a href="#cb55-6" aria-hidden="true" tabindex="-1"></a>vol_tao <span class="op">=</span> <span class="fu">VolumeFun</span>(solver_tao)</span>
+<span id="cb55-7"><a href="#cb55-7" aria-hidden="true" tabindex="-1"></a>N_tao <span class="op">=</span> <span class="fu">length</span>(solver_tao.vars)</span>
+<span id="cb55-8"><a href="#cb55-8" aria-hidden="true" tabindex="-1"></a>tao_weight <span class="op">=</span> <span class="fl">1.0e3</span></span>
+<span id="cb55-9"><a href="#cb55-9" aria-hidden="true" tabindex="-1"></a>tao_vfrac <span class="op">=</span> <span class="fl">0.5</span></span>
+<span id="cb55-10"><a href="#cb55-10" aria-hidden="true" tabindex="-1"></a>tao_fg <span class="op">=</span> (x, g) <span class="op">-&gt;</span> <span class="cf">begin</span></span>
+<span id="cb55-11"><a href="#cb55-11" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> <span class="fu">comp_tao</span>(<span class="fu">PseudoDensities</span>(x))</span>
+<span id="cb55-12"><a href="#cb55-12" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> <span class="fu">vol_tao</span>(<span class="fu">PseudoDensities</span>(x))</span>
+<span id="cb55-13"><a href="#cb55-13" aria-hidden="true" tabindex="-1"></a>    g <span class="op">.=</span> comp_tao.grad</span>
+<span id="cb55-14"><a href="#cb55-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> v <span class="op">&gt;</span> tao_vfrac</span>
+<span id="cb55-15"><a href="#cb55-15" aria-hidden="true" tabindex="-1"></a>        g <span class="op">.+=</span> <span class="fl">2</span> <span class="op">*</span> tao_weight <span class="op">*</span> (v <span class="op">-</span> tao_vfrac) <span class="op">.*</span> vol_tao.grad</span>
+<span id="cb55-16"><a href="#cb55-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb55-17"><a href="#cb55-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> c <span class="op">+</span> tao_weight <span class="op">*</span> <span class="fu">max</span>(<span class="fu">zero</span>(v), v <span class="op">-</span> tao_vfrac)<span class="op">^</span><span class="fl">2</span></span>
+<span id="cb55-18"><a href="#cb55-18" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb55-19"><a href="#cb55-19" aria-hidden="true" tabindex="-1"></a>x0_tao <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.5</span>, N_tao)</span>
+<span id="cb55-20"><a href="#cb55-20" aria-hidden="true" tabindex="-1"></a>tao_f0 <span class="op">=</span> <span class="fu">tao_fg</span>(x0_tao, <span class="fu">zeros</span>(N_tao))</span>
+<span id="cb55-21"><a href="#cb55-21" aria-hidden="true" tabindex="-1"></a>tao_result <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb55-22"><a href="#cb55-22" aria-hidden="true" tabindex="-1"></a>    tao_fg,</span>
+<span id="cb55-23"><a href="#cb55-23" aria-hidden="true" tabindex="-1"></a>    x0_tao;</span>
+<span id="cb55-24"><a href="#cb55-24" aria-hidden="true" tabindex="-1"></a>    lower<span class="op">=</span><span class="fl">0.01</span>,</span>
+<span id="cb55-25"><a href="#cb55-25" aria-hidden="true" tabindex="-1"></a>    upper<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb55-26"><a href="#cb55-26" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"blmvm"</span>,</span>
+<span id="cb55-27"><a href="#cb55-27" aria-hidden="true" tabindex="-1"></a>    gatol<span class="op">=</span><span class="fl">1e-2</span>,</span>
+<span id="cb55-28"><a href="#cb55-28" aria-hidden="true" tabindex="-1"></a>    grtol<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb55-29"><a href="#cb55-29" aria-hidden="true" tabindex="-1"></a>    gttol<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb55-30"><a href="#cb55-30" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">8</span>,</span>
+<span id="cb55-31"><a href="#cb55-31" aria-hidden="true" tabindex="-1"></a>    max_funcs<span class="op">=</span><span class="fl">100</span>,</span>
+<span id="cb55-32"><a href="#cb55-32" aria-hidden="true" tabindex="-1"></a>    set_from_options<span class="op">=</span><span class="cn">false</span>,</span>
+<span id="cb55-33"><a href="#cb55-33" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="78" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb56"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TAO objective: "</span>, <span class="fu">round</span>(tao_f0; digits<span class="op">=</span><span class="fl">2</span>), <span class="st">" -&gt; "</span>, <span class="fu">round</span>(tao_result.minimum; digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TAO iterations: "</span>, tao_result.iterations)</span>
+<span id="cb56-3"><a href="#cb56-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TAO volume fraction: "</span>, <span class="fu">round</span>(<span class="fu">vol_tao</span>(<span class="fu">PseudoDensities</span>(tao_result.x)); digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>TAO objective: 222.05 -&gt; 106.81
+TAO iterations: 5
+TAO volume fraction: 0.669</code></pre>
+</div>
+</div>
+<p>The penalty is a smooth approximation to the volume constraint. TAO can also handle exact equality/inequality constraints with Jacobian callbacks, Hessians, monitors, and distributed bound-constrained local vectors:</p>
+<div id="80" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tao_quad_fg</span>(x, g) <span class="op">=</span> (g <span class="op">.=</span> <span class="fl">2</span> <span class="op">.*</span> x; <span class="fu">sum</span>(abs2, x))</span>
+<span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tao_con</span>(x) <span class="op">=</span> [<span class="fu">sum</span>(x) <span class="op">-</span> <span class="fl">1.0</span>]</span>
+<span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a><span class="fu">tao_jac</span>(x) <span class="op">=</span> <span class="fu">sparse</span>(<span class="fu">ones</span>(<span class="fl">1</span>, <span class="fl">4</span>))</span>
+<span id="cb58-4"><a href="#cb58-4" aria-hidden="true" tabindex="-1"></a>tao_constrained <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb58-5"><a href="#cb58-5" aria-hidden="true" tabindex="-1"></a>    tao_quad_fg,</span>
+<span id="cb58-6"><a href="#cb58-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fl">4</span>);</span>
+<span id="cb58-7"><a href="#cb58-7" aria-hidden="true" tabindex="-1"></a>    constraints<span class="op">=</span>tao_con,</span>
+<span id="cb58-8"><a href="#cb58-8" aria-hidden="true" tabindex="-1"></a>    constraint_jacobian<span class="op">=</span>tao_jac,</span>
+<span id="cb58-9"><a href="#cb58-9" aria-hidden="true" tabindex="-1"></a>    constraint_lower<span class="op">=</span>[<span class="fl">0.0</span>],</span>
+<span id="cb58-10"><a href="#cb58-10" aria-hidden="true" tabindex="-1"></a>    constraint_upper<span class="op">=</span>[<span class="fl">0.0</span>],</span>
+<span id="cb58-11"><a href="#cb58-11" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"almm"</span>,</span>
+<span id="cb58-12"><a href="#cb58-12" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">50</span>,</span>
+<span id="cb58-13"><a href="#cb58-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb58-14"><a href="#cb58-14" aria-hidden="true" tabindex="-1"></a>tao_monitored_objectives <span class="op">=</span> <span class="dt">Float64</span>[]</span>
+<span id="cb58-15"><a href="#cb58-15" aria-hidden="true" tabindex="-1"></a>tao_monitored <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb58-16"><a href="#cb58-16" aria-hidden="true" tabindex="-1"></a>    tao_quad_fg,</span>
+<span id="cb58-17"><a href="#cb58-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fl">4</span>);</span>
+<span id="cb58-18"><a href="#cb58-18" aria-hidden="true" tabindex="-1"></a>    constraints<span class="op">=</span>tao_con,</span>
+<span id="cb58-19"><a href="#cb58-19" aria-hidden="true" tabindex="-1"></a>    constraint_jacobian<span class="op">=</span>tao_jac,</span>
+<span id="cb58-20"><a href="#cb58-20" aria-hidden="true" tabindex="-1"></a>    tao_type<span class="op">=</span><span class="st">"almm"</span>,</span>
+<span id="cb58-21"><a href="#cb58-21" aria-hidden="true" tabindex="-1"></a>    max_iter<span class="op">=</span><span class="fl">10</span>,</span>
+<span id="cb58-22"><a href="#cb58-22" aria-hidden="true" tabindex="-1"></a>    monitor<span class="op">=</span>(x, f, evals) <span class="op">-&gt;</span> <span class="fu">push!</span>(tao_monitored_objectives, f),</span>
+<span id="cb58-23"><a href="#cb58-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb58-24"><a href="#cb58-24" aria-hidden="true" tabindex="-1"></a>tao_dist_fg <span class="op">=</span> (x, g) <span class="op">-&gt;</span> <span class="cf">begin</span></span>
+<span id="cb58-25"><a href="#cb58-25" aria-hidden="true" tabindex="-1"></a>    g <span class="op">.=</span> <span class="fl">2</span> <span class="op">.*</span> (x <span class="op">.-</span> <span class="fl">1.0</span>)</span>
+<span id="cb58-26"><a href="#cb58-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> MPI.<span class="fu">Allreduce</span>(<span class="fu">sum</span>(abs2, x <span class="op">.-</span> <span class="fl">1.0</span>), <span class="op">+</span>, MPI.COMM_WORLD)</span>
+<span id="cb58-27"><a href="#cb58-27" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb58-28"><a href="#cb58-28" aria-hidden="true" tabindex="-1"></a>tao_distributed <span class="op">=</span> PETScExt.<span class="fu">petsc_tao_minimize</span>(</span>
+<span id="cb58-29"><a href="#cb58-29" aria-hidden="true" tabindex="-1"></a>    tao_dist_fg, <span class="fu">zeros</span>(<span class="fl">3</span>); comm<span class="op">=</span>MPI.COMM_WORLD, lower<span class="op">=</span><span class="fl">0.0</span>, upper<span class="op">=</span><span class="fl">1.0</span>, max_iter<span class="op">=</span><span class="fl">30</span></span>
+<span id="cb58-30"><a href="#cb58-30" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="82" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb59"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"constrained TAO minimizer: "</span>, <span class="fu">round</span>.(tao_constrained.x; digits<span class="op">=</span><span class="fl">4</span>))</span>
+<span id="cb59-2"><a href="#cb59-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"constrained TAO violation: "</span>, <span class="fu">round</span>(tao_constrained.constraint_norm; sigdigits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb59-3"><a href="#cb59-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TAO monitor evaluations: "</span>, <span class="fu">length</span>(tao_monitored_objectives))</span>
+<span id="cb59-4"><a href="#cb59-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"distributed TAO minimizer: "</span>, <span class="fu">round</span>.(tao_distributed.x; digits<span class="op">=</span><span class="fl">4</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>constrained TAO minimizer: [0.25, 0.25, 0.25, 0.25]
+constrained TAO violation: 4.1e-9
+TAO monitor evaluations: 35
+distributed TAO minimizer: [1.0, 1.0, 1.0]</code></pre>
+</div>
+</div>
+<p>The penalty is a smooth approximation to the volume constraint; exact callbacks use local rows with global design columns on distributed communicators, and Hessian callbacks are available via explicit <code>hessian</code> matrices or matrix-free <code>hessian_vector!</code> products.</p>
+</section>
+<section id="part-5-transient-heat-with-petsc-ts" class="level2">
+<h2 class="anchored" data-anchor-id="part-5-transient-heat-with-petsc-ts">Part 5: Transient heat with PETSc TS</h2>
+<p>PETSc’s <code>TS</code> package integrates the transient heat equation on a <code>PETScDMDAHeatProblem</code>. Here a 4×2 strip with cold left and right edges starts at uniform temperature 1 and cools down under implicit backward Euler:</p>
+<div id="84" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>transient_problem <span class="op">=</span> PETScExt.<span class="fu">PETScDMDAHeatProblem</span>(</span>
+<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">4</span>, <span class="fl">2</span>),</span>
+<span id="cb61-3"><a href="#cb61-3" aria-hidden="true" tabindex="-1"></a>    (<span class="fl">1.0</span>, <span class="fl">1.0</span>),</span>
+<span id="cb61-4"><a href="#cb61-4" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1.0</span>;</span>
+<span id="cb61-5"><a href="#cb61-5" aria-hidden="true" tabindex="-1"></a>    fixed<span class="op">=</span>(node, comp) <span class="op">-&gt;</span> node[<span class="fl">1</span>] <span class="op">==</span> <span class="fl">1</span> <span class="op">||</span> node[<span class="fl">1</span>] <span class="op">==</span> <span class="fl">5</span>,</span>
+<span id="cb61-6"><a href="#cb61-6" aria-hidden="true" tabindex="-1"></a>    comm<span class="op">=</span>MPI.COMM_WORLD,</span>
+<span id="cb61-7"><a href="#cb61-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb61-8"><a href="#cb61-8" aria-hidden="true" tabindex="-1"></a><span class="fu">fill!</span>(transient_problem.density, <span class="fl">1.0</span>)</span>
+<span id="cb61-9"><a href="#cb61-9" aria-hidden="true" tabindex="-1"></a>transient_result <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_transient_heat</span>(</span>
+<span id="cb61-10"><a href="#cb61-10" aria-hidden="true" tabindex="-1"></a>    transient_problem;</span>
+<span id="cb61-11"><a href="#cb61-11" aria-hidden="true" tabindex="-1"></a>    final_time<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb61-12"><a href="#cb61-12" aria-hidden="true" tabindex="-1"></a>    dt<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb61-13"><a href="#cb61-13" aria-hidden="true" tabindex="-1"></a>    initial_temperature<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb61-14"><a href="#cb61-14" aria-hidden="true" tabindex="-1"></a>    capacity<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb61-15"><a href="#cb61-15" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb61-16"><a href="#cb61-16" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb61-17"><a href="#cb61-17" aria-hidden="true" tabindex="-1"></a>    ts_type<span class="op">=:</span>beuler,</span>
+<span id="cb61-18"><a href="#cb61-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="86" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TS steps: "</span>, transient_result.steps, <span class="st">", final time: "</span>, transient_result.final_time)</span>
+<span id="cb62-2"><a href="#cb62-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"maximum temperature after cooling: "</span>, <span class="fu">round</span>(<span class="fu">maximum</span>(transient_result.solution); digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>TS steps: 10, final time: 1.0
+maximum temperature after cooling: 0.643</code></pre>
+</div>
+</div>
+<p>Adaptive time stepping, monitors, time-dependent Dirichlet values, restart, and discrete adjoint gradients are exposed through the same solver:</p>
+<div id="88" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>transient_monitored <span class="op">=</span> <span class="dt">Tuple</span>{<span class="dt">Int</span>,<span class="dt">Float64</span>}[]</span>
+<span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a>transient_adaptive <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_transient_heat</span>(</span>
+<span id="cb64-3"><a href="#cb64-3" aria-hidden="true" tabindex="-1"></a>    transient_problem;</span>
+<span id="cb64-4"><a href="#cb64-4" aria-hidden="true" tabindex="-1"></a>    final_time<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb64-5"><a href="#cb64-5" aria-hidden="true" tabindex="-1"></a>    dt<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb64-6"><a href="#cb64-6" aria-hidden="true" tabindex="-1"></a>    initial_temperature<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb64-7"><a href="#cb64-7" aria-hidden="true" tabindex="-1"></a>    density<span class="op">=</span>transient_problem.density,</span>
+<span id="cb64-8"><a href="#cb64-8" aria-hidden="true" tabindex="-1"></a>    adapt_type<span class="op">=:</span>basic,</span>
+<span id="cb64-9"><a href="#cb64-9" aria-hidden="true" tabindex="-1"></a>    rtol<span class="op">=</span><span class="fl">1e-6</span>,</span>
+<span id="cb64-10"><a href="#cb64-10" aria-hidden="true" tabindex="-1"></a>    atol<span class="op">=</span><span class="fl">1e-8</span>,</span>
+<span id="cb64-11"><a href="#cb64-11" aria-hidden="true" tabindex="-1"></a>    dt_min<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb64-12"><a href="#cb64-12" aria-hidden="true" tabindex="-1"></a>    dt_max<span class="op">=</span><span class="fl">0.2</span>,</span>
+<span id="cb64-13"><a href="#cb64-13" aria-hidden="true" tabindex="-1"></a>    monitor<span class="op">=</span>(step, t, u) <span class="op">-&gt;</span> <span class="fu">push!</span>(transient_monitored, (step, t)),</span>
+<span id="cb64-14"><a href="#cb64-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb64-15"><a href="#cb64-15" aria-hidden="true" tabindex="-1"></a><span class="fu">prescribed_temperature</span>(node, comp, t) <span class="op">=</span> node[<span class="fl">1</span>] <span class="op">==</span> <span class="fl">1</span> ? <span class="fl">100.0</span> <span class="op">*</span> t <span class="op">:</span> <span class="fl">0.0</span></span>
+<span id="cb64-16"><a href="#cb64-16" aria-hidden="true" tabindex="-1"></a><span class="fu">prescribed_rate</span>(node, comp, t) <span class="op">=</span> node[<span class="fl">1</span>] <span class="op">==</span> <span class="fl">1</span> ? <span class="fl">100.0</span> <span class="op">:</span> <span class="fl">0.0</span></span>
+<span id="cb64-17"><a href="#cb64-17" aria-hidden="true" tabindex="-1"></a>transient_time_dependent <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_transient_heat</span>(</span>
+<span id="cb64-18"><a href="#cb64-18" aria-hidden="true" tabindex="-1"></a>    transient_problem;</span>
+<span id="cb64-19"><a href="#cb64-19" aria-hidden="true" tabindex="-1"></a>    final_time<span class="op">=</span><span class="fl">0.4</span>,</span>
+<span id="cb64-20"><a href="#cb64-20" aria-hidden="true" tabindex="-1"></a>    dt<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb64-21"><a href="#cb64-21" aria-hidden="true" tabindex="-1"></a>    density<span class="op">=</span>transient_problem.density,</span>
+<span id="cb64-22"><a href="#cb64-22" aria-hidden="true" tabindex="-1"></a>    prescribed_function<span class="op">=</span>prescribed_temperature,</span>
+<span id="cb64-23"><a href="#cb64-23" aria-hidden="true" tabindex="-1"></a>    prescribed_derivative<span class="op">=</span>prescribed_rate,</span>
+<span id="cb64-24"><a href="#cb64-24" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb64-25"><a href="#cb64-25" aria-hidden="true" tabindex="-1"></a>transient_restarted <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_transient_heat</span>(</span>
+<span id="cb64-26"><a href="#cb64-26" aria-hidden="true" tabindex="-1"></a>    transient_problem;</span>
+<span id="cb64-27"><a href="#cb64-27" aria-hidden="true" tabindex="-1"></a>    final_time<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb64-28"><a href="#cb64-28" aria-hidden="true" tabindex="-1"></a>    dt<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb64-29"><a href="#cb64-29" aria-hidden="true" tabindex="-1"></a>    start_time<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb64-30"><a href="#cb64-30" aria-hidden="true" tabindex="-1"></a>    initial_solution<span class="op">=</span>transient_adaptive.solution,</span>
+<span id="cb64-31"><a href="#cb64-31" aria-hidden="true" tabindex="-1"></a>    density<span class="op">=</span>transient_problem.density,</span>
+<span id="cb64-32"><a href="#cb64-32" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb64-33"><a href="#cb64-33" aria-hidden="true" tabindex="-1"></a>transient_adjoint <span class="op">=</span> PETScExt.<span class="fu">petsc_dmda_transient_heat_adjoint</span>(</span>
+<span id="cb64-34"><a href="#cb64-34" aria-hidden="true" tabindex="-1"></a>    transient_problem;</span>
+<span id="cb64-35"><a href="#cb64-35" aria-hidden="true" tabindex="-1"></a>    final_time<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb64-36"><a href="#cb64-36" aria-hidden="true" tabindex="-1"></a>    dt<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb64-37"><a href="#cb64-37" aria-hidden="true" tabindex="-1"></a>    initial_temperature<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb64-38"><a href="#cb64-38" aria-hidden="true" tabindex="-1"></a>    terminal_gradient<span class="op">=</span><span class="fu">ones</span>(<span class="fu">length</span>(transient_result.solution)),</span>
+<span id="cb64-39"><a href="#cb64-39" aria-hidden="true" tabindex="-1"></a>    density<span class="op">=</span>transient_problem.density,</span>
+<span id="cb64-40"><a href="#cb64-40" aria-hidden="true" tabindex="-1"></a>    ksp_opts<span class="op">=</span>(ksp_type<span class="op">=</span><span class="st">"preonly"</span>, pc_type<span class="op">=</span><span class="st">"lu"</span>),</span>
+<span id="cb64-41"><a href="#cb64-41" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb64-42"><a href="#cb64-42" aria-hidden="true" tabindex="-1"></a>trajectory_heat_path <span class="op">=</span> <span class="fu">tempname</span>() <span class="op">*</span> <span class="st">".h5"</span></span>
+<span id="cb64-43"><a href="#cb64-43" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_save_trajectory</span>(</span>
+<span id="cb64-44"><a href="#cb64-44" aria-hidden="true" tabindex="-1"></a>    trajectory_heat_path,</span>
+<span id="cb64-45"><a href="#cb64-45" aria-hidden="true" tabindex="-1"></a>    transient_problem,</span>
+<span id="cb64-46"><a href="#cb64-46" aria-hidden="true" tabindex="-1"></a>    [transient_result.solution, transient_result.solution];</span>
+<span id="cb64-47"><a href="#cb64-47" aria-hidden="true" tabindex="-1"></a>    times<span class="op">=</span>[<span class="fl">0.0</span>, <span class="fl">1.0</span>],</span>
+<span id="cb64-48"><a href="#cb64-48" aria-hidden="true" tabindex="-1"></a>    field_name<span class="op">=</span><span class="st">"temperature"</span>,</span>
+<span id="cb64-49"><a href="#cb64-49" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb64-50"><a href="#cb64-50" aria-hidden="true" tabindex="-1"></a>transient_trajectory <span class="op">=</span> PETScExt.<span class="fu">petsc_load_trajectory</span>(</span>
+<span id="cb64-51"><a href="#cb64-51" aria-hidden="true" tabindex="-1"></a>    trajectory_heat_path, transient_problem; field_name<span class="op">=</span><span class="st">"temperature"</span></span>
+<span id="cb64-52"><a href="#cb64-52" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="90" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb65"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"adaptive steps/final time: "</span>,</span>
+<span id="cb65-2"><a href="#cb65-2" aria-hidden="true" tabindex="-1"></a>    transient_adaptive.steps, <span class="st">" / "</span>, transient_adaptive.final_time)</span>
+<span id="cb65-3"><a href="#cb65-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"monitor samples: "</span>, <span class="fu">length</span>(transient_monitored))</span>
+<span id="cb65-4"><a href="#cb65-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"time-dependent max temperature: "</span>,</span>
+<span id="cb65-5"><a href="#cb65-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">round</span>(<span class="fu">maximum</span>(transient_time_dependent.solution); digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb65-6"><a href="#cb65-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"restart final time: "</span>, transient_restarted.final_time)</span>
+<span id="cb65-7"><a href="#cb65-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"adjoint objective/gradient norm: "</span>,</span>
+<span id="cb65-8"><a href="#cb65-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">round</span>(transient_adjoint.objective; digits<span class="op">=</span><span class="fl">3</span>), <span class="st">" / "</span>,</span>
+<span id="cb65-9"><a href="#cb65-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">round</span>(<span class="fu">norm</span>(transient_adjoint.gradient); digits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb65-10"><a href="#cb65-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"trajectory steps: "</span>, transient_trajectory.steps)</span>
+<span id="cb65-11"><a href="#cb65-11" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(transient_problem)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>adaptive steps/final time: 336 / 0.5
+monitor samples: 337
+time-dependent max temperature: 40.0
+restart final time: 1.0
+adjoint objective/gradient norm: 6.398 / 0.914
+trajectory steps: 2</code></pre>
+</div>
+</div>
+</section>
+<section id="part-6-star-forest-communication-and-tied-constraints" class="level2">
+<h2 class="anchored" data-anchor-id="part-6-star-forest-communication-and-tied-constraints">Part 6: Star-forest communication and tied constraints</h2>
+<p><code>PetscSF</code> communicates arbitrary root/leaf maps across ranks and is the building block for periodic BCs, tied DOFs, and multi-point constraints. On a single rank we can also use the tied-DOF elimination helper:</p>
+<div id="92" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>sf <span class="op">=</span> PETScExt.<span class="fu">petsc_sf_graph</span>(<span class="fu">collect</span>(<span class="fl">0</span><span class="op">:</span><span class="fl">1</span>), <span class="fu">zeros</span>(<span class="dt">Int</span>, <span class="fl">2</span>), [<span class="fl">1</span>, <span class="fl">0</span>])</span>
+<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a>sf_roots <span class="op">=</span> [<span class="fl">10.0</span>, <span class="fl">20.0</span>]</span>
+<span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a>sf_leaves <span class="op">=</span> [<span class="fl">0.0</span>, <span class="fl">0.0</span>]</span>
+<span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_sf_bcast!</span>(sf_leaves, sf, sf_roots)</span>
+<span id="cb67-5"><a href="#cb67-5" aria-hidden="true" tabindex="-1"></a>sf_sum <span class="op">=</span> [<span class="fl">1.0</span>, <span class="fl">2.0</span>]</span>
+<span id="cb67-6"><a href="#cb67-6" aria-hidden="true" tabindex="-1"></a>PETScExt.<span class="fu">petsc_sf_reduce!</span>(sf_sum, sf, [<span class="fl">3.0</span>, <span class="fl">4.0</span>]; op<span class="op">=:</span>sum)</span>
+<span id="cb67-7"><a href="#cb67-7" aria-hidden="true" tabindex="-1"></a>PETSc.<span class="fu">destroy!</span>(sf)</span>
+<span id="cb67-8"><a href="#cb67-8" aria-hidden="true" tabindex="-1"></a>K_tie <span class="op">=</span> <span class="fu">sparse</span>([<span class="fl">2.0</span> <span class="op">-</span><span class="fl">1.0</span> <span class="fl">0.0</span>; <span class="op">-</span><span class="fl">1.0</span> <span class="fl">2.0</span> <span class="op">-</span><span class="fl">1.0</span>; <span class="fl">0.0</span> <span class="op">-</span><span class="fl">1.0</span> <span class="fl">2.0</span>])</span>
+<span id="cb67-9"><a href="#cb67-9" aria-hidden="true" tabindex="-1"></a>K_reduced, f_reduced, dof_map <span class="op">=</span> PETScExt.<span class="fu">petsc_tie_constraints</span>(</span>
+<span id="cb67-10"><a href="#cb67-10" aria-hidden="true" tabindex="-1"></a>    K_tie, [<span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">3.0</span>]; master_to_slaves<span class="op">=</span><span class="fu">Dict</span>(<span class="fl">1</span> <span class="op">=&gt;</span> [<span class="fl">3</span>])</span>
+<span id="cb67-11"><a href="#cb67-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="94" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SF broadcast leaves: "</span>, sf_leaves)</span>
+<span id="cb68-2"><a href="#cb68-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SF reduced roots: "</span>, sf_sum)</span>
+<span id="cb68-3"><a href="#cb68-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tied system size/map: "</span>, <span class="fu">size</span>(K_reduced), <span class="st">" / "</span>, dof_map)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>SF broadcast leaves: [20.0, 10.0]
+SF reduced roots: [5.0, 5.0]
+tied system size/map: (2, 2) / [1, 2, 1]</code></pre>
+</div>
+</div>
+</section>
+<section id="part-7-running-the-distributed-examples-with-mpi" class="level2">
+<h2 class="anchored" data-anchor-id="part-7-running-the-distributed-examples-with-mpi">Part 7: Running the distributed examples with MPI</h2>
+<p>The DMDA and DMPlex examples above use <code>MPI.COMM_WORLD</code>, so they can also run with multiple MPI ranks. Save a script (for example <code>petsc_dmda.jl</code>) that calls the same sequence on every rank, then launch it with PETSc’s MPI wrapper:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb70"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">PETSc</span></span>
+<span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>cmd <span class="op">=</span> <span class="ss">`$(PETSc.MPI.mpiexec()) -n 4 $(Base.julia_cmd()) --project=. petsc_dmda.jl`</span></span>
+<span id="cb70-3"><a href="#cb70-3" aria-hidden="true" tabindex="-1"></a><span class="fu">run</span>(cmd)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Key MPI rules:</p>
+<ul>
+<li>Every rank must execute the same constructor, solve, filter, optimizer, and collective <code>PETSc.destroy!</code> calls.</li>
+<li>Communicate through <code>MPI.COMM_WORLD</code> (or the same communicator on all ranks).</li>
+<li>Each rank owns a subset of cells and local density entries; global volume, compliance, and dual updates use <code>Allreduce</code>.</li>
+<li>The serial <code>FEASolver</code> PETSc backends (<code>PETScSolver</code>, <code>PETScMatrixFreeSolver</code>, <code>PETScSNESSolver</code>) are single-rank and fail fast if launched on multiple ranks. Use <code>PETScDMDAProblem</code>/<code>PETScDMPlexProblem</code> for distributed runs.</li>
+</ul>
+</section>
+<section id="next-tutorials-in-this-series" class="level2">
+<h2 class="anchored" data-anchor-id="next-tutorials-in-this-series">Next tutorials in this series</h2>
+<p>Each advanced feature area has its own focused, executable tutorial:</p>
+<ul>
+<li><a href="petsc_solver_controls.html">PETSc Solver Controls: Field Splits, Direct Solvers, Logging, and Nonlinear SNES</a></li>
+<li><a href="petsc_constrained_tao.html">Constrained and Distributed Optimization with PETSc TAO</a></li>
+<li><a href="petsc_advanced_transient.html">Advanced PETSc Time Stepping: Adaptive Heat, Time-Dependent BCs, Restart, and Adjoints</a></li>
+<li><a href="petsc_dmplex_adapt_io.html">DMPlex Labels, Adaptivity, Repartitioning, and HDF5 I/O</a></li>
+<li><a href="petsc_sf_constraints.html">PetscSF and Tied Constraints</a></li>
+</ul>
+<p>For complete keyword tables, result fields, recipes, and error messages, see the <a href="../petsc_reference.html">PETSc extension reference and recipes</a>.</p>
+</section>
+<section id="cleanup-and-troubleshooting" class="level2">
+<h2 class="anchored" data-anchor-id="cleanup-and-troubleshooting">Cleanup and troubleshooting</h2>
+<p>The extension’s cached serial KSP/SNES state is released with <code>PETScExt.destroy_petsc_state!(solver)</code>. Distributed filters and problems own PETSc objects and should be released with <code>PETSc.destroy!</code> on every rank.</p>
+<p>Common beginner mistakes:</p>
+<ul>
+<li>Calling <code>using TopOptPETScExt</code> instead of <code>Base.get_extension(TopOpt, :TopOptPETScExt)</code>.</li>
+<li>Forgetting <code>using PETSc</code>; the extension only loads when both packages are loaded.</li>
+<li>Running a serial PETSc <code>FEASolver</code> backend with <code>mpiexec -n 2</code>; switch to a distributed problem type or use one rank.</li>
+<li>Assuming a region mask can overlap another region mask; make regional masks disjoint.</li>
+<li>Treating a failed KSP/SNES solve as a zero answer: PETSc throws <code>PETSc.ConvergenceError</code> on non-convergence; inspect the reason or adjust solver/preconditioner options.</li>
+</ul>
+<p>For the complete reference of every keyword, return field, and fail-fast condition, see the <a href="../petsc.html">PETSc extension documentation</a>.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

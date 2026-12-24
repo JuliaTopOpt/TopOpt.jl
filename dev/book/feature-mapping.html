@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>22&nbsp; Feature Mapping: Foundations and Capsules – Topology Optimization with TopOpt.jl</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./feature-mapping-mmc.html" rel="next">
+<link href="./12e-implementation.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Topology Optimization with TopOpt.jl</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../tutorials/index.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img" aria-label="TopOpt.jl repository on GitHub">
+</i> 
+<span class="menu-text">TopOpt.jl</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/docs/book"> <i class="bi bi-file-earmark-code" role="img" aria-label="Source of this book on GitHub">
+</i> 
+<span class="menu-text">Book source</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+    <a href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/docs/book/" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping.html"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./primer.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Mathematical Background</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Density-Based Topology Optimization</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Derivatives and Optimizers</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ad.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Feature Mapping</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Extensions and Applications</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true">
+ <span class="menu-text">Practice and Reference</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./history.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">References</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#why-feature-mapping" id="toc-why-feature-mapping" class="nav-link active" data-scroll-target="#why-feature-mapping"><span class="header-section-number">22.1</span> Why feature mapping</a></li>
+  <li><a href="#capsule-geometry-and-signed-distance" id="toc-capsule-geometry-and-signed-distance" class="nav-link" data-scroll-target="#capsule-geometry-and-signed-distance"><span class="header-section-number">22.2</span> Capsule geometry and signed distance</a></li>
+  <li><a href="#boundary-transition-and-density" id="toc-boundary-transition-and-density" class="nav-link" data-scroll-target="#boundary-transition-and-density"><span class="header-section-number">22.3</span> Boundary transition and density</a></li>
+  <li><a href="#combining-overlapping-features" id="toc-combining-overlapping-features" class="nav-link" data-scroll-target="#combining-overlapping-features"><span class="header-section-number">22.4</span> Combining overlapping features</a></li>
+  <li><a href="#design-variables-and-bounds" id="toc-design-variables-and-bounds" class="nav-link" data-scroll-target="#design-variables-and-bounds"><span class="header-section-number">22.5</span> Design variables and bounds</a></li>
+  <li><a href="#derivatives" id="toc-derivatives" class="nav-link" data-scroll-target="#derivatives"><span class="header-section-number">22.6</span> Derivatives</a></li>
+  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">22.7</span> In TopOpt.jl</a></li>
+  <li><a href="#verification-checklist" id="toc-verification-checklist" class="nav-link" data-scroll-target="#verification-checklist"><span class="header-section-number">22.8</span> Verification checklist</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">22.9</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">22.10</span> Exercises</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">22.11</span> Further reading</a></li>
+  <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/feature-mapping.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping.html"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Density-based topology optimization gives every element its own design variable. That is flexible, but it means thousands of variables, gray transition zones, and a geometry that exists only implicitly in the density field and has to be extracted afterwards. <strong>Feature mapping</strong> takes a different route: describe the structure as a union of a few geometric primitives, here straight capsules (“pills”: a bar with rounded ends), and map their parameters to element densities with a differentiable formula. The optimizer then moves endpoints and changes radii instead of changing individual element densities.</p>
+<p>This part of the book has three chapters. This one sets out the idea with the simplest primitive; <a href="./feature-mapping-mmc.html">Moving Morphable Components and Voids</a> covers the most widely used feature-mapping method and reproduces its literature benchmark; and <a href="./feature-mapping-compare.html">Densities, Level Sets and Features Compared</a> runs all of TopOpt.jl’s representations on one problem.</p>
+<p>This chapter explains the capsule map implemented by <code>CapsuleDensityMap</code>, works one element through by hand, derives the derivatives, and shows how the map plugs into TopOpt.jl’s design-representation interface. The capsule formulation is inspired by openCFS’s <code>FeatureMappingDesign</code> (openCFS is an open-source multiphysics finite-element package; see <a href="https://www.opencfs.org/" class="uri">https://www.opencfs.org/</a>) and belongs to the family of feature-mapping methods reviewed by <span class="citation" data-cites="WeinDunningNorato2020">Wein et al. (<a href="references.html#ref-WeinDunningNorato2020" role="doc-biblioref">2020</a>)</span>, such as the geometry projection of <span class="citation" data-cites="NoratoBellTortorelli2015">Norato et al. (<a href="references.html#ref-NoratoBellTortorelli2015" role="doc-biblioref">2015</a>)</span> and the moving morphable components of <span class="citation" data-cites="GuoZhangZhong2014">Guo et al. (<a href="references.html#ref-GuoZhangZhong2014" role="doc-biblioref">2014</a>)</span>. It is reimplemented here in Julia around TopOpt.jl’s <code>AbstractDesignRepresentation</code> and <code>ChainRulesCore</code> conventions.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>compute the signed distance from a point to a capsule and the element density that <code>CapsuleDensityMap</code> assigns to it;</li>
+<li>explain why a smooth transition band is needed for gradient-based optimization, and choose between the linear and quintic profiles;</li>
+<li>combine overlapping features with the maximum or the <span class="math inline">\(p\)</span>-norm and predict the result;</li>
+<li>derive the derivative of an element density with respect to a capsule’s endpoints, radius and existence variable;</li>
+<li>set up and differentiate a capsule design in TopOpt.jl.</li>
+</ul>
+</div>
+</div>
+<section id="why-feature-mapping" class="level2" data-number="22.1">
+<h2 data-number="22.1" class="anchored" data-anchor-id="why-feature-mapping"><span class="header-section-number">22.1</span> Why feature mapping</h2>
+<p>The standard density representation of <a href="./01-problem.html">The Standard Problem</a> has one variable per element. Its strengths are generality and simplicity: any topology the mesh can resolve can be represented. Its costs are a high-dimensional design space, element-scale gray or checkerboard artifacts unless filters and projections are added (<a href="./03-filters.html">Filters and Projections</a>), and a final design whose boundary must be extracted by post-processing.</p>
+<p>A geometric parameterization reduces the design dimension dramatically. A <span class="math inline">\(40\times20\)</span> mesh has 800 elements, but three 2D capsules have only <span class="math inline">\(3\times5=15\)</span> parameters (two endpoints with two coordinates each, and a radius). The geometry is explicit, since the design <em>is</em> a union of capsules, and the output is still an ordinary element density field that composes with filters, compliance, volume, stress and any other <code>AbstractFunction</code>. The trade-off is expressiveness: the optimum is restricted to shapes the feature family can produce. Capsules cannot form arbitrary holes or branches unless enough features (and, optionally, existence variables) are provided. Feature mapping therefore complements the element-density and level-set representations (<a href="./12-levelset.html">The Level-Set Method</a>) rather than replacing them.</p>
+</section>
+<section id="capsule-geometry-and-signed-distance" class="level2" data-number="22.2">
+<h2 data-number="22.2" class="anchored" data-anchor-id="capsule-geometry-and-signed-distance"><span class="header-section-number">22.2</span> Capsule geometry and signed distance</h2>
+<p>A capsule in spatial dimension <span class="math inline">\(d\)</span> (2 or 3) is the set of points within distance <span class="math inline">\(r\)</span> of the line segment joining the endpoints <span class="math inline">\(P,Q\in\mathbb{R}^d\)</span>. To decide how much of an element lies in the capsule, TopOpt.jl measures how far the element’s centroid is from the segment. In this chapter <span class="math inline">\(x\)</span> denotes that centroid, a position in space, not the design vector.</p>
+<p>First find the point <span class="math inline">\(c\)</span> of the segment closest to <span class="math inline">\(x\)</span>: project <span class="math inline">\(x\)</span> onto the line through <span class="math inline">\(P\)</span> and <span class="math inline">\(Q\)</span>, and clamp the projection parameter <span class="math inline">\(t\)</span> to the segment, so that <span class="math inline">\(t=0\)</span> is <span class="math inline">\(P\)</span> and <span class="math inline">\(t=1\)</span> is <span class="math inline">\(Q\)</span>:</p>
+<p><span class="math display">\[
+t = \operatorname{clamp}\!\left(
+\frac{(x-P)\cdot(Q-P)}{\lVert Q-P\rVert^2},\,0,\,1
+\right), \qquad
+c = P + t(Q-P),
+\]</span></p>
+<p>where <span class="math inline">\(\operatorname{clamp}(z,0,1)\)</span> limits <span class="math inline">\(z\)</span> to <span class="math inline">\([0,1]\)</span>. For a degenerate segment (<span class="math inline">\(P=Q\)</span>, a disk) the code sets <span class="math inline">\(t=0\)</span> and <span class="math inline">\(c=P\)</span>. The distance from the centroid to the segment is <span class="math inline">\(\delta=\lVert x-c\rVert\)</span>, and the <strong>signed distance</strong> to the capsule boundary is</p>
+<p><span class="math display">\[
+s(x;P,Q,r) = r - \delta .
+\]</span></p>
+<p>Points with <span class="math inline">\(s&gt;0\)</span> are inside the capsule, <span class="math inline">\(s=0\)</span> is its boundary, and <span class="math inline">\(s&lt;0\)</span> is outside. Using the centroid means each element receives one density value, which is what the finite-element solver expects.</p>
+</section>
+<section id="boundary-transition-and-density" class="level2" data-number="22.3">
+<h2 data-number="22.3" class="anchored" data-anchor-id="boundary-transition-and-density"><span class="header-section-number">22.3</span> Boundary transition and density</h2>
+<p>A hard indicator (density 1 if <span class="math inline">\(s\ge0\)</span>, else 0) has zero derivative almost everywhere and jumps when the boundary crosses a centroid, so a gradient-based optimizer would learn nothing from it. TopOpt.jl instead ramps the density from 0 to 1 across a band of half-width <span class="math inline">\(w\)</span> (the <code>interface_width</code> keyword, in the mesh’s length units) around the boundary, that is, for <span class="math inline">\(-w\le s\le w\)</span>. The normalized position in the band is</p>
+<p><span class="math display">\[
+\tau = \operatorname{clamp}\!\left(\frac{s+w}{2w},\,0,\,1\right),
+\]</span></p>
+<p>which is 0 at the outer edge of the band, <span class="math inline">\(1/2\)</span> on the capsule boundary and 1 at the inner edge. A boundary profile <span class="math inline">\(\psi\)</span> turns <span class="math inline">\(\tau\)</span> into a density (keyword <code>boundary</code>, default <code>:quintic</code>):</p>
+<p><span class="math display">\[
+\psi_{\mathrm{linear}}(\tau) = \tau,
+\qquad
+\psi_{\mathrm{quintic}}(\tau) = \tau^3(10 - 15\tau + 6\tau^2)
+= 10\tau^3 - 15\tau^4 + 6\tau^5 .
+\]</span></p>
+<p>The quintic is the “smootherstep” polynomial of computer graphics <span class="citation" data-cites="Perlin2002">(<a href="references.html#ref-Perlin2002" role="doc-biblioref">Perlin 2002</a>)</span>: it is the lowest-degree polynomial that goes from 0 to 1 with zero first and second derivatives at both ends, so the density and its gradient have no kinks where the band begins and ends. Outside the band the profile saturates at 0 (<span class="math inline">\(\tau=0\)</span>) or 1 (<span class="math inline">\(\tau=1\)</span>).</p>
+<p>Each feature can also carry an optional <strong>existence variable</strong> <span class="math inline">\(a_f\in[0,1]\)</span> (enabled with the keyword <code>alpha = true</code>) that scales the whole feature, so the optimizer can fade a feature out instead of having to shrink it to nothing. With the exponent <span class="math inline">\(q\ge1\)</span> (keyword <code>alpha_power</code>, default 1), feature <span class="math inline">\(f\)</span> contributes</p>
+<p><span class="math display">\[
+\rho_f(x) = a_f^{\,q}\, \psi(\tau) \in [0,1]
+\]</span></p>
+<p>to the element with centroid <span class="math inline">\(x\)</span>; without existence variables <span class="math inline">\(a_f=1\)</span>. <a href="#fig-capsule-map" class="quarto-xref">Figure&nbsp;<span>22.1</span></a> shows the result on a coarse mesh.</p>
+<div id="fig-capsule-map" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-capsule-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/feature-mapping/capsule_map.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-capsule-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;22.1: One capsule mapped to element densities by <code>CapsuleDensityMap</code> (computed). Left: a 16 × 8 mesh, capsule <span class="math inline">\(P=(3,2)\)</span>, <span class="math inline">\(Q=(13,6)\)</span>, <span class="math inline">\(r=1.5\)</span>, transition half-width <span class="math inline">\(w=1\)</span>, quintic profile. The solid outline is the capsule boundary (<span class="math inline">\(s=0\)</span>) and the dashed outlines are the edges of the transition band (<span class="math inline">\(s=\pm w\)</span>); elements whose centroids lie inside the inner outline are solid, outside the outer one void, and in between gray. The marked element is the worked example in the text. Right: the two boundary profiles as functions of the signed distance <span class="math inline">\(s\)</span>; the quintic is flatter at both ends of the band.
+</figcaption>
+</figure>
+</div>
+<p><strong>Worked example.</strong> Take the marked element of <a href="#fig-capsule-map" class="quarto-xref">Figure&nbsp;<span>22.1</span></a>, with centroid <span class="math inline">\(x=(8.5,\,5.5)\)</span>, and the capsule <span class="math inline">\(P=(3,2)\)</span>, <span class="math inline">\(Q=(13,6)\)</span>, <span class="math inline">\(r=1.5\)</span>, <span class="math inline">\(w=1\)</span>.</p>
+<ol type="1">
+<li><span class="math inline">\(Q-P=(10,4)\)</span>, <span class="math inline">\(\lVert Q-P\rVert^2=116\)</span>, <span class="math inline">\(x-P=(5.5,3.5)\)</span>, so <span class="math inline">\(t=(55+14)/116=0.595\)</span> (no clamping needed).</li>
+<li><span class="math inline">\(c=P+t(Q-P)=(8.948,\,4.379)\)</span> and <span class="math inline">\(\delta=\lVert x-c\rVert=\lVert(-0.448,\,1.121)\rVert=1.207\)</span>.</li>
+<li><span class="math inline">\(s=r-\delta=0.293\)</span>: the centroid is just inside the capsule.</li>
+<li><span class="math inline">\(\tau=(0.293+1)/2=0.646\)</span>, so <span class="math inline">\(\psi_{\mathrm{linear}}=0.646\)</span> and <span class="math inline">\(\psi_{\mathrm{quintic}}=0.646^3(10-15\cdot0.646+6\cdot0.646^2)=0.759\)</span>.</li>
+</ol>
+<p>The element density is 0.759 with the quintic profile. Moving the centroid across the band changes it smoothly from 0 to 1, which is what lets the optimizer feel a boundary move before it crosses an element.</p>
+</section>
+<section id="combining-overlapping-features" class="level2" data-number="22.4">
+<h2 data-number="22.4" class="anchored" data-anchor-id="combining-overlapping-features"><span class="header-section-number">22.4</span> Combining overlapping features</h2>
+<p>Features can overlap, so their contributions must be combined into one density per element. TopOpt.jl offers two combinations (keyword <code>combine</code>, default <code>:max</code>, with exponent <code>p</code>, default 4):</p>
+<ul>
+<li><strong>Pointwise maximum:</strong> <span class="math inline">\(\rho = \max_f \rho_f\)</span>.</li>
+<li><strong><span class="math inline">\(p\)</span>-norm:</strong> <span class="math inline">\(\rho = \min\!\left(1, \left(\sum_f \rho_f^p\right)^{1/p}\right)\)</span>.</li>
+</ul>
+<p>This <span class="math inline">\(p\)</span> is unrelated to the SIMP penalty exponent of <a href="./02-material.html">From Density to Stiffness</a>.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you look
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Two capsules overlap on an element where each alone would give density 0.8. What density does the maximum give, and what does the <span class="math inline">\(p\)</span>-norm with <span class="math inline">\(p=4\)</span> give? Which one would make the overlap region look like a “weld” of extra material?</p>
+</div>
+</div>
+<p>The maximum gives 0.8. The <span class="math inline">\(p\)</span>-norm gives <span class="math inline">\((2\cdot0.8^4)^{1/4}=0.951\)</span>: the overlap is denser than either feature alone. The maximum never exceeds one, but its derivative goes to one feature only (ties pick the first feature). The <span class="math inline">\(p\)</span>-norm is smooth in all active features and approaches the maximum as <span class="math inline">\(p\to\infty\)</span>. Because a sum of overlapping capsules can exceed one, the code clamps the combined density at 1 and sets the derivative to zero on the clamped branch. For <span class="math inline">\(p=1\)</span> the <span class="math inline">\(p\)</span>-norm is a plain (clamped) sum.</p>
+</section>
+<section id="design-variables-and-bounds" class="level2" data-number="22.5">
+<h2 data-number="22.5" class="anchored" data-anchor-id="design-variables-and-bounds"><span class="header-section-number">22.5</span> Design variables and bounds</h2>
+<p>The design vector stores one contiguous block per feature. In <span class="math inline">\(d\)</span> dimensions the block is</p>
+<p><span class="math display">\[
+[\,P_1,\dots,P_d,\ Q_1,\dots,Q_d,\ r\,]
+\quad\text{or, with \texttt{alpha = true},}\quad
+[\,P_1,\dots,P_d,\ Q_1,\dots,Q_d,\ r,\ a\,].
+\]</span></p>
+<p><code>design_dimension(rep)</code> returns <code>nfeatures * (2 * dim + 1 + (alpha ? 1 : 0))</code>. The helper <code>feature_variable_bounds(rep; ...)</code> returns <code>(lower, upper)</code> vectors in the same layout. By default the endpoints are bounded by the mesh bounding box, the radii by <span class="math inline">\([0,\text{domain diagonal}]\)</span> and <span class="math inline">\(a\)</span> by <span class="math inline">\([0,1]\)</span>; the keyword arguments <code>endpoint_bounds</code>, <code>radius_bounds</code> and <code>alpha_bounds</code> override these, and individual entries of the returned vectors can be edited to fix selected variables. Bounds are checked to be finite and ordered, and radius lower bounds must be nonnegative. Cells excluded by a domain mask are held at zero density with zero gradient.</p>
+</section>
+<section id="derivatives" class="level2" data-number="22.6">
+<h2 data-number="22.6" class="anchored" data-anchor-id="derivatives"><span class="header-section-number">22.6</span> Derivatives</h2>
+<p>The map has an explicit reverse-mode rule. Each derivative below is the chain rule through the steps of the worked example, from the parameters to <span class="math inline">\(\delta\)</span>, then <span class="math inline">\(s\)</span>, then <span class="math inline">\(\tau\)</span>, then <span class="math inline">\(\psi\)</span>.</p>
+<p><strong>Distance.</strong> For a nondegenerate segment with the closest point strictly inside it (<span class="math inline">\(0&lt;t&lt;1\)</span>), <span class="math inline">\(c\)</span> moves with the endpoints, and differentiating <span class="math inline">\(\delta=\lVert x-c\rVert\)</span> gives</p>
+<p><span class="math display">\[
+\frac{\partial \delta}{\partial P} = (1-t)\frac{c-x}{\delta},
+\qquad
+\frac{\partial \delta}{\partial Q} = t\frac{c-x}{\delta} .
+\]</span></p>
+<p>The unit vector <span class="math inline">\((c-x)/\delta\)</span> points from the centroid to the segment, and moving an endpoint along it moves the segment away from the centroid, more so for the endpoint the closest point is nearer to. The same expressions hold at the clamped ends (<span class="math inline">\(t=0\)</span> or <span class="math inline">\(1\)</span>), where <span class="math inline">\(c\)</span> is an endpoint. (The perpendicular-foot term <span class="math inline">\(\partial t/\partial P\)</span> drops out because <span class="math inline">\(c-x\)</span> is orthogonal to the segment whenever <span class="math inline">\(0&lt;t&lt;1\)</span>.) If the centroid lies exactly on the segment (<span class="math inline">\(\delta=0\)</span>) the code sets the endpoint derivatives to zero.</p>
+<p><strong>Transition.</strong> Since <span class="math inline">\(s=r-\delta\)</span> and <span class="math inline">\(\tau=(s+w)/(2w)\)</span>, inside the band <span class="math inline">\(\partial\tau/\partial s=1/(2w)\)</span>, so</p>
+<p><span class="math display">\[
+\frac{\partial \rho_f}{\partial r} = a_f^{\,q}\,\frac{\psi'(\tau)}{2w},
+\qquad
+\frac{\partial \rho_f}{\partial P}
+= -a_f^{\,q}\, \frac{\psi'(\tau)}{2w}\,\frac{\partial \delta}{\partial P},
+\qquad
+\frac{\partial \rho_f}{\partial Q}
+= -a_f^{\,q}\, \frac{\psi'(\tau)}{2w}\,\frac{\partial \delta}{\partial Q},
+\]</span></p>
+<p>with <span class="math inline">\(\psi'(\tau)=30\tau^2(1-\tau)^2\)</span> for the quintic profile and <span class="math inline">\(\psi'(\tau)=1\)</span> for the linear one. Outside the band <span class="math inline">\(\psi\)</span> is constant and these derivatives are zero: an element far from every boundary does not care where the boundary is.</p>
+<p><strong>Existence.</strong></p>
+<p><span class="math display">\[
+\frac{\partial \rho_f}{\partial a_f} = q\, a_f^{\,q-1}\, \psi(\tau),
+\]</span></p>
+<p>which is nonzero also where <span class="math inline">\(\tau\ge1\)</span> and <span class="math inline">\(\psi=1\)</span>. That is why the existence variable can remove or restore a whole feature even when no element lies in its transition band.</p>
+<p><strong>Combination.</strong> The cotangent of an element density is passed to the active feature (maximum), or to every feature with the weight <span class="math inline">\(\left(\sum_i\rho_i^p\right)^{1/p-1}\rho_f^{p-1}\)</span> unless the clamp is active (<span class="math inline">\(p\)</span>-norm).</p>
+<p>For the worked example, <span class="math inline">\(\psi'(0.646)=30\cdot0.646^2\cdot0.354^2=1.567\)</span>, so <span class="math inline">\(\partial\rho/\partial r=1.567/2=0.783\)</span>: growing the radius by 0.01 raises the element density by about 0.008. The endpoint derivative is <span class="math inline">\(\partial\rho/\partial P=(-0.118,\,0.295)\)</span>, so moving <span class="math inline">\(P\)</span> upward, towards the element, also raises it.</p>
+<p><code>CapsuleDensityMap</code> implements this chain in a <code>ChainRulesCore.rrule</code>, so <code>Zygote.gradient</code> works through compliance, volume, filters and other differentiable functions without finite differences (<a href="./ad.html">Automatic Differentiation</a> explains how such rules compose).</p>
+</section>
+<section id="in-topopt.jl" class="level2" data-number="22.7">
+<h2 data-number="22.7" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">22.7</span> In TopOpt.jl</h2>
+<p>All TopOpt.jl design representations map their own variable vector to a <code>PseudoDensities</code> element field:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Representation</th>
+<th>Variables</th>
+<th>Geometry</th>
+<th>Derivatives</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>DensityRepresentation</code></td>
+<td>one density per element</td>
+<td>implicit</td>
+<td>through filters and penalties</td>
+</tr>
+<tr class="even">
+<td><code>SignedDistanceDensityMap</code></td>
+<td>nodal signed-distance values</td>
+<td>implicit interface</td>
+<td>smooth nodal map (<a href="./12c-nodal-map.html">The Nodal Map</a>)</td>
+</tr>
+<tr class="odd">
+<td><code>CapsuleDensityMap</code></td>
+<td>capsule endpoints, radii, optional <span class="math inline">\(a_f\)</span></td>
+<td>explicit capsules</td>
+<td>analytic shape derivatives in an <code>rrule</code></td>
+</tr>
+<tr class="even">
+<td><code>MorphableComponentDensityMap</code></td>
+<td>component centers, lengths, end widths, angles</td>
+<td>explicit bars or holes (<a href="./feature-mapping-mmc.html">next chapter</a>)</td>
+<td><code>rrule</code> over the transition band</td>
+</tr>
+</tbody>
+</table>
+<p>Because the representation returns <code>PseudoDensities</code>, the same <code>ComplianceFun</code>, <code>VolumeFun</code>, stress functions, filters and optimizers apply unchanged. A filter or projection can also be inserted after the map, as in a density-based workflow. For a pure geometric parameterization, a linear material law (<code>LinearPenaltyFun</code>) with a small floor <code>xmin</code> is a natural choice: the transition band already provides a smooth boundary layer, and a SIMP penalty would additionally penalize the gray band at the cost of more nonlinearity.</p>
+<p>This listing builds the start design of the <a href="../tutorials/feature_mapping.html">feature-mapping tutorial</a> (a bottom chord, a top chord and a diagonal on a cantilever) and differentiates the compliance with respect to the 15 capsule parameters:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span>, <span class="bu">Zygote</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">ElasticityProblem</span>(</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">RectilinearGrid</span>((<span class="fl">40</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>)), <span class="fl">1.0</span>, <span class="fl">0.3</span>;</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    supports<span class="op">=</span>[(x <span class="op">-&gt;</span> <span class="fu">abs</span>(x[<span class="fl">1</span>]) <span class="op">&lt;=</span> <span class="fl">1e-9</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>)],</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    loads<span class="op">=</span>[((<span class="fl">40.0</span>, <span class="fl">10.0</span>), (<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">1.0</span>))], planestress<span class="op">=</span><span class="cn">true</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>rep <span class="op">=</span> <span class="fu">CapsuleDensityMap</span>(problem; nfeatures<span class="op">=</span><span class="fl">3</span>, interface_width<span class="op">=</span><span class="fl">1.0</span>, combine<span class="op">=:</span>pnorm, p<span class="op">=</span><span class="fl">4</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>lower, upper <span class="op">=</span> <span class="fu">feature_variable_bounds</span>(rep; radius_bounds<span class="op">=</span>(<span class="fl">1.0</span>, <span class="fl">4.0</span>))</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span><span class="fl">1e-3</span>, penalty<span class="op">=</span><span class="fu">LinearPenaltyFun</span><span class="dt">{Float64}</span>())</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co">#     [Px,  Py,   Qx,   Qy,   r]  per capsule</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>x0 <span class="op">=</span> [<span class="fl">2.0</span>, <span class="fl">3.0</span>, <span class="fl">38.0</span>, <span class="fl">3.0</span>, <span class="fl">2.0</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>      <span class="fl">2.0</span>, <span class="fl">17.0</span>, <span class="fl">38.0</span>, <span class="fl">17.0</span>, <span class="fl">2.0</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>      <span class="fl">2.0</span>, <span class="fl">3.0</span>, <span class="fl">38.0</span>, <span class="fl">17.0</span>, <span class="fl">1.5</span>]</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>rho <span class="op">=</span> <span class="fu">rep</span>(x0)                                    <span class="co"># PseudoDensities, one per element</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> Zygote.<span class="fu">gradient</span>(x <span class="op">-&gt;</span> <span class="fu">comp</span>(<span class="fu">rep</span>(x)), x0)[<span class="fl">1</span>]    <span class="co"># 15 entries</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The start design has compliance 2073.8 and volume fraction 0.494. The three radius entries of <code>g</code> (positions 5, 10 and 15) are <span class="math inline">\(-96.6\)</span>, <span class="math inline">\(-124.1\)</span> and <span class="math inline">\(-73.1\)</span>: thickening any capsule stiffens the cantilever, the top chord most.</p>
+<p>The tutorial then minimizes compliance under a 35% volume constraint with MMA over the 15 variables, passing <code>lower</code> and <code>upper</code> to <code>addvar!</code>.</p>
+<p>Implementation map:</p>
+<ul>
+<li><code>src/Functions/capsule_density_map.jl</code>: <code>CapsuleDensityMap</code>, <code>feature_variable_bounds</code>, the capsule distance and transition, the overlap combination, and the <code>ChainRulesCore.rrule</code> pullback.</li>
+<li><code>src/Functions/design_representation.jl</code>: <code>AbstractDesignRepresentation</code>, <code>DensityRepresentation</code>, and <code>design_dimension</code>.</li>
+<li><code>test/Functions/test_capsule_density_map.jl</code>: geometry and transition values, existence scaling and derivatives, maximum and <span class="math inline">\(p\)</span>-norm overlap, masks, bounds, 3D gradient checks, and composition with <code>ComplianceFun</code> and <code>VolumeFun</code>.</li>
+</ul>
+</section>
+<section id="verification-checklist" class="level2" data-number="22.8">
+<h2 data-number="22.8" class="anchored" data-anchor-id="verification-checklist"><span class="header-section-number">22.8</span> Verification checklist</h2>
+<ol type="1">
+<li><strong>Volume consistency.</strong> Evaluate the objective and the volume constraint on the same <code>rep(x)</code> field; if a filter or projection is inserted, apply it to both.</li>
+<li><strong>Transition width.</strong> Keep <code>interface_width</code> small compared with the feature size but at least about one element, so that a boundary move changes some element densities; otherwise the gradient is zero almost everywhere.</li>
+<li><strong>Bounds.</strong> Check that endpoints and radii stay in the physical domain.</li>
+<li><strong>Feature count.</strong> Confirm that the features can represent the intended load path; a restricted family may converge to a valid but unintended local optimum. Add features or existence variables when topology changes are needed.</li>
+<li><strong>Overlap.</strong> Overlapping capsules can saturate the <span class="math inline">\(p\)</span>-norm at one; inspect the density histogram and count the clamped cells.</li>
+<li><strong>Gradient check.</strong> For new geometries or combinations, compare <code>Zygote.gradient</code> with central finite differences along a random direction (<a href="./ad.html#sec-gradient-check">Automatic Differentiation</a>).</li>
+<li><strong>Mesh independence.</strong> Refine the mesh while keeping <code>interface_width</code> fixed in physical units, and check that the geometry and compliance converge.</li>
+</ol>
+</section>
+<section id="notation" class="level2" data-number="22.9">
+<h2 data-number="22.9" class="anchored" data-anchor-id="notation"><span class="header-section-number">22.9</span> Notation</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(P,Q\)</span></td>
+<td>capsule endpoints in <span class="math inline">\(\mathbb{R}^d\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(r\)</span></td>
+<td>capsule radius</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(x\)</span></td>
+<td>element centroid (a position in space in this chapter)</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(d\)</span></td>
+<td>spatial dimension (2 or 3)</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(t\)</span>, <span class="math inline">\(c\)</span>, <span class="math inline">\(\delta\)</span>, <span class="math inline">\(s\)</span></td>
+<td>projection parameter, closest point, distance, signed distance <span class="math inline">\(r-\delta\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(w\)</span></td>
+<td>transition half-width (<code>interface_width</code>)</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\tau\)</span>, <span class="math inline">\(\psi(\tau)\)</span></td>
+<td>normalized band coordinate and boundary profile (not the stiffness interpolation <span class="math inline">\(g(\rho)\)</span>)</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\rho_f\)</span>, <span class="math inline">\(\rho\)</span></td>
+<td>density of feature <span class="math inline">\(f\)</span> and combined element density</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(a_f\)</span>, <span class="math inline">\(q\)</span></td>
+<td>existence variable of feature <span class="math inline">\(f\)</span> (keyword <code>alpha</code>) and its exponent (<code>alpha_power</code>)</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(p\)</span></td>
+<td>exponent of the <span class="math inline">\(p\)</span>-norm combination (not the SIMP penalty)</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Key points
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Feature mapping replaces thousands of element densities with a few geometric parameters and still produces a differentiable <code>PseudoDensities</code> field.</li>
+<li>A capsule’s signed distance <span class="math inline">\(s=r-\delta\)</span> is passed through a linear or quintic profile across a band of half-width <span class="math inline">\(w\)</span>; the band is what gives the optimizer a gradient.</li>
+<li>Overlaps are combined with the maximum (never above one, derivative to one feature) or the clamped <span class="math inline">\(p\)</span>-norm (smooth, denser in overlaps).</li>
+<li>The design vector block is <code>[P..., Q..., r]</code> or <code>[P..., Q..., r, a]</code>; <code>feature_variable_bounds</code> supplies matching optimizer bounds.</li>
+<li>Feature mapping is explicit and low-dimensional but limited to the chosen feature family; it complements density and level-set representations.</li>
+</ul>
+</div>
+</div>
+</section>
+<section id="exercises" class="level2" data-number="22.10">
+<h2 data-number="22.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">22.10</span> Exercises</h2>
+<ol type="1">
+<li><strong>Signed distance by hand.</strong> For the capsule of the worked example, compute <span class="math inline">\(t\)</span>, <span class="math inline">\(\delta\)</span>, <span class="math inline">\(s\)</span> and the quintic density for the centroids <span class="math inline">\((1.5,\,1.5)\)</span> and <span class="math inline">\((14.5,\,7.5)\)</span>. Which of the three cases of <span class="math inline">\(t\)</span> (clamped at 0, inside, clamped at 1) does each fall in?</li>
+<li><strong>Smootherstep.</strong> Show that <span class="math inline">\(\psi_{\mathrm{quintic}}(0)=0\)</span>, <span class="math inline">\(\psi_{\mathrm{quintic}}(1)=1\)</span>, and that its first and second derivatives vanish at both ends. What is its slope at <span class="math inline">\(\tau=1/2\)</span>, compared with the linear profile?</li>
+<li><strong>Overlap.</strong> Two features give densities <span class="math inline">\(0.5\)</span> and <span class="math inline">\(0.5\)</span> on an element. Compute the combined density for the maximum and for the <span class="math inline">\(p\)</span>-norm with <span class="math inline">\(p=1,2,4,16\)</span>. Where does the <span class="math inline">\(p\)</span>-norm clamp at one?</li>
+<li><strong>Radius sensitivity.</strong> For the worked example, check <span class="math inline">\(\partial\rho/\partial r=0.783\)</span> by a finite difference: recompute the density with <span class="math inline">\(r=1.51\)</span>.</li>
+<li><strong>Coding.</strong> Run the listing and print <code>g</code>. Which capsule’s radius has the largest <span class="math inline">\(|\partial c/\partial r|\)</span>, and does the sign agree with your intuition? Then switch to <code>combine=:max</code> and compare the gradient of the diagonal capsule.</li>
+</ol>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Hints
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>For <span class="math inline">\((1.5,1.5)\)</span>: <span class="math inline">\((x-P)\cdot(Q-P)=-17&lt;0\)</span>, so <span class="math inline">\(t=0\)</span>, <span class="math inline">\(c=P\)</span>, <span class="math inline">\(\delta=\lVert(-1.5,-0.5)\rVert=1.581\)</span>, <span class="math inline">\(s=-0.081\)</span>, <span class="math inline">\(\tau=0.459\)</span> and the quintic density is <span class="math inline">\(0.424\)</span>. For <span class="math inline">\((14.5,7.5)\)</span>: the projection is <span class="math inline">\((115+22)/116&gt;1\)</span>, so <span class="math inline">\(t=1\)</span>, <span class="math inline">\(c=Q\)</span>, <span class="math inline">\(\delta=\lVert(1.5,1.5)\rVert=2.121\)</span>, <span class="math inline">\(s=-0.621\)</span>, <span class="math inline">\(\tau=0.189\)</span> and the density is <span class="math inline">\(0.050\)</span>.</li>
+<li><span class="math inline">\(\psi'=30\tau^2(1-\tau)^2\)</span> and <span class="math inline">\(\psi''=60\tau(1-\tau)(1-2\tau)\)</span> vanish at 0 and 1. At <span class="math inline">\(\tau=1/2\)</span> the slope is <span class="math inline">\(30/16=1.875\)</span>, steeper than the linear profile’s 1: the quintic packs its change into the middle of the band.</li>
+<li>Maximum: 0.5. <span class="math inline">\(p\)</span>-norm: <span class="math inline">\(1.0\)</span> (sum, exactly at the clamp), <span class="math inline">\(0.707\)</span>, <span class="math inline">\(0.595\)</span>, <span class="math inline">\(0.522\)</span>. It clamps when <span class="math inline">\(\sum_f\rho_f^p\ge1\)</span>.</li>
+<li>With <span class="math inline">\(r=1.51\)</span>, <span class="math inline">\(s=0.303\)</span>, <span class="math inline">\(\tau=0.651\)</span> and <span class="math inline">\(\psi=0.767\)</span>; the difference quotient is <span class="math inline">\((0.767-0.759)/0.01\approx0.78\)</span>.</li>
+<li>The radius derivatives are <span class="math inline">\(-96.6\)</span>, <span class="math inline">\(-124.1\)</span> and <span class="math inline">\(-73.1\)</span>: the top chord (capsule 2) matters most. All are negative, because thicker capsules mean a stiffer structure and lower compliance. With <code>:max</code> the overlap regions send their gradient to one capsule only.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="further-reading" class="level2" data-number="22.11">
+<h2 data-number="22.11" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">22.11</span> Further reading</h2>
+<ul>
+<li><span class="citation" data-cites="WeinDunningNorato2020">Wein et al. (<a href="references.html#ref-WeinDunningNorato2020" role="doc-biblioref">2020</a>)</span> review feature-mapping methods for structural optimization, including the geometry projection <span class="citation" data-cites="NoratoBellTortorelli2015">(<a href="references.html#ref-NoratoBellTortorelli2015" role="doc-biblioref">Norato et al. 2015</a>)</span> and the moving morphable components <span class="citation" data-cites="GuoZhangZhong2014">(<a href="references.html#ref-GuoZhangZhong2014" role="doc-biblioref">Guo et al. 2014</a>)</span> that this design belongs to.</li>
+<li>openCFS feature-mapping implementation and documentation: <a href="https://www.opencfs.org/" class="uri">https://www.opencfs.org/</a>.</li>
+<li>The <a href="../tutorials/feature_mapping.html">feature-mapping tutorial</a> shows a complete capsule optimization workflow, and the <a href="../tutorials/mmc.html">MMC tutorial</a> one with moving morphable components.</li>
+<li><a href="./feature-mapping-mmc.html">Moving Morphable Components and Voids</a> and <a href="./feature-mapping-compare.html">Densities, Level Sets and Features Compared</a> continue this part.</li>
+</ul>
+<!-- software-versions:start -->
+</section>
+<section id="software-versions" class="level2 unnumbered software-versions">
+<h2 class="unnumbered software-versions anchored" data-anchor-id="software-versions">Software versions</h2>
+<ul>
+<li>Code listings: Julia 1.12.6; TopOpt 0.18.0, Zygote 0.7.10.</li>
+<li>Computed figures (Julia scripts in <code>manim/feature-mapping/</code>): Julia 1.12.6; TopOpt 0.18.0.</li>
+<li>Figure drawing and NumPy computations (<code>manim/feature-mapping/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+</ul>
+<p>Newer releases may print slightly different numbers or iteration counts.</p>
+<!-- software-versions:end -->
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-GuoZhangZhong2014" class="csl-entry" role="listitem">
+Guo, Xu, Weisheng Zhang, and Wenliang Zhong. 2014. <span>“Doing Topology Optimization Explicitly and Geometrically—a New Moving Morphable Components Based Framework.”</span> <em>Journal of Applied Mechanics</em> 81 (8): 081009. <a href="https://doi.org/10.1115/1.4027609">https://doi.org/10.1115/1.4027609</a>.
+</div>
+<div id="ref-NoratoBellTortorelli2015" class="csl-entry" role="listitem">
+Norato, Julián A., Brian K. Bell, and Daniel A. Tortorelli. 2015. <span>“A Geometry Projection Method for Continuum-Based Topology Optimization with Discrete Elements.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 293: 306–27. <a href="https://doi.org/10.1016/j.cma.2015.05.005">https://doi.org/10.1016/j.cma.2015.05.005</a>.
+</div>
+<div id="ref-Perlin2002" class="csl-entry" role="listitem">
+Perlin, Ken. 2002. <span>“Improving Noise.”</span> <em>ACM Transactions on Graphics</em> 21 (3): 681–82. <a href="https://doi.org/10.1145/566654.566636">https://doi.org/10.1145/566654.566636</a>.
+</div>
+<div id="ref-WeinDunningNorato2020" class="csl-entry" role="listitem">
+Wein, Fabian, Peter D. Dunning, and Julián A. Norato. 2020. <span>“A Review on Feature-Mapping Methods for Structural Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 62 (4): 1597–638. <a href="https://doi.org/10.1007/s00158-020-02649-6">https://doi.org/10.1007/s00158-020-02649-6</a>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-theory-book",
+    title: "Review: Topology Optimization with TopOpt.jl",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "Topology Optimization with TopOpt.jl";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/book/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Book] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this chapter or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this chapter on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<script>
+(function () {
+  function initTocToggle() {
+    var tocSidebar = document.getElementById("quarto-margin-sidebar");
+    var toc = document.getElementById("TOC");
+    var btn = document.getElementById("toc-toggle-btn");
+    if (!tocSidebar || !toc || !btn) return;
+
+    var bar = document.querySelector(".quarto-navbar-tools");
+    if (bar) {
+      bar.appendChild(btn);
+    } else {
+      btn.classList.add("toc-toggle-floating");
+      document.body.appendChild(btn);
+    }
+    btn.hidden = false;
+
+    var mq = window.matchMedia("(max-width: 1320px)");
+    function isNarrow() {
+      return mq.matches;
+    }
+    function isOpen() {
+      if (document.body.classList.contains("toc-hidden")) return false;
+      if (isNarrow()) return document.body.classList.contains("toc-force-open");
+      return true;
+    }
+    function update() {
+      var open = isOpen();
+      btn.textContent = open ? "Hide contents" : "Show contents";
+      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    btn.addEventListener("click", function () {
+      if (isNarrow()) {
+        document.body.classList.toggle("toc-force-open");
+        document.body.classList.remove("toc-hidden");
+      } else {
+        document.body.classList.toggle("toc-hidden");
+        document.body.classList.remove("toc-force-open");
+      }
+      update();
+    });
+
+    function onMediaChange() {
+      document.body.classList.remove("toc-force-open");
+      update();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onMediaChange);
+    else if (mq.addListener) mq.addListener(onMediaChange);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("toc-force-open")) {
+        document.body.classList.remove("toc-force-open");
+        update();
+      }
+    });
+    update();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTocToggle);
+  else initTocToggle();
+})();
+</script>
+<script>
+// Book videos: muted, looping, with the poster frame shown until the video is
+// on screen. A video starts playing when at least half of it is visible and
+// pauses when it scrolls away, so readers see each animation from the start
+// instead of joining a loop that began on page load. If the reader pauses a
+// video, it stays paused until they press play again.
+(function () {
+  function playerFor(video) {
+    if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+      return window.videojs.getPlayer(video.id) || null;
+    }
+    return null;
+  }
+  function play(video) {
+    var player = playerFor(video);
+    var p = player ? player.play() : video.play();
+    if (p && typeof p.catch === "function") p.catch(function () {});
+  }
+  function pause(video) {
+    var player = playerFor(video);
+    if (player) player.pause(); else video.pause();
+  }
+  function enhanceVideos() {
+    var videos = [];
+    document.querySelectorAll("video").forEach(function (video) {
+      var source = video.querySelector('source[src$=".mp4"]');
+      if (!source) return;
+      var src = source.getAttribute("src") || "";
+      var poster = src.replace(/\.mp4(\?.*)?$/i, "_poster.png$1");
+      video.setAttribute("poster", poster);
+      video.loop = true;
+      video.muted = true;
+      video.autoplay = false;
+      video.removeAttribute("autoplay");
+      video.setAttribute("playsinline", "");
+      video.preload = "metadata";
+      var player = playerFor(video);
+      if (player) {
+        player.loop(true);
+        player.muted(true);
+        player.autoplay(false);
+        if (typeof player.poster === "function") player.poster(poster);
+      }
+      video.dataset.seen = "";
+      video.dataset.userPaused = "";
+      video.dataset.autoPausing = "";
+      video.addEventListener("pause", function () {
+        // A pause we did not trigger ourselves is the reader's choice.
+        if (video.dataset.autoPausing) video.dataset.autoPausing = "";
+        else if (!video.ended) video.dataset.userPaused = "1";
+      });
+      video.addEventListener("play", function () { video.dataset.userPaused = ""; });
+      videos.push(video);
+    });
+    if (!("IntersectionObserver" in window)) {
+      videos.forEach(play);
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+          if (v.dataset.userPaused) return;
+          if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
+          play(v);
+        } else if (!v.paused) {
+          v.dataset.autoPausing = "1";
+          pause(v);
+        }
+      });
+    }, { threshold: [0, 0.5, 1] });
+    videos.forEach(function (v) { io.observe(v); });
+  }
+  if (document.readyState === "complete") enhanceVideos();
+  else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<!--
+  Interactive widgets for the book. A chapter places
+    <div class="topopt-widget" data-widget="penalty" data-src="widgets/penalty.json">fallback text</div>
+  inside a raw-HTML block; this script fills it in. The data files are built by
+  widgets/build_data.py from real runs of the NumPy SIMP reference code.
+  Widgets without data-src compute everything in the browser; only penalty, filter-radius, projection and
+  pareto read JSON.
+  No build-time tooling is needed, so chapters still render to every format.
+-->
+<style>
+.topopt-widget { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin: 1.2rem 0;
+  background: #f8fafc; font-size: 0.92rem; }
+.topopt-widget .tw-title { font-weight: 700; margin-bottom: 8px; }
+.topopt-widget .tw-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.topopt-widget .tw-col { flex: 1 1 260px; min-width: 240px; }
+.topopt-widget .tw-col.tw-wide { max-width: 560px; }
+.topopt-widget canvas { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%;
+  height: auto; image-rendering: pixelated; display: block; }
+.topopt-widget label { display: block; font-weight: 600; margin: 6px 0 2px; }
+.topopt-widget input[type=range] { width: 100%; }
+.topopt-widget .tw-read { font-family: var(--bs-font-monospace, monospace); font-size: 0.84rem; color: #334155;
+  margin-top: 6px; line-height: 1.55; }
+.topopt-widget .tw-note { color: #475569; font-size: 0.84rem; margin-top: 6px; }
+</style>
+<script>
+(function () {
+  "use strict";
+  var INK = "#0F172A", MUTED = "#475569", GRID = "#CBD5E1", BLUE = "#2563EB", ORANGE = "#EA580C", TEAL = "#0D9488";
+
+  function el(tag, attrs, parent, text) {
+    var e = document.createElement(tag);
+    for (var k in (attrs || {})) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+
+  // Density 0 -> #F8FAFC, 1 -> #1E293B (the book's density colors).
+  function drawDesign(cv, rho, nelx, nely, scale) {
+    var off = document.createElement("canvas");
+    off.width = nelx; off.height = nely;
+    var octx = off.getContext("2d"), img = octx.createImageData(nelx, nely);
+    for (var i = 0; i < nelx * nely; i++) {
+      var t = Math.min(1, Math.max(0, rho[i]));
+      img.data[4 * i] = lerp(248, 30, t); img.data[4 * i + 1] = lerp(250, 41, t);
+      img.data[4 * i + 2] = lerp(252, 59, t); img.data[4 * i + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+    cv.width = nelx * scale; cv.height = nely * scale;
+    var ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+    return ctx;
+  }
+
+  // Curves on [0,1] x [0,1]: fns = [{f, color, width, dash}], marks = [{x, y, color}]
+  function drawCurves(cv, fns, xlabel, ylabel) {
+    var W = 360, H = 260, L = 44, R = 12, T = 12, B = 38;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+    function X(x) { return L + x * (W - L - R); }
+    function Y(y) { return H - B - y * (H - T - B); }
+    ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+    for (var g = 0; g <= 4; g++) {
+      ctx.beginPath(); ctx.moveTo(X(g / 4), Y(0)); ctx.lineTo(X(g / 4), Y(1)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(0), Y(g / 4)); ctx.lineTo(X(1), Y(g / 4)); ctx.stroke();
+    }
+    ctx.fillStyle = MUTED; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+    for (g = 0; g <= 4; g++) ctx.fillText((g / 4).toString(), X(g / 4), H - B + 15);
+    ctx.textAlign = "right";
+    for (g = 0; g <= 4; g++) ctx.fillText((g / 4).toString(), L - 6, Y(g / 4) + 4);
+    ctx.textAlign = "center"; ctx.fillStyle = INK; ctx.font = "13px sans-serif";
+    ctx.fillText(xlabel, X(0.5), H - 6);
+    ctx.save(); ctx.translate(12, Y(0.5)); ctx.rotate(-Math.PI / 2); ctx.fillText(ylabel, 0, 0); ctx.restore();
+    fns.forEach(function (c) {
+      ctx.strokeStyle = c.color; ctx.lineWidth = c.width || 2.5; ctx.setLineDash(c.dash || []);
+      ctx.beginPath();
+      for (var i = 0; i <= 200; i++) {
+        var x = i / 200, y = c.f(x);
+        if (i === 0) ctx.moveTo(X(x), Y(y)); else ctx.lineTo(X(x), Y(y));
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      (c.marks || []).forEach(function (m) {
+        ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(X(m[0]), Y(m[1]), 4, 0, 2 * Math.PI); ctx.fill();
+      });
+    });
+    return ctx;
+  }
+
+  function slider(parent, labelText, min, max, step, value) {
+    var lab = el("label", {}, parent, labelText);
+    var s = el("input", { type: "range", min: min, max: max, step: step, value: value }, parent);
+    return { input: s, label: lab };
+  }
+
+  function unpack(rho255) { return rho255.map(function (v) { return v / 255; }); }
+  function pct(v) { return (100 * v).toFixed(0) + "%"; }
+
+
+  var ROSE = "#E11D48";
+
+  // General 2D plot. o: {x:[a,b], y:[a,b], logx, logy, xt, yt, xlabel, ylabel, W, H}. Returns drawing helpers.
+  function plotXY(cv, o) {
+    var W = o.W || 380, H = o.H || 260, L = 66, R = 14, T = 12, B = 40;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+    function tx(v) { return o.logx ? Math.log10(v) : v; } function ty(v) { return o.logy ? Math.log10(v) : v; }
+    function X(v) { return L + (tx(v) - tx(o.x[0])) / (tx(o.x[1]) - tx(o.x[0])) * (W - L - R); }
+    function Y(v) { return H - B - (ty(v) - ty(o.y[0])) / (ty(o.y[1]) - ty(o.y[0])) * (H - T - B); }
+    function fmt(v) { if (v === 0) return "0"; var a = Math.abs(v); if (a >= 1e4 || a < 1e-3) return v.toExponential(0).replace("e+", "e"); return String(+v.toPrecision(4)); }
+    ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = MUTED; ctx.font = "12px sans-serif";
+    (o.xt || []).forEach(function (v) { ctx.beginPath(); ctx.moveTo(X(v), Y(o.y[0])); ctx.lineTo(X(v), Y(o.y[1])); ctx.stroke();
+      ctx.textAlign = "center"; ctx.fillText(fmt(v), X(v), H - B + 15); });
+    (o.yt || []).forEach(function (v) { ctx.beginPath(); ctx.moveTo(X(o.x[0]), Y(v)); ctx.lineTo(X(o.x[1]), Y(v)); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(fmt(v), L - 6, Y(v) + 4); });
+    ctx.strokeStyle = MUTED; ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(L, H - B); ctx.lineTo(W - R, H - B); ctx.stroke();
+    ctx.fillStyle = INK; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(o.xlabel || "", (L + W - R) / 2, H - 6);
+    ctx.save(); ctx.translate(12, (T + H - B) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(o.ylabel || "", 0, 0); ctx.restore();
+    function clipY(v) { return Math.max(T, Math.min(H - B, v)); }
+    return {
+      ctx: ctx, X: X, Y: Y,
+      line: function (pts, col, w, dash) { ctx.strokeStyle = col; ctx.lineWidth = w || 2; ctx.setLineDash(dash || []); ctx.beginPath();
+        pts.forEach(function (q, i) { var yy = clipY(Y(q[1])); if (i === 0) ctx.moveTo(X(q[0]), yy); else ctx.lineTo(X(q[0]), yy); }); ctx.stroke(); ctx.setLineDash([]); },
+      fn: function (f, col, w) { var pts = []; for (var i = 0; i <= 200; i++) { var x = o.x[0] + (o.x[1] - o.x[0]) * i / 200; pts.push([x, f(x)]); } this.line(pts, col, w); },
+      dot: function (x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(x), clipY(Y(y)), r, 0, 2 * Math.PI); ctx.fill(); },
+      bar: function (x, y, w, col) { var x0 = X(x - w / 2), x1 = X(x + w / 2); ctx.fillStyle = col; ctx.fillRect(x0, Y(y), x1 - x0, Y(o.y[0]) - Y(y)); },
+      tick: function (x, y, w, col) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(X(x - w / 2), Y(y)); ctx.lineTo(X(x + w / 2), Y(y)); ctx.stroke(); ctx.setLineDash([]); },
+      hline: function (y, col, dash) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(X(o.x[0]), Y(y)); ctx.lineTo(X(o.x[1]), Y(y)); ctx.stroke(); ctx.setLineDash([]); },
+      label: function (x, y, t, col, align) { ctx.fillStyle = col; ctx.font = "12px sans-serif"; ctx.textAlign = align || "left"; ctx.fillText(t, X(x), clipY(Y(y))); },
+      toData: function (ev) { var r = cv.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width, py = (ev.clientY - r.top) * H / r.height;
+        var fx = (px - L) / (W - L - R), fy = (H - B - py) / (H - T - B);
+        var vx = tx(o.x[0]) + fx * (tx(o.x[1]) - tx(o.x[0])), vy = ty(o.y[0]) + fy * (ty(o.y[1]) - ty(o.y[0]));
+        return [o.logx ? Math.pow(10, vx) : vx, o.logy ? Math.pow(10, vy) : vy]; }
+    };
+  }
+
+  function niceTicks(max) { var st = Math.pow(10, Math.floor(Math.log10(max / 2))), m = max / st;
+    var step = m > 10 ? 5 * st : m > 4 ? 2 * st : st, t = []; for (var v = 0; v <= max + 1e-12; v += step) t.push(+v.toPrecision(6)); return t; }
+
+  var builders = {
+
+    "cg-kappa": function (div) {
+      el("div", { class: "tw-title" }, div, "Steepest descent versus CG as the condition number grows");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, 3, 0.01, Math.log10(30));
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "K has eigenvalues 1 and κ with its axes rotated by 30°; f is chosen so that u* = 0, and both methods start " +
+        "at the same point, the worst-case start for steepest descent. Blue: steepest descent with exact line search (12 steps). Orange: CG, which always " +
+        "reaches u* in two steps for a 2×2 system. Drag the slider: the ellipses stretch and steepest descent " +
+        "zig-zags more, while CG does not care.");
+      var c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+      function mv(K, v) { return [K[0][0] * v[0] + K[0][1] * v[1], K[1][0] * v[0] + K[1][1] * v[1]]; }
+      function dot(a, b) { return a[0] * b[0] + a[1] * b[1]; }
+      function update() {
+        var kap = Math.pow(10, +s.input.value);
+        s.label.textContent = "condition number κ = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
+        // K = R diag(1, kap) R^T
+        var K = [[c * c + kap * sn * sn, c * sn * (1 - kap)], [c * sn * (1 - kap), sn * sn + kap * c * c]];
+        // worst-case start for steepest descent: eigen-coordinates (a1, a2) with a2 = a1 / kappa
+        var a1s = 0.95, a2s = 0.95 / kap;
+        var u0 = [c * a1s - sn * a2s, sn * a1s + c * a2s];
+        // u* = 0, f = 0, r = -K u
+        var sd = [u0.slice()], u = u0.slice();
+        for (var k = 0; k < 12; k++) {
+          var r = mv(K, u).map(function (v) { return -v; });
+          var rr = dot(r, r); if (rr < 1e-30) break;
+          var a = rr / dot(r, mv(K, r)); u = [u[0] + a * r[0], u[1] + a * r[1]]; sd.push(u.slice());
+        }
+        var cg = [u0.slice()]; u = u0.slice();
+        var r = mv(K, u).map(function (v) { return -v; }), p = r.slice();
+        for (k = 0; k < 2; k++) {
+          var Kp = mv(K, p), a = dot(r, r) / dot(p, Kp);
+          u = [u[0] + a * p[0], u[1] + a * p[1]]; cg.push(u.slice());
+          var rn = [r[0] - a * Kp[0], r[1] - a * Kp[1]], b = dot(rn, rn) / Math.max(dot(r, r), 1e-300);
+          p = [rn[0] + b * p[0], rn[1] + b * p[1]]; r = rn;
+        }
+        var W = 520, H = 380; cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d"), S = 245;
+        function X(v) { return W / 2 + S * v[0]; } function Y(v) { return H / 2 - S * v[1]; }
+        var E0 = dot(u0, mv(K, u0));
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        [1, 0.5, 0.2, 0.05, 0.01].forEach(function (lev) {
+          ctx.beginPath();
+          for (var t = 0; t <= 100; t++) {
+            var th = 2 * Math.PI * t / 100, a1 = Math.sqrt(lev * E0) * Math.cos(th), a2 = Math.sqrt(lev * E0 / kap) * Math.sin(th);
+            var v = [c * a1 - sn * a2, sn * a1 + c * a2];
+            if (t === 0) ctx.moveTo(X(v), Y(v)); else ctx.lineTo(X(v), Y(v));
+          }
+          ctx.stroke();
+        });
+        function path(pts, col, w) {
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.beginPath();
+          pts.forEach(function (q, i) { if (i === 0) ctx.moveTo(X(q), Y(q)); else ctx.lineTo(X(q), Y(q)); });
+          ctx.stroke();
+          pts.forEach(function (q) { ctx.beginPath(); ctx.arc(X(q), Y(q), 3.2, 0, 2 * Math.PI); ctx.fill(); });
+        }
+        path(sd, BLUE, 2); path(cg, ORANGE, 3);
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(X([0, 0]), Y([0, 0]), 4.5, 0, 2 * Math.PI); ctx.fill();
+        ctx.font = "13px sans-serif"; ctx.fillText("u*", X([0, 0]) + 7, Y([0, 0]) - 7);
+        var e10 = Math.sqrt(dot(sd[Math.min(10, sd.length - 1)], mv(K, sd[Math.min(10, sd.length - 1)])) / E0);
+        read.innerHTML = "steepest descent, energy-norm error after 10 steps: " + (100 * e10).toFixed(1) + "% of the start" +
+          " (factor per step (κ−1)/(κ+1) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
+          "<br>CG: exactly 0 after 2 steps (to round-off)";
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    "cg-bound": function (div) {
+      el("div", { class: "tw-title" }, div, "How many CG iterations does the √κ bound predict?");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var sk = slider(c1, "", 0, 10, 0.05, 6), se = slider(c1, "", 2, 14, 1, 8);
+      var read = el("div", { class: "tw-read" }, c1);
+      var cv = el("canvas", {}, c2);
+      el("div", { class: "tw-note" }, div,
+        "k = ⌈ln(2/ε) / ln(1/γ)⌉ with γ = (√κ − 1)/(√κ + 1) is the smallest k for which the bound " +
+        "2γ^k drops below the target ε. It is a worst case: clustered spectra converge faster. Try κ = 10⁶ " +
+        "(an unpreconditioned SIMP matrix can be far worse) and then κ = 10² (after a good preconditioner).");
+      function kOf(kap, eps) { var g = (Math.sqrt(kap) - 1) / (Math.sqrt(kap) + 1); return kap <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log(1 / g)); }
+      function update() {
+        var kap = Math.pow(10, +sk.input.value), eps = Math.pow(10, -(+se.input.value));
+        sk.label.textContent = "condition number κ = 10^" + (+sk.input.value).toFixed(2);
+        se.label.textContent = "target error reduction ε = 1e-" + se.input.value;
+        var k = kOf(kap, eps);
+        read.innerHTML = "bound: k = " + k.toLocaleString() + " iterations" +
+          "<br>approximation ½√κ·ln(2/ε) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
+          "<br>κ 100× smaller → about 10× fewer iterations";
+        var W = 360, H = 260, L = 50, R = 12, T = 12, B = 38;
+        cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d");
+        function X(lk) { return L + lk / 10 * (W - L - R); }
+        function Y(lk) { return H - B - lk / 7 * (H - T - B); }
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = MUTED; ctx.font = "12px sans-serif";
+        for (var g = 0; g <= 10; g += 2) { ctx.beginPath(); ctx.moveTo(X(g), Y(0)); ctx.lineTo(X(g), Y(7)); ctx.stroke();
+          ctx.textAlign = "center"; ctx.fillText("1e" + g, X(g), H - B + 15); }
+        for (g = 0; g <= 7; g++) { ctx.beginPath(); ctx.moveTo(X(0), Y(g)); ctx.lineTo(X(10), Y(g)); ctx.stroke();
+          ctx.textAlign = "right"; ctx.fillText("1e" + g, L - 6, Y(g) + 4); }
+        ctx.fillStyle = INK; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("condition number κ", X(5), H - 6);
+        ctx.save(); ctx.translate(12, Y(3.5)); ctx.rotate(-Math.PI / 2); ctx.fillText("iterations k", 0, 0); ctx.restore();
+        ctx.strokeStyle = BLUE; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (var i = 0; i <= 200; i++) { var lk = i / 20, kk = Math.max(1, kOf(Math.pow(10, lk), eps));
+          if (i === 0) ctx.moveTo(X(lk), Y(Math.log10(kk))); else ctx.lineTo(X(lk), Y(Math.log10(kk))); }
+        ctx.stroke();
+        ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(X(+sk.input.value), Y(Math.log10(Math.max(1, k))), 5, 0, 2 * Math.PI); ctx.fill();
+      }
+      sk.input.addEventListener("input", update); se.input.addEventListener("input", update);
+      update();
+    },
+    penalty: function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP g(ρ) = ρ^p and the design it produces");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cvCurve = el("canvas", {}, c1), cvDesign = el("canvas", {}, c2);
+      var s = slider(c2, "", 0, cases.length - 1, 1, 3);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Each design is a converged run (" + m.nelx + "×" + m.nely + " " + m.problem + ", volume " + m.volfrac +
+        ", density filter r_min = " + m.rmin + "). Compliance c is measured with each run's own penalized " +
+        "stiffness, so a low c at p = 1 does not mean a better structure: gray material is simply not penalized.");
+      function update() {
+        var k = +s.input.value, cs = cases[k], p = cs.p;
+        s.label.textContent = "penalty exponent p = " + p;
+        drawCurves(cvCurve, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return Math.pow(x, p); }, color: BLUE, marks: [[0.5, Math.pow(0.5, p)]] }
+        ], "density ρ", "stiffness g(ρ)");
+        drawDesign(cvDesign, unpack(cs.rho), m.nelx, m.nely, 6);
+        read.innerHTML = "half-dense element: stiffness " + Math.pow(0.5, p).toFixed(3) +
+          " for half the material<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; c = " + cs.c.toFixed(1) + " &nbsp; iterations: " + cs.iters;
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    "filter-radius": function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Filter-radius explorer: the same problem with different r_min");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, cases.length - 1, 1, 1);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Converged runs on a " + m.nelx + "×" + m.nely + " " + m.problem + " (volume " + m.volfrac + ", p = " +
+        m.penal + ", density filter). The orange circle has radius r_min, drawn to scale. r_min = 1 means no " +
+        "filtering at all: look for checkerboard patches. Larger radii give thicker members, more gray at the " +
+        "boundaries and a higher compliance.");
+      function update() {
+        var cs = cases[+s.input.value], sc = 7;
+        s.label.textContent = "filter radius r_min = " + cs.rmin + " elements" + (cs.rmin <= 1 ? " (no filtering)" : "");
+        var ctx = drawDesign(cv, unpack(cs.rho), m.nelx, m.nely, sc);
+        if (cs.rmin > 1) {
+          ctx.strokeStyle = ORANGE; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(cv.width - (cs.rmin + 1.5) * sc, cv.height - (cs.rmin + 1.5) * sc, cs.rmin * sc, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+        read.innerHTML = "c = " + cs.c.toFixed(1) + " &nbsp; gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; iterations: " + cs.iters;
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    projection: function (div, d) {
+      var m = d.meta, base = unpack(d.base.rho), n = base.length;
+      el("div", { class: "tw-title" }, div, "Projection explorer: tanh projection applied to a real filtered design");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cvCurve = el("canvas", {}, c1);
+      var sb = slider(c1, "", 0, 6, 0.05, 2);
+      var se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
+      var cvDesign = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "The input is the filtered density of a converged SIMP run (" + m.nelx + "×" + m.nely + ", r_min = " + m.rmin +
+        ", volume " + m.volfrac + "). The projection is applied after the fact, without re-optimizing, so you can see " +
+        "what it does by itself: larger β removes gray, and moving η away from 0.5 erodes or dilates the design " +
+        "and changes its volume. That volume drift is why projected designs are optimized with the volume " +
+        "constraint on the projected field, and why β is raised gradually.");
+      function P(x, b, e) {
+        var a = Math.tanh(b * e);
+        return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e)));
+      }
+      function update() {
+        var b = Math.pow(2, +sb.input.value), e = +se.input.value;
+        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold η = " + e.toFixed(2);
+        drawCurves(cvCurve, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return P(x, b, e); }, color: TEAL }
+        ], "filtered density ρ̃", "projected Π(ρ̃)");
+        var out = new Array(n), vol = 0, gray = 0, gin = 0;
+        for (var i = 0; i < n; i++) {
+          out[i] = P(base[i], b, e); vol += out[i];
+          if (out[i] > 0.1 && out[i] < 0.9) gray++;
+          if (base[i] > 0.1 && base[i] < 0.9) gin++;
+        }
+        drawDesign(cvDesign, out, m.nelx, m.nely, 6);
+        read.innerHTML = "volume: " + (vol / n).toFixed(3) + " (input " + m.volfrac.toFixed(3) + ")" +
+          "<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(gray / n) + " (input " + pct(gin / n) + ")";
+      }
+      sb.input.addEventListener("input", update);
+      se.input.addEventListener("input", update);
+      update();
+    },
+    // ------------------------------------------------------------------------------------------
+    // Round 2 widgets. All except "pareto" compute everything in the browser.
+    // ------------------------------------------------------------------------------------------
+
+    // 01-problem, item 129: Pareto front with the design behind each point.
+    pareto: function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Pareto front: what a lighter optimum looks like");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, cases.length - 1, 1, 7);
+      var cvD = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Each point is a converged run of the NumPy reference code on the " + m.nelx + "×" + m.nely + " " + m.problem +
+        " (p = " + m.penal + ", density filter r_min = " + m.rmin + "), one run per volume bound. Hover over a point " +
+        "or drag the slider. Halving the material from V = 0.6 to 0.3 roughly doubles the compliance, and below " +
+        "V ≈ 0.25 the cost climbs steeply as members thin and merge.");
+      var P;
+      function draw(k) {
+        P = plotXY(cv, { x: [0.1, 0.65], y: [100, 1300], logy: true, xt: [0.2, 0.3, 0.4, 0.5, 0.6],
+          yt: [100, 200, 500, 1000], xlabel: "volume fraction V", ylabel: "compliance C*(V)" });
+        P.line(cases.map(function (c) { return [c.v, c.c]; }), BLUE, 2);
+        cases.forEach(function (c, i) { P.dot(c.v, c.c, i === k ? 6 : 3.5, i === k ? ORANGE : BLUE); });
+        var cs = cases[k];
+        s.input.value = k;
+        s.label.textContent = "volume fraction V = " + cs.v.toFixed(2);
+        drawDesign(cvD, unpack(cs.rho), m.nelx, m.nely, 5);
+        read.innerHTML = "V = " + cs.v.toFixed(2) + " &nbsp; C* = " + cs.c.toFixed(1) +
+          " &nbsp; C*·V = " + (cs.c * cs.v).toFixed(1) + "<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; iterations: " + cs.iters;
+      }
+      cv.addEventListener("mousemove", function (ev) {
+        var q = P.toData(ev), best = 0, bd = 1e9;
+        cases.forEach(function (c, i) { var dd = Math.abs(c.v - q[0]); if (dd < bd) { bd = dd; best = i; } });
+        draw(best);
+      });
+      s.input.addEventListener("input", function () { draw(+s.input.value); });
+      draw(7);
+    },
+
+    // 02-material, items 136/756: the three penalty families with matched parameters.
+    "penalty-family": function (div) {
+      el("div", { class: "tw-title" }, div, "Penalty families: power (SIMP), RAMP and sinh");
+      var fams = {
+        power: { name: "power ρ^p (PowerPenaltyFun)", lo: 1, hi: 6, match: 3,
+          f: function (x, p) { return Math.pow(x, p); }, df: function (x, p) { return p * Math.pow(x, p - 1); } },
+        ramp: { name: "RAMP ρ/(1+p(1−ρ)) (RationalPenaltyFun)", lo: 0, hi: 12, match: 6,
+          f: function (x, p) { return x / (1 + p * (1 - x)); }, df: function (x, p) { var d = 1 + p * (1 - x); return (1 + p) / (d * d); } },
+        sinh: { name: "sinh(pρ)/sinh(p) (SinhPenaltyFun)", lo: 0.05, hi: 8, match: 2 * Math.acosh(4),
+          f: function (x, p) { return Math.sinh(p * x) / Math.sinh(p); }, df: function (x, p) { return p * Math.cosh(p * x) / Math.sinh(p); } }
+      };
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var sel = el("select", {}, c1);
+      Object.keys(fams).forEach(function (k) { el("option", { value: k }, sel, fams[k].name); });
+      var s = slider(c1, "", 0, 1, 0.001, 0.5);
+      var btn = el("button", { type: "button" }, c1, "set p so that P(0.5) = 0.5³ = 0.125");
+      var cvP = el("canvas", {}, c1);
+      var cvD = el("canvas", {}, c2), cvR = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Formulas as implemented in src/Utilities/penalties.jl. The same number p means very different things in " +
+        "the three families: RAMP needs p = 6 and sinh p ≈ 4.13 to penalize a half-dense element as much as SIMP " +
+        "with p = 3. The right-hand plots show what matters for optimization: the slope P′ (RAMP and sinh keep a " +
+        "nonzero slope at ρ = 0, so void elements still receive a gradient) and the stiffness per unit material " +
+        "P(ρ)/ρ, which is what makes intermediate densities uneconomical.");
+      function pOf() { var F = fams[sel.value]; return F.lo + (F.hi - F.lo) * (+s.input.value); }
+      function update() {
+        var F = fams[sel.value], p = pOf();
+        s.label.textContent = "parameter p = " + p.toFixed(2);
+        var dmax = Math.max(F.df(0, p), F.df(1, p), 1);
+        drawCurves(cvP, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return Math.pow(x, 3); }, color: MUTED, width: 1.5, dash: [2, 3] },
+          { f: function (x) { return F.f(x, p); }, color: BLUE, marks: [[0.5, F.f(0.5, p)]] }
+        ], "density ρ", "P(ρ)  (dotted: ρ³)");
+        var Pd = plotXY(cvD, { x: [0, 1], y: [0, dmax * 1.05], xt: [0, 0.5, 1], yt: niceTicks(dmax * 1.05),
+          xlabel: "density ρ", ylabel: "slope P′(ρ)", H: 180 });
+        Pd.fn(function (x) { return F.df(x, p); }, ORANGE, 2.5);
+        var Pr = plotXY(cvR, { x: [0, 1], y: [0, 1.05], xt: [0, 0.5, 1], yt: [0, 0.5, 1],
+          xlabel: "density ρ", ylabel: "P(ρ)/ρ", H: 180 });
+        Pr.fn(function (x) { return x < 1e-6 ? F.df(0, p) : F.f(x, p) / x; }, TEAL, 2.5);
+        read.innerHTML = "P(0.5) = " + F.f(0.5, p).toFixed(4) + " &nbsp; P′(0) = " + F.df(0, p).toFixed(4) +
+          " &nbsp; P′(1) = " + F.df(1, p).toFixed(3) + "<br>P(ρ)/ρ at ρ = 0.5: " + (2 * F.f(0.5, p)).toFixed(3) +
+          " (stiffness per unit material, relative to solid)";
+      }
+      sel.addEventListener("change", function () { var F = fams[sel.value]; s.input.value = (3 - F.lo) / (F.hi - F.lo); if (sel.value !== "power") s.input.value = 0.25; update(); });
+      btn.addEventListener("click", function () { var F = fams[sel.value]; s.input.value = (F.match - F.lo) / (F.hi - F.lo); update(); });
+      s.input.addEventListener("input", update);
+      s.input.value = (3 - 1) / 5;
+      update();
+    },
+
+    // 03-filters, item 164: raw design -> density filter -> projection, all live.
+    "filter-projection": function (div) {
+      var nx = 60, ny = 30, n = nx * ny;
+      el("div", { class: "tw-title" }, div, "Filter and projection explorer: x → ρ̃ = Fx → ρ̄ = Π(ρ̃)");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
+      var sr = slider(c1, "", 0, 3, 1, 1), sb = slider(c1, "", 0, 6, 0.05, 3), se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
+      var cvs = ["raw design x", "filtered ρ̃ (cone filter)", "projected ρ̄ = Π(ρ̃)"].map(function (t) {
+        el("div", { class: "tw-note" }, c2, t); return el("canvas", {}, c2); });
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "The raw field is a fixed noisy layout (three bars plus 25% random noise and isolated speckles), not an " +
+        "optimized design, so you can see what each operator does on its own. The filter is the cone-weighted density " +
+        "filter, weights max(0, r_min − dist), on a " + nx + "×" + ny + " grid; the projection is the tanh projection " +
+        "with sharpness β and threshold η. Watch the speckles vanish as r_min grows, the gray band that the filter " +
+        "creates at every edge, and how β removes that band while η moves the edges and changes the volume.");
+      // fixed raw design (seeded LCG)
+      var seed = 12345; function rnd() { seed = (1103515245 * seed + 12345) % 2147483648; return seed / 2147483648; }
+      var raw = new Array(n);
+      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+        var yv = j / (ny - 1), xv = i / (nx - 1), v = 0;
+        if (yv < 0.17 || yv > 0.83) v = 1;                                   // top and bottom chords
+        if (Math.abs((yv - 0.5) - 0.9 * (xv - 0.5)) < 0.08 && xv > 0.15 && xv < 0.85) v = 1;   // diagonal
+        if (Math.abs(xv - 0.5) < 0.035) v = 1;                               // vertical
+        v = 0.75 * v + 0.25 * rnd();
+        if (rnd() < 0.04) v = 1 - v;                                          // speckles
+        raw[j * nx + i] = v;
+      }
+      var radii = [1.5, 2, 3, 4], cache = {};
+      function filt(r) {
+        if (cache[r]) return cache[r];
+        var out = new Array(n), R = Math.ceil(r);
+        for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+          var sw = 0, sv = 0;
+          for (var b = Math.max(0, j - R); b <= Math.min(ny - 1, j + R); b++)
+            for (var a = Math.max(0, i - R); a <= Math.min(nx - 1, i + R); a++) {
+              var w = r - Math.hypot(a - i, b - j); if (w > 0) { sw += w; sv += w * raw[b * nx + a]; }
+            }
+          out[j * nx + i] = sv / sw;
+        }
+        return (cache[r] = out);
+      }
+      function proj(x, b, e) { var a = Math.tanh(b * e); return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e))); }
+      function stats(f) { var v = 0, g = 0; f.forEach(function (t) { v += t; if (t > 0.1 && t < 0.9) g++; }); return [v / n, g / n]; }
+      function update() {
+        var r = radii[+sr.input.value], b = Math.pow(2, +sb.input.value), e = +se.input.value;
+        sr.label.textContent = "filter radius r_min = " + r + " elements";
+        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold η = " + e.toFixed(2);
+        var f = filt(r), pr = f.map(function (t) { return proj(t, b, e); });
+        drawDesign(cvs[0], raw, nx, ny, 5); drawDesign(cvs[1], f, nx, ny, 5); drawDesign(cvs[2], pr, nx, ny, 5);
+        var s0 = stats(raw), s1 = stats(f), s2 = stats(pr);
+        read.innerHTML = "volume: x " + s0[0].toFixed(3) + " → ρ̃ " + s1[0].toFixed(3) + " → ρ̄ " + s2[0].toFixed(3) +
+          "<br>gray (0.1 &lt; ρ &lt; 0.9): x " + pct(s0[1]) + " → ρ̃ " + pct(s1[1]) + " → ρ̄ " + pct(s2[1]);
+      }
+      [sr, sb, se].forEach(function (q) { q.input.addEventListener("input", update); });
+      update();
+    },
+
+    // 05b, item 247: iterations to a tolerance versus condition number.
+    "gd-rates": function (div) {
+      el("div", { class: "tw-title" }, div, "How conditioning sets the iteration count");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, 6, 0.01, 2);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Worst-case iterations to reduce the error by ε = 10⁻⁶ on a quadratic with condition number κ. Gradient " +
+        "descent with the optimal fixed step contracts the error by (κ−1)/(κ+1) per step, so it needs about " +
+        "(κ/2)·ln(1/ε) steps. CG (and other Krylov methods) contract by (√κ−1)/(√κ+1), about (√κ/2)·ln(2/ε) " +
+        "steps. Newton's method solves a quadratic in one step whatever κ is. On a log–log plot the slopes are 1, " +
+        "1/2 and 0: a 100× worse conditioning costs gradient descent 100× more iterations and CG only 10×.");
+      var eps = 1e-6;
+      function gd(k) { return k <= 1 ? 1 : Math.ceil(Math.log(1 / eps) / Math.log((k + 1) / (k - 1))); }
+      function cg(k) { var q = Math.sqrt(k); return k <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log((q + 1) / (q - 1))); }
+      function update() {
+        var lk = +s.input.value, k = Math.pow(10, lk);
+        s.label.textContent = "condition number κ = " + (k < 100 ? k.toFixed(1) : Math.round(k).toLocaleString());
+        var P = plotXY(cv, { x: [1, 1e6], y: [1, 1e8], logx: true, logy: true, xt: [1, 100, 1e4, 1e6],
+          yt: [1, 100, 1e4, 1e6, 1e8], xlabel: "condition number κ", ylabel: "iterations to ε = 1e−6", W: 520, H: 280 });
+        var pts = function (f) { var a = []; for (var t = 0; t <= 6; t += 0.05) a.push([Math.pow(10, t), f(Math.pow(10, t))]); return a; };
+        P.line(pts(gd), BLUE, 2.5); P.line(pts(cg), ORANGE, 2.5); P.line(pts(function () { return 1; }), TEAL, 2.5);
+        P.dot(k, gd(k), 5, BLUE); P.dot(k, cg(k), 5, ORANGE); P.dot(k, 1, 5, TEAL);
+        P.label(2e5, gd(2e5) / 3, "gradient descent", BLUE, "right"); P.label(2e5, cg(2e5) * 3, "CG", ORANGE, "right");
+        P.label(2e5, 2.2, "Newton (quadratic)", TEAL, "right");
+        read.innerHTML = "contraction per step: GD " + ((k - 1) / (k + 1)).toFixed(4) + ", CG " +
+          ((Math.sqrt(k) - 1) / (Math.sqrt(k) + 1)).toFixed(4) + "<br>iterations: GD " + gd(k).toLocaleString() +
+          ", CG " + cg(k).toLocaleString() + ", Newton 1";
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    // 12b, item 318: marching squares on a 3×3 patch of nodes, draggable values.
+    tributary: function (div) {
+      el("div", { class: "tw-title" }, div, "Marching squares: drag the nodal values of φ");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1);
+      var read = el("div", { class: "tw-read" }, c2);
+      var presets = el("div", {}, c2);
+      el("div", { class: "tw-note" }, div,
+        "Nine nodes, four cells, unit spacing. Drag a node up to raise φ (solid, φ > 0, blue) or down to lower it " +
+        "(void, orange). Cut points sit where linear interpolation along an edge crosses zero; each cell's segment " +
+        "joins its cut points, and a boundary point's tributary length is half the length of each segment that " +
+        "touches it, L_j = ½ Σ ℓ_s. The shading and the number in each cell is the area fraction α_e of the polygon " +
+        "formed by the cell's solid corners and its cut points. Saddle cells (alternating signs) are resolved by the " +
+        "sign of the corner sum: if it is non-negative the two solid corners are joined.");
+      var phi = [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9];   // node (i,j) at index j*3+i, j from the bottom
+      var W = 420, H = 420, S = 150, O = 60, drag = -1;
+      cv.width = W; cv.height = H;
+      function px(i) { return O + i * S; } function py(j) { return H - O - j * S; }
+      function setPreset(v) { phi = v.slice(); draw(); }
+      [["one cut", [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9]], ["hole", [0.8, 0.8, 0.8, 0.8, -0.5, 0.8, 0.8, 0.8, 0.8]],
+       ["saddle", [0.6, -0.5, 0.6, -0.5, 0.05, -0.5, 0.6, -0.5, 0.6]], ["all solid", [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]]]
+        .forEach(function (p) { el("button", { type: "button", style: "margin:2px" }, presets, p[0]).addEventListener("click", function () { setPreset(p[1]); }); });
+      function cellGeom(ci, cj) {
+        // corners CCW from bottom-left
+        var C = [[ci, cj], [ci + 1, cj], [ci + 1, cj + 1], [ci, cj + 1]], v = C.map(function (c) { return phi[c[1] * 3 + c[0]]; });
+        var poly = [], cuts = [];
+        for (var k = 0; k < 4; k++) {
+          var a = C[k], b = C[(k + 1) % 4], va = v[k], vb = v[(k + 1) % 4];
+          if (va > 0) poly.push(a);
+          if ((va > 0) !== (vb > 0)) {
+            var t = va / (va - vb), p = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+            poly.push(p); cuts.push({ p: p, k: k });
+          }
+        }
+        var segs = [], area;
+        function shoelace(P) { var s = 0; for (var q = 0; q < P.length; q++) { var r = P[(q + 1) % P.length]; s += P[q][0] * r[1] - r[0] * P[q][1]; } return Math.abs(s) / 2; }
+        if (cuts.length === 2) { segs.push([cuts[0].p, cuts[1].p]); area = shoelace(poly); }
+        else if (cuts.length === 4) {
+          var sum = v[0] + v[1] + v[2] + v[3], solidFirst = v[0] > 0, tri = 0;
+          // corner triangles: corner k is between cut on edge k-1 and cut on edge k
+          var triArea = function (k) { var c = C[k], p1 = cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p,
+            p2 = cuts.filter(function (q) { return q.k === k; })[0].p; return shoelace([c, p1, p2]); };
+          var cornersOf = function (sgn) { return [0, 1, 2, 3].filter(function (k) { return (v[k] > 0) === sgn; }); };
+          if (sum >= 0) { cornersOf(false).forEach(function (k) { tri += triArea(k); }); area = 1 - tri;
+            cornersOf(false).forEach(function (k) { segs.push([cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p, cuts.filter(function (q) { return q.k === k; })[0].p]); }); }
+          else { cornersOf(true).forEach(function (k) { tri += triArea(k); }); area = tri;
+            cornersOf(true).forEach(function (k) { segs.push([cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p, cuts.filter(function (q) { return q.k === k; })[0].p]); }); }
+          void solidFirst;
+        } else area = v[0] > 0 ? 1 : 0;
+        return { area: area, segs: segs };
+      }
+      function draw() {
+        var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+        var allSegs = [], tot = 0;
+        for (var cj = 0; cj < 2; cj++) for (var ci = 0; ci < 2; ci++) {
+          var g = cellGeom(ci, cj);
+          ctx.fillStyle = "rgba(37,99,235," + (0.08 + 0.32 * g.area).toFixed(3) + ")";
+          ctx.fillRect(px(ci), py(cj + 1), S, S);
+          ctx.fillStyle = INK; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("α = " + g.area.toFixed(3), px(ci) + S / 2, py(cj) - S / 2 + 5);
+          g.segs.forEach(function (s) { allSegs.push(s); });
+        }
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1.5;
+        for (var k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(px(k), py(0)); ctx.lineTo(px(k), py(2)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px(0), py(k)); ctx.lineTo(px(2), py(k)); ctx.stroke(); }
+        // boundary points: merge by coordinates; tributary lengths
+        var pts = [];
+        function key(p) { for (var q = 0; q < pts.length; q++) if (Math.hypot(pts[q].p[0] - p[0], pts[q].p[1] - p[1]) < 1e-6) return q; pts.push({ p: p, L: 0 }); return pts.length - 1; }
+        ctx.strokeStyle = INK; ctx.lineWidth = 3;
+        allSegs.forEach(function (s) {
+          var l = Math.hypot(s[0][0] - s[1][0], s[0][1] - s[1][1]); tot += l;
+          pts[key(s[0])].L += l / 2; pts[key(s[1])].L += l / 2;
+          ctx.beginPath(); ctx.moveTo(px(s[0][0]), py(s[0][1])); ctx.lineTo(px(s[1][0]), py(s[1][1])); ctx.stroke();
+        });
+        ctx.font = "12px sans-serif";
+        pts.forEach(function (q, idx) {
+          ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(px(q.p[0]), py(q.p[1]), 5, 0, 2 * Math.PI); ctx.fill();
+          ctx.fillStyle = TEAL; ctx.fillText("L" + (idx + 1) + "=" + q.L.toFixed(2), px(q.p[0]) + 2, py(q.p[1]) - 9);
+        });
+        for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) {
+          var v = phi[j * 3 + i];
+          ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(px(i), py(j), 9, 0, 2 * Math.PI); ctx.fill();
+          ctx.fillStyle = INK; ctx.font = "bold 12px sans-serif";
+          ctx.fillText((v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2), px(i), py(j) + (j === 0 ? 26 : -16));
+        }
+        var A = 0; for (cj = 0; cj < 2; cj++) for (ci = 0; ci < 2; ci++) A += cellGeom(ci, cj).area;
+        read.innerHTML = "boundary points: " + pts.length + " &nbsp; segments: " + allSegs.length +
+          "<br>Σ L_j = " + pts.reduce(function (a, q) { return a + q.L; }, 0).toFixed(3) + " = total length " + tot.toFixed(3) +
+          "<br>solid area Σ α_e = " + A.toFixed(3) + " of 4";
+      }
+      function nodeAt(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+        for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) if (Math.hypot(x - px(i), y - py(j)) < 18) return j * 3 + i; return -1; }
+      var y0 = 0, v0 = 0;
+      cv.addEventListener("pointerdown", function (ev) { drag = nodeAt(ev); if (drag >= 0) { y0 = ev.clientY; v0 = phi[drag]; cv.setPointerCapture(ev.pointerId); } });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; phi[drag] = Math.max(-1, Math.min(1, v0 - (ev.clientY - y0) / 80));
+        if (Math.abs(phi[drag]) < 0.01) phi[drag] = phi[drag] < 0 ? -0.01 : 0.01; draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      draw();
+    },
+
+    // 12b, item 332: Hamilton-Jacobi WENO5 weights from six draggable samples.
+    weno: function (div) {
+      el("div", { class: "tw-title" }, div, "WENO: why the weights adapt");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1);
+      var presets = el("div", {}, c1);
+      var cvW = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Six samples φ_{i−2} … φ_{i+3} give the five differences v_1 … v_5 of the book's formulas (v_1 = φ_{i+3} − φ_{i+2}, " +
+        "…, v_5 = φ_{i−1} − φ_{i−2}). Each of the three candidate stencils uses three consecutive differences; S_k measures how " +
+        "much its data bends. Drag the samples. On smooth data the weights sit near the linear weights 0.1, 0.6, 0.3 " +
+        "(fifth-order accuracy); put a kink inside a stencil and its weight collapses toward 0, so the derivative is " +
+        "taken from the smooth side. ε = 10⁻⁶ as in the text.");
+      var phi = [0, 0.15, 0.4, 0.75, 1.2, 1.75], drag = -1;   // samples at x = i-2 ... i+3
+      var W = 460, H = 280, L = 40, R = 16, T = 16, B = 34;
+      cv.width = W; cv.height = H;
+      var lo = -1, hi = 3;
+      function X(k) { return L + k * (W - L - R) / 5; } function Y(v) { return H - B - (v - lo) / (hi - lo) * (H - T - B); }
+      [["smooth", [0, 0.15, 0.4, 0.75, 1.2, 1.75]], ["kink on the right", [0, 0.15, 0.4, 0.75, 0.75, 0.75]],
+       ["kink on the left", [1.2, 1.2, 1.2, 1.4, 1.8, 2.4]], ["|x| (corner at i)", [2, 1, 0, 1, 2, 3]]]
+        .forEach(function (p) { el("button", { type: "button", style: "margin:2px" }, presets, p[0]).addEventListener("click", function () { phi = p[1].slice(); draw(); }); });
+      function weno() {
+        var v1 = phi[5] - phi[4], v2 = phi[4] - phi[3], v3 = phi[3] - phi[2], v4 = phi[2] - phi[1], v5 = phi[1] - phi[0];
+        var S1 = 13 / 12 * Math.pow(v1 - 2 * v2 + v3, 2) + 0.25 * Math.pow(v1 - 4 * v2 + 3 * v3, 2);
+        var S2 = 13 / 12 * Math.pow(v2 - 2 * v3 + v4, 2) + 0.25 * Math.pow(v2 - v4, 2);
+        var S3 = 13 / 12 * Math.pow(v3 - 2 * v4 + v5, 2) + 0.25 * Math.pow(3 * v3 - 4 * v4 + v5, 2);
+        var e = 1e-6, a1 = 0.1 / Math.pow(S1 + e, 2), a2 = 0.6 / Math.pow(S2 + e, 2), a3 = 0.3 / Math.pow(S3 + e, 2), sa = a1 + a2 + a3;
+        var w = [a1 / sa, a2 / sa, a3 / sa];
+        var q = [(2 * v1 - 7 * v2 + 11 * v3) / 6, (5 * v3 - v2 + 2 * v4) / 6, (2 * v3 + 5 * v4 - v5) / 6];
+        return { v: [v1, v2, v3, v4, v5], S: [S1, S2, S3], w: w, q: q, D: w[0] * q[0] + w[1] * q[1] + w[2] * q[2] };
+      }
+      function draw() {
+        var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        for (var g = lo; g <= hi; g++) { ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(W - R, Y(g)); ctx.stroke(); }
+        ctx.fillStyle = MUTED; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+        ["i−2", "i−1", "i", "i+1", "i+2", "i+3"].forEach(function (t, k) { ctx.fillText(t, X(k), H - 12); });
+        ctx.textAlign = "right"; for (g = lo; g <= hi; g++) ctx.fillText(g, L - 6, Y(g) + 4);
+        var r = weno(), cols = [BLUE, ORANGE, TEAL];
+        // stencil brackets: stencil 1 uses v1..v3 (nodes i..i+3), 2 uses v2..v4 (i-1..i+2), 3 uses v3..v5 (i-2..i+1)
+        [[2, 5], [1, 4], [0, 3]].forEach(function (st, k) {
+          var yb = T + 6 + 10 * k; ctx.strokeStyle = cols[k]; ctx.globalAlpha = 0.25 + 0.75 * r.w[k]; ctx.lineWidth = 2 + 6 * r.w[k];
+          ctx.beginPath(); ctx.moveTo(X(st[0]), yb); ctx.lineTo(X(st[1]), yb); ctx.stroke(); ctx.globalAlpha = 1;
+        });
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
+        phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Y(v)); else ctx.lineTo(X(k), Y(v)); }); ctx.stroke();
+        phi.forEach(function (v, k) { ctx.fillStyle = k === 2 ? ORANGE : BLUE; ctx.beginPath(); ctx.arc(X(k), Y(v), 7, 0, 2 * Math.PI); ctx.fill(); });
+        var Pw = plotXY(cvW, { x: [0.5, 3.5], y: [0, 1], xt: [1, 2, 3], yt: [0, 0.5, 1], xlabel: "stencil k", ylabel: "weight w_k", H: 180 });
+        [0.1, 0.6, 0.3].forEach(function (d, k) { Pw.bar(k + 1, r.w[k], 0.5, cols[k]); Pw.tick(k + 1, d, 0.6, MUTED); });
+        function f(x) { return Math.abs(x) < 1e-3 || Math.abs(x) >= 1e4 ? x.toExponential(1) : x.toFixed(3); }
+        read.innerHTML = "S = (" + r.S.map(f).join(", ") + ")<br>w = (" + r.w.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ") &nbsp; linear: (0.1, 0.6, 0.3)<br>candidates q_k = (" + r.q.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ")<br>reconstructed D = Σ w_k q_k = " + r.D.toFixed(4);
+      }
+      function at(ev) { var b = cv.getBoundingClientRect(), x = (ev.clientX - b.left) * W / b.width, y = (ev.clientY - b.top) * H / b.height;
+        for (var k = 0; k < 6; k++) if (Math.abs(x - X(k)) < 16 && Math.abs(y - Y(phi[k])) < 20) return k; return -1; }
+      cv.addEventListener("pointerdown", function (ev) { drag = at(ev); if (drag >= 0) cv.setPointerCapture(ev.pointerId); });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; var b = cv.getBoundingClientRect(), y = (ev.clientY - b.top) * H / b.height;
+        phi[drag] = Math.max(lo, Math.min(hi, lo + (H - B - y) / (H - T - B) * (hi - lo))); draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      draw();
+    },
+
+    // 12c, item 346: the whole nodal map in 1D, draggable nodal values and bandwidth slider.
+    "nodal-map-1d": function (div) {
+      el("div", { class: "tw-title" }, div, "The nodal map in 1D: φ (nodes) → φ_h → H_b(φ_h) → α_e");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", -2, 1, 0.01, Math.log2(0.5));
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Nine nodes at unit spacing h = 1. Drag the nodal values (top). Middle: H_b(φ_h) = ½(1 + tanh(φ_h/b)) with its two " +
+        "Gauss samples per cell (dots) and their mean α_e (bars). Bottom: the nodal sensitivity ∂(Σ_e α_e)/∂φ_a = " +
+        "Σ_e Σ_q w_q H_b′(φ_h(x_q)) N_a(x_q). Only nodes next to a zero crossing get a noticeable derivative; " +
+        "shrinking b sharpens the boundary and makes the derivative vanish even faster away from it.");
+      var phi = [-1.6, -0.9, -0.3, 0.4, 1.1, 0.9, 0.2, -0.5, -1.3], nn = phi.length, ne = nn - 1, drag = -1;
+      var W = 600, H = 460, L = 48, R = 14;
+      cv.width = W; cv.height = H;
+      var g = 1 / Math.sqrt(3), gq = [(1 - g) / 2, (1 + g) / 2];
+      function X(x) { return L + x / ne * (W - L - R); }
+      var top = [16, 160], mid = [196, 320], bot = [356, 440];   // y ranges of the three panels
+      function Yt(v) { return top[1] - (v + 2) / 4 * (top[1] - top[0]); }
+      function Ym(v) { return mid[1] - v * (mid[1] - mid[0]); }
+      function Hb(t, b) { return 0.5 * (1 + Math.tanh(t / b)); }
+      function dHb(t, b) { var c = Math.cosh(t / b); return 1 / (2 * b * c * c); }
+      function draw() {
+        var b = Math.pow(2, +s.input.value), ctx = cv.getContext("2d");
+        s.label.textContent = "bandwidth b = " + b.toFixed(2) + " h";
+        ctx.clearRect(0, 0, W, H);
+        ctx.font = "12px sans-serif"; ctx.fillStyle = MUTED; ctx.textAlign = "left";
+        ctx.fillText("nodal φ and φ_h", 4, top[0] + 2); ctx.fillText("H_b(φ_h), Gauss samples, α_e", 4, mid[0] - 4);
+        ctx.fillText("∂(Σα)/∂φ_a", 4, bot[0] - 6);
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(L, Yt(0)); ctx.lineTo(W - R, Yt(0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(L, Ym(0)); ctx.lineTo(W - R, Ym(0)); ctx.moveTo(L, Ym(1)); ctx.lineTo(W - R, Ym(1)); ctx.stroke();
+        for (var k = 0; k <= ne; k++) { ctx.beginPath(); ctx.moveTo(X(k), top[0]); ctx.lineTo(X(k), bot[1]); ctx.stroke(); }
+        // phi_h
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
+        phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Yt(v)); else ctx.lineTo(X(k), Yt(v)); }); ctx.stroke();
+        // H_b curve
+        ctx.strokeStyle = ROSE; ctx.lineWidth = 2; ctx.beginPath();
+        for (var i = 0; i <= 400; i++) { var x = i / 400 * ne, e = Math.min(ne - 1, Math.floor(x)), t = x - e, ph = (1 - t) * phi[e] + t * phi[e + 1];
+          if (i === 0) ctx.moveTo(X(x), Ym(Hb(ph, b))); else ctx.lineTo(X(x), Ym(Hb(ph, b))); }
+        ctx.stroke();
+        var sens = new Array(nn).fill(0), A = 0;
+        for (e = 0; e < ne; e++) {
+          var a = 0;
+          gq.forEach(function (t) { var ph = (1 - t) * phi[e] + t * phi[e + 1], h = Hb(ph, b), dh = dHb(ph, b);
+            a += 0.5 * h; sens[e] += 0.5 * dh * (1 - t); sens[e + 1] += 0.5 * dh * t;
+            ctx.fillStyle = ROSE; ctx.beginPath(); ctx.arc(X(e + t), Ym(h), 3.5, 0, 2 * Math.PI); ctx.fill(); });
+          A += a;
+          ctx.fillStyle = "rgba(37,99,235,0.25)"; ctx.fillRect(X(e) + 4, Ym(a), X(e + 1) - X(e) - 8, Ym(0) - Ym(a));
+          ctx.fillStyle = BLUE; ctx.textAlign = "center"; ctx.fillText(a.toFixed(2), X(e + 0.5), Ym(0) + 14);
+        }
+        var smax = Math.max.apply(null, sens.concat([1e-12]));
+        sens.forEach(function (v, k) { var hgt = v / smax * (bot[1] - bot[0]);
+          ctx.fillStyle = TEAL; ctx.fillRect(X(k) - 8, bot[1] - hgt, 16, hgt); });
+        phi.forEach(function (v, k) { ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(X(k), Yt(v), 7, 0, 2 * Math.PI); ctx.fill(); });
+        var big = sens.filter(function (v) { return v > 0.01 * smax; }).length;
+        read.innerHTML = "Σ α_e = " + A.toFixed(3) + " (solid length) &nbsp; largest nodal derivative " + smax.toFixed(3) +
+          "<br>nodes with derivative above 1% of the largest: " + big + " of " + nn;
+      }
+      function at(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+        for (var k = 0; k < nn; k++) if (Math.abs(x - X(k)) < 14 && Math.abs(y - Yt(phi[k])) < 18) return k; return -1; }
+      cv.addEventListener("pointerdown", function (ev) { drag = at(ev); if (drag >= 0) cv.setPointerCapture(ev.pointerId); });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; var r = cv.getBoundingClientRect(), y = (ev.clientY - r.top) * H / r.height;
+        phi[drag] = Math.max(-2, Math.min(2, (top[1] - y) / (top[1] - top[0]) * 4 - 2)); draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      s.input.addEventListener("input", draw);
+      draw();
+    },
+
+    // 07-stress (aggregation section), items 392/833: p-norm, p-mean, KS and lower-bound KS of a fixed stress set.
+    aggregation: function (div) {
+      el("div", { class: "tw-title" }, div, "Stress aggregation: how p, γ and N change the estimate of the maximum");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1), cvG = el("canvas", {}, c1);
+      var sp = slider(c2, "", 1, 64, 1, 8), sg = slider(c2, "", 1, 100, 1, 10), sN = slider(c2, "", 0, 4, 1, 0);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Twelve fixed normalized element stresses s_e (max 1.0); the N slider repeats the whole set 1, 2, 4, 8 or 16 " +
+        "times, which leaves the true maximum unchanged. The p-norm ‖s‖_p overestimates the max by up to N^{1/p}, " +
+        "the p-mean ‖s‖_p/N^{1/p} underestimates it, KS overestimates by at most (log N)/γ, and the lower-bound KS " +
+        "(KS − (log N)/γ) underestimates it. The bottom plot is the gradient weight each element receives: s^{p−1}-" +
+        "weighted for the p-norm, a softmax for KS. Large p or γ concentrates the gradient on the worst element.");
+      var base = [1.0, 0.93, 0.88, 0.8, 0.71, 0.66, 0.55, 0.47, 0.4, 0.31, 0.22, 0.1];
+      function update() {
+        var p = +sp.input.value, gm = +sg.input.value, rep = Math.pow(2, +sN.input.value), s = [];
+        for (var r = 0; r < rep; r++) s = s.concat(base);
+        var N = s.length, mx = 1.0;
+        sp.label.textContent = "p-norm exponent p = " + p; sg.label.textContent = "KS parameter γ = " + gm;
+        sN.label.textContent = "number of elements N = " + N;
+        var sumP = s.reduce(function (a, v) { return a + Math.pow(v, p); }, 0), pn = Math.pow(sumP, 1 / p), pm = pn / Math.pow(N, 1 / p);
+        var sumE = s.reduce(function (a, v) { return a + Math.exp(gm * (v - mx)); }, 0), ks = mx + Math.log(sumE) / gm, ksl = ks - Math.log(N) / gm;
+        var ymax = Math.max(1.2, pn * 1.08, ks * 1.08);
+        var P = plotXY(cv, { x: [0, base.length], y: [0, ymax], xt: [], yt: niceTicks(ymax), xlabel: "elements (one copy of the set)", ylabel: "stress", W: 460, H: 230 });
+        base.forEach(function (v, k) { P.bar(k + 0.5, v, 0.7, GRID); });
+        [[pn, BLUE, "p-norm"], [pm, BLUE, "p-mean"], [ks, ORANGE, "KS"], [ksl, ORANGE, "KS lower"], [mx, INK, "max"]].forEach(function (q, k) {
+          P.hline(q[0], q[1], k === 1 || k === 3 ? [6, 4] : (k === 4 ? [2, 3] : []));
+          P.label([12, 12, 9.4, 9.4, 6.8][k] - 0.1, q[0] + (k % 2 === 0 ? 0.03 : -0.07) * ymax, q[2], q[1], "right");
+        });
+        var wp = base.map(function (v) { return Math.pow(v, p - 1); }), we = base.map(function (v) { return Math.exp(gm * (v - mx)); });
+        var sp1 = wp.reduce(function (a, v) { return a + v; }, 0), se1 = we.reduce(function (a, v) { return a + v; }, 0);
+        var G = plotXY(cvG, { x: [0, base.length], y: [0, 1], xt: [], yt: [0, 0.5, 1], xlabel: "gradient weight per element (normalized within one copy)", ylabel: "weight", W: 460, H: 170 });
+        base.forEach(function (v, k) { G.bar(k + 0.32, wp[k] / sp1, 0.32, BLUE); G.bar(k + 0.68, we[k] / se1, 0.32, ORANGE); });
+        read.innerHTML = "true max: 1.000<br>p-norm: " + pn.toFixed(3) + " (bound N^{1/p} = " + Math.pow(N, 1 / p).toFixed(3) + ")" +
+          "<br>p-mean: " + pm.toFixed(3) + "<br>KS: " + ks.toFixed(3) + " (bound 1 + log N/γ = " + (1 + Math.log(N) / gm).toFixed(3) + ")" +
+          "<br>KS lower: " + ksl.toFixed(3) + "<br>blue bars: p-norm weights; orange: KS softmax";
+      }
+      [sp, sg, sN].forEach(function (q) { q.input.addEventListener("input", update); });
+      update();
+    },
+
+    // 11-multimaterial, item 457: stick-breaking map y -> simplex for three phases.
+    simplex: function (div) {
+      el("div", { class: "tw-title" }, div, "Stick-breaking: from unconstrained (y₁, y₂) to three phase fractions");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      el("div", { class: "tw-note" }, c1, "y-space (drag the point)"); var cvY = el("canvas", {}, c1);
+      el("div", { class: "tw-note" }, c2, "fraction simplex (m₁, m₂, m₃)"); var cvT = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "The map of the text with n_m = 3: z₁ = logistic(y₁ − log 2), z₂ = logistic(y₂), m₁ = z₁, m₂ = (1 − z₁) z₂, " +
+        "m₃ = (1 − z₁)(1 − z₂). The grid lines of y-space (left) are drawn with their images (right). y = 0 maps to the " +
+        "centroid (⅓, ⅓, ⅓). Large |y| saturates the logistic functions and pushes the image to an edge or a vertex, " +
+        "where the map becomes flat: there the gradient with respect to y is tiny. The map is not symmetric in the " +
+        "phases: phase 1 is cut first, so y₁ alone controls m₁, while m₂ and m₃ share what is left.");
+      var S = 6, Wd = 320;
+      cvY.width = Wd; cvY.height = Wd; cvT.width = Wd; cvT.height = Wd * 0.92;
+      var y = [0, 0], drag = false;
+      function lg(t) { return 1 / (1 + Math.exp(-t)); }
+      function m(yy) { var z1 = lg(yy[0] - Math.log(2)), z2 = lg(yy[1]); return [z1, (1 - z1) * z2, (1 - z1) * (1 - z2)]; }
+      var V = [[Wd / 2, 18], [18, Wd * 0.92 - 18], [Wd - 18, Wd * 0.92 - 18]];   // vertices: phase 1 top, 2 left, 3 right
+      function T(mm) { return [mm[0] * V[0][0] + mm[1] * V[1][0] + mm[2] * V[2][0], mm[0] * V[0][1] + mm[1] * V[1][1] + mm[2] * V[2][1]]; }
+      function Yx(v) { return Wd / 2 + v / S * (Wd / 2 - 10); } function Yy(v) { return Wd / 2 - v / S * (Wd / 2 - 10); }
+      function draw() {
+        var a = cvY.getContext("2d"), b = cvT.getContext("2d"); a.clearRect(0, 0, Wd, Wd); b.clearRect(0, 0, Wd, Wd);
+        b.fillStyle = "#F1F5F9"; b.beginPath(); b.moveTo(V[0][0], V[0][1]); b.lineTo(V[1][0], V[1][1]); b.lineTo(V[2][0], V[2][1]); b.closePath(); b.fill();
+        b.strokeStyle = INK; b.lineWidth = 1.5; b.stroke();
+        b.fillStyle = INK; b.font = "bold 12px sans-serif"; b.textAlign = "center";
+        b.fillText("phase 1", V[0][0], V[0][1] - 4 + 0); b.textAlign = "left"; b.fillText("phase 2", V[1][0], V[1][1] + 14 - 4);
+        b.textAlign = "right"; b.fillText("phase 3", V[2][0], V[2][1] + 14 - 4);
+        for (var g = -S; g <= S; g += 1) {
+          var colA = g === 0 ? BLUE : GRID, colB = g === 0 ? ORANGE : GRID;
+          a.strokeStyle = colA; a.lineWidth = g === 0 ? 2 : 1; a.beginPath(); a.moveTo(Yx(g), Yy(-S)); a.lineTo(Yx(g), Yy(S)); a.stroke();
+          a.strokeStyle = colB; a.beginPath(); a.moveTo(Yx(-S), Yy(g)); a.lineTo(Yx(S), Yy(g)); a.stroke();
+          b.strokeStyle = colA; b.lineWidth = g === 0 ? 2 : 1; b.beginPath();
+          for (var t = -S; t <= S + 1e-9; t += 0.1) { var p = T(m([g, t])); if (t === -S) b.moveTo(p[0], p[1]); else b.lineTo(p[0], p[1]); } b.stroke();
+          b.strokeStyle = colB; b.beginPath();
+          for (t = -S; t <= S + 1e-9; t += 0.1) { p = T(m([t, g])); if (t === -S) b.moveTo(p[0], p[1]); else b.lineTo(p[0], p[1]); } b.stroke();
+        }
+        a.fillStyle = ROSE; a.beginPath(); a.arc(Yx(y[0]), Yy(y[1]), 7, 0, 2 * Math.PI); a.fill();
+        a.fillStyle = MUTED; a.font = "12px sans-serif"; a.textAlign = "left"; a.fillText("y₁ →", Wd - 44, Wd / 2 - 6); a.fillText("↑ y₂", Wd / 2 + 6, 14);
+        var mm = m(y), q = T(mm); b.fillStyle = ROSE; b.beginPath(); b.arc(q[0], q[1], 7, 0, 2 * Math.PI); b.fill();
+        // Jacobian size (finite differences) as a measure of flatness
+        var h = 1e-5, mA = m([y[0] + h, y[1]]), mB = m([y[0], y[1] + h]);
+        var J = Math.sqrt([0, 1, 2].reduce(function (s0, k) { return s0 + Math.pow((mA[k] - mm[k]) / h, 2) + Math.pow((mB[k] - mm[k]) / h, 2); }, 0));
+        read.innerHTML = "y = (" + y[0].toFixed(2) + ", " + y[1].toFixed(2) + ")<br>m = (" + mm.map(function (v) { return v.toFixed(3); }).join(", ") +
+          "), sum " + (mm[0] + mm[1] + mm[2]).toFixed(3) + "<br>size of ∂m/∂y (Frobenius): " + J.toFixed(3) + " (0.360 at y = 0)";
+      }
+      function setY(ev) { var r = cvY.getBoundingClientRect(), x = (ev.clientX - r.left) * Wd / r.width, yy = (ev.clientY - r.top) * Wd / r.height;
+        y = [Math.max(-S, Math.min(S, (x - Wd / 2) / (Wd / 2 - 10) * S)), Math.max(-S, Math.min(S, -(yy - Wd / 2) / (Wd / 2 - 10) * S))]; draw(); }
+      cvY.addEventListener("pointerdown", function (ev) { drag = true; cvY.setPointerCapture(ev.pointerId); setY(ev); });
+      cvY.addEventListener("pointermove", function (ev) { if (drag) setY(ev); });
+      cvY.addEventListener("pointerup", function () { drag = false; });
+      cvY.style.touchAction = "none"; cvY.style.cursor = "crosshair";
+      draw();
+    },
+
+  };
+
+  function init(div) {
+    var kind = div.getAttribute("data-widget"), src = div.getAttribute("data-src");
+    if (!builders[kind]) return;
+    if (!src) { div.textContent = ""; builders[kind](div, null); return; }   // computed in the browser
+    if (!window.fetch) return;
+    fetch(src).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) { div.textContent = ""; builders[kind](div, data); })
+      .catch(function () { /* keep the fallback text, e.g. when opened from file:// */ });
+  }
+
+  function start() { Array.prototype.forEach.call(document.querySelectorAll(".topopt-widget"), init); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!--
+  Glossary tooltips. On every page except the glossary itself, this script
+  fetches glossary.html once, reads its "- **Term**: definition" entries, and
+  links the first use of each term in the page body to the glossary entry.
+  Hovering (or focusing) such a link shows the definition in a small popover.
+  Links written by hand as [term](glossary.qmd#gl-term-slug) get the same
+  popover. On the glossary page each entry gets the id gl-<slug> so that the
+  links scroll to it. Nothing is changed when JavaScript is off.
+-->
+<style>
+  a.gloss-term { color: inherit; text-decoration: underline dotted #64748B; text-underline-offset: 3px; }
+  a.gloss-term:hover { color: #2563EB; }
+  #gloss-pop { position: absolute; z-index: 2000; max-width: 380px; padding: 8px 11px; background: #FFFFFF;
+    border: 1px solid #CBD5E1; border-radius: 6px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
+    font-size: 0.86rem; line-height: 1.38; color: #1E293B; display: none; pointer-events: none; }
+  #gloss-pop b { display: block; margin-bottom: 3px; color: #0F172A; }
+  #gloss-pop .gloss-more { display: block; margin-top: 4px; color: #64748B; font-size: 0.78rem; }
+  li.gloss-target { scroll-margin-top: 80px; }
+  li.gloss-target:target { background: #FEF9C3; }
+</style>
+<script>
+(function () {
+  "use strict";
+  var GLOSSARY = "glossary.html";
+  // Terms too common to auto-link (they are still reachable by explicit links).
+  var SKIP = { "evaluation": 1, "function evaluation": 1, "consistency": 1, "penalty": 1, "projection": 1,
+    "assembly": 1, "continuation": 1, "level set": 1, "design variable": 1, "duality": 1, "compliance": 1,
+    "forward": 1, "tensile": 1, "barrier": 1, "perturbation": 1, "worst-case": 1, "dirichlet": 1, "simplex": 1,
+    "traction": 1, "neumann": 1 };
+
+  function slug(s) {
+    return s.toLowerCase().replace(/\\\(|\\\)/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function cleanTerm(s) {
+    return s.replace(/\\\(.*?\\\)/g, "").replace(/\$[^$]*\$/g, "").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim();
+  }
+  // Light clean-up of inline TeX left in definition text by the fetched page.
+  var TEX = { "\\sigma": "σ", "\\rho": "ρ", "\\phi": "φ", "\\lambda": "λ", "\\beta": "β", "\\eta": "η",
+    "\\nabla": "∇", "\\min": "min", "\\max": "max", "\\le": "≤", "\\ge": "≥", "\\top": "T", "\\mathsf": "",
+    "\\mathrm": "", "\\tilde": "", "\\bar": "", "\\hat": "", "\\partial": "∂", "\\gamma": "γ", "\\varepsilon": "ε",
+    "\\epsilon": "ε", "\\alpha": "α", "\\Gamma": "Γ", "\\Omega": "Ω", "\\cdot": "·", "\\infty": "∞", "\\mu": "μ", "\\nu": "ν" };
+  function untex(s) {
+    return s.replace(/\\([a-zA-Z]+)/g, function (m, name) { var r = TEX["\\" + name]; return r === undefined ? "" : r; })
+      .replace(/[{}]/g, "").replace(/\s+/g, " ");
+  }
+
+  // "AMG (algebraic multigrid)" -> ["AMG", "algebraic multigrid"]; "BFGS / L-BFGS" -> ["BFGS", "L-BFGS"]
+  function keysOf(term) {
+    var keys = [], t = cleanTerm(term), paren = /\(([^)]*)\)/.exec(t), base = t.replace(/\([^)]*\)/g, " ");
+    base.split(/\s*\/\s*/).forEach(function (k) { k = k.trim(); if (k.length > 2) keys.push(k); });
+    if (paren) paren[1].split(/\s*[\/,]\s*/).forEach(function (k) { k = k.trim(); if (k.length > 2 && !/^[a-z]$/.test(k)) keys.push(k); });
+    return keys.filter(function (k) { return !SKIP[k.toLowerCase()]; });
+  }
+  function isAcronym(k) { return /^[A-Z0-9][A-Za-z0-9\-]*[A-Z][A-Za-z0-9\-]*$/.test(k) && k === k.replace(/[a-z]{3,}/g, ""); }
+
+  function parseGlossary(doc) {
+    var entries = [];
+    var main = doc.querySelector("main") || doc.body;
+    main.querySelectorAll("li").forEach(function (li) {
+      var st = li.firstElementChild;
+      if (!st || st.tagName !== "STRONG" || li.firstChild !== st && li.firstChild.textContent.trim() !== "") return;
+      var term = st.textContent.trim();
+      var def = li.textContent.slice(li.textContent.indexOf(st.textContent) + st.textContent.length)
+        .replace(/^\s*:\s*/, "").replace(/\\\(|\\\)/g, "").replace(/\s+/g, " ").trim();
+      def = untex(def).trim();
+      if (def.length > 360) def = def.slice(0, def.lastIndexOf(" ", 350)) + " …";
+      entries.push({ term: cleanTerm(term), id: "gl-" + slug(cleanTerm(term)), def: def, li: li, keys: keysOf(term) });
+    });
+    return entries;
+  }
+
+  var pop;
+  function popup() {
+    if (!pop) { pop = document.createElement("div"); pop.id = "gloss-pop"; pop.setAttribute("role", "tooltip"); document.body.appendChild(pop); }
+    return pop;
+  }
+  function show(a, e) {
+    var p = popup();
+    p.innerHTML = "";
+    var b = document.createElement("b"); b.textContent = e.term; p.appendChild(b);
+    p.appendChild(document.createTextNode(e.def));
+    var m = document.createElement("span"); m.className = "gloss-more"; m.textContent = "Glossary: click for the full entry"; p.appendChild(m);
+    p.style.display = "block";
+    var r = a.getBoundingClientRect(), w = p.offsetWidth;
+    var left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - w - 8));
+    var top = window.scrollY + r.bottom + 6;
+    if (r.bottom + p.offsetHeight + 12 > window.innerHeight) top = window.scrollY + r.top - p.offsetHeight - 6;
+    p.style.left = left + "px"; p.style.top = top + "px";
+  }
+  function hide() { if (pop) pop.style.display = "none"; }
+  function attach(a, e) {
+    a.addEventListener("mouseenter", function () { show(a, e); });
+    a.addEventListener("focus", function () { show(a, e); });
+    a.addEventListener("mouseleave", hide);
+    a.addEventListener("blur", hide);
+  }
+
+  function autoLink(entries, byId) {
+    var root = document.querySelector("main#quarto-document-content") || document.querySelector("main");
+    if (!root) return;
+    var keyMap = {}, keys = [];
+    entries.forEach(function (e) {
+      e.keys.forEach(function (k) {
+        var norm = isAcronym(k) ? k : k.toLowerCase();
+        if (!keyMap[norm]) { keyMap[norm] = e; keys.push(k); }
+      });
+    });
+    keys.sort(function (a, b) { return b.length - a.length; });
+    function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    var acr = keys.filter(isAcronym), words = keys.filter(function (k) { return !isAcronym(k); });
+    var reA = acr.length ? new RegExp("(^|[^A-Za-z0-9\\-])(" + acr.map(esc).join("|") + ")(?![A-Za-z0-9])") : null;
+    var reW = words.length ? new RegExp("(^|[^A-Za-z0-9\\-])(" + words.map(esc).join("|") + ")(?![A-Za-z0-9])", "i") : null;
+    var used = {};
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentElement;
+        if (!p || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        if (p.closest("a, code, pre, h1, h2, h3, h4, h5, h6, .math, mjx-container, script, style, .topopt-widget, figcaption, .figure-caption, .quarto-title, nav, .callout-title-container, table"))
+          return NodeFilter.FILTER_REJECT;
+        if (!p.closest("p, li")) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var guard = 0;
+      while (node && guard++ < 20) {
+        var text = node.nodeValue, best = null;
+        [reA, reW].forEach(function (re) {
+          if (!re) return;
+          var r = new RegExp(re.source, re.flags + "g"), m;
+          while ((m = r.exec(text)) !== null) {
+            var k = m[2], e = keyMap[isAcronym(k) ? k : k.toLowerCase()];
+            if (!e || used[e.id]) continue;
+            var at = m.index + m[1].length;
+            if (!best || at < best.at) best = { at: at, len: k.length, e: e };
+            break;
+          }
+        });
+        if (!best) break;
+        used[best.e.id] = 1;
+        var mid = node.splitText(best.at), rest = mid.splitText(best.len);
+        var a = document.createElement("a");
+        a.className = "gloss-term"; a.href = GLOSSARY + "#" + best.e.id; a.textContent = mid.nodeValue;
+        mid.parentNode.replaceChild(a, mid);
+        attach(a, best.e);
+        node = rest;
+      }
+    });
+    document.querySelectorAll('a[href*="glossary.html#gl-"]:not(.gloss-term)').forEach(function (a) {
+      var e = byId[a.getAttribute("href").split("#")[1]];
+      if (e) attach(a, e);
+    });
+  }
+
+  function onGlossaryPage() { return /(^|\/)glossary\.html$/.test(location.pathname); }
+
+  function init() {
+    if (onGlossaryPage()) {
+      parseGlossary(document).forEach(function (e) { e.li.id = e.li.id || e.id; e.li.classList.add("gloss-target"); });
+      if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+      return;
+    }
+    if (!window.fetch || !window.DOMParser) return;
+    fetch(GLOSSARY).then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); }).then(function (html) {
+      var entries = parseGlossary(new DOMParser().parseFromString(html, "text/html"));
+      var byId = {}; entries.forEach(function (e) { byId[e.id] = e; });
+      autoLink(entries, byId);
+    }).catch(function () { /* offline or file://: leave the page as it is */ });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./12e-implementation.html" class="pagination-link" aria-label="Level-Set Method: Implementation and Scope">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./feature-mapping-mmc.html" class="pagination-link" aria-label="Feature Mapping: Moving Morphable Components and Voids">
+        <span class="nav-page-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/feature-mapping.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></div></div></footer></body></html>
