@@ -243,9 +243,12 @@ inherent geometric regularization and direct manufacturing interpretation.
 Typical difficulties are choosing the number and initial layout of components,
 handling degeneracy or excessive overlap, enforcing component bounds, and
 mapping a boundary that cuts elements to a smooth density/stiffness field
-without excessive mesh dependence. TopOpt.jl's capsule-based
-`PillFeatureMapping` belongs to this family and is developed in
-[Feature Mapping](feature-mapping.qmd).
+without excessive mesh dependence. TopOpt.jl implements two members of this
+family: capsules (`CapsuleDensityMap`, in
+[Feature Mapping: Foundations and Capsules](feature-mapping.qmd)) and moving
+morphable components and voids in 2D and 3D (`MorphableComponentDensityMap`,
+in [Moving Morphable Components and Voids](feature-mapping-mmc.qmd), which
+reproduces the 2D and 3D MMC codes).
 
 ## Discrete and heuristic methods: ESO, BESO, GESO, and TOBS
 
