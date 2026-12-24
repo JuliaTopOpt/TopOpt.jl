@@ -24,6 +24,13 @@ This is a breaking release.
 
 ### Added
 
+- `BSplineDensityMap`: density in B-spline space (Qian 2013). The design
+  variables are the coefficients of a tensor-product uniform B-spline field of
+  any degree over the mesh, and each cell's density is the field at its
+  centroid; the knot spacing and degree act as a built-in density filter. 2D
+  and 3D, with domain masks, `bspline_control_points` and `bspline_field`. A
+  tutorial reproduces the half-MBB results of Qian (2013), and the theory
+  book's filter chapter has a section on B-spline spaces as filters.
 - `MorphableComponentDensityMap`: the moving morphable components (MMC) method
   of Guo et al. (2014) with the ersatz material model of the MMC2d/MMC3d codes
   (Du et al. 2022), in 2D (bars, `[x0, y0, L, t1, t2, θ]`) and 3D (rounded

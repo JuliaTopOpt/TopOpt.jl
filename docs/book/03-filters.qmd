@@ -793,6 +793,76 @@ over fewer neighbours. This biases the design (members tend to hug the
 edges). Padding the domain with extra void or solid elements for the
 purpose of filtering is the usual remedy.
 
+## B-spline spaces as built-in filters {#sec-bspline-filters}
+
+A filter removes the high frequencies from the design after the fact. One
+can instead never let them in: describe the density by a smooth field with
+fewer degrees of freedom than elements, and optimize the coefficients of
+that field. @Qian2013 does this with B-splines, and TopOpt.jl implements it
+as `BSplineDensityMap`.
+
+**The map.** Split the bounding box of the mesh into $m_x\times m_y$ equal
+knot spans of width $\delta$ and take the uniform B-spline basis of degree
+$p$ on each axis, extended by $p$ knots beyond each end of the box. Each
+axis has $m+p$ basis functions $B_i$, and the 2D basis is their tensor
+product. The coefficients $c_{ij}$ are the design variables, and the
+density of element $e$ is the field at its centroid $x_e$:
+
+$$
+\rho_e=\sum_{i,j}B_i(x_e)\,B_j(y_e)\,c_{ij},
+\qquad\text{that is}\qquad \rho=Nc,
+\qquad \frac{\partial f}{\partial c}=N^{\mathsf T}\frac{\partial f}{\partial\rho}.
+$$
+
+$N$ is a constant sparse matrix with $(p+1)^2$ entries per row ($(p+1)^3$
+in 3D), so the map costs one sparse product, and any density objective,
+constraint and optimizer works unchanged. Three properties of the basis do
+the work (@fig-bspline-basis):
+
+- **Nonnegative, summing to one.** $B_i\ge0$ and $\sum_iB_i=1$ inside the
+  box, so each density is a weighted average of the coefficients near it.
+  Coefficients bounded to $[0,1]$ give densities in $[0,1]$ without any extra
+  constraint, and a uniform coefficient vector gives the same uniform
+  density.
+- **Local support.** $B_i$ is nonzero on $p+1$ knot spans. A density mixes
+  the coefficients in a window of width $(p+1)\delta$, so the map behaves like
+  a density filter of radius about $(p+1)\delta/2$; for $p=1$ the basis
+  functions are exactly linear hat functions.
+- **Smoothness.** $B_i$ has $p-1$ continuous derivatives, so the density
+  field, sampled at the centroids, cannot hold a checkerboard once the
+  window is wide enough compared with the elements.
+
+![The uniform B-spline basis of degree 0–3 on four knot spans (computed with `BSplineDensityMap` and `bspline_field`). Each function of degree $p$ is nonzero on $p+1$ spans, the functions are nonnegative, and their sum (dashed) is 1 everywhere in the box. A density is therefore a weighted average of the $p+1$ (per axis) coefficients above it, as with a density filter, but the variables are the coefficients, of which there are fewer than elements.](figures/03-filters/bspline_basis.png){#fig-bspline-basis}
+
+**Two knobs instead of a radius.** The effective filter widens when the
+knot spans get coarser (fewer spans) or the degree goes up.
+@fig-bspline-knot-spans repeats the half-MBB study of @Qian2013 with
+TopOpt.jl: $96\times32$ elements, volume fraction 0.5, MMA, uniform start,
+and SIMP penalty raised from 1 by 0.04 per iteration to 3. With $p=2$, a
+design space finer than the mesh ($192\times64$ spans) still produces
+checkerboards; at $123\times41$ spans they disappear, Qian's largest
+checkerboard-free space for $p=2$; coarser spaces give thicker members and
+a higher compliance. Raising the degree at $192\times64$ spans removes the
+checkerboards too, at $p=6$ here. Qian's limits for 32 elements across the
+beam are $m_y=32, 41, 51, 56, 67, 68, 72, 76$ for $p=1,\dots,8$: the allowed
+ratio of knot spans to elements grows with the degree and passes 2 at
+$p=5$. All six compliances agree with the paper's within 1.5%.
+
+![Qian's half-MBB beam in B-spline spaces of different knot spans and degrees (computed with `BSplineDensityMap` and MMA; the compliance reported by @Qian2013 in brackets). The design space is finer than the mesh in the first and the last two panels. Quadratic B-splines need at most 41 spans across the beam to avoid checkerboards, and degree 6 allows 64. The takeaway: the knot spacing and the degree set the length scale, and the design space is smaller than the element count, but a gray band about one window wide remains at the boundaries unless a penalty or projection removes it.](figures/03-filters/bspline_knot_spans.png){#fig-bspline-knot-spans}
+
+How does this compare with a density filter? Both are linear maps $\rho=Nc$
+and $\tilde\rho=P\rho$ with nonnegative rows that sum to one, and the
+derivatives are the transposes. The differences are the number of variables
+($(m_x+p)(m_y+p)$ coefficients instead of one per element, so $N$ is
+rectangular and a coarse space shrinks the optimization problem) and that the
+B-spline field is defined everywhere, so `bspline_field` gives a smooth
+density between and beyond the centroids, for example to extract a smooth
+boundary. The price is that the length scale is tied to the knot grid:
+knots are uniform over the bounding box, so the filter is the same
+everywhere and aligned with the axes, and the box edges get the same
+treatment as the interior (no renormalization, the basis already sums to
+one). Penalization or projection is still needed for a 0/1 design.
+
 ## Practical guidance
 
 - **Start with a density filter.** It is a true differentiable smoothing of
@@ -844,6 +914,9 @@ purpose of filtering is the usual remedy.
 - `src/Utilities/penalties.jl`: `HeavisideProjectionFun`,
   `SigmoidProjectionFun`, `ThresholdProjectionFun`, `ProjectedPenaltyFun`, and
   projection derivatives.
+- `src/Functions/bspline_density_map.jl`: `BSplineDensityMap`,
+  `bspline_control_points`, `bspline_field`, and the reverse rule
+  $N^{\mathsf T}$.
 - `test/` filter, projection, and chain-rule tests; fixed-element tests
   live separately in `test/Functions/test_fixed_element.jl`.
 
@@ -904,6 +977,9 @@ purpose of filtering is the usual remedy.
   operator that removes it.
 - The projection Jacobian $\operatorname{diag}(\Pi')P$ gates the gradient: with
   a steep projection only the gray band receives a signal.
+- A B-spline design space (`BSplineDensityMap`) is a built-in filter: the
+  density is a weighted average of the coefficients within $(p+1)$ knot
+  spans, and fewer spans or a higher degree widen it.
 :::
 
 ## Exercises
@@ -938,6 +1014,14 @@ purpose of filtering is the usual remedy.
    Explain why renormalizing the rows near a boundary changes the column sums
    there, and what this means for the volume of a design whose material sits
    next to an edge (@fig-filter-footprints).
+
+7. **B-spline windows.** (a) For degree $p=1$ on knot spans of width
+   $\delta$ equal to the element size $h$, write the density of an element
+   in terms of the coefficients and compare it with a density filter of
+   radius $h$. (b) With `BSplineDensityMap` on a $96\times32$ mesh, how many
+   design variables do the spaces $48\times16$ ($p=2$) and $192\times64$
+   ($p=6$) have, compared with the number of elements? (c) Which of the two
+   is the smoother design space, and why can both be free of checkerboards?
 
 <!-- software-versions:start -->
 

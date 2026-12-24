@@ -14,10 +14,10 @@ RESOLUTION="1600,900"
 mkdir -p "$OUT" "$MEDIA"
 
 render_static() {
-    local name="$1" scene="$2"
+    local name="$1" scene="$2" file="${3:-figures.py}"
     local media="$MEDIA/static-$scene"
     "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
-        -o "$scene" "$HERE/figures.py" "$scene"
+        -o "$scene" "$HERE/$file" "$scene"
     local png
     png="$(find "$media/images" -name "$scene.png" -print -quit)"
     cp "$png" "$OUT/$name.png"
@@ -48,5 +48,14 @@ render_static filter_frequency FilterFrequency
 render_static gradient_gate GradientGate
 render_static plot_vs_analysis PlotVsAnalysis
 render_static robust_projections RobustProjections
+
+# B-spline spaces: the data in julia_out/ are committed (TopOpt.jl runs, about
+# two minutes); set RECOMPUTE=1 to recompute them.
+JULIA_CMD="${JULIA:-julia --project=$HERE/../../../tutorials}"
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/bspline_runs.txt" ]; then
+    $JULIA_CMD "$HERE/bspline.jl" "$HERE/julia_out"
+fi
+render_static bspline_basis BSplineBasis bspline.py
+render_static bspline_knot_spans BSplineKnotSpans bspline.py
 
 echo "Wrote figures to $OUT"

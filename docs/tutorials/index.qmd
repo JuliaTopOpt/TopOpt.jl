@@ -250,6 +250,14 @@ First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a co
 
 ::: {.tutorial-grid}
 ::: {.tutorial-card}
+[**Topology Optimization in B-spline Space**](bspline.html)
+
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; filters chapter (book)]{.badge .needs}
+
+`BSplineDensityMap`: the density as a B-spline field whose coefficients are the variables, a built-in filter set by the knot spans and degree. Reproduces the half-MBB study of Qian (2013) and runs a 3D cantilever.
+:::
+
+::: {.tutorial-card}
 [**Multi-Material Optimization**](multimaterial.html)
 
 [Advanced]{.badge} [about 4 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
