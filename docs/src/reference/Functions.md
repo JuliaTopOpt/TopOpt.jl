@@ -90,6 +90,21 @@ sand_tangent
 expand_state
 ```
 
+## Nonlinear stress measures and constraints
+
+`NonlinearStressTensorFun` evaluates differentiable element-averaged finite-strain
+stress measures (`:piola`, `:cauchy`, `:pk2`, or `:green_lagrange`).
+`NonlinearVonMisesStressFun` computes the corresponding element von Mises stress
+with optional density relaxation, and `NonlinearStressPNormFun` aggregates it
+with a p-norm. These functions compose with `epsilon_relaxed` and Nonconvex.jl
+optimizers through their equilibrium adjoints.
+
+```@docs
+NonlinearStressTensorFun
+NonlinearVonMisesStressFun
+NonlinearStressPNormFun
+```
+
 ## Nonlinear stability and buckling
 
 `NonlinearStabilityFun` evaluates eigenvalue constraints at the nonlinear

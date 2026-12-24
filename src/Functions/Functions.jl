@@ -28,6 +28,9 @@ export VolumeFun,
     NonlinearResidualFun,
     NonlinearTangentFun,
     NonlinearSANDProblem,
+    NonlinearStressTensorFun,
+    NonlinearVonMisesStressFun,
+    NonlinearStressPNormFun,
     sand_residual,
     sand_tangent,
     expand_state,
@@ -117,6 +120,7 @@ include("assemble_K.jl")
 include("element_ksigma.jl")
 include("element_k.jl")
 include("nonlinear_sand.jl")
+include("nonlinear_stress.jl")
 include("nonlinear_stability.jl")
 
 include("truss_stress.jl")
