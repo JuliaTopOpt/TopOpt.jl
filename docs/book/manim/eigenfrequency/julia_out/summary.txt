@@ -1,0 +1,11 @@
+solid_omega1 0.013140434306878267
+solid_omega2 0.060428105461604105
+solid_omega3 0.06570022599160154
+design_power_omega1 0.05313050505227209
+design_power_omega1_other_mass 0.02737994444993027
+design_power_volume 0.48055438388804733
+design_power_gray_fraction 0.4895833333333333
+design_linear_omega1 0.03563144413209036
+design_linear_omega1_other_mass 0.045557444881910866
+design_linear_volume 0.4622810124251318
+design_linear_gray_fraction 0.0625
