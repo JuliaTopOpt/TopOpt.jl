@@ -8,7 +8,8 @@ coolest for its heat load, safest against buckling or stress failure.
 `TopOpt` gives you the whole loop in one package: a finite-element solver for
 **structural mechanics** (linear and nonlinear elasticity) on continuum and
 truss meshes and **heat conduction** on continuum meshes, in 2D and 3D;
-density and level-set design descriptions; filters and penalties; objectives
+density, level-set and feature-mapping design descriptions; filters and
+penalties; objectives
 and constraints that are differentiable through automatic differentiation; and
 optimizers through [`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl)
 (MMA, Ipopt, TOBS, Juniper and others) as well as BESO and GESO.
@@ -104,6 +105,16 @@ Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
     <td align="center">Binary design with TOBS (<a href="book/06-tobs.html">book</a>)</td>
     <td align="center">Level-set front propagation (<a href="book/12-levelset.html">book</a>)</td>
   </tr>
+  <tr>
+    <td width="33%"><img src="assets/gifs/feature_mapping.gif" alt="Four moving morphable components slide, stretch and rotate from a crossing pattern into a braced frame; the element densities of MorphableComponentDensityMap follow the component outlines."></td>
+    <td width="33%"><img src="book/figures/feature-mapping/representation_compare.png" alt="The same cantilever optimized with element densities, a level set, three capsules and sixteen moving morphable components."></td>
+    <td width="33%"><img src="book/figures/feature-mapping/mmc3d_run.png" alt="The MMC3d MBB beam optimized with 24 moving morphable components in 3D, before and after, with the compliance and volume histories."></td>
+  </tr>
+  <tr>
+    <td align="center">Feature mapping: components to densities (<a href="book/feature-mapping-compare.html">book</a>)</td>
+    <td align="center">One problem, four design representations (<a href="book/feature-mapping-compare.html">book</a>)</td>
+    <td align="center">Moving morphable components in 3D (<a href="book/feature-mapping-mmc.html">book</a>)</td>
+  </tr>
 </table>
 ```
 
@@ -159,6 +170,12 @@ algorithms drive the optimization. Every feature links to its reference page.
   and marching-cubes geometry
   ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md),
   [theory book, level-set chapters](https://topopt.dev/stable/book/12-levelset.html))
+- **Feature mapping**: `CapsuleDensityMap` (capsules) and
+  `MorphableComponentDensityMap` (moving morphable components, and moving
+  morphable voids with `void = true`), in 2D and 3D, as differentiable design
+  representations with a few explicit geometric parameters per feature
+  ([`Functions`](reference/Functions.md),
+  [theory book, feature-mapping chapters](https://topopt.dev/stable/book/feature-mapping.html))
 - Gradient-based optimization through
   [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl): MMA, Ipopt,
   NLopt, augmented Lagrangian, nonlinear SDP (buckling), and Juniper

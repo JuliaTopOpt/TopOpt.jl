@@ -47,31 +47,33 @@ function nearest_cell(problem, point)
     return argmin([sum(abs2, c .- point) for c in centroids])
 end
 
-@testset "PillFeatureMapping constructor and forward map" begin
+@testset "CapsuleDensityMap constructor and forward map" begin
     problem = feature_test_problem()
-    @test_throws "nfeatures must be" PillFeatureMapping(
-        problem; nfeatures=0, transition=0.5
+    @test_throws "nfeatures must be" CapsuleDensityMap(
+        problem; nfeatures=0, interface_width=0.5
     )
-    @test_throws "transition must be" PillFeatureMapping(
-        problem; nfeatures=1, transition=0.0
+    @test_throws "interface_width must be" CapsuleDensityMap(
+        problem; nfeatures=1, interface_width=0.0
     )
-    @test_throws "boundary must be" PillFeatureMapping(
-        problem; nfeatures=1, transition=0.5, boundary=:bad
+    @test_throws "boundary must be" CapsuleDensityMap(
+        problem; nfeatures=1, interface_width=0.5, boundary=:bad
     )
-    @test_throws "combine must be" PillFeatureMapping(
-        problem; nfeatures=1, transition=0.5, combine=:bad
+    @test_throws "combine must be" CapsuleDensityMap(
+        problem; nfeatures=1, interface_width=0.5, combine=:bad
     )
-    @test_throws "p must be" PillFeatureMapping(problem; nfeatures=1, transition=0.5, p=0.0)
-    @test_throws "alpha_power must be" PillFeatureMapping(
-        problem; nfeatures=1, transition=0.5, alpha_power=0.5
+    @test_throws "p must be" CapsuleDensityMap(
+        problem; nfeatures=1, interface_width=0.5, p=0.0
     )
-    @test_throws DimensionMismatch PillFeatureMapping(
-        problem; nfeatures=1, transition=0.5, mask=falses(3)
+    @test_throws "alpha_power must be" CapsuleDensityMap(
+        problem; nfeatures=1, interface_width=0.5, alpha_power=0.5
+    )
+    @test_throws DimensionMismatch CapsuleDensityMap(
+        problem; nfeatures=1, interface_width=0.5, mask=falses(3)
     )
 
-    rep = PillFeatureMapping(problem; nfeatures=1, transition=0.5)
+    rep = CapsuleDensityMap(problem; nfeatures=1, interface_width=0.5)
     @test design_dimension(rep) == 5
-    @test occursin("pill feature-mapping", sprint(show, MIME("text/plain"), rep))
+    @test occursin("capsule-to-density map", sprint(show, MIME("text/plain"), rep))
 
     x = [1.0, 1.5, 9.0, 1.5, 0.8]
     rho = rep(x)
@@ -89,28 +91,28 @@ end
     quintic = 6 * t^5 - 15 * t^4 + 10 * t^3
     @test rho.x[side] ≈ quintic
 
-    linear = PillFeatureMapping(problem; nfeatures=1, transition=0.5, boundary=:linear)
+    linear = CapsuleDensityMap(problem; nfeatures=1, interface_width=0.5, boundary=:linear)
     @test linear(x).x[side] ≈ t
 
     @test_throws DimensionMismatch rep(x[1:(end - 1)])
 end
 
-@testset "PillFeatureMapping alpha and gradients" begin
+@testset "CapsuleDensityMap alpha and gradients" begin
     problem = feature_test_problem()
-    rep = PillFeatureMapping(problem; nfeatures=1, transition=0.5)
+    rep = CapsuleDensityMap(problem; nfeatures=1, interface_width=0.5)
     x = [2.0, 1.8, 8.0, 2.2, 0.7]
     weights = [0.2 + 0.7 * sin(1.3 * i)^2 for i in 1:40]
     f = z -> dot(weights, rep(z).x)
     g = Zygote.gradient(f, x)[1]
     @test g ≈ finite_difference_gradient(f, x) rtol = 1e-5 atol = 1e-8
 
-    linear = PillFeatureMapping(problem; nfeatures=1, transition=0.5, boundary=:linear)
+    linear = CapsuleDensityMap(problem; nfeatures=1, interface_width=0.5, boundary=:linear)
     fl = z -> dot(weights, linear(z).x)
     @test Zygote.gradient(fl, x)[1] ≈ finite_difference_gradient(fl, x) rtol = 1e-5 atol =
         1e-8
 
-    rep_alpha = PillFeatureMapping(
-        problem; nfeatures=1, transition=0.5, alpha=true, alpha_power=2.0
+    rep_alpha = CapsuleDensityMap(
+        problem; nfeatures=1, interface_width=0.5, alpha=true, alpha_power=2.0
     )
     @test design_dimension(rep_alpha) == 6
     xa = [2.0, 1.8, 8.0, 2.2, 0.7, 0.6]
@@ -131,11 +133,15 @@ end
     @test_throws DimensionMismatch pb(ones(3))
 end
 
-@testset "PillFeatureMapping overlap combination" begin
+@testset "CapsuleDensityMap overlap combination" begin
     problem = feature_test_problem()
     x2 = [1.0, 1.2, 9.0, 1.2, 0.2, 1.0, 1.8, 9.0, 1.8, 0.2]
-    rep_max = PillFeatureMapping(problem; nfeatures=2, transition=0.5, combine=:max, p=4)
-    rep_pn = PillFeatureMapping(problem; nfeatures=2, transition=0.5, combine=:pnorm, p=4)
+    rep_max = CapsuleDensityMap(
+        problem; nfeatures=2, interface_width=0.5, combine=:max, p=4
+    )
+    rep_pn = CapsuleDensityMap(
+        problem; nfeatures=2, interface_width=0.5, combine=:pnorm, p=4
+    )
     @test design_dimension(rep_max) == 10
     idx = nearest_cell(problem, [5.5, 1.5])
     vmax = rep_max(x2).x[idx]
@@ -150,15 +156,15 @@ end
         1e-8
 end
 
-@testset "PillFeatureMapping mask and bounds" begin
+@testset "CapsuleDensityMap mask and bounds" begin
     problem = feature_test_problem()
     x = [1.0, 1.5, 9.0, 1.5, 0.8]
     mask = trues(40)
     mask[1:5] .= false
-    rep = PillFeatureMapping(problem; nfeatures=1, transition=0.5, mask=mask)
+    rep = CapsuleDensityMap(problem; nfeatures=1, interface_width=0.5, mask=mask)
     rho = rep(x)
     @test all(iszero, rho.x[.!mask])
-    masked = PillFeatureMapping(problem; nfeatures=1, transition=0.5, mask=falses(40))
+    masked = CapsuleDensityMap(problem; nfeatures=1, interface_width=0.5, mask=falses(40))
     @test all(iszero, masked(x).x)
     @test all(iszero, Zygote.gradient(z -> sum(masked(z).x), x)[1])
 
@@ -170,7 +176,7 @@ end
     @test lower[5] == 0.0
     @test upper[5] ≈ norm(rep.box_max .- rep.box_min)
 
-    rep_alpha = PillFeatureMapping(problem; nfeatures=2, transition=0.5, alpha=true)
+    rep_alpha = CapsuleDensityMap(problem; nfeatures=2, interface_width=0.5, alpha=true)
     lower_a, upper_a = feature_variable_bounds(rep_alpha)
     @test length(lower_a) == 12
     @test lower_a[6] == 0.0 && upper_a[6] == 1.0
@@ -195,12 +201,12 @@ end
     @test_throws "alpha lower bound" feature_variable_bounds(rep; alpha_bounds=(1.0, 0.0))
 end
 
-@testset "PillFeatureMapping 3D and composability" begin
+@testset "CapsuleDensityMap 3D and composability" begin
     problem = feature_test_problem()
     solver = FEASolver(
         DirectSolver, problem; xmin=1e-3, penalty=LinearPenaltyFun{Float64}()
     )
-    rep = PillFeatureMapping(problem; nfeatures=1, transition=0.5)
+    rep = CapsuleDensityMap(problem; nfeatures=1, interface_width=0.5)
     comp = ComplianceFun(solver)
     vol = VolumeFun(solver)
     x = [2.0, 1.8, 8.0, 2.2, 0.7]
@@ -213,7 +219,7 @@ end
         1e-4 atol = 1e-7
 
     p3 = feature_test_problem3d()
-    rep3 = PillFeatureMapping(p3; nfeatures=1, transition=0.5, alpha=true)
+    rep3 = CapsuleDensityMap(p3; nfeatures=1, interface_width=0.5, alpha=true)
     @test design_dimension(rep3) == 8
     x3 = [0.5, 0.5, 0.5, 3.5, 0.5, 0.5, 0.6, 0.8]
     rho3 = rep3(x3)

@@ -216,7 +216,7 @@ entry where the term is defined.
 - **Feature mapping**: a low-dimensional design representation that maps
   geometric primitives (such as capsules with endpoints and a radius) to
   element densities through smooth boundary transitions and an overlap
-  combination; see `PillFeatureMapping` and
+  combination; see `CapsuleDensityMap`, `MorphableComponentDensityMap` and
   [Feature Mapping](feature-mapping.qmd).
 - **Filter radius ($r_{\min}$)**: the smoothing radius of a density or
   sensitivity filter, in mesh coordinate units; sets an approximate minimum
@@ -452,6 +452,12 @@ entry where the term is defined.
   inputs are transformed to independent standard normal variables; RIA and PMA
   locate it in different ways ([Stochastic](13-stochastic.qmd); picture in
   @fig-glossary-visual).
+- **Moving morphable components (MMC)**: a feature-mapping method in which
+  the structure is a union of bars (2D) or rounded cuboids (3D) whose
+  position, size and orientation are the design variables; the void version
+  moves holes (moving morphable voids, MMV). Implemented by
+  `MorphableComponentDensityMap`; see
+  [Moving Morphable Components and Voids](feature-mapping-mmc.qmd).
 - **Multi-material**: design with several material phases plus void; TopOpt.jl
   uses stick-breaking fractions (nonnegative fractions summing to one,
   parameterized by logistic functions) and material interpolation ([Multi-Material](11-multimaterial.qmd)).
@@ -519,9 +525,10 @@ entry where the term is defined.
 - **Perturbation / local perturbation mapping**: a level-set sensitivity mapping
   that maps exact element-density sensitivities to boundary points by locally
   perturbing the level-set field (ParaLeSTO variant) ([Boundary Evolution](12b-boundary-evolution.qmd)).
-- **Pill feature mapping**: a feature-mapping representation using straight
-  capsules defined by endpoints, a radius, and an optional existence variable
-  $a$ (`alpha = true`); see [Feature Mapping](feature-mapping.qmd).
+- **Pill (capsule) feature mapping**: a feature-mapping representation using
+  straight capsules defined by endpoints, a radius, and an optional existence
+  variable $a$ (`alpha = true`), implemented by `CapsuleDensityMap`; see
+  [Feature Mapping](feature-mapping.qmd).
 - **Plane stress / plane strain**: two 2D elastic models: plane stress sets the
   out-of-plane stress to zero, $\sigma_{zz}=0$ (thin plate), while plane strain
   sets the out-of-plane strain to zero, $\varepsilon_{zz}=0$ (long constrained
@@ -699,6 +706,10 @@ entry where the term is defined.
 - **Topological derivative**: the sensitivity of an objective to inserting a
   small hole or inclusion, used for hole nucleation in level-set methods
   ([Boundary Evolution](12b-boundary-evolution.qmd)).
+- **Topology description function (TDF)**: a function that is positive in
+  the material, zero on the boundary and negative in the void; in the MMC
+  method each component has a TDF and the structure's TDF is their smooth
+  maximum ([Moving Morphable Components and Voids](feature-mapping-mmc.qmd)).
 - **Traction**: surface force per unit area on a Neumann boundary ([FEA](fea.qmd)).
 - **Total-Lagrangian formulation**: a finite-element formulation in which the
   weak form and integrals are evaluated on the undeformed reference

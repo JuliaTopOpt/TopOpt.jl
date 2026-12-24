@@ -3,11 +3,11 @@ title: "Feature Mapping with Capsule Features"
 toc: true
 ---
 
-> **Theory:** [Feature Mapping and Geometric Design Representations](../book/feature-mapping.html) (the capsule signed distance, the boundary transition, overlap combination and the derivatives). Prerequisite: [SIMP](simp.html).
+> **Theory:** [Feature Mapping: Foundations and Capsules](../book/feature-mapping.html) (the capsule signed distance, the boundary transition, overlap combination and the derivatives). Prerequisite: [SIMP](simp.html).
 
 ## Description
 
-Feature mapping describes the structure by a few geometric primitives instead of one density per element. Here a cantilever is built from three straight capsules ("pills", bars with rounded ends). Each capsule has two endpoints P, Q and a radius r, so the whole design has 3 × 5 = 15 variables instead of 800 element densities. `PillFeatureMapping` maps these parameters to an element-density field with a differentiable formula, so the usual `ComplianceFun`, `VolumeFun` and MMA workflow applies unchanged.
+Feature mapping describes the structure by a few geometric primitives instead of one density per element. Here a cantilever is built from three straight capsules ("pills", bars with rounded ends). Each capsule has two endpoints P, Q and a radius r, so the whole design has 3 × 5 = 15 variables instead of 800 element densities. `CapsuleDensityMap` maps these parameters to an element-density field with a differentiable formula, so the usual `ComplianceFun`, `VolumeFun` and MMA workflow applies unchanged.
 
 The tutorial draws the capsules on the density field they produce, checks the gradient, minimizes compliance at 35% volume, and compares the result with a density-based design at the same volume. It also shows the two practical difficulties of this representation: a start design must represent the load path, and MMA's step size must be limited because the variables are coordinates.
 
@@ -45,10 +45,10 @@ show_problems([problem], ["cantilever, 40 × 20 elements"]; width=700)
 
 ```{julia}
 #| output: false
-rep = PillFeatureMapping(
+rep = CapsuleDensityMap(
     problem;
     nfeatures=3,         # three capsules
-    transition=1.0,      # half-width w of the density ramp around each boundary
+    interface_width=1.0,      # half-width w of the density ramp around each boundary
     boundary=:quintic,   # smooth ramp profile (the default)
     combine=:pnorm,      # combine overlapping capsules with a p-norm ...
     p=4,                 # ... of exponent 4 (not the SIMP exponent)
@@ -124,7 +124,7 @@ The figure explains the large start compliance: none of the capsules reaches the
 
 ## Check the gradient
 
-`PillFeatureMapping` has its own reverse rule, which chains the compliance gradient through the transition function and the capsule distance back to the endpoints and radii. Compare it with finite differences on a few of the 15 variables (the variables are lengths, so h = 10⁻³ is a small step):
+`CapsuleDensityMap` has its own reverse rule, which chains the compliance gradient through the transition function and the capsule distance back to the endpoints and radii. Compare it with finite differences on a few of the 15 variables (the variables are lengths, so h = 10⁻³ is a small step):
 
 ```{julia}
 check_gradient(x -> comp(rep(x)), x0; indices=[1, 4, 5, 9, 15]);
@@ -202,7 +202,7 @@ With the linear law nothing penalizes intermediate densities, so the density opt
 With `alpha = true` each capsule gets a sixth variable a ∈ [0, 1] that scales its density contribution by a^`alpha_power` (default exponent 1). The optimizer can then fade a capsule out instead of having to shrink it, which adds topology changes (removing a member) to the geometric parameterization.
 
 ```{julia}
-rep_a = PillFeatureMapping(problem; nfeatures=1, transition=1.0, alpha=true)
+rep_a = CapsuleDensityMap(problem; nfeatures=1, interface_width=1.0, alpha=true)
 lower_a, upper_a = feature_variable_bounds(rep_a; radius_bounds=(1.0, 4.0))
 println("variables with alpha: ", design_dimension(rep_a), " (layout [Px, Py, Qx, Qy, r, a])")
 println("alpha bounds: ", lower_a[6], " .. ", upper_a[6])
@@ -218,10 +218,11 @@ The derivative of a capsule's density with respect to a is nonzero even in its f
 
 - **Use MMA's default step size.** Remove `s_init=0.05`. From the same start the run ends with a compliance above 2600: two capsules collapse to short stubs on the bottom edge, and the remaining one runs along the top edge without reaching the load point.
 - **Switch on existence variables** for all three capsules (`alpha = true`, append a = 1 to each block of `x0`, and call `feature_variable_bounds` again). In our run the compliance fell to about 95.5, but the existence values ended at 0.87, 0.75 and 0.14 and 63% of the elements were gray: with a linear material law, a < 1 simply makes a capsule's density lower, which the law does not penalize. Try `alpha_power = 3` to make partial existence uneconomical.
-- **Widen the transition band** to `transition = 2.0`. The density ramp becomes twice as wide; in our run the compliance was 97.2 with 45% gray elements, so the lower compliance is bought with gray material.
+- **Widen the transition band** to `interface_width = 2.0`. The density ramp becomes twice as wide; in our run the compliance was 97.2 with 45% gray elements, so the lower compliance is bought with gray material.
 - **Use `combine = :max`** instead of the p-norm, so that overlaps are no denser than either capsule. In our run the compliance rose to 109.6.
 
 ## Further reading
 
-- [Feature Mapping and Geometric Design Representations](../book/feature-mapping.html) in the theory book derives the capsule distance, the transition derivative and the overlap combination, and works one element through by hand.
+- [Feature Mapping: Foundations and Capsules](../book/feature-mapping.html) in the theory book derives the capsule distance, the transition derivative and the overlap combination, and works one element through by hand.
+- [Moving morphable components and voids](mmc.html) uses bars (2D) or rounded cuboids (3D) with the ersatz material model of the MMC codes, and holes with `void = true`.
 - [Level-set representations](levelset_representations.html) shows the other geometric representation in TopOpt.jl, a signed-distance field on the nodes.

@@ -13,6 +13,7 @@ using Preconditioners: UpdatePreconditioner!
 using Parameters: @unpack
 using Ferrite, StaticArrays, SparseArrays, Statistics, ChainRulesCore
 using Arpack: Arpack
+using ForwardDiff: ForwardDiff
 using Nonconvex: Nonconvex
 
 export VolumeFun,
@@ -83,7 +84,11 @@ export VolumeFun,
     AbstractDesignRepresentation,
     DensityRepresentation,
     design_dimension,
-    PillFeatureMapping,
+    CapsuleDensityMap,
+    MorphableComponentDensityMap,
+    initial_components,
+    nodal_tdf,
+    component_tdfs,
     feature_variable_bounds,
     PerimeterFun,
     SymmetricDensityRepresentation,
@@ -146,7 +151,8 @@ include("fixed_element.jl")
 
 # Design-variable -> element-density representations
 include("design_representation.jl")
-include("pill_feature_mapping.jl")
+include("capsule_density_map.jl")
+include("component_density_map.jl")
 
 # Manufacturability regularization, symmetry, and diagnostics
 include("perimeter.jl")
