@@ -362,11 +362,17 @@ class MMC3DRun(Scene):
         e1 = np.cross([0, 0, 1], view)
         e1 = e1 / np.linalg.norm(e1)
         e2 = np.cross(view, e1)
+        # one scale for both panels: the projected width of the full 120 × 20 × 20 box
+        box = np.array([[i, j, k] for i in (0, 120) for j in (0, 20) for k in (0, 20)], dtype=float)
+        u, w = box @ e1, box @ e2
+        sc = 6.3 / (u.max() - u.min())
         for col, (rho, title) in enumerate(zip(rhos, ["start design", "final design"])):
             solid = _mbb_full(rho) > 0.5
-            g = iso_render(solid, (0, 0), 1.0, view, e1, e2)
-            g.scale_to_fit_width(6.3).move_to([-3.45 + 6.9 * col, 0.75, 0])
-            t = T(f"{title} (full beam, mirrored)", 18, INK, BOLD).next_to(g, UP, buff=0.15)
+            g = iso_render(solid, (0, 0), sc, view, e1, e2)
+            # place by the box, not by the solid, so both designs share a frame
+            cx, cy = sc * (u.max() + u.min()) / 2, sc * (w.max() + w.min()) / 2
+            g.shift(np.array([-3.45 + 6.9 * col - cx, 0.55 - cy, 0]))
+            t = T(f"{title} (full beam, mirrored)", 18, INK, BOLD).move_to([-3.45 + 6.9 * col, 0.55 + sc * (w.max() - w.min()) / 2 + 0.3, 0])
             self.add(g, t)
         ks = hist[:, 0]
         kmax = ks[-1]
@@ -374,12 +380,12 @@ class MMC3DRun(Scene):
         lo, hi = np.floor(lc.min() * 2) / 2, np.ceil(lc.max() * 2) / 2
         yt = [v for v in [10, 30, 100, 300, 1000, 3000, 10000] if lo <= np.log10(v) <= hi]
         xt = list(range(0, int(kmax) + 1, 50 if kmax > 120 else 20))
-        c2p, axg = make_plot_axes((-5.4, -3.2), 5.2, 1.6, (0, kmax), (lo, hi), xt, [np.log10(v) for v in yt],
+        c2p, axg = make_plot_axes((-5.4, -3.0), 5.2, 1.6, (0, kmax), (lo, hi), xt, [np.log10(v) for v in yt],
                                   ytick_labels=[f"{v:g}" for v in yt], x_label="iteration", y_label="compliance",
                                   tick_font=14, label_font=17, x_label_buff=0.45, y_label_buff=0.8)
         curve = VMobject(stroke_color=BLUE, stroke_width=3).set_points_as_corners([c2p(k, v) for k, v in zip(ks, lc)])
         rl = DashedLine(c2p(0, np.log10(40.76)), c2p(kmax, np.log10(40.76)), color=MUTED, stroke_width=2, dash_length=0.08)
-        c2v, axv = make_plot_axes((1.45, -3.2), 5.0, 1.6, (0, kmax), (0.1, 0.4), xt, [0.1, 0.25, 0.4],
+        c2v, axv = make_plot_axes((1.45, -3.0), 5.0, 1.6, (0, kmax), (0.1, 0.4), xt, [0.1, 0.25, 0.4],
                                   x_label="iteration", y_label="volume fraction", tick_font=14, label_font=17,
                                   x_label_buff=0.45, y_label_buff=0.7)
         vcurve = VMobject(stroke_color=TEAL, stroke_width=3).set_points_as_corners(

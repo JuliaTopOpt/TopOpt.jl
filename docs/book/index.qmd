@@ -63,6 +63,11 @@ all of them:
 
 ![The same computed cantilever in the two descriptions. Left: element densities, where gray is allowed but penalized. Right: the signed-distance level-set function of the thresholded shape, positive (blue) in the solid and negative (orange) in the void; the black line is its zero contour, the boundary. The slice shows that $\phi$ changes sign exactly at the boundary.](figures/index/two_paradigms.png){#fig-two-paradigms}
 
+All three end in the same object, a vector of element densities for the
+finite-element model; @fig-index-pipeline shows how each gets there.
+
+![From design variables to element densities in each representation of TopOpt.jl, on one mesh (computed): element values smoothed by a filter and sharpened by a projection; nodal signed distances turned into area fractions; capsules and moving morphable components turned into a signed distance or topology description function and then into densities by a smooth step. [Densities, Level Sets and Features Compared](feature-mapping-compare.qmd) discusses the figure and animates the last row.](figures/feature-mapping/representation_pipeline.png){#fig-index-pipeline}
+
 All three share the finite-element solver and most of the derivative
 machinery ([Densities, Level Sets and Features Compared](feature-mapping-compare.qmd)
 runs them on one problem). Derivatives with respect to design variables come from the

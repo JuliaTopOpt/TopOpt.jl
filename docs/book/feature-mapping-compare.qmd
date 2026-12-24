@@ -24,6 +24,31 @@ then relates the three families to each other.
 - choose a representation for a new problem.
 :::
 
+## How each representation becomes densities
+
+Every representation ends in the same object, a vector of element
+densities passed to the finite-element model, but each gets there through a
+different intermediate field. @fig-representation-pipeline shows the three
+steps on one small mesh. The density method's variables already live on the
+elements, and the filter and projection only smooth and sharpen them. A
+level set stores a signed distance at each node, interpolates it over each
+cell, and returns the fraction of the cell where it is positive. A feature
+map stores a few geometric parameters per feature, evaluates a signed
+distance or TDF of the features at the mesh points, and turns it into a
+density with a smooth step. The density method acts cell by cell, while the
+level-set and feature maps act through a geometry, which is why their
+derivatives are nonzero only in the band around the boundary.
+
+![From design variables (left) to an intermediate field (middle) to element densities (right) for the four representations of TopOpt.jl on a $40\times20$ mesh (computed with `pipeline.jl`). Blue: inside ($\phi>0$); orange: outside. In the level-set row the dots are the nodal design variables, sized by $|\phi|$; in the feature rows the outlines are the features drawn from their parameters.](figures/feature-mapping/representation_pipeline.png){#fig-representation-pipeline}
+
+The animation below moves four components from a crossing pattern to the
+layout of the bottom row: every frame is `MorphableComponentDensityMap`
+applied to the interpolated parameters. The densities follow the
+components smoothly, and only the cells near a moving boundary change, which
+is why the optimizer can move a component by a gradient step.
+
+{{< video figures/feature-mapping/component_motion.mp4 >}}
+
 ## One problem, four representations
 
 The problem is the cantilever of the MMC chapter at a coarser resolution:
@@ -54,10 +79,10 @@ results; the script is `docs/book/manim/feature-mapping/compare.jl`.
 |---|---|---|---|---|
 | element densities (SIMP) | 3200 | 300 | 75.1 | 28% |
 | level set (boundary evolution) | 3321 | 300 | 77.6 | 13% |
-| components (MMC) | 96 | 300 | 77.4 | 18% |
+| components (MMC) | 96 | 300 | 77.7 | 18% |
 | capsules | 15 | 200 | 95.1 | 8% |
 
-Three of the four designs are within 3% of each other and share the same
+Three of the four designs are within 4% of each other and share the same
 layout, two chords meeting at the load and crossing braces inside, which is
 the classical optimum of this problem. The density design is the stiffest
 but has the widest gray band; its compliance is that of a thresholded
@@ -119,13 +144,42 @@ The truss literature uses a few other representations:
   starting from a sparse set of bars and adding the members whose dual
   values show they would help (member adding, @GilbertTyas2003). This is a
   solution strategy for the area representation rather than a new one; it
-  is not implemented in TopOpt.jl.
+  is not implemented in TopOpt.jl
+  ([#443](https://github.com/JuliaTopOpt/TopOpt.jl/issues/443)).
 - **Geometry optimization.** The node positions become design variables
   together with the areas, so that bars can change length and direction and
   the number of nodes and bars of the final layout drops
   [@Achtziger2007; @HeGilbert2015]. This is the truss counterpart of feature
   mapping: a few geometric parameters per member instead of a fixed
-  candidate set. TopOpt.jl does not implement it yet.
+  candidate set. TopOpt.jl does not implement it yet
+  ([#443](https://github.com/JuliaTopOpt/TopOpt.jl/issues/443)).
+
+## Representations not yet in TopOpt.jl
+
+The literature uses several more representations, all of which map to
+element densities and would fit the same interface. They are tracked as
+issues:
+
+- **B-spline or NURBS densities** [@Qian2013]: the density is a spline
+  field whose control coefficients are the variables; the knot spacing acts
+  as a filter radius ([#438](https://github.com/JuliaTopOpt/TopOpt.jl/issues/438)).
+- **Parameterized level sets** [@WangWang2006]: the level-set function is
+  an expansion in radial basis functions, and MMA moves the coefficients
+  instead of a Hamilton–Jacobi equation moving the nodal values
+  ([#439](https://github.com/JuliaTopOpt/TopOpt.jl/issues/439)).
+- **Phase field** [@BourdinChambolle2003; @TakezawaNishiwakiKitamura2010]:
+  a diffuse indicator evolved by an Allen–Cahn equation with an interface
+  energy that controls the perimeter
+  ([#440](https://github.com/JuliaTopOpt/TopOpt.jl/issues/440)).
+- **Topological-derivative and reaction–diffusion level sets**
+  [@AmstutzAndrae2006; @Yamada2010]: level-set variants that can create
+  holes inside the material ([#441](https://github.com/JuliaTopOpt/TopOpt.jl/issues/441)).
+- **More feature primitives** [@WeinDunningNorato2020]: plates
+  [@ZhangNoratoGainLyu2016], moving nodes, B-spline-bounded voids
+  [@ZhangChenZhu2017MMV] and curved components
+  ([#442](https://github.com/JuliaTopOpt/TopOpt.jl/issues/442)).
+- **Truss geometry optimization and adaptive ground structures**, above
+  ([#443](https://github.com/JuliaTopOpt/TopOpt.jl/issues/443)).
 
 ## Choosing a representation
 
@@ -154,7 +208,7 @@ explicit geometry are needed.
 - Different representations must be compared on the same model and with
   the same black-and-white evaluation.
 - On the cantilever, densities, level sets and MMC reach compliances within
-  3% of each other with the same layout; three capsules cannot form the
+  4% of each other with the same layout; three capsules cannot form the
   inner braces.
 - Feature mapping is a level-set method with a parameterized function; the
   density method is the limit of one feature per element.
@@ -183,7 +237,7 @@ explicit geometry are needed.
    effects.
 2. Two inner capsules can form crossing braces if the start design places
    them near the brace positions of the other designs; compare your result
-   with the MMC compliance 77.4 and check the final capsule positions.
+   with the MMC compliance 77.7 and check the final capsule positions.
 3. Compare the final layout with @fig-representation-compare: the two outer
    chords carry most of the bending moment, so check which inner members
    are still present and how the compliance changes.

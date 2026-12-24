@@ -105,6 +105,16 @@ Bonito with `Bonito.Page(exportable=true, offline=true)` first. This returns a
     <td align="center">Binary design with TOBS (<a href="book/06-tobs.html">book</a>)</td>
     <td align="center">Level-set front propagation (<a href="book/12-levelset.html">book</a>)</td>
   </tr>
+  <tr>
+    <td width="33%"><img src="assets/gifs/feature_mapping.gif" alt="Four moving morphable components slide, stretch and rotate from a crossing pattern into a braced frame; the element densities of MorphableComponentDensityMap follow the component outlines."></td>
+    <td width="33%"><img src="book/figures/feature-mapping/representation_compare.png" alt="The same cantilever optimized with element densities, a level set, three capsules and sixteen moving morphable components."></td>
+    <td width="33%"><img src="book/figures/feature-mapping/mmc3d_run.png" alt="The MMC3d MBB beam optimized with 24 moving morphable components in 3D, before and after, with the compliance and volume histories."></td>
+  </tr>
+  <tr>
+    <td align="center">Feature mapping: components to densities (<a href="book/feature-mapping-compare.html">book</a>)</td>
+    <td align="center">One problem, four design representations (<a href="book/feature-mapping-compare.html">book</a>)</td>
+    <td align="center">Moving morphable components in 3D (<a href="book/feature-mapping-mmc.html">book</a>)</td>
+  </tr>
 </table>
 ```
 

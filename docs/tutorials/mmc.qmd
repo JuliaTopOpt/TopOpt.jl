@@ -91,6 +91,8 @@ png(fig)
 check_gradient(x -> comp(rep(x)), x0; indices=[1, 2, 3, 4, 6, 50]);
 ```
 
+The angle (entry 6) agrees less closely than the lengths. An angle acts through a lever arm of up to the half-length (16 here), so the compliance curves strongly in it and the central difference has a larger truncation error: with `h = 1e-4` the relative error drops to about 3 × 10⁻⁶, a hundredfold for a tenfold smaller step, as expected of an $O(h^2)$ error.
+
 ## Optimize the components
 
 ```{julia}
@@ -141,6 +143,8 @@ println("voids: compliance ", round(comp(repv(resultv.minimizer)); digits=2),
     ", volume fraction ", round(vol(repv(resultv.minimizer)); digits=3))
 ```
 
+Starting from holes, the optimizer has to open members between neighboring voids, and it usually finds a more compliant layout than the components did (compare the two printed compliances); the book chapter discusses why.
+
 ```{julia}
 #| label: fig-mmv
 #| fig-cap: "Moving voids: start design with eight X-shaped holes (left) and the optimized design (right). Orange: the zero contour of the structure's TDF."
@@ -184,7 +188,7 @@ display_app(visualize(problem3; static=true, topology=Float64.(ρ3.x .> 0.5), de
 ## Try this
 
 - **Use the plain maximum** (`lambda = Inf`) instead of the K-S union, and compare the compliance and the history.
-- **Narrow the transition band** to `interface_width = 0.1`: fewer nodes carry sensitivity, and the run needs more iterations.
+- **Narrow the transition band** to `interface_width = 0.1`: fewer nodes carry sensitivity. How do the history and the final compliance change?
 - **Fewer components:** use `grid = (2, 2)` (8 components). Which members of the optimized design are missing?
 - **Voids from a different start:** start the voids from a `grid = (5, 2)` layout (20 voids). Does the voids design get closer to the component design?
 

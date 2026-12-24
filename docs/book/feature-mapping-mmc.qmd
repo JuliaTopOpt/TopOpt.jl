@@ -243,12 +243,14 @@ result = optimize(model, MMA87(), x0; options=MMAOptions(; maxiter=300, s_init=0
 0.48 to the bound, the crossing pattern breaks up, and the compliance spikes
 while the load point is briefly disconnected. After about ten iterations the
 components have lined up into two chords that run from the clamped edge to
-the load, and the remaining 290 iterations move the inner bracing. The final
-compliance is 75.14 at volume fraction 0.402, within 2% of the published
-73.85, with the same layout: two outer chords meeting at the load and a
-crossing brace near the middle. One of the 16 components (number 9) ended
-at the lower bounds of its length and widths in the corner of the domain,
-where it contributes nothing: this is how a component is removed. The
+the load, and the remaining 290 iterations move the inner bracing (the spike
+near iteration 40 is one such move). The final compliance is 76.34 at
+volume fraction 0.399, within 3.4% of the published 73.85, with the same
+layout: two outer chords meeting at the load, braced by an inclined strut
+and a thin crossing member in the left half. One of the 16 components
+(number 2) ended at the lower bounds of its length and widths in the corner
+of the domain, where it contributes nothing: this is how a component is
+removed. The
 differences to MMC2d (their 138 iterations, a void density of $10^{-9}$
 with the void degrees of freedom removed from the analysis, and their move
 limits) account for the small gap.
@@ -269,7 +271,7 @@ $t_1=t_2=0.08$, $\theta=\pm45°$) on the same cantilever.
 ![The cantilever with 16 moving voids (`void = true`, computed): element densities at iterations 0, 10, 30 and the final design, and the compliance and volume histories.](figures/feature-mapping/mmv_run.png){#fig-mmv-run}
 
 The holes grow and merge, and the material that remains forms outer chords
-that meet at the load, as before, but the final compliance is 94.92, 26%
+that meet at the load, as before, but the final compliance is 93.15, 22%
 above the component design, with a coarser layout and fewer internal
 members. Starting from holes, a thin member appears only where two holes
 come close, so this run found a worse local optimum than the components did
@@ -278,6 +280,50 @@ representation. @ZhangChenZhu2017MMV describe each void by a closed
 B-spline boundary, which can take much more general shapes than the
 super-ellipse bars used here; `MorphableComponentDensityMap`'s `void` option is the
 same idea with the component shape of MMC.
+
+## Three dimensions
+
+On a 3D problem the same constructor builds rounded cuboids with nine
+variables each, $\mathbf d_i = (x_0, y_0, z_0, L_1, L_2, L_3, \alpha, \beta,
+\gamma)$: a centre, three half-lengths and three rotation angles. The TDF of
+the MMC3d code is the 3D analogue of @eq-mmc-tdf,
+
+$$
+\phi_i(\mathbf x) = 1 - \left[\left(\frac{x'}{L_1}\right)^{p} +
+\left(\frac{y'}{L_2}\right)^{p} + \left(\frac{z'}{L_3}\right)^{p}\right]^{1/p},
+\qquad
+\begin{pmatrix} x' \\ y' \\ z' \end{pmatrix} =
+R(\alpha, \beta, \gamma)^{\mathsf T}
+\begin{pmatrix} x - x_0 \\ y - y_0 \\ z - z_0 \end{pmatrix},
+$$ {#eq-mmc-tdf3d}
+
+where $R(\alpha,\beta,\gamma) = R_z(\gamma) R_y(\beta) R_x(\alpha)$ rotates the
+component's local axes into the global ones (Eq. 3 of @DuCuiLiu2022MMC). The
+thickness is constant along the component, so a 3D component has three
+lengths instead of the 2D component's length and two end thicknesses. The
+K-S union, the Heaviside and the nodal averaging are unchanged; the cell
+density is the mean over the eight nodes of a brick. `initial_components`
+places four components at each centre of a grid, inclined at
+$(0, \pm\theta, \pm\theta)$.
+
+@fig-mmc3d repeats the MBB beam of the MMC3d code: one quarter of a
+$6 \times 1 \times 1$ beam ($3 \times 0.5 \times 1$, $60 \times 10 \times 20$
+bricks) with symmetry planes $x = 0$ and $y = 0.5$, the far bottom corner
+pinned, a downward load of $1/4$ at the top of the symmetry edge, volume
+fraction 0.25, and 24 components ($L_1 = 0.7$, $L_2 = L_3 = 0.08$, angles
+$\pm\arctan(1/2)$) on a $3 \times 1 \times 2$ grid, with $p = 6$, $\lambda =
+100$, $\epsilon = 0.2$ and the linear material law.
+
+![The MMC3d MBB beam with 24 components (computed with `MorphableComponentDensityMap`): the start and final designs, mirrored to the full beam and drawn as the bricks with density above 0.5, and the compliance (log scale; dashed: the published 40.76) and volume histories.](figures/feature-mapping/mmc3d_run.png){#fig-mmc3d}
+
+After 300 MMA iterations the compliance is 39.82 at volume fraction 0.252,
+against 40.76 in @DuCuiLiu2022MMC; the design has a wide top flange under the load,
+a bottom chord along the middle of the span, a thin web between the two and
+an inclined leg from the flange down to each support, the layout of the
+published result. The second and third iterates show the hazard of a
+component method: when a component that carries the load moves away, the
+load path breaks and the compliance jumps by two orders of magnitude before
+MMA recovers. A smaller `s_init` damps this at the price of slower progress.
 
 ## In TopOpt.jl
 
@@ -307,7 +353,7 @@ Implementation map:
 - `test/Functions/test_component_density_map.jl`: TDF values, the K-S bounds,
   voids, masks, bounds, and gradient checks through compliance and volume.
 - `docs/book/manim/feature-mapping/mmc_run.jl` and `mmc3d_run.jl`: the runs
-  of @fig-mmc-run and @fig-mmv-run, and the 3D MBB benchmark.
+  of @fig-mmc-run and @fig-mmv-run, and the 3D MBB benchmark of @fig-mmc3d.
 
 ## Verification checklist
 
@@ -347,7 +393,7 @@ Implementation map:
   the maximum within $\ln n/\lambda$.
 - The ersatz material model averages a smoothed Heaviside of the nodal TDF
   over each element; only nodes in the transition band carry sensitivity.
-- `MorphableComponentDensityMap` reproduces the MMC2d cantilever within 2%; with
+- `MorphableComponentDensityMap` reproduces the MMC2d cantilever within 3.4%; with
   `void = true` the components become holes.
 :::
 

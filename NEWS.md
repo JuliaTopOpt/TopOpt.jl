@@ -35,7 +35,10 @@ This is a breaking release.
 - Theory book: a Feature Mapping part (foundations and capsules; moving
   morphable components and voids, reproducing the MMC2d cantilever and the
   MMC3d MBB beam; densities, level sets and features compared on one
-  problem). New tutorial: moving morphable components and voids.
+  problem, with a diagram and an animation of how each representation turns
+  its design variables into element densities, and the representations of
+  the literature that are not implemented yet, tracked in #438–#443). New
+  tutorial: moving morphable components and voids.
 
 ### Added
 
