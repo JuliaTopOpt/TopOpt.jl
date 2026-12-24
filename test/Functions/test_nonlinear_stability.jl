@@ -1,6 +1,7 @@
 using Test
 using TopOpt
 using LinearAlgebra
+using SparseArrays
 using Zygote
 using ChainRulesCore
 using StaticArrays
@@ -180,6 +181,45 @@ end
         gxp = Zygote.gradient(z -> fun_p(PseudoDensities(z)), xp)[1]
         gxfd = _stab_centered_fd(z -> fun_p(PseudoDensities(z)), xp; h=1e-5)
         @test gxp ≈ gxfd rtol = 1e-4 atol = 1e-6
+    end
+
+    @testset "Sparse and generalized eigenpairs" begin
+        rng = MersenneTwister(42)
+        n = 40
+        B = randn(rng, n, n)
+        K = sparse(Matrix(Symmetric(B' * B + n * I)))
+        vals, vecs = TopOpt.Functions._smallest_eigenpairs(K, nothing, 3)
+        E = eigen(Symmetric(Matrix(K)))
+        @test vals ≈ E.values[1:3] rtol = 1e-8 atol = 1e-9
+        @test norm(K * vecs - vecs * Diagonal(vals)) < 1e-7
+        M = 1.0 .+ rand(rng, n)
+        valsm, vecsm = TopOpt.Functions._smallest_eigenpairs(K, M, 2)
+        Ed = eigen(Symmetric(Matrix(K)), Symmetric(Diagonal(M)))
+        @test valsm ≈ Ed.values[1:2] rtol = 1e-8 atol = 1e-9
+        for j in 1:2
+            v = vecsm[:, j]
+            @test norm(K * v - valsm[j] .* (M .* v)) < 1e-7
+            @test dot(v, M .* v) ≈ 1.0 rtol = 1e-10
+        end
+    end
+
+    @testset "Sparse NAND stability path" begin
+        p = PointLoadCantilever((6, 4), (0.5, 0.5), 1.0, 0.3, 1e-4; planestress=true)
+        s = NonlinearFEASolver(
+            p;
+            model=StVenantKirchhoff(1.0, 0.3; planestress=true),
+            load_steps=5,
+            newton_tol=1e-10,
+            penalty=PowerPenaltyFun(2.0),
+            xmin=0.01,
+        )
+        @test length(s.free_dofs) >= 32
+        x = fill(0.8, getncells(p))
+        fun = NonlinearStabilityFun(s; modes=2, aggregate=:ks)
+        val = fun(PseudoDensities(x))
+        @test isfinite(val)
+        @test fun.eigenvalues ≈ eigvals(tangent_matrix(s))[1:2] rtol = 1e-7
+        @test all(isfinite, fun.grad)
     end
 
     @testset "SAND stability and PSD tangent matrix constraint" begin

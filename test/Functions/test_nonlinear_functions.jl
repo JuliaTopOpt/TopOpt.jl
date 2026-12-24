@@ -208,9 +208,14 @@ end
             problem; load_steps=20, newton_tol=1e-10, penalty=PowerPenaltyFun(1.0), xmin=0.0
         )
         x = ones(2)
-        @test_throws "TrussStressFun computes linear small-strain stress" TrussStressFun(
-            solver
-        )
+        stress = TrussStressFun(solver)
+        @test stress isa NonlinearTrussStressFun
+        xd = PseudoDensities(x)
+        σ = stress(xd)
+        @test σ ≈ fill(axial, 2) rtol = 1e-8
+        gσ = Zygote.gradient(z -> sum(stress(PseudoDensities(z))), x)[1]
+        gσ_fd = _nl_centered_fd(z -> sum(stress(PseudoDensities(z))), x)
+        @test gσ ≈ gσ_fd rtol = 1e-5 atol = 1e-8
         disp = DisplacementFun(solver)
         u = disp(PseudoDensities(x))
         @test u[4] ≈ v_expected rtol = 1e-7

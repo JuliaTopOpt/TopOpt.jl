@@ -4,6 +4,7 @@ version = "0.18.0"
 authors = ["Mohamed Tarek <mohdibntarek@gmail.com>", "Yijiang Huang <yijiang94817@gmail.com>"]
 
 [deps]
+Arpack = "7d9fca2a-8960-54d3-9f78-7d1dccf2cb97"
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
@@ -48,6 +49,7 @@ TopOptFluxExt = "Flux"
 TopOptMakieExt = "Makie"
 
 [compat]
+Arpack = "0.5"
 ChainRulesCore = "1"
 DifferentiationInterface = "0.7"
 Distributions = "0.25"
