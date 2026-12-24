@@ -170,11 +170,11 @@ and the implementation fails loudly if its iteration budget is exhausted.
 #| output: false
 import TopOpt.FEA: solve_system!, GenericFEASolver
 
-struct JacobiSolver <: TopOpt.AbstractLinearSolver end
+struct JacobiPCGSolver <: TopOpt.AbstractLinearSolver end
 
 function solve_system!(
-    ::Type{JacobiSolver},
-    solver::GenericFEASolver{T,Physics,JacobiSolver},
+    ::Type{JacobiPCGSolver},
+    solver::GenericFEASolver{T,Physics,JacobiPCGSolver},
     K,
     f,
     lhs;
@@ -184,7 +184,7 @@ function solve_system!(
 ) where {T,Physics}
     Kd = K isa Symmetric ? K.data : K
     d = diag(Kd)
-    any(iszero, d) && throw(ArgumentError("JacobiSolver: zero diagonal entry"))
+    any(iszero, d) && throw(ArgumentError("JacobiPCGSolver: zero diagonal entry"))
     # Jacobi-preconditioned CG: r_0 = f, z = D⁻¹r, p_0 = z, then the standard
     # three-term recurrence. `rhs` rows on prescribed DOFs are zero, so the
     # preconditioned direction stays zero there as well.
@@ -206,19 +206,19 @@ function solve_system!(
         rz = rz_new
     end
     throw(ArgumentError(
-        "JacobiSolver: no convergence in $max_iters iterations (residual norm $(norm(r)))",
+        "JacobiPCGSolver: no convergence in $max_iters iterations (residual norm $(norm(r)))",
     ))
 end
 ```
 
 ```{julia}
 #| output: true
-jacobi = FEASolver(JacobiSolver, problem; xmin=0.01)
+jacobi = FEASolver(JacobiPCGSolver, problem; xmin=0.01)
 jacobi.vars .= x
 jacobi()
 rel_error = norm(jacobi.u - direct.u) / norm(direct.u)
-println("custom JacobiSolver matches direct (rel. error): $rel_error")
-rel_error < 1e-6 || error("JacobiSolver did not reproduce the direct solution (rel. error $rel_error)")
+println("custom JacobiPCGSolver matches direct (rel. error): $rel_error")
+rel_error < 1e-6 || error("JacobiPCGSolver did not reproduce the direct solution (rel. error $rel_error)")
 ```
 
 ## Choosing a solver
