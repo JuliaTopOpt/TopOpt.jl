@@ -783,7 +783,7 @@ The important distinctions in API use are therefore:
 | $V_n$, $n$, $m$, $\kappa$ | normal boundary velocity, inward normal, outward normal, and curvature |
 | $g_\Gamma$, $g_{\alpha,e}$ | boundary shape sensitivity density and element area-fraction sensitivity |
 | $J_c$, $V$, $J_\sigma$ | compliance, volume, and p-norm stress objectives |
-| $E$, $D_e$, $|D_e|$ | number of elements, element (cell) $e$, and its area (volume in 3D) |
+| $E$, $D_e$, $\lvert D_e\rvert$ | number of elements, element (cell) $e$, and its area (volume in 3D) |
 | $u$, $u_e$, $u_{\mathrm{adj}}$ | primal displacement, element displacement, and stored stress-adjoint displacement |
 | $\lambda_\sigma$ | normalized stress-adjoint displacement |
 | $\varepsilon$, $\sigma$, $C_0$ | strain tensor, stress tensor, and solid elasticity tensor |
