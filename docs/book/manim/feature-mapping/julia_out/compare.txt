@@ -1,0 +1,5 @@
+# name|variables|iterations|seconds|bw_compliance|bw_volume|gray_fraction
+density|3200|300|25.5|75.1148|0.4053|0.2775
+level set|3321|300|12.1|77.6204|0.3922|0.1306
+capsules|15|200|12.4|95.1415|0.3997|0.0816
+MMC|96|300|20.0|77.3757|0.4062|0.1794

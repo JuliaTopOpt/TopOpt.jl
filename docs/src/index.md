@@ -8,7 +8,8 @@ coolest for its heat load, safest against buckling or stress failure.
 `TopOpt` gives you the whole loop in one package: a finite-element solver for
 **structural mechanics** (linear and nonlinear elasticity) on continuum and
 truss meshes and **heat conduction** on continuum meshes, in 2D and 3D;
-density and level-set design descriptions; filters and penalties; objectives
+density, level-set and feature-mapping design descriptions; filters and
+penalties; objectives
 and constraints that are differentiable through automatic differentiation; and
 optimizers through [`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl)
 (MMA, Ipopt, TOBS, Juniper and others) as well as BESO and GESO.
@@ -159,6 +160,12 @@ algorithms drive the optimization. Every feature links to its reference page.
   and marching-cubes geometry
   ([`LevelSet`](reference/LevelSet.md), [`OpenLSTO`](reference/OpenLSTO.md),
   [theory book, level-set chapters](https://topopt.dev/stable/book/12-levelset.html))
+- **Feature mapping**: `CapsuleDensityMap` (capsules) and
+  `MorphableComponentDensityMap` (moving morphable components, and moving
+  morphable voids with `void = true`), in 2D and 3D, as differentiable design
+  representations with a few explicit geometric parameters per feature
+  ([`Functions`](reference/Functions.md),
+  [theory book, feature-mapping chapters](https://topopt.dev/stable/book/feature-mapping.html))
 - Gradient-based optimization through
   [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl): MMA, Ipopt,
   NLopt, augmented Lagrangian, nonlinear SDP (buckling), and Juniper

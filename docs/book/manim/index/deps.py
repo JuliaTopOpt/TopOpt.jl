@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from book_style import *  # noqa: E402,F403
 
 config.frame_width = 16.0
-config.frame_height = 12.0
+config.frame_height = 13.4
 
 BOX_H = 0.62
 PARTS = {
@@ -25,6 +25,7 @@ PARTS = {
     "den": (GREEN_BG, GREEN),
     "der": (AMBER_BG, AMBER),
     "lvl": ("#F5F3FF", PURPLE),
+    "fmp": ("#F0FDFA", TEAL),
     "ext": ("#FFF1F2", ROSE),
     "prc": (PANEL, MUTED),
 }
@@ -106,9 +107,11 @@ class ChapterDependencies(Scene):
             band(2.7, 0.35, "der", "Derivatives and optimizers"),
             band(0.25, -1.85, "lvl", "Level-set method",
                  "optional; the extensions below do not need it"),
-            band(-1.95, -4.6, "ext", "Extensions and applications",
-                 "each assumes the bands above, except the level-set one"),
-            band(-4.7, -5.9, "prc", "Practice and reference"),
+            band(-1.95, -3.1, "fmp", "Feature mapping",
+                 "optional; the extensions below do not need it"),
+            band(-3.2, -5.85, "ext", "Extensions and applications",
+                 "each assumes the bands above, except the two optional ones"),
+            band(-5.95, -7.15, "prc", "Practice and reference"),
         ]
 
         # Foundations: FEA forks into two reference chapters.
@@ -137,8 +140,12 @@ class ChapterDependencies(Scene):
         lsc = box("Nodal map", -1.2, -1.3, "lvl", extra="Automatic Differentiation")
         lsd = box("Connections", 2.3, -0.8, "lvl")
         lse = box("Implementation", 5.3, -0.8, "lvl")
+        # Feature mapping: a chain; the comparison also uses the level-set foundations.
+        fmf = box("Foundations & capsules", -4.3, -2.6, "fmp", extra="Automatic Differentiation")
+        fmm = box("Moving morphable components & voids", 0.0, -2.6, "fmp")
+        fmc = box("Comparison", 4.3, -2.6, "fmp", extra="Level-set foundations")
         # Extensions (two rows)
-        y1, y2 = -2.75, -3.85
+        y1, y2 = -4.0, -5.1
         st = box("Stress", -6.6, y1, "ext")
         sti = box("Stress sensitivities & implementation", -3.3, y1, "ext",
                   extra="Automatic Differentiation")
@@ -149,30 +156,31 @@ class ChapterDependencies(Scene):
         tr = box("Truss", -4.75, y2, "ext")
         mm = box("Multi-material", -2.7, y2, "ext")
         sto = box("Stochastic design", -0.05, y2, "ext", extra="Augmented Lagrangian")
-        fm = box("Feature mapping", 2.9, y2, "ext", dashed=True,
-                 extra="Automatic Differentiation")
-        man = box("Manufacturability", 5.95, y2, "ext", dashed=True)
+        man = box("Manufacturability", 3.6, y2, "ext", dashed=True)
         # Practice
-        read = box("Reading a Result", -3.4, -5.35, "prc")
-        ex = box("Examples in the Software", 0.4, -5.35, "prc")
+        read = box("Reading a Result", -3.4, -6.6, "prc")
+        ex = box("Examples in the Software", 0.4, -6.6, "prc")
 
         boxes = [math_, fea, sol, ver, prob, mat, fil, sens, opt, mma, ipopt, ipm, ad, al,
                  prac, tobs, ls, lsb, lsc, lsd, lse, st, sti, buc, nl, eig, heat, tr, mm,
-                 sto, fm, man, read, ex]
+                 sto, man, fmf, fmm, fmc, read, ex]
         arrows = [
             link(math_, fea), link(fea, sol), link(fea, ver),
             link(prob, mat), link(mat, fil),
             link(sens, opt), link(opt, mma), link(mma, ipopt), link(ipopt, ipm),
             link(sens, ad), link(mma, al), link(mma, prac), link(prac, tobs),
             link(ls, lsb), link(ls, lsc), link(lsb, lsd), link(lsc, lsd), link(lsd, lse),
+            link(fmf, fmm), link(fmm, fmc),
             link(st, sti), link(buc, eig), link(buc, nl),
             link(read, ex),
         ]
-        self.add(*mob, *arrows, *boxes)
+        content = Group(*mob, *arrows, *boxes)
 
         legend = VGroup(
             T("Arrow: read first.", 13, MUTED),
             T("Dashed box: reference or optional.", 13, MUTED),
             T("+ name: also needs that chapter from another band.", 13, MUTED),
-        ).arrange(DOWN, buff=0.08, aligned_edge=LEFT).move_to([5.2, -5.35, 0])
-        self.add(legend)
+        ).arrange(DOWN, buff=0.08, aligned_edge=LEFT).move_to([5.2, -6.6, 0])
+        content.add(legend)
+        content.shift(UP * 0.6)
+        self.add(content)

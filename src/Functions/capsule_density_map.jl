@@ -1,17 +1,20 @@
 """
-    PillFeatureMapping(problem::StiffnessTopOptProblem;
-        nfeatures::Integer, transition::Real, alpha::Bool=false,
+    CapsuleDensityMap(problem::StiffnessTopOptProblem;
+        nfeatures::Integer, interface_width::Real, alpha::Bool=false,
         boundary::Symbol=:quintic, combine::Symbol=:max, p::Real=4,
         alpha_power::Real=1, mask=getdomainmask(problem))
 
-Differentiable capsule ("pill") feature-mapping design representation.
+Differentiable map from capsule ("pill") feature parameters to element densities
+(feature mapping), the capsule counterpart of `SignedDistanceDensityMap` and
+[`MorphableComponentDensityMap`](@ref). The spatial dimension (2D or 3D) is
+taken from `problem`.
 
 Each feature is a straight capsule described by two endpoints `P`, `Q` and a
 radius `r`; when `alpha=true`, an additional existence variable `a` multiplies
 the feature density. The design vector stores one contiguous block per feature
 with layout `[P..., Q..., r]` or `[P..., Q..., r, a]`, where each point has
 `dim` coordinates. The map evaluates the capsule signed distance at every cell
-centroid, applies a smooth boundary transition of half-width `transition`
+centroid, applies a smooth boundary transition of half-width `interface_width`
 (`boundary=:linear` or `boundary=:quintic`), multiplies by `a^alpha_power`, and
 combines overlapping features with `combine=:max` or `combine=:pnorm` using
 exponent `p`. Densities are clamped to `[0, 1]` after `p`-norm combination.
@@ -27,19 +30,19 @@ Use [`feature_variable_bounds`](@ref) to obtain optimizer bounds and
 Example:
 
 ```julia
-rep = PillFeatureMapping(problem; nfeatures=2, transition=0.5, alpha=true)
+rep = CapsuleDensityMap(problem; nfeatures=2, interface_width=0.5, alpha=true)
 lower, upper = feature_variable_bounds(rep)
 x = 0.5 .* (lower .+ upper)
 rho = rep(x)
 ```
 """
-struct PillFeatureMapping{T,TProb,TM} <: AbstractDesignRepresentation
+struct CapsuleDensityMap{T,TProb,TM} <: AbstractDesignRepresentation
     problem::TProb
     centroids::Matrix{T}
     mask::TM
     nfeatures::Int
     alpha::Bool
-    transition::T
+    interface_width::T
     boundary::Symbol
     combine::Symbol
     p::T
@@ -48,14 +51,14 @@ struct PillFeatureMapping{T,TProb,TM} <: AbstractDesignRepresentation
     box_max::Vector{T}
 end
 
-@inline function _pill_feature_variables_per_feature(rep::PillFeatureMapping)
+@inline function _capsule_variables_per_feature(rep::CapsuleDensityMap)
     return 2 * size(rep.centroids, 1) + 1 + (rep.alpha ? 1 : 0)
 end
 
-function PillFeatureMapping(
+function CapsuleDensityMap(
     problem::StiffnessTopOptProblem;
     nfeatures::Integer,
-    transition::Real,
+    interface_width::Real,
     alpha::Bool=false,
     boundary::Symbol=:quintic,
     combine::Symbol=:max,
@@ -65,33 +68,33 @@ function PillFeatureMapping(
 )
     nfeatures >= 1 || throw(
         ArgumentError(
-            "PillFeatureMapping: nfeatures must be a positive integer, got $nfeatures."
+            "CapsuleDensityMap: nfeatures must be a positive integer, got $nfeatures."
         ),
     )
-    isfinite(transition) && transition > 0 || throw(
+    isfinite(interface_width) && interface_width > 0 || throw(
         ArgumentError(
-            "PillFeatureMapping: transition must be finite and positive, got $transition.",
+            "CapsuleDensityMap: interface_width must be finite and positive, got $interface_width.",
         ),
     )
     boundary in (:linear, :quintic) || throw(
         ArgumentError(
-            "PillFeatureMapping: boundary must be :linear or :quintic, got :$boundary."
+            "CapsuleDensityMap: boundary must be :linear or :quintic, got :$boundary."
         ),
     )
     combine in (:max, :pnorm) || throw(
-        ArgumentError("PillFeatureMapping: combine must be :max or :pnorm, got :$combine."),
+        ArgumentError("CapsuleDensityMap: combine must be :max or :pnorm, got :$combine."),
     )
     isfinite(p) && p > 0 ||
-        throw(ArgumentError("PillFeatureMapping: p must be finite and positive, got $p."))
+        throw(ArgumentError("CapsuleDensityMap: p must be finite and positive, got $p."))
     isfinite(alpha_power) && alpha_power >= 1 || throw(
         ArgumentError(
-            "PillFeatureMapping: alpha_power must be finite and at least 1, got $alpha_power.",
+            "CapsuleDensityMap: alpha_power must be finite and at least 1, got $alpha_power.",
         ),
     )
 
     grid = getdh(problem).grid
     ncells = Ferrite.getncells(grid)
-    ncells >= 1 || throw(ArgumentError("PillFeatureMapping: problem has no cells."))
+    ncells >= 1 || throw(ArgumentError("CapsuleDensityMap: problem has no cells."))
     dim = TopOptProblems.getdim(problem)
 
     mask_t = if mask === nothing
@@ -99,7 +102,7 @@ function PillFeatureMapping(
     else
         length(mask) == ncells || throw(
             DimensionMismatch(
-                "PillFeatureMapping: mask has length $(length(mask)); expected $ncells.",
+                "CapsuleDensityMap: mask has length $(length(mask)); expected $ncells.",
             ),
         )
         BitVector(mask)
@@ -108,13 +111,13 @@ function PillFeatureMapping(
     raw_centroids = getcentroids(problem)
     length(raw_centroids) == ncells || throw(
         DimensionMismatch(
-            "PillFeatureMapping: expected $ncells cell centroids, got $(length(raw_centroids)).",
+            "CapsuleDensityMap: expected $ncells cell centroids, got $(length(raw_centroids)).",
         ),
     )
     T = float(
         promote_type(
             TopOptProblems.floattype(problem),
-            typeof(float(transition)),
+            typeof(float(interface_width)),
             typeof(float(p)),
             typeof(float(alpha_power)),
         ),
@@ -124,7 +127,7 @@ function PillFeatureMapping(
         centroid = raw_centroids[j]
         length(centroid) == dim || throw(
             DimensionMismatch(
-                "PillFeatureMapping: centroid $j has length $(length(centroid)); expected $dim.",
+                "CapsuleDensityMap: centroid $j has length $(length(centroid)); expected $dim.",
             ),
         )
         for d in 1:dim
@@ -142,16 +145,16 @@ function PillFeatureMapping(
         end
     end
     all(isfinite, box_min) && all(isfinite, box_max) || throw(
-        ArgumentError("PillFeatureMapping: grid has non-finite bounding-box coordinates."),
+        ArgumentError("CapsuleDensityMap: grid has non-finite bounding-box coordinates."),
     )
 
-    return PillFeatureMapping{T,typeof(problem),typeof(mask_t)}(
+    return CapsuleDensityMap{T,typeof(problem),typeof(mask_t)}(
         problem,
         centroids,
         mask_t,
         Int(nfeatures),
         alpha,
-        convert(T, transition),
+        convert(T, interface_width),
         boundary,
         combine,
         convert(T, p),
@@ -161,22 +164,26 @@ function PillFeatureMapping(
     )
 end
 
-function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::PillFeatureMapping)
-    return println(io, "TopOpt pill feature-mapping design representation")
+function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::CapsuleDensityMap)
+    return println(io, "TopOpt capsule-to-density map")
 end
 
-function design_dimension(rep::PillFeatureMapping)
-    return rep.nfeatures * _pill_feature_variables_per_feature(rep)
+function DensityRepresentation(rep::CapsuleDensityMap)
+    return DensityRepresentation(rep.problem; mask=rep.mask)
+end
+
+function design_dimension(rep::CapsuleDensityMap)
+    return rep.nfeatures * _capsule_variables_per_feature(rep)
 end
 
 """
-    feature_variable_bounds(rep::PillFeatureMapping;
+    feature_variable_bounds(rep::CapsuleDensityMap;
         endpoint_bounds=(rep.box_min, rep.box_max),
         radius_bounds=(zero(T), norm(rep.box_max .- rep.box_min)),
         alpha_bounds=(zero(T), one(T))) -> (lower, upper)
 
 Return per-variable lower and upper bounds in the layout of
-[`PillFeatureMapping`](@ref). All endpoints share `endpoint_bounds`; radii share
+[`CapsuleDensityMap`](@ref). All endpoints share `endpoint_bounds`; radii share
 `radius_bounds`; and the optional `alpha` variables share `alpha_bounds`. Each
 bound is a `(lower, upper)` tuple with scalar bounds for radius and alpha and
 coordinate vectors for endpoints. Bounds must be finite and ordered
@@ -186,7 +193,7 @@ Pass these vectors to an optimizer and edit individual entries to fix or
 restrict variables.
 """
 function feature_variable_bounds(
-    rep::PillFeatureMapping;
+    rep::CapsuleDensityMap;
     endpoint_bounds=(rep.box_min, rep.box_max),
     radius_bounds=nothing,
     alpha_bounds=(zero(eltype(rep.centroids)), one(eltype(rep.centroids))),
@@ -254,7 +261,7 @@ function feature_variable_bounds(
         ),
     )
 
-    vpf = _pill_feature_variables_per_feature(rep)
+    vpf = _capsule_variables_per_feature(rep)
     n = rep.nfeatures * vpf
     lower = Vector{T}(undef, n)
     upper = Vector{T}(undef, n)
@@ -281,19 +288,21 @@ Evaluate one capsule feature and optionally fill its gradient with respect to
 the feature's variables in `g`. `base` is the zero-based offset of the feature
 block in `x`; `centroids[:, j]` is the cell centroid.
 """
-function _pill_feature_value_grad!(
+function _capsule_value_grad!(
     g::Union{Nothing,AbstractVector},
     centroids::AbstractMatrix,
     j::Integer,
     x::AbstractVector,
     base::Integer,
     dim::Integer,
-    transition,
+    interface_width,
     boundary::Symbol,
     has_alpha::Bool,
     alpha_power,
 )
-    T = promote_type(eltype(x), eltype(centroids), typeof(transition), typeof(alpha_power))
+    T = promote_type(
+        eltype(x), eltype(centroids), typeof(interface_width), typeof(alpha_power)
+    )
     if g !== nothing
         fill!(g, zero(T))
     end
@@ -322,7 +331,7 @@ function _pill_feature_value_grad!(
     d = sqrt(d2)
     radius = x[base + 2 * dim + 1]
     signed_distance = radius - d
-    t = clamp((signed_distance + transition) / (2 * transition), zero(T), one(T))
+    t = clamp((signed_distance + interface_width) / (2 * interface_width), zero(T), one(T))
 
     if t <= zero(T)
         shape = zero(T)
@@ -348,8 +357,8 @@ function _pill_feature_value_grad!(
 
     if g !== nothing
         if zero(T) < t < one(T)
-            dshape_dd = dshape_dt * (-inv(2 * transition))
-            dshape_dr = dshape_dt * inv(2 * transition)
+            dshape_dd = dshape_dt * (-inv(2 * interface_width))
+            dshape_dr = dshape_dt * inv(2 * interface_width)
             if d > zero(T)
                 inv_d = inv(d)
                 for k in 1:dim
@@ -377,21 +386,21 @@ function _pill_feature_value_grad!(
     return value
 end
 
-function (rep::PillFeatureMapping)(x::AbstractVector)
+function (rep::CapsuleDensityMap)(x::AbstractVector)
     Base.require_one_based_indexing(x)
     n = design_dimension(rep)
     length(x) == n || throw(
         DimensionMismatch(
-            "PillFeatureMapping: expected $n design variables, got $(length(x))."
+            "CapsuleDensityMap: expected $n design variables, got $(length(x))."
         ),
     )
     dim = size(rep.centroids, 1)
     ncells = size(rep.centroids, 2)
-    vpf = _pill_feature_variables_per_feature(rep)
+    vpf = _capsule_variables_per_feature(rep)
     Tout = promote_type(
         eltype(x),
         eltype(rep.centroids),
-        typeof(rep.transition),
+        typeof(rep.interface_width),
         typeof(rep.p),
         typeof(rep.alpha_power),
     )
@@ -405,14 +414,14 @@ function (rep::PillFeatureMapping)(x::AbstractVector)
         end
         for feature in 1:(rep.nfeatures)
             base = (feature - 1) * vpf
-            values[feature] = _pill_feature_value_grad!(
+            values[feature] = _capsule_value_grad!(
                 nothing,
                 rep.centroids,
                 j,
                 x,
                 base,
                 dim,
-                rep.transition,
+                rep.interface_width,
                 rep.boundary,
                 rep.alpha,
                 rep.alpha_power,
@@ -438,13 +447,13 @@ function (rep::PillFeatureMapping)(x::AbstractVector)
     return PseudoDensities(out)
 end
 
-function ChainRulesCore.rrule(rep::PillFeatureMapping, x::AbstractVector)
+function ChainRulesCore.rrule(rep::CapsuleDensityMap, x::AbstractVector)
     Base.require_one_based_indexing(x)
     y = rep(x)
     n = length(x)
     dim = size(rep.centroids, 1)
     ncells = size(rep.centroids, 2)
-    vpf = _pill_feature_variables_per_feature(rep)
+    vpf = _capsule_variables_per_feature(rep)
 
     function pullback(Δ)
         Δ = ChainRulesCore.unthunk(Δ)
@@ -452,14 +461,14 @@ function ChainRulesCore.rrule(rep::PillFeatureMapping, x::AbstractVector)
         Δy = hasproperty(Δ, :x) ? Δ.x : Δ
         length(Δy) == ncells || throw(
             DimensionMismatch(
-                "PillFeatureMapping rrule: expected $ncells density cotangents, got $(length(Δy)).",
+                "CapsuleDensityMap rrule: expected $ncells density cotangents, got $(length(Δy)).",
             ),
         )
         Tout = promote_type(
             eltype(x),
             eltype(Δy),
             eltype(rep.centroids),
-            typeof(rep.transition),
+            typeof(rep.interface_width),
             typeof(rep.p),
             typeof(rep.alpha_power),
         )
@@ -475,14 +484,14 @@ function ChainRulesCore.rrule(rep::PillFeatureMapping, x::AbstractVector)
             end
             for feature in 1:(rep.nfeatures)
                 base = (feature - 1) * vpf
-                values[feature] = _pill_feature_value_grad!(
+                values[feature] = _capsule_value_grad!(
                     nothing,
                     rep.centroids,
                     j,
                     x,
                     base,
                     dim,
-                    rep.transition,
+                    rep.interface_width,
                     rep.boundary,
                     rep.alpha,
                     rep.alpha_power,
@@ -497,14 +506,14 @@ function ChainRulesCore.rrule(rep::PillFeatureMapping, x::AbstractVector)
                     end
                 end
                 base = (best - 1) * vpf
-                _pill_feature_value_grad!(
+                _capsule_value_grad!(
                     gfeat,
                     rep.centroids,
                     j,
                     x,
                     base,
                     dim,
-                    rep.transition,
+                    rep.interface_width,
                     rep.boundary,
                     rep.alpha,
                     rep.alpha_power,
@@ -529,14 +538,14 @@ function ChainRulesCore.rrule(rep::PillFeatureMapping, x::AbstractVector)
                 if p == one(Tout)
                     for feature in 1:(rep.nfeatures)
                         base = (feature - 1) * vpf
-                        _pill_feature_value_grad!(
+                        _capsule_value_grad!(
                             gfeat,
                             rep.centroids,
                             j,
                             x,
                             base,
                             dim,
-                            rep.transition,
+                            rep.interface_width,
                             rep.boundary,
                             rep.alpha,
                             rep.alpha_power,
@@ -552,14 +561,14 @@ function ChainRulesCore.rrule(rep::PillFeatureMapping, x::AbstractVector)
                         iszero(value) && continue
                         coefficient = Δj * prefactor * value^(p - one(Tout))
                         base = (feature - 1) * vpf
-                        _pill_feature_value_grad!(
+                        _capsule_value_grad!(
                             gfeat,
                             rep.centroids,
                             j,
                             x,
                             base,
                             dim,
-                            rep.transition,
+                            rep.interface_width,
                             rep.boundary,
                             rep.alpha,
                             rep.alpha_power,

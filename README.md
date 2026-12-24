@@ -27,7 +27,8 @@
 so that a structure performs as well as possible: stiffest for its weight,
 coolest for its heat load, safest against buckling or stress failure.
 TopOpt.jl gives you the whole loop in one package: a finite-element solver,
-density and level-set design descriptions, filters and penalties, objectives
+density, level-set and feature-mapping design descriptions, filters and
+penalties, objectives
 and constraints that are differentiable through automatic differentiation, and
 a range of optimizers.
 
@@ -80,7 +81,7 @@ without deriving a sensitivity by hand.
 | | |
 |---|---|
 | **Physics** | 2D/3D linear elasticity on continuum and truss meshes; heat conduction with flux and convective boundaries; total-Lagrangian nonlinear mechanics with hyperelastic materials; meshes generated in code or imported from Abaqus/FreeCAD `.inp` files |
-| **Design descriptions** | element densities (SIMP, RAMP, continuation); binary designs (BESO, GESO, TOBS); level sets, both a sharp boundary-evolution method and a differentiable signed-distance map; multi-material |
+| **Design descriptions** | element densities (SIMP, RAMP, continuation); binary designs (BESO, GESO, TOBS); level sets, both a sharp boundary-evolution method and a differentiable signed-distance map; feature mapping with capsules and moving morphable components or voids (MMC/MMV) in 2D and 3D; multi-material |
 | **Objectives and constraints** | compliance, volume, displacement, von Mises stress (p-norm, ε-relaxation), linear buckling, compliant mechanisms, tangent stability, thermal compliance; mean, per-scenario and reliability-based compliance under uncertain loads |
 | **Regularization** | density and sensitivity filters, Heaviside projection, fixed and non-design regions |
 | **Optimizers** | MMA, Ipopt, NLopt, augmented Lagrangian and nonlinear SDP through [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl); TOBS and Juniper for mixed-integer problems; BESO and GESO |
@@ -134,7 +135,8 @@ that runs it.
   <img src="docs/book/figures/index/two_paradigms.png" width="720" alt="The same computed cantilever described two ways: element densities on the left and a signed-distance level-set function on the right, positive in the solid and negative in the void.">
 </p>
 
-The book treats both ways of describing a design from the start, and is
+The book treats densities and level sets from the start, adds a part on
+feature mapping, and is
 organized so that you can read only the parts you need:
 
 <details>

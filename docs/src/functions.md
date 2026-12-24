@@ -53,7 +53,7 @@ and optimizer machinery work for element-density and level-set formulations:
 - `TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)` — nodal
   signed-distance values are the design variables and map differentiably to
   element area fractions, with the same domain-mask behavior.
-- `PillFeatureMapping(problem; nfeatures, transition)` — capsule/pill geometry
+- `CapsuleDensityMap(problem; nfeatures, interface_width)` — capsule/pill geometry
   variables (two endpoints and a radius per feature, plus an optional existence
   variable `alpha`) map differentiably to element densities through a smooth
   boundary transition and `:max` or `:pnorm` overlap combination. The variable
@@ -61,6 +61,27 @@ and optimizer machinery work for element-density and level-set formulations:
   `feature_variable_bounds(rep)` returns optimizer bounds in that layout.
   This capsule feature-mapping formulation is inspired by openCFS's
   `FeatureMappingDesign`, reimplemented on TopOpt's design-representation API.
+- `MorphableComponentDensityMap(problem; ncomponents, void=false)` — moving
+  morphable components (MMC) or, with `void=true`, moving morphable voids
+  (MMV). Each component is a bar in 2D (`[x0, y0, L, t1, t2, θ]`) or a
+  rounded cuboid in 3D (`[x0, y0, z0, L1, L2, L3, α, β, γ]`), chosen from the
+  problem's dimension. The component topology description functions are
+  united by a Kreisselmeier–Steinhauser function and mapped to element
+  densities by a smoothed Heaviside of half-width `interface_width` at the
+  nodes, averaged over each cell. `initial_components(rep; grid, half_length,
+  half_width, angle)` builds the crossing-pair start layout of the MMC codes,
+  and `component_tdfs`/`nodal_tdf` return the nodal topology description
+  functions.
+
+For truss problems (`TrussProblem`) the design variables are the member
+cross-sectional areas of the ground structure, scaled to `[0, 1]` and passed to
+the solver like element densities; level-set and feature maps apply to
+continuum problems only.
+
+All feature maps follow the conventions of `SignedDistanceDensityMap`: the
+spatial dimension comes from the problem, `interface_width` sets the width of
+the smooth boundary, an `initial_*` helper builds a start design, and
+`DensityRepresentation(rep)` converts to element densities.
 
 `design_dimension(rep)` returns the number of design variables. Compose a
 representation with any `AbstractFunction` by calling it on a design vector:
@@ -70,7 +91,7 @@ element-density representation preserving its problem and domain mask; a
 `DensityRepresentation` is returned unchanged.
 
 ```julia
-rep = PillFeatureMapping(problem; nfeatures=2, transition=0.5, alpha=true)
+rep = CapsuleDensityMap(problem; nfeatures=2, interface_width=0.5, alpha=true)
 lower, upper = feature_variable_bounds(rep)
 rho = rep(0.5 .* (lower .+ upper))
 ```

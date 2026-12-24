@@ -38,8 +38,8 @@ runnable tutorial in TopOpt.jl.
 
 ![The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. Chapter names are in parentheses.](figures/index/topopt_loop.png){width="35%"}
 
-TopOpt.jl supports two ways of describing a design, and the book treats both
-from the start:
+TopOpt.jl supports three ways of describing a design, and the book treats
+all of them:
 
 - **Density-based design.** Every element of a fixed mesh gets a number between
   0 (void) and 1 (solid). The densities are smoothed (filtered), optionally
@@ -54,11 +54,18 @@ from the start:
   values of $\phi$ into element area fractions through a smooth step function
   so that the same solver, objectives, and optimizers as the density method
   can be used.
+- **Feature mapping.** The structure is a union of a few geometric
+  primitives, such as capsules or the bars of the moving morphable
+  components method, and the optimizer moves, stretches and thickens them.
+  The primitives are mapped to element densities by a smooth formula, so
+  the design has tens of explicit parameters instead of thousands of
+  densities.
 
 ![The same computed cantilever in the two descriptions. Left: element densities, where gray is allowed but penalized. Right: the signed-distance level-set function of the thresholded shape, positive (blue) in the solid and negative (orange) in the void; the black line is its zero contour, the boundary. The slice shows that $\phi$ changes sign exactly at the boundary.](figures/index/two_paradigms.png){#fig-two-paradigms}
 
-The two paradigms share the finite-element solver and most of the derivative
-machinery. Derivatives with respect to design variables come from the
+All three share the finite-element solver and most of the derivative
+machinery ([Densities, Level Sets and Features Compared](feature-mapping-compare.qmd)
+runs them on one problem). Derivatives with respect to design variables come from the
 **adjoint method**, which needs only one extra linear solve no matter how
 many design variables there are; derivatives with respect to boundary motion
 are **shape derivatives**, and the book shows that the two are limits of one
@@ -120,7 +127,7 @@ balance fits this book, not about which language is best in general.
 
 ## Reading guide
 
-The book is organized in six parts. Chapter numbers are shown in the sidebar;
+The book is organized in seven parts. Chapter numbers are shown in the sidebar;
 here chapters are referred to by title.
 
 1. **Foundations.** [Mathematical Background](primer.qmd) (notation, the
@@ -142,13 +149,18 @@ here chapters are referred to by title.
    and implementation. This part is optional on a first pass; it follows the
    shared derivative and optimizer chapters, so its shape derivatives,
    adjoints, and optimizer vocabulary have already been introduced.
-5. **Extensions and applications.** Stress, stress sensitivities and
+5. **Feature mapping.** [Foundations and capsules](feature-mapping.qmd),
+   [moving morphable components and voids](feature-mapping-mmc.qmd), and a
+   [comparison](feature-mapping-compare.qmd) of densities, level sets and
+   features on one problem. Like the level-set part it is optional on a
+   first pass and needs only the density and optimizer parts.
+6. **Extensions and applications.** Stress, stress sensitivities and
    implementation, buckling, [Nonlinear Mechanics, Compliant Mechanisms, and
    Stability](nonlinear-mechanics.qmd), heat, truss, multi-material, and
-   stochastic design, followed by the optional [Feature Mapping](feature-mapping.qmd),
-   [Manufacturability](manufacturability.qmd), and
+   stochastic design, followed by the optional
+   [Manufacturability](manufacturability.qmd) and
    [Eigenfrequency](eigenfrequency.qmd) chapters.
-6. **Practice and reference.** [Reading a Result](14-reading.qmd),
+7. **Practice and reference.** [Reading a Result](14-reading.qmd),
    [Examples in the Software](15-examples.qmd),
    [Homogenization and the Evolution of Topology Optimization](history.qmd)
    (the history and reading map, including truss ground structures and
@@ -158,7 +170,7 @@ here chapters are referred to by title.
 The dependency graph below shows which chapters you need before which. Several
 reference and deep-dive chapters carry a reading note at the top.
 
-![Chapter dependencies. Each band is one part of the book, read from top to bottom; the level-set band is optional and the extensions do not depend on it. Inside a band, an arrow A → B means read A before B. "+ name" under a box names a chapter from another band that it also needs (for example, Buckling uses the SDP barrier of the augmented Lagrangian chapter and the geometric stiffness from Physics Variants and Verification). Dashed boxes are reference material or optional on a first reading. Truss also has a section on member buckling that uses the Buckling chapter.](figures/index/chapter_dependencies.png){width="100%" fig-alt="Six colored bands, one per part of the book, with boxes for the chapters and arrows for the reading order inside each band."}
+![Chapter dependencies. Each band is one part of the book, read from top to bottom; the level-set and feature-mapping bands are optional and the extensions do not depend on them. Inside a band, an arrow A → B means read A before B. "+ name" under a box names a chapter from another band that it also needs (for example, Buckling uses the SDP barrier of the augmented Lagrangian chapter and the geometric stiffness from Physics Variants and Verification). Dashed boxes are reference material or optional on a first reading. Truss also has a section on member buckling that uses the Buckling chapter.](figures/index/chapter_dependencies.png){width="100%" fig-alt="Seven colored bands, one per part of the book, with boxes for the chapters and arrows for the reading order inside each band."}
 
 **Suggested tracks.**
 
@@ -172,6 +184,9 @@ reference and deep-dive chapters carry a reading note at the top.
 - *Level-set track:* the first course, then the optimizer chapters it links to
   (in particular [Interior-Point Methods (Ipopt)](05c-ipopt.qmd)), then the
   five level-set chapters and the level-set tutorials.
+- *Feature-mapping track:* the first course, then the three feature-mapping
+  chapters with the feature-mapping and MMC tutorials; the level-set
+  foundations chapter helps with the comparison chapter.
 - *Advanced optimization and uncertainty track:* the first course, then
   Ipopt, the native interior-point solver, the augmented Lagrangian chapter,
   Stress, Buckling, and Stochastic design.

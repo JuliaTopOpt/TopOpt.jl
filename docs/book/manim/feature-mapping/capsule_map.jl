@@ -1,5 +1,5 @@
 # Computes the data for the feature-mapping chapter figure: the element
-# densities that PillFeatureMapping assigns on a coarse 16 × 8 mesh to one
+# densities that CapsuleDensityMap assigns on a coarse 16 × 8 mesh to one
 # capsule with the quintic boundary profile.
 # Writes plain-text tables to the directory given as the first argument.
 using TopOpt
@@ -31,5 +31,5 @@ coarse = cantilever(16, 8)
 c = getcentroids(coarse)
 writetable("coarse_centroids.txt", reduce(vcat, [p[1] p[2]] for p in c))
 x_one = [3.0, 2.0, 13.0, 6.0, 1.5]
-rep = PillFeatureMapping(coarse; nfeatures=1, transition=1.0, boundary=:quintic)
+rep = CapsuleDensityMap(coarse; nfeatures=1, interface_width=1.0, boundary=:quintic)
 writetable("coarse_quintic.txt", reshape(rep(x_one).x, :, 1))

@@ -38,8 +38,12 @@ AbstractDesignRepresentation
 design_dimension
 DensityRepresentation
 SymmetricDensityRepresentation
-PillFeatureMapping
+CapsuleDensityMap
+MorphableComponentDensityMap
 feature_variable_bounds
+initial_components
+component_tdfs
+nodal_tdf
 ```
 
 ## Manufacturability regularization and diagnostics

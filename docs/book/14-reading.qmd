@@ -615,7 +615,7 @@ full verification procedure; the short list is:
 
 - Evaluate the objective and the volume constraint on the same `rep(x)` field;
   if a filter or projection is inserted, apply it to both.
-- Check that the transition half-width `transition` is small compared with the
+- Check that the transition half-width `interface_width` is small compared with the
   feature size but at least about one element; otherwise the gradient is zero
   almost everywhere.
 - Check that capsule endpoints and radii stay inside the physical domain, and
@@ -625,7 +625,7 @@ full verification procedure; the short list is:
   the same combined field.
 - For a new feature geometry or combination, compare `Zygote.gradient` with
   central finite differences along a random direction, and refine the mesh
-  while keeping `transition` fixed in physical units.
+  while keeping `interface_width` fixed in physical units.
 - The full checklist is in the [Feature Mapping verification
   checklist](feature-mapping.qmd#verification-checklist).
 

@@ -1,5 +1,5 @@
 ---
-title: "Feature Mapping and Geometric Design Representations"
+title: "Feature Mapping: Foundations and Capsules"
 ---
 
 Density-based topology optimization gives every element its own design
@@ -12,7 +12,14 @@ map their parameters to element densities with a differentiable formula. The
 optimizer then moves endpoints and changes radii instead of changing
 individual element densities.
 
-This chapter explains the capsule map implemented by `PillFeatureMapping`,
+This part of the book has three chapters. This one sets out the idea with
+the simplest primitive; [Moving Morphable Components and
+Voids](feature-mapping-mmc.qmd) covers the most widely used feature-mapping
+method and reproduces its literature benchmark; and [Densities, Level Sets
+and Features Compared](feature-mapping-compare.qmd) runs all of TopOpt.jl's
+representations on one problem.
+
+This chapter explains the capsule map implemented by `CapsuleDensityMap`,
 works one element through by hand, derives the derivatives, and shows how the
 map plugs into TopOpt.jl's design-representation interface. The capsule
 formulation is inspired by openCFS's `FeatureMappingDesign` (openCFS is an
@@ -27,7 +34,7 @@ of @NoratoBellTortorelli2015 and the moving morphable components of
 ## After this chapter you can
 
 - compute the signed distance from a point to a capsule and the element
-  density that `PillFeatureMapping` assigns to it;
+  density that `CapsuleDensityMap` assigns to it;
 - explain why a smooth transition band is needed for gradient-based
   optimization, and choose between the linear and quintic profiles;
 - combine overlapping features with the maximum or the $p$-norm and predict
@@ -98,7 +105,7 @@ A hard indicator (density 1 if $s\ge0$, else 0) has zero derivative almost
 everywhere and jumps when the boundary crosses a centroid, so a
 gradient-based optimizer would learn nothing from it. TopOpt.jl instead
 ramps the density from 0 to 1 across a band of half-width $w$ (the
-`transition` keyword, in the mesh's length units) around the boundary, that
+`interface_width` keyword, in the mesh's length units) around the boundary, that
 is, for $-w\le s\le w$. The normalized position in the band is
 
 $$
@@ -135,7 +142,7 @@ $$
 to the element with centroid $x$; without existence variables $a_f=1$.
 @fig-capsule-map shows the result on a coarse mesh.
 
-![One capsule mapped to element densities by `PillFeatureMapping` (computed). Left: a 16 × 8 mesh, capsule $P=(3,2)$, $Q=(13,6)$, $r=1.5$, transition half-width $w=1$, quintic profile. The solid outline is the capsule boundary ($s=0$) and the dashed outlines are the edges of the transition band ($s=\pm w$); elements whose centroids lie inside the inner outline are solid, outside the outer one void, and in between gray. The marked element is the worked example in the text. Right: the two boundary profiles as functions of the signed distance $s$; the quintic is flatter at both ends of the band.](figures/feature-mapping/capsule_map.png){#fig-capsule-map}
+![One capsule mapped to element densities by `CapsuleDensityMap` (computed). Left: a 16 × 8 mesh, capsule $P=(3,2)$, $Q=(13,6)$, $r=1.5$, transition half-width $w=1$, quintic profile. The solid outline is the capsule boundary ($s=0$) and the dashed outlines are the edges of the transition band ($s=\pm w$); elements whose centroids lie inside the inner outline are solid, outside the outer one void, and in between gray. The marked element is the worked example in the text. Right: the two boundary profiles as functions of the signed distance $s$; the quintic is flatter at both ends of the band.](figures/feature-mapping/capsule_map.png){#fig-capsule-map}
 
 **Worked example.** Take the marked element of @fig-capsule-map, with
 centroid $x=(8.5,\,5.5)$, and the capsule $P=(3,2)$, $Q=(13,6)$, $r=1.5$,
@@ -264,21 +271,22 @@ element density by about 0.008. The endpoint derivative is
 $\partial\rho/\partial P=(-0.118,\,0.295)$, so moving $P$ upward, towards the
 element, also raises it.
 
-`PillFeatureMapping` implements this chain in a `ChainRulesCore.rrule`, so
+`CapsuleDensityMap` implements this chain in a `ChainRulesCore.rrule`, so
 `Zygote.gradient` works through compliance, volume, filters and other
 differentiable functions without finite differences
 ([Automatic Differentiation](ad.qmd) explains how such rules compose).
 
 ## In TopOpt.jl
 
-All three TopOpt.jl design representations map their own variable vector to
-a `PseudoDensities` element field:
+All TopOpt.jl design representations map their own variable vector to a
+`PseudoDensities` element field:
 
 | Representation | Variables | Geometry | Derivatives |
 |---|---|---|---|
 | `DensityRepresentation` | one density per element | implicit | through filters and penalties |
 | `SignedDistanceDensityMap` | nodal signed-distance values | implicit interface | smooth nodal map ([The Nodal Map](12c-nodal-map.qmd)) |
-| `PillFeatureMapping` | capsule endpoints, radii, optional $a_f$ | explicit capsules | analytic shape derivatives in an `rrule` |
+| `CapsuleDensityMap` | capsule endpoints, radii, optional $a_f$ | explicit capsules | analytic shape derivatives in an `rrule` |
+| `MorphableComponentDensityMap` | component centers, lengths, end widths, angles | explicit bars or holes ([next chapter](feature-mapping-mmc.qmd)) | `rrule` over the transition band |
 
 Because the representation returns `PseudoDensities`, the same
 `ComplianceFun`, `VolumeFun`, stress functions, filters and optimizers apply
@@ -301,7 +309,7 @@ problem = ElasticityProblem(
     supports=[(x -> abs(x[1]) <= 1e-9, 1:2)],
     loads=[((40.0, 10.0), (0.0, -1.0))], planestress=true,
 )
-rep = PillFeatureMapping(problem; nfeatures=3, transition=1.0, combine=:pnorm, p=4)
+rep = CapsuleDensityMap(problem; nfeatures=3, interface_width=1.0, combine=:pnorm, p=4)
 lower, upper = feature_variable_bounds(rep; radius_bounds=(1.0, 4.0))
 solver = FEASolver(DirectSolver, problem; xmin=1e-3, penalty=LinearPenaltyFun{Float64}())
 comp = ComplianceFun(solver)
@@ -322,12 +330,12 @@ MMA over the 15 variables, passing `lower` and `upper` to `addvar!`.
 
 Implementation map:
 
-- `src/Functions/pill_feature_mapping.jl`: `PillFeatureMapping`,
+- `src/Functions/capsule_density_map.jl`: `CapsuleDensityMap`,
   `feature_variable_bounds`, the capsule distance and transition, the overlap
   combination, and the `ChainRulesCore.rrule` pullback.
 - `src/Functions/design_representation.jl`: `AbstractDesignRepresentation`,
   `DensityRepresentation`, and `design_dimension`.
-- `test/Functions/test_feature_mapping.jl`: geometry and transition values,
+- `test/Functions/test_capsule_density_map.jl`: geometry and transition values,
   existence scaling and derivatives, maximum and $p$-norm overlap, masks,
   bounds, 3D gradient checks, and composition with `ComplianceFun` and
   `VolumeFun`.
@@ -337,7 +345,7 @@ Implementation map:
 1. **Volume consistency.** Evaluate the objective and the volume constraint on
    the same `rep(x)` field; if a filter or projection is inserted, apply it to
    both.
-2. **Transition width.** Keep `transition` small compared with the feature
+2. **Transition width.** Keep `interface_width` small compared with the feature
    size but at least about one element, so that a boundary move changes some
    element densities; otherwise the gradient is zero almost everywhere.
 3. **Bounds.** Check that endpoints and radii stay in the physical domain.
@@ -350,7 +358,7 @@ Implementation map:
 6. **Gradient check.** For new geometries or combinations, compare
    `Zygote.gradient` with central finite differences along a random direction
    ([Automatic Differentiation](ad.qmd#sec-gradient-check)).
-7. **Mesh independence.** Refine the mesh while keeping `transition` fixed in
+7. **Mesh independence.** Refine the mesh while keeping `interface_width` fixed in
    physical units, and check that the geometry and compliance converge.
 
 ## Notation
@@ -362,7 +370,7 @@ Implementation map:
 | $x$ | element centroid (a position in space in this chapter) |
 | $d$ | spatial dimension (2 or 3) |
 | $t$, $c$, $\delta$, $s$ | projection parameter, closest point, distance, signed distance $r-\delta$ |
-| $w$ | transition half-width (`transition`) |
+| $w$ | transition half-width (`interface_width`) |
 | $\tau$, $\psi(\tau)$ | normalized band coordinate and boundary profile (not the stiffness interpolation $g(\rho)$) |
 | $\rho_f$, $\rho$ | density of feature $f$ and combined element density |
 | $a_f$, $q$ | existence variable of feature $f$ (keyword `alpha`) and its exponent (`alpha_power`) |
@@ -436,7 +444,11 @@ Implementation map:
 - openCFS feature-mapping implementation and documentation:
   <https://www.opencfs.org/>.
 - The [feature-mapping tutorial](../tutorials/feature_mapping.html) shows a
-  complete capsule optimization workflow.
+  complete capsule optimization workflow, and the
+  [MMC tutorial](../tutorials/mmc.html) one with moving morphable components.
+- [Moving Morphable Components and Voids](feature-mapping-mmc.qmd) and
+  [Densities, Level Sets and Features Compared](feature-mapping-compare.qmd)
+  continue this part.
 
 <!-- software-versions:start -->
 

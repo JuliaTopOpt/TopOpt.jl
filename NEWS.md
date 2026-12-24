@@ -18,6 +18,24 @@ This is a breaking release.
   `"toproller"` facet set) again, as in the original benchmark and the
   docstring diagram. The condition had been dropped in 0.17; results for
   `TieBeam` change.
+- The capsule feature map `PillFeatureMapping` (added after 0.17.4, never
+  released) is named `CapsuleDensityMap`, and its keyword `transition` is now
+  `interface_width`, matching `SignedDistanceDensityMap`.
+
+### Added
+
+- `MorphableComponentDensityMap`: the moving morphable components (MMC) method
+  of Guo et al. (2014) with the ersatz material model of the MMC2d/MMC3d codes
+  (Du et al. 2022), in 2D (bars, `[x0, y0, L, t1, t2, θ]`) and 3D (rounded
+  cuboids, `[x0, y0, z0, L1, L2, L3, α, β, γ]`), chosen from the problem's
+  dimension; `void = true` gives moving morphable voids (MMV). With
+  `initial_components`, `component_tdfs`, `nodal_tdf`, `feature_variable_bounds`
+  and `DensityRepresentation` support. `CapsuleDensityMap` also gains
+  `DensityRepresentation(rep)`.
+- Theory book: a Feature Mapping part (foundations and capsules; moving
+  morphable components and voids, reproducing the MMC2d cantilever and the
+  MMC3d MBB beam; densities, level sets and features compared on one
+  problem). New tutorial: moving morphable components and voids.
 
 ### Added
 

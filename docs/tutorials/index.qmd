@@ -130,6 +130,26 @@ The faithful self-contained OpenLSTO translation: boundary optimization with a s
 :::
 :::
 
+## Feature mapping
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Feature Mapping with Capsule Features**](feature_mapping.html)
+
+[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; adjoint sensitivities (book)]{.badge .needs}
+
+Parameterize a cantilever by three capsules (15 variables) with `CapsuleDensityMap`, optimize the geometry with MMA, and compare it with a density design.
+:::
+
+::: {.tutorial-card}
+[**Moving Morphable Components and Voids**](mmc.html)
+
+[Advanced]{.badge} [about 3 min]{.badge} [needs: capsule feature-mapping tutorial; feature-mapping chapters (book)]{.badge .needs}
+
+The MMC method with `MorphableComponentDensityMap`: 16 bars on a 2D cantilever started from the crossing layout of the MMC codes, the same with 16 moving voids (`void = true`), and a 3D cantilever with rounded-cuboid components.
+:::
+:::
+
 ## Heat conduction
 
 ::: {.tutorial-grid}
@@ -229,14 +249,6 @@ First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a co
 ## Advanced parametrization
 
 ::: {.tutorial-grid}
-::: {.tutorial-card}
-[**Feature Mapping with Capsule Features**](feature_mapping.html)
-
-[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; adjoint sensitivities (book)]{.badge .needs}
-
-Parameterize a cantilever by three capsules (15 variables) with `PillFeatureMapping`, optimize the geometry with MMA, and compare it with a density design.
-:::
-
 ::: {.tutorial-card}
 [**Multi-Material Optimization**](multimaterial.html)
 

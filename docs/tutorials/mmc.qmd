@@ -1,0 +1,195 @@
+---
+title: "Moving Morphable Components and Voids"
+toc: true
+---
+
+> **Theory:** [Feature Mapping: Moving Morphable Components and Voids](../book/feature-mapping-mmc.html) (the topology description function, the K-S union, the ersatz material model and the derivatives). Prerequisite: [Feature mapping with capsules](feature_mapping.html).
+
+## Description
+
+The moving morphable components (MMC) method describes a structure as a union of a few bars and lets the optimizer move, stretch, thicken and rotate them. `MorphableComponentDensityMap` maps the component parameters to element densities with the ersatz material model of the MMC codes, so the usual `ComplianceFun`, `VolumeFun` and MMA workflow applies unchanged. With `void = true` the components are holes instead (moving morphable voids, MMV). The map takes its spatial dimension from the problem: the same code runs in 2D and in 3D.
+
+This tutorial optimizes a 2D cantilever with 16 components, repeats it with 16 voids, and then runs a small 3D cantilever. It is a smaller version of the benchmarks in the book chapter, which reproduce the MMC2d and MMC3d codes of Du et al. (2022).
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+```
+
+## The problem
+
+An 80 × 40 plane-stress cantilever of unit elements, clamped on the left edge, with a unit downward load at the middle of the right edge, and at most 40% material.
+
+```{julia}
+#| output: false
+problem = ElasticityProblem(
+    RectilinearGrid((80, 40), (1.0, 1.0)), 1.0, 0.3;  # E = 1, ν = 0.3
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:2)],         # clamped left edge
+    loads=[((80.0, 20.0), (0.0, -1.0))],              # unit load at (80, 20)
+    planestress=true,
+)
+solver = FEASolver(DirectSolver, problem; xmin=1e-6, penalty=LinearPenaltyFun{Float64}())
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+V = 0.4
+```
+
+The material law is linear: the smoothed Heaviside of the map already makes the field nearly 0/1, so no SIMP penalty is needed (the MMC codes use the same "ersatz" law).
+
+## The component map
+
+```{julia}
+rep = MorphableComponentDensityMap(
+    problem;
+    ncomponents=16,        # 16 bars
+    p=6,                   # exponent of the topology description function
+    lambda=100,            # K-S union of the components
+    interface_width=0.2,   # Heaviside half-width ε, in TDF units
+)
+x0 = initial_components(rep; grid=(4, 2), half_length=16.0, half_width=2.0, angle=asin(0.7))
+lower, upper = feature_variable_bounds(rep)
+println("design variables: ", design_dimension(rep), " (", rep.dim, "D, 6 per component)")
+println("first component [x0, y0, L, t1, t2, θ]: ", round.(x0[1:6]; digits=3))
+```
+
+`initial_components` places crossing pairs of components at the centres of a 4 × 2 grid of the domain, the start design of the MMC codes. `feature_variable_bounds` keeps the centres in the domain, the half-length between one element and half the domain diagonal, the half-widths between a tenth of an element and half the domain height, and the angles in [−π, π].
+
+The topology description function (TDF) of a component is positive inside it and negative outside; `nodal_tdf` returns the TDF of the whole design at the mesh nodes, and its zero contour is the boundary.
+
+```{julia}
+#| output: false
+nodes_x = 0:80
+nodes_y = 0:40
+"""The density field of a component design with the zero contour of its TDF on top."""
+function mmc_axis!(gridpos, r, x; title="")
+    ax, _ = design_axis!(gridpos, problem, r(x).x; title=title)
+    φ = reshape(nodal_tdf(r, x), 81, 41)   # nodes are numbered x-fastest
+    contour!(ax, nodes_x, nodes_y, φ; levels=[0.0], color=:darkorange, linewidth=1.5)
+    scatter!(ax, [Point2f(80, 20)]; color=:red, marker=:star5, markersize=14)
+    return ax
+end
+```
+
+```{julia}
+#| label: fig-mmc-start
+#| fig-cap: "Start design: 16 components in crossing pairs. Gray scale: element densities; orange: the zero contour of the TDF. The star is the load point."
+fig = Figure(; size=(700, 380))
+mmc_axis!(fig[1, 1], rep, x0; title="start design")
+png(fig)
+```
+
+## Check the gradient
+
+`MorphableComponentDensityMap` has its own reverse rule. Compare it with finite differences on a few of the 96 variables (the variables are lengths of the order of 1–20, so h = 10⁻³ is small):
+
+```{julia}
+check_gradient(x -> comp(rep(x)), x0; indices=[1, 2, 3, 4, 6, 50]);
+```
+
+## Optimize the components
+
+```{julia}
+function run_mmc(r, x0; maxiter=200)
+    model = Model(x -> comp(r(x)))
+    addvar!(model, feature_variable_bounds(r)...)
+    add_ineq_constraint!(model, x -> vol(r(x)) - V)
+    options = MMAOptions(; maxiter, s_init=0.05, tol=Tolerance(; kkt=1e-5, f=1e-6), verbose=false)
+    rec = Recorder(x -> comp(r(x)), x -> vol(r(x)))
+    result = optimize(model, MMA87(), x0; options, callback=rec)
+    return result, rec
+end
+result, rec = run_mmc(rep, x0)
+x_opt = result.minimizer
+report_run(result, rec)
+println("final compliance: ", round(comp(rep(x_opt)); digits=2), ", volume fraction: ", round(vol(rep(x_opt)); digits=3))
+```
+
+`s_init = 0.05` limits MMA's first steps to 5% of each variable's range. With MMA's default (0.5) a component can jump across half the domain in one iteration and the load point loses its connection to the support.
+
+```{julia}
+#| label: fig-mmc-result
+#| fig-cap: "Optimized components (left) and the compliance history on a log scale (right)."
+fig = Figure(; size=(1000, 380))
+mmc_axis!(fig[1, 1], rep, x_opt; title="optimized components")
+ax = Axis(fig[1, 2]; xlabel="iteration", ylabel="compliance", yscale=log10)
+lines!(ax, rec.fs; linewidth=2)
+png(fig)
+```
+
+The components line up into two chords that meet at the load point and a crossing brace inside them, the classical layout of this cantilever (compare the book's Fig. "One cantilever, four design representations"). Components that are not needed shrink to their lower bounds: list the half-lengths and half-widths to find them.
+
+```{julia}
+blocks = reshape(x_opt, 6, :)
+dead = findall(i -> blocks[3, i] <= lower[3] + 1e-3 || max(blocks[4, i], blocks[5, i]) <= lower[4] + 1e-3, 1:16)
+println("components at their lower length or width bound: ", dead)
+```
+
+## Moving voids
+
+With `void = true` the same parameter blocks describe holes: the structure is the material outside the union of the components.
+
+```{julia}
+repv = MorphableComponentDensityMap(problem; ncomponents=16, void=true)
+xv0 = initial_components(repv; grid=(4, 2), half_length=8.0, half_width=3.2, angle=π / 4)
+resultv, recv = run_mmc(repv, xv0)
+println("voids: compliance ", round(comp(repv(resultv.minimizer)); digits=2),
+    ", volume fraction ", round(vol(repv(resultv.minimizer)); digits=3))
+```
+
+```{julia}
+#| label: fig-mmv
+#| fig-cap: "Moving voids: start design with eight X-shaped holes (left) and the optimized design (right). Orange: the zero contour of the structure's TDF."
+fig = Figure(; size=(1000, 380))
+mmc_axis!(fig[1, 1], repv, xv0; title="start: 16 voids")
+mmc_axis!(fig[1, 2], repv, resultv.minimizer; title="optimized voids")
+png(fig)
+```
+
+## Three dimensions
+
+The same constructor on a 3D problem gives rounded-cuboid components with nine variables each, `[x0, y0, z0, L1, L2, L3, α, β, γ]`; `initial_components` then places four components at each centre, inclined at (0, ±angle, ±angle).
+
+```{julia}
+problem3 = ElasticityProblem(
+    RectilinearGrid((24, 8, 12), (1.0, 1.0, 1.0)), 1.0, 0.3;
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:3)],      # clamped face x = 0
+    loads=[((24.0, 4.0, 6.0), (0.0, 0.0, -1.0))],   # load at the middle of the far face
+)
+solver3 = FEASolver(DirectSolver, problem3; xmin=1e-6, penalty=LinearPenaltyFun{Float64}())
+comp3, vol3 = ComplianceFun(solver3), VolumeFun(solver3)
+rep3 = MorphableComponentDensityMap(problem3; ncomponents=16)
+x30 = initial_components(rep3; grid=(2, 1, 2), half_length=6.0, half_width=1.5, angle=atan(0.5))
+println("3D: ", design_dimension(rep3), " variables (", rep3.dim, "D, 9 per component)")
+model3 = Model(x -> comp3(rep3(x)))
+addvar!(model3, feature_variable_bounds(rep3)...)
+add_ineq_constraint!(model3, x -> vol3(rep3(x)) - 0.2)
+result3 = optimize(model3, MMA87(), x30;
+    options=MMAOptions(; maxiter=150, s_init=0.05, tol=Tolerance(; kkt=1e-5, f=1e-6), verbose=false))
+ρ3 = rep3(result3.minimizer)
+println("3D: compliance ", round(comp3(ρ3); digits=2), " (start ", round(comp3(rep3(x30)); digits=2),
+    "), volume fraction ", round(vol3(ρ3); digits=3))
+```
+
+```{julia}
+#| label: fig-mmc3d
+#| fig-cap: "The optimized 3D cantilever (elements with density above 0.5)."
+display_app(visualize(problem3; static=true, topology=Float64.(ρ3.x .> 0.5), default_exagg_scale=0.0))
+```
+
+## Try this
+
+- **Use the plain maximum** (`lambda = Inf`) instead of the K-S union, and compare the compliance and the history.
+- **Narrow the transition band** to `interface_width = 0.1`: fewer nodes carry sensitivity, and the run needs more iterations.
+- **Fewer components:** use `grid = (2, 2)` (8 components). Which members of the optimized design are missing?
+- **Voids from a different start:** start the voids from a `grid = (5, 2)` layout (20 voids). Does the voids design get closer to the component design?
+
+## Further reading
+
+- [Feature Mapping: Moving Morphable Components and Voids](../book/feature-mapping-mmc.html) derives the map and reproduces the MMC2d cantilever and the MMC3d MBB beam.
+- [Feature Mapping: Densities, Level Sets and Features Compared](../book/feature-mapping-compare.html) compares components with densities, level sets and capsules on this cantilever.
+- [Feature mapping with capsules](feature_mapping.html) uses the simpler capsule primitive.
