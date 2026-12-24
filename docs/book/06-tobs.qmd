@@ -42,16 +42,16 @@ on how many variables may flip in one step), the target relaxation (the rule
 for choosing the bound on the right-hand side of each linearized constraint,
 defined below), and the accuracy of the first-order model.
 
-The binary variable is not relaxed during the optimization. The finite-element
-analysis (FEA) can still use a penalty on intermediate (gray) densities if the
-objective or a constraint is evaluated on a filtered field, but the outer
-design variables themselves are binary. In the [TOBS
-tutorial](../tutorials/tobs.html), the solver is built with a
-`DensityFilterFun` and a power penalty; the filtered binary design is what
-enters compliance, so the filter smooths the geometry and suppresses
-checkerboards while the outer variables remain 0/1. The left of
-@fig-tobs-filtered-linear shows the two fields: the binary design that the
-MILP optimizes and the filtered field, with gray edges, that the FEA sees.
+The binary variable is not relaxed during the optimization, and the
+finite-element analysis (FEA) uses the binary design itself. Regularization
+acts on the sensitivities instead, as in the numerical examples of
+@SivapuramPicelli2018: in the [TOBS tutorial](../tutorials/tobs.html), the
+objective is `comp(sfilt(PseudoDensities(x)))` with a `SensFilterFun`, which
+passes the design through unchanged and averages each element's sensitivity
+over a radius of a few elements (see *Filtering the sensitivities* below).
+The design that the MILP optimizes is therefore exactly the design that the
+FEA analyzes and that is reported; the left of @fig-tobs-filtered-linear
+shows one.
 
 ## One linearized step
 
@@ -92,25 +92,26 @@ TOBS does not require a different sensitivity formula.
 ### Why a linear model can be trusted for a jump of size one
 
 A flip $\Delta x_e=\pm1$ is not a small step for that variable, so why should a
-first-order Taylor model be accurate? Three facts make it work. First, each
+first-order Taylor model be accurate? Two facts make it work. First, each
 element is one of thousands, so its influence on compliance is small: the
-change from one flip is of order $1/n$ of the total. Second, the filter
-spreads each flip over a neighbourhood, so the physical field $\rho=Px$
-changes by a small amount at each point. Third, the move caps and the target
-relaxation allow only a small fraction of the elements to flip per
-iteration, so the combined step stays in the region where the effects of
+change from one flip is of order $1/n$ of the total. Second, the move caps
+and the target relaxation allow only a small fraction of the elements to flip
+per iteration, so the combined step stays in the region where the effects of
 individual flips add up nearly linearly.
 
-@fig-tobs-filtered-linear tests this on a binary 80 × 50 cantilever. Removing
-the $k$ least important solid elements, the linear prediction agrees with the
-actual compliance increase to within 10–17% for every $k$ up to $100$ (2.5% of
-the elements). At $k=400$ (the 10% removal cap) the actual
-increase is four times the prediction, because the removed elements are no
-longer isolated: their combined removal cuts load paths, an interaction the
-first-order model cannot see. This is why the step size, not just the
+@fig-tobs-filtered-linear tests this on the final binary design of the
+TopOpt.jl run of @fig-tobs-run. Removing the $k$ least important solid
+elements, the linear prediction agrees with the actual compliance increase to
+within about 10% for $k$ from 10 to 80 (2% of the elements); for a single
+element the relative error is larger, but the change itself is tiny. For
+$k=200$ and $k=400$ (the 10% removal cap) the actual increase is 18–26%
+*below* the prediction: the least important elements lie along the member
+boundaries, and the stiffness lost by removing a band of them is partly
+recovered by the redistribution of stress that the first-order model cannot
+see. The error grows with the step, which is why the step size, not just the
 direction, must be controlled.
 
-![Left: a binary cantilever design $x$ (thresholded from a SIMP result at 50% volume) and its filtered field $\rho=Px$ with radius 3 elements, which is what the finite-element analysis sees. Right: predicted ($\nabla J\cdot\Delta x$) and actual compliance increase when the $k$ solid elements with the smallest sensitivity are removed (computed).](figures/06-tobs/tobs_filtered_linear.png){#fig-tobs-filtered-linear}
+![Left: the final binary design of the TopOpt.jl run in @fig-tobs-run; the finite-element analysis uses this design directly. Right: predicted ($\nabla c\cdot\Delta x$, with the exact gradient) and actual compliance increase when the $k$ solid elements with the smallest filtered sensitivity are removed (computed with `manim/06-tobs/tobs_run.jl`).](figures/06-tobs/tobs_filtered_linear.png){#fig-tobs-filtered-linear}
 
 ### With one constraint, the binary LP is a knapsack
 
@@ -133,24 +134,39 @@ sensitivity per unit volume with a volume price. The MILP solver becomes
 essential once there are several constraints, because then no single sort
 order is optimal.
 
-![The binary LP of one iteration of a real TOBS run (iteration 30 of the run in @fig-tobs-run, computed). Every element's sensitivity per unit volume $-(\partial c/\partial x_e)/(\partial V/\partial x_e)$ is plotted on a log scale: solid elements sorted in ascending order (left of the dashed line), void elements in descending order (right). With volume 0.736 and target change $\Delta g=-0.0074$, the integer program removes 400 solids (red, the 10% cap) and adds 376 voids (green). The removals are mostly the least valuable solids and the additions are the most valuable voids, exactly the knapsack cut described above; with a filter the volume weights $\partial V/\partial x_e$ are not all equal, so the cut is not perfectly sharp.](figures/06-tobs/tobs_knapsack.png){#fig-tobs-knapsack}
+![The binary LP of one iteration of a real TOBS run (iteration 30 of the run in @fig-tobs-run, computed). Every element's sensitivity per unit volume $-(\partial c/\partial x_e)/(\partial V/\partial x_e)$ is plotted on a log scale: solid elements sorted in ascending order (left of the dashed line), void elements in descending order (right). The sensitivities are the filtered ones that TOBS passes to the integer program. With volume 0.737 and target change $\Delta g=-0.0074$, the integer program removes 38 solids (red) and adds 8 voids (green), a net removal of 30 elements, which is the target; the 10% caps (400 elements) are far from binding. The removals are the least valuable solids and the additions the most valuable voids, exactly the knapsack cut described above; every element has the same volume weight $\partial V/\partial x_e=1/n$, so the cut is sharp.](figures/06-tobs/tobs_knapsack.png){#fig-tobs-knapsack}
 
 ![The integer LP as a choice among the vertices of the unit cube, for three binary variables (schematic toy numbers, solved by enumeration). From the current design $(1,1,0)$ with $\nabla J=(-1,-3,-2)$, each element worth $1/3$ of the volume, a target $\Delta g=-1/3$ and at most one addition and one removal, only $(0,1,0)$ and $(1,0,0)$ are feasible; the LP picks $(0,1,0)$, removing the least useful solid, at a predicted objective increase of $+1$. In TOBS the cube has thousands of dimensions, but each step is still a jump between neighbouring vertices.](figures/06-tobs/tobs_binary_cube.png){#fig-tobs-binary-cube}
 
-### Linearizing with a filter
+### Filtering the sensitivities
 
-If the objective is $J(x)=J_\rho(Px)$, where $P$ is a linear density filter and $J_\rho$
-is a density-based objective evaluated on the filtered field $\rho=Px$, the
-gradient with respect to the binary design is
-$\nabla_x J(x^k) = P^{\mathsf T}\nabla_\rho J_\rho(Px^k)$. The same chain rule
-applies to a constraint. The tutorial's objective
-`comp(cheqfilter(PseudoDensities(x)))` and constraint
-`sum(cheqfilter(PseudoDensities(x))) / length(x)` use this composition, where
-`comp` is the compliance function and `cheqfilter` is the tutorial's filter
-object (a `DensityFilterFun` instance). The filter is continuous and linear;
-the fact that $x$ is binary does not change the chain rule, but it does mean
-that the filtered field can take intermediate (gray) values between 0 and 1
-even though the outer design is binary.
+TOBS needs regularization like any element-based method: unfiltered
+sensitivities produce checkerboards and mesh-dependent designs (see
+[Filters and Projections](03-filters.qmd)). TOBS filters the *sensitivities*:
+the vector passed to the integer program is $\widetilde{\nabla J}=S\nabla J$,
+where $S$ averages each entry over the elements within a radius $r_{\min}$
+with linearly decaying weights, while the analysis keeps using the binary $x$.
+In TopOpt.jl this is `SensFilterFun`: it returns the design unchanged and
+applies the averaging to the gradient in the reverse pass, so the tutorial's
+`comp(sfilt(PseudoDensities(x)))` evaluates the compliance of $x$ and
+differentiates to $S\nabla c$. As @fig-density-vs-sensitivity shows, the
+filtered vector is not the gradient of any objective. TOBS only uses it to
+rank elements in the knapsack-like subproblem, and that ranking is what the
+filter regularizes.
+
+The alternative is a density filter, $J(x)=J_\rho(Px)$, whose gradient
+$\nabla_x J=P^{\mathsf T}\nabla_\rho J_\rho(Px)$ is exact. But then the
+analyzed field $Px$ is gray at every boundary even though $x$ is binary, and
+TOBS optimizes the compliance of a field it never reports. On the tutorial
+problem (@fig-tobs-filter-choice), a density filter of radius 6 ends in a
+much cruder layout, with binary compliance 42.1 against 34.3, and the
+compliance of its filtered field keeps alternating between two values until
+the iteration limit; the sensitivity filter of radius 3 settles within a few
+iterations after the volume bound is reached. The flip caps do not explain the
+difference: with the sensitivity filter, caps of 2% and 10% give the same
+design, and with the density filter both oscillate.
+
+![The same TOBS problem in TopOpt.jl with two regularizations (80 × 50 cantilever, $p=3$, volume 0.5, $\varepsilon_1=\varepsilon_2=0.01$, $\beta_a=\beta_r=0.1$, computed with `manim/06-tobs/tobs_run.jl`). Top: a density filter of radius 6 inside the objective and the volume constraint; the plotted compliance is that of the filtered field the analysis uses, which alternates between 53.7 and 54.4 at the end. Bottom: a sensitivity filter of radius 3; the analysis uses the binary design, and its compliance settles at 34.3.](figures/06-tobs/tobs_filter_choice.png){#fig-tobs-filter-choice}
 
 ## Target relaxation
 
@@ -237,11 +253,11 @@ $\beta_r=0.1$ cap allows up to 400 removals per iteration, but it is an upper
 cap, not the active rate limiter: the Eq. (4) target relaxation with
 $\varepsilon_1=0.01$ limits the constraint/volume reduction to about 1% per
 iteration on a strongly violated volume constraint, requiring on the order of
-50–70 iterations to approach the 50% target (consistent with the tutorial's
-`maxiter=100`), not the five iterations that the 10% removal cap alone might
+50–70 iterations to approach the 50% target (well within the tutorial's
+`maxiter=150`), not the five iterations that the 10% removal cap alone might
 suggest.
 
-![Constraint decay from $g_0=1$ toward the bound $\bar g=0.50$. The target relaxation $(1-\varepsilon_1)^k$ with $\varepsilon_1=0.01$ reaches the bound at $k\approx69$, while the 10% removal cap alone ($1-k\beta_r$, $\beta_r=0.1$) would reach it at $k=5$. The red dots are the volume fraction of a real TOBS run of the tutorial problem (computed with the NumPy re-implementation `manim/06-tobs/tobs_data.py`): it follows the target schedule and reaches 0.50 at iteration 68. Right: the target-relaxation rule itself, $\Delta g/g$ against $\bar g/g$ for $\varepsilon_1=\varepsilon_2=0.01$, with the same run's steps as red dots: every step until iteration 68 sits on the flat $-\varepsilon_1$ branch, and the later steps sit at $\bar g/g=1$, $\Delta g=0$. The target relaxation, not the cap, sets the pace.](figures/06-tobs/tobs_iteration_count.png){#fig-tobs-iteration-count}
+![Constraint decay from $g_0=1$ toward the bound $\bar g=0.50$. The target relaxation $(1-\varepsilon_1)^k$ with $\varepsilon_1=0.01$ reaches the bound at $k\approx69$, while the 10% removal cap alone ($1-k\beta_r$, $\beta_r=0.1$) would reach it at $k=5$. The red dots are the volume fraction of the TopOpt.jl run of the tutorial problem in @fig-tobs-run: it follows the target schedule and reaches 0.50 at iteration 68. Right: the target-relaxation rule itself, $\Delta g/g$ against $\bar g/g$ for $\varepsilon_1=\varepsilon_2=0.01$, with the same run's steps as red dots: every step until iteration 68 sits on the flat $-\varepsilon_1$ branch, and the later steps sit at $\bar g/g=1$, $\Delta g=0$. The target relaxation, not the cap, sets the pace.](figures/06-tobs/tobs_iteration_count.png){#fig-tobs-iteration-count}
 
 The package also supports a combined move limit. In `GTOBSOptions`,
 `movelimit` bounds the total number of flipped variables (variables that change
@@ -256,19 +272,22 @@ linearization remains relevant to the nonlinear problem.
 
 ![Move caps on a schematic $10\times10$ binary design ($N_d=100$ cells). Plus signs mark candidate additions ($\Delta x_e=+1$ from void) and minus signs candidate removals ($\Delta x_e=-1$ from solid); with $\beta_a=\beta_r=0.1$, at most 10 of 100 cells can be added or removed per iteration.](figures/06-tobs/tobs_move_caps.png){#fig-tobs-move-caps}
 
-How much does the cap matter for a single step? Predict before looking at
-@fig-tobs-step-caps: if the same linearization is solved with a 10% cap and
-with a 2% cap, both meeting the same volume target, which step gives the lower
-compliance?
-
-![One TOBS step from iteration 30 of the run in @fig-tobs-run, solved with flip caps $\beta_a=\beta_r=0.1$ and $0.02$ (computed; green elements are added, red removed). Both steps meet the same volume target $\Delta g=-0.0074$. With $\beta=0.1$ the integer program uses the whole cap, removing 400 elements and adding 376, and the compliance drops from 29.53 to 28.84. With $\beta=0.02$ it removes 80 and adds 59, and the compliance drops further, to 27.41. The large swap relies on the linear model far outside the range where it is accurate (see @fig-tobs-filtered-linear); the cap is a trust region.](figures/06-tobs/tobs_step_caps.png){#fig-tobs-step-caps}
+How often do the caps bind? In the run of @fig-tobs-run they almost never
+do. During the volume phase a step removes about 45 elements and adds about
+16 on average, and after it a step swaps about 30 in and 30 out; the largest
+step, at iteration 68 where the volume reaches the bound, adds 98 and removes
+114, still far below the 400 allowed. The target relaxation and the
+sensitivities, not the caps, decide the step. The caps matter when the
+linearization would otherwise ask for a large swap, for example after a load
+change, a much coarser filter, or a density-filtered objective, and then they
+act as a trust region.
 
 ## The TOBS loop
 
 ::: {#fig-tobs-run}
 {{< video figures/06-tobs/tobs_run.mp4 >}}
 
-**A real TOBS run of the tutorial problem (computed).** 80 × 50 cantilever, filter radius 6, linear stiffness interpolation (the `FEASolver` default), $x_{\min}=10^{-3}$, $\varepsilon_1=\varepsilon_2=0.01$, $\beta_a=\beta_r=0.1$, starting from the full design; reproduced with the NumPy code `manim/06-tobs/tobs_data.py` rather than NonconvexTOBS.jl. Each frame shows the binary design with the elements added (green) and removed (red) in that step; the plots show the volume against the target schedule and the compliance. HiGHS did not find an integer point within the 2 s time limit at any step (presolve alone took about 4.8 s, see @fig-tobs-branch-bound), so every step used the rounded LP relaxation. A vertex of that LP has at most three entries strictly between 0 and 1, one per constraint besides the 0–1 bounds (one volume constraint and two caps), so rounding changes at most three elements (rounding them down can exceed a cap by one element). The volume follows the $(1-\varepsilon_1)^k$ schedule down to 0.50 at iteration 68. After that, every step swaps up to 400 elements in and 400 out, the compliance oscillates between about 42.3 and 43.4, and the run ends at the 100-iteration limit with compliance 43.35. With a binary method the design is always crisp, and the iteration limit and the caps, not a convergence test, decide where it stops.
+**A real TOBS run of the tutorial problem (computed with TopOpt.jl and NonconvexTOBS's `TOBSAlg`, `manim/06-tobs/tobs_run.jl`).** 80 × 50 cantilever, SIMP exponent $p=3$, $x_{\min}=10^{-3}$, sensitivity filter of radius 3 (the analysis uses the binary design), $\varepsilon_1=\varepsilon_2=0.01$, $\beta_a=\beta_r=0.1$, starting from the full design. Each frame shows the binary design with the elements added (green) and removed (red) in that step; the plots show the volume against the target schedule and the compliance. The volume follows the $(1-\varepsilon_1)^k$ schedule down to 0.50 at iteration 68. After that, each step swaps about 30 boundary elements in and 30 out, and from iteration 78 on the compliance stays between 34.26 and 34.38; the layout no longer changes. `TOBSAlg` stops only when a subproblem returns no change, which these swaps never allow, so the run ends at the 150-iteration limit (compliance 34.30) with a warning that no fixed point was reached. The published method stops instead when the objective has stopped changing over the last several iterations, which this run satisfies about ten iterations after the volume bound is reached.
 :::
 
 ![The TOBS loop. Each iteration analyzes the current binary design, linearizes the objective and constraints in the binary steps $\Delta x_e\in\{-x_e,1-x_e\}$, solves an integer linear program with the relaxed constraint targets and the flip caps $\beta_a,\beta_r$, and flips the selected elements. What happens when the integer program has no solution, and the exact stopping tests of `TOBSAlg` and `GTOBSAlg`, are described in the text below. The method never leaves the set of 0/1 designs.](figures/06-tobs/tobs_loop.png){#fig-tobs-loop}
@@ -306,8 +325,9 @@ that distinction matters.
   symptom is an objective history that zigzags with a period of two
   iterations and a set of elements that change in every iteration; counting
   how many elements flipped in both of the last two iterations is a simple
-  diagnostic. If your version of `TOBSAlg` has no averaging option, use
-  `GTOBSAlg` with `timeStable=true` or a larger filter radius.
+  diagnostic. `TOBSAlg` has no averaging option; with the sensitivity filter of the
+  tutorial the late steps swap boundary elements without changing the
+  compliance noticeably, so it is not needed there.
 - `relaxDecay` (default 0.9) shrinks an inflated move limit or constraint
   relaxation back toward the configured defaults after successful steps.
 - `maxInfeasible` (default 5) is the number of consecutive infeasible MILP
@@ -370,10 +390,15 @@ constraints and tight caps it may not. For small problems on a fast solver, a on
 be ample; for large problems, increasing it changes both the quality and the
 runtime.
 
-@fig-tobs-branch-bound shows a real solve: the subproblem at iteration 30 of
-the run in @fig-tobs-run, given 30 seconds.
-
-![Branch and bound on one TOBS subproblem (computed: `manim/06-tobs/bnb_log.py` runs HiGHS 1.12 through `scipy.optimize.milp` with logging on; the raw log is `manim/06-tobs/bnb_highs.log`). The subproblem has 4000 binaries, one linearized volume constraint and two 10% caps. Presolve and the root LP take 4.8 s on the shared machine used for the book; the first bound is $-91.21$, the first incumbent $-86.990$ (gap 4.85%), and after one node the bound is $-86.994$, so the gap is 0.0048% and the solve is optimal at 4.9 s. A 1 s or 2 s limit would have stopped before any incumbent existed, which is why the run in @fig-tobs-run fell back to the rounded LP relaxation at every step; at this iteration the rounded LP point has the same objective, $-86.990$, as the MILP optimum. For a knapsack-like subproblem the LP bound is almost tight, so the time goes into presolve, not branching.](figures/06-tobs/tobs_branch_bound.png){#fig-tobs-branch-bound}
+A real solve shows how easy these subproblems are. `manim/06-tobs/tobs_run.jl`
+builds the iteration-30 subproblem of @fig-tobs-run with NonconvexTOBS's own
+subproblem builder and solves it with HiGHS with logging on (the log is
+`manim/06-tobs/julia_out/bnb_highs.log`). It has 4,000 binaries, one
+linearized volume constraint and the two caps. Presolve finds an integer
+point immediately, the root LP bound equals it, and the solve is proven
+optimal after one node in 0.5 s, within the default 1 s limit. For a
+knapsack-like subproblem the LP bound is tight, so branching is rarely
+needed; the time limit matters for subproblems with several constraints.
 
 The tutorial prints the result and the final objective; callers should
 recompute constraint values from `r.minimizer`. The MILP termination status is
@@ -416,7 +441,9 @@ default is HiGHS; any JuMP-compatible MILP optimizer can be supplied through
 
 The method is implemented in the **NonconvexTOBS.jl** package, not in
 TopOpt.jl. The tutorial uses the original `TOBSAlg` with `TOBSOptions`. Here
-`obj` and `vol` are the objective and volume-constraint functions, `n` is the
+`obj` and `vol` are the objective and volume-constraint functions (in the
+tutorial, `obj(x) = comp(sfilt(PseudoDensities(x)))` with a `SensFilterFun`
+and `vol(x) = sum(x) / n`), `n` is the
 number of elements, and `x0` is the starting (all-solid) binary design:
 
 ```julia
@@ -425,7 +452,7 @@ addvar!(m, zeros(n), ones(n))
 setinteger!(m, 1:n, trues(n))  # mark variables 1:n as binary
 add_ineq_constraint!(m, vol, V)   # vol(x) ≤ V; V is the right-hand side
 options = TOBSOptions(;
-    maxiter=100, betaAdd=0.1, betaRemove=0.1,
+    maxiter=150, betaAdd=0.1, betaRemove=0.1,
     eps1=0.01, eps2=0.01, timeLimit=1.0,
 )
 r = optimize(m, TOBSAlg(), x0; options=options)
@@ -484,7 +511,8 @@ visualizes the final binary design.
 |---|---|
 | $x_e\in\{0,1\}$, $x$, $x^k$, $\Delta x$ | binary element variables, design vector, iterate, and binary step |
 | $J(x)$, $g_i(x)$, $\bar g_i$ | objective, constraint, and constraint bound |
-| $J_\rho$, $P$ | density-based objective and linear filter matrix; the filtered physical density is $Px$ |
+| $S$, $\widetilde{\nabla J}$ | sensitivity-filter matrix and the filtered sensitivities $S\nabla J$ passed to the integer program |
+| $J_\rho$, $P$ | density-based objective and density-filter matrix, for the alternative $J(x)=J_\rho(Px)$ |
 | $\Delta g_i$ | target change in constraint $i$ |
 | $\varepsilon_1$, $\varepsilon_2$ | TOBS target-relaxation parameters |
 | $\beta_a$, $\beta_r$ | caps on added and removed elements |
@@ -505,12 +533,13 @@ visualizes the final binary design.
   affects the result. `TOBSAlg` returns the final iterate with violation in
   `error`; `GTOBSAlg` returns the best iterate with convergence measure `er`
   in `error`.
-- TOBS produces crisp binary designs with explicit constraint handling; it
-  still needs filtering/regularization and careful verification.
-- The first-order model is trustworthy only for small steps: with filtering
-  and a few percent of the elements flipping per iteration, predicted and
-  actual changes agree closely; at the 10% cap they can differ by a factor
-  of four.
+- TOBS produces crisp binary designs with explicit constraint handling. It
+  analyzes the binary design itself and regularizes by filtering the
+  sensitivities; a density filter makes the analyzed field gray and, on the
+  tutorial problem, gives a cruder, oscillating design.
+- The first-order model is trustworthy only for small steps: for up to 2% of
+  the elements predicted and actual changes agree within about 10%, and the
+  error grows with the step.
 - With a single volume constraint the binary LP is a knapsack solved by
   sorting sensitivities per unit volume, which is BESO's rule.
 :::
@@ -519,7 +548,7 @@ visualizes the final binary design.
 
 1. **Knapsack by hand.** Six elements of equal volume have sensitivities $\partial J/\partial x_e=(-5,-4,-3,-2,-1,-0.5)$; elements 1–3 are solid and 4–6 void. With a volume target $\Delta g=-1$ element and caps of two additions and two removals, solve the binary LP by sorting, and check your answer by enumerating all feasible steps.
 2. **Target relaxation.** Show that Eq. (4) never asks for a reduction larger than $\varepsilon_1 g$, and compute the number of iterations needed to reduce a volume fraction from 1 to 0.4 with $\varepsilon_1=0.02$.
-3. **Linearization error.** Explain why removing 400 elements at once underestimates the compliance increase by a factor of four in @fig-tobs-filtered-linear, while removing 10 elements is predicted accurately. What happens to the ratio if the filter radius is increased?
+3. **Linearization error.** In @fig-tobs-filtered-linear the linear model predicts the effect of removing 10 elements within a few percent but overestimates the effect of removing 400 by about 20%. Explain why the error grows with $k$, and why removing boundary elements can cost less than the sum of their individual sensitivities.
 4. **Incumbent and bound.** A MILP solve stops at the time limit with incumbent objective $-2.10$ and bound $-2.25$. What is the relative gap, and what does it say about the TOBS step?
 5. **TOBS versus BESO.** The [TOBS tutorial](../tutorials/tobs.html) uses a cantilever and the [BESO tutorial](../tutorials/beso.html) a half MBB beam. Run both methods on the same problem with matched volume fraction and filter radius, and compare final compliance, iteration counts, and designs.
 
@@ -527,7 +556,8 @@ visualizes the final binary design.
 
 ## Software versions {.unnumbered .software-versions}
 
-- Figure drawing and NumPy computations (`manim/06-tobs/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- Computed figures (Julia script `manim/06-tobs/tobs_run.jl`, run in the `docs/tutorials` environment): Julia 1.12.6; HiGHS 1.27.0, JuMP 1.32.1, NonconvexTOBS 0.4.0, TopOpt 0.18.0, Zygote 0.7.10.
+- Figure drawing (`manim/06-tobs/`): Python 3.12.13 with NumPy 2.5.5 and Manim Community 0.22.1.
 
 Newer releases may print slightly different numbers or iteration counts.
 
