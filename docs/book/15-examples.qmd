@@ -376,7 +376,7 @@ alongside a density-based design.
 
 ```{=html}
 <div class="clickable-map">
-{{< include figures/15-examples/workflow_map_static.svg >}}
+<object type="image/svg+xml" style="aspect-ratio: 1478 / 573;" data="figures/15-examples/workflow_map_static.svg" aria-label="The three optimization loops and the shared problem, solver and response functions; each box links to a tutorial or source file."><img src="figures/15-examples/workflow_map_static.png" alt="The three optimization loops and the shared problem, solver and response functions; each box links to a tutorial or source file."></object>
 </div>
 ```
 

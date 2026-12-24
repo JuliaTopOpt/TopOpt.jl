@@ -252,3 +252,4 @@ main.content table .katex-display > .katex {
 .clickable-map { margin: 0.5rem 0 0.25rem; }
 .clickable-map svg a { cursor: pointer; }
 .clickable-map svg a:hover rect, .clickable-map svg a:hover polygon { stroke: #2563EB !important; stroke-width: 2.5px !important; }
+.clickable-map object { display: block; width: 100%; max-width: 900px; height: auto; }

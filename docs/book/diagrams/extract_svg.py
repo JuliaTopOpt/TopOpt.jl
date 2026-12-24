@@ -62,5 +62,19 @@ svg = svg.replace(
     "#" + new + " .map-label{font-family:\"trebuchet ms\",verdana,arial,sans-serif;font-size:16px;fill:#333;}</style>",
     1,
 )
-# Links open in place unless the diagram asked for a new tab.
+
+
+def standalone(svg, map_id):
+    """Make the SVG work on its own inside <object>: links replace the page
+    (target="_top") and the hover style lives in the SVG, because page CSS
+    does not reach into an <object>."""
+    svg = re.sub(r"<a (?![^>]*\btarget=)", '<a target="_top" ', svg)
+    hover = (f"#{map_id} a{{cursor:pointer;}}"
+             f"#{map_id} a:hover rect,#{map_id} a:hover polygon{{stroke:#2563EB !important;stroke-width:2.5px !important;}}")
+    if hover not in svg:
+        svg = svg.replace("</style>", hover + "</style>", 1)
+    return svg
+
+
+svg = standalone(svg, new)
 open(out, "w", encoding="utf-8").write(svg + "\n")
