@@ -240,3 +240,8 @@ def arrow(start, end, color=MUTED, stroke_width=4, tip_length=0.16):
         tip_length=tip_length,
         max_tip_length_to_length_ratio=0.35,
     )
+
+
+def on_bg(m, color=BG, opacity=0.92, buff=0.04):
+    """A label on a background patch, so grid lines and curves do not run through its text."""
+    return VGroup(BackgroundRectangle(m, color=color, fill_opacity=opacity, buff=buff), m)

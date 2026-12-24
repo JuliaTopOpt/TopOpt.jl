@@ -383,6 +383,7 @@ class VCycle(Scene):
         S = np.eye(n) - w * A / 2
         rng = np.random.default_rng(3)
         e = 0.5 * np.sin(2 * np.pi * xs) + 0.3 * np.sin(5 * np.pi * xs) + 0.3 * rng.standard_normal(n)
+        e *= 1.4 / np.abs(e).max()   # keep the start inside the plot; every step is linear, so the ratios do not change
         en = lambda v: np.sqrt(v @ A @ v)
         e0n = en(e)
         self.add(header("One two-grid V-cycle on the error", "1D Laplacian, 63 fine points, 31 coarse points (computed)"))

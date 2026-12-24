@@ -495,7 +495,7 @@ class BoundaryValueProblem(Scene):
         nv = np.array([dp[1], -dp[0]]) / np.linalg.norm(dp)
         self.add(arrow([x, y, 0], [x + 0.7 * nv[0], y + 0.7 * nv[1], 0], PURPLE, 4, 0.14),
                  M("n", 20, PURPLE).move_to([x + 0.95 * nv[0], y + 0.95 * nv[1], 0]))
-        self.add(M("Ω", 30, INK).move_to([-1.1, 0.6, 0]), M("b", 20, TEAL).move_to([-0.3, -0.35, 0]),
+        self.add(M("Ω", 30, INK).move_to([-2.1, -0.62, 0]), M("b", 20, TEAL).move_to([-0.3, -0.35, 0]),
                  M("Γ<sub>D</sub>: u = ū", 20, INK).move_to([-5.6, 1.0, 0]),
                  M("Γ<sub>N</sub>: σn = t̄", 20, ORANGE).move_to([1.2, 1.55, 0]))
         panel = (4.55, -0.4)
@@ -512,57 +512,103 @@ class BoundaryValueProblem(Scene):
 
 
 class StrainModes(Scene):
-    """Unit square under eps_xx, eps_yy, shear, then uniaxial stress with Poisson contraction."""
+    """Unit square under eps_xx, eps_yy, shear, then uniaxial stress with Poisson contraction.
+
+    Width and height are dimensioned in every mode, so the Poisson contraction
+    of the last mode (height 1 -> 1 - nu*eps) is read off against the first
+    mode, where the same stretch leaves the height at 1.
+    """
 
     def construct(self):
         self.camera.background_color = BG
         self.add(header("What the strain components mean", "A unit square, deformation exaggerated"))
-        c, s = np.array([-2.2, -0.3, 0]), 2.6
+        c, s = np.array([-3.2, -0.55, 0]), 2.4
         base = [np.array(p, float) for p in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
-        ref = Polygon(*[c + s * np.array([*p, 0]) for p in base], color=GRID, stroke_width=2)
-        ref.set_stroke(opacity=0.9)
-        self.add(DashedVMobject(ref, num_dashes=40))
+        ref = Polygon(*[c + s * np.array([*p, 0]) for p in base], color=MUTED, stroke_width=2)
+        self.add(DashedVMobject(ref, num_dashes=48))
+        self.add(T("undeformed (dashed)", 15, MUTED).move_to(c + np.array([0, 0.5 * s + 0.95, 0])))
         tr = ValueTracker(0)
-        mode = {"F": np.eye(2), "label": " ", "lines": lambda t: [" "]}
+        mode = {"F": np.eye(2), "label": " ", "lines": lambda t: [" "], "load": False}
+
+        def F_now():
+            return np.eye(2) + tr.get_value() * (mode["F"] - np.eye(2))
+
+        def corners():
+            F = F_now()
+            return [c + s * np.array([*(F @ p), 0]) for p in base]
 
         def shape():
-            F = np.eye(2) + tr.get_value() * (mode["F"] - np.eye(2))
-            return Polygon(*[c + s * np.array([*(F @ p), 0]) for p in base], color=BLUE, stroke_width=4,
-                           fill_color="#DBEAFE", fill_opacity=0.7)
+            return Polygon(*corners(), color=BLUE, stroke_width=4, fill_color="#DBEAFE", fill_opacity=0.7)
 
-        sq = always_redraw(shape)
-        self.add(sq)
-        panel_c = np.array([3.6, -0.3, 0])
-        self.add(rounded_panel(panel_c, 5.4, 4.4))
-        readout = always_redraw(lambda: VGroup(
-            M(mode["label"], 22, INK, BOLD),
-            *[M(t, 19, INK) for t in mode["lines"](tr.get_value())],
-        ).arrange(DOWN, buff=0.18).move_to(panel_c))
-        self.add(readout)
-        e, g, nu = 0.25, 0.35, 0.3
+        def dims():
+            F = F_now()
+            w, h = F[0, 0], F[1, 1]
+            g = VGroup()
+            if abs(F[0, 1]) < 1e-9:  # no shear: dimension the box
+                y0 = c[1] - 0.5 * s * h - 0.45
+                x0, x1 = c[0] - 0.5 * s * w, c[0] + 0.5 * s * w
+                g.add(DoubleArrow([x0, y0, 0], [x1, y0, 0], buff=0, color=INK, stroke_width=2.5,
+                                  tip_length=0.12),
+                      T(f"width {w:.3f}", 16, INK).move_to([c[0], y0 - 0.3, 0]))
+                xr = c[0] + 0.5 * s * max(w, 1) + (1.0 if mode["load"] else 0.45)
+                y_lo, y_hi = c[1] - 0.5 * s * h, c[1] + 0.5 * s * h
+                col = ROSE if h < 1 - 1e-6 else INK
+                g.add(DoubleArrow([xr, y_lo, 0], [xr, y_hi, 0], buff=0, color=col, stroke_width=2.5,
+                                  tip_length=0.12),
+                      T(f"height {h:.3f}", 16, col).next_to([xr, c[1], 0], RIGHT, buff=0.12))
+            if mode["load"] and tr.get_value() > 0.02:
+                a = min(1.0, tr.get_value() * 3)
+                xl, xr2 = c[0] - 0.5 * s * w, c[0] + 0.5 * s * w
+                for yy in (-0.3, 0.0, 0.3):
+                    y = c[1] + yy * s * h
+                    g.add(arrow([xr2 + 0.05, y, 0], [xr2 + 0.05 + 0.55 * a, y, 0], ORANGE, 3, 0.12),
+                          arrow([xl - 0.05, y, 0], [xl - 0.05 - 0.55 * a, y, 0], ORANGE, 3, 0.12))
+                g.add(M("σ<sub>xx</sub>", 18, ORANGE).move_to([xr2 + 0.4, c[1] + 0.3 * s * h + 0.28, 0]))
+            return g
+
+        self.add(always_redraw(shape), always_redraw(dims))
+        panel_c, panel_w = np.array([4.0, -0.55, 0]), 5.6
+        self.add(rounded_panel(panel_c, panel_w, 4.4))
+
+        def readout():
+            g = VGroup(
+                M(mode["label"], 21, INK, BOLD),
+                *[M(t, 18, INK) for t in mode["lines"](tr.get_value())],
+            ).arrange(DOWN, buff=0.2)
+            if g.width > panel_w - 0.5:  # keep every line inside the panel
+                g.scale_to_fit_width(panel_w - 0.5)
+            return g.move_to(panel_c)
+
+        self.add(always_redraw(readout))
+        e, g_, nu = 0.4, 0.35, 0.3
         acts = [
-            ("ε<sub>xx</sub>: stretch along x", np.array([[1 + e, 0], [0, 1]]),
-             lambda t: [f"ε<sub>xx</sub> = ∂u<sub>x</sub>/∂x = {e * t:.3f}", "ε<sub>yy</sub> = 0,   γ<sub>xy</sub> = 0",
-                        "length change per unit length"]),
-            ("ε<sub>yy</sub>: stretch along y", np.array([[1, 0], [0, 1 + e]]),
-             lambda t: [f"ε<sub>yy</sub> = ∂u<sub>y</sub>/∂y = {e * t:.3f}", "ε<sub>xx</sub> = 0,   γ<sub>xy</sub> = 0", " "]),
-            ("γ<sub>xy</sub>: pure shear", np.array([[1, g / 2], [g / 2, 1]]),
-             lambda t: [f"ε<sub>xy</sub> = ½(∂u<sub>x</sub>/∂y + ∂u<sub>y</sub>/∂x) = {g / 2 * t:.3f}",
-                        f"γ<sub>xy</sub> = 2ε<sub>xy</sub> = {g * t:.3f}",
-                        "the right angle closes by γ<sub>xy</sub> (radians)"]),
-            ("Uniaxial stress σ<sub>xx</sub>: the Poisson effect", np.array([[1 + e, 0], [0, 1 - nu * e]]),
-             lambda t: [f"ε<sub>xx</sub> = {e * t:.3f}", f"ε<sub>yy</sub> = −ν ε<sub>xx</sub> = {-nu * e * t:.3f}",
-                        f"ν = −ε<sub>yy</sub>/ε<sub>xx</sub> = {nu}: the bar thins as it stretches"]),
+            ("ε<sub>xx</sub>: stretch along x", np.array([[1 + e, 0], [0, 1]]), False,
+             lambda t: [f"ε<sub>xx</sub> = ∂u<sub>x</sub>/∂x = {e * t:.3f}",
+                        "ε<sub>yy</sub> = 0,   γ<sub>xy</sub> = 0",
+                        "change of length per unit length;",
+                        "the height stays 1 (y is held)"]),
+            ("ε<sub>yy</sub>: stretch along y", np.array([[1, 0], [0, 1 + e]]), False,
+             lambda t: [f"ε<sub>yy</sub> = ∂u<sub>y</sub>/∂y = {e * t:.3f}",
+                        "ε<sub>xx</sub> = 0,   γ<sub>xy</sub> = 0"]),
+            ("γ<sub>xy</sub>: pure shear", np.array([[1, g_ / 2], [g_ / 2, 1]]), False,
+             lambda t: [f"ε<sub>xy</sub> = ½(∂u<sub>x</sub>/∂y + ∂u<sub>y</sub>/∂x) = {g_ / 2 * t:.3f}",
+                        f"γ<sub>xy</sub> = 2ε<sub>xy</sub> = {g_ * t:.3f}",
+                        "the right angle closes by γ<sub>xy</sub> radians"]),
+            ("Uniaxial stress σ<sub>xx</sub>: the Poisson effect", np.array([[1 + e, 0], [0, 1 - nu * e]]), True,
+             lambda t: [f"ε<sub>xx</sub> = {e * t:.3f}   (same stretch as the first case)",
+                        f"ε<sub>yy</sub> = −ν ε<sub>xx</sub> = {-nu * e * t:.3f}",
+                        f"height 1 → {1 - nu * e * t:.3f}: the bar thins as it stretches",
+                        f"ν = −ε<sub>yy</sub>/ε<sub>xx</sub> = {nu}"]),
         ]
-        for label, F, lines in acts:
-            mode["F"], mode["label"], mode["lines"] = F, label, lines
+        for label, F, load, lines in acts:
+            mode["F"], mode["label"], mode["lines"], mode["load"] = F, label, lines, load
             tr.set_value(0)
-            self.play(tr.animate.set_value(1), run_time=1.6, rate_func=smooth)
-            self.wait(3.6)  # time to read the panel before the next mode replaces it
+            self.play(tr.animate.set_value(1), run_time=2.0, rate_func=smooth)
+            self.wait(4.0)  # time to read the panel before the next mode replaces it
             self.play(tr.animate.set_value(0), run_time=0.8)
-        mode["F"], mode["label"], mode["lines"] = acts[-1][1], acts[-1][0], acts[-1][2]
-        self.play(tr.animate.set_value(1), run_time=0.8)
-        self.wait(3.5)
+        mode["F"], mode["label"], mode["lines"], mode["load"] = acts[-1][1], acts[-1][0], acts[-1][3], True
+        self.play(tr.animate.set_value(1), run_time=1.0)
+        self.wait(4.0)
 
 
 def _iso_box(origin, w, h, d, fill, stroke=INK):

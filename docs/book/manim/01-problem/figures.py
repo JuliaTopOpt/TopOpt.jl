@@ -367,15 +367,15 @@ class NestedVsSimultaneous(Scene):
             if len(pts) > 1:
                 self.add(Line(c2p(*pts[0]), c2p(*pts[-1]), color=GRID, stroke_width=1.3))
         self.add(plot_curve(c2p, lambda r: 1 / r, (1 / 7, 1), INK, stroke_width=4))
-        self.add(T("equilibrium ρu = 1 (feasible set)", 15, INK, BOLD).move_to(c2p(0.83, 2.0)))
-        self.add(T("gray lines: u + μρ = const", 13, MUTED).move_to(c2p(0.78, 6.6)))
+        self.add(on_bg(T("equilibrium ρu = 1 (feasible set)", 15, INK, BOLD).move_to(c2p(0.83, 2.0))))
+        self.add(on_bg(T("gray lines: u + μρ = const", 13, MUTED).move_to(c2p(0.78, 6.6))))
         opt = Dot(c2p(0.5, 2.0), color=GREEN, radius=0.1)
-        self.add(opt, T("optimum (0.5, 2)", 14, GREEN, BOLD).next_to(opt, UR, buff=0.08))
+        self.add(on_bg(T("optimum (0.5, 2)", 14, GREEN, BOLD).next_to(opt, UR, buff=0.08)), opt)
         # zoom: empty interior
         zc = c2p(0.25, 4.0)
         self.add(Circle(radius=0.38, color=MUTED, stroke_width=1.8).move_to(zc))
-        self.add(T("every disk around a feasible\npoint leaves the curve:\nno interior to stay inside", 12, MUTED)
-                 .next_to(zc, RIGHT, buff=0.45).shift(UP * 0.35))
+        self.add(on_bg(T("every disk around a feasible\npoint leaves the curve:\nno interior to stay inside", 12, MUTED)
+                 .next_to(zc, RIGHT, buff=0.45).shift(UP * 0.35)))
         # text side
         side = VGroup(
             M("<b>NAND</b> (blue): u = u(ρ) is solved every step,", 16, BLUE),
@@ -597,28 +597,29 @@ def _halfmbb_schematic():
     """Full MBB beam (top) with its symmetry line, and the modeled half (bottom)."""
     c = VGroup()
     # full beam
-    fy = 0.32
-    full = Rectangle(width=3.4, height=0.55, fill_color="#EEF2F7", fill_opacity=1, stroke_color=MUTED,
+    fy, fh = 0.36, 0.45
+    full = Rectangle(width=3.4, height=fh, fill_color="#EEF2F7", fill_opacity=1, stroke_color=MUTED,
                      stroke_width=2).move_to([0, fy, 0])
     c.add(full)
-    c.add(DashedLine([0, fy - 0.45, 0], [0, fy + 0.45, 0], color=BLUE, stroke_width=2.5, dash_length=0.06))
-    c.add(arrow([0, fy + 0.62, 0], [0, fy + 0.29, 0], color=ORANGE, stroke_width=4, tip_length=0.12))
-    c.add(T("2F", 14, ORANGE, BOLD).move_to([0.22, fy + 0.52, 0]))
+    c.add(DashedLine([0, fy - 0.4, 0], [0, fy + 0.4, 0], color=BLUE, stroke_width=2.5, dash_length=0.06))
+    c.add(arrow([0, fy + 0.55, 0], [0, fy + fh / 2 + 0.01, 0], color=ORANGE, stroke_width=4, tip_length=0.12))
+    c.add(T("2F", 14, ORANGE, BOLD).move_to([0.22, fy + 0.46, 0]))
     for xx in (-1.7, 1.7):
-        c.add(Triangle(color=INK, stroke_width=2, fill_opacity=0).scale(0.09).move_to([xx, fy - 0.36, 0]))
-    c.add(T("symmetry line", 12, BLUE).move_to([0.68, fy - 0.43, 0]))
-    # modeled half
-    dom_y = -0.78
-    c.add(_mesh_rect([0, dom_y], 3.4, 0.8))
-    c.add(Line([-1.7, dom_y - 0.4, 0], [-1.7, dom_y + 0.4, 0], color=BLUE, stroke_width=5))
-    for yy in np.linspace(dom_y - 0.3, dom_y + 0.3, 4):
+        c.add(Triangle(color=INK, stroke_width=2, fill_opacity=0).scale(0.09).move_to([xx, fy - fh / 2 - 0.07, 0]))
+    c.add(T("symmetry line", 12, BLUE).move_to([0.68, fy - 0.36, 0]))
+    # modeled half, well below the full beam so the supports and the load do not touch it
+    dom_y, dh = -0.9, 0.7
+    c.add(_mesh_rect([0, dom_y], 3.4, dh))
+    c.add(Line([-1.7, dom_y - dh / 2, 0], [-1.7, dom_y + dh / 2, 0], color=BLUE, stroke_width=5))
+    for yy in np.linspace(dom_y - 0.26, dom_y + 0.26, 4):
         c.add(Line([-1.7, yy, 0], [-1.92, yy, 0], color=BLUE, stroke_width=2.2))
         c.add(Circle(radius=0.06, color=BLUE, fill_opacity=0, stroke_width=1.9).move_to([-1.76, yy, 0]))
-    c.add(Circle(radius=0.07, color=BLUE, fill_opacity=0, stroke_width=2.1).move_to([1.7, dom_y - 0.47, 0]))
-    c.add(Line([1.50, dom_y - 0.55, 0], [1.90, dom_y - 0.55, 0], color=BLUE, stroke_width=2.5))
-    c.add(arrow([-1.7, dom_y + 0.7, 0], [-1.7, dom_y + 0.42, 0], color=ORANGE, stroke_width=4.5, tip_length=0.12))
-    c.add(T("F", 15, ORANGE, BOLD).move_to([-1.5, dom_y + 0.62, 0]))
-    c.add(T("modeled half: rollers give uₓ = 0 on the symmetry line", 11, BLUE).move_to([0.1, dom_y - 0.7, 0]))
+    c.add(Circle(radius=0.07, color=BLUE, fill_opacity=0, stroke_width=2.1).move_to([1.7, dom_y - dh / 2 - 0.07, 0]))
+    c.add(Line([1.50, dom_y - dh / 2 - 0.15, 0], [1.90, dom_y - dh / 2 - 0.15, 0], color=BLUE, stroke_width=2.5))
+    c.add(arrow([-1.7, dom_y + dh / 2 + 0.28, 0], [-1.7, dom_y + dh / 2 + 0.02, 0], color=ORANGE, stroke_width=4.5,
+                tip_length=0.12))
+    c.add(T("F", 15, ORANGE, BOLD).move_to([-1.52, dom_y + dh / 2 + 0.2, 0]))
+    c.add(T("modeled half: rollers give uₓ = 0 on the symmetry line", 11, BLUE).move_to([-0.05, dom_y - 0.68, 0]))
     return c
 
 

@@ -626,13 +626,13 @@ class WeakModes(Scene):
             node = res[name]["node"]
             nx_, ny_ = node // (nely + 1), node % (nely + 1)
             mesh = always_redraw(lambda name=name, x=x, top=top: _mesh_polys(x, u_at(name), nelx, nely, cell,
-                                                                            (ox, top), 2.2))
+                                                                            (ox, top), 1.2))
             self.add(mesh)
 
             def load_arrow(name=name, top=top, nx_=nx_, ny_=ny_):
                 u = u_at(name)
                 n = (nely + 1) * nx_ + ny_
-                p = np.array([ox + (nx_ + 2.2 * u[2 * n]) * cell, top - (ny_ - 2.2 * u[2 * n + 1]) * cell, 0])
+                p = np.array([ox + (nx_ + 1.2 * u[2 * n]) * cell, top - (ny_ - 1.2 * u[2 * n + 1]) * cell, 0])
                 return Arrow(p + UP * 0.55, p, buff=0, color=ORANGE, stroke_width=5, tip_length=0.14)
 
             self.add(always_redraw(load_arrow))
@@ -640,7 +640,7 @@ class WeakModes(Scene):
             hatch = VGroup(*[Line([ox, top - k * cell * 2, 0], [ox - 0.15, top - k * cell * 2 - 0.15, 0],
                                   color=INK, stroke_width=1.5) for k in range(7)])
             self.add(wall, hatch)
-            self.add(T(desc, 17, cols[name], BOLD).move_to([ox + nelx * cell / 2, top + 0.2, 0]))
+            self.add(on_bg(T(desc, 17, cols[name], BOLD).move_to([ox + nelx * cell / 2, top + 0.22, 0])).set_z_index(5))
 
         # right: compliance versus 1/xmin
         c2p, ax = make_plot_axes(origin=(0.6, -2.55), width=5.6, height=4.6, xlim=(1, 5), ylim=(1, 5),
@@ -651,7 +651,7 @@ class WeakModes(Scene):
                                  label_font=19, y_label_buff=0.75)
         self.add(ax)
         self.add(DashedLine(c2p(2, 1.5), c2p(5, 4.5), color=MUTED, stroke_width=2, dash_length=0.07))
-        self.add(T("dashed: slope 1, c ∝ 1/x_min", 16, MUTED).move_to(c2p(4.2, 2.4)))
+        self.add(T("dashed: slope 1, c ∝ 1/x_min", 16, MUTED).move_to(c2p(4.1, 1.55)))
         for name, _ in names:
             lc = np.log10(res[name]["c"])
             pts = [c2p(-a, b) for a, b in zip(lx, lc)]

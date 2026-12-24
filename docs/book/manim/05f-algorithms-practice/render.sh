@@ -24,17 +24,17 @@ render_static() {
 }
 
 render_anim() {
-    local name="$1" scene="$2"
+    local name="$1" scene="$2" file="${3:-figures.py}"
     local media="$MEDIA/anim-$name"
     "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$media" \
-        -o "$scene" "$HERE/figures.py" "$scene"
+        -o "$scene" "$HERE/$file" "$scene"
     local mp4
-    mp4="$(find "$media" -path "*/videos/figures/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    mp4="$(find "$media" -path "*/videos/${file%.py}/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
     cp "$mp4" "$OUT/$name.mp4"
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-render_anim beso_update BESOUpdate
+render_anim beso_ranking BESORanking beso_ranking.py
 # Real BESO run (NumPy transcription of TopOpt.jl's loop; cached by beso_data.py).
 render_anim beso_run BESORun
 render_anim geso_classes GESOClasses
