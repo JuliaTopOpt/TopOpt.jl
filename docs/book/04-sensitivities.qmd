@@ -72,7 +72,7 @@ compliance follows the same path because the reverse rule of `ComplianceFun`
 implements the adjoint formula (@fig-topopt-gradient-check checks it on a
 cantilever). The
 stress and buckling chapters derive their particular response functions in
-[Stress Constraints](07-stress.qmd) and [Buckling Constraints](08-buckling.qmd).
+[Stress Sensitivities and Implementation](07b-stress-implementation.qmd) and [Buckling Constraints](08-buckling.qmd).
 The level-set-specific shape derivative is derived in
 [The Level-Set Method](12-levelset.qmd).
 
@@ -678,7 +678,7 @@ weights and an optional density threshold (default 0) to exclude low-density
 elements, while `von_mises_stress_function(stress_exponent=q)` uses a
 physical-density relaxation with a small density floor; the adjoint solve adds
 the stress sensitivity to the explicit weight derivative. The full formula is in
-[Stress Constraints](07-stress.qmd).
+[Stress Sensitivities and Implementation](07b-stress-implementation.qmd).
 
 ### Buckling response
 

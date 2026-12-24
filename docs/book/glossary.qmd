@@ -622,7 +622,7 @@ entry where the term is defined.
   ([Manufacturability](manufacturability.qmd)).
 - **Tensile/compressive stress limits**: conceptual signed stress allowables
   that may differ in tension and compression; discussed for trusses and
-  calibrated stress limits in [Stress](07-stress.qmd), [Truss](10-truss.qmd), not a separately implemented
+  calibrated stress limits in [Stress](07b-stress-implementation.qmd), [Truss](10-truss.qmd), not a separately implemented
   local relaxation in TopOpt.jl.
 - **Thermal compliance**: $J_T=Q^{\mathsf T}T$, the work of the heat sources
   and fluxes on the temperature field (where $Q$ is the heat-load vector and

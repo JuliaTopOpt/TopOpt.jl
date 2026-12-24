@@ -82,13 +82,17 @@ def section(slug, text):
     return "\n".join(lines)
 
 
+# Chapters whose figure scripts live in another chapter's manim folder.
+FIGURE_SLUG = {"07b-stress-implementation": "07-stress"}
+
+
 def main():
     for qmd in sorted(BOOK.glob("*.qmd")):
         if qmd.stem in {"references", "index"}:
             continue
         text = qmd.read_text()
         text = re.sub(r"\n*" + re.escape(START) + r".*?" + re.escape(END) + r"\n*", "\n", text, flags=re.S)
-        sec = section(qmd.stem, text)
+        sec = section(FIGURE_SLUG.get(qmd.stem, qmd.stem), text)
         if sec:
             text = text.rstrip("\n") + "\n" + sec
         qmd.write_text(text)

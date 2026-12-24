@@ -53,6 +53,7 @@ book:
         - 05e-augmented-lagrangian.qmd
         - 05f-algorithms-practice.qmd
     - 07-stress.qmd
+    - 07b-stress-implementation.qmd
     - 08-buckling.qmd
     - 06-tobs.qmd
     - 09-heat.qmd
