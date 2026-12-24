@@ -28,6 +28,7 @@ include("metadata.jl")
 include("problem_types.jl")
 include("elasticity_problem.jl")
 include("hyperelasticity.jl")
+include("nonlinear_materials.jl")
 include("multiload.jl")
 include("elementmatrix.jl")
 include("matrices_and_vectors.jl")
@@ -83,6 +84,8 @@ export PointLoadCantilever,
     ArrudaBoyce,
     TrussStVenantKirchhoff,
     PlaneStressHyperelastic,
+    J2DeformationPlasticity,
+    HyperelasticDamage,
     stress_measure,
     strain_energy_density,
     first_piola_stress,

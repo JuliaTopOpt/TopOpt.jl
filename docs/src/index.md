@@ -130,7 +130,8 @@ algorithms drive the optimization. Every feature links to its reference page.
   with stress and buckling constraints
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
 - **Nonlinear mechanics** (2D/3D continuum and truss): total-Lagrangian
-  `NonlinearFEASolver` with hyperelastic models, nonlinear NAND/SAND
+  `NonlinearFEASolver` with hyperelastic models, path-independent J2
+  deformation plasticity and hyperelastic damage, nonlinear NAND/SAND
   compatibilities, compliant mechanisms, tangent-stability constraints,
   pseudo-mass spurious-mode filtering, truss member Euler buckling, and
   critical-load continuation

@@ -65,6 +65,31 @@ corresponding `AbstractHyperelasticModel` constructors. `first_piola_stress`
 and `material_tangent` use analytic derivatives, and the solver evaluates both
 at each quadrature point in one call.
 
+Two further potential-based continuum models reuse the same interface for
+nonlinear-material topology optimization under monotonic or proportional
+loading forces:
+
+- **J2 deformation plasticity.** `J2DeformationPlasticity(E, ν, σ_y;
+  hardening_modulus=H)` combines a volumetric energy with a deviatoric energy
+  whose equivalent stress $\sigma_{\mathrm{eq}}(\varepsilon_{\mathrm{eq}})$
+  has initial slope $3G$ and yields at $\sigma_y$ with post-yield slope $H$.
+  It reduces exactly to St. Venant–Kirchhoff when the yield stress is not
+  reached and is motivated by plastic topology optimization studies such as
+  @YugeKikuchi1995.
+- **Hyperelastic damage.** `HyperelasticDamage(base; critical_energy=W_c,
+  max_damage=d_max)` degrades a base hyperelastic energy by
+  $d(W_0)=d_{\max}(1-e^{-W_0/W_c})$ and returns the consistent effective
+  stress and tangent, including the softening rank-one term
+  $-d'(W_0)\,P_0\otimes P_0$.
+
+Both are total-strain elastic potentials: they are differentiable through the
+same NAND/SAND adjoints, stress measures, and stability functions, but they do
+not carry an irreversible internal-variable history. For 2D plane stress, wrap
+`PlaneStressHyperelastic` outermost, for example
+`PlaneStressHyperelastic(HyperelasticDamage(NeoHookean(μ, κ); critical_energy=W_c))`.
+Stateful incremental plasticity and damage models for unloading and cyclic
+loading remain separate extensions.
+
 For true finite-strain plane stress, wrap a continuum model in
 `PlaneStressHyperelastic(model)`. For a 2D in-plane deformation gradient
 $F_2$, the wrapper solves $P_{33}(F_2,\lambda_3)=0$ for the thickness stretch
@@ -436,6 +461,7 @@ analytic curve. This is a useful verification case in the tutorial and tests.
 | Concept | TopOpt.jl API | Verification in tests/tutorial |
 |---|---|---|
 | Hyperelastic energies and tangents | `AbstractHyperelasticModel`, `StVenantKirchhoff`, `NeoHookean`, `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`, `TrussStVenantKirchhoff` | Reference-state, objectivity, closed-form energy, finite-difference stress/tangent, truss identity |
+| Deformation plasticity and damage | `J2DeformationPlasticity`, `HyperelasticDamage` | Elastic-limit equivalence to St. Venant–Kirchhoff, yield/hardening response, finite-difference tangents, plane-stress composition, solver equilibrium and compliance adjoints |
 | Total-Lagrangian equilibrium | `NonlinearFEASolver`, `solve_nonlinear!`, `tangent_matrix`, `solve_tangent!` | Homogeneous finite-strain patch test, small-strain linear limit, cantilever, adaptive load stepping |
 | Hyperelastic stress and tangent | `first_piola_stress`, `material_tangent`, `PlaneStressHyperelastic` | Analytic stress/tangent vs finite differences, plane-stress $P_{33}=0$ condensation, closed-form energies |
 | NAND sensitivities | `DisplacementFun(nonlinear_solver)`, `NonlinearComplianceFun`, `OutputDisplacementFun` | Adjoint vs centered differences, small-strain compliance limit, linear/nonlinear mechanism objectives |
@@ -489,6 +515,13 @@ pseudo-mass filtering, member buckling, and critical-load continuation.
   reports accepted steps and fails fast when the continuation cannot stay on a
   stable branch; critical-load continuation should be used for snap-through or
   buckling studies.
+- **Deformation plasticity and damage are path-independent potentials.**
+  `J2DeformationPlasticity` and `HyperelasticDamage` reproduce monotonic
+  nonlinear stress–strain response and compose with all differentiable solver
+  features, but they do not commit plastic-strain or damage internal variables
+  between load steps. They should not be used to predict unloading hysteresis,
+  cyclic response, or irreversible damage history; those require stateful
+  incremental material updates.
 - **Pseudo-mass is a diagnostic/filtering tool.** It changes the eigenproblem
   from the physical tangent; report both the unfiltered physical eigenvalues
   and the filtered spectrum, and verify that constrained modes have meaningful

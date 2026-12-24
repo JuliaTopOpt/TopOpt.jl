@@ -225,6 +225,17 @@ continuum models use the plane-strain embedding `F₃₃ = 1`; wrapping a model 
 `P₃₃ = 0` for the thickness stretch and condensing the in-plane tangent.
 `TrussStVenantKirchhoff` is the 1D bar model used by nonlinear trusses.
 
+`J2DeformationPlasticity` is a path-independent J2 deformation-theory model
+with bilinear equivalent-stress hardening; in the elastic limit it matches
+St. Venant–Kirchhoff, and it supports plane stress through
+`PlaneStressHyperelastic`. `HyperelasticDamage(model; critical_energy,
+max_damage)` is a potential-based continuum damage wrapper whose tangent
+includes the damage-softening rank-one term; wrap plane stress outside it as
+`PlaneStressHyperelastic(HyperelasticDamage(...))`. Both models are intended
+for monotonic or proportional loading: they do not evolve an irreversible
+plastic-strain or damage history, so unloading and cyclic response require a
+stateful incremental formulation.
+
 ```@docs
 AbstractHyperelasticModel
 StVenantKirchhoff
@@ -234,6 +245,8 @@ Yeoh
 ArrudaBoyce
 TrussStVenantKirchhoff
 PlaneStressHyperelastic
+J2DeformationPlasticity
+HyperelasticDamage
 strain_energy_density
 first_piola_stress
 material_tangent

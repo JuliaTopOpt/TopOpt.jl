@@ -423,12 +423,15 @@ full verification procedure; the short list is:
 ### Nonlinear mechanics and stability
 
 - Record the material model (`StVenantKirchhoff`, `NeoHookean`,
-  `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`, or a truss bar model), whether 2D
-  analysis uses strain-plane $F_{33}=1$ or the finite-strain plane-stress
-  wrapper `PlaneStressHyperelastic(model)`, the applied load factor, and the
-  converged residual norm. For plane stress, verify $P_{33}=0$ at the solved
-  thickness stretch; for plane strain, verify the through-thickness stretch is
-  fixed to one.
+  `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`, `J2DeformationPlasticity`,
+  `HyperelasticDamage`, or a truss bar model), whether 2D analysis uses
+  strain-plane $F_{33}=1$ or the finite-strain plane-stress wrapper
+  `PlaneStressHyperelastic(model)`, the applied load factor, and the converged
+  residual norm. For plane stress, verify $P_{33}=0$ at the solved thickness
+  stretch; for plane strain, verify the through-thickness stretch is fixed to
+  one. `J2DeformationPlasticity` and `HyperelasticDamage` are total-strain
+  potentials; report that limitation and do not use them for unloading or
+  cyclic history, and wrap plane stress outside the damage model.
 - Check `solver.converged`, the free-DOF residual norm, and every accepted
   load step in `solver.history`. A failed Newton step or an exhausted cutback
   budget is not a valid equilibrium result; lower the load, increase
