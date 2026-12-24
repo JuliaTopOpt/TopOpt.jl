@@ -84,6 +84,9 @@ end
 function _convert_projection(::Type{T}, p::SigmoidProjectionFun) where {T}
     return SigmoidProjectionFun{T}(convert(T, p.β))
 end
+function _convert_projection(::Type{T}, p::ThresholdProjectionFun) where {T}
+    return ThresholdProjectionFun{T}(convert(T, p.β), convert(T, p.η))
+end
 function _convert_projection(::Type{T}, p) where {T}
     return throw(
         ArgumentError(

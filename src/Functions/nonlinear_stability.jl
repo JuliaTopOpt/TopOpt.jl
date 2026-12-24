@@ -264,19 +264,25 @@ function _stability_adjoint_rhs(
         end
         anyw || continue
         ue = T[u_full[dofs[i]] for i in 1:nloc]
-        px = convert(T, get_ρ(design[e], penalty, xmin))
+        st = TopOpt.FEA._nonlinear_element_state(solver, e, ue, design[e], T; penalty, xmin)
         for l in 1:nloc
             uep = copy(ue)
             uem = copy(ue)
             uep[l] += h
             uem[l] -= h
-            _, kp = _nonlinear_element_unpenalized(solver, e, uep)
-            _, km = _nonlinear_element_unpenalized(solver, e, uem)
+            stp = TopOpt.FEA._nonlinear_element_state(
+                solver, e, uep, design[e], T; penalty, xmin
+            )
+            stm = TopOpt.FEA._nonlinear_element_state(
+                solver, e, uem, design[e], T; penalty, xmin
+            )
             acc = zero(T)
             for j in 1:nloc, i in 1:nloc
-                acc += Wblock[i, j] * (convert(T, kp[i, j]) - convert(T, km[i, j])) / (2h)
+                acc +=
+                    Wblock[i, j] * (convert(T, stp.ke0[i, j]) - convert(T, stm.ke0[i, j])) /
+                    (2h)
             end
-            g[dofs[l]] += px * acc
+            g[dofs[l]] += st.px * acc
         end
     end
     return g
@@ -297,13 +303,16 @@ function _stability_design_and_adjoint_gradient(
     for e in 1:nel
         dofs = @view cell_dofs[:, e]
         ue = T[snapshot.u[dofs[i]] for i in 1:nloc]
-        _, k0 = _nonlinear_element_unpenalized(solver, e, ue)
-        _, dpx = get_ρ_dρ(design[e], penalty, xmin)
+        st = TopOpt.FEA._nonlinear_element_state(
+            solver, e, ue, design[e], T; penalty, xmin, need_tangent_design_factor=true
+        )
         acc = zero(T)
         for j in 1:nloc, i in 1:nloc
-            acc += convert(T, Wfull[dofs[i], dofs[j]]) * convert(T, k0[i, j])
+            acc +=
+                convert(T, Wfull[dofs[i], dofs[j]]) *
+                convert(T, st.tangent_design_factor[i, j])
         end
-        grad[e] = convert(T, dpx) * acc
+        grad[e] = convert(T, st.dpx) * acc
     end
     gu = _stability_adjoint_rhs(solver, snapshot.u, design, Wfull)
     adj = _solve_snapshot_tangent(snapshot, gu; transpose_tangent=true)
@@ -351,19 +360,25 @@ function _stability_adjoint_rhs(
         Wblock = _stability_lowrank_block(Vfull, coeffs, dofs, nloc)
         any(x -> !iszero(x), Wblock) || continue
         ue = T[u_full[dofs[i]] for i in 1:nloc]
-        px = convert(T, get_ρ(design[e], penalty, xmin))
+        st = TopOpt.FEA._nonlinear_element_state(solver, e, ue, design[e], T; penalty, xmin)
         for l in 1:nloc
             uep = copy(ue)
             uem = copy(ue)
             uep[l] += h
             uem[l] -= h
-            _, kp = _nonlinear_element_unpenalized(solver, e, uep)
-            _, km = _nonlinear_element_unpenalized(solver, e, uem)
+            stp = TopOpt.FEA._nonlinear_element_state(
+                solver, e, uep, design[e], T; penalty, xmin
+            )
+            stm = TopOpt.FEA._nonlinear_element_state(
+                solver, e, uem, design[e], T; penalty, xmin
+            )
             acc = zero(T)
             for j in 1:nloc, i in 1:nloc
-                acc += Wblock[i, j] * (convert(T, kp[i, j]) - convert(T, km[i, j])) / (2h)
+                acc +=
+                    Wblock[i, j] * (convert(T, stp.ke0[i, j]) - convert(T, stm.ke0[i, j])) /
+                    (2h)
             end
-            g[dofs[l]] += px * acc
+            g[dofs[l]] += st.px * acc
         end
     end
     return g
@@ -386,13 +401,14 @@ function _stability_design_and_adjoint_gradient(
         dofs = @view cell_dofs[:, e]
         Wblock = _stability_lowrank_block(Vfull, coeffs, dofs, nloc)
         ue = T[snapshot.u[dofs[i]] for i in 1:nloc]
-        _, k0 = _nonlinear_element_unpenalized(solver, e, ue)
-        _, dpx = get_ρ_dρ(design[e], penalty, xmin)
+        st = TopOpt.FEA._nonlinear_element_state(
+            solver, e, ue, design[e], T; penalty, xmin, need_tangent_design_factor=true
+        )
         acc = zero(T)
         for j in 1:nloc, i in 1:nloc
-            acc += Wblock[i, j] * convert(T, k0[i, j])
+            acc += Wblock[i, j] * convert(T, st.tangent_design_factor[i, j])
         end
-        grad[e] = convert(T, dpx) * acc
+        grad[e] = convert(T, st.dpx) * acc
     end
     gu = _stability_adjoint_rhs(solver, snapshot.u, design, Vfull, coeffs)
     adj = _solve_snapshot_tangent(snapshot, gu; transpose_tangent=true)
@@ -1326,6 +1342,11 @@ function TrussMemberBucklingFun(
             "TrussMemberBucklingFun is only defined for TrussProblem; got $(typeof(solver.problem)).",
         ),
     )
+    solver.strain_energy_interpolation === nothing || throw(
+        ArgumentError(
+            "TrussMemberBucklingFun does not yet support strain_energy_interpolation."
+        ),
+    )
     aggregate in (:max, :ks, :pnorm) || throw(
         ArgumentError(
             "truss member buckling aggregate must be :max, :ks, or :pnorm; got $(repr(aggregate)).",
@@ -1788,7 +1809,7 @@ function _critical_load_analytic_gradient(
         dofs = @view cell_dofs[:, e]
         _, dpx = get_ρ_dρ(design[e], penalty, xmin)
         dpx_t = convert(T, dpx)
-        r0 = snapshot.element_unpenalized_residuals[e]
+        r0 = snapshot.element_residual_design_factors[e]
         body = snapshot.body_loads[e]
         acc = zero(T)
         for l in axes(dofs, 1)

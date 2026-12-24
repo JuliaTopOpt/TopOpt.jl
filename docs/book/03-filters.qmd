@@ -390,12 +390,9 @@ its value is
 $\Pi_{\beta,\eta}(\eta)=\tanh(\beta\eta)/(\tanh(\beta\eta)+
 \tanh(\beta(1-\eta)))$, which equals $0.5$ only when $\eta=0.5$; when
 $\eta=0.5$ the map is antisymmetric around the midpoint. It is not
-the same function as TopOpt.jl's `HeavisideProjectionFun` (which has no
-$\eta$ parameter), and a shift of the threshold is not available through that
-constructor. If a published tanh projection with a nontrivial threshold is
-required, define a custom projection function; the filter composition accepts
-any `AbstractProjection` type that can be evaluated and differentiated on a
-scalar.
+the same function as TopOpt.jl's one-sided `HeavisideProjectionFun`, but
+TopOpt.jl provides it directly as `ThresholdProjectionFun(β, η)` with mutable
+`β` and `η` fields for continuation and robust formulations.
 
 ### The gradient gate
 
@@ -708,26 +705,20 @@ and gaps wide enough to survive both thresholds are stable, and their
 minimum width is set by $r_{\min}$ together with the threshold offsets
 [@WangLazarovSigmund2011].
 
-TopOpt.jl's `HeavisideProjectionFun` and `SigmoidProjectionFun` do not expose a
-threshold parameter, so the robust morphology formulation is not a built-in
-filter option. It takes a few lines to add. Projections only need a scalar
-call method; TopOpt.jl differentiates them with ForwardDiff:
+TopOpt.jl's `ThresholdProjectionFun(β, η)` exposes the threshold parameter
+needed for eroded/dilated robust formulations and composes with
+`ProjectedDensityFilterFun`. The threshold can be changed between solves while
+keeping the cached normalization up to date:
 
 ```julia
 using TopOpt
-import TopOpt.Utilities: AbstractProjection
 
-mutable struct TanhProjection{T} <: AbstractProjection
-    β::T
-    η::T
-end
-function (P::TanhProjection)(x::Real)
-    a = tanh(P.β * P.η)
-    return (a + tanh(P.β * (x - P.η))) / (a + tanh(P.β * (1 - P.η)))
-end
+projection = ThresholdProjectionFun(8.0, 0.5)
+projection.β = 16.0
+projection.η = 0.4
 
-base  = DensityFilterFun(solver; rmin=3.0)
-projs = [TanhProjection(8.0, η) for η in (0.7, 0.5, 0.3)]   # eroded, nominal, dilated
+base = DensityFilterFun(solver; rmin=3.0)
+projs = [ThresholdProjectionFun(8.0, η) for η in (0.7, 0.5, 0.3)]   # eroded, nominal, dilated
 filts = [ProjectedDensityFilterFun(base, nothing, Π) for Π in projs]
 comps = [x -> comp(f(PseudoDensities(x))) for f in filts]
 dilated_volume(x) = vol(filts[3](PseudoDensities(x))) - V
@@ -761,8 +752,8 @@ spatially with material composition).
 These constraints and multi-phase models are geometric or multi-physics
 (coupling more than one physical field) constraints, not replaceable by a
 simple density-filter radius. TopOpt.jl's
-current filter interface covers density and sensitivity filtering and two
-projection families; density-based multi-material fractions are provided
+current filter interface covers density and sensitivity filtering and the
+Heaviside, sigmoid, and threshold projections; density-based multi-material fractions are provided
 separately by the multi-material helpers
 `MaterialInterpolationFun`/`MultiMaterialVariablesFun` in
 `src/Functions/interpolation.jl` (see
@@ -851,7 +842,8 @@ purpose of filtering is the usual remedy.
 - `src/CheqFilters/sens_filter.jl`: `SensFilterFun`, the sensitivity
   operator, and its reverse rule.
 - `src/Utilities/penalties.jl`: `HeavisideProjectionFun`,
-  `SigmoidProjectionFun`, `ProjectedPenaltyFun`, and projection derivatives.
+  `SigmoidProjectionFun`, `ThresholdProjectionFun`, `ProjectedPenaltyFun`, and
+  projection derivatives.
 - `test/` filter, projection, and chain-rule tests; fixed-element tests
   live separately in `test/Functions/test_fixed_element.jl`.
 

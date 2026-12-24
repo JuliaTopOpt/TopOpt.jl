@@ -33,6 +33,7 @@ design. They can be applied standalone or composed with a penalty via
 AbstractProjection
 HeavisideProjectionFun
 SigmoidProjectionFun
+ThresholdProjectionFun
 ```
 
 ## Penalty accessors

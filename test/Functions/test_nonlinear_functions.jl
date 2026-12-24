@@ -120,24 +120,24 @@ end
         @test_throws DimensionMismatch comp(PseudoDensities(ones(3)))
     end
 
-    @testset "CompliantMechanismFun linear and nonlinear" begin
+    @testset "OutputDisplacementFun linear and nonlinear" begin
         problem, solver, x = _nonlinear_test_setup()
         out_dof = Int(problem.force_dof)
-        cm = CompliantMechanismFun(solver; output_dofs=[out_dof])
+        cm = OutputDisplacementFun(solver; output_dofs=[out_dof])
         xd = PseudoDensities(x)
         u = DisplacementFun(solver)(xd)
         val = cm(xd)
         @test val ≈ -u.u[out_dof] rtol = 1e-12
         @test NonconvexCore.getdim(cm) == 1
         @test sprint(show, MIME("text/plain"), cm) ==
-            "TopOpt compliant mechanism function\n"
+            "TopOpt output displacement function\n"
 
         gz = Zygote.gradient(z -> cm(PseudoDensities(z)), x)[1]
         gfd = _nl_centered_fd(z -> cm(PseudoDensities(z)), x)
         @test gz ≈ gfd rtol = 1e-5 atol = 1e-8
 
         # Weighted, scaled, and sign-flipped objective.
-        cm_weighted = CompliantMechanismFun(
+        cm_weighted = OutputDisplacementFun(
             solver;
             output_dofs=[out_dof, out_dof],
             output_weights=[1.0, 0.5],
@@ -159,7 +159,7 @@ end
         lin_solver = FEASolver(
             DirectSolver, problem; penalty=PowerPenaltyFun(2.0), xmin=0.01
         )
-        cm_lin = CompliantMechanismFun(lin_solver; output_dofs=out_dof)
+        cm_lin = OutputDisplacementFun(lin_solver; output_dofs=out_dof)
         @test cm_lin(PseudoDensities(x)) ≈ -DisplacementFun(lin_solver)(xd).u[out_dof] rtol =
             1e-12
         glin = Zygote.gradient(z -> cm_lin(PseudoDensities(z)), x)[1]
@@ -169,19 +169,19 @@ end
         @test getpenalty(cm).p == 2.0
         @test setpenalty!(cm, 3.0) === solver
         @test getpenalty(cm).p == 3.0
-        @test_throws "output_dofs must not be empty" CompliantMechanismFun(
+        @test_throws "output_dofs must not be empty" OutputDisplacementFun(
             solver; output_dofs=Int[]
         )
-        @test_throws "output DOF" CompliantMechanismFun(
+        @test_throws "output DOF" OutputDisplacementFun(
             solver; output_dofs=length(solver.u) + 1
         )
-        @test_throws "output_weights has length" CompliantMechanismFun(
+        @test_throws "output_weights has length" OutputDisplacementFun(
             solver; output_dofs=[out_dof], output_weights=[1.0, 2.0]
         )
-        @test_throws "sign must be finite" CompliantMechanismFun(
+        @test_throws "sign must be finite" OutputDisplacementFun(
             solver; output_dofs=out_dof, sign=Inf
         )
-        @test_throws "scale must be positive" CompliantMechanismFun(
+        @test_throws "scale must be positive" OutputDisplacementFun(
             solver; output_dofs=out_dof, scale=0.0
         )
         @test_throws DimensionMismatch cm(PseudoDensities(ones(3)))
@@ -222,7 +222,7 @@ end
         @test abs(u[3]) < 1e-10
         # Output is apex y displacement; gradient wrt each bar density matches
         # centered finite differences of the nonlinear equilibrium.
-        cm = CompliantMechanismFun(solver; output_dofs=4)
+        cm = OutputDisplacementFun(solver; output_dofs=4)
         gz = Zygote.gradient(z -> cm(PseudoDensities(z)), x)[1]
         gfd = _nl_centered_fd(z -> cm(PseudoDensities(z)), x)
         @test gz ≈ gfd rtol = 1e-5 atol = 1e-8

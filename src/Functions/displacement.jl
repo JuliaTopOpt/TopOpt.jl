@@ -1,16 +1,26 @@
 """
     DisplacementFun(solver::AbstractFEASolver)
 
-Differentiable nodal displacement function. Solves the FEA system and returns
-the displacement vector `u`. Useful for displacement-constrained optimization
-and as input to stress functions.
+Differentiable vector-valued nodal displacement response. Evaluating
+`u = disp(PseudoDensities(x))` sets the solver design to `x`, solves the
+equilibrium problem, and returns a `DisplacementResult` wrapping the full
+displacement vector `u(x)` (one entry per degree of freedom).
 
-Construct with `DisplacementFun(solver)`. Call as `u = disp(PseudoDensities(x))`.
+For a linear `GenericFEASolver`, the linear system `K(x) u = f` is solved.
+For a `NonlinearFEASolver`, `DisplacementFun(solver)` returns a
+[`NonlinearDisplacementFun`](@ref) that solves the nonlinear equilibrium
+`R(x, u) = 0`. The result is a vector-valued response used to build stress and
+buckling quantities (`StressTensorFun`, `TrussStressFun`,
+`ContinuumElementKσFun`, ...) and arbitrary differentiable functions of the
+displacement. It is not itself a scalar objective: use [`ComplianceFun`](@ref)
+(linear) or [`NonlinearComplianceFun`](@ref) (nonlinear) for scalar external
+work, or [`OutputDisplacementFun`](@ref) for a scalar weighted output
+displacement.
 
-The adjoint-based gradient solves `K λ = Δ` (reusing the forward
-factorization) and computes `du/dx_e = -dρ_e/dx_e · u_eᵀ K_e λ`. See
-[BendsoeSigmund2003](@cite) §2.1 for the adjoint method in topology
-optimization.
+The adjoint-based gradient solves `K λ = Δu` (reusing the forward
+factorization, or the converged tangent for a nonlinear solver) and computes
+`du/dx_e = -dρ_e/dx_e · u_eᵀ K_e λ`. See [BendsoeSigmund2003](@cite) §2.1 for
+the adjoint method in topology optimization.
 """
 mutable struct DisplacementFun{T,Ts<:AbstractFEASolver} <: AbstractFunction{T}
     solver::Ts
