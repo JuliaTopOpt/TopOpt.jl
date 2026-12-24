@@ -589,8 +589,8 @@ $$
 $$
 
 and estimated with random probe vectors $v_k$ by the Hutchinson trace
-  estimator (random probes whose averaged outer products approach the identity
-  matrix) or deterministic Hadamard columns (Bekas et al., columns of a
+  estimator [@Hutchinson1990] (random probes whose averaged outer products approach the identity
+  matrix) or deterministic Hadamard columns [@Bekas2007] (columns of a
   Hadamard matrix, a square matrix of $\pm1$ entries with mutually orthogonal
   columns). For a probe vector $v$ and solution
   $z=K^{-1}Fv$, the contribution to the trace is $z^{\mathsf T}Kz$; the
@@ -929,7 +929,7 @@ $0.125+0.75\varepsilon$, whose $\varepsilon$ part is $g'(0.5)$.
 TopOpt.jl does not differentiate through the sparse linear solve as a generic
 algorithm. If you tried, Zygote would have to trace the assembly loops
 (which mutate arrays, something Zygote does not support), the sparse
-Cholesky factorization (a C library, CHOLMOD, that it cannot see into), and
+Cholesky factorization (a C library, CHOLMOD [@Chen2008CHOLMOD], that it cannot see into), and
 every CG iteration, storing each intermediate for the backward pass. Even
 where it worked, it would differentiate the *algorithm* (including its
 roundoff and stopping test) rather than the *equation* $Ku=f$, at a memory

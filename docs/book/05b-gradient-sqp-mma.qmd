@@ -28,7 +28,7 @@ gradient of the quadratic model to zero gives the **Newton step**
 $Hd=-g,\qquad d_{\text{N}}=-H^{-1}g$. Near a strict local minimum with
 positive-definite $H$ (all its eigenvalues are positive), Newton's method with
 a full step converges quadratically (the error is roughly squared each
-iteration). Far from a minimum $H$ may be indefinite (having both positive
+iteration) [@NocedalWright2006]. Far from a minimum $H$ may be indefinite (having both positive
 and negative curvature directions) and the Newton step need not be a descent
 direction (a direction in which $f$ initially decreases); a **damped Newton**
 method adds a line search or trust region (a constrained region around the
@@ -46,7 +46,7 @@ function. The **Wolfe conditions** add a curvature test
 $\nabla f(x+\alpha d)^{\mathsf T}d\ge c_2\,g^{\mathsf T}d$ with
 $c_1<c_2<1$, which rules out steps so short that $f$ is still falling
 steeply. The strong Wolfe version bounds $|\nabla f(x+\alpha d)^{\mathsf T}d|$
-instead.
+instead [@NocedalWright2006, Ch. 3].
 
 ![Acceptable step lengths on one line, computed for $\phi(\alpha)=f(x^0+\alpha d)$ with the Rosenbrock function, $x^0=(-1.2,1)$, $d=-\nabla f(x^0)$, $c_1=10^{-4}$ and $c_2=0.9$. Here $\phi(0)=24.20$ and $\phi'(0)=-54227$. The light band holds the steps that satisfy both Wolfe conditions: Armijo (below the nearly flat orange line) and curvature. The dark strip marks where the strong Wolfe condition also holds. A backtracking search that starts at $\alpha=2.5\times10^{-3}$ is rejected there ($\phi=64$) and accepts the halved step $1.25\times10^{-3}$ ($\phi=9.69$). Takeaway: Armijo alone only cuts long steps; the curvature condition also rules out steps that are too short, which BFGS needs to keep its update positive definite.](figures/05b-gradient-sqp-mma/line_search_wolfe.png){#fig-line-search-wolfe}
 
@@ -94,7 +94,7 @@ It is easy to verify the secant condition by multiplying both sides by $s_k$:
 the first term subtracts $B_ks_k$ and the second adds $y_k$. The BFGS update
 preserves symmetry and positive definiteness when $y_k^{\mathsf T}s_k>0$, a curvature condition maintained
 by a Wolfe line search (sufficient decrease plus a curvature condition) near a
-strict minimum. The inverse update, written here as $C_k\approx H^{-1}$ to distinguish it
+strict minimum [@NocedalWright2006, Ch. 6]. The inverse update, written here as $C_k\approx H^{-1}$ to distinguish it
 from the true Hessian, is a rank-two update (equivalently two rank-one
 inverse updates via the Sherman–Morrison–Woodbury matrix identities, costing
 $O(n^2)$ per step):
@@ -227,7 +227,7 @@ automatic-differentiation pass, or a finite difference of two gradients. The
 result is Newton–CG: far from the solution it takes cautious, roughly
 steepest-descent steps; near a minimum with a well-scaled radius it takes full
 Newton steps and converges quadratically (superlinearly if CG is truncated
-with a tolerance that tends to zero).
+with a tolerance that tends to zero) [@Steihaug1983; @NocedalWright2006].
 
 @fig-trust-region-steps compares the three steps on a single model, and
 @fig-trust-region-run shows a complete run.
@@ -310,13 +310,13 @@ $$
 @fig-sqp-iterates shows a complete SQP run with an exact Hessian of the
 Lagrangian and an $\ell_1$ merit test.
 
-![A computed SQP run on $\min(x_1-1.8)^2+2(x_2-1.6)^2$ subject to $x_1^2+x_2^2\le2$ from $(0.25,0.3)$, with the exact Hessian of the Lagrangian and an $\ell_1$ merit line search. Left: the whole run. Middle: a zoom at iterate 1, showing the QP model contours (orange; equal to $f$ there, because $\lambda^1=0$) and the linearized constraint (teal); the QP step lands at iterate 2, just outside the circle. Right: $f$, $g$, the step length $t$ and $\lambda$ per iterate. The merit test halves step 0. After that, full steps drive the violation $g$ from 0.074 to 0.011, $2\times10^{-5}$ and $8\times10^{-11}$, and $\lambda$ converges to 0.9674. Takeaway: near the solution SQP takes full steps and converges quadratically; the merit function only matters far away.](figures/05b-gradient-sqp-mma/sqp_iterates.png){#fig-sqp-iterates}
+![A computed SQP run on $\min(x_1-1.8)^2+2(x_2-1.6)^2$ subject to $x_1^2+x_2^2\le2$ from $(0.25,0.3)$, with the exact Hessian of the Lagrangian and an $\ell_1$ merit line search. Left: the whole run. Middle: a zoom at iterate 1, showing the QP model contours (orange; equal to the objective there, because $\lambda^1=0$) and the linearized constraint (teal); the QP step lands at iterate 2, just outside the circle. Right: $f$, $g$, the step length $t$ and $\lambda$ per iterate. The merit test halves step 0. After that, full steps drive the violation $g$ from 0.074 to 0.011, $2\times10^{-5}$ and $8\times10^{-11}$, and $\lambda$ converges to 0.9674. Takeaway: near the solution SQP takes full steps and converges quadratically; the merit function only matters far away.](figures/05b-gradient-sqp-mma/sqp_iterates.png){#fig-sqp-iterates}
 
 Thus SQP solves a sequence of quadratic subproblems with linearized
 constraints and multiplier estimate $\mu_{k+1}$. Inequality constraints
 $g_i(x)\le0$ are linearized as
 $g_i(x_k)+\nabla g_i(x_k)^{\mathsf T}d\le0$ and included in the QP, along with
-linearized bounds; the QP can be solved by an active-set method (which iteratively guesses which inequalities are active and solves equality-constrained subproblems) or an interior-point method (which approaches the solution from the strict interior of the feasible set). With exact Hessians, SQP converges locally quadratically near a regular KKT point (a KKT point satisfying a constraint qualification, as defined in the previous chapter); with quasi-Newton approximations it converges superlinearly (faster than linearly but not as fast as quadratically). An indefinite $W_k$ requires modification, trust regions, or a merit function (a scalar combination of objective and constraint violation that measures progress toward feasibility and optimality); global convergence (convergence from distant starting points to a local optimum) is often obtained with an $\ell_1$ merit function $\phi_\nu(x)=J(x)+\nu(\|h(x)\|_1+\|\max(f(x),0)\|_1)$, where $\|\cdot\|_1$ is the sum of absolute values and $\max(f(x),0)$ applies entrywise to the inequality constraint values, with $\nu$ larger than the multipliers, or with a trust-region QP. The
+linearized bounds; the QP can be solved by an active-set method (which iteratively guesses which inequalities are active and solves equality-constrained subproblems) or an interior-point method (which approaches the solution from the strict interior of the feasible set). With exact Hessians, SQP converges locally quadratically near a regular KKT point (a KKT point satisfying a constraint qualification, as defined in the previous chapter); with quasi-Newton approximations it converges superlinearly (faster than linearly but not as fast as quadratically) [@NocedalWright2006, Ch. 18]. An indefinite $W_k$ requires modification, trust regions, or a merit function (a scalar combination of objective and constraint violation that measures progress toward feasibility and optimality); global convergence (convergence from distant starting points to a local optimum) is often obtained with an $\ell_1$ merit function $\phi_\nu(x)=J(x)+\nu(\|h(x)\|_1+\|\max(g(x),0)\|_1)$, where $\|\cdot\|_1$ is the sum of absolute values and $\max(g(x),0)$ applies entrywise to the inequality constraint values, with $\nu$ larger than the multipliers, or with a trust-region QP. The
 penalty weight $\nu$ sets the exchange rate between objective and
 violation: a step that lowers $J$ by $0.1$ while increasing the violation by
 $0.01$ is accepted only if $\nu<10$. Because a multiplier is exactly the rate
@@ -334,8 +334,9 @@ form a separate family [@ByrdGilbertNocedal2000; @ByrdNocedalWaltz2006].
 
 ## Convex approximations and MMA
 
-The **method of moving asymptotes** [@Svanberg1987; @Svanberg2002] is the most
-widely used optimizer in density-based topology optimization. Its idea is to
+The **method of moving asymptotes** [@Svanberg1987; @Svanberg2002] is one of the
+most widely used optimizers in density-based topology optimization
+[@SigmundMaute2013]. Its idea is to
 replace the objective and constraints at the current iterate $x^k$ by
 separable, strictly convex approximations (separable means the approximation
 is a sum of terms each depending on only one variable; strictly convex means
@@ -444,7 +445,7 @@ $$
 
 Thus increasing $\rho_{\mathrm{MMA},i}$ raises the approximation away from $x^k$ without
 changing its value or gradient there, making the model more conservative; this
-is the mechanism of the globally convergent MMA02 update (globally
+is the mechanism of the globally convergent MMA02 update [@Svanberg2002] (globally
 convergent here means the method converges from any starting point to a
 KKT point, not that it finds a global optimum). The approximation
 has the following properties: it interpolates value and gradient at $x^k$; it

@@ -71,7 +71,8 @@ entry where the term is defined.
   benchmark ([Standard Problem](01-problem.qmd), [Examples](15-examples.qmd)).
 - **CFL condition / upwind scheme**: an explicit transport scheme is stable
   only if information moves at most about one grid cell per time step
-  ($|V|\Delta t/h\le1$, the Courant–Friedrichs–Lewy condition); upwind schemes
+  ($|V|\Delta t/h\le1$, the Courant–Friedrichs–Lewy condition
+  [@CourantFriedrichsLewy1928]); upwind schemes
   take differences from the side the information comes from ([Boundary
   Evolution](12b-boundary-evolution.qmd)).
 - **CG (conjugate gradient)**: an iterative linear solver for symmetric
@@ -242,7 +243,8 @@ entry where the term is defined.
   crossed by the boundary) have partial area fractions from geometry
   ([Density to Stiffness](02-material.qmd), [Filters](03-filters.qmd), [Level-Set Foundations](12-levelset.qmd)).
 - **Grayness**: normalized average $\frac1N\sum_e 4t_e(1-t_e)$ of a density
-  field between bounds, zero for binary fields and one for a uniform midpoint
+  field between bounds, where $t_e\in[0,1]$ is the density of element $e$
+  rescaled to the bounds (the measure of non-discreteness of @Sigmund2007), zero for binary fields and one for a uniform midpoint
   field; provided by `grayness` ([Manufacturability](manufacturability.qmd)).
 - **Ground structure**: a set of nodes and candidate bars from which a truss
   optimizer selects a subset; fixed in advance, so the result is optimal only
@@ -463,7 +465,7 @@ entry where the term is defined.
   perturbing the level-set field (ParaLeSTO variant) ([Boundary Evolution](12b-boundary-evolution.qmd)).
 - **Pill feature mapping**: a feature-mapping representation using straight
   capsules defined by endpoints, a radius, and an optional existence variable
-  $\alpha$; see [Feature Mapping](feature-mapping.qmd).
+  $a$ (`alpha = true`); see [Feature Mapping](feature-mapping.qmd).
 - **Plane stress / plane strain**: two 2D elastic models: plane stress sets the
   out-of-plane stress to zero, $\sigma_{zz}=0$ (thin plate), while plane strain
   sets the out-of-plane strain to zero, $\varepsilon_{zz}=0$ (long constrained

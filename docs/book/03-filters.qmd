@@ -271,7 +271,8 @@ $\max(\gamma,\rho_i)$.
 The sensitivity filter is widely used with BESO (bi-directional evolutionary
 structural optimization), GESO (genetic evolutionary structural optimization),
 and the 99-line SIMP (Solid Isotropic Material with Penalization) code because
-it is simple and effective at suppressing checkerboards. It is
+it is simple and effective at suppressing checkerboards
+[@SigmundPetersson1998; @HuangXie2010; @Sigmund2001]. It is
 also **not a mathematically proper filter** in the same sense as the density
 filter: the smoothed vector is not generally the gradient of a modified
 objective. An optimizer that builds a local model of the objective from the
@@ -451,10 +452,13 @@ automatically a good design: check compliance, constraint feasibility (whether
 the volume constraint is satisfied), and mesh dependence in
 [Reading a Result](14-reading.qmd).
 
-**Predict before you look.** In @fig-projection-continuation, $\beta$ doubles
-from 1 to 32. Before playing it, guess two things: does the compliance go up or
-down when the design turns black and white, and does each doubling of $\beta$
-change it smoothly or in a step?
+::: {.callout-tip}
+## Predict before you look
+In @fig-projection-continuation, $\beta$ doubles from 1 to 32. Before playing
+it, guess two things: does the compliance go up or down when the design turns
+black and white, and does each doubling of $\beta$ change it smoothly or in a
+step?
+:::
 
 ::: {#fig-projection-continuation}
 {{< video figures/03-filters/projection_continuation.mp4 >}}
@@ -552,7 +556,7 @@ needs regularization (control of fine-scale detail), but of a different kind:
   weighted essentially non-oscillatory (WENO) scheme — upwind means
   information is propagated in the direction of motion, and WENO is designed
   to avoid spurious oscillations — and a Courant–Friedrichs–Lewy
-  (CFL)/move-limit time step. The update size is limited by the CFL condition
+  (CFL) [@CourantFriedrichsLewy1928; @OsherFedkiw2003]/move-limit time step. The update size is limited by the CFL condition
   (a stability restriction relative to grid spacing and velocity) and by a
   move limit (a cap on how far the boundary can move in one step). A bad
   scheme can create oscillations near the boundary or lose the
@@ -744,9 +748,10 @@ subsection above. The same machinery extends to multi-phase interfaces (interfac
 material properties are either piecewise constant across a sharp interface or
 smoothly interpolated across a smoothed interface, and the compliance shape
 derivative is derived for the multi-material setting.
-The smoothed-interface problem is shown to converge to the sharp-interface
-problem as the smoothing width tends to zero, and the formulation extends to
-more than two phases and functionally graded properties (properties that vary
+@AllaireDapognyDelgadoMichailidis2014 and @Michailidis2014 show that the
+smoothed-interface problem converges to the sharp-interface problem as the
+smoothing width tends to zero, and that the formulation extends to more than
+two phases and to functionally graded properties (properties that vary
 spatially with material composition).
 
 These constraints and multi-phase models are geometric or multi-physics

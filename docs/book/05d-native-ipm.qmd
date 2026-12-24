@@ -406,7 +406,7 @@ with a practical final-stage criterion at $\mu\le10^{-9}$, where the barrier
 surface is too flat in floating point for further progress; this practical
 behavior follows the Ipopt/MadNLP/Uno family. For convex problems the
 log-barrier central path inherits the standard self-concordance analysis and
-polynomial complexity; for nonconvex problems there is no global guarantee,
+polynomial complexity [@NesterovNemirovskii1994]; for nonconvex problems there is no global guarantee,
 only the local practical behavior of the merit line search and Newton
 iterations (inertia-corrected on the direct path; damping and merit checks
 with a direct fallback on the Krylov path). The barrier subproblems can also

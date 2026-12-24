@@ -311,7 +311,7 @@ $$
 \mu_j=\max\left\{\frac{\operatorname{tol}}{10},\ \min\left\{\kappa_\mu\mu_{j-1},\ \mu_{j-1}^{\theta_\mu}\right\}\right\},
 $$
 
-with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$; the power term gives
+with $\kappa_\mu\in(0,1)$ and $\theta_\mu\in(1,2)$ [@WachterBiegler2006]; the power term gives
 superlinear (faster-than-linear) decrease when $\mu$ is small, and the floor
 $\operatorname{tol}/10$ avoids solving the final barrier problem more
 accurately than needed. Other
@@ -576,7 +576,8 @@ large.
 
 ### Second-order correction and safeguards
 
-Second-order corrections exist because of the **Maratos effect**. Suppose the
+Second-order corrections exist because of the **Maratos effect**
+[@NocedalWright2006, Sec. 15.4; @WachterBiegler2006]. Suppose the
 constraint is a circle, $x_1^2+x_2^2=1$, and the current point is on it. The
 Newton step uses the linearized constraint, so it moves along the tangent
 line. Even if the step is excellent (it heads straight toward the solution),

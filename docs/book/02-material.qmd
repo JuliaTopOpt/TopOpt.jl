@@ -122,9 +122,14 @@ bought per unit of material, is $g(\rho)/\rho=\rho^{p-1}$
 and the optimizer has no reason to avoid gray. For every $p>1$ the
 efficiency is largest at $\rho=1$: solid material is the best buy, and gray
 material is wasteful. @fig-penalty-comparison shows the consequence on a real
-problem. *Predict before you look:* the same cantilever is optimized at
-$p=1,2,3,5$ with everything else fixed. Which designs will be gray, and will
-$p=5$ look very different from $p=3$?
+problem.
+
+::: {.callout-tip}
+## Predict before you look
+The same cantilever is optimized at $p=1,2,3,5$ with everything else fixed.
+Before looking at @fig-penalty-comparison, guess which designs will be gray,
+and whether $p=5$ will look very different from $p=3$.
+:::
 
 ![The power law $g(\rho)=\rho^p$ (left) and the stiffness it buys per unit of material, $g(\rho)/\rho=\rho^{p-1}$ (right). For $p=1$ every density is equally efficient; for every $p>1$ the efficiency is largest at $\rho=1$, and the shaded area on the right is the stiffness given up by buying gray instead of solid at $p=3$.](figures/02-material/stiffness_per_volume.png){#fig-stiffness-per-volume}
 
@@ -172,7 +177,7 @@ The choice of $p$ is a trade-off between two effects:
 **The microstructure argument for $p\ge3$.** Is a gray element with
 stiffness $\rho^p E_0$ physically meaningful at all? @BendsoeSigmund1999
 answered this by asking whether some real composite (a fine mixture of solid
-and void) could have exactly that stiffness. The Hashin–Shtrikman bounds give
+and void) could have exactly that stiffness. The Hashin–Shtrikman bounds [@HashinShtrikman1963] give
 the stiffest possible isotropic composite at each volume fraction, so
 $\rho^pE_0$ is *realizable* if it lies below that bound. In 2D this holds
 for all $\rho$ when
