@@ -20,6 +20,16 @@ export VolumeFun,
     NonlinearComplianceFun,
     NonlinearDisplacementFun,
     CompliantMechanismFun,
+    ElementResidualFun,
+    ElementTangentFun,
+    AssembleResidualFun,
+    AssembleTangentFun,
+    NonlinearResidualFun,
+    NonlinearTangentFun,
+    NonlinearSANDProblem,
+    sand_residual,
+    sand_tangent,
+    expand_state,
     MeanComplianceFun,
     BlockComplianceFun,
     AbstractFunction,
@@ -96,6 +106,7 @@ include("apply_boundary.jl")
 include("assemble_K.jl")
 include("element_ksigma.jl")
 include("element_k.jl")
+include("nonlinear_sand.jl")
 
 include("truss_stress.jl")
 
