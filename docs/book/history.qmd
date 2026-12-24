@@ -2,42 +2,61 @@
 title: "Homogenization and the Evolution of Topology Optimization"
 ---
 
-This chapter is a literature-guided history of continuum topology optimization.
-It is selective rather than a systematic review: it follows the main
-formulation families from their roots in structural optimization to current
-multiscale and data-driven work, and points to primary papers, major reviews,
-and the chapters in this book where the mathematics and code are developed.
-The broad textbook and review treatments used throughout are
-@BendsoeSigmund2003, @SigmundMaute2013, @Deaton2014, and @Rozvany2008.
+This chapter is a literature-guided history of topology optimization across
+its continuum and discrete truss branches. It is selective rather than a
+systematic review: it follows the main formulation families from their roots
+in structural optimization to current multiscale and data-driven work, and
+points to primary papers, major reviews, and the chapters in this book where
+the mathematics and code are developed. The broad textbook and review
+treatments used throughout are @BendsoeSigmund2003, @SigmundMaute2013,
+@Deaton2014, and @Rozvany2008; @Stolpe2016 reviews discrete truss
+optimization, and @LogoIsmail2020 gives a broader historical survey.
 
-The short version of the story is this: topology optimization began with
-**homogenization** of a periodic microstructure, became practical through
-**density** methods such as SIMP, acquired alternative **level-set** and
-explicit **feature/component** representations, and is now expanding through
-**nonlinear, multiphysics, multiscale, and data-driven** formulations.
-Homogenization did not disappear: it changed from the everyday single-scale
-optimization algorithm into a theoretical foundation and the computational
-engine of multiscale and architected-material design.
+The short version of the story has two interacting tracks. The discrete track
+began with **truss layout optimization**: Michell's analytical minimum-weight
+frames, the **ground-structure** formulation solved by linear and mixed-integer
+programming, and later stress, stability, and discrete optimization. The
+continuum track began with **homogenization** of a periodic microstructure,
+became practical through **density** methods such as SIMP, and acquired
+alternative **level-set** and explicit **feature/component** representations.
+Both tracks now share finite-element analysis, adjoint sensitivities, general
+optimization algorithms, and multiphysics, multiscale, and data-driven
+formulations. Truss optimization remains an active source of discrete
+formulations, stress and stability constraints, and benchmark problems rather
+than a historical prelude.
 
 ## Roots: truss layout, sizing, and shape optimization
 
 Structural optimization is older than the name "topology optimization". For
 trusses, @Michell1904 characterized minimum-weight layouts whose members follow
-lines of principal stress, and later **ground-structure** formulations selected
-bars from a candidate list by linear or mixed-integer programming
-[@GilbertTyas2003; @Stolpe2016]. Sizing optimization chose cross-sections for
-an existing frame; shape optimization moved an existing boundary. Both used
-optimality criteria such as fully stressed design, and both were later
-formulated in the language of mathematical programming [@BendsoeSigmund2003;
-@ChristensenKlarbring2008].
+lines of principal stress; @Hemp1973 developed the analytical theory and
+optimal layouts further. Michell structures are still used as benchmarks and
+as the continuum limit of dense ground structures. A **ground structure** is a
+fixed set of nodes with a dense candidate set of connecting bars; the
+optimizer chooses member areas, and bars whose areas go to zero disappear.
+@DornGomoryGreenberg1964 introduced this formulation and solved minimum-weight
+truss design with stress limits by linear programming, using equilibrium force
+variables for the plastic-design problem. @Topping1983 reviewed mathematical
+programming methods for shape and layout optimization of skeletal structures,
+@Achtziger1997 surveyed discrete truss topology optimization and its
+computational and nonsmooth aspects, and @GilbertTyas2003 developed layout
+optimization for large-scale pin-jointed frames. @Stolpe2016 gives a critical
+review of truss optimization with discrete design variables.
 
-What those formulations kept fixed was the **connectivity**: which bars exist,
-or how many holes the boundary has. Changing connectivity is what makes a
-design topological rather than merely sized or shaped. Ground-structure ideas
-and their modern mixed-integer descendants are still useful; they are developed
-in [Truss Optimization](10-truss.qmd), while [The Standard Problem](01-problem.qmd)
-states the continuum material-layout problem in the form used by the rest of
-the book.
+Those truss formulations already made **connectivity** a design variable:
+bars can vanish or appear as the optimizer changes their areas or binary
+states. In continuum structural optimization, sizing chose cross-sections for
+an existing frame and shape optimization moved an existing boundary; both used
+optimality criteria such as fully stressed design and were later formulated as
+mathematical programs [@BendsoeSigmund2003; @ChristensenKlarbring2008]. What
+sizing and shape optimization kept fixed was the number and connectivity of
+members or holes; changing connectivity is what makes a design topological
+rather than merely sized or shaped. The truss and continuum branches therefore
+both address topology from the start, with different design spaces: a discrete
+graph of candidate bars in one case and a material field in the other. They are
+developed together in [Truss Optimization](10-truss.qmd) and
+[The Standard Problem](01-problem.qmd), and share the finite-element and
+adjoint framework of the rest of the book.
 
 ## 1988: homogenization turns layout into material distribution
 
@@ -125,6 +144,50 @@ literature is that continuation helps robustness but does not remove local
 minima or path dependence; [From Density to Stiffness](02-material.qmd) gives
 the theoretical status, and [Reading a Result](14-reading.qmd) collects the
 checks needed before reporting a density design.
+
+## The truss thread: stress, stability, and discrete optimization
+
+Ground-structure truss optimization developed in parallel with continuum
+density methods, and several mathematical issues that later became central to
+continuum topology optimization were first seen on trusses. The truss model is
+a finite graph of axial bars, so it has explicit member areas and an exact
+discrete topology; [Truss Optimization](10-truss.qmd) develops its finite
+element, stress, buckling, and mixed-integer formulations.
+
+- **Elastic compliance and convexity.** With linear stiffness interpolation,
+  single-load minimum-compliance truss design is convex in the member areas,
+  and the optimal single-load truss is fully stressed; dense ground structures
+  approach Michell layouts [@Michell1904; @BendsoeSigmund2003]. This is a
+  clean convex baseline against which SIMP's penalized, nonconvex continuum
+  problem is often compared. In practice continuous areas are thresholded to a
+  discrete layout, which can create mechanisms and change the compliance;
+  [Truss Optimization](10-truss.qmd) develops the model, convexity, and cleanup
+  checks.
+- **Stress constraints and singular optima.** @SvedGinos1968 observed singular
+  optima in a stress-constrained three-bar truss: the optimum lies at a design
+  where some bar areas vanish while their stresses remain finite.
+  @ChengGuo1997 introduced ε-relaxation to make such optima accessible, and
+  @StolpeSvanberg2001b analyzed the trajectories of the ε-relaxation approach
+  for stress-constrained truss topology optimization, showing that the relaxed
+  optimum need not approach the original one continuously. These truss
+  examples motivated relaxation and aggregation techniques used for continuum
+  stress constraints as well [@DuysinxBendsoe1998; @Verbart2017].
+- **Global stability and robust design.** Buckling and global stability were
+  formulated directly for trusses with geometric stiffness and semidefinite
+  constraints [@Kocvara2002], and robust truss topology design under uncertain
+  loads became an early semidefinite-programming application
+  [@BenTalNemirovski1997]. These formulations anticipate the continuum
+  buckling constraints in [Buckling Constraints](08-buckling.qmd).
+- **Discrete and mixed-integer optimization.** Truss topology with a discrete
+  choice of bars is a mixed-integer linear or nonlinear program; branch-and-bound
+  with continuous relaxations, together with specialized cutting-plane and
+  nonlinear-programming methods, has been used to solve small ground structures
+  to proven optimality [@Stolpe2016]. In TopOpt.jl, the same discrete problem
+  is exposed through the truss problem type and the Juniper branch-and-bound
+  backend [@Kroger2018Juniper], while binary linearization methods such as
+  TOBS provide a heuristic alternative for larger structures
+  [@SivapuramPicelli2018]. Geometric nonlinearity and member buckling remain
+  active truss research topics [@Li2017].
 
 ## Level sets, shape derivatives, and boundary methods
 
@@ -285,10 +348,19 @@ design–sensitivity–optimizer loop:
   require mass matrices, eigenvalue sensitivities, and care with repeated
   eigenvalues [@MaKikuchiCheng1995; @Pedersen2000; @DuOlhoff2007]; see
   [Eigenfrequency Optimization](eigenfrequency.qmd).
-- **Trusses and multi-material design.** Ground-structure truss optimization is
-  covered in [Truss Optimization](10-truss.qmd). Multi-material interpolation,
-  mass constraints, and multi-phase methods extend the density/level-set ideas
-  to several phases [@SigmundTorquato1997; @StegmannLund2005; @ZhouWang2006;
+- **Truss optimization.** Ground-structure trusses remain a distinct branch:
+  member areas define a convex compliance problem under linear interpolation,
+  but stress constraints introduce singular optima and require ε-relaxation,
+  stability adds semidefinite constraints, and discrete bar choices lead to
+  mixed-integer programming (see the truss thread above). TopOpt.jl implements
+  2D and 3D trusses, stress and buckling constraints, and mixed-integer truss
+  tutorials on the same finite-element and adjoint machinery as continuum
+  problems [@ChristensenKlarbring2008; @Stolpe2016]; see
+  [Truss Optimization](10-truss.qmd) and
+  [Examples in the Software](15-examples.qmd).
+- **Multi-material design.** Multi-material interpolation, mass constraints,
+  and multi-phase methods extend the density/level-set ideas to several phases
+  [@SigmundTorquato1997; @StegmannLund2005; @ZhouWang2006;
   @AllaireDapognyDelgadoMichailidis2014]; see
   [Multi-Material Design](11-multimaterial.qmd).
 - **Uncertainty and reliability.** Random loads and probabilistic constraints
@@ -364,6 +436,13 @@ this book and others are natural extensions:
   and critical-load constraints move beyond linear compliance; see
   [Nonlinear Mechanics, Compliant Mechanisms, and Stability](nonlinear-mechanics.qmd)
   and [Buckling Constraints](08-buckling.qmd).
+- **Discrete and truss optimization.** Mixed-integer and semidefinite methods
+  for ground structures, member buckling and geometric nonlinearity, multiple
+  load cases, and certified global optimization remain active; truss
+  benchmarks continue to expose failures of continuum heuristics. See
+  [Truss Optimization](10-truss.qmd),
+  [Binary Optimization with TOBS](06-tobs.qmd), and
+  [Buckling Constraints](08-buckling.qmd).
 - **Multiphysics and coupled problems.** Heat conduction and convection are
   covered in [Heat Conduction](09-heat.qmd); thermoelasticity, poroelasticity,
   acoustics, electromagnetics, and fluid–structure interaction require new
@@ -394,7 +473,9 @@ this book and others are natural extensions:
 
 | Period | Dominant formulation(s) | Main algorithmic shift | Physics and constraints | Where it is developed |
 |---|---|---|---|---|
-| Early 1900s–1970s | Truss layout, sizing, shape optimization [@Michell1904; @GilbertTyas2003] | Optimality criteria, linear/mixed-integer programming | Linear structures, stress/weight limits | [Truss Optimization](10-truss.qmd), [The Standard Problem](01-problem.qmd) |
+| 1904–1970s | Analytical truss layout; sizing and shape optimization [@Michell1904; @Hemp1973] | Optimality criteria, fully stressed design, analytical layouts | Minimum weight, stress limits | [Truss Optimization](10-truss.qmd), [The Standard Problem](01-problem.qmd) |
+| 1964–2000s | Ground-structure truss layout and discrete truss optimization [@DornGomoryGreenberg1964; @Topping1983; @Achtziger1997; @GilbertTyas2003; @Stolpe2016] | Linear/mixed-integer programming, ground structures, branch-and-bound | Discrete bars, stress, stability, robustness | [Truss Optimization](10-truss.qmd), [The Standard Problem](01-problem.qmd) |
+| 1968–2000s | Stress-constrained truss and continuum optimization [@SvedGinos1968; @ChengGuo1997; @StolpeSvanberg2001b] | ε-relaxation, stress aggregation, global-stability SDP [@Kocvara2002; @BenTalNemirovski1997] | Stress singularities, buckling, uncertain loads | [Stress Constraints](07-stress.qmd), [Buckling Constraints](08-buckling.qmd), [Truss Optimization](10-truss.qmd) |
 | 1988–1990s | Homogenized periodic microstructures [@BendsoeKikuchi1988; @Allaire2002] | Optimality criteria with cell problems | Linear compliance/volume | [The Standard Problem](01-problem.qmd), [Stress Constraints](07-stress.qmd) |
 | 1989–2000s | Density: SIMP, RAMP, filters/projections [@Bendsoe1989; @BendsoeSigmund1999; @StolpeSvanberg2001] | OC, MMA, continuation, penalty scheduling | Compliance, heat, truss, stress, buckling | [From Density to Stiffness](02-material.qmd), [Filters and Projections](03-filters.qmd), [Optimizers](05-optimizers.qmd), [Heat Conduction](09-heat.qmd) |
 | 2000s–2010s | Level sets, explicit feature/MMC, binary methods [@OsherSethian1988; @WangWangGuo2003; @GuoZhangZhong2014; @SivapuramPicelli2018] | Shape derivatives, hole nucleation, topology projection, TOBS | Stress, buckling, vibration, multi-material, reliability | [The Level-Set Method](12-levelset.qmd), [Feature Mapping](feature-mapping.qmd), [Binary Optimization with TOBS](06-tobs.qmd), [Multi-Material Design](11-multimaterial.qmd), [Stochastic and Reliability-Based Design](13-stochastic.qmd) |
@@ -406,6 +487,10 @@ this book and others are natural extensions:
 - Homogenization introduced continuum topology optimization by optimizing a
   periodic microstructure; SIMP replaced the cell problem with one penalized
   density and became the dominant single-scale method.
+- Truss layout optimization is a parallel root, not a historical footnote:
+  Michell layouts, ground-structure linear/mixed-integer programming, stress
+  singularities, ε-relaxation, and semidefinite stability constraints
+  originated in or were sharpened on trusses and remain part of the field.
 - Level-set, explicit feature-mapping, MMC/MMV, and discrete/binary methods
   offer different geometric regularities and trade-offs, but fixed-mesh FEA
   and adjoint sensitivities are the common computational core.
@@ -423,6 +508,11 @@ this book and others are natural extensions:
   and compliance minimization.
 - @BendsoeKikuchi1988 and @Bendsoe1989: the original homogenization and
   material-distribution papers.
+- @DornGomoryGreenberg1964, @Hemp1973, @Topping1983, @Achtziger1997,
+  @GilbertTyas2003, and @Stolpe2016: ground-structure truss layout, discrete
+  optimization, and stress/stability formulations.
+- @LogoIsmail2020: broad historical review covering both continuum and
+  discrete topology optimization.
 - @HassaniHinton1998: review of homogenization and topology optimization
   formulations.
 - @SigmundMaute2013, @Deaton2014, and @Rozvany2008: surveys and critical
