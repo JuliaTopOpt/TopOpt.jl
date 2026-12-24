@@ -1,6 +1,6 @@
 # TopOpt.jl
 
-*Topology optimization in Julia: continuum and truss, 2D and 3D, differentiable end to end.*
+*Topology optimization in Julia: continuum and truss, 2D and 3D.*
 
 **Topology optimization** chooses where to put material inside a design region
 so that a structure performs as well as possible: stiffest for its weight,
