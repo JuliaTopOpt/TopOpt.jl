@@ -305,8 +305,8 @@ class RoundingDisconnects(Scene):
                 self.add(Line([c - w / 2, yy, 0], [c - w / 2 - 0.18, yy - 0.12, 0], color=INK, stroke_width=2))
             tip = np.array([c + w / 2, 0.55, 0])
             self.add(arrow(tip + np.array([0, 0.55, 0]), tip, ROSE, 3.5, 0.13))
-        self.add(M(f"continuous design: c = {c_gray:.0f}", 19, INK).move_to([-3.3, -1.0, 0]))
-        self.add(M("rounded at 0.5: the loaded piece is an island", 19, INK).move_to([3.3, -1.0, 0]))
+        self.add(M(f"continuous design: c = {c_gray:.0f}", 19, INK).move_to([-3.3, -1.1, 0]))
+        self.add(M("rounded at 0.5: the loaded piece is an island", 19, INK).move_to([3.3, -1.1, 0]))
         self.add(legend_block([legend_row("connected to the support", BLUE, font_size=15),
                                legend_row("piece carrying the load: an island", ORANGE, font_size=15)], (3.3, -1.65)))
         self.add(VGroup(
@@ -335,7 +335,7 @@ class SmoothError(Scene):
                         "1D Laplacian, n = 63; error after weighted Jacobi sweeps (ω = 2/3), computed"))
         modes = [(2, BLUE), (8, TEAL), (48, ORANGE)]
         c2p, ax = make_plot_axes((-5.8, 0.2), 5.3, 2.0, (0, 1), (-1.1, 1.1), [0, 0.5, 1], [-1, 0, 1], x_label="x",
-                                 y_label="eigenvector", x_label_buff=0.4, y_label_buff=0.6)
+                                 y_label="eigenvector", x_label_buff=0.58, y_label_buff=0.6)
         self.add(ax)
         for j, col in modes:
             v = np.sin(j * np.pi * xs)
@@ -346,7 +346,7 @@ class SmoothError(Scene):
         rng = np.random.default_rng(3)
         e0 = 0.5 * np.sin(2 * np.pi * xs) + 0.35 * rng.standard_normal(n)
         c2q, ax2 = make_plot_axes((1.2, -2.6), 5.4, 4.4, (0, 1), (-1.6, 1.6), [0, 0.5, 1], [-1, 0, 1], x_label="x",
-                                  y_label="error", x_label_buff=0.4)
+                                  y_label="error", x_label_buff=0.58)
         self.add(ax2)
         e = e0.copy()
         out = []
@@ -387,7 +387,7 @@ class VCycle(Scene):
         e0n = en(e)
         self.add(header("One two-grid V-cycle on the error", "1D Laplacian, 63 fine points, 31 coarse points (computed)"))
         c2p, ax = make_plot_axes((-6.0, -2.3), 7.6, 4.4, (0, 1), (-1.5, 1.5), [0, 0.5, 1], [-1, 0, 1], x_label="x",
-                                 y_label="error e", x_label_buff=0.4)
+                                 y_label="error e", x_label_buff=0.58)
         self.add(ax)
         curve = VMobject(color=BLUE, stroke_width=3).set_points_as_corners([c2p(a, b) for a, b in zip(xs, e)])
         self.add(curve)
@@ -405,8 +405,9 @@ class VCycle(Scene):
             anims = [Transform(curve, new_curve), FadeOut(status), FadeIn(new_status)]
             self.play(*anims, run_time=1.2)
             status = new_status
-            self.wait(1.4)
+            self.wait(3.6)  # read the step before the next one replaces it
 
+        self.wait(2.5)  # show the starting error before the first smoothing step
         e1 = e.copy()
         for _ in range(3):
             e1 = S @ e1
@@ -423,7 +424,7 @@ class VCycle(Scene):
                                        M("exactly, on half as many points", 16, INK)).arrange(DOWN, buff=0.16).move_to(pc)),
                   run_time=1.2)
         status = new
-        self.wait(1.6)
+        self.wait(4.8)
         e2 = e1 - Pm @ ec
         self.play(FadeOut(dots), FadeOut(lab), run_time=0.4)
         step(["3. prolong and correct", "interpolate the correction to", "the fine grid and subtract it"], e2)
@@ -441,7 +442,7 @@ class VCycle(Scene):
             M("Recursing on the coarse solve gives", 16, INK),
             M("multigrid: O(n) work per cycle,", 16, INK),
             M("mesh-independent convergence.", 16, INK)).arrange(DOWN, buff=0.14).move_to(pc)), run_time=1)
-        self.wait(3)
+        self.wait(9.5)
 
 
 class ChebyshevPolynomials(Scene):
@@ -523,11 +524,11 @@ class KrylovSubspace(Scene):
         self.add(DashedLine(pt(-0.15 * a1), pt(1.3 * a1), color=PURPLE, stroke_width=2))
         self.add(M("span{r₀}", 16, PURPLE).next_to(pt(1.3 * a1), RIGHT, buff=0.1))
         self.add(arrow(pt(0 * r0), pt(0.5 * r0), INK, 3.5, 0.14), M("r₀ = f (scaled)", 15, INK).next_to(pt(0.5 * r0), DR, buff=0.08))
-        self.add(arrow(pt(0 * r0), pt(0.06 * Kr0), ORANGE, 3.5, 0.14), M("Kr₀ (scaled)", 15, ORANGE).next_to(pt(0.06 * Kr0), LEFT, buff=0.1))
+        self.add(arrow(pt(0 * r0), pt(0.06 * Kr0), ORANGE, 3.5, 0.14), M("Kr₀ (scaled)", 15, ORANGE).next_to(pt(0.06 * Kr0), LEFT, buff=0.12).shift(UP * 0.16))
         cols = [INK, PURPLE, TEAL, ROSE]
         for k, (v, col) in enumerate(zip(its, cols)):
             self.add(Dot(pt(v), radius=0.08, color=col),
-                     M(f"u{['₀', '₁', '₂', '₃'][k]}", 17, col).next_to(pt(v), RIGHT if k else LEFT, buff=0.1))
+                     M(f"u{['₀', '₁', '₂', '₃'][k]}", 17, col).next_to(pt(v), [UL, DOWN, RIGHT, RIGHT][k], buff=0.1))
         self.add(VGroup(M("u₃ = u* lies off the plane:", 14, ROSE),
                         M("it needs the third direction K²r₀", 14, ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
                  .next_to(pt(us), DOWN, buff=0.2))
@@ -629,6 +630,7 @@ class FillInElimination(Scene):
         tot = {k: len(d[k]["fill"]) for k in centers}
         steps = list(range(N))
         chunk = 4
+        self.wait(2.0)  # let the reader take in the two empty patterns first
         for k0 in range(0, N, chunk):
             anims = []
             for key in centers:
@@ -640,11 +642,11 @@ class FillInElimination(Scene):
                 if len(new):
                     anims.append(FadeIn(new))
                 anims.append(counters[key].animate.set_value(cnt))
-            self.play(*anims, run_time=0.25)
+            self.play(*anims, run_time=0.35)
         self.play(FadeIn(M(f"Same matrix, same solution. Natural order: {tot['natural']} fill entries; "
                            f"nested dissection: {tot['nd']} ({100 * (1 - tot['nd'] / tot['natural']):.0f}% fewer).",
                            17, INK).move_to([0, -3.35, 0])), run_time=0.8)
-        self.wait(3)
+        self.wait(6.5)
 
 
 class MeasuredSpectrum(Scene):

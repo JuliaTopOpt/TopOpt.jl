@@ -392,7 +392,7 @@ class NestedVsSimultaneous(Scene):
         n_tr = TracedPath(n_dot.get_center, stroke_color=BLUE, stroke_width=3)
         s_tr = TracedPath(s_dot.get_center, stroke_color=ORANGE, stroke_width=3)
         self.add(n_tr, s_tr, n_dot, s_dot)
-        self.wait(0.8)
+        self.wait(3.0)  # the side panel has about 60 words
         steps = max(len(nand), len(sand) // 8)
         for i in range(1, steps):
             anims = []
@@ -404,7 +404,7 @@ class NestedVsSimultaneous(Scene):
             anims.append(s_dot.animate.move_to(c2p(*sand[j])))
             self.play(*anims, run_time=0.22, rate_func=linear)
         self.play(s_dot.animate.move_to(c2p(*sand[-1])), run_time=0.4)
-        self.wait(4)
+        self.wait(6)
 
 
 # ---------------------------------------------------------------------------
@@ -676,15 +676,16 @@ def _tiebeam_schematic():
     for xx in [block_x - 0.05, block_x + 0.05]:
         c.add(arrow([xx, beam_cy - beam_h / 2, 0], [xx, beam_cy - beam_h / 2 - 0.27, 0], color=ORANGE,
                     stroke_width=3.2, tip_length=0.09))
-    c.add(T("pressure 2F\n(pushes in)", 10, ORANGE, BOLD).move_to([beam_w / 2 + 0.42, beam_cy + 0.42, 0]))
-    c.add(T("pressure −F (pulls out)", 10, ORANGE, BOLD).move_to([block_x - 0.25, beam_cy - beam_h / 2 - 0.42, 0]))
+    c.add(VGroup(*[T(t, 10, ORANGE, BOLD) for t in ("pressure", "2F", "(pushes in)")])
+          .arrange(DOWN, buff=0.03).move_to([beam_w / 2 + 0.27, beam_cy + 0.55, 0]))
+    c.add(T("pressure −F (pulls out)", 10, ORANGE, BOLD).move_to([block_x - 0.27, beam_cy - beam_h / 2 - 0.47, 0]))
     c.add(T("fixed", 11, INK).move_to([-beam_w / 2 + 0.1, beam_cy + 0.34, 0]))
     top = block_bottom + block_h
     for xx in (block_x - 0.07, block_x + 0.07):
         c.add(Circle(radius=0.035, color=INK, stroke_width=1.6).move_to([xx, top + 0.035, 0]))
     c.add(Line([block_x - 0.16, top + 0.075, 0], [block_x + 0.16, top + 0.075, 0], color=INK, stroke_width=2))
     c.add(M("roller: u<sub>y</sub> = 0", 10, INK).move_to([block_x - 0.75, top + 0.06, 0]))
-    c.add(T("32 × 3 beam + 1 × 4 column", 11, MUTED).move_to([-0.4, beam_cy - 0.5, 0]))
+    c.add(T("32 × 3 beam + 1 × 4 column", 11, MUTED).move_to([-0.75, beam_cy - 0.5, 0]))
     return c
 
 
@@ -933,11 +934,11 @@ class TwoSpringSweep(Scene):
                  T("1", 13, MUTED).move_to([x0 - 0.15, y0 + w, 0]))
         self.add(T("log compliance over (ρ₁, ρ₂): dark = flexible", 17, INK, BOLD).move_to([ctr[0], 2.2, 0]))
         self.add(always_redraw(lambda: M(f"p = {tr.get_value():.2f}", 26, ROSE, BOLD).move_to([-1.75, 1.45, 0])))
-        self.wait(1)
+        self.wait(2)
         self.play(tr.animate.set_value(3.0), run_time=7, rate_func=linear)
         self.add(M("p = 1: every split is equally good.     p = 3: the two binary designs win; they are two competing local minima.",
                    15, INK).move_to([0, -3.72, 0]))
-        self.wait(4)
+        self.wait(7.5)  # about 22 words of conclusion
 
 
 class Microstructures(Scene):

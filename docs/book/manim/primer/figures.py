@@ -143,7 +143,7 @@ class EigenEllipse(Scene):
         self.add(VMobject(color=INK, stroke_width=3.4).set_points_as_corners([f(p) for p in ell]))
         e1, e2 = Q[:, 0], Q[:, 1]
         self.add(vec_arrow(f, lam[0] * e1, BLUE, 6), vec_arrow(f, lam[1] * e2, ORANGE, 6))
-        self.add(M("Ae<sub>1</sub> = 2.5 e<sub>1</sub>", 18, BLUE).move_to(f(lam[0] * e1 + np.array([0.05, 0.38]))))
+        self.add(M("Ae<sub>1</sub> = 2.5 e<sub>1</sub>", 18, BLUE).move_to(f(lam[0] * e1 + np.array([-0.4, 0.38]))))
         self.add(M("Ae<sub>2</sub> = 0.8 e<sub>2</sub>", 18, ORANGE).move_to(f(lam[1] * e2 + np.array([-0.95, 0.3]))))
         v = np.array([np.cos(np.deg2rad(-35)), np.sin(np.deg2rad(-35))])
         Av = A @ v

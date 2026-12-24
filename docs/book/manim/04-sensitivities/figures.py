@@ -131,7 +131,7 @@ class AdjointMeaning(Scene):
         a1 = _load_arrow(_node_xy(p1[0], nelx, nely, nelx, nely // 2) + np.array([0.12, 0, 0]), ORANGE)
         a2 = _load_arrow(_node_xy(p2[0], nelx, nely, nelx // 2, 0), PURPLE)
         self.add(a1, a2)
-        self.add(M("real load f", 16, ORANGE).next_to(a1, UP, buff=0.08).shift(LEFT * 0.45))
+        self.add(M("real load f", 16, ORANGE).next_to(p1[0], UP, buff=0.1).align_to(a1, RIGHT).shift(LEFT * 0.18))
         self.add(M("unit virtual load", 16, PURPLE).next_to(a2, RIGHT, buff=0.08))
         titles = ["forward:  K u = f", "adjoint:  K λ = ∂J/∂u", "overlap:  dJ/dρ<sub>e</sub> = −g′ λ<sub>e</sub><sup>T</sup>K<sub>e</sub><sup>0</sup>u<sub>e</sub>"]
         subs = ["energy u<sub>e</sub><sup>T</sup>K<sub>e</sub><sup>0</sup>u<sub>e</sub> (log, 3 decades)", "energy λ<sub>e</sub><sup>T</sup>K<sub>e</sub><sup>0</sup>λ<sub>e</sub> (log, 3 decades)", "blue: material reduces J   orange: increases J"]
@@ -235,9 +235,9 @@ class AdjointGraph(Scene):
         for a, b in zip(xs[:-1], xs[1:]):
             self.add(arrow([a + 1.4, 1.1, 0], [b - 1.4, 1.1, 0], BLUE, 4))
             self.add(arrow([b - 1.4, -1.05, 0], [a + 1.4, -1.05, 0], ORANGE, 4))
-        labs = ["ρ̄ₑ = g′(ρₑ) k̄ₑ", "solve Kᵀλ = ū:  λ = (%.3f, %.3f)\nk̄ₑ = −λₑᵀ(∂Kₑ/∂kₑ)uₑ" % (lam[0], lam[1]), "ū = c̄ F"]
+        labs = [["ρ̄ₑ = g′(ρₑ) k̄ₑ"], ["solve Kᵀλ = ū:  λ = (%.3f, %.3f)" % (lam[0], lam[1]), "k̄ₑ = −λₑᵀ(∂Kₑ/∂kₑ)uₑ"], ["ū = c̄ F"]]
         for (a, b), r in zip(zip(xs[:-1], xs[1:]), labs):
-            self.add(T(r, 14, ORANGE).move_to([(a + b) / 2, -0.15, 0]))
+            self.add(VGroup(*[T(line, 16, ORANGE) for line in r]).arrange(DOWN, buff=0.12).move_to([(a + b) / 2, -0.03, 0]))
         exact = -3 * rho ** -4
         rows = VGroup(
             M("Read the orange row right to left: each node maps the incoming cotangent through the transpose of its local derivative.", 17, INK),
@@ -263,7 +263,7 @@ class ImplicitFunction(Scene):
         self.add(polyline(c2p, t, u0 + s * (t - r0), ORANGE, 3.2, dashed=True))
         self.add(Dot(c2p(r0, u0), radius=0.08, color=INK))
         self.add(M("R(ρ, u) = 0", 18, BLUE).move_to(c2p(0.93, 2.4)))
-        self.add(M(f"slope du/dρ = −(∂R/∂u)⁻¹ ∂R/∂ρ = −3u/ρ = {s:.2f}", 17, ORANGE).move_to(c2p(0.76, 9.6)))
+        self.add(M(f"slope du/dρ = −(∂R/∂u)⁻¹ ∂R/∂ρ = −3u/ρ = {s:.2f}", 16, ORANGE).move_to(c2p(0.77, 10.6)))
         txt = VGroup(
             M("<b>No algorithm in the derivative.</b>", 19, INK),
             M("Along the curve R(ρ, u(ρ)) = 0, so", 17, INK),
@@ -401,19 +401,19 @@ class HutchinsonProbes(Scene):
         self.add(cnt)
         note = M("each probe: one solve K z = F v, estimate zᵀK z", 15, MUTED).move_to([3.9, -1.52, 0])
         self.add(note)
-        self.wait(0.6)
+        self.wait(3.0)  # read the three panel labels before the sweep starts
         for target, nv in ((10, 10), (100, 100), (N, None)):
             self.play(k_t.animate.set_value(target), run_time=3.5 if target < N else 3.0, rate_func=linear)
             if nv is not None:
                 newimg = field_image(-maps[nv], w, (3.9, -0.48), log=True, vmin=np.log10(vmax) - 3, vmax=np.log10(vmax))
                 newlab = M(f"probe estimate, n<sub>v</sub> = {nv}", 16, INK).move_to(lab)
-                self.play(FadeOut(img), FadeOut(lab), run_time=0.4)
-                self.play(FadeIn(newimg), FadeIn(newlab), run_time=0.4)
+                self.play(FadeOut(img), FadeOut(lab), run_time=0.5)
+                self.play(FadeIn(newimg), FadeIn(newlab), run_time=0.5)
                 img, lab = newimg, newlab
-            self.wait(0.6)
+            self.wait(1.5)
         fin = M(f"{N} probes: {run_r[-1]:.0f} (±1), {run_g[-1]:.0f} (Gaussian); exact {tr:.0f}", 16, INK).move_to([-2.9, -3.55, 0])
-        self.play(FadeIn(fin), run_time=0.5)
-        self.wait(2.5)
+        self.play(FadeIn(fin), run_time=0.6)
+        self.wait(5.0)
 
 
 class GradientCheck(Scene):

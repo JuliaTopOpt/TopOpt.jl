@@ -241,7 +241,7 @@ class TraceLogDet(Scene):
         act1.add(M("shifted solve  (X + tI)<sup>−1</sup>v", 27, INK).move_to([2.55, -0.20, 0]))
         act1.add(T("no dense factorization", 23, MUTED).move_to([2.55, -1.05, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
-        self.wait(2.5)
+        self.wait(4.0)
 
         # Act 2: randomized estimator.
         act2 = VGroup()
@@ -249,9 +249,9 @@ class TraceLogDet(Scene):
         act2.add(M("E[z<sup>T</sup> log(X) z] = tr log X = log det X", 34, INK, BOLD).move_to([0, 0.80, 0]))
         act2.add(T("Hutchinson  ·  SLQ  ·  Hutch++", 26, BLUE, BOLD).move_to([0, -0.20, 0]))
         act2.add(T("all use matrix-vector products or shifted solves", 22, MUTED).move_to([0, -1.15, 0]))
-        self.play(FadeOut(act1), run_time=0.35)
-        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.45)
-        self.wait(2.5)
+        self.play(FadeOut(act1), run_time=0.5)
+        self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
+        self.wait(5.5)
 
         # Act 3: barrier terms in the KKT loop.
         act3 = VGroup()
@@ -259,10 +259,10 @@ class TraceLogDet(Scene):
         act3.add(M("−μ log det X ≈ −μ t̂", 40, BLUE, BOLD).move_to([0, 0.80, 0]))
         act3.add(T("value, gradient, Hessian-vector products", 26, INK).move_to([0, -0.20, 0]))
         act3.add(T("approximate barrier inside the same Newton solver", 22, MUTED).move_to([0, -1.15, 0]))
-        self.play(FadeOut(act2), run_time=0.35)
-        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.45)
+        self.play(FadeOut(act2), run_time=0.5)
+        self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
         # Hold the final frame before the looping animation restarts.
-        self.wait(4.0)
+        self.wait(6.0)
 
 
 # ---------------------------------------------------------------------------
@@ -381,7 +381,8 @@ class PrimalSlackedRun(Scene):
         self.add(Dot(c2p(*x0), radius=0.07, color=INK), M("start (infeasible)", 14, INK).next_to(c2p(*x0), UP, buff=0.08))
         self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=PURPLE), M("x*", 15, PURPLE).next_to(c2p(*ID.XSTAR), RIGHT, buff=0.1))
         self.add(M("phase-1 point", 13, BLUE).next_to(c2p(*P[1]), DOWN, buff=0.1))
-        self.add(M("g ≤ 0 inside the circle", 13, MUTED).move_to(c2p(0.75, 1.55)))
+        gl = M("g ≤ 0 inside the circle", 13, MUTED).move_to(c2p(0.81, 1.55))
+        self.add(VGroup(BackgroundRectangle(gl, color=BG, fill_opacity=0.92, buff=0.04), gl).set_z_index(5))
         # right: g(x_k) per Newton step
         n = len(P)
         c2q, axq = make_plot_axes((0.4, -2.5), 5.6, 3.9, (0, n), (-0.45, 0.5), [0, 20, 40, 60, 80, 100], [-0.4, 0, 0.4],
@@ -417,13 +418,14 @@ class BarrierFamilyPaths(Scene):
             for mu in marks:
                 i = int(np.argmin(np.abs(np.log10(mus) - np.log10(mu))))
                 self.add(Dot(c2p(*C[i]), radius=0.05, color=col))
-        self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=INK), M("x*", 15, INK).next_to(c2p(*ID.XSTAR), UL, buff=0.06))
+        self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=INK), M("x*", 15, INK).next_to(c2p(*ID.XSTAR), UR, buff=0.06))
         for k, col in cols.items():
             i = int(np.argmin(np.abs(np.log10(mus) + 2)))
-            self.add(M(f":{k}", 14, col, BOLD).next_to(c2p(*paths[k][i]), DR, buff=0.06))
-        self.add(M("dots: x(μ) at μ = 10⁻²", 14, MUTED).move_to(c2p(0.7, 1.1)))
-        self.add(M("the three paths trace almost", 13, MUTED).move_to(c2p(0.7, 1.06)),
-                 M("the same curve, at different speeds", 13, MUTED).move_to(c2p(0.7, 1.04)))
+            lab = M(f":{k}", 14, col, BOLD).next_to(c2p(*paths[k][i]), DR, buff=0.06)
+            self.add(BackgroundRectangle(lab, color=BG, fill_opacity=0.92, buff=0.03), lab)
+        self.add(M("dots: x(μ) at μ = 10⁻²", 14, MUTED).move_to(c2p(0.615, 1.1), aligned_edge=LEFT))
+        self.add(M("the three paths trace almost", 13, MUTED).move_to(c2p(0.615, 1.06), aligned_edge=LEFT),
+                 M("the same curve, at different speeds", 13, MUTED).move_to(c2p(0.615, 1.04), aligned_edge=LEFT))
         self.add(M("g = 0", 14, INK).move_to(c2p(0.94, 1.03)))
         # right: distance vs mu
         c2q, axq = make_plot_axes((0.2, -2.5), 5.2, 4.4, (-4, 0), (-5, 0), [-4, -3, -2, -1, 0], [-5, -4, -3, -2, -1, 0],

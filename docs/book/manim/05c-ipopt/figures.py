@@ -413,7 +413,7 @@ class ComplementarityCentralPath(Scene):
                 legend_row(M("central path", 13, INK), BLUE, sample_width=0.3),
                 legend_row(M("1 Newton step per μ", 13, INK), ORANGE, sample_width=0.3),
             ],
-            center=[5.88, 1.0, 0], buff=0.09,
+            center=[5.55, 1.0, 0], buff=0.09,
         )
         note_r = T("min −x₁ − 0.6x₂ on the shaded polygon", 13.5, MUTED).move_to([3.52, -2.75, 0])
 
@@ -476,7 +476,7 @@ class KKTInertia(Scene):
             for i, v in enumerate(e):
                 self.add(Dot(c2p(i + 1 + (k - 0.5) * 0.3, _symlog(v)), radius=0.045, color=col))
         self.add(DashedLine(c2p(m + 0.5, -2.2), c2p(m + 0.5, 5.3), color=MUTED, stroke_width=1.2),
-                 M("required: 9 negative | 17 positive", 13, MUTED).move_to(c2p(13.5, 5.05)))
+                 M("required: 9 negative | 17 positive", 13, MUTED).move_to(c2p(17.6, 5.05)))
         self.add(legend_block([legend_row(f"δ_w = 0: {hist[0][1]} positive, {hist[0][2]} negative", ROSE, font_size=14),
                                legend_row(f"δ_w = {hist[-1][0]:.2f}: {hist[-1][1]} positive, {hist[-1][2]} negative", GREEN, font_size=14)], (0, 0)).arrange(RIGHT, buff=0.5).move_to([1.3, -3.7, 0]))
         # far right: trial sequence
@@ -513,7 +513,7 @@ class FilterRun(Scene):
         for k, q in enumerate(P[:6]):
             self.add(Dot(c2p(*q), radius=0.05, color=PURPLE))
             self.add(M(str(k) if k < 4 else "", 13, PURPLE).next_to(c2p(*q), UR if k in (0, 1, 2) else DL, buff=0.04))
-        self.add(M("4, 5, …", 13, PURPLE).next_to(c2p(*P[4]), LEFT, buff=0.08))
+        self.add(M("4, 5, …", 13, PURPLE).next_to(c2p(*P[4]), LEFT, buff=0.22))
         self.add(M("iterates (circle = constraint)", 15, INK, BOLD).move_to([-4.3, 1.75, 0]))
         # right: (log theta, phi)
         lo, hi = -5, 2
@@ -545,14 +545,14 @@ class FilterRun(Scene):
         curve = [(np.log10(t), m0 - nu * t) for t in ts if 0 <= m0 - nu * t <= 6.5]
         self.add(DashedVMobject(VMobject().set_points_as_corners([c2q(a, b) for a, b in curve]), num_dashes=40).set_stroke(TEAL, 2.4))
         self.add(M("filter region (rejected)", 13, ROSE).move_to(c2q(-1.8, 3.0)))
-        self.add(M("ℓ₁ merit level", 13, TEAL).move_to(c2q(-0.9, 6.15)), M("through iterate 0 (ν = 2)", 13, TEAL).move_to(c2q(-0.9, 5.7)))
+        self.add(M("ℓ₁ merit level", 13, TEAL).move_to(c2q(-1.55, 6.15)), M("through iterate 0 (ν = 2)", 13, TEAL).move_to(c2q(-1.55, 5.7)))
         # notes
         m1 = acc[1][1] + nu * acc[1][0]
         notes = VGroup(M(f"Step 0→1: θ rises {acc[0][0]:.1f} → {acc[1][0]:.1f},", 14, INK),
                        M(f"φ falls {acc[0][1]:.2f} → {acc[1][1]:.2f}.", 14, INK),
                        M("The filter accepts it (φ improves);", 14, INK),
                        M(f"the ℓ₁ merit {m0:.1f} → {m1:.1f} would", 14, INK),
-                       M("reject the full step.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([5.55, 0.55, 0])
+                       M("reject the full step.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([5.4, 0.55, 0])
         notes2 = VGroup(M(f"θ then falls to {acc[6][0]:.0e} by", 14, INK),
                        M("iterate 6, with every full step", 14, INK),
                        M("accepted (t = 1).", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(notes, DOWN, buff=0.35, aligned_edge=LEFT)
