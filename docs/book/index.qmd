@@ -154,7 +154,7 @@ here chapters are referred to by title.
 The dependency graph below shows which chapters you need before which. Several
 reference and deep-dive chapters carry a reading note at the top.
 
-![Chapter dependencies. An arrow A → B means A should be read before B. Dashed boxes are optional on a first reading.](figures/index/chapter_dependencies.png){width="85%"}
+![Chapter dependencies. Each band is one part of the book, read from top to bottom; the level-set band is optional and the extensions do not depend on it. Inside a band, an arrow A → B means read A before B. "+ name" under a box names a chapter from another band that it also needs (for example, Buckling uses the SDP barrier of the augmented Lagrangian chapter and the geometric stiffness from Physics Variants and Verification). Dashed boxes are reference material or optional on a first reading. Truss also has a section on member buckling that uses the Buckling chapter.](figures/index/chapter_dependencies.png){width="100%" fig-alt="Six colored bands, one per part of the book, with boxes for the chapters and arrows for the reading order inside each band."}
 
 **Suggested tracks.**
 

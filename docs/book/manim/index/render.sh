@@ -14,4 +14,7 @@ render_static() {
 }
 render_static two_paradigms TwoParadigms
 render_static two_language TwoLanguage
+# The dependency map uses its own, taller frame (set in deps.py).
+"$MANIM_BIN" -qm -r 2400,1800 -s --media_dir "$MEDIA/deps" -o ChapterDependencies "$HERE/deps.py" ChapterDependencies
+cp "$(find "$MEDIA/deps/images" -name ChapterDependencies.png -print -quit)" "$OUT/chapter_dependencies.png"
 echo "Wrote figures to $OUT"
