@@ -717,3 +717,14 @@ the design.
 4. **Concavity of the dual.** Show that $d_r(\mu)=\min_x\mathcal L_r(x,\mu)$ is concave by writing it as a minimum of functions affine in $\mu$.
 5. **Ill-conditioning.** Compute the eigenvalues of the Hessian of $\tfrac12\|x\|^2+\frac r2(\mathbf 1^{\mathsf T}x-1)^2$ for $x\in\mathbb R^n$ and show that the condition number is $1+nr$.
 6. **Log-det gradient.** For $S=\operatorname{diag}(x_1,x_2)$, compute $\nabla_x(-\log\det S)$ by hand and check it against $-\langle S^{-1},\partial S/\partial x_i\rangle_F$.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; NonconvexAugLagLab 0.5.2, TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/05e-augmented-lagrangian/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

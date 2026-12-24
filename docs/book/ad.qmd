@@ -423,3 +423,14 @@ Exercise 5.
    $Ax+4x^3+(Av+12x^2\odot v)\varepsilon$, so
    $\nabla^2J\,v=Av+12x^2\odot v$, which matches $\nabla^2J=A+\operatorname{diag}(12x_i^2)$.
 :::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; FiniteDifferences 0.12.35, LinearAlgebra (standard library), TopOpt 0.18.0, Zygote 0.7.10.
+- Figure drawing and NumPy computations (`manim/ad/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

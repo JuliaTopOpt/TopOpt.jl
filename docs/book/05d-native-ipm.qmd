@@ -629,3 +629,14 @@ global optimum.
 3. **Jacobi's formula.** Verify $\frac{d}{d\varepsilon}\log\det(X+\varepsilon Y)=\operatorname{tr}(X^{-1}Y)$ at $\varepsilon=0$ for $X=\operatorname{diag}(2,1)$ and $Y=\begin{pmatrix}0&1\\1&0\end{pmatrix}$. Why is the answer zero?
 4. **Toy SDP.** Show that $\begin{pmatrix}x_1&1\\1&x_2\end{pmatrix}\succeq0$ is equivalent to $x_1\ge0$, $x_2\ge0$, $x_1x_2\ge1$, and solve $\min x_1+x_2$ by hand. Write down the barrier problem with $-\log\det$ and its central path.
 5. **Hutchinson.** For $A=\begin{pmatrix}2&1\\1&3\end{pmatrix}$ list the four Rademacher probes $z\in\{\pm1\}^2$, compute $z^{\mathsf T}Az$ for each, and check that their average is $\operatorname{tr}A=5$. What is the variance of a single-probe estimate?
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; NonconvexInteriorPoint (listings not executed for this book).
+- Figure drawing and NumPy computations (`manim/05d-native-ipm/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

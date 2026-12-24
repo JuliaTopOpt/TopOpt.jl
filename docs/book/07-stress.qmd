@@ -907,3 +907,14 @@ workflows.
    the $\rho_2=0$ axis that is disconnected from the rest; relaxation fattens
    it.
 :::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Computed figures (Julia scripts in `manim/07-stress/`): Julia 1.12.6; ChainRulesCore 1.26.1, Ferrite 1.6.0, LinearAlgebra (standard library), TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/07-stress/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

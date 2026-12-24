@@ -430,3 +430,13 @@ Paths are relative to the
    growing slowly (like $\log(1/h)$) instead of converging. Repeat with the
    load spread over the tip edge and report the observed rate of
    convergence of the compliance.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/fea-verification/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

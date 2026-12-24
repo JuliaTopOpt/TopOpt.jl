@@ -345,3 +345,13 @@ following concrete distinctions:
 - Both 2D and 3D scopes are covered, with distinct driver entry points and result fields documented in the implementation map; the 3D driver returns a named tuple with `compliances` instead of `objectives`.
 - Choose the nodal map for the usual optimizer workflow and AD-composed objectives, and a boundary driver for crisp boundaries with the Hamilton–Jacobi update and hole nucleation.
 :::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/12e-implementation/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

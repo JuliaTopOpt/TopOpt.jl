@@ -267,3 +267,13 @@ compliance and volume.
   eigenvalue problem for stability.
 - The [eigenfrequency tutorial](../tutorials/eigenfrequency.html) for a
   complete executable workflow.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; TopOpt 0.18.0.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

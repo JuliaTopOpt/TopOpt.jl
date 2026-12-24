@@ -1222,3 +1222,13 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
    one-hot vector on the largest $g_i$. 5. $\lambda=1\pm x$, so
    $\lambda_{\min}=1-|x|$.
 :::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/08-buckling/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

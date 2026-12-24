@@ -1,6 +1,27 @@
 <script>
+// Book videos: muted, looping, with the poster frame shown until the video is
+// on screen. A video starts playing when at least half of it is visible and
+// pauses when it scrolls away, so readers see each animation from the start
+// instead of joining a loop that began on page load. If the reader pauses a
+// video, it stays paused until they press play again.
 (function () {
+  function playerFor(video) {
+    if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+      return window.videojs.getPlayer(video.id) || null;
+    }
+    return null;
+  }
+  function play(video) {
+    var player = playerFor(video);
+    var p = player ? player.play() : video.play();
+    if (p && typeof p.catch === "function") p.catch(function () {});
+  }
+  function pause(video) {
+    var player = playerFor(video);
+    if (player) player.pause(); else video.pause();
+  }
   function enhanceVideos() {
+    var videos = [];
     document.querySelectorAll("video").forEach(function (video) {
       var source = video.querySelector('source[src$=".mp4"]');
       if (!source) return;
@@ -9,23 +30,46 @@
       video.setAttribute("poster", poster);
       video.loop = true;
       video.muted = true;
-      video.autoplay = true;
+      video.autoplay = false;
+      video.removeAttribute("autoplay");
       video.setAttribute("playsinline", "");
-      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
-        var player = window.videojs.getPlayer(video.id);
-        if (player) {
-          player.loop(true);
-          player.muted(true);
-          player.autoplay(true);
-          if (typeof player.poster === "function") player.poster(poster);
-          var p = player.play();
-          if (p && typeof p.catch === "function") p.catch(function () {});
-        }
-      } else if (typeof video.play === "function") {
-        var p2 = video.play();
-        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      video.preload = "metadata";
+      var player = playerFor(video);
+      if (player) {
+        player.loop(true);
+        player.muted(true);
+        player.autoplay(false);
+        if (typeof player.poster === "function") player.poster(poster);
       }
+      video.dataset.seen = "";
+      video.dataset.userPaused = "";
+      video.dataset.autoPausing = "";
+      video.addEventListener("pause", function () {
+        // A pause we did not trigger ourselves is the reader's choice.
+        if (video.dataset.autoPausing) video.dataset.autoPausing = "";
+        else if (!video.ended) video.dataset.userPaused = "1";
+      });
+      video.addEventListener("play", function () { video.dataset.userPaused = ""; });
+      videos.push(video);
     });
+    if (!("IntersectionObserver" in window)) {
+      videos.forEach(play);
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+          if (v.dataset.userPaused) return;
+          if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
+          play(v);
+        } else if (!v.paused) {
+          v.dataset.autoPausing = "1";
+          pause(v);
+        }
+      });
+    }, { threshold: [0, 0.5, 1] });
+    videos.forEach(function (v) { io.observe(v); });
   }
   if (document.readyState === "complete") enhanceVideos();
   else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });

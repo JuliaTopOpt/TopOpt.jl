@@ -1281,3 +1281,14 @@ provide the stress and stability building blocks with their own rules.
    compliance with a density filter and plot the relative error against $h$.
 6. **Masked volume.** Derive the gradient of the volume fraction when a mask
    excludes some cells from both numerator and denominator.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; ChainRulesCore 1.26.1, LinearAlgebra (standard library), TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/04-sensitivities/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

@@ -957,3 +957,13 @@ only moves the outer boundary (`hole_nucleation=false`) or also inserts holes
 3. **Upwind and CFL.** Implement 1D upwind advection of $\phi_0(x)=x-0.5$ with periodic boundaries replaced by inflow values, and find experimentally the largest stable CFL number. Repeat with central differences.
 4. **WENO weights.** For the five samples $v_1,\dots,v_5=(1,1,1,1,5)$ compute the three smoothness indicators and nonlinear weights of this chapter, and explain which stencil dominates.
 5. **Fast marching by hand.** On a $4\times4$ grid with the zero contour along the vertical line $x=1.5$ (in cell units), run the fast-marching method by hand and check that the result is $|x-1.5|$ with the correct sign.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/12b-boundary-evolution/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

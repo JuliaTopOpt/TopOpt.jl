@@ -937,3 +937,14 @@ purpose of filtering is the usual remedy.
    Explain why renormalizing the rows near a boundary changes the column sums
    there, and what this means for the volume of a design whose material sits
    next to an edge (@fig-filter-footprints).
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/03-filters/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

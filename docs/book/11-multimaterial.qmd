@@ -471,3 +471,14 @@ optimizer use the soft phase at all?
 3. **Ordering.** Compute the Jacobian $\partial m/\partial y$ at $y=0$ for $n_m=3$ in both orderings shown in @fig-simplex-maps. Which phase's fraction responds to $y_1$ alone?
 4. **Projection failure.** Apply the tanh projection with $\eta=0.5$, $\beta=16$ to $(0.5,0.3,0.2)$ and compute the sum. Propose a renormalization and write its derivative.
 5. **A bad interpolation.** Design an interpolation in which mixtures are stiffer than the linear average (for example $P(m)=m^{1/2}$), sketch the ratio of @fig-simplex-stiffness for it, and predict what kind of design the optimizer would produce.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Computed figures (Julia scripts in `manim/11-multimaterial/`): Julia 1.12.6; LinearAlgebra (standard library), TopOpt 0.18.0, Zygote 0.7.10.
+- Figure drawing and NumPy computations (`manim/11-multimaterial/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

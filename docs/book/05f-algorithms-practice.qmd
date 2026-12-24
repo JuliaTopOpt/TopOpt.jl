@@ -685,3 +685,13 @@ optimizer chapters:
 3. **GESO inertia.** With `string_length = 4` and a mutation probability of 0.1 per bit, estimate the probability that a solid element with genotype `1111` in the low class becomes void in one iteration, and compare with genotype `0001`.
 4. **Choosing an optimizer.** Use the flowchart to pick an optimizer for (a) compliance minimization with one volume constraint, (b) volume minimization with one stress constraint per element, (c) a SAND formulation, (d) a 20-bar truss with binary member existence. Justify each in one sentence.
 5. **Stopping.** Explain why a relative objective tolerance can be met in the first iterations of a SIMP run, and propose a combined stopping rule that would not stop at iteration 6 in @fig-stopped-too-early.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/05f-algorithms-practice/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

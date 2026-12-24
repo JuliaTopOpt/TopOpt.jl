@@ -1041,3 +1041,14 @@ interaction between penalty and projection continuation.
    for SIMP $p=3$ and for RAMP. What happens as $\rho\to0$?
 6. **Discreteness.** For the field $\rho=(0, 0.05, 0.5, 0.95, 1)$ with equal
    volumes, compute %frac, $M_{\mathrm{nd}}$, and grayness.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/02-material/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

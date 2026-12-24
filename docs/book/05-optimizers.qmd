@@ -1029,3 +1029,14 @@ stopped far from stationarity, whatever the plot looks like.
 6. **Shadow price.** With TopOpt.jl or the 88-line code, solve a cantilever at
    $V_f=0.4$ and $0.42$, estimate $\lambda$ from the KKT conditions, and
    compare $-\lambda\Delta V$ with the observed $\Delta c$.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; Nonconvex 3.0.0.
+- Figure drawing and NumPy computations (`manim/05-optimizers/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
