@@ -428,7 +428,7 @@ plane-stress P33 = 1.3183898417423734e-16</code></pre>
 <span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>) <span class="op">/</span> (<span class="fl">2</span>h)</span>
 <span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"consistent tangent action relative error = "</span>, <span class="fu">norm</span>(K_d <span class="op">-</span> fd_d) <span class="op">/</span> <span class="fu">norm</span>(fd_d))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>consistent tangent action relative error = 9.995331136714223e-10</code></pre>
+<pre><code>consistent tangent action relative error = 9.912580119686563e-10</code></pre>
 </div>
 </div>
 </section>
@@ -464,9 +464,9 @@ plane-stress P33 = 1.3183898417423734e-16</code></pre>
 <span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"PlaneStressHyperelastic uy = "</span>, <span class="fu">small_load_tip</span>(<span class="fu">PlaneStressHyperelastic</span>(<span class="fu">NeoHookean</span>(μ, κ))))</span>
 <span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"StVK planestress=true    uy = "</span>, <span class="fu">small_load_tip</span>(<span class="fu">StVenantKirchhoff</span>(E, ν; planestress<span class="op">=</span><span class="cn">true</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>plane-strain embedding   uy = -0.08062302353406174
-PlaneStressHyperelastic uy = -0.088258342757544
-StVK planestress=true    uy = -0.08824465343529389</code></pre>
+<pre><code>plane-strain embedding   uy = -0.08062302353406169
+PlaneStressHyperelastic uy = -0.08825834275754416
+StVK planestress=true    uy = -0.08824465343529449</code></pre>
 </div>
 </div>
 <p>At this small load the wrapped neo-Hookean and the <code>planestress=true</code> St.&nbsp;Venant–Kirchhoff models agree closely with each other and differ from the plane-strain embedding, which is stiffer in the out-of-plane direction. Use <code>PlaneStressHyperelastic</code> when the structural response should correspond to a thin sheet; use the unwrapped model when the problem is genuinely plane strain or three-dimensional.</p>

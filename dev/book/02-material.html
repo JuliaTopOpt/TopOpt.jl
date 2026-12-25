@@ -101,7 +101,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -975,7 +975,7 @@ Figure&nbsp;6.10: What happens when a projection is applied inside the penalty b
 <img src="figures/02-material/penalty_vs_projection.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-penalty-vs-projection-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;6.11: Penalty and projection do different jobs. Left: the power penalty <span class="math inline">\(P(\rho)=\rho^3\)</span> maps density to stiffness and bends gray stiffness down. Middle: TopOpt.jl’s exponential Heaviside projection (<span class="math inline">\(\beta=2,5,10\)</span>) is one-sided and pushes almost every filtered density up, so it tends to increase the volume. Right: the normalized tanh projection with threshold <span class="math inline">\(\eta=0.5\)</span> (<span class="math inline">\(\beta=2,8,32\)</span>, not built in, see <a href="./03-filters.html">Filters and Projections</a>) pushes values below <span class="math inline">\(\eta\)</span> down and values above <span class="math inline">\(\eta\)</span> up. The dashed diagonal is the identity.
+Figure&nbsp;6.11: Penalty and projection do different jobs. Left: the power penalty <span class="math inline">\(P(\rho)=\rho^3\)</span> maps density to stiffness and bends gray stiffness down. Middle: TopOpt.jl’s exponential Heaviside projection (<span class="math inline">\(\beta=2,5,10\)</span>) is one-sided and pushes almost every filtered density up, so it tends to increase the volume. Right: the normalized tanh projection with threshold <span class="math inline">\(\eta=0.5\)</span> (<code>ThresholdProjectionFun</code>, <span class="math inline">\(\beta=2,8,32\)</span>, see <a href="./03-filters.html">Filters and Projections</a>) pushes values below <span class="math inline">\(\eta\)</span> down and values above <span class="math inline">\(\eta\)</span> up. The dashed diagonal is the identity.
 </figcaption>
 </figure>
 </div>

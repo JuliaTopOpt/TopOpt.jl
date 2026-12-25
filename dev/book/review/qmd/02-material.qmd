@@ -497,7 +497,7 @@ described in [Filters and Projections](03-filters.qmd)), or inside
 `ProjectedPenaltyFun`; the
 composition order must be stated explicitly when a result is reported.
 
-![Penalty and projection do different jobs. Left: the power penalty $P(\rho)=\rho^3$ maps density to stiffness and bends gray stiffness down. Middle: TopOpt.jl's exponential Heaviside projection ($\beta=2,5,10$) is one-sided and pushes almost every filtered density up, so it tends to increase the volume. Right: the normalized tanh projection with threshold $\eta=0.5$ ($\beta=2,8,32$, not built in, see [Filters and Projections](03-filters.qmd)) pushes values below $\eta$ down and values above $\eta$ up. The dashed diagonal is the identity.](figures/02-material/penalty_vs_projection.png){#fig-penalty-vs-projection}
+![Penalty and projection do different jobs. Left: the power penalty $P(\rho)=\rho^3$ maps density to stiffness and bends gray stiffness down. Middle: TopOpt.jl's exponential Heaviside projection ($\beta=2,5,10$) is one-sided and pushes almost every filtered density up, so it tends to increase the volume. Right: the normalized tanh projection with threshold $\eta=0.5$ (`ThresholdProjectionFun`, $\beta=2,8,32$, see [Filters and Projections](03-filters.qmd)) pushes values below $\eta$ down and values above $\eta$ up. The dashed diagonal is the identity.](figures/02-material/penalty_vs_projection.png){#fig-penalty-vs-projection}
 
 ## The minimum density and the stiffness floor
 
