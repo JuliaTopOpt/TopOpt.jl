@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Truss Problem Types – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -108,9 +110,46 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Truss Problem Types – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Truss Problem Types – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/problems_truss.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -167,6 +206,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#required-json-fields" id="toc-required-json-fields" class="nav-link" data-scroll-target="#required-json-fields">Required JSON Fields</a></li>
   <li><a href="#optional-json-fields" id="toc-optional-json-fields" class="nav-link" data-scroll-target="#optional-json-fields">Optional JSON Fields</a></li>
   <li><a href="#programmatic-truss-definition" id="toc-programmatic-truss-definition" class="nav-link" data-scroll-target="#programmatic-truss-definition">Programmatic Truss Definition</a></li>
+  <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
   </ul>
 </nav>
 </nav>
@@ -182,6 +223,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1 class="title">Truss Problem Types</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -197,16 +243,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <blockquote class="blockquote">
-<p><strong>Theory:</strong> Chapter 24, <a href="../book/10-truss.html">Truss Optimization</a>, explains the method behind this tutorial.</p>
+<p><strong>Theory:</strong> <a href="../book/10-truss.html">Truss Optimization</a> (ground structures and the truss compliance problem).</p>
 </blockquote>
 <section id="description" class="level2">
 <h2 class="anchored" data-anchor-id="description">Description</h2>
-<p>Truss topology optimization finds optimal layouts of bar elements. Design variables are cross-sectional areas (0 = remove bar, A_max = full bar). This tutorial covers loading truss problems from JSON files and programmatic definition.</p>
+<p>Truss topology optimization starts from a <em>ground structure</em>: a set of nodes and many candidate bars connecting them. The design variable of each bar scales its cross-sectional area (0 = remove the bar, 1 = the reference area). This tutorial builds truss problems from JSON files and directly in Julia, and draws them so you can check supports and loads before optimizing. It is the reference for the JSON format used by all truss tutorials.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
 </section>
 <section id="setup" class="level2">
 <h2 class="anchored" data-anchor-id="setup">Setup</h2>
 <div id="2" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">StaticArrays</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="loading-truss-from-json" class="level2">
@@ -222,47 +271,67 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre><code>Loaded truss: 19 nodes, 42 elements, load cases Any["0", "1"]</code></pre>
 </div>
 </div>
+<div id="cell-fig-tim2d-ground" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">900</span>, <span class="fl">300</span>))</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (k, lc) <span class="kw">in</span> <span class="fu">enumerate</span>((<span class="st">"0"</span>, <span class="st">"1"</span>))</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> <span class="fu">TrussProblem</span>(node_points, elements, load_cases[lc], fixities, mats, crosssecs)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">truss_axis!</span>(fig[<span class="fl">1</span>, k], p; title<span class="op">=</span><span class="st">"load case </span><span class="sc">\"$</span>lc<span class="sc">\"</span><span class="st">"</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-tim2d-ground" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tim2d-ground-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="problems_truss_files/figure-html/fig-tim2d-ground-output-1.png" width="900" height="300" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tim2d-ground-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The <code>tim_2d.json</code> ground structure for load cases “0” and “1”: 19 nodes, 42 candidate bars. Blue triangles mark fixed displacement components, red arrows the loads.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
 <p>The <code>load_truss_json</code> function parses all required data structures and returns <code>node_points</code>, <code>elements</code>, <code>mats</code>, <code>crosssecs</code>, <code>fixities</code>, and <code>load_cases</code>. The loaded <code>mats</code> and <code>crosssecs</code> are vectors of <code>TrussFEAMaterial</code> and <code>TrussFEACrossSec</code> objects, respectively, and can be passed directly to <code>TrussProblem</code>. To override the material or cross-section, pass a single <code>TrussFEAMaterial(E, ν)</code> or <code>TrussFEACrossSec(A)</code> instead of the loaded vectors.</p>
 </section>
 <section id="json-file-structure" class="level2">
 <h2 class="anchored" data-anchor-id="json-file-structure">JSON File Structure</h2>
 <p>A minimal valid 2D truss JSON file with 4 nodes and 5 members:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"dimension"</span><span class="fu">:</span> <span class="dv">2</span><span class="fu">,</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"node_num"</span><span class="fu">:</span> <span class="dv">4</span><span class="fu">,</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"element_num"</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"nodes"</span><span class="fu">:</span> <span class="ot">[</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">0.0</span><span class="ot">,</span> <span class="fl">0.0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">0.0</span><span class="ot">,</span> <span class="fl">1.0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">2</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">2.0</span><span class="ot">,</span> <span class="fl">0.0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">2.0</span><span class="ot">,</span> <span class="fl">1.0</span><span class="ot">]</span><span class="fu">}</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"elements"</span><span class="fu">:</span> <span class="ot">[</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">1</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">2</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">1</span><span class="ot">,</span> <span class="dv">3</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">3</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">1</span><span class="ot">,</span> <span class="dv">2</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"supports"</span><span class="fu">:</span> <span class="ot">[</span></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">"condition"</span><span class="fu">:</span> <span class="ot">[</span><span class="kw">true</span><span class="ot">,</span> <span class="kw">true</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">"condition"</span><span class="fu">:</span> <span class="ot">[</span><span class="kw">true</span><span class="ot">,</span> <span class="kw">true</span><span class="ot">]</span><span class="fu">}</span></span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"loadcases"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"0"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"lc_ind"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"ploads"</span><span class="fu">:</span> <span class="ot">[</span></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>        <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">"force"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">0.0</span><span class="ot">,</span> <span class="fl">-1.0</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"loadcase"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">}</span></span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>      <span class="ot">]</span></span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"materials"</span><span class="fu">:</span> <span class="ot">[</span></span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span> <span class="st">"steel"</span><span class="fu">,</span> <span class="dt">"elem_tags"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"bar"</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"E"</span><span class="fu">:</span> <span class="fl">1.0</span><span class="fu">,</span> <span class="dt">"mu"</span><span class="fu">:</span> <span class="fl">0.3</span><span class="fu">}</span></span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"cross_secs"</span><span class="fu">:</span> <span class="ot">[</span></span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">,</span> <span class="dt">"elem_tags"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"bar"</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"A"</span><span class="fu">:</span> <span class="fl">1.0</span><span class="fu">}</span></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"dimension"</span><span class="fu">:</span> <span class="dv">2</span><span class="fu">,</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"node_num"</span><span class="fu">:</span> <span class="dv">4</span><span class="fu">,</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"element_num"</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"nodes"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">0.0</span><span class="ot">,</span> <span class="fl">0.0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">0.0</span><span class="ot">,</span> <span class="fl">1.0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">2</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">2.0</span><span class="ot">,</span> <span class="fl">0.0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">"point"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">2.0</span><span class="ot">,</span> <span class="fl">1.0</span><span class="ot">]</span><span class="fu">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"elements"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">1</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">2</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">1</span><span class="ot">,</span> <span class="dv">3</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">3</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"end_node_inds"</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">1</span><span class="ot">,</span> <span class="dv">2</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"elem_tag"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">}</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"supports"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">"condition"</span><span class="fu">:</span> <span class="ot">[</span><span class="kw">true</span><span class="ot">,</span> <span class="kw">true</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">"condition"</span><span class="fu">:</span> <span class="ot">[</span><span class="kw">true</span><span class="ot">,</span> <span class="kw">true</span><span class="ot">]</span><span class="fu">}</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"loadcases"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"0"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"lc_ind"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"ploads"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>        <span class="fu">{</span><span class="dt">"node_ind"</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">"force"</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">0.0</span><span class="ot">,</span> <span class="fl">-1.0</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"loadcase"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">}</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>      <span class="ot">]</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"materials"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span> <span class="st">"steel"</span><span class="fu">,</span> <span class="dt">"elem_tags"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"bar"</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"E"</span><span class="fu">:</span> <span class="fl">1.0</span><span class="fu">,</span> <span class="dt">"mu"</span><span class="fu">:</span> <span class="fl">0.3</span><span class="fu">}</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"cross_secs"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span> <span class="st">"bar"</span><span class="fu">,</span> <span class="dt">"elem_tags"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"bar"</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">"A"</span><span class="fu">:</span> <span class="fl">1.0</span><span class="fu">}</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><strong>Critical:</strong> All indices are <strong>zero-based</strong> (Python convention), not Julia’s one-based indexing. The parser handles conversion. The <code>node_num</code> and <code>element_num</code> counts must match the lengths of the <code>nodes</code> and <code>elements</code> arrays, and each element’s <code>elem_tag</code> selects matching entries in <code>materials</code> and <code>cross_secs</code> (empty <code>elem_tags</code> lists define a default for unmatched tags).</p>
 </section>
 <section id="required-json-fields" class="level2">
@@ -275,7 +344,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>"elements"</code>: list of <code>{end_node_inds, elem_tag}</code> dictionaries, with <code>end_node_inds</code> containing the two zero-based end-node indices</li>
 <li><code>"supports"</code>: list of <code>{node_ind, condition}</code> dictionaries, where <code>condition</code> has one boolean per displacement component (<code>true</code> = fixed)</li>
 <li><code>"loadcases"</code>: dictionary mapping load case labels to objects with <code>lc_ind</code> and <code>ploads</code>, where each entry of <code>ploads</code> is <code>{node_ind, force, loadcase}</code></li>
-<li><code>"materials"</code>: list of <code>{name, elem_tags, E, mu}</code> dictionaries; <code>E</code> is Young’s modulus and <code>mu</code> is Poisson’s ratio (optional; defaults to <code>0.0</code>)</li>
+<li><code>"materials"</code>: list of <code>{name, elem_tags, E, mu}</code> dictionaries; <code>E</code> is Young’s modulus and <code>mu</code> is <strong>Poisson’s ratio</strong> (optional; defaults to <code>0.0</code>). Beware the name: in elasticity μ usually denotes the shear modulus. The reader only looks for the key <code>"mu"</code>. A bar carries only axial force, with stiffness EA/L, so Poisson’s ratio does not affect a truss analysis at all.</li>
 <li><code>"cross_secs"</code>: list of <code>{name, elem_tags, A}</code> dictionaries</li>
 </ul>
 </section>
@@ -292,42 +361,68 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="programmatic-truss-definition" class="level2">
 <h2 class="anchored" data-anchor-id="programmatic-truss-definition">Programmatic Truss Definition</h2>
-<p>For simple trusses, define directly:</p>
-<div id="6" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">StaticArrays</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 2D cantilever truss</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>node_points <span class="op">=</span> <span class="fu">Dict</span>(</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">0.0</span>, <span class="fl">0.0</span>),   <span class="co"># node 1: fixed</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="fl">2</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">0.0</span>, <span class="fl">1.0</span>),   <span class="co"># node 2: fixed</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="fl">3</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">1.0</span>, <span class="fl">1.0</span>),   <span class="co"># node 3</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="fl">4</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">1.0</span>, <span class="fl">0.0</span>),   <span class="co"># node 4: load applied</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>elements <span class="op">=</span> <span class="fu">Dict</span>(</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> (<span class="fl">1</span>, <span class="fl">2</span>), <span class="fl">2</span> <span class="op">=&gt;</span> (<span class="fl">1</span>, <span class="fl">3</span>), <span class="fl">3</span> <span class="op">=&gt;</span> (<span class="fl">1</span>, <span class="fl">4</span>),</span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="fl">4</span> <span class="op">=&gt;</span> (<span class="fl">2</span>, <span class="fl">3</span>), <span class="fl">5</span> <span class="op">=&gt;</span> (<span class="fl">2</span>, <span class="fl">4</span>), <span class="fl">6</span> <span class="op">=&gt;</span> (<span class="fl">3</span>, <span class="fl">4</span>),</span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>mats <span class="op">=</span> [<span class="fu">TrussFEAMaterial</span>(<span class="fl">1.0</span>, <span class="fl">0.3</span>) for _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(elements)]</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>crosssecs <span class="op">=</span> [<span class="fu">TrussFEACrossSec</span>(<span class="fl">1.0</span>) for _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(elements)]</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Fix DOFs at nodes 1 and 2 (x and y)</span></span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>fixities <span class="op">=</span> <span class="fu">Dict</span>(</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="cn">true</span>, <span class="cn">true</span>),</span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    <span class="fl">2</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="cn">true</span>, <span class="cn">true</span>),</span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="co"># Downward force at node 4</span></span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>loads <span class="op">=</span> <span class="fu">Dict</span>(<span class="fl">4</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">1.0</span>))</span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">TrussProblem</span>(node_points, elements, loads, fixities, mats, crosssecs)</span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Programmatic truss: </span><span class="sc">$</span>(<span class="fu">length</span>(node_points))<span class="st"> nodes, </span><span class="sc">$</span>(<span class="fu">length</span>(elements))<span class="st"> elements"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For small trusses, define the dictionaries directly. The example is a 1 × 1 square with both diagonals, clamped at the two left nodes and loaded downward at the bottom-right node:</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 2D cantilever truss</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>node_points <span class="op">=</span> <span class="fu">Dict</span>(</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">0.0</span>, <span class="fl">0.0</span>),   <span class="co"># node 1: fixed</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="fl">2</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">0.0</span>, <span class="fl">1.0</span>),   <span class="co"># node 2: fixed</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="fl">3</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">1.0</span>, <span class="fl">1.0</span>),   <span class="co"># node 3</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="fl">4</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">1.0</span>, <span class="fl">0.0</span>),   <span class="co"># node 4: load applied</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>elements <span class="op">=</span> <span class="fu">Dict</span>(</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> (<span class="fl">1</span>, <span class="fl">2</span>), <span class="fl">2</span> <span class="op">=&gt;</span> (<span class="fl">1</span>, <span class="fl">3</span>), <span class="fl">3</span> <span class="op">=&gt;</span> (<span class="fl">1</span>, <span class="fl">4</span>),</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="fl">4</span> <span class="op">=&gt;</span> (<span class="fl">2</span>, <span class="fl">3</span>), <span class="fl">5</span> <span class="op">=&gt;</span> (<span class="fl">2</span>, <span class="fl">4</span>), <span class="fl">6</span> <span class="op">=&gt;</span> (<span class="fl">3</span>, <span class="fl">4</span>),</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>mats <span class="op">=</span> [<span class="fu">TrussFEAMaterial</span>(<span class="fl">1.0</span>, <span class="fl">0.3</span>) for _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(elements)]</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>crosssecs <span class="op">=</span> [<span class="fu">TrussFEACrossSec</span>(<span class="fl">1.0</span>) for _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(elements)]</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Fix DOFs at nodes 1 and 2 (x and y)</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>fixities <span class="op">=</span> <span class="fu">Dict</span>(</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="cn">true</span>, <span class="cn">true</span>),</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>    <span class="fl">2</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="cn">true</span>, <span class="cn">true</span>),</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Downward force at node 4</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>loads <span class="op">=</span> <span class="fu">Dict</span>(<span class="fl">4</span> <span class="op">=&gt;</span> <span class="fu">SVector</span>(<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">1.0</span>))</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">TrussProblem</span>(node_points, elements, loads, fixities, mats, crosssecs)</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Programmatic truss: </span><span class="sc">$</span>(<span class="fu">length</span>(node_points))<span class="st"> nodes, </span><span class="sc">$</span>(<span class="fu">length</span>(elements))<span class="st"> elements"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Programmatic truss: 4 nodes, 6 elements</code></pre>
 </div>
 </div>
-<p>For 3D trusses, use 3-element coordinate vectors and 3 DOFs per node.</p>
+<div id="cell-fig-truss-programmatic" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">420</span>, <span class="fl">400</span>))</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">truss_axis!</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>], problem; node_labels<span class="op">=</span><span class="cn">true</span>, bar_labels<span class="op">=</span><span class="cn">true</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-truss-programmatic" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-truss-programmatic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="problems_truss_files/figure-html/fig-truss-programmatic-output-1.png" width="420" height="400" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-programmatic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: The programmatic truss with node numbers (black) and bar numbers (green). Bar 1 joins the two clamped nodes and carries no force; bars 3 and 5 are the crossing diagonals.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The dictionary keys are the node and bar numbers, and bar <code>i</code> is design variable <code>i</code>. For 3D trusses, use 3-element coordinate vectors; each node then has 3 DOFs and <code>fixities</code> entries need three booleans.</p>
+</section>
+<section id="next" class="level2">
+<h2 class="anchored" data-anchor-id="next">Next</h2>
+<p><a href="truss.html">Truss Topology Optimization</a> optimizes the <code>tim_2d</code> ground structure; <a href="truss_3d.html">3D Truss</a> does the same in 3D.</p>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Add a node and two bars</strong> to the programmatic truss and draw it with <code>truss_axis!</code> before solving.</li>
+<li><strong>Change a <code>fixities</code> entry</strong> from <code>SVector(true, true)</code> to <code>SVector(false, true)</code> (a roller) and check the support markers in the figure.</li>
+</ul>
 
 
 </section>
@@ -406,7 +501,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

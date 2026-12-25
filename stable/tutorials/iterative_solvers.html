@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -108,9 +110,46 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/iterative_solvers.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -163,11 +202,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
   <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
   <li><a href="#the-three-solvers-agree" id="toc-the-three-solvers-agree" class="nav-link" data-scroll-target="#the-three-solvers-agree">The three solvers agree</a></li>
-  <li><a href="#preconditioning" id="toc-preconditioning" class="nav-link" data-scroll-target="#preconditioning">Preconditioning</a></li>
+  <li><a href="#preconditioning-iteration-counts" id="toc-preconditioning-iteration-counts" class="nav-link" data-scroll-target="#preconditioning-iteration-counts">Preconditioning: iteration counts</a></li>
+  <li><a href="#void-stiffness-and-conditioning" id="toc-void-stiffness-and-conditioning" class="nav-link" data-scroll-target="#void-stiffness-and-conditioning">Void stiffness and conditioning</a></li>
+  <li><a href="#timing-on-growing-meshes" id="toc-timing-on-growing-meshes" class="nav-link" data-scroll-target="#timing-on-growing-meshes">Timing on growing meshes</a></li>
+  <li><a href="#matrix-free-products" id="toc-matrix-free-products" class="nav-link" data-scroll-target="#matrix-free-products">Matrix-free products</a></li>
+  <li><a href="#inexact-solves-give-inexact-gradients" id="toc-inexact-solves-give-inexact-gradients" class="nav-link" data-scroll-target="#inexact-solves-give-inexact-gradients">Inexact solves give inexact gradients</a></li>
   <li><a href="#a-custom-preconditioner" id="toc-a-custom-preconditioner" class="nav-link" data-scroll-target="#a-custom-preconditioner">A custom preconditioner</a></li>
   <li><a href="#convergence-criteria" id="toc-convergence-criteria" class="nav-link" data-scroll-target="#convergence-criteria">Convergence criteria</a></li>
   <li><a href="#a-custom-linear-solver" id="toc-a-custom-linear-solver" class="nav-link" data-scroll-target="#a-custom-linear-solver">A custom linear solver</a></li>
   <li><a href="#choosing-a-solver" id="toc-choosing-a-solver" class="nav-link" data-scroll-target="#choosing-a-solver">Choosing a solver</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
   </ul>
 </nav>
 </nav>
@@ -183,6 +227,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1 class="title">Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -198,33 +247,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <blockquote class="blockquote">
-<p><strong>Theory:</strong> Chapter 3, <a href="../book/fea-solvers.html">Finite-Element Analysis: Linear Solvers and Solver Interface</a>, explains direct, iterative, and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the <code>Preconditioners.jl</code> families.</p>
+<p><strong>Theory:</strong> <a href="../book/fea-solvers.html">Finite-Element Analysis: Linear Solvers and Solver Interface</a> explains direct, iterative and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the <code>Preconditioners.jl</code> families.</p>
 </blockquote>
 <section id="description" class="level2">
 <h2 class="anchored" data-anchor-id="description">Description</h2>
-<p>For large 3D problems a direct factorization becomes expensive in time and memory. TopOpt.jl offers three linear-solver backends behind a single <code>FEASolver</code> interface, plus hooks for plugging in your own solver and preconditioner:</p>
+<p>For large 3D problems a direct factorization becomes expensive in time and memory. TopOpt.jl offers three linear-solver backends behind a single <code>FEASolver</code> interface, plus hooks for your own solver and preconditioner:</p>
 <ul>
-<li><code>DirectSolver</code> — Cholesky/QR factorization; robust, but <code>O(n²)</code>-<code>O(n³)</code> memory/time.</li>
-<li><code>CGAssemblySolver</code> — conjugate gradient on the assembled sparse stiffness matrix; <code>O(n)</code> memory, faster per-iteration work.</li>
-<li><code>CGMatrixFreeSolver</code> — CG without ever assembling the global matrix; element matrices are applied on the fly.</li>
+<li><code>DirectSolver</code> — sparse Cholesky factorization (CHOLMOD; QR with <code>qr=true</code>); robust and accurate. With a fill-reducing (nested-dissection) ordering, a 2D finite-element matrix with n unknowns costs about O(n^1.5) time and O(n log n) memory, a 3D one about O(n²) time and O(n^4/3) memory. That is why direct solvers are fine for 2D tutorials and become the bottleneck in 3D.</li>
+<li><code>CGAssemblySolver</code> — preconditioned conjugate gradients (CG) on the assembled sparse matrix: O(n) memory, each iteration one sparse matrix–vector product; the number of iterations depends on the conditioning and the preconditioner.</li>
+<li><code>CGMatrixFreeSolver</code> — CG without assembling the global matrix; element matrices are applied on the fly.</li>
 </ul>
-<p>All three expose the same API, so switching is a one-line change. This tutorial compares them, demonstrates preconditioning, shows how to select a convergence criterion, and defines a custom solver and preconditioner.</p>
+<p>All three expose the same API, so switching is a one-line change. This tutorial checks that they agree, measures CG iteration counts with and without preconditioning, shows how the void stiffness <code>xmin</code> affects them, times the solvers on growing meshes, shows what loose tolerances do to gradients, and defines a custom solver and preconditioner.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
 </section>
 <section id="setup" class="level2">
 <h2 class="anchored" data-anchor-id="setup">Setup</h2>
 <div id="2" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span>, <span class="bu">LinearAlgebra</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">WGLMakie</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>WGLMakie.<span class="fu">activate!</span>(; resize_to<span class="op">=:</span>parent)</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">Bonito</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="fu">haskey</span>(<span class="cn">ENV</span>, <span class="st">"QUARTO_PROJECT_DIR"</span>)</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    Bonito.<span class="fu">Page</span>(exportable<span class="op">=</span><span class="cn">true</span>, offline<span class="op">=</span><span class="cn">true</span>)</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    Bonito.<span class="fu">browser_display</span>()</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="fu">display_app</span>(app) <span class="op">=</span> <span class="fu">display</span>(app)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> Preconditioners <span class="op">=</span> TopOpt.FEA.Preconditioners</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> IterativeSolvers <span class="op">=</span> TopOpt.FEA.IterativeSolvers</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p><code>WGLMakie.activate!(; resize_to=:parent)</code> selects the browser renderer and fills the Quarto output column. <code>Bonito.Page(exportable=true, offline=true)</code> embeds the assets needed by <code>visualize(...; static=true)</code> in the Quarto output, so the visualization does not require a running Julia process.</p>
 </section>
 <section id="the-three-solvers-agree" class="level2">
 <h2 class="anchored" data-anchor-id="the-three-solvers-agree">The three solvers agree</h2>
@@ -245,59 +288,227 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="fu">mf</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="6" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly  vs Direct  rel. error: </span><span class="sc">$</span>(<span class="fu">norm</span>(cg.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))<span class="st">"</span>)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGMatrixFree vs Direct rel. error: </span><span class="sc">$</span>(<span class="fu">norm</span>(mf.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly   vs Direct, rel. error: "</span>, <span class="fu">norm</span>(cg.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGMatrixFree vs Direct, rel. error: "</span>, <span class="fu">norm</span>(mf.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>CGAssembly  vs Direct  rel. error: 7.320238619999932e-10
-CGMatrixFree vs Direct rel. error: 7.305466958358016e-10</code></pre>
+<pre><code>CGAssembly   vs Direct, rel. error: 7.320238619999932e-10
+CGMatrixFree vs Direct, rel. error: 7.305466958358016e-10</code></pre>
 </div>
 </div>
-<p>The iterative solvers converge to the same displacement field as the direct factorization (to the requested tolerance). All three support homogeneous and inhomogeneous Dirichlet boundary conditions: the matrix-free solver uses the same mean-diagonal value for prescribed DOFs as the assembled path, so prescribed DOFs solve to their prescribed values.</p>
+<p>The built-in CG solvers stop when ‖r‖ ≤ max(√ε·‖r₀‖, <code>abstol</code>), i.e.&nbsp;at a relative residual of about 1.5·10⁻⁸ unless <code>abstol</code> is larger. All three support homogeneous and inhomogeneous Dirichlet conditions: the matrix-free solver uses the same mean-diagonal value for prescribed DOFs as the assembled path, so prescribed DOFs solve to their prescribed values.</p>
 </section>
-<section id="preconditioning" class="level2">
-<h2 class="anchored" data-anchor-id="preconditioning">Preconditioning</h2>
-<p>Conjugate gradient convergence depends on the conditioning of the stiffness matrix. A preconditioner clusters the eigenvalues so CG converges in fewer iterations. TopOpt.jl passes any <code>Preconditioners.jl</code>-compatible preconditioner through <code>FEASolver(...; preconditioner=...)</code>. The built-in <code>DiagonalPreconditioner</code> (Jacobi) is the cheapest useful choice. The same interface accepts the other <code>Preconditioners.jl</code> types, such as the limited-memory <code>CholeskyPreconditioner</code> and Ruge–Stuben or smoothed-aggregation <code>AMGPreconditioner</code>; see the preconditioner section of Chapter 3 for their construction, costs, and caveats.</p>
+<section id="preconditioning-iteration-counts" class="level2">
+<h2 class="anchored" data-anchor-id="preconditioning-iteration-counts">Preconditioning: iteration counts</h2>
+<p>CG convergence depends on the condition number κ of the stiffness matrix: the iteration count grows roughly like √κ. A preconditioner P ≈ K makes P⁻¹K better conditioned. To <em>see</em> this, take the assembled matrix (with boundary conditions applied) from the direct solver and run IterativeSolvers’ <code>cg</code> with logging, for three preconditioners:</p>
 <div id="8" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> Preconditioners <span class="op">=</span> TopOpt.FEA.Preconditioners</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="fu">length</span>(cg.u)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>diag_prec <span class="op">=</span> Preconditioners.<span class="fu">DiagonalPreconditioner</span>(<span class="fu">ones</span>(n))</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>cg_prec <span class="op">=</span> <span class="fu">FEASolver</span>(CGAssemblySolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>, abstol<span class="op">=</span><span class="fl">1e-10</span>, preconditioner<span class="op">=</span>diag_prec)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>cg_prec.vars <span class="op">.=</span> x</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">cg_prec</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># (hides the Preconditioners.jl notice that it reads the data field of a Symmetric matrix;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># TopOpt assembles the full matrix into K.data, so the preconditioners see the whole operator)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>K, f <span class="op">=</span> direct.globalinfo.K, direct.globalinfo.f</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual of the direct solution: "</span>, <span class="fu">norm</span>(K <span class="op">*</span> direct.u <span class="op">-</span> f) <span class="op">/</span> <span class="fu">norm</span>(f))</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">cg_history</span>(K, f, Pl)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="pp">@elapsed</span> u, ch <span class="op">=</span> IterativeSolvers.<span class="fu">cg</span>(K, f; Pl<span class="op">=</span>Pl, reltol<span class="op">=</span><span class="fl">1e-8</span>, maxiter<span class="op">=</span><span class="fl">20_000</span>, log<span class="op">=</span><span class="cn">true</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ch.iters, ch[<span class="op">:</span>resnorm] <span class="op">./</span> <span class="fu">norm</span>(f), t</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>Kd <span class="op">=</span> K</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>precs <span class="op">=</span> [</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"none"</span> <span class="op">=&gt;</span> IterativeSolvers.<span class="fu">Identity</span>(),</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Jacobi (diagonal)"</span> <span class="op">=&gt;</span> Preconditioners.<span class="fu">DiagonalPreconditioner</span>(Kd),</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"AMG (smoothed aggregation)"</span> <span class="op">=&gt;</span> Preconditioners.<span class="fu">AMGPreconditioner</span><span class="dt">{Preconditioners.SmoothedAggregation}</span>(Kd),</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">700</span>, <span class="fl">330</span>))</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> <span class="fu">Axis</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>]; xlabel<span class="op">=</span><span class="st">"CG iteration"</span>, ylabel<span class="op">=</span><span class="st">"relative residual ‖r‖/‖f‖"</span>, yscale<span class="op">=</span>log10)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (name, P) <span class="kw">in</span> precs</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    its, res, t <span class="op">=</span> <span class="fu">cg_history</span>(K, f, P)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="fu">rpad</span>(name, <span class="fl">28</span>), <span class="fu">lpad</span>(its, <span class="fl">5</span>), <span class="st">" iterations, "</span>, <span class="fu">round</span>(<span class="fl">1000</span>t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" ms"</span>)</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">lines!</span>(ax, <span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(res), res; label<span class="op">=</span>name)</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="fu">axislegend</span>(ax; framevisible<span class="op">=</span><span class="cn">false</span>)</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>residual of the direct solution: 3.851308859665747e-14
+none                          153 iterations, 57.5 ms
+Jacobi (diagonal)             129 iterations, 44.7 ms
+AMG (smoothed aggregation)     48 iterations, 120.8 ms</code></pre>
 </div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+<figure class="figure">
+<p><img src="iterative_solvers_files/figure-html/cell-5-output-2.png" width="700" height="330" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Jacobi divides each equation by its diagonal entry, which removes the scaling between strong and weak elements and between DOFs; it is almost free. Algebraic multigrid (AMG) removes the smooth, low-frequency error components that CG reduces slowly; it costs a setup phase but cuts the iteration count sharply (about a factor of 3 here). On this small, uniform design the setup does not pay off in wall time: compare the printed times. The matrix is well conditioned, and the next section shows where preconditioning really matters.</p>
+<p>In <code>FEASolver</code>, any <code>Preconditioners.jl</code>-compatible preconditioner is passed with <code>preconditioner=</code>:</p>
 <div id="10" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly + diagonal preconditioner matches direct: </span><span class="sc">$</span>(<span class="fu">isapprox</span>(cg_prec.u, direct.u; rtol<span class="op">=</span><span class="fl">1e-7</span>))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="fu">length</span>(cg.u)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>diag_prec <span class="op">=</span> Preconditioners.<span class="fu">DiagonalPreconditioner</span>(<span class="fu">ones</span>(n))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>cg_prec <span class="op">=</span> <span class="fu">FEASolver</span>(CGAssemblySolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>, abstol<span class="op">=</span><span class="fl">1e-10</span>, preconditioner<span class="op">=</span>diag_prec)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>cg_prec.vars <span class="op">.=</span> x</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cg_prec</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The vector <code>ones(n)</code> only allocates storage of the right size: it is <strong>not</strong> an identity preconditioner. Before the first solve, the solver calls <code>UpdatePreconditioner!(diag_prec, K)</code>, which overwrites the vector with the diagonal of the assembled stiffness matrix. See the preconditioner section of <a href="../book/fea-solvers.html">Linear Solvers</a> for the limited-memory <code>CholeskyPreconditioner</code> and the AMG variants.</p>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly + diagonal preconditioner matches direct: "</span>, <span class="fu">isapprox</span>(cg_prec.u, direct.u; rtol<span class="op">=</span><span class="fl">1e-7</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>CGAssembly + diagonal preconditioner matches direct: true</code></pre>
 </div>
 </div>
 </section>
+<section id="void-stiffness-and-conditioning" class="level2">
+<h2 class="anchored" data-anchor-id="void-stiffness-and-conditioning">Void stiffness and conditioning</h2>
+<p>During an optimization the design becomes black and white, and the void elements have stiffness <code>xmin</code>·E. The condition number grows like 1/<code>xmin</code>. Here is a black-and-white 3D design (two flanges and a web, the rest void) solved for three values of <code>xmin</code>:</p>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># (hides the Preconditioners.jl notice that it reads the data field of a Symmetric matrix;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co"># TopOpt assembles the full matrix into K.data, so the preconditioners see the whole operator)</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>cs <span class="op">=</span> <span class="fu">cell_centroids</span>(problem)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>bw <span class="op">=</span> [(c[<span class="fl">2</span>] <span class="op">&lt;</span> <span class="fl">2</span> <span class="op">||</span> c[<span class="fl">2</span>] <span class="op">&gt;</span> <span class="fl">8</span> <span class="op">||</span> <span class="fu">abs</span>(c[<span class="fl">2</span>] <span class="op">-</span> <span class="fl">5</span>) <span class="op">&lt;</span> <span class="fl">1</span>) ? <span class="fl">1.0</span> <span class="op">:</span> <span class="fl">0.0</span> for c <span class="kw">in</span> cs]  <span class="co"># flanges + web</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"solid fraction: "</span>, <span class="fu">round</span>(<span class="fu">sum</span>(bw) <span class="op">/</span> <span class="fu">length</span>(bw); digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="fu">rpad</span>(<span class="st">"xmin"</span>, <span class="fl">8</span>), <span class="fu">rpad</span>(<span class="st">"none"</span>, <span class="fl">8</span>), <span class="fu">rpad</span>(<span class="st">"Jacobi"</span>, <span class="fl">8</span>), <span class="st">"AMG"</span>)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> xm <span class="kw">in</span> (<span class="fl">1e-2</span>, <span class="fl">1e-3</span>, <span class="fl">1e-6</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span>xm)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    s.vars <span class="op">.=</span> bw</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">s</span>()</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    Kx <span class="op">=</span> s.globalinfo.K</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    its <span class="op">=</span> [<span class="fu">cg_history</span>(s.globalinfo.K, s.globalinfo.f, P)[<span class="fl">1</span>] for P <span class="kw">in</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>           (IterativeSolvers.<span class="fu">Identity</span>(), Preconditioners.<span class="fu">DiagonalPreconditioner</span>(Kx),</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>            Preconditioners.<span class="fu">AMGPreconditioner</span><span class="dt">{Preconditioners.SmoothedAggregation}</span>(Kx))]</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="fu">rpad</span>(xm, <span class="fl">8</span>), <span class="fu">join</span>(<span class="fu">rpad</span>.(its, <span class="fl">8</span>)))</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>solid fraction: 0.6
+xmin    none    Jacobi  AMG
+0.01    456     278     128     
+0.001   892     301     179     
+1.0e-6  3235    301     191     </code></pre>
+</div>
+</div>
+<p>Unpreconditioned CG needs many more iterations as <code>xmin</code> falls. Jacobi absorbs much of the stiffness contrast between solid and void elements, because it rescales each DOF by its own stiffness, but not all of it. This is the practical meaning of the condition-number bound in <a href="../book/fea-solvers.html">Linear Solvers</a>: with iterative solvers, <code>xmin = 10⁻⁹</code> is not a free choice.</p>
+</section>
+<section id="timing-on-growing-meshes" class="level2">
+<h2 class="anchored" data-anchor-id="timing-on-growing-meshes">Timing on growing meshes</h2>
+<div id="cell-fig-solver-scaling" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">SparseArrays</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> SA <span class="op">=</span> Preconditioners.SmoothedAggregation</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Entries stored by each method once K is assembled.</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="fu">factor_entries</span>(K) <span class="op">=</span> <span class="fu">nnz</span>(<span class="fu">sparse</span>(<span class="fu">cholesky</span>(<span class="fu">Symmetric</span>(<span class="fu">sparse</span>(K))).L))</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="fu">hierarchy_entries</span>(ml) <span class="op">=</span> <span class="fu">sum</span>(<span class="fu">nnz</span>(l.A) <span class="op">+</span> <span class="fu">nnz</span>(l.P) <span class="op">+</span> <span class="fu">nnz</span>(l.R) <span class="cf">for</span> l <span class="kw">in</span> ml.levels) <span class="op">+</span> <span class="fu">nnz</span>(ml.final_A)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">scaling_point</span>(name, nel)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((nel, nel, nel), (<span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="fl">3</span> <span class="op">*</span> (nel <span class="op">+</span> <span class="fl">1</span>)<span class="op">^</span><span class="fl">3</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    prec <span class="op">=</span> name <span class="op">==</span> <span class="st">"CG + Jacobi"</span> ? Preconditioners.<span class="fu">DiagonalPreconditioner</span>(<span class="fu">ones</span>(n)) <span class="op">:</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>           name <span class="op">==</span> <span class="st">"CG + AMG"</span> ? Preconditioners.<span class="fu">AMGPreconditioner</span><span class="dt">{SA}</span>(<span class="fu">sparse</span>(<span class="fl">1.0</span>I, n, n)) <span class="op">:</span> <span class="cn">nothing</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> name <span class="op">==</span> <span class="st">"Direct"</span> ? DirectSolver <span class="op">:</span> name <span class="op">==</span> <span class="st">"CG matrix-free"</span> ? CGMatrixFreeSolver <span class="op">:</span> CGAssemblySolver</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> prec <span class="op">===</span> <span class="cn">nothing</span> ? <span class="fu">FEASolver</span>(S, p; xmin<span class="op">=</span><span class="fl">0.01</span>) <span class="op">:</span> <span class="fu">FEASolver</span>(S, p; xmin<span class="op">=</span><span class="fl">0.01</span>, preconditioner<span class="op">=</span>prec)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    s.vars <span class="op">.=</span> <span class="fl">0.5</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">s</span>()                      <span class="co"># warm-up (and preconditioner setup)</span></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    s.vars <span class="op">.=</span> <span class="fl">0.5</span> <span class="op">+</span> <span class="fl">1e-3</span>     <span class="co"># change the design so the solve is repeated</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="pp">@elapsed</span> <span class="fu">s</span>()</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    stored <span class="op">=</span> <span class="cf">if</span> name <span class="op">==</span> <span class="st">"Direct"</span></span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>        <span class="fu">nnz</span>(<span class="fu">sparse</span>(s.globalinfo.K)) <span class="op">+</span> <span class="fu">factor_entries</span>(s.globalinfo.K)</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elseif</span> name <span class="op">==</span> <span class="st">"CG + Jacobi"</span></span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>        <span class="fu">nnz</span>(<span class="fu">sparse</span>(s.globalinfo.K))</span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elseif</span> name <span class="op">==</span> <span class="st">"CG + AMG"</span></span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>        <span class="fu">nnz</span>(<span class="fu">sparse</span>(s.globalinfo.K)) <span class="op">+</span> <span class="fu">hierarchy_entries</span>(prec.ml)</span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span></span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>        <span class="cn">missing</span></span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (; ndofs<span class="op">=</span><span class="fu">length</span>(s.u), t, stored)</span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>sizes <span class="op">=</span> [<span class="fl">6</span>, <span class="fl">10</span>, <span class="fl">14</span>, <span class="fl">18</span>]</span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [<span class="st">"Direct"</span>, <span class="st">"CG + Jacobi"</span>, <span class="st">"CG + AMG"</span>, <span class="st">"CG matrix-free"</span>]</span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> <span class="fu">Dict</span>(name <span class="op">=&gt;</span> [<span class="fu">scaling_point</span>(name, nel) for nel <span class="kw">in</span> sizes] <span class="cf">for</span> name <span class="kw">in</span> names)</span>
+<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">950</span>, <span class="fl">360</span>))</span>
+<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a>ax1 <span class="op">=</span> <span class="fu">Axis</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>]; xlabel<span class="op">=</span><span class="st">"number of DOFs"</span>, ylabel<span class="op">=</span><span class="st">"time per solve [s]"</span>, xscale<span class="op">=</span>log10, yscale<span class="op">=</span>log10)</span>
+<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a>ax2 <span class="op">=</span> <span class="fu">Axis</span>(fig[<span class="fl">1</span>, <span class="fl">2</span>]; xlabel<span class="op">=</span><span class="st">"number of DOFs"</span>, ylabel<span class="op">=</span><span class="st">"stored matrix entries"</span>, xscale<span class="op">=</span>log10, yscale<span class="op">=</span>log10)</span>
+<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name <span class="kw">in</span> names</span>
+<span id="cb12-35"><a href="#cb12-35" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> results[name]</span>
+<span id="cb12-36"><a href="#cb12-36" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="fu">rpad</span>(name, <span class="fl">16</span>), <span class="fu">join</span>([<span class="st">"</span><span class="sc">$</span>(q.ndofs)<span class="st"> DOFs: </span><span class="sc">$</span>(<span class="fu">round</span>(q.t; sigdigits<span class="op">=</span><span class="fl">2</span>))<span class="st"> s"</span> <span class="op">*</span></span>
+<span id="cb12-37"><a href="#cb12-37" aria-hidden="true" tabindex="-1"></a>        (q.stored <span class="op">===</span> <span class="cn">missing</span> ? <span class="st">""</span> <span class="op">:</span> <span class="st">", </span><span class="sc">$</span>(<span class="fu">round</span>(q.stored <span class="op">/</span> <span class="fl">1e6</span>; sigdigits<span class="op">=</span><span class="fl">3</span>))<span class="st">M entries"</span>) for q <span class="kw">in</span> r], <span class="st">"; "</span>))</span>
+<span id="cb12-38"><a href="#cb12-38" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scatterlines!</span>(ax1, [q.ndofs for q <span class="kw">in</span> r], [q.t for q <span class="kw">in</span> r]; label<span class="op">=</span>name)</span>
+<span id="cb12-39"><a href="#cb12-39" aria-hidden="true" tabindex="-1"></a>    name <span class="op">==</span> <span class="st">"CG matrix-free"</span> <span class="op">||</span> <span class="fu">scatterlines!</span>(ax2, [q.ndofs for q <span class="kw">in</span> r], [q.stored for q <span class="kw">in</span> r]; label<span class="op">=</span>name)</span>
+<span id="cb12-40"><a href="#cb12-40" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a><span class="fu">axislegend</span>(ax1; position<span class="op">=:</span>lt, framevisible<span class="op">=</span><span class="cn">false</span>)</span>
+<span id="cb12-42"><a href="#cb12-42" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Direct          1029 DOFs: 0.0046 s, 0.193M entries; 3993 DOFs: 0.039 s, 1.42M entries; 10125 DOFs: 0.2 s, 5.82M entries; 20577 DOFs: 0.75 s, 17.5M entries
+CG + Jacobi     1029 DOFs: 0.0024 s, 0.0617M entries; 3993 DOFs: 0.018 s, 0.268M entries; 10125 DOFs: 0.061 s, 0.716M entries; 20577 DOFs: 0.16 s, 1.5M entries
+CG + AMG        1029 DOFs: 0.0088 s, 0.13M entries; 3993 DOFs: 0.053 s, 0.566M entries; 10125 DOFs: 0.17 s, 1.51M entries; 20577 DOFs: 0.44 s, 3.17M entries
+CG matrix-free  1029 DOFs: 0.0051 s; 3993 DOFs: 0.042 s; 10125 DOFs: 0.16 s; 20577 DOFs: 0.44 s</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-solver-scaling" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-solver-scaling-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="iterative_solvers_files/figure-html/fig-solver-scaling-output-2.png" width="950" height="360" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-solver-scaling-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Left: wall time of one linear solve (after a warm-up; for AMG including the hierarchy setup, which is redone whenever the design changes) on cubes of growing size, uniform density 0.5, xmin = 0.01. Right: stored matrix entries, K plus the Cholesky factor (direct) or plus the multigrid hierarchy (AMG). The matrix-free solver stores no global matrix and is not on the right. Log–log axes.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Read the printed numbers with the plot. The direct solver’s time and storage grow fastest: the Cholesky factor of a 3D problem holds many times the entries of K, and the ratio grows with the mesh. AMG’s hierarchy adds only a fraction of K’s entries, and Jacobi none, so the iterative solvers’ storage grows in proportion to the number of DOFs. On this uniform, well-conditioned design the AMG setup is not repaid by the fewer CG iterations at these sizes; on a black-and-white design with a small <code>xmin</code> (the previous section) the balance shifts toward AMG. Where the curves cross depends on the machine, on the preconditioner and on the design. Memory is often the harder limit: a 3D direct solve that fits in time can still run out of memory. On these small meshes all three are fast; this chart is the one to redo on your own hardware before choosing a solver for a large run.</p>
+</section>
+<section id="matrix-free-products" class="level2">
+<h2 class="anchored" data-anchor-id="matrix-free-products">Matrix-free products</h2>
+<p>A matrix-free solver never forms K. CG only needs the product y = Kx, and that can be computed element by element:</p>
+<pre><code>              gather            local product           scatter-add
+  x (global) ───────▶ xₑ = Pₑ x ─────────────▶ yₑ = ρ̃ₑ-scaled Kₑ xₑ ─────────▶ y += Pₑᵀ yₑ
+              (dofs of element e)                                 (back to global dofs)
+
+  y = K x = Σₑ Pₑᵀ (Kₑ(ρ̃ₑ) (Pₑ x))</code></pre>
+<p>Pₑ picks the DOFs of element e from the global vector. With identical elements, only one Kₑ⁰ is stored and scaled by the interpolated density, so memory is O(n) with a small constant. The price is that every CG iteration redoes the element products, and matrix-based preconditioners (AMG, incomplete Cholesky) are not available without assembling.</p>
+</section>
+<section id="inexact-solves-give-inexact-gradients" class="level2">
+<h2 class="anchored" data-anchor-id="inexact-solves-give-inexact-gradients">Inexact solves give inexact gradients</h2>
+<p>The compliance gradient ∂c/∂ρₑ = −(∂Eₑ/∂ρₑ) uₑᵀKₑ⁰uₑ is computed from the displacement field. If CG stops early, u is inaccurate and so is the gradient. Compare the gradient with a CG solver at several tolerances against the direct solver:</p>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>problem2 <span class="op">=</span> <span class="fu">HalfMBB</span>((<span class="fl">60</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>x2 <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fu">getncells</span>(problem2))</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="fu">grad</span>(S; kw<span class="op">...</span>) <span class="op">=</span> Zygote.<span class="fu">gradient</span>(<span class="fu">ComplianceFun</span>(<span class="fu">FEASolver</span>(S, problem2; xmin<span class="op">=</span><span class="fl">1e-3</span>, kw<span class="op">...</span>)) <span class="op">∘</span> PseudoDensities, x2)[<span class="fl">1</span>]</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>g_ref <span class="op">=</span> <span class="fu">grad</span>(DirectSolver)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> tol <span class="kw">in</span> (<span class="fl">1e-1</span>, <span class="fl">1e-2</span>, <span class="fl">1e-4</span>, <span class="fl">1e-6</span>)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> <span class="fu">grad</span>(CGAssemblySolver; abstol<span class="op">=</span>tol)</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"abstol = </span><span class="sc">$</span>tol<span class="st">:  relative gradient error "</span>, <span class="fu">round</span>(<span class="fu">norm</span>(g <span class="op">-</span> g_ref) <span class="op">/</span> <span class="fu">norm</span>(g_ref); sigdigits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>abstol = 0.1:  relative gradient error 0.012
+abstol = 0.01:  relative gradient error 0.0012
+abstol = 0.0001:  relative gradient error 1.3e-5
+abstol = 1.0e-6:  relative gradient error 1.1e-7</code></pre>
+</div>
+</div>
+<p>The load here has unit norm, so <code>abstol</code> is also the relative residual. Gradient errors of a few percent are tolerated by MMA in the early iterations but stall it near convergence: the KKT residual cannot fall below the gradient error, and the run ends on <code>maxiter</code> instead of a convergence test. Use tight tolerances (relative residual 10⁻⁶ or below) in optimization, or tighten them as the design converges, and run a <a href="simp.html#check-the-gradient-before-optimizing">gradient check</a> with the same solver settings you optimize with.</p>
+</section>
 <section id="a-custom-preconditioner" class="level2">
 <h2 class="anchored" data-anchor-id="a-custom-preconditioner">A custom preconditioner</h2>
 <p>A preconditioner only needs <code>size</code> and <code>ldiv!</code> (to apply <code>P⁻¹</code>), plus <code>UpdatePreconditioner!</code> (from <code>Preconditioners.jl</code>) so TopOpt.jl can build it from the assembled matrix. Here is a Jacobi (diagonal) preconditioner written from scratch:</p>
-<div id="12" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="bu">LinearAlgebra</span>: ldiv!</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> JacobiPreconditioner{T,V<span class="op">&lt;:</span><span class="dt">AbstractVector{T}</span>}</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    D<span class="op">::</span><span class="dt">V</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="bu">Base</span>.<span class="fu">size</span>(P<span class="op">::</span><span class="dt">JacobiPreconditioner</span>) <span class="op">=</span> (<span class="fu">length</span>(P.D), <span class="fu">length</span>(P.D))</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> Preconditioners.<span class="fu">UpdatePreconditioner!</span>(P<span class="op">::</span><span class="dt">JacobiPreconditioner</span>, K<span class="op">::</span><span class="dt">AbstractMatrix</span>)</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    Kd <span class="op">=</span> K isa Symmetric ? K.data <span class="op">:</span> K</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    P.D <span class="op">.=</span> <span class="fu">diag</span>(Kd)</span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P</span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">ldiv!</span>(y<span class="op">::</span><span class="dt">AbstractVector</span>, P<span class="op">::</span><span class="dt">JacobiPreconditioner</span>, b<span class="op">::</span><span class="dt">AbstractVector</span>)</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    y <span class="op">.=</span> b <span class="op">./</span> P.D</span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y</span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="bu">LinearAlgebra</span>: ldiv!</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> JacobiPreconditioner{T,V<span class="op">&lt;:</span><span class="dt">AbstractVector{T}</span>}</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    D<span class="op">::</span><span class="dt">V</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="bu">Base</span>.<span class="fu">size</span>(P<span class="op">::</span><span class="dt">JacobiPreconditioner</span>) <span class="op">=</span> (<span class="fu">length</span>(P.D), <span class="fu">length</span>(P.D))</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> Preconditioners.<span class="fu">UpdatePreconditioner!</span>(P<span class="op">::</span><span class="dt">JacobiPreconditioner</span>, K<span class="op">::</span><span class="dt">AbstractMatrix</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    Kd <span class="op">=</span> K isa Symmetric ? K.data <span class="op">:</span> K</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    P.D <span class="op">.=</span> <span class="fu">diag</span>(Kd)</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">ldiv!</span>(y<span class="op">::</span><span class="dt">AbstractVector</span>, P<span class="op">::</span><span class="dt">JacobiPreconditioner</span>, b<span class="op">::</span><span class="dt">AbstractVector</span>)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    y <span class="op">.=</span> b <span class="op">./</span> P.D</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="14" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>jacobi_prec <span class="op">=</span> <span class="fu">JacobiPreconditioner</span>(<span class="fu">ones</span>(n))</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>cg_custom <span class="op">=</span> <span class="fu">FEASolver</span>(CGAssemblySolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>, abstol<span class="op">=</span><span class="fl">1e-10</span>, preconditioner<span class="op">=</span>jacobi_prec)</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>cg_custom.vars <span class="op">.=</span> x</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cg_custom</span>()</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly + custom Jacobi preconditioner matches direct: </span><span class="sc">$</span>(<span class="fu">isapprox</span>(cg_custom.u, direct.u; rtol<span class="op">=</span><span class="fl">1e-7</span>))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="22" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>jacobi_prec <span class="op">=</span> <span class="fu">JacobiPreconditioner</span>(<span class="fu">ones</span>(n))  <span class="co"># placeholder storage, filled by UpdatePreconditioner!</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>cg_custom <span class="op">=</span> <span class="fu">FEASolver</span>(CGAssemblySolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>, abstol<span class="op">=</span><span class="fl">1e-10</span>, preconditioner<span class="op">=</span>jacobi_prec)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>cg_custom.vars <span class="op">.=</span> x</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cg_custom</span>()</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly + custom Jacobi preconditioner matches direct: "</span>, <span class="fu">isapprox</span>(cg_custom.u, direct.u; rtol<span class="op">=</span><span class="fl">1e-7</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>CGAssembly + custom Jacobi preconditioner matches direct: true</code></pre>
 </div>
@@ -305,12 +516,14 @@ CGMatrixFree vs Direct rel. error: 7.305466958358016e-10</code></pre>
 </section>
 <section id="convergence-criteria" class="level2">
 <h2 class="anchored" data-anchor-id="convergence-criteria">Convergence criteria</h2>
-<p>By default CG uses <code>DefaultCriteria</code> (relative residual norm). For stiff systems the residual norm can be a poor indicator; <code>EnergyCriteria</code> adds an energy-norm stopping test. The solver stops when both the energy test and the built-in residual test hold. It throws a <code>DomainError</code> if it encounters a non-finite or negative energy (fail-fast); an exact zero-energy state returns <code>false</code>, leaving termination to the residual criterion or <code>maxiter</code>.</p>
-<div id="16" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>cg_energy <span class="op">=</span> <span class="fu">FEASolver</span>(CGAssemblySolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>, abstol<span class="op">=</span><span class="fl">1e-10</span>, conv<span class="op">=</span><span class="fu">EnergyCriteria</span>())</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>cg_energy.vars <span class="op">.=</span> x</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cg_energy</span>()</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly + EnergyCriteria matches direct: </span><span class="sc">$</span>(<span class="fu">isapprox</span>(cg_energy.u, direct.u; rtol<span class="op">=</span><span class="fl">1e-7</span>))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>By default CG uses <code>DefaultCriteria</code>: the residual test above. <code>EnergyCriteria</code> adds a test on the energy E_k = x_kᵀKx_k of the current iterate, which CG can evaluate cheaply as E_k = fᵀx_k − r_kᵀx_k. It declares convergence when</p>
+<p>|E_k − E_{k−1}| ≤ tol · E_k and |r_kᵀx_k| ≤ tol · E_k,</p>
+<p><em>and</em> the residual test holds. For compliance problems this is the natural measure: at the solution E = fᵀu is exactly the compliance, so the energy test controls the error in the objective itself, while the residual norm weights all DOFs equally, including those of void regions that hardly affect the objective. The solver throws a <code>DomainError</code> if it meets a non-finite or negative energy (the matrix is not SPD); an exact zero-energy state returns <code>false</code> and leaves termination to the residual test or <code>maxiter</code>.</p>
+<div id="24" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>cg_energy <span class="op">=</span> <span class="fu">FEASolver</span>(CGAssemblySolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>, abstol<span class="op">=</span><span class="fl">1e-10</span>, conv<span class="op">=</span><span class="fu">EnergyCriteria</span>())</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>cg_energy.vars <span class="op">.=</span> x</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cg_energy</span>()</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"CGAssembly + EnergyCriteria matches direct: "</span>, <span class="fu">isapprox</span>(cg_energy.u, direct.u; rtol<span class="op">=</span><span class="fl">1e-7</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>CGAssembly + EnergyCriteria matches direct: true</code></pre>
 </div>
@@ -319,58 +532,60 @@ CGMatrixFree vs Direct rel. error: 7.305466958358016e-10</code></pre>
 <section id="a-custom-linear-solver" class="level2">
 <h2 class="anchored" data-anchor-id="a-custom-linear-solver">A custom linear solver</h2>
 <p>Defining a custom solver means (1) subtyping <code>AbstractLinearSolver</code> and (2) implementing <code>solve_system!</code> for it. The generic <code>FEASolver(Solver, problem)</code> constructor infers the physics, so a custom solver plugs in with the same call form as the built-ins. The example below is a hand-written preconditioned-conjugate-gradient iteration with the Jacobi (diagonal) preconditioner. A plain damped-Jacobi fixed-point iteration is <em>not</em> shown on purpose: for a 3D elasticity stiffness matrix its relaxation parameter would need <code>ω &lt; 2/λ_max(D⁻¹K)</code>, and it would still need an impractical number of iterations because <code>λ_min(D⁻¹K)</code> is small. PCG converges for any SPD system, and the implementation fails loudly if its iteration budget is exhausted.</p>
-<div id="18" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="bu">TopOpt.FEA</span>: solve_system!, GenericFEASolver</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> JacobiSolver <span class="op">&lt;:</span><span class="dt"> TopOpt.AbstractLinearSolver </span><span class="kw">end</span></span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">solve_system!</span>(</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">::</span><span class="dt">Type{JacobiSolver}</span>,</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    solver<span class="op">::</span><span class="dt">GenericFEASolver{T,Physics,JacobiSolver}</span>,</span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    K,</span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    f,</span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    lhs;</span>
-<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    max_iters<span class="op">=</span><span class="fl">5000</span>,</span>
-<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    tol<span class="op">=</span><span class="fl">1e-9</span>,</span>
-<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    kwargs<span class="op">...</span>,</span>
-<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>) <span class="kw">where</span> {T,Physics}</span>
-<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>    Kd <span class="op">=</span> K isa Symmetric ? K.data <span class="op">:</span> K</span>
-<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> <span class="fu">diag</span>(Kd)</span>
-<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">any</span>(iszero, d) <span class="op">&amp;&amp;</span> <span class="fu">throw</span>(<span class="fu">ArgumentError</span>(<span class="st">"JacobiSolver: zero diagonal entry"</span>))</span>
-<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Jacobi-preconditioned CG: r_0 = f, z = D⁻¹r, p_0 = z, then the standard</span></span>
-<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>    <span class="co"># three-term recurrence. `rhs` rows on prescribed DOFs are zero, so the</span></span>
-<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>    <span class="co"># preconditioned direction stays zero there as well.</span></span>
-<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fill!</span>(lhs, <span class="fu">zero</span>(T))</span>
-<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> <span class="fu">copy</span>(f)</span>
-<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> r <span class="op">./</span> d</span>
-<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> <span class="fu">copy</span>(z)</span>
-<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a>    rz <span class="op">=</span> <span class="fu">dot</span>(r, z)</span>
-<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span>max_iters</span>
-<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a>        Ap <span class="op">=</span> Kd <span class="op">*</span> p</span>
-<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a>        α <span class="op">=</span> rz <span class="op">/</span> <span class="fu">dot</span>(p, Ap)</span>
-<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a>        lhs <span class="op">.+=</span> α <span class="op">.*</span> p</span>
-<span id="cb13-30"><a href="#cb13-30" aria-hidden="true" tabindex="-1"></a>        r <span class="op">.-=</span> α <span class="op">.*</span> Ap</span>
-<span id="cb13-31"><a href="#cb13-31" aria-hidden="true" tabindex="-1"></a>        <span class="fu">norm</span>(r) <span class="op">&lt;</span> tol <span class="op">&amp;&amp;</span> <span class="cf">return</span> <span class="cn">nothing</span></span>
-<span id="cb13-32"><a href="#cb13-32" aria-hidden="true" tabindex="-1"></a>        z <span class="op">.=</span> r <span class="op">./</span> d</span>
-<span id="cb13-33"><a href="#cb13-33" aria-hidden="true" tabindex="-1"></a>        rz_new <span class="op">=</span> <span class="fu">dot</span>(r, z)</span>
-<span id="cb13-34"><a href="#cb13-34" aria-hidden="true" tabindex="-1"></a>        β <span class="op">=</span> rz_new <span class="op">/</span> rz</span>
-<span id="cb13-35"><a href="#cb13-35" aria-hidden="true" tabindex="-1"></a>        p <span class="op">.=</span> z <span class="op">.+</span> β <span class="op">.*</span> p</span>
-<span id="cb13-36"><a href="#cb13-36" aria-hidden="true" tabindex="-1"></a>        rz <span class="op">=</span> rz_new</span>
-<span id="cb13-37"><a href="#cb13-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
-<span id="cb13-38"><a href="#cb13-38" aria-hidden="true" tabindex="-1"></a>    <span class="fu">throw</span>(<span class="fu">ArgumentError</span>(</span>
-<span id="cb13-39"><a href="#cb13-39" aria-hidden="true" tabindex="-1"></a>        <span class="st">"JacobiSolver: no convergence in </span><span class="sc">$</span>max_iters<span class="st"> iterations (residual norm </span><span class="sc">$</span>(<span class="fu">norm</span>(r))<span class="st">)"</span>,</span>
-<span id="cb13-40"><a href="#cb13-40" aria-hidden="true" tabindex="-1"></a>    ))</span>
-<span id="cb13-41"><a href="#cb13-41" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The stopping test is <em>relative</em>, ‖r‖ ≤ tol·‖f‖, like the built-in solvers’. An absolute test ‖r‖ &lt; tol would depend on the units of the load: scale the force by 1000 and the same design would need more iterations to meet it.</p>
+<div id="26" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="bu">TopOpt.FEA</span>: solve_system!, GenericFEASolver</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> JacobiPCGSolver <span class="op">&lt;:</span><span class="dt"> TopOpt.AbstractLinearSolver </span><span class="kw">end</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">solve_system!</span>(</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">::</span><span class="dt">Type{JacobiPCGSolver}</span>,</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    solver<span class="op">::</span><span class="dt">GenericFEASolver{T,Physics,JacobiPCGSolver}</span>,</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    K,</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    f,</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    lhs;</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    max_iters<span class="op">=</span><span class="fl">5000</span>,</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    tol<span class="op">=</span><span class="fl">1e-9</span>,  <span class="co"># relative: stop when ‖r‖ ≤ tol·‖f‖</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    kwargs<span class="op">...</span>,</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>) <span class="kw">where</span> {T,Physics}</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    Kd <span class="op">=</span> K isa Symmetric ? K.data <span class="op">:</span> K</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> <span class="fu">diag</span>(Kd)</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">any</span>(iszero, d) <span class="op">&amp;&amp;</span> <span class="fu">throw</span>(<span class="fu">ArgumentError</span>(<span class="st">"JacobiPCGSolver: zero diagonal entry"</span>))</span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Jacobi-preconditioned CG: r_0 = f, z = D⁻¹r, p_0 = z, then the standard</span></span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>    <span class="co"># three-term recurrence. `rhs` rows on prescribed DOFs are zero, so the</span></span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>    <span class="co"># preconditioned direction stays zero there as well.</span></span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fill!</span>(lhs, <span class="fu">zero</span>(T))</span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> <span class="fu">copy</span>(f)</span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> r <span class="op">./</span> d</span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> <span class="fu">copy</span>(z)</span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>    rz <span class="op">=</span> <span class="fu">dot</span>(r, z)</span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a>    fnorm <span class="op">=</span> <span class="fu">norm</span>(f)</span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span>max_iters</span>
+<span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a>        Ap <span class="op">=</span> Kd <span class="op">*</span> p</span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>        α <span class="op">=</span> rz <span class="op">/</span> <span class="fu">dot</span>(p, Ap)</span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a>        lhs <span class="op">.+=</span> α <span class="op">.*</span> p</span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>        r <span class="op">.-=</span> α <span class="op">.*</span> Ap</span>
+<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a>        <span class="fu">norm</span>(r) <span class="op">&lt;=</span> tol <span class="op">*</span> fnorm <span class="op">&amp;&amp;</span> <span class="cf">return</span> <span class="cn">nothing</span></span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a>        z <span class="op">.=</span> r <span class="op">./</span> d</span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a>        rz_new <span class="op">=</span> <span class="fu">dot</span>(r, z)</span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a>        β <span class="op">=</span> rz_new <span class="op">/</span> rz</span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a>        p <span class="op">.=</span> z <span class="op">.+</span> β <span class="op">.*</span> p</span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a>        rz <span class="op">=</span> rz_new</span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a>    <span class="fu">throw</span>(<span class="fu">ArgumentError</span>(</span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a>        <span class="st">"JacobiPCGSolver: no convergence in </span><span class="sc">$</span>max_iters<span class="st"> iterations (residual norm </span><span class="sc">$</span>(<span class="fu">norm</span>(r))<span class="st">)"</span>,</span>
+<span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a>    ))</span>
+<span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="20" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>jacobi <span class="op">=</span> <span class="fu">FEASolver</span>(JacobiSolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>)</span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>jacobi.vars <span class="op">.=</span> x</span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">jacobi</span>()</span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>rel_error <span class="op">=</span> <span class="fu">norm</span>(jacobi.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u)</span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"custom JacobiSolver matches direct (rel. error): </span><span class="sc">$</span>rel_error<span class="st">"</span>)</span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>rel_error <span class="op">&lt;</span> <span class="fl">1e-6</span> <span class="op">||</span> <span class="fu">error</span>(<span class="st">"JacobiSolver did not reproduce the direct solution (rel. error </span><span class="sc">$</span>rel_error<span class="st">)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="28" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>jacobi <span class="op">=</span> <span class="fu">FEASolver</span>(JacobiPCGSolver, problem; xmin<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>jacobi.vars <span class="op">.=</span> x</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="fu">jacobi</span>()</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>rel_error <span class="op">=</span> <span class="fu">norm</span>(jacobi.u <span class="op">-</span> direct.u) <span class="op">/</span> <span class="fu">norm</span>(direct.u)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"custom JacobiPCGSolver matches direct (rel. error): </span><span class="sc">$</span>rel_error<span class="st">"</span>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>rel_error <span class="op">&lt;</span> <span class="fl">1e-6</span> <span class="op">||</span> <span class="fu">error</span>(<span class="st">"JacobiPCGSolver did not reproduce the direct solution (rel. error </span><span class="sc">$</span>rel_error<span class="st">)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>custom JacobiSolver matches direct (rel. error): 2.957464406352414e-11</code></pre>
+<pre><code>custom JacobiPCGSolver matches direct (rel. error): 2.957464406352414e-11</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <pre><code>true</code></pre>
@@ -380,10 +595,19 @@ CGMatrixFree vs Direct rel. error: 7.305466958358016e-10</code></pre>
 <section id="choosing-a-solver" class="level2">
 <h2 class="anchored" data-anchor-id="choosing-a-solver">Choosing a solver</h2>
 <ul>
-<li><strong><code>DirectSolver</code></strong> for small-to-medium problems and when robustness matters more than speed.</li>
-<li><strong><code>CGAssemblySolver</code></strong> for larger problems that still fit an assembled sparse matrix; add a <code>DiagonalPreconditioner</code> (or your own) to cut iteration counts.</li>
-<li><strong><code>CGMatrixFreeSolver</code></strong> when assembling the global matrix is the bottleneck; it skips global assembly for the identity and <code>DiagonalPreconditioner</code> (other matrix-based preconditioners assemble on demand for setup) and supports both homogeneous and inhomogeneous Dirichlet boundary conditions.</li>
-<li><strong><code>EnergyCriteria</code></strong> when the residual norm misjudges convergence on stiff systems.</li>
+<li><strong><code>DirectSolver</code></strong> for 2D problems and small-to-medium 3D problems, and whenever robustness matters more than speed. It is insensitive to <code>xmin</code> and to the design.</li>
+<li><strong><code>CGAssemblySolver</code></strong> for larger 3D problems that still fit an assembled sparse matrix; always add a preconditioner (Jacobi at least, AMG for large or high-contrast designs).</li>
+<li><strong><code>CGMatrixFreeSolver</code></strong> when assembling or storing the global matrix is the bottleneck. It skips global assembly for the identity and <code>DiagonalPreconditioner</code> (other matrix-based preconditioners assemble on demand for setup) and supports homogeneous and inhomogeneous Dirichlet conditions.</li>
+<li><strong><code>EnergyCriteria</code></strong> when you want the stopping test tied to the compliance rather than to the residual norm.</li>
+<li>With any iterative solver, keep the tolerance tight in optimization and check gradients with the solver you optimize with.</li>
+</ul>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Rerun the conditioning table with <code>xmin = 1e-9</code>.</strong> Unpreconditioned CG may hit <code>maxiter</code>.</li>
+<li><strong>Refine the mesh to 30×15×15</strong> and rerun the iteration-count comparison. Which preconditioner’s count grows with the mesh size, and which stays nearly constant?</li>
+<li><strong>Change the load to 1000</strong> in the custom solver section and verify that the relative test still stops at the same iteration.</li>
 </ul>
 
 
@@ -463,7 +687,7 @@ CGMatrixFree vs Direct rel. error: 7.305466958358016e-10</code></pre>
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

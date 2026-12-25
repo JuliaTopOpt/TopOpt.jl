@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
 <title>4&nbsp; Finite-Element Analysis: Physics Variants and Verification – Topology Optimization with TopOpt.jl</title>
 <style>
@@ -25,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   width: 0.8em;
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
 /* CSS for citations */
 div.csl-bib-body { }
@@ -57,6 +93,7 @@ div.csl-indent {
 <meta name="quarto:offset" content="./">
 <link href="./01-problem.html" rel="next">
 <link href="./fea-solvers.html" rel="prev">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -66,7 +103,9 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -94,6 +133,35 @@ div.csl-indent {
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<script defer="" src="mobile-nav.js"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Book",
+  "name": "Topology Optimization with TopOpt.jl",
+  "url": "https://topopt.dev/stable/book/",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Mohamed Tarek"
+    },
+    {
+      "@type": "Organization",
+      "name": "The TopOpt.jl contributors"
+    }
+  ],
+  "inLanguage": "en",
+  "bookFormat": "https://schema.org/EBook",
+  "sameAs": "https://doi.org/10.5281/zenodo.7631277",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  }
+}
+</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -126,6 +194,19 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
+<meta property="og:title" content="4&nbsp; Finite-Element Analysis: Physics Variants and Verification – Topology Optimization with TopOpt.jl">
+<meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
+<meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
+<meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="4&nbsp; Finite-Element Analysis: Physics Variants and Verification – Topology Optimization with TopOpt.jl">
+<meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
+<meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/book/fea-verification.html">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light">
@@ -155,14 +236,20 @@ window.Quarto = {
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
-  <li class="nav-item compact">
-    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img">
+  <li class="nav-item">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl"> <i class="bi bi-github" role="img" aria-label="TopOpt.jl repository on GitHub">
 </i> 
-<span class="menu-text"></span></a>
+<span class="menu-text">TopOpt.jl</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/docs/book"> <i class="bi bi-file-earmark-code" role="img" aria-label="Source of this book on GitHub">
+</i> 
+<span class="menu-text">Book source</span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
+    <a href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/docs/book/" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
 </div>
       </div> <!-- /container-fluid -->
     </nav>
@@ -171,7 +258,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./fea.html">Finite-Element Analysis</a></li><li class="breadcrumb-item"><a href="./fea-verification.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./primer.html">Foundations</a></li><li class="breadcrumb-item"><a href="./fea-verification.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -186,18 +273,24 @@ window.Quarto = {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Topology Optimization with TopOpt.jl</span></span></a>
+ <span class="menu-text">Preface</span></a>
   </div>
 </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
- <span class="menu-text">Finite-Element Analysis</span></a>
+ <span class="menu-text">Foundations</span></a>
           <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
             <i class="bi bi-chevron-right ms-2"></i>
           </a> 
       </div>
       <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./primer.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Mathematical Background</span></span></a>
+  </div>
+</li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea.html" class="sidebar-item-text sidebar-link">
@@ -218,28 +311,10 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
-  </div>
-</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
- <span class="menu-text">The Level-Set Method</span></a>
+ <span class="menu-text">Density-Based Topology Optimization</span></a>
           <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
             <i class="bi bi-chevron-right ms-2"></i>
           </a> 
@@ -247,46 +322,28 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  <a href="./02-material.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
-  </div>
-</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
- <span class="menu-text">Optimizers</span></a>
+ <span class="menu-text">Derivatives and Optimizers</span></a>
           <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
             <i class="bi bi-chevron-right ms-2"></i>
           </a> 
@@ -294,108 +351,248 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./ad.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">The Level-Set Method</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Feature Mapping</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Extensions and Applications</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+  <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true">
+ <span class="menu-text">Practice and Reference</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./history.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./notation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -412,13 +609,15 @@ window.Quarto = {
   <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">4.4</span> Implementation map in TopOpt.jl</a></li>
   <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">4.5</span> Further reading</a></li>
   <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">4.6</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">4.7</span> Exercises</a></li>
+  <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/fea-verification.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./fea.html">Finite-Element Analysis</a></li><li class="breadcrumb-item"><a href="./fea-verification.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./primer.html">Foundations</a></li><li class="breadcrumb-item"><a href="./fea-verification.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></a></li></ol></nav>
 <div class="quarto-title">
 <h1 class="title"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></h1>
 </div>
@@ -438,60 +637,305 @@ window.Quarto = {
 
 
 <p>This sub-chapter shows how the same finite-element framework covers heat conduction, trusses, and geometric stiffness (the extra stiffness contributed by the internal stress state), and closes with checks that verify the finite-element implementation, a map of the relevant source files, and further reading. It uses <span class="math inline">\(T\)</span>, <span class="math inline">\(k\)</span>, and <span class="math inline">\(q\)</span> for temperature, thermal conductivity, and volumetric heat source, and <span class="math inline">\(A\)</span> for truss member area, in addition to the symbols from the previous FEA sub-chapters.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Reading note
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>This sub-chapter is reference material on heat conduction, trusses, geometric stiffness, and verification checks for an FEA implementation. It can be skipped on a first pass and revisited before trusting a new physics implementation or solver.</p>
+</div>
+</div>
 <section id="heat-conduction-and-trusses-in-the-same-framework" class="level2" data-number="4.1">
 <h2 data-number="4.1" class="anchored" data-anchor-id="heat-conduction-and-trusses-in-the-same-framework"><span class="header-section-number">4.1</span> Heat conduction and trusses in the same framework</h2>
-<p>Steady heat conduction (the temperature no longer changes in time) with thermal conductivity <span class="math inline">\(k\)</span> (how readily the material conducts heat) and volumetric heat source <span class="math inline">\(q\)</span> (heat generated per unit volume) satisfies <span class="math inline">\(-\nabla\cdot(k\nabla T)=q\)</span>. With temperature <span class="math inline">\(T\)</span> analogous to displacement, conductivity <span class="math inline">\(k\)</span> analogous to elastic stiffness, and heat flux analogous to traction, the weak form is <span class="math inline">\(\int_\Omega k\,\nabla v\cdot\nabla T\,dx = \int_\Omega qv\,dx + \int_{\Gamma_N} q_N v\,ds\)</span>. Here <span class="math inline">\(q_N\)</span> is the prescribed inward normal flux (positive heating the domain), so <span class="math inline">\(q_N=-(-k\nabla T\cdot n)=k\nabla T\cdot n\)</span>; the sign convention matches <code>HeatConductionProblem</code>’s <code>heatflux</code>. The finite-element matrix is <span class="math inline">\(K_e^{\mathrm{thermal}} = \int_{\Omega_e} k(\rho_e)(\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx\)</span>, with one scalar degree of freedom per node. The analogy between a heat source and a structural body force is only partial: in TopOpt, structural self-weight element loads are penalized while thermal <code>heatflux</code>/<code>cload</code> loads are deliberately unpenalized; <code>HeatConductionProblem</code> exposes surface heat flux (<code>heatflux</code>), concentrated nodal heat loads (<code>cload</code>), and prescribed nodal temperatures (<code>Tfix</code>), not a volumetric heat source <code>q(x)</code>. TopOpt.jl reuses the same <code>GenericFEASolver</code> with the <code>HeatTransfer</code> physics tag, the same global assembly and linear-solver machinery, and the same adjoint (backward-solve) pattern for gradients. The thermal chapter develops the temperature, thermal compliance (the heat-transfer analog of structural compliance), and Dirichlet-lift details; the point here is that the FEA architecture is shared rather than duplicated.</p>
-<p>A truss element is a one-dimensional bar with two nodes. Its axial stiffness is <span class="math inline">\(EA/L\)</span>. With unit bar direction <span class="math inline">\(r\)</span> from node 1 to node 2 and <span class="math inline">\(\gamma=(-r;r)\)</span> (the two nodal direction vectors stacked into one column), the axial extension is <span class="math inline">\(\Delta_e=r\cdot(u_2-u_1)=\gamma^{\mathsf T}u_e\)</span>, and the global element stiffness is <span class="math inline">\(K_e=(EA/L)\gamma\gamma^{\mathsf T}\)</span>, a <span class="math inline">\(2d\times2d\)</span> matrix of rank one (its only independent deformation mode is axial stretching along the bar). Equivalently <span class="math inline">\(K_{\mathrm{global}}=R_{\mathrm{block}}K_{\mathrm{local}}R_{\mathrm{block}}^{\mathsf T}\)</span> with <span class="math inline">\(R_{\mathrm{block}}=\operatorname{diag}(R,R)\)</span>, where <span class="math inline">\(R\)</span> is the rotation matrix mapping local to global nodal displacement components. The matrix is assembled with the same global DOF map as a continuum element. Because the bar carries only axial force, the truss element matrix and its stress are simpler than the continuum element, but the assembly, boundary conditions, solver, and compliance objective are the same. The truss chapter derives the element matrix, local axes, and axial stress in detail.</p>
+<p><strong>Strong form.</strong> Steady heat conduction (the temperature no longer changes in time) with thermal conductivity <span class="math inline">\(k\)</span> (how readily the material conducts heat) and volumetric heat source <span class="math inline">\(q\)</span> (heat generated per unit volume) satisfies</p>
+<p><span class="math display">\[
+-\nabla\cdot(k\nabla T)=q\quad\text{in }\Omega .
+\]</span></p>
+<p>The heat flux is <span class="math inline">\(\mathbf q_{\mathrm{flux}}=-k\nabla T\)</span> (Fourier’s law: heat flows from hot to cold), so the equation says that the net outflow of heat from every small volume equals the heat generated inside it. (In the 1D bar example of the previous sub-chapter <span class="math inline">\(q\)</span> was a load per unit length; here it is a heat source. The symbol <span class="math inline">\(q\)</span> is used for the heat source only in this theory; TopOpt.jl has no volumetric heat-source input, see below.)</p>
+<div id="fig-heat-bvp" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-heat-bvp-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/fea-verification/heat_bvp.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-heat-bvp-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.1: The heat-conduction boundary-value problem. Heat enters through the left edge (inward flux <span class="math inline">\(q_N&gt;0\)</span>), is generated by a source <span class="math inline">\(q\)</span>, flows from hot to cold along <span class="math inline">\(-k\nabla T\)</span>, and leaves through the right edge, where the temperature is fixed (a heat sink). The top and bottom edges are insulated (<span class="math inline">\(q_N=0\)</span>). Compare with the elasticity problem in <a href="fea.html#fig-bvp" class="quarto-xref">Figure&nbsp;<span>2.2</span></a>: temperature plays the role of displacement and the fixed-temperature edge the role of a support.
+</figcaption>
+</figure>
+</div>
+<p><strong>Weak form.</strong> Multiplying by a test function <span class="math inline">\(v\)</span> that vanishes where <span class="math inline">\(T\)</span> is prescribed and integrating by parts exactly as in elasticity gives</p>
+<p><span class="math display">\[
+\int_\Omega k\,\nabla v\cdot\nabla T\,dx = \int_\Omega qv\,dx + \int_{\Gamma_N} q_N v\,ds .
+\]</span></p>
+<p>Here <span class="math inline">\(q_N\)</span> is the prescribed <em>inward</em> normal flux (positive values heat the domain), so <span class="math inline">\(q_N=-\mathbf q_{\mathrm{flux}}\cdot n=k\nabla T\cdot n\)</span>; the sign convention matches <code>HeatConductionProblem</code>’s <code>heatflux</code>.</p>
+<p><strong>Element matrix.</strong> With one scalar degree of freedom per node,</p>
+<p><span class="math display">\[
+K_e^{\mathrm{thermal}} = \int_{\Omega_e} k(\rho_e)(\nabla N_e)^{\mathsf T}(\nabla N_e)\,dx ,
+\]</span></p>
+<p>where <span class="math inline">\(\nabla N_e\)</span> is the <span class="math inline">\(d\times n_{\mathrm{nodes}}\)</span> matrix of shape-function gradients: the scalar analogue of <span class="math inline">\(B^{\mathsf T}CB\)</span>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Structural</th>
+<th>Thermal</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>displacement <span class="math inline">\(u\)</span> (vector, <span class="math inline">\(d\)</span> DOFs per node)</td>
+<td>temperature <span class="math inline">\(T\)</span> (scalar, 1 DOF per node)</td>
+</tr>
+<tr class="even">
+<td>strain <span class="math inline">\(\varepsilon(u)\)</span></td>
+<td>temperature gradient <span class="math inline">\(\nabla T\)</span></td>
+</tr>
+<tr class="odd">
+<td>stress <span class="math inline">\(\sigma=C:\varepsilon\)</span></td>
+<td>heat flux <span class="math inline">\(-k\nabla T\)</span></td>
+</tr>
+<tr class="even">
+<td>Young’s modulus <span class="math inline">\(E\)</span></td>
+<td>conductivity <span class="math inline">\(k\)</span></td>
+</tr>
+<tr class="odd">
+<td>body force <span class="math inline">\(b\)</span></td>
+<td>heat source <span class="math inline">\(q\)</span></td>
+</tr>
+<tr class="even">
+<td>traction <span class="math inline">\(\bar t\)</span></td>
+<td>inward boundary flux <span class="math inline">\(q_N\)</span></td>
+</tr>
+<tr class="odd">
+<td>support <span class="math inline">\(u=\bar u\)</span></td>
+<td>fixed temperature <span class="math inline">\(T=\bar T\)</span> (a heat sink)</td>
+</tr>
+<tr class="even">
+<td>compliance <span class="math inline">\(f^{\mathsf T}u\)</span></td>
+<td>thermal compliance <span class="math inline">\(f^{\mathsf T}T\)</span></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why heat loads are not penalized.</strong> In TopOpt, structural self-weight element loads are penalized while thermal <code>heatflux</code>/<code>cload</code> loads are deliberately unpenalized. The physical reason: self-weight belongs to the <em>material</em>, so removing material removes its weight. A heat source belongs to the <em>environment</em> (an electronic chip, a sunlit surface), so it heats the domain whether or not conducting material is present there. <code>HeatConductionProblem</code> exposes surface heat flux (<code>heatflux</code>), concentrated nodal heat loads (<code>cload</code>), and prescribed nodal temperatures (<code>Tfix</code>), not a volumetric heat source <code>q(x)</code>. TopOpt.jl reuses the same <code>GenericFEASolver</code> with the <code>HeatTransfer</code> physics tag, the same global assembly and linear-solver machinery, and the same adjoint (backward-solve) pattern for gradients. The thermal chapter develops the temperature, thermal compliance (the heat-transfer analog of structural compliance), and Dirichlet-lift details; the point here is that the FEA architecture is shared rather than duplicated.</p>
+<p>A truss element is a one-dimensional bar with two nodes. Its axial stiffness is <span class="math inline">\(EA/L\)</span>. With unit bar direction <span class="math inline">\(r\)</span> from node 1 to node 2 and <span class="math inline">\(a=(-r;r)\)</span> (the two nodal direction vectors stacked into one column, the same notation as <a href="./10-truss.html">Truss Optimization</a>), the axial extension is <span class="math inline">\(\Delta_e=r\cdot(u_2-u_1)=a^{\mathsf T}u_e\)</span>, and the global element stiffness is <span class="math inline">\(K_e=(EA/L)aa^{\mathsf T}\)</span>, a <span class="math inline">\(2d\times2d\)</span> matrix of rank one. In 2D with <span class="math inline">\(r=(\cos\theta,\sin\theta)\)</span>, <span class="math inline">\(c=\cos\theta\)</span>, <span class="math inline">\(s=\sin\theta\)</span>,</p>
+<p><span class="math display">\[
+K_e=\frac{EA}{L}\begin{pmatrix}
+c^2&amp;cs&amp;-c^2&amp;-cs\\ cs&amp;s^2&amp;-cs&amp;-s^2\\ -c^2&amp;-cs&amp;c^2&amp;cs\\ -cs&amp;-s^2&amp;cs&amp;s^2
+\end{pmatrix}.
+\]</span></p>
+<div id="fig-truss-element" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-truss-element-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/fea-verification/truss_element.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-element-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.2: A two-node bar at angle <span class="math inline">\(\theta\)</span>. The end displacements <span class="math inline">\(u_1,u_2\)</span> (orange) can point anywhere, but only their relative motion along the unit vector <span class="math inline">\(r\)</span>, the extension <span class="math inline">\(\Delta=r\cdot(u_2-u_1)\)</span>, stretches the bar. The stored energy is <span class="math inline">\(\tfrac12(EA/L)\Delta^2\)</span>, which gives the rank-one matrix on the right.
+</figcaption>
+</figure>
+</div>
+<p><strong>Why rank one.</strong> A 2D bar has four nodal displacement components, so four independent motions: two rigid translations, one (infinitesimal) rigid rotation, and the axial stretch. The first three store no energy; only the stretch does. (In 3D, five of the six motions are free: three translations and the two rotations about axes perpendicular to the bar; rotation about the bar’s own axis does not move the nodes.) A single bar’s <span class="math inline">\(K_e\)</span> is therefore singular, and a truss is stable only when the bars are arranged (typically in triangles) so that every nodal motion stretches at least one bar (<a href="#fig-bar-modes" class="quarto-xref">Figure&nbsp;<span>4.3</span></a>). Equivalently <span class="math inline">\(K_{\mathrm{global}}=R_{\mathrm{block}}K_{\mathrm{local}}R_{\mathrm{block}}^{\mathsf T}\)</span> with <span class="math inline">\(R_{\mathrm{block}}=\operatorname{diag}(R,R)\)</span>, where <span class="math inline">\(R\)</span> is the rotation matrix mapping local to global nodal displacement components. The matrix is assembled with the same global DOF map as a continuum element. Because the bar carries only axial force, the truss element matrix and its stress are simpler than the continuum element, but the assembly, boundary conditions, solver, and compliance objective are the same. The truss chapter derives the element matrix, local axes, and axial stress in detail.</p>
+<div id="fig-bar-modes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-bar-modes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/fea-verification/bar_modes.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-bar-modes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.3: <strong>The four motions of one 2D bar, with their computed energies</strong> (<span class="math inline">\(EA/L=1\)</span>). Translation along <span class="math inline">\(x\)</span> or <span class="math inline">\(y\)</span> and the transverse (rotational) motion all give <span class="math inline">\(\tfrac12u^{\mathsf T}K_eu=0\)</span>; only the axial stretch stores energy (0.5 for the amplitude shown). Three zero-energy motions out of four is what “rank one” means.
+</figcaption>
+</figure>
+</div>
 <div id="fig-shared-framework" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-shared-framework-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/fea-verification/shared_framework.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-shared-framework-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;4.1: Schematic of three element types in one FEA framework: linear elasticity (vector displacement, two DOFs per node), heat conduction (scalar temperature, one DOF per node), and a two-node truss bar (axial extension only). All use the same assembly and linear-solve framework.
+Figure&nbsp;4.4: Three element types in one FEA framework. Linear elasticity has a vector displacement with two DOFs per node, so a Q4 element matrix is <span class="math inline">\(8\times8\)</span>. Heat conduction has one scalar temperature per node, so the Q4 matrix is <span class="math inline">\(4\times4\)</span>; the panel shows a computed temperature field for a unit heat source on a <span class="math inline">\(6\times4\)</span> mesh cooled only at the two lower-left boundary nodes (<span class="math inline">\(T=0\)</span>), so the heat flows towards that corner. A 2D truss bar has two nodes with two DOFs each, again <span class="math inline">\(4\times4\)</span>, but stiffness only along its axis. All three use the same assembly and linear-solve framework.
 </figcaption>
 </figure>
 </div>
 </section>
 <section id="geometric-stiffness-and-buckling" class="level2" data-number="4.2">
 <h2 data-number="4.2" class="anchored" data-anchor-id="geometric-stiffness-and-buckling"><span class="header-section-number">4.2</span> Geometric stiffness and buckling</h2>
-<p>Linear elasticity alone cannot distinguish a compressed slender member from a stretched one. <strong>Buckling</strong> is the loss of stability in which a compressed member deflects sideways under load. A linearized buckling analysis adds a <strong>geometric stiffness</strong> matrix <span class="math inline">\(K_\sigma\)</span> assembled from the internal stress state. For a load scaled by <span class="math inline">\(c\)</span>, the tangent stiffness (the stiffness relating a small incremental load to the resulting incremental displacement about the loaded state) is <span class="math inline">\(K(\rho)+cK_\sigma(u(\rho),\rho)\)</span>. The structure is stable at load level <span class="math inline">\(c\)</span> when this matrix is positive semidefinite on the free degrees of freedom (its eigenvalues are nonnegative, so no small perturbation lowers the energy). For a truss bar, the geometric stiffness is proportional to the axial force and to the bar’s transverse orientation (how the bar projects onto directions perpendicular to its axis); for a continuum (solid) element it is assembled from the stress tensor and shape-function gradients. TopOpt.jl provides <code>TrussElementKσFun</code> and <code>ContinuumElementKσFun</code> with reverse-mode differentiation rules (backward-mode rules for computing gradients), plus <code>apply_boundary_with_zerodiag!</code> and <code>apply_boundary_with_meandiag!</code> for the matrix conditioning described in the previous sub-chapter. The full stability formulation is in <a href="./08-buckling.html">Buckling Constraints</a>.</p>
+<p>Linear elasticity alone cannot distinguish a compressed slender member from a stretched one. <strong>Buckling</strong> is the loss of stability in which a compressed member deflects sideways under load. A linearized buckling analysis adds a <strong>geometric stiffness</strong> matrix <span class="math inline">\(K_\sigma\)</span> assembled from the internal stress state. For a load scaled by the load factor <span class="math inline">\(c\)</span> (whose critical value is called <span class="math inline">\(\lambda_{\mathrm{cr}}\)</span> in <a href="./08-buckling.html">Buckling Constraints</a>), the tangent stiffness (the stiffness relating a small incremental load to the resulting incremental displacement about the loaded state) is <span class="math inline">\(K(\rho)+cK_\sigma(u(\rho),\rho)\)</span>. The structure is stable at load level <span class="math inline">\(c\)</span> when this matrix is positive semidefinite on the free degrees of freedom (its eigenvalues are nonnegative, so no small perturbation lowers the energy). Sign convention: <span class="math inline">\(K_\sigma\)</span> is assembled from the stresses of the unit load, so it is negative semidefinite in compression-dominated regions (compression softens the structure) and positive in tension. As <span class="math inline">\(c\)</span> grows, the smallest eigenvalue of <span class="math inline">\(K+cK_\sigma\)</span> decreases and reaches zero at <span class="math inline">\(c=\lambda_{\mathrm{cr}}\)</span>: the Euler buckling load in the case of a single column. For a truss bar, the geometric stiffness is proportional to the axial force and to the bar’s transverse orientation (how the bar projects onto directions perpendicular to its axis); for a continuum (solid) element it is assembled from the stress tensor and shape-function gradients. TopOpt.jl provides <code>TrussElementKσFun</code> and <code>ContinuumElementKσFun</code> with reverse-mode differentiation rules (backward-mode rules for computing gradients), plus <code>apply_boundary_with_zerodiag!</code> and <code>apply_boundary_with_meandiag!</code> for the matrix conditioning described in the previous sub-chapter. The full stability formulation is in <a href="./08-buckling.html">Buckling Constraints</a>.</p>
+<div id="fig-euler-column" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-euler-column-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/fea-verification/euler_column.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-euler-column-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4.5: <strong>Buckling of a pinned column, computed</strong> with 20 Euler–Bernoulli beam elements (<span class="math inline">\(EI=L=1\)</span>) and the consistent geometric stiffness of a unit compressive load. As the load factor <span class="math inline">\(c\)</span> grows, the smallest eigenvalue of <span class="math inline">\(K+cK_\sigma\)</span> falls linearly and reaches zero at <span class="math inline">\(c=9.8696\)</span>, matching Euler’s <span class="math inline">\(\pi^2EI/L^2\)</span> to five digits. The corresponding eigenvector is the half-sine buckling mode, drawn on the left with an amplitude that grows as <span class="math inline">\(c\)</span> approaches the critical value (the amplitude itself is arbitrary).
+</figcaption>
+</figure>
+</div>
 </section>
 <section id="verifying-an-fea-implementation" class="level2" data-number="4.3">
 <h2 data-number="4.3" class="anchored" data-anchor-id="verifying-an-fea-implementation"><span class="header-section-number">4.3</span> Verifying an FEA implementation</h2>
 <p>Before an optimizer is trusted, the FEA layer should pass basic checks. These checks also help diagnose a broken derivative or a badly conditioned problem.</p>
 <ol type="1">
-<li><strong>Patch test.</strong> Apply a constant strain field to a small group of elements (a patch). A conforming element (one whose shape functions join continuously across element edges) should reproduce the exact linear displacement field under the corresponding boundary conditions. This tests shape functions, quadrature, constitutive matrices, and assembly. A manufactured-solution test is the quantitative version of this idea: choose a smooth exact field <span class="math inline">\(u^\ast\)</span>, compute the corresponding body force and boundary data analytically, solve on a sequence of meshes, and measure the error in the <span class="math inline">\(L^2\)</span> norm (root-mean-square error of the solution) and the <span class="math inline">\(H^1\)</span> norm (which also measures the error in the solution’s spatial gradients). The error should decrease at the expected rate as the mesh is refined. Use a quadrature rule for the error norm that is accurate enough and not specially tuned to superconvergent points (special locations where the discrete solution happens to be unusually accurate).</li>
-<li><strong>Rigid-body modes.</strong> With insufficient supports, the stiffness matrix has zero-energy modes corresponding to translations and rotations. With proper supports, the factorization should succeed and the global stiffness matrix should be positive definite. A singular (noninvertible) or nearly singular matrix indicates missing supports, disconnected material, or a minimum density floor (<code>xmin</code>) that is too small.</li>
-<li><strong>Equilibrium residual.</strong> After solving, check <span class="math inline">\(\|Ku-f\|\)</span> on the free degrees of freedom. For an iterative solver, compare the residual with the requested relative tolerance and with the energy criterion. For the matrix-free solver, check that it agrees with the direct solver on the same design.</li>
-<li><strong>Energy positivity.</strong> For a stable elastic problem with homogeneous Dirichlet supports, <span class="math inline">\(c=f^{\mathsf T}u\)</span> is nonnegative and equals <span class="math inline">\(\sum_e g(x_e)u_e^{\mathsf T}K_e^0u_e\)</span>. A negative or wildly different value indicates a sign error, a wrong load magnitude/norm, or a boundary-condition mistake.</li>
-<li><strong>Mesh convergence and mesh independence of the design.</strong> Refine the mesh while keeping the physical geometry, loads, and boundary conditions fixed. Stresses at a point load or a sharp re-entrant (inward-pointing) corner are singular (unbounded as the mesh is refined) and do not converge pointwise; integrated quantities such as compliance and strain energy should converge. In topology optimization, also check that the optimized design does not develop finer and finer features as the mesh is refined; the filter radius (the width over which the density field is smoothed) is a physical length and should be held fixed in physical units as the mesh is refined (not scaled proportionally with the mesh spacing <span class="math inline">\(h\)</span>). Compare cost and accuracy on a sequence of refined meshes.</li>
-<li><strong>Derivative consistency.</strong> Compare a reverse-mode gradient with central finite differences of the corresponding objective at a smooth design point (a point where the objective is differentiable), evaluating the objective at small positive and negative perturbations of each design variable. Test with a filter and projection in the chain (the smoothing and thresholding steps that map design variables to densities), not only with the bare objective, and test both homogeneous and inhomogeneous Dirichlet conditions where the objective supports them. For nonlinear or coupled formulations (where the response depends nonlinearly on displacement or spans more than one physics field), differentiating the discrete residual or the energy functional directly with automatic differentiation (AD) is an alternative to deriving the linearization by hand.</li>
-<li><strong>Solver agreement.</strong> On a small problem, check that <code>DirectSolver</code>, <code>CGAssemblySolver</code>, and <code>CGMatrixFreeSolver</code> agree to the requested tolerance. The iterative solvers should reduce the residual and the direct solver should report a successful factorization.</li>
+<li><p><strong>Patch test.</strong> Apply a constant strain field to a small group of elements (a patch). A conforming element (one whose shape functions join continuously across element edges) should reproduce the exact linear displacement field under the corresponding boundary conditions. This tests shape functions, quadrature, constitutive matrices, and assembly. Concretely: take a <span class="math inline">\(2\times2\)</span> patch of <em>distorted</em> quadrilaterals whose shared interior node sits off-centre, say at <span class="math inline">\((0.55,0.45)\)</span> in the unit square. Prescribe <span class="math inline">\(u=(0.01x+0.002y,\;-0.003y)\)</span> at the eight boundary nodes, apply no loads, and solve for the interior node. A correct Q4 implementation returns exactly <span class="math inline">\((0.00640,-0.00135)\)</span>, the linear field evaluated at <span class="math inline">\((0.55,0.45)\)</span>, to machine precision. An element with a wrong Jacobian does not: computing every element matrix as if the element were an undistorted square moves the interior node to <span class="math inline">\((0.0060,-0.0015)\)</span>, an error of <span class="math inline">\(4\times10^{-4}\)</span> (<a href="#fig-verification-checks" class="quarto-xref">Figure&nbsp;<span>4.6</span></a>). A <span class="math inline">\(1\times1\)</span> quadrature rule, perhaps surprisingly, <em>passes</em> the patch test (error <span class="math inline">\(3\times10^{-18}\)</span>): constant strain only needs <span class="math inline">\(\int B\,dx\)</span>, and <span class="math inline">\(B\det J\)</span> is linear in each reference coordinate, so one point integrates it exactly. The under-integrated element fails a different check, the count of zero-energy modes (the hourglass mode of <a href="./fea.html">the FEA chapter</a>). One test never covers every bug.</p>
+<p>A <strong>manufactured-solution test</strong> is the quantitative version. For the heat equation with <span class="math inline">\(k=1\)</span> on the unit square, choose <span class="math inline">\(T^\ast=\sin(\pi x)\sin(\pi y)\)</span>; then <span class="math inline">\(q=-\Delta T^\ast=2\pi^2\sin(\pi x)\sin(\pi y)\)</span> and <span class="math inline">\(T^\ast=0\)</span> on the boundary. Solve on meshes with <span class="math inline">\(h=1/8,1/16,1/32,\dots\)</span> and measure</p>
+<p><span class="math display">\[
+\|e\|_{L^2}=\Bigl(\int_\Omega(T_h-T^\ast)^2dx\Bigr)^{1/2},\qquad
+|e|_{H^1}=\Bigl(\int_\Omega|\nabla T_h-\nabla T^\ast|^2dx\Bigr)^{1/2}.
+\]</span></p>
+<p>The <strong>observed rate</strong> between two meshes is <span class="math inline">\(\log_2(e_h/e_{h/2})\)</span>. For bilinear elements expect 2 in <span class="math inline">\(L^2\)</span> and 1 in <span class="math inline">\(H^1\)</span>: the gradient of a piecewise-linear interpolant is piecewise constant, so it approximates a smooth gradient only to first order. If the <span class="math inline">\(L^2\)</span> errors are <span class="math inline">\(1.0\times10^{-2}\)</span>, <span class="math inline">\(2.6\times10^{-3}\)</span>, <span class="math inline">\(6.5\times10^{-4}\)</span>, the rates are <span class="math inline">\(1.94\)</span> and <span class="math inline">\(2.00\)</span>: correct. A rate that stalls at 1 or 0 indicates a bug. The complete study fits in a short plain-Julia program (standard library only):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">LinearAlgebra</span>, <span class="bu">SparseArrays</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">Tex</span>(x, y) <span class="op">=</span> <span class="fu">sin</span>(<span class="cn">π</span> <span class="op">*</span> x) <span class="op">*</span> <span class="fu">sin</span>(<span class="cn">π</span> <span class="op">*</span> y)                    <span class="co"># manufactured solution</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">∇Tex</span>(x, y) <span class="op">=</span> <span class="cn">π</span> <span class="op">.*</span> (<span class="fu">cos</span>(<span class="cn">π</span> <span class="op">*</span> x) <span class="op">*</span> <span class="fu">sin</span>(<span class="cn">π</span> <span class="op">*</span> y), <span class="fu">sin</span>(<span class="cn">π</span> <span class="op">*</span> x) <span class="op">*</span> <span class="fu">cos</span>(<span class="cn">π</span> <span class="op">*</span> y))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">q</span>(x, y) <span class="op">=</span> <span class="fl">2</span>π<span class="op">^</span><span class="fl">2</span> <span class="op">*</span> <span class="fu">Tex</span>(x, y)                             <span class="co"># q = -ΔT*</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">mms_errors</span>(n)                    <span class="co"># n × n bilinear elements, h = 1/n</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> <span class="fl">1</span> <span class="op">/</span> n</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">node</span>(i, j) <span class="op">=</span> (n <span class="op">+</span> <span class="fl">1</span>) <span class="op">*</span> j <span class="op">+</span> i <span class="op">+</span> <span class="fl">1</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    g3 <span class="op">=</span> (<span class="fu">-sqrt</span>(<span class="fl">3</span> <span class="op">/</span> <span class="fl">5</span>), <span class="fl">0.0</span>, <span class="fu">sqrt</span>(<span class="fl">3</span> <span class="op">/</span> <span class="fl">5</span>)); w3 <span class="op">=</span> (<span class="fl">5</span> <span class="op">/</span> <span class="fl">9</span>, <span class="fl">8</span> <span class="op">/</span> <span class="fl">9</span>, <span class="fl">5</span> <span class="op">/</span> <span class="fl">9</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">M</span>(ξ, η) <span class="op">=</span> <span class="fl">0.25</span> <span class="op">.*</span> ((<span class="fl">1</span> <span class="op">-</span> ξ) <span class="op">*</span> (<span class="fl">1</span> <span class="op">-</span> η), (<span class="fl">1</span> <span class="op">+</span> ξ) <span class="op">*</span> (<span class="fl">1</span> <span class="op">-</span> η), (<span class="fl">1</span> <span class="op">+</span> ξ) <span class="op">*</span> (<span class="fl">1</span> <span class="op">+</span> η), (<span class="fl">1</span> <span class="op">-</span> ξ) <span class="op">*</span> (<span class="fl">1</span> <span class="op">+</span> η))</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dM</span>(ξ, η) <span class="op">=</span> <span class="fl">0.25</span> <span class="op">.*</span> [<span class="fu">-</span>(<span class="fl">1</span> <span class="op">-</span> η) (<span class="fl">1</span> <span class="op">-</span> η) (<span class="fl">1</span> <span class="op">+</span> η) <span class="fu">-</span>(<span class="fl">1</span> <span class="op">+</span> η); <span class="fu">-</span>(<span class="fl">1</span> <span class="op">-</span> ξ) <span class="fu">-</span>(<span class="fl">1</span> <span class="op">+</span> ξ) (<span class="fl">1</span> <span class="op">+</span> ξ) (<span class="fl">1</span> <span class="op">-</span> ξ)]</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    I, J, V <span class="op">=</span> <span class="dt">Int</span>[], <span class="dt">Int</span>[], <span class="dt">Float64</span>[]</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> <span class="fu">zeros</span>((n <span class="op">+</span> <span class="fl">1</span>)<span class="op">^</span><span class="fl">2</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="fl">0</span><span class="op">:</span>n<span class="op">-</span><span class="fl">1</span>, j <span class="kw">in</span> <span class="fl">0</span><span class="op">:</span>n<span class="op">-</span><span class="fl">1</span>                         <span class="co"># assemble K and f</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>        nodes <span class="op">=</span> (<span class="fu">node</span>(i, j), <span class="fu">node</span>(i <span class="op">+</span> <span class="fl">1</span>, j), <span class="fu">node</span>(i <span class="op">+</span> <span class="fl">1</span>, j <span class="op">+</span> <span class="fl">1</span>), <span class="fu">node</span>(i, j <span class="op">+</span> <span class="fl">1</span>))</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>        Ke <span class="op">=</span> <span class="fu">zeros</span>(<span class="fl">4</span>, <span class="fl">4</span>); fe <span class="op">=</span> <span class="fu">zeros</span>(<span class="fl">4</span>)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> (a, ξ) <span class="kw">in</span> <span class="fu">enumerate</span>(g3), (b, η) <span class="kw">in</span> <span class="fu">enumerate</span>(g3)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>            x, y <span class="op">=</span> (i <span class="op">+</span> (<span class="fl">1</span> <span class="op">+</span> ξ) <span class="op">/</span> <span class="fl">2</span>) <span class="op">*</span> h, (j <span class="op">+</span> (<span class="fl">1</span> <span class="op">+</span> η) <span class="op">/</span> <span class="fl">2</span>) <span class="op">*</span> h</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>            G <span class="op">=</span> <span class="fu">dM</span>(ξ, η) <span class="op">.*</span> (<span class="fl">2</span> <span class="op">/</span> h)                    <span class="co"># physical gradients</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>            wJ <span class="op">=</span> w3[a] <span class="op">*</span> w3[b] <span class="op">*</span> h<span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">4</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>            Ke <span class="op">.+=</span> G<span class="op">'</span> <span class="op">*</span> G <span class="op">.*</span> wJ</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>            fe <span class="op">.+=</span> <span class="fu">collect</span>(<span class="fu">M</span>(ξ, η)) <span class="op">.*</span> (<span class="fu">q</span>(x, y) <span class="op">*</span> wJ)</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> a <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">4</span>, b <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">4</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>            <span class="fu">push!</span>(I, nodes[a]); <span class="fu">push!</span>(J, nodes[b]); <span class="fu">push!</span>(V, Ke[a, b])</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>        f[<span class="fu">collect</span>(nodes)] <span class="op">.+=</span> fe</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> <span class="fu">sparse</span>(I, J, V)</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    bnd <span class="op">=</span> [<span class="fu">node</span>(i, j) for i <span class="kw">in</span> <span class="fl">0</span><span class="op">:</span>n, j <span class="kw">in</span> <span class="fl">0</span><span class="op">:</span>n if i <span class="kw">in</span> (<span class="fl">0</span>, n) <span class="op">||</span> j <span class="kw">in</span> (<span class="fl">0</span>, n)]</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    free <span class="op">=</span> <span class="fu">setdiff</span>(<span class="fl">1</span><span class="op">:</span>(n <span class="op">+</span> <span class="fl">1</span>)<span class="op">^</span><span class="fl">2</span>, bnd)</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> <span class="fu">zeros</span>((n <span class="op">+</span> <span class="fl">1</span>)<span class="op">^</span><span class="fl">2</span>)</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    T[free] <span class="op">=</span> <span class="fu">cholesky</span>(<span class="fu">Symmetric</span>(K[free, free])) <span class="op">\</span> f[free]</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>    eL2 <span class="op">=</span> <span class="fl">0.0</span>; eH1 <span class="op">=</span> <span class="fl">0.0</span>                               <span class="co"># error norms by 3×3 Gauss</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="fl">0</span><span class="op">:</span>n<span class="op">-</span><span class="fl">1</span>, j <span class="kw">in</span> <span class="fl">0</span><span class="op">:</span>n<span class="op">-</span><span class="fl">1</span></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>        Te <span class="op">=</span> T[[<span class="fu">node</span>(i, j), <span class="fu">node</span>(i <span class="op">+</span> <span class="fl">1</span>, j), <span class="fu">node</span>(i <span class="op">+</span> <span class="fl">1</span>, j <span class="op">+</span> <span class="fl">1</span>), <span class="fu">node</span>(i, j <span class="op">+</span> <span class="fl">1</span>)]]</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> (a, ξ) <span class="kw">in</span> <span class="fu">enumerate</span>(g3), (b, η) <span class="kw">in</span> <span class="fu">enumerate</span>(g3)</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>            x, y <span class="op">=</span> (i <span class="op">+</span> (<span class="fl">1</span> <span class="op">+</span> ξ) <span class="op">/</span> <span class="fl">2</span>) <span class="op">*</span> h, (j <span class="op">+</span> (<span class="fl">1</span> <span class="op">+</span> η) <span class="op">/</span> <span class="fl">2</span>) <span class="op">*</span> h</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>            wJ <span class="op">=</span> w3[a] <span class="op">*</span> w3[b] <span class="op">*</span> h<span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">4</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>            eL2 <span class="op">+=</span> (<span class="fu">dot</span>(<span class="fu">collect</span>(<span class="fu">M</span>(ξ, η)), Te) <span class="op">-</span> <span class="fu">Tex</span>(x, y))<span class="op">^</span><span class="fl">2</span> <span class="op">*</span> wJ</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>            eH1 <span class="op">+=</span> <span class="fu">sum</span>(abs2, (<span class="fu">dM</span>(ξ, η) <span class="op">.*</span> (<span class="fl">2</span> <span class="op">/</span> h)) <span class="op">*</span> Te <span class="op">.-</span> <span class="fu">collect</span>(<span class="fu">∇Tex</span>(x, y))) <span class="op">*</span> wJ</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">sqrt</span>(eL2), <span class="fu">sqrt</span>(eH1)</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> (<span class="fl">8</span>, <span class="fl">16</span>, <span class="fl">32</span>, <span class="fl">64</span>)</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(n, <span class="st">"  "</span>, <span class="fu">mms_errors</span>(n))</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>It prints <span class="math inline">\(L^2\)</span> errors <span class="math inline">\(7.60\times10^{-3}\)</span>, <span class="math inline">\(1.90\times10^{-3}\)</span>, <span class="math inline">\(4.75\times10^{-4}\)</span>, <span class="math inline">\(1.19\times10^{-4}\)</span> and <span class="math inline">\(H^1\)</span> errors <span class="math inline">\(0.252\)</span>, <span class="math inline">\(0.126\)</span>, <span class="math inline">\(0.0630\)</span>, <span class="math inline">\(0.0315\)</span>: observed rates 2.00 and 1.00 (<a href="#fig-verification-checks" class="quarto-xref">Figure&nbsp;<span>4.6</span></a>). Use a quadrature rule for the error norm that is accurate enough and not specially tuned to superconvergent points (special locations where the discrete solution happens to be unusually accurate).</p></li>
+<li><p><strong>Rigid-body modes.</strong> With insufficient supports, the stiffness matrix has zero-energy modes corresponding to translations and rotations. With proper supports, the factorization should succeed and the global stiffness matrix should be positive definite. A singular (noninvertible) or nearly singular matrix indicates missing supports, disconnected material, or a minimum density floor (<code>xmin</code>) that is too small.</p></li>
+<li><p><strong>Equilibrium residual.</strong> After solving, check <span class="math inline">\(\|Ku-f\|\)</span> on the free degrees of freedom. For an iterative solver, compare the residual with the requested relative tolerance and with the energy criterion. For the matrix-free solver, check that it agrees with the direct solver on the same design.</p></li>
+<li><p><strong>Energy positivity.</strong> For a stable elastic problem with homogeneous Dirichlet supports, <span class="math inline">\(c=f^{\mathsf T}u\)</span> is nonnegative and equals <span class="math inline">\(\sum_e g(x_e)u_e^{\mathsf T}K_e^0u_e\)</span>. A negative or wildly different value indicates a sign error, a wrong load magnitude/norm, or a boundary-condition mistake.</p></li>
+<li><p><strong>Mesh convergence and mesh independence of the design.</strong> Refine the mesh while keeping the physical geometry, loads, and boundary conditions fixed. Stresses at a point load or a sharp re-entrant (inward-pointing) corner are singular (unbounded as the mesh is refined) and do not converge pointwise; integrated quantities such as compliance and strain energy should converge. One subtle exception: under a true <em>point</em> load in 2D, the exact displacement at the load point is itself infinite (it grows like <span class="math inline">\(\log(1/h)\)</span> on refinement), so the compliance <span class="math inline">\(F\,u_{\mathrm{load}}\)</span> grows slowly too. Benchmarks get away with this because the mesh is fixed; for a convergence study, spread the load over a short edge. In topology optimization, also check that the optimized design does not develop finer and finer features as the mesh is refined; the filter radius (the width over which the density field is smoothed) is a physical length and should be held fixed in physical units as the mesh is refined (not scaled proportionally with the mesh spacing <span class="math inline">\(h\)</span>). Compare cost and accuracy on a sequence of refined meshes.</p></li>
+<li><p><strong>Derivative consistency.</strong> Compare a reverse-mode gradient with central finite differences (FD) of the corresponding objective at a smooth design point (a point where the objective is differentiable; see the step-size V-curve in <a href="./ad.html">Automatic Differentiation</a> for how to pick <span class="math inline">\(h\)</span>). Non-smooth points to avoid: a Heaviside projection evaluated exactly at a density equal to its threshold <span class="math inline">\(\eta\)</span> with a very large <span class="math inline">\(\beta\)</span>, a <code>max</code>/<code>min</code> aggregator at a tie, or a design variable sitting exactly on a bound. There the FD estimate depends on the step size and disagrees with automatic differentiation (AD), which returns one particular one-sided derivative, even though nothing is wrong. Then, evaluating the objective at small positive and negative perturbations of each design variable. Test with a filter and projection in the chain (the smoothing and thresholding steps that map design variables to densities), not only with the bare objective, and test both homogeneous and inhomogeneous Dirichlet conditions where the objective supports them. For nonlinear or coupled formulations (where the response depends nonlinearly on displacement or spans more than one physics field), differentiating the discrete residual or the energy functional directly with automatic differentiation (AD) is an alternative to deriving the linearization by hand.</p></li>
+<li><p><strong>Solver agreement.</strong> On a small problem, check that <code>DirectSolver</code>, <code>CGAssemblySolver</code>, and <code>CGMatrixFreeSolver</code> agree to the requested tolerance. The iterative solvers should reduce the residual and the direct solver should report a successful factorization.</p></li>
 </ol>
 <div id="fig-verification-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-verification-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/fea-verification/verification_checks.png" class="img-fluid figure-img">
+<img src="figures/fea-verification/verification_computed.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-verification-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;4.2: Two FEA verification checks. Left: in a patch test, prescribed boundary displacements from a linear field <span class="math inline">\(u(x)=Ax+b\)</span> must be reproduced exactly at the interior node (schematic deformation). Right: manufactured-solution error under refinement (illustrative convergence) falls as <span class="math inline">\(h^2\)</span> in <span class="math inline">\(L^2\)</span> and as <span class="math inline">\(h\)</span> in <span class="math inline">\(H^1\)</span> for linear elements.
+Figure&nbsp;4.6: Two FEA verification checks, both computed. Left: the distorted <span class="math inline">\(2\times2\)</span> patch with linear boundary data. A correct Q4 element reproduces the exact interior value with <span class="math inline">\(2\times2\)</span> or even <span class="math inline">\(1\times1\)</span> Gauss points; an element that uses the wrong Jacobian misses it by <span class="math inline">\(4\times10^{-4}\)</span>. Right: manufactured-solution errors for Q4 heat conduction on <span class="math inline">\(h=1/8,\dots,1/64\)</span> (the program above). The <span class="math inline">\(L^2\)</span> error falls as <span class="math inline">\(h^2\)</span> and the <span class="math inline">\(H^1\)</span> error as <span class="math inline">\(h\)</span>.
 </figcaption>
 </figure>
 </div>
-<p>TopOpt.jl’s test suite uses these checks at the element, function, and end-to-end levels. The <a href="./14-reading.html">Reading a Result</a> chapter adds optimization-level checks on top of the FEA checks.</p>
+<p>The same checks as a checklist:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>Catches</th>
+<th>How</th>
+<th>Passes when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Patch test</td>
+<td>wrong shape functions, Jacobian, quadrature, <span class="math inline">\(C\)</span></td>
+<td>distorted <span class="math inline">\(2\times2\)</span> patch, linear boundary data</td>
+<td>interior node exact to <span class="math inline">\(10^{-12}\)</span></td>
+</tr>
+<tr class="even">
+<td>Manufactured solution</td>
+<td>discretization and load-integration errors</td>
+<td>known <span class="math inline">\(u^\ast\)</span>, refine <span class="math inline">\(h\)</span></td>
+<td>rates <span class="math inline">\(\approx2\)</span> (<span class="math inline">\(L^2\)</span>), <span class="math inline">\(\approx1\)</span> (<span class="math inline">\(H^1\)</span>)</td>
+</tr>
+<tr class="odd">
+<td>Rigid-body modes</td>
+<td>missing supports, disconnected material</td>
+<td>eigenvalues of <span class="math inline">\(K_{ff}\)</span>, or a Cholesky attempt</td>
+<td>no zero eigenvalues; factor succeeds</td>
+</tr>
+<tr class="even">
+<td>Equilibrium residual</td>
+<td>solver not converged</td>
+<td><span class="math inline">\(\|Ku-f\|/\|f\|\)</span> on free DOFs</td>
+<td>below requested tolerance</td>
+</tr>
+<tr class="odd">
+<td>Energy</td>
+<td>sign or load errors</td>
+<td><span class="math inline">\(f^{\mathsf T}u\)</span> vs <span class="math inline">\(\sum_eg(x_e)u_e^{\mathsf T}K_e^0u_e\)</span></td>
+<td>equal and positive</td>
+</tr>
+<tr class="even">
+<td>Mesh convergence</td>
+<td>mesh-dependent designs, singular stresses</td>
+<td>refine with the filter radius fixed in physical units</td>
+<td>compliance converges</td>
+</tr>
+<tr class="odd">
+<td>Derivative</td>
+<td>wrong adjoint or rrule</td>
+<td>central FD in a random direction</td>
+<td>relative error <span class="math inline">\(\sim10^{-6}\)</span> at the best <span class="math inline">\(h\)</span></td>
+</tr>
+<tr class="even">
+<td>Solver agreement</td>
+<td>matrix-free or preconditioner bugs</td>
+<td>Direct vs CG vs matrix-free</td>
+<td>agree to the tolerance</td>
+</tr>
+</tbody>
+</table>
+<p>TopOpt.jl’s test suite uses these checks at the element, function, and end-to-end levels. A good first file to read is <a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/test/Functions/test_common_fns.jl"><code>test/Functions/test_common_fns.jl</code></a>, which compares Zygote gradients of <code>ComplianceFun</code> and the other building blocks against <code>FiniteDifferences.jl</code>. The <a href="./14-reading.html">Reading a Result</a> chapter adds optimization-level checks on top of the FEA checks.</p>
 </section>
 <section id="implementation-map-in-topopt.jl" class="level2" data-number="4.4">
 <h2 data-number="4.4" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">4.4</span> Implementation map in TopOpt.jl</h2>
+<p>Paths are relative to the <a href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master">TopOpt.jl repository</a>.</p>
 <ul>
-<li><code>src/TopOptProblems/</code>: grid, problem, DOF/metadata, element-matrix, load, and assembly types; <code>ElasticityProblem</code> and benchmark constructors; <code>MultiLoad</code> (multi-load-case assembly); buckling assembly; Abaqus (a commercial finite-element package) <code>.inp</code> input-file parsing and VTK (Visualization Toolkit) export.</li>
-<li><code>src/FEA/solvers_api.jl</code>: abstract physics-tag type <code>AbstractPhysics</code> (a type-level label used for dispatch), <code>LinearElasticity</code>, <code>HeatTransfer</code>, the three linear-solver tag types, <code>GenericFEASolver</code>, the <code>FEASolver</code> factory, forward solve, saved adjoint state snapshots for gradient solves, and the matrix-free element cache.</li>
-<li><code>src/FEA/matrix_free_operator.jl</code> and <code>matrix_free_apply_bcs.jl</code>: matrix-free element application and boundary handling.</li>
-<li><code>src/FEA/convergence_criteria.jl</code>: residual and energy convergence tests.</li>
-<li><code>src/Functions/assemble_K.jl</code>, <code>element_k.jl</code>, <code>element_ksigma.jl</code>: assembly and element operators with reverse-mode differentiation rules.</li>
+<li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/src/TopOptProblems"><code>src/TopOptProblems/</code></a>: grid, problem, DOF/metadata, element-matrix, load, and assembly types; <code>ElasticityProblem</code> and benchmark constructors; <code>MultiLoad</code> (multi-load-case assembly); buckling assembly; Abaqus (a commercial finite-element package) <code>.inp</code> input-file parsing and VTK (Visualization Toolkit) export.</li>
+<li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/FEA/solvers_api.jl"><code>src/FEA/solvers_api.jl</code></a>: abstract physics-tag type <code>AbstractPhysics</code> (a type-level label used for dispatch), <code>LinearElasticity</code>, <code>HeatTransfer</code>, the three linear-solver tag types, <code>GenericFEASolver</code>, the <code>FEASolver</code> factory, forward solve, saved adjoint state snapshots for gradient solves, and the matrix-free element cache.</li>
+<li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/FEA/matrix_free_operator.jl"><code>src/FEA/matrix_free_operator.jl</code></a> and <a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/FEA/matrix_free_apply_bcs.jl"><code>matrix_free_apply_bcs.jl</code></a>: matrix-free element application and boundary handling.</li>
+<li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/FEA/convergence_criteria.jl"><code>src/FEA/convergence_criteria.jl</code></a>: residual and energy convergence tests.</li>
+<li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/src/Functions"><code>src/Functions/</code></a> <code>assemble_K.jl</code>, <code>element_k.jl</code>, <code>element_ksigma.jl</code>: assembly and element operators with reverse-mode differentiation rules.</li>
 <li><code>src/Functions/compliance.jl</code>, <code>compute_element_energy.jl</code>, <code>displacement.jl</code>, <code>thermal_compliance.jl</code>, <code>temperature.jl</code>: response functions built on the solver.</li>
-<li><code>src/TopOptProblems/buckling.jl</code>: geometric stiffness and buckling assembly.</li>
-<li><code>test/</code>: element, assembly, solver, derivative, thermal, truss, and matrix-free regression tests.</li>
+<li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/TopOptProblems/buckling.jl"><code>src/TopOptProblems/buckling.jl</code></a>: geometric stiffness and buckling assembly.</li>
+<li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/test"><code>test/</code></a>: element, assembly, solver, derivative, thermal, truss, and matrix-free regression tests.</li>
 </ul>
 </section>
 <section id="further-reading" class="level2" data-number="4.5">
@@ -510,6 +954,7 @@ Figure&nbsp;4.2: Two FEA verification checks. Left: in a patch test, prescribed 
 </section>
 <section id="notation" class="level2" data-number="4.6">
 <h2 data-number="4.6" class="anchored" data-anchor-id="notation"><span class="header-section-number">4.6</span> Notation</h2>
+<p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -546,6 +991,18 @@ Figure&nbsp;4.2: Two FEA verification checks. Left: in a patch test, prescribed 
 <td><span class="math inline">\(A\)</span>, <span class="math inline">\(E\)</span></td>
 <td>truss member area and Young’s modulus</td>
 </tr>
+<tr class="odd">
+<td><span class="math inline">\(a\)</span>, <span class="math inline">\(r\)</span>, <span class="math inline">\(\theta\)</span></td>
+<td>lifted bar direction <span class="math inline">\((-r;r)\)</span>, unit bar direction, and bar angle</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(c\)</span></td>
+<td>load factor in <span class="math inline">\(K+cK_\sigma\)</span>; its critical value is <span class="math inline">\(\lambda_{\mathrm{cr}}\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(T^\ast\)</span>, <span class="math inline">\(e\)</span></td>
+<td>manufactured exact solution and discretization error</td>
+</tr>
 </tbody>
 </table>
 <div class="callout callout-style-default callout-tip callout-titled">
@@ -562,9 +1019,29 @@ Figure&nbsp;4.2: Two FEA verification checks. Left: in a patch test, prescribed 
 <li>The same solver framework covers linear elasticity, heat conduction, and trusses through physics and linear-solver dispatch.</li>
 <li>Linear elasticity alone cannot distinguish compression from tension; a geometric stiffness matrix adds the stress-state effect needed for buckling analysis.</li>
 <li>Verification should include patch tests, convergence under refinement, equilibrium and energy checks, singularity/conditioning checks, derivative consistency, and solver agreement before trusting an optimized design.</li>
+<li>Heat loads are unpenalized because they belong to the environment; self-weight is penalized because it belongs to the material.</li>
 </ul>
 </div>
 </div>
+</section>
+<section id="exercises" class="level2" data-number="4.7">
+<h2 data-number="4.7" class="anchored" data-anchor-id="exercises"><span class="header-section-number">4.7</span> Exercises</h2>
+<ol type="1">
+<li><strong>Thermal weak form.</strong> Derive the thermal weak form from <span class="math inline">\(-\nabla\cdot(k\nabla T)=q\)</span>, keeping track of the sign of <span class="math inline">\(q_N\)</span>.</li>
+<li><strong>Truss matrix from rotation.</strong> Starting from the local <span class="math inline">\(4\times4\)</span> bar matrix with entries <span class="math inline">\(\pm EA/L\)</span> on the axial DOFs only, derive the global 2D matrix above by <span class="math inline">\(R_{\mathrm{block}}K_{\mathrm{local}}R_{\mathrm{block}}^{\mathsf T}\)</span>.</li>
+<li><strong>Null space of a bar.</strong> For <span class="math inline">\(\theta=0\)</span>, write down three independent vectors in the null space of <span class="math inline">\(K_e\)</span> and interpret each as a motion.</li>
+<li><strong>Patch test by hand.</strong> Verify the interior-node value <span class="math inline">\((0.00640,-0.00135)\)</span> quoted above, and argue why an exact linear field must be reproduced by any element whose shape functions can represent it.</li>
+<li><strong>Convergence study.</strong> Run a point-load cantilever at three mesh sizes with uniform density and record the compliance. Explain why it keeps growing slowly (like <span class="math inline">\(\log(1/h)\)</span>) instead of converging. Repeat with the load spread over the tip edge and report the observed rate of convergence of the compliance.</li>
+</ol>
+<!-- software-versions:start -->
+</section>
+<section id="software-versions" class="level2 unnumbered software-versions">
+<h2 class="unnumbered software-versions anchored" data-anchor-id="software-versions">Software versions</h2>
+<ul>
+<li>Figure drawing and NumPy computations (<code>manim/fea-verification/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+</ul>
+<p>Newer releases may print slightly different numbers or iteration counts.</p>
+<!-- software-versions:end -->
 
 
 <div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
@@ -635,8 +1112,7 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
 #cite-panel #cite-copy:hover{background:#075e45;border-color:#075e45}
 #cite-status{font-size:12px;color:#5d6c65}
 #cite-panel .note{font-size:12px;color:#5d6c65;line-height:1.45;margin-top:.55rem}
-#cite-panel .cite-disclaimer{margin-top:.75rem;padding:.55rem .65rem;border:1px solid #efddb0;border-radius:9px;background:#fff4d6;color:#8a5a00}
-@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible,#cite-panel .cite-disclaimer{border:1px solid CanvasText}}
+@media (forced-colors: active){#cite-panel #cite-close:hover,#cite-panel #cite-close:focus-visible{border:1px solid CanvasText}}
 </style>
 <button id="cite-fab" type="button" aria-controls="cite-panel" aria-expanded="false">Cite</button>
 <div id="cite-panel" role="dialog" aria-labelledby="cite-title">
@@ -666,7 +1142,6 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
       <span id="cite-status" aria-live="polite"></span>
     </div>
     <p class="note">Book and chapter entries use the TopOpt.jl Zenodo archive DOI (10.5281/zenodo.7631277). The software entry includes the archive and both TopOpt.jl conference papers.</p>
-    <p class="note cite-disclaimer" role="note"><strong>This book may contain mistakes.</strong> Please use the <strong>Review</strong> button at the bottom right to review this page, submit feedback, or propose a contribution.</p>
   </div>
 </div>
 <script>
@@ -676,8 +1151,8 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.17.4";
-  var BOOK_ROOT = SITE + "/v0.17.4/book/";
+  var VERSION = "0.18.2";
+  var BOOK_ROOT = SITE + "/v0.18.2/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");
@@ -887,8 +1362,29 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
 })();
 </script>
 <script>
+// Book videos: muted, looping, with the poster frame shown until the video is
+// on screen. A video starts playing when at least half of it is visible and
+// pauses when it scrolls away, so readers see each animation from the start
+// instead of joining a loop that began on page load. If the reader pauses a
+// video, it stays paused until they press play again.
 (function () {
+  function playerFor(video) {
+    if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
+      return window.videojs.getPlayer(video.id) || null;
+    }
+    return null;
+  }
+  function play(video) {
+    var player = playerFor(video);
+    var p = player ? player.play() : video.play();
+    if (p && typeof p.catch === "function") p.catch(function () {});
+  }
+  function pause(video) {
+    var player = playerFor(video);
+    if (player) player.pause(); else video.pause();
+  }
   function enhanceVideos() {
+    var videos = [];
     document.querySelectorAll("video").forEach(function (video) {
       var source = video.querySelector('source[src$=".mp4"]');
       if (!source) return;
@@ -897,26 +1393,1120 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
       video.setAttribute("poster", poster);
       video.loop = true;
       video.muted = true;
-      video.autoplay = true;
+      video.autoplay = false;
+      video.removeAttribute("autoplay");
       video.setAttribute("playsinline", "");
-      if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
-        var player = window.videojs.getPlayer(video.id);
-        if (player) {
-          player.loop(true);
-          player.muted(true);
-          player.autoplay(true);
-          if (typeof player.poster === "function") player.poster(poster);
-          var p = player.play();
-          if (p && typeof p.catch === "function") p.catch(function () {});
-        }
-      } else if (typeof video.play === "function") {
-        var p2 = video.play();
-        if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+      video.preload = "metadata";
+      var player = playerFor(video);
+      if (player) {
+        player.loop(true);
+        player.muted(true);
+        player.autoplay(false);
+        if (typeof player.poster === "function") player.poster(poster);
       }
+      video.dataset.seen = "";
+      video.dataset.userPaused = "";
+      video.dataset.autoPausing = "";
+      video.addEventListener("pause", function () {
+        // A pause we did not trigger ourselves is the reader's choice.
+        if (video.dataset.autoPausing) video.dataset.autoPausing = "";
+        else if (!video.ended) video.dataset.userPaused = "1";
+      });
+      video.addEventListener("play", function () { video.dataset.userPaused = ""; });
+      videos.push(video);
     });
+    if (!("IntersectionObserver" in window)) {
+      videos.forEach(play);
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+          if (v.dataset.userPaused) return;
+          if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
+          play(v);
+        } else if (!v.paused) {
+          v.dataset.autoPausing = "1";
+          pause(v);
+        }
+      });
+    }, { threshold: [0, 0.5, 1] });
+    videos.forEach(function (v) { io.observe(v); });
   }
   if (document.readyState === "complete") enhanceVideos();
   else window.addEventListener("load", function () { setTimeout(enhanceVideos, 0); });
+})();
+</script>
+<!--
+  Interactive widgets for the book. A chapter places
+    <div class="topopt-widget" data-widget="penalty" data-src="widgets/penalty.json">fallback text</div>
+  inside a raw-HTML block; this script fills it in. The data files are built by
+  widgets/build_data.py from real runs of the NumPy SIMP reference code.
+  Widgets without data-src compute everything in the browser; only penalty, filter-radius, projection and
+  pareto read JSON.
+  No build-time tooling is needed, so chapters still render to every format.
+-->
+<style>
+.topopt-widget { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin: 1.2rem 0;
+  background: #f8fafc; font-size: 0.92rem; }
+.topopt-widget .tw-title { font-weight: 700; margin-bottom: 8px; }
+.topopt-widget .tw-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.topopt-widget .tw-col { flex: 1 1 260px; min-width: 240px; }
+.topopt-widget .tw-col.tw-wide { max-width: 560px; }
+.topopt-widget canvas { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%;
+  height: auto; image-rendering: pixelated; display: block; }
+.topopt-widget label { display: block; font-weight: 600; margin: 6px 0 2px; }
+.topopt-widget input[type=range] { width: 100%; }
+.topopt-widget .tw-read { font-family: var(--bs-font-monospace, monospace); font-size: 0.84rem; color: #334155;
+  margin-top: 6px; line-height: 1.55; }
+.topopt-widget .tw-note { color: #475569; font-size: 0.84rem; margin-top: 6px; }
+</style>
+<script>
+(function () {
+  "use strict";
+  var INK = "#0F172A", MUTED = "#475569", GRID = "#CBD5E1", BLUE = "#2563EB", ORANGE = "#EA580C", TEAL = "#0D9488";
+
+  function el(tag, attrs, parent, text) {
+    var e = document.createElement(tag);
+    for (var k in (attrs || {})) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+
+  // Density 0 -> #F8FAFC, 1 -> #1E293B (the book's density colors).
+  function drawDesign(cv, rho, nelx, nely, scale) {
+    var off = document.createElement("canvas");
+    off.width = nelx; off.height = nely;
+    var octx = off.getContext("2d"), img = octx.createImageData(nelx, nely);
+    for (var i = 0; i < nelx * nely; i++) {
+      var t = Math.min(1, Math.max(0, rho[i]));
+      img.data[4 * i] = lerp(248, 30, t); img.data[4 * i + 1] = lerp(250, 41, t);
+      img.data[4 * i + 2] = lerp(252, 59, t); img.data[4 * i + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+    cv.width = nelx * scale; cv.height = nely * scale;
+    var ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+    return ctx;
+  }
+
+  // Curves on [0,1] x [0,1]: fns = [{f, color, width, dash}], marks = [{x, y, color}]
+  function drawCurves(cv, fns, xlabel, ylabel) {
+    var W = 360, H = 260, L = 44, R = 12, T = 12, B = 38;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+    function X(x) { return L + x * (W - L - R); }
+    function Y(y) { return H - B - y * (H - T - B); }
+    ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+    for (var g = 0; g <= 4; g++) {
+      ctx.beginPath(); ctx.moveTo(X(g / 4), Y(0)); ctx.lineTo(X(g / 4), Y(1)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(0), Y(g / 4)); ctx.lineTo(X(1), Y(g / 4)); ctx.stroke();
+    }
+    ctx.fillStyle = MUTED; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+    for (g = 0; g <= 4; g++) ctx.fillText((g / 4).toString(), X(g / 4), H - B + 15);
+    ctx.textAlign = "right";
+    for (g = 0; g <= 4; g++) ctx.fillText((g / 4).toString(), L - 6, Y(g / 4) + 4);
+    ctx.textAlign = "center"; ctx.fillStyle = INK; ctx.font = "13px sans-serif";
+    ctx.fillText(xlabel, X(0.5), H - 6);
+    ctx.save(); ctx.translate(12, Y(0.5)); ctx.rotate(-Math.PI / 2); ctx.fillText(ylabel, 0, 0); ctx.restore();
+    fns.forEach(function (c) {
+      ctx.strokeStyle = c.color; ctx.lineWidth = c.width || 2.5; ctx.setLineDash(c.dash || []);
+      ctx.beginPath();
+      for (var i = 0; i <= 200; i++) {
+        var x = i / 200, y = c.f(x);
+        if (i === 0) ctx.moveTo(X(x), Y(y)); else ctx.lineTo(X(x), Y(y));
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      (c.marks || []).forEach(function (m) {
+        ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(X(m[0]), Y(m[1]), 4, 0, 2 * Math.PI); ctx.fill();
+      });
+    });
+    return ctx;
+  }
+
+  function slider(parent, labelText, min, max, step, value) {
+    var lab = el("label", {}, parent, labelText);
+    var s = el("input", { type: "range", min: min, max: max, step: step, value: value }, parent);
+    return { input: s, label: lab };
+  }
+
+  function unpack(rho255) { return rho255.map(function (v) { return v / 255; }); }
+  function pct(v) { return (100 * v).toFixed(0) + "%"; }
+
+
+  var ROSE = "#E11D48";
+
+  // General 2D plot. o: {x:[a,b], y:[a,b], logx, logy, xt, yt, xlabel, ylabel, W, H}. Returns drawing helpers.
+  function plotXY(cv, o) {
+    var W = o.W || 380, H = o.H || 260, L = 66, R = 14, T = 12, B = 40;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+    function tx(v) { return o.logx ? Math.log10(v) : v; } function ty(v) { return o.logy ? Math.log10(v) : v; }
+    function X(v) { return L + (tx(v) - tx(o.x[0])) / (tx(o.x[1]) - tx(o.x[0])) * (W - L - R); }
+    function Y(v) { return H - B - (ty(v) - ty(o.y[0])) / (ty(o.y[1]) - ty(o.y[0])) * (H - T - B); }
+    function fmt(v) { if (v === 0) return "0"; var a = Math.abs(v); if (a >= 1e4 || a < 1e-3) return v.toExponential(0).replace("e+", "e"); return String(+v.toPrecision(4)); }
+    ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = MUTED; ctx.font = "12px sans-serif";
+    (o.xt || []).forEach(function (v) { ctx.beginPath(); ctx.moveTo(X(v), Y(o.y[0])); ctx.lineTo(X(v), Y(o.y[1])); ctx.stroke();
+      ctx.textAlign = "center"; ctx.fillText(fmt(v), X(v), H - B + 15); });
+    (o.yt || []).forEach(function (v) { ctx.beginPath(); ctx.moveTo(X(o.x[0]), Y(v)); ctx.lineTo(X(o.x[1]), Y(v)); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(fmt(v), L - 6, Y(v) + 4); });
+    ctx.strokeStyle = MUTED; ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(L, H - B); ctx.lineTo(W - R, H - B); ctx.stroke();
+    ctx.fillStyle = INK; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(o.xlabel || "", (L + W - R) / 2, H - 6);
+    ctx.save(); ctx.translate(12, (T + H - B) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(o.ylabel || "", 0, 0); ctx.restore();
+    function clipY(v) { return Math.max(T, Math.min(H - B, v)); }
+    return {
+      ctx: ctx, X: X, Y: Y,
+      line: function (pts, col, w, dash) { ctx.strokeStyle = col; ctx.lineWidth = w || 2; ctx.setLineDash(dash || []); ctx.beginPath();
+        pts.forEach(function (q, i) { var yy = clipY(Y(q[1])); if (i === 0) ctx.moveTo(X(q[0]), yy); else ctx.lineTo(X(q[0]), yy); }); ctx.stroke(); ctx.setLineDash([]); },
+      fn: function (f, col, w) { var pts = []; for (var i = 0; i <= 200; i++) { var x = o.x[0] + (o.x[1] - o.x[0]) * i / 200; pts.push([x, f(x)]); } this.line(pts, col, w); },
+      dot: function (x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(x), clipY(Y(y)), r, 0, 2 * Math.PI); ctx.fill(); },
+      bar: function (x, y, w, col) { var x0 = X(x - w / 2), x1 = X(x + w / 2); ctx.fillStyle = col; ctx.fillRect(x0, Y(y), x1 - x0, Y(o.y[0]) - Y(y)); },
+      tick: function (x, y, w, col) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(X(x - w / 2), Y(y)); ctx.lineTo(X(x + w / 2), Y(y)); ctx.stroke(); ctx.setLineDash([]); },
+      hline: function (y, col, dash) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(X(o.x[0]), Y(y)); ctx.lineTo(X(o.x[1]), Y(y)); ctx.stroke(); ctx.setLineDash([]); },
+      label: function (x, y, t, col, align) { ctx.fillStyle = col; ctx.font = "12px sans-serif"; ctx.textAlign = align || "left"; ctx.fillText(t, X(x), clipY(Y(y))); },
+      toData: function (ev) { var r = cv.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width, py = (ev.clientY - r.top) * H / r.height;
+        var fx = (px - L) / (W - L - R), fy = (H - B - py) / (H - T - B);
+        var vx = tx(o.x[0]) + fx * (tx(o.x[1]) - tx(o.x[0])), vy = ty(o.y[0]) + fy * (ty(o.y[1]) - ty(o.y[0]));
+        return [o.logx ? Math.pow(10, vx) : vx, o.logy ? Math.pow(10, vy) : vy]; }
+    };
+  }
+
+  function niceTicks(max) { var st = Math.pow(10, Math.floor(Math.log10(max / 2))), m = max / st;
+    var step = m > 10 ? 5 * st : m > 4 ? 2 * st : st, t = []; for (var v = 0; v <= max + 1e-12; v += step) t.push(+v.toPrecision(6)); return t; }
+
+  var builders = {
+
+    "cg-kappa": function (div) {
+      el("div", { class: "tw-title" }, div, "Steepest descent versus CG as the condition number grows");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, 3, 0.01, Math.log10(30));
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "K has eigenvalues 1 and κ with its axes rotated by 30°; f is chosen so that u* = 0, and both methods start " +
+        "at the same point, the worst-case start for steepest descent. Blue: steepest descent with exact line search (12 steps). Orange: CG, which always " +
+        "reaches u* in two steps for a 2×2 system. Drag the slider: the ellipses stretch and steepest descent " +
+        "zig-zags more, while CG does not care.");
+      var c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+      function mv(K, v) { return [K[0][0] * v[0] + K[0][1] * v[1], K[1][0] * v[0] + K[1][1] * v[1]]; }
+      function dot(a, b) { return a[0] * b[0] + a[1] * b[1]; }
+      function update() {
+        var kap = Math.pow(10, +s.input.value);
+        s.label.textContent = "condition number κ = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
+        // K = R diag(1, kap) R^T
+        var K = [[c * c + kap * sn * sn, c * sn * (1 - kap)], [c * sn * (1 - kap), sn * sn + kap * c * c]];
+        // worst-case start for steepest descent: eigen-coordinates (a1, a2) with a2 = a1 / kappa
+        var a1s = 0.95, a2s = 0.95 / kap;
+        var u0 = [c * a1s - sn * a2s, sn * a1s + c * a2s];
+        // u* = 0, f = 0, r = -K u
+        var sd = [u0.slice()], u = u0.slice();
+        for (var k = 0; k < 12; k++) {
+          var r = mv(K, u).map(function (v) { return -v; });
+          var rr = dot(r, r); if (rr < 1e-30) break;
+          var a = rr / dot(r, mv(K, r)); u = [u[0] + a * r[0], u[1] + a * r[1]]; sd.push(u.slice());
+        }
+        var cg = [u0.slice()]; u = u0.slice();
+        var r = mv(K, u).map(function (v) { return -v; }), p = r.slice();
+        for (k = 0; k < 2; k++) {
+          var Kp = mv(K, p), a = dot(r, r) / dot(p, Kp);
+          u = [u[0] + a * p[0], u[1] + a * p[1]]; cg.push(u.slice());
+          var rn = [r[0] - a * Kp[0], r[1] - a * Kp[1]], b = dot(rn, rn) / Math.max(dot(r, r), 1e-300);
+          p = [rn[0] + b * p[0], rn[1] + b * p[1]]; r = rn;
+        }
+        var W = 520, H = 380; cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d"), S = 245;
+        function X(v) { return W / 2 + S * v[0]; } function Y(v) { return H / 2 - S * v[1]; }
+        var E0 = dot(u0, mv(K, u0));
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        [1, 0.5, 0.2, 0.05, 0.01].forEach(function (lev) {
+          ctx.beginPath();
+          for (var t = 0; t <= 100; t++) {
+            var th = 2 * Math.PI * t / 100, a1 = Math.sqrt(lev * E0) * Math.cos(th), a2 = Math.sqrt(lev * E0 / kap) * Math.sin(th);
+            var v = [c * a1 - sn * a2, sn * a1 + c * a2];
+            if (t === 0) ctx.moveTo(X(v), Y(v)); else ctx.lineTo(X(v), Y(v));
+          }
+          ctx.stroke();
+        });
+        function path(pts, col, w) {
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.beginPath();
+          pts.forEach(function (q, i) { if (i === 0) ctx.moveTo(X(q), Y(q)); else ctx.lineTo(X(q), Y(q)); });
+          ctx.stroke();
+          pts.forEach(function (q) { ctx.beginPath(); ctx.arc(X(q), Y(q), 3.2, 0, 2 * Math.PI); ctx.fill(); });
+        }
+        path(sd, BLUE, 2); path(cg, ORANGE, 3);
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(X([0, 0]), Y([0, 0]), 4.5, 0, 2 * Math.PI); ctx.fill();
+        ctx.font = "13px sans-serif"; ctx.fillText("u*", X([0, 0]) + 7, Y([0, 0]) - 7);
+        var e10 = Math.sqrt(dot(sd[Math.min(10, sd.length - 1)], mv(K, sd[Math.min(10, sd.length - 1)])) / E0);
+        read.innerHTML = "steepest descent, energy-norm error after 10 steps: " + (100 * e10).toFixed(1) + "% of the start" +
+          " (factor per step (κ−1)/(κ+1) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
+          "<br>CG: exactly 0 after 2 steps (to round-off)";
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    "cg-bound": function (div) {
+      el("div", { class: "tw-title" }, div, "How many CG iterations does the √κ bound predict?");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var sk = slider(c1, "", 0, 10, 0.05, 6), se = slider(c1, "", 2, 14, 1, 8);
+      var read = el("div", { class: "tw-read" }, c1);
+      var cv = el("canvas", {}, c2);
+      el("div", { class: "tw-note" }, div,
+        "k = ⌈ln(2/ε) / ln(1/γ)⌉ with γ = (√κ − 1)/(√κ + 1) is the smallest k for which the bound " +
+        "2γ^k drops below the target ε. It is a worst case: clustered spectra converge faster. Try κ = 10⁶ " +
+        "(an unpreconditioned SIMP matrix can be far worse) and then κ = 10² (after a good preconditioner).");
+      function kOf(kap, eps) { var g = (Math.sqrt(kap) - 1) / (Math.sqrt(kap) + 1); return kap <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log(1 / g)); }
+      function update() {
+        var kap = Math.pow(10, +sk.input.value), eps = Math.pow(10, -(+se.input.value));
+        sk.label.textContent = "condition number κ = 10^" + (+sk.input.value).toFixed(2);
+        se.label.textContent = "target error reduction ε = 1e-" + se.input.value;
+        var k = kOf(kap, eps);
+        read.innerHTML = "bound: k = " + k.toLocaleString() + " iterations" +
+          "<br>approximation ½√κ·ln(2/ε) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
+          "<br>κ 100× smaller → about 10× fewer iterations";
+        var W = 360, H = 260, L = 50, R = 12, T = 12, B = 38;
+        cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d");
+        function X(lk) { return L + lk / 10 * (W - L - R); }
+        function Y(lk) { return H - B - lk / 7 * (H - T - B); }
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = MUTED; ctx.font = "12px sans-serif";
+        for (var g = 0; g <= 10; g += 2) { ctx.beginPath(); ctx.moveTo(X(g), Y(0)); ctx.lineTo(X(g), Y(7)); ctx.stroke();
+          ctx.textAlign = "center"; ctx.fillText("1e" + g, X(g), H - B + 15); }
+        for (g = 0; g <= 7; g++) { ctx.beginPath(); ctx.moveTo(X(0), Y(g)); ctx.lineTo(X(10), Y(g)); ctx.stroke();
+          ctx.textAlign = "right"; ctx.fillText("1e" + g, L - 6, Y(g) + 4); }
+        ctx.fillStyle = INK; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("condition number κ", X(5), H - 6);
+        ctx.save(); ctx.translate(12, Y(3.5)); ctx.rotate(-Math.PI / 2); ctx.fillText("iterations k", 0, 0); ctx.restore();
+        ctx.strokeStyle = BLUE; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (var i = 0; i <= 200; i++) { var lk = i / 20, kk = Math.max(1, kOf(Math.pow(10, lk), eps));
+          if (i === 0) ctx.moveTo(X(lk), Y(Math.log10(kk))); else ctx.lineTo(X(lk), Y(Math.log10(kk))); }
+        ctx.stroke();
+        ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(X(+sk.input.value), Y(Math.log10(Math.max(1, k))), 5, 0, 2 * Math.PI); ctx.fill();
+      }
+      sk.input.addEventListener("input", update); se.input.addEventListener("input", update);
+      update();
+    },
+    penalty: function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP g(ρ) = ρ^p and the design it produces");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cvCurve = el("canvas", {}, c1), cvDesign = el("canvas", {}, c2);
+      var s = slider(c2, "", 0, cases.length - 1, 1, 3);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Each design is a converged run (" + m.nelx + "×" + m.nely + " " + m.problem + ", volume " + m.volfrac +
+        ", density filter r_min = " + m.rmin + "). Compliance c is measured with each run's own penalized " +
+        "stiffness, so a low c at p = 1 does not mean a better structure: gray material is simply not penalized.");
+      function update() {
+        var k = +s.input.value, cs = cases[k], p = cs.p;
+        s.label.textContent = "penalty exponent p = " + p;
+        drawCurves(cvCurve, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return Math.pow(x, p); }, color: BLUE, marks: [[0.5, Math.pow(0.5, p)]] }
+        ], "density ρ", "stiffness g(ρ)");
+        drawDesign(cvDesign, unpack(cs.rho), m.nelx, m.nely, 6);
+        read.innerHTML = "half-dense element: stiffness " + Math.pow(0.5, p).toFixed(3) +
+          " for half the material<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; c = " + cs.c.toFixed(1) + " &nbsp; iterations: " + cs.iters;
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    "filter-radius": function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Filter-radius explorer: the same problem with different r_min");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, cases.length - 1, 1, 1);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Converged runs on a " + m.nelx + "×" + m.nely + " " + m.problem + " (volume " + m.volfrac + ", p = " +
+        m.penal + ", density filter). The orange circle has radius r_min, drawn to scale. r_min = 1 means no " +
+        "filtering at all: look for checkerboard patches. Larger radii give thicker members, more gray at the " +
+        "boundaries and a higher compliance.");
+      function update() {
+        var cs = cases[+s.input.value], sc = 7;
+        s.label.textContent = "filter radius r_min = " + cs.rmin + " elements" + (cs.rmin <= 1 ? " (no filtering)" : "");
+        var ctx = drawDesign(cv, unpack(cs.rho), m.nelx, m.nely, sc);
+        if (cs.rmin > 1) {
+          ctx.strokeStyle = ORANGE; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(cv.width - (cs.rmin + 1.5) * sc, cv.height - (cs.rmin + 1.5) * sc, cs.rmin * sc, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+        read.innerHTML = "c = " + cs.c.toFixed(1) + " &nbsp; gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; iterations: " + cs.iters;
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    projection: function (div, d) {
+      var m = d.meta, base = unpack(d.base.rho), n = base.length;
+      el("div", { class: "tw-title" }, div, "Projection explorer: tanh projection applied to a real filtered design");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cvCurve = el("canvas", {}, c1);
+      var sb = slider(c1, "", 0, 6, 0.05, 2);
+      var se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
+      var cvDesign = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "The input is the filtered density of a converged SIMP run (" + m.nelx + "×" + m.nely + ", r_min = " + m.rmin +
+        ", volume " + m.volfrac + "). The projection is applied after the fact, without re-optimizing, so you can see " +
+        "what it does by itself: larger β removes gray, and moving η away from 0.5 erodes or dilates the design " +
+        "and changes its volume. That volume drift is why projected designs are optimized with the volume " +
+        "constraint on the projected field, and why β is raised gradually.");
+      function P(x, b, e) {
+        var a = Math.tanh(b * e);
+        return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e)));
+      }
+      function update() {
+        var b = Math.pow(2, +sb.input.value), e = +se.input.value;
+        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold η = " + e.toFixed(2);
+        drawCurves(cvCurve, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return P(x, b, e); }, color: TEAL }
+        ], "filtered density ρ̃", "projected Π(ρ̃)");
+        var out = new Array(n), vol = 0, gray = 0, gin = 0;
+        for (var i = 0; i < n; i++) {
+          out[i] = P(base[i], b, e); vol += out[i];
+          if (out[i] > 0.1 && out[i] < 0.9) gray++;
+          if (base[i] > 0.1 && base[i] < 0.9) gin++;
+        }
+        drawDesign(cvDesign, out, m.nelx, m.nely, 6);
+        read.innerHTML = "volume: " + (vol / n).toFixed(3) + " (input " + m.volfrac.toFixed(3) + ")" +
+          "<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(gray / n) + " (input " + pct(gin / n) + ")";
+      }
+      sb.input.addEventListener("input", update);
+      se.input.addEventListener("input", update);
+      update();
+    },
+    // ------------------------------------------------------------------------------------------
+    // Round 2 widgets. All except "pareto" compute everything in the browser.
+    // ------------------------------------------------------------------------------------------
+
+    // 01-problem, item 129: Pareto front with the design behind each point.
+    pareto: function (div, d) {
+      var m = d.meta, cases = d.cases;
+      el("div", { class: "tw-title" }, div, "Pareto front: what a lighter optimum looks like");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, cases.length - 1, 1, 7);
+      var cvD = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Each point is a converged run of the NumPy reference code on the " + m.nelx + "×" + m.nely + " " + m.problem +
+        " (p = " + m.penal + ", density filter r_min = " + m.rmin + "), one run per volume bound. Hover over a point " +
+        "or drag the slider. Halving the material from V = 0.6 to 0.3 roughly doubles the compliance, and below " +
+        "V ≈ 0.25 the cost climbs steeply as members thin and merge.");
+      var P;
+      function draw(k) {
+        P = plotXY(cv, { x: [0.1, 0.65], y: [100, 1300], logy: true, xt: [0.2, 0.3, 0.4, 0.5, 0.6],
+          yt: [100, 200, 500, 1000], xlabel: "volume fraction V", ylabel: "compliance C*(V)" });
+        P.line(cases.map(function (c) { return [c.v, c.c]; }), BLUE, 2);
+        cases.forEach(function (c, i) { P.dot(c.v, c.c, i === k ? 6 : 3.5, i === k ? ORANGE : BLUE); });
+        var cs = cases[k];
+        s.input.value = k;
+        s.label.textContent = "volume fraction V = " + cs.v.toFixed(2);
+        drawDesign(cvD, unpack(cs.rho), m.nelx, m.nely, 5);
+        read.innerHTML = "V = " + cs.v.toFixed(2) + " &nbsp; C* = " + cs.c.toFixed(1) +
+          " &nbsp; C*·V = " + (cs.c * cs.v).toFixed(1) + "<br>gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
+          " &nbsp; iterations: " + cs.iters;
+      }
+      cv.addEventListener("mousemove", function (ev) {
+        var q = P.toData(ev), best = 0, bd = 1e9;
+        cases.forEach(function (c, i) { var dd = Math.abs(c.v - q[0]); if (dd < bd) { bd = dd; best = i; } });
+        draw(best);
+      });
+      s.input.addEventListener("input", function () { draw(+s.input.value); });
+      draw(7);
+    },
+
+    // 02-material, items 136/756: the three penalty families with matched parameters.
+    "penalty-family": function (div) {
+      el("div", { class: "tw-title" }, div, "Penalty families: power (SIMP), RAMP and sinh");
+      var fams = {
+        power: { name: "power ρ^p (PowerPenaltyFun)", lo: 1, hi: 6, match: 3,
+          f: function (x, p) { return Math.pow(x, p); }, df: function (x, p) { return p * Math.pow(x, p - 1); } },
+        ramp: { name: "RAMP ρ/(1+p(1−ρ)) (RationalPenaltyFun)", lo: 0, hi: 12, match: 6,
+          f: function (x, p) { return x / (1 + p * (1 - x)); }, df: function (x, p) { var d = 1 + p * (1 - x); return (1 + p) / (d * d); } },
+        sinh: { name: "sinh(pρ)/sinh(p) (SinhPenaltyFun)", lo: 0.05, hi: 8, match: 2 * Math.acosh(4),
+          f: function (x, p) { return Math.sinh(p * x) / Math.sinh(p); }, df: function (x, p) { return p * Math.cosh(p * x) / Math.sinh(p); } }
+      };
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var sel = el("select", {}, c1);
+      Object.keys(fams).forEach(function (k) { el("option", { value: k }, sel, fams[k].name); });
+      var s = slider(c1, "", 0, 1, 0.001, 0.5);
+      var btn = el("button", { type: "button" }, c1, "set p so that P(0.5) = 0.5³ = 0.125");
+      var cvP = el("canvas", {}, c1);
+      var cvD = el("canvas", {}, c2), cvR = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Formulas as implemented in src/Utilities/penalties.jl. The same number p means very different things in " +
+        "the three families: RAMP needs p = 6 and sinh p ≈ 4.13 to penalize a half-dense element as much as SIMP " +
+        "with p = 3. The right-hand plots show what matters for optimization: the slope P′ (RAMP and sinh keep a " +
+        "nonzero slope at ρ = 0, so void elements still receive a gradient) and the stiffness per unit material " +
+        "P(ρ)/ρ, which is what makes intermediate densities uneconomical.");
+      function pOf() { var F = fams[sel.value]; return F.lo + (F.hi - F.lo) * (+s.input.value); }
+      function update() {
+        var F = fams[sel.value], p = pOf();
+        s.label.textContent = "parameter p = " + p.toFixed(2);
+        var dmax = Math.max(F.df(0, p), F.df(1, p), 1);
+        drawCurves(cvP, [
+          { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
+          { f: function (x) { return Math.pow(x, 3); }, color: MUTED, width: 1.5, dash: [2, 3] },
+          { f: function (x) { return F.f(x, p); }, color: BLUE, marks: [[0.5, F.f(0.5, p)]] }
+        ], "density ρ", "P(ρ)  (dotted: ρ³)");
+        var Pd = plotXY(cvD, { x: [0, 1], y: [0, dmax * 1.05], xt: [0, 0.5, 1], yt: niceTicks(dmax * 1.05),
+          xlabel: "density ρ", ylabel: "slope P′(ρ)", H: 180 });
+        Pd.fn(function (x) { return F.df(x, p); }, ORANGE, 2.5);
+        var Pr = plotXY(cvR, { x: [0, 1], y: [0, 1.05], xt: [0, 0.5, 1], yt: [0, 0.5, 1],
+          xlabel: "density ρ", ylabel: "P(ρ)/ρ", H: 180 });
+        Pr.fn(function (x) { return x < 1e-6 ? F.df(0, p) : F.f(x, p) / x; }, TEAL, 2.5);
+        read.innerHTML = "P(0.5) = " + F.f(0.5, p).toFixed(4) + " &nbsp; P′(0) = " + F.df(0, p).toFixed(4) +
+          " &nbsp; P′(1) = " + F.df(1, p).toFixed(3) + "<br>P(ρ)/ρ at ρ = 0.5: " + (2 * F.f(0.5, p)).toFixed(3) +
+          " (stiffness per unit material, relative to solid)";
+      }
+      sel.addEventListener("change", function () { var F = fams[sel.value]; s.input.value = (3 - F.lo) / (F.hi - F.lo); if (sel.value !== "power") s.input.value = 0.25; update(); });
+      btn.addEventListener("click", function () { var F = fams[sel.value]; s.input.value = (F.match - F.lo) / (F.hi - F.lo); update(); });
+      s.input.addEventListener("input", update);
+      s.input.value = (3 - 1) / 5;
+      update();
+    },
+
+    // 03-filters, item 164: raw design -> density filter -> projection, all live.
+    "filter-projection": function (div) {
+      var nx = 60, ny = 30, n = nx * ny;
+      el("div", { class: "tw-title" }, div, "Filter and projection explorer: x → ρ̃ = Fx → ρ̄ = Π(ρ̃)");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
+      var sr = slider(c1, "", 0, 3, 1, 1), sb = slider(c1, "", 0, 6, 0.05, 3), se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
+      var cvs = ["raw design x", "filtered ρ̃ (cone filter)", "projected ρ̄ = Π(ρ̃)"].map(function (t) {
+        el("div", { class: "tw-note" }, c2, t); return el("canvas", {}, c2); });
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "The raw field is a fixed noisy layout (three bars plus 25% random noise and isolated speckles), not an " +
+        "optimized design, so you can see what each operator does on its own. The filter is the cone-weighted density " +
+        "filter, weights max(0, r_min − dist), on a " + nx + "×" + ny + " grid; the projection is the tanh projection " +
+        "with sharpness β and threshold η. Watch the speckles vanish as r_min grows, the gray band that the filter " +
+        "creates at every edge, and how β removes that band while η moves the edges and changes the volume.");
+      // fixed raw design (seeded LCG)
+      var seed = 12345; function rnd() { seed = (1103515245 * seed + 12345) % 2147483648; return seed / 2147483648; }
+      var raw = new Array(n);
+      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+        var yv = j / (ny - 1), xv = i / (nx - 1), v = 0;
+        if (yv < 0.17 || yv > 0.83) v = 1;                                   // top and bottom chords
+        if (Math.abs((yv - 0.5) - 0.9 * (xv - 0.5)) < 0.08 && xv > 0.15 && xv < 0.85) v = 1;   // diagonal
+        if (Math.abs(xv - 0.5) < 0.035) v = 1;                               // vertical
+        v = 0.75 * v + 0.25 * rnd();
+        if (rnd() < 0.04) v = 1 - v;                                          // speckles
+        raw[j * nx + i] = v;
+      }
+      var radii = [1.5, 2, 3, 4], cache = {};
+      function filt(r) {
+        if (cache[r]) return cache[r];
+        var out = new Array(n), R = Math.ceil(r);
+        for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+          var sw = 0, sv = 0;
+          for (var b = Math.max(0, j - R); b <= Math.min(ny - 1, j + R); b++)
+            for (var a = Math.max(0, i - R); a <= Math.min(nx - 1, i + R); a++) {
+              var w = r - Math.hypot(a - i, b - j); if (w > 0) { sw += w; sv += w * raw[b * nx + a]; }
+            }
+          out[j * nx + i] = sv / sw;
+        }
+        return (cache[r] = out);
+      }
+      function proj(x, b, e) { var a = Math.tanh(b * e); return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e))); }
+      function stats(f) { var v = 0, g = 0; f.forEach(function (t) { v += t; if (t > 0.1 && t < 0.9) g++; }); return [v / n, g / n]; }
+      function update() {
+        var r = radii[+sr.input.value], b = Math.pow(2, +sb.input.value), e = +se.input.value;
+        sr.label.textContent = "filter radius r_min = " + r + " elements";
+        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold η = " + e.toFixed(2);
+        var f = filt(r), pr = f.map(function (t) { return proj(t, b, e); });
+        drawDesign(cvs[0], raw, nx, ny, 5); drawDesign(cvs[1], f, nx, ny, 5); drawDesign(cvs[2], pr, nx, ny, 5);
+        var s0 = stats(raw), s1 = stats(f), s2 = stats(pr);
+        read.innerHTML = "volume: x " + s0[0].toFixed(3) + " → ρ̃ " + s1[0].toFixed(3) + " → ρ̄ " + s2[0].toFixed(3) +
+          "<br>gray (0.1 &lt; ρ &lt; 0.9): x " + pct(s0[1]) + " → ρ̃ " + pct(s1[1]) + " → ρ̄ " + pct(s2[1]);
+      }
+      [sr, sb, se].forEach(function (q) { q.input.addEventListener("input", update); });
+      update();
+    },
+
+    // 05b, item 247: iterations to a tolerance versus condition number.
+    "gd-rates": function (div) {
+      el("div", { class: "tw-title" }, div, "How conditioning sets the iteration count");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", 0, 6, 0.01, 2);
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Worst-case iterations to reduce the error by ε = 10⁻⁶ on a quadratic with condition number κ. Gradient " +
+        "descent with the optimal fixed step contracts the error by (κ−1)/(κ+1) per step, so it needs about " +
+        "(κ/2)·ln(1/ε) steps. CG (and other Krylov methods) contract by (√κ−1)/(√κ+1), about (√κ/2)·ln(2/ε) " +
+        "steps. Newton's method solves a quadratic in one step whatever κ is. On a log–log plot the slopes are 1, " +
+        "1/2 and 0: a 100× worse conditioning costs gradient descent 100× more iterations and CG only 10×.");
+      var eps = 1e-6;
+      function gd(k) { return k <= 1 ? 1 : Math.ceil(Math.log(1 / eps) / Math.log((k + 1) / (k - 1))); }
+      function cg(k) { var q = Math.sqrt(k); return k <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log((q + 1) / (q - 1))); }
+      function update() {
+        var lk = +s.input.value, k = Math.pow(10, lk);
+        s.label.textContent = "condition number κ = " + (k < 100 ? k.toFixed(1) : Math.round(k).toLocaleString());
+        var P = plotXY(cv, { x: [1, 1e6], y: [1, 1e8], logx: true, logy: true, xt: [1, 100, 1e4, 1e6],
+          yt: [1, 100, 1e4, 1e6, 1e8], xlabel: "condition number κ", ylabel: "iterations to ε = 1e−6", W: 520, H: 280 });
+        var pts = function (f) { var a = []; for (var t = 0; t <= 6; t += 0.05) a.push([Math.pow(10, t), f(Math.pow(10, t))]); return a; };
+        P.line(pts(gd), BLUE, 2.5); P.line(pts(cg), ORANGE, 2.5); P.line(pts(function () { return 1; }), TEAL, 2.5);
+        P.dot(k, gd(k), 5, BLUE); P.dot(k, cg(k), 5, ORANGE); P.dot(k, 1, 5, TEAL);
+        P.label(2e5, gd(2e5) / 3, "gradient descent", BLUE, "right"); P.label(2e5, cg(2e5) * 3, "CG", ORANGE, "right");
+        P.label(2e5, 2.2, "Newton (quadratic)", TEAL, "right");
+        read.innerHTML = "contraction per step: GD " + ((k - 1) / (k + 1)).toFixed(4) + ", CG " +
+          ((Math.sqrt(k) - 1) / (Math.sqrt(k) + 1)).toFixed(4) + "<br>iterations: GD " + gd(k).toLocaleString() +
+          ", CG " + cg(k).toLocaleString() + ", Newton 1";
+      }
+      s.input.addEventListener("input", update);
+      update();
+    },
+
+    // 12b, item 318: marching squares on a 3×3 patch of nodes, draggable values.
+    tributary: function (div) {
+      el("div", { class: "tw-title" }, div, "Marching squares: drag the nodal values of φ");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1);
+      var read = el("div", { class: "tw-read" }, c2);
+      var presets = el("div", {}, c2);
+      el("div", { class: "tw-note" }, div,
+        "Nine nodes, four cells, unit spacing. Drag a node up to raise φ (solid, φ > 0, blue) or down to lower it " +
+        "(void, orange). Cut points sit where linear interpolation along an edge crosses zero; each cell's segment " +
+        "joins its cut points, and a boundary point's tributary length is half the length of each segment that " +
+        "touches it, L_j = ½ Σ ℓ_s. The shading and the number in each cell is the area fraction α_e of the polygon " +
+        "formed by the cell's solid corners and its cut points. Saddle cells (alternating signs) are resolved by the " +
+        "sign of the corner sum: if it is non-negative the two solid corners are joined.");
+      var phi = [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9];   // node (i,j) at index j*3+i, j from the bottom
+      var W = 420, H = 420, S = 150, O = 60, drag = -1;
+      cv.width = W; cv.height = H;
+      function px(i) { return O + i * S; } function py(j) { return H - O - j * S; }
+      function setPreset(v) { phi = v.slice(); draw(); }
+      [["one cut", [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9]], ["hole", [0.8, 0.8, 0.8, 0.8, -0.5, 0.8, 0.8, 0.8, 0.8]],
+       ["saddle", [0.6, -0.5, 0.6, -0.5, 0.05, -0.5, 0.6, -0.5, 0.6]], ["all solid", [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]]]
+        .forEach(function (p) { el("button", { type: "button", style: "margin:2px" }, presets, p[0]).addEventListener("click", function () { setPreset(p[1]); }); });
+      function cellGeom(ci, cj) {
+        // corners CCW from bottom-left
+        var C = [[ci, cj], [ci + 1, cj], [ci + 1, cj + 1], [ci, cj + 1]], v = C.map(function (c) { return phi[c[1] * 3 + c[0]]; });
+        var poly = [], cuts = [];
+        for (var k = 0; k < 4; k++) {
+          var a = C[k], b = C[(k + 1) % 4], va = v[k], vb = v[(k + 1) % 4];
+          if (va > 0) poly.push(a);
+          if ((va > 0) !== (vb > 0)) {
+            var t = va / (va - vb), p = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+            poly.push(p); cuts.push({ p: p, k: k });
+          }
+        }
+        var segs = [], area;
+        function shoelace(P) { var s = 0; for (var q = 0; q < P.length; q++) { var r = P[(q + 1) % P.length]; s += P[q][0] * r[1] - r[0] * P[q][1]; } return Math.abs(s) / 2; }
+        if (cuts.length === 2) { segs.push([cuts[0].p, cuts[1].p]); area = shoelace(poly); }
+        else if (cuts.length === 4) {
+          var sum = v[0] + v[1] + v[2] + v[3], solidFirst = v[0] > 0, tri = 0;
+          // corner triangles: corner k is between cut on edge k-1 and cut on edge k
+          var triArea = function (k) { var c = C[k], p1 = cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p,
+            p2 = cuts.filter(function (q) { return q.k === k; })[0].p; return shoelace([c, p1, p2]); };
+          var cornersOf = function (sgn) { return [0, 1, 2, 3].filter(function (k) { return (v[k] > 0) === sgn; }); };
+          if (sum >= 0) { cornersOf(false).forEach(function (k) { tri += triArea(k); }); area = 1 - tri;
+            cornersOf(false).forEach(function (k) { segs.push([cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p, cuts.filter(function (q) { return q.k === k; })[0].p]); }); }
+          else { cornersOf(true).forEach(function (k) { tri += triArea(k); }); area = tri;
+            cornersOf(true).forEach(function (k) { segs.push([cuts.filter(function (q) { return q.k === (k + 3) % 4; })[0].p, cuts.filter(function (q) { return q.k === k; })[0].p]); }); }
+          void solidFirst;
+        } else area = v[0] > 0 ? 1 : 0;
+        return { area: area, segs: segs };
+      }
+      function draw() {
+        var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+        var allSegs = [], tot = 0;
+        for (var cj = 0; cj < 2; cj++) for (var ci = 0; ci < 2; ci++) {
+          var g = cellGeom(ci, cj);
+          ctx.fillStyle = "rgba(37,99,235," + (0.08 + 0.32 * g.area).toFixed(3) + ")";
+          ctx.fillRect(px(ci), py(cj + 1), S, S);
+          ctx.fillStyle = INK; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("α = " + g.area.toFixed(3), px(ci) + S / 2, py(cj) - S / 2 + 5);
+          g.segs.forEach(function (s) { allSegs.push(s); });
+        }
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1.5;
+        for (var k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(px(k), py(0)); ctx.lineTo(px(k), py(2)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px(0), py(k)); ctx.lineTo(px(2), py(k)); ctx.stroke(); }
+        // boundary points: merge by coordinates; tributary lengths
+        var pts = [];
+        function key(p) { for (var q = 0; q < pts.length; q++) if (Math.hypot(pts[q].p[0] - p[0], pts[q].p[1] - p[1]) < 1e-6) return q; pts.push({ p: p, L: 0 }); return pts.length - 1; }
+        ctx.strokeStyle = INK; ctx.lineWidth = 3;
+        allSegs.forEach(function (s) {
+          var l = Math.hypot(s[0][0] - s[1][0], s[0][1] - s[1][1]); tot += l;
+          pts[key(s[0])].L += l / 2; pts[key(s[1])].L += l / 2;
+          ctx.beginPath(); ctx.moveTo(px(s[0][0]), py(s[0][1])); ctx.lineTo(px(s[1][0]), py(s[1][1])); ctx.stroke();
+        });
+        ctx.font = "12px sans-serif";
+        pts.forEach(function (q, idx) {
+          ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(px(q.p[0]), py(q.p[1]), 5, 0, 2 * Math.PI); ctx.fill();
+          ctx.fillStyle = TEAL; ctx.fillText("L" + (idx + 1) + "=" + q.L.toFixed(2), px(q.p[0]) + 2, py(q.p[1]) - 9);
+        });
+        for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) {
+          var v = phi[j * 3 + i];
+          ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(px(i), py(j), 9, 0, 2 * Math.PI); ctx.fill();
+          ctx.fillStyle = INK; ctx.font = "bold 12px sans-serif";
+          ctx.fillText((v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2), px(i), py(j) + (j === 0 ? 26 : -16));
+        }
+        var A = 0; for (cj = 0; cj < 2; cj++) for (ci = 0; ci < 2; ci++) A += cellGeom(ci, cj).area;
+        read.innerHTML = "boundary points: " + pts.length + " &nbsp; segments: " + allSegs.length +
+          "<br>Σ L_j = " + pts.reduce(function (a, q) { return a + q.L; }, 0).toFixed(3) + " = total length " + tot.toFixed(3) +
+          "<br>solid area Σ α_e = " + A.toFixed(3) + " of 4";
+      }
+      function nodeAt(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+        for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) if (Math.hypot(x - px(i), y - py(j)) < 18) return j * 3 + i; return -1; }
+      var y0 = 0, v0 = 0;
+      cv.addEventListener("pointerdown", function (ev) { drag = nodeAt(ev); if (drag >= 0) { y0 = ev.clientY; v0 = phi[drag]; cv.setPointerCapture(ev.pointerId); } });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; phi[drag] = Math.max(-1, Math.min(1, v0 - (ev.clientY - y0) / 80));
+        if (Math.abs(phi[drag]) < 0.01) phi[drag] = phi[drag] < 0 ? -0.01 : 0.01; draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      draw();
+    },
+
+    // 12b, item 332: Hamilton-Jacobi WENO5 weights from six draggable samples.
+    weno: function (div) {
+      el("div", { class: "tw-title" }, div, "WENO: why the weights adapt");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1);
+      var presets = el("div", {}, c1);
+      var cvW = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Six samples φ_{i−2} … φ_{i+3} give the five differences v_1 … v_5 of the book's formulas (v_1 = φ_{i+3} − φ_{i+2}, " +
+        "…, v_5 = φ_{i−1} − φ_{i−2}). Each of the three candidate stencils uses three consecutive differences; S_k measures how " +
+        "much its data bends. Drag the samples. On smooth data the weights sit near the linear weights 0.1, 0.6, 0.3 " +
+        "(fifth-order accuracy); put a kink inside a stencil and its weight collapses toward 0, so the derivative is " +
+        "taken from the smooth side. ε = 10⁻⁶ as in the text.");
+      var phi = [0, 0.15, 0.4, 0.75, 1.2, 1.75], drag = -1;   // samples at x = i-2 ... i+3
+      var W = 460, H = 280, L = 40, R = 16, T = 16, B = 34;
+      cv.width = W; cv.height = H;
+      var lo = -1, hi = 3;
+      function X(k) { return L + k * (W - L - R) / 5; } function Y(v) { return H - B - (v - lo) / (hi - lo) * (H - T - B); }
+      [["smooth", [0, 0.15, 0.4, 0.75, 1.2, 1.75]], ["kink on the right", [0, 0.15, 0.4, 0.75, 0.75, 0.75]],
+       ["kink on the left", [1.2, 1.2, 1.2, 1.4, 1.8, 2.4]], ["|x| (corner at i)", [2, 1, 0, 1, 2, 3]]]
+        .forEach(function (p) { el("button", { type: "button", style: "margin:2px" }, presets, p[0]).addEventListener("click", function () { phi = p[1].slice(); draw(); }); });
+      function weno() {
+        var v1 = phi[5] - phi[4], v2 = phi[4] - phi[3], v3 = phi[3] - phi[2], v4 = phi[2] - phi[1], v5 = phi[1] - phi[0];
+        var S1 = 13 / 12 * Math.pow(v1 - 2 * v2 + v3, 2) + 0.25 * Math.pow(v1 - 4 * v2 + 3 * v3, 2);
+        var S2 = 13 / 12 * Math.pow(v2 - 2 * v3 + v4, 2) + 0.25 * Math.pow(v2 - v4, 2);
+        var S3 = 13 / 12 * Math.pow(v3 - 2 * v4 + v5, 2) + 0.25 * Math.pow(3 * v3 - 4 * v4 + v5, 2);
+        var e = 1e-6, a1 = 0.1 / Math.pow(S1 + e, 2), a2 = 0.6 / Math.pow(S2 + e, 2), a3 = 0.3 / Math.pow(S3 + e, 2), sa = a1 + a2 + a3;
+        var w = [a1 / sa, a2 / sa, a3 / sa];
+        var q = [(2 * v1 - 7 * v2 + 11 * v3) / 6, (5 * v3 - v2 + 2 * v4) / 6, (2 * v3 + 5 * v4 - v5) / 6];
+        return { v: [v1, v2, v3, v4, v5], S: [S1, S2, S3], w: w, q: q, D: w[0] * q[0] + w[1] * q[1] + w[2] * q[2] };
+      }
+      function draw() {
+        var ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        for (var g = lo; g <= hi; g++) { ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(W - R, Y(g)); ctx.stroke(); }
+        ctx.fillStyle = MUTED; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+        ["i−2", "i−1", "i", "i+1", "i+2", "i+3"].forEach(function (t, k) { ctx.fillText(t, X(k), H - 12); });
+        ctx.textAlign = "right"; for (g = lo; g <= hi; g++) ctx.fillText(g, L - 6, Y(g) + 4);
+        var r = weno(), cols = [BLUE, ORANGE, TEAL];
+        // stencil brackets: stencil 1 uses v1..v3 (nodes i..i+3), 2 uses v2..v4 (i-1..i+2), 3 uses v3..v5 (i-2..i+1)
+        [[2, 5], [1, 4], [0, 3]].forEach(function (st, k) {
+          var yb = T + 6 + 10 * k; ctx.strokeStyle = cols[k]; ctx.globalAlpha = 0.25 + 0.75 * r.w[k]; ctx.lineWidth = 2 + 6 * r.w[k];
+          ctx.beginPath(); ctx.moveTo(X(st[0]), yb); ctx.lineTo(X(st[1]), yb); ctx.stroke(); ctx.globalAlpha = 1;
+        });
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
+        phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Y(v)); else ctx.lineTo(X(k), Y(v)); }); ctx.stroke();
+        phi.forEach(function (v, k) { ctx.fillStyle = k === 2 ? ORANGE : BLUE; ctx.beginPath(); ctx.arc(X(k), Y(v), 7, 0, 2 * Math.PI); ctx.fill(); });
+        var Pw = plotXY(cvW, { x: [0.5, 3.5], y: [0, 1], xt: [1, 2, 3], yt: [0, 0.5, 1], xlabel: "stencil k", ylabel: "weight w_k", H: 180 });
+        [0.1, 0.6, 0.3].forEach(function (d, k) { Pw.bar(k + 1, r.w[k], 0.5, cols[k]); Pw.tick(k + 1, d, 0.6, MUTED); });
+        function f(x) { return Math.abs(x) < 1e-3 || Math.abs(x) >= 1e4 ? x.toExponential(1) : x.toFixed(3); }
+        read.innerHTML = "S = (" + r.S.map(f).join(", ") + ")<br>w = (" + r.w.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ") &nbsp; linear: (0.1, 0.6, 0.3)<br>candidates q_k = (" + r.q.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ")<br>reconstructed D = Σ w_k q_k = " + r.D.toFixed(4);
+      }
+      function at(ev) { var b = cv.getBoundingClientRect(), x = (ev.clientX - b.left) * W / b.width, y = (ev.clientY - b.top) * H / b.height;
+        for (var k = 0; k < 6; k++) if (Math.abs(x - X(k)) < 16 && Math.abs(y - Y(phi[k])) < 20) return k; return -1; }
+      cv.addEventListener("pointerdown", function (ev) { drag = at(ev); if (drag >= 0) cv.setPointerCapture(ev.pointerId); });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; var b = cv.getBoundingClientRect(), y = (ev.clientY - b.top) * H / b.height;
+        phi[drag] = Math.max(lo, Math.min(hi, lo + (H - B - y) / (H - T - B) * (hi - lo))); draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      draw();
+    },
+
+    // 12c, item 346: the whole nodal map in 1D, draggable nodal values and bandwidth slider.
+    "nodal-map-1d": function (div) {
+      el("div", { class: "tw-title" }, div, "The nodal map in 1D: φ (nodes) → φ_h → H_b(φ_h) → α_e");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row);
+      var cv = el("canvas", {}, c1);
+      var s = slider(c1, "", -2, 1, 0.01, Math.log2(0.5));
+      var read = el("div", { class: "tw-read" }, c1);
+      el("div", { class: "tw-note" }, div,
+        "Nine nodes at unit spacing h = 1. Drag the nodal values (top). Middle: H_b(φ_h) = ½(1 + tanh(φ_h/b)) with its two " +
+        "Gauss samples per cell (dots) and their mean α_e (bars). Bottom: the nodal sensitivity ∂(Σ_e α_e)/∂φ_a = " +
+        "Σ_e Σ_q w_q H_b′(φ_h(x_q)) N_a(x_q). Only nodes next to a zero crossing get a noticeable derivative; " +
+        "shrinking b sharpens the boundary and makes the derivative vanish even faster away from it.");
+      var phi = [-1.6, -0.9, -0.3, 0.4, 1.1, 0.9, 0.2, -0.5, -1.3], nn = phi.length, ne = nn - 1, drag = -1;
+      var W = 600, H = 460, L = 48, R = 14;
+      cv.width = W; cv.height = H;
+      var g = 1 / Math.sqrt(3), gq = [(1 - g) / 2, (1 + g) / 2];
+      function X(x) { return L + x / ne * (W - L - R); }
+      var top = [16, 160], mid = [196, 320], bot = [356, 440];   // y ranges of the three panels
+      function Yt(v) { return top[1] - (v + 2) / 4 * (top[1] - top[0]); }
+      function Ym(v) { return mid[1] - v * (mid[1] - mid[0]); }
+      function Hb(t, b) { return 0.5 * (1 + Math.tanh(t / b)); }
+      function dHb(t, b) { var c = Math.cosh(t / b); return 1 / (2 * b * c * c); }
+      function draw() {
+        var b = Math.pow(2, +s.input.value), ctx = cv.getContext("2d");
+        s.label.textContent = "bandwidth b = " + b.toFixed(2) + " h";
+        ctx.clearRect(0, 0, W, H);
+        ctx.font = "12px sans-serif"; ctx.fillStyle = MUTED; ctx.textAlign = "left";
+        ctx.fillText("nodal φ and φ_h", 4, top[0] + 2); ctx.fillText("H_b(φ_h), Gauss samples, α_e", 4, mid[0] - 4);
+        ctx.fillText("∂(Σα)/∂φ_a", 4, bot[0] - 6);
+        ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(L, Yt(0)); ctx.lineTo(W - R, Yt(0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(L, Ym(0)); ctx.lineTo(W - R, Ym(0)); ctx.moveTo(L, Ym(1)); ctx.lineTo(W - R, Ym(1)); ctx.stroke();
+        for (var k = 0; k <= ne; k++) { ctx.beginPath(); ctx.moveTo(X(k), top[0]); ctx.lineTo(X(k), bot[1]); ctx.stroke(); }
+        // phi_h
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
+        phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Yt(v)); else ctx.lineTo(X(k), Yt(v)); }); ctx.stroke();
+        // H_b curve
+        ctx.strokeStyle = ROSE; ctx.lineWidth = 2; ctx.beginPath();
+        for (var i = 0; i <= 400; i++) { var x = i / 400 * ne, e = Math.min(ne - 1, Math.floor(x)), t = x - e, ph = (1 - t) * phi[e] + t * phi[e + 1];
+          if (i === 0) ctx.moveTo(X(x), Ym(Hb(ph, b))); else ctx.lineTo(X(x), Ym(Hb(ph, b))); }
+        ctx.stroke();
+        var sens = new Array(nn).fill(0), A = 0;
+        for (e = 0; e < ne; e++) {
+          var a = 0;
+          gq.forEach(function (t) { var ph = (1 - t) * phi[e] + t * phi[e + 1], h = Hb(ph, b), dh = dHb(ph, b);
+            a += 0.5 * h; sens[e] += 0.5 * dh * (1 - t); sens[e + 1] += 0.5 * dh * t;
+            ctx.fillStyle = ROSE; ctx.beginPath(); ctx.arc(X(e + t), Ym(h), 3.5, 0, 2 * Math.PI); ctx.fill(); });
+          A += a;
+          ctx.fillStyle = "rgba(37,99,235,0.25)"; ctx.fillRect(X(e) + 4, Ym(a), X(e + 1) - X(e) - 8, Ym(0) - Ym(a));
+          ctx.fillStyle = BLUE; ctx.textAlign = "center"; ctx.fillText(a.toFixed(2), X(e + 0.5), Ym(0) + 14);
+        }
+        var smax = Math.max.apply(null, sens.concat([1e-12]));
+        sens.forEach(function (v, k) { var hgt = v / smax * (bot[1] - bot[0]);
+          ctx.fillStyle = TEAL; ctx.fillRect(X(k) - 8, bot[1] - hgt, 16, hgt); });
+        phi.forEach(function (v, k) { ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(X(k), Yt(v), 7, 0, 2 * Math.PI); ctx.fill(); });
+        var big = sens.filter(function (v) { return v > 0.01 * smax; }).length;
+        read.innerHTML = "Σ α_e = " + A.toFixed(3) + " (solid length) &nbsp; largest nodal derivative " + smax.toFixed(3) +
+          "<br>nodes with derivative above 1% of the largest: " + big + " of " + nn;
+      }
+      function at(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+        for (var k = 0; k < nn; k++) if (Math.abs(x - X(k)) < 14 && Math.abs(y - Yt(phi[k])) < 18) return k; return -1; }
+      cv.addEventListener("pointerdown", function (ev) { drag = at(ev); if (drag >= 0) cv.setPointerCapture(ev.pointerId); });
+      cv.addEventListener("pointermove", function (ev) { if (drag < 0) return; var r = cv.getBoundingClientRect(), y = (ev.clientY - r.top) * H / r.height;
+        phi[drag] = Math.max(-2, Math.min(2, (top[1] - y) / (top[1] - top[0]) * 4 - 2)); draw(); });
+      cv.addEventListener("pointerup", function () { drag = -1; });
+      cv.style.touchAction = "none"; cv.style.cursor = "ns-resize";
+      s.input.addEventListener("input", draw);
+      draw();
+    },
+
+    // 07-stress (aggregation section), items 392/833: p-norm, p-mean, KS and lower-bound KS of a fixed stress set.
+    aggregation: function (div) {
+      el("div", { class: "tw-title" }, div, "Stress aggregation: how p, γ and N change the estimate of the maximum");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
+      var cv = el("canvas", {}, c1), cvG = el("canvas", {}, c1);
+      var sp = slider(c2, "", 1, 64, 1, 8), sg = slider(c2, "", 1, 100, 1, 10), sN = slider(c2, "", 0, 4, 1, 0);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "Twelve fixed normalized element stresses s_e (max 1.0); the N slider repeats the whole set 1, 2, 4, 8 or 16 " +
+        "times, which leaves the true maximum unchanged. The p-norm ‖s‖_p overestimates the max by up to N^{1/p}, " +
+        "the p-mean ‖s‖_p/N^{1/p} underestimates it, KS overestimates by at most (log N)/γ, and the lower-bound KS " +
+        "(KS − (log N)/γ) underestimates it. The bottom plot is the gradient weight each element receives: s^{p−1}-" +
+        "weighted for the p-norm, a softmax for KS. Large p or γ concentrates the gradient on the worst element.");
+      var base = [1.0, 0.93, 0.88, 0.8, 0.71, 0.66, 0.55, 0.47, 0.4, 0.31, 0.22, 0.1];
+      function update() {
+        var p = +sp.input.value, gm = +sg.input.value, rep = Math.pow(2, +sN.input.value), s = [];
+        for (var r = 0; r < rep; r++) s = s.concat(base);
+        var N = s.length, mx = 1.0;
+        sp.label.textContent = "p-norm exponent p = " + p; sg.label.textContent = "KS parameter γ = " + gm;
+        sN.label.textContent = "number of elements N = " + N;
+        var sumP = s.reduce(function (a, v) { return a + Math.pow(v, p); }, 0), pn = Math.pow(sumP, 1 / p), pm = pn / Math.pow(N, 1 / p);
+        var sumE = s.reduce(function (a, v) { return a + Math.exp(gm * (v - mx)); }, 0), ks = mx + Math.log(sumE) / gm, ksl = ks - Math.log(N) / gm;
+        var ymax = Math.max(1.2, pn * 1.08, ks * 1.08);
+        var P = plotXY(cv, { x: [0, base.length], y: [0, ymax], xt: [], yt: niceTicks(ymax), xlabel: "elements (one copy of the set)", ylabel: "stress", W: 460, H: 230 });
+        base.forEach(function (v, k) { P.bar(k + 0.5, v, 0.7, GRID); });
+        [[pn, BLUE, "p-norm"], [pm, BLUE, "p-mean"], [ks, ORANGE, "KS"], [ksl, ORANGE, "KS lower"], [mx, INK, "max"]].forEach(function (q, k) {
+          P.hline(q[0], q[1], k === 1 || k === 3 ? [6, 4] : (k === 4 ? [2, 3] : []));
+          P.label([12, 12, 9.4, 9.4, 6.8][k] - 0.1, q[0] + (k % 2 === 0 ? 0.03 : -0.07) * ymax, q[2], q[1], "right");
+        });
+        var wp = base.map(function (v) { return Math.pow(v, p - 1); }), we = base.map(function (v) { return Math.exp(gm * (v - mx)); });
+        var sp1 = wp.reduce(function (a, v) { return a + v; }, 0), se1 = we.reduce(function (a, v) { return a + v; }, 0);
+        var G = plotXY(cvG, { x: [0, base.length], y: [0, 1], xt: [], yt: [0, 0.5, 1], xlabel: "gradient weight per element (normalized within one copy)", ylabel: "weight", W: 460, H: 170 });
+        base.forEach(function (v, k) { G.bar(k + 0.32, wp[k] / sp1, 0.32, BLUE); G.bar(k + 0.68, we[k] / se1, 0.32, ORANGE); });
+        read.innerHTML = "true max: 1.000<br>p-norm: " + pn.toFixed(3) + " (bound N^{1/p} = " + Math.pow(N, 1 / p).toFixed(3) + ")" +
+          "<br>p-mean: " + pm.toFixed(3) + "<br>KS: " + ks.toFixed(3) + " (bound 1 + log N/γ = " + (1 + Math.log(N) / gm).toFixed(3) + ")" +
+          "<br>KS lower: " + ksl.toFixed(3) + "<br>blue bars: p-norm weights; orange: KS softmax";
+      }
+      [sp, sg, sN].forEach(function (q) { q.input.addEventListener("input", update); });
+      update();
+    },
+
+    // 11-multimaterial, item 457: stick-breaking map y -> simplex for three phases.
+    simplex: function (div) {
+      el("div", { class: "tw-title" }, div, "Stick-breaking: from unconstrained (y₁, y₂) to three phase fractions");
+      var row = el("div", { class: "tw-row" }, div);
+      var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
+      el("div", { class: "tw-note" }, c1, "y-space (drag the point)"); var cvY = el("canvas", {}, c1);
+      el("div", { class: "tw-note" }, c2, "fraction simplex (m₁, m₂, m₃)"); var cvT = el("canvas", {}, c2);
+      var read = el("div", { class: "tw-read" }, c2);
+      el("div", { class: "tw-note" }, div,
+        "The map of the text with n_m = 3: z₁ = logistic(y₁ − log 2), z₂ = logistic(y₂), m₁ = z₁, m₂ = (1 − z₁) z₂, " +
+        "m₃ = (1 − z₁)(1 − z₂). The grid lines of y-space (left) are drawn with their images (right). y = 0 maps to the " +
+        "centroid (⅓, ⅓, ⅓). Large |y| saturates the logistic functions and pushes the image to an edge or a vertex, " +
+        "where the map becomes flat: there the gradient with respect to y is tiny. The map is not symmetric in the " +
+        "phases: phase 1 is cut first, so y₁ alone controls m₁, while m₂ and m₃ share what is left.");
+      var S = 6, Wd = 320;
+      cvY.width = Wd; cvY.height = Wd; cvT.width = Wd; cvT.height = Wd * 0.92;
+      var y = [0, 0], drag = false;
+      function lg(t) { return 1 / (1 + Math.exp(-t)); }
+      function m(yy) { var z1 = lg(yy[0] - Math.log(2)), z2 = lg(yy[1]); return [z1, (1 - z1) * z2, (1 - z1) * (1 - z2)]; }
+      var V = [[Wd / 2, 18], [18, Wd * 0.92 - 18], [Wd - 18, Wd * 0.92 - 18]];   // vertices: phase 1 top, 2 left, 3 right
+      function T(mm) { return [mm[0] * V[0][0] + mm[1] * V[1][0] + mm[2] * V[2][0], mm[0] * V[0][1] + mm[1] * V[1][1] + mm[2] * V[2][1]]; }
+      function Yx(v) { return Wd / 2 + v / S * (Wd / 2 - 10); } function Yy(v) { return Wd / 2 - v / S * (Wd / 2 - 10); }
+      function draw() {
+        var a = cvY.getContext("2d"), b = cvT.getContext("2d"); a.clearRect(0, 0, Wd, Wd); b.clearRect(0, 0, Wd, Wd);
+        b.fillStyle = "#F1F5F9"; b.beginPath(); b.moveTo(V[0][0], V[0][1]); b.lineTo(V[1][0], V[1][1]); b.lineTo(V[2][0], V[2][1]); b.closePath(); b.fill();
+        b.strokeStyle = INK; b.lineWidth = 1.5; b.stroke();
+        b.fillStyle = INK; b.font = "bold 12px sans-serif"; b.textAlign = "center";
+        b.fillText("phase 1", V[0][0], V[0][1] - 4 + 0); b.textAlign = "left"; b.fillText("phase 2", V[1][0], V[1][1] + 14 - 4);
+        b.textAlign = "right"; b.fillText("phase 3", V[2][0], V[2][1] + 14 - 4);
+        for (var g = -S; g <= S; g += 1) {
+          var colA = g === 0 ? BLUE : GRID, colB = g === 0 ? ORANGE : GRID;
+          a.strokeStyle = colA; a.lineWidth = g === 0 ? 2 : 1; a.beginPath(); a.moveTo(Yx(g), Yy(-S)); a.lineTo(Yx(g), Yy(S)); a.stroke();
+          a.strokeStyle = colB; a.beginPath(); a.moveTo(Yx(-S), Yy(g)); a.lineTo(Yx(S), Yy(g)); a.stroke();
+          b.strokeStyle = colA; b.lineWidth = g === 0 ? 2 : 1; b.beginPath();
+          for (var t = -S; t <= S + 1e-9; t += 0.1) { var p = T(m([g, t])); if (t === -S) b.moveTo(p[0], p[1]); else b.lineTo(p[0], p[1]); } b.stroke();
+          b.strokeStyle = colB; b.beginPath();
+          for (t = -S; t <= S + 1e-9; t += 0.1) { p = T(m([t, g])); if (t === -S) b.moveTo(p[0], p[1]); else b.lineTo(p[0], p[1]); } b.stroke();
+        }
+        a.fillStyle = ROSE; a.beginPath(); a.arc(Yx(y[0]), Yy(y[1]), 7, 0, 2 * Math.PI); a.fill();
+        a.fillStyle = MUTED; a.font = "12px sans-serif"; a.textAlign = "left"; a.fillText("y₁ →", Wd - 44, Wd / 2 - 6); a.fillText("↑ y₂", Wd / 2 + 6, 14);
+        var mm = m(y), q = T(mm); b.fillStyle = ROSE; b.beginPath(); b.arc(q[0], q[1], 7, 0, 2 * Math.PI); b.fill();
+        // Jacobian size (finite differences) as a measure of flatness
+        var h = 1e-5, mA = m([y[0] + h, y[1]]), mB = m([y[0], y[1] + h]);
+        var J = Math.sqrt([0, 1, 2].reduce(function (s0, k) { return s0 + Math.pow((mA[k] - mm[k]) / h, 2) + Math.pow((mB[k] - mm[k]) / h, 2); }, 0));
+        read.innerHTML = "y = (" + y[0].toFixed(2) + ", " + y[1].toFixed(2) + ")<br>m = (" + mm.map(function (v) { return v.toFixed(3); }).join(", ") +
+          "), sum " + (mm[0] + mm[1] + mm[2]).toFixed(3) + "<br>size of ∂m/∂y (Frobenius): " + J.toFixed(3) + " (0.360 at y = 0)";
+      }
+      function setY(ev) { var r = cvY.getBoundingClientRect(), x = (ev.clientX - r.left) * Wd / r.width, yy = (ev.clientY - r.top) * Wd / r.height;
+        y = [Math.max(-S, Math.min(S, (x - Wd / 2) / (Wd / 2 - 10) * S)), Math.max(-S, Math.min(S, -(yy - Wd / 2) / (Wd / 2 - 10) * S))]; draw(); }
+      cvY.addEventListener("pointerdown", function (ev) { drag = true; cvY.setPointerCapture(ev.pointerId); setY(ev); });
+      cvY.addEventListener("pointermove", function (ev) { if (drag) setY(ev); });
+      cvY.addEventListener("pointerup", function () { drag = false; });
+      cvY.style.touchAction = "none"; cvY.style.cursor = "crosshair";
+      draw();
+    },
+
+  };
+
+  function init(div) {
+    var kind = div.getAttribute("data-widget"), src = div.getAttribute("data-src");
+    if (!builders[kind]) return;
+    if (!src) { div.textContent = ""; builders[kind](div, null); return; }   // computed in the browser
+    if (!window.fetch) return;
+    fetch(src).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) { div.textContent = ""; builders[kind](div, data); })
+      .catch(function () { /* keep the fallback text, e.g. when opened from file:// */ });
+  }
+
+  function start() { Array.prototype.forEach.call(document.querySelectorAll(".topopt-widget"), init); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!--
+  Glossary tooltips. On every page except the glossary itself, this script
+  fetches glossary.html once, reads its "- **Term**: definition" entries, and
+  links the first use of each term in the page body to the glossary entry.
+  Hovering (or focusing) such a link shows the definition in a small popover.
+  Links written by hand as [term](glossary.qmd#gl-term-slug) get the same
+  popover. On the glossary page each entry gets the id gl-<slug> so that the
+  links scroll to it. Nothing is changed when JavaScript is off.
+-->
+<style>
+  a.gloss-term { color: inherit; text-decoration: underline dotted #64748B; text-underline-offset: 3px; }
+  a.gloss-term:hover { color: #2563EB; }
+  #gloss-pop { position: absolute; z-index: 2000; max-width: 380px; padding: 8px 11px; background: #FFFFFF;
+    border: 1px solid #CBD5E1; border-radius: 6px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
+    font-size: 0.86rem; line-height: 1.38; color: #1E293B; display: none; pointer-events: none; }
+  #gloss-pop b { display: block; margin-bottom: 3px; color: #0F172A; }
+  #gloss-pop .gloss-more { display: block; margin-top: 4px; color: #64748B; font-size: 0.78rem; }
+  li.gloss-target { scroll-margin-top: 80px; }
+  li.gloss-target:target { background: #FEF9C3; }
+</style>
+<script>
+(function () {
+  "use strict";
+  var GLOSSARY = "glossary.html";
+  // Terms too common to auto-link (they are still reachable by explicit links).
+  var SKIP = { "evaluation": 1, "function evaluation": 1, "consistency": 1, "penalty": 1, "projection": 1,
+    "assembly": 1, "continuation": 1, "level set": 1, "design variable": 1, "duality": 1, "compliance": 1,
+    "forward": 1, "tensile": 1, "barrier": 1, "perturbation": 1, "worst-case": 1, "dirichlet": 1, "simplex": 1,
+    "traction": 1, "neumann": 1 };
+
+  function slug(s) {
+    return s.toLowerCase().replace(/\\\(|\\\)/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function cleanTerm(s) {
+    return s.replace(/\\\(.*?\\\)/g, "").replace(/\$[^$]*\$/g, "").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim();
+  }
+  // Light clean-up of inline TeX left in definition text by the fetched page.
+  var TEX = { "\\sigma": "σ", "\\rho": "ρ", "\\phi": "φ", "\\lambda": "λ", "\\beta": "β", "\\eta": "η",
+    "\\nabla": "∇", "\\min": "min", "\\max": "max", "\\le": "≤", "\\ge": "≥", "\\top": "T", "\\mathsf": "",
+    "\\mathrm": "", "\\tilde": "", "\\bar": "", "\\hat": "", "\\partial": "∂", "\\gamma": "γ", "\\varepsilon": "ε",
+    "\\epsilon": "ε", "\\alpha": "α", "\\Gamma": "Γ", "\\Omega": "Ω", "\\cdot": "·", "\\infty": "∞", "\\mu": "μ", "\\nu": "ν" };
+  function untex(s) {
+    return s.replace(/\\([a-zA-Z]+)/g, function (m, name) { var r = TEX["\\" + name]; return r === undefined ? "" : r; })
+      .replace(/[{}]/g, "").replace(/\s+/g, " ");
+  }
+
+  // "AMG (algebraic multigrid)" -> ["AMG", "algebraic multigrid"]; "BFGS / L-BFGS" -> ["BFGS", "L-BFGS"]
+  function keysOf(term) {
+    var keys = [], t = cleanTerm(term), paren = /\(([^)]*)\)/.exec(t), base = t.replace(/\([^)]*\)/g, " ");
+    base.split(/\s*\/\s*/).forEach(function (k) { k = k.trim(); if (k.length > 2) keys.push(k); });
+    if (paren) paren[1].split(/\s*[\/,]\s*/).forEach(function (k) { k = k.trim(); if (k.length > 2 && !/^[a-z]$/.test(k)) keys.push(k); });
+    return keys.filter(function (k) { return !SKIP[k.toLowerCase()]; });
+  }
+  function isAcronym(k) { return /^[A-Z0-9][A-Za-z0-9\-]*[A-Z][A-Za-z0-9\-]*$/.test(k) && k === k.replace(/[a-z]{3,}/g, ""); }
+
+  function parseGlossary(doc) {
+    var entries = [];
+    var main = doc.querySelector("main") || doc.body;
+    main.querySelectorAll("li").forEach(function (li) {
+      var st = li.firstElementChild;
+      if (!st || st.tagName !== "STRONG" || li.firstChild !== st && li.firstChild.textContent.trim() !== "") return;
+      var term = st.textContent.trim();
+      var def = li.textContent.slice(li.textContent.indexOf(st.textContent) + st.textContent.length)
+        .replace(/^\s*:\s*/, "").replace(/\\\(|\\\)/g, "").replace(/\s+/g, " ").trim();
+      def = untex(def).trim();
+      if (def.length > 360) def = def.slice(0, def.lastIndexOf(" ", 350)) + " …";
+      entries.push({ term: cleanTerm(term), id: "gl-" + slug(cleanTerm(term)), def: def, li: li, keys: keysOf(term) });
+    });
+    return entries;
+  }
+
+  var pop;
+  function popup() {
+    if (!pop) { pop = document.createElement("div"); pop.id = "gloss-pop"; pop.setAttribute("role", "tooltip"); document.body.appendChild(pop); }
+    return pop;
+  }
+  function show(a, e) {
+    var p = popup();
+    p.innerHTML = "";
+    var b = document.createElement("b"); b.textContent = e.term; p.appendChild(b);
+    p.appendChild(document.createTextNode(e.def));
+    var m = document.createElement("span"); m.className = "gloss-more"; m.textContent = "Glossary: click for the full entry"; p.appendChild(m);
+    p.style.display = "block";
+    var r = a.getBoundingClientRect(), w = p.offsetWidth;
+    var left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - w - 8));
+    var top = window.scrollY + r.bottom + 6;
+    if (r.bottom + p.offsetHeight + 12 > window.innerHeight) top = window.scrollY + r.top - p.offsetHeight - 6;
+    p.style.left = left + "px"; p.style.top = top + "px";
+  }
+  function hide() { if (pop) pop.style.display = "none"; }
+  function attach(a, e) {
+    a.addEventListener("mouseenter", function () { show(a, e); });
+    a.addEventListener("focus", function () { show(a, e); });
+    a.addEventListener("mouseleave", hide);
+    a.addEventListener("blur", hide);
+  }
+
+  function autoLink(entries, byId) {
+    var root = document.querySelector("main#quarto-document-content") || document.querySelector("main");
+    if (!root) return;
+    var keyMap = {}, keys = [];
+    entries.forEach(function (e) {
+      e.keys.forEach(function (k) {
+        var norm = isAcronym(k) ? k : k.toLowerCase();
+        if (!keyMap[norm]) { keyMap[norm] = e; keys.push(k); }
+      });
+    });
+    keys.sort(function (a, b) { return b.length - a.length; });
+    function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    var acr = keys.filter(isAcronym), words = keys.filter(function (k) { return !isAcronym(k); });
+    var reA = acr.length ? new RegExp("(^|[^A-Za-z0-9\\-])(" + acr.map(esc).join("|") + ")(?![A-Za-z0-9])") : null;
+    var reW = words.length ? new RegExp("(^|[^A-Za-z0-9\\-])(" + words.map(esc).join("|") + ")(?![A-Za-z0-9])", "i") : null;
+    var used = {};
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentElement;
+        if (!p || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        if (p.closest("a, code, pre, h1, h2, h3, h4, h5, h6, .math, mjx-container, script, style, .topopt-widget, figcaption, .figure-caption, .quarto-title, nav, .callout-title-container, table"))
+          return NodeFilter.FILTER_REJECT;
+        if (!p.closest("p, li")) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var guard = 0;
+      while (node && guard++ < 20) {
+        var text = node.nodeValue, best = null;
+        [reA, reW].forEach(function (re) {
+          if (!re) return;
+          var r = new RegExp(re.source, re.flags + "g"), m;
+          while ((m = r.exec(text)) !== null) {
+            var k = m[2], e = keyMap[isAcronym(k) ? k : k.toLowerCase()];
+            if (!e || used[e.id]) continue;
+            var at = m.index + m[1].length;
+            if (!best || at < best.at) best = { at: at, len: k.length, e: e };
+            break;
+          }
+        });
+        if (!best) break;
+        used[best.e.id] = 1;
+        var mid = node.splitText(best.at), rest = mid.splitText(best.len);
+        var a = document.createElement("a");
+        a.className = "gloss-term"; a.href = GLOSSARY + "#" + best.e.id; a.textContent = mid.nodeValue;
+        mid.parentNode.replaceChild(a, mid);
+        attach(a, best.e);
+        node = rest;
+      }
+    });
+    document.querySelectorAll('a[href*="glossary.html#gl-"]:not(.gloss-term)').forEach(function (a) {
+      var e = byId[a.getAttribute("href").split("#")[1]];
+      if (e) attach(a, e);
+    });
+  }
+
+  function onGlossaryPage() { return /(^|\/)glossary\.html$/.test(location.pathname); }
+
+  function init() {
+    if (onGlossaryPage()) {
+      parseGlossary(document).forEach(function (e) { e.li.id = e.li.id || e.id; e.li.classList.add("gloss-target"); });
+      if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+      return;
+    }
+    if (!window.fetch || !window.DOMParser) return;
+    fetch(GLOSSARY).then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); }).then(function (html) {
+      var entries = parseGlossary(new DOMParser().parseFromString(html, "text/html"));
+      var byId = {}; entries.forEach(function (e) { byId[e.id] = e; });
+      autoLink(entries, byId);
+    }).catch(function () { /* offline or file://: leave the page as it is */ });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
@@ -992,7 +2582,7 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/book");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -1332,6 +2922,8 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
   </div>
 </nav>
 </div> <!-- /content -->
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/fea-verification.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></div></div></footer><script>videojs(video_shortcode_videojs_video1);</script>
+<script>videojs(video_shortcode_videojs_video2);</script>
 
 
 
