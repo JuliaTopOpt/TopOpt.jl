@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+
+<title>Fixed Element Regions with FixedElementProjectorFun – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
+
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Fixed Element Regions with FixedElementProjectorFun – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Fixed Element Regions with FixedElementProjectorFun – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/fixed_elements.html">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#define-the-problem-and-the-fixed-regions" id="toc-define-the-problem-and-the-fixed-regions" class="nav-link" data-scroll-target="#define-the-problem-and-the-fixed-regions">Define the problem and the fixed regions</a></li>
+  <li><a href="#volume-accounting" id="toc-volume-accounting" class="nav-link" data-scroll-target="#volume-accounting">Volume accounting</a></li>
+  <li><a href="#filter-and-fixed-regions-the-order-matters" id="toc-filter-and-fixed-regions-the-order-matters" class="nav-link" data-scroll-target="#filter-and-fixed-regions-the-order-matters">Filter and fixed regions: the order matters</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Fixed Element Regions with FixedElementProjectorFun</h1>
+</div>
+
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/01-problem.html">The Standard Problem</a> (design domain and passive regions) and <a href="../book/03-filters.html#composition-order">Filters and Projections</a> (composition order). Prerequisite: <a href="simp.html">SIMP</a>.</p>
+</blockquote>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>Many practical designs reserve parts of the domain: a solid region where a load is applied or a bolt sits, a void region that must stay empty for access, or a keep-out zone near another component. <code>FixedElementProjectorFun</code> maps <em>free</em> design variables to a <em>full</em> density vector in which selected elements are pinned to solid (<code>black</code>, density 1) or void (<code>white</code>, density 0), so the optimizer only varies the remaining elements.</p>
+<p>This tutorial fixes a solid support column and a solid load column on a cantilever, carves a keep-out hole, and then answers the question every real use raises: in which order should the density filter and the fixed regions be applied?</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="define-the-problem-and-the-fixed-regions" class="level2">
+<h2 class="anchored" data-anchor-id="define-the-problem-and-the-fixed-regions">Define the problem and the fixed regions</h2>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>E, ν, f <span class="op">=</span> <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>nels <span class="op">=</span> (<span class="fl">40</span>, <span class="fl">20</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>(nels, (<span class="fl">1.0</span>, <span class="fl">1.0</span>), E, ν, f)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>nel <span class="op">=</span> <span class="fu">getncells</span>(problem)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Select cells by the coordinates of their centroids, not by index arithmetic.</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>black_cells <span class="op">=</span> <span class="fu">vcat</span>(</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cells_in_box</span>(problem, (<span class="fl">0</span>, <span class="fl">1</span>), (<span class="fl">0</span>, <span class="fl">20</span>)),    <span class="co"># support column at x ∈ [0, 1]</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cells_in_box</span>(problem, (<span class="fl">39</span>, <span class="fl">40</span>), (<span class="fl">0</span>, <span class="fl">20</span>)),  <span class="co"># load column at the free end, x ∈ [39, 40]</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>white_cells <span class="op">=</span> <span class="fu">cells_in_box</span>(problem, (<span class="fl">24</span>, <span class="fl">34</span>), (<span class="fl">12</span>, <span class="fl">20</span>))  <span class="co"># keep-out hole, upper right</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>projector <span class="op">=</span> <span class="fu">get_fixed_element_projector</span>(problem, black_cells, white_cells)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>nfree <span class="op">=</span> <span class="fu">get_free_variable_count</span>(projector)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>cells_in_box</code> (from the tutorial helpers) returns the cells whose centroid lies in the given x and y ranges. Selecting by coordinates is safer than computing indices like <code>(row − 1)·nx + col</code>: that formula assumes a particular cell ordering of the mesh generator, which is not guaranteed in general (the level-set chapter builds a centroid-based permutation for the same reason; see <a href="../book/12b-boundary-evolution.html#grid-ordering-and-permutation-to-ferrite-cells">Grid ordering and permutation to Ferrite cells</a>).</p>
+<p>The projector throws an <code>ArgumentError</code> if an element is listed as both black and white, or if the free-variable vector has the wrong length.</p>
+<div id="cell-fig-fixed-mask" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>code <span class="op">=</span> <span class="fu">zeros</span>(nel)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>code[projector.black] <span class="op">.=</span> <span class="fl">1</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>code[projector.white] <span class="op">.=</span> <span class="fl">2</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">600</span>, <span class="fl">320</span>))</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="fu">design_axis!</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>], problem, code; colormap<span class="op">=</span><span class="fu">cgrad</span>([<span class="op">:</span>lightgray, <span class="op">:</span>black, <span class="op">:</span>darkorange]; categorical<span class="op">=</span><span class="cn">true</span>), colorrange<span class="op">=</span>(<span class="fl">0</span>, <span class="fl">2</span>))</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-fixed-mask" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-fixed-mask-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="fixed_elements_files/figure-html/fig-fixed-mask-output-1.png" width="600" height="320" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-fixed-mask-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: What is pinned: fixed solid (black), fixed void (orange) and free elements (gray). The load acts at mid-height of the right edge; the left edge is clamped.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="volume-accounting" class="level2">
+<h2 class="anchored" data-anchor-id="volume-accounting">Volume accounting</h2>
+<p>The volume constraint counts <em>all</em> material, including the fixed solid. The fixed regions therefore consume part of the budget before the optimizer starts:</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>V <span class="op">=</span> <span class="fl">0.4</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span><span class="fl">0.001</span>, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>))</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>vol <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>nb, nw <span class="op">=</span> <span class="fu">count</span>(projector.black), <span class="fu">count</span>(projector.white)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"fixed solid: </span><span class="sc">$</span>nb<span class="st"> elements = "</span>, <span class="fu">round</span>(nb <span class="op">/</span> nel; digits<span class="op">=</span><span class="fl">3</span>), <span class="st">" of the domain"</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"fixed void:  </span><span class="sc">$</span>nw<span class="st"> elements, free: </span><span class="sc">$</span>nfree<span class="st">"</span>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"budget left for free elements: "</span>, <span class="fu">round</span>(V <span class="op">-</span> nb <span class="op">/</span> nel; digits<span class="op">=</span><span class="fl">3</span>), <span class="st">" of the domain"</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"effective target on the free elements: "</span>, <span class="fu">round</span>((V <span class="op">*</span> nel <span class="op">-</span> nb) <span class="op">/</span> nfree; digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>fixed solid: 40 elements = 0.05 of the domain
+fixed void:  80 elements, free: 680
+budget left for free elements: 0.35 of the domain
+effective target on the free elements: 0.412</code></pre>
+</div>
+</div>
+<p>All elements have the same area here, so counts are volumes. With 10% of the domain already solid, the free elements may only be about 37% full on average to meet V = 0.4.</p>
+</section>
+<section id="filter-and-fixed-regions-the-order-matters" class="level2">
+<h2 class="anchored" data-anchor-id="filter-and-fixed-regions-the-order-matters">Filter and fixed regions: the order matters</h2>
+<p>Without a filter, SIMP with p = 3 on bilinear elements produces checkerboards, so a filter is needed. There are two ways to combine it with the projector:</p>
+<ul>
+<li><strong>fix, then filter</strong>: <code>ρ = filt(projector(x))</code>. The fixed values enter the filter, which blurs them: density bleeds into the keep-out hole and the solid columns get gray edges.</li>
+<li><strong>fix, filter, then pin again</strong>: overwrite the fixed elements once more after filtering. The fixed regions are exact; the free elements next to them still feel them through the filter.</li>
+</ul>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>filt <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>isfree <span class="op">=</span> <span class="fu">Float64</span>.(projector.free)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>isblack <span class="op">=</span> <span class="fu">Float64</span>.(projector.black)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="fu">pin</span>(ρ) <span class="op">=</span> isfree <span class="op">.*</span> ρ <span class="op">.+</span> isblack   <span class="co"># free: keep; black: 1; white: 0</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>phys_bleed <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(<span class="fu">projector</span>(x)))</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>phys_exact <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">PseudoDensities</span>(<span class="fu">pin</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(<span class="fu">projector</span>(x))).x))</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">solve</span>(phys; rec<span class="op">=</span><span class="fu">Returns</span>(<span class="cn">nothing</span>))</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> <span class="fu">Model</span>(x <span class="op">-&gt;</span> <span class="fu">comp</span>(<span class="fu">phys</span>(x)))</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">addvar!</span>(model, <span class="fu">zeros</span>(nfree), <span class="fu">ones</span>(nfree))</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">add_ineq_constraint!</span>(model, x <span class="op">-&gt;</span> <span class="fu">vol</span>(<span class="fu">phys</span>(x)) <span class="op">-</span> V)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    x0 <span class="op">=</span> <span class="fu">fill</span>((V <span class="op">*</span> nel <span class="op">-</span> nb) <span class="op">/</span> nfree, nfree)</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> <span class="fu">optimize</span>(model, <span class="fu">MMA87</span>(), x0; options<span class="op">=</span><span class="fu">MMAOptions</span>(; verbose<span class="op">=</span><span class="cn">false</span>, maxiter<span class="op">=</span><span class="fl">200</span>, tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-4</span>, f<span class="op">=</span><span class="fl">1e-4</span>)), callback<span class="op">=</span>rec)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">phys</span>(r.minimizer).x, <span class="fu">comp</span>(<span class="fu">phys</span>(r.minimizer))</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>pin</code> uses masks instead of indexing, so Zygote differentiates it without special rules: the gradient with respect to the pinned entries is zero, exactly as for the projector itself.</p>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>ρ_bleed, c_bleed <span class="op">=</span> <span class="fu">solve</span>(phys_bleed)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>rec <span class="op">=</span> <span class="fu">Recorder</span>(x <span class="op">-&gt;</span> <span class="fu">comp</span>(<span class="fu">phys_exact</span>(x)), x <span class="op">-&gt;</span> <span class="fu">vol</span>(<span class="fu">phys_exact</span>(x)))   <span class="co"># history of the pinned run</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>ρ_exact, c_exact <span class="op">=</span> <span class="fu">solve</span>(phys_exact; rec<span class="op">=</span>rec)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (name, ρ, c) <span class="kw">in</span> ((<span class="st">"fix → filter"</span>, ρ_bleed, c_bleed), (<span class="st">"fix → filter → pin"</span>, ρ_exact, c_exact))</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="fu">rpad</span>(name, <span class="fl">20</span>), <span class="st">"compliance "</span>, <span class="fu">round</span>(c; digits<span class="op">=</span><span class="fl">2</span>),</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">", max ρ in hole "</span>, <span class="fu">round</span>(<span class="fu">maximum</span>(ρ[projector.white]); digits<span class="op">=</span><span class="fl">3</span>),</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">", min ρ in solid "</span>, <span class="fu">round</span>(<span class="fu">minimum</span>(ρ[projector.black]); digits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(problem, [ρ_bleed, ρ_exact], [<span class="st">"fix → filter"</span>, <span class="st">"fix → filter → pin"</span>]; ncols<span class="op">=</span><span class="fl">2</span>, width<span class="op">=</span><span class="fl">900</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>fix → filter        compliance 138.03, max ρ in hole 0.499, min ρ in solid 0.658
+fix → filter → pin  compliance 143.95, max ρ in hole 0.0, min ρ in solid 1.0</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+<figure class="figure">
+<p><img src="fixed_elements_files/figure-html/cell-7-output-2.png" width="900" height="285" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>With fix → filter the hole is no longer empty: elements inside its edge get densities well above zero, and the analysis counts their stiffness and volume. With the extra pinning step the hole is exactly void and the columns exactly solid. <strong>Recommendation:</strong> pin after filtering whenever the fixed regions are requirements (a keep-out zone, a bolt pad). The price is a sharp jump at the region boundary instead of the filter’s smooth transition, which is what the requirement asks for anyway. If a projection is used as well (see <a href="projected_filter.html">Projected Density Filter</a>), apply filter → projection → pin.</p>
+<div id="cell-fig-fixed-overview" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">run_overview</span>(problem, rec; physical<span class="op">=</span>x <span class="op">-&gt;</span> <span class="fu">phys_exact</span>(x).x, fname<span class="op">=</span><span class="st">"compliance"</span>, gname<span class="op">=</span><span class="st">"volume fraction"</span>, fscale<span class="op">=</span>log10)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-fixed-overview" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-fixed-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="fixed_elements_files/figure-html/fig-fixed-overview-output-1.png" width="1000" height="548" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-fixed-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: The fix → filter → pin run. Top: the problem, the compliance (log scale) and the volume fraction per MMA iteration. Bottom: the physical density at four iterations. The fixed hole and columns are exact from the first iteration on; only the free elements evolve.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Gradients flow only through the free elements in both versions: the projector’s <code>rrule</code> returns zero cotangent for black and white elements, so the fixed regions never change.</p>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Move the hole down to y ∈ [4, 12]</strong> so that it cuts the natural load path; the design has to route members around both sides.</li>
+<li><strong>Remove the load column</strong> (keep only the support) and see how the optimizer spreads the load introduction itself.</li>
+<li><strong>Set <code>V = 0.08</code>.</strong> The fixed solid alone uses 5% of the domain (printed above), so only 3% is left for the free elements.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
