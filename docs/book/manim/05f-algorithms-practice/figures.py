@@ -158,8 +158,9 @@ def density_image(x, scale=8):
 
 def mbb_history():
     import simp88
+    import topopt_simp  # noqa: E402
 
-    snaps, comps = simp88.simp(60, 20, volfrac=0.5, penal=3.0, rmin=1.5, bc=simp88.halfmbb_bc,
+    snaps, comps = topopt_simp.simp(60, 20, volfrac=0.5, penal=3.0, rmin=1.5, bc=simp88.halfmbb_bc,
                                maxit=300, record_every=1, tol=0.0)
     designs = {it: xp for it, xp in snaps}
     return designs, np.array(comps), simp88.grayness

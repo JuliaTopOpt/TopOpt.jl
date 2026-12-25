@@ -19,6 +19,7 @@ import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import simp88  # noqa: E402
+import topopt_simp  # noqa: E402
 
 KE = simp88.element_stiffness()
 
@@ -94,7 +95,7 @@ def adjoint_meaning(nelx=60, nely=20):
 
 # ---------------------------------------------------------------- energy history
 def energy_history(nelx=60, nely=30, its=(10, 30), volfrac=0.5, maxit=200):
-    snaps, comps, info = simp88.simp(nelx, nely, volfrac=volfrac, maxit=maxit, tol=0.005,
+    snaps, comps, info = topopt_simp.simp(nelx, nely, volfrac=volfrac, maxit=maxit, tol=0.005,
                                      record_every=1, return_info=True)
     fe = FE(nelx, nely)
     out = []

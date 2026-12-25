@@ -303,7 +303,7 @@ The sign is negative: adding material to an element with positive strain
 energy lowers compliance. The optimizer adds material where the energy is
 high and removes it where the energy is low.
 
-![**Where the compliance gradient is large** (computed with the NumPy 88-line code on a $60\times30$ cantilever). Top: $|\partial c/\partial\rho_e|=g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$ on a log scale; bottom: the density. At the uniform start ($c=316.3$) the gradient is the beam's energy field, largest at the clamped corners and smallest along the neutral axis; by iteration 10 ($c=85.9$), 30 ($c=69.5$) and the end ($c=68.8$) it is nearly uniform along the bars and tiny in the void. Every entry is $\le0$. Takeaway: material leaves low-energy elements only because the volume constraint charges a price $\lambda$ per unit volume, which [Optimizers: Problems and Optimality](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule) makes precise.](figures/04-sensitivities/compliance_energy.png){#fig-compliance-energy}
+![**Where the compliance gradient is large** (computed with TopOpt.jl and the 88-line OC update on a $60\times30$ cantilever). Top: $|\partial c/\partial\rho_e|=g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$ on a log scale; bottom: the density. At the uniform start ($c=316.3$) the gradient is the beam's energy field, largest at the clamped corners and smallest along the neutral axis; by iteration 10 ($c=87.6$), 30 ($c=71.3$) and the end ($c=70.7$) it is nearly uniform along the bars and tiny in the void. Every entry is $\le0$. Takeaway: material leaves low-energy elements only because the volume constraint charges a price $\lambda$ per unit volume, which [Optimizers: Problems and Optimality](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule) makes precise.](figures/04-sensitivities/compliance_energy.png){#fig-compliance-energy}
 
 ### Compliance with a design-dependent load
 
@@ -788,7 +788,7 @@ density-based compliance function and the level-set boundary drivers. The
 difference is what the design variable represents and how the area fractions
 respond to a design change.
 
-![One finite-element solve feeds three sensitivity routes (computed on a $60\times30$ cantilever designed with the 88-line SIMP code, $V=0.5$, $p=3$, $c=69.0$). For compliance the adjoint is $\lambda=-u$, so all three routes are built from the element energies $u_e^{\mathsf T}K_e^0u_e$. Left, density route: $-\partial c/\partial\rho_e=p\rho_e^{p-1}u_e^{\mathsf T}K_e^0u_e$ on a log scale; every element has a value, but void elements have tiny ones. Middle, sharp-boundary route: the $\rho=0.5$ contour coloured by $u_e^{\mathsf T}K_e^0u_e=-g_\Gamma$ in the cell it crosses; the sensitivity lives only on $\Gamma$. Right, nodal level-set route: $dc/d\phi_a=\sum_e(\partial c/\partial\alpha_e)(\partial\alpha_e/\partial\phi_a)$ with $\phi$ the nodal average of $\rho$ minus 0.5, $2\times2$ Gauss points and interface width $b=0.1$; the values are negative (adding material lowers $c$) and confined to a band around $\Gamma$. Takeaway: the three representations carry the same strain-energy information and differ only in its support, which is all elements, the boundary curve, or the nodes in a band around it.](figures/04-sensitivities/sensitivity_routes.png){#fig-sensitivity-routes}
+![One finite-element solve feeds three sensitivity routes (computed on a $60\times30$ cantilever designed with TopOpt.jl and the 88-line OC update, $V=0.5$, $p=3$, $c=70.8$). For compliance the adjoint is $\lambda=-u$, so all three routes are built from the element energies $u_e^{\mathsf T}K_e^0u_e$. Left, density route: $-\partial c/\partial\rho_e=p\rho_e^{p-1}u_e^{\mathsf T}K_e^0u_e$ on a log scale; every element has a value, but void elements have tiny ones. Middle, sharp-boundary route: the $\rho=0.5$ contour coloured by $u_e^{\mathsf T}K_e^0u_e=-g_\Gamma$ in the cell it crosses; the sensitivity lives only on $\Gamma$. Right, nodal level-set route: $dc/d\phi_a=\sum_e(\partial c/\partial\alpha_e)(\partial\alpha_e/\partial\phi_a)$ with $\phi$ the nodal average of $\rho$ minus 0.5, $2\times2$ Gauss points and interface width $b=0.1$; the values are negative (adding material lowers $c$) and confined to a band around $\Gamma$. Takeaway: the three representations carry the same strain-energy information and differ only in its support, which is all elements, the boundary curve, or the nodes in a band around it.](figures/04-sensitivities/sensitivity_routes.png){#fig-sensitivity-routes}
 
 ### Boundary shape derivatives
 
@@ -1315,6 +1315,7 @@ Symbols that other chapters use differently are listed on the book-wide
 
 - Code listings: Julia 1.12.6; ChainRulesCore 1.26.1, LinearAlgebra (standard library), TopOpt 0.18.0.
 - Figure drawing and NumPy computations (`manim/04-sensitivities/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

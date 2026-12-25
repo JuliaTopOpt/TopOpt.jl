@@ -21,8 +21,8 @@ and failure constraints), [binary methods](06-tobs.qmd) (solid/void designs),
 
 The checks are easiest to learn from failures, so most of them are
 illustrated below with real runs of the same $120\times40$ cantilever
-(volume fraction 0.5), computed with the NumPy reference implementation of
-the 88-line SIMP code used throughout the book's figures. The
+(volume fraction 0.5), computed with TopOpt.jl and the optimality-criteria update of
+the 88-line SIMP code, as in the other SIMP figures of the book. The
 [worked diagnosis](#worked-diagnosis-a-gray-result) near the end of the
 chapter strings the checks together on one flawed result.
 
@@ -91,7 +91,7 @@ changing one changes the number.
 
 ## The four basic design checks
 
-![Five checks applied to one returned design, the reference cantilever of this chapter, with every number computed by the NumPy reference code. (1) Grayness of the physical field and its histogram: 33% of the elements lie between 0.1 and 0.9 and $M_{\mathrm{nd}}=28\%$, caused by the density filter (see @fig-density-histograms). (2) Mesh refinement with the filter radius fixed in length ($1.5h$, $3h$, $6h$ on the three meshes): the same layout and compliances of 199.1, 198.7 and 200.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.507, over the bound, and compliance 170.1. (4) Two further starting designs give different layouts within 5% in compliance. (5) The adjoint gradient against central and forward differences along a random unit direction: the best central error is $1\times10^{-7}$. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.](figures/14-reading/verification_dashboard.png){#fig-verification-dashboard}
+![Five checks applied to one returned design, the reference cantilever of this chapter, computed with TopOpt.jl and the 88-line OC update (the finite differences of panel 5 use an equivalent NumPy finite-element model). (1) Grayness of the physical field and its histogram: 37% of the elements lie between 0.1 and 0.9 and $M_{\mathrm{nd}}=30\%$, caused by the density filter (see @fig-density-histograms). (2) Mesh refinement with the filter radius fixed in length ($1.5h$, $3h$, $6h$ on the three meshes): the same layout and compliances of 208.4, 203.3 and 201.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.509, over the bound, and compliance 170.2. (4) Two further starting designs give different layouts within about 5% in compliance. (5) The adjoint gradient against central and forward differences along a random unit direction: the best central error is $8\times10^{-8}$. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.](figures/14-reading/verification_dashboard.png){#fig-verification-dashboard}
 
 The checks below are illustrated on this one design in
 @fig-verification-dashboard. Panel 3 is worth a second look: the returned
@@ -104,7 +104,7 @@ nearly 0/1.
 same cantilever: a reference, one without a filter, one without
 penalization ($p=1$), and one with a filter that is too large. Which one
 reports the *lowest* compliance? (Answer: the $p=1$ run, 154 against the
-reference's 199, followed by the unfiltered run at 183. Both are the
+reference's 203, followed by the unfiltered run at 183. Both are the
 failures; a lower number is not a better design when the design is gray or
 exploits the discretization.)
 
@@ -133,7 +133,7 @@ $M_{\mathrm{nd}}=\frac{4}{n}\sum_i\hat\rho_i(1-\hat\rho_i)$, which is 0 for a
 0/1 design and 1 (100%) when every element has density 0.5; it weights a
 density of 0.5 most and densities near 0 or 1 hardly at all.
 
-![Density histograms of the reference cantilever. The design variables are almost 0/1, but the filtered (physical) field has 33% of its elements between 0.1 and 0.9 because the density filter blurs every boundary over the filter radius. A Heaviside projection of the filtered field ($\beta=8$, $\eta=0.5$, applied here as post-processing) restores a U-shaped histogram.](figures/14-reading/density_histograms.png){#fig-density-histograms}
+![Density histograms of the reference cantilever. The design variables are almost 0/1, but the filtered (physical) field has 37% of its elements between 0.1 and 0.9 because the density filter blurs every boundary over the filter radius. A Heaviside projection of the filtered field ($\beta=8$, $\eta=0.5$, applied here as post-processing) restores a U-shaped histogram.](figures/14-reading/density_histograms.png){#fig-density-histograms}
 
 For a **density** result, compare grayness on raw design, filtered density, and
 projected density; only the physical field used by the analysis counts. For a
@@ -161,7 +161,7 @@ same on every mesh and the compliance settles (210, 214, 215); the finer
 meshes only resolve the same members more smoothly. Specify filter radii in
 physical units.
 
-![The same cantilever on $60\times20$, $120\times40$, and $240\times80$ meshes. Top: filter radius fixed at 2 elements, so the physical length scale shrinks with the mesh and new members appear. Bottom: filter radius fixed at the same physical length (2, 4, 8 elements), so the topology is mesh independent. The two finer top-row runs and the bottom-row runs stopped at the 200-iteration cap.](figures/14-reading/mesh_gallery.png){#fig-mesh-gallery}
+![The same cantilever on $60\times20$, $120\times40$, and $240\times80$ meshes. Top: filter radius fixed at 2 elements, so the physical length scale shrinks with the mesh and new members appear. Bottom: filter radius fixed at the same physical length (2, 4, 8 elements), so the topology is mesh independent. The $240\times80$ top-row run and the two finer bottom-row runs stopped at the 200-iteration cap.](figures/14-reading/mesh_gallery.png){#fig-mesh-gallery}
 
 If the topology changes significantly when the mesh is refined, the result is
 not a converged design. Common causes are:
@@ -253,7 +253,7 @@ single run from a uniform design is one local result. Assess robustness by:
 
 @fig-start-dependence shows three such runs. The uniform, randomly perturbed,
 and holed starting designs end in different member layouts with compliances
-within 5% of each other (199, 202, 209).
+within about 5% of each other (203, 207, 214).
 
 ![Starting-design dependence: the same problem and settings from a uniform, a randomly perturbed, and a holed initial density lead to different local optima with nearly equal compliance.](figures/14-reading/start_dependence.png){#fig-start-dependence}
 
@@ -261,16 +261,17 @@ within 5% of each other (199, 202, 209).
 changing only the starting design or the update schedule, how far apart do
 you expect the compliances to be, and will the member layouts agree?
 
-@fig-local-minima answers with six runs. The compliances span only 2.5%
-(219.3 to 224.8), yet no two layouts are identical: the number and angle of
-the diagonal members change with the start. Continuation from $p=1$ (warm
-starting each stage) and a four times smaller move limit land within 0.4% of
-the uniform start, on designs that differ in the thin members. All six runs stopped at
-their iteration cap (300 iterations, or 100 per continuation stage) with the
-change-based criterion not yet met, which is typical: the last few tenths of
-a percent of compliance are spent moving thin members.
+@fig-local-minima answers with six runs. The compliances span only 1.6%
+(223.6 to 227.2), yet no two layouts are identical: the number and angle of
+the diagonal members change with the start. A four times smaller move limit
+ends at the compliance of the uniform start, on a design that differs in the
+thin members, and continuation from $p=1$ (warm starting each stage) ends 1.6%
+higher. Apart from one continuation stage, every run stopped at its iteration
+cap (300 iterations, or 100 per continuation stage) with the change-based
+criterion not yet met, which is typical: the last few tenths of a percent of
+compliance are spent moving thin members.
 
-![Local optima of one problem. The half MBB beam ($120\times40$, volume fraction 0.5, $p=3$, filter radius $3h$, OC update, NumPy reference code) from a uniform start, two random starts, a start with eight holes, a penalty continuation $p=1,1.5,2,2.5,3$, and a move limit of 0.05 instead of 0.2. The percentages are relative to the lowest compliance. Takeaway: "the optimum" of a topology-optimization problem is a family of nearly equal local optima, so report the spread rather than one design.](figures/14-reading/local_minima.png){#fig-local-minima}
+![Local optima of one problem. The half MBB beam ($120\times40$, volume fraction 0.5, $p=3$, filter radius $3h$, OC update, TopOpt.jl) from a uniform start, two random starts, a start with eight holes, a penalty continuation $p=1,1.5,2,2.5,3$, and a move limit of 0.05 instead of 0.2. The percentages are relative to the lowest compliance. Takeaway: "the optimum" of a topology-optimization problem is a family of nearly equal local optima, so report the spread rather than one design.](figures/14-reading/local_minima.png){#fig-local-minima}
 
 If multiple runs reach similar objectives with different topologies, report
 that non-uniqueness rather than selecting one run as "the" optimum. If runs
@@ -729,10 +730,10 @@ few iterations and stops after 48.
 @fig-real-history shows the history of the reference cantilever of this
 chapter, with an optimality-criteria update. The
 compliance is within 5% of its final value after 26 iterations, and the gray
-fraction and $M_{\mathrm{nd}}$ level off at about 33% and 28% after roughly 40
-iterations; the remaining 200 iterations only polish the design while the
-change-based stopping rule waits for the maximum density change to fall below
-0.005. The residual gray fraction comes from the density filter, as
+fraction and $M_{\mathrm{nd}}$ level off at about 37% and 30% after roughly 40
+iterations; the remaining 260 iterations only polish the design, and the
+change-based stopping rule (maximum density change below 0.005) is still not
+met at the 300-iteration cap. The residual gray fraction comes from the density filter, as
 @fig-density-histograms shows, not from lack of convergence.
 
 ![A real optimization history: compliance (log scale) and the gray fraction and measure of non-discreteness for the reference cantilever ($120\times40$, $p=3$, $r=3h$, OC update).](figures/14-reading/real_history.png){#fig-real-history}
@@ -740,7 +741,7 @@ change-based stopping rule waits for the maximum density change to fall below
 ## Worked diagnosis: a gray result
 
 Suppose a run returns the bottom-left design of @fig-pitfalls-gallery:
-compliance 154, lower than the reference's 199, but 66% of the elements are
+compliance 154, lower than the reference's 203, but 67% of the elements are
 gray. Work through the checks in order.
 
 1. **What was solved?** The report says $p=1$. With $p=1$ stiffness is linear
@@ -750,18 +751,18 @@ gray. Work through the checks in order.
 2. **Grayness and histogram.** A broad hump, not a U. The design is not a
    0/1 topology, so its compliance cannot be compared with 0/1 results.
 3. **Fix and re-run.** Set $p=3$ (or continue $p$ from 1 to 3). The re-run is
-   the reference design, with compliance 199 and a U-shaped histogram of the
+   the reference design, with compliance 203 and a U-shaped histogram of the
    design variables.
 4. **Mesh and start checks.** Re-run on a finer mesh with the filter radius
    fixed in length (@fig-mesh-gallery) and from a second starting design
    (@fig-start-dependence). The finer mesh gives the same layout; the second
-   start gives a different member arrangement within 5% in compliance, so
+   start gives a different member arrangement within about 5% in compliance, so
    the result can be reported together with that non-uniqueness.
 5. **Physical check.** Threshold the filtered field at 0.5 (or project it)
    and recompute compliance and volume on the 0/1 design; report those values
    alongside the optimizer's. For the re-run reference design this gives a
-   volume of 0.507 and a compliance of 170.1 against the optimizer's 0.500
-   and 198.7 (@fig-verification-dashboard, panel 3).
+   volume of 0.509 and a compliance of 170.2 against the optimizer's 0.500
+   and 203.3 (@fig-verification-dashboard, panel 3).
 
 ## Reproducible reporting template
 
@@ -794,17 +795,18 @@ Density/material law: SIMP p = 3 (no continuation), filter radius r = 3h,
                       no projection
 Loads/supports/scenarios: one load case, no nonzero Dirichlet conditions
 Objective/constraints: compliance f'u (unscaled); volume fraction <= 0.5
-Optimizer: optimality criteria, move 0.2, stop when max change < 0.005,
+Optimizer: optimality criteria, move 0.2, stop when max change < 0.005
+           or after 300 iterations,
            start uniform 0.5, deterministic
-Result: compliance 198.7, volume fraction 0.500, gray (0.1-0.9) 33% on the
+Result: compliance 203.3, volume fraction 0.500, gray (0.1-0.9) 37% on the
         filtered field, 1% on the design variables; one connected component
-Cost: 239 iterations = 239 FEA solves
+Cost: 300 iterations = 300 FEA solves (iteration cap reached)
 Verification: 60x20 / 240x80 with r fixed in length (same layout,
-              c = 199.1 / 200.0 at r = 1.5h / 6h); random and holed starts
-              (c = 202, 209, different member layouts); adjoint gradient vs
-              central differences, best relative error 1e-7
-Physical check: thresholded at 0.5, volume 0.507 (over the bound),
-                compliance 170.1
+              c = 208.4 / 201.0 at r = 1.5h / 6h); random and holed starts
+              (c = 207, 214, different member layouts); adjoint gradient vs
+              central differences, best relative error 8e-8
+Physical check: thresholded at 0.5, volume 0.509 (over the bound),
+                compliance 170.2
 ```
 
 If the result uses a random estimator or stochastic algorithm, include the
@@ -879,6 +881,7 @@ Symbols that other chapters use differently are listed on the book-wide
 ## Software versions {.unnumbered .software-versions}
 
 - Figure drawing and NumPy computations (`manim/14-reading/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

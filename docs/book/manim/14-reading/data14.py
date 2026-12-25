@@ -1,4 +1,4 @@
-"""SIMP runs (NumPy 88-line reference, simp88.py) used by the Chapter 32 figures.
+"""SIMP runs (TopOpt.jl with the 88-line OC update, topopt_simp.py) used by the Chapter 32 figures.
 
 The runs take a few minutes, so results are cached in
 $TOPO_OPT_CACHE (default: the system temp directory).
@@ -14,7 +14,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from simp88 import cantilever_bc, grayness, simp  # noqa: E402
+from simp88 import cantilever_bc  # noqa: E402
+from topopt_simp import grayness, simp  # noqa: E402
 
 CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-14-reading.npz"
 

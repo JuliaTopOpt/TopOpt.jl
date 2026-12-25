@@ -716,13 +716,14 @@ def density_image(x, scale=8):
 class CantileverEvolution(Scene):
     def construct(self):
         import simp88
+        import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
-        snaps, comps = simp88.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5,
+        snaps, comps = topopt_simp.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5,
                                    maxit=120, record_every=1)
         n_it = len(comps)
         self.add(header("A computed SIMP run",
-                        "Cantilever, 90×30 elements, 50% material, p = 3, density filter"))
+                        "TopOpt.jl: cantilever, 90×30 elements, 50% material, p = 3, density filter, OC update"))
         width = 8.4
         img_center = np.array([0, 0.95, 0])
 

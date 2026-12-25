@@ -29,7 +29,7 @@ class TwoParadigms(Scene):
 
     def construct(self):
         from scipy import ndimage
-        from simp88 import simp
+        from topopt_simp import simp
 
         self.camera.background_color = BG
         nelx, nely = 60, 30

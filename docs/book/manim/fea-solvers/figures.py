@@ -276,7 +276,7 @@ class RoundingDisconnects(Scene):
     def construct(self):
         self.camera.background_color = BG
         import scipy.sparse.linalg as spla
-        from simp88 import grayness, simp
+        from topopt_simp import grayness, simp
         from solver_data import cantilever_K
 
         nelx, nely = 60, 30
@@ -728,7 +728,7 @@ class MeasuredSpectrum(Scene):
         self.camera.background_color = BG
         d = _load_data()["spectrum"]
         self.add(header("The spectrum of a real SIMP stiffness matrix",
-                        "Computed 30×15 cantilever design (p = 3); all eigenvalues of K, D⁻¹ᐟ²KD⁻¹ᐟ² (Jacobi) and L⁻¹KL⁻ᵀ (IC(0))"))
+                        "Computed 30×16 cantilever design (p = 3); all eigenvalues of K, D⁻¹ᐟ²KD⁻¹ᐟ² (Jacobi) and L⁻¹KL⁻ᵀ (IC(0))"))
         rows = [("1e-09", "x<sub>min</sub> = 10⁻⁹"), ("0.001", "x<sub>min</sub> = 10⁻³")]
         kinds = [("K", "no preconditioner", ROSE), ("jacobi", "Jacobi", ORANGE), ("ic0", "incomplete Cholesky IC(0)", TEAL)]
         c2p, ax = make_plot_axes((-5.2, -2.35), 8.2, 4.75, (-11, 1), (0, 6), list(range(-10, 2, 2)), [],

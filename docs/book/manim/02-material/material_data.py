@@ -1,8 +1,9 @@
 """Computed data for the Chapter "From Density to Stiffness" figures.
 
-Everything here is computed from the NumPy 88-line SIMP reference in
-``manim/simp88.py`` (plane stress, Q4, penalty-first floor
-``E = emin + rho^p (1 - emin)``) or from closed-form formulas. Run this file
+The SIMP runs use TopOpt.jl with the 88-line OC update (``manim/topopt_simp.py``;
+plane stress, Q4, penalty-first floor ``E = emin + rho^p (1 - emin)``). The
+custom interpolation laws (RAMP and the like) use the NumPy reference
+``manim/simp88.py``; the rest is closed-form. Run this file
 directly to print the numbers quoted in the chapter text and captions.
 
 Set TOPOPT_BOOK_CACHE=/some/dir to cache the expensive runs between renders.
@@ -22,6 +23,7 @@ import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import simp88  # noqa: E402
+import topopt_simp  # noqa: E402
 
 
 def _cached(name, fn):
@@ -173,7 +175,7 @@ def _env_designs():
     designs = []
     x = None
     for p in ENV_PS:
-        _, comps, info = simp88.simp(ENV_NELX, ENV_NELY, volfrac=0.5, penal=p, rmin=1.5,
+        _, comps, info = topopt_simp.simp(ENV_NELX, ENV_NELY, volfrac=0.5, penal=p, rmin=1.5,
                                      maxit=500, x0=x, return_info=True, emin=1e-3)
         x = info["x"]
         designs.append(dict(p=p, xphys=info["xPhys"].copy(), c=comps[-1], it=len(comps)))
@@ -212,13 +214,13 @@ def env_curves(pgrid=None):
 
 
 def _gray_runs():
-    snaps, comps, info = simp88.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5, maxit=200,
+    snaps, comps, info = topopt_simp.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5, maxit=200,
                                      return_info=True, emin=1e-3)
     g_fixed = [(it, simp88.grayness(xp)) for it, xp in snaps]
     # continuation p = 1 -> 3 for the comparison curve
     g_cont, x, it0 = [], None, 0
     for p in ENV_PS:
-        s, cm, x = simp88.simp(90, 30, volfrac=0.5, penal=p, rmin=1.5, maxit=40, x0=x,
+        s, cm, x = topopt_simp.simp(90, 30, volfrac=0.5, penal=p, rmin=1.5, maxit=40, x0=x,
                                return_x=True, emin=1e-3)
         g_cont += [(it0 + it, simp88.grayness(xp)) for it, xp in s]
         it0 += len(cm)

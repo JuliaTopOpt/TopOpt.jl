@@ -13,7 +13,7 @@ from book_style import *  # noqa: E402,F403
 
 
 # ---------------------------------------------------------------------------
-# Computed galleries (NumPy SIMP reference runs, see data14.py)
+# Computed galleries (TopOpt.jl SIMP runs with the 88-line OC update, see data14.py)
 # ---------------------------------------------------------------------------
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -273,7 +273,7 @@ class VerificationDashboardComputed(Scene):
             yy = cy + 0.75 - 0.42 * k
             out.add(T(a, 13, INK).move_to([cx - 0.45, yy, 0]))
             out.add(T(v, 14, ORANGE, BOLD).move_to([cx + 1.65, yy, 0]))
-        out.add(T("The 0/1 design uses 1.5% more material than", 11, MUTED).move_to([cx, cy - 0.98, 0]))
+        out.add(T(f"The 0/1 design uses {100 * (b.mean() / 0.5 - 1):.1f}% more material than", 11, MUTED).move_to([cx, cy - 0.98, 0]))
         out.add(T("allowed: report both, or project instead.", 11, MUTED).move_to([cx, cy - 1.2, 0]))
         # 4 start dependence
         cx, cy = P[3][:2]

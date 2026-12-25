@@ -347,10 +347,11 @@ class Reformulations(Scene):
 class UniformEnergyDensity(Scene):
     def construct(self):
         import simp88
+        import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
         nelx, nely = 90, 30
-        _, _, info = simp88.simp(nelx, nely, volfrac=0.5, maxit=400, tol=0.001, return_info=True)
+        _, _, info = topopt_simp.simp(nelx, nely, volfrac=0.5, maxit=400, tol=0.001, return_info=True)
         H, Hs = simp88._filter_matrix(nelx, nely, 1.5)
         dv = H @ (1 / Hs)
         Bv = -info["dc"] / dv / info["lam"]
@@ -880,7 +881,7 @@ class ScalingRuns(Scene):
 
 
 class ShadowPrice(Scene):
-    """C*(V) from the NumPy 88-line code and the OC multiplier as its slope (shadow.json)."""
+    """C*(V) from TopOpt.jl runs (88-line OC update) and the OC multiplier as its slope (shadow.json)."""
 
     def construct(self):
         import json
@@ -890,13 +891,13 @@ class ShadowPrice(Scene):
         C = np.array([d[str(v)]["c"] if str(v) in d else d[f"{v}"]["c"] for v in V])
         L = np.array([d[str(v)]["lam"] * d[str(v)]["N"] for v in V])
         self.add(header("The volume multiplier is the slope of C*(V)",
-                        "90 × 30 cantilever, NumPy 88-line SIMP (p = 3, r = 1.5), solved separately at each volume fraction (computed)"))
-        c2p, ax = make_plot_axes((-5.6, -2.6), 7.4, 4.9, (0.28, 0.62), (140, 360), [0.3, 0.4, 0.5, 0.6], [150, 200, 250, 300, 350],
+                        "90 × 30 cantilever, TopOpt.jl SIMP + OC (p = 3, r = 1.5), solved separately at each volume fraction (computed)"))
+        c2p, ax = make_plot_axes((-5.6, -2.6), 7.4, 4.9, (0.28, 0.62), (140, 400), [0.3, 0.4, 0.5, 0.6], [150, 200, 250, 300, 350, 400],
                                  x_label="volume fraction V", y_label="optimal compliance C*(V)")
         self.add(ax)
         self.add(polyline(c2p, V, C, BLUE, 3))
         for v, c, l in zip(V, C, L):
-            dv = 0.018
+            dv = min(0.018, 0.9 * (400 - c) / l)  # keep the tangent inside the axes
             self.add(Line(c2p(v - dv, c + l * dv), c2p(v + dv, c - l * dv), color=ORANGE, stroke_width=2.4))
             self.add(Dot(c2p(v, c), radius=0.06, color=BLUE))
         self.add(legend_block([legend_row("C*(V): one SIMP solve per point", BLUE),
@@ -909,6 +910,6 @@ class ShadowPrice(Scene):
                  M(f"re-solved at 0.41: Δc = {obs:.2f}", 16, INK),
                  M("C*(V) is convex here, so the tangent", 15, MUTED),
                  M("overestimates the gain from extra material.", 15, MUTED),
-                 M("Iteration caps (400) leave ~0.1 of noise.", 15, MUTED)]
+                 M("Most runs stop at the 400-iteration cap.", 15, MUTED)]
         self.add(VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.6, -0.3, 0]))
         self.add(M("Each extra percent of material lowers the optimal compliance by about λ/100, and λ falls as V grows.", 16, INK).move_to([0, -3.6, 0]))

@@ -1,7 +1,8 @@
-"""Extra computed runs for the Chapter 32 figures (NumPy 88-line reference, simp88.py).
+"""Extra computed runs for the Chapter 32 figures (TopOpt.jl with the 88-line OC update, topopt_simp.py).
 
 * local-minima gallery: half-MBB from six starts/schedules;
-* OC update with a healthy and an over-aggressive step (oscillating history).
+* OC update with a healthy and an over-aggressive step (oscillating history),
+  in NumPy (`oc_run`), because it changes the damping exponent of the update.
 
 Results are cached in $TOPO_OPT_CACHE (default: the system temp directory).
 The TopOpt.jl runs used by the same figures are read from text files written
@@ -20,7 +21,8 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from simp88 import _edof, _filter_matrix, cantilever_bc, element_stiffness, halfmbb_bc, simp  # noqa: E402
+from simp88 import _edof, _filter_matrix, cantilever_bc, element_stiffness, halfmbb_bc  # noqa: E402
+from topopt_simp import simp  # noqa: E402
 
 CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-14-reading-b.npz"
 TOPOPT_RUNS = Path(os.environ.get("TOPOPT_RUNS", Path(__file__).resolve().parents[1] / "15-examples" / "runs"))

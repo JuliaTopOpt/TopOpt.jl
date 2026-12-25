@@ -418,7 +418,7 @@ both more pronounced when the spectrum is wide.
 <div class="topopt-widget" data-widget="cg-bound"><em>Interactive widget (needs JavaScript in the online book): choose a condition number and a tolerance and read off the CG iteration bound.</em></div>
 ```
 
-![The eigenvalue spectrum of a real SIMP stiffness matrix with and without preconditioning (computed: every eigenvalue of a $30\times15$ cantilever design from the NumPy reference code, $p=3$). Each dot is one eigenvalue. Without preconditioning, the void elements put a cloud of tiny eigenvalues far below the solid ones, and the condition number is $8.9\times10^{4}$ for $x_{\min}=10^{-3}$ and $6.3\times10^{10}$ for $x_{\min}=10^{-9}$. Jacobi scaling, $D^{-1/2}KD^{-1/2}$, pulls the void eigenvalues back into the main band: $\kappa=1.4\times10^{4}$ for *both* values of $x_{\min}$, so the material contrast is gone and only the mesh-dependent part remains. Zero-fill incomplete Cholesky, $L^{-1}KL^{-\mathsf T}$, clusters the spectrum further, to $\kappa=1.1\times10^{3}$.](figures/fea-solvers/measured_spectrum.png){#fig-preconditioning-spectrum}
+![The eigenvalue spectrum of a real SIMP stiffness matrix with and without preconditioning (computed: every eigenvalue of a $30\times16$ cantilever design computed with TopOpt.jl and the 88-line OC update, $p=3$; the matrices are assembled in NumPy). Each dot is one eigenvalue. Without preconditioning, the void elements put a cloud of tiny eigenvalues far below the solid ones, and the condition number is $8.8\times10^{4}$ for $x_{\min}=10^{-3}$ and $6.3\times10^{10}$ for $x_{\min}=10^{-9}$. Jacobi scaling, $D^{-1/2}KD^{-1/2}$, pulls the void eigenvalues back into the main band: $\kappa=1.3\times10^{4}$ for *both* values of $x_{\min}$, so the material contrast is gone and only the mesh-dependent part remains. Zero-fill incomplete Cholesky, $L^{-1}KL^{-\mathsf T}$, clusters the spectrum further, to $\kappa=1.0\times10^{3}$.](figures/fea-solvers/measured_spectrum.png){#fig-preconditioning-spectrum}
 
 This argument also explains the geometry of the problem. For an unpreconditioned
 one-dimensional bar with $n$ interior degrees of freedom, the stiffness matrix
@@ -439,7 +439,7 @@ and that scale mismatch, not the mesh, dominates $\kappa$. Jacobi divides
 each row by its diagonal and removes most of this contrast, often reducing
 the iteration count by orders of magnitude
 (@fig-preconditioning-spectrum: on a computed design, Jacobi lowers $\kappa$
-from $6.3\times10^{10}$ to $1.4\times10^{4}$ when $x_{\min}=10^{-9}$). What Jacobi cannot fix is the
+from $6.3\times10^{10}$ to $1.3\times10^{4}$ when $x_{\min}=10^{-9}$). What Jacobi cannot fix is the
 $O(h^{-2})$ mesh dependence (@fig-cg-iterations-mesh). An incomplete factorization (an approximate triangular factorization
 that discards some fill-in) captures more of the coupling, and a multilevel
 preconditioner solves on a hierarchy of coarser grids to reduce the smooth,
@@ -448,7 +448,7 @@ cannot see; on model elliptic problems such as diffusion and linear elasticity
 these methods reduce or remove the mesh dependence of the iteration count
 [@Saad2003].
 
-![Measured CG iteration counts on a cantilever with $2N\times N$ elements, to a relative residual of $10^{-8}$ (NumPy/SciPy reference code). Solid lines: a computed SIMP design with $x_{\min}=10^{-3}$; dashed lines: the all-solid design. For the SIMP design Jacobi cuts the count roughly eightfold (7,796 to 960 iterations at $N=80$), because it removes the solid/void contrast. For the solid design it gains nothing (719 versus 721), exactly as the 1D analysis predicts. Every curve still doubles when $N$ doubles (gray reference line), the $\sqrt\kappa=O(h^{-1})$ growth that only multilevel preconditioners remove. SciPy's incomplete LU (`spilu`) was also tried: because that factorization is not symmetric, CG failed to converge in 5 of the 8 runs (it converged in 4, 5 and 40 iterations on the three smallest cases), so it is not shown (an incomplete *Cholesky* factorization keeps the symmetry CG needs).](figures/fea-solvers/cg_iterations_mesh.png){#fig-cg-iterations-mesh}
+![Measured CG iteration counts on a cantilever with $2N\times N$ elements, to a relative residual of $10^{-8}$ (SciPy CG; the SIMP designs are computed with TopOpt.jl and the 88-line OC update). Solid lines: a computed SIMP design with $x_{\min}=10^{-3}$; dashed lines: the all-solid design. For the SIMP design Jacobi cuts the count roughly eightfold (7,780 to 958 iterations at $N=80$), because it removes the solid/void contrast. For the solid design it gains nothing (719 versus 721), exactly as the 1D analysis predicts. Every curve still doubles when $N$ doubles (gray reference line), the $\sqrt\kappa=O(h^{-1})$ growth that only multilevel preconditioners remove. SciPy's incomplete LU (`spilu`) was also tried: because that factorization is not symmetric, CG failed to converge in 5 of the 8 runs (it converged in 4, 5 and 17 iterations on the three smallest cases), so it is not shown (an incomplete *Cholesky* factorization keeps the symmetry CG needs).](figures/fea-solvers/cg_iterations_mesh.png){#fig-cg-iterations-mesh}
 
 Why does Jacobi stall, and what does a multilevel method add? Smoothing
 sweeps damp the *oscillatory* error components quickly but barely touch the
@@ -679,7 +679,7 @@ energy-norm error over a growing subspace, so that error can only go down.
 The residual has no such property: it oscillates by an order of magnitude
 and can rise while the true error falls.
 
-![Residual versus energy-norm error during unpreconditioned CG (computed: a $60\times30$ SIMP cantilever design from the NumPy reference code, $x_{\min}=10^{-6}$, $u_0=0$; all curves relative to their starting value). The residual first falls below $10^{-3}$ at iteration 3188, when the energy-norm error is still $2.2\times10^{-2}$, 26 times larger. By iteration 6000 the residual has climbed back to $2.7\times10^{-3}$, while the energy-norm error has kept falling, to $1.0\times10^{-2}$. The compliance error is close to the square of the energy-norm error, because for $u_0=0$ CG gives $c-c_k=\|u^\ast-u_k\|_K^2$ in exact arithmetic.](figures/fea-solvers/residual_vs_energy.png){#fig-residual-energy}
+![Residual versus energy-norm error during unpreconditioned CG (computed: a $60\times30$ SIMP cantilever design computed with TopOpt.jl and the 88-line OC update, $x_{\min}=10^{-6}$, $u_0=0$; all curves relative to their starting value). The residual first falls below $10^{-3}$ at iteration 4856, when the energy-norm error is still $1.6\times10^{-2}$, 16 times larger. By iteration 6000 the residual has climbed back to $3.2\times10^{-3}$, while the energy-norm error has kept falling, to $1.2\times10^{-2}$. The compliance error is close to the square of the energy-norm error, because for $u_0=0$ CG gives $c-c_k=\|u^\ast-u_k\|_K^2$ in exact arithmetic.](figures/fea-solvers/residual_vs_energy.png){#fig-residual-energy}
 
 The energy criterion is combined with the residual test. A non-finite or
 negative energy is rejected with `DomainError`, and an exact zero-energy state
@@ -899,7 +899,7 @@ floor to hold it. Use
 design, and use the full solver/objective functions when a differentiable
 gradient is needed.
 
-![A computed example of rounding breaking the load path. A low-penalty run ($p=2$, $V=0.15$, $r_{\min}=3$) has 42% gray elements and compliance 446. Rounding at 0.5 keeps only the strongest members, and the loaded corner becomes an island (orange). With `hard=true` the void has zero stiffness, so `K` is singular: the solver warns that the matrix is not positive definite and the compliance is `NaN`. With a soft floor the solve succeeds, but the compliance (8,079 for $x_{\min}=10^{-3}$, $5.7\times10^{9}$ for $10^{-9}$) only measures the floor. Computed with the NumPy reference code, which uses the same element and the same rounding rule.](figures/fea-solvers/rounding_disconnects.png){#fig-rounding}
+![A computed example of rounding breaking the load path. A low-penalty run ($p=2$, $V=0.15$, $r_{\min}=3$) has 44% gray elements and compliance 467. Rounding at 0.5 keeps only the strongest members, and the loaded corner becomes an island (orange). With `hard=true` the void has zero stiffness, so `K` is singular: the solver warns that the matrix is not positive definite and the compliance is `NaN`. With a soft floor the solve succeeds, but the compliance (8,090 for $x_{\min}=10^{-3}$, $5.7\times10^{9}$ for $10^{-9}$) only measures the floor. The design is computed with TopOpt.jl and the 88-line OC update; the rounded solves use the NumPy reference model, which has the same element and the same rounding rule.](figures/fea-solvers/rounding_disconnects.png){#fig-rounding}
 
 The `PseudoDensities{I,P,F}` wrapper carries compile-time flags for
 interpolation, penalization, and filtering—type parameters that record whether
@@ -992,6 +992,7 @@ Symbols that other chapters use differently are listed on the book-wide
 
 - Code listings: Julia 1.12.6; LinearAlgebra (standard library), Preconditioners 0.6.2, TopOpt 0.18.0.
 - Figure drawing and NumPy computations (`manim/fea-solvers/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

@@ -27,6 +27,7 @@ import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import simp88  # noqa: E402
+import topopt_simp  # noqa: E402
 
 
 def _cached(name, fn):
@@ -214,9 +215,9 @@ def mesh_dependence():
     def run():
         out = []
         for k, (nx, ny) in enumerate([(60, 20), (120, 40), (240, 80)]):
-            s, c = simp88.simp(nx, ny, volfrac=0.5, penal=3.0, rmin=0, bc=simp88.halfmbb_bc,
+            s, c = topopt_simp.simp(nx, ny, volfrac=0.5, penal=3.0, rmin=0, bc=simp88.halfmbb_bc,
                                maxit=300, filt="none")
-            s2, c2 = simp88.simp(nx, ny, volfrac=0.5, penal=3.0, rmin=1.5 * 2 ** k,
+            s2, c2 = topopt_simp.simp(nx, ny, volfrac=0.5, penal=3.0, rmin=1.5 * 2 ** k,
                                  bc=simp88.halfmbb_bc, maxit=300)
             out.append(dict(mesh=(nx, ny), raw=s[-1][1], raw_c=c[-1], raw_it=len(c),
                             filt=s2[-1][1], filt_c=c2[-1], filt_it=len(c2), r=1.5 * 2 ** k))
@@ -236,9 +237,9 @@ def projection_continuation():
 def density_vs_sensitivity():
     """Half-MBB 120 x 40 with the density filter and the 88-line sensitivity filter."""
     def run():
-        sd, cd, infod = simp88.simp(120, 40, volfrac=0.5, penal=3.0, rmin=2.5,
+        sd, cd, infod = topopt_simp.simp(120, 40, volfrac=0.5, penal=3.0, rmin=2.5,
                                     bc=simp88.halfmbb_bc, maxit=300, return_info=True)
-        ss, cs, infos = simp88.simp(120, 40, volfrac=0.5, penal=3.0, rmin=2.5,
+        ss, cs, infos = topopt_simp.simp(120, 40, volfrac=0.5, penal=3.0, rmin=2.5,
                                     bc=simp88.halfmbb_bc, maxit=300, filt="sensitivity",
                                     return_info=True)
         return dict(dens=sd[-1][1], dens_c=cd[-1], dens_it=len(cd),

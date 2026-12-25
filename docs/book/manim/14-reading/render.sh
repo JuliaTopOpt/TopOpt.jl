@@ -34,7 +34,7 @@ render_anim() {
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-# The static galleries below run the NumPy SIMP reference several times
+# The static galleries below run TopOpt.jl SIMP (../topopt_simp.py) several times
 # (a few minutes); results are cached by data14.py.
 render_static mesh_gallery MeshGallery
 render_static pitfalls_gallery PitfallsGallery
