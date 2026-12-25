@@ -50,9 +50,12 @@ def _bc_name(bc):
     raise ValueError(f"unsupported boundary conditions {bc!r}")
 
 
-def _run(job):
+def _run(job, script="topopt_simp.jl"):
     blob = json.dumps(job, sort_keys=True).encode()
-    key = hashlib.sha1(blob).hexdigest()[:16]
+    # SIMP keys stay as before (existing caches remain valid); other drivers
+    # get the script name in the key.
+    salt = b"" if script == "topopt_simp.jl" else script.encode()
+    key = hashlib.sha1(salt + blob).hexdigest()[:16]
     CACHE.mkdir(exist_ok=True)
     out = CACHE / f"{key}.json"
     if not out.exists():
@@ -61,7 +64,7 @@ def _run(job):
             jf.write_text(blob.decode())
             cmd = shlex.split(os.environ.get("JULIA_CMD", "julia")) + [
                 "--startup-file=no", f"--project={os.environ.get('TOPOPT_PROJECT', REPO)}",
-                str(HERE / "topopt_simp.jl"), str(jf), str(Path(tmp) / "res.json")]
+                str(HERE / script), str(jf), str(Path(tmp) / "res.json")]
             subprocess.run(cmd, check=True)
             part = out.with_suffix(".part")  # write next to the target, then rename: never a half-written cache file
             part.write_text((Path(tmp) / "res.json").read_text())
