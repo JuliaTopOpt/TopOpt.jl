@@ -1,0 +1,1217 @@
+---
+title: "Finite-Element Analysis: Formulation and Discretization"
+---
+
+Topology optimization is an optimization problem wrapped around a physical
+simulation. In this book that simulation is almost always a finite-element
+analysis (FEA) of linear elasticity (small deformations with a linear
+stress-strain law), steady heat conduction, or a truss ground structure (a
+fixed set of candidate bars and nodes). The optimizer changes a design, the FEA
+turns the design into a response, and the sensitivities of that response (the
+derivatives of the response with respect to the design variables, the
+optimization unknowns) drive the next design.
+
+This sub-chapter develops the finite-element equations that the rest of the book
+uses. It starts from the strong form of linear elasticity (the pointwise
+differential equations of equilibrium), derives the weak form (an equivalent
+integral equation suitable for approximation), discretizes it (approximates the
+continuous equations with finitely many unknowns) with isoparametric finite
+elements (elements whose polynomial basis functions, called shape functions,
+define both the geometry map and the field), and
+assembles the global system $Ku=f$ (unknown nodal displacements $u$ related to
+applied loads $f$ through the stiffness matrix $K$). It then explains how
+boundary conditions are imposed, how direct solvers (which factorize the
+matrix) and iterative solvers (which improve an approximate solution step by
+step) solve the system, and how the same structure appears in heat conduction
+and trusses. The following sub-chapters cover linear solvers, the TopOpt.jl solver interface,
+physics variants, and the verification checks that should be run before trusting
+any FEA result. The presentation
+follows the continuum-mechanics derivations in @Tarek2021thesis and the
+standard finite-element treatments of @Bathe1996, @CookMalkusPlesha1989,
+@Hughes2000, and @ZienkiewiczTaylorZhu2005. TopOpt.jl implements this
+finite-element layer with Ferrite.jl, which supplies meshes (subdivisions of
+the domain into elements), interpolation (local shape functions on each
+element), cell and facet values (quantities evaluated on elements and on element edges or
+faces), the degree-of-freedom (DOF) handler (which numbers and tracks the
+independent unknowns), quadrature (numerical integration), and assembly
+(summing element contributions into the global system); this chapter describes
+both the Ferrite objects and the TopOpt.jl wrappers built on them.
+
+## Why the optimizer needs FEA
+
+A topology optimization problem is a loop:
+
+1. choose a material distribution $\rho$ (a density value for each element);
+2. assemble the stiffness matrix $K(\rho)$ (which maps displacements to
+   internal elastic forces) and load vector $f$ (the applied forces);
+3. solve the equilibrium equation $K(\rho)u=f$ for the displacement $u$;
+4. evaluate an objective (the scalar quantity to minimize) and constraints
+   (conditions the design must satisfy) from $u$ and $\rho$;
+5. compute sensitivities (derivatives of objective and constraints with respect
+   to the design variables) and update $\rho$.
+
+Steps 2 and 3 are the FEA. Everything the optimizer knows about the physics
+enters through the displacement $u$ and the element-level quantities assembled
+from it. A fast, accurate, and differentiable stiffness evaluation (one that
+supports derivative computation for the optimizer) is therefore the central
+computational cost of density-based topology optimization. The same
+assembly is reused by the adjoint formulas in [Sensitivities](04-sensitivities.qmd)
+(a method that computes sensitivities with one additional linear solve), by the
+stress measures in [Stress Constraints](07-stress.qmd) (internal force per unit
+area), and by the stability matrix in [Buckling Constraints](08-buckling.qmd)
+(which detects loss of stability under compression).
+
+## Strong form of linear elasticity
+
+Consider a body occupying a domain $\Omega\subset\mathbb{R}^d$ with boundary
+$\partial\Omega=\Gamma_D\cup\Gamma_N$: $\Gamma_D$ is the Dirichlet part, where
+displacement is prescribed, and $\Gamma_N$ is the Neumann part, where tractions
+are prescribed. The body is in static equilibrium under a body force $b$ per
+unit volume (a distributed force such as self-weight) and a surface traction
+$\bar t$ on $\Gamma_N$ (a force per unit area applied to the boundary). The
+unknown displacement field $u(x)\in\mathbb{R}^d$ assigns a displacement vector
+to every point $x$. With infinitesimal strain (the small-deformation
+approximation), the dimensionless strain tensor measures local stretching and
+shearing, and the stress tensor measures internal force per unit area; both are
+symmetric, and they are related by
+
+$$
+\varepsilon_{ij}(u)
+  = \frac{1}{2}\left(\frac{\partial u_i}{\partial x_j}
+                    + \frac{\partial u_j}{\partial x_i}\right),
+\qquad
+\sigma_{ij} = C_{ijk\ell}\varepsilon_{k\ell},
+$$
+
+where $C$ is the fourth-order elasticity tensor, a linear map from strain to
+stress, and indices range over the spatial directions. Repeated indices are
+summed (see [Mathematical Background](primer.qmd) for a fully expanded 2D
+example). Geometrically, $\varepsilon_{xx}$ and $\varepsilon_{yy}$ measure
+stretching of small fibers along $x$ and $y$, and $\varepsilon_{xy}$ measures
+the change of the right angle between them; that is why shear strain needs
+*both* gradients $\partial u_x/\partial y$ and $\partial u_y/\partial x$.
+
+::: {#fig-strain-modes}
+{{< video figures/fea/strain_modes.mp4 >}}
+
+**What each strain component does to a unit square.** $\varepsilon_{xx}$ and $\varepsilon_{yy}$ stretch it along one axis; the shear strain $\varepsilon_{xy}$ closes the right angle by $\gamma_{xy}=2\varepsilon_{xy}$ radians; a uniaxial stress $\sigma_{xx}$ stretches it along $x$ *and* narrows it along $y$ by $\varepsilon_{yy}=-\nu\varepsilon_{xx}$ (the Poisson effect, $\nu=0.3$). Deformations are exaggerated.
+:::
+
+For an isotropic material (one with the same response in every direction),
+**Hooke's law** is
+
+$$
+\sigma_{ij} = \lambda\,\varepsilon_{kk}\,\delta_{ij} + 2\mu\,\varepsilon_{ij},
+$$
+
+with the **Lamé constants**
+
+$$
+\lambda = \frac{E\nu}{(1+\nu)(1-2\nu)}, \qquad \mu = \frac{E}{2(1+\nu)} .
+$$
+
+Here $E$ is Young's modulus (stiffness in uniaxial tension), $\nu$ is
+Poisson's ratio (lateral contraction per unit axial extension), and
+$\delta_{ij}$ is the Kronecker delta. Written out in 2D,
+$\sigma_{11}=(\lambda+2\mu)\varepsilon_{11}+\lambda\varepsilon_{22}$,
+$\sigma_{22}=\lambda\varepsilon_{11}+(\lambda+2\mu)\varepsilon_{22}$, and
+$\sigma_{12}=2\mu\varepsilon_{12}$.
+
+### Where the Lamé constants come from
+
+The two constants $E$ and $\nu$ are measured in a simple uniaxial tension
+test (pulling a bar along one axis while its lateral surfaces are free of
+stress), while the tensor law uses $\lambda$ and $\mu$. Consider a bar in uniaxial
+stress along $x$: $\sigma_{xx}=\sigma$ and all other stress components are
+zero. Isotropy and symmetry imply $\varepsilon_{yy}=\varepsilon_{zz}$. The
+lateral stress condition gives
+
+$$
+0=\sigma_{yy}=\lambda(\varepsilon_{xx}+2\varepsilon_{yy})+2\mu\varepsilon_{yy}
+=\lambda\varepsilon_{xx}+2(\lambda+\mu)\varepsilon_{yy}
+\quad\Longrightarrow\quad
+\varepsilon_{yy}
+= -\frac{\lambda}{2(\lambda+\mu)}\,\varepsilon_{xx}.
+$$
+
+By definition of Poisson's ratio, $\varepsilon_{yy}=-\nu\varepsilon_{xx}$, so $\nu=\frac{\lambda}{2(\lambda+\mu)}$. The axial stress is
+
+$$
+\sigma
+=(\lambda+2\mu)\varepsilon_{xx}+2\lambda\varepsilon_{yy}
+=\left(\lambda+2\mu-\frac{\lambda^2}{\lambda+\mu}\right)\varepsilon_{xx}
+=\frac{\mu(3\lambda+2\mu)}{\lambda+\mu}\,\varepsilon_{xx}.
+$$
+
+Young's modulus is $\sigma/\varepsilon_{xx}$, so $E=\frac{\mu(3\lambda+2\mu)}{\lambda+\mu}$. Solving the two relations $\nu=\lambda/[2(\lambda+\mu)]$ and
+$E=\mu(3\lambda+2\mu)/(\lambda+\mu)$ for $\lambda$ and $\mu$ gives $\mu=\frac{E}{2(1+\nu)}, \qquad \lambda=\frac{E\nu}{(1+\nu)(1-2\nu)}$. Here $\lambda$ is Lamé's first parameter and $\mu$ is the shear modulus;
+the bulk modulus $\kappa=\lambda+2\mu/3$ (written $\kappa$ to avoid a clash
+with the stiffness matrix $K$) measures resistance to uniform volume change,
+while the deviatoric (volume-preserving) part has coefficient $2\mu$. A stable
+isotropic material requires $\mu>0$ and $\kappa>0$, equivalent to $E>0$ and
+$-1<\nu<1/2$.
+
+As $\nu\to1/2$ the material becomes **incompressible**: $\lambda\to\infty$
+while $\mu$ stays finite. Low-order displacement elements then *lock*: they
+cannot represent volume-preserving deformations, and the computed
+displacements become far too small. This **volumetric locking** matters for
+rubber-like materials and for plane-strain problems with $\nu$ close to
+$1/2$; it is cured by mixed or reduced-integration formulations. The values
+used in this book ($\nu=0.3$) are far from that limit.
+
+Equilibrium, the stress-strain relation (the constitutive law), and the
+strain-displacement relation (the kinematic relation) give the strong form
+(the pointwise differential equations and boundary conditions) of the boundary
+value problem:
+
+$$
+\begin{aligned}
+-\nabla\cdot\sigma(u) &= b && \text{in }\Omega, \\
+u &= \bar u && \text{on }\Gamma_D, \\
+\sigma(u)n &= \bar t && \text{on }\Gamma_N .
+\end{aligned}
+$$
+
+Here $n$ is the outward unit normal vector to the boundary and $\bar u$ is the
+prescribed displacement. The strong form requires a displacement field that is
+twice differentiable. The boundary conditions prescribe displacement on
+$\Gamma_D$ (Dirichlet conditions) and traction on $\Gamma_N$ (Neumann
+conditions). A traction-free part of the boundary is the special case
+$\bar t=0$.
+
+![The boundary-value problem on a body $\Omega$. The hatched part $\Gamma_D$ is supported (displacement prescribed), the orange part $\Gamma_N$ carries the traction $\bar t$, the body force $b$ acts in the interior, and $n$ is the outward unit normal. The rest of the boundary is traction-free ($\bar t=0$, also part of $\Gamma_N$).](figures/fea/boundary_value_problem.png){#fig-bvp}
+
+### Plane stress and plane strain
+
+In two dimensions, the in-plane deformation has three independent strain
+components (two normal strains $\varepsilon_{xx},\varepsilon_{yy}$ and one
+shear strain $\varepsilon_{xy}$). Voigt notation packs the components of a
+symmetric tensor into a vector, and these three components are normally
+collected as $\varepsilon=(\varepsilon_{xx},\varepsilon_{yy},2\varepsilon_{xy})^{\mathsf T}$.
+For **plane stress**, which models a thin plate that is free to expand or
+contract out of plane, the out-of-plane stress components vanish:
+$\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$. From the
+three-dimensional normal stress relation $0=\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy}) +(\lambda+2\mu)\varepsilon_{zz}$, the out-of-plane strain is
+
+$$
+\varepsilon_{zz}
+=-\frac{\lambda}{\lambda+2\mu}
+  (\varepsilon_{xx}+\varepsilon_{yy})
+=-\frac{\nu}{1-\nu}(\varepsilon_{xx}+\varepsilon_{yy}).
+$$
+
+Substituting this into $\sigma_{xx}$ and $\sigma_{yy}$ gives
+
+$$
+\sigma_{xx}
+=\frac{E}{1-\nu^2}(\varepsilon_{xx}+\nu\varepsilon_{yy}),
+\qquad
+\sigma_{yy}
+=\frac{E}{1-\nu^2}(\nu\varepsilon_{xx}+\varepsilon_{yy}),
+$$
+
+and the shear relation is
+$\sigma_{xy}=2\mu\varepsilon_{xy}=\mu\gamma_{xy}$ with engineering shear
+strain $\gamma_{xy}=2\varepsilon_{xy}$. In Voigt order
+$(\varepsilon_{xx},\varepsilon_{yy},\gamma_{xy})$, the constitutive matrix
+(the matrix form of the elasticity tensor mapping Voigt strain to Voigt stress)
+is
+
+$$
+C_{\mathrm{ps}}
+= \frac{E}{1-\nu^2}
+\begin{pmatrix}
+1 & \nu & 0 \\
+\nu & 1 & 0 \\
+0 & 0 & (1-\nu)/2
+\end{pmatrix}.
+$$
+
+For **plane strain**, which models a long body whose out-of-plane deformation
+is prevented, the out-of-plane normal strain vanishes:
+$\varepsilon_{zz}=\varepsilon_{xz}=\varepsilon_{yz}=0$. The normal stresses
+follow directly from the three-dimensional isotropic law:
+
+$$
+\sigma_{xx}=(\lambda+2\mu)\varepsilon_{xx}+\lambda\varepsilon_{yy},
+\qquad
+\sigma_{yy}=\lambda\varepsilon_{xx}+(\lambda+2\mu)\varepsilon_{yy},
+$$
+
+and $\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ is nonzero
+even though $\varepsilon_{zz}=0$. In the same Voigt order the in-plane matrix
+is
+
+$$
+C_{\mathrm{pe}}
+=
+\begin{pmatrix}
+\lambda+2\mu & \lambda & 0 \\
+\lambda & \lambda+2\mu & 0 \\
+0 & 0 & \mu
+\end{pmatrix}.
+$$
+
+Both matrices have the same shear modulus $\mu$; they differ only in the
+normal-block entries because plane stress allows out-of-plane contraction
+($\varepsilon_{zz}\neq0$, $\sigma_{zz}=0$), while plane strain forbids it
+($\varepsilon_{zz}=0$, $\sigma_{zz}\neq0$).
+TopOpt.jl stores the choice in the problem through
+`getplanestress(problem)` and `planestress`: the default is plane strain
+(`false`), while `planestress=true` selects plane stress.
+
+![When each 2D model applies. Plane stress: a thin plate loaded in its plane, whose faces are free, so $\sigma_{zz}=0$ and the plate thins. Plane strain: a long body with the same section and load along its length, so neighbouring slices prevent out-of-plane strain, $\varepsilon_{zz}=0$, and a stress $\sigma_{zz}$ develops.](figures/fea/plane_stress_strain.png){#fig-plane-stress-strain}
+
+::: {.callout-warning}
+## TopOpt.jl's 2D default is plane strain
+
+Most classic 2D topology optimization codes and papers (the 99-line and
+88-line MATLAB codes [@Sigmund2001; @Andreassen2011], for example) use **plane stress**. TopOpt.jl's 2D
+problems default to **plane strain**. For $\nu=0.3$ the normal-block entries
+of $C_{\mathrm{pe}}$ are about 22% larger than those of $C_{\mathrm{ps}}$
+($\lambda+2\mu=1.346E$ versus $E/(1-\nu^2)=1.099E$), so plane-strain
+compliance values (compliance $f^{\mathsf T}u$, the work done by the loads, is
+the usual objective; see [The Standard Problem](01-problem.qmd)) are noticeably lower and the optimized layouts can differ.
+Pass `planestress=true` when comparing with the literature.
+:::
+
+**The factor 2 on shear.** Voigt vectors store the engineering shear strain
+$\gamma_{xy}=2\varepsilon_{xy}$, and the energy identity
+$\varepsilon:C:\varepsilon=\boldsymbol\varepsilon^{\mathsf T}C\boldsymbol\varepsilon$
+holds only with that factor. Example: a pure shear $\varepsilon_{xy}=0.01$
+stores $\sigma_{ij}\varepsilon_{ij}=2\sigma_{xy}\varepsilon_{xy}=4\mu(10^{-4})$.
+With $\gamma_{xy}=0.02$ the Voigt form gives $\mu\gamma_{xy}^2=4\mu(10^{-4})$,
+the same. If the vector stored $\varepsilon_{xy}=0.01$ instead, the energy
+would come out four times too small, a classic factor-of-two bug. The stress tensor
+function uses the same choice, so the stress and stiffness are consistent.
+For full three-dimensional elasticity, the symmetric strain and stress tensors
+have six independent components. The same Lamé constants are used with the
+six-component Voigt representation.
+
+## Weak form
+
+Multiply equilibrium by a test function $v$ (an arbitrary virtual displacement
+that vanishes on the constrained boundary $\Gamma_D$) and integrate over
+$\Omega$. The key step is integration by parts with the divergence theorem:
+
+$$
+-\int_\Omega(\nabla\cdot\sigma)\cdot v\,dx
+=\int_\Omega\sigma:\nabla v\,dx-\int_{\partial\Omega}(\sigma n)\cdot v\,ds .
+$$
+
+Because $\sigma$ is symmetric, only the symmetric part of $\nabla v$
+survives the contraction, so $\sigma:\nabla v=\sigma:\varepsilon(v)$. On
+$\Gamma_D$ the boundary term vanishes because $v=0$; on $\Gamma_N$,
+$\sigma n=\bar t$. Substituting $\sigma=C:\varepsilon(u)$ gives
+
+$$
+\int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx
+=
+\int_\Omega b\cdot v\,dx
++
+\int_{\Gamma_N}\bar t\cdot v\,ds .
+$$
+
+Here the colon in $\varepsilon(v):C:\varepsilon(u)$ denotes the double
+contraction (a sum over matching tensor components). The boundary integral
+over $\Gamma_D$ vanishes because $v=0$ there, and the boundary integral over
+$\Gamma_N$ uses the traction condition $\sigma n=\bar t$. The resulting
+variational (weak) problem, which requires an integral identity to hold for
+every test function, is: find $u\in\mathcal U$ (the trial space of admissible
+displacements) such that $a(u,v) = \ell(v) \qquad\text{for all }v\in\mathcal V$
+(the test space), where
+
+$$
+\mathcal U = \{u : u=\bar u \text{ on }\Gamma_D\}, \qquad \mathcal V = \{v : v=0 \text{ on }\Gamma_D\},
+$$
+
+and
+
+$$
+a(u,v) = \int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx,
+\qquad
+\ell(v) = \int_\Omega b\cdot v\,dx + \int_{\Gamma_N}\bar t\cdot v\,ds .
+$$
+
+**Virtual work.** Read with $v$ as a small virtual displacement, the weak
+form says *internal virtual work equals external virtual work*:
+$a(u,v)$ is the work done by the actual stresses on the virtual strains, and
+$\ell(v)$ is the work done by the actual loads on the virtual displacements.
+Equilibrium holds in the weak sense if this balance holds for every
+admissible $v$.
+
+![Virtual work for a cantilever bar (schematic shapes). The real deflection $u$ (blue) is caused by the tip load $F$; the virtual displacement $v$ (purple, dashed) is any shape that respects the support, $v(0)=0$, and need not resemble $u$. The weak form requires the two virtual-work integrals to agree for every such $v$.](figures/fea/virtual_work.png){#fig-virtual-work}
+
+**Why the weak form allows kinks.** The strong form contains second
+derivatives of $u$, so it needs twice-differentiable fields. The weak form
+contains only first derivatives of $u$ and $v$, and only inside integrals. A
+piecewise-linear "hat" function, with kinks at the nodes and a jump in its
+derivative, has a perfectly good square-integrable derivative, so it is an
+admissible trial and test function. That is what makes simple finite
+elements possible. Precisely, $\mathcal U$ and $\mathcal V$ contain fields
+whose first derivatives are square integrable (the Sobolev space $H^1$).
+
+The bilinear form $a$ (linear in each argument) is symmetric,
+$a(u,v)=a(v,u)$, and, for a material that stores positive energy in every
+nonzero strain and with enough Dirichlet support to rule out rigid-body motion,
+it is **coercive** on $\mathcal V$: $a(v,v)\ge\alpha\|v\|_{H^1}^2$ for some
+$\alpha>0$. Coercivity is what guarantees that the weak problem has exactly
+one solution (the Lax–Milgram theorem). Its discrete counterpart is that the
+free-DOF stiffness matrix $K_{ff}$ is symmetric positive definite. The
+linear form $\ell$ collects the body and surface loads.
+
+For a topology-optimization design field $\rho(x)$ (a density or area-fraction
+value at each point, between void and solid), the stiffness bilinear form is
+weighted by the material density:
+
+$$
+a_\rho(u,v)
+= \int_\Omega \rho(x)\,\varepsilon(v):C:\varepsilon(u)\,dx
+= \int_\Omega \varepsilon(v):C(\rho(x)):\varepsilon(u)\,dx .
+$$
+
+The density can enter through a SIMP (solid isotropic material with
+penalization) or RAMP (rational approximation of material properties)
+interpolation (a rule mapping element density to effective stiffness), a
+filtered and projected field (smoothed to suppress
+element-scale oscillations and thresholded toward solid or void), or an area
+fraction from a level-set representation (the fraction of each element lying
+inside the material region; the interpolation is developed in
+[From Density to Stiffness](02-material.qmd)). The weak form does not depend on
+which parameterization produced $\rho$.
+
+## A one-dimensional bar from first principles
+
+Before the general implementation, a single linear bar element shows every step
+of the finite-element construction. Let the bar occupy $x\in[0,L]$, have axial
+stiffness $EA$ (Young's modulus times area), and carry an axial body force
+$q$ per unit length and end forces $F_0,F_L$. Equilibrium gives
+
+$$
+-\frac{d}{dx}\left(EA\frac{du}{dx}\right)=q
+\quad\text{on }(0,L).
+$$
+
+Multiplying by a test function $v$ that is zero at a fixed end (the
+one-dimensional analog of the condition on $\Gamma_D$) and integrating
+by parts once gives the weak form $\int_0^L EA\,u'(x)\,v'(x)\,dx = \int_0^L q(x)\,v(x)\,dx + F_0v(0)+F_Lv(L)$. Approximate $u$ and $v$ by linear functions on the bar:
+$N_1(x)=1-x/L$, $N_2(x)=x/L$ (the shape functions), so
+$u_h(x)=N_1(x)u_1+N_2(x)u_2$, where the subscript $h$ denotes the
+finite-element approximation and $u_1,u_2$ are the nodal displacements. The
+derivatives are constants, $N_1'=-1/L$ and $N_2'=1/L$. Choosing $v=N_1$ and
+$v=N_2$ gives the $2\times2$ element stiffness. Entry by entry,
+$\int_0^LEA\,N_1'N_1'\,dx=EA\cdot\tfrac1{L^2}\cdot L=EA/L$ and
+$\int_0^LEA\,N_1'N_2'\,dx=-EA/L$, so (superscript $0$ denotes the
+solid, unpenalized material and subscript $e$ the element):
+
+$$
+K_e^0
+= \int_0^L EA
+\begin{pmatrix}N_1'\\N_2'\end{pmatrix}
+\begin{pmatrix}N_1' & N_2'\end{pmatrix}dx
+= \frac{EA}{L}
+\begin{pmatrix}
+1 & -1\\
+-1 & 1
+\end{pmatrix}.
+$$
+
+For a constant body force $q$, the element load vector is
+
+$$
+f_e
+= \int_0^L q
+\begin{pmatrix}N_1\\N_2\end{pmatrix}dx
+= \frac{qL}{2}
+\begin{pmatrix}1\\1\end{pmatrix},
+$$
+
+so the body force is split equally between the two end nodes. If there are two
+bar elements between three nodes, each element contributes its $2\times2$
+matrix to the global matrix at the corresponding node rows and columns. The
+middle node receives stiffness $EA/L$ from both elements, so its diagonal entry
+is the sum $2EA/L$, while the coupling to the outer nodes is $-EA/L$. Adding
+element contributions into the global rows and columns is the **assembly**
+step in its simplest form. A single linear truss bar in [Truss Optimization](10-truss.qmd) has the same
+$EA/L$ element stiffness; the finite-element method replaces the spring
+constant by integrals of shape-function derivatives over each element.
+
+**A fully solved example.** Take $L_{\mathrm{tot}}=2$, $EA=1$, two elements of
+length 1, the left end fixed, a uniform load $q=1$, and no end force. The
+nodal loads are $f=(\tfrac12,1,\tfrac12)$ (each element gives $\tfrac12$ to each of its
+nodes). Removing the fixed node 1 leaves
+
+$$
+\begin{pmatrix}2&-1\\-1&1\end{pmatrix}\begin{pmatrix}u_2\\u_3\end{pmatrix}
+=\begin{pmatrix}1\\\tfrac12\end{pmatrix}
+\quad\Longrightarrow\quad u_2=1.5,\; u_3=2 .
+$$
+
+The exact solution of $-u''=1$ with $u(0)=0$, $u'(2)=0$ is
+$u(x)=2x-x^2/2$, which gives $u(1)=1.5$ and $u(2)=2$. The finite-element
+solution is exact at the nodes (a special property of linear elements in 1D)
+and linear in between, while the exact solution is a parabola. Refining the
+mesh shrinks the gap between the chords and the parabola.
+
+**From element shape functions to global hats.** The element functions
+$N_1,N_2$ live on one element each. Gluing the right half of one element's
+$N_2$ to the left half of the next element's $N_1$ gives the *global* hat
+function of the shared node: 1 at that node, 0 at every other node, and zero
+outside the two elements that touch it. The finite-element solution is a sum
+of hats scaled by the nodal values, $u_h=\sum_iN_i(x)\,d_i$
+(@fig-hat-functions).
+
+::: {#fig-hat-functions}
+![](figures/fea/hat_functions.png){fig-alt="Two panels: node 2's global hat assembled from two element shape functions, and the hats scaled by nodal values summing to u_h, which matches the dashed exact solution at the nodes."}
+
+**Building $u_h$ hat by hat** for the three-element bar of Exercise 3 ($EA=1$, $q=1$, left end fixed). Panel 1: node 2's hat is assembled from two element shape functions. Panel 2: each hat is scaled by its nodal value $d_i$ and the scaled hats are summed. The result (blue) equals the exact solution $u=3x-x^2/2$ (dashed) at the nodes and has kinks between elements.
+:::
+
+**Assembly with gather matrices.** In general, element $e$ sees only its own
+DOFs, $u_e=L_eu$, where $L_e$ is a 0/1 *gather* matrix that picks the
+element's entries out of the global vector. Its transpose $L_e^{\mathsf T}$
+*scatters* an element vector back into global positions. Assembly is then
+
+$$
+K(\rho)=\sum_e L_e^{\mathsf T}\,g(\rho_e)K_e^0\,L_e,\qquad
+f=\sum_e L_e^{\mathsf T}f_e .
+$$
+
+Codes never form $L_e$ explicitly (they add the entries at the indices of the
+element's DOFs), but $u_e=L_eu$ is used silently in every sensitivity and
+stress formula in this book.
+
+![Assembly of two linear bar elements (with $EA/L=1$). Each element contributes its $2\times2$ stiffness block on its two nodes; element 1 (blue) and element 2 (orange) overlap at node 2, adding to $2$ on the shared diagonal of the global $3\times3$ stiffness matrix. Every row sums to zero, so $K[1,1,1]^{\mathsf T}=0$: a rigid translation stores no energy, and $K$ stays singular until a support removes that mode (@fig-dirichlet-partition).](figures/fea/bar_assembly.png){#fig-bar-assembly}
+
+::: {#fig-assembly-scatter}
+{{< video figures/fea/assembly_scatter.mp4 >}}
+
+**Assembly is a scatter-add.** First the bar: the connectivity table sends local entry $(a,b)$ of element $e$ to global entry $(\text{dof}_e[a],\text{dof}_e[b])$, and the two contributions to the shared node add, $1+1=2$. Then a $2\times2$ mesh of Q4 elements (9 nodes, 18 DOFs): each element's $8\times8$ block lands on the rows and columns of its own DOFs. Of the 324 entries of $K$, 196 are nonzero and 52 (dark) receive contributions from more than one element. The sparsity pattern is decided by which nodes share an element, before any number is computed.
+:::
+
+## Galerkin discretization
+
+The Galerkin discretization uses the same shape functions for the trial
+(approximate displacement) and test (weighting) functions. The finite-element
+method replaces the infinite-dimensional spaces $\mathcal U$ and $\mathcal V$
+with finite-dimensional subspaces. Partition $\Omega$ into elements $\Omega_e$
+(on a mesh, the subdivision of the domain) and let $N_i(x)$ be the global basis
+function associated with node $i$. On a mesh with $n$ nodes, the displacement
+approximation is $u_h(x) = \sum_{i=1}^{n} N_i(x)\,d_i$, where each $d_i\in\mathbb{R}^d$ collects the displacement components at node
+$i$. In Voigt notation, the strain at a point in element $e$ is $\varepsilon(u_h) = B_e(x)\,u_e$, where $u_e$ is the vector of element nodal displacements and $B_e$ is the
+strain-displacement matrix built from gradients of the element shape
+functions.
+
+If the same basis is used for the test space, choosing $v=N_i$ for every free
+(unconstrained) degree of freedom turns $a(u_h,v)=\ell(v)$ into the linear
+system $K(\rho)\,u = f$, where $K(\rho) = \sum_e \rho_e K_e^0, \qquad K_e^0 = \int_{\Omega_e} B_e^{\mathsf T} C_0 B_e\,dx$, and
+
+$$
+f = \sum_e \int_{\Omega_e} N_e^{\mathsf T} b\,dx
+  + \sum_e \int_{\partial\Omega_e\cap\Gamma_N} N_e^{\mathsf T}\bar t\,ds
+  + f_{\mathrm{point}} .
+$$
+
+Here $K_e^0$ is the solid element stiffness matrix, already containing the
+solid material tensor $C_0$ and the element volume; $N_e$ collects the element
+shape functions, and $f_{\mathrm{point}}$ is the vector of concentrated nodal
+loads. For SIMP, $\rho_e$ is replaced by the interpolated factor $g(\rho_e)$
+discussed in [From Density to Stiffness](02-material.qmd).
+
+### Shape functions and the isoparametric map
+
+A reference (parent) element $\hat\Omega_e$ with coordinates
+$\xi\in[-1,1]^d$ carries local shape functions $M_a(\xi)$. Every physical
+element is obtained by mapping the reference element onto it: its physical
+coordinate is interpolated from its $n_e$ nodes by $x(\xi) = \sum_{a=1}^{n_e} x_a M_a(\xi)$. This is the isoparametric construction: the same shape functions $M_a$
+describe the geometry and the solution field. The Jacobian matrix of the map
+is $J_e(\xi) = \frac{\partial x}{\partial\xi} = (\partial x_i/\partial\xi_j)$, the matrix of
+partial derivatives of physical with respect to reference coordinates; its
+determinant measures the local change of area or volume. The chain rule gives
+$\nabla_x M_a = J_e^{-\mathsf T}\nabla_\xi M_a$, where $\nabla_x$ and
+$\nabla_\xi$ denote gradients with respect to the physical and reference
+coordinates. For a bilinear quadrilateral (a four-node quadrilateral whose
+shape functions are linear in each coordinate), the reference element has
+$M_a(\xi)=M_{a,1}(\xi_1)M_{a,2}(\xi_2)$ with
+$M_1(\xi_i)=(1-\xi_i)/2$ and $M_2(\xi_i)=(1+\xi_i)/2$. With the usual
+counter-clockwise node numbering starting at $(-1,-1)$, the four shape
+functions are
+$M_1=\tfrac14(1-\xi_1)(1-\xi_2)$, $M_2=\tfrac14(1+\xi_1)(1-\xi_2)$,
+$M_3=\tfrac14(1+\xi_1)(1+\xi_2)$, $M_4=\tfrac14(1-\xi_1)(1+\xi_2)$: each is
+1 at its own node, 0 at the other three, and they sum to 1 everywhere. If two
+nodes are listed in the wrong order, the element folds over itself (a
+"bow-tie") and $\det J_e$ becomes negative somewhere, which a code should
+detect and reject (@fig-q4-shape and @fig-isoparametric-map). The tensor-product
+construction extends directly to trilinear hexahedra (eight-node bricks). The
+volume element is $dx=|\det J_e|\,d\xi$. TopOpt.jl uses linear (first-order)
+quadrilateral and hexahedral elements by default and supports quadratic
+(second-order) quadrilateral elements in 2D; the mesh and shape functions are
+provided by Ferrite.jl.
+
+![The four Q4 shape functions on the reference square, shaded from 0 (white) to 1 (dark blue). Each $M_a$ equals 1 at its own node (red) and 0 at the other three. Along each edge it is linear, so two elements that share an edge agree on it and $u_h$ is continuous.](figures/fea/q4_shape_functions.png){#fig-q4-shape}
+
+::: {#fig-isoparametric-map}
+![](figures/fea/isoparametric_map.png){fig-alt="Three panels: the reference square, a distorted element shaded by a positive det J, and the same element with nodes 3 and 4 swapped, folded into a bow-tie with negative det J in red."}
+
+**The isoparametric map and $\det J$.** The reference square is mapped to a distorted quadrilateral. The shading shows $\det J_e$, the local area scaling: it varies over the element but stays positive, so the map is valid. When nodes 3 and 4 are listed in the wrong order, the element folds into a bow-tie and $\det J_e<0$ (red) in part of it. Such an element must be rejected.
+:::
+
+### Strain-displacement matrix
+
+In two dimensions, for node $a$ with displacement components
+$(u_{a,x},u_{a,y})$, the contribution to the Voigt strain is (writing
+$\partial_x M_a$ for $\partial M_a/\partial x$ and similarly for $y$)
+
+$$
+B_a =
+\begin{pmatrix}
+\partial_x M_a & 0 \\
+0 & \partial_y M_a \\
+\partial_y M_a & \partial_x M_a
+\end{pmatrix},
+$$
+
+where the last row multiplies the engineering shear strain
+$\gamma_{xy}=2\varepsilon_{xy}$. For plane stress and plane strain the same
+$B$ is used, with the corresponding constitutive matrix $C$. In three
+dimensions the six-row $B_a$ matrix uses the three Cartesian gradients and
+the three engineering shear strains. The element stiffness is then $K_e^0 = \int_{\hat\Omega_e} B(\xi)^{\mathsf T} C_0 B(\xi)\,|\det J_e(\xi)|\,d\xi$.
+
+**A number to check against.** For a unit-square Q4 element in plane stress
+with $E=1$, $\nu=0.3$, unit thickness, nodes ordered counter-clockwise from
+the lower left, and DOFs ordered $(u_{1x},u_{1y},u_{2x},u_{2y},\dots)$, the
+first row of $K_e^0$ is
+
+$$
+\frac{1}{1-\nu^2}\Bigl(\tfrac12-\tfrac\nu6,\;\tfrac18+\tfrac\nu8,\;-\tfrac14-\tfrac\nu{12},\;-\tfrac18+\tfrac{3\nu}8,\;-\tfrac14+\tfrac\nu{12},\;-\tfrac18-\tfrac\nu8,\;\tfrac\nu6,\;\tfrac18-\tfrac{3\nu}8\Bigr)
+$$
+
+$\approx(0.4945,\,0.1786,\,-0.3022,\,-0.0137,\,-0.2473,\,-0.1786,\,0.0549,\,0.0137)$,
+the matrix used by the classic 99-line and 88-line codes. The entries sum to
+zero (a rigid translation stores no energy).
+
+**The same matrix in plain Julia.** The formula
+$K_e^0=\sum_q B^{\mathsf T}CB\,\det J\,w_q$ fits in a short function.
+It needs only Julia's standard library, not TopOpt.jl:
+
+```julia
+using LinearAlgebra
+
+function q4_stiffness(xy; E = 1.0, ν = 0.3)        # xy: 4×2 node coordinates, CCW
+    C = E / (1 - ν^2) * [1 ν 0; ν 1 0; 0 0 (1 - ν) / 2]   # plane stress
+    g = 1 / sqrt(3)
+    Ke = zeros(8, 8)
+    for ξ in (-g, g), η in (-g, g)                 # 2×2 Gauss points, weights 1
+        dM = 0.25 * [-(1 - η)  (1 - η)  (1 + η) -(1 + η);   # ∂M_a/∂ξ
+                     -(1 - ξ) -(1 + ξ)  (1 + ξ)  (1 - ξ)]   # ∂M_a/∂η
+        J = dM * xy                                # Jacobian of the map
+        dN = J \ dM                                # ∂M_a/∂x and ∂M_a/∂y
+        B = zeros(3, 8)
+        for a in 1:4
+            B[1, 2a-1] = dN[1, a]                  # ε_xx
+            B[2, 2a]   = dN[2, a]                  # ε_yy
+            B[3, 2a-1] = dN[2, a]                  # γ_xy
+            B[3, 2a]   = dN[1, a]
+        end
+        Ke .+= B' * C * B * det(J)
+    end
+    return Ke
+end
+
+Ke = q4_stiffness([0.0 0.0; 1.0 0.0; 1.0 1.0; 0.0 1.0])
+round.(Ke[1, :]; digits = 4)
+# [0.4945, 0.1786, -0.3022, -0.0137, -0.2473, -0.1786, 0.0549, 0.0137]
+eigvals(Symmetric(Ke))       # three zeros (rigid-body modes), then 0.4945, …
+```
+
+Running it reproduces the row above and shows three zero eigenvalues: the
+element alone can translate in $x$ and $y$ and rotate without storing
+energy.
+
+@fig-q4-eigenmodes draws all eight eigenvectors. Each eigenvalue is a stiffness: the energy $\tfrac12u^{\mathsf T}K_eu$ of a unit-norm mode is half of it.
+
+![The eight eigenvectors of the unit-square Q4 stiffness (plane stress, $E=1$, $\nu=0.3$, $2\times2$ Gauss points), computed and drawn in the natural basis of each repeated eigenvalue. Three rigid-body modes have $\lambda=0$. The two hourglass (bending) modes $u_x=\xi\eta$ and $u_y=\xi\eta$ have $\lambda=0.4945$, but the $1\times1$ rule gives them zero energy (@fig-hourglass). Shear $(u_x,u_y)=(\eta,\xi)$ and the volume-preserving stretch $(\xi,-\eta)$ share $\lambda=0.7692$; dilatation $(\xi,\eta)$ is the stiffest mode, $\lambda=1.4286$. Both rules agree on the last three, whose strain is constant over the element.](figures/fea/q4_eigenmodes.png){#fig-q4-eigenmodes fig-alt="Eight small deformed squares in two rows, each labelled with its eigenvalue and with the energy under one-point integration: translation in x, translation in y, rotation, hourglass x, hourglass y, shear, stretch and dilatation."}
+
+### Numerical quadrature
+
+The element integrals are evaluated by Gauss quadrature (a numerical
+integration rule that samples the integrand at selected points):
+$\int_{\hat\Omega_e} g(\xi)\,d\xi \approx \sum_{q=1}^{n_q} w_q\,g(\xi_q)$, where $\xi_q$ are the Gauss points and $w_q$ are the weights. For example, the
+two-point Gauss rule on $[-1,1]$ is obtained by requiring exact integration
+of $1,\xi,\xi^2,\xi^3$: $\sum_q w_q=2,\quad \sum_q w_q\xi_q=0,\quad \sum_q w_q\xi_q^2=\frac23,\quad \sum_q w_q\xi_q^3=0$. Symmetry suggests equal weights $w_1=w_2=1$ and opposite nodes
+$\xi_2=-\xi_1$. The second-moment equation then gives
+$2\xi_1^2=2/3$, so $\xi_{1,2}=\mp1/\sqrt3$. The rule is exact for cubic
+polynomials because the odd moments vanish and the even moments match.
+
+![Two-point Gauss quadrature applied to a cubic. Each Gauss point contributes a rectangle of width $w_q=1$ and height $f(\xi_q)$. The rectangles miss some of the area under the curve and add some area outside it, and for any cubic these errors cancel exactly: both sums are $1.466667$.](figures/fea/gauss_quadrature.png){#fig-gauss-quadrature}
+
+| Points $n$ | Locations $\xi_q$ | Weights $w_q$ | Exact for polynomials of degree |
+|---|---|---|---|
+| 1 | $0$ | $2$ | 1 |
+| 2 | $\pm1/\sqrt3$ | $1,1$ | 3 |
+| 3 | $0,\ \pm\sqrt{3/5}$ | $8/9,\ 5/9,\ 5/9$ | 5 |
+
+An $n$-point Gauss rule is exact up to degree $2n-1$ [@Hughes2000]. For an undistorted
+Q4 element the stiffness integrand $B^{\mathsf T}CB$ is quadratic in each
+reference coordinate, so the $2\times2$ rule integrates it exactly ("full"
+integration). A $1\times1$ rule does not, and it misses deformation modes
+whose strain vanishes at the element centre: the **hourglass** modes, in
+which the element's edges bend into an alternating pattern that stores no
+energy at the single Gauss point (@fig-hourglass).
+
+::: {#fig-hourglass}
+{{< video figures/fea/hourglass_mode.mp4 >}}
+
+**The hourglass mode, computed** on a unit-square plane-stress element ($E=1$, $\nu=0.3$). The displacement $u_x=\xi\eta$, $u_y=0$ (nodal values $\pm1$) bends opposite edges in opposite directions. Its strain $\varepsilon_{xx}=2\eta$ is zero at the centre, the only point of the $1\times1$ rule, so that rule assigns it zero energy. The four $2\times2$ points sit at $\eta=\pm1/\sqrt3$ and see the strain. Evaluated with the element matrix: $\tfrac12u^{\mathsf T}K_eu=0.989$ with $2\times2$ points and exactly $0$ with one point.
+:::
+
+A bilinear quadrilateral uses $2\times 2$ Gauss points (a tensor product of
+this rule) for the stiffness integral; a trilinear hexahedron uses
+$2\times 2\times 2$ Gauss points; higher-order rules or reduced-integration
+rules (which use fewer points than exactness would require) can be selected
+for particular formulations. Choosing too low a rule can underintegrate an
+element and produce hourglass (zero-energy) modes, spurious deformation
+patterns that store no energy, which is one source of spurious (nonphysical)
+buckling modes discussed in [Buckling Constraints](08-buckling.qmd). The
+quadrature rule determines both the accuracy and the cost of element assembly.
+In TopOpt.jl, the element information stores the cell (element) values (shape
+functions, gradients, quadrature weights, and the Jacobian determinant) once,
+and the assembly loop reuses them for every design update.
+
+![Isoparametric bilinear quadrilateral (schematic). The same shape functions map the reference square $\xi\in[-1,1]^2$ to a distorted physical element and interpolate $u_h$; red dots are the $2\times2$ Gauss points used to integrate element stiffness.](figures/fea/isoparametric_quadrature.png){#fig-isoparametric-quadrature}
+
+The Gauss points are also the best places to read the stress. In a Q4 element the strain is linear in each reference coordinate, so the stress at the centroid is only an element average. Postprocessors therefore extrapolate the Gauss-point values to the nodes and average them over the elements that share each node. @fig-stress-recovery compares the three readings on a beam.
+
+![Reading the bending stress of a $40\times8$ Q4 cantilever (88-line element and supports, plane stress, unit tip load; computed). Left: element-centroid values are constant in each element, while Gauss values extrapolated to the nodes and averaged give a continuous field. Right: $\sigma_{xx}$ through the thickness at mid-span, divided by the beam-theory slope $M(x)/I$ at each sample point. The Gauss points lie within 5% of the beam-theory line. The centroid values form a staircase whose top step reads $3.47$ instead of $4$: the peak stress at the surface is underestimated by 13%. Extrapolating and averaging recovers it ($4.02$). Stress constraints that use one value per element see the staircase.](figures/fea/stress_recovery.png){#fig-stress-recovery fig-alt="Left: two color images of a long beam, tension on top and compression at the bottom, one blocky and one smooth. Right: a plot of normalized stress against height, with a dashed diagonal for beam theory, blue Gauss-point dots on it, orange vertical bars forming a staircase for the element centroids, and teal squares at the nodes."}
+
+### Degrees of freedom, sparsity, and numbering
+
+It is useful to separate three objects that Ferrite keeps distinct and that
+TopOpt.jl uses throughout:
+
+- the **mesh** (a `Ferrite.Grid`, or TopOpt's structured `RectilinearGrid`
+  wrapper) stores cell geometry and connectivity (which nodes belong to each
+  cell);
+- the **finite-element interpolation** describes local shape functions on a
+  reference cell;
+- the **degree-of-freedom map** (`Ferrite.DofHandler`) enumerates the global
+  basis functions and returns the global indices associated with each cell.
+
+TopOpt.jl stores the resulting cell-node, cell-DOF, and node mapping tables in
+its `Metadata` object.
+
+For linear elements with nodal shape functions (linear Lagrange elements, the
+standard polynomial elements whose unknowns are nodal values) on a
+quadrilateral or hexahedral mesh, one degree of freedom (DOF) lives at each
+vertex (or, for a vector field, one per
+displacement component at each vertex). Higher-order elements also have
+degrees of freedom on edges, faces, and cell interiors. The global DOF
+numbering is independent of the vertex numbering; a separate data structure
+maps between them. In a topology-optimization code, the design variables are
+usually associated with cells, while the displacement degrees of freedom are
+associated with nodes or higher-order basis functions. Keeping these
+numberings separate avoids confusing a density index with a DOF index.
+
+Finite-element matrices are sparse (most entries are zero) because each shape
+function is nonzero on only a small patch of cells. Two degrees of freedom
+couple only when their supports overlap on at least one element, so the number
+of nonzeros per row is bounded independently of the total number of degrees of
+freedom for a quasi-uniform mesh (a mesh whose element sizes vary only by a
+bounded factor). The sparsity pattern can be built once from the cell-to-
+DOF map and reused for every design iteration. TopOpt.jl obtains the
+sparsity structure from the Ferrite grid and the `DofHandler` and reuses the
+matrix storage while only updating the numeric values.
+
+The ordering of the degrees of freedom does not change the exact solution,
+but it changes fill-in in a sparse factorization (the elimination process
+inside a direct solver, which creates new nonzero entries) and the convergence
+of incomplete factorizations (approximate triangular factors that discard some
+fill). A bandwidth-reducing ordering such as Cuthill–McKee [@CuthillMcKee1969] renumbers
+neighboring unknowns close to one another, clustering the nonzeros around the
+diagonal. Sparse direct solvers use more sophisticated fill-reducing orderings
+internally [@Davis2006]; iterative methods and incomplete factorizations benefit directly
+from a good numbering. Preconditioners are auxiliary approximations of the
+matrix that speed up iterative solvers; incomplete factorizations are one
+common source of them. When diagnosing slow factorization or poor
+preconditioner performance, checking the DOF ordering and the sparsity pattern
+is a useful first step.
+
+![DOFs, sparsity, and ordering (computed). Left: a $2\times2$ mesh with the node-wise numbering of the 88-line code (node $k$ carries DOFs $2k-1$ and $2k$) and the pattern of its $18\times18$ stiffness matrix. Entry $(i,j)$ is nonzero only if DOFs $i$ and $j$ share an element, so 170 of the 324 entries are nonzero. Right: one $10\times3$ mesh (88 DOFs, 972 nonzeros) with a random DOF order and after reverse Cuthill–McKee reordering. The bandwidth falls from 79 to 17; the matrix and the solution are the same.](figures/fea/dof_numbering_spy.png){#fig-dof-spy}
+
+### Row and column convention: test functions index rows
+
+The discrete equation is conventionally written as $A U = F, \qquad A_{ij} = a(\varphi_j,\varphi_i)$, where $A$ is the matrix, $U$ the unknown vector, and $F$ the right-hand side (for the elasticity system these are $K$, $u$, and $f$). Here the test function $\varphi_i$ is associated with row $i$ and the trial
+function $\varphi_j$ with column $j$, so the assembled equation is $AU=F$.
+For a general nonsymmetric bilinear form, adopting the opposite
+trial-row/test-column convention gives $A^{\mathsf T}U=F$; fixing the
+convention avoids transpose ambiguity. For the symmetric elasticity and
+conduction problems in this book the matrix is symmetric, but the same
+convention keeps the indexing consistent with the general case and with the
+assembly rules in TopOpt.jl.
+
+### Elements and the element stiffness cache
+
+::: {.callout-note}
+## Implementation in TopOpt.jl
+
+The data flow is:
+`elementinfo.Kes` (cached solid matrices $K_e^0$) →
+`ElementKFun(solver)` (apply $g(\rho_e)$ and $x_{\min}$) →
+`AssembleKFun(problem)` (sum into the sparse $K$) →
+boundary conditions → linear solve. Each step has a reverse rule, so the
+chain is differentiable end to end.
+:::
+
+Each element in TopOpt.jl has three related matrices:
+
+- the **unpenalized solid matrix** $K_e^0$, computed from the constitutive
+  law and geometry;
+- the **boundary-conditioned matrix** used by the solver, where rows and
+  columns for constrained degrees of freedom are eliminated or modified;
+- the **scaled matrix** $g(\rho_e) K_e^0$, which enters the global assembly
+  for the current design.
+
+The vector of element matrices is stored in the solver's `elementinfo.Kes`.
+The function `ElementKFun(solver)` applies the current SIMP penalization and
+minimum density floor $x_{\min}>0$ (a small positive lower bound that keeps
+element stiffness nonsingular) to the cached solid matrices and returns fresh
+per-element matrices. The assembly function `AssembleKFun(problem)` sums
+element matrices into a sparse global matrix and provides a reverse-mode
+derivative rule for automatic differentiation: given derivatives with respect
+to the assembled global matrix entries, the rule propagates them back into
+the corresponding element blocks. These building blocks are used in the
+simultaneous analysis and design (SAND, where design and displacement (state)
+variables are optimized together) and buckling tutorial paths; `TopOptProblems.buckling`
+uses the equivalent internal `get_Kσs` and `Ferrite.assemble!` path. Each
+`ElementMatrix` stores the raw matrix and a boundary mask (an indicator of
+which rows and columns are affected by boundary conditions), with `bcmatrix`
+and scaled matrices computed when needed.
+
+## Loads, supports, and boundary conditions
+
+### Load assembly
+
+In linear elasticity, external surface tractions and concentrated loads are
+independent of the design, while structural body forces (self-weight) are
+proportional to the *mass density* of the material that is present. (Here
+"density" means mass per unit volume, $\varrho_m$, which is different from
+the design variable $\rho_e$ even though the topology-optimization density
+scales it.) TopOpt.jl distinguishes
+three load sources:
+
+1. **body forces** $b$ (self-weight) integrated against shape functions and
+   stored as penalized element loads when a mass density is supplied
+   (penalized, meaning scaled by the same density interpolation $g$ as
+   stiffness);
+2. **surface tractions** $\bar t$ integrated over boundary facets (element
+   edges in 2D or faces in 3D; unpenalized);
+3. **concentrated nodal loads** $f_{\mathrm{point}}$ stored in a dictionary
+   from node index to force vector (unpenalized).
+
+Concentrated loads are a computational idealization rather than a pointwise
+physical traction, but they are standard in topology-optimization benchmark
+problems such as the point-load cantilever (a beam fixed at one end with a
+load at its free tip) and the half
+Messerschmitt–Bölkow–Blohm (MBB) beam (a standard beam benchmark reduced by
+symmetry to half its length). An external
+load must not be multiplied by the design density: it acts on the structure
+regardless of how much material is nearby. TopOpt.jl therefore separates penalized element loads (`fes`, scaled by the
+same density interpolation $g$ as stiffness in structural problems) from
+non-penalized loads (`dloads`, `fixedload`, `cload`). Default benchmark
+problems have zero mass density unless a problem type such as
+`InpStiffness` (a problem type built from an imported Abaqus `.inp`
+finite-element mesh file) supplies it, so body force is active only when a
+mass density is defined. The distinction matters for the sensitivity of compliance
+(the structural flexibility measure $f^{\mathsf T}u$ introduced below).
+
+You can see where a load lands by inspecting a solver. For the point-load
+cantilever the single unit load goes into `fixedload` and the penalized
+element loads are all zero:
+
+```julia
+using TopOpt
+problem = PointLoadCantilever((40, 20), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver = FEASolver(DirectSolver, problem; xmin = 0.001)
+ei = solver.elementinfo
+TopOpt.TopOptProblems.getcloaddict(problem)  # Dict(451 => [0.0, -1.0]): node 451, downward
+findall(!iszero, ei.fixedload)               # [902]: the y-DOF of that node
+sum(fe -> count(!iszero, fe), ei.fes)        # 0: no penalized (body) loads
+```
+
+(Output from TopOpt.jl 0.17.4.)
+
+### Dirichlet conditions
+
+Dirichlet conditions constrain degrees of freedom (mechanical supports) to
+prescribed values. Write the partition into free ($f$) and prescribed ($p$)
+unknowns:
+
+$$
+\begin{pmatrix}
+K_{ff} & K_{fp} \\
+K_{pf} & K_{pp}
+\end{pmatrix}
+\begin{pmatrix}
+u_f \\ u_p
+\end{pmatrix}
+=
+\begin{pmatrix}
+f_f \\ f_p
+\end{pmatrix}.
+$$
+
+For homogeneous supports (zero prescribed displacement, $u_p=0$), the free
+system is simply $K_{ff}u_f = f_f$, which is symmetric positive definite (the
+quadratic form $v^{\mathsf T}K_{ff}v$ is positive for every nonzero $v$) when
+the supports remove all rigid-body modes (translations and rotations that
+deform the body without storing energy).
+
+::: {.callout-warning}
+## Not enough supports means a singular matrix
+
+In 2D a body has three rigid-body modes (two translations and one rotation);
+in 3D it has six. If the supports do not remove all of them, $K_{ff}$ has a
+zero eigenvalue and $K_{ff}u_f=f_f$ has no unique solution. A direct solver
+then fails with a "singular matrix" or "not positive definite" error, while
+CG may wander without converging. A classic trap: supporting a 2D body only
+with horizontal rollers along one vertical edge leaves vertical translation
+free. A rotation can also slip through if all constrained points lie on one
+line in a direction that does not prevent rotation about one of them.
+:::
+
+::: {#fig-rigid-body-modes}
+{{< video figures/fea/rigid_body_modes.mp4 >}}
+
+**Rigid-body modes, computed.** The stiffness matrix of an unsupported $4\times2$ plate has exactly three zero eigenvalues (to round-off, about $10^{-16}$); the next one is $0.081$. The animation shows the three null-space directions: translation in $x$, translation in $y$, and an infinitesimal rotation. None of them stores energy ($u^{\mathsf T}Ku=0$), so $Ku=f$ cannot determine how much of each is present. Supports must remove all three.
+:::
+
+For nonzero prescribed displacements,
+the free right-hand side is $f_f-K_{fp}u_p$, which is the Dirichlet lift (the
+contribution of the prescribed boundary values moved to the right-hand side). A
+practical finite-element workflow therefore has three steps: interpolate the
+prescribed values onto the constrained degrees of freedom, move the
+corresponding columns to the right-hand side, and eliminate or modify the
+constrained rows and columns. In TopOpt.jl the problem's `ConstraintHandler`
+stores the prescribed degrees of freedom and values, Ferrite's `apply!`
+updates the assembled matrix and vectors, and the boundary helpers described
+below expose the same operations with explicit zero-diagonal or mean-diagonal
+conventions.
+
+The prescribed rows are not wasted. Once $u_f$ is known, the second block row
+gives the **support reactions**, the forces the supports exert on the body:
+$r_p=K_{pf}u_f+K_{pp}u_p-f_p$. This is the finite-element version of the
+reaction forces of statics, and checking that the reactions balance the
+applied loads is a quick sanity test of any model.
+
+![The two block rows of the Dirichlet partition (worked example computed). The free rows give $K_{ff}u_f=f_f-K_{fp}u_p$: the known prescribed values move to the right-hand side (the Dirichlet lift), and with homogeneous supports this is $K_{ff}u_f=f_f$, which is SPD once all rigid-body modes are removed. The prescribed rows give the support reactions. Example: the bar of @fig-bar-assembly with $u_1=0.5$ prescribed and a unit load on node 3 gives $u_2=1.5$, $u_3=2.5$ and the reaction $r_1=-1$, which balances the applied load.](figures/fea/dirichlet_partition.png){#fig-dirichlet-partition}
+
+Nonhomogeneous **Neumann** data (nonzero prescribed tractions or fluxes) enter
+the right-hand side through a boundary integral, not through the matrix. For a
+face integral, the shape functions are evaluated on the face and multiplied by
+the face Jacobian (the surface area scaling factor, analogous to $|\det J_e|$
+in the element) and the traction (or heat flux) at the face quadrature points.
+Ferrite evaluates these with `FacetValues` objects, and TopOpt.jl integrates
+pressure facesets (collections of boundary faces) and surface loads during load
+assembly. Confusing a domain integral with a face integral is a common source
+of factor-of-area errors, especially in 3D, so the quadrature dimension (volume
+versus boundary surface) must match the integration region. For example, put
+a uniform traction $\bar t=1$ on the right edge of a unit square meshed with
+$n\times n$ elements of size $h=1/n$. The correct edge integral gives each of
+the $n$ edges the force $\bar t\,h$, a total of $1$. Integrating with the
+element's *area* weights instead (an element-volume rule with weights summing
+to $h^2$) gives $n\,h^2=h$: for $n=40$ the load is 40 times too small, and
+the error changes when the mesh is refined. In 3D the face/volume mix-up
+is again off by one factor of $h$.
+
+**A $3\times3$ example.** Take
+
+$$
+K=\begin{pmatrix}2&-1&0\\-1&2&-1\\0&-1&1\end{pmatrix},\qquad
+f=\begin{pmatrix}0\\0\\1\end{pmatrix},
+$$
+
+and prescribe $u_1=\bar u$. *Elimination* keeps rows and columns 2–3 and
+moves column 1 to the right-hand side:
+$\begin{pmatrix}2&-1\\-1&1\end{pmatrix}\begin{pmatrix}u_2\\u_3\end{pmatrix}
+=\begin{pmatrix}0+\bar u\\1\end{pmatrix}$, giving $u_2=1+\bar u$ and
+$u_3=2+\bar u$. *Diagonal replacement* keeps the $3\times3$ size: it first
+subtracts $\bar u$ times column 1 from $f$, then zeros row and column 1,
+puts a value $d$ on the diagonal, and sets the first right-hand-side entry to
+$d\,\bar u$. The result has the same $u$ for any $d>0$. The choice of $d$
+affects only conditioning: $d$ equal to the mean diagonal (here $5/3$) keeps
+the matrix well scaled, which is what `apply_boundary_with_meandiag!` does.
+A *penalty* method instead adds a large number $\beta$ to $K_{11}$ and
+$\beta\bar u$ to $f_1$; it satisfies the constraint only approximately, with
+error $O(1/\beta)$, and a huge $\beta$ ruins the condition number.
+
+In finite-element codes there are two common implementations for the Dirichlet
+constraints:
+
+- **Elimination/condensation** keeps only free rows and columns; this is the
+  cleanest mathematically and preserves symmetry.
+- **Penalty or diagonal replacement** keeps the full matrix and replaces the
+  constrained rows and columns (or sets their diagonal entries) so that the
+  prescribed value is reproduced.
+
+TopOpt.jl applies boundary conditions with Ferrite's `apply!` and has two
+explicit helpers for matrices that must remain symmetric after boundary
+conditions are applied:
+
+- `apply_boundary_with_zerodiag!(K, ch)` zeros the rows and columns of the
+  prescribed degrees of freedom and leaves zero on their diagonal. It is used
+  for the geometric stiffness matrix $K_\sigma$ (the stress-dependent term in
+  buckling analysis), which is not necessarily positive definite and whose
+  constrained entries should not contribute to the stability constraint (the
+  buckling condition).
+- `apply_boundary_with_meandiag!(K, ch)` zeros the constrained rows and columns
+  and places the mean of the absolute diagonal entries over all rows of the
+  assembled matrix (before constraints) on the constrained diagonal; solver
+  assembly calls `Ferrite.apply!` directly, and this helper exposes the same
+  operation for explicit matrix/SAND/buckling workflows. It is used for the elastic stiffness matrix so that the assembled
+  system has a well-scaled diagonal and the same convention as the matrix-free
+  operator (a solver that applies the matrix to a vector without storing the
+  assembled global matrix).
+
+Why "well-scaled"? Zeroing a constrained row and column and putting $d$ on
+the diagonal adds an eigenvalue equal to $d$ for each constrained DOF and
+leaves the other eigenvalues equal to those of $K_{ff}$. If $d$ is far below
+the physical eigenvalues, it becomes the smallest eigenvalue and inflates the
+condition number. @fig-bc-spectrum shows this for a cantilever with
+$E=10^4$: putting 1 on the diagonal multiplies the condition number by about
+10, while the mean diagonal places the spurious eigenvalues in the middle of
+the physical spectrum and leaves the condition number equal to that of
+$K_{ff}$.
+
+![Eigenvalues of a $12\times6$ cantilever stiffness matrix ($E=10^4$) after the 14 clamped DOFs are zeroed and given a diagonal value $d$ (computed). Gray: the eigenvalues of the free block $K_{ff}$, smallest about 9.8. Red: with $d=1$, the 14 spurious eigenvalues fall below the whole physical spectrum and the condition number rises from 4,292 to 41,946. Teal: with $d$ equal to the mean diagonal (15,650), they sit inside the physical spectrum and the condition number stays 4,292.](figures/fea/bc_spectrum.png){#fig-bc-spectrum}
+
+Both helpers have reverse-mode derivative rules for automatic differentiation.
+The reverse rule for the zero-diagonal version projects derivatives through the
+same boundary mask. The mean-diagonal reverse rule also propagates derivatives
+with respect to the prescribed diagonal entries back to the diagonal of the
+original matrix. This is a small but important detail: differentiating through
+an assembly function that forgets the boundary modification produces a
+gradient that is inconsistent with the forward residual (the equation residual
+obtained from the forward solve).
+
+For the matrix-free solver, the same boundary conditions are imposed on the
+operator rather than on an assembled matrix. The diagonal preconditioner (a
+preconditioner that rescales each unknown using the corresponding diagonal
+entry) uses the mean diagonal of the unconstrained system on prescribed degrees
+of freedom, matching `apply_boundary_with_meandiag!`. The matrix-free element
+cache stores the scaled element matrices, the diagonal, and the element-to-DOF
+map (which global DOFs each element contributes to); for the identity
+preconditioner (no preconditioning) and diagonal preconditioner paths a solve
+applies those element matrices on the fly without assembling the global sparse
+matrix (matrix-based preconditioners assemble on demand for preconditioner
+setup).
+
+## Compliance and energy
+
+Start with the simplest case: a single point force $F$ that moves its point
+of application by $\delta$ in the direction of the force. The compliance is
+$c=F\delta$, the work done by the load. A floppier structure deflects more
+under the same load and has a larger $c$, so *minimizing compliance means
+maximizing stiffness*. With many loads, $c=f^{\mathsf T}u=\sum_iF_iu_i$, the
+total work of all the nodal forces through their displacements.
+
+The equilibrium equation is the stationarity condition (zero derivative) of
+the total potential energy $\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$, which
+combines stored strain energy (the elastic energy stored by the deformation)
+with the work done by the loads. Differentiating
+with respect to $u$ gives $\nabla\Pi(u)=Ku-f=0$, which is $Ku=f$. Because $K$
+is symmetric, at equilibrium
+
+$$
+\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u
+=\frac12u^{\mathsf T}Ku-u^{\mathsf T}Ku
+=-\frac12u^{\mathsf T}Ku .
+$$
+
+The compliance is $c=f^{\mathsf T}u=u^{\mathsf T}Ku=2\,\text{strain energy}
+=-2\Pi(u)$; strain energy is the elastic energy stored by the deformation,
+$\frac12u^{\mathsf T}Ku$ here. For a positive-definite $K$, $\Pi$ is a convex
+quadratic (a bowl-shaped function) with a unique minimizer; this is also why a
+symmetric positive-definite linear system can be solved by minimizing a
+quadratic functional, the basis of the conjugate-gradient (CG) method, an
+iterative solver that minimizes this quadratic rather than factorizing $K$.
+
+For a single load vector $f$, homogeneous Dirichlet supports, and a
+design-independent load (one whose value does not change with the design), the
+equilibrium solution $u$ has compliance $c = f^{\mathsf T}u = u^{\mathsf T}K u = \sum_e g(x_e)\,u_e^{\mathsf T}K_e^0u_e$, where $x_e$ is the design variable and $g(x_e)$ is the interpolated/penalized
+stiffness factor. For nonzero prescribed displacements, $c=f^{\mathsf T}u$
+must be replaced by the lift/reaction expression (which accounts for the work
+done by the support reaction forces, the forces exerted by the supports; and
+`ComplianceFun` rejects
+inhomogeneous Dirichlet data because its closed-form gradient formula assumes
+homogeneous supports). Additivity over elements gives the quadratic-form
+decomposition. Compliance is twice the strain energy stored in the structure,
+so $u_e^{\mathsf T}K_e^0u_e$ is twice the raw element strain energy at solid
+stiffness (or the unhalved compliance term).
+
+If the structural body load is design-dependent (scaled by the same stiffness
+factor), $f_e(x_e)=g(x_e)f_e^0$ with the base element load $f_e^0$, the
+relation $c=f^{\mathsf T}u$ still holds at equilibrium, but the derivative with
+respect to the design variable has two terms:
+
+$$
+\frac{\partial c}{\partial x_e} = g'(x_e)\left(2(f_e^0)^{\mathsf T}u_e - u_e^{\mathsf T}K_e^0u_e\right).
+$$
+
+The first term comes from differentiating the body load; the second comes from
+differentiating stiffness. With a design-independent load the first term
+vanishes, leaving the familiar negative energy term. The body-load term
+applies only to penalized element/self-weight loads (`fes`), not surface
+tractions or point loads. The same distinction appears in thermal compliance
+(heat-conduction problems, where temperature plays the role of displacement and
+heat loads play the role of forces) with nonzero prescribed temperatures: the
+load and the Dirichlet lift must both be handled consistently. The full
+derivation of this two-term sensitivity, including its adjoint, is in
+[Sensitivity Analysis](04-sensitivities.qmd).
+
+Self-weight makes compliance minimization qualitatively different. Without
+it, adding material anywhere never increases compliance, so the volume
+constraint is always active. With it, adding material also adds load, and
+the first term above can be positive; the optimum can then use *less*
+material than allowed, and the problem can become non-monotone.
+
+![Compliance and energy at equilibrium (illustrative scalar analog). At $Ku=f$, the quadratic potential energy is $\Pi=-c/2$ and the stored strain energy is $c/2$; compliance $c=f^{\mathsf T}u=u^{\mathsf T}Ku$ is twice the strain energy.](figures/fea/potential_energy_1d.png){#fig-fea-compliance-energy}
+
+The same picture in two dimensions explains why adding material can only
+lower compliance. Stiffening part of the structure adds
+$\tfrac12u^{\mathsf T}\Delta K\,u\ge0$ to $\Pi$ at *every* $u$, so the whole
+bowl rises and its minimum $\Pi^\ast=-c/2$ can only go up; hence $c$ goes
+down (@fig-energy-bowl). This is the energy argument behind
+$\partial c/\partial\rho_e\le0$ in [Sensitivities](04-sensitivities.qmd).
+
+![Potential-energy contours for the two free DOFs of the bar of @fig-bar-assembly (node 1 clamped, unit load on node 3; computed). Left: both elements have stiffness 1; the bowl's lowest point is $u^\ast=(1,2)$ with $\Pi^\ast=-1$, so $c=2$. Right: element 2 stiffened to 2. The bowl becomes steeper and its minimum *rises* to $\Pi^\ast=-0.75$ at $u^\ast=(1,1.5)$, so $c=1.5$. The hollow circle marks the old equilibrium, where the new energy is $-0.5$, higher than before by $\tfrac12u^{\mathsf T}\Delta Ku=0.5$.](figures/fea/energy_bowl_2d.png){#fig-energy-bowl}
+
+## A complete finite-element solver in plain Julia
+
+Everything in this chapter fits in a few dozen lines. The program below uses
+`q4_stiffness` from the listing above and only Julia's standard library. It
+assembles a cantilever clamped on its left edge, with a unit downward load
+at the middle of the right edge, and solves $K_{ff}u_f=f_f$ by Cholesky
+factorization.
+
+```julia
+using LinearAlgebra, SparseArrays
+
+function cantilever(nelx, nely)
+    node(i, j) = (nely + 1) * i + j + 1            # column i, row j from the bottom
+    ndof = 2 * (nelx + 1) * (nely + 1)
+    Ke = q4_stiffness([0.0 0.0; 1.0 0.0; 1.0 1.0; 0.0 1.0])  # all elements identical
+    I, J, V = Int[], Int[], Float64[]
+    for i in 0:nelx-1, j in 0:nely-1
+        n = (node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1))  # CCW
+        dofs = vec([2 .* collect(n)' .- 1; 2 .* collect(n)'])  # (x, y) per node
+        for a in 1:8, b in 1:8
+            push!(I, dofs[a]); push!(J, dofs[b]); push!(V, Ke[a, b])
+        end
+    end
+    K = sparse(I, J, V, ndof, ndof)                # duplicate (i, j) are summed: assembly
+    f = zeros(ndof)
+    f[2 * node(nelx, nely ÷ 2)] = -1.0             # load: y-DOF of the mid-right node
+    fixed = [d for j in 0:nely for d in (2node(0, j) - 1, 2node(0, j))]
+    free = setdiff(1:ndof, fixed)                  # elimination of the supports
+    u = zeros(ndof)
+    u[free] = cholesky(Symmetric(K[free, free])) \ f[free]
+    return u, f, K
+end
+
+u, f, K = cantilever(60, 30)
+dot(f, u)          # compliance: 39.543
+dot(u, K * u)      # the same number, u'Ku = f'u at equilibrium
+```
+
+The compliance agrees with an independent NumPy implementation of the
+88-line code (39.543). TopOpt.jl does the same work with Ferrite's meshes and
+DOF handlers, caches $K_e^0$, applies $g(\rho_e)$, and adds derivative rules,
+but the mathematics is exactly this.
+
+@fig-cantilever-solution shows what this program computes. Before a solve
+becomes one step inside an optimization loop, it is worth seeing its output
+once.
+
+![The solution of the listing above (computed with an equivalent NumPy implementation, same compliance 39.543). Left: displacement magnitude on the deformed mesh, deformation scaled by 0.15; the largest displacement, 39.5, is at the loaded right edge, and with a unit load the compliance equals the deflection of the load point. Right: von Mises stress at element centres. It is largest in the top and bottom fibres next to the clamp, where the bending moment is largest, and at the point load, where the exact stress is singular, so the element value there (0.62) depends on the mesh; the colour scale stops at 0.3.](figures/fea/cantilever_solution.png){#fig-cantilever-solution}
+
+How fine must the mesh be? @fig-mesh-refinement solves one beam problem on
+successively finer meshes. The answer converges, but coarse Q4 meshes are
+much too stiff in bending (*shear locking*: the element cannot bend without
+also producing spurious shear strain), which is one reason topology
+optimization uses many small elements.
+
+::: {#fig-mesh-refinement}
+![](figures/fea/mesh_refinement.png){fig-alt="Four deformed beam meshes from 4x1 to 32x8 with their tip deflections, and a plot of tip deflection against number of DOFs converging toward the Timoshenko value 268.5."}
+
+**Mesh refinement on a clamped $4\times1$ beam under a unit end shear (computed, plane stress, $\nu=0.3$).** With one element through the depth the tip deflection is 180, 33% below the converged value; refining gives 236, 258, 265, 266.6 and 267.1 (8,514 DOFs). The error falls by a factor approaching 4 each time $h$ is halved, the $O(h^2)$ rate of bilinear elements for this quantity, and Richardson extrapolation estimates the limit as 267.3. Timoshenko beam theory gives 268.5 and Euler–Bernoulli theory 256; the small gap to Timoshenko theory is expected, because beam theory idealizes the clamp and the end load differently from the plane-stress model.
+:::
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $u$, $v$ | displacement field and test function (virtual displacement) |
+| $\varepsilon(u)$, $\sigma$ | small strain tensor and stress tensor |
+| $C_0$, $C(\rho)$ | solid elasticity tensor and density-interpolated elasticity tensor |
+| $E$, $\nu$, $\lambda$, $\mu$ | Young's modulus, Poisson's ratio, and Lamé constants |
+| $K$, $K_e^0$, $f$ | global stiffness matrix, solid element stiffness matrix, and load vector |
+| $\rho_e$, $g(\rho_e)$ | element density and stiffness interpolation factor |
+| $B_e$, $N_i$, $M_a$ | strain-displacement matrix, global shape function, and reference-element shape function |
+| $\Gamma_D$, $\Gamma_N$, $\bar t$, $\bar u$ | Dirichlet and Neumann boundary portions, traction, and prescribed displacement |
+| $J_e$, $\xi$ | isoparametric Jacobian and reference coordinate |
+| $\kappa$ | bulk modulus $\lambda+2\mu/3$ |
+| $\gamma_{xy}$ | engineering shear strain $2\varepsilon_{xy}$ |
+| $L_e$ | gather matrix, $u_e=L_eu$ |
+| $\xi_q$, $w_q$ | quadrature points and weights |
+| $u_f$, $u_p$, $K_{ff}$, $K_{fp}$ | free and prescribed DOFs and the matching blocks of $K$ |
+| $c$, $\Pi$ | compliance $f^{\mathsf T}u$ and total potential energy |
+| $\varrho_m$ | mass density (for self-weight), distinct from the design density $\rho_e$ |
+
+::: {.callout-tip}
+
+## Key points
+- The weak form of linear elasticity is discretized with shape functions $u_h=\sum_i N_i d_i$, giving $K(\rho)=\sum_e L_e^{\mathsf T}g(\rho_e)K_e^0L_e$ and $Ku=f$.
+- Element stiffness is $K_e^0=\int_{\Omega_e}B_e^{\mathsf T}C_0B_e\,dx$, evaluated by quadrature through the isoparametric Jacobian.
+- Dirichlet conditions require consistent elimination or diagonal replacement; `apply_boundary_with_zerodiag!` and `apply_boundary_with_meandiag!` are the two ways TopOpt.jl applies boundary conditions to a matrix.
+- Compliance is twice the strain energy and equals $-2\Pi$ at equilibrium, which makes it a natural objective and links element sensitivities to local strain energy.
+- TopOpt.jl's 2D default is plane strain; pass `planestress=true` to compare with the classic plane-stress literature.
+- Supports must remove all rigid-body modes (3 in 2D, 6 in 3D), or $K_{ff}$ is singular.
+:::
+
+## Exercises
+
+1. **Lamé constants.** For $E=1$, $\nu=0.3$, compute $\lambda$, $\mu$, and
+   $\kappa$. Then repeat for $\nu=0.49$ and $\nu=0.499$. Which constant
+   blows up, and what does that say about volumetric locking?
+   *Hint:* $\lambda=0.577$, $\mu=0.385$ for $\nu=0.3$.
+2. **Plane stress versus plane strain.** Show that
+   $C_{\mathrm{pe},11}/C_{\mathrm{ps},11}=(1-\nu)^2/(1-2\nu)$. Evaluate it
+   for $\nu=0.3$ and $\nu=0.45$.
+3. **A three-element bar.** Repeat the solved 1D example with three elements
+   on $[0,3]$, $EA=1$, $q=1$, left end fixed. Check that the nodal values
+   match $u(x)=3x-x^2/2$.
+4. **Rigid-body modes.** Show that $u=(1,0,1,0,1,0,1,0)$ and the infinitesimal
+   rotation $u_{ia}=(-y_i,x_i)$ are in the null space of the Q4 element
+   matrix (use the row given above for a first check). Why must every row of
+   $K_e^0$ sum to zero in each direction?
+5. **Quadrature.** Integrate $\xi^4$ on $[-1,1]$ with the 2-point and
+   3-point Gauss rules and compare with the exact value $2/5$.
+6. **Dirichlet treatments.** In the $3\times3$ example, solve the penalty
+   system for $\bar u=0$ and $\beta=10^2,10^4,10^8$. How does the error in
+   $u_1$ scale with $\beta$? What happens to the condition number?
+7. **Compliance as work.** For the 1D example, compute $c=f^{\mathsf T}u$ and
+   $u^{\mathsf T}Ku$ and check they are equal (only the free DOFs contribute, because $u_1=0$). *Hint:* $c=2.5$.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; LinearAlgebra (standard library), SparseArrays (standard library), TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/fea/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
