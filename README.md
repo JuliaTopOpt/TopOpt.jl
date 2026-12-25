@@ -175,7 +175,7 @@ machine-readable metadata is in [`CITATION.cff`](CITATION.cff) and
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
-  url={https://topopt.dev/v0.18.0/book/index.html}
+  url={https://topopt.dev/v0.18.1/book/index.html}
 }
 ```
 
@@ -191,7 +191,7 @@ Chapter 6, *From Density to Stiffness*:
   edition={1},
   year={2026},
   doi={10.5281/zenodo.7631277},
-  url={https://topopt.dev/v0.18.0/book/02-material.html}
+  url={https://topopt.dev/v0.18.1/book/02-material.html}
 }
 ```
 
@@ -204,7 +204,7 @@ Chapter 6, *From Density to Stiffness*:
 @software{TopOptjl,
   title={TopOpt.jl},
   author={Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph},
-  version={0.18.0},
+  version={0.18.1},
   year={2026},
   license={MIT},
   doi={10.5281/zenodo.7631277},
