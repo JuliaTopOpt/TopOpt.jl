@@ -1,7 +1,7 @@
-# Run with: julia --project=<TopOpt.jl 0.17.4 env> ladder.jl. Set OUT below to this directory.
+# Run with: julia --project=<repo root> ladder.jl (writes next to this script; override with OUT=...).
 # ladder.jl: steps 1-4 with timings; ladder2.jl: step 5 and the 160x80 complete loop; extra.jl: FD sweeps and the infeasible run.
 using TopOpt, Zygote, ChainRulesCore, DelimitedFiles, LinearAlgebra
-const OUT = "/home/mmm/.claude/jobs/1e918169/tmp/agent-practice/out"
+const OUT = get(ENV, "OUT", @__DIR__)
 mkpath(OUT)
 log(s...) = (println(s...); flush(stdout))
 log(
@@ -162,7 +162,7 @@ log("STEP4 warm t=", round(t; digits=2))
 save_run("step4", 60, 20, r, xp, h, vh, gh, sn)
 
 # Step 5: continuation p = 1, 1.5, 2, 2.5, 3 with warm starts
-t5 = @elapsed begin
+t5 = @elapsed let x
     x = fill(0.5, 60 * 20)
     solver5 = FEASolver(DirectSolver, problem; xmin=1e-3, penalty=PowerPenaltyFun(1.0))
     allh = Float64[]

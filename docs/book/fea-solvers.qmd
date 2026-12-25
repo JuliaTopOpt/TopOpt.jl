@@ -841,7 +841,7 @@ reference:
   convergence criteria, and the matrix-free element cache.
 
 Calling the solver evaluates the forward solve and stores the displacement in
-`solver.u`. A short REPL session shows the pieces (TopOpt.jl 0.17.4):
+`solver.u`. A short REPL session shows the pieces (TopOpt.jl 0.18.2):
 
 ```julia
 julia> using TopOpt, LinearAlgebra

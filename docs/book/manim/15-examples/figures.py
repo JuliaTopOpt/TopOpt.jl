@@ -67,7 +67,7 @@ class LadderResults(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header("The ladder, executed: steps 4 and 5",
-                      "TopOpt.jl 0.17.4, 60 × 20 cantilever, volume ≤ 0.5, density filter rmin = 2, MMA87")
+                      "TopOpt.jl 0.18.2, 60 × 20 cantilever, volume ≤ 0.5, density filter rmin = 2, MMA87")
         out = Group()
         out.add(rounded_panel([-3.55, 0.95, 0], 6.85, 3.2), rounded_panel([3.55, 0.95, 0], 6.85, 3.2), rounded_panel([0, -2.25, 0], 14.0, 2.85))
         h4 = np.loadtxt(RUNS / "step4_hist.txt")
@@ -113,7 +113,7 @@ class CompleteLoop(Scene):
         x = _arr("full_final.txt")
         n = len(h)
         head = header("Output of the density-based complete loop",
-                      "TopOpt.jl 0.17.4, 160 × 80 cantilever, p = 3, rmin = 2, volume ≤ 0.5, MMA87, maxiter = 100")
+                      "TopOpt.jl 0.18.2, 160 × 80 cantilever, p = 3, rmin = 2, volume ≤ 0.5, MMA87, maxiter = 100")
         out = Group()
         out.add(rounded_panel([-3.3, 0.6, 0], 7.3, 4.2), rounded_panel([3.85, 0.6, 0], 6.2, 4.2))
         out.add(T("Final physical design (filtered densities)", 16, INK, BOLD).move_to([-3.3, 2.4, 0]))
@@ -143,7 +143,7 @@ class GradientSweep(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header("Step 2 and 3 gradient checks: the error depends on h",
-                      "TopOpt.jl 0.17.4, 60 × 20 cantilever; Zygote gradient vs finite differences")
+                      "TopOpt.jl 0.18.2, 60 × 20 cantilever; Zygote gradient vs finite differences")
         out = Group()
         specs = [("fdsweep_p1.txt", "Step 2: p = 1, no filter, x = 0.5", -3.55), ("fdsweep_p3filt.txt", "Step 3: p = 3, filter rmin = 2, x = 0.5", 3.55)]
         for fname, title, cx in specs:

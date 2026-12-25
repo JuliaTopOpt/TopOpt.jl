@@ -38,6 +38,7 @@ render_static stability_margin StabilityMargin
 render_static geometric_stiffness GeometricStiffness
 render_static sdp_vs_eigenvalue_aggregation SDPvsEigenvalueAggregation
 RESOLUTION=1600,1187 render_static spurious_eigenmodes SpuriousEigenmodesStatic
+"$HERE/../trim_png.sh" "$OUT/spurious_eigenmodes.png"
 
 render_anim buckling_energy_landscape BucklingEnergyLandscape
 render_static toggle_stability ToggleStability
