@@ -930,14 +930,14 @@ Figure&nbsp;15.5: <strong>Hard-kill and density methods on one beam</strong> (co
 <li>A relative objective tolerance can stop early when the objective is large and the first few iterations change it by less than the tolerance relative to its scale, even though the design is still poor; check the constraint violation and the design change.</li>
 <li>The <code>keep_best</code> iterate is selected by the optimizer’s combined KKT/infeasibility measure, not necessarily by your preferred engineering metric; re-evaluate the actual physical objective and constraints on the returned design.</li>
 </ul>
-<p><a href="#fig-stopped-too-early" class="quarto-xref">Figure&nbsp;<span>15.6</span></a> shows how much the tolerance matters on the half MBB beam. A relative-change tolerance of <span class="math inline">\(5\cdot10^{-2}\)</span> stops at iteration 6 on a gray cloud with 44% higher compliance than the converged design, and <span class="math inline">\(10^{-2}\)</span> stops at iteration 21 with recognizable members but 4% higher compliance and more gray. The relative change is small early on simply because the objective is still large, not because the design has converged; checking the design change and the grayness catches this.</p>
+<p><a href="#fig-stopped-too-early" class="quarto-xref">Figure&nbsp;<span>15.6</span></a> shows how much the tolerance matters on the half MBB beam. A relative-change tolerance of <span class="math inline">\(5\cdot10^{-2}\)</span> stops at iteration 6 on a gray cloud with 46% higher compliance than the converged design, and <span class="math inline">\(10^{-2}\)</span> stops at iteration 22 with recognizable members but 8% higher compliance and more gray. The relative change is small early on simply because the objective is still large, not because the design has converged; checking the design change and the grayness catches this.</p>
 <div id="fig-stopped-too-early" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-stopped-too-early-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/05f-algorithms-practice/stopped_too_early.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-stopped-too-early-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;15.6: The same SIMP run on the half MBB beam stopped by different relative-objective-change tolerances (computed with a 60 × 20 NumPy implementation of the 88-line code). Top: designs at the stopping iterations with compliance and grayness (fraction of elements with <span class="math inline">\(0.1&lt;\rho&lt;0.9\)</span>). Bottom: compliance history (log scale) with the stopping points.
+Figure&nbsp;15.6: The same SIMP run on the half MBB beam stopped by different relative-objective-change tolerances (computed on a <span class="math inline">\(60\times20\)</span> mesh with TopOpt.jl and the 88-line OC update; the reference run goes to the 300-iteration limit). Top: designs at the stopping iterations with compliance and grayness (fraction of elements with <span class="math inline">\(0.1&lt;\rho&lt;0.9\)</span>). Bottom: compliance history (log scale) with the stopping points.
 </figcaption>
 </figure>
 </div>
@@ -1100,6 +1100,7 @@ Figure&nbsp;15.7: Four canonical optimization histories with objective (blue) an
 <h2 class="unnumbered software-versions anchored" data-anchor-id="software-versions">Software versions</h2>
 <ul>
 <li>Figure drawing and NumPy computations (<code>manim/05f-algorithms-practice/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1471,7 +1472,13 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1519,6 +1526,7 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1527,7 +1535,7 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

@@ -623,7 +623,7 @@ window.Quarto = {
 
 
 <p>An optimizer returns a design regardless of its quality. A result is not a validated structure until it has passed checks on the physics, the constraints, the discretization, and the optimization. This chapter collects the checks that apply to any topology-optimization result, followed by the topic-specific checks for <a href="./07-stress.html">stress limits</a>, <a href="./08-buckling.html">buckling</a> (loss of stability under compressive load), <a href="./nonlinear-mechanics.html">nonlinear mechanics and stability</a> (finite-strain hyperelasticity, nonlinear trusses, compliant mechanisms, and tangent stability), <a href="./09-heat.html">heat conduction</a>, <a href="./10-truss.html">trusses</a> (bar structures with axial members), <a href="./11-multimaterial.html">multi-material design</a>, <a href="./12-levelset.html">level sets</a> (implicit boundary representations), <a href="./13-stochastic.html">stochastic/reliability formulations</a> (probabilistic loads and failure constraints), <a href="./06-tobs.html">binary methods</a> (solid/void designs), <a href="./feature-mapping.html">feature mapping</a> (capsule geometry), <a href="./manufacturability.html">manufacturability diagnostics</a>, and <a href="./eigenfrequency.html">eigenfrequency optimization</a> (natural frequencies).</p>
-<p>The checks are easiest to learn from failures, so most of them are illustrated below with real runs of the same <span class="math inline">\(120\times40\)</span> cantilever (volume fraction 0.5), computed with the NumPy reference implementation of the 88-line SIMP code used throughout the book’s figures. The <a href="#worked-diagnosis-a-gray-result">worked diagnosis</a> near the end of the chapter strings the checks together on one flawed result.</p>
+<p>The checks are easiest to learn from failures, so most of them are illustrated below with real runs of the same <span class="math inline">\(120\times40\)</span> cantilever (volume fraction 0.5), computed with TopOpt.jl and the optimality-criteria update of the 88-line SIMP code, as in the other SIMP figures of the book. The <a href="#worked-diagnosis-a-gray-result">worked diagnosis</a> near the end of the chapter strings the checks together on one flawed result.</p>
 <section id="first-check-what-was-actually-solved" class="level2" data-number="35.1">
 <h2 data-number="35.1" class="anchored" data-anchor-id="first-check-what-was-actually-solved"><span class="header-section-number">35.1</span> First: check what was actually solved</h2>
 <p>Before comparing numbers or interpreting a plot, write down the problem that was solved. A compliance value (the work of the loads, equal to twice the stored elastic strain energy; lower means a stiffer structure), volume fraction (the fraction of the design domain filled with material), stress limit, or reliability index (a scalar safety measure, roughly the number of standard deviations between the response and its failure limit) is meaningless without the model that produced it. Record:</p>
@@ -647,12 +647,12 @@ window.Quarto = {
 <img src="figures/14-reading/verification_dashboard.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-verification-dashboard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;35.1: Five checks applied to one returned design, the reference cantilever of this chapter, with every number computed by the NumPy reference code. (1) Grayness of the physical field and its histogram: 33% of the elements lie between 0.1 and 0.9 and <span class="math inline">\(M_{\mathrm{nd}}=28\%\)</span>, caused by the density filter (see <a href="#fig-density-histograms" class="quarto-xref">Figure&nbsp;<span>35.3</span></a>). (2) Mesh refinement with the filter radius fixed in length (<span class="math inline">\(1.5h\)</span>, <span class="math inline">\(3h\)</span>, <span class="math inline">\(6h\)</span> on the three meshes): the same layout and compliances of 199.1, 198.7 and 200.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.507, over the bound, and compliance 170.1. (4) Two further starting designs give different layouts within 5% in compliance. (5) The adjoint gradient against central and forward differences along a random unit direction: the best central error is <span class="math inline">\(1\times10^{-7}\)</span>. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.
+Figure&nbsp;35.1: Five checks applied to one returned design, the reference cantilever of this chapter, computed with TopOpt.jl and the 88-line OC update (the finite differences of panel 5 use an equivalent NumPy finite-element model). (1) Grayness of the physical field and its histogram: 37% of the elements lie between 0.1 and 0.9 and <span class="math inline">\(M_{\mathrm{nd}}=30\%\)</span>, caused by the density filter (see <a href="#fig-density-histograms" class="quarto-xref">Figure&nbsp;<span>35.3</span></a>). (2) Mesh refinement with the filter radius fixed in length (<span class="math inline">\(1.5h\)</span>, <span class="math inline">\(3h\)</span>, <span class="math inline">\(6h\)</span> on the three meshes): the same layout and compliances of 208.4, 203.3 and 201.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.509, over the bound, and compliance 170.2. (4) Two further starting designs give different layouts within about 5% in compliance. (5) The adjoint gradient against central and forward differences along a random unit direction: the best central error is <span class="math inline">\(8\times10^{-8}\)</span>. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.
 </figcaption>
 </figure>
 </div>
 <p>The checks below are illustrated on this one design in <a href="#fig-verification-dashboard" class="quarto-xref">Figure&nbsp;<span>35.1</span></a>. Panel 3 is worth a second look: the returned field satisfies the volume bound exactly, but the manufacturable 0/1 design obtained by thresholding it does not, and its compliance is quite different. Report both, or use a projection so that the optimized field is already nearly 0/1.</p>
-<p><em>Predict before you look:</em> <a href="#fig-pitfalls-gallery" class="quarto-xref">Figure&nbsp;<span>35.2</span></a> shows four runs of the same cantilever: a reference, one without a filter, one without penalization (<span class="math inline">\(p=1\)</span>), and one with a filter that is too large. Which one reports the <em>lowest</em> compliance? (Answer: the <span class="math inline">\(p=1\)</span> run, 154 against the reference’s 199, followed by the unfiltered run at 183. Both are the failures; a lower number is not a better design when the design is gray or exploits the discretization.)</p>
+<p><em>Predict before you look:</em> <a href="#fig-pitfalls-gallery" class="quarto-xref">Figure&nbsp;<span>35.2</span></a> shows four runs of the same cantilever: a reference, one without a filter, one without penalization (<span class="math inline">\(p=1\)</span>), and one with a filter that is too large. Which one reports the <em>lowest</em> compliance? (Answer: the <span class="math inline">\(p=1\)</span> run, 154 against the reference’s 203, followed by the unfiltered run at 183. Both are the failures; a lower number is not a better design when the design is gray or exploits the discretization.)</p>
 <div id="fig-pitfalls-gallery" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-pitfalls-gallery-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -673,7 +673,7 @@ Figure&nbsp;35.2: Recognizable failure patterns on the same cantilever. Referenc
 <img src="figures/14-reading/density_histograms.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-density-histograms-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;35.3: Density histograms of the reference cantilever. The design variables are almost 0/1, but the filtered (physical) field has 33% of its elements between 0.1 and 0.9 because the density filter blurs every boundary over the filter radius. A Heaviside projection of the filtered field (<span class="math inline">\(\beta=8\)</span>, <span class="math inline">\(\eta=0.5\)</span>, applied here as post-processing) restores a U-shaped histogram.
+Figure&nbsp;35.3: Density histograms of the reference cantilever. The design variables are almost 0/1, but the filtered (physical) field has 37% of its elements between 0.1 and 0.9 because the density filter blurs every boundary over the filter radius. A Heaviside projection of the filtered field (<span class="math inline">\(\beta=8\)</span>, <span class="math inline">\(\eta=0.5\)</span>, applied here as post-processing) restores a U-shaped histogram.
 </figcaption>
 </figure>
 </div>
@@ -688,7 +688,7 @@ Figure&nbsp;35.3: Density histograms of the reference cantilever. The design var
 <img src="figures/14-reading/mesh_gallery.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mesh-gallery-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;35.4: The same cantilever on <span class="math inline">\(60\times20\)</span>, <span class="math inline">\(120\times40\)</span>, and <span class="math inline">\(240\times80\)</span> meshes. Top: filter radius fixed at 2 elements, so the physical length scale shrinks with the mesh and new members appear. Bottom: filter radius fixed at the same physical length (2, 4, 8 elements), so the topology is mesh independent. The two finer top-row runs and the bottom-row runs stopped at the 200-iteration cap.
+Figure&nbsp;35.4: The same cantilever on <span class="math inline">\(60\times20\)</span>, <span class="math inline">\(120\times40\)</span>, and <span class="math inline">\(240\times80\)</span> meshes. Top: filter radius fixed at 2 elements, so the physical length scale shrinks with the mesh and new members appear. Bottom: filter radius fixed at the same physical length (2, 4, 8 elements), so the topology is mesh independent. The <span class="math inline">\(240\times80\)</span> top-row run and the two finer bottom-row runs stopped at the 200-iteration cap.
 </figcaption>
 </figure>
 </div>
@@ -736,7 +736,7 @@ Figure&nbsp;35.4: The same cantilever on <span class="math inline">\(60\times20\
 <li>checking whether a small parameter change (load width, penalty exponent, mesh) produces a completely different topology with nearly the same objective (a sign of near-degenerate competing optima);</li>
 <li>for stochastic algorithms (GESO, Genetic Evolutionary Structural Optimization; randomized estimators), running with different seeds and reporting the spread.</li>
 </ul>
-<p><a href="#fig-start-dependence" class="quarto-xref">Figure&nbsp;<span>35.5</span></a> shows three such runs. The uniform, randomly perturbed, and holed starting designs end in different member layouts with compliances within 5% of each other (199, 202, 209).</p>
+<p><a href="#fig-start-dependence" class="quarto-xref">Figure&nbsp;<span>35.5</span></a> shows three such runs. The uniform, randomly perturbed, and holed starting designs end in different member layouts with compliances within about 5% of each other (203, 207, 214).</p>
 <div id="fig-start-dependence" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-start-dependence-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -748,14 +748,14 @@ Figure&nbsp;35.5: Starting-design dependence: the same problem and settings from
 </figure>
 </div>
 <p><em>Predict before you look:</em> if the same half MBB beam is solved six times, changing only the starting design or the update schedule, how far apart do you expect the compliances to be, and will the member layouts agree?</p>
-<p><a href="#fig-local-minima" class="quarto-xref">Figure&nbsp;<span>35.6</span></a> answers with six runs. The compliances span only 2.5% (219.3 to 224.8), yet no two layouts are identical: the number and angle of the diagonal members change with the start. Continuation from <span class="math inline">\(p=1\)</span> (warm starting each stage) and a four times smaller move limit land within 0.4% of the uniform start, on designs that differ in the thin members. All six runs stopped at their iteration cap (300 iterations, or 100 per continuation stage) with the change-based criterion not yet met, which is typical: the last few tenths of a percent of compliance are spent moving thin members.</p>
+<p><a href="#fig-local-minima" class="quarto-xref">Figure&nbsp;<span>35.6</span></a> answers with six runs. The compliances span only 1.6% (223.6 to 227.2), yet no two layouts are identical: the number and angle of the diagonal members change with the start. A four times smaller move limit ends at the compliance of the uniform start, on a design that differs in the thin members, and continuation from <span class="math inline">\(p=1\)</span> (warm starting each stage) ends 1.6% higher. Apart from one continuation stage, every run stopped at its iteration cap (300 iterations, or 100 per continuation stage) with the change-based criterion not yet met, which is typical: the last few tenths of a percent of compliance are spent moving thin members.</p>
 <div id="fig-local-minima" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-local-minima-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/14-reading/local_minima.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-local-minima-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;35.6: Local optima of one problem. The half MBB beam (<span class="math inline">\(120\times40\)</span>, volume fraction 0.5, <span class="math inline">\(p=3\)</span>, filter radius <span class="math inline">\(3h\)</span>, OC update, NumPy reference code) from a uniform start, two random starts, a start with eight holes, a penalty continuation <span class="math inline">\(p=1,1.5,2,2.5,3\)</span>, and a move limit of 0.05 instead of 0.2. The percentages are relative to the lowest compliance. Takeaway: “the optimum” of a topology-optimization problem is a family of nearly equal local optima, so report the spread rather than one design.
+Figure&nbsp;35.6: Local optima of one problem. The half MBB beam (<span class="math inline">\(120\times40\)</span>, volume fraction 0.5, <span class="math inline">\(p=3\)</span>, filter radius <span class="math inline">\(3h\)</span>, OC update, TopOpt.jl) from a uniform start, two random starts, a start with eight holes, a penalty continuation <span class="math inline">\(p=1,1.5,2,2.5,3\)</span>, and a move limit of 0.05 instead of 0.2. The percentages are relative to the lowest compliance. Takeaway: “the optimum” of a topology-optimization problem is a family of nearly equal local optima, so report the spread rather than one design.
 </figcaption>
 </figure>
 </div>
@@ -934,7 +934,7 @@ Figure&nbsp;35.7: Computed optimization histories. Left: compliance and KKT resi
 </figcaption>
 </figure>
 </div>
-<p><a href="#fig-real-history" class="quarto-xref">Figure&nbsp;<span>35.8</span></a> shows the history of the reference cantilever of this chapter, with an optimality-criteria update. The compliance is within 5% of its final value after 26 iterations, and the gray fraction and <span class="math inline">\(M_{\mathrm{nd}}\)</span> level off at about 33% and 28% after roughly 40 iterations; the remaining 200 iterations only polish the design while the change-based stopping rule waits for the maximum density change to fall below 0.005. The residual gray fraction comes from the density filter, as <a href="#fig-density-histograms" class="quarto-xref">Figure&nbsp;<span>35.3</span></a> shows, not from lack of convergence.</p>
+<p><a href="#fig-real-history" class="quarto-xref">Figure&nbsp;<span>35.8</span></a> shows the history of the reference cantilever of this chapter, with an optimality-criteria update. The compliance is within 5% of its final value after 26 iterations, and the gray fraction and <span class="math inline">\(M_{\mathrm{nd}}\)</span> level off at about 37% and 30% after roughly 40 iterations; the remaining 260 iterations only polish the design, and the change-based stopping rule (maximum density change below 0.005) is still not met at the 300-iteration cap. The residual gray fraction comes from the density filter, as <a href="#fig-density-histograms" class="quarto-xref">Figure&nbsp;<span>35.3</span></a> shows, not from lack of convergence.</p>
 <div id="fig-real-history" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-real-history-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -948,13 +948,13 @@ Figure&nbsp;35.8: A real optimization history: compliance (log scale) and the gr
 </section>
 <section id="worked-diagnosis-a-gray-result" class="level2" data-number="35.7">
 <h2 data-number="35.7" class="anchored" data-anchor-id="worked-diagnosis-a-gray-result"><span class="header-section-number">35.7</span> Worked diagnosis: a gray result</h2>
-<p>Suppose a run returns the bottom-left design of <a href="#fig-pitfalls-gallery" class="quarto-xref">Figure&nbsp;<span>35.2</span></a>: compliance 154, lower than the reference’s 199, but 66% of the elements are gray. Work through the checks in order.</p>
+<p>Suppose a run returns the bottom-left design of <a href="#fig-pitfalls-gallery" class="quarto-xref">Figure&nbsp;<span>35.2</span></a>: compliance 154, lower than the reference’s 203, but 67% of the elements are gray. Work through the checks in order.</p>
 <ol type="1">
 <li><strong>What was solved?</strong> The report says <span class="math inline">\(p=1\)</span>. With <span class="math inline">\(p=1\)</span> stiffness is linear in density, so intermediate densities are as efficient per unit volume as solid material and nothing pushes the design to 0/1. The low compliance is that of a gray material that cannot be manufactured.</li>
 <li><strong>Grayness and histogram.</strong> A broad hump, not a U. The design is not a 0/1 topology, so its compliance cannot be compared with 0/1 results.</li>
-<li><strong>Fix and re-run.</strong> Set <span class="math inline">\(p=3\)</span> (or continue <span class="math inline">\(p\)</span> from 1 to 3). The re-run is the reference design, with compliance 199 and a U-shaped histogram of the design variables.</li>
-<li><strong>Mesh and start checks.</strong> Re-run on a finer mesh with the filter radius fixed in length (<a href="#fig-mesh-gallery" class="quarto-xref">Figure&nbsp;<span>35.4</span></a>) and from a second starting design (<a href="#fig-start-dependence" class="quarto-xref">Figure&nbsp;<span>35.5</span></a>). The finer mesh gives the same layout; the second start gives a different member arrangement within 5% in compliance, so the result can be reported together with that non-uniqueness.</li>
-<li><strong>Physical check.</strong> Threshold the filtered field at 0.5 (or project it) and recompute compliance and volume on the 0/1 design; report those values alongside the optimizer’s. For the re-run reference design this gives a volume of 0.507 and a compliance of 170.1 against the optimizer’s 0.500 and 198.7 (<a href="#fig-verification-dashboard" class="quarto-xref">Figure&nbsp;<span>35.1</span></a>, panel 3).</li>
+<li><strong>Fix and re-run.</strong> Set <span class="math inline">\(p=3\)</span> (or continue <span class="math inline">\(p\)</span> from 1 to 3). The re-run is the reference design, with compliance 203 and a U-shaped histogram of the design variables.</li>
+<li><strong>Mesh and start checks.</strong> Re-run on a finer mesh with the filter radius fixed in length (<a href="#fig-mesh-gallery" class="quarto-xref">Figure&nbsp;<span>35.4</span></a>) and from a second starting design (<a href="#fig-start-dependence" class="quarto-xref">Figure&nbsp;<span>35.5</span></a>). The finer mesh gives the same layout; the second start gives a different member arrangement within about 5% in compliance, so the result can be reported together with that non-uniqueness.</li>
+<li><strong>Physical check.</strong> Threshold the filtered field at 0.5 (or project it) and recompute compliance and volume on the 0/1 design; report those values alongside the optimizer’s. For the re-run reference design this gives a volume of 0.509 and a compliance of 170.2 against the optimizer’s 0.500 and 203.3 (<a href="#fig-verification-dashboard" class="quarto-xref">Figure&nbsp;<span>35.1</span></a>, panel 3).</li>
 </ol>
 </section>
 <section id="reproducible-reporting-template" class="level2" data-number="35.8">
@@ -982,17 +982,18 @@ Density/material law: SIMP p = 3 (no continuation), filter radius r = 3h,
                       no projection
 Loads/supports/scenarios: one load case, no nonzero Dirichlet conditions
 Objective/constraints: compliance f'u (unscaled); volume fraction &lt;= 0.5
-Optimizer: optimality criteria, move 0.2, stop when max change &lt; 0.005,
+Optimizer: optimality criteria, move 0.2, stop when max change &lt; 0.005
+           or after 300 iterations,
            start uniform 0.5, deterministic
-Result: compliance 198.7, volume fraction 0.500, gray (0.1-0.9) 33% on the
+Result: compliance 203.3, volume fraction 0.500, gray (0.1-0.9) 37% on the
         filtered field, 1% on the design variables; one connected component
-Cost: 239 iterations = 239 FEA solves
+Cost: 300 iterations = 300 FEA solves (iteration cap reached)
 Verification: 60x20 / 240x80 with r fixed in length (same layout,
-              c = 199.1 / 200.0 at r = 1.5h / 6h); random and holed starts
-              (c = 202, 209, different member layouts); adjoint gradient vs
-              central differences, best relative error 1e-7
-Physical check: thresholded at 0.5, volume 0.507 (over the bound),
-                compliance 170.1</code></pre>
+              c = 208.4 / 201.0 at r = 1.5h / 6h); random and holed starts
+              (c = 207, 214, different member layouts); adjoint gradient vs
+              central differences, best relative error 8e-8
+Physical check: thresholded at 0.5, volume 0.509 (over the bound),
+                compliance 170.2</code></pre>
 <p>If the result uses a random estimator or stochastic algorithm, include the seed(s) and probe count; if it uses a level-set method, include the initialization and hole-nucleation settings; if it uses a stress or buckling constraint, include the relaxation/aggregation and the physical verification.</p>
 </section>
 <section id="further-reading" class="level2" data-number="35.9">
@@ -1103,6 +1104,7 @@ Physical check: thresholded at 0.5, volume 0.507 (over the bound),
 <h2 class="unnumbered software-versions anchored" data-anchor-id="software-versions">Software versions</h2>
 <ul>
 <li>Figure drawing and NumPy computations (<code>manim/14-reading/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1336,7 +1338,13 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1384,6 +1392,7 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1392,7 +1401,7 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

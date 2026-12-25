@@ -1084,7 +1084,7 @@ Figure&nbsp;11.14: <strong>Same problem, different update rules</strong> (comput
 <img src="figures/05b-gradient-sqp-mma/oc_bisection.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-oc-bisection-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;11.15: One optimality-criteria update of the 88-line code (computed; <span class="math inline">\(60\times30\)</span> cantilever, <span class="math inline">\(V=0.5\)</span>, update 10, move limit 0.2). Left: the densities before the update, the change of the design variables, and <span class="math inline">\(\log_{10}B\)</span> at the final <span class="math inline">\(\lambda\)</span>. Orange elements have <span class="math inline">\(B&gt;1\)</span> and grow, blue ones have <span class="math inline">\(B&lt;1\)</span> and shrink; 53% of the elements have <span class="math inline">\(B&gt;1\)</span>. Right: the volume after the update as a function of <span class="math inline">\(\lambda\)</span>, with the 42 bisection trials starting from <span class="math inline">\([0,10^9]\)</span>. The move limits confine the attainable volume to roughly <span class="math inline">\([0.35,0.62]\)</span>. Bisection ends at <span class="math inline">\(\lambda=0.165\)</span>. Takeaway: the volume constraint is enforced exactly at every iteration by a one-dimensional search on its price, which is cheap because the update is explicit in <span class="math inline">\(\lambda\)</span>.
+Figure&nbsp;11.15: One optimality-criteria update of the 88-line code (computed with TopOpt.jl for the analysis and gradient; <span class="math inline">\(60\times30\)</span> cantilever, <span class="math inline">\(V=0.5\)</span>, update 10, move limit 0.2). Left: the densities before the update, the change of the design variables, and <span class="math inline">\(\log_{10}B\)</span> at the final <span class="math inline">\(\lambda\)</span>. Orange elements have <span class="math inline">\(B&gt;1\)</span> and grow, blue ones have <span class="math inline">\(B&lt;1\)</span> and shrink; 49% of the elements have <span class="math inline">\(B&gt;1\)</span>. Right: the volume after the update as a function of <span class="math inline">\(\lambda\)</span>, with the 42 bisection trials starting from <span class="math inline">\([0,10^9]\)</span>. The move limits confine the attainable volume to roughly <span class="math inline">\([0.35,0.62]\)</span>. Bisection ends at <span class="math inline">\(\lambda=0.175\)</span>. Takeaway: the volume constraint is enforced exactly at every iteration by a one-dimensional search on its price, which is cheap because the update is explicit in <span class="math inline">\(\lambda\)</span>.
 </figcaption>
 </figure>
 </div>
@@ -1209,6 +1209,7 @@ Figure&nbsp;11.15: One optimality-criteria update of the 88-line code (computed;
 <ul>
 <li>Computed figures (Julia scripts in <code>manim/05b-gradient-sqp-mma/</code>): Julia 1.12.6; LinearAlgebra (standard library), Printf (standard library), Random (standard library), Statistics (standard library), TopOpt 0.18.0, Zygote 0.7.10.</li>
 <li>Figure drawing and NumPy computations (<code>manim/05b-gradient-sqp-mma/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1403,7 +1404,13 @@ Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1451,6 +1458,7 @@ Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1459,7 +1467,7 @@ Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

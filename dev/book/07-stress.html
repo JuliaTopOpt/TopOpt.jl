@@ -1177,7 +1177,13 @@ Yang, R. J., and C. J. Chen. 1996. <span>â€œStress-Based Topology Optimization.â
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1225,6 +1231,7 @@ Yang, R. J., and C. J. Chen. 1996. <span>â€œStress-Based Topology Optimization.â
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1233,7 +1240,7 @@ Yang, R. J., and C. J. Chen. 1996. <span>â€œStress-Based Topology Optimization.â
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

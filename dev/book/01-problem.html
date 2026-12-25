@@ -678,7 +678,7 @@ window.Quarto = {
 <div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/01-problem/cantilever_evolution.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cantilever-evolution-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.1: <strong>A computed SIMP run (animation).</strong> A <span class="math inline">\(90\times30\)</span> cantilever, clamped on the left and loaded at the right-edge midpoint, starts from uniform density <span class="math inline">\(0.5\)</span>; the compliance curve below drops by a factor of five as a truss-like layout emerges. Computed with a NumPy port of the 88-line code (plane stress, <span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>, optimality-criteria update; the penalty <span class="math inline">\(p\)</span>, the filter and the update rule are explained in the following chapters). Nobody prescribed the members: the layout emerges from minimizing compliance under a material budget, and most of the improvement happens in the first few dozen iterations.
+Figure&nbsp;5.1: <strong>A computed SIMP run (animation).</strong> A <span class="math inline">\(90\times30\)</span> cantilever, clamped on the left and loaded at the right-edge midpoint, starts from uniform density <span class="math inline">\(0.5\)</span>; the compliance curve below drops by a factor of five as a truss-like layout emerges. Computed with TopOpt.jl (<code>PointLoadCantilever</code> in plane stress, <code>FEASolver</code>, <code>DensityFilterFun</code>, <code>ComplianceFun</code>) with the optimality-criteria update of the 88-line code written out in the script (<span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>; the penalty <span class="math inline">\(p\)</span>, the filter and the update rule are explained in the following chapters). Nobody prescribed the members: the layout emerges from minimizing compliance under a material budget, and most of the improvement happens in the first few dozen iterations.
 </figcaption>
 </figure>
 </div>
@@ -1046,7 +1046,7 @@ Figure&nbsp;5.5: The 88-line code block by block, next to the TopOpt.jl call tha
 <img src="figures/01-problem/standard_problem_tradeoff.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-standard-problem-tradeoff-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.6: The volume–compliance trade-off, computed: the half-MBB beam (<span class="math inline">\(90\times30\)</span>, <span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>, NumPy 88-line reference) optimized at ten volume fractions, with the designs above their points. The optimal compliance falls from 1102 at <span class="math inline">\(V=0.15\)</span> to 174 at <span class="math inline">\(V=0.6\)</span>; at <span class="math inline">\(V=0.4\)</span> it is 261. Because <span class="math inline">\(C^\ast(V)\)</span> decreases along this curve, “minimize compliance with <span class="math inline">\(V\le0.4\)</span>” and “minimize volume with <span class="math inline">\(C\le261\)</span>” ask for the same point. The curve itself is a set of local optima, and a minimum-volume solver can land on a different layout with nearly the same <span class="math inline">\((C,V)\)</span>. The two formulations are not literal Lagrangian duals.
+Figure&nbsp;5.6: The volume–compliance trade-off, computed: the half-MBB beam (<span class="math inline">\(90\times30\)</span>, <span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>, TopOpt.jl with the 88-line OC update) optimized at ten volume fractions, with the designs above their points. The optimal compliance falls from 1157 at <span class="math inline">\(V=0.15\)</span> to 176 at <span class="math inline">\(V=0.6\)</span>; at <span class="math inline">\(V=0.4\)</span> it is 270. Because <span class="math inline">\(C^\ast(V)\)</span> decreases along this curve, “minimize compliance with <span class="math inline">\(V\le0.4\)</span>” and “minimize volume with <span class="math inline">\(C\le270\)</span>” ask for the same point. The curve itself is a set of local optima, and a minimum-volume solver can land on a different layout with nearly the same <span class="math inline">\((C,V)\)</span>. The two formulations are not literal Lagrangian duals.
 </figcaption>
 </figure>
 </div>
@@ -1455,6 +1455,7 @@ Figure&nbsp;5.15: Five ways a model can be ill-posed (schematic). One-node hinge
 <li>Code listings: Julia 1.12.6; TopOpt 0.18.0.</li>
 <li>Computed figures (Julia scripts in <code>manim/01-problem/</code>): Julia 1.12.6; JSON 1.7.1, LinearAlgebra (standard library), TopOpt 0.18.0.</li>
 <li>Figure drawing and NumPy computations (<code>manim/01-problem/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1682,7 +1683,13 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1730,6 +1737,7 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1738,7 +1746,7 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

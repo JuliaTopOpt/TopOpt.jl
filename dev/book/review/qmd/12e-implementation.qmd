@@ -11,7 +11,7 @@ look up the section for the path you chose.
 
 ## Which level-set path should I use?
 
-![Choosing a level-set path in TopOpt.jl.](figures/12e-implementation/levelset_decision.png){#fig-levelset-decision width="60%"}
+![Choosing a level-set path in TopOpt.jl.](figures/12e-implementation/levelset_decision.png){#fig-levelset-decision}
 
 In short: choose the nodal map when you want TopOpt's usual optimizer
 workflow (constraints, MMA or Ipopt, any differentiable objective) and accept
@@ -27,7 +27,7 @@ and the classical Hamilton–Jacobi update with hole nucleation; use
 
 ```{=html}
 <div class="clickable-map">
-<object type="image/svg+xml" style="aspect-ratio: 1755 / 555;" data="figures/12e-implementation/implementation_map.svg" aria-label="Level-set implementations, shared building blocks and result types; each box links to its source file."><img src="figures/12e-implementation/implementation_map.png" alt="Level-set implementations, shared building blocks and result types; each box links to its source file."></object>
+<object type="image/svg+xml" style="aspect-ratio: 1779 / 563;" data="figures/12e-implementation/implementation_map.svg" aria-label="Level-set implementations, shared building blocks and result types; each box links to its source file."><img src="figures/12e-implementation/implementation_map.png" alt="Level-set implementations, shared building blocks and result types; each box links to its source file."></object>
 </div>
 ```
 

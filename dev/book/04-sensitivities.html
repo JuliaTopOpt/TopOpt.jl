@@ -942,7 +942,7 @@ J(\rho,u) = f^{\mathsf T}u,
 <img src="figures/04-sensitivities/compliance_energy.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-compliance-energy-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;8.6: <strong>Where the compliance gradient is large</strong> (computed with the NumPy 88-line code on a <span class="math inline">\(60\times30\)</span> cantilever). Top: <span class="math inline">\(|\partial c/\partial\rho_e|=g'(\rho_e)u_e^{\mathsf T}K_e^0u_e\)</span> on a log scale; bottom: the density. At the uniform start (<span class="math inline">\(c=316.3\)</span>) the gradient is the beam’s energy field, largest at the clamped corners and smallest along the neutral axis; by iteration 10 (<span class="math inline">\(c=85.9\)</span>), 30 (<span class="math inline">\(c=69.5\)</span>) and the end (<span class="math inline">\(c=68.8\)</span>) it is nearly uniform along the bars and tiny in the void. Every entry is <span class="math inline">\(\le0\)</span>. Takeaway: material leaves low-energy elements only because the volume constraint charges a price <span class="math inline">\(\lambda\)</span> per unit volume, which <a href="./05-optimizers.html#optimality-criteria-the-kkt-conditions-as-an-update-rule">Optimizers: Problems and Optimality</a> makes precise.
+Figure&nbsp;8.6: <strong>Where the compliance gradient is large</strong> (computed with TopOpt.jl and the 88-line OC update on a <span class="math inline">\(60\times30\)</span> cantilever). Top: <span class="math inline">\(|\partial c/\partial\rho_e|=g'(\rho_e)u_e^{\mathsf T}K_e^0u_e\)</span> on a log scale; bottom: the density. At the uniform start (<span class="math inline">\(c=316.3\)</span>) the gradient is the beam’s energy field, largest at the clamped corners and smallest along the neutral axis; by iteration 10 (<span class="math inline">\(c=87.6\)</span>), 30 (<span class="math inline">\(c=71.3\)</span>) and the end (<span class="math inline">\(c=70.7\)</span>) it is nearly uniform along the bars and tiny in the void. Every entry is <span class="math inline">\(\le0\)</span>. Takeaway: material leaves low-energy elements only because the volume constraint charges a price <span class="math inline">\(\lambda\)</span> per unit volume, which <a href="./05-optimizers.html#optimality-criteria-the-kkt-conditions-as-an-update-rule">Optimizers: Problems and Optimality</a> makes precise.
 </figcaption>
 </figure>
 </div>
@@ -1035,7 +1035,7 @@ V_{\mathrm{active}}=\sum_{e\in\mathcal A}v_e ,
 <div id="fig-pseudodensities" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-pseudodensities-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/04-sensitivities/pseudodensities_pipeline.png" class="img-fluid figure-img" style="width:55.0%">
+<img src="figures/04-sensitivities/pseudodensities_pipeline.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-pseudodensities-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;8.8: How the <code>PseudoDensities{I,P,F}</code> flags change along the usual pipeline. Filters set <code>F = true</code>, projections keep the flags, and an explicit penalty call sets <code>P = true</code>. Objective and constraint functions such as <code>comp</code> take the filtered (unpenalized) densities and apply the solver’s penalty internally. The flags are labels for dispatch, not guards: nothing stops a second filter call.
@@ -1187,7 +1187,7 @@ K\lambda=\frac{\partial J}{\partial u},
 <img src="figures/04-sensitivities/sensitivity_routes.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sensitivity-routes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;8.11: One finite-element solve feeds three sensitivity routes (computed on a <span class="math inline">\(60\times30\)</span> cantilever designed with the 88-line SIMP code, <span class="math inline">\(V=0.5\)</span>, <span class="math inline">\(p=3\)</span>, <span class="math inline">\(c=69.0\)</span>). For compliance the adjoint is <span class="math inline">\(\lambda=-u\)</span>, so all three routes are built from the element energies <span class="math inline">\(u_e^{\mathsf T}K_e^0u_e\)</span>. Left, density route: <span class="math inline">\(-\partial c/\partial\rho_e=p\rho_e^{p-1}u_e^{\mathsf T}K_e^0u_e\)</span> on a log scale; every element has a value, but void elements have tiny ones. Middle, sharp-boundary route: the <span class="math inline">\(\rho=0.5\)</span> contour coloured by <span class="math inline">\(u_e^{\mathsf T}K_e^0u_e=-g_\Gamma\)</span> in the cell it crosses; the sensitivity lives only on <span class="math inline">\(\Gamma\)</span>. Right, nodal level-set route: <span class="math inline">\(dc/d\phi_a=\sum_e(\partial c/\partial\alpha_e)(\partial\alpha_e/\partial\phi_a)\)</span> with <span class="math inline">\(\phi\)</span> the nodal average of <span class="math inline">\(\rho\)</span> minus 0.5, <span class="math inline">\(2\times2\)</span> Gauss points and interface width <span class="math inline">\(b=0.1\)</span>; the values are negative (adding material lowers <span class="math inline">\(c\)</span>) and confined to a band around <span class="math inline">\(\Gamma\)</span>. Takeaway: the three representations carry the same strain-energy information and differ only in its support, which is all elements, the boundary curve, or the nodes in a band around it.
+Figure&nbsp;8.11: One finite-element solve feeds three sensitivity routes (computed on a <span class="math inline">\(60\times30\)</span> cantilever designed with TopOpt.jl and the 88-line OC update, <span class="math inline">\(V=0.5\)</span>, <span class="math inline">\(p=3\)</span>, <span class="math inline">\(c=70.8\)</span>). For compliance the adjoint is <span class="math inline">\(\lambda=-u\)</span>, so all three routes are built from the element energies <span class="math inline">\(u_e^{\mathsf T}K_e^0u_e\)</span>. Left, density route: <span class="math inline">\(-\partial c/\partial\rho_e=p\rho_e^{p-1}u_e^{\mathsf T}K_e^0u_e\)</span> on a log scale; every element has a value, but void elements have tiny ones. Middle, sharp-boundary route: the <span class="math inline">\(\rho=0.5\)</span> contour coloured by <span class="math inline">\(u_e^{\mathsf T}K_e^0u_e=-g_\Gamma\)</span> in the cell it crosses; the sensitivity lives only on <span class="math inline">\(\Gamma\)</span>. Right, nodal level-set route: <span class="math inline">\(dc/d\phi_a=\sum_e(\partial c/\partial\alpha_e)(\partial\alpha_e/\partial\phi_a)\)</span> with <span class="math inline">\(\phi\)</span> the nodal average of <span class="math inline">\(\rho\)</span> minus 0.5, <span class="math inline">\(2\times2\)</span> Gauss points and interface width <span class="math inline">\(b=0.1\)</span>; the values are negative (adding material lowers <span class="math inline">\(c\)</span>) and confined to a band around <span class="math inline">\(\Gamma\)</span>. Takeaway: the three representations carry the same strain-energy information and differ only in its support, which is all elements, the boundary curve, or the nodes in a band around it.
 </figcaption>
 </figure>
 </div>
@@ -1513,6 +1513,7 @@ Figure&nbsp;8.12: <strong>Checking a TopOpt.jl gradient with finite differences<
 <ul>
 <li>Code listings: Julia 1.12.6; ChainRulesCore 1.26.1, LinearAlgebra (standard library), TopOpt 0.18.0.</li>
 <li>Figure drawing and NumPy computations (<code>manim/04-sensitivities/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1740,7 +1741,13 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1788,6 +1795,7 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1796,7 +1804,7 @@ Zienkiewicz, O. C., R. L. Taylor, and J. Z. Zhu. 2005. <em>The Finite Element Me
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

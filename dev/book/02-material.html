@@ -776,7 +776,7 @@ Figure&nbsp;6.3: The power law <span class="math inline">\(g(\rho)=\rho^p\)</spa
 <img src="figures/02-material/penalty_comparison.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-penalty-comparison-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;6.4: The same cantilever (<span class="math inline">\(90\times30\)</span>, 50% material, density filter <span class="math inline">\(r_{\min}=1.5\)</span>) optimized from a uniform start at four fixed penalty exponents, computed with a NumPy port of the 88-line code. With <span class="math inline">\(p=1\)</span> the optimum is gray; <span class="math inline">\(p\ge3\)</span> gives a crisp truss. The remaining “grayness” at <span class="math inline">\(p\ge3\)</span> is the filter’s blurred boundary band.
+Figure&nbsp;6.4: The same cantilever (<span class="math inline">\(90\times30\)</span>, 50% material, density filter <span class="math inline">\(r_{\min}=1.5\)</span>) optimized from a uniform start at four fixed penalty exponents, computed with TopOpt.jl and the 88-line OC update. With <span class="math inline">\(p=1\)</span> the optimum is gray; <span class="math inline">\(p\ge3\)</span> gives a crisp truss. The remaining “grayness” at <span class="math inline">\(p\ge3\)</span> is the filter’s blurred boundary band.
 </figcaption>
 </figure>
 </div>
@@ -1131,7 +1131,7 @@ C \gtrsim
 <div class="quarto-video"><video id="video_shortcode_videojs_video3" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/02-material/continuation_simp.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-continuation-simp-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;6.14: <strong>Continuation SIMP (computed animation).</strong> The cantilever of <a href="#fig-penalty-comparison" class="quarto-xref">Figure&nbsp;<span>6.4</span></a> solved with <span class="math inline">\(p=1\to1.5\to2\to2.5\to3\)</span>, each stage warm-started from the previous design (NumPy 88-line port, optimality criteria). The <span class="math inline">\(p=1\)</span> stage settles the layout; later stages remove the gray. The compliance trace jumps up at every increase of <span class="math inline">\(p\)</span>, because the same gray design is suddenly penalized harder, and then recovers as the optimizer removes gray. The run ends at <span class="math inline">\(c=188.5\)</span>, slightly worse than the direct <span class="math inline">\(p=3\)</span> run (187.5, horizontal reference line), and with a different layout. The takeaway: continuation changes which local optimum is found, and it does not guarantee a better one; the path matters in a nonconvex problem.
+Figure&nbsp;6.14: <strong>Continuation SIMP (computed animation).</strong> The cantilever of <a href="#fig-penalty-comparison" class="quarto-xref">Figure&nbsp;<span>6.4</span></a> solved with <span class="math inline">\(p=1\to1.5\to2\to2.5\to3\)</span>, each stage warm-started from the previous design (TopOpt.jl with the 88-line optimality-criteria update). The <span class="math inline">\(p=1\)</span> stage settles the layout; later stages remove the gray. The compliance trace jumps up at every increase of <span class="math inline">\(p\)</span>, because the same gray design is suddenly penalized harder, and then recovers as the optimizer removes gray. The run ends at <span class="math inline">\(c=194.2\)</span>, slightly worse than the direct <span class="math inline">\(p=3\)</span> run (192.2, horizontal reference line), and with a different layout. The takeaway: continuation changes which local optimum is found, and it does not guarantee a better one; the path matters in a nonconvex problem.
 </figcaption>
 </figure>
 </div>
@@ -1153,7 +1153,7 @@ Figure&nbsp;6.14: <strong>Continuation SIMP (computed animation).</strong> The c
 <img src="figures/02-material/penalty_envelope.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-penalty-envelope-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;6.15: The envelope picture, computed on the <span class="math inline">\(90\times30\)</span> cantilever (<span class="math inline">\(x_{\min}=10^{-3}\)</span>, filter <span class="math inline">\(r_{\min}=1.5\)</span>). Each colored curve is <span class="math inline">\(C(\rho,p)\)</span> for one fixed design, the design optimized at the <span class="math inline">\(p\)</span> marked by its dot; the thin lines are the tangents <span class="math inline">\(\partial C/\partial p=\sum_e(1-x_{\min})\rho_e^p(-\log\rho_e)\,u_e^{\mathsf T}K_e^0u_e\)</span> evaluated at the dot (they match finite differences of the curves to four digits for <span class="math inline">\(p\ge1.5\)</span>). The dashed line is the lower envelope of the five curves. Gray designs (optimized at small <span class="math inline">\(p\)</span>) lose stiffness fast as <span class="math inline">\(p\)</span> rises, crisp designs barely notice. One honest wrinkle: the design optimized at <span class="math inline">\(p=2\)</span> is a local optimum, and the later <span class="math inline">\(p=2.5\)</span> design is slightly better even at <span class="math inline">\(p=2\)</span> (181.3 versus 183.8), so it does not touch the envelope there.
+Figure&nbsp;6.15: The envelope picture, computed on the <span class="math inline">\(90\times30\)</span> cantilever (<span class="math inline">\(x_{\min}=10^{-3}\)</span>, filter <span class="math inline">\(r_{\min}=1.5\)</span>). Each colored curve is <span class="math inline">\(C(\rho,p)\)</span> for one fixed design, the design optimized at the <span class="math inline">\(p\)</span> marked by its dot; the thin lines are the tangents <span class="math inline">\(\partial C/\partial p=\sum_e(1-x_{\min})\rho_e^p(-\log\rho_e)\,u_e^{\mathsf T}K_e^0u_e\)</span> evaluated at the dot (they match finite differences of the curves to four digits for <span class="math inline">\(p\ge1.5\)</span>). The dashed line is the lower envelope of the five curves. Gray designs (optimized at small <span class="math inline">\(p\)</span>) lose stiffness fast as <span class="math inline">\(p\)</span> rises, crisp designs barely notice. One honest wrinkle: the designs optimized at <span class="math inline">\(p=2\)</span> and <span class="math inline">\(p=2.5\)</span> are local optima, and the later <span class="math inline">\(p=3\)</span> design is better even at their own exponents (182.1 versus 182.6 at <span class="math inline">\(p=2\)</span>, 188.5 versus 190.7 at <span class="math inline">\(p=2.5\)</span>), so they do not touch the envelope there.
 </figcaption>
 </figure>
 </div>
@@ -1175,8 +1175,8 @@ while p &lt; p_max
     end
     update tol according to the continuation schedule
 end</code></pre>
-<p>The same data show what the step rule does. With <span class="math inline">\(\mathrm{tol}=0.01\)</span> and <span class="math inline">\(\gamma=1\)</span>, the design optimized at <span class="math inline">\(p=1\)</span> (<span class="math inline">\(C=153.2\)</span>, <span class="math inline">\(\partial C/\partial
-p=42.4\)</span>) allows a step of only <span class="math inline">\(\Delta p=0.036\)</span>, whereas the crisp design at <span class="math inline">\(p=2.5\)</span> (<span class="math inline">\(C=188.1\)</span>, <span class="math inline">\(\partial C/\partial p=13.0\)</span>) allows <span class="math inline">\(\Delta p=0.145\)</span>, and the one at <span class="math inline">\(p=3\)</span> allows <span class="math inline">\(0.164\)</span>: skipping pays off late in the continuation, once the design is nearly binary. The tangent from <span class="math inline">\(p=2.5\)</span> predicts <span class="math inline">\(C\approx194.6\)</span> at <span class="math inline">\(p=3\)</span>; the actual compliance of that fixed design at <span class="math inline">\(p=3\)</span> is 194.4, and re-optimizing at <span class="math inline">\(p=3\)</span> only lowers it to 194.2.</p>
+<p>The same data show what the step rule does. With <span class="math inline">\(\mathrm{tol}=0.01\)</span> and <span class="math inline">\(\gamma=1\)</span>, the design optimized at <span class="math inline">\(p=1\)</span> (<span class="math inline">\(C=153.3\)</span>, <span class="math inline">\(\partial C/\partial
+p=42.7\)</span>) allows a step of only <span class="math inline">\(\Delta p=0.036\)</span>, whereas the crisp design at <span class="math inline">\(p=2.5\)</span> (<span class="math inline">\(C=190.7\)</span>, <span class="math inline">\(\partial C/\partial p=15.5\)</span>) allows <span class="math inline">\(\Delta p=0.123\)</span>, and the one at <span class="math inline">\(p=3\)</span> allows <span class="math inline">\(0.179\)</span>: skipping pays off late in the continuation, once the design is nearly binary. The tangent from <span class="math inline">\(p=2.5\)</span> predicts <span class="math inline">\(C\approx198.4\)</span> at <span class="math inline">\(p=3\)</span>, and the actual compliance of that fixed design at <span class="math inline">\(p=3\)</span> is 198.2, so the prediction is accurate. Re-optimizing at <span class="math inline">\(p=3\)</span> still lowers it to 194.1, because this run finds a different local optimum there.</p>
 <p>For a fixed base step <span class="math inline">\(\Delta p_0\)</span>, the predicted relative change is <span class="math inline">\(\Delta p_0|\partial C/\partial p|/|C|\)</span>. Hence <span class="math inline">\(i\)</span> subproblems can be skipped only when <span class="math inline">\(i\,\Delta p_0 \le \frac{\mathrm{tol}\,|C(p)|}{|\partial C/\partial p|}\)</span>. Penalty adaptation is therefore more effective for a small base step <span class="math inline">\(\Delta p_0\)</span> and a loose tolerance, and a decreasing-tolerance schedule retains the cheap early stages while tightening the final solution. The experiments in <span class="citation" data-cites="TarekRay2020">Tarek and Ray (<a href="references.html#ref-TarekRay2020" role="doc-biblioref">2020</a>)</span> used three 2D problems (cantilever, half MBB, and L-beam) and one 3D cantilever, with <span class="math inline">\(\mathrm{tol}_0=0.01\)</span>, <span class="math inline">\(\mathrm{tol}_{\min}=10^{-4}\)</span>, and fixed steps <span class="math inline">\(\Delta p_0\in\{0.05,0.1\}\)</span>. The last subproblem at <span class="math inline">\(p=p_{\max}\)</span> is always solved so that the method keeps at least the final-penalty guarantees of a single-penalty SIMP run. Higher tolerances increased the adaptation savings but could change which local solution the optimizer converges to because the problem is nonconvex; reducing <span class="math inline">\(\Delta p_0\)</span> also increased the savings; and smaller volume fractions increased the gap between the continuous objective and the objective of a projected or rounded discrete design. The average reduction was 28.8% in FEA simulations with at most a 4.1% increase in the objective in the worst case (<span class="citation" data-cites="TarekRay2020">Tarek and Ray (<a href="references.html#ref-TarekRay2020" role="doc-biblioref">2020</a>)</span>; summarized in <span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>).</p>
 <p>Evaluation of continuation strategies needs care <span class="citation" data-cites="TarekRay2020">(<a href="references.html#ref-TarekRay2020" role="doc-biblioref">Tarek and Ray 2020</a>)</span>. The continuous objective (the continuous SIMP objective, including the floor, filter, and projection) is not the objective of a discrete 0/1 design; a common comparison also reports a discrete objective after selecting the top <span class="math inline">\(100V_f\%\)</span> of elements, where <span class="math inline">\(V_f\)</span> is the target volume fraction, by projected filtered density and removing the rest completely, and a fractionness measure</p>
 <p><span class="math display">\[
@@ -1226,7 +1226,7 @@ p=42.4\)</span>) allows a step of only <span class="math inline">\(\Delta p=0.03
 <img src="figures/02-material/grayness.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-grayness-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;6.16: Grayness of a computed design: the <span class="math inline">\(90\times30\)</span> cantilever with <span class="math inline">\(p=3\)</span> and a density filter of radius 1.5. Cells with <span class="math inline">\(0.1&lt;\tilde\rho&lt;0.9\)</span> are tinted orange; 680 of the 2700 cells (25%) are gray, and almost all of them sit in the filter’s transition band along member edges, not in the interior of members. The lower plot follows grayness over the iterations: with <span class="math inline">\(p=3\)</span> from the start it drops to its final value in about 30 iterations; with continuation from <span class="math inline">\(p=1\)</span> it stays high while <span class="math inline">\(p\)</span> is low and ends at 28%. The threshold is a convention and must be reported with the number.
+Figure&nbsp;6.16: Grayness of a computed design: the <span class="math inline">\(90\times30\)</span> cantilever with <span class="math inline">\(p=3\)</span> and a density filter of radius 1.5. Cells with <span class="math inline">\(0.1&lt;\tilde\rho&lt;0.9\)</span> are tinted orange; 716 of the 2700 cells (27%) are gray, and almost all of them sit in the filter’s transition band along member edges, not in the interior of members. The lower plot follows grayness over the iterations: with <span class="math inline">\(p=3\)</span> from the start it drops to its final value in about 30 iterations; with continuation from <span class="math inline">\(p=1\)</span> it stays high while <span class="math inline">\(p\)</span> is low and ends at 30%. The threshold is a convention and must be reported with the number.
 </figcaption>
 </figure>
 </div>
@@ -1407,6 +1407,7 @@ Figure&nbsp;6.16: Grayness of a computed design: the <span class="math inline">\
 <ul>
 <li>Code listings: Julia 1.12.6; TopOpt 0.18.0.</li>
 <li>Figure drawing and NumPy computations (<code>manim/02-material/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1631,7 +1632,13 @@ Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projec
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1679,6 +1686,7 @@ Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projec
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1687,7 +1695,7 @@ Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projec
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

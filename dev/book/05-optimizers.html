@@ -891,7 +891,7 @@ B_e:=\frac{-\partial c/\partial x_e}{\lambda v_e}=1 .
 <img src="figures/05-optimizers/uniform_energy_density.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-uniform-energy-density-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;10.7: The KKT conditions of minimum compliance on a converged <span class="math inline">\(90\times30\)</span> cantilever (computed with the NumPy 88-line port). Left: the design. Right: the marginal value <span class="math inline">\(B_e=-(\partial c/\partial x_e)/(\lambda v_e)\)</span> on a log scale: <span class="math inline">\(B_e&gt;1\)</span> on solid elements held at their upper bound, <span class="math inline">\(B_e&lt;1\)</span> on void elements, and <span class="math inline">\(B_e=1\)</span> on the few gray elements.
+Figure&nbsp;10.7: The KKT conditions of minimum compliance on a converged <span class="math inline">\(90\times30\)</span> cantilever (computed with TopOpt.jl and the 88-line OC update). Left: the design. Right: the marginal value <span class="math inline">\(B_e=-(\partial c/\partial x_e)/(\lambda v_e)\)</span> on a log scale: <span class="math inline">\(B_e&gt;1\)</span> on solid elements held at their upper bound, <span class="math inline">\(B_e&lt;1\)</span> on void elements, and <span class="math inline">\(B_e=1\)</span> on the few gray elements.
 </figcaption>
 </figure>
 </div>
@@ -983,7 +983,7 @@ V(\rho)-V^\ast\le0,\qquad l\le\rho\le u.
 \]</span></p>
 <p>Relaxing only the volume constraint gives <span class="math inline">\(\mathcal L(\rho,\lambda) =c(\rho)+\lambda\bigl(V(\rho)-V^\ast\bigr), \qquad \lambda\ge0\)</span>, and the dual function is the minimum of this penalized objective over the box bounds. Because <span class="math inline">\(c(\rho)\)</span> is nonconvex under SIMP penalization, the resulting lower bound need not be tight (equal to the true optimum): its gap measures how much the nonconvexity and penalization cost relative to a convex relaxation; in the binary 0-1 limit (densities forced to 0 or 1) it also reflects the integer design choice. Nevertheless, the dual has concrete uses:</p>
 <ul>
-<li><strong>Shadow prices and sensitivity.</strong> The optimal multiplier is the marginal change in compliance per unit volume change; in an active volume constraint it tells how much stiffness one extra unit of material is worth. This is easy to check (<a href="#fig-shadow-price" class="quarto-xref">Figure&nbsp;<span>10.11</span></a>). For a <span class="math inline">\(90\times30\)</span> cantilever (the mesh of <a href="#fig-uniform-energy-density" class="quarto-xref">Figure&nbsp;<span>10.7</span></a>) solved with the NumPy 88-line code at <span class="math inline">\(V_f=0.40\)</span>, the OC multiplier predicts <span class="math inline">\(\Delta c\approx-\lambda\,\Delta V=-7.40\)</span> for one extra percent of material; solving again from scratch at <span class="math inline">\(V_f=0.41\)</span> gives <span class="math inline">\(\Delta c=-6.80\)</span>. The prediction is first order: <span class="math inline">\(C^*(V)\)</span> is convex here, so the tangent overestimates the gain, and the average of the multipliers at the two volume fractions (<span class="math inline">\(-6.91\)</span>) is closer. Both runs stopped at the 400-iteration cap, which leaves about <span class="math inline">\(0.1\)</span> of noise in <span class="math inline">\(\Delta c\)</span>.</li>
+<li><strong>Shadow prices and sensitivity.</strong> The optimal multiplier is the marginal change in compliance per unit volume change; in an active volume constraint it tells how much stiffness one extra unit of material is worth. This is easy to check (<a href="#fig-shadow-price" class="quarto-xref">Figure&nbsp;<span>10.11</span></a>). For a <span class="math inline">\(90\times30\)</span> cantilever (the mesh of <a href="#fig-uniform-energy-density" class="quarto-xref">Figure&nbsp;<span>10.7</span></a>) solved with TopOpt.jl and the 88-line OC update at <span class="math inline">\(V_f=0.40\)</span>, the OC multiplier predicts <span class="math inline">\(\Delta c\approx-\lambda\,\Delta V=-8.41\)</span> for one extra percent of material; solving again from scratch at <span class="math inline">\(V_f=0.41\)</span> gives <span class="math inline">\(\Delta c=-7.84\)</span>. The prediction is first order: <span class="math inline">\(C^*(V)\)</span> is convex here, so the tangent overestimates the gain, and the average of the multipliers at the two volume fractions (<span class="math inline">\(-8.02\)</span>) is closer. Both runs stopped at the 400-iteration cap, so <span class="math inline">\(\Delta c\)</span> also carries some optimization noise.</li>
 <li><strong>Closed-form dual algorithms.</strong> MMA replaces the true objective and constraints by separable convex approximations (convex models in which each design variable appears separately); their dual has one variable per inequality constraint and a closed-form inner primal solution <span class="math inline">\(x^\ast(\lambda)\)</span> (an explicit formula, with no inner iterative solve; the next optimizer sub-chapter develops this construction). Solving the dual is cheap once the physics gradient has been evaluated once.</li>
 <li><strong>Linear programming relaxations.</strong> The MILP solver behind <code>TOBSAlg</code> uses LP duality to compute bounds and multipliers; branch-and-bound relies on the dual lower bound to discard regions of the search tree that cannot contain a better integer solution.</li>
 <li><strong>Primal-dual algorithms.</strong> Interior-point methods (IPM; Ipopt and <code>IPMAlg</code>) solve primal and dual KKT conditions simultaneously with a barrier; augmented Lagrangian methods perform an outer dual ascent (updating the multipliers to raise the dual lower bound) on a penalized objective; a semidefinite-programming (SDP) barrier treats an optimization problem over symmetric positive semidefinite matrices, including a matrix inequality <span class="math inline">\(S(x)\succeq0\)</span>, with a matrix dual multiplier.</li>
@@ -995,7 +995,7 @@ V(\rho)-V^\ast\le0,\qquad l\le\rho\le u.
 <img src="figures/05-optimizers/shadow_price.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-shadow-price-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;10.11: <strong>The volume multiplier is the slope of <span class="math inline">\(C^*(V)\)</span></strong> (computed with the NumPy 88-line code on a <span class="math inline">\(90\times30\)</span> cantilever, <span class="math inline">\(p=3\)</span>, filter radius 1.5). Blue: the optimal compliance from separate solves at <span class="math inline">\(V=0.30,0.35,0.40,0.41,0.45,0.50,0.55,0.60\)</span>, from <span class="math inline">\(c=340.0\)</span> down to <span class="math inline">\(158.5\)</span>. Orange: short tangents with slope <span class="math inline">\(-\lambda\)</span>, the final OC multiplier of each run (for example <span class="math inline">\(\lambda=1451\)</span> at <span class="math inline">\(V=0.30\)</span>, <span class="math inline">\(740\)</span> at <span class="math inline">\(V=0.40\)</span>, <span class="math inline">\(224\)</span> at <span class="math inline">\(V=0.60\)</span>). From <span class="math inline">\(V=0.40\)</span> to <span class="math inline">\(0.41\)</span> the tangent predicts <span class="math inline">\(\Delta c=-7.40\)</span>, the averaged multiplier <span class="math inline">\(-6.91\)</span>, and the re-solve gives <span class="math inline">\(-6.80\)</span>. Takeaway: each extra percent of material lowers the optimal compliance by about <span class="math inline">\(\lambda/100\)</span>, and <span class="math inline">\(\lambda\)</span> falls as <span class="math inline">\(V\)</span> grows.
+Figure&nbsp;10.11: <strong>The volume multiplier is the slope of <span class="math inline">\(C^*(V)\)</span></strong> (computed with TopOpt.jl and the 88-line OC update on a <span class="math inline">\(90\times30\)</span> cantilever, <span class="math inline">\(p=3\)</span>, filter radius 1.5). Blue: the optimal compliance from separate solves at <span class="math inline">\(V=0.30,0.35,0.40,0.41,0.45,0.50,0.55,0.60\)</span>, from <span class="math inline">\(c=367.4\)</span> down to <span class="math inline">\(161.1\)</span>. Orange: short tangents with slope <span class="math inline">\(-\lambda\)</span>, the final OC multiplier of each run (for example <span class="math inline">\(\lambda=1736\)</span> at <span class="math inline">\(V=0.30\)</span>, <span class="math inline">\(841\)</span> at <span class="math inline">\(V=0.40\)</span>, <span class="math inline">\(251\)</span> at <span class="math inline">\(V=0.60\)</span>). From <span class="math inline">\(V=0.40\)</span> to <span class="math inline">\(0.41\)</span> the tangent predicts <span class="math inline">\(\Delta c=-8.41\)</span>, the averaged multiplier <span class="math inline">\(-8.02\)</span>, and the re-solve gives <span class="math inline">\(-7.84\)</span>. Takeaway: each extra percent of material lowers the optimal compliance by about <span class="math inline">\(\lambda/100\)</span>, and <span class="math inline">\(\lambda\)</span> falls as <span class="math inline">\(V\)</span> grows.
 </figcaption>
 </figure>
 </div>
@@ -1278,6 +1278,7 @@ Figure&nbsp;10.13: <strong>Objective scaling changes when MMA stops</strong> (co
 <ul>
 <li>Code listings: Julia 1.12.6; Nonconvex 3.0.0.</li>
 <li>Figure drawing and NumPy computations (<code>manim/05-optimizers/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1502,7 +1503,13 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1550,6 +1557,7 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1558,7 +1566,7 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

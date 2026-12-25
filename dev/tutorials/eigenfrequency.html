@@ -422,11 +422,11 @@ uniform x = 0.5, power mass law: ω₁ = 0.0131</code></pre>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(x <span class="op">-&gt;</span> <span class="fu">eig_check</span>(<span class="fu">PseudoDensities</span>(x)), <span class="fu">fill</span>(<span class="fl">0.5</span>, N));</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code> entry     adjoint/AD        finite diff.      rel. error
-     1    8.46117165e-04    8.46116926e-04    2.83e-07
+     1    8.46117165e-04    8.46116925e-04    2.84e-07
     49    1.14444956e-04    1.14444695e-04    2.28e-06
-    96   -1.20035000e-04   -1.20034979e-04    1.77e-07
-   144   -1.20763678e-04   -1.20763689e-04    9.56e-08
-   192   -1.24491826e-04   -1.24491809e-04    1.38e-07
+    96   -1.20035000e-04   -1.20034995e-04    4.84e-08
+   144   -1.20763678e-04   -1.20763692e-04    1.16e-07
+   192   -1.24491826e-04   -1.24491822e-04    3.13e-08
 largest relative error: 2.28e-06</code></pre>
 </div>
 </div>
@@ -459,13 +459,13 @@ largest relative error: 2.28e-06</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 62
 objective/gradient evaluations (fcalls): 61
-wall time: 22.8 s
+wall time: 19.7 s
 convergence state:
   Δx                    0.008910000000000029
-  Δf                    3.767062976764435e-7
-  relΔf                 1.0449937236946661e-5
-  kkt_residual          4.682875772900467e-5
-  ipopt_residual        4.682875772900467e-5
+  Δf                    3.767064293697109e-7
+  relΔf                 1.0449940890164884e-5
+  kkt_residual          4.682875702307763e-5
+  ipopt_residual        4.682875702307763e-5
   infeas                0.0
   x_converged           false
   fabs_converged        true
@@ -510,13 +510,13 @@ Figure&nbsp;2: History of the linear-mass run: ω₁, the volume fraction (bound
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 62
 objective/gradient evaluations (fcalls): 61
-wall time: 10.7 s
+wall time: 9.8 s
 convergence state:
   Δx                    0.01539647999999999
-  Δf                    2.853955702875055e-7
-  relΔf                 5.36949589703622e-6
-  kkt_residual          0.00015332054704320276
-  ipopt_residual        0.00015332054704320276
+  Δf                    2.8519563444878715e-7
+  relΔf                 5.365734225424546e-6
+  kkt_residual          0.00015330338671686576
+  ipopt_residual        0.00015330338671686576
   infeas                0.0
   x_converged           false
   fabs_converged        true

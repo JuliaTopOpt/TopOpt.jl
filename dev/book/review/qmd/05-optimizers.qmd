@@ -466,7 +466,7 @@ is the continuum descendant of the classical *fully stressed design*, in
 which every member carries its allowable stress under some load case (see
 [Truss Optimization](10-truss.qmd)).
 
-![The KKT conditions of minimum compliance on a converged $90\times30$ cantilever (computed with the NumPy 88-line port). Left: the design. Right: the marginal value $B_e=-(\partial c/\partial x_e)/(\lambda v_e)$ on a log scale: $B_e>1$ on solid elements held at their upper bound, $B_e<1$ on void elements, and $B_e=1$ on the few gray elements.](figures/05-optimizers/uniform_energy_density.png){#fig-uniform-energy-density}
+![The KKT conditions of minimum compliance on a converged $90\times30$ cantilever (computed with TopOpt.jl and the 88-line OC update). Left: the design. Right: the marginal value $B_e=-(\partial c/\partial x_e)/(\lambda v_e)$ on a log scale: $B_e>1$ on solid elements held at their upper bound, $B_e<1$ on void elements, and $B_e=1$ on the few gray elements.](figures/05-optimizers/uniform_energy_density.png){#fig-uniform-energy-density}
 
 OC turns $B_e=1$ into an update: if $B_e>1$ the element is worth more than
 it costs, so increase $x_e$; if $B_e<1$, decrease it:
@@ -653,14 +653,14 @@ reflects the integer design choice. Nevertheless, the dual has concrete uses:
   change in compliance per unit volume change; in an active volume constraint
   it tells how much stiffness one extra unit of material is worth. This is
   easy to check (@fig-shadow-price). For a $90\times30$ cantilever (the
-  mesh of @fig-uniform-energy-density) solved with the NumPy 88-line code
+  mesh of @fig-uniform-energy-density) solved with TopOpt.jl and the 88-line OC update
   at $V_f=0.40$, the OC multiplier predicts
-  $\Delta c\approx-\lambda\,\Delta V=-7.40$ for one extra percent of
+  $\Delta c\approx-\lambda\,\Delta V=-8.41$ for one extra percent of
   material; solving again from scratch at $V_f=0.41$ gives
-  $\Delta c=-6.80$. The prediction is first order: $C^*(V)$ is convex here,
+  $\Delta c=-7.84$. The prediction is first order: $C^*(V)$ is convex here,
   so the tangent overestimates the gain, and the average of the multipliers
-  at the two volume fractions ($-6.91$) is closer. Both runs stopped at the
-  400-iteration cap, which leaves about $0.1$ of noise in $\Delta c$.
+  at the two volume fractions ($-8.02$) is closer. Both runs stopped at the
+  400-iteration cap, so $\Delta c$ also carries some optimization noise.
 - **Closed-form dual algorithms.** MMA replaces the true objective and
   constraints by separable convex approximations (convex models in which each
   design variable appears separately); their dual has one variable per
@@ -683,7 +683,7 @@ reflects the integer design choice. Nevertheless, the dual has concrete uses:
   with nearly equal objective values bound the remaining suboptimality even
   when neither is exact.
 
-![**The volume multiplier is the slope of $C^*(V)$** (computed with the NumPy 88-line code on a $90\times30$ cantilever, $p=3$, filter radius 1.5). Blue: the optimal compliance from separate solves at $V=0.30,0.35,0.40,0.41,0.45,0.50,0.55,0.60$, from $c=340.0$ down to $158.5$. Orange: short tangents with slope $-\lambda$, the final OC multiplier of each run (for example $\lambda=1451$ at $V=0.30$, $740$ at $V=0.40$, $224$ at $V=0.60$). From $V=0.40$ to $0.41$ the tangent predicts $\Delta c=-7.40$, the averaged multiplier $-6.91$, and the re-solve gives $-6.80$. Takeaway: each extra percent of material lowers the optimal compliance by about $\lambda/100$, and $\lambda$ falls as $V$ grows.](figures/05-optimizers/shadow_price.png){#fig-shadow-price}
+![**The volume multiplier is the slope of $C^*(V)$** (computed with TopOpt.jl and the 88-line OC update on a $90\times30$ cantilever, $p=3$, filter radius 1.5). Blue: the optimal compliance from separate solves at $V=0.30,0.35,0.40,0.41,0.45,0.50,0.55,0.60$, from $c=367.4$ down to $161.1$. Orange: short tangents with slope $-\lambda$, the final OC multiplier of each run (for example $\lambda=1736$ at $V=0.30$, $841$ at $V=0.40$, $251$ at $V=0.60$). From $V=0.40$ to $0.41$ the tangent predicts $\Delta c=-8.41$, the averaged multiplier $-8.02$, and the re-solve gives $-7.84$. Takeaway: each extra percent of material lowers the optimal compliance by about $\lambda/100$, and $\lambda$ falls as $V$ grows.](figures/05-optimizers/shadow_price.png){#fig-shadow-price}
 
 #### Primal versus dual at a glance
 
@@ -1046,6 +1046,7 @@ Symbols that other chapters use differently are listed on the book-wide
 
 - Code listings: Julia 1.12.6; Nonconvex 3.0.0.
 - Figure drawing and NumPy computations (`manim/05-optimizers/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

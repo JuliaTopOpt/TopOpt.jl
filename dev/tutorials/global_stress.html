@@ -409,10 +409,10 @@ Figure&nbsp;1: The L-beam: the top edge is clamped and the downward load is spre
 <span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
 <span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>x1 <span class="op">=</span> <span class="fu">run_chunks</span>(constr_pnorm, x_solid, <span class="fl">4</span>, <span class="fl">70</span>; update! <span class="op">=</span> (x, j) <span class="op">-&gt;</span> <span class="fu">update_pnorm!</span>(x), label <span class="op">=</span> <span class="st">"p-norm"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>p-norm chunk 1: V=0.664, constr=0.0667
-p-norm chunk 2: V=0.468, constr=-0.0009
-p-norm chunk 3: V=0.529, constr=-0.0025
-p-norm chunk 4: V=0.512, constr=0.0028</code></pre>
+<pre><code>p-norm chunk 1: V=0.559, constr=-0.0034
+p-norm chunk 2: V=0.372, constr=0.0013
+p-norm chunk 3: V=0.513, constr=-0.0017
+p-norm chunk 4: V=0.5, constr=-0.0045</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <pre><code>1875-element Vector{Float64}:
@@ -425,17 +425,17 @@ p-norm chunk 4: V=0.512, constr=0.0028</code></pre>
  0.0
  0.0
  0.0
- 0.0
+ 0.22780076424696416
  ⋮
+ 0.8950195529822205
+ 0.8199020297870311
+ 0.7021564063547615
+ 0.04831991610611009
+ 0.7064830047048076
+ 0.02476018164770247
  0.0
  0.0
- 0.0
- 0.0
- 0.7756234603927301
- 1.0
- 1.0
- 1.0
- 1.0</code></pre>
+ 0.0</code></pre>
 </div>
 </div>
 </section>
@@ -513,14 +513,14 @@ normalized KS chunk 4: V=0.407, constr=-0.0708</code></pre>
  0.0
  ⋮
  0.0
- 0.02661318620793062
- 0.2984152839002113
- 0.4827702333382379
- 0.5905161995870883
- 0.6551684999526379
- 0.7165315051770633
- 0.7839002527373611
- 0.8280217025395384</code></pre>
+ 0.026613187179386967
+ 0.29841528693634684
+ 0.4827702371815553
+ 0.5905162031518465
+ 0.6551685021171005
+ 0.7165315096263176
+ 0.7839002571512667
+ 0.8280217059584132</code></pre>
 </div>
 </div>
 </section>
@@ -557,10 +557,10 @@ normalized KS chunk 4: V=0.407, constr=-0.0708</code></pre>
 <span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
 <span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(problem, x3_stages, [<span class="st">"ε = </span><span class="sc">$</span><span class="st">ε</span>v<span class="st">"</span> for εv <span class="kw">in</span> εs]; ncols<span class="op">=</span><span class="fl">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>ε=0.25: V=0.486, max g=0.0
-ε=0.05: V=0.45, max g=0.0
-ε=0.02: V=0.378, max g=0.0001
-ε=0.01: V=0.365, max g=0.0001</code></pre>
+<pre><code>ε=0.25: V=0.484, max g=0.0
+ε=0.05: V=0.417, max g=0.0
+ε=0.02: V=0.368, max g=0.0001
+ε=0.01: V=0.357, max g=0.0001</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
@@ -583,7 +583,7 @@ normalized KS chunk 4: V=0.407, constr=-0.0708</code></pre>
 <span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>xc <span class="op">=</span> <span class="fu">optimize</span>(model_c, <span class="fu">MMA87</span>(), <span class="fu">fill</span>(V1, N); options<span class="op">=</span><span class="fu">MMAOptions</span>(; verbose<span class="op">=</span><span class="cn">false</span>, maxiter<span class="op">=</span><span class="fl">300</span>, tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-4</span>))).minimizer</span>
 <span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"compliance design at V = "</span>, <span class="fu">round</span>(V1; digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>compliance design at V = 0.512</code></pre>
+<pre><code>compliance design at V = 0.5</code></pre>
 </div>
 </div>
 </section>
@@ -598,7 +598,7 @@ normalized KS chunk 4: V=0.407, constr=-0.0708</code></pre>
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
 <span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>x0r <span class="op">=</span> <span class="fu">run_chunks</span>(constr_micro, x_solid, <span class="fl">1</span>, <span class="fl">70</span>; label <span class="op">=</span> <span class="st">"no relaxation"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>no relaxation chunk 1: V=0.777, constr=-0.003</code></pre>
+<pre><code>no relaxation chunk 1: V=0.779, constr=-0.0017</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <pre><code>1875-element Vector{Float64}:
@@ -608,10 +608,10 @@ normalized KS chunk 4: V=0.407, constr=-0.0708</code></pre>
  0.0
  0.0
  0.0
- 0.0
- 0.0
- 0.0
- 0.0
+ 0.31997517378641555
+ 0.4749496817758462
+ 0.08215955338454
+ 0.8249197621638563
  ⋮
  1.0
  1.0
@@ -619,8 +619,8 @@ normalized KS chunk 4: V=0.407, constr=-0.0708</code></pre>
  1.0
  1.0
  1.0
- 0.5226656235760376
- 0.34031380853850607
+ 0.7999943274718099
+ 0.16586046932710635
  0.0</code></pre>
 </div>
 </div>
@@ -646,12 +646,12 @@ normalized KS chunk 4: V=0.407, constr=-0.0708</code></pre>
 <span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>design         volume  constr   max σ̃/σlim  max σ/σlim (solid)  connected
-compliance     0.512   –        0.734       0.734               yes
-p-mean         0.512   0.0028   0.983       1.301               yes
+compliance     0.5     –        0.738       0.738               yes
+p-mean         0.5     -0.0045  0.983       1.25                yes
 KS             0.48    -0.0     0.66        0.66                yes
 normalized KS  0.407   -0.0708  0.929       0.938               yes
-ε-relaxed      0.365   0.0001   1.01        1.02                yes
-no relaxation  0.777   -0.003   0.506       0.708               yes</code></pre>
+ε-relaxed      0.357   0.0001   1.01        1.019               no (2 parts)
+no relaxation  0.779   -0.0017  0.494       0.634               yes</code></pre>
 </div>
 </div>
 <p>Read the table column by column. The adaptive p-mean and the normalized KS use a factor estimated on the previous chunk, so their true maximum relaxed stress can end above σ_lim. The p-mean overshoots by a large margin here, and its last chunk also ends with a positive (violated) aggregate constraint: four chunks were not enough for its factor to settle. The plain KS bound is conservative by construction and keeps more material at a lower peak. The ε-relaxed run satisfies its local constraints, but they bound the <em>microscopic</em> stress with a per-element slack σ_e ≤ σ_lim(1 + ε/ρ_e), not the relaxed measure. The microscopic stress is reported over solid elements only: in the gray boundary layer of a filtered design it exceeds the relaxed measure by ρ^(−q), a known artifact of filtered SIMP stress evaluation (da Silva et al., 2019).</p>
@@ -716,8 +716,8 @@ Figure&nbsp;3: Sensitivity of each aggregate to the element stresses, ∂(aggreg
 <span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="fu">rpad</span>(t, <span class="fl">8</span>), <span class="st">"share of the gradient on the 1% most-weighted elements: "</span>, <span class="fu">round</span>(<span class="fu">sum</span>(sw[<span class="fl">1</span><span class="op">:</span><span class="fu">cld</span>(N, <span class="fl">100</span>)]); digits<span class="op">=</span><span class="fl">3</span>))</span>
 <span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>p-mean  share of the gradient on the 1% most-weighted elements: 0.21
-KS      share of the gradient on the 1% most-weighted elements: 0.254</code></pre>
+<pre><code>p-mean  share of the gradient on the 1% most-weighted elements: 0.161
+KS      share of the gradient on the 1% most-weighted elements: 0.193</code></pre>
 </div>
 </div>
 <p>The KS weights concentrate on a few elements near the peak, while the p-mean spreads them over all moderately stressed elements. A concentrated gradient changes abruptly when the location of the peak moves, which is why a sharp KS (large γ) is hard for MMA, and why the p-mean is the more robust choice in practice.</p>

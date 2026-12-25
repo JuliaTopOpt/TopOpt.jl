@@ -707,7 +707,7 @@ The multiplier $\lambda$ in the OC update is found by bisection
 $\lambda$, and each trial costs only a closed-form update, without a new
 finite-element solve.
 
-![One optimality-criteria update of the 88-line code (computed; $60\times30$ cantilever, $V=0.5$, update 10, move limit 0.2). Left: the densities before the update, the change of the design variables, and $\log_{10}B$ at the final $\lambda$. Orange elements have $B>1$ and grow, blue ones have $B<1$ and shrink; 53% of the elements have $B>1$. Right: the volume after the update as a function of $\lambda$, with the 42 bisection trials starting from $[0,10^9]$. The move limits confine the attainable volume to roughly $[0.35,0.62]$. Bisection ends at $\lambda=0.165$. Takeaway: the volume constraint is enforced exactly at every iteration by a one-dimensional search on its price, which is cheap because the update is explicit in $\lambda$.](figures/05b-gradient-sqp-mma/oc_bisection.png){#fig-oc-bisection}
+![One optimality-criteria update of the 88-line code (computed with TopOpt.jl for the analysis and gradient; $60\times30$ cantilever, $V=0.5$, update 10, move limit 0.2). Left: the densities before the update, the change of the design variables, and $\log_{10}B$ at the final $\lambda$. Orange elements have $B>1$ and grow, blue ones have $B<1$ and shrink; 49% of the elements have $B>1$. Right: the volume after the update as a function of $\lambda$, with the 42 bisection trials starting from $[0,10^9]$. The move limits confine the attainable volume to roughly $[0.35,0.62]$. Bisection ends at $\lambda=0.175$. Takeaway: the volume constraint is enforced exactly at every iteration by a one-dimensional search on its price, which is cheap because the update is explicit in $\lambda$.](figures/05b-gradient-sqp-mma/oc_bisection.png){#fig-oc-bisection}
 
 ### When MMA is a good fit
 
@@ -781,6 +781,7 @@ Symbols that other chapters use differently are listed on the book-wide
 
 - Computed figures (Julia scripts in `manim/05b-gradient-sqp-mma/`): Julia 1.12.6; LinearAlgebra (standard library), Printf (standard library), Random (standard library), Statistics (standard library), TopOpt 0.18.0, Zygote 0.7.10.
 - Figure drawing and NumPy computations (`manim/05b-gradient-sqp-mma/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

@@ -695,7 +695,7 @@ window.Quarto = {
 <img src="figures/03-filters/checkerboard.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-checkerboard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;7.1: Computed half-MBB designs (NumPy 88-line SIMP reference, <span class="math inline">\(p=3\)</span>, volume fraction 0.5). Without a filter the optimizer produces checkerboards and members joined at single nodes, and its lower compliance (203 versus 219) is an artifact of the overestimated stiffness of corner-connected elements; refining the mesh without a filter only produces finer checkerboards. The density filter changes the optimization problem and yields a different, checkerboard-free design.
+Figure&nbsp;7.1: Computed half-MBB designs (TopOpt.jl <code>HalfMBB</code> with the 88-line OC update, <span class="math inline">\(p=3\)</span>, volume fraction 0.5). Without a filter the optimizer produces checkerboards and members joined at single nodes, and its lower compliance (203 versus 219) is an artifact of the overestimated stiffness of corner-connected elements; refining the mesh without a filter only produces finer checkerboards. The density filter changes the optimization problem and yields a different, checkerboard-free design.
 </figcaption>
 </figure>
 </div>
@@ -705,7 +705,7 @@ Figure&nbsp;7.1: Computed half-MBB designs (NumPy 88-line SIMP reference, <span 
 <img src="figures/03-filters/mesh_dependence.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mesh-dependence-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;7.2: Mesh dependence, computed with the NumPy 88-line reference (half-MBB, volume fraction 0.5, <span class="math inline">\(p=3\)</span>). Each column uses the same domain on a finer mesh: <span class="math inline">\(60\times20\)</span>, <span class="math inline">\(120\times40\)</span>, <span class="math inline">\(240\times80\)</span>. Top row, no filter: every refinement adds finer members and new checkerboard patches (<span class="math inline">\(c=203.1\)</span>, <span class="math inline">\(202.0\)</span>, <span class="math inline">\(204.1\)</span>). Bottom row, density filter with the radius fixed in physical units (<span class="math inline">\(r_{\min}=1.5\)</span>, 3 and 6 elements, always 1/40 of the beam length): the same layout appears on all three meshes, with <span class="math inline">\(c=218.8\)</span>, <span class="math inline">\(219.3\)</span>, <span class="math inline">\(222.8\)</span>. The two finer filtered runs stopped at the 300-iteration limit. The takeaway: a filter radius given as a physical length makes the result converge under mesh refinement; a radius given in elements does not.
+Figure&nbsp;7.2: Mesh dependence, computed with TopOpt.jl and the 88-line OC update (half-MBB, volume fraction 0.5, <span class="math inline">\(p=3\)</span>). Each column uses the same domain on a finer mesh: <span class="math inline">\(60\times20\)</span>, <span class="math inline">\(120\times40\)</span>, <span class="math inline">\(240\times80\)</span>. Top row, no filter: every refinement adds finer members and new checkerboard patches (<span class="math inline">\(c=203.1\)</span>, <span class="math inline">\(202.0\)</span>, <span class="math inline">\(204.1\)</span>). Bottom row, density filter with the radius fixed in physical units (<span class="math inline">\(r_{\min}=1.5\)</span>, 3 and 6 elements, always 1/40 of the beam length): the main members are the same on all three meshes, with <span class="math inline">\(c=219.1\)</span>, <span class="math inline">\(223.7\)</span>, <span class="math inline">\(223.7\)</span>; the two finer meshes also resolve the same thin inner members, which the <span class="math inline">\(60\times20\)</span> mesh is too coarse to carry. The <span class="math inline">\(240\times80\)</span> filtered run stopped at the 300-iteration limit. The takeaway: a filter radius given as a physical length makes the result converge under mesh refinement; a radius given in elements does not.
 </figcaption>
 </figure>
 </div>
@@ -873,7 +873,7 @@ Figure&nbsp;7.7: What the filter does to shapes (computed, TopOpt.jl two-stage f
 <img src="figures/03-filters/density_vs_sensitivity.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-density-vs-sensitivity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;7.8: Density filter versus sensitivity filter, computed with the NumPy 88-line reference (half-MBB <span class="math inline">\(120\times40\)</span>, <span class="math inline">\(p=3\)</span>, radius 2.5, OC). Top: both remove checkerboards; the density filter ends at <span class="math inline">\(c=214.4\)</span> after 207 iterations with the gray edges of <span class="math inline">\(P\rho\)</span>, the sensitivity filter at <span class="math inline">\(c=204.2\)</span> after 187 iterations with a crisper design (its physics sees the raw <span class="math inline">\(\rho\)</span>). Bottom: derivatives along one random direction <span class="math inline">\(d\)</span> on a <span class="math inline">\(30\times10\)</span> test design. For the density filter the finite difference of <span class="math inline">\(c(P\rho)\)</span> (8.398) matches the chain rule <span class="math inline">\(P^{\mathsf T}\partial c/\partial\tilde\rho\)</span> to four digits. For the sensitivity filter the true slope of <span class="math inline">\(c(\rho)\)</span> is <span class="math inline">\(-10.72\)</span>, but the filtered vector reports <span class="math inline">\(-2.65\)</span>; its cosine with the true gradient is 0.96, so it still points downhill, but it is not the gradient of any objective. The takeaway: the density filter changes the problem and keeps exact gradients; the sensitivity filter keeps the problem and changes the gradient.
+Figure&nbsp;7.8: Density filter versus sensitivity filter (half-MBB <span class="math inline">\(120\times40\)</span>, <span class="math inline">\(p=3\)</span>, radius 2.5, OC). Top, computed with TopOpt.jl: both remove checkerboards; <code>DensityFilterFun</code> ends at <span class="math inline">\(c=216.9\)</span> at the 300-iteration limit with the gray edges of <span class="math inline">\(P\rho\)</span>, and <code>SensFilterFun</code> at <span class="math inline">\(c=187.1\)</span> after 273 iterations with a crisp design (its physics sees the raw <span class="math inline">\(\rho\)</span>). TopOpt.jl’s sensitivity filter uses the nodal weights of BESO <span class="citation" data-cites="HuangXie2010">(<a href="references.html#ref-HuangXie2010" role="doc-biblioref">Huang and Xie 2010</a>)</span> rather than the element-to-element weights of the 88-line code, and its design keeps a few one-element-wide bars. Bottom: derivatives along one random direction <span class="math inline">\(d\)</span> on a <span class="math inline">\(30\times10\)</span> test design, with the 88-line filter weights (NumPy). For the density filter the finite difference of <span class="math inline">\(c(P\rho)\)</span> (8.398) matches the chain rule <span class="math inline">\(P^{\mathsf T}\partial c/\partial\tilde\rho\)</span> to four digits. For the sensitivity filter the true slope of <span class="math inline">\(c(\rho)\)</span> is <span class="math inline">\(-10.72\)</span>, but the filtered vector reports <span class="math inline">\(-2.65\)</span>; its cosine with the true gradient is 0.96, so it still points downhill, but it is not the gradient of any objective. The takeaway: the density filter changes the problem and keeps exact gradients; the sensitivity filter keeps the problem and changes the gradient.
 </figcaption>
 </figure>
 </div>
@@ -940,7 +940,7 @@ Figure&nbsp;7.9: Exponential Heaviside projections (left, <span class="math inli
 <img src="figures/03-filters/gradient_gate.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gradient-gate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;7.10: The gradient gate, computed for the normalized tanh projection with <span class="math inline">\(\eta=0.5\)</span> on the density-filtered half-MBB design of <a href="#fig-density-vs-sensitivity" class="quarto-xref">Figure&nbsp;<span>7.8</span></a>. Left: <span class="math inline">\(\Pi'(\tilde\rho)\)</span> for <span class="math inline">\(\beta=1\)</span>, 8 and 32, with peaks 1.1, 4.0 and 16.0 at <span class="math inline">\(\tilde\rho=0.5\)</span>. Right: the gate value of every cell, each map scaled by its own peak. At <span class="math inline">\(\beta=1\)</span> every cell passes a signal; at <span class="math inline">\(\beta=8\)</span> only 15% of the cells pass more than a tenth of the peak, and at <span class="math inline">\(\beta=32\)</span> only 1%, all on the gray boundaries. The takeaway: a steep projection lets only boundary cells feel the objective, which is why <span class="math inline">\(\beta\)</span> is raised gradually.
+Figure&nbsp;7.10: The gradient gate, computed for the normalized tanh projection with <span class="math inline">\(\eta=0.5\)</span> on the density-filtered half-MBB design of <a href="#fig-density-vs-sensitivity" class="quarto-xref">Figure&nbsp;<span>7.8</span></a>. Left: <span class="math inline">\(\Pi'(\tilde\rho)\)</span> for <span class="math inline">\(\beta=1\)</span>, 8 and 32, with peaks 1.1, 4.0 and 16.0 at <span class="math inline">\(\tilde\rho=0.5\)</span>. Right: the gate value of every cell, each map scaled by its own peak. At <span class="math inline">\(\beta=1\)</span> every cell passes a signal; at <span class="math inline">\(\beta=8\)</span> only 17% of the cells pass more than a tenth of the peak, and at <span class="math inline">\(\beta=32\)</span> only 3%, all on the gray boundaries. The takeaway: a steep projection lets only boundary cells feel the objective, which is why <span class="math inline">\(\beta\)</span> is raised gradually.
 </figcaption>
 </figure>
 </div>
@@ -986,7 +986,7 @@ Figure&nbsp;7.11: <strong>Continuation on <span class="math inline">\(\beta\)</s
 <section id="composition-order" class="level3" data-number="7.4.6">
 <h3 data-number="7.4.6" class="anchored" data-anchor-id="composition-order"><span class="header-section-number">7.4.6</span> Composition order</h3>
 <p>The full chain, with the places where masks and fixed regions enter and where each consumer reads, is:</p>
-<p><img src="figures/03-filters/density_pipeline.png" class="img-fluid" style="width:55.0%" alt="Pipeline from design variables through fixed-element projection, optional preprojection, density filter, projection and re-applied fixed cells to the physical density, which feeds stiffness, volume and plots."></p>
+<p><img src="figures/03-filters/density_pipeline.png" class="img-fluid" alt="Pipeline from design variables through fixed-element projection, optional preprojection, density filter, projection and re-applied fixed cells to the physical density, which feeds stiffness, volume and plots."></p>
 <p>All three consumers must read the same <span class="math inline">\(\hat\rho\)</span>. A frequent mistake is to plot the raw <span class="math inline">\(x\)</span>, which looks crisp, while the analysis sees a blurrier <span class="math inline">\(\tilde\rho\)</span> or a differently thresholded <span class="math inline">\(\hat\rho\)</span> (<a href="#fig-plot-vs-analysis" class="quarto-xref">Figure&nbsp;<span>7.12</span></a>).</p>
 <div id="fig-plot-vs-analysis" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1363,6 +1363,7 @@ Figure&nbsp;7.16: Qian’s half-MBB beam in B-spline spaces of different knot sp
 <ul>
 <li>Code listings: Julia 1.12.6; TopOpt 0.18.0.</li>
 <li>Figure drawing and NumPy computations (<code>manim/03-filters/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -1581,7 +1582,13 @@ Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projec
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1629,6 +1636,7 @@ Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projec
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1637,7 +1645,7 @@ Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projec
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

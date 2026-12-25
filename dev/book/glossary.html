@@ -599,7 +599,7 @@ window.Quarto = {
 <img src="figures/glossary/visual_index.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-glossary-visual-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;39.1: A visual index of seven terms. Checkerboard: a <span class="math inline">\(16\times10\)</span> zoom into a real unfiltered SIMP run (<span class="math inline">\(p=3\)</span>, no filter) computed with the NumPy reference code, where solid elements touch only at corners. Hourglass mode: the bilinear-quad displacement <span class="math inline">\(u_x=a\xi\eta\)</span> changes the element’s shape but gives zero strain at the single centre Gauss point, so one-point integration assigns it no energy. Signed distance: <span class="math inline">\(\phi=r_0-|x|\)</span> for a circle, positive inside, with the dashed contours <span class="math inline">\(\phi=\pm0.4\)</span> at equal spacing because <span class="math inline">\(|\nabla\phi|=1\)</span>. Marching squares: node signs (blue inside, orange outside) and a straight cut through each boundary cell at the linearly interpolated zero of <span class="math inline">\(\phi\)</span>. KKT geometry: at the constrained minimum <span class="math inline">\(x^\ast\)</span> the objective’s level circle is tangent to the constraint line and <span class="math inline">\(\nabla f+\lambda\nabla g=0\)</span> with <span class="math inline">\(\lambda=1.5\ge0\)</span>. PSD cone: the trace-one slice of <span class="math inline">\(2\times2\)</span> symmetric matrices is a disk, singular on its rim and indefinite outside. Most probable point: in standard normal space it is the point of the limit-state curve <span class="math inline">\(g(u)=0\)</span> closest to the origin, and its distance is the reliability index <span class="math inline">\(\beta\)</span> (3.00 here).
+Figure&nbsp;39.1: A visual index of seven terms. Checkerboard: a <span class="math inline">\(16\times10\)</span> zoom into a real unfiltered SIMP run (<span class="math inline">\(p=3\)</span>, no filter) computed with TopOpt.jl and the 88-line OC update, where solid elements touch only at corners. Hourglass mode: the bilinear-quad displacement <span class="math inline">\(u_x=a\xi\eta\)</span> changes the element’s shape but gives zero strain at the single centre Gauss point, so one-point integration assigns it no energy. Signed distance: <span class="math inline">\(\phi=r_0-|x|\)</span> for a circle, positive inside, with the dashed contours <span class="math inline">\(\phi=\pm0.4\)</span> at equal spacing because <span class="math inline">\(|\nabla\phi|=1\)</span>. Marching squares: node signs (blue inside, orange outside) and a straight cut through each boundary cell at the linearly interpolated zero of <span class="math inline">\(\phi\)</span>. KKT geometry: at the constrained minimum <span class="math inline">\(x^\ast\)</span> the objective’s level circle is tangent to the constraint line and <span class="math inline">\(\nabla f+\lambda\nabla g=0\)</span> with <span class="math inline">\(\lambda=1.5\ge0\)</span>. PSD cone: the trace-one slice of <span class="math inline">\(2\times2\)</span> symmetric matrices is a disk, singular on its rim and indefinite outside. Most probable point: in standard normal space it is the point of the limit-state curve <span class="math inline">\(g(u)=0\)</span> closest to the origin, and its distance is the reliability index <span class="math inline">\(\beta\)</span> (3.00 here).
 </figcaption>
 </figure>
 </div>
@@ -800,6 +800,7 @@ Figure&nbsp;39.1: A visual index of seven terms. Checkerboard: a <span class="ma
 <h2 class="unnumbered software-versions anchored" data-anchor-id="software-versions">Software versions</h2>
 <ul>
 <li>Figure drawing and NumPy computations (<code>manim/glossary/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>SIMP runs in the figures (<code>manim/topopt_simp.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
@@ -970,7 +971,13 @@ Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topolo
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1018,6 +1025,7 @@ Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topolo
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1026,7 +1034,7 @@ Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topolo
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

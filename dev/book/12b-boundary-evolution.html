@@ -644,7 +644,7 @@ window.Quarto = {
 
 <p>This sub-chapter develops the boundary-evolution (Hamilton–Jacobi) level-set method: initializing the level-set field as a signed distance, extracting boundary geometry with marching squares, converting element sensitivities to boundary motion (sensitivity mapping), optimizing the boundary velocity, advancing <span class="math inline">\(\phi\)</span> with an upwind weighted essentially non-oscillatory (WENO) scheme, restoring the signed-distance property by fast-marching reinitialization (advancing distances outward from the interface), extending boundary velocities into the grid, and nucleating (inserting) new holes. Here <em>upwind</em> means using grid information from the direction the boundary motion comes from, which keeps the update stable. The chapter uses <span class="math inline">\(\phi\)</span> for the level-set field, <span class="math inline">\(V_n\)</span> for the normal boundary velocity, <span class="math inline">\(\alpha_e\)</span> for element area fractions, and the structural sensitivity symbols from <a href="./12-levelset.html">Level-Set Method: Foundations and Structural Model</a>.</p>
 <p>One iteration of the method is the following loop; each box is one section of this chapter.</p>
-<p><img src="figures/12b-boundary-evolution/iteration_loop.png" class="img-fluid" style="width:30.0%" alt="One boundary-evolution iteration: signed distance on the grid, marching squares, FEA and adjoint, sensitivity mapping, velocity subproblem, optional hole nucleation, velocity extension, WENO transport, reinitialization, then repeat."></p>
+<p><img src="figures/12b-boundary-evolution/iteration_loop.png" class="img-fluid" alt="One boundary-evolution iteration: signed distance on the grid, marching squares, FEA and adjoint, sensitivity mapping, velocity subproblem, optional hole nucleation, velocity extension, WENO transport, reinitialization, then repeat."></p>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -1085,13 +1085,28 @@ Figure&nbsp;18.12: Topological derivative and strain energy density on a fully s
 </figure>
 </div>
 <p><a href="#fig-hole-nucleation-flow" class="quarto-xref">Figure&nbsp;<span>18.13</span></a> summarizes the decision logic of one nucleation step, and the numbered list below gives the details.</p>
-<div id="fig-hole-nucleation-flow" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Flowchart: gate on iteration count above 5 and area above 1.05 times the target; mark candidate nodes outside the narrow band; build and smooth nodal sensitivities; if a hole was inserted last iteration reset the secondary field and update it, otherwise update it and test for negative values; if negative, shrink the candidate hole until its relative area is below the limit, copy it into phi and reinitialize.">
+<div id="fig-hole-nucleation-flow" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-hole-nucleation-flow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/12b-boundary-evolution/hole_nucleation.png" class="img-fluid figure-img" style="width:45.0%" alt="Flowchart: gate on iteration count above 5 and area above 1.05 times the target; mark candidate nodes outside the narrow band; build and smooth nodal sensitivities; if a hole was inserted last iteration reset the secondary field and update it, otherwise update it and test for negative values; if negative, shrink the candidate hole until its relative area is below the limit, copy it into phi and reinitialize.">
+<pre class="text"><code>if iteration ≤ 5 or area ≤ 1.05 × target:
+    skip (go to transport)
+candidates ← nodes with φ ≥ 2h that are not fixed
+s ← nodal sensitivities (−s_f; volume −1),
+    smoothed node → element → node (weights 1/4)
+if a hole was inserted on the previous iteration:
+    h_φ ← h_bar;  update h_φ with λ_f, λ_g;  clear the flag
+    skip (go to transport)
+update h_φ with λ_f, λ_g
+if no candidate has h_φ &lt; 0:
+    skip (go to transport)
+while (A_mesh − A(h_φ)) / A(φ) &gt; limit:
+    h_φ ← h_φ − 0.005 · min h_φ          # raise h_φ, shrinking the new hole
+on candidates with h_φ ≤ h_bar and h_φ &lt; φ:
+    φ ← h_φ;  set the flag
+reinitialize φ</code></pre>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-hole-nucleation-flow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;18.13: One hole-nucleation step as implemented in both OpenLSTO drivers (<code>TopOpt.OpenLSTO</code> and the shared driver with <code>hole_nucleation=true</code>). It runs after the velocity subproblem and before transport, only when the gate is open.
+Figure&nbsp;18.13: One hole-nucleation step as implemented in both OpenLSTO drivers (<code>TopOpt.OpenLSTO</code> and the shared driver with <code>hole_nucleation=true</code>). It runs after the velocity subproblem and before transport, only when the gate in the first line is open.
 </figcaption>
 </figure>
 </div>
@@ -1402,7 +1417,13 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1450,6 +1471,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1458,7 +1480,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

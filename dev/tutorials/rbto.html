@@ -378,7 +378,7 @@ window.Quarto = {
 <span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"deterministic design: compliance = "</span>, <span class="fu">round</span>(c_det; digits<span class="op">=</span><span class="fl">2</span>),</span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">", volume fraction = "</span>, <span class="fu">round</span>(<span class="fu">volfrac</span>(y_det); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">", "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>deterministic design: compliance = 236.35, volume fraction = 0.4, 53.9 s</code></pre>
+<pre><code>deterministic design: compliance = 236.35, volume fraction = 0.4, 51.8 s</code></pre>
 </div>
 </div>
 <div id="cell-fig-rbto-det-overview" class="cell" data-execution_count="1">
@@ -494,7 +494,7 @@ V = 0.45: FORM beta = 3.775
 V = 0.425: FORM beta = 2.853
 V = 0.4375: FORM beta = 3.329
 V = 0.4312: FORM beta = 3.098
-RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (141.5 s)</code></pre>
+RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (135.4 s)</code></pre>
 </div>
 </div>
 <div id="22" class="cell" data-execution_count="1">
@@ -523,7 +523,7 @@ RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (141.5 s)
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">" ± "</span>, <span class="fu">round</span>(se_mc; sigdigits<span class="op">=</span><span class="fl">2</span>), <span class="st">"  ("</span>, fails, <span class="st">" failures)"</span>)</span>
 <span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"FORM: P_f = Φ(-β) = "</span>, <span class="fu">round</span>(<span class="fu">cdf</span>(<span class="fu">Normal</span>(), <span class="op">-</span>β_star); sigdigits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>crude MC (n = 10000, 19.0 s): P_f = 0.0007 ± 0.00026  (7 failures)
+<pre><code>crude MC (n = 10000, 18.0 s): P_f = 0.0007 ± 0.00026  (7 failures)
 FORM: P_f = Φ(-β) = 0.000975</code></pre>
 </div>
 </div>

@@ -645,7 +645,7 @@ window.Quarto = {
 <div id="fig-levelset-decision" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-levelset-decision-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/12e-implementation/levelset_decision.png" class="img-fluid figure-img" style="width:60.0%">
+<img src="figures/12e-implementation/levelset_decision.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-levelset-decision-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;21.1: Choosing a level-set path in TopOpt.jl.
@@ -660,7 +660,7 @@ Figure&nbsp;21.1: Choosing a level-set path in TopOpt.jl.
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-implementation-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="clickable-map">
-<object type="image/svg+xml" style="aspect-ratio: 1755 / 555;" data="figures/12e-implementation/implementation_map.svg" aria-label="Level-set implementations, shared building blocks and result types; each box links to its source file."><img src="figures/12e-implementation/implementation_map.png" alt="Level-set implementations, shared building blocks and result types; each box links to its source file." class="figure-img"></object>
+<object type="image/svg+xml" style="aspect-ratio: 1779 / 563;" data="figures/12e-implementation/implementation_map.svg" aria-label="Level-set implementations, shared building blocks and result types; each box links to its source file."><img src="figures/12e-implementation/implementation_map.png" alt="Level-set implementations, shared building blocks and result types; each box links to its source file." class="figure-img"></object>
 </div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-implementation-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1127,7 +1127,13 @@ Yamada, Takayuki, Kazuhiro Izui, Shinji Nishiwaki, and Akihiro Takezawa. 2010. <
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1175,6 +1181,7 @@ Yamada, Takayuki, Kazuhiro Izui, Shinji Nishiwaki, and Akihiro Takezawa. 2010. <
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1183,7 +1190,7 @@ Yamada, Takayuki, Kazuhiro Izui, Shinji Nishiwaki, and Akihiro Takezawa. 2010. <
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {

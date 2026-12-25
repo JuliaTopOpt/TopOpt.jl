@@ -885,8 +885,8 @@ window.Quarto = {
 <p>This book explains the mathematics of <strong>topology optimization</strong>, the task of choosing where to put material inside a design region so that a structure performs as well as possible, and of <strong>finite-element analysis (FEA)</strong>, the numerical method used to predict how a candidate design behaves. Each chapter states the theory in the notation the package uses and then points to a runnable tutorial in TopOpt.jl.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="figures/index/topopt_loop.png" class="img-fluid figure-img" style="width:35.0%"></p>
-<figcaption>The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. Chapter names are in parentheses.</figcaption>
+<p><img src="figures/index/topopt_loop.png" class="img-fluid figure-img"></p>
+<figcaption>The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. The gray label under each box names the chapter that covers it.</figcaption>
 </figure>
 </div>
 <p>TopOpt.jl supports three ways of describing a design, and the book treats all of them:</p>
@@ -1204,7 +1204,13 @@ Kambampati, Sandilya, Carolina Jauregui, Ken Museth, and Hyunsun A. Kim. 2020. <
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1252,6 +1258,7 @@ Kambampati, Sandilya, Carolina Jauregui, Ken Museth, and Hyunsun A. Kim. 2020. <
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1260,7 +1267,7 @@ Kambampati, Sandilya, Carolina Jauregui, Ken Museth, and Hyunsun A. Kim. 2020. <
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {
