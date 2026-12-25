@@ -992,11 +992,12 @@ class OCBisection(Scene):
 
     def construct(self):
         import simp88
+        import topopt_simp  # noqa: E402
         from plotkit import colorbar
         self.camera.background_color = BG
         nelx, nely, vf, it = 60, 30, 0.5, 10
-        _, _, i9 = simp88.simp(nelx, nely, volfrac=vf, maxit=it - 1, tol=0, return_info=True)
-        _, _, i10 = simp88.simp(nelx, nely, volfrac=vf, maxit=it, tol=0, return_info=True)
+        _, _, i9 = topopt_simp.simp(nelx, nely, volfrac=vf, maxit=it - 1, tol=0, return_info=True)
+        _, _, i10 = topopt_simp.simp(nelx, nely, volfrac=vf, maxit=it, tol=0, return_info=True)
         x, dc = i9["x"], i10["dc"]
         H, Hs = simp88._filter_matrix(nelx, nely, 1.5)
         dv = H @ (np.ones_like(x) / Hs)

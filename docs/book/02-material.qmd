@@ -133,7 +133,7 @@ and whether $p=5$ will look very different from $p=3$.
 
 ![The power law $g(\rho)=\rho^p$ (left) and the stiffness it buys per unit of material, $g(\rho)/\rho=\rho^{p-1}$ (right). For $p=1$ every density is equally efficient; for every $p>1$ the efficiency is largest at $\rho=1$, and the shaded area on the right is the stiffness given up by buying gray instead of solid at $p=3$.](figures/02-material/stiffness_per_volume.png){#fig-stiffness-per-volume}
 
-![The same cantilever ($90\times30$, 50% material, density filter $r_{\min}=1.5$) optimized from a uniform start at four fixed penalty exponents, computed with a NumPy port of the 88-line code. With $p=1$ the optimum is gray; $p\ge3$ gives a crisp truss. The remaining "grayness" at $p\ge3$ is the filter's blurred boundary band.](figures/02-material/penalty_comparison.png){#fig-penalty-comparison}
+![The same cantilever ($90\times30$, 50% material, density filter $r_{\min}=1.5$) optimized from a uniform start at four fixed penalty exponents, computed with TopOpt.jl and the 88-line OC update. With $p=1$ the optimum is gray; $p\ge3$ gives a crisp truss. The remaining "grayness" at $p\ge3$ is the filter's blurred boundary band.](figures/02-material/penalty_comparison.png){#fig-penalty-comparison}
 
 Why does a higher $p$ push the optimizer out of gray? Take the gray $p=1$
 optimum and simply raise $p$ without re-optimizing (@fig-penalty-sweep).
@@ -718,7 +718,7 @@ end
 ::: {#fig-continuation-simp}
 {{< video figures/02-material/continuation_simp.mp4 >}}
 
-**Continuation SIMP (computed animation).** The cantilever of @fig-penalty-comparison solved with $p=1\to1.5\to2\to2.5\to3$, each stage warm-started from the previous design (NumPy 88-line port, optimality criteria). The $p=1$ stage settles the layout; later stages remove the gray. The compliance trace jumps up at every increase of $p$, because the same gray design is suddenly penalized harder, and then recovers as the optimizer removes gray. The run ends at $c=188.5$, slightly worse than the direct $p=3$ run (187.5, horizontal reference line), and with a different layout. The takeaway: continuation changes which local optimum is found, and it does not guarantee a better one; the path matters in a nonconvex problem.
+**Continuation SIMP (computed animation).** The cantilever of @fig-penalty-comparison solved with $p=1\to1.5\to2\to2.5\to3$, each stage warm-started from the previous design (TopOpt.jl with the 88-line optimality-criteria update). The $p=1$ stage settles the layout; later stages remove the gray. The compliance trace jumps up at every increase of $p$, because the same gray design is suddenly penalized harder, and then recovers as the optimizer removes gray. The run ends at $c=194.2$, slightly worse than the direct $p=3$ run (192.2, horizontal reference line), and with a different layout. The takeaway: continuation changes which local optimum is found, and it does not guarantee a better one; the path matters in a nonconvex problem.
 :::
 
 The subproblem tolerance can also be continued. In **decreasing-tolerance
@@ -763,7 +763,7 @@ exactly what can fail along the continuation trajectories of
 @fig-penalty-envelope draws the picture with computed data: five designs from
 one continuation run, each evaluated at every $p$ without re-optimizing.
 
-![The envelope picture, computed on the $90\times30$ cantilever ($x_{\min}=10^{-3}$, filter $r_{\min}=1.5$). Each colored curve is $C(\rho,p)$ for one fixed design, the design optimized at the $p$ marked by its dot; the thin lines are the tangents $\partial C/\partial p=\sum_e(1-x_{\min})\rho_e^p(-\log\rho_e)\,u_e^{\mathsf T}K_e^0u_e$ evaluated at the dot (they match finite differences of the curves to four digits for $p\ge1.5$). The dashed line is the lower envelope of the five curves. Gray designs (optimized at small $p$) lose stiffness fast as $p$ rises, crisp designs barely notice. One honest wrinkle: the design optimized at $p=2$ is a local optimum, and the later $p=2.5$ design is slightly better even at $p=2$ (181.3 versus 183.8), so it does not touch the envelope there.](figures/02-material/penalty_envelope.png){#fig-penalty-envelope}
+![The envelope picture, computed on the $90\times30$ cantilever ($x_{\min}=10^{-3}$, filter $r_{\min}=1.5$). Each colored curve is $C(\rho,p)$ for one fixed design, the design optimized at the $p$ marked by its dot; the thin lines are the tangents $\partial C/\partial p=\sum_e(1-x_{\min})\rho_e^p(-\log\rho_e)\,u_e^{\mathsf T}K_e^0u_e$ evaluated at the dot (they match finite differences of the curves to four digits for $p\ge1.5$). The dashed line is the lower envelope of the five curves. Gray designs (optimized at small $p$) lose stiffness fast as $p$ rises, crisp designs barely notice. One honest wrinkle: the designs optimized at $p=2$ and $p=2.5$ are local optima, and the later $p=3$ design is better even at their own exponents (182.1 versus 182.6 at $p=2$, 188.5 versus 190.7 at $p=2.5$), so they do not touch the envelope there.](figures/02-material/penalty_envelope.png){#fig-penalty-envelope}
 
 In
 the nested formulation, $C(\rho,p)=f^{\mathsf T}u$ with
@@ -811,13 +811,14 @@ end
 ```
 
 The same data show what the step rule does. With $\mathrm{tol}=0.01$ and
-$\gamma=1$, the design optimized at $p=1$ ($C=153.2$, $\partial C/\partial
-p=42.4$) allows a step of only $\Delta p=0.036$, whereas the crisp design at
-$p=2.5$ ($C=188.1$, $\partial C/\partial p=13.0$) allows $\Delta p=0.145$, and
-the one at $p=3$ allows $0.164$: skipping pays off late in the continuation,
+$\gamma=1$, the design optimized at $p=1$ ($C=153.3$, $\partial C/\partial
+p=42.7$) allows a step of only $\Delta p=0.036$, whereas the crisp design at
+$p=2.5$ ($C=190.7$, $\partial C/\partial p=15.5$) allows $\Delta p=0.123$, and
+the one at $p=3$ allows $0.179$: skipping pays off late in the continuation,
 once the design is nearly binary. The tangent from $p=2.5$ predicts
-$C\approx194.6$ at $p=3$; the actual compliance of that fixed design at
-$p=3$ is 194.4, and re-optimizing at $p=3$ only lowers it to 194.2.
+$C\approx198.4$ at $p=3$, and the actual compliance of that fixed design at
+$p=3$ is 198.2, so the prediction is accurate. Re-optimizing at $p=3$ still
+lowers it to 194.1, because this run finds a different local optimum there.
 
 For a fixed base step $\Delta p_0$, the predicted relative change is
 $\Delta p_0|\partial C/\partial p|/|C|$. Hence $i$ subproblems can be skipped
@@ -886,7 +887,7 @@ binary but projects to a wide transition band is not binary in the analysis.
 
 @fig-grayness measures it on a computed design.
 
-![Grayness of a computed design: the $90\times30$ cantilever with $p=3$ and a density filter of radius 1.5. Cells with $0.1<\tilde\rho<0.9$ are tinted orange; 680 of the 2700 cells (25%) are gray, and almost all of them sit in the filter's transition band along member edges, not in the interior of members. The lower plot follows grayness over the iterations: with $p=3$ from the start it drops to its final value in about 30 iterations; with continuation from $p=1$ it stays high while $p$ is low and ends at 28%. The threshold is a convention and must be reported with the number.](figures/02-material/grayness.png){#fig-grayness}
+![Grayness of a computed design: the $90\times30$ cantilever with $p=3$ and a density filter of radius 1.5. Cells with $0.1<\tilde\rho<0.9$ are tinted orange; 716 of the 2700 cells (27%) are gray, and almost all of them sit in the filter's transition band along member edges, not in the interior of members. The lower plot follows grayness over the iterations: with $p=3$ from the start it drops to its final value in about 30 iterations; with continuation from $p=1$ it stays high while $p$ is low and ends at 30%. The threshold is a convention and must be reported with the number.](figures/02-material/grayness.png){#fig-grayness}
 
 Grayness is not the only quality measure. A design can have low grayness and
 still have poor compliance, a poor load path, or a stress concentration. The
@@ -1065,6 +1066,7 @@ Symbols that other chapters use differently are listed on the book-wide
 
 - Code listings: Julia 1.12.6; TopOpt 0.18.0.
 - Figure drawing and NumPy computations (`manim/02-material/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

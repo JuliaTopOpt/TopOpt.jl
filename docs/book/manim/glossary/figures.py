@@ -32,12 +32,13 @@ def _density_rgb(x, scale):
 
 
 def _checkerboard_crop():
-    """Real unfiltered SIMP design (p = 3, no filter) from the NumPy reference code."""
+    """Real unfiltered SIMP design (p = 3, no filter) computed with TopOpt.jl (topopt_simp)."""
     cache = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-glossary-nofilt.npy"
     if cache.exists():
         return np.load(cache)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from simp88 import cantilever_bc, simp
+    from simp88 import cantilever_bc
+    from topopt_simp import simp
 
     s, _ = simp(60, 20, 0.5, 3.0, 1.0, bc=cantilever_bc, maxit=150, record_every=1000, filt="none", tol=0.005)
     x = s[-1][1]

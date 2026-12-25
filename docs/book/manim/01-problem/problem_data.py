@@ -1,7 +1,8 @@
 """Computed data for the Chapter "The Standard Problem" figures.
 
-Uses the NumPy 88-line reference ``manim/simp88.py`` (plane stress Q4, OC,
-penalty-first floor). Run this file to print the numbers quoted in the text.
+SIMP runs use TopOpt.jl with the 88-line OC update (``manim/topopt_simp.py``);
+the brute-force enumeration uses the NumPy reference ``manim/simp88.py``
+(plane stress Q4, OC, penalty-first floor). Run this file to print the numbers quoted in the text.
 Set TOPOPT_BOOK_CACHE=/some/dir to cache runs between renders.
 """
 
@@ -19,6 +20,7 @@ import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import simp88  # noqa: E402
+import topopt_simp  # noqa: E402
 
 
 def _cached(name, fn):
@@ -71,6 +73,9 @@ def enumerate_designs():
         for k in (4, 6, 8):
             out = {}
             for p in (1.0, 3.0):
+                # Kept on the NumPy port: the relaxed runs must use the same FE model as the
+                # brute-force `compliance` above, and TopOpt.jl's PointLoadCantilever needs an
+                # even number of elements in y (this toy grid is 4 x 3).
                 _, comps, info = simp88.simp(ENX, ENY, volfrac=k / n, penal=p, rmin=0, filt="none",
                                              emin=1e-3, maxit=500, tol=1e-4, return_info=True)
                 x = info["x"]
@@ -95,7 +100,7 @@ def pareto():
     def run():
         out = []
         for v in PVOLS:
-            s, c = simp88.simp(PNX, PNY, volfrac=v, penal=3.0, rmin=1.5, bc=simp88.halfmbb_bc, maxit=300)
+            s, c = topopt_simp.simp(PNX, PNY, volfrac=v, penal=3.0, rmin=1.5, bc=simp88.halfmbb_bc, maxit=300)
             out.append(dict(v=v, c=c[-1], it=len(c), x=s[-1][1]))
         return out
     return _cached("pareto", run)

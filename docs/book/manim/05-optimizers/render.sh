@@ -47,5 +47,5 @@ render_static standard_cones StandardCones
 render_static scaling_runs ScalingRuns
 render_static shadow_price ShadowPrice
 render_anim duality_sweep DualitySweep
-# shadow.json is produced by: python shadow_data.py (NumPy 88-line runs, ~30 min)
+# shadow.json is produced by: python shadow_data.py (TopOpt.jl runs with the 88-line OC update via ../topopt_simp.py)
 echo "Wrote figures to $OUT"

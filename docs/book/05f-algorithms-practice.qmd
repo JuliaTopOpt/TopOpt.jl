@@ -431,13 +431,13 @@ tutorials frequently specify `Tolerance(; kkt=1e-4, f=1e-4)` for MMA and
 
 @fig-stopped-too-early shows how much the tolerance matters on the half MBB
 beam. A relative-change tolerance of $5\cdot10^{-2}$ stops at iteration 6 on
-a gray cloud with 44% higher compliance than the converged design, and
-$10^{-2}$ stops at iteration 21 with recognizable members but 4% higher
+a gray cloud with 46% higher compliance than the converged design, and
+$10^{-2}$ stops at iteration 22 with recognizable members but 8% higher
 compliance and more gray. The relative change is small early on simply
 because the objective is still large, not because the design has
 converged; checking the design change and the grayness catches this.
 
-![The same SIMP run on the half MBB beam stopped by different relative-objective-change tolerances (computed with a 60 × 20 NumPy implementation of the 88-line code). Top: designs at the stopping iterations with compliance and grayness (fraction of elements with $0.1<\rho<0.9$). Bottom: compliance history (log scale) with the stopping points.](figures/05f-algorithms-practice/stopped_too_early.png){#fig-stopped-too-early}
+![The same SIMP run on the half MBB beam stopped by different relative-objective-change tolerances (computed on a $60\times20$ mesh with TopOpt.jl and the 88-line OC update; the reference run goes to the 300-iteration limit). Top: designs at the stopping iterations with compliance and grayness (fraction of elements with $0.1<\rho<0.9$). Bottom: compliance history (log scale) with the stopping points.](figures/05f-algorithms-practice/stopped_too_early.png){#fig-stopped-too-early}
 
 Scaling is equally important. Compliance has units and can be very large or
 very small; volume fraction is dimensionless and usually $O(1)$ (of order
@@ -707,6 +707,7 @@ Symbols that other chapters use differently are listed on the book-wide
 ## Software versions {.unnumbered .software-versions}
 
 - Figure drawing and NumPy computations (`manim/05f-algorithms-practice/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

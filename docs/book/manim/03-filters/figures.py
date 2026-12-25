@@ -37,14 +37,15 @@ def icon_grid(field, center, cell=0.21, spacing=0.24, color_func=density_color, 
 
 
 class Checkerboard(Scene):
-    """Computed half-MBB designs (NumPy SIMP reference): no filter vs density filter."""
+    """Computed half-MBB designs (TopOpt.jl + 88-line OC): no filter vs density filter."""
 
     def construct(self):
         self.camera.background_color = BG
         import sys as _sys
         from pathlib import Path as _P
         _sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
-        from simp88 import simp, halfmbb_bc
+        from simp88 import halfmbb_bc
+        from topopt_simp import simp
 
         runs = [
             ("No filter, 60 × 20", dict(nelx=60, nely=20, rmin=1.0, filt="none"), ROSE),

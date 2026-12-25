@@ -33,3 +33,4 @@ docs/tutorials/*.stl
 # Tahrir checkouts and book render output
 /.tahrir/
 docs/book/_book/
+docs/book/manim/topopt_runs/

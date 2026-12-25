@@ -467,11 +467,12 @@ class SensitivityRoutesComputed(Scene):
         import scipy.sparse as sps
         import scipy.sparse.linalg as spla
         import simp88
+        import topopt_simp  # noqa: E402
         from plotkit import field_rgb
 
         self.camera.background_color = BG
         nelx, nely, p, emin = 60, 30, 3.0, 1e-9
-        _, _, info = simp88.simp(nelx, nely, volfrac=0.5, maxit=120, return_info=True)
+        _, _, info = topopt_simp.simp(nelx, nely, volfrac=0.5, maxit=120, return_info=True)
         xP = info["xPhys"]
         KE = simp88.element_stiffness(); edof = simp88._edof(nelx, nely)
         iK = np.kron(edof, np.ones((8, 1), int)).ravel(); jK = np.kron(edof, np.ones((1, 8), int)).ravel()
@@ -500,7 +501,7 @@ class SensitivityRoutesComputed(Scene):
                 for (dy, dx), w in N.items():
                     dn[dy:dy + nely, dx:dx + nelx] += ga * hp * w
         self.add(header("One adjoint solve, three sensitivity routes",
-                        "compliance of a 60×30 SIMP cantilever (88-line code), one FE solve; for compliance λ = −u (computed)"))
+                        "compliance of a 60×30 SIMP cantilever (TopOpt.jl), one FE solve; for compliance λ = −u (computed)"))
         W = 4.1
         xs = (-4.5, 0.0, 4.5)
         # (1) element route

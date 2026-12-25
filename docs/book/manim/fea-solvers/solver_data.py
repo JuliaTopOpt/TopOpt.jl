@@ -16,7 +16,8 @@ import scipy.sparse.linalg as spla
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from simp88 import _edof, cantilever_bc, element_stiffness, simp  # noqa: E402
+from simp88 import _edof, cantilever_bc, element_stiffness  # noqa: E402
+from topopt_simp import simp  # noqa: E402
 
 
 def laplacian(n, dim):
@@ -139,7 +140,7 @@ def ic0(A):
 
 def spectrum_data():
     """Eigenvalues of K for a computed SIMP design, unpreconditioned, Jacobi and IC(0)."""
-    nelx, nely = 30, 15
+    nelx, nely = 30, 16    # even nely: TopOpt.jl puts the load on a mid-height node
     x = design(nelx, nely, 1.5)
     out = {"design": np.asarray(x).tolist()}
     for xmin in (1e-3, 1e-9):

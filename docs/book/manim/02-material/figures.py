@@ -292,13 +292,14 @@ def density_image(x, scale=8):
 
 def continuation_run():
     import simp88
+    import topopt_simp  # noqa: E402
 
     stages = [1.0, 1.5, 2.0, 2.5, 3.0]
     x = None
     frames = []  # (p, global iteration, xPhys, compliance)
     it0 = 0
     for p in stages:
-        snaps, comps, x = simp88.simp(90, 30, volfrac=0.5, penal=p, rmin=1.5,
+        snaps, comps, x = topopt_simp.simp(90, 30, volfrac=0.5, penal=p, rmin=1.5,
                                       maxit=40, x0=x, return_x=True)
         for it, xp in snaps:
             frames.append((p, it0 + it, xp, comps[it - 1]))
@@ -309,10 +310,11 @@ def continuation_run():
 class ContinuationSIMP(Scene):
     def construct(self):
         import simp88
+        import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
         frames = continuation_run()
-        snaps3, comps3 = simp88.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5, maxit=200)
+        snaps3, comps3 = topopt_simp.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5, maxit=200)
         c_direct = comps3[-1]
         self.add(header("Continuation SIMP on a cantilever (computed)",
                         "p = 1 → 1.5 → 2 → 2.5 → 3, each stage warm-started from the previous design"))
@@ -374,6 +376,7 @@ class ContinuationSIMP(Scene):
 class PenaltyComparison(Scene):
     def construct(self):
         import simp88
+        import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
         self.add(header("The same problem at four penalty exponents (computed)",
@@ -381,7 +384,7 @@ class PenaltyComparison(Scene):
         w = 5.6
         pos = [(-3.2, 1.05), (3.2, 1.05), (-3.2, -1.95), (3.2, -1.95)]
         for (cx, cy), p in zip(pos, [1, 2, 3, 5]):
-            snaps, comps = simp88.simp(90, 30, penal=p, maxit=200)
+            snaps, comps = topopt_simp.simp(90, 30, penal=p, maxit=200)
             xp = snaps[-1][1]
             im = density_image(xp).set_width(w).move_to([cx, cy, 0])
             box = Rectangle(width=w, height=w / 3, color=AXIS, stroke_width=1.6).move_to([cx, cy, 0])
@@ -432,6 +435,7 @@ class Grayness(Scene):
     def construct(self):
         import material_data as md
         import simp88
+        import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
         g = md.gray_runs()
@@ -777,6 +781,7 @@ class ProjectedPenaltyTrap(Scene):
     def construct(self):
         import material_data as md
         import simp88
+        import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
         tr = md.projected_penalty_trap()

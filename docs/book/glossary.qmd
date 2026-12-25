@@ -6,7 +6,7 @@ Terms used across the chapters, in alphabetical order. Each entry links to
 the chapter(s) where the idea is developed. Entries marked "see" point to the
 entry where the term is defined.
 
-![A visual index of seven terms. Checkerboard: a $16\times10$ zoom into a real unfiltered SIMP run ($p=3$, no filter) computed with the NumPy reference code, where solid elements touch only at corners. Hourglass mode: the bilinear-quad displacement $u_x=a\xi\eta$ changes the element's shape but gives zero strain at the single centre Gauss point, so one-point integration assigns it no energy. Signed distance: $\phi=r_0-|x|$ for a circle, positive inside, with the dashed contours $\phi=\pm0.4$ at equal spacing because $|\nabla\phi|=1$. Marching squares: node signs (blue inside, orange outside) and a straight cut through each boundary cell at the linearly interpolated zero of $\phi$. KKT geometry: at the constrained minimum $x^\ast$ the objective's level circle is tangent to the constraint line and $\nabla f+\lambda\nabla g=0$ with $\lambda=1.5\ge0$. PSD cone: the trace-one slice of $2\times2$ symmetric matrices is a disk, singular on its rim and indefinite outside. Most probable point: in standard normal space it is the point of the limit-state curve $g(u)=0$ closest to the origin, and its distance is the reliability index $\beta$ (3.00 here).](figures/glossary/visual_index.png){#fig-glossary-visual}
+![A visual index of seven terms. Checkerboard: a $16\times10$ zoom into a real unfiltered SIMP run ($p=3$, no filter) computed with TopOpt.jl and the 88-line OC update, where solid elements touch only at corners. Hourglass mode: the bilinear-quad displacement $u_x=a\xi\eta$ changes the element's shape but gives zero strain at the single centre Gauss point, so one-point integration assigns it no energy. Signed distance: $\phi=r_0-|x|$ for a circle, positive inside, with the dashed contours $\phi=\pm0.4$ at equal spacing because $|\nabla\phi|=1$. Marching squares: node signs (blue inside, orange outside) and a straight cut through each boundary cell at the linearly interpolated zero of $\phi$. KKT geometry: at the constrained minimum $x^\ast$ the objective's level circle is tangent to the constraint line and $\nabla f+\lambda\nabla g=0$ with $\lambda=1.5\ge0$. PSD cone: the trace-one slice of $2\times2$ symmetric matrices is a disk, singular on its rim and indefinite outside. Most probable point: in standard normal space it is the point of the limit-state curve $g(u)=0$ closest to the origin, and its distance is the reliability index $\beta$ (3.00 here).](figures/glossary/visual_index.png){#fig-glossary-visual}
 
 - **Adjoint method**: computing the gradient of a scalar response (such as
   compliance or stress) with respect to all design variables by solving one
@@ -769,6 +769,7 @@ entry where the term is defined.
 ## Software versions {.unnumbered .software-versions}
 
 - Figure drawing and NumPy computations (`manim/glossary/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 
