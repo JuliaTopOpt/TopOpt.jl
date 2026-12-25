@@ -1,0 +1,410 @@
+---
+title: "TopOpt.jl Tutorials"
+format:
+  html:
+    toc: true
+    toc-location: right
+---
+
+<img src="logo.png" class="page-logo" alt="TopOpt.jl logo">
+
+::: {.hero-section}
+Interactive, executable examples that walk through complete topology optimization workflows — from problem setup to visualization. The theory behind them is in the [Topology Optimization with TopOpt.jl](../book/index.html) book.
+:::
+
+## Start here: the core path
+
+If you are new to topology optimization, work through these in order. Each one builds on the previous one; together they cover the material of the first chapters of the [book](../book/index.html). The level tells you what to know before you start.
+
+| Step | Tutorial | Level | You should already know | What you see |
+|---|---|---|---|---|
+| 1 | [Continuum Problem Types](problems_continuum.html) | intro | basic finite elements | benchmark geometries, supports and loads |
+| 2 | [SIMP](simp.html) | intro | step 1 | history, intermediate designs, gradient check |
+| 3 | [Comparing Penalty Functions](penalties.html) | intro | step 2 | penalty curves, gray-vs-p sweep |
+| 4 | [Projected Density Filter](projected_filter.html) | intermediate | steps 2–3 | projection curves, β-continuation |
+| 5 | [Continuation SIMP](csimp.html) | intermediate | steps 2–3 | designs at each penalty stage |
+| 6 | [Volume Minimization](volume_minimization.html) | intermediate | step 2 | the volume–compliance trade-off |
+| 7 | [Fixed Element Regions](fixed_elements.html) | intermediate | step 2 | keep-in / keep-out regions |
+
+After that, pick a topic below. Tutorials marked *advanced* assume the core path plus the book chapter they link to (for example the adjoint method, or the augmented Lagrangian method for the stress and SAND tutorials).
+
+The [book](../book/index.html) holds the theory behind all of them: the compliance problem, SIMP penalties, filters and projections, adjoint sensitivities and the optimizer families.
+
+### Conventions used in every tutorial
+
+- **Helpers.** Most tutorials start with `include("_tutorial_helpers.jl")`. This [small file](https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/tutorials/_tutorial_helpers.jl) holds the plotting and checking functions the tutorials share: `show_design`, `design_strip`, `plot_history`, `check_gradient`, `Recorder`, `connected_components`, and others. Copy it next to your own scripts to use them.
+- **Figures.** 2D plots are static PNG images drawn with CairoMakie. Scenes from `visualize` (3D designs, trusses, deformed meshes) are shown with `show_scene`: a static image first, and the interactive WebGL viewer behind a "Show interactive 3D viewer" toggle, so the pages load quickly and still work without WebGL.
+- **Theory links.** Each tutorial opens with a link to its book chapter. Inside the core tutorials (SIMP, projection, BESO, GESO, TOBS, global stress, level set), a **Theory:** line under a section points to the book section that derives what that cell does, and the book links back with an **In code:** line.
+- **Compliance** is c = fᵀu, the work done by the loads. At equilibrium it equals uᵀKu, which is *twice* the strain energy.
+- **Volume.** For continua, the volume constraint is always on the *physical* (filtered or projected) densities that the analysis sees, normalized by the active domain, so `VolumeFun(...) = 0.5` means half the domain. For trusses, the same `VolumeFun` gives Σ xᵢ Vᵢ / Σ Vᵢ, where Vᵢ is the volume of bar i at its nominal cross-section (proportional to its length). That is a length-weighted volume fraction, not the mean of the area variables xᵢ.
+- **Costs.** Optimization cells print the wall time and the number of objective evaluations (each one FE solve plus an adjoint) where it matters. MMA runs use `verbose=false` to keep the pages readable.
+- **`global` in loops.** A `for` loop at the top level of a script cannot reassign a variable defined outside it without the `global` keyword (Julia's soft-scope rule for files). In the REPL or a notebook it can. Some tutorials write `global x = ...` inside a loop for that reason. Wrapping the loop in a function avoids it.
+
+**Badges.** Each card shows three badges: the level, the time the page takes to run on a GitHub CI runner (render time, including about a minute of package loading), and what to read first. Every tutorial produces figures: static PNG plots, and for 3D designs and trusses a static image with an optional interactive viewer.
+
+## Density-based methods
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**SIMP: Solid Isotropic Material with Penalization**](simp.html)
+
+[Intro]{.badge} [about 3 min]{.badge} [needs: the compliance problem (book)]{.badge .needs}
+
+2D half-MBB beam (the 88-line code's problem) and a 3D cantilever, with density filtering, MMA87, a gradient check, convergence history and intermediate designs.
+:::
+
+::: {.tutorial-card}
+[**Comparing Penalty Functions**](penalties.html)
+
+[Intro]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Power, rational (RAMP), hyperbolic-sine, linear, and projected composite penalties, plotted and compared on the same problem, how the penalty affects gray elements, and the volume-accounting trap of composite projection–penalty maps.
+:::
+
+::: {.tutorial-card}
+[**Projected Density Filter**](projected_filter.html)
+
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; filters (book)]{.badge .needs}
+
+Filter + Heaviside or sigmoid projection for near-binary designs, with β-continuation and comparison with the plain density filter.
+:::
+
+::: {.tutorial-card}
+[**Continuation SIMP**](csimp.html)
+
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+A penalty ramp p = 1 → 5 on the 2D cantilever, with the design at every stage and a comparison with a fixed penalty; the other benchmarks are one line away.
+:::
+
+::: {.tutorial-card}
+[**Minimizing Volume Subject to a Compliance Constraint**](volume_minimization.html)
+
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+The alternative (reciprocal) formulation: least material for a required stiffness, on continuum cantilevers and 2D/3D trusses.
+:::
+
+::: {.tutorial-card}
+[**BESO: Bi-directional Evolutionary Structural Optimization**](beso.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+A hard-kill/soft-kill heuristic: elements are removed and added by ranking their strain-energy sensitivity, on the half-MBB beam.
+:::
+
+::: {.tutorial-card}
+[**TOBS: Topology Optimization of Binary Structures**](tobs.html)
+
+[Advanced]{.badge} [about 6 min]{.badge} [needs: SIMP tutorial; sensitivities (book)]{.badge .needs}
+
+Binary (0/1) design variables updated by sequential linearization and integer programming (HiGHS branch-and-cut) on a cantilever.
+:::
+
+::: {.tutorial-card}
+[**GESO: Genetic Evolutionary Structural Optimization**](geso.html)
+
+[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+A population-based (genetic) heuristic with binary encoding, crossover and mutation. It explores more broadly than gradient methods but gives no optimality guarantee and needs far more analyses; use it as a comparison tool.
+:::
+:::
+
+## Level-set method
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Level-Set as a Design Representation**](levelset_representations.html)
+
+[Advanced]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; level-set foundations (book)]{.badge .needs}
+
+Canonical `ElasticityProblem` construction, `DensityRepresentation` and `SignedDistanceDensityMap` on the same problem with explicit objective and constraint definitions, L-beam domain masks, representation-aware BESO/GESO, and shared-FEA 2D/3D drivers compared with OpenLSTO.
+:::
+
+::: {.tutorial-card}
+[**Level-Set Topology Optimization (OpenLSTO)**](levelset.html)
+
+[Advanced]{.badge} [about 5 min]{.badge} [needs: level-set chapters (book)]{.badge .needs}
+
+The faithful self-contained OpenLSTO translation: boundary optimization with a signed-distance level set, compliance minimization, L-beam p-norm stress minimization, hole nucleation, 3D designs, and VTK/TXT export.
+:::
+:::
+
+## Feature mapping
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Feature Mapping with Capsule Features**](feature_mapping.html)
+
+[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; adjoint sensitivities (book)]{.badge .needs}
+
+Parameterize a cantilever by three capsules (15 variables) with `CapsuleDensityMap`, optimize the geometry with MMA, and compare it with a density design.
+:::
+
+::: {.tutorial-card}
+[**Moving Morphable Components and Voids**](mmc.html)
+
+[Advanced]{.badge} [about 3 min]{.badge} [needs: capsule feature-mapping tutorial; feature-mapping chapters (book)]{.badge .needs}
+
+The MMC method with `MorphableComponentDensityMap`: 16 bars on a 2D cantilever started from the crossing layout of the MMC codes, the same with 16 moving voids (`void = true`), and a 3D cantilever with rounded-cuboid components.
+:::
+:::
+
+## Heat conduction
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Heat Conduction: Conductivity Tree**](heat_tree.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Thermal compliance minimization with the classic branching tree benchmark and the `SideHeatFluxRectangle` preset — heat flux on top or side, fixed temperature at bottom or left.
+:::
+
+::: {.tutorial-card}
+[**Heat Sink with Temperature BCs**](heat_sink.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: heat tree tutorial]{.badge .needs}
+
+Asymmetric temperature BCs (T = 100 left, T = 0 right), distributed flux from the top, a gradient check of the thermal adjoint with a nonzero Dirichlet temperature, and nodal/cell temperature extraction with `TemperatureFun` and `cell_temperature`.
+:::
+
+::: {.tutorial-card}
+[**Heat Conduction with Convection (Robin) BCs**](heat_convection.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: heat sink tutorial]{.badge .needs}
+
+Convective cooling `h(T - T∞)` on a boundary, Robin equilibrium and gradient verification, and a convectively cooled heat-sink optimization.
+:::
+:::
+
+## Stress and buckling
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Global Stress Constraints**](global_stress.html)
+
+[Advanced]{.badge} [about 8 min]{.badge} [needs: SIMP tutorial; stress chapter (book)]{.badge .needs}
+
+Stress-constrained L-bracket with relaxed stress and p-norm/KS/ε-relaxation aggregation. Minimizes volume subject to a global stress constraint, reproducing the classic rounded-corner design.
+:::
+
+::: {.tutorial-card}
+[**Local Stress Constraints**](local_stress.html)
+
+[Advanced]{.badge} [about 4 min]{.badge} [needs: global stress tutorial; augmented Lagrangian (book)]{.badge .needs}
+
+Element-wise stress limits using NonconvexAugLagLab for large-scale constrained optimization with continuation SIMP.
+:::
+
+::: {.tutorial-card}
+[**Nonlinear Stress Constraints**](nonlinear_stress.html)
+
+[Advanced]{.badge} [about 5 min]{.badge} [needs: global stress tutorial; nonlinear mechanics chapter (book)]{.badge .needs}
+
+Finite-strain stress tensors and measures, relaxed von Mises stress, p-norm aggregation with adjoint checks, a stress-constrained sizing example, and finite-deformation truss stress.
+:::
+
+::: {.tutorial-card}
+[**Buckling-Constrained Truss Optimization**](buckling.html)
+
+[Advanced]{.badge} [about 3 min]{.badge} [needs: truss tutorial; buckling chapter (book)]{.badge .needs}
+
+Semidefinite programming (SDP) constraints for stability via NonconvexSemidefinite.jl. Enforces K + c·Kσ ≽ 0.
+:::
+:::
+
+## Dynamics and nonlinear mechanics
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Eigenfrequency Optimization**](eigenfrequency.html)
+
+[Advanced]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; eigenfrequency chapter (book)]{.badge .needs}
+
+Maximize the lowest angular frequency of a cantilever with `EigenfrequencyFun` and MMA, compare the linear and power mass laws, and check mode shapes for spurious low-density modes.
+:::
+
+::: {.tutorial-card}
+[**Nonlinear Mechanics and Stability**](nonlinear_mechanics.html)
+
+[Advanced]{.badge} [about 1 min]{.badge} [needs: SIMP tutorial; nonlinear mechanics chapter (book)]{.badge .needs}
+
+Hyperelastic `NonlinearFEASolver`, nonlinear truss equilibrium, NAND compliant-mechanism sensitivities, differentiable nonlinear SAND residual/tangent blocks, pseudo-mass spurious-mode diagnostics, truss member Euler buckling, and critical-load continuation.
+:::
+
+::: {.tutorial-card}
+[**Hyperelasticity and Finite-Strain Plane Stress**](hyperelasticity.html)
+
+[Intermediate]{.badge} [about 4 min]{.badge} [needs: nonlinear mechanics tutorial; nonlinear mechanics chapter (book)]{.badge .needs}
+
+Compare St. Venant–Kirchhoff, neo-Hookean, Mooney–Rivlin, Yeoh, and Arruda–Boyce models, use `PlaneStressHyperelastic`, evaluate stress measures, and verify material and assembled tangents.
+:::
+
+::: {.tutorial-card}
+[**Nonlinear SAND Blocks and Tangent Stability**](nonlinear_sand_stability.html)
+
+[Advanced]{.badge} [about 4 min]{.badge} [needs: nonlinear mechanics tutorial; buckling chapter (book)]{.badge .needs}
+
+Element and global residual/tangent blocks, reverse rules, the reduced `NonlinearSANDProblem` view, SAND/NAND stability functions, and the differentiable tangent-stability matrix constraint.
+:::
+:::
+
+## Stochastic and uncertainty
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Stochastic Compliance Minimization**](stochastic.html)
+
+[Advanced]{.badge} [about 4 min]{.badge} [needs: SIMP tutorial; augmented Lagrangian (book)]{.badge .needs}
+
+Mean and standard-deviation compliance objectives over random load scenarios, exact and randomized (Hutchinson/Hadamard/SVD) trace estimators, and a maximum-compliance-constrained problem solved with the augmented Lagrangian method.
+:::
+
+::: {.tutorial-card}
+[**Reliability-based Topology Optimization (RBTO)**](rbto.html)
+
+[Advanced]{.badge} [about 5 min]{.badge} [needs: stochastic tutorial]{.badge .needs}
+
+First-order reliability analysis (FORM/RIA) and Monte Carlo verification of a compliance limit state, with a reliability-constrained minimum-volume design.
+:::
+:::
+
+## Advanced parametrization
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Topology Optimization in B-spline Space**](bspline.html)
+
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; filters chapter (book)]{.badge .needs}
+
+`BSplineDensityMap`: the density as a B-spline field whose coefficients are the variables, a built-in filter set by the knot spans and degree. Reproduces the half-MBB study of Qian (2013) and runs a 3D cantilever.
+:::
+
+::: {.tutorial-card}
+[**Multi-Material Optimization**](multimaterial.html)
+
+[Advanced]{.badge} [about 4 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Stick-breaking logistic parametrization for distributing 3+ candidate materials with mass constraints and `MaterialInterpolationFun`.
+:::
+
+::: {.tutorial-card}
+[**Fixed Element Regions**](fixed_elements.html)
+
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Reserve solid/void regions with FixedElementProjectorFun — support and load regions, keep-out zones — and optimize only the free elements.
+:::
+
+::: {.tutorial-card}
+[**Simultaneous Analysis and Design (SAND)**](simultaneous.html)
+
+[Advanced]{.badge} [about 4 min]{.badge} [needs: SIMP tutorial; augmented Lagrangian (book)]{.badge .needs}
+
+Treat displacements as design variables and enforce K u = f as a constraint with the augmented Lagrangian method, using the differentiable assembly blocks.
+:::
+:::
+
+## Manufacturability and diagnostics
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Manufacturability: Perimeter, Symmetry, and Design Diagnostics**](manufacturability.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial; filters (book)]{.badge .needs}
+
+Use `PerimeterFun` as a differentiable regularization term, constrain a design with `SymmetricDensityRepresentation`, and check grayness and checkerboard patterns on the physical field.
+:::
+:::
+
+## Truss optimization
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Truss Topology Optimization**](truss.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: basic bar mechanics]{.badge .needs}
+
+Compliance minimization on bar structures with JSON-defined geometry, power-law penalization, and MMA87 optimizer.
+:::
+
+::: {.tutorial-card}
+[**Mixed-Integer Truss Optimization**](mixed_integer_truss.html)
+
+[Advanced]{.badge} [about 2 min]{.badge} [needs: truss tutorial]{.badge .needs}
+
+Binary (0/1) truss design via Juniper.jl branch-and-bound with IPOPT relaxation — crisp layouts with no intermediate densities.
+:::
+
+::: {.tutorial-card}
+[**3D Truss Topology Optimization**](truss_3d.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: truss tutorial]{.badge .needs}
+
+Compliance minimization on a 3D space truss with the interactive static browser viewer and camera controls.
+:::
+
+::: {.tutorial-card}
+[**Stress-Constrained Truss Optimization**](truss_stress.html)
+
+[Advanced]{.badge} [about 5 min]{.badge} [needs: truss tutorial; stress chapter (book)]{.badge .needs}
+
+Axial stress computation with `TrussStressFun` and a fully-stressed design on the classic 10-bar benchmark, with ε-relaxed stress constraints (Cheng & Guo).
+:::
+:::
+
+## Solvers, IO and post-processing
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Iterative, Matrix-Free, and Custom Solvers**](iterative_solvers.html)
+
+[Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial; linear solvers (book)]{.badge .needs}
+
+DirectSolver vs CGAssemblySolver vs CGMatrixFreeSolver on a 3D problem, with preconditioning, convergence criteria, a custom linear solver, and a from-scratch Jacobi preconditioner.
+:::
+
+::: {.tutorial-card}
+[**Importing INP Files and Exporting VTK Meshes**](io_workflows.html)
+
+[Intermediate]{.badge} [about 2 min]{.badge} [needs: SIMP tutorial]{.badge .needs}
+
+Import a CAD/FEA mesh from an Abaqus .inp file with InpStiffness, optimize it, and export designs (and heat-conduction temperature fields) as .vtu files for ParaView.
+:::
+:::
+
+## Problem types
+
+::: {.tutorial-grid}
+::: {.tutorial-card}
+[**Continuum Problem Types**](problems_continuum.html)
+
+[Intro]{.badge} [about 3 min]{.badge} [needs: basic finite elements]{.badge .needs}
+
+Canonical `ElasticityProblem` construction, plane stress/strain, standard benchmarks (point load cantilever, Half MBB, L-beam in both mesh modes, tie-beam), INP import, and defining a custom problem type.
+:::
+
+::: {.tutorial-card}
+[**Truss Problem Types**](problems_truss.html)
+
+[Intermediate]{.badge} [about 1 min]{.badge} [needs: basic bar mechanics]{.badge .needs}
+
+Ground structure via JSON files, programmatic truss cantilever construction, and 2D vs 3D truss differences.
+:::
+:::
+
+---
+
+[← Back to TopOpt.jl documentation](../index.html)
+
+```{=html}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const cards = document.querySelectorAll('.tutorial-card');
+  let maxH = 0;
+  cards.forEach(c => { maxH = Math.max(maxH, c.offsetHeight); });
+  cards.forEach(c => { c.style.minHeight = maxH + 'px'; });
+});
+</script>
+```

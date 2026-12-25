@@ -1,0 +1,324 @@
+{
+  "bookTitle": "TopOpt.jl Tutorials",
+  "bookFolder": "docs/tutorials",
+  "repo": {
+    "owner": "JuliaTopOpt",
+    "name": "TopOpt.jl",
+    "defaultBranch": "master"
+  },
+  "chapters": [
+    {
+      "id": "index",
+      "title": "TopOpt.jl Tutorials",
+      "qmdPath": "docs/tutorials/index.qmd",
+      "qmdUrl": "qmd/index.qmd",
+      "ipynbUrl": "preview/index.ipynb",
+      "htmlPath": "index.html"
+    },
+    {
+      "id": "beso",
+      "title": "BESO: Bi-directional Evolutionary Structural Optimization",
+      "qmdPath": "docs/tutorials/beso.qmd",
+      "qmdUrl": "qmd/beso.qmd",
+      "ipynbUrl": "preview/beso.ipynb",
+      "htmlPath": "beso.html"
+    },
+    {
+      "id": "bspline",
+      "title": "Topology Optimization in B-spline Space",
+      "qmdPath": "docs/tutorials/bspline.qmd",
+      "qmdUrl": "qmd/bspline.qmd",
+      "ipynbUrl": "preview/bspline.ipynb",
+      "htmlPath": "bspline.html"
+    },
+    {
+      "id": "buckling",
+      "title": "Buckling-Constrained Truss Optimization with SDP Constraints",
+      "qmdPath": "docs/tutorials/buckling.qmd",
+      "qmdUrl": "qmd/buckling.qmd",
+      "ipynbUrl": "preview/buckling.ipynb",
+      "htmlPath": "buckling.html"
+    },
+    {
+      "id": "csimp",
+      "title": "Continuation SIMP: Penalty Ramp Optimization",
+      "qmdPath": "docs/tutorials/csimp.qmd",
+      "qmdUrl": "qmd/csimp.qmd",
+      "ipynbUrl": "preview/csimp.ipynb",
+      "htmlPath": "csimp.html"
+    },
+    {
+      "id": "eigenfrequency",
+      "title": "Eigenfrequency Optimization",
+      "qmdPath": "docs/tutorials/eigenfrequency.qmd",
+      "qmdUrl": "qmd/eigenfrequency.qmd",
+      "ipynbUrl": "preview/eigenfrequency.ipynb",
+      "htmlPath": "eigenfrequency.html"
+    },
+    {
+      "id": "feature-mapping",
+      "title": "Feature Mapping with Capsule Features",
+      "qmdPath": "docs/tutorials/feature_mapping.qmd",
+      "qmdUrl": "qmd/feature-mapping.qmd",
+      "ipynbUrl": "preview/feature-mapping.ipynb",
+      "htmlPath": "feature_mapping.html"
+    },
+    {
+      "id": "fixed-elements",
+      "title": "Fixed Element Regions with FixedElementProjectorFun",
+      "qmdPath": "docs/tutorials/fixed_elements.qmd",
+      "qmdUrl": "qmd/fixed-elements.qmd",
+      "ipynbUrl": "preview/fixed-elements.ipynb",
+      "htmlPath": "fixed_elements.html"
+    },
+    {
+      "id": "geso",
+      "title": "GESO: Genetic Evolutionary Structural Optimization",
+      "qmdPath": "docs/tutorials/geso.qmd",
+      "qmdUrl": "qmd/geso.qmd",
+      "ipynbUrl": "preview/geso.ipynb",
+      "htmlPath": "geso.html"
+    },
+    {
+      "id": "global-stress",
+      "title": "Global Stress: Relaxation and Aggregation for Stress Constraints",
+      "qmdPath": "docs/tutorials/global_stress.qmd",
+      "qmdUrl": "qmd/global-stress.qmd",
+      "ipynbUrl": "preview/global-stress.ipynb",
+      "htmlPath": "global_stress.html"
+    },
+    {
+      "id": "heat-convection",
+      "title": "Heat Conduction with Convection (Robin) Boundary Conditions",
+      "qmdPath": "docs/tutorials/heat_convection.qmd",
+      "qmdUrl": "qmd/heat-convection.qmd",
+      "ipynbUrl": "preview/heat-convection.ipynb",
+      "htmlPath": "heat_convection.html"
+    },
+    {
+      "id": "heat-sink",
+      "title": "Heat Sink: Thermal Compliance with Temperature BCs",
+      "qmdPath": "docs/tutorials/heat_sink.qmd",
+      "qmdUrl": "qmd/heat-sink.qmd",
+      "ipynbUrl": "preview/heat-sink.ipynb",
+      "htmlPath": "heat_sink.html"
+    },
+    {
+      "id": "heat-tree",
+      "title": "Heat Conduction: Conductivity Tree Benchmark",
+      "qmdPath": "docs/tutorials/heat_tree.qmd",
+      "qmdUrl": "qmd/heat-tree.qmd",
+      "ipynbUrl": "preview/heat-tree.ipynb",
+      "htmlPath": "heat_tree.html"
+    },
+    {
+      "id": "hyperelasticity",
+      "title": "Hyperelasticity and Finite-Strain Plane Stress",
+      "qmdPath": "docs/tutorials/hyperelasticity.qmd",
+      "qmdUrl": "qmd/hyperelasticity.qmd",
+      "ipynbUrl": "preview/hyperelasticity.ipynb",
+      "htmlPath": "hyperelasticity.html"
+    },
+    {
+      "id": "io-workflows",
+      "title": "Importing Abaqus INP Files and Exporting VTK Meshes",
+      "qmdPath": "docs/tutorials/io_workflows.qmd",
+      "qmdUrl": "qmd/io-workflows.qmd",
+      "ipynbUrl": "preview/io-workflows.ipynb",
+      "htmlPath": "io_workflows.html"
+    },
+    {
+      "id": "iterative-solvers",
+      "title": "Iterative and Matrix-Free Solvers, Preconditioners, and Custom Solvers",
+      "qmdPath": "docs/tutorials/iterative_solvers.qmd",
+      "qmdUrl": "qmd/iterative-solvers.qmd",
+      "ipynbUrl": "preview/iterative-solvers.ipynb",
+      "htmlPath": "iterative_solvers.html"
+    },
+    {
+      "id": "levelset",
+      "title": "Level-Set Topology Optimization (OpenLSTO)",
+      "qmdPath": "docs/tutorials/levelset.qmd",
+      "qmdUrl": "qmd/levelset.qmd",
+      "ipynbUrl": "preview/levelset.ipynb",
+      "htmlPath": "levelset.html"
+    },
+    {
+      "id": "levelset-representations",
+      "title": "Level-Set as a Design Representation",
+      "qmdPath": "docs/tutorials/levelset_representations.qmd",
+      "qmdUrl": "qmd/levelset-representations.qmd",
+      "ipynbUrl": "preview/levelset-representations.ipynb",
+      "htmlPath": "levelset_representations.html"
+    },
+    {
+      "id": "local-stress",
+      "title": "Local Stress: Element-Wise Constraints with NonconvexAugLagLab",
+      "qmdPath": "docs/tutorials/local_stress.qmd",
+      "qmdUrl": "qmd/local-stress.qmd",
+      "ipynbUrl": "preview/local-stress.ipynb",
+      "htmlPath": "local_stress.html"
+    },
+    {
+      "id": "manufacturability",
+      "title": "Manufacturability: Perimeter, Symmetry, and Design Diagnostics",
+      "qmdPath": "docs/tutorials/manufacturability.qmd",
+      "qmdUrl": "qmd/manufacturability.qmd",
+      "ipynbUrl": "preview/manufacturability.ipynb",
+      "htmlPath": "manufacturability.html"
+    },
+    {
+      "id": "mixed-integer-truss",
+      "title": "Mixed-Integer Truss Optimization with Juniper.jl",
+      "qmdPath": "docs/tutorials/mixed_integer_truss.qmd",
+      "qmdUrl": "qmd/mixed-integer-truss.qmd",
+      "ipynbUrl": "preview/mixed-integer-truss.ipynb",
+      "htmlPath": "mixed_integer_truss.html"
+    },
+    {
+      "id": "mmc",
+      "title": "Moving Morphable Components and Voids",
+      "qmdPath": "docs/tutorials/mmc.qmd",
+      "qmdUrl": "qmd/mmc.qmd",
+      "ipynbUrl": "preview/mmc.ipynb",
+      "htmlPath": "mmc.html"
+    },
+    {
+      "id": "multimaterial",
+      "title": "Multi-Material Topology Optimization with Stick-Breaking Logistic Parametrization",
+      "qmdPath": "docs/tutorials/multimaterial.qmd",
+      "qmdUrl": "qmd/multimaterial.qmd",
+      "ipynbUrl": "preview/multimaterial.ipynb",
+      "htmlPath": "multimaterial.html"
+    },
+    {
+      "id": "nonlinear-mechanics",
+      "title": "Nonlinear Mechanics, Compliant Mechanisms, and Stability",
+      "qmdPath": "docs/tutorials/nonlinear_mechanics.qmd",
+      "qmdUrl": "qmd/nonlinear-mechanics.qmd",
+      "ipynbUrl": "preview/nonlinear-mechanics.ipynb",
+      "htmlPath": "nonlinear_mechanics.html"
+    },
+    {
+      "id": "nonlinear-sand-stability",
+      "title": "Nonlinear SAND Blocks and Tangent Stability",
+      "qmdPath": "docs/tutorials/nonlinear_sand_stability.qmd",
+      "qmdUrl": "qmd/nonlinear-sand-stability.qmd",
+      "ipynbUrl": "preview/nonlinear-sand-stability.ipynb",
+      "htmlPath": "nonlinear_sand_stability.html"
+    },
+    {
+      "id": "nonlinear-stress",
+      "title": "Nonlinear Stress Constraints",
+      "qmdPath": "docs/tutorials/nonlinear_stress.qmd",
+      "qmdUrl": "qmd/nonlinear-stress.qmd",
+      "ipynbUrl": "preview/nonlinear-stress.ipynb",
+      "htmlPath": "nonlinear_stress.html"
+    },
+    {
+      "id": "penalties",
+      "title": "Comparing Penalty Functions",
+      "qmdPath": "docs/tutorials/penalties.qmd",
+      "qmdUrl": "qmd/penalties.qmd",
+      "ipynbUrl": "preview/penalties.ipynb",
+      "htmlPath": "penalties.html"
+    },
+    {
+      "id": "problems-continuum",
+      "title": "Continuum Problem Types",
+      "qmdPath": "docs/tutorials/problems_continuum.qmd",
+      "qmdUrl": "qmd/problems-continuum.qmd",
+      "ipynbUrl": "preview/problems-continuum.ipynb",
+      "htmlPath": "problems_continuum.html"
+    },
+    {
+      "id": "problems-truss",
+      "title": "Truss Problem Types",
+      "qmdPath": "docs/tutorials/problems_truss.qmd",
+      "qmdUrl": "qmd/problems-truss.qmd",
+      "ipynbUrl": "preview/problems-truss.ipynb",
+      "htmlPath": "problems_truss.html"
+    },
+    {
+      "id": "projected-filter",
+      "title": "Projected Density Filter for Crisp Black/White Designs",
+      "qmdPath": "docs/tutorials/projected_filter.qmd",
+      "qmdUrl": "qmd/projected-filter.qmd",
+      "ipynbUrl": "preview/projected-filter.ipynb",
+      "htmlPath": "projected_filter.html"
+    },
+    {
+      "id": "rbto",
+      "title": "Reliability-based topology optimization (RBTO)",
+      "qmdPath": "docs/tutorials/rbto.qmd",
+      "qmdUrl": "qmd/rbto.qmd",
+      "ipynbUrl": "preview/rbto.ipynb",
+      "htmlPath": "rbto.html"
+    },
+    {
+      "id": "simp",
+      "title": "SIMP: Solid Isotropic Material with Penalization",
+      "qmdPath": "docs/tutorials/simp.qmd",
+      "qmdUrl": "qmd/simp.qmd",
+      "ipynbUrl": "preview/simp.ipynb",
+      "htmlPath": "simp.html"
+    },
+    {
+      "id": "simultaneous",
+      "title": "Simultaneous Analysis and Design (SAND)",
+      "qmdPath": "docs/tutorials/simultaneous.qmd",
+      "qmdUrl": "qmd/simultaneous.qmd",
+      "ipynbUrl": "preview/simultaneous.ipynb",
+      "htmlPath": "simultaneous.html"
+    },
+    {
+      "id": "stochastic",
+      "title": "Stochastic Compliance Minimization with Trace Estimation",
+      "qmdPath": "docs/tutorials/stochastic.qmd",
+      "qmdUrl": "qmd/stochastic.qmd",
+      "ipynbUrl": "preview/stochastic.ipynb",
+      "htmlPath": "stochastic.html"
+    },
+    {
+      "id": "tobs",
+      "title": "TOBS: Topology Optimization of Binary Structures",
+      "qmdPath": "docs/tutorials/tobs.qmd",
+      "qmdUrl": "qmd/tobs.qmd",
+      "ipynbUrl": "preview/tobs.ipynb",
+      "htmlPath": "tobs.html"
+    },
+    {
+      "id": "truss",
+      "title": "Truss Topology Optimization",
+      "qmdPath": "docs/tutorials/truss.qmd",
+      "qmdUrl": "qmd/truss.qmd",
+      "ipynbUrl": "preview/truss.ipynb",
+      "htmlPath": "truss.html"
+    },
+    {
+      "id": "truss-3d",
+      "title": "3D Truss Topology Optimization",
+      "qmdPath": "docs/tutorials/truss_3d.qmd",
+      "qmdUrl": "qmd/truss-3d.qmd",
+      "ipynbUrl": "preview/truss-3d.ipynb",
+      "htmlPath": "truss_3d.html"
+    },
+    {
+      "id": "truss-stress",
+      "title": "Stress-Constrained Truss Optimization",
+      "qmdPath": "docs/tutorials/truss_stress.qmd",
+      "qmdUrl": "qmd/truss-stress.qmd",
+      "ipynbUrl": "preview/truss-stress.ipynb",
+      "htmlPath": "truss_stress.html"
+    },
+    {
+      "id": "volume-minimization",
+      "title": "Minimizing Volume Subject to a Compliance Constraint",
+      "qmdPath": "docs/tutorials/volume_minimization.qmd",
+      "qmdUrl": "qmd/volume-minimization.qmd",
+      "ipynbUrl": "preview/volume-minimization.ipynb",
+      "htmlPath": "volume_minimization.html"
+    }
+  ],
+  "branch": "release/0.18.1-metadata"
+}

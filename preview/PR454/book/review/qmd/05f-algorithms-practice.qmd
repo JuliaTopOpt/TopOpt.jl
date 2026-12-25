@@ -1,0 +1,713 @@
+---
+title: "Optimizers: Other Algorithms and Practical Guide"
+---
+
+This final optimizer sub-chapter covers the remaining algorithm families:
+level-set velocity optimization (updating an implicit material boundary from a
+boundary speed), evolutionary methods (sensitivity-ranked binary solid/void
+updates), mixed-integer and sequential binary optimization (algorithms that
+enforce exactly binary designs), and simultaneous analysis and design (SAND,
+which keeps the equilibrium equations as explicit optimization constraints),
+then distills the practical guidance on choosing an optimizer, stopping and
+scaling, and interpreting diagnostics. It also maps the algorithms to their
+implementation in TopOpt.jl.
+
+## Level-set boundary evolution and nodal-map optimization
+
+::: {.callout-note}
+This section summarizes the level-set optimizers for comparison with the
+other families; the terms it uses (signed distance, Hamilton–Jacobi
+transport, reinitialization, topological derivative) are introduced in the
+level-set chapters that follow the optimizer chapters. On a first reading,
+skip to [Evolutionary methods](#sec-evolutionary-methods) and come back after
+[The Level-Set Method](12-levelset.qmd).
+:::
+
+The level-set method, developed in full in
+[The Level-Set Method](12-levelset.qmd), has two optimization algorithms that
+should be distinguished from the density-based nonlinear programming (NLP)
+loop, where continuous element densities are optimized by a general NLP
+solver.
+
+In brief:
+
+- **Sharp boundary evolution** moves the zero contour of a signed-distance
+  function with a normal velocity $V_n$ chosen from the shape sensitivity
+  (a linearized, move-limited problem for $V_n$), transports the level set by
+  a Hamilton–Jacobi equation, reinitializes it, and nucleates holes from a
+  topological derivative. It uses specialized drivers rather than a general
+  NLP solver; see [Level-Set Method: Boundary Evolution](12b-boundary-evolution.qmd).
+- **The nodal level-set map** treats nodal level-set values as ordinary
+  bounded design variables, maps them to diffuse element densities, and hands
+  the resulting smooth problem to MMA or another NLP solver; see
+  [Level-Set Method: Nodal Parameterization](12c-nodal-map.qmd).
+
+### Choosing the level-set optimizer
+
+- Use **sharp boundary evolution** when a crisp geometric boundary,
+  explicit hole nucleation, and shape-derivative physics are desired, and
+  when the problem is a structural compliance/stress problem supported by the
+  level-set drivers.
+- Use the **nodal level-set map** when a standard gradient-based NLP
+  optimizer and box constraints are desired, when the diffuse interface is
+  acceptable, and when the same density functions and Nonconvex model should
+  be reused. It is the more direct bridge between the density and level-set
+  worlds.
+- Do not compare a boundary-evolution result and a nodal-map result only by
+  their reported volume or compliance: they use different interface
+  regularizations (the narrow band and velocity extension in the boundary
+  method versus the interface width $b$ in the nodal map; see the
+  [glossary](glossary.qmd)), and the physical fields differ.
+
+## Evolutionary methods: BESO and GESO {#sec-evolutionary-methods}
+
+The heuristic methods in `TopOpt.Algorithms` (rule-based updates that do not
+guarantee optimality) do not use a general NLP solver. They operate on binary
+(solid/void) element topologies directly and update a set of elements using
+sensitivity ranking, a volume target, and optionally genetic-inspired
+stochastic operations.
+
+### BESO
+
+> **In code:** the [BESO tutorial, *What BESO does at each iteration*](../tutorials/beso.html#what-beso-does-at-each-iteration) runs this update and plots the threshold.
+
+**BESO** (Bi-directional Evolutionary Structural Optimization)
+[@XieSteven1997; @HuangXie2010] starts from an initial binary topology and
+iteratively removes low-sensitivity elements and adds high-sensitivity
+elements while driving the volume toward a target. In TopOpt.jl,
+`BESO(comp, vol, vol_limit, filter; ...)` takes a `ComplianceFun`, a
+`VolumeFun`, a target volume fraction, and a filter (typically
+`SensFilterFun`, which smooths the sensitivity field). It checks that the
+compliance and volume functions use the same solver and that
+`0 < vol_limit < 1`. Fixed solid/void (`black`/`white`) elements and
+domain-mask cells (cells excluded from the active design domain) are treated
+as fixed void/fixed solid as appropriate.
+
+The sensitivity ranking has a simple linearized interpretation. If $x_e\in\{0,1\}$
+are binary element indicators with element volumes $v_e$, the volume-constrained
+compliance problem is $\min_x c(x)$ subject to $\sum_e v_e x_e\le V$. Around the
+current binary design, a small change $\Delta x_e\in\{-1,0,1\}$ changes
+compliance approximately by $\Delta c\approx\sum_e s_e\Delta x_e$, where
+$s_e=\partial c/\partial x_e$. Relaxing the volume constraint with multiplier
+$\tau\ge0$ gives the Lagrangian approximation
+$\sum_e(s_e+\tau v_e)\Delta x_e$. With $s_e=\partial c/\partial x_e<0$ for compliance, keeping an element solid
+decreases the linearized Lagrangian when $s_e+\tau v_e<0$, i.e.
+$s_e/v_e<-\tau$; equivalently define the positive sensitivity
+$S_e=-s_e\ge0$ and retain the largest $S_e/v_e$ up to the volume budget.
+TopOpt.jl's BESO uses the positive-sensitivity convention (`sens = -grad`),
+so elements with the largest positive filtered sensitivity are kept and
+bisection (a binary search on the threshold) finds the threshold meeting the
+temporary volume target. The true discrete problem is combinatorial (each
+element is solid or void, giving $2^n$ combinations) and sensitivities ignore
+interactions that appear when elements are removed or added together, so the
+threshold update is a heuristic rather than an exact binary optimization.
+
+This ranking is the same quantity that the optimality-criteria (OC) update of
+[Optimizers: Problems and Optimality](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule)
+uses. Define $B_e=S_e/(\tau v_e)$, the ratio of an element's stiffness
+contribution per unit volume to the price of volume. The KKT conditions of the
+continuous problem say that every intermediate element has $B_e=1$, solid
+elements have $B_e\ge1$, and void elements $B_e\le1$. OC moves each density
+continuously, multiplying it by $B_e^{1/2}$, so densities with $B_e>1$ grow
+and those with $B_e<1$ shrink. BESO makes the same comparison but answers it
+with a hard decision: $x_e=1$ if $B_e>1$ (equivalently $S_e/v_e>\tau$) and
+$x_e=0$ otherwise. TOBS (below) does the same with a linear program that can
+also include other linearized constraints. One criterion, three ways of acting
+on it.
+
+The update has the following structure:
+
+1. Evaluate compliance and its element sensitivities at the current binary
+   topology (with the penalty set to the BESO penalty `p`).
+2. Filter the sensitivities and average with the previous iteration's
+   filtered sensitivity to damp oscillations. The averaging is needed because
+   binary updates make sensitivities jump. An element removed in this
+   iteration has (penalized) stiffness almost zero, so its sensitivity in
+   the next iteration is tiny and it looks unimportant; an element that has
+   just been added looks very important. Without memory, elements near the
+   threshold flip back and forth. TopOpt.jl averages with the previous
+   *averaged* value, so the result is an exponential moving average with
+   weight ½ that acts like momentum: an element must look unimportant for
+   more than one iteration before it is removed for good
+   (@fig-beso-averaging).
+3. Reduce the temporary target volume by the evolutionary rate `er` toward
+   the final target: $V^{(t+1)}=\max(V^{(t)}(1-er), V_{\mathrm{target}})$.
+4. Find a sensitivity threshold $s_{\mathrm{th}}$ by bisection so that the
+   elements with sensitivity above $s_{\mathrm{th}}$ occupy the temporary
+   target volume; set those elements to solid and the rest to void (with fixed
+   regions restored).
+5. Track a moving average of objective values over the last $k=10$ iterations
+   by default; stop when the relative change between the older and newer
+   halves of the window (the mean of the first half versus the mean of the
+   second half) is below `tol` and the target volume is reached, or when
+   `maxiter` is exceeded.
+
+::: {#fig-beso-update}
+{{< video figures/05f-algorithms-practice/beso_ranking.mp4 >}}
+
+**BESO update, iteration by iteration (computed; the same run as @fig-beso-run).** Left: the 0/1 design after each update, with the cells removed (red) or added (green) in that iteration. Top right: the averaged sensitivities $S_e=-\partial c/\partial x_e$ sorted in decreasing order (normalized by the largest, log scale). The bisection threshold (red) is where the sorted curve crosses the temporary volume target (teal). Cells to the left of the crossing (blue) are kept solid; the rest become void. The target falls by $\mathrm{er}=2\%$ per iteration until it reaches $0.5$ at iteration 35; after that the threshold only reshuffles a few boundary cells. Bottom right: the compliance history. Takeaway: each BESO step is a ranking of the cells, and the volume target decides how many of them survive.
+:::
+
+@fig-beso-run shows the whole loop on a real problem. It is computed by a
+NumPy transcription of `src/Algorithms/beso.jl` (in
+`manim/05f-algorithms-practice/beso_data.py`) with the default `er=0.02`,
+`p=3`, `k=10` and `tol=1e-4`. Three things are worth watching. First, the
+compliance *rises* while the volume shrinks: BESO trades stiffness for
+material until the target is met at iteration 35, and the run then continues
+at fixed volume, moving elements between members, until the stopping test is
+satisfied at iteration 76. Second, the kink near iteration 26 is a thin member
+being removed at once, the discrete event that averaging makes rare but
+cannot prevent. Third, the design is exactly 0/1 at every iteration, so no
+threshold or gray-level check is needed afterwards.
+
+::: {#fig-beso-run}
+{{< video figures/05f-algorithms-practice/beso_run.mp4 >}}
+
+**A real BESO run (computed).** An 80×40 cantilever from full material to $V_{\mathrm{target}}=0.5$ with $\mathrm{er}=0.02$, $r_{\min}=3$ and $p=3$. Left: the 0/1 topology at each iteration. Right: compliance (evaluated before each update, as in `obj_trace`) and volume. The volume target is reached at iteration 35 and the stopping test is met at iteration 76; the returned topology has $c=62.2$. Takeaway: compliance rises while the volume target is shrinking, and the remaining iterations after the target is reached only settle which boundary cells are solid.
+:::
+
+![BESO with and without sensitivity averaging (computed with the NumPy transcription of `src/Algorithms/beso.jl` used for @fig-beso-run). Left: at iteration 51 of the averaged run, the raw filtered sensitivity and the averaged one (log colour scale), and the next design each would produce at the same volume. Thresholding the raw field would remove 26 elements and add 24; the averaged field removes 14 and adds 12. Right: elements flipped per iteration and compliance for the whole run. Without averaging, the volume-reduction phase has flip bursts of up to 312 elements (iteration 20) and compliance spikes up to 64.8 (iteration 30); after iteration 40 it still flips 50.6 elements per iteration against 31.4 with averaging. Both runs reach the target volume at iteration 35 and end at almost the same compliance (62.37 off, 62.23 on). The stopping test, which looks only at a window of compliance values, is met earlier without averaging (56 against 76 iterations), even though more elements are still flipping. Takeaway: averaging does not buy a better final design here; it buys a calmer path with fewer elements flipping back and forth.](figures/05f-algorithms-practice/beso_averaging.png){#fig-beso-averaging}
+
+The final objective is re-evaluated on the returned topology. `BESOResult`
+contains `topology`, `objval` (objective value), `change` (final relative
+objective change), `converged`, and `fevals` (function evaluations). BESO is
+deterministic for a given initial design and filter, but it is a heuristic
+[@HuangXie2010; @ZhouRozvany2001]: there is no Karush–Kuhn–Tucker (KKT) optimality guarantee, the discrete
+topology can depend on the filter radius and the evolutionary schedule, and
+the bisection threshold assumes a volume-constrained compliance-like
+sensitivity. It is nevertheless very effective on simple compliance problems
+and produces exactly binary designs. The [BESO tutorial](../tutorials/beso.html)
+runs it on a half MBB (Messerschmitt–Bölkow–Blohm) beam, a standard benchmark
+beam.
+
+### GESO
+
+> **In code:** the [GESO tutorial, *How GESO updates the design*](../tutorials/geso.html#how-geso-updates-the-design) runs GESO against BESO with three seeds.
+
+**GESO** (Genetic Evolutionary Structural Optimization) [@LiuYiLiShen2008]
+can be viewed as a stochastic version of BESO. In the original interpretation,
+a single design is treated as a population whose members are the elements,
+and each element carries a binary genotype (a small string of bits). The
+`sensitivity class` of an element (high, mid, or low) determines which other
+elements it may mate with, and crossover (mixing bit strings from two elements)
+and mutation (randomly flipping bits) change the bit strings and therefore the
+solid/void state.
+
+A small example makes the genotype concrete. With `string_length = 4`, an
+element whose genotype is `0110` is solid, because an element is solid when
+any bit is `1`. If it falls in the low-sensitivity class, directional mutation
+can only flip ones to zeros: one mutation gives, say, `0100` (still solid), and
+only a second mutation gives `0000` (void). A crossover with a partner `1000`
+that swaps the tails after the second bit gives `0100` and `1010`, both
+solid. The multi-bit genotype therefore gives each element *inertia*: a
+single unlucky random event does not change its state; it takes several
+consistent signals (several mutations in the same direction) before an
+element switches, which keeps the stochastic search from destroying a good
+design.
+
+TopOpt.jl's `GESO(comp, vol, vol_limit, filter; ...)` accepts parameters
+`Pcmin`, `Pcmax`, `Pmmin`, `Pmmax`, `Pen`, `string_length`, `k`, `tol`,
+`sens_tol`, and `maxiter`. Here `Pcmin`/`Pcmax` and `Pmmin`/`Pmmax` bound the
+crossover and mutation probabilities, `string_length` is the number of bits
+per element genotype, `Pen` is the exponent controlling how the probabilities
+change with progress, `k`, `tol`, and `sens_tol` control the moving-average
+stopping test and bisection tolerance, and `maxiter` caps the iterations. At
+each iteration:
+
+- it computes the filtered compliance sensitivity and averages it with the
+  previous iteration;
+- it sorts elements by sensitivity and partitions them into classes using the
+  cumulative volume target (accumulating element volumes from the most
+  sensitive element until the target is reached; an element is solid if any
+  genotype bit is true);
+- the progress measure
+  $$
+  P_{\mathrm{rg}} = \operatorname{clamp}\!\left(
+  \min\!\left(\frac{V_{\mathrm{total}}-V_{\mathrm{cur}}}{V_{\mathrm{total}}-V_{\mathrm{target}}},
+  \frac{V_{\mathrm{cur}}}{V_{\mathrm{target}}}\right),0,1\right)
+  $$
+  determines the crossover probability $P_c$ and mutation probability $P_m$
+  between their configured limits, where $V_{\mathrm{total}}$ is the total
+  domain volume, $V_{\mathrm{cur}}$ is the current solid volume,
+  $V_{\mathrm{target}}=V_{\mathrm{lim}}V_{\mathrm{total}}$ is the absolute
+  target solid volume, $V_{\mathrm{lim}}$ is the target volume fraction
+  (`vol_limit`), and $\operatorname{clamp}(\cdot,0,1)$ limits the result to
+  $[0,1]$;
+- crossover samples a partner from the sensitivity-class-dependent partner
+  set (high can mix with mid or low, low with mid or high, and mid likewise
+  with high or low) and mixes the bit strings; mutation is directional:
+  high-class elements flip zeros to ones while mid/low-class elements flip
+  ones to zero, with probability $P_m$; fixed black/white or masked elements
+  are excluded;
+- the moving-average objective change is checked with the same window logic
+  as BESO.
+
+::: {#fig-geso-classes}
+![](figures/05f-algorithms-practice/geso_classes.png){fig-alt="Four panels: elements sorted into high, mid and low sensitivity classes; a progress bar setting the update probabilities; crossover swapping bit tails; directional mutation."}
+
+**GESO sensitivity classes and genetic updates (schematic).** Elements are sorted into high, mid, and low sensitivity classes; progress toward the volume target sets the update probabilities; crossover swaps bit tails and directional mutation flips high-class $0\to1$ and mid/low-class $1\to0$. Takeaway: GESO uses the same sensitivities as BESO but turns them into probabilities, so two runs with different seeds can end in different designs (@fig-binary-comparison).
+:::
+
+`GESO` is stochastic; the tutorial seeds the global random-number generator
+with `Random.seed!(42)` for reproducibility. The `GESO` algorithm object
+itself does not take a `seed` constructor keyword; the callable algorithm
+instance (often named `geso`) accepts one. It can escape some local optima
+through the sensitivity-class crossover/mutation mechanism, but it remains a
+heuristic with no global optimality guarantee, and the number of analyses
+varies from seed to seed (29 and 62 for the two seeds of
+@fig-binary-comparison, against 67 for BESO). `GESOResult` has the same fields as `BESOResult`.
+
+### Comparison
+
+Both BESO and GESO require a binary-appropriate formulation, a volume target,
+and a sensitivity filter; they are most useful for compliance minimization
+where the sensitivity is a scalar element criterion. They do not directly
+accept arbitrary vector constraints such as local stress (one stress constraint
+per element) or semidefinite stability constraints (matrix inequalities that
+keep a compressed structure stable), although a Lagrangian relaxation could be
+constructed for specific cases. Density-based gradient methods (MMA, Ipopt,
+augmented Lagrangian (AL)) handle a much wider range of objectives and
+constraints and are the appropriate choice when stress, buckling,
+multi-material, or stochastic constraints are present.
+
+@fig-binary-comparison runs both hard-kill methods and a density method on
+the same beam. TOBS is not shown: `TOBSAlg` needs the NonconvexTOBS package,
+which is not part of the environment used to compute the book's figures.
+
+![**Hard-kill and density methods on one beam** (computed with TopOpt.jl on a $120\times40$ `HalfMBB`, $V=0.5$, filter radius 3; every compliance evaluated with $x_{\min}=10^{-3}$, $p=3$). BESO ($c=170.4$, 67 analyses) and GESO with seeds 1 and 2 ($c=174.0$ and $174.2$; 29 and 62 analyses) start from the full domain and use a sensitivity filter. SIMP with `MMA87` and a density filter of the same radius ends gray at $c=196.1$ after 300 iterations; thresholding at 0.5 gives $c=171.8$ at volume 0.506. Takeaway: on compliance the three families reach designs within about 2% of each other, but with different topologies, so a single run says little about which method is "better".](figures/05f-algorithms-practice/binary_comparison.png){#fig-binary-comparison}
+
+## Mixed-integer and sequential binary methods
+
+### TOBS
+
+**TOBS** (Topology Optimization of Binary Structures)
+[@SivapuramPicelli2018] solves a sequence of binary linear programs. It is
+covered in detail in [Binary Optimization with TOBS](06-tobs.qmd). In the
+optimizer landscape, it occupies the same binary-design niche as BESO/GESO
+but with an explicit mixed-integer linear programming (MILP) subproblem,
+first-order constraint linearization, and cap constraints on
+additions/removals (limits on how many elements may switch solid/void per
+iteration). It is implemented in NonconvexTOBS.jl as `TOBSAlg` and generalized
+as `GTOBSAlg`.
+
+### Mixed-integer truss optimization with Juniper
+
+For truss designs that must be exactly binary, the
+[mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html) uses
+`NonconvexJuniper` with `JuniperIpoptAlg`. The initially continuous
+member-area variables are declared integer with
+`addvar!(model, zeros(n), ones(n); integer=trues(n))`. Juniper performs
+branch-and-bound on the integer variables (branching on fractional values and
+pruning the search tree using bounds from continuous relaxations) and solves
+the continuous relaxations (problems where the integer variables are
+temporarily allowed to take continuous values) with IPOPT. This gives a
+binary-feasible branch-and-bound solution—an incumbent, the best feasible
+integer design found so far—at a much higher computational cost than a
+continuous density method; global optimality is guaranteed only when the
+continuous relaxations are convex and solved globally (IPOPT solves them
+locally). It is suitable for small ground structures (a fixed set of
+candidate bar connections) where branch-and-bound incumbents are worth the
+cost, not for large continuum meshes.
+
+## SAND, barriers, and merit functions
+
+The simultaneous analysis and design (SAND) formulation is naturally paired
+with an interior-point or Newton method. A complete SAND model for SIMP
+(Solid Isotropic Material with Penalization) compliance optimization
+introduces the density filter as an equality constraint, slack variables for
+the density bounds (nonnegative auxiliary variables that turn inequalities
+into equalities), a log barrier for the slacks (a term that grows without
+bound near zero to keep them strictly positive), Lagrange multipliers for the
+equilibrium and filter constraints, and a Newton system for the KKT
+conditions. The nonlinear solver uses a watchdog line search (a guarded
+line-search variant that can temporarily accept a step based on a backup
+criterion and reverts if progress fails) and an exact $\ell_1$ merit function
+(a scalar progress measure that combines the objective with the
+penalty-weighted sum of absolute constraint violations, with a penalty
+parameter large enough to match local optimality). The merit function is
+updated with a penalty parameter, and the barrier is reduced only after the
+KKT error at the current barrier is sufficiently small. This is the same
+skeleton as a general interior-point method: barrier subproblems, primal-dual
+KKT linearization, fraction-to-boundary line search (a step-size limit that
+stays strictly inside the bounds) or merit line search, and barrier reduction.
+It is more work to implement than MMA, but it scales to equality-constrained
+formulations and provides a direct route to SAND topology optimization.
+
+A related optimization viewpoint uses nonlocal scalar variables (a small
+number of global unknowns not tied to individual mesh elements): the PDE
+(partial differential equation) constraint is enforced by a Lagrange
+multiplier field, and the KKT system couples the field unknowns with the
+scalar design variables. The epigraph variable in a minimax problem (an extra
+scalar variable that bounds the worst-case objective) and the scenario
+multipliers in an augmented Lagrangian (one multiplier per load case) are the
+same kind of nonlocal unknowns. This is useful for understanding why an
+optimizer can solve a constrained PDE problem by solving a larger KKT system
+rather than by nesting a black-box NLP solver around the PDE solve.
+
+## Choosing an optimizer
+
+The questions below lead to a sensible first choice; the table that follows
+gives the details.
+
+![](figures/05f-algorithms-practice/optimizer_flowchart.png){fig-alt="Decision flowchart for choosing an optimizer: binary designs lead to BESO, GESO or TOBS; equality constraints to Ipopt or AugLag; matrix stability constraints to SDPBarrierAlg; many local constraints to AugLag or Ipopt; otherwise MMA."}
+
+::: {.table-scroll}
+| Algorithm | Handles | Derivative need | Main strength | Main limitation |
+|---|---|---|---|---|
+| `MMA87` | inequalities, bounds | first-order (gradients) | fast separable dual subproblems, standard for density topology optimization | no nonlinear equalities or semidefinite programming (SDP) constraints; local; heuristics |
+| `MMA02`/`GCMMA` (globally convergent MMA) | inequalities, bounds | first-order (gradients) | conservative globally convergent variant | more inner solves; still local in nonconvex setting |
+| `IpoptAlg` | equalities, inequalities, bounds | gradient + Hessian or L-BFGS (limited-memory BFGS) | robust general NLP; handles SAND and local stress | per-iteration cost; scaling/tuning |
+| `AugLagAlg` | equalities, inequalities, bounds | gradient + matrix-free Jacobian-vector products | natural for vector constraints/constraint groups and continuation | penalty conditioning; tuning; local |
+| `PercivalAlg` | general constraints | first-order, limited memory | compact augmented Lagrangian (AL) alternative | same AL conditioning issues |
+| `SDPBarrierAlg` | positive semidefinite (PSD) matrix constraints | gradient/Hessian via sub-solver | handles buckling/stability matrix inequalities | depends on sub-solver; matrix scaling |
+| `BESO` | volume-constrained binary | element sensitivities | simple, crisp, fast for compliance | heuristic; limited constraints |
+| `GESO` | volume-constrained binary | element sensitivities | stochastic escape; binary | more iterations; stochastic; heuristic |
+| `TOBSAlg` | binary linearized constraints | gradients + MILP | explicit binary constraints and caps | MILP cost; linearization; original target relaxation requires positive constraint values |
+| `JuniperIpoptAlg` | mixed-integer nonlinear program (MINLP) | gradient + branch-and-bound | binary-feasible branch-and-bound incumbent (local continuous relaxations) | exponential worst-case cost; not global for nonconvex relaxations |
+| Level-set boundary drivers | volume-constrained boundary shape | shape gradient/velocity | crisp boundary, hole nucleation, shape derivatives | specialized drivers; not a general NLP model; CFL/velocity/reinitialization steps |
+| Nodal `SignedDistanceDensityMap` + `MMA87` | box bounds + volume | density-function adjoint + map pullback | same NLP stack as density, smooth topology changes | diffuse interface; interface width tuning |
+:::
+
+Practical selection guidance:
+
+- **Compliance minimization with a single volume constraint and filtered
+  densities:** `MMA87` is the default. Use a density filter and continuation;
+  start with a uniform design at the volume fraction; use `keep_best=true` if
+  you observe cycling.
+- **Stress-constrained compliance or volume minimization:** global aggregation
+  (replacing many local stress constraints with one or a few smooth aggregate
+  measures, such as a p-norm) with `MMA87` is a good first try; local
+  constraints (one per element) are naturally handled by `AugLagAlg` or
+  `IpoptAlg`. Use the tutorial's calibrated stress limit (chosen to match the
+  intended peak stress) and distribute point loads (spreading them over small
+  patches avoids artificial stress concentrations).
+- **Buckling with a semidefinite stability constraint** (a matrix inequality
+  that keeps the compressed structure stable): `SDPBarrierAlg` with
+  `IpoptAlg` as the sub-solver.
+- **SAND or equality-constrained formulations:** `IpoptAlg`, `AugLagAlg`, or
+  a custom Newton/interior-point method; MMA is not the right default.
+- **Many load scenarios with a maximum-compliance constraint:** `AugLagAlg`
+  with a `BlockComplianceFun` (a function returning one compliance value per
+  load case) and a vector constraint; see
+  [Stochastic and Reliability-Based Design](13-stochastic.qmd).
+- **Binary design with a simple compliance/volume problem:** BESO, GESO, or
+  TOBS. Use BESO when a deterministic heuristic is enough; GESO when you want
+  a stochastic search; TOBS when you want the linearized binary program and
+  explicit constraint handling.
+- **Binary truss with a small number of members:** Juniper/IPOPT
+  branch-and-bound (global only with convex, globally solved relaxations).
+
+## Stopping criteria and scaling
+
+Nonconvex.jl's `Tolerance` object has fields `x` (maximum change in the design
+variables), `fabs` (absolute objective change), `frel` (relative objective
+change), `kkt` (KKT residual threshold, measuring how far the optimality
+conditions are from holding), and `infeas` (maximum allowed constraint
+violation); the constructor shorthand `f` sets both `fabs` and `frel`:
+
+```julia
+tol = Tolerance(; kkt=1e-4, f=1e-4, infeas=1e-4)
+```
+
+`KKTCriteria` checks the KKT residual and infeasibility; `ScaledKKTCriteria`
+rescales the KKT residual by the automatic objective-scaling factor
+$\max(|m|,1/|m|)$, where $m$ is the objective scaling factor (not the
+multipliers); `GenericCriteria` requires an objective/variable-change test
+plus feasibility; and `IpoptCriteria` computes a scaled KKT residual similar
+to Ipopt's convergence test (not Ipopt's internal solver status). The
+tutorials frequently specify `Tolerance(; kkt=1e-4, f=1e-4)` for MMA and
+`Tolerance(; kkt=1e-3)` for cheaper runs. The exact stopping criterion matters:
+
+- A loose KKT tolerance can leave the volume constraint slightly violated or
+  the design visibly gray; tighten it for the final run.
+- A relative objective tolerance can stop early when the objective is large
+  and the first few iterations change it by less than the tolerance relative
+  to its scale, even though the design is still poor; check the constraint
+  violation and the design change.
+- The `keep_best` iterate is selected by the optimizer's combined
+  KKT/infeasibility measure, not necessarily by your preferred engineering
+  metric; re-evaluate the actual physical objective and constraints on the
+  returned design.
+
+@fig-stopped-too-early shows how much the tolerance matters on the half MBB
+beam. A relative-change tolerance of $5\cdot10^{-2}$ stops at iteration 6 on
+a gray cloud with 44% higher compliance than the converged design, and
+$10^{-2}$ stops at iteration 21 with recognizable members but 4% higher
+compliance and more gray. The relative change is small early on simply
+because the objective is still large, not because the design has
+converged; checking the design change and the grayness catches this.
+
+![The same SIMP run on the half MBB beam stopped by different relative-objective-change tolerances (computed with a 60 × 20 NumPy implementation of the 88-line code). Top: designs at the stopping iterations with compliance and grayness (fraction of elements with $0.1<\rho<0.9$). Bottom: compliance history (log scale) with the stopping points.](figures/05f-algorithms-practice/stopped_too_early.png){#fig-stopped-too-early}
+
+Scaling is equally important. Compliance has units and can be very large or
+very small; volume fraction is dimensionless and usually $O(1)$ (of order
+one); stress and buckling eigenvalues may have different units. If the
+objective and constraints differ by many orders of magnitude, an optimizer's
+line search, dual scaling, or KKT tolerance may prioritize the wrong quantity.
+Common remedies are to divide compliance by its initial value, normalize
+stress by the stress limit, scale the volume constraint to $O(1)$, and report
+the unscaled physical values after optimization. Multi-load studies often
+scale mean, mean-standard-deviation, and maximum-compliance
+objectives—average compliance, compliance penalized by its variation across
+load cases, and worst-case compliance—by their initial values [@TarekRay2021;
+@Tarek2021thesis]. Scaling is a modeling choice, not a cosmetic step; document
+it when reporting results.
+
+## Diagnostics and robustness
+
+A converged optimizer is not a guarantee of a good design. The first thing
+to look at is the history of the objective and the constraint violation;
+@fig-history-diagnostics shows the four patterns that cover most cases.
+
+![Four canonical optimization histories with objective (blue) and constraint violation (orange), and the usual diagnosis. Healthy and premature-stop histories are computed on the half MBB beam; oscillation and infeasible stall are schematic.](figures/05f-algorithms-practice/history_diagnostics.png){#fig-history-diagnostics}
+
+Useful diagnostics include:
+
+- the objective and constraint history, including feasibility at every
+  iterate;
+- the KKT residual and which constraints are active;
+- the convergence fields of the specific result: `r.convstate.converged` and
+  `r.maxiter_reached` for `GenericResult`-based solvers (Nonconvex's generic
+  result and convergence-state types), `r.converged`/
+  `r.change` for BESO/GESO, and `r.status`/`r.convstate` for augmented
+  Lagrangian and sequential quadratic semidefinite programming
+  (AugLag/SQSDP) results (TOBS results expose only `minimizer`, `minimum`,
+  and `error`, the last being a constraint-violation or convergence measure);
+- the final physical compliance, volume, stress, or stability measures
+  evaluated independently of the optimizer's internal scaling;
+- dependence on the starting design, penalty, filter, and continuation path;
+- for stochastic algorithms, the random seed and multiple runs.
+
+Because topology optimization is nonconvex, a single run from a uniform
+design can converge to one of several local optima. Continuation on penalty
+and projection, a different starting design, or a small perturbation of the
+filter radius can reveal whether the result is robust. The verification
+checklist is in [Reading a Result](14-reading.qmd).
+
+## Implementation map in TopOpt.jl
+
+- `src/TopOpt.jl`: re-exports Nonconvex, NonconvexMMA, NonconvexSemidefinite,
+  and NonconvexPercival; defines the `FEASolver` and problem/problem-function
+  integration used by the models.
+- `src/Algorithms/beso.jl`: `BESO`, `BESOResult`, sensitivity update,
+  volume-threshold bisection, moving-average convergence.
+- `src/Algorithms/geso.jl`: `GESO`, `GESOResult`, sensitivity classes,
+  genotype crossover/mutation, progress-dependent probabilities, fixed-element
+  handling.
+- `src/LevelSet/`: `SignedDistanceDensityMap` (nodal map optimized by
+  Nonconvex/MMA), shared finite-element analysis (FEA) boundary drivers
+  (`compliance_minimization`, `stress_minimization`, 3D compliance) with
+  velocity/transport steps, and the discrete-adjoint local-perturbation
+  sensitivity mapping.
+- `src/OpenLSTO/`: faithful OpenLSTO boundary-evolution implementation with
+  Hamilton–Jacobi WENO5 update, fast marching, velocity extension, hole
+  nucleation, and its own optimizer loop.
+- `src/Functions/` and `src/CheqFilters/`: the differentiable functions and
+  filters passed to the optimizers.
+- `NonconvexMMA` (external): `MMA87`, `MMA02`, `MMAOptions`, the separable
+  approximation and dual model.
+- `NonconvexIpopt` / `Ipopt.jl` (external): `IpoptAlg`, `IpoptOptions`.
+- `NonconvexAugLagLab` (external): `AugLagAlg`, `AugLagOptions`,
+  `RelaxConstraintSelection` (selects which constraint groups enter the
+  augmented objective), the built-in quasi-Newton/trust-region sub-solver,
+  `:quadratic`/`:pbm` (penalty-barrier-multiplier)/`:mixed` penalties,
+  adaptive two-way penalty updates, filter globalization (accepting steps
+  that improve either objective or feasibility), Anderson acceleration
+  (fixed-point extrapolation from a short iterate history), elastic mode
+  (slack relaxation of equalities to avoid infeasible inner problems), and
+  warm continuation (reusing the previous solution and multipliers). Its
+  practical adaptive AL lineage is
+  Birgin--Martínez [@BirginMartinez2014], Curtis--Jiang--Robinson
+  [@CurtisJiangRobinson2015], Curtis--Gould--Jiang--Robinson
+  [@CurtisGouldJiangRobinson2016], Ben-Tal--Zibulevsky
+  [@BenTalZibulevsky1997], and Fletcher--Leyffer [@FletcherLeyffer2002];
+  its inner quasi-Newton components follow [@Nocedal1980; @Fletcher1995;
+  @Powell1978; @Steihaug1983; @Toint1981; @ConnGouldToint2000;
+  @LinMore1999].
+- `NonconvexInteriorPoint` (external companion package, not a core TopOpt
+  dependency): `IPMAlg` (interior-point method algorithm), `IPMOptions`,
+  `IPMResult`, `BarrierSelection`, `IPMEvaluationSelection`, and
+  `FirstOrderInnerAlg`; primal barrier and
+  slacked interior-point methods, regularized inertia-corrected KKT systems
+  (diagonal regularization with eigenvalue-inertia checks), dense or
+  matrix-free Krylov (iterative) solves, per-constraint scalar/PSD barriers,
+  and randomized trace-estimated log-determinants (estimates that avoid
+  forming or factoring the full matrix). Its algorithmic lineage is
+  Ipopt [@WachterBiegler2006], MadNLP [@Shin2024MadNLP], Uno
+  [@VanaretMontoison2026], and Hypatia's barrier-oracle decomposition
+  [@Coey2022Hypatia]; trace estimation follows
+  [@Hutchinson1990; @Meyer2021HutchPP; @Ubaru2017SLQ;
+  @GolubMeurant2009; @Higham2008].
+- `NonconvexSemidefinite` (external): `BarrierAlg`/`SDPBarrierAlg`,
+  dense log-det barrier, projections/chordal helpers (chordal decomposition
+  splits a sparse PSD matrix constraint into smaller blocks), and
+  `SDPQuadAlg`; the
+  PSD oracle/trace API used by `IPMAlg` requires a newer
+  `NonconvexSemidefinite` oracle/extension (an oracle is an object supplying
+  barrier values, gradients, and Hessian-vector products). The `AugLagAlg`
+  SDP extension uses `project_psd`/`psd_infeasibility` (projection onto the
+  PSD cone and a violation measure) and projected-quadratic terms.
+- `NonconvexPercival` (external): `PercivalAlg`, `PercivalOptions` and the
+  `AugLag` aliases.
+- `NonconvexTOBS` (external): `TOBSAlg`, `GTOBSAlg`, `TOBSOptions`,
+  `GTOBSOptions`, `TOBSResult`, `GTOBSResult`.
+- `NonconvexJuniper` (external): branch-and-bound for mixed-integer models.
+
+## Conclusion
+
+This chapter has covered the optimality conditions and the main optimizer
+families used in topology optimization. KKT conditions combine stationarity,
+primal and dual feasibility, and complementary slackness; they give necessary
+conditions at a regular local optimum and sufficient conditions for a convex
+problem with a constraint qualification. Convexity, cones, duality, and
+scaling were developed from first principles because they explain both the
+signs in KKT conditions and the numerical behavior of solvers.
+
+The algorithms differ in the problem form they favor and the information they
+need. MMA builds separable convex approximations with moving asymptotes and
+solves a low-dimensional concave dual in closed form; it is particularly
+effective for many variables, few inequality constraints, and no nonlinear
+equalities. Ipopt uses slacks, a barrier central path, and regularized
+primal-dual Newton or quasi-Newton systems with a filter line search; it
+handles general equality and inequality constraints robustly at higher
+per-iteration cost. Augmented Lagrangian methods fold selected constraint
+groups into a bound-constrained inner problem and update multipliers through
+a projected dual step; they are natural when matrix-free adjoint Jacobian
+actions (products with the transposed constraint Jacobian) are available or
+when vector constraints form a group, but they require careful penalty
+conditioning (the numerical difficulty caused by large penalty weights) and
+inner tolerances. Sequential quadratic programming (SQP) provides the
+conceptual bridge between Newton's method on KKT systems and
+interior-point/trust-region solvers, while evolutionary and sequential binary
+methods trade optimality guarantees for binary designs and simpler
+per-iteration updates.
+
+All these methods are local optimization algorithms. With sensible scaling,
+constraint qualification, and formulation choices they solve the large
+nonconvex programs of topology optimization in practice, but their output
+must be checked for feasibility, KKT residual, sensitivity to initialization,
+and the engineering quality of the resulting design.
+
+## Further reading
+
+**Start here.** For a first pass, four sources cover almost everything in the
+optimizer chapters:
+
+- @NocedalWright2006, chapters 12 (optimality conditions), 17 (penalty and
+  augmented Lagrangian methods), 18 (SQP), and 19 (interior-point methods).
+- @BoydVandenberghe2004, chapter 5 (duality), for the geometry of
+  multipliers and the dual problem.
+- @Svanberg1987 and @Svanberg2002 for MMA in the author's own words.
+- @Tarek2021popular for an accessible overview aimed at topology
+  optimization.
+
+**By topic.** The remaining references are grouped roughly by subject.
+
+- @Svanberg1987 and @Svanberg2002: MMA and the globally convergent
+  conservative convex separable approximation (CCSA) method.
+- @Fleury1989: CONLIN, the convex linearization method related to MMA.
+- @WachterBiegler2006 and @Wright1997: the Ipopt interior-point filter
+  line-search algorithm and primal-dual interior-point methods.
+- @NocedalWright2006 and @Fletcher1987: numerical optimization, KKT
+  conditions, line searches, SQP, and quasi-Newton methods.
+- @Bertsekas1996 and @Bertsekas1982: augmented Lagrangian methods, multiplier
+  methods, and convergence analysis.
+- @Hestenes1969 and @Powell1969: original method-of-multipliers papers.
+- @BoydVandenberghe2004 and @Rockafellar1970: convex optimization, duality,
+  cones, and the KKT conditions.
+- @NesterovNemirovskii1994: self-concordant barriers and polynomial-time
+  interior-point complexity.
+- @FiaccoMcCormick1968 and @Nash1998: sequential unconstrained minimization
+  (SUMT) and barrier methods.
+- @ByrdGilbertNocedal2000 and @ByrdNocedalWaltz2006: trust-region
+  interior-point methods, SQP/trust-region relations, and Knitro.
+- @Bergamaschi2004Gondzio: preconditioning indefinite systems in
+  interior-point methods.
+- @Khamis2023, Appendix C: an accessible derivation of Lagrangian duality,
+  multiplier domains, linear-program and optimal-transport duals, and
+  primal-dual gap certificates.
+- @Farina2025MIT and @Freund2004MIT: MIT lecture notes on Lagrangian and
+  constrained-optimization duality, including certification, penalization,
+  weak/strong duality, saddle points, discrete-optimization convexification
+  and duality gaps, conic duality, and failure of strong duality.
+- @BurkeDuality, @MIT15053Duality, and @VanRoyMason: linear-programming (LP)
+  weak/strong duality, complementary slackness, unboundedness/infeasibility
+  pairing, shadow prices, and graphical production-capacity interpretations.
+- @AndersonDaddio2016, @WikipediaDualCone2025, and @Bertsekas2012MIT: conic
+  primal-dual pairs, dual versus polar cone conventions, Slater's condition
+  and a counterexample to strong duality, and the min-common/max-crossing
+  geometric view.
+- @Tarek2021popular: an accessible overview of MMA, Ipopt, and augmented
+  Lagrangian algorithms.
+- @Tarek2021thesis: adaptive penalty continuation and multi-load
+  topology-optimization studies.
+- @BirginMartinez2014, @CurtisJiangRobinson2015,
+  @CurtisGouldJiangRobinson2016, @BenTalZibulevsky1997, and
+  @FletcherLeyffer2002: practical adaptive augmented Lagrangian methods,
+  penalty updates and scaling, penalty-barrier-multiplier methods, and filter
+  globalization behind `NonconvexAugLagLab`.
+- @Anderson1965, @WalkerNi2011, @Nocedal1980, @Fletcher1995, @Powell1978,
+  @Steihaug1983, @Toint1981, @ConnGouldToint2000, and @LinMore1999:
+  acceleration and inner quasi-Newton/trust-region components used by
+  `NonconvexAugLagLab`.
+- @Shin2024MadNLP, @VanaretMontoison2026, and @Coey2022Hypatia: the
+  MadNLP/Uno interior-point lineage and barrier-oracle decomposition relevant
+  to `NonconvexInteriorPoint`.
+- @Hutchinson1990, @Meyer2021HutchPP, @Ubaru2017SLQ, @GolubMeurant2009, and
+  @Higham2008: stochastic trace, Hutch++, stochastic Lanczos quadrature, and
+  matrix-function approximations used in trace-estimated log-determinant
+  barriers.
+- @TarekRay2020, @TarekRay2021, and @TarekRay2022: adaptive continuation and
+  AL-based multi-load optimization.
+- @XieSteven1997, @HuangXie2010, and @LiuYiLiShen2008: evolutionary
+  structural optimization (ESO), BESO, and GESO.
+- @SivapuramPicelli2018: TOBS.
+- @Kocvara2002 and @BenTalNemirovski2001: semidefinite programming and
+  stability constraints.
+- @Browne2013: binary gradient-based topology optimization for linear elastic
+  structures.
+- @WangWangGuo2003, @AllaireJouveToader2004, @OsherSethian1988,
+  @OsherFedkiw2003, @vanDijk2013, and @Jauregui2026: level-set boundary
+  evolution, shape sensitivity, Hamilton–Jacobi transport, and large-scale
+  level-set optimization.
+- @HuangXie2010 and @Tarek2021thesis: comparisons between evolutionary and
+  gradient-based topology optimization methods.
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $V_n$ | normal boundary velocity in level-set boundary evolution |
+| $x_e\in\{0,1\}$, $\Delta x_e$ | binary design variable and binary step |
+| $s_e$, $S_e$, $\tau$, $s_{\mathrm{th}}$ | element sensitivity, positive sensitivity $-s_e$, volume-constraint multiplier, and sensitivity threshold in BESO |
+| $B_e$ | optimality ratio $S_e/(\tau v_e)$ shared by OC and BESO |
+
+::: {.callout-tip}
+
+## Key points
+- BESO and GESO are binary heuristics for volume-constrained problems; TOBS solves a sequence of binary linear programs; Juniper/IPOPT returns a binary-feasible branch-and-bound incumbent for mixed-integer truss problems at higher cost, which is globally optimal only when the continuous relaxations are convex and solved globally.
+- OC, BESO, and TOBS act on the same criterion, the ratio $B_e$ of an element's stiffness contribution per unit volume to the price of volume: OC changes densities continuously, BESO thresholds them, TOBS solves a linear program.
+- SAND formulations solve the PDE and design constraints as a larger coupled KKT system, while level-set velocity optimization and nodal-map optimization provide two different level-set update strategies.
+- Scale objectives and constraints deliberately, choose stopping criteria consciously, verify physical quantities independently of the optimizer tolerance, and use the implementation map to locate each algorithm.
+:::
+
+## Exercises
+
+1. **OC versus BESO.** For four elements of equal volume with positive sensitivities $S=(4,3,2,1)$ and volume budget two elements, find the BESO threshold and the resulting design. Then apply one OC update from $\rho=(0.5,0.5,0.5,0.5)$ with $\tau=2.5$ and damping exponent $\tfrac12$ (ignore move limits and bounds), and compare which densities grow.
+2. **History averaging.** An element's raw sensitivity alternates $1, 0.01, 1, 0.01,\dots$ as it is removed and re-added. Compute the averaged sequence when each value is averaged with the previous averaged value, and explain why the threshold decision stabilizes.
+3. **GESO inertia.** With `string_length = 4` and a mutation probability of 0.1 per bit, estimate the probability that a solid element with genotype `1111` in the low class becomes void in one iteration, and compare with genotype `0001`.
+4. **Choosing an optimizer.** Use the flowchart to pick an optimizer for (a) compliance minimization with one volume constraint, (b) volume minimization with one stress constraint per element, (c) a SAND formulation, (d) a 20-bar truss with binary member existence. Justify each in one sentence.
+5. **Stopping.** Explain why a relative objective tolerance can be met in the first iterations of a SIMP run, and propose a combined stopping rule that would not stop at iteration 6 in @fig-stopped-too-early.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/05f-algorithms-practice/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
