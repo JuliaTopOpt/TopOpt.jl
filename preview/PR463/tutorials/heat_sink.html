@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+
+<title>Heat Sink: Thermal Compliance with Temperature BCs – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
+
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Heat Sink: Thermal Compliance with Temperature BCs – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Heat Sink: Thermal Compliance with Temperature BCs – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/heat_sink.html">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#define-the-problem" id="toc-define-the-problem" class="nav-link" data-scroll-target="#define-the-problem">Define the problem</a></li>
+  <li><a href="#objective-and-constraint" id="toc-objective-and-constraint" class="nav-link" data-scroll-target="#objective-and-constraint">Objective and constraint</a></li>
+  <li><a href="#check-the-gradient" id="toc-check-the-gradient" class="nav-link" data-scroll-target="#check-the-gradient">Check the gradient</a></li>
+  <li><a href="#optimize" id="toc-optimize" class="nav-link" data-scroll-target="#optimize">Optimize</a></li>
+  <li><a href="#inspect-the-temperature-field" id="toc-inspect-the-temperature-field" class="nav-link" data-scroll-target="#inspect-the-temperature-field">Inspect the temperature field</a></li>
+  <li><a href="#nodal-and-cell-temperatures" id="toc-nodal-and-cell-temperatures" class="nav-link" data-scroll-target="#nodal-and-cell-temperatures">Nodal and cell temperatures</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="How this page was produced">
+  <strong>Every output on this page was produced by the code shown, executed when the site was built.</strong>
+  <span>Found something unclear or wrong? Use the <strong>Review</strong> button at the bottom right to comment on this page or propose a change.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Heat Sink: Thermal Compliance with Temperature BCs</h1>
+</div>
+
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/09-heat.html">Heat Conduction</a> (thermal compliance with prescribed temperatures and its adjoint). Prerequisite: <a href="heat_tree.html">Heat Conduction: Conductivity Tree</a>.</p>
+</blockquote>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>This tutorial optimizes a conductor with two prescribed temperatures: a heat flux enters the top edge, the left edge is held at T = 100 and the right edge at T = 0. It checks the gradient of the thermal compliance, which involves the subtle case of nonzero prescribed temperatures, and plots the temperature field to show what the objective actually rewards.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="define-the-problem" class="level2">
+<h2 class="anchored" data-anchor-id="define-the-problem">Define the problem</h2>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>nels <span class="op">=</span> (<span class="fl">60</span>, <span class="fl">30</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">HeatConductionProblem</span>(</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    nels, (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>;      <span class="co"># conductivity of the solid phase: 1</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    Tleft<span class="op">=</span><span class="fl">100.0</span>, Tright<span class="op">=</span><span class="fl">0.0</span>,    <span class="co"># prescribed temperatures on the left and right edges</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    heatflux<span class="op">=</span><span class="fu">Dict</span>(<span class="st">"top"</span> <span class="op">=&gt;</span> <span class="fl">100.0</span>),  <span class="co"># heat flux into the top edge</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>V <span class="op">=</span> <span class="fl">0.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The bottom edge is insulated. All quantities are nondimensional (element size 1, conductivity 1); the numbers 100 only set the relative size of the flux and the temperature difference.</p>
+</section>
+<section id="objective-and-constraint" class="level2">
+<h2 class="anchored" data-anchor-id="objective-and-constraint">Objective and constraint</h2>
+<div id="6" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>xmin, p <span class="op">=</span> <span class="fl">0.001</span>, <span class="fl">3.0</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span>xmin, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(p))</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ThermalComplianceFun</span>(solver)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>vol <span class="op">=</span> <span class="fu">VolumeFun</span>(solver)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>filt <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> x <span class="op">-&gt;</span> <span class="fu">comp</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> x <span class="op">-&gt;</span> [<span class="fu">vol</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x))) <span class="op">-</span> V]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>g</code> returns a one-element vector; Nonconvex accepts a scalar or a vector for <code>add_ineq_constraint!</code> (a vector adds one constraint per entry), so <code>x -&gt; vol(...) - V</code> would work equally well.</p>
+<p><strong>What does J = QᵀT measure here?</strong> Q is the vector of applied nodal heat loads, which is nonzero only on the top edge. So J is a flux-weighted sum of the <em>top-edge</em> temperatures: minimizing it keeps the top edge cool. The prescribed temperatures enter only through the temperature field they produce. In this example the flux heats the domain far above 100 (see the plots below), so heat leaves through <em>both</em> side edges.</p>
+</section>
+<section id="check-the-gradient" class="level2">
+<h2 class="anchored" data-anchor-id="check-the-gradient">Check the gradient</h2>
+<p>With prescribed nonzero temperatures, the adjoint of the thermal compliance is not simply the temperature field (see <a href="../book/09-heat.html">Heat Conduction</a>). Compare the adjoint gradient with finite differences before trusting it:</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>x0 <span class="op">=</span> <span class="fu">fill</span>(V, <span class="fu">length</span>(solver.vars))</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(f, x0);</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> entry     adjoint/AD        finite diff.      rel. error
+     1   -1.53303133e+05   -1.53303123e+05    6.27e-08
+   451   -2.21542881e+04   -2.21542881e+04    3.30e-09
+   900   -2.81401578e+05   -2.81401571e+05    2.54e-08
+  1350   -2.39673507e+05   -2.39673506e+05    5.92e-09
+  1800   -2.83584281e+06   -2.83584299e+06    6.42e-08
+largest relative error: 6.42e-08</code></pre>
+</div>
+</div>
+</section>
+<section id="optimize" class="level2">
+<h2 class="anchored" data-anchor-id="optimize">Optimize</h2>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="fu">Model</span>(f)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(model, <span class="fu">zeros</span>(<span class="fu">length</span>(x0)), <span class="fu">ones</span>(<span class="fu">length</span>(x0)))</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(model, g)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>rec <span class="op">=</span> <span class="fu">Recorder</span>(f, x <span class="op">-&gt;</span> <span class="fu">g</span>(x)[<span class="fl">1</span>] <span class="op">+</span> V)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="fu">optimize</span>(model, <span class="fu">MMA87</span>(), x0; options<span class="op">=</span><span class="fu">MMAOptions</span>(; verbose<span class="op">=</span><span class="cn">false</span>, tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-4</span>), maxiter<span class="op">=</span><span class="fl">300</span>), callback<span class="op">=</span>rec)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="fu">report_run</span>(result, rec)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"thermal compliance: initial "</span>, <span class="fu">round</span>(<span class="fu">f</span>(x0); sigdigits<span class="op">=</span><span class="fl">5</span>), <span class="st">", final "</span>, <span class="fu">round</span>(<span class="fu">f</span>(result.minimizer); sigdigits<span class="op">=</span><span class="fl">5</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>iterations recorded: 302
+objective/gradient evaluations (fcalls): 301
+wall time: 14.9 s
+convergence state:
+  Δx                    4.154936850830904e-5
+  Δf                    0.011221209540963173
+  relΔf                 7.895393677545066e-10
+  kkt_residual          0.14861916052541346
+  ipopt_residual        0.14861916052541346
+  infeas                0.0
+  x_converged           false
+  fabs_converged        false
+  frel_converged        true
+  kkt_converged         false
+  ipopt_converged       false
+  infeas_converged      true
+  f_increased           false
+  converged             false
+thermal compliance: initial 8.452e7, final 1.4212e7</code></pre>
+</div>
+</div>
+<div id="cell-fig-heat-sink-overview" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">run_overview</span>(problem, rec; physical<span class="op">=</span>x <span class="op">-&gt;</span> <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)).x, fname<span class="op">=</span><span class="st">"thermal compliance"</span>, gname<span class="op">=</span><span class="st">"volume fraction"</span>, fscale<span class="op">=</span>log10)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-heat-sink-overview" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-heat-sink-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="heat_sink_files/figure-html/fig-heat-sink-overview-output-1.png" width="1000" height="548" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-heat-sink-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Top: the boundary conditions (blue squares: nodes held at a fixed temperature, 100 on the left edge and 0 on the right; red dots: heat input through the top edge), the thermal compliance (log scale) and the volume fraction per MMA iteration. Bottom: the filtered density at four iterations.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="inspect-the-temperature-field" class="level2">
+<h2 class="anchored" data-anchor-id="inspect-the-temperature-field">Inspect the temperature field</h2>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>ρ <span class="op">=</span> <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(result.minimizer)).x  <span class="co"># the filtered field the analysis uses</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>solver.vars <span class="op">.=</span> ρ</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">solver</span>()</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>T <span class="op">=</span> solver.u</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>nodes <span class="op">=</span> <span class="fu">getdh</span>(problem).grid.nodes</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>nd <span class="op">=</span> problem.metadata.node_dofs</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>top <span class="op">=</span> [i for (i, n) <span class="kw">in</span> <span class="fu">enumerate</span>(nodes) if n.x[<span class="fl">2</span>] <span class="op">&gt;=</span> nels[<span class="fl">2</span>] <span class="op">-</span> <span class="fl">1e-9</span>]</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>interior <span class="op">=</span> [i for (i, n) <span class="kw">in</span> <span class="fu">enumerate</span>(nodes) if <span class="fl">1e-9</span> <span class="op">&lt;</span> n.x[<span class="fl">1</span>] <span class="op">&lt;</span> nels[<span class="fl">1</span>] <span class="op">-</span> <span class="fl">1e-9</span>]</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"mean top-edge temperature (what J weights): "</span>, <span class="fu">round</span>(<span class="fu">sum</span>(T[nd[<span class="fl">1</span>, i]] <span class="cf">for</span> i <span class="kw">in</span> top) <span class="op">/</span> <span class="fu">length</span>(top); digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"highest interior temperature: "</span>, <span class="fu">round</span>(<span class="fu">maximum</span>(T[nd[<span class="fl">1</span>, i]] <span class="cf">for</span> i <span class="kw">in</span> interior); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">"  (left boundary: 100)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>mean top-edge temperature (what J weights): 2330.71
+highest interior temperature: 3557.0  (left boundary: 100)</code></pre>
+</div>
+</div>
+<p>The maximum of T over the whole domain is at least 100, fixed by the boundary condition, so it says nothing about the design; the mean top-edge temperature is the quantity the objective controls.</p>
+<div id="cell-fig-heat-sink" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">heat_panels</span>(problem, ρ, T, xmin <span class="op">.+</span> (<span class="fl">1</span> <span class="op">-</span> xmin) <span class="op">.*</span> ρ <span class="op">.^</span> p)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-heat-sink" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-heat-sink-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="heat_sink_files/figure-html/fig-heat-sink-output-1.png" width="1000" height="237" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-heat-sink-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Design (filtered density), temperature with isotherms, and heat-flux magnitude with flux arrows.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The temperature plot shows what the optimizer did. The incoming flux heats the top edge to temperatures in the thousands, far above both side boundaries (100 on the left, 0 on the right). Both sides therefore act as heat sinks, and the design is nearly symmetric: conductors run from the top edge down to the two side edges, and the flux arrows follow them. The lower part of the domain carries almost no flux and is left void. The 100-degree difference between the sides is small compared with the temperature rise the flux causes, so it barely shifts the layout.</p>
+</section>
+<section id="nodal-and-cell-temperatures" class="level2">
+<h2 class="anchored" data-anchor-id="nodal-and-cell-temperatures">Nodal and cell temperatures</h2>
+<p>The solver stores nodal temperatures in <code>solver.u</code>, and two helpers expose that field for objectives and post-processing:</p>
+<ul>
+<li><code>TemperatureFun(solver)</code> returns a differentiable nodal temperature field <code>TemperatureResult</code>; scalar responses of the temperatures can be differentiated with Zygote.</li>
+<li><code>cell_temperature(T, problem)</code> averages a nodal temperature field over each cell, giving one value per element for reporting or mesh coloring. It is a post-processing helper; build gradient objectives from the nodal <code>TemperatureResult</code> (or nodal weights) rather than from the cell averages.</li>
+</ul>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>Tfun <span class="op">=</span> <span class="fu">TemperatureFun</span>(solver)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>ρ_final <span class="op">=</span> <span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(result.minimizer))</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>T_field <span class="op">=</span> <span class="fu">Tfun</span>(ρ_final)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>cellT <span class="op">=</span> <span class="fu">cell_temperature</span>(T_field, problem)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"nodal temperatures: "</span>, <span class="fu">length</span>(T_field), <span class="st">" entries, range "</span>, <span class="fu">round</span>.(<span class="fu">extrema</span>(T_field.data); digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"cell temperatures:  "</span>, <span class="fu">length</span>(cellT), <span class="st">" cells, range "</span>, <span class="fu">round</span>.(<span class="fu">extrema</span>(cellT); digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"difference from direct solver.u: "</span>, <span class="fu">maximum</span>(<span class="fu">abs</span>.(T_field.data <span class="op">.-</span> T)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>nodal temperatures: 1891 entries, range (0.0, 3557.0)
+cell temperatures:  1800 cells, range (41.38, 3509.58)
+difference from direct solver.u: 0.0</code></pre>
+</div>
+</div>
+<p>A scalar response of the nodal temperatures has the same adjoint gradient as the thermal compliance workflow, including the inhomogeneous Dirichlet temperatures. Check the mean nodal temperature against finite differences:</p>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>mean_nodal_temperature <span class="op">=</span> x <span class="op">-&gt;</span> <span class="cf">begin</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    Tf <span class="op">=</span> <span class="fu">Tfun</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">sum</span>(Tf) <span class="op">/</span> <span class="fu">length</span>(Tf)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(mean_nodal_temperature, result.minimizer; h<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> entry     adjoint/AD        finite diff.      rel. error
+     1    0.00000000e+00   -3.49018592e-07    1.00e+00
+   451    0.00000000e+00    6.82121026e-09    1.00e+00
+   900   -8.05662383e+00   -8.05662386e+00    2.73e-09
+  1350    1.94684365e-01    1.94684485e-01    6.18e-07
+  1800   -1.87145506e+01   -1.87145506e+01    1.71e-10
+largest relative error: 1.00e+00</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>1.0</code></pre>
+</div>
+</div>
+<div id="cell-fig-heat-cell-temperature" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_design</span>(</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    problem,</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    cellT;</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span><span class="st">"Cell-average temperature"</span>,</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    colormap<span class="op">=:</span>inferno,</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    colorrange<span class="op">=</span><span class="fu">extrema</span>(cellT),</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-heat-cell-temperature" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-heat-cell-temperature-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="heat_sink_files/figure-html/fig-heat-cell-temperature-output-1.png" width="600" height="360" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-heat-cell-temperature-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Per-cell average temperature computed with cell_temperature from the TemperatureFun field of the final heat-sink design.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Raise <code>Tleft</code> to 2000</strong>, comparable to the top-edge temperatures. Does the left conductor disappear, now that the left edge is no longer a good sink?</li>
+<li><strong>Remove the top flux</strong> (<code>heatflux=Dict{String,Float64}()</code>). J = QᵀT is then zero for every design: the objective needs an applied heat load.</li>
+<li><strong>Change <code>V</code> to 0.3</strong> and compare the top-edge temperature.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-tutorials",
+    title: "Review: TopOpt.jl Tutorials",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "TopOpt.jl Tutorials";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/tutorials/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Tutorial] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this tutorial or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this tutorial on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

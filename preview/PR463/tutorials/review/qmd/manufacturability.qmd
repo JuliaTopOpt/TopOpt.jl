@@ -1,0 +1,208 @@
+---
+title: "Manufacturability: Perimeter, Symmetry, and Design Diagnostics"
+toc: true
+---
+
+> **Theory:** [Manufacturability Constraints, Symmetry, and Design Diagnostics](../book/manufacturability.html) (the discrete perimeter, symmetry orbits, grayness and the checkerboard measure). Prerequisite: [SIMP](simp.html).
+
+## Description
+
+A density filter sets an approximate length scale, but it does not control how long and wiggly the boundary is, it does not enforce symmetry, and it does not tell you how gray or checkerboard-like a result is. This tutorial uses three tools for that on a small cantilever:
+
+- `PerimeterFun`, a smooth, differentiable perimeter (total variation) added to the objective as a penalty;
+- `SymmetricDensityRepresentation`, which gives mirror-image elements one shared design variable;
+- the diagnostics `grayness` and `checkerboard_measure`.
+
+It shows what the perimeter penalty does to the design, and one thing it does not do: it does not push the design toward 0/1.
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+```
+
+## The problem
+
+A 32 × 16 plane-stress cantilever of unit square elements, clamped on the left edge, with a unit downward point load at the middle of the right edge, (32, 8).
+
+```{julia}
+#| output: false
+nels = (32, 16)
+problem = ElasticityProblem(
+    RectilinearGrid(nels, (1.0, 1.0)), 1.0, 0.3;  # E = 1, ν = 0.3
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:2)],      # clamped left edge
+    loads=[((32.0, 8.0), (0.0, -1.0))],            # unit load at (32, 8)
+    planestress=true,
+)
+N = getncells(problem)
+```
+
+```{julia}
+#| label: fig-manuf-problem
+#| fig-cap: "The cantilever: clamped left edge (blue) and the point load at the middle of the right edge (red)."
+show_problems([problem], ["cantilever, 32 × 16 elements"]; width=650)
+```
+
+## Solver, filter and perimeter
+
+```{julia}
+#| output: false
+xmin, p, rmin, V = 1e-3, 3.0, 1.5, 0.5
+solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(p))
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+filt = DensityFilterFun(solver; rmin=rmin)
+perim = PerimeterFun(solver; eps=0.05)  # normalized by default
+perim_length = PerimeterFun(solver; eps=0.05, normalize=false)
+```
+
+The structural part is the SIMP setup of the [SIMP tutorial](simp.html): stiffness factor x_min + (1 − x_min)ρ̃³ with x_min = 10⁻³, a density filter of radius 1.5 elements, and a volume fraction of 0.5 on the filtered field ρ̃.
+
+`PerimeterFun` sums, over every facet shared by two elements, the facet length times a smoothed jump φ(ρ_i − ρ_j) = √((ρ_i − ρ_j)² + ε²) − ε. For a 0/1 design this is the length of the solid-void boundary. The smoothing `eps` = ε makes the function differentiable where neighbors are equal; this tutorial uses ε = 0.05, as in the book's listing (the default is 10⁻³). With `normalize = true` (the default) the sum is divided by the total length of the interior facets, so the value is a mean jump between 0 and 1; `perim_length` with `normalize = false` returns the boundary length itself.
+
+```{julia}
+checker = [mod((i - 1) % nels[1] + (i - 1) ÷ nels[1], 2) == 0 ? 1.0 : 0.0 for i in 1:N]
+println("uniform field:     perimeter ", perim(PseudoDensities(fill(0.5, N))))
+println("full checkerboard: perimeter ", round(perim(PseudoDensities(checker)); digits=3), " (normalized), ", round(perim_length(PseudoDensities(checker)); digits=1), " (length)")
+```
+
+A uniform field has zero perimeter. A full checkerboard has a jump of 1 across every facet, and φ(1) = 0.951 with ε = 0.05, the value of the book's worked example.
+
+## Perimeter-penalized compliance minimization
+
+The objective adds the perimeter, with weight γ, to the compliance; both are evaluated on the filtered field that the analysis sees:
+
+  minimize c(ρ̃) + γ 𝒫(ρ̃)  subject to  V(ρ̃) ≤ 0.5,  0 ≤ x_e ≤ 1.
+
+The function below runs MMA for one γ, with an optional symmetric representation (used later), and records the design at every iteration:
+
+```{julia}
+#| output: false
+function solve(γ; rep=nothing, maxiter=300)
+    n = rep === nothing ? N : design_dimension(rep)
+    phys = rep === nothing ? (z -> filt(PseudoDensities(z))) : (z -> filt(rep(z)))
+    obj = z -> comp(phys(z)) + γ * perim(phys(z))
+    model = Model(obj)
+    addvar!(model, zeros(n), ones(n))
+    add_ineq_constraint!(model, z -> vol(phys(z)) - V)
+    rec = Recorder(obj, z -> vol(phys(z)))
+    options = MMAOptions(; maxiter, tol=Tolerance(; kkt=1e-4, f=1e-4), verbose=false)
+    result = optimize(model, MMA87(), fill(V, n); options, callback=rec)
+    return (ρ=phys(result.minimizer).x, result=result, rec=rec, phys=phys)
+end
+```
+
+Three weights: γ = 0 (no penalty), γ = 100, and a strong γ = 1000. For scale: the compliance of the optimized design is about 80 and its normalized perimeter about 0.1, so at γ = 100 the penalty term is roughly a tenth of the objective.
+
+```{julia}
+runs = Dict{Float64,Any}()
+for γ in (0.0, 100.0, 1000.0)
+    println("γ = ", γ, ":")
+    runs[γ] = solve(γ)
+    report_run(runs[γ].result, runs[γ].rec)
+end
+```
+
+The wall time of the first run includes compilation. The γ = 0 and γ = 100 runs meet the KKT tolerance. The γ = 1000 run stops at the iteration limit of 300 with a KKT residual near 0.08, so treat its design as unconverged.
+
+```{julia}
+#| label: fig-manuf-history
+#| fig-cap: "History of the γ = 100 run: compliance, normalized perimeter and volume fraction of the filtered field, evaluated at every iteration."
+r = runs[100.0]
+c_hist = [comp(r.phys(z)) for z in r.rec.xs]
+P_hist = [perim(r.phys(z)) for z in r.rec.xs]
+plot_history(["compliance" => c_hist, "perimeter (normalized)" => P_hist, "volume fraction" => r.rec.gs])
+```
+
+## Compare the designs
+
+```{julia}
+#| output: false
+function diagnostics(ρ)
+    g = grayness(ρ)  # tutorial helper: (gray share, Mnd); see "Design diagnostics" below
+    return (c=comp(PseudoDensities(ρ)), v=vol(PseudoDensities(ρ)), P=perim(PseudoDensities(ρ)),
+        L=perim_length(PseudoDensities(ρ)), gray=g.gray, Mnd=g.Mnd, cb=checkerboard_measure(problem, ρ))
+end
+function print_table(rows)
+    println("design            compliance  volume  perimeter  length   gray   Mnd    checkerboard")
+    for (name, ρ) in rows
+        d = diagnostics(ρ)
+        @printf("%-16s  %8.2f    %.3f   %.4f    %6.1f   %.3f  %.3f  %.4f\n", name, d.c, d.v, d.P, d.L, d.gray, d.Mnd, d.cb)
+    end
+end
+```
+
+```{julia}
+print_table([("γ = 0", runs[0.0].ρ), ("γ = 100", runs[100.0].ρ), ("γ = 1000", runs[1000.0].ρ)])
+```
+
+```{julia}
+#| label: fig-manuf-designs
+#| fig-cap: "Filtered designs for perimeter weights γ = 0, 100 and 1000 (dark = solid)."
+design_strip(problem, [runs[γ].ρ for γ in (0.0, 100.0, 1000.0)], ["γ = 0", "γ = 100", "γ = 1000"])
+```
+
+What the table shows:
+
+- **γ = 100 shortens the boundary a little.** The topology is the same as for γ = 0; the perimeter drops by about 8%, mainly because the two small openings in the middle become smaller and grayer. (The history shows the perimeter growing from 0, the value of the uniform start, as members form.) In this run the penalized design also has a slightly *lower* compliance than γ = 0. The problem is nonconvex, and the penalty steered MMA to a different local optimum; the penalty does not make designs stiffer in general.
+- **γ = 1000 removes most of the boundary by making the design gray.** The perimeter falls to about a third, but the share of gray elements rises from less than half to more than three quarters and the compliance rises by about 40%. This is the book's lesson in numbers: total variation does not care whether a jump from 1 to 0 happens in one step or in several, and the smoothing ε even makes a gradual ramp slightly cheaper. A perimeter penalty must be combined with penalization and projection (see the [projected filter tutorial](projected_filter.html)), or used as a constraint 𝒫(ρ̃) ≤ P_max, which is also an `AbstractFunction` you can pass to `add_ineq_constraint!`.
+- **Even γ = 0 is quite gray.** On a mesh this coarse the members are only a few elements thick, and the filter's gray band (about `rmin` wide on each side of a boundary) covers a large share of them.
+
+## Mirror-symmetric design representation
+
+`SymmetricDensityRepresentation` groups the elements into *orbits* of mirror images across the midplane of the bounding box along the requested axes and gives each orbit one design variable. `axes = (2,)` mirrors across the horizontal midline y = 8:
+
+```{julia}
+rep_sym = SymmetricDensityRepresentation(problem; axes=(2,))
+println("element variables: ", N, ", symmetric variables: ", design_dimension(rep_sym))
+ρ_test = rep_sym(rand(design_dimension(rep_sym))).x  # a random symmetric field
+M = permutedims(reshape(ρ_test, nels...))  # rows = y, columns = x (Ferrite's cell order is x-fastest)
+println("random orbit values give a mirror-symmetric field: ", M ≈ reverse(M; dims=1))
+```
+
+Is mirror symmetry the right constraint here? Reflecting the cantilever across y = 8 maps the downward load onto an *upward* load, but compliance does not change when the load is reversed (c is quadratic in the load), so the mirrored design is exactly as good, and a symmetric optimum is expected. The representation fails fast with an `ArgumentError` if the mesh is not mirror-symmetric about the requested axis; it does not average an asymmetric mesh. `axes = (1, 2)` would impose four-fold symmetry.
+
+```{julia}
+sym_run = solve(0.0; rep=rep_sym)
+report_run(sym_run.result, sym_run.rec)
+Mfull = permutedims(reshape(runs[0.0].ρ, nels...))
+println("is the unconstrained γ = 0 design symmetric too? ", Mfull ≈ reverse(Mfull; dims=1))
+print_table([("γ = 0, full", runs[0.0].ρ), ("γ = 0, symmetric", sym_run.ρ)])
+```
+
+On this problem the unconstrained run already stays symmetric to round-off, because the start design and the problem are symmetric, and both runs reach the same compliance. The representation halves the number of design variables and *guarantees* the symmetry, which matters when round-off or an asymmetric start could break it, or when symmetry is a manufacturing requirement rather than a property of the optimum. With an asymmetric load case, the representation would still force a symmetric design, possibly at a higher compliance.
+
+## Design diagnostics
+
+Two different numbers are called "grayness" on this page:
+
+- TopOpt's `grayness(x; lower=0, upper=1)` is Sigmund's measure of non-discreteness, the mean of 4t(1 − t) with t = (x − lower)/(upper − lower): 0 for a 0/1 field, 1 for a uniform field at 0.5.
+- The tutorials' helper `grayness(ρ)` returns that same mean as `Mnd`, plus `gray`, the share of elements with 0.1 < ρ < 0.9. The helper is defined after `using TopOpt`, so in these tutorials the plain name `grayness` refers to the helper; call the library function as `TopOpt.grayness`.
+
+```{julia}
+ρ100 = runs[100.0].ρ
+println("TopOpt.grayness of the γ = 100 design: ", round(TopOpt.grayness(PseudoDensities(ρ100)); digits=3), ", helper Mnd: ", round(grayness(ρ100).Mnd; digits=3))
+println("checkerboard field: TopOpt.grayness ", TopOpt.grayness(PseudoDensities(checker)), ", checkerboard_measure ", checkerboard_measure(problem, checker))
+ρcf = filt(PseudoDensities(checker)).x
+println("filtered checkerboard: TopOpt.grayness ", round(TopOpt.grayness(PseudoDensities(ρcf)); digits=3), ", checkerboard_measure ", checkerboard_measure(problem, ρcf))
+```
+
+The checkerboard is perfectly 0/1, so its grayness is 0, but `checkerboard_measure` flags it with the maximum value 1. Filtering it gives an almost uniform field at 0.5: grayness near 1, checkerboard measure 0. Neither number alone describes a design.
+
+`checkerboard_measure(problem, x)` looks at each interior element and its four neighbors and adds up how far the element sticks out above both horizontal or both vertical neighbors (or dips below them). It also counts members one element thick, so a small nonzero value, like those in the tables above, means "checkerboards *or* one-element features": look at the design to tell them apart. Both diagnostics should be evaluated on the physical (filtered) field, as done here.
+
+## Try this
+
+- **Stop after 20 iterations** (`maxiter = 20`) as a quick test would. In our run γ = 100 then gave a lower perimeter than γ = 0 (0.091 against 0.112) at a *higher* compliance (88.0 against 82.4): the comparison of unconverged runs can point the opposite way from the converged one.
+- **Use the perimeter as a constraint** instead of a penalty: `add_ineq_constraint!(model, z -> perim(phys(z)) - 0.09)`, and check 𝒫 ≤ 0.09 at the final design. In our run the bound was met (𝒫 = 0.0900) at a compliance of 83.6, but MMA did not reach the KKT tolerance within 300 iterations.
+- **Change `eps`** to the default 10⁻³ and compare the perimeter values: the smoothed perimeter approaches the exact total variation, which is larger (0.140 instead of 0.113 for the γ = 0 design).
+- **Impose four-fold symmetry** with `axes = (1, 2)`. The load case is not symmetric about the vertical midline, so this forces a poorer design: in our run the compliance rose from 81.3 to 125.3.
+
+## Further reading
+
+- [Manufacturability Constraints, Symmetry, and Design Diagnostics](../book/manufacturability.html) in the theory book derives the perimeter, the symmetry orbits and the diagnostics, with worked examples.
+- [Filters and Projections](../book/03-filters.html) explains how filters and projections complement these tools.
