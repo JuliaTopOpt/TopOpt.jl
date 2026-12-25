@@ -1202,7 +1202,7 @@ Figure&nbsp;3.11: Residual versus energy-norm error during unpreconditioned CG (
 <li><code>vars</code>, <code>penalty</code>, <code>prev_penalty</code>, and <code>xmin</code> for the design and material interpolation;</li>
 <li>solver-specific fields for CG iteration limits, tolerances, preconditioners, convergence criteria, and the matrix-free element cache.</li>
 </ul>
-<p>Calling the solver evaluates the forward solve and stores the displacement in <code>solver.u</code>. A short REPL session shows the pieces (TopOpt.jl 0.17.4):</p>
+<p>Calling the solver evaluates the forward solve and stores the displacement in <code>solver.u</code>. A short REPL session shows the pieces (TopOpt.jl 0.18.2):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>julia<span class="op">&gt;</span> <span class="im">using</span> <span class="bu">TopOpt</span>, <span class="bu">LinearAlgebra</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>julia<span class="op">&gt;</span> problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">40</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>);</span>

@@ -284,7 +284,7 @@ representable floating-point number.
 ::: {#fig-exact-svd-compliance}
 ![](figures/13-stochastic/exact_svd_compliance.png){fig-alt="Five panels: the load matrix F, its truncated SVD, r reduced solves, recovery of every scenario compliance, and the weighted gradient that reuses Q."}
 
-**Exact SVD-based mean-compliance evaluation.** The matrix widths are drawn to scale for the rank-3 example of @fig-load-rank-spectrum ($n=1680$ free DOFs, $L=100$ scenarios, $r=3$; heights are not to scale): $U$ and $Q$ are three columns wide where $F$ is a hundred. Factoring the load matrix $F=USV^{\mathsf T}$ and truncating to numerical rank $r$ replaces $L$ load-case solves with $r$ reduced solves for $Q$; the final frames summarize how the same reduced solutions recover every scenario compliance and the weighted gradient. The saving is exactly $L-r$ solves, so it depends entirely on the rank of $F$.
+**Exact SVD-based mean-compliance evaluation.** The matrix widths are drawn to scale for the rank-3 example of @fig-load-rank-spectrum ($n=1680$ free DOFs, $L=100$ scenarios, $r=3$; heights are not to scale): $U$ and $Q$ are three columns wide where $F$ is a hundred. Factoring the load matrix $F=USV^{\mathsf T}$ and truncating to numerical rank $r$ replaces $L$ load-case solves with $r$ reduced solves for $Q$; the last two panels show how the same reduced solutions recover every scenario compliance and the weighted gradient. The saving is exactly $L-r$ solves, so it depends entirely on the rank of $F$.
 :::
 
 Whether the SVD helps depends on the loads, not on the method.

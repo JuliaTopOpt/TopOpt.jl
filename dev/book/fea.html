@@ -1172,7 +1172,7 @@ Figure&nbsp;2.15: DOFs, sparsity, and ordering (computed). Left: a <span class="
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>TopOpt.TopOptProblems.<span class="fu">getcloaddict</span>(problem)  <span class="co"># Dict(451 =&gt; [0.0, -1.0]): node 451, downward</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">findall</span>(!iszero, ei.fixedload)               <span class="co"># [902]: the y-DOF of that node</span></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(fe <span class="op">-&gt;</span> <span class="fu">count</span>(!iszero, fe), ei.fes)        <span class="co"># 0: no penalized (body) loads</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>(Output from TopOpt.jl 0.17.4.)</p>
+<p>(Output from TopOpt.jl 0.18.2.)</p>
 </section>
 <section id="dirichlet-conditions" class="level3" data-number="2.6.2">
 <h3 data-number="2.6.2" class="anchored" data-anchor-id="dirichlet-conditions"><span class="header-section-number">2.6.2</span> Dirichlet conditions</h3>
