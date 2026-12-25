@@ -30,7 +30,7 @@ render_anim() {
         -o "$scene" "$HERE/$file" "$scene"
     local mp4
     mp4="$(find "$media" -path "*/videos/${file%.py}/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
-    cp "$mp4" "$OUT/$name.mp4"
+    "$HERE/../encode_mp4.sh" "$mp4" "$OUT/$name.mp4"
     "$FFMPEG_BIN" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
