@@ -1,5 +1,22 @@
 # Release notes
 
+## 0.18.2
+
+No changes to the package code; this release publishes the updated stable
+documentation site, including the 0.18.1 analytics and documentation updates.
+
+### Documentation
+
+- Documentation, tutorials, and the theory book include search engine
+  metadata: canonical URLs, descriptions, social preview cards, favicons, and
+  structured data. The site publishes `robots.txt` and `sitemap.xml` on
+  topopt.dev.
+
+### Infrastructure
+
+- Deploy jobs check the assembled site result explicitly, so release tag
+  pushes deploy stable documentation even when preview-only jobs are skipped.
+
 ## 0.18.1
 
 No changes to the package code; this release republishes the stable
