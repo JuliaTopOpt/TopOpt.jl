@@ -1,0 +1,145 @@
+---
+title: "GESO: Genetic Evolutionary Structural Optimization"
+toc: true
+---
+
+> **Theory:** [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html) (BESO and GESO). Prerequisite: [BESO](beso.html).
+
+## Description
+
+GESO (Genetic Evolutionary Structural Optimization; Liu et al. 2008) is a stochastic variant of BESO. It ranks the elements by the same sensitivity numbers, but instead of a deterministic threshold it updates the design with genetic-algorithm-style operators (crossover and mutation) on a short bit string attached to each element.
+
+GESO is a heuristic. On compliance problems, where gradients are cheap and reliable, stochastic and genetic methods are generally not more effective than gradient-based or BESO methods (Sigmund 2011, "On the usefulness of non-gradient approaches in topology optimization"). Treat GESO as a teaching and comparison tool. This tutorial runs it next to BESO on the same problem, with several random seeds.
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+```
+
+## Define the problem
+
+The half-MBB beam on an 80 × 20 mesh (half the resolution of the BESO tutorial, so that several runs stay fast):
+
+```{julia}
+#| output: false
+E, ν, f = 1.0, 0.3, 1.0
+problem = HalfMBB((80, 20), (1.0, 1.0), E, ν, f)
+solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+comp = ComplianceFun(solver)
+volfrac = VolumeFun(solver)
+sensfilter = SensFilterFun(solver; rmin=2.0)
+N = getncells(problem)
+```
+
+```{julia}
+#| label: fig-geso-setup
+#| fig-cap: "The half-MBB beam on an 80 × 20 mesh: symmetry rollers on the left edge (u_x = 0), a roller at the bottom-right corner (u_y = 0) and a unit downward load at the top-left corner."
+show_problems([problem], ["half-MBB beam, 80 × 20"]; width=700)
+```
+
+## How GESO updates the design
+
+> **Theory:** [Algorithms in Practice, *GESO*](../book/05f-algorithms-practice.html#geso).
+
+```{julia}
+#| output: false
+geso = GESO(comp, volfrac, 0.5, sensfilter; string_length=4, Pcmin=0.6, Pcmax=1.0, Pmmin=0.5, Pmmax=1.0, Pen=3.0)
+```
+
+These keyword values are the defaults. Each element carries a *genotype* of `string_length = 4` bits and is solid if any of its bits is 1. Each iteration:
+
+1. Computes the filtered sensitivity numbers αₑ = −∂c/∂xₑ, averaged with the previous iteration (as in BESO).
+2. Sorts the elements by α into three classes: the **high** class (the best elements, enough to fill the target volume), a **middle** and a **low** class.
+3. **Crossover:** with probability Pc, an element's bits are mixed with those of a random partner from its own class; otherwise with a partner from another class.
+4. **Mutation:** each bit flips with probability Pm, but only in one direction: in the high class 0 → 1 (toward solid), in the middle and low classes 1 → 0 (toward void).
+
+Pc and Pm grow from their minimum to their maximum as the volume approaches the target: P = P_min + (P_max − P_min)·Prgᴾᵉⁿ, where Prg ∈ [0, 1] measures the progress toward the target volume. So **`Pen` is the exponent of this schedule, not a constraint penalty**. A mutation probability of 0.5–1 would be very high in a classical genetic algorithm, where mutation is random exploration. Here mutation is directional — it only moves elements toward the state their sensitivity class favors — so a high Pm mostly makes the update more deterministic. There is no population: GESO evolves one design.
+
+## BESO and GESO on the same problem
+
+```{julia}
+beso = BESO(comp, volfrac, 0.5, sensfilter)
+t_beso = @elapsed rb = beso(ones(N))
+println(rpad("method", 14), rpad("compliance", 12), rpad("iterations", 12), "time [s]")
+println(rpad("BESO", 14), rpad(round(rb.objval; digits=2), 12), rpad(rb.fevals - 1, 12), round(t_beso; digits=1))
+rg = []
+for seed in (1, 2, 3)
+    g = GESO(comp, volfrac, 0.5, sensfilter)
+    t = @elapsed r = g(ones(N); seed=seed)
+    push!(rg, (; seed, topology=copy(r.topology), objval=r.objval, iters=r.fevals - 1, t, converged=r.converged))
+    println(rpad("GESO seed $seed", 14), rpad(round(r.objval; digits=2), 12), rpad(r.fevals - 1, 12), round(t; digits=1),
+        r.converged ? "" : "  (maxiter reached)")
+end
+cg = [g.objval for g in rg]
+println("GESO spread over seeds: ", round(minimum(cg); digits=2), " – ", round(maximum(cg); digits=2),
+    " (", round(100 * (maximum(cg) - minimum(cg)) / minimum(cg); digits=1), " %)")
+```
+
+```{julia}
+#| label: fig-geso
+#| fig-cap: "BESO (left) and GESO with three random seeds on the same problem."
+design_strip(problem, [[rb.topology]; [g.topology for g in rg]], ["BESO, c = $(round(rb.objval; digits=1))"; ["GESO seed $(g.seed), c = $(round(g.objval; digits=1))" for g in rg]]; ncols=2, width=900)
+```
+
+## How the runs evolve
+
+Neither method returns its history, so, as in the [BESO tutorial](beso.html), a small wrapper around the filter records the design: both methods call the filter once per iteration on the current design.
+
+```{julia}
+#| output: false
+struct RecordingFilter{F} <: TopOpt.CheqFilters.AbstractCheqFilter  # GESO requires a filter type
+    filter::F
+    xs::Vector{Vector{Float64}}
+end
+function (rf::RecordingFilter)(x::PseudoDensities)
+    Zygote.ignore_derivatives() do
+        push!(rf.xs, copy(x.x))
+    end
+    return rf.filter(x)
+end
+rec_b = RecordingFilter(sensfilter, Vector{Float64}[])
+BESO(comp, volfrac, 0.5, rec_b)(ones(N))
+rec_g = RecordingFilter(sensfilter, Vector{Float64}[])
+GESO(comp, volfrac, 0.5, rec_g)(ones(N); seed=1)   # seed 1 again
+history(xs) = ([comp(PseudoDensities(x)) for x in xs], [volfrac(PseudoDensities(x)) for x in xs])
+hb, hg = history(rec_b.xs), history(rec_g.xs)
+```
+
+```{julia}
+#| label: fig-geso-history
+#| fig-cap: "Compliance (log scale) and volume fraction per iteration for BESO and GESO seed 1, both starting from the full design. Compare how fast each reaches the volume target and where its compliance settles."
+fig = Figure(; size=(800, 440))
+ax1 = Axis(fig[1, 1]; ylabel="compliance", yscale=log10)
+ax2 = Axis(fig[2, 1]; ylabel="volume fraction", xlabel="iteration")
+for (lab, h) in (("BESO", hb), ("GESO seed 1", hg))
+    lines!(ax1, 1:length(h[1]), h[1]; label=lab, linewidth=2)
+    lines!(ax2, 1:length(h[2]), h[2]; linewidth=2)
+end
+linkxaxes!(ax1, ax2)
+axislegend(ax1; position=:lt)
+png(fig)
+```
+
+```{julia}
+#| label: fig-geso-snapshots
+#| fig-cap: "GESO seed 1 at four iterations spread over the run, ending with the last recorded design."
+its = snapshot_iterations(length(rec_g.xs), 4)
+design_strip(problem, [rec_g.xs[k] for k in its], ["iteration $k" for k in its]; ncols=4, width=1000)
+```
+
+Read the table rather than one picture: a stochastic method has to be reported with its spread over seeds, and a single seed can be lucky or unlucky. Compare both the compliance and the number of iterations (one analysis each) with BESO's. The seed is passed with `geso(x0; seed=...)`; without it, results change from run to run. On this problem the comparison is clear-cut: every GESO seed ends with a much higher compliance than BESO, and the seeds differ widely from each other. GESO stops sooner, but at worse designs, some of which have thin or dangling members. That is consistent with Sigmund (2011): a stochastic search on a problem where gradient information is cheap and reliable buys no better optima, only noise.
+
+## Design representations and excluded domains
+
+`GESO` accepts an optional `representation` keyword (default `DensityRepresentation(problem)`) and treats excluded cells from `getdomainmask(problem)` as fixed void outside the volume denominator. The [Level-Set as a Design Representation](levelset_representations.html) tutorial includes a masked L-beam example.
+
+## Try this
+
+- **Set `Pmmin = Pmmax = 0.05`**, a classical low mutation rate, and see how the run changes.
+- **Increase `string_length` to 8**: an element then needs all eight bits cleared to become void, which slows removal.
+- **Run five more seeds** and plot a histogram of the compliance.
