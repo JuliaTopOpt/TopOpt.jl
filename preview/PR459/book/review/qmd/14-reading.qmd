@@ -1,0 +1,888 @@
+---
+title: "Reading a Result"
+---
+
+An optimizer returns a design regardless of its quality. A result is not a
+validated structure until it has passed checks on the physics, the constraints,
+the discretization, and the optimization. This chapter collects the checks that
+apply to any topology-optimization result, followed by the topic-specific
+checks for [stress limits](07-stress.qmd),
+[buckling](08-buckling.qmd) (loss of stability under compressive load),
+[nonlinear mechanics and stability](nonlinear-mechanics.qmd) (finite-strain
+hyperelasticity, nonlinear trusses, compliant mechanisms, and tangent
+stability), [heat conduction](09-heat.qmd), [trusses](10-truss.qmd) (bar
+structures with axial members), [multi-material design](11-multimaterial.qmd),
+[level sets](12-levelset.qmd) (implicit boundary representations),
+[stochastic/reliability formulations](13-stochastic.qmd) (probabilistic loads
+and failure constraints), [binary methods](06-tobs.qmd) (solid/void designs),
+[feature mapping](feature-mapping.qmd) (capsule geometry),
+[manufacturability diagnostics](manufacturability.qmd), and
+[eigenfrequency optimization](eigenfrequency.qmd) (natural frequencies).
+
+The checks are easiest to learn from failures, so most of them are
+illustrated below with real runs of the same $120\times40$ cantilever
+(volume fraction 0.5), computed with TopOpt.jl and the optimality-criteria update of
+the 88-line SIMP code, as in the other SIMP figures of the book. The
+[worked diagnosis](#worked-diagnosis-a-gray-result) near the end of the
+chapter strings the checks together on one flawed result.
+
+## First: check what was actually solved
+
+Before comparing numbers or interpreting a plot, write down the problem that
+was solved. A compliance value (the work of the loads, equal to twice the
+stored elastic strain energy; lower means a stiffer structure), volume
+fraction (the fraction of the design domain filled with material), stress
+limit, or reliability index (a scalar safety measure, roughly the number of
+standard deviations between the response and its failure limit) is meaningless
+without the model that produced it. Record:
+
+- **Geometry and mesh:** domain dimensions, element type (linear/quadratic,
+  triangle/quadrilateral, hexahedral/tetrahedral), number of elements and
+  degrees of freedom (DOFs), any imported Abaqus `.inp` mesh, domain masks
+  (cells excluded from the design domain), and excluded cells.
+- **Material:** Young's modulus $E$, Poisson's ratio $\nu$, plane stress or
+  plane strain (2D thin-plate or long constrained-body assumptions),
+  conductivity $k$, material densities, and units of length, force, stiffness,
+  and compliance.
+- **Loads and supports:** every load and support, including distributed load
+  width, point-load location, symmetry boundaries, prescribed nonzero
+  displacements or temperatures, and load cases.
+- **Design representation:** density, fixed-element projector (pins selected
+  elements to solid or void and optimizes only the free variables), domain
+  mask, sharp boundary level set, or nodal `SignedDistanceDensityMap` (maps
+  nodal signed-distance values to element area fractions through a smooth
+  interface); design dimension and initial design.
+- **Density/material parameters:** penalty family (such as a power law) and
+  exponent $p$, void floor `xmin` ($x_{\min}$), penalty/interpolation order
+  (`PENALTY_BEFORE_INTERPOLATION`, which selects whether the floor or the
+  penalty is applied first), filter type and radius $r_{\min}$ (in mesh
+  coordinates), projection type and steepness $\beta$, continuation schedule
+  (the staged sequence in which penalty and projection parameters are
+  tightened), multi-material interpolation and penalty, truss reference areas
+  (the pre-optimization bar areas used to weight volume), level-set
+  interface width $b$ (width of the smooth material-void
+  transition) or sharp-method narrow band (`narrow_band_cells`, the grid band around
+  the boundary that is updated).
+- **Objective and constraints:** exact formulations, scaling factors,
+  stress-relaxation parameters ($q$, the exponent in relaxed stress
+  $\rho^q\sigma$ with $\rho$ the density, and $\varepsilon$, the relaxation
+  slack in the local constraint), aggregation ($p$ and $\gamma$, which turn
+  many local stresses
+  into one smooth maximum; here $p$ is the aggregation exponent, distinct from
+  the density penalty exponent, plus any normalization), stress/buckling load
+  factor (the multiplier $c$ on the reference load at which stability must
+  hold), scenario matrix (the load cases stored as columns of a matrix) and
+  estimator (exact, singular-value-decomposition (SVD)-based, or randomized),
+  probability distributions and target reliability index $\beta_t$.
+- **Optimizer:** algorithm and variant, starting design, options/stopping
+  criteria, maximum iterations, random seed, and whether `keep_best` was used
+  (returning the best visited iterate rather than the last one).
+- **Final physical quantities:** independently re-evaluated objective,
+  constraints, grayness (the fraction of elements with intermediate density),
+  physical stress, stability eigenvalues, temperature boundary values, or
+  reliability estimate on the returned design.
+
+If any of these is missing, the result cannot be reproduced or compared. The
+thesis of @Tarek2021thesis and the benchmark discussions in
+@BendsoeSigmund2003 and @Sigmund2001 emphasize that comparing
+density-penalization variants (SIMP, Solid Isotropic Material with Penalization)
+requires the same mesh, material, filter, penalty, and objective conventions;
+changing one changes the number.
+
+## The four basic design checks
+
+![Five checks applied to one returned design, the reference cantilever of this chapter, computed with TopOpt.jl and the 88-line OC update (the finite differences of panel 5 use an equivalent NumPy finite-element model). (1) Grayness of the physical field and its histogram: 37% of the elements lie between 0.1 and 0.9 and $M_{\mathrm{nd}}=30\%$, caused by the density filter (see @fig-density-histograms). (2) Mesh refinement with the filter radius fixed in length ($1.5h$, $3h$, $6h$ on the three meshes): the same layout and compliances of 208.4, 203.3 and 201.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.509, over the bound, and compliance 170.2. (4) Two further starting designs give different layouts within about 5% in compliance. (5) The adjoint gradient against central and forward differences along a random unit direction: the best central error is $8\times10^{-8}$. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.](figures/14-reading/verification_dashboard.png){#fig-verification-dashboard}
+
+The checks below are illustrated on this one design in
+@fig-verification-dashboard. Panel 3 is worth a second look: the returned
+field satisfies the volume bound exactly, but the manufacturable 0/1 design
+obtained by thresholding it does not, and its compliance is quite different.
+Report both, or use a projection so that the optimized field is already
+nearly 0/1.
+
+*Predict before you look:* @fig-pitfalls-gallery shows four runs of the
+same cantilever: a reference, one without a filter, one without
+penalization ($p=1$), and one with a filter that is too large. Which one
+reports the *lowest* compliance? (Answer: the $p=1$ run, 154 against the
+reference's 203, followed by the unfiltered run at 183. Both are the
+failures; a lower number is not a better design when the design is gray or
+exploits the discretization.)
+
+![Recognizable failure patterns on the same cantilever. Reference design ($p=3$, filter radius $r=3h$); no filter (checkerboards and one-node hinges, where solid elements touch only at a corner); no penalization ($p=1$, a gray structure whose low compliance is not achievable with 0/1 material); and a filter that is too large ($r=12h$, blurred thick members and a much higher compliance). Other patterns to recognize: disconnected islands, artefacts at point loads, members aligned with the mesh, and asymmetric results for a symmetric problem. Takeaway: a compliance below the reference's is a warning sign, not a success.](figures/14-reading/pitfalls_gallery.png){#fig-pitfalls-gallery}
+
+### 1. Near-binary design (or the intended diffuse interface)
+
+Measure grayness on the **physical field** that enters the stiffness and the
+volume constraint, the filtered and projected density $\hat\rho$ (or element
+area fraction for a level-set design). For $n$ elements with physical
+densities $\hat\rho_i$,
+$\text{grayness}(\hat\rho) = \frac{1}{n}\#\{i : 0.1<\hat\rho_i<0.9\}$.
+The thresholds $0.1$ and $0.9$ are conventions; report them. A high grayness
+can mean that the density penalty $p$ is too small, the projection is too weak,
+the optimizer stopped before convergence, or the problem genuinely prefers a
+mixture (for example a multi-material mixture, a diffuse nodal level-set
+interface, or a heat problem where a gray conductor is efficient). Increasing
+$p$ (the penalty exponent) or $\beta$ (the projection steepness) and re-running
+tests whether the design sharpens.
+
+A single grayness number hides the shape of the distribution, so plot the
+histogram as well (@fig-density-histograms). A good result has a U-shaped
+histogram with two tall bars at 0 and 1; a broad hump means a gray design.
+Papers often report Sigmund's *measure of non-discreteness* [@Sigmund2007]
+$M_{\mathrm{nd}}=\frac{4}{n}\sum_i\hat\rho_i(1-\hat\rho_i)$, which is 0 for a
+0/1 design and 1 (100%) when every element has density 0.5; it weights a
+density of 0.5 most and densities near 0 or 1 hardly at all.
+
+![Density histograms of the reference cantilever. The design variables are almost 0/1, but the filtered (physical) field has 37% of its elements between 0.1 and 0.9 because the density filter blurs every boundary over the filter radius. A Heaviside projection of the filtered field ($\beta=8$, $\eta=0.5$, applied here as post-processing) restores a U-shaped histogram.](figures/14-reading/density_histograms.png){#fig-density-histograms}
+
+For a **density** result, compare grayness on raw design, filtered density, and
+projected density; only the physical field used by the analysis counts. For a
+**multi-material** result, inspect the phase fractions per element (the shares
+of each material phase in an element, which sum to one) and the mass-weighted
+distribution; a fraction vector that is not close to a vertex (a single pure
+phase) is a mixture. For a **nodal level-set** result, the diffuse interface
+(smooth transition between material and void) is intentional and its width is
+controlled by the interface width $b$; grayness in a band of width $O(b)$ is
+expected, while grayness far outside the interface is not. For a **sharp
+level-set** result, the area fractions should be geometric cut-cell values
+(0, 1, or partial only in elements cut by the boundary) and should shrink as
+the mesh is refined; a large region of intermediate fractions is a sign that
+the contour/area calculation or the representation is inconsistent.
+
+### 2. Mesh dependence and convergence
+
+Mesh dependence of unfiltered or element-scaled designs is well documented
+[@SigmundPetersson1998]; @fig-mesh-gallery shows it with the book's own runs. With the filter radius fixed
+in *elements* (top row), each refinement lets thinner members appear and the
+compliance keeps falling (210, 186, 179): there is no converged design, only
+a sequence that depends on the mesh. With the radius fixed in *length*
+(bottom row: 2, 4, and 8 elements on the three meshes), the layout is the
+same on every mesh and the compliance settles (210, 214, 215); the finer
+meshes only resolve the same members more smoothly. Specify filter radii in
+physical units.
+
+![The same cantilever on $60\times20$, $120\times40$, and $240\times80$ meshes. Top: filter radius fixed at 2 elements, so the physical length scale shrinks with the mesh and new members appear. Bottom: filter radius fixed at the same physical length (2, 4, 8 elements), so the topology is mesh independent. The $240\times80$ top-row run and the two finer bottom-row runs stopped at the 200-iteration cap.](figures/14-reading/mesh_gallery.png){#fig-mesh-gallery}
+
+If the topology changes significantly when the mesh is refined, the result is
+not a converged design. Common causes are:
+
+- the filter radius is too small in physical units, or was not scaled with the
+  element size;
+- a checkerboard (alternating solid and void elements) or hourglass
+  (zero-energy element deformation) pattern is exploiting the finite-element
+  discretization;
+- the shape or topology is unresolved at the current mesh;
+- the optimizer is trapped in a mesh-dependent local minimum;
+- the filter/projection or level-set interface width is tied to element size without
+  a physical length scale.
+
+Refine the mesh (or use two meshes) while keeping the physical geometry,
+length-scale parameters, loads, and supports fixed. Recompute the objective,
+constraints, and the design on the finer mesh. For a density result, apply the
+same filter/projection to the finer design and check that the main members
+remain. For a level-set result, check that the contour and area fractions
+converge and that narrow-band/reinitialization parameters are adequate: the
+narrow band is the thin set of grid nodes near the boundary that is updated,
+and reinitialization periodically restores the signed-distance property
+$|\nabla\phi|\approx1$. A stress concentration at a point load or re-entrant
+(inward-pointing) corner will not converge pointwise; integrated compliance
+and elastic strain energy (half the load work) should converge, and stress at a
+regular point away from singularities should converge with mesh refinement.
+
+### 3. Constraint activity and feasibility
+
+A volume fraction well below the limit can indicate that:
+
+- the optimizer stopped early (check the convergence history and the
+  optimality, or Karush–Kuhn–Tucker (KKT), residual, which measures how closely
+  the design satisfies the first-order optimality conditions; see the box
+  below);
+- the objective genuinely prefers less material (possible for a constraint
+  that penalizes material or an objective that improves when material is
+  removed);
+- the volume limit is inactive because another constraint (stress, stability,
+  or displacement) limits the design;
+- the volume is being measured on a different field or different reference
+  volume than intended.
+
+::: {.callout-note}
+
+## How to read a KKT residual
+
+The KKT residual combines how far the design is from stationarity (the
+gradient of the Lagrangian, with bound multipliers) and how badly the
+constraints and complementarity conditions are violated; see
+[Optimizers: Problems and Optimality](05-optimizers.qmd). A *scaled* residual
+of $10^{-3}$ means, roughly, that no feasible first-order move can improve the
+objective by more than about 0.1% of its typical gradient size per unit step.
+The objective can plateau while the residual stays large: in flat valleys of a
+nonconvex problem many designs have nearly the same compliance but are not
+stationary, and the optimizer is still shifting material between members. The
+residual is a property of the scaled problem, so changing the objective scale
+changes it; compare residuals only between runs with the same scaling.
+:::
+
+Check every constraint independently on the returned design using the same
+physical field and units. For a volume constraint $V_f\le V^\ast$, report the
+actual volume fraction $V_f$ and the bound $V^\ast$. For a stress constraint,
+report the aggregate constraint value and the maximum physical (microscopic)
+and relaxed stress (the density-weighted stress, such as $\rho^q\sigma$, used
+in the constraint). For a compliance constraint, report the actual compliance
+and whether it is within the bound. A small numerical violation may be
+acceptable at the optimizer tolerance; document the tolerance and the
+violation. A large violation is a failed result, regardless of the optimizer's
+`converged` flag.
+
+### 4. Starting-design and path dependence
+
+Topology optimization is nonconvex (it can have several local minima). A
+single run from a uniform design is one local result. Assess robustness by:
+
+- running from a second initial design (for example a different uniform
+  density, a perturbed design, or a design from a different algorithm);
+- varying the continuation schedule (penalty and projection ramps, tolerance
+  decay, initial penalty);
+- varying the filter radius and checking whether the topology is qualitatively
+  stable;
+- checking whether a small parameter change (load width, penalty exponent,
+  mesh) produces a completely different topology with nearly the same
+  objective (a sign of near-degenerate competing optima);
+- for stochastic algorithms (GESO, Genetic Evolutionary Structural
+  Optimization; randomized estimators), running with different seeds and
+  reporting the spread.
+
+@fig-start-dependence shows three such runs. The uniform, randomly perturbed,
+and holed starting designs end in different member layouts with compliances
+within about 5% of each other (203, 207, 214).
+
+![Starting-design dependence: the same problem and settings from a uniform, a randomly perturbed, and a holed initial density lead to different local optima with nearly equal compliance.](figures/14-reading/start_dependence.png){#fig-start-dependence}
+
+*Predict before you look:* if the same half MBB beam is solved six times,
+changing only the starting design or the update schedule, how far apart do
+you expect the compliances to be, and will the member layouts agree?
+
+@fig-local-minima answers with six runs. The compliances span only 1.6%
+(223.6 to 227.2), yet no two layouts are identical: the number and angle of
+the diagonal members change with the start. A four times smaller move limit
+ends at the compliance of the uniform start, on a design that differs in the
+thin members, and continuation from $p=1$ (warm starting each stage) ends 1.6%
+higher. Apart from one continuation stage, every run stopped at its iteration
+cap (300 iterations, or 100 per continuation stage) with the change-based
+criterion not yet met, which is typical: the last few tenths of a percent of
+compliance are spent moving thin members.
+
+![Local optima of one problem. The half MBB beam ($120\times40$, volume fraction 0.5, $p=3$, filter radius $3h$, OC update, TopOpt.jl) from a uniform start, two random starts, a start with eight holes, a penalty continuation $p=1,1.5,2,2.5,3$, and a move limit of 0.05 instead of 0.2. The percentages are relative to the lowest compliance. Takeaway: "the optimum" of a topology-optimization problem is a family of nearly equal local optima, so report the spread rather than one design.](figures/14-reading/local_minima.png){#fig-local-minima}
+
+If multiple runs reach similar objectives with different topologies, report
+that non-uniqueness rather than selecting one run as "the" optimum. If runs
+reach very different objectives, the optimizer/filter/continuation needs
+attention.
+
+## FEA-level checks
+
+The design checks assume the finite-element analysis (FEA) solution is
+correct. The [FEA verification sub-chapter](fea-verification.qmd) gives the
+full verification procedure; the short list is:
+
+1. **Residual and solver status.** Check the residual norm $\|Ku-f\|$ on the
+   free DOFs (the unknowns not fixed by supports; here $K$ is the stiffness
+   matrix, $u$ the displacement vector, and $f$ the load vector), the solver's
+   convergence/status, and whether a direct factorization succeeded. A direct
+   factorization is the matrix decomposition (for example sparse Cholesky)
+   used by a direct solver. The solver warnings on singularity or failed
+   factorization must not be ignored. Compare direct (factorization-based) and
+   iterative solvers on a small problem.
+2. **Energy and sign.** For a stable elastic problem, $c=f^{\mathsf T}u$
+   (compliance) is nonnegative and equals
+   $\sum_e g(\rho_e)u_e^{\mathsf T}K_e^0u_e$, where $g(\rho_e)$ is the
+   stiffness interpolation factor, $\rho_e$ the element density, $K_e^0$ the
+   solid element stiffness matrix, and $u_e$ the element displacement.
+   Negative energy or a large discrepancy indicates a wrong sign, load, or
+   boundary condition.
+3. **Patch/manufactured-solution tests.** A linear displacement field should
+   be reproduced by conforming elements [@ZienkiewiczTaylorZhu2005] (elements whose shape functions match
+   across shared edges); a manufactured-solution test chooses a known smooth
+   solution and derives loads and boundary data so it is exact [@Roache2001], then checks
+   that the error converges at the expected rate under mesh refinement. A
+   sudden lack of convergence points to a bug in the element, assembly, or
+   quadrature (numerical integration).
+4. **Boundary conditions.** Confirm supports actually constrain the intended
+   components, nonzero Dirichlet values (prescribed boundary values) are
+   applied, loaded nodes are not constrained in the loaded direction unless
+   intentional, and symmetry conditions are applied consistently with the
+   half-model.
+5. **Matrix-free/iterative agreement.** If using the matrix-free
+   conjugate-gradient solver (`CGMatrixFreeSolver`, which applies element
+   matrices without assembling a global matrix) or the assembled iterative
+   solver (`CGAssemblySolver`), check agreement with the direct solver
+   (`DirectSolver`) on a small problem and verify the relative
+   residual/energy criterion is met. A matrix-free operator that differs from
+   the assembled one indicates a cache or boundary-handling bug.
+
+## Comparison of numerical values
+
+- **Compliance** is meaningful only relative to the same problem: same mesh,
+  same load, same supports, same material, same volume fraction, same
+  objective scaling, and same units. A compliance of 42 and a compliance of
+  417 can describe the same structure on different meshes or with different
+  units. Report the unscaled physical compliance and the model.
+- **Compliance scaling.** Some workflows divide the objective by its initial
+  value or another reference. The optimizer sees the scaled objective; report
+  both the scaled objective used for convergence and the unscaled physical
+  compliance.
+- **Volume/mass.** State whether the volume is a fraction of the total mesh
+  volume or the active design-domain volume, whether masked cells are
+  excluded, whether fixed solid cells are included, and whether volume or
+  physical mass is constrained. With multi-material designs, report the mass
+  and phase fractions, not only a density average.
+- **Stress.** Distinguish microscopic stress (the physical stress computed
+  from the strain), relaxed stress (for example $\rho^q\sigma$, with $\rho$ the
+  density and $q>0$ the relaxation exponent), and aggregated stress (a smooth
+  maximum of many local stresses: p-norm or p-mean with exponent $p$, or the
+  Kreisselmeier–Steinhauser (KS) smooth maximum with parameter $\gamma$,
+  optionally normalized to track the peak). Report the stress limit
+  $\sigma_{\lim}$, relaxation, aggregation parameters, and the physical stress
+  on solid elements. A constraint value near zero does not mean the physical
+  stress is below the limit if a relaxation was used.
+- **Stability.** Report the load factor $c$ (the multiplier on the reference
+  load; distinct from the compliance symbol $c$ above), the minimum eigenvalue
+  of $K+cK_\sigma$ on the free subspace (the DOFs not fixed by supports),
+  where $K_\sigma$ is the geometric (stress) stiffness matrix, and whether the
+  matrix was checked with the same
+  boundary conditions as the optimization. A small negative eigenvalue within
+  solver tolerance may be acceptable for an active constraint; a large
+  negative eigenvalue is instability.
+- **Thermal compliance.** Report the heat load vector $Q$ and boundary
+  temperatures $T$; with nonzero prescribed temperatures, the thermal
+  compliance $Q^{\mathsf T}T$ is not equal to $T^{\mathsf T}KT$ (where $K$ here
+  is the conductivity matrix) because prescribed temperatures carry boundary
+  reactions. Check that the reported objective is the one the optimizer used.
+- **Reliability.** Report the limit-state definition (the function whose sign
+  separates safe from failed designs), random variable distributions and
+  correlation, target reliability index $\beta_t$ or failure probability
+  $P_f$, first-order or second-order reliability method (FORM or SORM), and a
+  Monte Carlo estimate (an average over random samples) with sample size and
+  uncertainty. A reliability index without its limit state and distribution is
+  meaningless.
+
+## Topic-specific checks
+
+### Stress
+
+- Re-evaluate the **microscopic** von Mises stress (the scalar equivalent
+  stress used to compare with material strength) on solid elements (for
+  example densities above 0.5) and compare with the stress limit
+  $\sigma_{\lim}$. The relaxed stress used in optimization can be below the
+  limit while the microscopic stress is above it; the gray boundary layer is a
+  known artifact.
+- Check the aggregate constraint value and the actual maximum relaxed stress.
+  For an adaptive p-mean or normalized lower-bound KS (a smooth estimate of
+  the peak stress rescaled to track it), the normalization factor may lag the
+  changing peak and allow a slight overshoot; report the true peak.
+- Check connectivity and that every loaded/supported node has a solid path.
+  A stress-constrained design with a floating island is not valid.
+- Check that the stress limit is feasible at the solid design and is not
+  dominated by a point-load/support singularity. If the peak is at a point
+  load, distribute the load or exclude the singular neighborhood from the
+  aggregate; compare refined meshes.
+- For ε-relaxation (with relaxation parameter $\varepsilon>0$), check that
+  every local relaxed constraint is satisfied and report the maximum physical
+  stress on thin members; the allowed stress is
+  $\sigma_{\lim}(1+\varepsilon/\rho_e)$.
+
+### Buckling
+
+- Compute the eigenvalues of $K+cK_\sigma$ on the **free subspace** (the DOFs
+  not fixed by supports, or with the prescribed-DOF convention used by the
+  optimizer). Check that the minimum eigenvalue is nonnegative within
+  tolerance, and that the constraint is active (near zero) if volume was
+  minimized.
+- Inspect the first few **eigenvectors** (mode shapes) to distinguish true
+  buckling from spurious (nonphysical) modes: rigid-body
+  translation/rotation, disconnected component, support-localized mode,
+  void-floor/low-density mode, hourglass/checkerboard mode, truss mechanism
+  (unstable linkage or free-motion mode) or zero-force bar, or a generalized
+  eigenvalue problem assembled with the wrong sign or ordering convention. The
+  detailed diagnostics are in [Buckling Constraints](08-buckling.qmd).
+- Verify the sign convention: compression must make $K_\sigma$ negative and
+  destabilize; tension must stabilize. Check a simple compressed bar/column if
+  the sign or magnitude is in doubt.
+- Verify boundary conditioning: impose supports on $K$ by replacing constrained
+  diagonal entries with the mean diagonal
+  (`apply_boundary_with_meandiag!`) and on $K_\sigma$ by zeroing constrained
+  rows and columns (`apply_boundary_with_zerodiag!`), with the same
+  support-constraint handler and density state. Check $K$ alone is positive
+  definite; if not, the spurious mode is an elastic mechanism (a motion with
+  no elastic stiffness), not buckling.
+- Recheck the design with a refined mesh and, for safety-critical design, a
+  nonlinear prebuckling analysis or a conservative knockdown factor (an
+  empirical reduction of the critical load for imperfections). The linearized
+  buckling constraint, a semidefinite-programming (SDP) matrix inequality
+  $K+cK_\sigma\succeq0$, is a design tool, not a full stability
+  certification.
+
+### Nonlinear mechanics and stability
+
+- Record the material model (`StVenantKirchhoff`, `NeoHookean`,
+  `MooneyRivlin`, `Yeoh`, `ArrudaBoyce`, `J2DeformationPlasticity`,
+  `HyperelasticDamage`, or a truss bar model), whether 2D analysis uses
+  strain-plane $F_{33}=1$ or the finite-strain plane-stress wrapper
+  `PlaneStressHyperelastic(model)`, the applied load factor, and the converged
+  residual norm. For plane stress, verify $P_{33}=0$ at the solved thickness
+  stretch; for plane strain, verify the through-thickness stretch is fixed to
+  one. `J2DeformationPlasticity` and `HyperelasticDamage` are total-strain
+  potentials; report that limitation and do not use them for unloading or
+  cyclic history, and wrap plane stress outside the damage model.
+- Check `solver.converged`, the free-DOF residual norm, and every accepted
+  load step in `solver.history`. A failed Newton step or an exhausted cutback
+  budget is not a valid equilibrium result; lower the load, increase
+  `load_steps`, or use critical-load continuation.
+- Verify the consistent tangent against finite differences of the residual at
+  the converged state for custom models or modified problems. Check symmetry of
+  the conservative tangent and compare the finite-load solution with the linear
+  small-strain limit as the load is reduced.
+- For large-displacement topology optimization with low-density elements,
+  report whether `StrainEnergyInterpolation` was enabled, its `beta` and
+  `eta`, and verify that the tangent and compliance gradient still match
+  finite differences. Distorted void elements otherwise cause Newton
+  failures that can look like a bad load increment.
+- For a compliant force inverter, report the input and output DOFs, spring
+  stiffnesses, input force direction, and output sign. On the half-domain
+  benchmark of @Budzyn2021, the solid design moves both ports in the same
+  direction, so a successful inverted design has `u_in` and `u_out` of
+  opposite sign; `OutputDisplacementFun(sign=+1)` minimizes `u_out` when the
+  desired output is opposite the positive input force.
+- For nonlinear truss stress, remember that `TrussStressFun(nonlinear_solver)`
+  returns `NonlinearTrussStressFun` with nominal axial stress
+  $\partial W/\partial\lambda$, not the linear small-strain stress. Check the
+  sign (tension positive, compression negative), the member stretch, and the
+  design gradient against finite differences.
+- For continuum nonlinear stress, report the stress measure
+  (`:piola`, `:cauchy`, `:pk2`, or `:green_lagrange`), the stress relaxation
+  exponent `stress_exponent`, and whether the aggregation uses `p`,
+  `weight_exponent`, and `area_threshold`. For finite-strain plane stress,
+  verify $P_{33}=0$ with `StressTensorFun`/`NonlinearStressTensorFun`; for
+  `:piola`, remember it is generally nonsymmetric and not the same tensor as
+  the Cauchy stress used for current-configuration von Mises yield checks.
+  Check `von_mises` and p-norm gradients against finite differences of the
+  equilibrium-adjoint response.
+- For stability at a nonlinear equilibrium, evaluate the tangent at the solved
+  equilibrium state and report the load factor, the smallest free-DOF
+  eigenvalue, and whether an aggregate (`:min`, `:ks`, or `:pnorm`) was used.
+  Repeated eigenvalues require an aggregate or eigenspace treatment; for
+  pseudo-mass filtering, report both the physical and filtered spectra and the
+  solid-energy fractions to identify spurious low-density modes.
+- For critical-load studies, check that the lower bracket has a positive tangent
+  eigenvalue, the upper bracket has lost positive definiteness, and the solver is
+  left at the accepted stable lower state. `NonlinearCriticalLoadFun` uses the
+  fold sensitivity at the lower bracket state; for a bifurcation or repeated
+  eigenvalue, inspect the critical mode and verify the sensitivity against a
+  continuation finite difference on a small perturbation before trusting it.
+
+### Heat conduction
+
+- Check that the boundary temperatures are reproduced and that the heat
+  sources/sinks are as intended.
+- Verify that every heated region is connected through high-conductivity
+  material to a heat sink; isolated conducting islands waste volume.
+- Recompute thermal compliance as $Q^{\mathsf T}T$, especially when nonzero
+  Dirichlet (prescribed) temperatures are present; check the gradient with
+  nonzero Dirichlet data using a finite-difference test if a custom thermal
+  objective is used.
+- Check grayness on the physical conductivity field and mesh/filter
+  independence. A heat tree should converge to a branching structure; fine
+  unphysical branches on refinement indicate insufficient filtering.
+
+### Truss optimization
+
+- Check support/load connectivity; a node held only by zero or near-zero area
+  bars is a mechanism.
+- Check that the volume uses $A_e^0L_e$ weights, where $A_e^0$ is each
+  member's reference (pre-optimization) cross-sectional area and $L_e$ its
+  length; an unweighted average is wrong when lengths or areas differ.
+- After thresholding small areas (setting areas below a threshold to zero),
+  recompute compliance, volume, stress, and stability eigenvalues on the
+  cleaned topology. Report the threshold and the changed values.
+- For stress-constrained trusses, check the axial stress sign (tension
+  positive, compression negative), the ε-relaxed constraint values, and the
+  physical stress on members with meaningful area.
+- For buckling-constrained trusses, check the stability matrix on the free
+  subspace and inspect for rigid/mechanism/zero-force modes; a constraint on
+  the full matrix including constrained zero rows and columns is not
+  meaningful.
+- Report the ground-structure definition (the fixed set of nodes and
+  candidate bars, and the connectivity rule) because the result is optimal
+  only within that candidate set.
+
+### Multi-material design
+
+- Verify that every element's phase fractions are nonnegative and sum to one
+  within tolerance after filtering (the simplex constraint).
+- Recompute physical mass from the fractions, physical densities, and element
+  volumes; compare with the constraint. Check that stiffness and mass use the
+  same filtered fractions.
+- Report phase concentration: how many elements are nearly a single phase, and
+  how much mixed-phase material remains. A large mixed fraction may mean the
+  penalty is too weak or the filter is too broad.
+- Check that the material property interpolation used in stiffness matches the
+  intended moduli/penalty and that the mass interpolation is linear/physical.
+- Refine the mesh and check that phase boundaries and material distribution
+  converge; report any remaining mesh-scale mixtures.
+
+### Level-set method
+
+- Check the final boundary contour (the zero level set) and area fractions
+  against the physical geometry: the area fraction is in `[0,1]`, cut cells
+  shrink with refinement, and the reported volume/mass matches the contour.
+- For the **sharp boundary method**, check that the signed-distance field
+  $\phi$ (positive inside material, negative outside, with magnitude equal to
+  the distance to the boundary) is approximately a distance
+  ($|\nabla\phi|\approx1$ away from the skeleton, the medial axis or ridge of
+  the distance field), that the normal velocity (the speed at which the
+  boundary moves in its normal direction) is smooth enough, that
+  reinitialization did not move the zero contour unduly, and that the final
+  boundary is not jagged at the grid scale. Check whether hole nucleation
+  (creating new holes inside solid material) was enabled and whether the final
+  topology contains holes created by the nucleation step.
+- For the **nodal level-set map**, check the interface width $b$ relative to the
+  mesh, the nodal bounds, and the diffuse-interface width. The interface is
+  intentionally diffuse; compare the result at two interface widths/meshes and check
+  convergence toward a sharp geometry as $b$ decreases.
+- Check starting-design dependence. A level-set method can converge to
+  different local optima depending on the initial holes and contour; a
+  topology that cannot nucleate holes without the hole-nucleation step may be
+  trapped.
+- Check the shape-sensitivity variant: the OpenLSTO level-set code's mapping
+  fits a weighted least-squares polynomial to sensitivities sampled at Gauss
+  quadrature points (the points where element integrals are evaluated), while
+  the ParaLeSTO level-set code's discrete-adjoint mapping converts exact
+  element sensitivities to boundary motion by locally perturbing the level-set
+  field; the two can differ on stress problems. For a compliance result, the
+  shared-FEA driver (which reuses TopOpt's finite-element solver) and the
+  faithful OpenLSTO translation should agree when the same geometry and update
+  are used. Stress aggregation (element-average OpenLSTO versus Gauss-point
+  p-norm) must be reported, because the stress fields are different.
+
+### Stochastic and reliability-based design
+
+- Compare exact, singular-value-decomposition (SVD), trace, and diagonal
+  estimates at the same design on a small test. The exact and SVD methods solve
+  the scenario load matrix directly or after low-rank compression; the trace
+  estimator estimates average compliance from probe vectors (random or
+  deterministic sampling vectors used by the estimator), and the diagonal
+  estimator estimates every scenario compliance from probe vectors. The exact
+  SVD result should match the exact mean/statistics to solver tolerance;
+  estimate errors should decrease with more probes.
+- Check `sample_once`: when true, the random probe vectors stay fixed during
+  optimization; report the probe count and sampler (`:hutch` for Hutchinson
+  random probes, `:hadamard` for deterministic probes from a Hadamard matrix,
+  a $\pm1$ matrix with orthogonal columns, etc.). A result optimized with
+  redrawn probes on every call is optimizing a noisy objective; verify with
+  fixed probes or a larger sample.
+- For a variance/standard-deviation objective, check the bias (systematic
+  error) of the diagonal estimator and any correction factor; verify the final
+  estimated risk measure against exact or high-probe evaluations.
+- For maximum-compliance constraints, check every scenario compliance on the
+  final design, check loaded-node support and solid connectivity, and compare
+  the augmented-Lagrangian result (a penalty-and-multiplier method for
+  constraints) with an independent evaluation, for example the epigraph
+  reformulation that bounds the maximum scenario compliance by an extra
+  variable.
+- For reliability-based topology optimization (RBTO), verify the limit state,
+  distributions, and correlation, compare FORM with Monte Carlo, report the
+  Monte Carlo sample size and failure probability uncertainty, and check that
+  the design meets $\beta_t$ within the documented tolerance. Do not present a
+  FORM index as exact for a strongly nonlinear limit state; use SORM or Monte
+  Carlo or report the discrepancy.
+
+### Binary and mixed-integer methods
+
+- For TOBS (Topology Optimization of Binary Structures), confirm the returned
+  design is binary within tolerance, check the volume/constraint values
+  against the bound, check the reported maximum violation, and check whether
+  the mixed-integer linear program (MILP) solves reached optimality within the
+  time limit. A time-limited MILP returns an incumbent (the best feasible
+  binary solution found so far), not necessarily an optimal binary step.
+- For BESO (Bi-directional Evolutionary Structural Optimization) and GESO,
+  confirm the final topology respects fixed black/white (forced solid/void)
+  and masked cells, check the volume target, and check connectivity. GESO is
+  stochastic; report the seed and multiple runs if possible.
+- For Juniper/IPOPT mixed-integer trusses, where Juniper is a branch-and-bound
+  optimizer that uses the interior-point solver IPOPT (Interior Point
+  Optimizer) for continuous relaxations, confirm integrality (variables are
+  binary or integer within tolerance), check the branch-and-bound
+  status/tolerance (branch-and-bound is a tree search that branches on binary
+  variables and solves continuous relaxations at each node), and recompute the
+  physical objective and constraints on the rounded/binary design.
+
+### Feature mapping
+
+- Evaluate the objective and the volume constraint on the same `rep(x)` field;
+  if a filter or projection is inserted, apply it to both.
+- Check that the transition half-width `interface_width` is small compared with the
+  feature size but at least about one element; otherwise the gradient is zero
+  almost everywhere.
+- Check that capsule endpoints and radii stay inside the physical domain, and
+  that the chosen feature family can represent the intended load path.
+- For overlapping features, inspect the density histogram and count cells
+  clamped at one by the $p$-norm overlap; confirm that objective and volume use
+  the same combined field.
+- For a new feature geometry or combination, compare `Zygote.gradient` with
+  central finite differences along a random direction, and refine the mesh
+  while keeping `interface_width` fixed in physical units.
+- The full checklist is in the [Feature Mapping verification
+  checklist](feature-mapping.qmd#verification-checklist).
+
+### Manufacturability
+
+- Confirm that excluded cells are omitted from the perimeter and receive zero
+  gradient, and that the same filter or projection is applied to the field used
+  by the objective, constraints, perimeter, and diagnostics.
+- Check that supports and loads match any imposed symmetry, and that
+  `SymmetricDensityRepresentation` constructs without a mirror-partner error on
+  the actual mesh.
+- Report grayness and `checkerboard_measure` on the physical field, not on the
+  raw design variables; remember that the checkerboard measure also flags
+  one-element-thick members.
+- If the perimeter is a constraint, verify
+  $\mathcal P(\rho)\le P_{\max}$ at the final design using the same field as
+  the physics.
+- The full checklist is in the [Manufacturability verification
+  checklist](manufacturability.qmd#verification-checklist).
+
+### Eigenfrequency
+
+- Check that the mass matrix is symmetric and positive definite, that each
+  element's mass block sums to the element mass, and that the matrix scales
+  linearly with the physical density.
+- Verify the selected eigenpair's residual
+  $\lVert K_{ff}\phi-\lambda M_{ff}\phi\rVert$ and its
+  $M$-normalization $\phi^{\mathsf T}M_{ff}\phi=1$.
+- Inspect the first few mode shapes for motion concentrated in gray or void
+  regions, which signals spurious local modes; document the mass penalty next
+  to the stiffness penalty.
+- Confirm that the reported value is the requested quantity
+  ($\lambda=\omega^2$, $f=\omega/(2\pi)$), print the neighboring eigenvalues,
+  and treat the simple-eigenvalue derivative as unreliable when modes approach
+  one another.
+- For a new problem or penalty combination, check a mode gradient against
+  central finite differences along a random direction.
+- The full checklist is in the [Eigenfrequency verification
+  checklist](eigenfrequency.qmd#verification-checklist).
+
+## Reading an optimization history
+
+The optimization history is often more informative than the final image:
+
+- **Monotone vs oscillatory objective.** An oscillatory objective can be
+  normal for a nonconvex problem or an aggressive method of moving asymptotes
+  (MMA) or TOBS step, but persistent oscillation without feasibility indicates
+  the move limits (caps on how far variables may change in one iteration),
+  damping (under-relaxation of updates), continuation, or tolerance need
+  attention. `keep_best` can return a better visited iterate, but the history
+  shows whether the run actually converged.
+- **Constraint feasibility over iterations.** A run can converge to a good
+  objective while violating a constraint; check the constraint history, not
+  only the objective. An augmented-Lagrangian method (which adds penalty and
+  multiplier terms for constraint violations) and an SDP barrier (which
+  enforces a matrix inequality from the interior) often show an initially
+  infeasible path that becomes feasible as multipliers/barrier update.
+- **Grayness over continuation.** During penalty/projection continuation, a
+  design can be deliberately gray at early stages and sharpen later. Check
+  the physical field at the final stage; early-stage grayness is not a failure
+  if the continuation is specified.
+- **Sudden jumps.** A sudden topology or objective jump may be a genuine
+  continuation event, a step-size/move-limit jump, an active-set switch (a
+  change in which constraints are treated as active), or an optimizer
+  failure. Inspect the intermediate designs and constraints.
+- **Iteration/function-evaluation cost.** Report the number of function
+  evaluations or FEA solves (`fevals` is the function-evaluation count in
+  BESO/GESO; use the optimizer history for MMA/IPOPT). The adaptive penalty
+  continuation and randomized trace estimators of @Tarek2021thesis are
+  motivated by reducing this cost; a comparison should report solves or
+  elapsed (wall-clock) time under the same hardware and tolerance, not just
+  final objective.
+
+*Predict before you look:* in a continuation run whose penalty is raised
+four times, what should happen to the compliance at each raise, up or down?
+
+@fig-optimization-history shows three computed histories. Left: the
+TopOpt.jl continuation run of the
+[ladder in Examples in the Software](15-examples.qmd#a-ladder-of-minimal-examples)
+($60\times20$ cantilever, MMA, $p=1,1.5,2,2.5,3$ with warm starts). The
+compliance jumps *up* at each raise (141, 162, 179, 192, 205 at the stage
+ends), because the same gray densities become less stiff under a larger
+penalty; that is a continuation event, not a failure. The KKT residual stays
+between about $10^{-3}$ and $1$ in the first four stages, which all stop at
+their 200-iteration cap, and only the last stage reaches the tolerance
+$10^{-4}$ (after 161 iterations). Middle: the NumPy OC update with move limit
+1.0 and damping exponent 2 instead of 0.2 and 0.5 never settles; after
+spikes above $10^{9}$ it keeps jumping between about 1700 and 2700, while the
+standard settings reach 210. Right: a TopOpt.jl volume minimization with the
+bound $c\le0.8\,c_{\text{solid}}$, which no design can meet because even the
+solid design has $c_{\text{solid}}=107.4$. MMA stays at the solid design and
+the constraint value stays 25% too high for all 150 iterations; with the
+reachable bound $2\,c_{\text{solid}}$ the same run becomes feasible within a
+few iterations and stops after 48.
+
+![Computed optimization histories. Left: compliance and KKT residual of a TopOpt.jl MMA continuation run (dashed lines: penalty raised). Middle: compliance of the NumPy OC update with standard (green) and over-aggressive (orange) step settings. Right: constraint value $c/c_{\max}-1$ of a TopOpt.jl volume minimization with an unreachable (red) and a reachable (green) compliance bound. Takeaway: an upward jump at a scheduled event is normal, but a history that never settles or a constraint that never reaches zero means the result must not be reported.](figures/14-reading/history_diagnostics.png){#fig-optimization-history}
+
+@fig-real-history shows the history of the reference cantilever of this
+chapter, with an optimality-criteria update. The
+compliance is within 5% of its final value after 26 iterations, and the gray
+fraction and $M_{\mathrm{nd}}$ level off at about 37% and 30% after roughly 40
+iterations; the remaining 260 iterations only polish the design, and the
+change-based stopping rule (maximum density change below 0.005) is still not
+met at the 300-iteration cap. The residual gray fraction comes from the density filter, as
+@fig-density-histograms shows, not from lack of convergence.
+
+![A real optimization history: compliance (log scale) and the gray fraction and measure of non-discreteness for the reference cantilever ($120\times40$, $p=3$, $r=3h$, OC update).](figures/14-reading/real_history.png){#fig-real-history}
+
+## Worked diagnosis: a gray result
+
+Suppose a run returns the bottom-left design of @fig-pitfalls-gallery:
+compliance 154, lower than the reference's 203, but 67% of the elements are
+gray. Work through the checks in order.
+
+1. **What was solved?** The report says $p=1$. With $p=1$ stiffness is linear
+   in density, so intermediate densities are as efficient per unit volume as
+   solid material and nothing pushes the design to 0/1. The low compliance is
+   that of a gray material that cannot be manufactured.
+2. **Grayness and histogram.** A broad hump, not a U. The design is not a
+   0/1 topology, so its compliance cannot be compared with 0/1 results.
+3. **Fix and re-run.** Set $p=3$ (or continue $p$ from 1 to 3). The re-run is
+   the reference design, with compliance 203 and a U-shaped histogram of the
+   design variables.
+4. **Mesh and start checks.** Re-run on a finer mesh with the filter radius
+   fixed in length (@fig-mesh-gallery) and from a second starting design
+   (@fig-start-dependence). The finer mesh gives the same layout; the second
+   start gives a different member arrangement within about 5% in compliance, so
+   the result can be reported together with that non-uniqueness.
+5. **Physical check.** Threshold the filtered field at 0.5 (or project it)
+   and recompute compliance and volume on the 0/1 design; report those values
+   alongside the optimizer's. For the re-run reference design this gives a
+   volume of 0.509 and a compliance of 170.2 against the optimizer's 0.500
+   and 203.3 (@fig-verification-dashboard, panel 3).
+
+## Reproducible reporting template
+
+A compact result report can use this structure:
+
+```text
+Problem and mesh: [geometry, element type, mesh size, active cells, input file]
+Material and units: [E, nu, plane stress/strain, k (conductivity), densities,
+                     length/force units]
+Representation: [density/fixed projector/mask/sharp level set/nodal map/truss]
+Density/material law: [penalty, p, xmin, order, filter rmin, projection β,
+                       continuation schedule, interface width b]
+Loads/supports/scenarios: [loads, supports, nonzero Dirichlet, scenario count]
+Objective/constraints: [formula, scaling, relaxation/aggregation, limits]
+Optimizer: [algorithm, options, tolerance, maxiter, starting design, seed]
+Result: [unscaled objective, constraint values, grayness/phase fractions,
+         connectivity, physical stress/eigenvalue/temperature/reliability checks]
+Cost: [function evaluations, iterations, wall time if relevant]
+Verification: [mesh refinement, second start, Monte Carlo/estimator comparison]
+```
+
+Filled in for the reference cantilever of this chapter:
+
+```text
+Problem and mesh: 2D cantilever, 120 x 40 bilinear quads, unit square elements,
+                  left edge clamped, unit point load at mid-height of right edge
+Material and units: E = 1, Emin = 1e-9, nu = 0.3, plane stress, unit thickness
+Representation: element densities, density filter
+Density/material law: SIMP p = 3 (no continuation), filter radius r = 3h,
+                      no projection
+Loads/supports/scenarios: one load case, no nonzero Dirichlet conditions
+Objective/constraints: compliance f'u (unscaled); volume fraction <= 0.5
+Optimizer: optimality criteria, move 0.2, stop when max change < 0.005
+           or after 300 iterations,
+           start uniform 0.5, deterministic
+Result: compliance 203.3, volume fraction 0.500, gray (0.1-0.9) 37% on the
+        filtered field, 1% on the design variables; one connected component
+Cost: 300 iterations = 300 FEA solves (iteration cap reached)
+Verification: 60x20 / 240x80 with r fixed in length (same layout,
+              c = 208.4 / 201.0 at r = 1.5h / 6h); random and holed starts
+              (c = 207, 214, different member layouts); adjoint gradient vs
+              central differences, best relative error 8e-8
+Physical check: thresholded at 0.5, volume 0.509 (over the bound),
+                compliance 170.2
+```
+
+If the result uses a random estimator or stochastic algorithm, include the
+seed(s) and probe count; if it uses a level-set method, include the
+initialization and hole-nucleation settings; if it uses a stress or buckling
+constraint, include the relaxation/aggregation and the physical verification.
+
+## Further reading
+
+- @BendsoeSigmund2003, @ChristensenKlarbring2008, and @SigmundMaute2013:
+  standard benchmark conventions and modeling assumptions.
+- @Sigmund2001 and @Sigmund2007: grayness, filters, projection, and the
+  compact 99-line SIMP benchmark code.
+- @Tarek2021thesis, @TarekRay2020, @TarekRay2021, and @TarekRay2022:
+  continuation, scaling, estimator verification, and multi-load benchmarks.
+- @DuysinxBendsoe1998, @Le2010, @Verbart2017, and @daSilvaBeckSigmund2019:
+  stress relaxation, aggregation, and physical stress checks.
+- @Kocvara2002 and @Browne2013: stability constraints and truss buckling.
+- @ValdebenitoSchueller2010 and @DerKiureghian2009: reliability verification
+  and uncertainty interpretation.
+- @Jauregui2026 and @Jauregui2023: level-set software verification and
+  reproducibility.
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $\hat\rho$, $\rho_e$ | physical (filtered/projected) density and element density |
+| $n$, $i$ | number of elements and element index in grayness and verification sums |
+| $r_{\min}$, $\beta$ | filter radius and projection steepness |
+| $q$, $\varepsilon$, $p$, $\gamma$ | stress-relaxation and aggregation parameters; in stress sums $p$ is the aggregation exponent, distinct from the density penalty exponent $p$ |
+| $g(\rho_e)$, $K_e^0$, $u_e$ | stiffness interpolation factor, solid element stiffness matrix, and element displacement |
+| $x_{\min}$, $b$, $\phi$ | density floor, level-set interface width, and level-set/signed-distance field |
+| $V_f$, $V^\ast$ | volume fraction and its bound |
+| $\sigma$, $\sigma_{\lim}$ | stress and stress limit |
+| $K$, $u$, $f$, $c$ | stiffness matrix, displacement, load, and compliance |
+| $K_\sigma$ | geometric (stress) stiffness matrix; in $K+cK_\sigma$, $c$ is the buckling load factor, not compliance |
+| $Q$, $T$ | heat load vector and temperature vector; thermal compliance is $Q^{\mathsf T}T$ |
+| $A_e^0$, $L_e$ | truss member reference area and length |
+| $P_f$, $\beta_t$, $\beta_{\mathrm{rel}}$ | failure probability, target reliability index, and computed reliability index |
+
+::: {.callout-tip}
+
+## Key points
+- Report the complete model (mesh, material, loads, representation, filter,
+  penalty, projection, constraints, optimizer, units) before comparing results.
+- Check grayness on the physical field, mesh dependence, constraint
+  feasibility/activity, and starting-design sensitivity.
+- Verify the FEA independently: residual, energy positivity, boundary
+  conditions, solver agreement, and mesh/manufactured-solution convergence.
+- Stress: check microscopic stress and connectivity, not only the relaxed
+  aggregate. Buckling: check the smallest eigenvalues/eigenvectors on the free
+  subspace and rule out spurious rigid/mechanism/void/hourglass modes.
+  Heat: check boundary temperatures, conduction paths, and
+  $Q^{\mathsf T}T$. Trusses: check volume weights, thresholded designs, and
+  mechanisms. Multi-material: check simplex sums and physical mass. Level sets:
+  check contour/area fractions, signed distance, interface width, and initialization.
+  Stochastic: compare exact/approximate estimates and verify reliability with
+  Monte Carlo. Binary: check integrality and MILP/branch-and-bound (B&B)
+  status.
+- Inspect the optimization history and report cost, not only the final figure.
+- Look at the density histogram, not only a grayness number, and fix filter radii in physical length so that mesh refinement does not change the topology.
+- Use the reporting template so another reader can reproduce and audit the
+  result.
+:::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/14-reading/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
