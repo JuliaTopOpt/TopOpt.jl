@@ -456,7 +456,7 @@ sweeps damp the *oscillatory* error components quickly but barely touch the
 represented on a coarser grid, where it is cheap to remove. A V-cycle
 alternates the two (@fig-v-cycle): smooth on the fine grid, restrict the
 residual, solve the coarse problem, interpolate the correction back, and
-smooth again [@BriggsHensonMcCormick2000]. AMG builds the coarse levels from
+smooth again [@BriggsHensonMcCormick2000]. Algebraic multigrid (AMG) builds the coarse levels from
 the matrix alone [@Saad2003].
 
 ![Weighted Jacobi on the 1D Laplacian (computed, $n=63$, $\omega=2/3$). Left: three eigenvectors and the factor by which one sweep multiplies each. The oscillatory mode $j=48$ shrinks by a factor of 0.138 per sweep, while the smooth mode $j=2$ keeps 99.7% of its size. Right: a random error after 3 sweeps has lost its noise, but after 20 sweeps the smooth part is almost unchanged.](figures/fea-solvers/smooth_error.png){#fig-smooth-error}
@@ -936,6 +936,9 @@ the standard and benchmark interfaces. Heat-conduction problems use
 structures from an Abaqus input (`.inp`) file.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

@@ -328,7 +328,8 @@ iterations.
 - **Non-smooth functions.** `max`, `abs`, `clamp`, and sorting are
   differentiable almost everywhere, but AD returns *one* one-sided derivative
   at a kink. An optimizer that relies on that value can stall. Prefer smooth
-  surrogates such as KS or p-norm aggregation.
+  surrogates such as Kreisselmeier–Steinhauser (KS) or p-norm aggregation
+  (smooth approximations of the maximum; see [Stress Constraints](07-stress.qmd)).
 - **Control flow that depends on the input.** AD differentiates the branch
   that was taken. If a threshold test or an iteration count changes with $x$,
   the computed derivative ignores that change.
@@ -401,6 +402,9 @@ its own step, so it hides the V. To see the V, loop over $h$ by hand as in
 Exercise 5.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

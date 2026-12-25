@@ -248,7 +248,7 @@ with a tolerance that tends to zero) [@Steihaug1983; @NocedalWright2006].
 
 MMA itself is neither: its move limits and moving asymptotes play the role of
 a trust region, but the step is taken from a separable convex model rather
-than a quadratic one, and GCMMA's conservative inner loop, which raises the
+than a quadratic one, and GCMMA's (globally convergent MMA, described below) conservative inner loop, which raises the
 model's curvature until the predicted and actual values agree, is the MMA
 counterpart of the ratio test.
 
@@ -734,6 +734,9 @@ Its limitations are:
   method may be more convenient.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

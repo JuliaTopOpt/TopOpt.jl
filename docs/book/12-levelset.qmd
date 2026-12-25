@@ -22,7 +22,8 @@ in TopOpt.jl:
 1. the **boundary-evolution (Hamilton–Jacobi) method**, which moves the
    boundary by evolving the level-set field with the Hamilton–Jacobi transport
    equation using the boundary's normal speed, implemented as a direct
-   translation of the OpenLSTO level-set code in `TopOpt.OpenLSTO` and
+   translation of the OpenLSTO level-set code (an open-source C++ level-set
+   topology optimization code from the M2DO group) in `TopOpt.OpenLSTO` and
    reimplemented on the shared finite-element solver by
    `TopOpt.LevelSet.compliance_minimization`, `stress_minimization`, and
    `compliance_minimization_3d`;
@@ -791,6 +792,9 @@ The important distinctions in API use are therefore:
   enforce volume through the boundary velocity multiplier.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

@@ -415,6 +415,9 @@ the same model and constraint API as compliance and volume.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $K(x)$, $M(x)$ | assembled stiffness and consistent mass matrices |

@@ -710,6 +710,9 @@ A rule of thumb for choosing between Ipopt and MMA in topology optimization:
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $\mu$ | barrier parameter in interior-point methods |

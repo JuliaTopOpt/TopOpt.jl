@@ -14,6 +14,15 @@ implementation in TopOpt.jl.
 
 ## Level-set boundary evolution and nodal-map optimization
 
+::: {.callout-note}
+This section summarizes the level-set optimizers for comparison with the
+other families; the terms it uses (signed distance, Hamilton–Jacobi
+transport, reinitialization, topological derivative) are introduced in the
+level-set chapters that follow the optimizer chapters. On a first reading,
+skip to [Evolutionary methods](#sec-evolutionary-methods) and come back after
+[The Level-Set Method](12-levelset.qmd).
+:::
+
 The level-set method, developed in full in
 [The Level-Set Method](12-levelset.qmd), has two optimization algorithms that
 should be distinguished from the density-based nonlinear programming (NLP)
@@ -50,7 +59,7 @@ In brief:
   method versus the interface width $b$ in the nodal map; see the
   [glossary](glossary.qmd)), and the physical fields differ.
 
-## Evolutionary methods: BESO and GESO
+## Evolutionary methods: BESO and GESO {#sec-evolutionary-methods}
 
 The heuristic methods in `TopOpt.Algorithms` (rule-based updates that do not
 guarantee optimality) do not use a general NLP solver. They operate on binary
@@ -665,6 +674,9 @@ optimizer chapters:
   gradient-based topology optimization methods.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

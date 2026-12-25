@@ -425,6 +425,9 @@ workflows.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 The symbols of [Stress Constraints](07-stress.qmd) carry over. The ones used
 most in this chapter:
 

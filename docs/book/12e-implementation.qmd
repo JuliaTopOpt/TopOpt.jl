@@ -342,6 +342,9 @@ A short form of this table opens the level-set part (@tbl-levelset-glance in [Fo
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $\phi$, $\alpha_e$ | nodal level-set field and element area fractions |

@@ -363,6 +363,9 @@ Implementation map:
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $P,Q$ | capsule endpoints in $\mathbb{R}^d$ |

@@ -1157,6 +1157,9 @@ buckling-constrained optimization, and minimum-eigenvalue verification.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $K$, $K_\sigma$, $c$ | elastic stiffness, geometric/stress stiffness, and load scaling factor |

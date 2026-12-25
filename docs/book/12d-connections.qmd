@@ -778,6 +778,9 @@ The same relationships in words:
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $D$, $\Omega$, $\Gamma$, $\phi$ | design domain, solid region, boundary, and level-set field |
