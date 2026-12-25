@@ -108,6 +108,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -300,7 +301,7 @@ window.Quarto = {
 linear σ[1] = [-0.059248522777830055 -0.009933776363492162 0.0; -0.009933776363492162 -0.009381921197148957 0.0; 0.0 0.0 0.0]
 nonlinear converged = true
 nonlinear stress elements = 24
-cauchy σ[1] = [-0.05631236379861033 -0.006648943111306366 0.0; -0.006648943111306365 -0.009951321267077491 0.0; 0.0 0.0 -0.017218396040077622]</code></pre>
+cauchy σ[1] = [-0.05631236379861038 -0.006648943111306349 0.0; -0.006648943111306348 -0.009951321267077514 0.0; 0.0 0.0 -0.017218396040077643]</code></pre>
 </div>
 </div>
 <p>For the same design, the stress tensor changes with the deformation measure. The following table shows the trace (mean normal stress scale) of each measure at the first element; <code>:green_lagrange</code> is a strain measure, not a stress, and is included because it is available from the same interface.</p>
@@ -362,9 +363,9 @@ green_lagrange   S[3,3] = -0.0133</code></pre>
 <span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"p-norm stress aggregate = "</span>, <span class="fu">pnorm_fun</span>(xd))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>microscopic von Mises range: (0.00800120732393096, 0.054719042533720015)
-relaxed von Mises range:     (0.007157391897622293, 0.04894831690026542)
-p-norm stress aggregate = 0.046989461612180934</code></pre>
+<pre><code>microscopic von Mises range: (0.00800120732393101, 0.05471904253372008)
+relaxed von Mises range:     (0.007157391897622338, 0.04894831690026548)
+p-norm stress aggregate = 0.04698946161218097</code></pre>
 </div>
 </div>
 <p>The p-norm is a smooth upper approximation of the maximum <span class="math inline">\(\rho_e^{\text{weight}}\sigma_{\mathrm{vm},e}\)</span> over elements whose density exceeds <code>area_threshold</code>. Verify its equilibrium adjoint before adding it to an optimization model:</p>
@@ -372,15 +373,15 @@ p-norm stress aggregate = 0.046989461612180934</code></pre>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(z <span class="op">-&gt;</span> <span class="fu">pnorm_fun</span>(<span class="fu">PseudoDensities</span>(z)), x; h<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code> entry     adjoint/AD        finite diff.      rel. error
-     1   -2.20210639e-02   -2.20210638e-02    4.53e-09
-     7   -3.81970842e-03   -3.81970842e-03    1.09e-10
-    12    3.98480380e-04    3.98480350e-04    7.37e-08
-    18   -9.05311714e-04   -9.05311870e-04    1.72e-07
+     1   -2.20210639e-02   -2.20210638e-02    4.52e-09
+     7   -3.81970842e-03   -3.81970842e-03    2.27e-10
+    12    3.98480380e-04    3.98480350e-04    7.45e-08
+    18   -9.05311714e-04   -9.05311871e-04    1.73e-07
     24   -3.67400532e-05   -3.67400503e-05    8.09e-08
-largest relative error: 1.72e-07</code></pre>
+largest relative error: 1.73e-07</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
-<pre><code>1.7243891845492635e-7</code></pre>
+<pre><code>1.730136903072882e-7</code></pre>
 </div>
 </div>
 <p>The gradient solves the nonlinear equilibrium adjoint once; the relative errors above should be around <span class="math inline">\(10^{-6}\)</span>–<span class="math inline">\(10^{-8}\)</span> at this step size.</p>
@@ -468,8 +469,8 @@ Figure&nbsp;1: Microscopic von Mises stress from NonlinearVonMisesStressFun on t
 initial p-norm = 0.022083
 stress limit   = 0.022525
 optimization converged = true  (function evaluations: 11)
-final volume   = 0.5396
-final p-norm   = 0.020323
+final volume   = 0.5299
+final p-norm   = 0.021226
 density range  = (0.2, 1.0)</code></pre>
 </div>
 </div>

@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-864fc832d49ff735d3040b1a11ae5ad2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -108,6 +108,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
@@ -367,7 +368,7 @@ largest relative error: 5.07e-05</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 102
 objective/gradient evaluations (fcalls): 101
-wall time: 11.2 s
+wall time: 15.9 s
 convergence state:
   Δx                    0.001031159619360622
   Δf                    2.2906183119175694e-5
@@ -452,7 +453,7 @@ Figure&nbsp;4: Final capsule design with the capsule boundaries (left), and the 
 <span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"density design (800 variables): compliance %.2f, volume %.3f, gray %.0f%%, %d iterations, %.1f s</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fu">vol</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_density).gray, dres.iter, t_density)</span>
 <span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"capsule design (15 variables):  compliance %.2f, volume %.3f, gray %.0f%%</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(ρ_opt), <span class="fu">vol</span>(ρ_opt), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_opt.x).gray)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 4.8 s
+<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 6.8 s
 capsule design (15 variables):  compliance 101.97, volume 0.350, gray 17%</code></pre>
 </div>
 </div>

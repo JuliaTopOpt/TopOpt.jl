@@ -367,6 +367,9 @@ abstractions instead of the C++/XML workflow. In TopOpt.jl:
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $\rho_i$ | density of cell $i$ |

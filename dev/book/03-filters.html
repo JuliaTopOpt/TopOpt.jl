@@ -131,6 +131,7 @@ div.csl-indent {
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -531,14 +532,20 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="./notation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -574,7 +581,7 @@ window.Quarto = {
   <li><a href="#the-nodal-level-set-map-interface-width-is-not-a-filter-radius" id="toc-the-nodal-level-set-map-interface-width-is-not-a-filter-radius" class="nav-link" data-scroll-target="#the-nodal-level-set-map-interface-width-is-not-a-filter-radius"><span class="header-section-number">7.5.1</span> The nodal level-set map: interface width is not a filter radius</a></li>
   <li><a href="#thickness-and-manufacturing-constraints-with-signed-distance" id="toc-thickness-and-manufacturing-constraints-with-signed-distance" class="nav-link" data-scroll-target="#thickness-and-manufacturing-constraints-with-signed-distance"><span class="header-section-number">7.5.2</span> Thickness and manufacturing constraints with signed distance</a></li>
   </ul></li>
-  <li><a href="#length-scale-and-robust-morphology-formulations" id="toc-length-scale-and-robust-morphology-formulations" class="nav-link" data-scroll-target="#length-scale-and-robust-morphology-formulations"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</a></li>
+  <li><a href="#sec-length-scale-robust" id="toc-sec-length-scale-robust" class="nav-link" data-scroll-target="#sec-length-scale-robust"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</a></li>
   <li><a href="#manufacturing-constraints-and-multi-phase-interfaces" id="toc-manufacturing-constraints-and-multi-phase-interfaces" class="nav-link" data-scroll-target="#manufacturing-constraints-and-multi-phase-interfaces"><span class="header-section-number">7.7</span> Manufacturing constraints and multi-phase interfaces</a></li>
   <li><a href="#sec-bspline-filters" id="toc-sec-bspline-filters" class="nav-link" data-scroll-target="#sec-bspline-filters"><span class="header-section-number">7.8</span> B-spline spaces as built-in filters</a></li>
   <li><a href="#practical-guidance" id="toc-practical-guidance" class="nav-link" data-scroll-target="#practical-guidance"><span class="header-section-number">7.9</span> Practical guidance</a></li>
@@ -959,6 +966,19 @@ Figure&nbsp;7.12: Three fields of the same design, computed (final iterate of th
 </section>
 <section id="filters-projection-and-the-level-set-view" class="level2" data-number="7.5">
 <h2 data-number="7.5" class="anchored" data-anchor-id="filters-projection-and-the-level-set-view"><span class="header-section-number">7.5</span> Filters, projection, and the level-set view</h2>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Note
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>This section compares filters with the regularization used by level-set methods, which are introduced later in <a href="./12-levelset.html">The Level-Set Method</a>. On a first reading, skip to <a href="#sec-length-scale-robust">Length scale and robust morphology formulations</a> and come back after the level-set chapters.</p>
+</div>
+</div>
 <p>The filters and projections above control fine-scale detail in an <strong>element-density field</strong> (one density per element). The level-set representation, developed in <a href="./12-levelset.html">The Level-Set Method</a>, controls a <strong>geometric boundary</strong> instead. The two approaches solve different numerical problems, and their length-scale parameters are not interchangeable.</p>
 <p>In short, the two families regularize different things:</p>
 <table class="caption-top table">
@@ -994,7 +1014,7 @@ Figure&nbsp;7.12: Three fields of the same design, computed (final iterate of th
 </table>
 <p>The details belong to <a href="./12-levelset.html">The Level-Set Method</a>; the collapsed note below summarizes them for readers who want the comparison now.</p>
 <div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -1003,7 +1023,7 @@ Figure&nbsp;7.12: Three fields of the same design, computed (final iterate of th
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>In a density-based method, the design variables are independent element values, so the optimizer can choose a checkerboard pattern that exploits FEA error; a density filter or sensitivity filter is needed to remove that artificial freedom. In a sharp level-set boundary method, the boundary is a zero contour (the curve where the level-set function equals zero) of a continuous function; cells are not independent design variables. A checkerboard of independent element densities does not exist in the same way, and the material field is determined by geometry. The boundary method still needs regularization (control of fine-scale detail), but of a different kind:</p>
 <ul>
@@ -1042,8 +1062,8 @@ H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
 <p>These constraints are expressed as integral penalties of the signed-distance field, with their own shape derivatives, and are added to the level-set objective or handled by an augmented Lagrangian optimization method (a constrained optimization technique that adds the constraints to the objective with penalty terms and repeatedly updates multipliers; see <a href="./05-optimizers.html">Optimizers</a>). They are more faithful to a manufacturing process than a single filter radius, but they also require a correct geometric model of the process. The <a href="./12-levelset.html">level-set chapter</a> and the manufacturing-constraint section below put them in context.</p>
 </section>
 </section>
-<section id="length-scale-and-robust-morphology-formulations" class="level2" data-number="7.6">
-<h2 data-number="7.6" class="anchored" data-anchor-id="length-scale-and-robust-morphology-formulations"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</h2>
+<section id="sec-length-scale-robust" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="sec-length-scale-robust"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</h2>
 <p>A projection sharpens a filtered density, but a plain projection does not by itself guarantee a strict minimum length scale in both solid and void phases (the solid and void regions). The length scale of the density filter is an approximate average radius; it allows a small solid island if the surrounding values are high enough, and it does not distinguish a thin solid member from a thin void slot. <span class="citation" data-cites="Guest2004">Guest et al. (<a href="references.html#ref-Guest2004" role="doc-biblioref">2004</a>)</span> addressed minimum length scale with nodal design variables and projection functions; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> introduced morphology-based black-and-white filters, which push designs toward solid (black) and void (white); and <span class="citation" data-cites="WangLazarovSigmund2011">Wang et al. (<a href="references.html#ref-WangLazarovSigmund2011" role="doc-biblioref">2011</a>)</span> gave a systematic projection, continuation, and robust-formulation framework.</p>
 <p>A robust morphology formulation (morphology here means the shape of the solid region) uses a <strong>threshold projection</strong> with a nominal (unchanged) threshold <span class="math inline">\(\eta\)</span>, plus eroded and dilated variants:</p>
 <p><span class="math display">\[
@@ -1188,6 +1208,7 @@ Figure&nbsp;7.16: Qian’s half-MBB beam in B-spline spaces of different knot sp
 </section>
 <section id="notation" class="level2" data-number="7.12">
 <h2 data-number="7.12" class="anchored" data-anchor-id="notation"><span class="header-section-number">7.12</span> Notation</h2>
+<p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">

@@ -270,7 +270,8 @@ Most classic 2D topology optimization codes and papers (the 99-line and
 problems default to **plane strain**. For $\nu=0.3$ the normal-block entries
 of $C_{\mathrm{pe}}$ are about 22% larger than those of $C_{\mathrm{ps}}$
 ($\lambda+2\mu=1.346E$ versus $E/(1-\nu^2)=1.099E$), so plane-strain
-compliance values are noticeably lower and the optimized layouts can differ.
+compliance values (compliance $f^{\mathsf T}u$, the work done by the loads, is
+the usual objective; see [The Standard Problem](01-problem.qmd)) are noticeably lower and the optimized layouts can differ.
 Pass `planestress=true` when comparing with the literature.
 :::
 
@@ -1146,6 +1147,9 @@ optimization uses many small elements.
 :::
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

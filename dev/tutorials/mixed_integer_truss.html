@@ -108,6 +108,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
@@ -315,13 +316,13 @@ This program contains Ipopt, a library for large-scale nonlinear optimization.
          For more information visit https://github.com/coin-or/Ipopt
 ******************************************************************************
 
-status:                (MathOptInterface.LOCALLY_INFEASIBLE, MathOptInterface.UNKNOWN_RESULT_STATUS)
-binary: compliance     NaN, volume NaN
-best bound:            4.7895
-relative gap:          NaN
-B&amp;B nodes explored:    3
-objective evaluations: 47271, wall time 30.8 s
-all binary: false, bars kept: 0 of 42</code></pre>
+status:                (MathOptInterface.LOCALLY_SOLVED, MathOptInterface.FEASIBLE_POINT)
+binary: compliance     4.957, volume 0.484
+best bound:            4.957
+relative gap:          0.0
+B&amp;B nodes explored:    35
+objective evaluations: 237696, wall time 69.4 s
+all binary: true, bars kept: 23 of 42</code></pre>
 </div>
 </div>
 <p>The status <code>LOCALLY_SOLVED</code> is the termination status Juniper reports, and the printed gap between the incumbent and the best bound is zero. Do not read that as a proof of optimality; the comparison below shows why. Juniper treats every node relaxation as a local NLP, accepts relaxations that IPOPT solves only to its “acceptable” tolerance (the hidden <em>Only almost solved</em> notices), and by default prunes with heuristics. Its bound is therefore not a rigorous lower bound, even when the relaxations are convex.</p>
@@ -352,8 +353,8 @@ Figure&nbsp;2: Left: continuous optimum (line width ∝ area). Middle: the conti
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"integrality gap (binary vs continuous): "</span>, <span class="fu">round</span>(<span class="fl">100</span> <span class="op">*</span> (c_bin <span class="op">/</span> c_cont <span class="op">-</span> <span class="fl">1</span>); digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" %"</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"rounding loss  (rounded vs binary):     "</span>, <span class="fu">round</span>(<span class="fl">100</span> <span class="op">*</span> (c_round <span class="op">/</span> c_bin <span class="op">-</span> <span class="fl">1</span>); digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" %"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>integrality gap (binary vs continuous): NaN %
-rounding loss  (rounded vs binary):     NaN %</code></pre>
+<pre><code>integrality gap (binary vs continuous): 3.5 %
+rounding loss  (rounded vs binary):     -2.3 %</code></pre>
 </div>
 </div>
 <p>The continuous optimum is the best any design can do; a binary design pays an <em>integrality gap</em> for using only full-size bars. Now look at the sign of the second line. In this run the cheap rounded design is <em>better</em> than the design branch and bound returned with a “zero gap”. The B&amp;B result is a good binary design, but not the binary optimum, and the rounded design is the better binary design found on this page. Rounding is not safe in general either: if it removes a bar that kept the structure from being a mechanism, the compliance is governed by <code>xmin</code> and explodes. Always evaluate a few candidate binary designs; do not trust either method’s result unchecked. Branch and bound is worth its cost when the design really must be binary and the problem is small: the number of nodes grows quickly with the number of bars, so for large ground structures binary methods such as <a href="tobs.html">TOBS</a> or a continuous method with a penalty are used instead.</p>

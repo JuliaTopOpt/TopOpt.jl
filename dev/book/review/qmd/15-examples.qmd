@@ -562,6 +562,9 @@ formatting in the repository's standard way.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $x$, $x^{\mathrm{L}}$, $x^{\mathrm{U}}$ | design vector and its lower and upper bounds |

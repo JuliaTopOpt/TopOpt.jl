@@ -306,6 +306,14 @@
       "htmlPath": "history.html"
     },
     {
+      "id": "notation",
+      "title": "notation",
+      "qmdPath": "docs/book/notation.qmd",
+      "qmdUrl": "qmd/notation.qmd",
+      "ipynbUrl": "preview/notation.ipynb",
+      "htmlPath": "notation.html"
+    },
+    {
       "id": "glossary",
       "title": "glossary",
       "qmdPath": "docs/book/glossary.qmd",

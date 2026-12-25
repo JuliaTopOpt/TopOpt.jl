@@ -134,7 +134,8 @@ For the two design paradigms introduced in
    `TopOpt.LevelSet` and `TopOpt.OpenLSTO` do not call a generic NLP solver
    on element densities. They compute a normal boundary velocity from shape
    sensitivities and advance the signed-distance field, with velocity
-   extension, reinitialization, and optional hole nucleation.
+   extension, reinitialization, and optional hole nucleation (steps explained
+   in [Level-Set Method: Boundary Evolution](12b-boundary-evolution.qmd)).
 3. **Evolutionary methods** — `BESO` and `GESO` (bi-directional evolutionary
    structural optimization and genetic evolutionary structural optimization,
    respectively; see the evolutionary-methods section)
@@ -461,7 +462,9 @@ gives $B_e\ge1$ for elements stuck at $x_e=1$ (they would like more material
 but cannot have it) and $B_e\le1$ for elements stuck at $x_e=0$ (they are not
 worth their volume). @fig-uniform-energy-density shows exactly this on a
 converged design: the gray elements have $B_e=1.000$ to three digits. This
-is the continuum descendant of the classical *fully stressed design*.
+is the continuum descendant of the classical *fully stressed design*, in
+which every member carries its allowable stress under some load case (see
+[Truss Optimization](10-truss.qmd)).
 
 ![The KKT conditions of minimum compliance on a converged $90\times30$ cantilever (computed with the NumPy 88-line port). Left: the design. Right: the marginal value $B_e=-(\partial c/\partial x_e)/(\lambda v_e)$ on a log scale: $B_e>1$ on solid elements held at their upper bound, $B_e<1$ on void elements, and $B_e=1$ on the few gray elements.](figures/05-optimizers/uniform_energy_density.png){#fig-uniform-energy-density}
 
@@ -997,6 +1000,9 @@ well-converged topology optimization run; $10^{-1}$ means the optimizer
 stopped far from stationarity, whatever the plot looks like.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

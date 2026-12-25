@@ -96,6 +96,7 @@ div.csl-indent {
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -496,14 +497,20 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="./notation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -565,7 +572,7 @@ window.Quarto = {
 <p>Density methods describe the design by a field of element densities. The field has finitely many variables and is differentiable everywhere, but it can contain gray (intermediate) transition material that filters and projections must suppress. The level-set method takes a different view: the design is the boundary of a material region, and the optimization moves that boundary. A level-set function stores the boundary implicitly as its zero contour (the set of points where the function vanishes), so the boundary can split and merge without an explicit mesh of the interface. For topology optimization this approach was introduced by <span class="citation" data-cites="WangWangGuo2003">Wang et al. (<a href="references.html#ref-WangWangGuo2003" role="doc-biblioref">2003</a>)</span> and developed with adjoint shape derivatives (derivatives of the objective with respect to boundary motion, computed through an adjoint linear solve) by <span class="citation" data-cites="AllaireJouveToader2004">Allaire et al. (<a href="references.html#ref-AllaireJouveToader2004" role="doc-biblioref">2004</a>)</span>; <span class="citation" data-cites="vanDijk2013">Dijk et al. (<a href="references.html#ref-vanDijk2013" role="doc-biblioref">2013</a>)</span> and <span class="citation" data-cites="SigmundMaute2013">Sigmund and Maute (<a href="references.html#ref-SigmundMaute2013" role="doc-biblioref">2013</a>)</span> give reviews that compare it with density-based and parameterized (nodal) formulations.</p>
 <p>This part is a self-contained theory guide to the two level-set formulations in TopOpt.jl:</p>
 <ol type="1">
-<li>the <strong>boundary-evolution (Hamilton–Jacobi) method</strong>, which moves the boundary by evolving the level-set field with the Hamilton–Jacobi transport equation using the boundary’s normal speed, implemented as a direct translation of the OpenLSTO level-set code in <code>TopOpt.OpenLSTO</code> and reimplemented on the shared finite-element solver by <code>TopOpt.LevelSet.compliance_minimization</code>, <code>stress_minimization</code>, and <code>compliance_minimization_3d</code>;</li>
+<li>the <strong>boundary-evolution (Hamilton–Jacobi) method</strong>, which moves the boundary by evolving the level-set field with the Hamilton–Jacobi transport equation using the boundary’s normal speed, implemented as a direct translation of the OpenLSTO level-set code (an open-source C++ level-set topology optimization code from the M2DO group) in <code>TopOpt.OpenLSTO</code> and reimplemented on the shared finite-element solver by <code>TopOpt.LevelSet.compliance_minimization</code>, <code>stress_minimization</code>, and <code>compliance_minimization_3d</code>;</li>
 <li>the <strong>differentiable nodal parameterization</strong>, implemented by <code>TopOpt.LevelSet.SignedDistanceDensityMap</code>, which maps a finite-dimensional vector of signed distances at grid nodes (positive in material, negative in void) to element area fractions (the fraction of each element filled by material) through a smooth Heaviside (a smooth 0-to-1 step function) and optimizes the nodal values like ordinary design variables.</li>
 </ol>
 <p>Both formulations start from a nodal scalar field (initialized from a signed distance in the examples; positive inside material, negative outside, with magnitude equal to the distance to the boundary), use the same linear ersatz-material stiffness (a soft surrogate stiffness proportional to each element’s solid fraction), and share the same adjoint sensitivity structure (gradients obtained with one additional linear solve using the same stiffness matrix). Only the boundary-evolution method maintains <span class="math inline">\(|\nabla\phi|=1\)</span> through reinitialization (periodic restoration of the signed-distance condition); the nodal map treats its nodal values as free variables. They differ in how area fractions are obtained from the field, how the values are updated, and how topology changes (the number and connectivity of holes and members) are produced.</p>
@@ -1111,6 +1118,7 @@ Figure&nbsp;17.11: Shape derivative on a moving boundary (schematic): the local 
 </section>
 <section id="notation" class="level2" data-number="17.5">
 <h2 data-number="17.5" class="anchored" data-anchor-id="notation"><span class="header-section-number">17.5</span> Notation</h2>
+<p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">

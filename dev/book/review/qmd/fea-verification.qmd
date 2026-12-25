@@ -305,14 +305,14 @@ checks also help diagnose a broken derivative or a badly conditioned problem.
    scaled proportionally with the mesh spacing $h$). Compare cost and accuracy
    on a sequence of refined meshes.
 6. **Derivative consistency.** Compare a reverse-mode gradient with central
-   finite differences of the corresponding objective at a smooth design point
+   finite differences (FD) of the corresponding objective at a smooth design point
    (a point where the objective is differentiable; see the step-size
    V-curve in [Automatic Differentiation](ad.qmd) for how to pick $h$).
    Non-smooth points to avoid: a Heaviside projection evaluated exactly at a
    density equal to its threshold $\eta$ with a very large $\beta$, a
    `max`/`min` aggregator at a tie, or a design variable sitting exactly on
    a bound. There the FD estimate depends on the step size and disagrees with
-   AD, which returns one particular one-sided derivative, even though nothing
+   automatic differentiation (AD), which returns one particular one-sided derivative, even though nothing
    is wrong. Then, evaluating the objective at
    small positive and negative perturbations of each design variable. Test with
    a filter and projection in the chain (the smoothing and thresholding steps
@@ -402,6 +402,9 @@ Paths are relative to the
 - @Sigmund2001: a compact compliance FEA and optimization implementation.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|

@@ -548,6 +548,9 @@ Useful checks for a thermal result include:
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $T$, $v$ | temperature field and test function |

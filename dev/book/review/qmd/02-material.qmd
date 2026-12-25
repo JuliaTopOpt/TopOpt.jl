@@ -987,6 +987,9 @@ interaction between penalty and projection continuation.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $x$, $\rho_e$ | scalar density argument in penalty formulas and element density in interpolation formulas |

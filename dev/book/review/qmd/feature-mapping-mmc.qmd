@@ -373,6 +373,9 @@ Implementation map:
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $x_0, y_0, L, t_1, t_2, \theta$ | center, half-length, end half-widths and inclination of a component |

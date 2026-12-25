@@ -108,6 +108,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -277,30 +278,30 @@ window.Quarto = {
 <span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>uf <span class="op">=</span> <span class="fu">copy</span>(solver.u[solver.free_dofs])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>converged = true
-free residual norm = 2.974985971789458e-12</code></pre>
+free residual norm = 2.9749730555900526e-12</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <pre><code>24-element Vector{Float64}:
- -0.0374252181761032
- -0.029100478729256283
- -0.0015646689882005695
- -0.02488972978059123
- -0.06697295886703376
- -0.08342538153631344
- -0.005193149557291126
- -0.08484278415484567
- -0.0883889668979417
- -0.16007389160444926
+ -0.03742521817610319
+ -0.029100478729256245
+ -0.0015646689882005819
+ -0.024889729780591282
+ -0.06697295886703375
+ -0.08342538153631346
+ -0.0051931495572910685
+ -0.0848427841548457
+ -0.08838896689794166
+ -0.1600738916044493
   ⋮
- -0.2565039361777902
-  0.033228689125880034
- -0.03233897118908115
-  0.05552111811134961
- -0.0916538249677929
-  0.06491998941893598
- -0.17267313860270037
-  0.061874112386314815
- -0.2578599341619195</code></pre>
+ -0.25650393617779027
+  0.03322868912588004
+ -0.032338971189081106
+  0.05552111811134966
+ -0.09165382496779292
+  0.06491998941893615
+ -0.17267313860270045
+  0.06187411238631494
+ -0.25785993416191966</code></pre>
 </div>
 </div>
 <p>The reduced <code>NonlinearResidualFun</code> and <code>NonlinearTangentFun</code> evaluate directly from the reduced state and design, without requiring a nested solve. Compare them with the solver’s converged residual and tangent:</p>
@@ -345,7 +346,7 @@ reduced tangent matches solver = 0.0</code></pre>
 <pre><code>number of element residuals = 8
 element tangent size = (8, 8)
 assembled full residual matches solver = 0.0
-assembled full tangent matches solver = 1.1425495133384694e-16</code></pre>
+assembled full tangent matches solver = 1.4894649328968775e-16</code></pre>
 </div>
 </div>
 <p><code>ElementResidualFun</code> and <code>ElementTangentFun</code> include the density interpolation in their element contributions; <code>AssembleResidualFun</code> subtracts nothing, so the external load and any springs must be added at the global level when assembling by hand. In contrast, <code>NonlinearResidualFun</code> includes both springs and external loads, as shown above.</p>
@@ -367,8 +368,8 @@ assembled full tangent matches solver = 1.1425495133384694e-16</code></pre>
 <span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_u, du) <span class="op">-</span> fd_u) <span class="op">/</span> <span class="fu">abs</span>(fd_u))</span>
 <span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_x, dx) <span class="op">-</span> fd_x) <span class="op">/</span> <span class="fu">abs</span>(fd_x))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>tangent adjoint state error = 5.394504797378045e-10
-tangent adjoint design error = 5.264998592550385e-10</code></pre>
+<pre><code>tangent adjoint state error = 1.1813230750400068e-9
+tangent adjoint design error = 2.3109923785882032e-10</code></pre>
 </div>
 </div>
 <p>The residual block has its own reverse rule. Check it in the same directional way at a slightly perturbed state, where the residual is nonzero and the relative error is meaningful (at an exact equilibrium the residual vanishes and a centered difference of its squared norm is dominated by roundoff):</p>
@@ -382,8 +383,8 @@ tangent adjoint design error = 5.264998592550385e-10</code></pre>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gu_r, du) <span class="op">-</span> fd_ur) <span class="op">/</span> <span class="fu">abs</span>(fd_ur))</span>
 <span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gx_r, dx) <span class="op">-</span> fd_xr) <span class="op">/</span> <span class="fu">abs</span>(fd_xr))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>residual adjoint state error = 4.385189162820482e-11
-residual adjoint design error = 1.1602723493309939e-10</code></pre>
+<pre><code>residual adjoint state error = 4.23272033209879e-12
+residual adjoint design error = 1.8093623884349345e-10</code></pre>
 </div>
 </div>
 </section>
@@ -422,10 +423,10 @@ expanded state error = 0.0</code></pre>
 <span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"lowest eigenvalues = "</span>, sand_stability.eigenvalues)</span>
 <span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"NAND solid-energy fractions = "</span>, nand_stability.solid_energy_fraction)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>SAND stability value = 0.5167636496844902
-NAND stability value = 0.5167636496844902
+<pre><code>SAND stability value = 0.5167636496844901
+NAND stability value = 0.5167636496844901
 difference at equilibrium = 0.0
-lowest eigenvalues = [0.0029694466476250124, 0.03926511084836939]
+lowest eigenvalues = [0.0029694466476251247, 0.03926511084836969]
 NAND solid-energy fractions = [1.0, 1.0]</code></pre>
 </div>
 </div>
@@ -436,7 +437,7 @@ NAND solid-energy fractions = [1.0, 1.0]</code></pre>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>fd_sand <span class="op">=</span> (<span class="fu">sand_objective</span>(x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">sand_objective</span>(x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
 <span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SAND stability design gradient error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_sand, dx) <span class="op">-</span> fd_sand) <span class="op">/</span> <span class="fu">abs</span>(fd_sand))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>SAND stability design gradient error = 2.103653832055642e-8</code></pre>
+<pre><code>SAND stability design gradient error = 5.7105711301193434e-8</code></pre>
 </div>
 </div>
 <p><code>SANDStabilityFun</code> also accepts <code>pseudo_mass=true</code>, <code>pseudo_mass_exponent</code>, and <code>mass_floor</code> to filter modes dominated by low-density elements, just like <code>NonlinearStabilityFun</code>; see the <a href="nonlinear_mechanics.html">Nonlinear Mechanics and Stability</a> tutorial for the pseudo-mass diagnostics and the full <code>stability_diagnostics</code> report.</p>
@@ -454,8 +455,8 @@ NAND solid-energy fractions = [1.0, 1.0]</code></pre>
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimum eigenvalue with margin 0.5 = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_sand))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>SAND/NAND matrix difference = 0.0
-symmetry error = 1.510704135196192e-16
-minimum eigenvalue with margin 0.5 = -0.4970305533523749</code></pre>
+symmetry error = 1.9822963803774608e-16
+minimum eigenvalue with margin 0.5 = -0.4970305533523758</code></pre>
 </div>
 </div>
 <p>With a positive margin of 0.5 the lowest eigenvalue is negative, so the shifted matrix is not PSD and the stability constraint is violated. With zero margin the unshifted tangent is positive definite at this equilibrium:</p>
@@ -465,7 +466,7 @@ minimum eigenvalue with margin 0.5 = -0.4970305533523749</code></pre>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimum eigenvalue of K_T = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_zero))))</span>
 <span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"K_T is positive definite = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_zero))) <span class="op">&gt;</span> <span class="fl">0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>minimum eigenvalue of K_T = 0.0029694466476249564
+<pre><code>minimum eigenvalue of K_T = 0.00296944664762513
 K_T is positive definite = true</code></pre>
 </div>
 </div>
@@ -476,7 +477,7 @@ K_T is positive definite = true</code></pre>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>fd_matrix <span class="op">=</span> (<span class="fu">matrix_objective</span>(uf, x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">matrix_objective</span>(uf, x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
 <span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent matrix design gradient error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_matrix, dx) <span class="op">-</span> fd_matrix) <span class="op">/</span> <span class="fu">abs</span>(fd_matrix))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>tangent matrix design gradient error = 2.0563101157430337e-10</code></pre>
+<pre><code>tangent matrix design gradient error = 2.1581976891728455e-10</code></pre>
 </div>
 </div>
 <p>To enforce a nonlinear tangent-stability constraint in an optimization, pass <code>TangentStabilityFun(solver; margin=..., equilibrium=true)</code> (NAND) or <code>TangentStabilityFun(solver; margin=..., equilibrium=false)</code> together with the SAND state (SAND) to <code>add_sd_constraint!</code> and solve with <code>SDPBarrierAlg</code> from <code>NonconvexSemidefinite</code>, following the same semidefinite-programming workflow as the <a href="buckling.html">buckling tutorial</a>. Because <code>TangentStabilityFun</code> returns a dense matrix and evaluates eigenvalues, it is intended for moderate free-DOF counts; for larger models the book discusses compressed and low-rank alternatives.</p>

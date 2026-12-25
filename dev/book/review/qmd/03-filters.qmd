@@ -506,6 +506,14 @@ used in the objective, the volume constraint, and the displayed result.
 
 ## Filters, projection, and the level-set view
 
+::: {.callout-note}
+This section compares filters with the regularization used by level-set
+methods, which are introduced later in [The Level-Set Method](12-levelset.qmd).
+On a first reading, skip to
+[Length scale and robust morphology formulations](#sec-length-scale-robust)
+and come back after the level-set chapters.
+:::
+
 The filters and projections above control fine-scale detail in an
 **element-density field** (one density per element). The level-set
 representation, developed in [The Level-Set Method](12-levelset.qmd), controls
@@ -664,7 +672,7 @@ than a single filter radius, but they also require a correct geometric
 model of the process. The [level-set chapter](12-levelset.qmd) and the
 manufacturing-constraint section below put them in context.
 
-## Length scale and robust morphology formulations
+## Length scale and robust morphology formulations {#sec-length-scale-robust}
 
 A projection sharpens a filtered density, but a plain projection does not by
 itself guarantee a strict minimum length scale in both solid and void phases
@@ -938,6 +946,9 @@ one). Penalization or projection is still needed for a 0/1 design.
 - @BendsoeSigmund2003: textbook treatment of filtering and projection.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|
