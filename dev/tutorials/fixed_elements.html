@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Fixed Element Regions with FixedElementProjectorFun – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -80,7 +82,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-864fc832d49ff735d3040b1a11ae5ad2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -109,9 +111,45 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Fixed Element Regions with FixedElementProjectorFun – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Fixed Element Regions with FixedElementProjectorFun – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/fixed_elements.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -186,6 +224,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1 class="title">Fixed Element Regions with FixedElementProjectorFun</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -513,7 +556,7 @@ Figure&nbsp;2: The fix → filter → pin run. Top: the problem, the compliance 
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

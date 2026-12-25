@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Nonlinear Mechanics, Compliant Mechanisms, and Stability – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -109,6 +111,29 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -141,6 +166,19 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Nonlinear Mechanics, Compliant Mechanisms, and Stability – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Nonlinear Mechanics, Compliant Mechanisms, and Stability – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/nonlinear_mechanics.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -216,6 +254,11 @@ window.Quarto = {
 <h1 class="title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -268,8 +311,8 @@ window.Quarto = {
 <pre><code>converged = true
 Newton iterations = 10
 accepted load steps = 5
-free residual norm = 1.4893940883160803e-13
-smallest tangent eigenvalue = 0.0029582422203214558</code></pre>
+free residual norm = 1.4891056905109606e-13
+smallest tangent eigenvalue = 0.002958242220321567</code></pre>
 </div>
 </div>
 <p>At this small load the nonlinear displacement approaches the linear solution. Increasing the load produces finite-deformation differences captured by the nonlinear solver.</p>
@@ -284,7 +327,7 @@ smallest tangent eigenvalue = 0.0029582422203214558</code></pre>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"linear compliance c = "</span>, <span class="fu">linear_comp</span>(<span class="fu">PseudoDensities</span>(x)))</span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"linear displacement vector length = "</span>, <span class="fu">length</span>(u_linear))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>linear vs nonlinear relative displacement difference = 0.0018293366722848723
+<pre><code>linear vs nonlinear relative displacement difference = 0.001829336672290535
 linear compliance c = 6.471995168020128e-7
 linear displacement vector length = 30</code></pre>
 </div>
@@ -309,8 +352,8 @@ linear displacement vector length = 30</code></pre>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"nonlinear compliance = "</span>, value)</span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"gradient norm = "</span>, <span class="fu">norm</span>(grad))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>nonlinear compliance = 6.471957387608529e-7
-gradient norm = 1.0475503075997815e-6</code></pre>
+<pre><code>nonlinear compliance = 6.471957387608449e-7
+gradient norm = 1.0475503075997245e-6</code></pre>
 </div>
 </div>
 <p>The two-bar truss is the classical nonlinear benchmark with the apex loaded vertically. The default truss material is the St.&nbsp;Venant–Kirchhoff bar using each member’s <code>E</code>; the output tip displacement is also the basis of the compliant-mechanism objective.</p>
@@ -434,9 +477,9 @@ applied load dot u* = 0.0018927926141553983</code></pre>
 <span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"force-inverter volume fraction = "</span>, <span class="fu">fi_vol</span>(<span class="fu">fi_phys</span>(fi_result.minimizer)))</span>
 <span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"force-inverter converged = "</span>, fi_solver.converged)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>force-inverter input displacement = 0.027732886138224104
-force-inverter output displacement = -0.001924998991201358
-force-inverter volume fraction = 0.2993035890154669
+<pre><code>force-inverter input displacement = 0.027732886138225086
+force-inverter output displacement = -0.0019249989912016594
+force-inverter volume fraction = 0.29930358901546195
 force-inverter converged = true</code></pre>
 </div>
 </div>
@@ -464,8 +507,8 @@ force-inverter converged = true</code></pre>
 <span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"expanded state matches solver = "</span>, <span class="fu">norm</span>(<span class="fu">expand_state</span>(sand, uf) <span class="op">-</span> solver.u))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>assembled residual vs solver residual = 0.0
-assembled tangent vs solver tangent = 8.759924156160197e-17
-free-DOF SAND residual norm = 1.4893940883160803e-13
+assembled tangent vs solver tangent = 1.1392194674189245e-16
+free-DOF SAND residual norm = 1.4891056905109606e-13
 free-DOF SAND tangent matches solver = 0.0
 expanded state matches solver = 0.0</code></pre>
 </div>
@@ -509,11 +552,11 @@ expanded state matches solver = 0.0</code></pre>
 <span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"compression ratios = "</span>, member.ratios)</span>
 <span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"member buckling constraint = "</span>, member_val)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>raw lowest eigenvalues = [0.00012448995431585025, 0.0002752920905808641]
-raw solid-energy fractions = [0.011622742172862707, 0.008443629763906123]
-pseudo-mass lowest eigenvalues = [0.09457584045441206, 0.6257247902133577]
-pseudo-mass solid-energy fractions = [0.9994899235004673, 0.9999986014926381]
-pseudo-mass stability constraint = -0.09457462296958398
+<pre><code>raw lowest eigenvalues = [0.00012448995431610773, 0.0002752920905808783]
+raw solid-energy fractions = [0.011622742172902559, 0.00844362976388682]
+pseudo-mass lowest eigenvalues = [0.09457584045585495, 0.6257247902156906]
+pseudo-mass solid-energy fractions = [0.9994899235004742, 0.9999986014926355]
+pseudo-mass stability constraint = -0.09457462297102688
 truss axial forces = [-0.03612418765559005, -0.035990551989981835]
 Euler capacities = [0.04934802200544678, 0.04934802200544678]
 compression ratios = [0.7320290902764623, 0.7293210655132111]
@@ -739,7 +782,7 @@ Figure&nbsp;1: Left: the two-bar toggle with its supports (blue) and the downwar
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

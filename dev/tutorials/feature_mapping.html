@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Feature Mapping with Capsule Features – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -109,9 +111,45 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Feature Mapping with Capsule Features – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Feature Mapping with Capsule Features – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/feature_mapping.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -191,6 +229,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1 class="title">Feature Mapping with Capsule Features</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -368,7 +411,7 @@ largest relative error: 5.07e-05</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 102
 objective/gradient evaluations (fcalls): 101
-wall time: 15.9 s
+wall time: 14.5 s
 convergence state:
   Δx                    0.001031159619360622
   Δf                    2.2906183119175694e-5
@@ -453,7 +496,7 @@ Figure&nbsp;4: Final capsule design with the capsule boundaries (left), and the 
 <span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"density design (800 variables): compliance %.2f, volume %.3f, gray %.0f%%, %d iterations, %.1f s</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fu">vol</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_density).gray, dres.iter, t_density)</span>
 <span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"capsule design (15 variables):  compliance %.2f, volume %.3f, gray %.0f%%</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(ρ_opt), <span class="fu">vol</span>(ρ_opt), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_opt.x).gray)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 6.8 s
+<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 6.3 s
 capsule design (15 variables):  compliance 101.97, volume 0.350, gray 17%</code></pre>
 </div>
 </div>
@@ -658,7 +701,7 @@ a = 0.0: maximum density 0.0</code></pre>
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

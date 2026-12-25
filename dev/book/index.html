@@ -9,6 +9,7 @@
 <meta name="author" content="Mohamed Tarek">
 <meta name="author" content="The TopOpt.jl contributors">
 <meta name="dcterms.date" content="2026-12-25">
+<meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
 <title>Topology Optimization with TopOpt.jl</title>
 <style>
@@ -59,6 +60,7 @@ div.csl-indent {
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
 <link href="./primer.html" rel="next">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -97,6 +99,34 @@ div.csl-indent {
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<script defer="" src="mobile-nav.js"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Book",
+  "name": "Topology Optimization with TopOpt.jl",
+  "url": "https://topopt.dev/stable/book/",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Mohamed Tarek"
+    },
+    {
+      "@type": "Organization",
+      "name": "The TopOpt.jl contributors"
+    }
+  ],
+  "inLanguage": "en",
+  "bookFormat": "https://schema.org/EBook",
+  "sameAs": "https://doi.org/10.5281/zenodo.7631277",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  }
+}
+</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -129,6 +159,19 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
+<meta property="og:title" content="Topology Optimization with TopOpt.jl">
+<meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
+<meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
+<meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Topology Optimization with TopOpt.jl">
+<meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
+<meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/book/">
 <meta name="citation_title" content="Topology Optimization with TopOpt.jl">
 <meta name="citation_author" content="Mohamed Tarek">
 <meta name="citation_author" content="The TopOpt.jl contributors">
@@ -136,7 +179,7 @@ window.Quarto = {
 <meta name="citation_cover_date" content="2026">
 <meta name="citation_year" content="2026">
 <meta name="citation_online_date" content="2026-12-25">
-<meta name="citation_fulltext_html_url" content="https://topopt.dev/v0.18.0/book/">
+<meta name="citation_fulltext_html_url" content="https://topopt.dev/v0.18.2/book/">
 <meta name="citation_doi" content="10.5281/zenodo.7631277">
 <meta name="citation_language" content="en">
 <meta name="citation_reference" content="citation_title=A further review of ESO type methods for topology optimization;,citation_author=Xiaodong Huang;,citation_author=Yi-Min Xie;,citation_publication_date=2010-05;,citation_cover_date=2010-05;,citation_year=2010;,citation_issue=5;,citation_doi=10.1007/s00158-010-0487-9;,citation_issn=1615-1488;,citation_volume=41;,citation_journal_title=Structural and Multidisciplinary Optimization;">
@@ -792,6 +835,11 @@ window.Quarto = {
 <h1 class="title">Topology Optimization with TopOpt.jl</h1>
 </div>
 
+<div>
+  <div class="description">
+    A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -2371,7 +2419,7 @@ Kambampati, Sandilya, Carolina Jauregui, Ken Museth, and Hyunsun A. Kim. 2020. <
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/book");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

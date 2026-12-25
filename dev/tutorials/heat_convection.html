@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Heat Conduction with Convection (Robin) Boundary Conditions – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -109,6 +111,29 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -141,6 +166,19 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Heat Conduction with Convection (Robin) Boundary Conditions – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Heat Conduction with Convection (Robin) Boundary Conditions – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/heat_convection.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -219,6 +257,11 @@ window.Quarto = {
 <h1 class="title">Heat Conduction with Convection (Robin) Boundary Conditions</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -349,8 +392,8 @@ total ambient load: 59.999999999999986  (h · width · T∞ = 60.0)</code></pre>
      1   -6.14523067e+04   -6.14523230e+04    2.65e-07
    201   -1.24694384e+04   -1.24694389e+04    4.43e-08
    400   -4.50983317e+03   -4.50983336e+03    4.24e-08
-   600   -1.05905016e+03   -1.05905020e+03    3.96e-08
-   800   -7.45506357e+01   -7.45506396e+01    5.18e-08
+   600   -1.05905016e+03   -1.05905020e+03    3.94e-08
+   800   -7.45506357e+01   -7.45506401e+01    5.80e-08
 largest relative error: 2.65e-07</code></pre>
 </div>
 </div>
@@ -388,7 +431,7 @@ largest relative error: 2.65e-07</code></pre>
 p = 1: J = 1.82948e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
 p = 2: J = 1.99351e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
 p = 3: J = 2.09202e+06, 31 iterations, 32 evaluations, KKT tolerance met: true
-total wall time: 12.2 s</code></pre>
+total wall time: 15.5 s</code></pre>
 </div>
 </div>
 <p>The p = 1 and p = 2 stages use their whole iteration budget; only the last stage meets the KKT tolerance. The wall time includes compilation.</p>
@@ -484,7 +527,7 @@ Figure&nbsp;3: Optimized design (filtered density), temperature with isotherms, 
 <pre><code>p = 1: J = 1.73306e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
 p = 2: J = 1.81778e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
 p = 3: J = 1.86392e+06, 60 iterations, 61 evaluations, KKT tolerance met: false
-total wall time: 4.4 s
+total wall time: 5.4 s
 no-convection design         J = 2.023e+06   mean T bottom 909.2   mean T top 20.00   convective heat out 2 of 2000
 optimized with convection    J = 2.092e+06   mean T bottom 941.1   mean T top 20.46   convective heat out 189 of 2000</code></pre>
 </div>
@@ -682,7 +725,7 @@ Figure&nbsp;4: Left: the design optimized with convection. Right: the design opt
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Eigenfrequency Optimization – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -109,6 +111,29 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -141,6 +166,19 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Eigenfrequency Optimization – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Eigenfrequency Optimization – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/eigenfrequency.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -222,6 +260,11 @@ window.Quarto = {
 <h1 class="title">Eigenfrequency Optimization</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -379,11 +422,11 @@ uniform x = 0.5, power mass law: ω₁ = 0.0131</code></pre>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(x <span class="op">-&gt;</span> <span class="fu">eig_check</span>(<span class="fu">PseudoDensities</span>(x)), <span class="fu">fill</span>(<span class="fl">0.5</span>, N));</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code> entry     adjoint/AD        finite diff.      rel. error
-     1    8.46117165e-04    8.46116925e-04    2.84e-07
+     1    8.46117165e-04    8.46116926e-04    2.83e-07
     49    1.14444956e-04    1.14444695e-04    2.28e-06
-    96   -1.20035000e-04   -1.20034995e-04    4.84e-08
-   144   -1.20763678e-04   -1.20763692e-04    1.16e-07
-   192   -1.24491826e-04   -1.24491822e-04    3.13e-08
+    96   -1.20035000e-04   -1.20034979e-04    1.77e-07
+   144   -1.20763678e-04   -1.20763689e-04    9.56e-08
+   192   -1.24491826e-04   -1.24491809e-04    1.38e-07
 largest relative error: 2.28e-06</code></pre>
 </div>
 </div>
@@ -416,13 +459,13 @@ largest relative error: 2.28e-06</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 62
 objective/gradient evaluations (fcalls): 61
-wall time: 17.1 s
+wall time: 22.8 s
 convergence state:
   Δx                    0.008910000000000029
-  Δf                    3.767065832674388e-7
-  relΔf                 1.0449945159337934e-5
-  kkt_residual          4.682875622492858e-5
-  ipopt_residual        4.682875622492858e-5
+  Δf                    3.767062976764435e-7
+  relΔf                 1.0449937236946661e-5
+  kkt_residual          4.682875772900467e-5
+  ipopt_residual        4.682875772900467e-5
   infeas                0.0
   x_converged           false
   fabs_converged        true
@@ -467,13 +510,13 @@ Figure&nbsp;2: History of the linear-mass run: ω₁, the volume fraction (bound
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 62
 objective/gradient evaluations (fcalls): 61
-wall time: 8.2 s
+wall time: 10.7 s
 convergence state:
   Δx                    0.01539647999999999
-  Δf                    2.8529073366201363e-7
-  relΔf                 5.367523459922935e-6
-  kkt_residual          0.00015331161277973814
-  ipopt_residual        0.00015331161277973814
+  Δf                    2.853955702875055e-7
+  relΔf                 5.36949589703622e-6
+  kkt_residual          0.00015332054704320276
+  ipopt_residual        0.00015332054704320276
   infeas                0.0
   x_converged           false
   fabs_converged        true
@@ -727,7 +770,7 @@ Figure&nbsp;3: Top: the two optimized designs (dark = solid). Bottom: the first 
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

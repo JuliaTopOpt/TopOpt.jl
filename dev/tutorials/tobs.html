@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>TOBS: Topology Optimization of Binary Structures – TopOpt.jl Tutorials</title>
 <style>
@@ -71,6 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -109,9 +111,45 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="TOBS: Topology Optimization of Binary Structures – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="TOBS: Topology Optimization of Binary Structures – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/tobs.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -189,6 +227,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1 class="title">TOBS: Topology Optimization of Binary Structures</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -298,8 +341,8 @@ Figure&nbsp;1: The cantilever on an 80 × 50 mesh: the left edge is clamped and 
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"final compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">", volume "</span>, <span class="fu">round</span>(<span class="fu">vol</span>(r.minimizer); digits<span class="op">=</span><span class="fl">4</span>), <span class="st">", constraint violation "</span>, r.error)</span>
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_history</span>([<span class="st">"compliance"</span> <span class="op">=&gt;</span> <span class="fu">obj</span>.(xs), <span class="st">"volume fraction"</span> <span class="op">=&gt;</span> <span class="fu">vol</span>.(xs)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>iterations: 150, wall time 87.3 s (0.58 s per iteration)
-per iteration: analysis + gradient 0.014 s, integer subproblem and the rest ≈ 0.568 s (98.0 %)
+<pre><code>iterations: 150, wall time 88.5 s (0.59 s per iteration)
+per iteration: analysis + gradient 0.016 s, integer subproblem and the rest ≈ 0.573 s (97.0 %)
 final compliance 34.3, volume 0.5, constraint violation 0.0</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
@@ -376,8 +419,8 @@ Figure&nbsp;3: The final TOBS design. The analysis uses this binary design direc
 <div class="ansi-escaped-output">
 <pre><span class="ansi-yellow-fg ansi-bold">┌ </span><span class="ansi-yellow-fg ansi-bold">Warning: </span>TOBS reached maxiter without a fixed point; the design may not be converged.
 <span class="ansi-yellow-fg ansi-bold">└ </span><span class="ansi-bright-black-fg">@ NonconvexTOBS ~/.julia/packages/NonconvexTOBS/0ePY4/src/NonconvexTOBS.jl:702</span>
-ε₁ = 0.05: 150 iterations, 65.9 s, compliance 34.13
-ε₁ = 0.01: 150 iterations, 87.3 s, compliance 34.3
+ε₁ = 0.05: 150 iterations, 67.1 s, compliance 34.13
+ε₁ = 0.01: 150 iterations, 88.5 s, compliance 34.3
 </pre>
 </div>
 </div>
@@ -405,8 +448,8 @@ Figure&nbsp;3: The final TOBS design. The analysis uses this binary design direc
 <span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">", gray(x) "</span>, <span class="fu">round</span>(<span class="fu">grayness</span>(r_simp.minimizer).gray; digits<span class="op">=</span><span class="fl">3</span>))</span>
 <span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TOBS:       "</span>, <span class="fu">length</span>(xs) <span class="op">-</span> <span class="fl">1</span>, <span class="st">" iterations, "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s, compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">", gray(x) 0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>SIMP (MMA): 37 evaluations, 12.9 s, compliance 39.93, gray(x) 0.011
-TOBS:       150 iterations, 87.3 s, compliance 34.3, gray(x) 0</code></pre>
+<pre><code>SIMP (MMA): 37 evaluations, 13.8 s, compliance 39.93, gray(x) 0.011
+TOBS:       150 iterations, 88.5 s, compliance 34.3, gray(x) 0</code></pre>
 </div>
 </div>
 <p>Compare the printed values with care: SIMP’s compliance belongs to its filtered density field, which keeps some gray at the boundaries, while TOBS’s compliance belongs to an exactly binary design. SIMP gets there in fewer iterations and less time on this mesh. The cost per iteration of TOBS is one analysis plus one integer program over all N = 4,000 binary variables; the split printed after the TOBS run shows how much of each iteration the integer program takes on this mesh. Whether TOBS is faster overall depends on the problem and on the MILP time limit (<code>timeLimit</code>, 1 s per subproblem by default, 10 s here). This small problem does not show how TOBS scales: the integer program grows with the number of elements, so report the per-iteration split and the SIMP wall time whenever you compare the two on a larger mesh.</p>
@@ -580,7 +623,7 @@ TOBS:       150 iterations, 87.3 s, compliance 34.3, gray(x) 0</code></pre>
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

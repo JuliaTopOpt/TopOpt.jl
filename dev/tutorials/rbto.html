@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
 
 <title>Reliability-based topology optimization (RBTO) – TopOpt.jl Tutorials</title>
 <style>
@@ -90,6 +91,7 @@ div.csl-indent {
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/popper.min.js"></script>
@@ -128,6 +130,29 @@ div.csl-indent {
   }
 }</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -160,6 +185,19 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Reliability-based topology optimization (RBTO) – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Reliability-based topology optimization (RBTO) – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/rbto.html">
 </head>
 
 <body class="floating nav-fixed quarto-light">
@@ -241,6 +279,11 @@ window.Quarto = {
 <h1 class="title">Reliability-based topology optimization (RBTO)</h1>
 </div>
 
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -335,7 +378,7 @@ window.Quarto = {
 <span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"deterministic design: compliance = "</span>, <span class="fu">round</span>(c_det; digits<span class="op">=</span><span class="fl">2</span>),</span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">", volume fraction = "</span>, <span class="fu">round</span>(<span class="fu">volfrac</span>(y_det); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">", "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>deterministic design: compliance = 236.35, volume fraction = 0.4, 39.7 s</code></pre>
+<pre><code>deterministic design: compliance = 236.35, volume fraction = 0.4, 53.9 s</code></pre>
 </div>
 </div>
 <div id="cell-fig-rbto-det-overview" class="cell" data-execution_count="1">
@@ -451,7 +494,7 @@ V = 0.45: FORM beta = 3.775
 V = 0.425: FORM beta = 2.853
 V = 0.4375: FORM beta = 3.329
 V = 0.4312: FORM beta = 3.098
-RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (103.7 s)</code></pre>
+RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (141.5 s)</code></pre>
 </div>
 </div>
 <div id="22" class="cell" data-execution_count="1">
@@ -480,7 +523,7 @@ RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (103.7 s)
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">" ± "</span>, <span class="fu">round</span>(se_mc; sigdigits<span class="op">=</span><span class="fl">2</span>), <span class="st">"  ("</span>, fails, <span class="st">" failures)"</span>)</span>
 <span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"FORM: P_f = Φ(-β) = "</span>, <span class="fu">round</span>(<span class="fu">cdf</span>(<span class="fu">Normal</span>(), <span class="op">-</span>β_star); sigdigits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>crude MC (n = 10000, 13.2 s): P_f = 0.0007 ± 0.00026  (7 failures)
+<pre><code>crude MC (n = 10000, 19.0 s): P_f = 0.0007 ± 0.00026  (7 failures)
 FORM: P_f = Φ(-β) = 0.000975</code></pre>
 </div>
 </div>
@@ -769,7 +812,7 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
