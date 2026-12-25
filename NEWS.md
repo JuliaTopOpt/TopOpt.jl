@@ -19,6 +19,8 @@ documentation and book.
 
 - PR documentation previews are removed from `gh-pages` when the PR closes
   (new `Preview Cleanup` workflow, also runnable by hand).
+- Documentation, tutorials, and the theory book include Umami analytics on
+  topopt.dev.
 
 ## 0.18.0
 
