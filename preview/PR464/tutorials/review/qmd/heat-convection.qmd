@@ -1,0 +1,235 @@
+---
+title: "Heat Conduction with Convection (Robin) Boundary Conditions"
+toc: true
+---
+
+> **Theory:** [Heat Conduction](../book/09-heat.html) (the weak form with a convective boundary, thermal compliance, and its adjoint with nonzero prescribed temperatures). Prerequisite: [Heat Sink](heat_sink.html).
+
+## Description
+
+Many thermal designs lose heat to a surrounding fluid by convection rather than through a fixed-temperature sink. Newton's law of cooling gives the convective (Robin) boundary condition
+
+$$
+-k\nabla T\cdot n = h(T - T_\infty) \qquad\text{on }\Gamma_c,
+$$
+
+where h is the heat-transfer coefficient and T∞ the ambient temperature. In the weak form this adds a boundary conductance matrix K_c = ∫_Γc h NᵀN ds to the left side and an ambient load Q_c = ∫_Γc h T∞ N ds to the right side.
+
+This tutorial passes `convection` to `HeatConductionProblem`, verifies the Robin terms and the gradient, and optimizes a plate heated from below, held at a fixed temperature on its sides and cooled by convection on top. It then checks the result: how much heat actually leaves through the convective edge, and whether the conductor that the optimizer grows toward it pays off. Here h and T∞ are fixed and the convective edge does not move, so K_c and Q_c do not depend on the design; design-dependent convection would need an extra sensitivity term (see the book chapter).
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+```
+
+## The problem
+
+```{julia}
+nels = (40, 20)
+k0 = 1.0                                  # conductivity of the solid phase
+heatflux = Dict("bottom" => 50.0)         # heat flux into the bottom edge
+convection = Dict("top" => (10.0, 20.0))  # faceset => (h, T∞)
+problem = HeatConductionProblem(
+    nels, (1.0, 1.0), k0;
+    Tleft=20.0, Tright=20.0,              # prescribed temperatures on the sides
+    heatflux=heatflux,
+    convection=convection,
+)
+println("elements: ", getncells(problem))
+println("convective boundaries: ", getconvectiondict(problem))
+```
+
+```{julia}
+#| label: fig-convection-problem
+#| fig-cap: "The plate: heat flux 50 into the bottom edge (red), temperature 20 on the left and right edges (blue), convection with h = 10 to T∞ = 20 on the top edge (green)."
+fig = Figure(; size=(650, 360))
+ax = Axis(fig[1, 1]; aspect=DataAspect())
+hidedecorations!(ax)
+hidespines!(ax)
+poly!(ax, Rect2f(0, 0, 40, 20); color=:gray90, strokecolor=:gray60, strokewidth=1)
+arrows2d!(ax, [Point2f(x, -3) for x in 2:4:38], fill(Vec2f(0, 2.6), 10); color=:red)
+lines!(ax, [Point2f(0, 0), Point2f(0, 20)]; color=:royalblue, linewidth=5)
+lines!(ax, [Point2f(40, 0), Point2f(40, 20)]; color=:royalblue, linewidth=5)
+lines!(ax, [Point2f(0, 20), Point2f(40, 20)]; color=:seagreen, linewidth=5)
+text!(ax, Point2f(20, 21); text="convection: h = 10, T∞ = 20", align=(:center, :bottom), color=:seagreen)
+text!(ax, Point2f(20, -3.5); text="heat flux 50 in", align=(:center, :top), color=:red)
+text!(ax, Point2f(-1, 10); text="T = 20", align=(:right, :center), color=:royalblue)
+text!(ax, Point2f(41, 10); text="T = 20", align=(:left, :center), color=:royalblue)
+xlims!(ax, -9, 49)
+ylims!(ax, -7, 24)
+png(fig)
+```
+
+All quantities are nondimensional (element size 1, solid conductivity 1). The total heat input is 50 × 40 = 2000. It can leave through the two side edges, held at 20, and through the top edge by convection. With h = 10 and a solid conductivity of 1, the Biot number of one element, h·1/k₀ = 10, is large: a solid element at the top edge stays close to T∞.
+
+## Verify the Robin terms
+
+A uniform temperature equal to the ambient temperature must satisfy the discrete equations exactly, because no heat flows anywhere. This holds only if the ambient load h T∞ is added on the right-hand side and the convection matrix is assembled before the Dirichlet conditions are applied. A 2 × 2 plate of width 0.1 with sides at T∞ = 60 checks it:
+
+```{julia}
+Tair, width, h_test = 60.0, 0.1, 10.0
+equilibrium = HeatConductionProblem(
+    (2, 2), (width / 2, width / 2), 1.0;
+    Tleft=Tair, Tright=Tair,
+    convection=Dict("top" => (h_test, Tair)),
+)
+eq_solver = FEASolver(DirectSolver, equilibrium)
+eq_solver()
+println("largest deviation from T∞: ", maximum(abs.(eq_solver.u .- Tair)))
+println("total ambient load: ", sum(eq_solver.elementinfo.fixedload), "  (h · width · T∞ = ", h_test * width * Tair, ")")
+```
+
+## Objective, constraint and gradient check
+
+```{julia}
+#| output: false
+V = 0.4        # volume fraction of conducting material
+xmin = 0.001   # conductivity floor of void
+rmin = 2.0     # density filter radius
+solver = FEASolver(DirectSolver, problem; xmin=xmin, penalty=PowerPenaltyFun(1.0))
+comp = ThermalComplianceFun(solver)
+vol = VolumeFun(solver)
+filt = DensityFilterFun(solver; rmin=rmin)
+f = x -> comp(filt(PseudoDensities(x)))
+g = x -> vol(filt(PseudoDensities(x))) - V
+```
+
+The conductivity of element e is k₀(x_min + (1 − x_min)ρ̃_e^p) on the filtered density ρ̃, with the penalty p raised by continuation below.
+
+**What J = QᵀT measures here.** `ThermalComplianceFun` evaluates J = QᵀT, where Q contains the bottom heat flux *and* the convective ambient load h T∞ on the top edge (in total 2000 and 10 × 20 × 40 = 8000). So J is a weighted sum of the bottom-edge temperatures (weight 50 per unit length) and the top-edge temperatures (weight 200 per unit length). The top edge stays within a fraction of a degree of T∞, though, so in practice J tracks the bottom temperature, the quantity a designer would want to keep low. One consequence: J depends on the temperature datum. Shifting all temperatures (sides and T∞) by the same amount gives the same physics but changes J by a constant plus the term h T∞ times the top-edge temperatures. On this problem that term is tiny and the designs do not change, but with a hot convective edge it could matter.
+
+The sides are held at a nonzero temperature, so the gradient needs the inhomogeneous-Dirichlet adjoint (see the book chapter and the [heat sink tutorial](heat_sink.html)). Compare it with finite differences:
+
+```{julia}
+x0 = fill(V, length(solver.vars))
+check_gradient(f, x0);
+```
+
+## Optimize with penalty continuation
+
+As in the [heat tree tutorial](heat_tree.html), the penalty is raised from p = 1 (a convex problem, gray optimum) through 2 to 3, each stage starting from the previous result with a fresh MMA run of at most 60 iterations and the KKT tolerance 5 × 10⁻³. The loop lives in a function, so it needs no `global`.
+
+```{julia}
+function continuation(f, g, solver, x0; ps=(1.0, 2.0, 3.0), maxiter=60)
+    x = copy(x0)
+    J, vols, marks = Float64[], Float64[], Int[]
+    t0 = time()
+    for p in ps
+        setpenalty!(solver, p)
+        model = Model(f)
+        addvar!(model, zeros(length(x)), ones(length(x)))
+        add_ineq_constraint!(model, g)
+        rec = Recorder(f, x -> g(x) + V)
+        options = MMAOptions(; verbose=false, tol=Tolerance(; kkt=5e-3), maxiter)
+        result = optimize(model, MMA87(), x; options, callback=rec)
+        x = result.minimizer
+        append!(J, rec.fs)
+        append!(vols, rec.gs)
+        push!(marks, length(J))
+        @printf("p = %.0f: J = %.6g, %d iterations, %d evaluations, KKT tolerance met: %s\n", p, f(x), result.iter, result.fcalls, result.convstate.kkt_converged)
+    end
+    @printf("total wall time: %.1f s\n", time() - t0)
+    return x, J, vols, marks
+end
+
+println("start: J = ", round(f(x0); sigdigits=6), " (p = 1)")
+x_opt, J_hist, V_hist, marks = continuation(f, g, solver, x0);
+```
+
+The p = 1 and p = 2 stages use their whole iteration budget; only the last stage meets the KKT tolerance. The wall time includes compilation.
+
+```{julia}
+#| label: fig-convection-history
+#| fig-cap: "History of the continuation: thermal compliance J (log scale) and volume fraction. Dashed lines mark the ends of the p = 1 and p = 2 stages; J jumps up when p is raised, because the same design then has a lower conductivity."
+fig = Figure(; size=(800, 440))
+ax1 = Axis(fig[1, 1]; ylabel="J", yscale=log10)
+lines!(ax1, J_hist; linewidth=2)
+ax2 = Axis(fig[2, 1]; ylabel="volume fraction", xlabel="iteration (all stages)")
+lines!(ax2, V_hist; linewidth=2)
+for ax in (ax1, ax2)
+    vlines!(ax, marks[1:(end - 1)]; color=:gray, linestyle=:dash)
+end
+png(fig)
+```
+
+## Inspect the result
+
+```{julia}
+#| output: false
+nodes = getdh(problem).grid.nodes
+nd = problem.metadata.node_dofs
+top = sort([i for (i, n) in enumerate(nodes) if n.x[2] >= nels[2] - 1e-9]; by=i -> nodes[i].x[1])
+bottom = [i for (i, n) in enumerate(nodes) if n.x[2] <= 1e-9]
+
+"""Mean bottom and top temperatures and the heat leaving by convection, for the filtered field ρ."""
+function thermal_report(ρ; name="")
+    solver.vars .= ρ
+    solver()
+    T = solver.u
+    Ttop = [T[nd[1, i]] for i in top]
+    h, Tinf = convection["top"]
+    # ∫ h (T − T∞) ds along the top edge; T is linear on each edge, so the trapezoid rule is exact
+    q_conv = h * sum((Ttop[i] + Ttop[i + 1]) / 2 - Tinf for i in 1:(length(Ttop) - 1))
+    @printf("%-28s J = %.5g   mean T bottom %.1f   mean T top %.2f   convective heat out %.0f of 2000\n", name, comp(PseudoDensities(ρ)), mean(T[nd[1, i]] for i in bottom), mean(Ttop), q_conv)
+    return T
+end
+```
+
+```{julia}
+ρ_opt = filt(PseudoDensities(x_opt)).x  # the filtered field the analysis uses
+T_opt = thermal_report(ρ_opt; name="optimized design")
+g_opt = grayness(ρ_opt)
+@printf("gray elements: %.0f%%, Mnd: %.3f, volume fraction: %.3f\n", 100 * g_opt.gray, g_opt.Mnd, vol(PseudoDensities(ρ_opt)))
+```
+
+```{julia}
+#| label: fig-convection-fields
+#| fig-cap: "Optimized design (filtered density), temperature with isotherms, and heat-flux magnitude with flux arrows."
+heat_panels(problem, ρ_opt, T_opt, xmin .+ (1 - xmin) .* ρ_opt .^ 3)
+```
+
+The design has two parts: a thick conducting layer along the bottom that spreads the incoming heat and thickens toward the two cold sides, and a single vertical stem in the middle that reaches the convective top edge. The temperature plot shows why the bottom runs so much hotter than 20: the heat must travel up to 20 elements sideways through a layer of limited thickness. The flux plot and the printed budget show where it goes: only about a tenth of the heat leaves through the convective top edge, which stays within half a degree of T∞; the rest leaves through the sides.
+
+## Does the stem pay off?
+
+The stem toward the convective edge uses material that could thicken the bottom layer instead. A simple test: optimize the same plate *without* convection, then evaluate that design in the problem *with* convection. Adding a heat sink can only lower the temperatures, so the no-convection design must do at least as well there as in its own problem.
+
+```{julia}
+problem_nc = HeatConductionProblem(nels, (1.0, 1.0), k0; Tleft=20.0, Tright=20.0, heatflux=heatflux)
+solver_nc = FEASolver(DirectSolver, problem_nc; xmin=xmin, penalty=PowerPenaltyFun(1.0))
+comp_nc = ThermalComplianceFun(solver_nc)
+filt_nc = DensityFilterFun(solver_nc; rmin=rmin)
+vol_nc = VolumeFun(solver_nc)
+f_nc = x -> comp_nc(filt_nc(PseudoDensities(x)))
+g_nc = x -> vol_nc(filt_nc(PseudoDensities(x))) - V
+x_nc, _, _, _ = continuation(f_nc, g_nc, solver_nc, x0)
+ρ_nc = filt_nc(PseudoDensities(x_nc)).x
+setpenalty!(solver, 3.0)
+T_nc = thermal_report(ρ_nc; name="no-convection design")
+T_opt = thermal_report(ρ_opt; name="optimized with convection");
+```
+
+```{julia}
+#| label: fig-convection-compare
+#| fig-cap: "Left: the design optimized with convection. Right: the design optimized without convection; evaluated with convection, it has the lower J."
+design_strip(problem, [ρ_opt, ρ_nc], ["optimized with convection", "optimized without convection"]; width=800)
+```
+
+The design optimized *without* convection has no stem, and in the convective problem it has a lower thermal compliance and a cooler bottom edge than the design that was optimized for that problem. So the stem is not an improvement but a local optimum that the continuation ended in: once the stem has formed, removing it gradually does not lower J along the way, so MMA keeps it. In our runs, a p = 3 stage started from the no-convection design did not bring the stem back either. Always compare an optimized design with a few simple alternatives before reading physics into its features.
+
+## Try this
+
+- **Raise the convection coefficient** to h = 100. In our runs the top edge then stays within 0.1 of T∞, but the design and the bottom temperature barely change: the bottleneck is conduction through the plate, not the convective film.
+- **Shift the temperature datum**: set the side temperatures and T∞ to 0. The temperatures drop by exactly 20 everywhere and the design is the same, but J changes by a constant (20 times the total load, 20 × (2000 + 8000)) plus the small h T∞ term described above.
+- **Raise `V` to 0.6** and see whether a stem toward the top edge now pays off when compared with the no-convection design.
+- **Turn convection off** entirely and compare with the [heat sink tutorial](heat_sink.html), where the flux enters at the top and the two sides are held at different temperatures.
+
+## Further reading
+
+- The convection section of [Heat Conduction](../book/09-heat.html) derives the Robin terms and explains when convection becomes design-dependent (a wetted boundary that moves with the design), which needs an extra sensitivity term.
+- The [heat tree](heat_tree.html) and [heat sink](heat_sink.html) tutorials cover thermal compliance with fixed temperatures only.
