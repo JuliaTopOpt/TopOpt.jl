@@ -80,10 +80,10 @@ without deriving a sensitivity by hand.
 
 | | |
 |---|---|
-| **Physics** | 2D/3D linear elasticity on continuum and truss meshes; heat conduction with flux and convective boundaries; total-Lagrangian nonlinear mechanics with hyperelastic materials; meshes generated in code or imported from Abaqus/FreeCAD `.inp` files |
+| **Physics** | 2D/3D linear elasticity on continuum and truss meshes; heat conduction with flux and convective boundaries; total-Lagrangian nonlinear mechanics with hyperelasticity, deformation plasticity, and hyperelastic damage; meshes generated in code or imported from Abaqus/FreeCAD `.inp` files |
 | **Design descriptions** | element densities (SIMP, RAMP, continuation), also in B-spline space; binary designs (BESO, GESO, TOBS); level sets, both a sharp boundary-evolution method and a differentiable signed-distance map; feature mapping with capsules and moving morphable components or voids (MMC/MMV) in 2D and 3D; multi-material |
-| **Objectives and constraints** | compliance, volume, displacement, von Mises stress (p-norm, ε-relaxation), linear buckling, compliant mechanisms, tangent stability, thermal compliance; mean, per-scenario and reliability-based compliance under uncertain loads |
-| **Regularization** | density and sensitivity filters, Heaviside projection, fixed and non-design regions |
+| **Objectives and constraints** | compliance, volume, displacement, von Mises stress (linear and finite-strain, p-norm, ε-relaxation), linear and nonlinear buckling/stability, compliant mechanisms, critical load, thermal compliance; mean, per-scenario and reliability-based compliance under uncertain loads |
+| **Regularization** | density and sensitivity filters, Heaviside, sigmoid, and threshold projections, fixed and non-design regions |
 | **Optimizers** | MMA, Ipopt, NLopt, augmented Lagrangian and nonlinear SDP through [Nonconvex.jl](https://github.com/JuliaNonconvex/Nonconvex.jl); TOBS and Juniper for mixed-integer problems; BESO and GESO |
 | **Solvers and output** | direct sparse factorization and preconditioned CG (assembled or matrix-free); interactive Makie visualization; VTK export and STL export of 3D level-set designs |
 
@@ -128,9 +128,10 @@ The complete, linked list is in the
 
 The [tutorials](https://topopt.dev/stable/tutorials/)
 ([dev](https://topopt.dev/dev/tutorials/)) are complete, executed examples:
-compliance and volume minimization, stress- and buckling-constrained design,
-heat sinks, multi-material design, trusses in 2D and 3D, level-set
-optimization, nonlinear mechanics, and design under uncertainty.
+compliance and volume minimization, stress-, buckling- and stability-constrained
+design, heat sinks, multi-material design, trusses in 2D and 3D, level-set
+optimization, B-spline and feature-mapping design, hyperelasticity, nonlinear
+stress and SAND blocks, and design under uncertainty.
 
 ## The theory book
 

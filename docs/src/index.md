@@ -142,10 +142,10 @@ algorithms drive the optimization. Every feature links to its reference page.
   ([`TrussTopOptProblems`](reference/TrussTopOptProblems.md))
 - **Nonlinear mechanics** (2D/3D continuum and truss): total-Lagrangian
   `NonlinearFEASolver` with hyperelastic models, path-independent J2
-  deformation plasticity and hyperelastic damage, nonlinear NAND/SAND
-  compatibilities, compliant mechanisms, tangent-stability constraints,
-  pseudo-mass spurious-mode filtering, truss member Euler buckling, and
-  critical-load continuation
+  deformation plasticity and hyperelastic damage, strain-energy interpolation,
+  nonlinear NAND/SAND compatibilities, compliant mechanisms, tangent-stability
+  constraints, pseudo-mass spurious-mode filtering, truss member Euler
+  buckling, and critical-load continuation
   ([`FEA`](reference/FEA.md), [`Functions`](reference/Functions.md),
   [theory book](https://topopt.dev/dev/book/nonlinear-mechanics.html))
 - **Heat conduction on continuum meshes** (2D/3D): `HeatConductionProblem`
@@ -197,7 +197,9 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
   `VolumeFun`, `ThermalComplianceFun`, `MeanComplianceFun`, `BlockComplianceFun`
 - **Responses**: `DisplacementFun`, `NonlinearDisplacementFun`,
   `TemperatureFun`, `StressTensorFun`, `von_mises_stress_function`,
-  `StressPNormFun`, `epsilon_relaxed`, `TrussStressFun`
+  `StressPNormFun`, `epsilon_relaxed`, `TrussStressFun`,
+  `NonlinearStressTensorFun`, `NonlinearVonMisesStressFun`,
+  `NonlinearStressPNormFun`
 - **Nonlinear SAND and stability**: `ElementResidualFun`,
   `ElementTangentFun`, `NonlinearResidualFun`, `NonlinearTangentFun`,
   `NonlinearSANDProblem`, `NonlinearStabilityFun`, `SANDStabilityFun`,
@@ -206,7 +208,9 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 - **Buckling**: `ElementKFun`, `AssembleKFun`, `TrussElementKσFun`,
   `ContinuumElementKσFun`
 - **Parametrization**: `AbstractDesignRepresentation`,
-  `DensityRepresentation`, `SignedDistanceDensityMap`, `NeuralNetworkFun`,
+  `DensityRepresentation`, `SymmetricDensityRepresentation`,
+  `SignedDistanceDensityMap`, `BSplineDensityMap`, `CapsuleDensityMap`,
+  `MorphableComponentDensityMap`, `NeuralNetworkFun`,
   `MaterialInterpolationFun`, `MultiMaterialVariablesFun`,
   `FixedElementProjectorFun`
 
@@ -214,8 +218,9 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 
 - `DensityFilterFun`, `SensFilterFun`, `ProjectedDensityFilterFun`
   ([`CheqFilters`](reference/CheqFilters.md))
-- Power, rational, hyperbolic-sine, and linear penalties, and
-  Heaviside/sigmoid projections ([`Utilities`](reference/Utilities.md))
+- Power, rational, hyperbolic-sine, and linear penalties, and Heaviside,
+  sigmoid, and threshold projections (`ThresholdProjectionFun`)
+  ([`Utilities`](reference/Utilities.md))
 
 ### Linear system solvers
 
@@ -246,5 +251,7 @@ constraints ([guide](functions.md), [reference](reference/Functions.md)):
 The [Tutorials](tutorials/index.md) walk through complete, commented examples
 — compliance and volume minimization, stress-constrained and
 buckling-constrained optimization, heat sinks, multi-material
-parametrization, trusses, and level-set optimization. The sidebar lists the
-full API reference, grouped by module.
+parametrization, trusses, level-set optimization, feature mapping and B-spline
+designs, hyperelasticity, nonlinear stress and SAND/stability blocks, and
+design under uncertainty. The sidebar lists the full API reference, grouped by
+module.
