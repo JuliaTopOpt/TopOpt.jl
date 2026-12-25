@@ -1,4 +1,4 @@
-flowchart TD
+flowchart LR
     A{"Use a general optimizer<br/>(MMA, Ipopt) and<br/>AD-composed objectives?"}
     A -- yes --> N["SignedDistanceDensityMap<br/>(nodal map, 2D or 3D)"]
     A -- no --> B{"2D or 3D?"}

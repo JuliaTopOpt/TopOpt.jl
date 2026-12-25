@@ -565,3 +565,35 @@ class TOBSBinaryCube(Scene):
                         M(f"<span foreground='#E11D48'>○</span> LP optimum {tuple(int(t) for t in best)}, ∇J·Δx = {bestval:+.0f}", 14, INK),
                         M("Element 1 is the least useful solid,\nso it is removed.", 13, MUTED))
                  .arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([4.15, -0.45, 0]))
+
+
+class TobsLoop(Scene):
+    """The TOBS iteration as a closed loop (replaces the Mermaid strip)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("One TOBS iteration", "every design along the way is binary; the integer LP picks which elements flip")
+        W, H = 4.6, 1.75
+        pos = [np.array(p) for p in ([-3.2, 1.45, 0], [3.2, 1.45, 0], [3.2, -1.15, 0], [-3.2, -1.15, 0])]
+        boxes = [
+            step_box("1 · Analyze the binary design x<sub>k</sub>",
+                     "FE solve; objective, constraints\nand their sensitivities", width=W, height=H),
+            step_box("2 · Linearize around x<sub>k</sub>",
+                     "each element may change by\nΔx<sub>e</sub> ∈ {−x<sub>e</sub>, 1 − x<sub>e</sub>}", width=W, height=H),
+            step_box("3 · Integer LP", "minimize the linearized objective\nwithin relaxed constraint targets\nand the flip limit β",
+                     color=ORANGE, width=W, height=H),
+            step_box("4 · Flip the chosen elements", "x<sub>k+1</sub> = x<sub>k</sub> + Δx", width=W, height=H),
+        ]
+        for b, p in zip(boxes, pos):
+            b.move_to(p)
+        hw, hh = W / 2, H / 2
+        arrows = VGroup(
+            flow_arrow(pos[0] + [hw, 0, 0], pos[1] - [hw, 0, 0]),
+            flow_arrow(pos[1] - [0, hh, 0], pos[2] + [0, hh, 0]),
+            flow_arrow(pos[2] - [hw, 0, 0], pos[3] + [hw, 0, 0]),
+            flow_arrow(pos[3] + [0, hh, 0], pos[0] - [0, hh, 0], label="not converged", label_side=LEFT),
+        )
+        done = step_box("binary design", None, color=GREEN, width=2.6, height=0.8).move_to([-3.2, -3.3, 0])
+        exit_ = flow_arrow(pos[3] - [0, hh, 0], done[0].get_top(), color=GREEN, label="converged", label_side=RIGHT,
+                           label_color=GREEN)
+        self.add(head, *boxes, arrows, done, exit_)

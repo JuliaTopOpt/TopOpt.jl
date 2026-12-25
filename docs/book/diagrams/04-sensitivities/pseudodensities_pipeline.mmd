@@ -1,6 +1,0 @@
-flowchart TB
-  X["x::Vector<br/>raw design variables"] -->|"PseudoDensities(x)"| A["PseudoDensities{false,false,false}<br/>I = false, P = false, F = false"]
-  A -->|"filter (DensityFilter,<br/>ProjectedDensityFilter)"| B["PseudoDensities{false,false,true}<br/>F = true"]
-  B -->|"projection<br/>(HeavisideProjection, …)"| C["PseudoDensities{false,false,true}<br/>flags unchanged"]
-  C -->|"penalty(x)<br/>(PowerPenalty, RAMP, …)"| D["PseudoDensities{false,true,true}<br/>P = true"]
-  C --> E["comp(·), vol(·), stress(·)<br/>penalize internally"]

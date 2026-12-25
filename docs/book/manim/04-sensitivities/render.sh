@@ -44,6 +44,7 @@ render_static implicit_function ImplicitFunction
 render_static gradient_cost GradientCost
 render_static lowrank_loads LowRankLoads
 render_static gradient_check GradientCheck
+render_static pseudodensities_pipeline PseudodensitiesPipeline
 render_anim hutchinson_probes HutchinsonProbes
 
 echo "Wrote figures to $OUT"

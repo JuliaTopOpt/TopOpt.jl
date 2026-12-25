@@ -19,7 +19,7 @@ area fractions, and the structural sensitivity symbols from
 One iteration of the method is the following loop; each box is one section of
 this chapter.
 
-![](figures/12b-boundary-evolution/iteration_loop.png){fig-alt="One boundary-evolution iteration: signed distance on the grid, marching squares, FEA and adjoint, sensitivity mapping, velocity subproblem, optional hole nucleation, velocity extension, WENO transport, reinitialization, then repeat." width="30%"}
+![](figures/12b-boundary-evolution/iteration_loop.png){fig-alt="One boundary-evolution iteration: signed distance on the grid, marching squares, FEA and adjoint, sensitivity mapping, velocity subproblem, optional hole nucleation, velocity extension, WENO transport, reinitialization, then repeat."}
 
 ::: {.callout-note}
 
@@ -879,7 +879,28 @@ candidate hole locations in nearly the same order (@fig-topological-indicator).
 @fig-hole-nucleation-flow summarizes the decision logic of one nucleation step,
 and the numbered list below gives the details.
 
-![One hole-nucleation step as implemented in both OpenLSTO drivers (`TopOpt.OpenLSTO` and the shared driver with `hole_nucleation=true`). It runs after the velocity subproblem and before transport, only when the gate is open.](figures/12b-boundary-evolution/hole_nucleation.png){#fig-hole-nucleation-flow width="45%" fig-alt="Flowchart: gate on iteration count above 5 and area above 1.05 times the target; mark candidate nodes outside the narrow band; build and smooth nodal sensitivities; if a hole was inserted last iteration reset the secondary field and update it, otherwise update it and test for negative values; if negative, shrink the candidate hole until its relative area is below the limit, copy it into phi and reinitialize."}
+::: {#fig-hole-nucleation-flow}
+```text
+if iteration ≤ 5 or area ≤ 1.05 × target:
+    skip (go to transport)
+candidates ← nodes with φ ≥ 2h that are not fixed
+s ← nodal sensitivities (−s_f; volume −1),
+    smoothed node → element → node (weights 1/4)
+if a hole was inserted on the previous iteration:
+    h_φ ← h_bar;  update h_φ with λ_f, λ_g;  clear the flag
+    skip (go to transport)
+update h_φ with λ_f, λ_g
+if no candidate has h_φ < 0:
+    skip (go to transport)
+while (A_mesh − A(h_φ)) / A(φ) > limit:
+    h_φ ← h_φ − 0.005 · min h_φ          # raise h_φ, shrinking the new hole
+on candidates with h_φ ≤ h_bar and h_φ < φ:
+    φ ← h_φ;  set the flag
+reinitialize φ
+```
+
+One hole-nucleation step as implemented in both OpenLSTO drivers (`TopOpt.OpenLSTO` and the shared driver with `hole_nucleation=true`). It runs after the velocity subproblem and before transport, only when the gate in the first line is open.
+:::
 
 The algorithm is:
 

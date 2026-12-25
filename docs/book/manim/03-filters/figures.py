@@ -873,3 +873,40 @@ class RobustProjections(Scene):
 class TwoStageOperatorStatic(Storyboard, TwoStageOperator):
     story_cols = 3
     story_font_floor = 24
+
+
+class DensityPipeline(Scene):
+    """From design variables to the physical density, in two rows (replaces the tall Mermaid column)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("From design variables to physical density",
+                      "the order TopOpt.jl applies fixed cells, filter and projection")
+        W, H = 2.75, 1.55
+        top = [("design variables x", "the optimizer's vector", BLUE, False),
+               ("fixed-element\nprojector", "pins black and\nwhite cells", BLUE, False),
+               ("preproj", "optional", AXIS, True),
+               ("density filter P", "weighted average\nover r<sub>min</sub>", BLUE, False)]
+        bot = [("projection Π", "Heaviside / tanh, β", BLUE, False),
+               ("re-apply fixed cells", "and the mask", BLUE, False),
+               ("physical density ρ", "what the analysis sees", ORANGE, False)]
+        xs = np.linspace(-5.25, 5.25, 4)
+        y1, y2 = 1.4, -1.5
+        pt = [np.array([x, y1, 0]) for x in xs]
+        pb = [np.array([x, y2, 0]) for x in xs[:3]]
+        boxes = [step_box(t, b, color=c, width=W, height=H, optional=o, title_size=21, body_size=18).move_to(p)
+                 for (t, b, c, o), p in zip(top + bot, pt + pb)]
+        hw, hh = W / 2, H / 2
+        arrows = VGroup(*[flow_arrow(pt[i] + [hw, 0, 0], pt[i + 1] - [hw, 0, 0]) for i in range(3)])
+        ymid = 0.3
+        arrows.add(elbow_arrow([pt[3] - [0, hh, 0], [pt[3][0], ymid, 0], [pb[0][0], ymid, 0], pb[0] + [0, hh, 0]]))
+        arrows.add(flow_arrow(pb[0] + [hw, 0, 0], pb[1] - [hw, 0, 0]))
+        arrows.add(flow_arrow(pb[1] + [hw, 0, 0], pb[2] - [hw, 0, 0]))
+        outs = [("stiffness", "via the penalty g"), ("volume", "constraint"), ("plots", "and reports")]
+        ob = []
+        for k, (t, b) in enumerate(outs):
+            o = step_box(t, b, color=GREEN, width=2.4, height=0.95, title_size=20, body_size=17)
+            o.move_to([xs[3] + 0.1, y2 + 1.0 - k * 1.1, 0])
+            ob.append(o)
+            arrows.add(flow_arrow(pb[2] + [hw, 0, 0], o[0].get_left(), color=GREEN))
+        self.add(head, *boxes, *ob, arrows)

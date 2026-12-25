@@ -691,7 +691,7 @@ termination.
 The choice depends on problem size, conditioning, and the number of right-hand
 sides. A rule of thumb:
 
-![](figures/fea-solvers/solver_flowchart.png){fig-alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG." width="55%"}
+![](figures/fea-solvers/solver_flowchart.png){fig-alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG."}
 
 The details:
 

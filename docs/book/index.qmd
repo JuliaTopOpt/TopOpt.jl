@@ -36,7 +36,7 @@ numerical method used to predict how a candidate design behaves. Each chapter
 states the theory in the notation the package uses and then points to a
 runnable tutorial in TopOpt.jl.
 
-![The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. Chapter names are in parentheses.](figures/index/topopt_loop.png){width="35%"}
+![The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. The gray label under each box names the chapter that covers it.](figures/index/topopt_loop.png)
 
 TopOpt.jl supports three ways of describing a design, and the book treats
 all of them:
