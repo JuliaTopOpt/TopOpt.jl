@@ -1,0 +1,231 @@
+---
+author:
+  - "Mohamed Tarek"
+  - "The TopOpt.jl contributors"
+date: today
+number-sections: false
+google-scholar: true
+citation:
+  type: book
+  title: "Topology Optimization with TopOpt.jl"
+  author:
+    - name: "Mohamed Tarek"
+    - name: "The TopOpt.jl contributors"
+  issued: 2026
+  doi: 10.5281/zenodo.7631277
+  url: https://topopt.dev/v0.18.0/book/
+---
+
+# Preface {.unnumbered}
+
+::: {.callout-warning}
+## Disclaimer
+This book is a living technical reference and may contain mistakes, omissions,
+or statements that have not kept pace with the code. If you spot an error,
+ambiguity, broken reference, or mismatch between the text and TopOpt.jl,
+please open an issue at
+<https://github.com/JuliaTopOpt/TopOpt.jl/issues> with the chapter or page and
+a short description (and a reproducer if possible). Corrections and
+clarifications are welcome.
+:::
+
+This book explains the mathematics of **topology optimization**, the task of
+choosing where to put material inside a design region so that a structure
+performs as well as possible, and of **finite-element analysis (FEA)**, the
+numerical method used to predict how a candidate design behaves. Each chapter
+states the theory in the notation the package uses and then points to a
+runnable tutorial in TopOpt.jl.
+
+![The topology optimization loop that the whole book explains. Solid arrows: the forward analysis. Dashed arrow: derivative information flowing backwards. Chapter names are in parentheses.](figures/index/topopt_loop.png){width="35%"}
+
+TopOpt.jl supports three ways of describing a design, and the book treats
+all of them:
+
+- **Density-based design.** Every element of a fixed mesh gets a number between
+  0 (void) and 1 (solid). The densities are smoothed (filtered), optionally
+  sharpened (projected), and mapped to stiffness with a penalty that makes
+  intermediate values uneconomical, so the optimizer is pushed toward
+  black-and-white designs.
+- **Level-set design.** The material region is the set where a function
+  $\phi$ is positive, and the boundary is its zero contour $\phi=0$. TopOpt.jl
+  provides a *sharp* boundary-evolution method, which moves the boundary with a
+  normal velocity by solving a Hamilton–Jacobi equation, and a
+  *differentiable nodal map* (`SignedDistanceDensityMap`), which turns nodal
+  values of $\phi$ into element area fractions through a smooth step function
+  so that the same solver, objectives, and optimizers as the density method
+  can be used.
+- **Feature mapping.** The structure is a union of a few geometric
+  primitives, such as capsules or the bars of the moving morphable
+  components method, and the optimizer moves, stretches and thickens them.
+  The primitives are mapped to element densities by a smooth formula, so
+  the design has tens of explicit parameters instead of thousands of
+  densities.
+
+![The same computed cantilever in the two descriptions. Left: element densities, where gray is allowed but penalized. Right: the signed-distance level-set function of the thresholded shape, positive (blue) in the solid and negative (orange) in the void; the black line is its zero contour, the boundary. The slice shows that $\phi$ changes sign exactly at the boundary.](figures/index/two_paradigms.png){#fig-two-paradigms}
+
+All three end in the same object, a vector of element densities for the
+finite-element model; @fig-index-pipeline shows how each gets there.
+
+![From design variables to element densities in each representation of TopOpt.jl, on one mesh (computed): element values smoothed by a filter and sharpened by a projection; nodal signed distances turned into area fractions; capsules and moving morphable components turned into a signed distance or topology description function and then into densities by a smooth step. [Densities, Level Sets and Features Compared](feature-mapping-compare.qmd) discusses the figure and animates the last row.](figures/feature-mapping/representation_pipeline.png){#fig-index-pipeline}
+
+All three share the finite-element solver and most of the derivative
+machinery ([Densities, Level Sets and Features Compared](feature-mapping-compare.qmd)
+runs them on one problem). Derivatives with respect to design variables come from the
+**adjoint method**, which needs only one extra linear solve no matter how
+many design variables there are; derivatives with respect to boundary motion
+are **shape derivatives**, and the book shows that the two are limits of one
+another. TopOpt.jl also contains `TopOpt.OpenLSTO`, a faithful Julia
+translation of the OpenLSTO boundary-evolution code
+[@Kambampati2018OpenLSTO; @Kambampati2020]. Technical terms are defined where
+they first appear and collected in the [glossary](glossary.qmd).
+
+## Why this book uses Julia
+
+Topology optimization asks for two things at once. It is exploratory: a new
+penalty, filter, constraint, or optimizer is easiest to understand and change
+in a short, readable language. But its inner loops over elements, quadrature
+points, and matrix entries must run as compiled native code. In most
+languages this means writing the algorithm twice, a readable script on top of
+a fast compiled kernel: the "two-language problem" (@fig-two-language).
+Julia compiles one generic function into specialized native code for each
+number type it is called with [@Bezanson2017Julia]. So the same element loop
+runs on ordinary floating-point numbers and on the dual numbers of forward-mode
+[automatic differentiation](ad.qmd), and the code you read in this book is
+the code that runs.
+
+![The two-language problem. Left: a readable script calls a separately compiled kernel, so changing the physics or adding a derivative means editing both. Right: one generic Julia function is compiled separately for each number type, including the dual numbers used for derivatives.](figures/index/two_language.png){#fig-two-language}
+
+::: {.callout-note collapse="true"}
+## More on the choice of Julia: ecosystem, workflow, trade-offs, and other languages
+
+**Ecosystem.** The packages TopOpt.jl builds on share the same array and
+number types, so they compose without adapter code: `LinearAlgebra` and
+`SparseArrays` for dense and sparse matrices, `IterativeSolvers` and
+`Preconditioners` for Krylov solvers, `Ferrite` for meshes and assembly,
+`Zygote`, `ChainRulesCore` and `ForwardDiff` for automatic differentiation,
+`Nonconvex` and its companion packages for optimization, and `Makie` for
+plots.
+
+**Workflow.** The REPL, Revise.jl, notebooks, and package environments make
+it easy to inspect intermediate arrays, test one sensitivity term, or compare
+an iterative solve with a direct one. `Project.toml` and `Manifest.toml`
+record the exact package versions, so the tutorials are reproducible.
+
+**Trade-offs.** Julia compiles each function the first time it is called with
+new argument types, which causes a noticeable delay on first use. Its
+ecosystem is younger than Python's in some areas, and many production solvers
+are still written in C, C++, or Fortran; Julia can call those libraries
+directly.
+
+**Other languages.** The table summarizes the comparison. It is about which
+balance fits this book, not about which language is best in general.
+
+| Alternative | What it does well | Why this book uses Julia instead |
+|---|---|---|
+| Python | Huge ecosystem, readable syntax, bindings to compiled libraries | Fast element loops need NumPy vectorization or a compiled extension (C, Cython, Numba), which splits the algorithm across languages and makes generic, differentiable element code harder to write. |
+| MATLAB | Mature matrix language with a long history in structural optimization | Proprietary and licensed; Julia is open source with reproducible environments. |
+| C++ | Native performance, control over memory, mature FE and HPC libraries | Slow edit-compile-debug cycle and manual resource management make exploration slow; Julia keeps native speed with interactive use and garbage collection. |
+| Fortran | Excellent numerical performance, BLAS/LAPACK, long use in mechanics | Not interactive, and its ecosystems for AD, optimization and visualization are much less integrated. |
+| Rust | Memory and thread safety without a garbage collector | Ownership and lifetime rules make short numerical prototypes and generic FE/AD code verbose. |
+| Go, Swift, Java, Kotlin | Simple or safe languages with good tooling and large general ecosystems | Much smaller ecosystems for sparse linear algebra, finite elements, optimization and AD. |
+:::
+
+## Reading guide
+
+The book is organized in seven parts. Chapter numbers are shown in the sidebar;
+here chapters are referred to by title.
+
+1. **Foundations.** [Mathematical Background](primer.qmd) (the basic symbols, the
+   linear algebra and calculus used later), then
+   [Finite-Element Analysis](fea.qmd), [Linear Solvers](fea-solvers.qmd), and
+   [Physics Variants and Verification](fea-verification.qmd). The linear
+   solvers and physics-variants sub-chapters are reference material and can be
+   skipped on a first pass.
+2. **Density-based topology optimization.** [The Standard Problem](01-problem.qmd),
+   [From Density to Stiffness](02-material.qmd), and
+   [Filters and Projections](03-filters.qmd).
+3. **Derivatives and optimizers.** [Sensitivities](04-sensitivities.qmd),
+   [Automatic Differentiation](ad.qmd), the six optimizer chapters from
+   [optimality conditions](05-optimizers.qmd) to the
+   [practical guide](05f-algorithms-practice.qmd), and
+   [Binary Optimization with TOBS](06-tobs.qmd).
+4. **The level-set method.** [The Level-Set Method](12-levelset.qmd) and its
+   four companion chapters on boundary evolution, the nodal map, connections,
+   and implementation. This part is optional on a first pass; it follows the
+   shared derivative and optimizer chapters, so its shape derivatives,
+   adjoints, and optimizer vocabulary have already been introduced.
+5. **Feature mapping.** [Foundations and capsules](feature-mapping.qmd),
+   [moving morphable components and voids](feature-mapping-mmc.qmd), and a
+   [comparison](feature-mapping-compare.qmd) of densities, level sets and
+   features on one problem. Like the level-set part it is optional on a
+   first pass and needs only the density and optimizer parts.
+6. **Extensions and applications.** Stress, stress sensitivities and
+   implementation, buckling, [Nonlinear Mechanics, Compliant Mechanisms, and
+   Stability](nonlinear-mechanics.qmd), heat, truss, multi-material, and
+   stochastic design, followed by the optional
+   [Manufacturability](manufacturability.qmd) and
+   [Eigenfrequency](eigenfrequency.qmd) chapters.
+7. **Practice and reference.** [Reading a Result](14-reading.qmd),
+   [Examples in the Software](15-examples.qmd),
+   [Homogenization and the Evolution of Topology Optimization](history.qmd)
+   (the history and reading map, including truss ground structures and
+   multiscale homogenization), the [Notation](notation.qmd) lookup table, the
+   [Glossary](glossary.qmd), and
+   [References](references.qmd).
+
+The dependency graph below shows which chapters you need before which. Several
+reference and deep-dive chapters carry a reading note at the top.
+
+![Chapter dependencies. Each band is one part of the book, read from top to bottom; the level-set and feature-mapping bands are optional and the extensions do not depend on them. Inside a band, an arrow A → B means read A before B. "+ name" under a box names a chapter from another band that it also needs (for example, Buckling uses the SDP barrier of the augmented Lagrangian chapter and the geometric stiffness from Physics Variants and Verification). Dashed boxes are reference material or optional on a first reading. Truss also has a section on member buckling that uses the Buckling chapter.](figures/index/chapter_dependencies.png){width="100%" fig-alt="Seven colored bands, one per part of the book, with boxes for the chapters and arrows for the reading order inside each band."}
+
+**Suggested tracks.**
+
+- *First course in topology optimization:* Mathematical Background →
+  Finite-Element Analysis → The Standard Problem → From Density to Stiffness →
+  Filters and Projections → Sensitivities → Automatic Differentiation →
+  Optimizers (KKT conditions) → Gradient, SQP, and MMA → Reading a Result,
+  with the SIMP and projected-filter tutorials. The Linear Solvers and
+  Physics Variants and Verification sub-chapters are reference material and
+  can be skipped.
+- *Level-set track:* the first course, then the optimizer chapters it links to
+  (in particular [Interior-Point Methods (Ipopt)](05c-ipopt.qmd)), then the
+  five level-set chapters and the level-set tutorials.
+- *Feature-mapping track:* the first course, then the three feature-mapping
+  chapters with the feature-mapping and MMC tutorials; the level-set
+  foundations chapter helps with the comparison chapter.
+- *Advanced optimization and uncertainty track:* the first course, then
+  Ipopt, the native interior-point solver, the augmented Lagrangian chapter,
+  Stress, Buckling, and Stochastic design.
+- *Nonlinear mechanics track:* the first course, then
+  [Nonlinear Mechanics, Compliant Mechanisms, and Stability](nonlinear-mechanics.qmd)
+  with the nonlinear mechanics tutorial, followed by Buckling and Reading a
+  Result. The chapter assumes the total-Lagrangian notation introduced there
+  and uses the same `PseudoDensities` and optimizer vocabulary as the linear
+  chapters.
+- *History and context track:* after the first course, read
+  [Homogenization and the Evolution of Topology Optimization](history.qmd)
+  for the historical thread through truss optimization, the density, level-set,
+  and feature-mapping chapters; follow any section's links to the chapters that
+  develop its ideas.
+
+**Prerequisites.** The book is written for a final-year undergraduate or
+beginning graduate student in engineering, applied mathematics, or physics.
+You will need:
+
+- multivariable calculus (gradients, the chain rule, the divergence theorem);
+- linear algebra beyond a first course: symmetric positive-definite matrices,
+  eigenvalues and eigenvectors, matrix factorizations, and the condition
+  number;
+- statics and strength of materials (stress, strain, Hooke's law);
+- basic programming (the tutorials use Julia, but the theory does not).
+
+The [Mathematical Background](primer.qmd) chapter reviews everything beyond
+this list that the book uses: index and Voigt notation, matrix calculus,
+eigenvalues and the Rayleigh quotient, the singular value decomposition,
+Schur complements, and convexity. Each chapter introduces its own notation
+and ends with a Notation table, a list of key points, and exercises with
+hints.
+
+The [TopOpt.jl documentation](../index.html) describes the package, and the
+[tutorials](../tutorials/index.html) run each method in code. Both are
+available from the navigation bar.

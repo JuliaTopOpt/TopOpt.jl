@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Reliability-based topology optimization (RBTO) – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#problem-definition" id="toc-problem-definition" class="nav-link" data-scroll-target="#problem-definition">Problem definition</a></li>
+  <li><a href="#deterministic-design" id="toc-deterministic-design" class="nav-link" data-scroll-target="#deterministic-design">Deterministic design</a></li>
+  <li><a href="#reliability-analysis-with-formria" id="toc-reliability-analysis-with-formria" class="nav-link" data-scroll-target="#reliability-analysis-with-formria">Reliability analysis with FORM/RIA</a>
+  <ul class="collapse">
+  <li><a href="#why-form-is-exact-here" id="toc-why-form-is-exact-here" class="nav-link" data-scroll-target="#why-form-is-exact-here">Why FORM is exact here</a></li>
+  </ul></li>
+  <li><a href="#rbto-minimum-volume-for-the-reliability-target" id="toc-rbto-minimum-volume-for-the-reliability-target" class="nav-link" data-scroll-target="#rbto-minimum-volume-for-the-reliability-target">RBTO: minimum volume for the reliability target</a></li>
+  <li><a href="#verification-by-sampling" id="toc-verification-by-sampling" class="nav-link" data-scroll-target="#verification-by-sampling">Verification by sampling</a></li>
+  <li><a href="#a-case-where-form-is-not-exact-a-random-load-direction" id="toc-a-case-where-form-is-not-exact-a-random-load-direction" class="nav-link" data-scroll-target="#a-case-where-form-is-not-exact-a-random-load-direction">A case where FORM is not exact: a random load direction</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">Summary</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="How this page was produced">
+  <strong>Every output on this page was produced by the code shown, executed when the site was built.</strong>
+  <span>Found something unclear or wrong? Use the <strong>Review</strong> button at the bottom right to comment on this page or propose a change.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Reliability-based topology optimization (RBTO)</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/13-stochastic.html">Stochastic and Reliability-Based Design</a> (FORM, RIA/PMA, RBTO algorithms). Prerequisites: <a href="simp.html">SIMP</a>, <a href="multimaterial.html">Multi-material</a> (the <code>tounit</code> parametrization).</p>
+</blockquote>
+<p><a href="index.html">← Back to tutorials</a></p>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p><a href="https://link.springer.com/article/10.1007/s00158-010-0518-6">Reliability-based topology optimization</a> (RBTO) searches for an optimal design while accounting for uncertainty in the problem, such as random material properties (see <span class="citation" data-cites="ValdebenitoSchueller2010">(<a href="#ref-ValdebenitoSchueller2010" role="doc-biblioref">Valdebenito and Schuëller 2010</a>)</span> for a survey). Here the Young’s modulus of the solid material is a log-normal random variable with a 10% coefficient of variation, and the design must satisfy a <strong>reliability constraint</strong> on the compliance</p>
+<p><span class="math display">\[P\left(C(\rho, E) \ge C_{\rm lim}\right) \le \Phi(-\beta_t),\]</span></p>
+<p>with target reliability index <span class="math inline">\(\beta_t = 3\)</span> (a failure probability of about 0.13%). The failure probability is estimated with the first-order reliability method (FORM, reliability index approach, RIA) from ReliabilityOptimization.jl, and checked two ways: against a closed form that exists for this particular problem, and against Monte Carlo sampling.</p>
+<p>The design is parametrized with two materials, void (<span class="math inline">\(E = 10^{-6}\)</span>) and solid (<span class="math inline">\(E \sim \mathrm{Lognormal}\)</span>), through the stick-breaking logistic map <code>tounit</code> over one variable per cell, interpolated with <code>MaterialInterpolationFun</code>.</p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">ReliabilityOptimization</span>, <span class="bu">Distributions</span>, <span class="bu">Random</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="problem-definition" class="level2">
+<h2 class="anchored" data-anchor-id="problem-definition">Problem definition</h2>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> nmats <span class="op">=</span> <span class="fl">2</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">40</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>ncells <span class="op">=</span> TopOpt.<span class="fu">getncells</span>(problem)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span><span class="fl">0.0</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>filt <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Log-normal solid modulus with mean 0.5 and 10% coefficient of variation c:</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co"># σ = sqrt(log(1 + c^2)), μ = log(mean) - σ^2/2. The void modulus is a</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># numerical lower bound, not a material property, so it is not random.</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> cv <span class="op">=</span> <span class="fl">0.1</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> avgEs <span class="op">=</span> [<span class="fl">1e-6</span>, <span class="fl">0.5</span>]</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> sigma <span class="op">=</span> [<span class="fl">0.0</span>, <span class="fu">sqrt</span>(<span class="fu">log</span>(<span class="fl">1</span> <span class="op">+</span> cv<span class="op">^</span><span class="fl">2</span>))]</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> mu <span class="op">=</span> [<span class="fu">log</span>(avgEs[<span class="fl">1</span>]), <span class="fu">log</span>(avgEs[<span class="fl">2</span>]) <span class="op">-</span> sigma[<span class="fl">2</span>]<span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">2</span>]</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>u <span class="op">=</span> <span class="fu">MvNormal</span>(<span class="fu">zeros</span>(<span class="fl">2</span>), <span class="fu">Matrix</span><span class="dt">{Float64}</span>(I, <span class="fl">2</span>, <span class="fl">2</span>))   <span class="co"># standard normal u; E = exp(μ + σ u)</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Physical (filtered) material fractions of a design y</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="fu">phys</span>(y) <span class="op">=</span> <span class="fu">filt</span>(<span class="fu">tounit</span>(<span class="fu">MultiMaterialVariablesFun</span>(y, nmats)))</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">compliance</span>(y, u)</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    logEs <span class="op">=</span> mu <span class="op">.+</span> sigma <span class="op">.*</span> u</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    interp <span class="op">=</span> <span class="fu">MaterialInterpolationFun</span>(<span class="fu">exp</span>.(logEs), <span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>))</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">comp</span>(<span class="fu">interp</span>(<span class="fu">phys</span>(y)))</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Volume of the same filtered field the analysis sees: the solid fraction,</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="co"># i.e. the weight-[0, 1] linear interpolation of the two phases.</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>interp_vol <span class="op">=</span> <span class="fu">MaterialInterpolationFun</span>([<span class="fl">0.0</span>, <span class="fl">1.0</span>], <span class="fu">PowerPenaltyFun</span>(<span class="fl">1.0</span>))</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="fu">solid</span>(y) <span class="op">=</span> <span class="fu">interp_vol</span>(<span class="fu">phys</span>(y)).x</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="fu">volfrac</span>(y) <span class="op">=</span> <span class="fu">sum</span>(<span class="fu">solid</span>(y)) <span class="op">/</span> ncells</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With two materials, <code>tounit</code> gives the void phase the fraction <code>logistic(y)</code> and the solid phase <code>1 - logistic(y)</code>. A uniform start with 40% solid is therefore <code>y₀ = logit(0.6) = log(0.6/0.4)</code>. (The value <code>y₀ = 0.4</code> would give a solid fraction of 1 − logistic(0.4) ≈ 0.401, which is close only by coincidence.)</p>
+<div id="6" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>y0 <span class="op">=</span> <span class="fu">fill</span>(<span class="fu">log</span>(<span class="fl">0.6</span> <span class="op">/</span> <span class="fl">0.4</span>), ncells)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"solid fraction of the start design: "</span>, <span class="fu">round</span>(<span class="fu">volfrac</span>(y0); digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>solid fraction of the start design: 0.4</code></pre>
+</div>
+</div>
+</section>
+<section id="deterministic-design" class="level2">
+<h2 class="anchored" data-anchor-id="deterministic-design">Deterministic design</h2>
+<p>First solve the deterministic problem: minimize the compliance at the median modulus (<code>u = 0</code>) subject to a volume fraction <code>V</code>.</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">det_design</span>(V, init; maxiter<span class="op">=</span><span class="fl">150</span>, rec<span class="op">=</span><span class="fu">Returns</span>(<span class="cn">nothing</span>))</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> <span class="fu">Model</span>(y <span class="op">-&gt;</span> <span class="fu">compliance</span>(y, <span class="fu">zeros</span>(<span class="fl">2</span>)))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">addvar!</span>(m, <span class="fu">fill</span>(<span class="op">-</span><span class="fl">10.0</span>, ncells), <span class="fu">fill</span>(<span class="fl">10.0</span>, ncells))</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">add_ineq_constraint!</span>(m, y <span class="op">-&gt;</span> <span class="fu">volfrac</span>(y) <span class="op">-</span> V)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> <span class="fu">optimize</span>(m, <span class="fu">MMA87</span>(), <span class="fu">copy</span>(init); options<span class="op">=</span><span class="fu">MMAOptions</span>(; verbose<span class="op">=</span><span class="cn">false</span>, maxiter<span class="op">=</span>maxiter), callback<span class="op">=</span>rec)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r.minimizer</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>rec_det <span class="op">=</span> <span class="fu">Recorder</span>(y <span class="op">-&gt;</span> <span class="fu">compliance</span>(y, <span class="fu">zeros</span>(<span class="fl">2</span>)), volfrac)   <span class="co"># history of the first run only</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> <span class="pp">@elapsed</span> y_det <span class="op">=</span> <span class="fu">det_design</span>(<span class="fl">0.4</span>, y0; rec<span class="op">=</span>rec_det)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>c_det <span class="op">=</span> <span class="fu">compliance</span>(y_det, <span class="fu">zeros</span>(<span class="fl">2</span>))</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"deterministic design: compliance = "</span>, <span class="fu">round</span>(c_det; digits<span class="op">=</span><span class="fl">2</span>),</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">", volume fraction = "</span>, <span class="fu">round</span>(<span class="fu">volfrac</span>(y_det); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">", "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>deterministic design: compliance = 236.35, volume fraction = 0.4, 49.5 s</code></pre>
+</div>
+</div>
+<div id="cell-fig-rbto-det-overview" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">run_overview</span>(problem, rec_det; physical<span class="op">=</span>solid, fname<span class="op">=</span><span class="st">"compliance"</span>, gname<span class="op">=</span><span class="st">"volume fraction"</span>, fscale<span class="op">=</span>log10)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-rbto-det-overview" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rbto-det-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="rbto_files/figure-html/fig-rbto-det-overview-output-1.png" width="1000" height="548" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rbto-det-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The deterministic run. Top: the cantilever (left edge clamped, unit downward load at the middle of the right edge), the compliance at the median modulus and the solid volume fraction per MMA iteration. Bottom: the solid fraction at four iterations, ending with the final deterministic design.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="reliability-analysis-with-formria" class="level2">
+<h2 class="anchored" data-anchor-id="reliability-analysis-with-formria">Reliability analysis with FORM/RIA</h2>
+<p>Define the limit state <span class="math inline">\(g = C_{\rm lim} - C(y, E)\)</span>, with failure when the compliance exceeds <span class="math inline">\(C_{\rm lim} = 1.2\,C_{\rm det}\)</span>, and wrap it in a <code>RandomFunction</code>.</p>
+<p><code>FORM(RIA())</code> first searches for the <strong>most probable point</strong> (MPP) <span class="math inline">\(u^*\)</span>: the point on the failure surface <span class="math inline">\(g = 0\)</span> closest to the origin in standard-normal space. It then linearizes <span class="math inline">\(g\)</span> there. The reliability index is the distance <span class="math inline">\(\beta = \lVert u^* \rVert\)</span>. <code>rf(y)</code> returns the Gaussian distribution of the linearized <span class="math inline">\(g\)</span>. For a linearization at the MPP, its mean-to-standard-deviation ratio equals <span class="math inline">\(\lVert u^* \rVert\)</span>, so <code>form_beta</code> below is the FORM index.</p>
+<p>This is not the same as the first-order second-moment method (FOSM), which linearizes at the mean <span class="math inline">\(u = 0\)</span>. The ratio μ_g/σ_g of that linearization is a different, generally less accurate number; see the book chapter for the distinction.</p>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>c_lim <span class="op">=</span> <span class="fl">1.2</span> <span class="op">*</span> c_det</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">limitstate</span>(y, u) <span class="op">=</span> c_lim <span class="op">-</span> <span class="fu">compliance</span>(y, u)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>rf <span class="op">=</span> <span class="fu">RandomFunction</span>(limitstate, u; method<span class="op">=</span><span class="fu">FORM</span>(<span class="fu">RIA</span>()))</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">form_beta</span>(y)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> <span class="fu">rf</span>(y)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">mean</span>(d)[<span class="fl">1</span>] <span class="op">/</span> <span class="fu">sqrt</span>(<span class="fu">cov</span>(d)[<span class="fl">1</span>, <span class="fl">1</span>])</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"deterministic design: FORM beta = "</span>, <span class="fu">round</span>(<span class="fu">form_beta</span>(y_det); digits<span class="op">=</span><span class="fl">3</span>),</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"  (target beta_t = 3)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+deterministic design: FORM beta = 1.828  (target beta_t = 3)</code></pre>
+</div>
+</div>
+<p>The deterministic design falls short of the target, so it needs more material.</p>
+<section id="why-form-is-exact-here" class="level3">
+<h3 class="anchored" data-anchor-id="why-form-is-exact-here">Why FORM is exact here</h3>
+<p>Only the solid modulus is random, and the void modulus is negligible. The stiffness matrix is then (almost exactly) <span class="math inline">\(E_s K_1(y)\)</span>, so compliance scales as <span class="math inline">\(1/E_s\)</span>: <span class="math display">\[C(y, u) = C_0(y)\, e^{-\sigma u_2},\]</span> where <span class="math inline">\(C_0\)</span> is the compliance at the median modulus. Check it numerically:</p>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> u2 <span class="kw">in</span> (<span class="op">-</span><span class="fl">3.0</span>, <span class="fl">0.0</span>, <span class="fl">3.0</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"u₂ = "</span>, <span class="fu">lpad</span>(u2, <span class="fl">4</span>), <span class="st">":  C(y, u)·exp(σu₂) = "</span>,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        <span class="fu">round</span>(<span class="fu">compliance</span>(y_det, [<span class="fl">0.0</span>, u2]) <span class="op">*</span> <span class="fu">exp</span>(sigma[<span class="fl">2</span>] <span class="op">*</span> u2); sigdigits<span class="op">=</span><span class="fl">8</span>))</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>u₂ = -3.0:  C(y, u)·exp(σu₂) = 236.35114
+u₂ =  0.0:  C(y, u)·exp(σu₂) = 236.3523
+u₂ =  3.0:  C(y, u)·exp(σu₂) = 236.35317</code></pre>
+</div>
+</div>
+<p>Failure, <span class="math inline">\(C &gt; C_{\rm lim}\)</span>, is therefore the event <span class="math inline">\(u_2 &lt; -\ln(C_{\rm lim}/C_0)/\sigma\)</span>. This is a half-space in standard-normal space, so <span class="math display">\[\beta = \frac{\ln\left(C_{\rm lim}/C_0(y)\right)}{\sigma}, \qquad
+P_f = \Phi(-\beta)\]</span> exactly. FORM linearizes a limit state whose failure boundary is already a hyperplane, so its result is exact too. Agreement between FORM and Monte Carlo on this problem says <strong>nothing</strong> about FORM’s accuracy in general.</p>
+<div id="16" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">beta_closed</span>(y) <span class="op">=</span> <span class="fu">log</span>(c_lim <span class="op">/</span> <span class="fu">compliance</span>(y, <span class="fu">zeros</span>(<span class="fl">2</span>))) <span class="op">/</span> sigma[<span class="fl">2</span>]</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"deterministic design: closed-form beta = "</span>, <span class="fu">round</span>(<span class="fu">beta_closed</span>(y_det); digits<span class="op">=</span><span class="fl">3</span>),</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">", FORM beta = "</span>, <span class="fu">round</span>(<span class="fu">form_beta</span>(y_det); digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>deterministic design: closed-form beta = 1.828, FORM beta = 1.828</code></pre>
+</div>
+</div>
+<p>The closed form also shows what the reliability constraint <em>is</em>: <span class="math inline">\(\beta \ge 3\)</span> is equivalent to the deterministic constraint <span class="math inline">\(C_0(y) \le C_{\rm lim}\, e^{-3\sigma}\)</span>, a compliance limit tightened by the factor printed below. That factor explains the size of the material premium.</p>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"equivalent deterministic limit: C₀ ≤ "</span>, <span class="fu">round</span>(<span class="fu">exp</span>(<span class="op">-</span><span class="fl">3</span> <span class="op">*</span> sigma[<span class="fl">2</span>]); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">" · C_lim = "</span>,</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="fu">round</span>(c_lim <span class="op">*</span> <span class="fu">exp</span>(<span class="op">-</span><span class="fl">3</span> <span class="op">*</span> sigma[<span class="fl">2</span>]); digits<span class="op">=</span><span class="fl">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>equivalent deterministic limit: C₀ ≤ 0.741 · C_lim = 210.27</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="rbto-minimum-volume-for-the-reliability-target" class="level2">
+<h2 class="anchored" data-anchor-id="rbto-minimum-volume-for-the-reliability-target">RBTO: minimum volume for the reliability target</h2>
+<p>The RBTO problem is <em>minimize volume subject to β ≥ 3</em>. Here we solve it the simplest way that is easy to follow: an outer bisection on the volume fraction. Each trial volume runs a full compliance minimization and then evaluates β. This sweep is a teaching device, not an RBTO algorithm. Practical methods are the double-loop RIA/PMA formulations, decoupled methods such as SORA, and single-loop methods. They put the reliability constraint inside one optimization; see the RBTO taxonomy in the book chapter.</p>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">find_rbto_design</span>(lo, hi, y_lo; nbisect<span class="op">=</span><span class="fl">5</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    trials <span class="op">=</span> <span class="dt">Tuple</span>{<span class="dt">Float64</span>,<span class="dt">Float64</span>}[]</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    Vfeas, yfeas <span class="op">=</span> hi, <span class="cn">nothing</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span>nbisect</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>        Vm <span class="op">=</span> (lo <span class="op">+</span> hi) <span class="op">/</span> <span class="fl">2</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>        ym <span class="op">=</span> <span class="fu">det_design</span>(Vm, y_lo)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        βm <span class="op">=</span> <span class="fu">form_beta</span>(ym)</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        <span class="fu">push!</span>(trials, (Vm, βm))</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> βm <span class="op">&lt;</span> <span class="fl">3.0</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>            lo, y_lo <span class="op">=</span> Vm, ym</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>            hi, Vfeas, yfeas <span class="op">=</span> Vm, Vm, ym</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    yfeas <span class="op">===</span> <span class="cn">nothing</span> <span class="op">&amp;&amp;</span> (yfeas <span class="op">=</span> <span class="fu">det_design</span>(hi, y_lo))</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Vfeas, yfeas, trials</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> <span class="pp">@elapsed</span> Vstar, ystar, trials <span class="op">=</span> <span class="fu">find_rbto_design</span>(<span class="fl">0.4</span>, <span class="fl">0.6</span>, y_det)</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (V, β) <span class="kw">in</span> trials</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"V = "</span>, <span class="fu">round</span>(V; digits<span class="op">=</span><span class="fl">4</span>), <span class="st">": FORM beta = "</span>, <span class="fu">round</span>(β; digits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>β_star <span class="op">=</span> <span class="fu">form_beta</span>(ystar)</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"RBTO design: V* = "</span>, <span class="fu">round</span>(Vstar; digits<span class="op">=</span><span class="fl">4</span>), <span class="st">", FORM beta = "</span>, <span class="fu">round</span>(β_star; digits<span class="op">=</span><span class="fl">3</span>),</span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>    <span class="st">", closed-form beta = "</span>, <span class="fu">round</span>(<span class="fu">beta_closed</span>(ystar); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">"  ("</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>V = 0.5: FORM beta = 5.433
+V = 0.45: FORM beta = 3.775
+V = 0.425: FORM beta = 2.853
+V = 0.4375: FORM beta = 3.329
+V = 0.4312: FORM beta = 3.098
+RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (121.3 s)</code></pre>
+</div>
+</div>
+<div id="22" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(problem, [<span class="fu">solid</span>(y_det), <span class="fu">solid</span>(ystar)],</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    [<span class="st">"deterministic, V = 0.4"</span>, <span class="st">"RBTO, V* = </span><span class="sc">$</span>(<span class="fu">round</span>(Vstar; digits<span class="op">=</span><span class="fl">3</span>))<span class="st">"</span>]; width<span class="op">=</span><span class="fl">900</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+<figure class="figure">
+<p><img src="rbto_files/figure-html/cell-12-output-1.png" width="900" height="285" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The reliability target raises the volume fraction from 0.40 to the printed V<em>. The bisection returns the last volume at which β ≥ 3, so V</em> overestimates the exact minimum by at most the final bracket width, 0.2/2⁵ ≈ 0.006. The layout barely changes; the RBTO design is the same structure with thicker members, as the equivalent deterministic constraint predicts.</p>
+</section>
+<section id="verification-by-sampling" class="level2">
+<h2 class="anchored" data-anchor-id="verification-by-sampling">Verification by sampling</h2>
+<p>Crude Monte Carlo estimates <span class="math inline">\(P_f\)</span> as the fraction of samples that fail. At <span class="math inline">\(P_f \approx 10^{-3}\)</span>, <span class="math inline">\(n\)</span> samples give a relative standard error of about <span class="math inline">\(1/\sqrt{n P_f}\)</span>. Even 10 000 samples, each a full FE solve, give only about ±30%:</p>
+<div id="24" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="bu">Random</span>.<span class="fu">seed!</span>(<span class="fl">1</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>n_mc <span class="op">=</span> <span class="fl">10_000</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> <span class="pp">@elapsed</span> fails <span class="op">=</span> <span class="fu">count</span>(_ <span class="op">-&gt;</span> <span class="fu">compliance</span>(ystar, <span class="fu">rand</span>(u)) <span class="op">&gt;</span> c_lim, <span class="fl">1</span><span class="op">:</span>n_mc)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>pf_mc <span class="op">=</span> fails <span class="op">/</span> n_mc</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>se_mc <span class="op">=</span> <span class="fu">sqrt</span>(pf_mc <span class="op">*</span> (<span class="fl">1</span> <span class="op">-</span> pf_mc) <span class="op">/</span> n_mc)</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"crude MC (n = </span><span class="sc">$</span>n_mc<span class="st">, "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s): P_f = "</span>, <span class="fu">round</span>(pf_mc; sigdigits<span class="op">=</span><span class="fl">3</span>),</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">" ± "</span>, <span class="fu">round</span>(se_mc; sigdigits<span class="op">=</span><span class="fl">2</span>), <span class="st">"  ("</span>, fails, <span class="st">" failures)"</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"FORM: P_f = Φ(-β) = "</span>, <span class="fu">round</span>(<span class="fu">cdf</span>(<span class="fu">Normal</span>(), <span class="op">-</span>β_star); sigdigits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>crude MC (n = 10000, 16.8 s): P_f = 0.0007 ± 0.00026  (7 failures)
+FORM: P_f = Φ(-β) = 0.000975</code></pre>
+</div>
+</div>
+<p>This costs as many FE solves as the whole optimization, and for a larger model or a smaller target <span class="math inline">\(P_f\)</span> it is out of reach. The standard remedy is <strong>importance sampling</strong> around the MPP. Draw samples from a normal distribution centred at <span class="math inline">\(u^*\)</span>, where failures are common, and reweight each one by the density ratio <span class="math inline">\(\varphi(u)/\varphi(u-u^*)\)</span>. Here <span class="math inline">\(u^* = (0, -\beta)\)</span>:</p>
+<div id="26" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="bu">Random</span>.<span class="fu">seed!</span>(<span class="fl">2</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>ustar <span class="op">=</span> [<span class="fl">0.0</span>, <span class="op">-</span>β_star]</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>n_is <span class="op">=</span> <span class="fl">1_000</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>w <span class="op">=</span> <span class="fu">map</span>(<span class="fl">1</span><span class="op">:</span>n_is) <span class="cf">do</span> _</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> ustar <span class="op">.+</span> <span class="fu">randn</span>(<span class="fl">2</span>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    fail <span class="op">=</span> <span class="fu">compliance</span>(ystar, v) <span class="op">&gt;</span> c_lim</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    fail <span class="op">*</span> <span class="fu">exp</span>(<span class="fu">-dot</span>(v, ustar) <span class="op">+</span> <span class="fu">dot</span>(ustar, ustar) <span class="op">/</span> <span class="fl">2</span>)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>pf_is, se_is <span class="op">=</span> <span class="fu">mean</span>(w), <span class="fu">std</span>(w) <span class="op">/</span> <span class="fu">sqrt</span>(n_is)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"importance sampling (n = </span><span class="sc">$</span>n_is<span class="st">): P_f = "</span>, <span class="fu">round</span>(pf_is; sigdigits<span class="op">=</span><span class="fl">3</span>), <span class="st">" ± "</span>, <span class="fu">round</span>(se_is; sigdigits<span class="op">=</span><span class="fl">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>importance sampling (n = 1000): P_f = 0.000958 ± 5.6e-5</code></pre>
+</div>
+</div>
+<p>With a tenth of the samples, importance sampling gives a much smaller standard error than crude MC, and both agree with FORM within their errors. In general, FORM and sampling disagree when the failure boundary is curved near the MPP. Sampling, not FORM, is then the reference.</p>
+</section>
+<section id="a-case-where-form-is-not-exact-a-random-load-direction" class="level2">
+<h2 class="anchored" data-anchor-id="a-case-where-form-is-not-exact-a-random-load-direction">A case where FORM is not exact: a random load direction</h2>
+<p>Now let the load direction be random as well: the load keeps unit magnitude but is tilted from the vertical by an angle θ = σ_θ u₁, with σ_θ = 0.35 rad (about 20°). The first standard-normal variable, unused so far, drives the angle. The modulus still enters only as a factor 1/E_s, and the compliance under a tilted unit load is a quadratic form in (sin θ, cos θ). Three numbers per design, the compliances under unit loads along y and x at the tip and their coupling, give the compliance for every (u₁, u₂) in closed form, so the sampling below needs no further FE solves. The second line of output checks the closed form against a full FE solve at one sample.</p>
+<div id="28" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>σθ <span class="op">=</span> <span class="fl">0.35</span>                                    <span class="co"># standard deviation of the load angle (rad)</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="fu">compliance</span>(ystar, <span class="fu">zeros</span>(<span class="fl">2</span>))                   <span class="co"># assemble K for the RBTO design at the median modulus</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>K <span class="op">=</span> solver.globalinfo.K</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>fnode <span class="op">=</span> <span class="fu">only</span>(<span class="fu">keys</span>(TopOpt.TopOptProblems.<span class="fu">getcloaddict</span>(problem)))</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>nd <span class="op">=</span> problem.metadata.node_dofs</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>ex, ey <span class="op">=</span> <span class="fu">zeros</span>(<span class="fu">size</span>(K, <span class="fl">1</span>)), <span class="fu">zeros</span>(<span class="fu">size</span>(K, <span class="fl">1</span>))</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>ex[nd[<span class="fl">1</span>, fnode]] <span class="op">=</span> <span class="fl">1.0</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>ey[nd[<span class="fl">2</span>, fnode]] <span class="op">=</span> <span class="fl">1.0</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>zx, zy <span class="op">=</span> K <span class="op">\</span> ex, K <span class="op">\</span> ey</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>a, b, d <span class="op">=</span> <span class="fu">dot</span>(ey, zy), <span class="fu">dot</span>(ex, zx), <span class="fu">dot</span>(ex, zy)  <span class="co"># vertical, horizontal, coupling</span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="fu">cθ</span>(θ) <span class="op">=</span> a <span class="op">*</span> <span class="fu">cos</span>(θ)<span class="op">^</span><span class="fl">2</span> <span class="op">+</span> b <span class="op">*</span> <span class="fu">sin</span>(θ)<span class="op">^</span><span class="fl">2</span> <span class="op">-</span> <span class="fl">2</span>d <span class="op">*</span> <span class="fu">sin</span>(θ) <span class="op">*</span> <span class="fu">cos</span>(θ)  <span class="co"># load (sin θ, −cos θ)</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="fu">C2</span>(u) <span class="op">=</span> <span class="fu">cθ</span>(σθ <span class="op">*</span> u[<span class="fl">1</span>]) <span class="op">*</span> <span class="fu">exp</span>(<span class="op">-</span>sigma[<span class="fl">2</span>] <span class="op">*</span> u[<span class="fl">2</span>])</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tip compliances: vertical "</span>, <span class="fu">round</span>(a; sigdigits<span class="op">=</span><span class="fl">4</span>), <span class="st">", horizontal "</span>, <span class="fu">round</span>(b; sigdigits<span class="op">=</span><span class="fl">4</span>), <span class="st">", coupling "</span>, <span class="fu">round</span>(d; sigdigits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>us <span class="op">=</span> [<span class="fl">0.8</span>, <span class="op">-</span><span class="fl">1.5</span>]</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="fu">compliance</span>(ystar, [<span class="fl">0.0</span>, us[<span class="fl">2</span>]])               <span class="co"># K at the modulus of this sample</span></span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>fθ <span class="op">=</span> <span class="fu">sin</span>(σθ <span class="op">*</span> us[<span class="fl">1</span>]) <span class="op">.*</span> ex <span class="op">.-</span> <span class="fu">cos</span>(σθ <span class="op">*</span> us[<span class="fl">1</span>]) <span class="op">.*</span> ey</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"check at u = </span><span class="sc">$</span>us<span class="st">: full FE solve "</span>, <span class="fu">round</span>(<span class="fu">dot</span>(fθ, solver.globalinfo.K <span class="op">\</span> fθ); sigdigits<span class="op">=</span><span class="fl">6</span>), <span class="st">", closed form "</span>, <span class="fu">round</span>(<span class="fu">C2</span>(us); sigdigits<span class="op">=</span><span class="fl">6</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>tip compliances: vertical 208.2, horizontal 18.82, coupling -0.148
+check at u = [0.8, -1.5]: full FE solve 225.128, closed form 225.128</code></pre>
+</div>
+</div>
+<p>A horizontal tip load mostly stretches the cantilever, so its compliance is far smaller than that of a vertical load. Tilting the load therefore <em>lowers</em> the compliance, and the failure boundary in (u₁, u₂) is curved: a sample fails when u₂ &lt; ln(c_θ(σ_θ u₁)/C_lim)/σ, and that bound falls as |u₁| grows. FORM replaces the boundary by its tangent at the most probable point. Below, the MPP is found by a 1D search along the boundary, FORM is run through <code>RandomFunction</code> as before, and the reference P_f comes from 2·10⁶ Monte Carlo samples of the closed form.</p>
+<div id="30" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">limitstate2</span>(y, v) <span class="op">=</span> c_lim <span class="op">-</span> <span class="fu">C2</span>(v)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>rf2 <span class="op">=</span> <span class="fu">RandomFunction</span>(limitstate2, u; method<span class="op">=</span><span class="fu">FORM</span>(<span class="fu">RIA</span>()))</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>d2 <span class="op">=</span> <span class="fu">rf2</span>(ystar)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>β_form2 <span class="op">=</span> <span class="fu">mean</span>(d2)[<span class="fl">1</span>] <span class="op">/</span> <span class="fu">sqrt</span>(<span class="fu">cov</span>(d2)[<span class="fl">1</span>, <span class="fl">1</span>])</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="fu">u2b</span>(u1) <span class="op">=</span> <span class="fu">log</span>(<span class="fu">cθ</span>(σθ <span class="op">*</span> u1) <span class="op">/</span> c_lim) <span class="op">/</span> sigma[<span class="fl">2</span>]  <span class="co"># failure boundary: u₂ below it fails</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>u1s <span class="op">=</span> <span class="fu">range</span>(<span class="op">-</span><span class="fl">4</span>, <span class="fl">4</span>; length<span class="op">=</span><span class="fl">8001</span>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>kmin <span class="op">=</span> <span class="fu">argmin</span>(<span class="fu">hypot</span>.(u1s, <span class="fu">u2b</span>.(u1s)))</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>ustar2 <span class="op">=</span> [u1s[kmin], <span class="fu">u2b</span>(u1s[kmin])]</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>β_mpp <span class="op">=</span> <span class="fu">norm</span>(ustar2)</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a><span class="bu">Random</span>.<span class="fu">seed!</span>(<span class="fl">3</span>)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>n2 <span class="op">=</span> <span class="fl">2_000_000</span></span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>U <span class="op">=</span> <span class="fu">randn</span>(<span class="fl">2</span>, n2)</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>pf2 <span class="op">=</span> <span class="fu">count</span>(i <span class="op">-&gt;</span> <span class="fu">C2</span>(<span class="fu">view</span>(U, <span class="op">:</span>, i)) <span class="op">&gt;</span> c_lim, <span class="fl">1</span><span class="op">:</span>n2) <span class="op">/</span> n2</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>se2 <span class="op">=</span> <span class="fu">sqrt</span>(pf2 <span class="op">*</span> (<span class="fl">1</span> <span class="op">-</span> pf2) <span class="op">/</span> n2)</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"MPP u* = "</span>, <span class="fu">round</span>.(ustar2; digits<span class="op">=</span><span class="fl">3</span>), <span class="st">", |u*| = "</span>, <span class="fu">round</span>(β_mpp; digits<span class="op">=</span><span class="fl">3</span>), <span class="st">", FORM beta = "</span>, <span class="fu">round</span>(β_form2; digits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"FORM: P_f = Φ(-β) = "</span>, <span class="fu">round</span>(<span class="fu">cdf</span>(<span class="fu">Normal</span>(), <span class="op">-</span>β_form2); sigdigits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Monte Carlo (n = 2e6): P_f = "</span>, <span class="fu">round</span>(pf2; sigdigits<span class="op">=</span><span class="fl">3</span>), <span class="st">" ± "</span>, <span class="fu">round</span>(se2; sigdigits<span class="op">=</span><span class="fl">2</span>),</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"  (generalized beta = "</span>, <span class="fu">round</span>(<span class="fu">-quantile</span>(<span class="fu">Normal</span>(), pf2); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">")"</span>)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"modulus only (previous sections): FORM beta = "</span>, <span class="fu">round</span>(β_star; digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>MPP u* = [0.002, -3.098], |u*| = 3.098, FORM beta = 3.098
+FORM: P_f = Φ(-β) = 0.000975
+Monte Carlo (n = 2e6): P_f = 0.00035 ± 1.3e-5  (generalized beta = 3.39)
+modulus only (previous sections): FORM beta = 3.098</code></pre>
+</div>
+</div>
+<div id="cell-fig-rbto-curved" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">600</span>, <span class="fl">480</span>))</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> <span class="fu">Axis</span>(fig[<span class="fl">1</span>, <span class="fl">1</span>]; xlabel<span class="op">=</span><span class="st">"u₁ (load angle)"</span>, ylabel<span class="op">=</span><span class="st">"u₂ (modulus)"</span>, aspect<span class="op">=</span><span class="fu">DataAspect</span>())</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>u1p <span class="op">=</span> <span class="fu">range</span>(<span class="op">-</span><span class="fl">4</span>, <span class="fl">4</span>; length<span class="op">=</span><span class="fl">401</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="fu">band!</span>(ax, u1p, <span class="fu">fill</span>(<span class="op">-</span><span class="fl">6.0</span>, <span class="fu">length</span>(u1p)), <span class="fu">u2b</span>.(u1p); color<span class="op">=</span>(<span class="op">:</span>firebrick, <span class="fl">0.15</span>))</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax, u1p, <span class="fu">u2b</span>.(u1p); color<span class="op">=:</span>firebrick, linewidth<span class="op">=</span><span class="fl">2</span>, label<span class="op">=</span><span class="st">"failure boundary g = 0"</span>)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>n̂ <span class="op">=</span> ustar2 <span class="op">/</span> β_mpp</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>t̂ <span class="op">=</span> [<span class="op">-</span>n̂[<span class="fl">2</span>], n̂[<span class="fl">1</span>]]</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>seg <span class="op">=</span> [ustar2 <span class="op">.+</span> s <span class="op">.*</span> t̂ for s <span class="kw">in</span> (<span class="op">-</span><span class="fl">6</span>, <span class="fl">6</span>)]</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax, <span class="fu">first</span>.(seg), <span class="fu">last</span>.(seg); color<span class="op">=:</span>black, linestyle<span class="op">=:</span>dash, label<span class="op">=</span><span class="st">"FORM hyperplane"</span>)</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>arc <span class="op">=</span> <span class="fu">range</span>(<span class="fl">0</span>, <span class="fl">2</span>π; length<span class="op">=</span><span class="fl">200</span>)</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a><span class="fu">lines!</span>(ax, β_mpp <span class="op">.*</span> <span class="fu">cos</span>.(arc), β_mpp <span class="op">.*</span> <span class="fu">sin</span>.(arc); color<span class="op">=:</span>gray, linestyle<span class="op">=:</span>dot, label<span class="op">=</span><span class="st">"circle of radius β"</span>)</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a><span class="fu">scatter!</span>(ax, [ustar2[<span class="fl">1</span>]], [ustar2[<span class="fl">2</span>]]; color<span class="op">=:</span>black, markersize<span class="op">=</span><span class="fl">10</span>)</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a><span class="fu">limits!</span>(ax, <span class="op">-</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="op">-</span><span class="fl">6</span>, <span class="fl">2</span>)</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a><span class="fu">axislegend</span>(ax; position<span class="op">=:</span>ct, framevisible<span class="op">=</span><span class="cn">false</span>)</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-rbto-curved" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-rbto-curved-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="rbto_files/figure-html/fig-rbto-curved-output-1.png" width="600" height="480" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rbto-curved-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Standard-normal space for the RBTO design with a random load angle (u₁) and modulus (u₂). Shaded: the failure region below the curved boundary g = 0. Dashed: the FORM hyperplane, tangent to the boundary at the most probable point (dot). Dotted: the circle of radius β. Where the boundary bends away from the hyperplane, the half-space that FORM assumes and the true failure region differ, so FORM’s P_f differs from the sampled one.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Compare the printed FORM and Monte Carlo values. With the modulus alone the boundary was a straight line and the two agreed exactly. Here they differ, and the figure shows why: away from the MPP the true boundary leaves the FORM hyperplane, so the true failure region is not the half-space that FORM integrates. Here the boundary bends away from the origin, so the failure region is smaller than the half-space and FORM overestimates P_f: it is conservative, and the design is safer (larger generalized β) than the target. A boundary that bends toward the origin does the opposite, and then a design that meets β_t = 3 by FORM does not meet it by sampling. Sampling, or a second-order method (SORM) that uses the boundary’s curvature at the MPP, tells which case applies.</p>
+</section>
+<section id="summary" class="level2">
+<h2 class="anchored" data-anchor-id="summary">Summary</h2>
+<ul>
+<li>The deterministic design fails the <code>β_t = 3</code> target; the RBTO design meets it with more material (V* above).</li>
+<li>With only the solid modulus random, the reliability constraint is a deterministic compliance limit in disguise, and FORM is exact. This is a useful sanity check, but not a test of FORM.</li>
+<li>With a random load angle as well, the failure boundary is curved, and FORM and Monte Carlo give different failure probabilities.</li>
+<li>Crude Monte Carlo needs about <span class="math inline">\(100/P_f\)</span> solves for a ±10% estimate; importance sampling at the MPP needs far fewer.</li>
+</ul>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Vary σ_θ</strong> in the random-load section (0.1, 0.35, 0.7) and plot FORM’s P_f against the Monte Carlo value: the gap grows with the curvature of the boundary.</li>
+<li><strong>Raise the coefficient of variation to 0.2.</strong> The closed form predicts the tightening factor e^{-3σ}; check the new V* against it.</li>
+<li><strong>Replace the bisection by one run</strong> of the equivalent deterministic problem, minimizing volume subject to C₀(y) ≤ C_lim e^{-3σ}, and compare the volumes.</li>
+</ul>
+
+
+
+</section>
+
+<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-ValdebenitoSchueller2010" class="csl-entry" role="listitem">
+Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches for Reliability-Based Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 42 (5): 645–63. <a href="https://doi.org/10.1007/s00158-010-0518-6">https://doi.org/10.1007/s00158-010-0518-6</a>.
+</div>
+</div></section></div></main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-tutorials",
+    title: "Review: TopOpt.jl Tutorials",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "TopOpt.jl Tutorials";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/tutorials/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Tutorial] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this tutorial or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this tutorial on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
