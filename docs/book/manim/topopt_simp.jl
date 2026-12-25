@@ -152,11 +152,106 @@ function run_job(job)
     )
 end
 
+# Projected SIMP: physical densities ρ̂ = T_{β,η}(P x), with P TopOpt.jl's
+# density filter and T its ThresholdProjectionFun, and a β-continuation
+# schedule. Each β in `betas` is held for `iters_per_beta` iterations or until
+# the maximum design change falls below `tol`; the last β runs until
+# convergence or `maxit`. Used by the projection-continuation figures.
+function run_projected(job)
+    nelx, nely = Int(job["nelx"]), Int(job["nely"])
+    volfrac = Float64(job["volfrac"])
+    penal = Float64(job["penal"])
+    rmin = Float64(job["rmin"])
+    maxit, record_every = Int(job["maxit"]), Int(job["record_every"])
+    emin, tol, move = Float64(job["emin"]), Float64(job["tol"]), Float64(job["move"])
+    betas = Float64.(job["betas"])
+    eta = Float64(job["eta"])
+    iters_per_beta = Int(job["iters_per_beta"])
+    problem = make_problem(job["bc"], nelx, nely)
+    solver = FEASolver(DirectSolver, problem; xmin=emin, penalty=PowerPenaltyFun(penal))
+    comp = ComplianceFun(solver)
+    n = nelx * nely
+    perm = cell_permutation(problem, nelx, nely)
+    function to88(v)
+        w = similar(v)
+        w[perm] = v
+        return w
+    end
+    H = DensityFilterFun(solver; rmin=rmin).jacobian
+    proj = ThresholdProjectionFun(betas[1], eta)
+    phys(x) = proj(H * x)
+
+    x = fill(volfrac, n)
+    hist = Any[]
+    comps = Float64[]
+    bi, it_in_stage, it = 1, 0, 0
+    for k in 1:maxit
+        it = k
+        xt = H * x
+        xp, pb_proj = Zygote.pullback(z -> proj(z), xt)
+        c, pb = Zygote.pullback(y -> comp(PseudoDensities(y)), xp)
+        push!(comps, c)
+        if k % record_every == 0 || k == 1
+            push!(hist, (k, proj.β, c, to88(copy(x)), to88(xt), to88(xp)))
+        end
+        dcP = pb(1.0)[1]
+        dc = H' * pb_proj(dcP)[1]
+        dv = H' * pb_proj(ones(n))[1]
+        l1, l2 = 0.0, 1e9
+        xnew = x
+        while (l2 - l1) / (l1 + l2) > 1e-4
+            lmid = 0.5 * (l1 + l2)
+            xnew = clamp.(
+                x .* sqrt.(max.(-dc, 0) ./ max.(dv, 1e-12) ./ lmid),
+                max.(0, x .- move),
+                min.(1, x .+ move),
+            )
+            if sum(phys(xnew)) / n > volfrac
+                l1 = lmid
+            else
+                l2 = lmid
+            end
+        end
+        change = maximum(abs.(xnew .- x))
+        x = xnew
+        it_in_stage += 1
+        last_stage = bi == length(betas)
+        if !last_stage && (it_in_stage >= iters_per_beta || change < tol)
+            bi += 1
+            proj = ThresholdProjectionFun(betas[bi], eta)
+            it_in_stage = 0
+        elseif last_stage && change < tol && k > 10
+            break
+        end
+    end
+    xt = H * x
+    xp = proj(xt)
+    push!(hist, (it, proj.β, comps[end], to88(copy(x)), to88(xt), to88(xp)))
+    return Dict(
+        "hist" => [
+            Dict(
+                "it" => h[1],
+                "beta" => h[2],
+                "c" => h[3],
+                "x" => h[4],
+                "xt" => h[5],
+                "xp" => h[6],
+            ) for h in hist
+        ],
+        "comps" => comps,
+        "x" => to88(x),
+        "xt" => to88(xt),
+        "xp" => to88(xp),
+        "beta" => proj.β,
+        "topopt_version" => string(pkgversion(TopOpt)),
+    )
+end
+
 job = JSON.parsefile(ARGS[1]; null=nothing)
 for k in ALL_KEYS
     haskey(job, k) || error("job is missing $k")
 end
-res = run_job(job)
+res = haskey(job, "betas") ? run_projected(job) : run_job(job)
 open(ARGS[2], "w") do io
     return JSON.print(io, res)
 end
