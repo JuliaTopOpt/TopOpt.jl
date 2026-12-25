@@ -91,7 +91,7 @@ changing one changes the number.
 
 ## The four basic design checks
 
-![Five checks applied to one returned design, the reference cantilever of this chapter, computed with TopOpt.jl and the 88-line OC update (the finite differences of panel 5 use an equivalent NumPy finite-element model). (1) Grayness of the physical field and its histogram: 37% of the elements lie between 0.1 and 0.9 and $M_{\mathrm{nd}}=30\%$, caused by the density filter (see @fig-density-histograms). (2) Mesh refinement with the filter radius fixed in length ($1.5h$, $3h$, $6h$ on the three meshes): the same layout and compliances of 208.4, 203.3 and 201.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.509, over the bound, and compliance 170.2. (4) Two further starting designs give different layouts within about 5% in compliance. (5) The adjoint gradient against central and forward differences along a random unit direction: the best central error is $8\times10^{-8}$. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.](figures/14-reading/verification_dashboard.png){#fig-verification-dashboard}
+![Five checks applied to one returned design, the reference cantilever of this chapter, computed with TopOpt.jl and the 88-line OC update. (1) Grayness of the physical field and its histogram: 37% of the elements lie between 0.1 and 0.9 and $M_{\mathrm{nd}}=30\%$, caused by the density filter (see @fig-density-histograms). (2) Mesh refinement with the filter radius fixed in length ($1.5h$, $3h$, $6h$ on the three meshes): the same layout and compliances of 208.4, 203.3 and 201.0. (3) Constraints re-evaluated on the returned field: the volume fraction is 0.500, but thresholding the filtered field at 0.5 gives a 0/1 design with volume 0.509, over the bound, and compliance 170.2. (4) Two further starting designs give different layouts within about 5% in compliance. (5) The adjoint gradient (TopOpt.jl, through Zygote) against central and forward differences of the same compliance along a random unit direction: the best central error is $4\times10^{-8}$. Takeaway: each check answers a different question, and only together do they say whether the design can be reported.](figures/14-reading/verification_dashboard.png){#fig-verification-dashboard}
 
 The checks below are illustrated on this one design in
 @fig-verification-dashboard. Panel 3 is worth a second look: the returned
@@ -715,10 +715,11 @@ ends), because the same gray densities become less stiff under a larger
 penalty; that is a continuation event, not a failure. The KKT residual stays
 between about $10^{-3}$ and $1$ in the first four stages, which all stop at
 their 200-iteration cap, and only the last stage reaches the tolerance
-$10^{-4}$ (after 161 iterations). Middle: the NumPy OC update with move limit
-1.0 and damping exponent 2 instead of 0.2 and 0.5 never settles; after
-spikes above $10^{9}$ it keeps jumping between about 1700 and 2700, while the
-standard settings reach 210. Right: a TopOpt.jl volume minimization with the
+$10^{-4}$ (after 161 iterations). Middle: the OC update (TopOpt.jl solve and
+filter) with move limit 1.0 and damping exponent 2 instead of 0.2 and 0.5
+never settles: from iteration 4 on, the compliance flips every iteration
+between about $10^{4}$–$10^{6}$ and $10^{8}$–$5\times10^{9}$, while the
+standard settings reach 228 after the same 60 iterations. Right: a TopOpt.jl volume minimization with the
 bound $c\le0.8\,c_{\text{solid}}$, which no design can meet because even the
 solid design has $c_{\text{solid}}=107.4$. MMA stays at the solid design and
 the constraint value stays 25% too high for all 150 iterations; with the
@@ -881,7 +882,7 @@ Symbols that other chapters use differently are listed on the book-wide
 ## Software versions {.unnumbered .software-versions}
 
 - Figure drawing and NumPy computations (`manim/14-reading/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
-- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
+- SIMP runs and fixed-design solves in the figures (`manim/topopt_simp.jl` and `manim/topopt_eval.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

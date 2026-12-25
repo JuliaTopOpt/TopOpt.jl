@@ -2,7 +2,9 @@
 
 * local-minima gallery: half-MBB from six starts/schedules;
 * OC update with a healthy and an over-aggressive step (oscillating history),
-  in NumPy (`oc_run`), because it changes the damping exponent of the update.
+  with the damping exponent of the update changed (`oc_run`);
+* compliance of given designs and the adjoint-vs-finite-difference gradient
+  check, both with TopOpt.jl (`topopt_simp.compliance`, `topopt_simp.gradcheck`).
 
 Results are cached in $TOPO_OPT_CACHE (default: the system temp directory).
 The TopOpt.jl runs used by the same figures are read from text files written
@@ -17,50 +19,24 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from simp88 import _edof, _filter_matrix, cantilever_bc, element_stiffness, halfmbb_bc  # noqa: E402
-from topopt_simp import simp  # noqa: E402
+import topopt_simp  # noqa: E402
+from topopt_simp import cantilever_bc, halfmbb_bc, simp  # noqa: E402
 
 CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-14-reading-b.npz"
 TOPOPT_RUNS = Path(os.environ.get("TOPOPT_RUNS", Path(__file__).resolve().parents[1] / "15-examples" / "runs"))
 
 
 def oc_run(nelx, nely, move, eta, maxit=60, rmin=2.0, penal=3.0, vf=0.5):
-    """OC with a configurable move limit and damping exponent eta (simp88 uses 0.2 and 0.5)."""
-    KE = element_stiffness()
-    edof = _edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = cantilever_bc(nelx, nely)
-    free = np.setdiff1d(np.arange(F.size), fixed)
-    H, Hs = _filter_matrix(nelx, nely, rmin)
-    x = np.full(nelx * nely, vf)
-    xP = H @ x / Hs
-    cs, chg = [], []
-    for _ in range(maxit):
-        E = 1e-9 + xP ** penal * (1 - 1e-9)
-        K = sp.coo_matrix(((KE.ravel()[None, :] * E[:, None]).ravel(), (iK, jK))).tocsc()
-        U = np.zeros(F.size)
-        U[free] = spla.spsolve(K[free][:, free], F[free])
-        ce = np.einsum("ij,jk,ik->i", U[edof], KE, U[edof])
-        cs.append(float((E * ce).sum()))
-        dc = H @ ((-penal * xP ** (penal - 1) * ce) / Hs)
-        dv = H @ (np.ones_like(x) / Hs)
-        l1, l2 = 0.0, 1e9
-        while (l2 - l1) / (l1 + l2) > 1e-4:
-            lm = 0.5 * (l1 + l2)
-            xn = np.clip(x * (np.maximum(-dc, 0) / dv / lm) ** eta, np.maximum(0, x - move), np.minimum(1, x + move))
-            if (H @ xn / Hs).mean() > vf:
-                l1 = lm
-            else:
-                l2 = lm
-        chg.append(float(np.abs(xn - x).max()))
-        x = xn
-        xP = H @ x / Hs
-    return np.array(cs), np.array(chg)
+    """OC with a configurable move limit and damping exponent eta (the 88-line code uses 0.2 and 0.5).
+
+    Runs all maxit iterations; returns the compliance and max design change per iteration.
+    """
+    _, comps, info = simp(nelx, nely, volfrac=vf, penal=penal, rmin=rmin, bc=cantilever_bc,
+                          maxit=maxit, record_every=maxit, tol=-1.0, move=move, oc_exponent=eta,
+                          return_info=True)
+    return np.array(comps), info["changes"]
 
 
 def _compute():
@@ -108,19 +84,9 @@ def load():
 def phys_compliance(xP, penal=3.0, emin=1e-9):
     """Compliance of a given physical density field (nely, nelx) on the cantilever, no filter."""
     nely, nelx = xP.shape
-    xv = xP.T.ravel()
-    KE = element_stiffness()
-    edof = _edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = cantilever_bc(nelx, nely)
-    free = np.setdiff1d(np.arange(F.size), fixed)
-    E = emin + xv ** penal * (1 - emin)
-    K = sp.coo_matrix(((KE.ravel()[None, :] * E[:, None]).ravel(), (iK, jK))).tocsc()
-    K = (K + K.T) / 2
-    U = np.zeros(F.size)
-    U[free] = spla.spsolve(K[free][:, free], F[free])
-    return float(F @ U)
+    C, _ = topopt_simp.compliance([np.asarray(xP).T.ravel()], nelx, nely,
+                                  [topopt_simp.penalty_spec("power", penal)], emin=emin)
+    return float(C[0, 0])
 
 
 MESH_CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-14-reading-mesh.npz"
@@ -142,43 +108,18 @@ GRAD_CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "to
 
 
 def gradcheck(x, nelx=120, nely=40, rmin=3.0, penal=3.0, emin=1e-9, seed=0):
-    """Adjoint gradient vs finite differences of compliance c(H x / Hs) along a random unit direction."""
+    """Adjoint gradient (TopOpt.jl + Zygote) vs finite differences of c(P x) along a random unit direction."""
     if GRAD_CACHE.exists():
         return dict(np.load(GRAD_CACHE))
-    KE = element_stiffness()
-    edof = _edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = cantilever_bc(nelx, nely)
-    free = np.setdiff1d(np.arange(F.size), fixed)
-    H, Hs = _filter_matrix(nelx, nely, rmin)
-
-    def comp(xd, grad=False):
-        xP = H @ xd / Hs
-        E = emin + xP ** penal * (1 - emin)
-        K = sp.coo_matrix(((KE.ravel()[None, :] * E[:, None]).ravel(), (iK, jK))).tocsc()
-        K = (K + K.T) / 2
-        U = np.zeros(F.size)
-        U[free] = spla.spsolve(K[free][:, free], F[free])
-        ce = np.einsum("ij,jk,ik->i", U[edof], KE, U[edof])
-        c = float((E * ce).sum())
-        if not grad:
-            return c
-        dc = -penal * (1 - emin) * xP ** (penal - 1) * ce
-        return c, H @ (dc / Hs)
-
-    c0, g = comp(x, True)
     rng = np.random.default_rng(seed)
     d = rng.standard_normal(x.size)
     d /= np.linalg.norm(d)
-    gd = float(g @ d)
     hs = 10.0 ** -np.arange(1, 10.01, 0.5)
-    cen, fwd = [], []
-    for h in hs:
-        cp, cm = comp(x + h * d), comp(x - h * d)
-        cen.append(abs((cp - cm) / (2 * h) - gd) / abs(gd))
-        fwd.append(abs((cp - c0) / h - gd) / abs(gd))
-    out = dict(h=hs, central=np.array(cen), forward=np.array(fwd), c0=c0, gd=gd)
+    r = topopt_simp.gradcheck(x, d, hs, nelx, nely, rmin, penal=penal, emin=emin)
+    c0, gd = r["c0"], r["gd"]
+    cen = np.abs((r["cplus"] - r["cminus"]) / (2 * hs) - gd) / abs(gd)
+    fwd = np.abs((r["cplus"] - c0) / hs - gd) / abs(gd)
+    out = dict(h=hs, central=cen, forward=fwd, c0=c0, gd=gd)
     np.savez(GRAD_CACHE, **out)
     return out
 

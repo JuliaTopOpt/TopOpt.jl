@@ -1,7 +1,8 @@
 """Additional computed figures for 02-material (review item 153).
 
 RampConcavitySlice: compliance of a 40x20 cantilever along a volume-preserving
-line through the uniform design rho = 0.5, for RAMP penalties of increasing p,
+line through the uniform design rho = 0.5, for RAMP penalties of increasing p
+(TopOpt.jl PointLoadCantilever and RationalPenaltyFun, via topopt_simp.compliance),
 with a void stiffness E_min = 0.1 E (contrast 10) so that the turn-over is
 visible at moderate p. Render with manim from this folder.
 """
@@ -12,8 +13,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 from manim import *
 
 HERE = Path(__file__).resolve().parent
@@ -21,55 +20,34 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent / "05-optimizers"))
 from book_style import *  # noqa: E402,F403
 from plotkit import polyline  # noqa: E402
-import simp88  # noqa: E402
+from topopt_simp import compliance, penalty_spec  # noqa: E402
 
 NELX, NELY, EMIN = 40, 20, 0.1
 
 
-def _setup():
-    KE = simp88.element_stiffness()
-    edof = simp88._edof(NELX, NELY)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = simp88.cantilever_bc(NELX, NELY)
-    free = np.setdiff1d(np.arange(F.size), fixed)
-    return KE, edof, iK, jK, F, free
-
-
 def ramp_slice_data(qs=(0, 2, 5, 9, 20), ts=np.linspace(-0.9, 0.9, 37)):
-    KE, edof, iK, jK, F, free = _setup()
+    """Compliance along two volume-preserving lines through rho = 0.5, for RAMP
+    (TopOpt.jl RationalPenaltyFun(q), E = Emin + (1 - Emin) rho / (1 + q (1 - rho)))."""
     n = NELX * NELY
-
-    def comp(rho, q):
-        E = EMIN + (1 - EMIN) * rho / (1 + q * (1 - rho))
-        K = sp.coo_matrix(((KE.ravel()[None, :] * E[:, None]).ravel(), (iK, jK)), shape=(F.size, F.size)).tocsc()
-        U = np.zeros(F.size)
-        U[free] = spla.spsolve(K[free][:, free], F[free])
-        return float(F @ U)
-
     rng = np.random.default_rng(0)
     d = rng.standard_normal(n)
     d -= d.mean()
     d /= 2 * np.abs(d).max()          # sum(d) = 0 (volume kept), |d| <= 0.5 keeps rho in [0, 1]
     rho0 = np.full(n, 0.5)
-    slices = {q: np.array([comp(rho0 + t * d, q) for t in ts]) for q in qs}
+    ramp = lambda qq: [penalty_spec("rational", q) for q in qq]
+    C, _ = compliance([rho0 + t * d for t in ts], NELX, NELY, ramp(qs), emin=EMIN)
+    slices = dict(zip(qs, C))
     # second direction: move material towards high strain-energy cells of the q = 0 solution
-    E0 = np.full(n, 0.5 * (1 - EMIN) + EMIN)
-    K = sp.coo_matrix(((KE.ravel()[None, :] * E0[:, None]).ravel(), (iK, jK)), shape=(F.size, F.size)).tocsc()
-    U = np.zeros(F.size)
-    U[free] = spla.spsolve(K[free][:, free], F[free])
-    ce = np.einsum("ij,jk,ik->i", U[edof], KE, U[edof])
+    _, CE = compliance([rho0], NELX, NELY, ramp([0]), emin=EMIN)
+    ce = CE[0, 0]
     d2 = ce - ce.mean()
     d2 /= 2 * np.abs(d2).max()
     qgrid = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20])
     h = 0.1
     curv = {}
     for name, dd in (("random", d), ("energy", d2)):
-        cv = []
-        for q in qgrid:
-            c = [comp(rho0 + s * dd, q) for s in (-h, 0, h)]
-            cv.append((c[0] - 2 * c[1] + c[2]) / h**2 / c[1])
-        curv[name] = np.array(cv)
+        C, _ = compliance([rho0 + s * dd for s in (-h, 0, h)], NELX, NELY, ramp(qgrid), emin=EMIN)
+        curv[name] = (C[:, 0] - 2 * C[:, 1] + C[:, 2]) / h**2 / C[:, 1]
     return ts, slices, qgrid, curv
 
 
