@@ -1,0 +1,490 @@
+---
+title: "Automatic Differentiation"
+---
+
+Gradient-based topology optimization needs the derivative of one number (the
+compliance, a stress aggregate, a volume) with respect to a million design
+variables, at every iteration, for roughly the cost of one finite-element
+solve. [Sensitivities](04-sensitivities.qmd) derives these derivatives by hand
+with the adjoint method. This chapter explains the general machinery behind
+them, **automatic differentiation (AD)**, and shows that the adjoint method
+*is* reverse-mode AD applied to a linear solve. @GriewankWalther2008 is the
+standard reference on AD, and @Baydin2018 a readable survey.
+
+::: {.callout-tip}
+## After this chapter you can
+
+- explain why finite differences are too expensive and too inaccurate for topology optimization;
+- carry out forward-mode AD by hand with dual numbers;
+- draw a computational graph and propagate cotangents backwards through it;
+- derive the pullback of a linear solve and recognize it as the adjoint method;
+- read a ChainRules `rrule` in TopOpt.jl and say what it computes;
+- compute a Hessian-vector product by combining the two modes;
+- choose a finite-difference step for a gradient check and interpret the result.
+:::
+
+::: {.callout-warning}
+## A bar means a cotangent in this chapter
+
+Throughout the book, as in the AD literature, a bar denotes a cotangent,
+$\bar v=\partial J/\partial v$; it never marks a density. The filtered
+density is $\tilde\rho$ and the projected density is $\hat\rho=\Pi(\tilde\rho)$.
+:::
+
+## Three ways to get a derivative
+
+Take a function $J(x)$ with $n$ inputs and one output.
+
+1. **Symbolic differentiation** writes a formula for $\partial J/\partial x$.
+   It is exact, but the formula can grow exponentially because shared
+   subexpressions are copied rather than reused ("expression swell"
+   [@Baydin2018]), and it does not apply to a program with loops, branches, and a sparse linear
+   solver inside.
+2. **Finite differences** approximate
+   $\partial J/\partial x_i\approx\bigl(J(x+he_i)-J(x)\bigr)/h$. This needs
+   $n+1$ function evaluations (or $2n$ for central differences), so a
+   $100\times100$ mesh costs 10,001 finite-element solves *per gradient*. It
+   is also inexact: truncation error grows with $h$, round-off error grows as
+   $h$ shrinks (see the gradient-check section below).
+3. **Automatic differentiation** applies the chain rule to the elementary
+   operations the program actually executes. It is exact up to floating-point
+   round-off and, in reverse mode, costs a small multiple of one function
+   evaluation regardless of $n$: in practice a gradient costs 2 to 5 function
+   evaluations in time (the "cheap gradient principle"; @GriewankWalther2008
+   bound the ratio by a small constant, about 3 to 5 depending on the cost
+   model). The price is memory,
+   because the reverse pass needs values stored during the forward pass.
+
+## Forward mode: dual numbers
+
+Extend every real number $a$ to a pair $a+\dot a\,\varepsilon$ with the rule
+$\varepsilon^2=0$. Then
+
+$$
+f(a+\dot a\,\varepsilon)=f(a)+f'(a)\,\dot a\,\varepsilon,
+$$
+
+so evaluating $f$ on a dual number returns the value *and* the derivative in
+direction $\dot a$. This is just the Taylor series
+$f(a+\delta)=f(a)+f'(a)\delta+O(\delta^2)$ with $\delta=\dot a\,\varepsilon$:
+the rule $\varepsilon^2=0$ deletes every term beyond the linear one, exactly
+and without truncation error. Every elementary operation knows its own derivative, for
+example $(a+\dot a\varepsilon)(b+\dot b\varepsilon)=ab+(a\dot b+\dot ab)\varepsilon$
+and $\sin(a+\dot a\varepsilon)=\sin a+\cos a\,\dot a\,\varepsilon$.
+
+**Worked example.** Evaluate $f(x)=x^2\sin x$ at $x=2$ with seed $\dot x=1$:
+
+| Step | Operation | Value | Derivative (the $\varepsilon$ part) |
+|---|---|---|---|
+| 1 | $x$ | 2 | 1 |
+| 2 | $a=x^2$ | 4 | $2x\dot x=4$ |
+| 3 | $b=\sin x$ | 0.9093 | $\cos x\,\dot x=-0.4161$ |
+| 4 | $f=ab$ | 3.6372 | $a\dot b+\dot ab=4(-0.4161)+4(0.9093)=1.9726$ |
+
+The exact derivative $2x\sin x+x^2\cos x$ at $x=2$ is $1.9726$. Julia's
+`ForwardDiff` package [@RevelsLubinPapamarkou2016] does exactly this with a
+`Dual` number type. TopOpt.jl
+uses it for the scalar derivative $g'(\rho)$ of any penalty or projection
+function that has no hand-written derivative, so a new user-defined penalty
+needs no hand-coded derivative. (The built-in power, RAMP, linear and sinh
+penalties and the Heaviside and sigmoid projections have closed-form
+derivative methods; the dual-number method is the generic fallback for
+everything else.) Lightly simplified from `src/Utilities/penalties.jl`:
+
+```julia
+# fallback method, used when no specialized method exists for P
+function _penalty_value_and_derivative(P::AbstractPenalty, x::Real)
+    d = ForwardDiff.Dual(x, 1.0)       # x + 1·ε  (seed ẋ = 1)
+    y = P(d)                           # evaluate the penalty on the dual number
+    return y.value, y.partials[1]      # g(x) and g'(x)
+end
+```
+
+One forward pass gives one **directional derivative**: one column of the
+Jacobian (a Jacobian-vector product). For $n$ design variables you need $n$
+passes, which is just as expensive as finite differences in the number of
+evaluations (though exact).
+
+## Reverse mode: computational graphs and cotangents
+
+Write the program as a chain (more generally a graph) of elementary steps.
+For compliance with a density filter, @tbl-ad-graph lists the steps.
+
+| Step | Forward pass (read top to bottom): value | Reverse pass (read bottom to top): cotangent |
+|---|---|---|
+| filter | $\tilde\rho=Px$ | $\bar x=P^{\mathsf T}\bar{\tilde\rho}$ |
+| assembly | $K=\sum_e g(\tilde\rho_e)K_e^0$ | $\bar{\tilde\rho}_e=g'(\tilde\rho_e)\,\langle \bar K, K_e^0\rangle=-g'(\tilde\rho_e)\,\lambda_e^{\mathsf T}K_e^0u_e$ |
+| solve | $u=K^{-1}f$ | solve $K^{\mathsf T}\lambda=\bar u$, then $\bar K=-\lambda u^{\mathsf T}$ |
+| output | $c=f^{\mathsf T}u$ | $\bar u=\bar c\,f$, starting from $\bar c=1$ |
+
+: The computational graph of filtered compliance as forward and reverse passes. The forward pass computes values from the input $x$ down to the output $c$. The reverse pass starts from $\bar c=1$ at the bottom and carries cotangents back up; each entry in the right column is the pullback of the step in the same row. {#tbl-ad-graph}
+
+Here $\langle A,B\rangle=\sum_{ij}A_{ij}B_{ij}$ is the Frobenius inner product,
+and in the assembly row only the entries of $\bar K$ at element $e$'s degrees
+of freedom contribute.
+
+Each intermediate quantity $v$ gets a **cotangent** $\bar v=\partial J/\partial v$:
+how much the final scalar changes per unit change in $v$. The reverse pass
+starts with $\bar J=1$ and walks the graph backwards. If a step computes
+$y=h(v)$, it passes back
+
+$$
+\bar v=J_h^{\mathsf T}\,\bar y ,
+$$
+
+a **vector-Jacobian product** (VJP). The function $\bar y\mapsto J_h^{\mathsf T}\bar y$
+is the step's **pullback**. One reverse pass gives the cotangent of *every*
+input at once: one full row of the Jacobian.
+
+**Fan-out: cotangents add.** When a value is used by several later steps, its
+cotangent is the *sum* of the contributions coming back along each use. This
+is the multivariable chain rule, and it is the rule beginners most often get
+wrong.
+
+::: {.callout-tip}
+## Predict before you look
+Before reading the reverse-mode table below, write down the two local
+partial derivatives that reach $x$ (one through $a=x^2$, one through
+$b=\sin x$) and decide how to combine them. Do you expect the same 1.9726 as
+forward mode?
+:::
+
+**Worked example, reverse mode.** Take the same $f(x)=x^2\sin x$ at $x=2$.
+The forward pass stores $a=4$ and $b=0.9093$. The reverse pass then reads the
+table from the bottom up:
+
+| Step | Pullback | Cotangent |
+|---|---|---|
+| seed | | $\bar f=1$ |
+| $f=ab$ | $\bar a=b\,\bar f$, $\bar b=a\,\bar f$ | $\bar a=0.9093$, $\bar b=4$ |
+| $b=\sin x$ | contributes $\cos x\,\bar b$ to $\bar x$ | $-1.6646$ |
+| $a=x^2$ | contributes $2x\,\bar a$ to $\bar x$ | $3.6372$ |
+| $x$ (fan-out) | sum of both contributions | $\bar x=1.9726$ |
+
+Both modes give the same 1.9726 (@fig-ad-graph). The difference appears only
+with many inputs: forward mode would need one pass per input, reverse mode
+still needs one.
+
+![The computational graph of $f=x^2\sin x$ at $x=2$. Blue: the forward pass computes values from left to right. Orange: the reverse pass starts from $\bar f=1$ and multiplies by each local partial derivative on the way back. Because $x$ feeds two operations, $\bar x$ is the sum of the two incoming contributions.](figures/ad/computational_graph.png){#fig-ad-graph}
+
+::: {.callout-note}
+## Columns versus rows
+
+For $y=f(x)$ with $x\in\mathbb R^n$ and $y\in\mathbb R^m$, the Jacobian is
+$m\times n$. Forward mode fills it **one column per pass** ($n$ passes);
+reverse mode fills it **one row per pass** ($m$ passes). (In
+@fig-jacobian-columns-rows the Jacobian is labelled $J$; everywhere else in
+the book $J$ is the objective and Jacobians carry a subscript, $J_h$.) Topology
+optimization has $m$ = a handful of objectives and constraints and $n$ = up to
+millions of design variables, so reverse mode wins by orders of magnitude.
+Forward mode wins for small maps with few inputs, such as a scalar penalty
+$g(\rho)$ or a constitutive law evaluated at one quadrature point.
+:::
+
+![Forward mode fills the $m\times n$ Jacobian one column per pass (a Jacobian-vector product); reverse mode fills it one row per pass (a vector-Jacobian product). With a handful of responses and up to millions of densities, reverse mode is the only practical choice.](figures/ad/jacobian_columns_rows.png){#fig-jacobian-columns-rows}
+
+## The pullback of a linear solve is the adjoint method
+
+The expensive step in the graph is $u=K^{-1}f$. Treat it as an implicit
+function: $R(u,K)=Ku-f=0$. Differentiating gives $K\,du+dK\,u=0$, so
+$du=-K^{-1}dK\,u$. The change in the output is
+
+$$
+dJ=\bar u^{\mathsf T}du=-\bar u^{\mathsf T}K^{-1}dK\,u=-\lambda^{\mathsf T}dK\,u,
+\qquad K^{\mathsf T}\lambda=\bar u .
+$$
+
+Reading off the coefficient of $dK$ gives the pullback
+
+$$
+\bar K=-\lambda u^{\mathsf T},\qquad \bar f=\lambda,
+\qquad\text{where } K^{\mathsf T}\lambda=\bar u .
+$$
+
+That is one linear solve with $K^{\mathsf T}$, the **adjoint solve**,
+independent of the number of design variables. Pushing $\bar K$ through the
+assembly gives the element sensitivities
+$\bar\rho_e=-g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0u_e$, the formula in
+[Sensitivities](04-sensitivities.qmd). For compliance $\bar u=f$, so
+$\lambda=K^{-1}f=u$ and no extra solve is needed at all: compliance is
+*self-adjoint*.
+
+The geometric picture behind this is the **implicit function theorem**. The
+equilibrium equation $R(u,\rho)=0$ defines the solution $u(\rho)$ as a curve
+(in general a surface) in $(\rho,u)$ space. Moving along it keeps $R=0$, so
+$\partial_uR\,du+\partial_\rho R\,d\rho=0$ and its tangent is
+$du/d\rho=-(\partial R/\partial u)^{-1}\partial R/\partial\rho$. The direct
+method applies this tangent to one $d\rho$ at a time (one solve per design
+variable). The adjoint method applies its *transpose* to the single output
+cotangent $\bar u$ (one solve in total). Neither ever differentiates the
+solver itself.
+
+## Why TopOpt.jl writes its own rules
+
+A generic reverse-mode AD tool such as Zygote could, in principle,
+differentiate through a sparse Cholesky factorization or a conjugate-gradient
+loop line by line. That would be slow, would store every intermediate of
+the factorization or every CG iterate for the reverse pass, and would
+differentiate the *approximation error* of an iterative solver rather than
+the equilibrium equation. Instead, TopOpt.jl gives each finite-element
+building block a hand-written **ChainRules `rrule`** [@ChainRulesCorejl]: a
+forward function plus its pullback. For example, `ComplianceFun`'s rule computes $c$ and the
+element gradient $-g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$ during the forward
+evaluation, and its pullback just scales that stored gradient by the incoming
+cotangent. Lightly simplified from `src/Functions/compliance.jl`:
+
+```julia
+function ChainRulesCore.rrule(comp::ComplianceFun, x::PseudoDensities)
+    c = comp(x)                    # forward: solve Ku = f, c = fᵀu, fill comp.grad
+    grad = copy(comp.grad)         # ∂c/∂x_e = -g'(x_e) u_eᵀ K_e⁰ u_e, kept for later
+    function pullback(Δ)           # Δ = c̄, the cotangent of the scalar output
+        Δ = ChainRulesCore.unthunk(Δ)
+        return (NoTangent(), Tangent{typeof(x)}(; x = grad * Δ))
+    end
+    return c, pullback
+end
+```
+
+An `rrule` returns the value and the pullback closure. The pullback returns
+one cotangent per argument of the call: first for the function object
+`comp` itself (`NoTangent()`, because it has no differentiable fields), then
+for `x`. `PseudoDensities` is a struct wrapping the vector `x.x`, so its
+cotangent is a `Tangent` with a field `x`. `unthunk` evaluates a lazily
+computed cotangent. Other rules you will meet:
+
+| Building block | Forward | Pullback |
+|---|---|---|
+| `DensityFilterFun` | $\tilde\rho=Px$ | $\bar x=P^{\mathsf T}\bar{\tilde\rho}$ |
+| Heaviside/sigmoid projection | $\Pi(\tilde\rho_e)$ elementwise | multiply elementwise by $\Pi'(\tilde\rho_e)$ |
+| `DisplacementFun` | solve $Ku=f$ | adjoint solve $K\lambda=\bar u$, then cotangent $\bar\rho_e=-g'(\rho_e)\lambda_e^{\mathsf T}K_e^0u_e$ |
+| `SignedDistanceDensityMap` | nodal $\phi\mapsto$ area fractions $\alpha$ | $\bar\phi=A^{\mathsf T}\bar\alpha$ |
+| `SensFilterFun` | identity | smooths the cotangent with $P$ (*not* the derivative of its forward map; a deliberate heuristic) |
+
+Zygote [@Zygote2018] then composes these rules with ordinary Julia code that the user writes,
+such as `x -> comp(filter(PseudoDensities(x)))`, so any composition of
+building blocks is differentiable without new derivations.
+
+### Pullback of a sparse local map
+
+The density filter and the level-set nodal map share a structure: each output
+$y_e$ depends on a few inputs only (the elements in a filter radius, or the
+nodes of one cell). Their Jacobian $J_{e,a}=\partial y_e/\partial x_a$ is sparse,
+and the pullback
+
+$$
+\bar x_a=\sum_e \bar y_e\,\frac{\partial y_e}{\partial x_a}
+$$
+
+never needs $J$ as a matrix. The rule loops over outputs and scatters into
+the inputs:
+
+1. recompute (or reuse from the forward pass) the local values that the
+   derivative needs, for example the field at the quadrature points;
+2. evaluate the local derivatives $\partial y_e/\partial x_a$ for the few
+   inputs $a$ of output $e$;
+3. bring the incoming cotangent $\bar y$ into the order the loop uses, if the
+   caller stores outputs in a different order (TopOpt.jl uses Ferrite cell
+   order outside and grid order inside the level-set code);
+4. accumulate `xbar[a] += ybar[e] * dy_e_dx_a`.
+
+The cost is the same as one forward evaluation, and the memory is that of the
+inputs. The nodal map's rule in
+[Nodal Map: reverse mode](12c-nodal-map.qmd#fig-reverse-mode-pullback)
+follows these four steps literally, with a small numerical example.
+
+**Memory.** Reverse mode needs the forward values when it runs backwards.
+The custom rules store only what the pullback needs (typically $u$ and the
+element gradient), rather than every intermediate of the solver. For long
+chains, *checkpointing* stores a few states and recomputes the rest during
+the reverse pass, trading time for memory [@GriewankWalther2008].
+
+## Second derivatives: Hessian-vector products
+
+Newton-type optimizers, such as the trust-region Newton–CG method in
+[Gradient, SQP and MMA](05b-gradient-sqp-mma.qmd#trust-region), need
+products $\nabla^2J\,v$ of the Hessian with a vector. They never need the
+$n\times n$ Hessian itself. Combining the two modes gives such a product
+cheaply. The gradient code $x\mapsto\nabla J(x)$ is itself a program, so run
+it with dual numbers seeded in direction $v$:
+
+$$
+\nabla J(x+v\,\varepsilon)=\nabla J(x)+\nabla^2J(x)\,v\,\varepsilon .
+$$
+
+This is **forward-over-reverse**: one forward-mode pass through one
+reverse-mode gradient [@Pearlmutter1994]. It costs a small multiple (about 2
+to 4) of one gradient, independent of $n$ [@GriewankWalther2008]. For a finite-element objective the inner
+gradient contains a linear solve, so each Hessian-vector product costs two
+extra solves (one incremental state solve and one incremental adjoint solve).
+That is why a CG inner loop that needs 10 to 50 Hessian-vector products is
+expensive per outer iteration, but can still pay off in fewer outer
+iterations.
+
+## When AD fails or misleads
+
+- **Mutation.** Zygote cannot differentiate code that modifies arrays in place
+  (`x[i] = ...`, `push!`). Write non-mutating code or wrap the mutating kernel
+  in an `rrule`, which is what TopOpt.jl does for assembly.
+- **Non-smooth functions.** `max`, `abs`, `clamp`, and sorting are
+  differentiable almost everywhere, but AD returns *one* one-sided derivative
+  at a kink. An optimizer that relies on that value can stall. Prefer smooth
+  surrogates such as Kreisselmeier–Steinhauser (KS) or p-norm aggregation
+  (smooth approximations of the maximum; see [Stress Constraints](07-stress.qmd)).
+- **Control flow that depends on the input.** AD differentiates the branch
+  that was taken. If a threshold test or an iteration count changes with $x$,
+  the computed derivative ignores that change.
+- **Iterative solvers.** Differentiating through a fixed number of CG
+  iterations gives the derivative of the *truncated* iteration, not of the
+  solution. Use an implicit (adjoint) rule instead.
+- **Rules that are not derivatives.** `SensFilterFun`'s pullback is a
+  heuristic. A finite-difference check of a function that uses it will fail
+  by design.
+
+## Checking a gradient {#sec-gradient-check}
+
+Always compare an AD gradient with finite differences on a small problem.
+Use a random direction $d$ rather than individual coordinates, and compare
+$\nabla J^{\mathsf T}d$ with the central difference
+$\bigl(J(x+hd)-J(x-hd)\bigr)/(2h)$. The error has two parts:
+
+- **truncation error** $\approx Ch^2$ for central differences (or $Ch$ for
+  one-sided), which shrinks with $h$;
+- **round-off error** $\approx\epsilon_{\mathrm{mach}}|J|/h$ with
+  $\epsilon_{\mathrm{mach}}\approx2.2\times10^{-16}$, which grows as $h$
+  shrinks [@NocedalWright2006].
+
+On a log-log plot of error against $h$, the result is a V: slope 2 on the
+right, slope $-1$ on the left. Balancing the two terms gives the best step
+$h^\ast\approx(\delta/|J'''|)^{1/3}$, where $\delta$ is the relative noise in
+the computed $J$. For a function evaluated to full precision,
+$\delta\approx\epsilon_{\mathrm{mach}}$, so $h^\ast\approx\epsilon_{\mathrm{mach}}^{1/3}\approx6\times10^{-6}$
+(relative to the size of $x$) and the best relative error is near
+$10^{-10}$.
+
+A finite-element objective is noisier, because the linear solve returns $u$
+only to a relative accuracy that grows with $\kappa(K)$ [@GolubVanLoan1996].
+
+::: {.callout-tip}
+## Predict before you look
+@fig-gradient-check repeats the check on a real compliance. Will the best
+step be larger or smaller than the $6\times10^{-6}$ of a function computed to
+full precision, and will the best error be better or worse than $10^{-10}$?
+:::
+ @fig-gradient-check
+shows a real check on a $20\times10$ SIMP cantilever. The noise in $c$ is
+about $200\,\epsilon_{\mathrm{mach}}$, the best central-difference error is
+$3\times10^{-9}$ at $h\approx3\times10^{-4}$, and forward differences bottom
+out near $2\times10^{-6}$. Errors of $10^{-6}$ to $10^{-9}$ are a pass for a
+finite-element gradient.
+
+![A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with the NumPy reference code). Central differences (blue) fall with slope 2 to a best relative error of $3\times10^{-9}$ near $h=3\times10^{-4}$, then rise with slope $-1$ as round-off from the linear solve takes over. Forward differences (orange) fall only with slope 1.](figures/ad/gradient_check.png){#fig-gradient-check}
+
+If the error never drops below about $10^{-3}$ for any $h$, the gradient is
+wrong. If it decreases with slope 1 instead of 2, you are probably using a
+one-sided difference or a non-smooth function. TopOpt.jl's own tests compare
+`Zygote.gradient` with `FiniteDifferences.jl` in exactly this way (see
+`test/Functions/test_common_fns.jl`):
+
+```julia
+using TopOpt, Zygote, FiniteDifferences, LinearAlgebra
+problem = HalfMBB((10, 5), (1.0, 1.0), 1.0, 0.3, 1.0)
+solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+comp = ComplianceFun(solver)
+f = x -> comp(PseudoDensities(x))
+x = clamp.(rand(50), 0.1, 1.0)
+g_ad = Zygote.gradient(f, x)[1]
+g_fd = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]   # adaptive step
+norm(g_ad - g_fd) / norm(g_fd)
+```
+
+`central_fdm(5, 1)` is a 5-point stencil for the first derivative that picks
+its own step, so it hides the V. To see the V, loop over $h$ by hand as in
+Exercise 5.
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $\bar v=\partial J/\partial v$ | cotangent (adjoint) of an intermediate $v$ |
+| $J_h$ | Jacobian of a step $h$ |
+| $J_h^{\mathsf T}\bar y$ | vector-Jacobian product, the pullback of $h$ |
+| $J_h\dot v$ | Jacobian-vector product, the pushforward (forward mode) |
+| $a+\dot a\varepsilon$ | dual number with $\varepsilon^2=0$ |
+| $\lambda$ | adjoint vector, $K^{\mathsf T}\lambda=\bar u$ |
+| $\langle A,B\rangle$ | Frobenius inner product $\sum_{ij}A_{ij}B_{ij}$ |
+| $\nabla^2J\,v$ | Hessian-vector product (forward-over-reverse) |
+| $\hat\rho=\Pi(\tilde\rho)$ | projected density |
+
+::: {.callout-tip}
+## Key points
+
+- Finite differences cost $n+1$ solves per gradient and are inexact; AD is exact up to round-off.
+- Forward mode (dual numbers) gives one Jacobian column per pass; reverse mode gives one row per pass.
+- For one objective and many design variables, reverse mode gives the whole gradient for a small multiple of one evaluation.
+- The pullback of $u=K^{-1}f$ needs one solve with $K^{\mathsf T}$: this is the adjoint method; compliance needs none.
+- When a value is used several times, its cotangent is the sum of the contributions.
+- TopOpt.jl supplies hand-written `rrule`s for finite-element building blocks and lets Zygote compose them.
+- Hessian-vector products come from forward mode applied to a reverse-mode gradient.
+- Check gradients with central differences along random directions and look for the V-shaped error curve; for a finite-element objective expect a best error of about $10^{-6}$ to $10^{-9}$.
+:::
+
+## Exercises
+
+1. **Dual numbers.** Evaluate $f(x)=e^x/(1+x^2)$ at $x=1$ with a dual number
+   and check against the analytical derivative.
+2. **Reverse pass by hand.** For $J=\sum_i\tanh(w_ix_i)^2$ with $n=3$, draw
+   the graph, run the forward pass for $w=(1,2,3)$ and $x=(0.1,0.2,0.3)$, and
+   compute $\bar x$ with one reverse pass. Verify one component by finite
+   differences.
+3. **Pullback of a solve.** Derive $\bar K=-\lambda u^{\mathsf T}$ for
+   $u=K^{-1}f$ from the identity $d(K^{-1})=-K^{-1}dK\,K^{-1}$.
+4. **Two-spring adjoint.** Two springs in series with stiffnesses $k_1$, $k_2$
+   carry a load $F$ at the free end. Compute $c=Fu_2$ and $\partial c/\partial k_1$
+   (a) directly, and (b) with the adjoint formula. Show that $\lambda=u$.
+5. **Gradient check (coding).** For the
+   [SIMP tutorial](../tutorials/simp.html) objective on a $10\times5$ mesh, plot the relative error between Zygote's directional derivative and
+   central differences for $h=10^{-1},\dots,10^{-12}$. Identify the two slopes
+   and the best $h$.
+6. **Fan-out.** Compute $f'(1)$ for $f(x)=x\,e^x$ by a reverse pass on the
+   graph $a=e^x$, $f=x\cdot a$. Where does the fan-out rule enter?
+7. **Hessian-vector product.** For $J(x)=\tfrac12x^{\mathsf T}Ax+\sum_ix_i^4$,
+   write the gradient, then evaluate it on $x+v\varepsilon$ with dual numbers and
+   read off $\nabla^2J\,v$. Check against the explicit Hessian.
+
+::: {.callout-note collapse="true"}
+## Hints
+
+1. $f(1)=e/2\approx1.359$ and $f'(x)=e^x(1-x)^2/(1+x^2)^2$, which is zero at
+   $x=1$, so the $\varepsilon$ part of the result must vanish.
+2. Each term passes back $\bar x_i=2\tanh(w_ix_i)(1-\tanh^2(w_ix_i))\,w_i$.
+3. Write $u=K^{-1}f$, so $du=d(K^{-1})f=-K^{-1}dK\,u$. Then
+   $dJ=\bar u^{\mathsf T}du=-\lambda^{\mathsf T}dK\,u=\langle-\lambda u^{\mathsf T},dK\rangle$
+   with $\lambda=K^{-\mathsf T}\bar u$.
+4. Spring 1 joins the wall to node 1 and spring 2 joins node 1 to node 2,
+   so $u_1=F/k_1$, $u_2=F/k_1+F/k_2$, $c=F^2(1/k_1+1/k_2)$, and
+   $\partial c/\partial k_1=-F^2/k_1^2$. The adjoint formula with $\lambda=u$
+   gives $-(\text{extension of spring 1})^2=-(F/k_1)^2$, the same.
+5. Use a random unit direction $d$ and compare `dot(g, d)` with the central
+   difference. Expect the picture in @fig-gradient-check: slope 2 on the
+   right, slope $-1$ on the left, and a best $h$ around $10^{-4}$.
+6. $\bar f=1$ gives $\bar a=x$ and a direct contribution $a$ to $\bar x$; the
+   path through $a$ adds $e^x\bar a=x\,e^x$. So $\bar x=e^x+x\,e^x=2e$ at
+   $x=1$. $x$ fans out to both $a$ and the product.
+7. $\nabla J=Ax+4x^3$ (elementwise cube). On $x+v\varepsilon$ it gives
+   $Ax+4x^3+(Av+12x^2\odot v)\varepsilon$, so
+   $\nabla^2J\,v=Av+12x^2\odot v$, which matches $\nabla^2J=A+\operatorname{diag}(12x_i^2)$.
+:::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; FiniteDifferences 0.12.35, LinearAlgebra (standard library), TopOpt 0.18.0, Zygote 0.7.10.
+- Figure drawing and NumPy computations (`manim/ad/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
