@@ -96,6 +96,7 @@ format:
     css: styles.css
     toc: true
     number-sections: true
+    include-in-header: umami.html
     include-after-body:
       - review-loader.html
       - cite-widget.html
