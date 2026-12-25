@@ -678,11 +678,18 @@ jobs:
           path: docs/build/
           retention-days: 7
 
+  # Deploy jobs check assemble-site explicitly because assemble-site allows
+  # component jobs to be skipped; the implicit success() check would also
+  # require skipped ancestors to have run.
   # Deploy dev docs to GitHub Pages (on push to master)
   deploy-dev:
     name: "deploy: Dev docs"
     needs: assemble-site
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: >-
+      !cancelled() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      needs.assemble-site.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -708,7 +715,11 @@ jobs:
   deploy-stable:
     name: "deploy: Stable docs"
     needs: assemble-site
-    if: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+    if: >-
+      !cancelled() &&
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      needs.assemble-site.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -741,7 +752,7 @@ jobs:
     name: "deploy: Search engine files"
     needs: [deploy-dev, deploy-stable]
     if: >-
-      always() &&
+      !cancelled() &&
       github.event_name == 'push' &&
       (needs.deploy-dev.result == 'success' || needs.deploy-stable.result == 'success')
     runs-on: ubuntu-latest
@@ -777,7 +788,11 @@ jobs:
   deploy-preview:
     name: "deploy: PR preview docs"
     needs: assemble-site
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.assemble-site.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
