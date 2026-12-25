@@ -30,5 +30,6 @@ format:
     toc-location: left
     css: topopt-tutorials.css
     embed-resources: false
+    include-in-header: umami.html
     include-before-body: review-banner.html
     include-after-body: review-loader.html

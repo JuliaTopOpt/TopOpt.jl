@@ -6,7 +6,14 @@ bib = CitationBibliography(joinpath(@__DIR__, "biblio", "ref.bib"))
 
 makedocs(;
     sitename="TopOpt.jl",
-    format=Documenter.HTML(; prettyurls=get(ENV, "CI", nothing) == "true"),
+    format=Documenter.HTML(;
+        prettyurls=get(ENV, "CI", nothing) == "true",
+        assets=[
+            Documenter.RawHTMLHeadContent(
+                """<script defer src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>""",
+            ),
+        ],
+    ),
     doctest=true,
     checkdocs=:all,
     plugins=[bib, CodeBlocks()],

@@ -6,6 +6,7 @@
 *.html
 !review-banner.html
 !review-loader.html
+!umami.html
 
 # Quarto cache and freeze (execution results)
 /.quarto/
