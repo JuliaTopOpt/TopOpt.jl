@@ -1,0 +1,257 @@
+---
+title: "Feature Mapping: Densities, Level Sets and Features Compared"
+---
+
+TopOpt.jl has three families of design representation: element densities
+([The Standard Problem](01-problem.qmd)), level sets
+([The Level-Set Method](12-levelset.qmd)) and geometric features
+([Feature Mapping: Foundations and Capsules](feature-mapping.qmd) and
+[Moving Morphable Components and Voids](feature-mapping-mmc.qmd)). They all
+produce an element density field for the same finite-element model, so they
+can be compared on one problem with one solver. This chapter does that and
+then relates the three families to each other.
+
+::: {.callout-tip}
+## After this chapter you can
+
+- compare designs from different representations fairly, by evaluating
+  their black-and-white versions;
+- explain what each representation is good and bad at in terms of design
+  freedom, gray material, the number of variables and dependence on the
+  start design;
+- see feature mapping as an explicit level-set method and the density
+  method as feature mapping with one feature per element;
+- choose a representation for a new problem.
+:::
+
+## How each representation becomes densities
+
+Every representation ends in the same object, a vector of element
+densities passed to the finite-element model, but each gets there through a
+different intermediate field. @fig-representation-pipeline shows the three
+steps on one small mesh. The density method's variables already live on the
+elements, and the filter and projection only smooth and sharpen them. A
+level set stores a signed distance at each node, interpolates it over each
+cell, and returns the fraction of the cell where it is positive. A feature
+map stores a few geometric parameters per feature, evaluates a signed
+distance or TDF of the features at the mesh points, and turns it into a
+density with a smooth step. The density method acts cell by cell, while the
+level-set and feature maps act through a geometry, which is why their
+derivatives are nonzero only in the band around the boundary.
+
+![From design variables (left) to an intermediate field (middle) to element densities (right) for the four representations of TopOpt.jl on a $40\times20$ mesh (computed with `pipeline.jl`). Blue: inside ($\phi>0$); orange: outside. In the level-set row the dots are the nodal design variables, sized by $|\phi|$; in the feature rows the outlines are the features drawn from their parameters.](figures/feature-mapping/representation_pipeline.png){#fig-representation-pipeline}
+
+The animation below moves four components from a crossing pattern to the
+layout of the bottom row: every frame is `MorphableComponentDensityMap`
+applied to the interpolated parameters. The densities follow the
+components smoothly, and only the cells near a moving boundary change, which
+is why the optimizer can move a component by a gradient step.
+
+{{< video figures/feature-mapping/component_motion.mp4 >}}
+
+## One problem, four representations
+
+The problem is the cantilever of the MMC chapter at a coarser resolution:
+$80\times40$ unit plane-stress elements, $E=1$, $\nu=0.3$, the left edge
+clamped, a unit downward load at the middle of the right edge, and at most
+40% material. Each representation is run with its usual setup:
+
+- **element densities:** SIMP with $p=3$, a density filter of radius 2, MMA
+  from the uniform design 0.4 ([Filters and Projections](03-filters.qmd));
+- **level set:** the boundary-evolution driver `LevelSet.compliance_minimization`
+  from 14 seed holes of radius 3 ([Level-Set Method: Boundary Evolution](12b-boundary-evolution.qmd));
+- **capsules:** `CapsuleDensityMap` with three capsules, starting from a
+  bottom chord, a top chord and a diagonal, as in the
+  [feature-mapping tutorial](../tutorials/feature_mapping.html);
+- **components:** `MorphableComponentDensityMap` with 16 components in the crossing
+  layout of @fig-mmc-run, scaled to the domain.
+
+The representations disagree on what the density of an element means (a
+penalized density, an area fraction, a smoothed indicator), so their own
+objective values are not comparable. Each final design is therefore
+thresholded at 0.5 (denser cells solid, the rest $10^{-6}$) and analyzed
+with the same linear material law. @fig-representation-compare shows the
+results; the script is `docs/book/manim/feature-mapping/compare.jl`.
+
+![The same cantilever optimized with four representations (computed with TopOpt.jl). Each panel shows the final element density field; $c$ is the compliance of its black-and-white version and "gray" the fraction of elements with $0.1<\rho<0.9$ before thresholding.](figures/feature-mapping/representation_compare.png){#fig-representation-compare}
+
+| representation | variables | iterations | black-and-white compliance | gray elements |
+|---|---|---|---|---|
+| element densities (SIMP) | 3200 | 300 | 75.1 | 28% |
+| level set (boundary evolution) | 3321 | 300 | 77.6 | 13% |
+| components (MMC) | 96 | 300 | 77.7 | 18% |
+| capsules | 15 | 200 | 95.1 | 8% |
+
+Three of the four designs are within 4% of each other and share the same
+layout, two chords meeting at the load and crossing braces inside, which is
+the classical optimum of this problem. The density design is the stiffest
+but has the widest gray band; its compliance is that of a thresholded
+design that the optimizer never saw. The level set has the finest members,
+because a boundary can move anywhere, but it keeps the topology of its seed
+holes unless holes are nucleated. The 96 MMC variables reach the same
+compliance as the 3200 density variables, with an explicit list of bars.
+Three capsules cannot form the inner braces at all: their design is the
+outer A-frame only, and it is 27% more compliant than the density design.
+
+## How the representations relate
+
+**Feature mapping is an explicit level-set method.** A component's TDF is
+a level-set function whose shape is fixed by a handful of parameters, and
+the union of the components is a level-set function of the whole structure.
+The level-set method lets the function take any shape and moves it with a
+velocity field; feature mapping restricts it to the shapes its primitives
+can form and moves the parameters with an optimizer. Both convert the
+function to element densities with a smoothed step, and both get their
+sensitivities only from a band around the boundary
+([Level-Set Method: Nodal Parameterization](12c-nodal-map.qmd) treats the level-set version).
+
+**The density method is feature mapping with one feature per element.**
+An element density is a feature that is a single square with an amount of
+material, and the density filter blends neighboring features. Feature
+mapping goes the other way and uses a few large features with geometric
+meaning.
+
+**What the number of variables buys.** With fewer variables the design
+space is smaller: the optimizer is cheaper per iteration, the result is an
+explicit geometry (bars with end points and widths, ready for CAD), and
+minimum and maximum member sizes are simple bounds on $t_1, t_2$ or $r$. The
+price is design freedom and robustness to the start design: the capsule
+design above is limited by its three features, and the voids of
+@fig-mmv-run found a worse layout than the components from a different
+start.
+
+## Truss problems
+
+Everything above concerns continuum problems, where the design lives on a
+mesh of the design domain. For a truss problem (`TrussProblem`,
+[Truss Optimization](10-truss.qmd)) the design representation is the vector
+of member cross-sectional areas of a **ground structure**, a dense set of
+candidate bars between fixed nodes [@DornGomoryGreenberg1964]: one variable
+per bar, scaled to $[0,1]$ and passed to the solver like element densities,
+so `ComplianceFun`, `VolumeFun`, `TrussStressFun` and the optimizers apply
+unchanged. A bar whose area reaches the floor is removed, which is the truss
+counterpart of a void element. Level sets and feature maps have no meaning
+on a ground structure: there is no domain to place a boundary or a
+component in.
+
+The truss literature uses a few other representations:
+
+- **Discrete areas.** Each bar takes a size from a catalogue, or is simply
+  present or absent; the problem becomes a mixed-integer program
+  [@Stolpe2016]. TopOpt.jl solves the binary version with Juniper or TOBS
+  (the [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html)).
+- **Adaptive ground structures.** Very large ground structures are solved by
+  starting from a sparse set of bars and adding the members whose dual
+  values show they would help (member adding, @GilbertTyas2003). This is a
+  solution strategy for the area representation rather than a new one; it
+  is not implemented in TopOpt.jl
+  ([#443](https://github.com/JuliaTopOpt/TopOpt.jl/issues/443)).
+- **Geometry optimization.** The node positions become design variables
+  together with the areas, so that bars can change length and direction and
+  the number of nodes and bars of the final layout drops
+  [@Achtziger2007; @HeGilbert2015]. This is the truss counterpart of feature
+  mapping: a few geometric parameters per member instead of a fixed
+  candidate set. TopOpt.jl does not implement it yet
+  ([#443](https://github.com/JuliaTopOpt/TopOpt.jl/issues/443)).
+
+## Representations not yet in TopOpt.jl
+
+B-spline densities [@Qian2013], where the coefficients of a spline field are
+the variables and the knot spacing acts as a filter radius, are implemented
+as `BSplineDensityMap`; they are discussed with the filters in
+[B-spline spaces as built-in filters](03-filters.qmd#sec-bspline-filters).
+
+The literature uses several more representations, all of which map to
+element densities and would fit the same interface. They are tracked as
+issues:
+
+- **Parameterized level sets** [@WangWang2006]: the level-set function is
+  an expansion in radial basis functions, and MMA moves the coefficients
+  instead of a Hamilton–Jacobi equation moving the nodal values
+  ([#439](https://github.com/JuliaTopOpt/TopOpt.jl/issues/439)).
+- **Phase field** [@BourdinChambolle2003; @TakezawaNishiwakiKitamura2010]:
+  a diffuse indicator evolved by an Allen–Cahn equation with an interface
+  energy that controls the perimeter
+  ([#440](https://github.com/JuliaTopOpt/TopOpt.jl/issues/440)).
+- **Topological-derivative and reaction–diffusion level sets**
+  [@AmstutzAndrae2006; @Yamada2010]: level-set variants that can create
+  holes inside the material ([#441](https://github.com/JuliaTopOpt/TopOpt.jl/issues/441)).
+- **More feature primitives** [@WeinDunningNorato2020]: plates
+  [@ZhangNoratoGainLyu2016], moving nodes, B-spline-bounded voids
+  [@ZhangChenZhu2017MMV] and curved components
+  ([#442](https://github.com/JuliaTopOpt/TopOpt.jl/issues/442)).
+- **Truss geometry optimization and adaptive ground structures**, above
+  ([#443](https://github.com/JuliaTopOpt/TopOpt.jl/issues/443)).
+
+## Choosing a representation
+
+| | densities | level set | features (capsules, MMC) |
+|---|---|---|---|
+| topology changes | free | needs seed holes or nucleation | components can vanish or merge |
+| boundary | gray band, needs filter and projection | sharp | sharp up to the transition band |
+| variables | one per element | one per node | a few per feature |
+| geometry output | thresholding, smoothing | zero contour | explicit primitives |
+| length scale | filter radius | narrow band, regularization | bounds on widths and radii |
+| start design | uniform is fine | holes matter | layout matters |
+| best for | exploring a new problem | crisp boundaries, shape refinement | manufacturable bar or plate structures |
+
+For trusses the choice is between continuous areas (the default, and the
+only one with gradients), binary or catalogue areas when the final design
+must use standard sections, and, outside TopOpt.jl for now, geometry
+optimization when the number of joints matters.
+
+A practical sequence is to explore with densities, then refine with a level
+set or re-describe the result with features when crisp boundaries or an
+explicit geometry are needed.
+
+::: {.callout-tip}
+## Key points
+
+- Different representations must be compared on the same model and with
+  the same black-and-white evaluation.
+- On the cantilever, densities, level sets and MMC reach compliances within
+  4% of each other with the same layout; three capsules cannot form the
+  inner braces.
+- Feature mapping is a level-set method with a parameterized function; the
+  density method is the limit of one feature per element.
+- Fewer variables give explicit geometry and easy size control, at the cost
+  of design freedom and more dependence on the start design.
+:::
+
+## Exercises
+
+1. **Fair comparison.** Why would comparing the SIMP compliance (with the
+   penalized stiffness) and the MMC compliance (with the linear law)
+   directly be misleading? Which of the two would look better?
+2. **More capsules.** Rerun the capsule design of `compare.jl` with five
+   capsules (add two inner diagonals to the start design). Does the
+   compliance approach the MMC value?
+3. **Fewer components.** Rerun the MMC design with 8 components (a single
+   row of crossing pairs). Which members disappear?
+
+::: {.callout-note collapse="true"}
+## Hints
+
+1. The SIMP penalty makes gray material weaker than its density, so the
+   SIMP objective overestimates the compliance of a design with gray
+   elements; the MMC objective underestimates it slightly, because its
+   transition band counts as partly solid. Thresholding removes both
+   effects.
+2. Two inner capsules can form crossing braces if the start design places
+   them near the brace positions of the other designs; compare your result
+   with the MMC compliance 77.7 and check the final capsule positions.
+3. Compare the final layout with @fig-representation-compare: the two outer
+   chords carry most of the bending moment, so check which inner members
+   are still present and how the compliance changes.
+:::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Computed figures (Julia scripts in `manim/feature-mapping/`): Julia 1.12.6; TopOpt 0.18.0.
+- Figure drawing (`manim/feature-mapping/`): Python 3.12.13 with NumPy 2.5.5 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
