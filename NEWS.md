@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.18.1
+
+No changes to the package code; this release republishes the stable
+documentation and book.
+
+### Documentation
+
+- Book: the Mathematical Background chapter now opens with a short table of
+  the basic symbols; the full table of reused symbols and the sign conventions
+  moved to a new Notation page, linked from every chapter's Notation table.
+- Book: terms and acronyms that were used before the chapter that explains
+  them are now explained where they first appear, and the level-set sections
+  of Filters and Projections and Other Algorithms have first-reading skip
+  notes.
+
+### Infrastructure
+
+- PR documentation previews are removed from `gh-pages` when the PR closes
+  (new `Preview Cleanup` workflow, also runnable by hand).
+
 ## 0.18.0
 
 This is a breaking release.
