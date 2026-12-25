@@ -511,6 +511,9 @@ visualizes the final binary design.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $x_e\in\{0,1\}$, $x$, $x^k$, $\Delta x$ | binary element variables, design vector, iterate, and binary step |

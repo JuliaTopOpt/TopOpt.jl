@@ -581,6 +581,9 @@ plus a few graph-specific checks:
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $x_1$, $x_2$, $L_e$, $r_e$ | member endpoint coordinates, length, and axial unit vector |

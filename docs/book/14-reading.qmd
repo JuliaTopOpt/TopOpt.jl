@@ -830,6 +830,9 @@ constraint, include the relaxation/aggregation and the physical verification.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $\hat\rho$, $\rho_e$ | physical (filtered/projected) density and element density |

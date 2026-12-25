@@ -1241,6 +1241,9 @@ provide the stress and stability building blocks with their own rules.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $J$, $\rho_e$, $\alpha_e$ | scalar response and element-density or area-fraction design variables |

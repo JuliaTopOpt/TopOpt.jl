@@ -84,6 +84,7 @@ book:
         - 14-reading.qmd
         - 15-examples.qmd
         - history.qmd
+        - notation.qmd
         - glossary.qmd
         - references.qmd
 

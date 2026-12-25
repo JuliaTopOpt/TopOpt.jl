@@ -529,6 +529,9 @@ appropriate value depends on the mesh size and the stress scale.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $\sigma$, $\varepsilon(u)$, $C_0$ | stress tensor, strain tensor, and solid elasticity tensor |

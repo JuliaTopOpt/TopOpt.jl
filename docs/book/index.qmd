@@ -135,7 +135,7 @@ balance fits this book, not about which language is best in general.
 The book is organized in seven parts. Chapter numbers are shown in the sidebar;
 here chapters are referred to by title.
 
-1. **Foundations.** [Mathematical Background](primer.qmd) (notation, the
+1. **Foundations.** [Mathematical Background](primer.qmd) (the basic symbols, the
    linear algebra and calculus used later), then
    [Finite-Element Analysis](fea.qmd), [Linear Solvers](fea-solvers.qmd), and
    [Physics Variants and Verification](fea-verification.qmd). The linear
@@ -169,7 +169,8 @@ here chapters are referred to by title.
    [Examples in the Software](15-examples.qmd),
    [Homogenization and the Evolution of Topology Optimization](history.qmd)
    (the history and reading map, including truss ground structures and
-   multiscale homogenization), the [Glossary](glossary.qmd), and
+   multiscale homogenization), the [Notation](notation.qmd) lookup table, the
+   [Glossary](glossary.qmd), and
    [References](references.qmd).
 
 The dependency graph below shows which chapters you need before which. Several

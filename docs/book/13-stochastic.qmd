@@ -1052,6 +1052,9 @@ reliability analysis, volume bisection for $\beta_t=3$, and Monte Carlo check.
 
 ## Notation
 
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
 | Symbol | Meaning |
 |---|---|
 | $L$, $f_i$, $\pi_i$ | number of load scenarios, scenario load, and scenario probability |

@@ -20,7 +20,7 @@ explains what problem produces it.
 ::: {#fig-cantilever-evolution}
 {{< video figures/01-problem/cantilever_evolution.mp4 >}}
 
-**A computed SIMP run (animation).** A $90\times30$ cantilever, clamped on the left and loaded at the right-edge midpoint, starts from uniform density $0.5$; the compliance curve below drops by a factor of five as a truss-like layout emerges. Computed with a NumPy port of the 88-line code (plane stress, $p=3$, density filter $r_{\min}=1.5$, optimality criteria). Nobody prescribed the members: the layout emerges from minimizing compliance under a material budget, and most of the improvement happens in the first few dozen iterations.
+**A computed SIMP run (animation).** A $90\times30$ cantilever, clamped on the left and loaded at the right-edge midpoint, starts from uniform density $0.5$; the compliance curve below drops by a factor of five as a truss-like layout emerges. Computed with a NumPy port of the 88-line code (plane stress, $p=3$, density filter $r_{\min}=1.5$, optimality-criteria update; the penalty $p$, the filter and the update rule are explained in the following chapters). Nobody prescribed the members: the layout emerges from minimizing compliance under a material budget, and most of the improvement happens in the first few dozen iterations.
 :::
 
 The density formulation (representing the layout by a material density at each
@@ -264,8 +264,10 @@ The three views trade different costs and strengths:
 - **Sharp boundary level set** makes the boundary explicit and smooth,
   produces crisp solid-void geometry with no intermediate density except in
   cut cells, and handles boundary merging/splitting naturally. It needs
-  signed-distance maintenance, velocity extension, reinitialization, and a
-  separate hole-nucleation mechanism for new holes.
+  extra machinery that the level-set chapters explain: keeping the field a
+  signed distance (reinitialization), defining the boundary speed away from
+  the boundary (velocity extension), and a separate mechanism to create new
+  holes (hole nucleation).
 - **Nodal level-set map** is finite-dimensional and fully differentiable, so
   it can use standard nonlinear programming (NLP) optimizers and change
   topology through smooth nodal updates; the interface is diffuse with width
@@ -1145,6 +1147,9 @@ and imported Abaqus files, and the
   methods compared with density-based optimization.
 
 ## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
 
 | Symbol | Meaning |
 |---|---|
