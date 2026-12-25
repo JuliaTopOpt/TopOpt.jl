@@ -61,10 +61,13 @@ render_video() {
         -o "$scene" "$HERE/$file" "$scene"
     local mp4
     mp4="$(find "$media" -name "$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
-    cp "$mp4" "$OUT/$name.mp4"
+    "$HERE/../encode_mp4.sh" "$mp4" "$OUT/$name.mp4"
 }
 
 render_video component_motion ComponentMotion pipeline.py
+# Poster: the turning point of the there-and-back loop (the most evolved
+# layout), since the last frame equals the first.
+ffmpeg -loglevel error -y -ss 6.0 -i "$OUT/component_motion.mp4" -frames:v 1 "$OUT/component_motion_poster.png"
 # The gallery GIF of the README and the documentation front page.
 ffmpeg -loglevel error -y -i "$OUT/component_motion.mp4" -vf \
     "fps=10,crop=990:500:58:272,scale=440:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=32[p];[b][p]paletteuse=dither=none" \
