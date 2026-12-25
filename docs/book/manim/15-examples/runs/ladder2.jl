@@ -1,7 +1,7 @@
-# Run with: julia --project=<TopOpt.jl 0.17.4 env> ladder2.jl. Set OUT below to this directory.
+# Run with: julia --project=<repo root> ladder2.jl (writes next to this script; override with OUT=...).
 # ladder.jl: steps 1-4 with timings; ladder2.jl: step 5 and the 160x80 complete loop; extra.jl: FD sweeps and the infeasible run.
 using TopOpt, Zygote, ChainRulesCore, DelimitedFiles, LinearAlgebra
-const OUT = "/home/mmm/.claude/jobs/1e918169/tmp/agent-practice/out"
+const OUT = get(ENV, "OUT", @__DIR__)
 mkpath(OUT)
 log(s...) = (println(s...); flush(stdout))
 log(

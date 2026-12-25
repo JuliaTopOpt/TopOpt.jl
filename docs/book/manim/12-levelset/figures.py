@@ -1098,6 +1098,87 @@ class StrainEnergyBoundary(Scene):
         self.add(head, im, frame, bnd, arrows, support, load, cb_r, notes)
 
 
-class LevelSetMethodsOverviewStatic(Storyboard, LevelSetMethodsOverview):
-    story_cols = 2
-    story_font_floor = 24
+class LevelSetMethodsOverviewStatic(Scene):
+    """Side-by-side static summary: the two formulations as three-step pipelines."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header(
+            "Two level-set formulations share one structural model",
+            "Same φ, same FEA and adjoint; they differ in what the optimizer moves",
+        )
+
+        def column(cx, title, color, fill, stroke, visual, steps):
+            bg = rounded_panel([cx, 0.25, 0], 6.55, 4.75, fill=fill, stroke=stroke)
+            ttl = T(title, 28, color, BOLD).move_to([cx, 2.25, 0])
+            visual.move_to([cx, 1.05, 0])
+            rows = VGroup()
+            for i, (lead, rest) in enumerate(steps):
+                num = T(str(i + 1), 22, BG, BOLD)
+                badge = VGroup(Circle(radius=0.2, fill_color=color, fill_opacity=1, stroke_width=0), num)
+                num.move_to(badge[0])
+                txt = M(f"<b>{lead}</b>  {rest}", 21, INK)
+                rows.add(VGroup(badge, txt).arrange(RIGHT, buff=0.22))
+            rows.arrange(DOWN, aligned_edge=LEFT, buff=0.24).move_to([cx, -1.12, 0])
+            return VGroup(bg, ttl, visual, rows)
+
+        # left visual: ellipse with outward normal-velocity arrows
+        center = np.array([0.0, 0.0, 0.0])
+        a_ell, b_ell = 1.15, 0.6
+        ell = Ellipse(width=2 * a_ell, height=2 * b_ell, fill_color="#DBEAFE", fill_opacity=1,
+                      stroke_color=INK, stroke_width=4.0)
+        arrows = VGroup()
+        for th in np.linspace(0, 2 * np.pi, 10, endpoint=False):
+            p_ = center + np.array([a_ell * np.cos(th), b_ell * np.sin(th), 0])
+            n = np.array([np.cos(th) / a_ell, np.sin(th) / b_ell, 0.0])
+            n /= np.linalg.norm(n)
+            arrows.add(arrow(p_, p_ + n * 0.42, color=ORANGE, stroke_width=3.4, tip_length=0.13))
+        vn = M("V<sub>n</sub>", 24, ORANGE, BOLD).next_to(arrows, RIGHT, buff=0.12)
+        inside = M("φ &gt; 0", 22, BLUE, BOLD).move_to(ell)
+        th_g = np.deg2rad(162)
+        p_g = np.array([a_ell * np.cos(th_g), b_ell * np.sin(th_g), 0])
+        gam = M("Γ", 26, INK, BOLD).move_to(p_g + np.array([-0.38, 0.22, 0]))
+        left_vis = VGroup(ell, arrows, vn, gam, inside)
+
+        # right visual: nodal values -> smoothed element densities
+        rows_, cols_, sp = 3, 5, 0.42
+        def node_phi(x, y):
+            return 1.0 - (x / 0.95) ** 2 - (y / 0.55) ** 2
+        nodes = VGroup()
+        for j in range(rows_ + 1):
+            for i in range(cols_ + 1):
+                x = (i - cols_ / 2) * sp
+                y = (j - rows_ / 2) * sp
+                if node_phi(x, y) > 0:
+                    nodes.add(Dot([x, y, 0], radius=0.07, color=BLUE).set_stroke(BG, width=1.2))
+                else:
+                    nodes.add(Dot([x, y, 0], radius=0.07, color=BG).set_stroke(ORANGE, width=2.2))
+        smooth = np.zeros((rows_, cols_))
+        for r in range(rows_):
+            for c in range(cols_):
+                x = (c - (cols_ - 1) / 2) * sp
+                y = ((rows_ - 1) / 2 - r) * sp
+                smooth[r, c] = 0.5 * (1 + np.tanh(node_phi(x, y) / 0.28))
+        cells = cell_squares(smooth, [0, 0], sp * 0.92, sp, stroke_width=1.0)
+        grid_l = VGroup(cells.copy().set_opacity(0.0), nodes).move_to([-1.35, 0, 0])
+        grid_r = cells.move_to([1.35, 0, 0])
+        mid = arrow([-0.2, 0, 0], [0.2, 0, 0], color=AMBER, stroke_width=4, tip_length=0.14)
+        cap_l = M("nodal φ<sub>a</sub>", 20, MUTED).next_to(grid_l, DOWN, buff=0.12)
+        cap_r = M("densities α<sub>e</sub>", 20, MUTED).next_to(grid_r, DOWN, buff=0.12)
+        right_vis = VGroup(grid_l, mid, grid_r, cap_l, cap_r)
+
+        left = column(
+            -3.45, "Boundary evolution", BLUE, "#EFF6FF", "#BFDBFE", left_vis,
+            [("represent", "signed distance φ, sharp Γ"),
+             ("sensitivity", "shape derivative → V<sub>n</sub> on Γ"),
+             ("update", "∂φ/∂t − V<sub>n</sub>|∇φ| = 0, reinitialize")],
+        )
+        right = column(
+            3.45, "Nodal map", AMBER, AMBER_BG, AMBER_STROKE, right_vis,
+            [("represent", "nodal values φ<sub>a</sub> are variables"),
+             ("sensitivity", "chain rule A<sup>T</sup>g<sub>α</sub> through H<sub>b</sub>"),
+             ("update", "any optimizer (MMA, Ipopt, …)")],
+        )
+        shared = rounded_panel([0, -2.85, 0], 13.45, 0.72)
+        shared_t = M("<b>Shared:</b>  cut-cell or smoothed densities → FEA → objectives and adjoint", 22, MUTED).move_to(shared)
+        self.add(head, left, right, shared, shared_t)

@@ -38,6 +38,7 @@ render_anim beso_ranking BESORanking beso_ranking.py
 # Real BESO run (NumPy transcription of TopOpt.jl's loop; cached by beso_data.py).
 render_anim beso_run BESORun
 RESOLUTION=1600,1048 render_static geso_classes GESOClassesStatic
+"$HERE/../trim_png.sh" "$OUT/geso_classes.png"
 render_static stopped_too_early StoppedTooEarly
 render_static history_diagnostics HistoryDiagnostics
 # data/bin_*.txt come from ../05b-gradient-sqp-mma/data/runs1.jl (TopOpt.jl BESO, GESO, SIMP+MMA87)

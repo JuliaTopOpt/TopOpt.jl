@@ -838,7 +838,7 @@ findall(!iszero, ei.fixedload)               # [902]: the y-DOF of that node
 sum(fe -> count(!iszero, fe), ei.fes)        # 0: no penalized (body) loads
 ```
 
-(Output from TopOpt.jl 0.17.4.)
+(Output from TopOpt.jl 0.18.2.)
 
 ### Dirichlet conditions
 
