@@ -5,6 +5,7 @@ project:
     - "figures/**/*_poster.png"
     - "widgets/*.json"
     - "figures/**/*.svg"
+    - "mobile-nav.js"
 
 book:
   title: "Topology Optimization with TopOpt.jl"
@@ -96,7 +97,9 @@ format:
     css: styles.css
     toc: true
     number-sections: true
-    include-in-header: umami.html
+    include-in-header:
+      - umami.html
+      - mobile-nav.html
     include-after-body:
       - review-loader.html
       - cite-widget.html

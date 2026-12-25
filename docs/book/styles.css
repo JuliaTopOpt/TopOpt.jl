@@ -280,3 +280,168 @@ main.content table .katex-display > .katex {
   border-color: #9db7e8;
 }
 .navbar-nav.ms-auto .nav-item .nav-link .bi { font-size: 14px; }
+
+/* Phone and tablet layout: chapter sidebar, compact header, wrapped title */
+.mobile-site-links { display: none; }
+
+@media (max-width: 991.98px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  #toc-toggle-btn {
+    display: none !important;
+  }
+
+  #quarto-header .navbar .navbar-container {
+    position: relative;
+    flex-wrap: nowrap;
+    align-items: center;
+    min-height: 3.9rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  #quarto-header .navbar .navbar-brand-container {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 2.35rem;
+    padding-right: 2.35rem;
+    justify-content: center;
+  }
+  #quarto-header .navbar .navbar-brand {
+    margin-left: auto !important;
+    margin-right: auto !important;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  #quarto-header .navbar .navbar-brand,
+  #quarto-header .navbar .navbar-title {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+    text-align: center;
+  }
+  #quarto-header .navbar .navbar-toggler {
+    position: absolute;
+    left: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0 !important;
+  }
+  #quarto-header .navbar #quarto-search {
+    position: absolute;
+    top: 50%;
+    right: 0.35rem;
+    transform: translateY(-50%);
+    margin: 0 !important;
+  }
+
+  .quarto-secondary-nav {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+  .quarto-secondary-nav,
+  .quarto-secondary-nav .container-fluid {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .quarto-secondary-nav .container-fluid {
+    min-height: 2rem;
+    gap: 0.35rem;
+  }
+  .quarto-secondary-nav .container-fluid > a.flex-grow-1 {
+    display: none;
+  }
+  .quarto-secondary-nav .quarto-page-breadcrumbs {
+    display: block !important;
+    flex: 1 1 0%;
+    width: 0;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .quarto-secondary-nav .quarto-page-breadcrumbs ol.breadcrumb {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .quarto-secondary-nav .quarto-page-breadcrumbs .breadcrumb-item {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-left: 0;
+    font-size: 0.82rem;
+  }
+  .quarto-secondary-nav .quarto-page-breadcrumbs .breadcrumb-item a {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .quarto-secondary-nav .quarto-page-breadcrumbs .breadcrumb-item + .breadcrumb-item::before {
+    display: none;
+  }
+
+  #quarto-sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(86vw, 320px) !important;
+    max-width: 320px !important;
+    height: 100vh;
+    max-height: 100vh;
+    z-index: 1060;
+    overflow-y: auto;
+    background: var(--bs-body-bg, #fff) !important;
+    box-shadow: 0 0 30px rgba(16, 24, 40, 0.28);
+  }
+  #quarto-sidebar.show {
+    display: block !important;
+  }
+  #quarto-sidebar:not(.show) {
+    display: none !important;
+  }
+  #quarto-sidebar .sidebar-item .sidebar-item-text,
+  #quarto-sidebar .sidebar-item .sidebar-link,
+  #quarto-sidebar .chapter-title,
+  #quarto-sidebar .menu-text {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere;
+  }
+  .mobile-site-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.65rem 0.65rem 0.45rem;
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    margin-bottom: 0.35rem;
+  }
+  .mobile-site-links a {
+    display: inline-block;
+    padding: 0.28rem 0.65rem;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 999px;
+    font-size: 0.8rem;
+    text-decoration: none;
+  }
+}
