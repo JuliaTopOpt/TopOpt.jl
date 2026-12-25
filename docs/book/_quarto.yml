@@ -12,6 +12,11 @@ book:
   author:
     - Mohamed Tarek
     - The TopOpt.jl contributors
+  description: "A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics."
+  site-url: "https://topopt.dev/stable/book"
+  favicon: favicon.png
+  open-graph: true
+  twitter-card: true
   navbar:
     left:
       - text: "Documentation"
@@ -97,9 +102,12 @@ format:
     css: styles.css
     toc: true
     number-sections: true
+    canonical-url: true
+    image: preview.png
     include-in-header:
       - umami.html
       - mobile-nav.html
+      - seo.html
     include-after-body:
       - review-loader.html
       - cite-widget.html

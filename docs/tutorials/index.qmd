@@ -1,5 +1,6 @@
 ---
 title: "TopOpt.jl Tutorials"
+description: "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia."
 format:
   html:
     toc: true
