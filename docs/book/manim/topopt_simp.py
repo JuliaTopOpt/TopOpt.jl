@@ -50,9 +50,12 @@ def _bc_name(bc):
     raise ValueError(f"unsupported boundary conditions {bc!r}")
 
 
-def _run(job):
+def _run(job, script="topopt_simp.jl"):
     blob = json.dumps(job, sort_keys=True).encode()
-    key = hashlib.sha1(blob).hexdigest()[:16]
+    # SIMP keys stay as before (existing caches remain valid); other drivers
+    # get the script name in the key.
+    salt = b"" if script == "topopt_simp.jl" else script.encode()
+    key = hashlib.sha1(salt + blob).hexdigest()[:16]
     CACHE.mkdir(exist_ok=True)
     out = CACHE / f"{key}.json"
     if not out.exists():
@@ -61,7 +64,7 @@ def _run(job):
             jf.write_text(blob.decode())
             cmd = shlex.split(os.environ.get("JULIA_CMD", "julia")) + [
                 "--startup-file=no", f"--project={os.environ.get('TOPOPT_PROJECT', REPO)}",
-                str(HERE / "topopt_simp.jl"), str(jf), str(Path(tmp) / "res.json")]
+                str(HERE / script), str(jf), str(Path(tmp) / "res.json")]
             subprocess.run(cmd, check=True)
             part = out.with_suffix(".part")  # write next to the target, then rename: never a half-written cache file
             part.write_text((Path(tmp) / "res.json").read_text())
@@ -91,6 +94,26 @@ def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
     if return_x:
         return snaps, comps, np.asarray(r["x"], float)
     return snaps, comps
+
+
+def simp_projected(nelx, nely, volfrac=0.5, penal=3.0, rmin=2.5, bc=halfmbb_bc, betas=(1.0,),
+                   eta=0.5, iters_per_beta=50, maxit=200, emin=1e-9, move=0.2, tol=0.01,
+                   record_every=1):
+    """SIMP with TopOpt.jl's density filter and ThresholdProjectionFun under a beta schedule.
+
+    Returns the dict of filters_data.simp_proj: hist is a list of
+    (iteration, beta, compliance, x, x_filtered, x_projected) with element
+    vectors in the 88-line order.
+    """
+    job = dict(nelx=int(nelx), nely=int(nely), volfrac=float(volfrac), penal=float(penal),
+               rmin=float(rmin), bc=_bc_name(bc), maxit=int(maxit), record_every=int(record_every),
+               emin=float(emin), filt="density", tol=float(tol), move=float(move), x0=None,
+               betas=[float(b) for b in betas], eta=float(eta), iters_per_beta=int(iters_per_beta))
+    r = _run(job)
+    arr = lambda v: np.asarray(v, float)
+    hist = [(h["it"], h["beta"], h["c"], arr(h["x"]), arr(h["xt"]), arr(h["xp"])) for h in r["hist"]]
+    return dict(hist=hist, comps=list(r["comps"]), x=arr(r["x"]), xt=arr(r["xt"]), xp=arr(r["xp"]),
+                beta=r["beta"])
 
 
 def grayness(xphys, lo=0.1, hi=0.9):

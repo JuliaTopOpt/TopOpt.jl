@@ -6,8 +6,9 @@
   cell, the nodes with distance < rmin from the cell centre with weights
   rmin - distance, normalized per row.
 * ``classic_P`` is the 88-line centre-to-centre hat filter (row-normalized H).
-* ``simp_proj`` is the 88-line OC loop with an arbitrary filter matrix and an
-  optional tanh threshold projection with a beta-continuation schedule.
+* SIMP runs, including the projected beta-continuation run, use TopOpt.jl
+  through ``manim/topopt_simp.py`` (DensityFilterFun, ThresholdProjectionFun,
+  ComplianceFun, with the 88-line OC update).
 
 Element order and plane-stress Q4 element are those of ``manim/simp88.py``.
 Run this file to print the numbers used in the chapter.
@@ -133,78 +134,6 @@ def dsigmoid(x, beta):
 # ---------------------------------------------------------------------------
 
 
-def simp_proj(nelx, nely, P, volfrac=0.5, penal=3.0, bc=simp88.halfmbb_bc,
-              betas=None, eta=0.5, iters_per_beta=50, maxit=200, emin=1e-9,
-              move=0.2, tol=0.01, record_every=1, x0=None):
-    """88-line OC with rho_tilde = P x and rho_hat = tanh_proj(rho_tilde).
-
-    betas: None (no projection) or a list of beta values; each is held for
-    `iters_per_beta` iterations (the last one until convergence or maxit).
-    Returns dict with history list of (it, beta, c, x, xt, xp) at record steps.
-    """
-    KE = simp88.element_stiffness()
-    edof = simp88._edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = bc(nelx, nely)
-    ndof = F.size
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    PT = P.T.tocsr()
-    n = nelx * nely
-    x = np.full(n, volfrac) if x0 is None else np.asarray(x0, float).copy()
-    proj = betas is not None
-
-    def phys(x, beta):
-        xt = P @ x
-        if not proj:
-            return xt, xt, np.ones_like(xt)
-        return xt, tanh_proj(xt, beta, eta), tanh_dproj(xt, beta, eta)
-
-    hist, comps = [], []
-    bi = 0
-    beta = betas[0] if proj else None
-    it_in_stage = 0
-    U = np.zeros(ndof)
-    for it in range(1, maxit + 1):
-        xt, xp, dxp = phys(x, beta)
-        E = emin + xp ** penal * (1 - emin)
-        sK = (KE.ravel()[None, :] * E[:, None]).ravel()
-        K = sp.coo_matrix((sK, (iK, jK)), shape=(ndof, ndof)).tocsc()
-        K = (K + K.T) / 2
-        U[:] = 0
-        U[free] = spla.spsolve(K[free][:, free], F[free])
-        ue = U[edof]
-        ce = np.einsum("ij,jk,ik->i", ue, KE, ue)
-        c = float((E * ce).sum())
-        comps.append(c)
-        if it % record_every == 0 or it == 1:
-            hist.append((it, beta, c, x.copy(), xt.copy(), xp.copy()))
-        dc = PT @ (-penal * (1 - emin) * xp ** (penal - 1) * ce * dxp)
-        dv = PT @ dxp
-        l1, l2 = 0.0, 1e9
-        while (l2 - l1) / (l1 + l2) > 1e-4:
-            lmid = 0.5 * (l1 + l2)
-            xnew = np.clip(x * np.sqrt(np.maximum(-dc, 0) / np.maximum(dv, 1e-12) / lmid),
-                           np.maximum(0, x - move), np.minimum(1, x + move))
-            if phys(xnew, beta)[1].mean() > volfrac:
-                l1 = lmid
-            else:
-                l2 = lmid
-        change = np.abs(xnew - x).max()
-        x = xnew
-        it_in_stage += 1
-        last_stage = (not proj) or bi == len(betas) - 1
-        if proj and not last_stage and (it_in_stage >= iters_per_beta or change < tol):
-            bi += 1
-            beta = betas[bi]
-            it_in_stage = 0
-        elif last_stage and change < tol and it > 10:
-            break
-    xt, xp, _ = phys(x, beta)
-    hist.append((it, beta, comps[-1], x.copy(), xt.copy(), xp.copy()))
-    return dict(hist=hist, comps=comps, x=x, xt=xt, xp=xp, beta=beta)
-
-
 # ---------------------------------------------------------------------------
 # Named runs used by the figures
 # ---------------------------------------------------------------------------
@@ -228,9 +157,8 @@ def mesh_dependence():
 def projection_continuation():
     """Half-MBB 120 x 40, two-stage filter r = 2.5, tanh beta 1 -> 32."""
     def run():
-        P = two_stage_P(120, 40, 2.5)
-        return simp_proj(120, 40, P, betas=[1, 2, 4, 8, 16, 32], iters_per_beta=40,
-                         maxit=400, record_every=2)
+        return topopt_simp.simp_projected(120, 40, rmin=2.5, betas=[1, 2, 4, 8, 16, 32],
+                                          iters_per_beta=40, maxit=400, record_every=2)
     return _cached("projection_continuation", run)
 
 

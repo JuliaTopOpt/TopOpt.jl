@@ -271,7 +271,7 @@ class HistoryDiagnostics(Scene):
 
 
 class BESORun(Scene):
-    """A real BESO run (NumPy transcription of TopOpt.jl's loop, beso_data.py)."""
+    """A real BESO run (TopOpt.jl, recorded loop of TopOpt.BESO; beso_data.py)."""
 
     def construct(self):
         from beso_data import cached
@@ -377,7 +377,7 @@ class BESOAveraging(Scene):
         d = averaging_study()
         self.add(header("Why BESO averages sensitivities with the previous iteration",
                         "80×40 cantilever, V = 0.5, er = 0.02, r<sub>min</sub> = 3; averaging on (TopOpt default) vs off (computed)"))
-        i = 50  # iteration 51 of the averaged run
+        i = 41  # iteration 42 of the averaged run: a typical step after the volume target is reached
         R, A = d["raws_on"][i], d["avgs_on"][i]
         n = int(round(d["vols_on"][i] * R.size))
         prev = d["frames_on"][i - 1].T.ravel() > 0.5
@@ -409,14 +409,14 @@ class BESOAveraging(Scene):
             B = F > 0.5
             return (B[1:] != B[:-1]).reshape(len(B) - 1, -1).sum(1)
         nmax = max(len(d["frames_on"]), len(d["frames_off"]))
-        c2p, ax = make_plot_axes((1.3, 0.35), 5.0, 1.75, (0, 80), (0, 320), [0, 20, 40, 60, 80], [0, 100, 200, 300],
+        c2p, ax = make_plot_axes((1.3, 0.35), 5.0, 1.75, (0, 80), (0, 400), [0, 20, 40, 60, 80], [0, 100, 200, 300, 400],
                                  x_label=None, y_label="elements flipped", tick_font=12, label_font=14, y_label_buff=0.55)
         c2q, axq = make_plot_axes((1.3, -2.35), 5.0, 1.75, (0, 80), (35, 70), [0, 20, 40, 60, 80], [40, 50, 60, 70],
                                   x_label="iteration", y_label="compliance", tick_font=12, label_font=14, y_label_buff=0.55)
         self.add(ax, axq)
         for tag, col in (("off", ORANGE), ("on", BLUE)):
             fl = flips(d[f"frames_{tag}"])
-            self.add(VMobject(stroke_color=col, stroke_width=2.2).set_points_as_corners([c2p(j + 2, min(v, 320)) for j, v in enumerate(fl)]))
+            self.add(VMobject(stroke_color=col, stroke_width=2.2).set_points_as_corners([c2p(j + 2, min(v, 400)) for j, v in enumerate(fl)]))
             cs = d[f"comps_{tag}"]
             self.add(VMobject(stroke_color=col, stroke_width=2.2).set_points_as_corners([c2q(j + 1, min(max(v, 35), 70)) for j, v in enumerate(cs)]))
         st = {}
