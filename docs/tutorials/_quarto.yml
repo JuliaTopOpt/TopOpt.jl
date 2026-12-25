@@ -11,6 +11,11 @@ bibliography: ../biblio/ref.bib
 
 website:
   title: "TopOpt.jl Tutorials"
+  description: "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia."
+  site-url: "https://topopt.dev/stable/tutorials"
+  favicon: favicon.png
+  open-graph: true
+  twitter-card: true
   navbar:
     background: light
     logo: logo.png
@@ -30,6 +35,10 @@ format:
     toc-location: left
     css: topopt-tutorials.css
     embed-resources: false
-    include-in-header: umami.html
+    canonical-url: true
+    image: preview.png
+    include-in-header:
+      - umami.html
+      - seo.html
     include-before-body: review-banner.html
     include-after-body: review-loader.html
