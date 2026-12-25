@@ -58,5 +58,6 @@ if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/bspline_runs.txt" ]; the
 fi
 render_static bspline_basis BSplineBasis bspline.py
 render_static bspline_knot_spans BSplineKnotSpans bspline.py
+render_static density_pipeline DensityPipeline
 
 echo "Wrote figures to $OUT"

@@ -48,4 +48,5 @@ render_static velocity_extension VelocityExtension
 render_static topological_indicator TopologicalIndicator
 render_static nucleation_filmstrip NucleationFilmstrip
 
+render_static iteration_loop IterationLoop
 echo "Wrote figures to $OUT"

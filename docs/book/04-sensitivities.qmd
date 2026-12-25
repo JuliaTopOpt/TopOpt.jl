@@ -467,7 +467,7 @@ flags are coarse bookkeeping metadata: filters set `F=true`, penalties set
 transformations do not enforce that an operation is never applied twice. They
 are not a numerical approximation.
 
-![How the `PseudoDensities{I,P,F}` flags change along the usual pipeline. Filters set `F = true`, projections keep the flags, and an explicit penalty call sets `P = true`. Objective and constraint functions such as `comp` take the filtered (unpenalized) densities and apply the solver's penalty internally. The flags are labels for dispatch, not guards: nothing stops a second filter call.](figures/04-sensitivities/pseudodensities_pipeline.png){#fig-pseudodensities width="55%"}
+![How the `PseudoDensities{I,P,F}` flags change along the usual pipeline. Filters set `F = true`, projections keep the flags, and an explicit penalty call sets `P = true`. Objective and constraint functions such as `comp` take the filtered (unpenalized) densities and apply the solver's penalty internally. The flags are labels for dispatch, not guards: nothing stops a second filter call.](figures/04-sensitivities/pseudodensities_pipeline.png){#fig-pseudodensities}
 
 ### The volume through the same chain
 

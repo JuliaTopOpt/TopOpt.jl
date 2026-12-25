@@ -550,3 +550,50 @@ class SensitivityRoutesComputed(Scene):
             self.add(VGroup(M(a, 13, INK), M(b_, 13, INK)).arrange(DOWN, buff=0.05).move_to([x, -1.8, 0]))
         self.add(M(f"φ = (nodal average of ρ) − 0.5, 2×2 Gauss points, H_b′ = (1 − tanh²(φ/b))/(2b);  c = {float(F @ U):.1f}", 13, MUTED).move_to([0, -2.6, 0]))
         self.add(M("Same strain-energy information, three different supports: all elements, the boundary curve, the nodes in a band around it.", 15, INK).move_to([0, -3.25, 0]))
+
+
+class PseudodensitiesPipeline(Scene):
+    """How the PseudoDensities{I,P,F} flags change along the usual pipeline."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("PseudoDensities{I,P,F}: flags along the pipeline",
+                      "I = interpolated, P = penalized, F = filtered;  the flags only steer dispatch")
+        W, H = 3.35, 1.4
+        xs = [-5.0, 0.0, 5.0]
+        y1, y2, y3 = 1.45, -0.75, -2.65
+
+        def flags(i, p, f, changed=None):
+            parts = []
+            for name, v in (("I", i), ("P", p), ("F", f)):
+                txt = f"{name} = {'true' if v else 'false'}"
+                parts.append(f'<span foreground="{ORANGE}"><b>{txt}</b></span>' if name == changed else txt)
+            return ",  ".join(parts)
+
+        spec = [
+            (("x::Vector", "raw design variables"), (xs[0], y1), BLUE),
+            (("PseudoDensities(x)", flags(0, 0, 0)), (xs[1], y1), BLUE),
+            (("filtered", flags(0, 0, 1, "F")), (xs[2], y1), BLUE),
+            (("projected", flags(0, 0, 1) + "\nflags unchanged"), (xs[2], y2), BLUE),
+            (("penalized", flags(0, 1, 1, "P")), (xs[1], y2), BLUE),
+            (("comp(·), vol(·), stress(·)", "take F = true densities and\napply the solver's penalty"), (xs[2], y3), GREEN),
+        ]
+        boxes, pos = [], []
+        for (t, b), (x, y), c in spec:
+            p = np.array([x, y, 0])
+            boxes.append(step_box(t, b, color=c, width=W, height=H, title_size=21, body_size=17).move_to(p))
+            pos.append(p)
+        hw, hh = W / 2, H / 2
+        arrows = VGroup(
+            flow_arrow(pos[0] + [hw, 0, 0], pos[1] - [hw, 0, 0], label="wrap"),
+            flow_arrow(pos[1] + [hw, 0, 0], pos[2] - [hw, 0, 0], label="filter"),
+            flow_arrow(pos[2] - [0, hh, 0], pos[3] + [0, hh, 0], label="projection", label_side=RIGHT),
+            flow_arrow(pos[3] - [hw, 0, 0], pos[4] + [hw, 0, 0], label="penalty(x)"),
+            flow_arrow(pos[3] - [0, hh, 0], pos[5] + [0, hh, 0], color=GREEN),
+        )
+        ex = VGroup(
+            M("filter: DensityFilter, ProjectedDensityFilter", 17, MUTED),
+            M("projection: HeavisideProjection, …", 17, MUTED),
+            M("penalty: PowerPenalty, RAMP, …", 17, MUTED),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([-3.6, y3, 0])
+        self.add(head, *boxes, arrows, ex)

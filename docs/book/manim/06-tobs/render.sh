@@ -51,4 +51,5 @@ render_static tobs_binary_cube TOBSBinaryCube
 render_anim tobs_run TOBSRun
 
 
+render_static tobs_loop TobsLoop
 echo "Wrote figures to $OUT"

@@ -1233,3 +1233,41 @@ class NucleationFilmstrip(Scene):
 class WenoUpwindStencilStatic(Storyboard, WenoUpwindStencil):
     story_cols = 2
     story_font_floor = 24
+
+
+class IterationLoop(Scene):
+    """One boundary-evolution iteration as a closed loop (replaces the tall Mermaid column)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("One boundary-evolution iteration", "OpenLSTO-style driver: analyze on the cut cells, then move the zero contour")
+        steps = [
+            ("φ on\nthe grid", "signed distance", BLUE, False),
+            ("marching\nsquares", "boundary points,\nL<sub>j</sub> and α<sub>e</sub>", BLUE, False),
+            ("FEA +\nadjoint", "on the area\nfractions α<sub>e</sub>", BLUE, False),
+            ("sensitivity\nmapping", "Gauss points\n→ boundary points", BLUE, False),
+            ("velocity\nsubproblem", "V<sub>n</sub> at the\nboundary points", ORANGE, False),
+            ("hole\nnucleation", "optional; OpenLSTO\nmapping", AXIS, True),
+            ("extend V<sub>n</sub>\nto the band", "fast marching", BLUE, False),
+            ("upwind\nWENO", "transport of φ", BLUE, False),
+            ("reinitialize\nφ", "when triggered or\nevery 20 steps", BLUE, False),
+        ]
+        W, H = 2.35, 1.85
+        pos = snake_positions(len(steps), 5, x_span=11.0, y_top=1.3, row_gap=2.85)
+        boxes = []
+        for (t, b, c, opt), p in zip(steps, pos):
+            boxes.append(step_box(t, b, color=c, width=W, height=H, optional=opt, title_size=21, body_size=18).move_to(p))
+        hw, hh = W / 2, H / 2
+        arrows = VGroup()
+        for i in range(len(steps) - 1):
+            a, b = pos[i], pos[i + 1]
+            if abs(a[1] - b[1]) < 1e-6:
+                s = 1 if b[0] > a[0] else -1
+                arrows.add(flow_arrow(a + [s * hw, 0, 0], b - [s * hw, 0, 0]))
+            else:
+                arrows.add(flow_arrow(a - [0, hh, 0], b + [0, hh, 0]))
+        last, first = pos[-1], pos[0]
+        arrows.add(elbow_arrow([last - [hw, 0, 0], [first[0], last[1], 0], first - [0, hh, 0]],
+                               label="next iteration", label_at=1))
+        note = M("dashed: optional step", 18, AXIS).move_to([0, -3.0, 0])
+        self.add(head, *boxes, arrows, note)

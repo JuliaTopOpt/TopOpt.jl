@@ -1,4 +1,4 @@
-flowchart TB
+flowchart LR
   A{"2D, or 3D with<br/>fewer than ~200k DOFs?"} -->|yes| D[DirectSolver]
   A -->|no| B{"Memory for an<br/>assembled matrix?"}
   B -->|no| M[CGMatrixFreeSolver + diagonal preconditioner]

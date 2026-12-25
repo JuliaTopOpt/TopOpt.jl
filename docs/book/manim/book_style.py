@@ -365,3 +365,88 @@ class FinalFrame(Scene):
 
     def wait(self, *args, **kwargs):
         return None
+
+
+# ---------------------------------------------------------------------------
+# Flow diagrams (loops and pipelines that Mermaid can only lay out in one line)
+# ---------------------------------------------------------------------------
+
+
+def step_box(title, body=None, tag=None, color=BLUE, width=2.6, height=None, optional=False,
+             title_size=22, body_size=18):
+    """A rounded step box: bold title, optional muted body lines, optional chapter tag below.
+
+    Titles and bodies take Pango markup (use <sub>, <sup>). `optional=True` draws a dashed outline.
+    Returns a VGroup whose first element is the box outline (used for anchoring arrows).
+    """
+    title_g = VGroup(*[M(t, title_size, INK, BOLD) for t in title.split("\n")]).arrange(DOWN, buff=0.06)
+    lines = VGroup(title_g)
+    if body:
+        for b in body.split("\n"):
+            lines.add(M(b, body_size, MUTED))
+    lines.arrange(DOWN, buff=0.1)
+    if lines.width > width - 0.3:
+        lines.scale_to_fit_width(width - 0.3)
+    h = height or max(lines.height + 0.45, 1.0)
+    box = RoundedRectangle(width=width, height=h, corner_radius=0.14, fill_color=PANEL, fill_opacity=1,
+                           stroke_color=color, stroke_width=2.6)
+    if optional:
+        box = VGroup(RoundedRectangle(width=width, height=h, corner_radius=0.14, fill_color=PANEL,
+                                      fill_opacity=1, stroke_width=0),
+                     DashedVMobject(RoundedRectangle(width=width, height=h, corner_radius=0.14,
+                                                     stroke_color=color, stroke_width=2.6), num_dashes=40))
+    lines.move_to(box)
+    g = VGroup(box, lines)
+    if tag:
+        g.add(M(tag, 16, AXIS).next_to(box, DOWN, buff=0.08))
+    return g
+
+
+def _edge_mid_label(a, b, label, size=17, color=MUTED, side=UP):
+    t = M(label, size, color)
+    t.next_to((a + b) / 2, side, buff=0.08)
+    return on_bg(t, BG, opacity=1.0, buff=0.03)
+
+
+def flow_arrow(a, b, color=AXIS, dashed=False, label=None, label_side=UP, label_color=MUTED, stroke_width=3.2):
+    """A straight arrow from point a to point b, optionally dashed and labelled."""
+    if dashed:
+        line = DashedLine(a, b, color=color, stroke_width=stroke_width, dash_length=0.12)
+        line.add_tip(tip_length=0.15, tip_width=0.15)
+        g = VGroup(line)
+    else:
+        g = VGroup(arrow(a, b, color=color, stroke_width=stroke_width + 0.8, tip_length=0.15))
+    if label:
+        g.add(_edge_mid_label(np.array(a), np.array(b), label, color=label_color, side=label_side))
+    return g
+
+
+def elbow_arrow(points, color=AXIS, dashed=False, label=None, label_at=None, label_color=MUTED, stroke_width=3.2):
+    """A polyline arrow through `points` (the last segment carries the tip)."""
+    pts = [np.array(p, dtype=float) for p in points]
+    g = VGroup()
+    for p, q in zip(pts[:-2], pts[1:-1]):
+        seg = DashedLine(p, q, color=color, stroke_width=stroke_width, dash_length=0.12) if dashed else \
+            Line(p, q, color=color, stroke_width=stroke_width + 0.8)
+        g.add(seg)
+    g.add(flow_arrow(pts[-2], pts[-1], color=color, dashed=dashed, stroke_width=stroke_width))
+    if label:
+        i = label_at if label_at is not None else len(pts) // 2 - 1
+        t = M(label, 17, label_color)
+        mid = (pts[i] + pts[i + 1]) / 2
+        horizontal = abs(pts[i][1] - pts[i + 1][1]) < 1e-6
+        t.next_to(mid, DOWN if horizontal else LEFT, buff=0.1)
+        g.add(on_bg(t, opacity=1.0, buff=0.03))
+    return g
+
+
+def snake_positions(n, cols, x_span=12.6, y_top=1.2, row_gap=2.2, reverse_odd=True):
+    """Centers for n boxes in rows of `cols`; odd rows run right-to-left when reverse_odd."""
+    dx = x_span / max(cols - 1, 1)
+    out = []
+    for k in range(n):
+        r, c = divmod(k, cols)
+        if reverse_odd and r % 2 == 1:
+            c = cols - 1 - c
+        out.append(np.array([-x_span / 2 + c * dx, y_top - r * row_gap, 0.0]))
+    return out

@@ -119,3 +119,37 @@ class TwoLanguage(Scene):
         self.add(M("The compiler specializes the same source for each number type.", 16, INK).move_to([3.6, -2.55, 0]))
         self.add(M("Trade-off: Julia pays a one-time compilation delay the first time each function runs.", 15, MUTED)
                  .move_to([0, -3.4, 0]))
+
+
+class TopOptLoop(Scene):
+    """The optimization loop the book explains, with the chapter that covers each step."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("The loop this book explains",
+                      "solid arrows: the forward analysis;  dashed: derivatives flowing back to the design")
+        W, H = 3.2, 1.55
+        steps = [
+            ("design x", "the optimization\nvariables", "", BLUE),
+            ("x → densities ρ", "filter, projection,\nor level-set map", "Filters; Level Set", BLUE),
+            ("ρ → stiffness", "K(ρ) = Σ g(ρ<sub>e</sub>) K<sub>e</sub>", "From Density to Stiffness", BLUE),
+            ("solve K(ρ) u = f", "finite-element\nanalysis", "Finite-Element Analysis", BLUE),
+            ("responses", "objective, constraints:\ncompliance, stress, …", "Standard Problem; Extensions", BLUE),
+            ("optimizer", "MMA, Ipopt, OC,\nTOBS, …", "Optimizers", ORANGE),
+        ]
+        pos = snake_positions(6, 3, x_span=10.4, y_top=1.3, row_gap=3.0)
+        boxes = [step_box(t, b, tag=tag or None, color=c, width=W, height=H, title_size=24, body_size=19).move_to(p)
+                 for (t, b, tag, c), p in zip(steps, pos)]
+        hw, hh = W / 2, H / 2
+        tag_pad = 0.42  # room for the chapter tag under a box
+        arrows = VGroup(
+            flow_arrow(pos[0] + [hw, 0, 0], pos[1] - [hw, 0, 0]),
+            flow_arrow(pos[1] + [hw, 0, 0], pos[2] - [hw, 0, 0]),
+            flow_arrow(pos[2] - [0, hh + tag_pad, 0], pos[3] + [0, hh, 0]),
+            flow_arrow(pos[3] - [hw, 0, 0], pos[4] + [hw, 0, 0]),
+            flow_arrow(pos[4] - [hw, 0, 0], pos[5] + [hw, 0, 0], dashed=True, color=ORANGE,
+                       label="gradient", label_side=UP, label_color=ORANGE),
+            flow_arrow(pos[5] + [0, hh, 0], pos[0] - [0, hh, 0], label="new x", label_side=LEFT),
+        )
+        sens = VGroup(M("adjoint / reverse-mode AD", 17, ORANGE), M("Sensitivities; Automatic Differentiation", 16, AXIS)).arrange(DOWN, buff=0.08).move_to([arrows[4][0].get_center()[0], -2.95, 0])
+        self.add(head, *boxes, arrows, sens)
