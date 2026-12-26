@@ -1085,6 +1085,48 @@ $\partial c/\partial\rho_e\le0$ in [Sensitivities](04-sensitivities.qmd).
 
 ![Potential-energy contours for the two free DOFs of the bar of @fig-bar-assembly (node 1 clamped, unit load on node 3; computed). Left: both elements have stiffness 1; the bowl's lowest point is $u^\ast=(1,2)$ with $\Pi^\ast=-1$, so $c=2$. Right: element 2 stiffened to 2. The bowl becomes steeper and its minimum *rises* to $\Pi^\ast=-0.75$ at $u^\ast=(1,1.5)$, so $c=1.5$. The hollow circle marks the old equilibrium, where the new energy is $-0.5$, higher than before by $\tfrac12u^{\mathsf T}\Delta Ku=0.5$.](figures/fea/energy_bowl_2d.png){#fig-energy-bowl}
 
+### Why a finite-element model is too stiff
+
+The same minimization explains the most important property of the method.
+The exact displacement $u$ minimizes the potential energy over *all*
+admissible displacement fields. The finite-element solution $u_h$ minimizes
+it over the smaller set $V_h$ of fields the mesh can represent (piecewise
+bilinear fields on a Q4 mesh, for example). A minimum over a smaller set
+cannot be lower, so $\Pi(u_h)\ge\Pi(u)$, and since $\Pi=-c/2$ at
+equilibrium,
+
+$$
+c_h\le c .
+$$
+
+A finite-element model is therefore always *too stiff*: it underestimates
+compliance and displacements under a fixed load. The size of the gap
+follows from the weak form. Subtracting the discrete equations from the
+exact ones gives **Galerkin orthogonality**, $a(u-u_h,v_h)=0$ for every
+$v_h\in V_h$: the error is orthogonal to the finite-element space in the
+energy inner product $a(\cdot,\cdot)$, the inner product whose norm
+$\lVert v\rVert_E^2=a(v,v)$ is twice the strain energy. Thus $u_h$ is the
+projection of $u$ onto $V_h$, the closest field to $u$ in the energy norm,
+and Pythagoras' theorem gives
+
+$$
+\lVert u\rVert_E^2=\lVert u_h\rVert_E^2+\lVert u-u_h\rVert_E^2
+\qquad\Longrightarrow\qquad
+c-c_h=\lVert u-u_h\rVert_E^2 .
+$$
+
+The compliance error is the *square* of the energy-norm error. For smooth
+problems and bilinear elements the energy-norm error falls like $h$, the
+element size, so the compliance error falls like $h^2$: each halving of the
+elements divides it by four (@fig-galerkin-projection). Mesh refinement
+therefore raises the compliance monotonically towards the exact value.
+Topology optimization inherits this bias. An optimizer that minimizes $c_h$
+on a coarse mesh is rewarded for features the mesh models as too stiff, such
+as one-element-thick bars and the checkerboards of the
+[Filters](03-filters.qmd) chapter.
+
+![Galerkin's method as a projection (left, schematic), and its consequence computed with TopOpt.jl (right). Left: the finite-element solution $u_h$ is the point of the finite-element space $V_h$ closest to the exact solution $u$ in the energy norm, so the error $u-u_h$ is orthogonal to $V_h$ and $c=c_h+\lVert u-u_h\rVert_E^2$. Right: a $4\times1$ beam in pure bending (a symmetry roller on the left edge and a linear end traction applied as consistent nodal loads), for which the exact compliance is $c=M^2L/(EI)=48$. With $1,2,4,\dots,32$ Q4 elements through the depth the computed compliance is $0.674c$, $0.892c$, $0.971c$, $0.9925c$, $0.9981c$ and $0.9995c$: always below $c$. The relative error falls by factors 3.0, 3.7, 3.9, 4.0 and 4.0, approaching the $O(h^2)$ rate. The takeaway: a finite-element model never overestimates compliance, and its error shrinks predictably with the element size.](figures/fea/galerkin_projection.png){#fig-galerkin-projection}
+
 ## A complete finite-element solver in plain Julia
 
 Everything in this chapter fits in a few dozen lines. The program below uses

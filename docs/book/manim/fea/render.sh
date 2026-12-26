@@ -53,5 +53,6 @@ render_anim assembly_scatter AssemblyScatter
 render_static energy_bowl_2d EnergyBowl2D
 render_static cantilever_solution CantileverSolution
 RESOLUTION=1600,900 render_static mesh_refinement MeshRefinementStatic
+render_static galerkin_projection GalerkinProjection
 
 echo "Wrote figures to $OUT"

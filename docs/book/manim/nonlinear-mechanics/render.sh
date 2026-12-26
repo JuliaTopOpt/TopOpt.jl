@@ -9,9 +9,26 @@ OUT="$HERE/../../figures/nonlinear-mechanics"
 MEDIA="${TOPO_OPT_MANIM_MEDIA:-/tmp/topopt-book-manim-nonlinear-mechanics}"
 MANIM_BIN="${MANIM:-manim}"
 FFMPEG_BIN="${FFMPEG:-ffmpeg}"
+JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
 RESOLUTION="1600,900"
 
 mkdir -p "$OUT" "$MEDIA"
+
+# The data in julia_out/ are committed; set RECOMPUTE=1 to recompute them with
+# TopOpt.jl (about a minute).
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/truss.json" ]; then
+    $JULIA_CMD "$HERE/nl_data.jl" "$HERE/julia_out"
+fi
+
+render_static() {
+    local name="$1" scene="$2"
+    local media="$MEDIA/static-$scene"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
+        -o "$scene" "$HERE/figures.py" "$scene"
+    local png
+    png="$(find "$media/images" -name "$scene.png" -print -quit)"
+    cp "$png" "$OUT/$name.png"
+}
 
 render_anim() {
     local name="$1" scene="$2"
@@ -25,5 +42,12 @@ render_anim() {
 }
 
 render_anim compliance_vs_compliant_mechanism ComplianceVsCompliantMechanism
+render_static nl_configurations NLConfigurations
+render_static nl_rotation NLRotation
+render_static nl_cantilever NLCantilever
+render_static nl_material_models NLMaterialModels
+render_static nl_truss_path NLTrussPath
+render_static nl_solve_loop NLSolveLoop
+render_anim nl_newton NLNewton
 
 echo "Wrote figures to $OUT"
