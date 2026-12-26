@@ -1,0 +1,549 @@
+---
+title: "Eigenfrequency Optimization"
+---
+
+Static compliance measures how much a structure deforms under a steady load.
+It says nothing about how the structure behaves when it is shaken. Every
+structure has a set of **natural frequencies**: tap it and it rings at those
+frequencies, in characteristic shapes called **mode shapes**. If a machine,
+the wind or footsteps excite a structure near one of its natural frequencies,
+the response grows far beyond the static deflection (**resonance**). A common
+design goal is therefore to push the lowest natural frequency above the
+operating range. Eigenfrequency topology optimization redistributes material
+to raise selected natural frequencies
+[@MaKikuchiCheng1995; @Pedersen2000; @DuOlhoff2007].
+
+This chapter starts from a two-mass example you can solve by hand, then
+builds the consistent mass matrix and the generalized eigenproblem of a
+finite-element model, derives the derivative of an eigenvalue with respect to
+the element densities, and explains TopOpt.jl's `EigenfrequencyFun` and
+`element_mass_matrices`. The workflow is inspired by the eigenfrequency
+optimization in openCFS, an open-source multiphysics finite-element package
+(<https://www.opencfs.org/>), and is implemented natively in Julia on
+TopOpt.jl's `StiffnessTopOptProblem`, `AbstractFunction`, `PseudoDensities`
+and `ChainRulesCore` conventions. The eigenvalue background (Rayleigh
+quotient, generalized eigenproblems, definiteness) is in the
+[Mathematical Background](primer.qmd); the closely related stability
+eigenproblem is in [Buckling Constraints](08-buckling.qmd).
+
+::: {.callout-tip}
+## After this chapter you can
+
+- set up the free-vibration eigenproblem $K\phi=\lambda M\phi$ for a small
+  spring-mass system and solve it by hand;
+- explain what a consistent mass matrix is and why its density interpolation
+  matters for spurious low-density modes;
+- derive the eigenvalue sensitivity $d\lambda/dx_e=\phi^{\mathsf T}(\partial K/\partial x_e-\lambda\,\partial M/\partial x_e)\phi$
+  and check it numerically;
+- recognize when a repeated eigenvalue makes that derivative invalid;
+- maximize the first natural frequency of a design with `EigenfrequencyFun`
+  and MMA.
+:::
+
+## A two-mass example
+
+Two equal masses $m_1=m_2=1$ hang in a chain: spring 1 ($k_1=1$) joins the
+wall to mass 1, and spring 2 ($k_2=1$) joins mass 1 to mass 2. With the
+displacements $u=(u_1,u_2)$, Newton's second law for each mass gives
+$M\ddot u+Ku=0$ with
+
+$$
+K=\begin{pmatrix}k_1+k_2&-k_2\\-k_2&k_2\end{pmatrix}
+=\begin{pmatrix}2&-1\\-1&1\end{pmatrix},
+\qquad
+M=\begin{pmatrix}m_1&0\\0&m_2\end{pmatrix}=I .
+$$
+
+Look for motions in which both masses oscillate in step with a fixed shape
+$\phi$: $u(t)=\phi\cos(\omega t)$. Then $\ddot u=-\omega^2u$, and substituting
+gives the **generalized eigenproblem**
+
+$$
+K\phi=\lambda M\phi,\qquad \lambda=\omega^2 .
+$$
+
+Here $\det(K-\lambda M)=(2-\lambda)(1-\lambda)-1=\lambda^2-3\lambda+1=0$, so
+
+- $\lambda_1=(3-\sqrt5)/2=0.382$, $\omega_1=0.618$, mode
+  $\phi_1\propto(1,\,1.618)$: both masses move the same way, the outer one
+  more;
+- $\lambda_2=(3+\sqrt5)/2=2.618$, $\omega_2=1.618$, mode
+  $\phi_2\propto(1,\,-0.618)$: the masses move against each other.
+
+::: {#fig-two-mass-modes}
+{{< video figures/eigenfrequency/two_mass_modes.mp4 >}}
+
+**The two modes of the two-mass chain (animation, from the closed-form solution above).** Top: in mode 1 both masses move the same way, the outer one 1.618 times as far, at $\omega_1=0.618$. Middle: in mode 2 they move against each other at $\omega_2=1.618$, 2.618 times faster. Bottom: releasing mass 2 alone from $u(0)=(0,1)$ excites both modes, $u(t)=0.447\,\phi_1\cos\omega_1t-0.447\,\phi_2\cos\omega_2t$. Because $\omega_2/\omega_1$ is irrational, the motion never repeats one shape. The takeaway: a mode is a shape that moves rigidly in time, and any free vibration is a sum of modes.
+:::
+
+The lower mode is the "softer" way to move: it stretches the springs less per
+unit of kinetic energy. This is the Rayleigh-quotient picture of the
+[Mathematical Background](primer.qmd): $\lambda_1$ is the minimum of
+$\phi^{\mathsf T}K\phi/\phi^{\mathsf T}M\phi$, the ratio of stiffness to
+inertia along the shape $\phi$. Raising $\omega_1$ means making every shape
+stiffer relative to the mass it moves.
+
+A finite-element model is the same system with thousands of masses and
+springs. @fig-eigen-modes shows the first three modes of the solid cantilever
+of the [eigenfrequency tutorial](../tutorials/eigenfrequency.html).
+
+::: {.callout-tip}
+## Predict before you look
+The cantilever is clamped on its left edge and free elsewhere. Before looking
+at @fig-eigen-modes, sketch what you expect its first two mode shapes to look
+like, and guess the ratio $\omega_2/\omega_1$. (A slender Euler-Bernoulli
+cantilever has $\omega_2/\omega_1=6.27$; this one is only three times longer
+than it is deep.)
+:::
+
+![The first three vibration modes of the solid 24 × 8 plane-stress cantilever of the eigenfrequency tutorial (computed with `EigenfrequencyFun`, $E=1$, $\nu=0.3$, unit mass density, clamped left edge). The deformed meshes are scaled for visibility; colour shows the displacement magnitude. Mode 1 is the first bending mode, mode 2 the second bending mode with one node (a point that stays still) along the span, and mode 3 an axial mode. The values are the angular frequencies $\omega=\sqrt\lambda$ in the model's units; $\omega_2/\omega_1=4.6$, less than the 6.27 of a slender beam, because shear deformation matters in a deep beam.](figures/eigenfrequency/eigen_modes.png){#fig-eigen-modes}
+
+::: {#fig-eigen-modes-oscillating}
+{{< video figures/eigenfrequency/eigen_modes_oscillating.mp4 >}}
+
+**The same three modes in motion (animation, computed with `EigenfrequencyFun`).** Each panel oscillates as $\phi_k\sin(\omega_kt)$ with one common clock: while mode 1 completes 2.25 cycles, mode 2 completes 10.4 and mode 3 completes 11.3. The takeaway: the eigenvalue sets how fast a shape vibrates, and the optimizer that maximizes $\omega_1$ makes the slowest shape faster.
+:::
+
+## Mass matrices for linear elasticity
+
+The stiffness matrix relates nodal forces to nodal displacements; for
+vibration a mass matrix is also needed. It plays the same role for inertia
+that $K$ plays for elasticity: the kinetic energy of the nodal velocities
+$\dot u$ is $\tfrac12\dot u^{\mathsf T}M\dot u$, just as the strain energy is
+$\tfrac12u^{\mathsf T}Ku$. A **consistent** mass matrix is built with the
+same shape functions as $K$, from the kinetic energy of the interpolated
+velocity field, instead of lumping each element's mass at its nodes. For a
+mesh with element shape functions $N_a$ (the functions that interpolate nodal
+values inside the element, see [Finite-Element Analysis](fea.qmd)) and base
+mass density $\varrho_0$ (keyword `mass_density`; mass per unit volume,
+written $\varrho$ to keep $\rho$ for the design density), the element mass
+matrix in TopOpt.jl is
+
+$$
+M_e^0[(a,i),(b,j)]
+= \int_{\Omega_e}
+\varrho_0\, N_a(x)\, N_b(x)\, \delta_{ij}\, d\Omega,
+\qquad i,j\in\{1,\dots,d\},
+$$
+
+where $a,b$ number the element's nodes, $i,j$ the displacement components,
+$d$ is the spatial dimension and $\delta_{ij}$ is the Kronecker delta. Each
+displacement component has the same scalar mass distribution, and different
+components do not couple. For a unit-square bilinear element with
+$\varrho_0=1$, the block for one component is
+
+$$
+\frac{1}{36}\begin{pmatrix}4&2&1&2\\2&4&2&1\\1&2&4&2\\2&1&2&4\end{pmatrix}
+$$
+
+(nodes numbered counterclockwise): its entries add up to 1, the element's
+mass, and a node couples most strongly to itself, less to its edge
+neighbors and least to the opposite corner.
+
+The local degree-of-freedom ordering is node-major and component-minor,
+$(a-1)d+i$, matching the element stiffness matrices and the stress maps. The
+interpolation and quadrature order are taken from the problem, so 2D and 3D
+linear and quadratic elements match the stiffness assembly.
+`element_mass_matrices(problem; density=1)` returns one dense symmetric
+positive-definite matrix per element.
+
+## Interpolating stiffness and mass
+
+The assembled matrices scale each element matrix by a factor computed from
+the element design variable $x_e$:
+
+$$
+K(x) = \sum_e \rho_K(x_e)\,K_e^0,
+\qquad
+M(x) = \sum_e \rho_M(x_e)\,M_e^0 .
+$$
+
+Both factors use TopOpt.jl's `get_ρ` with the solver's density floor
+$x_{\min}$ (`solver.xmin`): the stiffness factor uses the solver's penalty,
+$\rho_K(x_e)=x_{\min}+(1-x_{\min})\,x_e^p$ for a power penalty, and the mass
+factor uses a separate `mass_penalty`, by default linear,
+$\rho_M(x_e)=x_{\min}+(1-x_{\min})\,x_e$.
+
+The choice of mass law matters more than it looks. A small region of gray
+elements vibrates on its own at a frequency set by its own
+stiffness-to-mass ratio, roughly $\sqrt{\rho_K/\rho_M}$ times that of solid
+material. With $p=3$, $x_{\min}=0.01$ and a linear mass law:
+
+| $x_e$ | $\rho_K$ | $\rho_M$ (linear) | $\sqrt{\rho_K/\rho_M}$ |
+|---|---|---|---|
+| 1.0 | 1.000 | 1.000 | 1.00 |
+| 0.5 | 0.134 | 0.505 | 0.51 |
+| 0.2 | 0.018 | 0.208 | 0.29 |
+| 0.1 | 0.011 | 0.109 | 0.32 |
+
+A gray patch keeps much of its mass but loses most of its stiffness, so it
+can produce **spurious local modes**: low-frequency modes in which only the
+gray region moves, which have nothing to do with the structure's real
+vibration and which an optimizer maximizing $\omega_1$ would chase
+[@Pedersen2000]. Two remedies are common. @Pedersen2000 keeps the linear
+(physical) mass law and modifies the stiffness interpolation at low density
+so that $\rho_K/\rho_M$ does not collapse. The simpler route sets
+`mass_penalty = PowerPenaltyFun(3.0)` so that $\rho_M=\rho_K$ and every
+element has the stiffness-to-mass ratio of solid material. The
+[eigenfrequency tutorial](../tutorials/eigenfrequency.html) runs both mass
+laws side by side.
+
+That second route has a price, and @fig-eigen-mass-law measures it. With
+$\rho_M=\rho_K$ a gray element is exactly as "efficient" as a solid one for
+vibration: scaling stiffness and mass by the same factor leaves every
+frequency unchanged. (A uniform design at $x_e=0.5$ indeed has the same
+$\omega_1=0.0131$ as the solid cantilever.) The push toward 0/1 that SIMP
+gives compliance problems is gone, and the optimized design stays about half
+gray. Its reported $\omega_1$ looks large, but its gray elements are given
+far too little mass, and with the physical linear mass law its frequency is
+about half the reported value, lower than that of the design optimized with
+the linear mass law.
+
+The linear mass law gives a nearly 0/1 design, but look at its mode shape
+before trusting $\omega_1$. Both designs pile material at the clamp and leave
+the free end void, and in both the first mode is mostly that void region
+swinging like a flap. On the linear-law design more than half of the mode's
+kinetic energy sits in elements with $x_e<0.1$. At the lower bound
+$x_e=0.01$ a void element keeps a stiffness factor of about $0.01$ and a mass
+factor of about $0.02$, so the void region is a soft beam that can vibrate on
+its own; a real part has no material there. This is a spurious mode as well,
+and the reported $\omega_1$ belongs to it, not to the solid structure. No
+choice of `mass_penalty` removes it, because the floor `xmin` limits both
+factors, so a void element always keeps $\rho_K/\rho_M\le1$. The remedies in
+the literature are a mass interpolation that falls faster than the stiffness at
+low density, or a modified stiffness interpolation [@Pedersen2000;
+@DuOlhoff2007]. So: check the mode shapes for motion
+concentrated in low-density regions, check the grayness, and always report
+the final frequency computed with the physical mass.
+
+![Maximizing $\omega_1$ at volume 0.5 with two mass laws (computed with `EigenfrequencyFun` and 60 MMA iterations on the 24 × 8 cantilever, SIMP exponent 3, $x_{\min}=0.01$; the shapes are the first modes). Left: with $\rho_M=\rho_K$ about half of the elements stay gray; the reported $\omega_1=0.0531$ drops to 0.0274 when the same design is analyzed with the physical linear mass. Right: with the linear mass law the design is nearly 0/1 (6% gray) and $\omega_1=0.0356$, but in both designs the first mode is mostly the void region at the free end swinging on its own, a spurious mode of the void floor (see the text). Matching the mass law to the stiffness law removes the soft-and-heavy gray modes but also the incentive to avoid gray material.](figures/eigenfrequency/eigen_mass_law.png){#fig-eigen-mass-law}
+
+## The generalized eigenproblem
+
+The free vibration of the finite-element model without damping is
+
+$$
+M(x)\,\ddot u + K(x)\,u = 0 .
+$$
+
+Exactly as in the two-mass example, substituting a harmonic motion
+$u(t)=\phi\cos(\omega t)$ gives the generalized symmetric eigenproblem
+
+$$
+K_{ff}(x)\,\phi = \lambda\,M_{ff}(x)\,\phi,
+\qquad \lambda = \omega^2 \ge 0,
+$$
+
+on the free degrees of freedom $f$: the prescribed (Dirichlet) degrees of
+freedom are removed, and their prescribed values must be zero for this
+formulation. The eigenvalue $\lambda$ has units of stiffness divided by mass,
+the angular frequency is $\omega=\sqrt{\lambda}$ (radians per unit time), and
+the cyclic frequency is $f=\omega/(2\pi)$ (cycles per unit time; this $f$ is
+not the load vector). An eigenvector is only defined up to a scale factor, so
+it is normalized so that
+
+$$
+\phi^{\mathsf T} M_{ff}\phi = 1 .
+$$
+
+`EigenfrequencyFun(solver; mode=1, mass_penalty, mass_density,
+quantity=:angular_frequency)` assembles the reduced matrices on the free
+degrees of freedom and solves the generalized problem. Because $M_{ff}$ is
+SPD it has a Cholesky factorization $M_{ff}=LL^{\mathsf T}$, and
+substituting $\phi=L^{-\mathsf T}y$ turns the problem into the standard
+symmetric eigenproblem $L^{-1}K_{ff}L^{-\mathsf T}y=\lambda y$. A reduced mass
+matrix that is not SPD fails fast with an informative error. The function
+sorts the eigenvalues in ascending order, selects `mode`, normalizes the
+selected mode shape, and returns `:eigenvalue` ($\lambda$),
+`:angular_frequency` ($\omega$, the default) or `:frequency` ($f$);
+non-positive eigenvalues raise an error for the two square-root quantities.
+
+## Eigenvalue sensitivity
+
+Take a simple (non-repeated) eigenvalue $\lambda$ with $M_{ff}$-normalized
+eigenvector $\phi$, and differentiate $K\phi=\lambda M\phi$ with respect to one
+design variable $x_e$ (a prime denotes $d/dx_e$; the subscript $ff$ is dropped
+here):
+
+$$
+K'\phi+K\phi'=\lambda'M\phi+\lambda M'\phi+\lambda M\phi' .
+$$
+
+The unknown $\phi'$ would need a solve. Multiply on the left by
+$\phi^{\mathsf T}$ instead. Because $K$ and $M$ are symmetric,
+$\phi^{\mathsf T}K=(K\phi)^{\mathsf T}=\lambda\phi^{\mathsf T}M$, so the terms
+$\phi^{\mathsf T}K\phi'$ and $\lambda\phi^{\mathsf T}M\phi'$ cancel. With
+$\phi^{\mathsf T}M\phi=1$ what remains is the standard eigenvalue derivative
+[@HaftkaGurdal1992]
+
+$$
+\frac{d\lambda}{dx_e}
+= \phi^{\mathsf T}
+\left(\frac{\partial K_{ff}}{\partial x_e}
+- \lambda \frac{\partial M_{ff}}{\partial x_e}\right)
+\phi .
+$$
+
+It reads: adding stiffness where the mode deforms raises $\lambda$, adding
+mass where the mode moves lowers it. Because each element matrix is scaled by
+one scalar factor, the derivative in cell $e$ is a local quadratic form in
+the element block $\phi_e$ of the mode shape (zero on prescribed local
+degrees of freedom):
+
+$$
+\frac{d\lambda}{dx_e}
+= \rho_K'(x_e)\,\phi_e^{\mathsf T} K_e^0 \phi_e
+- \lambda\,\rho_M'(x_e)\,\phi_e^{\mathsf T} M_e^0 \phi_e .
+$$
+
+**Check on the two-mass example.** The normalized first mode is
+$\phi_1=(0.526,\,0.851)$. Spring 1 enters $K$ as
+$\partial K/\partial k_1=\begin{pmatrix}1&0\\0&0\end{pmatrix}$, so
+$d\lambda_1/dk_1=0.526^2=0.276$; spring 2 gives
+$d\lambda_1/dk_2=(0.526-0.851)^2=0.106$; and mass 2 gives
+$d\lambda_1/dm_2=-\lambda_1\,0.851^2=-0.276$. Stiffening the spring that
+stretches most in the mode (spring 1) helps most, and adding mass where the
+mode moves most (mass 2) hurts most. A finite difference on the closed-form
+eigenvalues reproduces all three numbers.
+
+The density derivatives $\rho_K'$ and $\rho_M'$ come from `get_ρ_dρ` and use
+the same penalty and floor as the assembly. The derivative of the requested
+quantity follows by the chain rule:
+
+$$
+\frac{d\lambda}{d\lambda}=1,\qquad
+\frac{d\omega}{d\lambda}=\frac{1}{2\sqrt{\lambda}},\qquad
+\frac{df}{d\lambda}=\frac{1}{4\pi\sqrt{\lambda}} .
+$$
+
+`EigenfrequencyFun` computes this in its forward call, stores the gradient,
+and returns it through a `ChainRulesCore.rrule`, so Zygote and the Nonconvex
+optimizers can optimize any selected mode or a combination of modes without
+finite differences ([Automatic Differentiation](ad.qmd) explains the rule
+mechanism). No finite-element solve is needed beyond the eigenanalysis
+itself, because the eigenvector plays the role that the adjoint vector plays
+for compliance.
+
+## Repeated eigenvalues and numerical scope
+
+The lowest eigenvalue gives the fundamental natural frequency; `mode` $=m$
+selects the $m$-th eigenvalue in ascending order. The derivative formula
+holds only for a **simple** eigenvalue. When two eigenvalues coincide, any
+combination of their two eigenvectors is also an eigenvector, the selected
+mode is not unique, and the individual eigenvalues are not differentiable;
+they are only directionally differentiable [@SeyranianLundOlhoff1994]. A
+one-variable example shows the kink: for $K=\operatorname{diag}(1+x,\,2-x)$
+and $M=I$ the lowest eigenvalue is $\min(1+x,\,2-x)$, whose slope jumps from
+$+1$ to $-1$ at $x=0.5$, where the two eigenvalues cross. Repeated
+eigenvalues are not exotic: maximizing the lowest frequency tends to drive the
+lowest two together, because raising one eventually lowers the other
+[@DuOlhoff2007]. Mode tracking or a smooth aggregate of the lowest few
+eigenvalues (for example a KS function, see
+[Stress Constraints](07-stress.qmd#sec-stress-aggregation)) is then needed.
+
+@fig-eigen-crossing shows this on a beam clamped at both ends. At the
+uniform start $\omega_2$ is more than twice $\omega_1$. Maximizing
+$\omega_1$ raises it until it meets $\omega_2$; from iteration 27 on the
+two stay within 2.5% of each other. Before that, steps that help one of the
+two lowest modes tend to hurt the other, so $\omega_1$ zigzags: between
+iterations 15 and 18 it falls by 11%, from 0.0304 to 0.0270, while
+$\omega_2$ rises. A gradient computed from one eigenvector describes only one
+side of the kink, which is why the history is noisy until the optimizer
+settles on a balance between the two modes.
+
+![Coalescing eigenvalues, computed with TopOpt.jl (`EigenfrequencyFun` for modes 1–3, a clamped–clamped $48\times16$ beam, volume 0.5, linear mass law, density filter of radius 2, 100 MMA iterations). Left: the three lowest angular frequencies of every iterate. $\omega_1$ rises from 0.0145 to 0.0311 and ends 1.7% below $\omega_2=0.0316$; at the start the gap was 109%. Right: the final design and its first two modes, which have similar frequencies but different shapes. Without projection the design is 49% gray, and 76% and 83% of the two modes' kinetic energy sits in elements with $x<0.5$, so the frequencies of a 0/1 version of this design must be checked separately. The takeaway: maximizing the lowest eigenvalue produces a nearly repeated eigenvalue, where single-mode gradients are unreliable; use a smooth aggregate of the lowest few modes, or a formulation for repeated eigenvalues, to converge cleanly.](figures/eigenfrequency/eigen_crossing.png){#fig-eigen-crossing}
+
+The current implementation solves a dense reduced generalized eigenproblem on
+the free degrees of freedom. That is fine for small and medium models and for
+teaching, but its memory grows with the square and its time with the cube of
+the number of degrees of freedom, so large 3D meshes need sparse or iterative
+shift-and-invert eigensolvers [@Parlett1998]. Only homogeneous Dirichlet
+conditions are supported: a nonzero prescribed displacement would add a
+static pre-displacement and a prestress term to the eigenproblem that the
+closed-form gradient does not model. Damping, harmonic response and
+prestressed vibration need additional physics.
+
+## Using eigenfrequency in optimization
+
+A typical problem maximizes the first angular frequency subject to a volume
+constraint. This complete listing runs the
+[eigenfrequency tutorial](../tutorials/eigenfrequency.html)'s problem:
+
+```julia
+using TopOpt
+problem = ElasticityProblem(
+    RectilinearGrid((24, 8), (1.0, 1.0)), 1.0, 0.3;
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:2)], planestress=true,
+)
+solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+eig = EigenfrequencyFun(solver; mode=1, mass_penalty=PowerPenaltyFun(3.0),
+                        quantity=:angular_frequency)
+vol = VolumeFun(solver)
+N, V = length(solver.vars), 0.5
+model = Model(x -> -eig(PseudoDensities(x)))      # maximize ω₁
+addvar!(model, fill(0.01, N), ones(N))
+add_ineq_constraint!(model, x -> vol(PseudoDensities(x)) - V)
+result = optimize(model, MMA87(), fill(V, N);
+    options=MMAOptions(; maxiter=30, tol=Tolerance(; kkt=1e-4)))
+println("ω₁ = ", eig(PseudoDensities(result.minimizer)))
+```
+
+After 30 MMA iterations the listing reports $\omega_1\approx0.052$, four
+times the $0.0131$ of the uniform start. As @fig-eigen-mass-law shows, part
+of this gain comes from gray material that the power mass law treats as
+light, so re-evaluate the result with `mass_penalty = LinearPenaltyFun{Float64}()`
+before trusting the number.
+
+The same function can be used as an inequality constraint to require
+$\omega_1\ge\omega_{\min}$, and several `EigenfrequencyFun` instances (one per
+mode) can be combined, for example with a smooth minimum, to avoid a
+frequency band. Because `EigenfrequencyFun` returns a scalar, it composes with
+the same model and constraint API as compliance and volume.
+
+## Implementation map in TopOpt.jl
+
+- `src/TopOptProblems/mass.jl`:
+  `element_mass_matrices(problem::StiffnessTopOptProblem; density=1)`, the
+  consistent element mass matrices in node-major, component-minor ordering.
+- `src/Functions/eigenfrequency.jl`: `EigenfrequencyFun`, reduced stiffness
+  and mass assembly on the free degrees of freedom, the Cholesky-based
+  generalized eigensolve, normalization, quantity conversion, the analytic
+  gradient and its `ChainRulesCore.rrule`.
+- `test/Functions/test_eigenfrequency.jl`: mass-matrix symmetry, positive
+  definiteness, total mass and translation checks, reference eigenproblems
+  (2D/3D linear and 2D quadratic), quantity conversions, finite-difference
+  gradient checks, error paths, and a composability test.
+- The [eigenfrequency tutorial](../tutorials/eigenfrequency.html) maximizes
+  the first angular frequency of a cantilever under a volume constraint.
+
+## Verification checklist
+
+1. **Mass matrix.** Check symmetry, positive definiteness, and that the
+   entries of each element matrix's one-component block add up to the element
+   mass; the matrices scale linearly with `density`.
+2. **Eigenpair.** Verify the residual $\lVert K_{ff}\phi-\lambda M_{ff}\phi\rVert$
+   and the normalization $\phi^{\mathsf T}M_{ff}\phi=1$ for the selected mode.
+3. **Boundary conditions.** All prescribed displacements must be zero;
+   nonzero values are rejected.
+4. **Mass penalty.** Look at the first few mode shapes. Motion concentrated
+   in gray or void regions signals spurious local modes; document the mass
+   penalty next to the stiffness penalty.
+5. **Quantity.** Confirm the reported value is the requested quantity and
+   that $\omega^2=\lambda$ and $f=\omega/(2\pi)$.
+6. **Mode separation.** Print the neighboring eigenvalues during the run. If
+   the selected one approaches another, the simple-eigenvalue derivative is
+   no longer reliable.
+7. **Gradient check.** For a new problem or penalty combination, compare the
+   gradient with central finite differences along a random direction
+   ([Automatic Differentiation](ad.qmd#sec-gradient-check)).
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $K(x)$, $M(x)$ | assembled stiffness and consistent mass matrices |
+| $K_e^0$, $M_e^0$ | unpenalized element stiffness and mass matrices |
+| $\rho_K(x_e)$, $\rho_M(x_e)$ | stiffness and mass interpolation factors of element $e$ |
+| $N_a$, $\varrho_0$ | scalar shape function of node $a$, base mass density (not the design density $\rho$) |
+| $K_{ff}$, $M_{ff}$ | reduced stiffness and mass matrices on the free degrees of freedom |
+| $\lambda$, $\omega$, $f$ | eigenvalue, angular frequency $\sqrt{\lambda}$, cyclic frequency $\omega/(2\pi)$ (here $f$ is not the load vector) |
+| $\phi$, $\phi_e$ | normalized mode shape and its element block (not a level-set function) |
+| $m$ (`mode`) | 1-based index of the selected eigenvalue in ascending order |
+| $k_i$, $m_i$ | spring stiffnesses and masses of the two-mass example |
+
+::: {.callout-tip}
+## Key points
+
+- Free vibration leads to the generalized eigenproblem $K\phi=\lambda M\phi$
+  with $\lambda=\omega^2$; the lowest eigenvalue is the minimum of the
+  Rayleigh quotient, stiffness over inertia.
+- `element_mass_matrices` builds consistent element mass matrices with the
+  same interpolation, quadrature and degree-of-freedom ordering as the
+  stiffness.
+- The mass interpolation matters: a linear mass law with SIMP stiffness
+  makes gray regions soft but heavy (risk of spurious local modes), while
+  $\rho_M=\rho_K$ removes the incentive to avoid gray material. Report the
+  final frequency with the physical mass.
+- $d\lambda/dx_e=\rho_K'\phi_e^{\mathsf T}K_e^0\phi_e-\lambda\rho_M'\phi_e^{\mathsf T}M_e^0\phi_e$
+  needs no solve beyond the eigenanalysis; it holds only for a simple
+  eigenvalue.
+- Maximizing $\omega_1$ tends to make eigenvalues coalesce, so watch the mode
+  separation and switch to aggregation or mode tracking when they meet.
+:::
+
+## Exercises
+
+1. **Two masses, stiffer base.** Repeat the two-mass example with $k_1=2$,
+   $k_2=1$, $m_1=m_2=1$. Find $\lambda_{1,2}$, $\omega_{1,2}$ and the mode
+   shapes. Did the base spring raise $\omega_1$ by more or less than it
+   raised $\omega_2$?
+2. **Sensitivity by hand.** For the original two-mass example, derive
+   $d\lambda_1/dm_1$ from the sensitivity formula and check it by a finite
+   difference on the characteristic polynomial.
+3. **Normalization.** Show that if $\phi$ is *not* $M$-normalized, the
+   sensitivity is
+   $\lambda'=\phi^{\mathsf T}(K'-\lambda M')\phi\,/\,\phi^{\mathsf T}M\phi$.
+   Why does the code normalize the mode anyway?
+4. **Mass laws.** With $p=3$ and $x_{\min}=0.01$, compute
+   $\sqrt{\rho_K/\rho_M}$ at $x_e=0.3$ for the linear and for the power mass
+   law. Which law would you use while the design is gray, and which to report
+   the frequency of the final 0/1 design?
+5. **A kink (by hand).** For $K=\operatorname{diag}(1+x,\,2-x)$ and $M=I$,
+   plot both eigenvalues for $0\le x\le1$, and the value the sensitivity
+   formula gives for the lowest one. What happens at $x=0.5$, and what would
+   a gradient-based optimizer maximizing $\lambda_{\min}$ do there?
+6. **Mode separation (coding).** Run the listing above, and after the run
+   evaluate `EigenfrequencyFun` with `mode = 1, 2, 3` on the result. How far
+   apart are $\omega_1$ and $\omega_2$ at the start and at the end?
+
+::: {.callout-note collapse="true"}
+## Hints
+
+1. $K=\begin{pmatrix}3&-1\\-1&1\end{pmatrix}$, so $\lambda^2-4\lambda+2=0$
+   and $\lambda=2\mp\sqrt2=0.586,\ 3.414$, $\omega=0.765,\ 1.848$. Mode 1 is
+   $\propto(1,\,2.414)$ and mode 2 $\propto(1,\,-0.414)$. $\omega_1$ rose by
+   24% and $\omega_2$ by 14%: the base spring stretches most in mode 1.
+2. $\partial M/\partial m_1$ has a single 1 in the top-left corner, so
+   $d\lambda_1/dm_1=-\lambda_1\phi_{1,1}^2=-0.382\cdot0.526^2=-0.106$.
+3. Write $\phi=c\,\hat\phi$ with $\hat\phi^{\mathsf T}M\hat\phi=1$ and
+   substitute. The code normalizes so that the element-wise formula needs no
+   division and the stored mode has a defined scale for plotting.
+4. Linear: $\rho_K=0.0367$, $\rho_M=0.307$, ratio $0.35$. Power: ratio 1.
+   The power law rules out soft-and-heavy gray elements but, as
+   @fig-eigen-mass-law shows, also lets the design stay gray, and neither law
+   removes the modes of the void floor; the linear law is the physical mass, so
+   report the final frequency with it (on a 0/1 design the two agree).
+5. The eigenvalues $1+x$ and $2-x$ cross at $x=0.5$. The formula gives $+1$
+   left of the crossing and $-1$ right of it; at the crossing the mode is
+   not unique. An optimizer oscillates between the two branches instead of
+   settling.
+6. Expect $\omega_2/\omega_1$ to shrink during the run; if it approaches 1,
+   the derivative of $\omega_1$ becomes unreliable.
+:::
+
+## Further reading
+
+- @Pedersen2000 on spurious localized modes in low-density regions, and
+  @DuOlhoff2007 and @SeyranianLundOlhoff1994 on repeated (multiple)
+  eigenvalues and how to optimize them.
+- @HaftkaGurdal1992 for eigenvalue and eigenvector sensitivities.
+- [Finite-Element Analysis](fea.qmd) and [Buckling Constraints](08-buckling.qmd)
+  for the stiffness assembly, boundary conditions, and the related
+  eigenproblem for stability.
+- The [eigenfrequency tutorial](../tutorials/eigenfrequency.html) for a
+  complete executable workflow.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; TopOpt 0.18.0.
+- Computed figures (Julia scripts in `manim/eigenfrequency/`): Julia 1.12.6; Ferrite 1.6.0, LinearAlgebra (standard library), TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/eigenfrequency/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

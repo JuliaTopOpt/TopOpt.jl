@@ -1,0 +1,447 @@
+---
+title: "Stochastic Compliance Minimization with Trace Estimation"
+toc: true
+---
+
+> **Theory:** [Stochastic and Reliability-Based Design](../book/13-stochastic.html) (load ensembles, trace estimators, risk measures). Prerequisite: [SIMP](simp.html).
+
+## Description
+
+When a load follows a distribution (magnitude, direction, or location), a
+single deterministic compliance value no longer captures the structure's
+performance. TopOpt.jl provides differentiable functions that average
+compliance over many load scenarios, plus randomized estimators that
+approximate the average without solving every scenario.
+
+The methods used here — exact and randomized evaluation of the mean compliance,
+of any scalar-valued function of the per-scenario compliances (e.g. a weighted
+sum of the mean and standard deviation), and the augmented-Lagrangian handling
+of a maximum-compliance constraint — are described in
+[TarekRay2021](https://arxiv.org/abs/2103.04594) and its approximate counterpart
+[TarekRay2022](https://arxiv.org/abs/2108.03654).
+
+This tutorial covers:
+
+- `MultiLoad` and `generate_scenarios` for building load ensembles
+- `MeanComplianceFun` with the exact, SVD, Hutchinson-trace, and
+  SVD-trace estimators
+- `BlockComplianceFun` for per-scenario compliance, used in a risk-averse
+  (mean + standard deviation) objective and in a maximum-compliance-constrained
+  problem solved with the augmented Lagrangian method
+- Choosing an estimator based on accuracy vs. cost
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using SparseArrays, Random
+```
+
+## A load ensemble
+
+We model a cantilever whose tip is loaded by many random point loads drawn
+from a distribution of directions and magnitudes, spread over the interior
+nodes of the tip face. The load matrix `F` has one column per scenario.
+
+```{julia}
+#| output: false
+Random.seed!(42)
+E, ν = 1.0, 0.3
+nels = (40, 20)
+base = PointLoadCantilever(nels, (1.0, 1.0), E, ν, 1.0)
+ndofs = length(FEASolver(DirectSolver, base).u)
+nloads = 16
+
+# Sample loads on the free tip only: a load applied anywhere else could sit on
+# void material. The ensemble is spread over the interior of the tip (the
+# corner nodes are excluded — point loads at re-entrant corners are
+# singular), with each scenario drawing two random DOFs from those nodes.
+grid = base.ch.dh.grid
+tip_nodes = Int[]
+for (cellind, faceind) in grid.facetsets["right"]
+    cell = grid.cells[cellind]
+    for n in collect(values(TopOpt.Ferrite.facets(cell)))[faceind]
+        push!(tip_nodes, n)
+    end
+end
+unique!(tip_nodes)
+coords = grid.nodes
+xmax = maximum(n -> coords[n].x[1], tip_nodes)
+tip_nodes = sort!([n for n in tip_nodes if coords[n].x[1] == xmax]; by=n -> coords[n].x[2])
+tip_nodes = tip_nodes[5:17]  # interior nodes of the tip (y = 4 to 16 on the 20-high beam)
+tip_dofs = vcat([base.metadata.node_dofs[:, n] for n in tip_nodes]...)
+
+F = spzeros(ndofs, nloads)
+for i in 1:nloads
+    dofs = tip_dofs[rand(1:length(tip_dofs), 2)]
+    F[dofs, i] .= randn(2)
+end
+problem = MultiLoad(base, F)
+
+solver = FEASolver(DirectSolver, problem; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+
+# DOF → (node, component), inverted from the DOF handler's own numbering.
+# (Do not assume node-major numbering: Ferrite numbers DOFs in cell order.)
+nd = base.metadata.node_dofs
+dof2node = Dict(nd[k, n] => (n, k) for n in axes(nd, 2) for k in axes(nd, 1))
+```
+
+```{julia}
+#| label: fig-load-ensemble
+#| fig-cap: "The 16 load scenarios, one panel each: the arrows are the loads of that scenario on the tip nodes (the right edge of the cantilever, drawn as a line)."
+fig = Figure(; size=(900, 520))
+ys_tip = [coords[n].x[2] for n in tip_nodes]
+for i in 1:nloads
+    ax = Axis(fig[fld1(i, 4), mod1(i, 4)]; aspect=DataAspect(), title="scenario $i", titlesize=11)
+    hidedecorations!(ax); hidespines!(ax)
+    lines!(ax, [0, 0], [0, 20]; color=:gray50)
+    for d in findall(!iszero, F[:, i])
+        n, k = dof2node[d]
+        v = k == 1 ? Vec2f(F[d, i], 0) : Vec2f(0, F[d, i])
+        p0 = Point2f(0, coords[n].x[2])
+        arrows2d!(ax, [p0 .- 4v], [4v]; color=:red)
+    end
+    xlims!(ax, -12, 12)
+end
+png(fig)
+```
+
+`generate_scenarios` builds a simpler ensemble: a single DOF loaded with
+perturbed magnitudes.
+
+```{julia}
+F_simple = generate_scenarios(tip_dofs[1], (ndofs, 8), 1.0)
+println("generate_scenarios: $(size(F_simple, 2)) scenarios, $(nnz(F_simple)) non-zeros")
+```
+
+## Exact mean compliance (baseline)
+
+`MeanComplianceFun(problem, solver; method=:exact)` solves every scenario and
+averages. The `:exact_svd` method compresses `F` with a thin SVD first, giving
+the same value from fewer solves when the scenarios are linearly dependent.
+
+```{julia}
+mc_exact = MeanComplianceFun(problem, solver; method=:exact)
+mc_svd   = MeanComplianceFun(problem, solver; method=:exact_svd)
+
+x = fill(0.5, length(solver.vars))
+C_exact = mc_exact(PseudoDensities(x))
+C_svd   = mc_svd(PseudoDensities(x))
+println("exact     = $(C_exact)")
+println("exact_svd = $(C_svd)  (rel. diff $(abs(C_exact - C_svd) / C_exact))")
+println("rank of F = ", rank(Matrix(F)), " for $nloads scenarios")
+```
+
+This ensemble has full rank: 16 scenarios, each loading 2 random DOFs, are linearly independent, so the SVD keeps all 16 directions and saves nothing. The SVD pays off when the scenarios are *correlated*. A typical case: one load point with a random direction and magnitude. Every scenario is then a combination of the x and y unit loads at that node, so F has rank 2, however many scenarios there are:
+
+```{julia}
+n_lr = 64
+node_lr = tip_nodes[7]
+F_lr = spzeros(ndofs, n_lr)
+for i in 1:n_lr
+    θ, m = 2π * rand(), 1 + 0.2randn()
+    F_lr[nd[1, node_lr], i] = m * cos(θ)
+    F_lr[nd[2, node_lr], i] = m * sin(θ)
+end
+problem_lr = MultiLoad(base, F_lr)
+solver_lr = FEASolver(DirectSolver, problem_lr; xmin=0.01, penalty=PowerPenaltyFun(3.0))
+println("low-rank ensemble: $n_lr scenarios, rank(F) = ", rank(Matrix(F_lr)))
+for method in (:exact, :exact_svd)
+    mc = MeanComplianceFun(problem_lr, solver_lr; method=method)
+    mc(PseudoDensities(x))                 # warm-up
+    t = @elapsed v = mc(PseudoDensities(x))
+    println(rpad(method, 10), " mean compliance ", round(v; sigdigits=6), ", ", round(1000t; digits=1), " ms")
+end
+```
+
+## Hutchinson trace estimator
+
+Instead of solving all `nloads` scenarios, the Hutchinson estimator probes with
+`nv` random Rademacher (±1) vectors:
+
+$$
+\mathbb{E}\,[v^\mathsf{T} F^\mathsf{T} K^{-1} F v] = \mathrm{tr}(F^\mathsf{T} K^{-1} F)
+$$
+
+which is proportional to the mean compliance. `nv` is the number of probe
+vectors; the estimate converges at `O(1/√nv)` but costs only `nv` solves.
+The error of any single draw does not decrease monotonically with `nv`
+(successive runs redraw all probes), so compare runs with the same seed or
+judge by the expected rate.
+
+```{julia}
+#| label: fig-hutchinson-error
+#| fig-cap: "Relative error of the Hutchinson estimate over 100 independent draws per number of probe vectors nv (box plots), with a 1/√nv reference line."
+nvs = [2, 4, 8, 16]
+errs = Dict{Int,Vector{Float64}}()
+for nv in nvs
+    mc = MeanComplianceFun(problem, solver; method=:trace, nv=nv, sample_once=false)
+    errs[nv] = [abs(mc(PseudoDensities(x)) - C_exact) / C_exact for _ in 1:100]
+end
+fig = Figure(; size=(650, 330))
+ax = Axis(fig[1, 1]; xlabel="number of probe vectors nv", ylabel="relative error", xscale=log2, yscale=log10, xticks=nvs)
+for nv in nvs
+    boxplot!(ax, fill(nv, 100), max.(errs[nv], 1e-6); width=0.35nv)
+end
+ref = median(errs[2]) .* sqrt(2) ./ sqrt.(nvs)
+lines!(ax, nvs, ref; color=:black, linestyle=:dash, label="∝ 1/√nv")
+axislegend(ax; framevisible=false)
+println("median relative error: ", [nv => round(median(errs[nv]); sigdigits=2) for nv in nvs])
+png(fig)
+```
+
+A single draw can be lucky or unlucky; the spread over draws is what the estimator offers. The median error falls roughly like 1/√nv, the Monte Carlo rate. (Each probe needs one linear solve, so nv = 16 already costs as much as the exact evaluation with 16 scenarios; the estimator pays off for ensembles with many more scenarios than probes.)
+
+With `sample_once=false` the probe vectors are redrawn on every call, so the
+estimate varies between calls; with `sample_once=true` (the default) they are
+drawn once at construction and held fixed, which keeps the objective and its
+gradient consistent during an optimization.
+
+## Hadamard (deterministic) estimator
+
+Passing `sample_method=:hadamard` replaces the random probes with deterministic
+orthogonal Hadamard columns. The estimator is exact only when `nv` equals the
+number of load scenarios and that number is a power of two (the Hadamard
+columns then form a complete square orthogonal basis). Any mismatch, including
+`nv < n_scenarios`, `nv > n_scenarios`, or a non-power-of-two scenario count, is
+rejected by the constructor with an `ArgumentError`; use the default `:hutch`
+sampler for other sizes or probe counts.
+
+Note what this means for cost: with `nv` equal to the number of scenarios, the Hadamard estimate needs as many solves as `:exact` and gives the same value. As implemented, it is therefore not a way to save work. It is useful as a deterministic, zero-variance check of the trace-estimator code path, and it matches the formulation of TarekRay2022; for savings, use `:hutch` with nv much smaller than the number of scenarios.
+
+```{julia}
+n_scenarios = size(problem.F, 2)
+mc = MeanComplianceFun(
+    problem, solver; method=:trace, nv=n_scenarios, sample_method=:hadamard
+)
+est = mc(PseudoDensities(x))
+println("hadamard nv=$(n_scenarios): $(round(est, digits=3))  (rel. err $(round(abs(est - C_exact) / C_exact, digits=3)))")
+```
+
+## Per-scenario compliance: mean and standard deviation
+
+`BlockComplianceFun` returns a vector of compliance values, one per scenario.
+This lets us form arbitrary statistics. Minimizing the mean alone is the
+standard stochastic (risk-neutral) compliance formulation; adding a multiple
+of the standard deviation is a risk-averse formulation that penalizes designs
+performing unevenly across the load distribution.
+
+```{julia}
+#| output: false
+bc = BlockComplianceFun(problem, solver; method=:exact)
+V = 0.5
+filt = DensityFilterFun(solver; rmin=2.0)
+volfrac = VolumeFun(solver)
+
+mean_only = x -> mean(bc(filt(PseudoDensities(x))))
+mean_std  = x -> begin
+    c = bc(filt(PseudoDensities(x)))  # one block evaluation: all scenarios, solved once
+    mean(c) + 0.25 * std(c)
+end
+volconstr = x -> volfrac(filt(PseudoDensities(x))) - V
+
+function solve_design(obj, label; x0=nothing, rec=Returns(nothing))
+    model = Model(obj)
+    addvar!(model, zeros(length(x)), ones(length(x)))
+    add_ineq_constraint!(model, volconstr)
+    r = optimize(model, MMA87(), x0 === nothing ? fill(V, length(x)) : x0;
+        options=MMAOptions(; verbose=false, maxiter=300, tol=Tolerance(; kkt=1e-3, f=1e-4)), callback=rec)
+    println("$label: obj = $(round(obj(r.minimizer), digits=3)), vol = $(round(volconstr(r.minimizer) + V, digits=3))")
+    return r.minimizer
+end
+```
+
+```{julia}
+rec_mean = Recorder(mean_only, x -> volconstr(x) + V)   # history of the mean-only run
+x_mean = solve_design(mean_only, "mean only      "; rec=rec_mean)
+x_meanstd = solve_design(mean_std, "mean + 0.25 std"; x0=x_mean)
+```
+
+```{julia}
+#| label: fig-stochastic-history
+#| fig-cap: "The mean-only run: mean compliance over the 16 scenarios (log scale) and volume fraction at every MMA iteration."
+plot_history(["mean compliance" => rec_mean.fs, "volume fraction" => rec_mean.gs]; yscale=[log10, identity])
+```
+
+```{julia}
+#| label: fig-stochastic-snapshots
+#| fig-cap: "The mean-only design (filtered density) at four iterations spread over the run, ending with the final design."
+its = snapshot_iterations(length(rec_mean.xs), 4)
+design_strip(problem.problem, [filt(PseudoDensities(rec_mean.xs[k])).x for k in its], ["iteration $k" for k in its]; ncols=4, width=1000)
+```
+
+The gradient of the standard deviation needs no extra solves: std depends on the per-scenario compliances C_i, and the gradient of every C_i comes from the same per-scenario adjoints (for compliance, the scenario displacements themselves), so the risk-averse objective costs the same as the mean (TarekRay2021).
+
+## Verification: loaded-node support and connectivity
+
+The load ensemble acts on the interior of the tip, so a valid design must
+keep material under every node that actually carries a load and form a
+single connected structure:
+
+```{julia}
+node2cells = Dict{Int,Vector{Int}}()
+for (ci, cell) in enumerate(grid.cells)
+    for n in cell.nodes
+        push!(get!(() -> Int[], node2cells, n), ci)
+    end
+end
+loaded_nodes = unique(first(dof2node[d]) for d in reduce(vcat, [findall(!iszero, F[:, i]) for i in 1:nloads]))
+# Each loaded node must be supported: at least one adjacent cell is solid.
+node_support(topo) = minimum(maximum(topo[node2cells[n]] for n in loaded_nodes))
+
+for (name, x) in (("mean only      ", x_mean), ("mean + 0.25 std", x_meanstd))
+    topo = collect(filt(PseudoDensities(x)).x)
+    label, ncomp = connected_components(problem.problem, topo)
+    sizes = sort([count(==(k), label) for k in 1:ncomp]; rev=true)
+    println("$name: $ncomp solid component(s), sizes $(sizes) elements; minimum loaded-node support = $(round(node_support(topo), digits=3))")
+end
+```
+
+`connected_components` (from the tutorial helpers) counts the groups of solid elements (ρ̃ > 0.5) that share an edge. A design should be one connected part that keeps material under every loaded node. Both checks pass here: each design is a single component, and every loaded node has solid material next to it. If extra components appear in your own runs, they are usually small gray patches near the threshold or pieces joined only at a corner (which the edge test counts as separate).
+
+## Per-scenario compliance of each design
+
+```{julia}
+#| label: fig-scenario-compliance
+#| fig-cap: "Compliance of each of the 16 scenarios for the mean-only and the risk-averse design."
+cm = bc(filt(PseudoDensities(x_mean)))
+cs_ = bc(filt(PseudoDensities(x_meanstd)))
+fig = Figure(; size=(650, 300))
+ax = Axis(fig[1, 1]; xticks=([1, 2], ["mean only", "mean + 0.25 std"]), ylabel="scenario compliance")
+scatter!(ax, 1 .+ 0.08 .* randn(nloads), cm; color=(:steelblue, 0.7))
+scatter!(ax, 2 .+ 0.08 .* randn(nloads), cs_; color=(:darkorange, 0.7))
+for (k, c) in enumerate((cm, cs_))
+    println(rpad(k == 1 ? "mean only" : "mean + 0.25 std", 16), "mean ", round(mean(c); digits=2), ", std ", round(std(c); digits=2), ", max ", round(maximum(c); digits=2))
+end
+png(fig)
+```
+
+For this ensemble the two designs are almost the same: the risk-averse design shifts the mean, standard deviation and maximum by well under 1%. The spread is dominated by *which* DOFs a scenario loads. A transverse load at the tip bends the whole cantilever, while an axial load only stretches it, and no layout at 50% volume can make those two equally stiff. A risk weight of 0.25 therefore buys little here. The effect of the standard deviation term is larger when the scenarios differ in ways the layout *can* hedge, such as loads at different positions.
+
+## Maximum compliance constraint via augmented Lagrangian
+
+A robust design can instead bound the *worst-case* compliance: minimize the
+volume subject to `C_i ≤ C_t` for every scenario. Following
+[TarekRay2021](https://arxiv.org/abs/2103.04594) (§4), this is solved with the
+augmented Lagrangian method, where the per-scenario compliances from
+`BlockComplianceFun` enter the augmented Lagrangian function
+
+$$
+\mathcal L_r(\boldsymbol{x}; \boldsymbol{\lambda})
+= V(\boldsymbol{x}) + \sum_i \left[
+  \lambda_i g_i(\boldsymbol{x})
+  + \frac{r}{2}\max(g_i(\boldsymbol{x}),0)^2
+\right],
+\qquad g_i=C_i/C_t-1,
+$$
+
+or the shifted Powell–Hestenes–Rockafellar form
+$\frac{1}{2r}(\max(0,\lambda_i+r g_i)^2-\lambda_i^2)$ used by current
+`NonconvexAugLagLab`; the inequality multiplier update is projected,
+$\lambda_i\leftarrow\max(0,\lambda_i+r g_i)$, and $r\leftarrow\gamma r$
+when feasibility progress is insufficient. Each subproblem minimizes over the
+box `0 ≤ x ≤ 1`. The compliance threshold `C_t` is set to twice the maximum
+scenario compliance of the uniform all-solid design (`C_t = 2 * maximum(Cfun(ones(...)))`).
+`NonconvexAugLagLab` provides this method as a built-in solver: the
+per-scenario vector constraint folds into the augmented Lagrangian and the
+multiplier/penalty loop runs automatically.
+
+```{julia}
+using NonconvexAugLagLab
+volf = x -> volfrac(filt(PseudoDensities(x)))
+Cfun = x -> bc(filt(PseudoDensities(x)))
+C_t = 2.0 * maximum(Cfun(ones(length(solver.vars))))
+model = Model(volf)
+addvar!(model, zeros(length(solver.vars)), ones(length(solver.vars)))
+add_ineq_constraint!(model, x -> Cfun(x) ./ C_t .- 1)
+x_al = optimize(
+    model,
+    NonconvexAugLagLab.AugLagAlg(),
+    x_mean;  # warm start from the mean-only design
+    options=NonconvexAugLagLab.AugLagOptions(;
+        max_iter=40,
+        sub_options=(; max_iter=300, tol=1e-6, linesearch=:trustregion),
+    ),
+).minimizer
+C = Cfun(x_al)
+println("max-compliance design: volume = $(round(volf(x_al), digits=3)), max C = $(round(maximum(C), digits=1)), C_t = $(round(C_t, digits=1)), max C / C_t = $(round(maximum(C) / C_t, digits=5))")
+
+topo_al = collect(filt(PseudoDensities(x_al)).x)
+label_al, ncomp_al = connected_components(problem.problem, topo_al)
+sizes_al = sort([count(==(k), label_al) for k in 1:ncomp_al]; rev=true)
+println("max-compliance design: component sizes $(sizes_al), minimum loaded-node support = $(round(node_support(topo_al), digits=3))")
+```
+
+## Visualize the designs
+
+The figures show the designs with the loads aggregated per node and passed to `visualize` as `cloaddict`. Loads of different scenarios with opposite signs cancel in this sum, so the arrows only indicate where loads act; the scenario panels above show the actual ensemble.
+
+```{julia}
+#| output: false
+load_vecs = Dict{Int,Vector{Float64}}()
+for i in 1:nloads
+    for dof in findall(!iszero, F[:, i])
+        node, comp = dof2node[dof]
+        v = get!(() -> zeros(2), load_vecs, node)
+        v[comp] += F[dof, i]
+    end
+end
+cloaddict = load_vecs  # one 2-component load vector per node
+```
+
+```{julia}
+#| label: fig-stochastic-mean
+#| fig-cap: "Stochastic design minimizing mean compliance over random tip loads"
+fig1 = show_scene(problem.problem; topology=filt(PseudoDensities(x_mean)).x, cloaddict=cloaddict)
+display_app(fig1)
+```
+
+```{julia}
+#| label: fig-stochastic-meanstd
+#| fig-cap: "Risk-averse design minimizing mean + 0.25·std, trading average stiffness for consistency across scenarios"
+fig2 = show_scene(problem.problem; topology=filt(PseudoDensities(x_meanstd)).x, cloaddict=cloaddict)
+display_app(fig2)
+```
+
+```{julia}
+#| label: fig-stochastic-al
+#| fig-cap: "Minimum-volume design subject to a maximum-compliance bound (augmented Lagrangian)"
+fig3 = show_scene(problem.problem; topology=filt(PseudoDensities(x_al)).x, cloaddict=cloaddict)
+display_app(fig3)
+```
+
+## Practical guidance
+
+- **Exact** (`:exact`, `:exact_svd`): use when the number of scenarios is small
+  (≤ a few dozen) or the scenarios are strongly correlated. `:exact_svd` is
+  the better default — it gives the same answer with fewer solves.
+- **Hutchinson** (`:trace`): use for large ensembles where solving every
+  scenario is prohibitive. Accuracy improves with `nv`, but so does cost.
+- **Hadamard** (`:trace` with `sample_method=:hadamard`): deterministic, but
+  the constructor requires `nv` to equal the number of load scenarios (a power
+  of two), so it costs as much as `:exact`; use it as a check, not for savings.
+- `BlockComplianceFun` exposes the per-scenario values, so it is the tool for
+  statistics beyond the mean (standard deviation, CVaR-style combinations) and
+  for the maximum-compliance constraint handled by the augmented Lagrangian
+  method.
+
+## Try this
+
+- **Change the risk weight** from 0.25 to 1 in `mean_std` and plot the per-scenario compliances again. Does the spread shrink now, and what does it cost in the mean?
+- **Use 64 scenarios** and compare the cost of `:exact` with `:trace` at nv = 8 (time one evaluation of each).
+- **Optimize with the low-rank ensemble** `problem_lr` and `:exact_svd`; check that the cost per iteration is that of 2 solves, not 64.
+
+## References
+
+- [TarekRay2021](https://arxiv.org/abs/2103.04594): Tarek, M. & Ray, T.
+  (2021). *Robust and stochastic compliance-based topology optimization with
+  finitely many loading scenarios*. Structural and Multidisciplinary
+  Optimization. DOI: [10.1007/s00158-021-03022-x](https://doi.org/10.1007/s00158-021-03022-x).
+- [TarekRay2022](https://arxiv.org/abs/2108.03654): Tarek, M. & Ray, T.
+  (2022). *Approximation schemes for stochastic compliance-based topology
+  optimization with many loading scenarios*. Structural and Multidisciplinary
+  Optimization. DOI: [10.1007/s00158-022-03221-0](https://doi.org/10.1007/s00158-022-03221-0).
