@@ -1,4 +1,4 @@
-<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden>Hide contents</button>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden>Show contents</button>
 <script>
 (function () {
   function initTocToggle() {
@@ -15,6 +15,15 @@
       document.body.appendChild(btn);
     }
     btn.hidden = false;
+
+    // Hidden by default; the reader's last choice is remembered across pages.
+    var KEY = "topopt-book-toc";
+    function remember(open) {
+      try { localStorage.setItem(KEY, open ? "shown" : "hidden"); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved !== "shown") document.body.classList.add("toc-hidden");
 
     var mq = window.matchMedia("(max-width: 1320px)");
     function isNarrow() {
@@ -41,6 +50,7 @@
         document.body.classList.remove("toc-force-open");
       }
       update();
+      if (!isNarrow()) remember(isOpen());
     });
 
     function onMediaChange() {

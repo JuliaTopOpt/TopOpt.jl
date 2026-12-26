@@ -445,3 +445,16 @@ main.content table .katex-display > .katex {
     text-decoration: none;
   }
 }
+
+/* Keep the title bar on screen while scrolling: Quarto's headroom script
+   slides the header away on scroll-down, so pin it. */
+#quarto-header {
+  position: sticky !important;
+  top: 0;
+  z-index: 1030;
+}
+#quarto-header.headroom,
+#quarto-header.headroom--unpinned,
+#quarto-header.headroom--pinned {
+  transform: none !important;
+}

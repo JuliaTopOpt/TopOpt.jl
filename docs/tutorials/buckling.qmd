@@ -106,7 +106,7 @@ function buckling_matrix_constr(x)
 end
 ```
 
-The constraint returns the combined matrix `K + c·Kσ`, which must be positive semidefinite (all eigenvalues ≥ 0). `Array` makes it dense: the SDP barrier needs a factorization (log-determinant) of this n × n matrix at every evaluation, which is fine for a 42-bar truss but does not scale to large models; [Optimizers: Native Interior-Point Solver](../book/05d-native-ipm.html) discusses matrix-free and trace-estimation alternatives.
+The constraint returns the combined matrix `K + c·Kσ`, which must be positive semidefinite (all eigenvalues ≥ 0). `Array` makes it dense: the SDP barrier needs a factorization (log-determinant) of this n × n matrix at every evaluation, which is fine for a 42-bar truss but does not scale to large models; [A Native Interior-Point Solver](../book/05d-native-ipm.html) discusses matrix-free and trace-estimation alternatives.
 
 Two numbers describe stability, and they are easy to confuse:
 

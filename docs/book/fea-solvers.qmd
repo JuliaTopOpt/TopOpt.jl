@@ -1,5 +1,5 @@
 ---
-title: "Finite-Element Analysis: Linear Solvers and Solver Interface"
+title: "Linear Solvers and the Solver Interface"
 ---
 
 This sub-chapter explains how the assembled sparse system is solved: direct

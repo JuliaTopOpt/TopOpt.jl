@@ -3,7 +3,7 @@ title: "BESO: Bi-directional Evolutionary Structural Optimization"
 toc: true
 ---
 
-> **Theory:** [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html) (BESO and GESO). Prerequisite: [SIMP](simp.html).
+> **Theory:** [Other Algorithms and a Practical Guide](../book/05f-algorithms-practice.html) (BESO and GESO). Prerequisite: [SIMP](simp.html).
 
 ## Description
 

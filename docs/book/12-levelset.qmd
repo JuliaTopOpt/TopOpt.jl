@@ -1,5 +1,5 @@
 ---
-title: "Level-Set Method: Foundations and Structural Model"
+title: "Level Sets and the Structural Model"
 ---
 
 Density methods describe the design by a field of element densities. The field

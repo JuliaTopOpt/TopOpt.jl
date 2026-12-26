@@ -303,7 +303,7 @@ The sign is negative: adding material to an element with positive strain
 energy lowers compliance. The optimizer adds material where the energy is
 high and removes it where the energy is low.
 
-![**Where the compliance gradient is large** (computed with TopOpt.jl and the 88-line OC update on a $60\times30$ cantilever). Top: $|\partial c/\partial\rho_e|=g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$ on a log scale; bottom: the density. At the uniform start ($c=316.3$) the gradient is the beam's energy field, largest at the clamped corners and smallest along the neutral axis; by iteration 10 ($c=87.6$), 30 ($c=71.3$) and the end ($c=70.7$) it is nearly uniform along the bars and tiny in the void. Every entry is $\le0$. Takeaway: material leaves low-energy elements only because the volume constraint charges a price $\lambda$ per unit volume, which [Optimizers: Problems and Optimality](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule) makes precise.](figures/04-sensitivities/compliance_energy.png){#fig-compliance-energy}
+![**Where the compliance gradient is large** (computed with TopOpt.jl and the 88-line OC update on a $60\times30$ cantilever). Top: $|\partial c/\partial\rho_e|=g'(\rho_e)u_e^{\mathsf T}K_e^0u_e$ on a log scale; bottom: the density. At the uniform start ($c=316.3$) the gradient is the beam's energy field, largest at the clamped corners and smallest along the neutral axis; by iteration 10 ($c=87.6$), 30 ($c=71.3$) and the end ($c=70.7$) it is nearly uniform along the bars and tiny in the void. Every entry is $\le0$. Takeaway: material leaves low-energy elements only because the volume constraint charges a price $\lambda$ per unit volume, which [Optimization Problems and Optimality Conditions](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule) makes precise.](figures/04-sensitivities/compliance_energy.png){#fig-compliance-energy}
 
 ### Compliance with a design-dependent load
 
@@ -865,7 +865,7 @@ $\delta\phi=V_n|\nabla\phi|$ (with $|\nabla\phi|\approx1$ for a signed
 distance); for finite $b$ it is a diffuse approximation that is
 differentiable at topology events (when contours merge or split) and can be
 optimized with the method of moving asymptotes (MMA), described in
-[Optimizers: Gradient, SQP, and MMA](05b-gradient-sqp-mma.qmd), or another
+[Gradient Methods, SQP, and MMA](05b-gradient-sqp-mma.qmd), or another
 gradient-based solver. The shape derivative and the nodal map
 are therefore two discretizations of the same geometric sensitivity, and
 both use the same adjoint field $\lambda$ from the finite-element solve.

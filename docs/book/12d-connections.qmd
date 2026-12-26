@@ -1,5 +1,5 @@
 ---
-title: "Level-Set Method: Connections, Limits, and Special Cases"
+title: "Connections, Limits, and Special Cases"
 ---
 
 This sub-chapter compares the sharp boundary-evolution method, the diffuse
@@ -12,7 +12,7 @@ element-density relaxation (independent area fractions per element), and the
 algebraic equivalence (the same discrete iterates under exact arithmetic) of
 the faithful and shared-FEA boundary drivers. It uses the level-set and
 structural symbols introduced in
-[Level-Set Method: Foundations and Structural Model](12-levelset.qmd).
+[Level Sets and the Structural Model](12-levelset.qmd).
 [The Nodal Level-Set Map](12c-nodal-map.qmd) states the working formulas
 (the $\operatorname{sech}^2$ kernel, the coarea formula, the dead zone) with
 short justifications; this sub-chapter gives the limit statements and their

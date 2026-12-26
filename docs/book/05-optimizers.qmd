@@ -1,5 +1,5 @@
 ---
-title: "Optimizers: Problems and Optimality"
+title: "Optimization Problems and Optimality Conditions"
 ---
 
 Given a design representation, a physics model, and gradients, an optimizer
@@ -135,7 +135,7 @@ For the two design paradigms introduced in
    on element densities. They compute a normal boundary velocity from shape
    sensitivities and advance the signed-distance field, with velocity
    extension, reinitialization, and optional hole nucleation (steps explained
-   in [Level-Set Method: Boundary Evolution](12b-boundary-evolution.qmd)).
+   in [Boundary Evolution](12b-boundary-evolution.qmd)).
 3. **Evolutionary methods** — `BESO` and `GESO` (bi-directional evolutionary
    structural optimization and genetic evolutionary structural optimization,
    respectively; see the evolutionary-methods section)

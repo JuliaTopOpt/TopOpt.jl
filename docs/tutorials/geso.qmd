@@ -3,7 +3,7 @@ title: "GESO: Genetic Evolutionary Structural Optimization"
 toc: true
 ---
 
-> **Theory:** [Optimizers: Other Algorithms and Practical Guide](../book/05f-algorithms-practice.html) (BESO and GESO). Prerequisite: [BESO](beso.html).
+> **Theory:** [Other Algorithms and a Practical Guide](../book/05f-algorithms-practice.html) (BESO and GESO). Prerequisite: [BESO](beso.html).
 
 ## Description
 
