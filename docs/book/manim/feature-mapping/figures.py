@@ -392,3 +392,144 @@ class MMC3DRun(Scene):
             [c2v(k, min(max(v, 0.1), 0.4)) for k, v in zip(ks, hist[:, 2])])
         vl = DashedLine(c2v(0, 0.25), c2v(kmax, 0.25), color=MUTED, stroke_width=2, dash_length=0.08)
         self.add(axg, curve, rl, axv, vcurve, vl)
+
+
+# ---------------------------------------------------------------------------
+# Combining overlapping capsules and the sensitivity fields of one capsule.
+# Data: combine_sens.jl (TopOpt.jl CapsuleDensityMap + Zygote), julia_out/.
+
+import json  # noqa: E402
+
+
+def _json(name):
+    return json.loads((DATA / name).read_text())
+
+
+def _capsule_outline(x, radius, to_scene, color, n=36, stroke_width=2.0, dashed=False):
+    p, q = np.array(x[0:2]), np.array(x[2:4])
+    d = (q - p) / np.linalg.norm(q - p)
+    nrm = np.array([-d[1], d[0]])
+    a0 = np.arctan2(nrm[1], nrm[0])
+    pts = [p + radius * np.array([np.cos(t), np.sin(t)]) for t in np.linspace(a0, a0 + np.pi, n)]
+    pts += [q + radius * np.array([np.cos(t), np.sin(t)]) for t in np.linspace(a0 + np.pi, a0 + 2 * np.pi, n)]
+    poly = Polygon(*[to_scene(v) for v in pts], color=color, stroke_width=stroke_width, fill_opacity=0)
+    return DashedVMobject(poly, num_dashes=60) if dashed else poly
+
+
+def _field(values, nx, ny, origin, cs, color_func):
+    g = VGroup()
+    for c, v in enumerate(values):
+        i, j = c % nx, c // nx
+        g.add(Square(side_length=cs, fill_color=color_func(v), fill_opacity=1, stroke_width=0)
+              .move_to([origin[0] + (i + 0.5) * cs, origin[1] + (j + 0.5) * cs, 0]))
+    return g
+
+
+class CapsuleCombine(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _json("combine.json")
+        nx, ny, f = d["nx"], d["ny"], d["fields"]
+        self.add(header("Where capsules overlap, the combination decides",
+                        "two capsules (r = 3, w = 1.5) on a 60 × 36 mesh, CapsuleDensityMap with "
+                        "combine = :max and :pnorm (computed)"))
+        cs = 0.055
+        col = 44  # the slice: element column with centroid x = 44.5
+        specs = [("max", "maximum", BLUE), ("p4", "p-norm, p = 4", ORANGE), ("p1", "clamped sum, p = 1", PURPLE)]
+        titles = {"max": "maximum: ρ", "p4": "p = 4: extra over the maximum", "p1": "p = 1: extra over the maximum"}
+        dmax = max(a - b for a, b in zip(f["p1"], f["max"]))
+        for k, (key, title, colr) in enumerate(specs):
+            cx = -4.65 + 4.65 * k
+            origin = np.array([cx - nx * cs / 2, 0.0])
+            self.add(rounded_panel([cx, origin[1] + ny * cs / 2 + 0.2], 4.4, ny * cs + 0.95))
+            if key == "max":
+                self.add(_field(f[key], nx, ny, origin, cs, density_color))
+            else:  # what this combination adds on top of the maximum
+                diff = [a - b for a, b in zip(f[key], f["max"])]
+                self.add(_field(diff, nx, ny, origin, cs,
+                                lambda v, c=colr: interpolate_color(ManimColor("#FFFFFF"), ManimColor(c),
+                                                                    float(np.clip(v / dmax, 0, 1)))))
+                self.add(Rectangle(width=nx * cs, height=ny * cs, stroke_color=GRID, stroke_width=1.2)
+                         .move_to([cx, origin[1] + ny * cs / 2, 0]))
+                self.add(T(f"white = 0, full colour = +{dmax:.2f}", 15, MUTED).move_to([cx, -0.55, 0]))
+            to_scene = lambda v, o=origin: np.array([o[0] + v[0] * cs, o[1] + v[1] * cs, 0])
+            for xc in (d["xA"], d["xB"]):
+                self.add(_capsule_outline(xc, xc[4], to_scene, AXIS, stroke_width=1.4, dashed=True))
+            x0 = origin[0] + (col + 0.5) * cs
+            self.add(Line([x0, origin[1], 0], [x0, origin[1] + ny * cs, 0], color=colr, stroke_width=3))
+            self.add(T(titles[key], 19, colr, BOLD).move_to([cx, origin[1] + ny * cs + 0.38, 0]))
+
+        # slice plot
+        ys = np.arange(ny) + 0.5
+        c2p, ax = make_plot_axes((-5.4, -3.3), 7.2, 2.2, (8, 26), (0, 1),
+                                 [8, 12, 16, 20, 24], [0, 0.5, 1],
+                                 x_label="y of the element centroid at x = 44.5", y_label="ρ",
+                                 x_label_buff=0.45, y_label_buff=0.55)
+        self.add(ax)
+
+        def series(vals, color, dashed=False, dots=True):
+            pts = [c2p(y, vals[col + j * nx]) for j, y in enumerate(ys) if 8 <= y <= 26]
+            g = VGroup()
+            line = VMobject(color=color, stroke_width=3.2).set_points_as_corners(pts)
+            g.add(DashedVMobject(line, num_dashes=40) if dashed else line)
+            if dots:
+                g.add(*[Dot(p, radius=0.035, color=color) for p in pts])
+            return g
+
+        self.add(series(f["A"], GRID, dashed=True, dots=False), series(f["B"], AXIS, dashed=True, dots=False))
+        for key, _, colr in reversed(specs):  # maximum on top: it is the lowest curve
+            self.add(series(f[key], colr))
+        self.add(legend_block([
+            legend_row("each capsule alone", AXIS, dashed=True),
+            legend_row("maximum", BLUE),
+            legend_row("p-norm, p = 4", ORANGE),
+            legend_row("clamped sum, p = 1", PURPLE),
+        ], [4.3, -2.2]))
+
+
+def _diverging(v, vmax):
+    t = float(np.clip(v / vmax, -1, 1))
+    if t >= 0:
+        return interpolate_color(ManimColor("#FFFFFF"), ManimColor(ORANGE), t)
+    return interpolate_color(ManimColor("#FFFFFF"), ManimColor(BLUE), -t)
+
+
+class CapsuleSensitivity(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        d = _json("sens.json")
+        nx, ny, x, w = d["nx"], d["ny"], d["x"], d["w"]
+        self.add(header("What each capsule parameter can change",
+                        "columns of the Jacobian ∂ρ<sub>e</sub>/∂θ of CapsuleDensityMap for one capsule, "
+                        "from Zygote through its rrule (computed)"))
+        cs = 0.068
+        vmax = max(max(abs(v) for v in d[k]) for k in ("dQx", "dQy", "dr"))
+        specs = [("dQx", "∂ρ / ∂Q<sub>x</sub>", np.array([1.0, 0.0])),
+                 ("dQy", "∂ρ / ∂Q<sub>y</sub>", np.array([0.0, 1.0])),
+                 ("dr", "∂ρ / ∂r", None)]
+        for k, (key, title, dirn) in enumerate(specs):
+            cx = -4.65 + 4.65 * k
+            origin = np.array([cx - nx * cs / 2, -1.25])
+            self.add(rounded_panel([cx, origin[1] + ny * cs / 2 + 0.2], 4.4, ny * cs + 1.0))
+            self.add(_field(d[key], nx, ny, origin, cs, lambda v: _diverging(v, vmax)))
+            to_scene = lambda v, o=origin: np.array([o[0] + v[0] * cs, o[1] + v[1] * cs, 0])
+            self.add(Rectangle(width=nx * cs, height=ny * cs, stroke_color=GRID, stroke_width=1.2)
+                     .move_to([cx, origin[1] + ny * cs / 2, 0]))
+            self.add(_capsule_outline(x, x[4], to_scene, INK, stroke_width=1.6))
+            q = to_scene(x[2:4])
+            p = to_scene(x[0:2])
+            self.add(Dot(p, radius=0.05, color=INK), Dot(q, radius=0.05, color=INK),
+                     T("P", 16, INK, BOLD).next_to(p, DL, buff=0.05), T("Q", 16, INK, BOLD).next_to(q, UR, buff=0.05))
+            if dirn is not None:
+                self.add(Arrow(q, q + 0.75 * np.array([dirn[0], dirn[1], 0]), buff=0, color=ROSE,
+                               stroke_width=5, max_tip_length_to_length_ratio=0.35))
+            self.add(M(title, 22, INK, BOLD).move_to([cx, origin[1] + ny * cs + 0.42, 0]))
+        # colour key
+        bar = VGroup(*[Rectangle(width=0.06, height=0.22, stroke_width=0,
+                                 fill_color=_diverging(v, 1), fill_opacity=1)
+                       for v in np.linspace(-1, 1, 61)]).arrange(RIGHT, buff=0).move_to([0, -2.6, 0])
+        self.add(bar,
+                 T(f"−{vmax:.2f}", 16, MUTED).next_to(bar, LEFT, buff=0.15),
+                 T(f"+{vmax:.2f}", 16, MUTED).next_to(bar, RIGHT, buff=0.15),
+                 T("density falls as θ grows", 16, BLUE).next_to(bar, LEFT, buff=0.95),
+                 T("density rises as θ grows", 16, ORANGE).next_to(bar, RIGHT, buff=0.9))
