@@ -8,6 +8,9 @@
 #                 vectors), penalties (list of penalty specs, see
 #                 topopt_simp.jl). Returns comps[i][j] and the solid element
 #                 energies ce[i][j] = u_eᵀ K_e⁰ u_e for penalty i, field j.
+#   "filter_columns"  Filtered field of single solid elements (columns of P)
+#                 for each kernel. Keys: nelx, nely, bc, emin, rmin, kernels,
+#                 elements (0-based, 88-line order).
 #   "gradcheck"   Gradient of c(x) = compliance(P x) (P: DensityFilterFun) by
 #                 Zygote through TopOpt.jl's adjoint, against finite
 #                 differences along a direction d. Keys: nelx, nely, bc, emin,
@@ -74,8 +77,30 @@ function eval_gradcheck(job)
     )
 end
 
+# Columns of the density-filter matrix P for several kernels: the filtered
+# field of a single solid element.
+function eval_filter_columns(job)
+    pen = PowerPenaltyFun(3.0)
+    solver, _, to88, from88 = setup_eval(job, pen)
+    n = length(solver.vars)
+    cols = Dict{String,Any}()
+    for k in job["kernels"]
+        P = DensityFilterFun(solver; rmin=Float64(job["rmin"]), kernel=Symbol(k)).jacobian
+        spikes = Any[]
+        for e88 in job["elements"]
+            s88 = zeros(n)
+            s88[Int(e88) + 1] = 1.0
+            push!(spikes, to88(P * from88(s88)))
+        end
+        cols[k] = spikes
+    end
+    return Dict{String,Any}("columns" => cols)
+end
+
 job = JSON.parsefile(ARGS[1]; null=nothing)
-res = if job["mode"] == "compliance"
+res = if job["mode"] == "filter_columns"
+    eval_filter_columns(job)
+elseif job["mode"] == "compliance"
     eval_compliance(job)
 elseif job["mode"] == "gradcheck"
     eval_gradcheck(job)

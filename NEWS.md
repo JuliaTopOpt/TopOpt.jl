@@ -1,5 +1,28 @@
 # Release notes
 
+## Unreleased
+
+### New features
+
+- Filters of the literature behind one switch per family (Sigmund 2007
+  catalogue). `DensityFilterFun` and `SensFilterFun` take
+  `kernel = :two_stage` (default, unchanged), `:cone` (the 88-line filter),
+  `:gaussian`, `:constant` or `:helmholtz` (the PDE filter of Lazarov &
+  Sigmund 2011, applied with a sparse Cholesky factorization).
+  `SensFilterFun` also takes `scheme = :plain` (default), `:sigmund`,
+  `:sigmund_volume`, `:borrvall` or `:bilateral`, with the design-dependent
+  `gradient!(out, filter, dy, x)`.
+- New nonlinear filters: `MorphologyFilterFun` (dilate, erode, open, close,
+  close-open, open-close, and open/close mean) and
+  `BilateralDensityFilterFun`, and the `ModifiedHeavisideProjectionFun`.
+- `BESO` and `GESO` reject the design-dependent sensitivity schemes, which
+  divide void-element sensitivities by ε on binary designs.
+
+### Documentation
+
+- New "Choosing a Filter" tutorial; the book's filters chapter has a new
+  section and figure on the filter catalogue, computed with TopOpt.jl.
+
 ## 0.18.2
 
 No changes to the package code; this release publishes the updated stable

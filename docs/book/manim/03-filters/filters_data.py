@@ -239,3 +239,34 @@ if __name__ == "__main__":
     print("col sums (interior, edge, corner):",
           [round(float(P[:, eid(*ij, 8)].sum()), 4) for ij in [(5, 3), (0, 3), (0, 0)]])
     print("gradient check:", gradient_check())
+
+
+# ---------------------------------------------------------------------------
+# The filter catalogue: every kernel of DensityFilterFun on one problem
+# ---------------------------------------------------------------------------
+
+CATALOGUE_KERNELS = ["two_stage", "cone", "gaussian", "constant", "helmholtz"]
+
+
+def filter_catalogue(nelx=60, nely=20, rmin=2.5):
+    """TopOpt.jl runs for the filter-catalogue figure (half-MBB, OC update).
+
+    Returns the column of P for a central element per kernel (as (nely, nelx)
+    images), the density-filtered designs per kernel, and the design of the
+    original sensitivity filter (cone weights, scheme :sigmund).
+    """
+    centre = eid(nelx // 2, nely // 2, nely)
+    cols = topopt_simp.filter_columns(nelx, nely, rmin, CATALOGUE_KERNELS, [centre],
+                                      bc=topopt_simp.halfmbb_bc)
+    out = dict(rmin=rmin, mesh=(nelx, nely), columns={}, designs={})
+    for k in CATALOGUE_KERNELS:
+        out["columns"][k] = img(cols[k][0], nelx, nely)
+        snaps, comps = topopt_simp.simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=rmin,
+                                        bc=topopt_simp.halfmbb_bc, maxit=300, record_every=300,
+                                        tol=0.01, kernel=k)
+        out["designs"][k] = dict(x=snaps[-1][1], c=comps[-1], it=len(comps))
+    snaps, comps = topopt_simp.simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=rmin,
+                                    bc=topopt_simp.halfmbb_bc, maxit=300, record_every=300,
+                                    tol=0.01, filt="sensitivity", kernel="cone", scheme="sigmund")
+    out["designs"]["sigmund"] = dict(x=snaps[-1][1], c=comps[-1], it=len(comps))
+    return out

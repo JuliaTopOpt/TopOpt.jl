@@ -140,6 +140,44 @@ end
 @inline (P::HeavisideProjectionFun)(x::Real) = 1 - exp(-P.β * x) + x * P.e
 
 """
+    ModifiedHeavisideProjectionFun(β)
+
+Modified Heaviside projection of [Sigmund2007](@cite), eq. (29):
+`y = exp(−β (1 − x)) − (1 − x) exp(−β)`. It maps `0 ↦ 0` and `1 ↦ 1`, and
+for large `β` it gives density one only where the filtered density is one: a
+min-operator counterpart of the max-like [`HeavisideProjectionFun`](@ref) of
+[Guest2004](@cite). Applied after a density filter it acts as an erosion
+(minimum hole size). The constant `exp(-β)` is cached and updated whenever
+`β` is assigned.
+"""
+mutable struct ModifiedHeavisideProjectionFun{T} <: AbstractProjection
+    β::T
+    e::T
+    function ModifiedHeavisideProjectionFun{T}(β) where {T}
+        bt = convert(T, β)
+        return new{T}(bt, exp(-bt))
+    end
+end
+function ModifiedHeavisideProjectionFun(β::Real)
+    return ModifiedHeavisideProjectionFun{typeof(float(β))}(β)
+end
+function Base.setproperty!(P::ModifiedHeavisideProjectionFun{T}, f::Symbol, v) where {T}
+    if f === :β
+        bt = convert(T, v)
+        setfield!(P, :β, bt)
+        setfield!(P, :e, exp(-bt))
+    elseif f === :e
+        setfield!(P, :e, convert(T, v))
+    else
+        throw(ArgumentError("ModifiedHeavisideProjectionFun has no settable field $f."))
+    end
+    return v
+end
+@inline function (P::ModifiedHeavisideProjectionFun)(x::Real)
+    return exp(-P.β * (1 - x)) - (1 - x) * P.e
+end
+
+"""
     SigmoidProjectionFun(β)
 
 Sigmoid projection with steepness `β`. `y = 1 / (1 + exp((β+1)*(-x+0.5)))`.

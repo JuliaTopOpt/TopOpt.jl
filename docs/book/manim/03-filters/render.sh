@@ -59,5 +59,6 @@ fi
 render_static bspline_basis BSplineBasis bspline.py
 render_static bspline_knot_spans BSplineKnotSpans bspline.py
 render_static density_pipeline DensityPipeline
+render_static filter_catalogue FilterCatalogue
 
 echo "Wrote figures to $OUT"

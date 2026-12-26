@@ -111,9 +111,13 @@ $$
 Here $v_j$ is the volume of element $j$, $\operatorname{dist}(i,j)$ is a
 distance between element centers (or a center-to-node distance in the
 implementation), and the weight $w_{ij}$ is largest at zero distance and
-decreases linearly to zero at $r_{\min}$. The exact operator in TopOpt.jl is
-a two-stage average built from the mesh adjacency (which cells share which
-nodes), which is why the chapter describes both stages explicitly.
+decreases linearly to zero at $r_{\min}$. This is the classic filter of
+@BrunsTortorelli2001 and @Bourdin2001 and of the 88-line code; in TopOpt.jl
+it is `DensityFilterFun(solver; rmin, kernel=:cone)`. The default operator,
+`kernel=:two_stage`, is a two-stage average built from the mesh adjacency
+(which cells share which nodes) [@HuangXie2010], which is why the chapter
+describes both stages explicitly. The other weightings of the literature are
+listed in @sec-filter-catalogue.
 
 ![The density filter's linear hat kernel (schematic): neighbors within $r_{\min}$ receive weights that decrease linearly to zero at $r_{\min}$, and dot size indicates the relative weight around cell $i$. Rows are normalized, so each filtered density is a weighted average rather than a sum.](figures/03-filters/density_filter_kernel.png){#fig-density-filter-kernel}
 
@@ -258,9 +262,9 @@ $$
 
 with a local weighting kernel of radius $r_{\min}$ and a small $\gamma$
 (typically $10^{-3}$) that avoids division by zero. This is the classic
-form of the 99-line and 88-line codes; in the 88-line code it reads
-`dc(:) = H*(x(:).*dc(:))./Hs./max(1e-3,x(:))`. In TopOpt.jl,
-`SensFilterFun(solver; rmin)` is a design-independent linear operator built
+form of the 99-line and 88-line codes. In TopOpt.jl it is
+`SensFilterFun(solver; rmin, kernel=:cone, scheme=:sigmund)`. The default,
+`SensFilterFun(solver; rmin)`, is a design-independent linear operator built
 from the same two-stage $P=BA$ cell-node adjacency as the density filter. Its
 forward call leaves the design field unchanged (it only marks the filter stage
 of `PseudoDensities`), and its pullback computes $P\,dy$: an unweighted average
@@ -268,7 +272,8 @@ of the incoming derivative (cotangent), with no density weighting. Thus the
 objective itself is unchanged, but the gradient given to the optimizer is the
 filtered gradient. This differs from the design-weighted classic filter
 above, which multiplies by $\rho_j$ inside the sum and divides by
-$\max(\gamma,\rho_i)$.
+$\max(\gamma,\rho_i)$; `scheme=:sigmund` selects that form, and the other
+variants of @Sigmund2007 are in @sec-filter-catalogue.
 
 The sensitivity filter is widely used with BESO (bi-directional evolutionary
 structural optimization), GESO (genetic evolutionary structural optimization),
@@ -312,7 +317,7 @@ the density-based examples use the density filter.
 
 ![Density filter versus sensitivity filter (half-MBB $120\times40$, $p=3$, radius 2.5, OC). Top, computed with TopOpt.jl: both remove checkerboards; `DensityFilterFun` ends at $c=216.9$ at the 300-iteration limit with the gray edges of $P\rho$, and `SensFilterFun` at $c=187.1$ after 273 iterations with a crisp design (its physics sees the raw $\rho$). TopOpt.jl's sensitivity filter uses the nodal weights of BESO [@HuangXie2010] rather than the element-to-element weights of the 88-line code, and its design keeps a few one-element-wide bars. Bottom: derivatives along one random direction $d$ on a $30\times10$ test design, with the 88-line filter weights (NumPy). For the density filter the finite difference of $c(P\rho)$ (8.398) matches the chain rule $P^{\mathsf T}\partial c/\partial\tilde\rho$ to four digits. For the sensitivity filter the true slope of $c(\rho)$ is $-10.72$, but the filtered vector reports $-2.65$; its cosine with the true gradient is 0.96, so it still points downhill, but it is not the gradient of any objective. The takeaway: the density filter changes the problem and keeps exact gradients; the sensitivity filter keeps the problem and changes the gradient.](figures/03-filters/density_vs_sensitivity.png){#fig-density-vs-sensitivity}
 
-## Projection: pushing gray to black and white
+## Projection: pushing gray to black and white {#sec-projection}
 
 > **In code:** the [Projected Density Filter, *The projection functions*](../tutorials/projected_filter.html#the-projection-functions) plots the three projections and runs them with continuation.
 
@@ -683,7 +688,9 @@ thin void slot. @Guest2004 addressed minimum length scale with nodal design
 variables and projection functions; @Sigmund2007 introduced morphology-based
 black-and-white filters, which push designs toward solid (black) and void
 (white); and @WangLazarovSigmund2011 gave a systematic projection,
-continuation, and robust-formulation framework.
+continuation, and robust-formulation framework. The morphology filters are
+available as `MorphologyFilterFun` (@sec-filter-catalogue); the robust
+threshold formulation below is the more widely used successor.
 
 A robust morphology formulation (morphology here means the shape of the solid
 region) uses a **threshold projection** with a nominal (unchanged) threshold
@@ -791,8 +798,13 @@ with the same finite elements as the structure (one scalar unknown per node)
 and needs no neighbour search, which makes it attractive on unstructured and
 parallel meshes. A length parameter $r\approx r_{\min}/(2\sqrt3)$ gives
 about the same smoothing as a hat filter of radius $r_{\min}$
-[@LazarovSigmund2011]. TopOpt.jl does not provide it; the two-stage explicit
-filter plays the same role.
+[@LazarovSigmund2011]; @Andreassen2011 (eq. 17) give $r=r_{\min}/(2\sqrt3)$.
+TopOpt.jl provides it as `DensityFilterFun(solver; rmin, kernel=:helmholtz)`:
+it assembles the scalar equation on the problem's own mesh, factorizes it
+once, and applies $P=V^{-1}T^{\mathsf T}K_F^{-1}T$ (with $T$ the integrals of
+the shape functions over each element and $V$ the element volumes) by one
+solve per product, so $P$ is never formed. The same operator smooths
+sensitivities with `SensFilterFun(solver; rmin, kernel=:helmholtz, scheme=:sigmund)`.
 :::
 
 Every explicit filter also has a **boundary effect**: near the edge of the
@@ -871,6 +883,95 @@ everywhere and aligned with the axes, and the box edges get the same
 treatment as the interior (no renormalization, the basis already sums to
 one). Penalization or projection is still needed for a 0/1 design.
 
+## Filters in TopOpt.jl: one switch per family {#sec-filter-catalogue}
+
+> **In code:** the [Choosing a Filter tutorial](../tutorials/filters.html) runs every option below on the same problem.
+
+@Sigmund2007 catalogues the filters of the literature. They fall into three
+families, and TopOpt.jl gives each family one constructor with a switch:
+
+- **Linear density filters** $\tilde\rho=P\rho$ differ only in the weights
+  $w_{ei}$ in the row-normalized average
+  $\tilde\rho_e=\sum_i w_{ei}v_i\rho_i/\sum_i w_{ei}v_i$ over the
+  neighbourhood $N_e=\{i:\lVert x_i-x_e\rVert\le r_{\min}\}$ of element
+  centroids [@Sigmund2007, eqs. 8 and 12]. The switch is
+  `DensityFilterFun(solver; rmin, kernel)`.
+- **Sensitivity filters** smooth $\partial f/\partial\rho$ instead of $\rho$.
+  They differ in the weights (the same `kernel` switch) and in how the
+  density enters (the `scheme` switch of `SensFilterFun`).
+- **Nonlinear density filters** replace the weighted average with a
+  morphological operator or a density-dependent weight:
+  `MorphologyFilterFun` and `BilateralDensityFilterFun`.
+
+| `kernel` | weight of element $i$ in the filter of element $e$ ($d=\lVert x_i-x_e\rVert$) | source |
+|---|---|---|
+| `:two_stage` (default) | element → node → element average, nodal weights $\max(r_{\min}-d,0)$ | @HuangXie2010 |
+| `:cone` | $r_{\min}-d$ (the 88-line filter) | @BrunsTortorelli2001, @Bourdin2001; @Sigmund2007, eq. 13 |
+| `:gaussian` | $e^{-d^2/2\sigma^2}$, truncated at $r_{\min}$; $\sigma=r_{\min}/3$, or `GaussianKernel(0.5)` for $\sigma=r_{\min}/2$ | @BrunsTortorelli2003; @WangWang2005; @Sigmund2007, eq. 14 |
+| `:constant` | $1$ (a moving average) | @Sigmund2007, eq. 15 |
+| `:helmholtz` | implicit: solve $-r^2\nabla^2\tilde\rho+\tilde\rho=\rho$, $r=r_{\min}/(2\sqrt3)$ | @LazarovSigmund2011; @Andreassen2011 |
+
+: The `kernel` switch of `DensityFilterFun` and `SensFilterFun`. {#tbl-filter-kernels}
+
+| `scheme` | filtered $\partial f/\partial\rho_e$ | source |
+|---|---|---|
+| `:plain` (default) | $\sum_i \hat H_{ei}\,\partial f/\partial\rho_i$ | @Sigmund2001b; @Sigmund2007, eq. 31 (eq. 32 with `:constant`) |
+| `:sigmund` | $\sum_i \hat H_{ei}\,\rho_i\,\partial f/\partial\rho_i \,/\, \max(\rho_e,\varepsilon)$ | @Sigmund1997; @Sigmund2007, eq. 16 |
+| `:sigmund_volume` | as `:sigmund`, with $v_e/v_i$ for meshes of varying element size | @Sigmund2007, eq. 17 |
+| `:borrvall` | $\sum_i w_{ei}\rho_i\,\partial f/\partial\rho_i \,/\, \max(\sum_i w_{ei}\rho_i,\varepsilon)$ | @Borrvall2001; @Sigmund2007, eq. 30 |
+| `:bilateral` | weights also decay with the difference of the sensitivities | @WangWang2005; @Sigmund2007, eqs. 33–34 |
+
+: The `scheme` switch of `SensFilterFun` ($\hat H$ is the row-normalized weight matrix, $\varepsilon=10^{-3}$). {#tbl-sens-schemes}
+
+The schemes `:sigmund`, `:sigmund_volume` and `:borrvall` depend on the
+design, so the filtered gradient is computed with
+`gradient!(out, filter, dfdρ, ρ)`. They are meant for continuous designs
+with an OC update, as in the 99- and 88-line codes. On the binary designs
+of BESO and GESO they would multiply the sensitivity of every void element
+by up to $1/\varepsilon$, so `BESO` and `GESO` accept only `:plain` and
+`:bilateral`.
+The Helmholtz kernel works with `:plain` and `:sigmund`, and the two-stage
+kernel with the three schemes that do not need element-to-element weights.
+
+![The density filters of TopOpt.jl on one problem, computed with TopOpt.jl (half-MBB $60\times20$, volume fraction 0.5, $p=3$, $r_{\min}=2.5$, OC update). Top: the filtered field of a single solid element (a column of $P$). The two-stage filter reaches 25 elements above 1% of its peak, the three centroid kernels 21, and the Helmholtz filter 37, because its solution has no cut-off and decays exponentially. Middle: the designs. The compliance and the share of gray elements follow the concentration of the kernel: the Gaussian ($c=225.6$, 32% gray) is the most concentrated and the constant kernel ($c=260.5$, 56% gray) the least; the cone ($c=237.3$), the Helmholtz filter ($c=239.9$) and the default two-stage filter ($c=242.6$) lie between. Bottom: the classic 99/88-line sensitivity filter, `SensFilterFun(solver; rmin, kernel=:cone, scheme=:sigmund)` ($c=219.7$, 33% gray); its analysis sees the unfiltered $\rho$. The takeaway: at the same $r_{\min}$ the kernels give different effective length scales, so to compare filters, match the spread of the kernel rather than the number $r_{\min}$.](figures/03-filters/filter_catalogue.png){#fig-filter-catalogue}
+
+**Morphology filters.** @Sigmund2007 replaces the average by a smooth
+maximum (**dilation**) or minimum (**erosion**) over the neighbourhood,
+written with the Kreisselmeier–Steinhauser function,
+
+$$
+\tilde\rho_e^{\,\mathrm{dil}}=\frac1\beta\log\sum_{i\in N_e}\hat w_{ei}\,e^{\beta\rho_i},
+\qquad
+\tilde\rho_e^{\,\mathrm{ero}}=1-\frac1\beta\log\sum_{i\in N_e}\hat w_{ei}\,e^{\beta(1-\rho_i)},
+$$
+
+with normalized weights $\hat w$. For $\beta\to0$ both reduce to the
+average, and for $\beta\to\infty$ to the exact max and min. Dilation acts
+like a round deposition tool of radius $r_{\min}$, so every solid member is
+at least that wide; erosion is the same for holes. Composing the two gives
+the volume-preserving **close** (erode after dilate, which fills small
+holes) and **open** (dilate after erode, which removes thin members), and
+the four-step close-open and open-close filters. In TopOpt.jl these are
+`MorphologyFilterFun(solver; rmin, operation, β)` with `operation` one of
+`:dilate`, `:erode`, `:close`, `:open`, `:close_open`, `:open_close` and
+`:open_close_mean` (eq. 24). The names of the four-step filters follow
+@SchevenelsSigmund2016, who also show that they do not guarantee a length
+scale in both phases. The text of @Sigmund2007 has these two names swapped.
+β is a mutable field and is raised by continuation; the paper goes from
+0.2 to 200.
+
+**Bilateral filters and the modified Heaviside.** The bilateral density
+filter of @WangWang2005 multiplies each distance weight by
+$\exp(-\tfrac12((\rho_i-\rho_e)/\sigma_r)^2)$, so neighbours with a very
+different density count less and edges stay sharper
+(`BilateralDensityFilterFun(solver; rmin, σr)`; @Sigmund2007, eqs. 26–27).
+@Sigmund2007 reports that it weakens the regularization for
+$\sigma_r<1$. The modified Heaviside projection
+$\bar\rho=e^{-\beta(1-\tilde\rho)}-(1-\tilde\rho)e^{-\beta}$
+(@Sigmund2007, eq. 29) is the counterpart of the Heaviside projection of
+@sec-projection that pushes towards void and so imposes a minimum *hole*
+size; it is `ModifiedHeavisideProjectionFun(β)`.
+
 ## Practical guidance
 
 - **Start with a density filter.** It is a true differentiable smoothing of
@@ -915,12 +1016,19 @@ one). Penalization or projection is still needed for a 0/1 design.
   neighbor search, two-stage sparse filter-matrix construction
   (`_build_filter_matrix`, `_node_cell_weights`, `_neighbour_flat`), and
   `gradient!`.
-- `src/CheqFilters/density_filter.jl`: `DensityFilterFun`,
-  `ProjectedDensityFilterFun`, and reverse rules.
-- `src/CheqFilters/sens_filter.jl`: `SensFilterFun`, the sensitivity
-  operator, and its reverse rule.
+- `src/CheqFilters/kernels.jl`: the kernels `TwoStageKernel`, `ConeKernel`,
+  `GaussianKernel`, `ConstantKernel`, `HelmholtzKernel`, `filter_kernel`, and
+  the element-centroid weight matrix `element_weight_matrix`.
+- `src/CheqFilters/helmholtz.jl`: the PDE filter operator
+  `HelmholtzFilterOperator`.
+- `src/CheqFilters/density_filter.jl`: `DensityFilterFun` (the `kernel`
+  switch), `ProjectedDensityFilterFun`, and reverse rules.
+- `src/CheqFilters/sens_filter.jl`: `SensFilterFun` (the `kernel` and
+  `scheme` switches), and its reverse rule.
+- `src/CheqFilters/morphology.jl`: `MorphologyFilterFun` (dilate, erode,
+  open, close, close-open, open-close) and `BilateralDensityFilterFun`.
 - `src/Utilities/penalties.jl`: `HeavisideProjectionFun`,
-  `SigmoidProjectionFun`, `ThresholdProjectionFun`, `ProjectedPenaltyFun`, and
+  `ModifiedHeavisideProjectionFun`, `SigmoidProjectionFun`, `ThresholdProjectionFun`, `ProjectedPenaltyFun`, and
   projection derivatives.
 - `src/Functions/bspline_density_map.jl`: `BSplineDensityMap`,
   `bspline_control_points`, `bspline_field`, and the reverse rule

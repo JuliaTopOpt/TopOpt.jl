@@ -20,6 +20,10 @@
 #              default PowerPenaltyFun(penal)
 #   "oc_exponent"  OC damping exponent η in x·(−∂c/∂x / λ ∂V/∂x)^η (default 0.5)
 #   "min_it"   iterations before the change test may stop the run (default 5)
+#   "kernel"   filter kernel, "two_stage" (default), "cone", "gaussian",
+#              "constant" or "helmholtz" (DensityFilterFun / SensFilterFun)
+#   "scheme"   sensitivity-filter scheme, "plain" (default), "sigmund",
+#              "sigmund_volume" or "borrvall"
 
 using TopOpt, Zygote, ForwardDiff, JSON, LinearAlgebra, SparseArrays
 
@@ -106,10 +110,14 @@ function run_job(job)
     from88(v) = v[perm]
 
     # Filters: both are fixed linear operators in TopOpt.jl.
+    kernel = Symbol(get(job, "kernel", "two_stage"))
+    scheme = Symbol(get(job, "scheme", "plain"))
+    sens_filter =
+        filt == "sensitivity" ? SensFilterFun(solver; rmin, kernel, scheme) : nothing
     H = if filt == "density"
-        DensityFilterFun(solver; rmin=rmin).jacobian
+        DensityFilterFun(solver; rmin, kernel).jacobian
     elseif filt == "sensitivity"
-        SensFilterFun(solver; rmin=rmin).operator
+        sens_filter.operator
     else
         sparse(1.0I, n, n)
     end
@@ -137,7 +145,8 @@ function run_job(job)
             dc = H' * dcP
             dv = H' * dv
         elseif filt == "sensitivity"
-            dc = H * dcP
+            # the filter's own scheme; for "plain" this is H * dcP
+            dc = TopOpt.CheqFilters.gradient!(similar(dcP), sens_filter, dcP, x)
         else
             dc = dcP
         end

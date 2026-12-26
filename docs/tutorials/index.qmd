@@ -71,6 +71,14 @@ Filter + Heaviside or sigmoid projection for near-binary designs, with β-contin
 :::
 
 ::: {.tutorial-card}
+[**Choosing a Filter**](filters.html)
+
+[Intermediate]{.badge} [about 5 min]{.badge} [needs: SIMP tutorial; filters (book)]{.badge .needs}
+
+Every density and sensitivity filter of the literature behind one switch: two-stage, cone, Gaussian, constant and Helmholtz (PDE) kernels; the original sensitivity filter and its variants with BESO; dilate, erode, open and close morphology filters.
+:::
+
+::: {.tutorial-card}
 [**Continuation SIMP**](csimp.html)
 
 [Intermediate]{.badge} [about 3 min]{.badge} [needs: SIMP tutorial]{.badge .needs}

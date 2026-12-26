@@ -15,6 +15,18 @@ export AbstractCheqFilter,
     SensFilterFun,
     DensityFilterFun,
     ProjectedDensityFilterFun,
+    MorphologyFilterFun,
+    BilateralDensityFilterFun,
+    AbstractFilterKernel,
+    TwoStageKernel,
+    ConeKernel,
+    GaussianKernel,
+    ConstantKernel,
+    HelmholtzKernel,
+    HelmholtzFilterOperator,
+    filter_kernel,
+    element_weight_matrix,
+    design_dependent,
     AbstractSensFilter,
     AbstractDensityFilter,
     gradient!
@@ -334,7 +346,10 @@ function _validate_filter_metadata(solver, metadata, rmin_t)
     return metadata
 end
 
+include("kernels.jl")
+include("helmholtz.jl")
 include("sens_filter.jl")
 include("density_filter.jl")
+include("morphology.jl")
 
 end
