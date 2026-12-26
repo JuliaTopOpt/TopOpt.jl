@@ -49,5 +49,6 @@ render_static nl_material_models NLMaterialModels
 render_static nl_truss_path NLTrussPath
 render_static nl_solve_loop NLSolveLoop
 render_anim nl_newton NLNewton
+render_static nl_weak_form NLWeakForm
 
 echo "Wrote figures to $OUT"

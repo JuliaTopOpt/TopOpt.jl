@@ -64,6 +64,8 @@ def _latex_label(markup, size, color, weight, is_markup, kwargs):
 
 
 def T(text, size=22, color=INK, weight=NORMAL, **kwargs):
+    if "$" in text and not kwargs:
+        return TL(text, size, color, weight)
     m = _latex_label(text, max(size, FONT_FLOOR), color, weight, False, kwargs)
     if m is not None:
         return m
@@ -71,6 +73,8 @@ def T(text, size=22, color=INK, weight=NORMAL, **kwargs):
 
 
 def M(markup, size=22, color=INK, weight=NORMAL, **kwargs):
+    if "$" in markup and not kwargs:
+        return TL(markup, size, color, weight)
     m = _latex_label(markup, max(size, FONT_FLOOR), color, weight, True, kwargs)
     if m is not None:
         return m
@@ -85,7 +89,7 @@ _TEX_PREAMBLE = r"""\documentclass[12pt]{article}
 \setmainfont{Noto Sans}[BoldFont={Noto Sans},BoldFeatures={RawFeature={axis={wght=700}}}]
 \setmathfont{Latin Modern Math}
 \usepackage[active,tightpage]{preview}
-\begin{document}\begin{preview}%s\end{preview}\end{document}
+\begin{document}\begin{preview}\mbox{%s}\end{preview}\end{document}
 """
 _TEX_SCALE = {}
 

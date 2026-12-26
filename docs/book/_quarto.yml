@@ -50,6 +50,7 @@ book:
         - fea.qmd
         - fea-solvers.qmd
         - fea-verification.qmd
+        - fea-dynamics.qmd
     - part: "Density-Based Topology Optimization"
       chapters:
         - 01-problem.qmd

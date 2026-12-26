@@ -29,7 +29,7 @@ SYMBOLS = {
     "→": r"\to ", "←": r"\leftarrow ", "⇒": r"\Rightarrow ", "≈": r"\approx ", "∈": r"\in ", "∉": r"\notin ",
     "∪": r"\cup ", "∩": r"\cap ", "⊂": r"\subset ", "⊆": r"\subseteq ", "∅": r"\emptyset ", "…": r"\dots ",
     "⋯": r"\cdots ", "‖": r"\|", "⟨": r"\langle ", "⟩": r"\rangle ", "∘": r"\circ ", "⊗": r"\otimes ",
-    "≡": r"\equiv ", "∼": r"\sim ", "~": r"\sim ", "⊥": r"\perp ", "∀": r"\forall ", "ℝ": r"\mathbb{R}",
+    "≡": r"\equiv ", "∼": r"\sim ", "~": r"\sim ", "⊥": r"\perp ", "⊙": r"\odot ", "∀": r"\forall ", "ℝ": r"\mathbb{R}",
     "ℓ": r"\ell ", "ħ": r"\hbar ", "∖": r"\setminus ", "⌊": r"\lfloor ", "⌋": r"\rfloor ", "⌈": r"\lceil ",
     "⌉": r"\rceil ", "∗": "*", "°": r"^\circ", "ℂ": r"\mathbb{C}", "≪": r"\ll ", "≫": r"\gg ",
     "↦": r"\mapsto ", "∧": r"\wedge ", "∨": r"\vee ", "⁺": "^+", "⁻": "^-", "₀": "_0", "₁": "_1", "₂": "_2",
