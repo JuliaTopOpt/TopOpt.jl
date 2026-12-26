@@ -50,6 +50,18 @@ function make_problem(bc, nelx, nely)
         )
     elseif bc == "halfmbb"
         return HalfMBB((nelx, nely), (1.0, 1.0), 1.0, 0.3, 1.0; planestress=true)
+    elseif bc == "cantilever_grid"
+        # left edge clamped, unit downward load at the right-edge node nely ÷ 2
+        # below the top (the middle for even nely); any nely, unlike
+        # PointLoadCantilever, which needs an even number of elements in y
+        return ElasticityProblem(
+            RectilinearGrid((nelx, nely), (1.0, 1.0)),
+            1.0,
+            0.3;
+            supports=[(x -> x[1] <= 1e-9, 1:2)],
+            loads=[((Float64(nelx), Float64(nely - nely ÷ 2)), (0.0, -1.0))],
+            planestress=true,
+        )
     else
         error("unknown bc $bc")
     end

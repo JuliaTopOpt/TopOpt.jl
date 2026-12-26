@@ -39,10 +39,18 @@ def halfmbb_bc(nelx, nely):
     return "halfmbb"
 
 
+def cantilever_grid_bc(nelx, nely):
+    """Marker for a clamped-left cantilever with the unit load at the right-edge node
+    nely // 2 below the top (simp88.cantilever_bc); any nely."""
+    return "cantilever_grid"
+
+
 def _bc_name(bc):
     if isinstance(bc, str):
         return bc
     name = getattr(bc, "__name__", "")
+    if name.startswith("cantilever_grid"):
+        return "cantilever_grid"
     if name.startswith("cantilever"):
         return "cantilever"
     if name.startswith("halfmbb"):
